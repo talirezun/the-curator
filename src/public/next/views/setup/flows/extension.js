@@ -41,7 +41,7 @@ export const flow = {
         mainActs(st.opened ? { label: 'I pressed Install', id: 'su-ext-done', attrs: { 'data-su-act': 'installed' } }
           : st.built && st.built.open && st.built.open.available === false ? null : { label: st.busy ? 'Opening…' : 'Open it in the Claude app', id: 'su-ext-open', attrs: { 'data-su-act': 'open' }, disabled: st.busy });
     }
-    return rail + '<p class="su-lead">A desktop extension gives the Claude app’s chat The Curator without quitting the app. You press Install in the Claude app’s own window.</p>' +
+    return rail + '<p class="su-lead">A desktop extension connects the Claude app to The Curator without quitting the app. You press Install in the Claude app’s own window.</p>' +
       '<p class="su-line" data-never-pro>If the Claude app already has The Curator in its settings, that one keeps working and wins; nothing is removed.</p>' +
       (pro ? drawerFacts([{ k: 'Name', v: p.displayName || 'My Curator' }, { k: 'Version', v: p.version || '' }, { k: 'Server', v: p.serverPath || '' }, { k: 'Knowledge folder', v: p.domainsPath || '' }]) : '') +
       (st.applyError ? refusalHtml(st.applyError, pro) : '') +

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * test-setup-panel-model.js — OFFLINE. The Setup panel (the Setup release,
- * package S4; contract §1–§2, pictures s1–s6), built against S2's FROZEN
+ * package S4; contract §1–§2, pictures s1–s6), v4.17.0 (package F): re-pointed to the v2 fixtures (scripts/fixtures/setup-api/v2/); built against S2's FROZEN
  * answers (scripts/fixtures/setup-api/*.json).
  *
  *   §1 ONE COUNT: the panel head, the rail's ring and caption and Home's chip
@@ -31,7 +31,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as M from '../src/public/next/views/setup/model.js';
-import { panelHtml, homeChipHtml } from '../src/public/next/views/setup/page.js';
+import { panelHtml as rawPanelHtml, homeChipHtml } from '../src/public/next/views/setup/page.js';
+import * as CF from '../src/public/next/views/setup/flows/connect.js';
+
+// v4.17.0 (package F): the Connect steps are a FLOW (views/setup/flows/connect.js)
+// drawn inside the Connect section; `connect: {...}` below is that flow's state.
+function panelHtml(ov, ui) {
+  const u = Object.assign({}, ui || {});
+  if (u.connect) {
+    const c = Object.assign(CF.flow.init({ args: {} }), u.connect);
+    if (c.harnesses === null || c.harnesses === undefined) c.harnesses = [];
+    u.view = { section: 'connect', kind: 'flow', flow: 'connect', flowHtml: CF.flow.html(c, { pro: !!u.pro }) };
+    u.connectHead = CF.connectHead(c, !!u.pro);
+    delete u.connect;
+  }
+  return rawPanelHtml(ov, u);
+}
 import { marker, MARKER_WORDS } from '../src/public/next/shared/status.js';
 import { RETIRED_WORDS } from '../src/public/next/shared/words.js';
 import { proGuardFaults, parityFaults, pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
@@ -48,7 +63,7 @@ function ok(c, m, d) {
 const section = (t) => console.log('\n' + t);
 const visible = (html) => textOf(parseHtml(html), { skipPro: true }).replace(/\s+/g, ' ');
 
-const OV = JSON.parse(readFileSync(path.join(FX, 'v1', 'overview.json'), 'utf8')); // frozen v1 shape the v4.16 panel draws; package F re-points the panel to v2
+const OV = JSON.parse(readFileSync(path.join(FX, 'v2', 'overview-macmini.json'), 'utf8')); // v4.17.0: the v2 overview (per computer)
 const HARN = fx('harnesses').harnesses;
 const PLAN_BUILD = fx('plan-codex-build');
 const PLAN_UNVER = fx('plan-unverified-location');
@@ -59,85 +74,70 @@ const CL_WAIT = fx('checklist-waiting');
 const UNDO_PLAN = fx('undo-plan');
 const UNDO_RES = fx('undo-result');
 
-// A first-run overview: no key, no domain, nothing connected (what a new person sees).
-const FIRST = {
-  ok: true, counted: 2, ready: 0, next: 'get-started', agentsOnly: false, keptAt: null, stale: false,
-  sections: [
-    { id: 'get-started', title: 'Get started', shown: true, counted: true, state: 'needs-you', items: [
-      { id: 'api-key', state: 'needs-you', words: { simple: 'Add an API key', pro: 'No key stored' }, act: { kind: 'settings', to: 'models' } },
-      { id: 'first-domain', state: 'needs-you', words: { simple: 'Create your first domain', pro: 'No domain yet' }, act: { kind: 'domains' } }], nowYouCan: null },
-    { id: 'your-brain', title: 'Your brain', shown: false, counted: false, state: 'needs-you', items: [], nowYouCan: null },
-    { id: 'connect', title: 'Connect your AI agent', shown: true, counted: true, state: 'needs-you', items: [
-      { id: 'harness', state: 'needs-you', words: { simple: 'Connect your AI agent', pro: 'No agent harness has a my-curator entry on this computer' }, act: { kind: 'connect' } }], nowYouCan: null },
-    { id: 'team', title: 'Team\'s brain', shown: false, counted: false, state: 'off', items: [], nowYouCan: null },
-    { id: 'agents-brain', title: 'Agents\' brain', shown: false, counted: false, state: 'off', items: [], nowYouCan: null },
-    { id: 'messaging', title: 'Messaging', shown: false, counted: false, state: 'off', items: [], nowYouCan: null },
-    { id: 'orchestrate', title: 'Orchestrate', shown: false, counted: false, state: 'off', items: [{ id: 'coming', state: 'off', words: { simple: 'Coming next', pro: 'Orchestration is not built yet.' } }], nowYouCan: null },
-  ],
-};
+// v4.17.0 (package F): the v2 overview, per computer (scripts/fixtures/setup-api/v2/).
+const FIRST = JSON.parse(readFileSync(path.join(FX, 'v2', 'overview-first-run.json'), 'utf8'));
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§1 ONE COUNT — head, rail and Home chip read the same two server fields');
+section('§1 ONE COUNT — the head and the rail read the same two server fields');
 {
   const f = M.setupFigure(OV);
   ok(f.known && f.ready === OV.ready && f.counted === OV.counted, 'the figure IS the server\'s {ready, counted} (' + f.ready + '/' + f.counted + ')');
-  ok(f.need === true, 'a counted, shown section needs the person → the rail\'s ◆');
+  ok(f.need === true, 'a counted main section needs the person → the rail\'s ◆');
   const head = M.headTitle(f);
-  ok(head === 'Setup · 1 of 4 ready', 'the head says "Setup · 1 of 4 ready"', head);
-  ok(M.railCaption(f) === '1/4', 'the rail caption says "1/4"');
-  ok(M.homeChip(OV).title === head, 'Home\'s chip says the head\'s exact words');
+  ok(head === 'Setup · 4 of 5 ready', 'the head says "Setup · 4 of 5 ready"', head);
+  ok(M.railCaption(f) === '4/5', 'the rail caption says "4/5"');
+  ok(M.railName(f) === 'Setup on Mac mini — 4 of 5 ready, something needs you', 'S1: the rail\'s name says the computer and the figure', M.railName(f));
   const html = panelHtml(OV, {});
   ok(html.includes('>' + head + '<'), 'the rendered panel head says it');
-  ok(homeChipHtml(M.homeChip(OV)).includes(head), 'the rendered Home chip says it');
-  // A different server answer moves all three together (no surface counts on its own).
+  ok(M.homeChip(OV) === null && homeChipHtml(M.homeChip(OV)) === '', 'storyboard: NO Home Setup chip (a not-ready section is a Home Needs-you row, setupNeed)');
   const ov2 = { ...OV, ready: 3, counted: 5 };
-  ok(M.headTitle(M.setupFigure(ov2)) === 'Setup · 3 of 5 ready' && M.railCaption(M.setupFigure(ov2)) === '3/5' && M.homeChip(ov2).title === 'Setup · 3 of 5 ready',
-    'changing only the server\'s fields changes head, rail and chip alike (sections untouched)');
-  ok(M.homeChip({ ...OV, ready: 4, counted: 4 }) === null, 'Home\'s chip is gone once every counted section is ready');
-  ok(!M.setupFigure(null).known && M.railCaption(M.setupFigure(null)) === '' && M.homeChip(null) === null, 'no reading → no figure, no chip (never a guessed 0)');
+  ok(M.headTitle(M.setupFigure(ov2)) === 'Setup · 3 of 5 ready' && M.railCaption(M.setupFigure(ov2)) === '3/5', 'changing only the server\'s fields changes head and rail alike');
+  ok(!M.setupFigure(null).known && M.railCaption(M.setupFigure(null)) === '', 'no reading → no figure (never a guessed 0)');
   ok(M.setupFigure({ ok: false }).known === false, 'a failed reading is not a figure');
+  const need = M.setupNeed(OV);
+  ok(need && need.section === OV.next.section && /needs you on Mac mini/.test(need.title), 'setupNeed: the Home row names the server\'s next section and this computer', JSON.stringify(need));
+  const n0 = M.setupNeed(FIRST);
+  ok(n0 && n0.title === 'The Curator is not set up yet on this computer' && n0.sub === 'Start with an API key.', 's05b: a fresh install\'s Home row (an unnamed computer is "this computer", A26)', JSON.stringify(n0));
+  ok(M.setupNeed({ ...OV, ready: 5, counted: 5 }) === null, 'every counted section ready → no Home row');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§2 sections by need, one open');
+section('§2 every section a full row, by place; one open');
 {
   const m = M.panelModel(OV, {});
-  ok(m.main.map((s) => s.id).join() === 'get-started,your-brain,agents-brain', 'shown and not ready, in contract order', m.main.map((s) => s.id).join());
-  ok(m.readyLine && m.readyLine.count === 1 && m.readyLine.names[0] === 'Connect your AI agent', 'the ready section folds into one line');
-  ok(m.more.map((s) => s.id).join() === 'team,messaging,orchestrate', 'not shown → "More, when you need it"');
-  ok(m.open === 'get-started', 'the server\'s next section opens by default');
-  ok(m.dots.length === OV.counted && m.dots.join() === 'needs-you,needs-you,ready,needs-you', 'one dot per counted section, in order', m.dots.join());
-  ok(m.next === 'Next: Get started', 'the head names the next step');
+  ok(m.main.map((s) => s.id).join() === 'get-started,your-brain,connect,agents-brain,backup', 'S3: every main section, ready or not, in the server\'s order', m.main.map((s) => s.id).join());
+  ok(m.more.map((s) => s.id).join() === 'team,messaging,orchestrate', 'place "more" → "More, when you need it"');
+  ok(m.open === 'agents-brain', 'the server\'s next section opens by itself');
+  ok(m.dots.length === OV.counted && m.dots.join() === 'ready,ready,ready,needs-you,ready', 'one dot per counted section, in order', m.dots.join());
+  ok(m.next === 'Next: exhibit-site needs you', 's02: the head names the next item', m.next);
+  ok(m.here.on === 'On Mac mini', 'S1: "On Mac mini"');
   ok(M.panelModel(OV, { open: 'team' }).open === 'team', 'the person\'s choice wins');
   ok(M.panelModel(OV, { open: false }).open === null, 'a closed choice leaves every section closed');
+  ok(M.panelModel({ ...OV, ready: 5, counted: 5, sections: OV.sections.map((s) => ({ ...s, state: s.counted ? 'ready' : s.state })) }, {}).next === 'Everything is set up on this computer.', 's04b/s05: every counted section ready');
   const html = panelHtml(OV, {});
   ok((html.match(/aria-expanded="true"/g) || []).length === 1, 'exactly one section head says aria-expanded="true"');
   ok((html.match(/btn-primary/g) || []).length <= 1, 'at most one primary in the panel');
   ok(/More, when you need it/.test(html) && /Close Setup/.test(html), 'the "More" group and Close Setup are drawn');
-  ok(!/role="dialog"|aria-modal/.test(html), 'non-modal: no dialog role, no aria-modal (R7 kept)');
+  ok(!/role="dialog"|aria-modal/.test(html), 'non-modal: no dialog role, no aria-modal');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§3 statuses map to the server\'s checks (closed marker words)');
+section('§3 one word per state (owner, storyboard): "Needs you"; "Not yet" before anything started');
 {
   const words = (s) => M.sectionMarker(s);
-  ok(words({ id: 'connect', state: 'ready' }).word === 'Connected', 'Connect ready → "Connected"');
-  ok(words({ id: 'get-started', state: 'ready' }).word === 'Done', 'another ready section → "Done"');
-  ok(words({ id: 'orchestrate', state: 'off' }).word === 'Coming next', 'Orchestrate → "Coming next"');
+  ok(words({ id: 'connect', state: 'ready' }).word === 'Done', 'a ready section → "Done" (Connect too, s02)');
+  ok(words({ id: 'orchestrate', state: 'coming' }).word === 'Coming next', 'Orchestrate → "Coming next"');
   ok(words({ id: 'team', state: 'off' }).word === 'Not yet', 'not started → "Not yet"');
-  ok(words({ id: 'x', state: 'needs-you' }).kind === 'needs-you' && words({ id: 'x', state: 'needs-you' }).word === 'To do', 'needs-you → ◆ "To do" (Setup\'s own word; Home keeps "Needs you")');
-  ok(words({ id: 'x', state: 'banana' }).kind === 'unknown', 'an unknown server state is drawn unknown, never ready');
-  for (const s of OV.sections) {
+  ok(words({ id: 'x', state: 'needs-you', items: [{ id: 'project:a/b', state: 'needs-you' }] }).word === 'Needs you', 'needs-you with something started → ◆ "Needs you"');
+  ok(words({ id: 'x', state: 'needs-you', items: [] }).word === 'Not yet', 'needs-you with nothing started (a fresh install) → "Not yet"; the head says "Next: …"');
+  ok(words({ id: 'x', state: 'checking' }).kind === 'working', 'checking → the working mark, never a guessed ready');
+  for (const s of OV.sections.concat(FIRST.sections)) {
     const mk = M.sectionMarker(s);
     let threw = null;
     try { marker(mk.kind, { word: mk.word }); } catch (e) { threw = e.message; }
     ok(!threw, s.id + ': "' + mk.word + '" is a word of the closed list', threw);
   }
-  ok(M.rowKind('waiting') === 'off' && M.rowKind('ready') === 'ready', 'a waiting row is drawn off (its words say it), contract §1.2');
-  // Every item of the server's overview is drawn with its own words.
-  const html = panelHtml(OV, { open: 'agents-brain' });
-  const ab = OV.sections.find((s) => s.id === 'agents-brain');
-  ok(ab.items.every((i) => html.includes(i.words.simple.replace(/'/g, '&#39;'))), 'every Agents\' brain item is drawn with the server\'s words');
+  ok(!/To do/.test(panelHtml(OV, {})) && !/To do/.test(panelHtml(FIRST, {})), '"To do" is dropped from Setup');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -146,17 +146,16 @@ section('§4 first run (O8): opens by itself only for a new person');
   ok(M.shouldAutoOpen({ overview: FIRST }) === true, 'no domain, nothing connected, never dismissed → opens');
   ok(M.shouldAutoOpen({ overview: FIRST, dismissed: true }) === false, 'Setup dismissed → never by itself');
   ok(M.shouldAutoOpen({ overview: FIRST, legacyDismissed: true }) === false, 'the old first-run panel dismissed → never by itself');
-  ok(M.shouldAutoOpen({ overview: OV }) === false, 'an existing person (a domain, a harness connected) → the chip, never an open');
-  const conn = JSON.parse(JSON.stringify(FIRST)); conn.sections[2].state = 'ready';
+  ok(M.shouldAutoOpen({ overview: OV }) === false, 'an existing person (a domain, a harness connected) → never an open');
+  const conn = JSON.parse(JSON.stringify(FIRST)); conn.sections.find((s) => s.id === 'connect').state = 'ready';
   ok(M.shouldAutoOpen({ overview: conn }) === false, 'any harness connected → never by itself');
-  ok(M.shouldAutoOpen({ overview: null }) === false && M.shouldAutoOpen({ overview: { ok: false } }) === false, 'no reading → no automatic open (the rail entry is always there)');
+  ok(M.shouldAutoOpen({ overview: null }) === false && M.shouldAutoOpen({ overview: { ok: false } }) === false, 'no reading → no automatic open');
   const m = M.panelModel(FIRST, {});
-  ok(m.title === 'Setup · 0 of 2 ready' && m.open === 'get-started', 'a first run opens Get started', m.title);
+  ok(m.title === 'Setup · 0 of 4 ready' && m.open === 'get-started', 'S2: a first run reads 0 of 4 and opens Get started', m.title);
   const html = panelHtml(FIRST, {});
   ok(/Add an API key/.test(html) && /Only using agents\? You don’t need an API key\./.test(html), 'Get started offers the key and the agents-only door (O15)');
-  ok(/btn-primary[^>]*>[^<]*<?[^>]*>?Add an API key|Add an API key/.test(html), 'the key is the open section\'s press');
   const ag = panelHtml({ ...FIRST, agentsOnly: true }, {});
-  ok(!/id="su-act-get-started-settings"/.test(ag) && /id="su-act-get-started-settings"/.test(html) && /Agents only: no API key needed\./.test(ag), 'agents only: the key press goes, the choice is said');
+  ok(/Agents only: no API key needed\./.test(ag), 'agents only: the choice is said');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -234,14 +233,14 @@ section('§6 NEVER PRO-ONLY — every step in Simple and in Pro');
   const s2 = visible(simpleTabs.step2);
   ok(/A copy of each file is kept first\. Undo puts them back, for 30 days\./.test(s2), 'Simple step 2: the backup/undo line');
   ok(/does not commit it/.test(s2), 'Simple step 2: the repository line');
-  ok(/Connect Codex/.test(s2) && /Back/.test(s2) && /Other ways/.test(s2), 'Simple step 2: "Connect Codex", Back, Other ways');
+  ok(/Connect Codex/.test(s2) && /Back/.test(s2) && /Connect it for me/.test(s2) && /Let my agent do it/.test(s2), 'Simple step 2: "Connect Codex", Back, and the two directions (A6)');
   ok(/has not checked where Cursor keeps this|setup prompt does/.test(visible(simpleTabs.step2refused)), 'Simple: the refusal is said, with its fallback');
   ok(/Another Setup change is running/.test(visible(simpleTabs.step2busy)), 'Simple: a busy refusal is said');
   ok(/Codex: changed 3 things/.test(visible(simpleTabs.step3)) && /Now you can ask Codex/.test(visible(simpleTabs.step3)), 'Simple step 3: the outcome (naming the harness) and "Now you can…"');
   ok(/Undo puts back 1 thing/.test(visible(simpleTabs.undo)), 'Simple: the undo preview');
   // Pro shows the paths, the added text and the command — and says nothing Simple hides.
   ok(/~\/\.codex\/config\.toml|my-curator entry/.test(proTabs.step2) && /my-curator setup --harness codex/.test(proTabs.step2), 'Pro step 2: paths and the command');
-  ok(/<details[^>]*data-fold-key="su-other"[^>]* open/.test(proTabs.step2) && !/<details[^>]*data-fold-key="su-other"[^>]* open/.test(simpleTabs.step2), '"Other ways" is open in Pro, closed in Simple (s3/s6)');
+  ok(/id="su-dir-me"/.test(simpleTabs.step2) && /id="su-dir-agent"/.test(simpleTabs.step2) && /id="su-dir-agent"/.test(proTabs.step2), 'A6: the two directions side by side in Simple AND Pro (never a Pro-only fold)');
   // MUTATION SELF-CHECK: the guard can fail — a backup line hidden behind Pro is caught.
   const hidden = proTabs.step2.replace(/<p class="su-line su-backup-note" data-never-pro>/, '<p class="su-line su-backup-note" data-never-pro data-detail="pro">');
   ok(proGuardFaults(hidden).length > 0, 'control: a backup line made Pro-only is caught by the guard');
@@ -255,8 +254,9 @@ section('§7 the rail\'s figures');
   ok(M.puckFigure(39) === '39' && M.puckFigure(99) === '99' && M.puckFigure(100) === '99+' && M.puckFigure(1204) === '99+', 'the puck caps at "99+"');
   ok(M.puckFigure(0) === '' && M.puckFigure(null) === '', 'nothing at 0');
   const f = M.setupFigure(OV);
-  ok(M.railName(f) === 'Setup — 1 of 4 ready, something needs you', 'the rail name says the exact figure and the need', M.railName(f));
-  ok(M.railName(M.setupFigure({ ...OV, ready: 4, counted: 4, sections: [] })) === 'Setup — all 4 ready', 'all ready');
+  ok(M.railName(f) === 'Setup on Mac mini — 4 of 5 ready, something needs you', 'the rail name says the computer, the exact figure and the need', M.railName(f));
+  ok(M.railName(M.setupFigure({ ...OV, ready: 5, counted: 5, sections: [] })) === 'Setup on Mac mini — all 5 ready', 'all ready');
+  ok(M.railName(M.setupFigure({ ...OV, computer: { name: 'This Mac', named: false } })).startsWith('Setup — '), 'A26: an unnamed computer is never called "This Mac"');
   ok(M.railName(M.setupFigure(null)) === 'Setup', 'unknown → "Setup"');
 }
 
@@ -362,8 +362,8 @@ section('§12 carried over from the retired test-next-onboarding.js (re-pointed 
   // its §5 — the panel never creates a domain
   ok(!/\/api\/domains'[^)]*method|method:\s*'POST'[^\n]*\/api\/domains/.test(wire) && !/\/api\/domains\b[^']*'\s*,\s*\{\s*method/.test(wire),
     '§5: no POST /api/domains (views/domains.js stays the one create path)');
-  ok((read('src/public/next/views/setup/wire.js').match(/method: 'POST'/g) || []).length === 2 && /postJson\(BASE/.test(wire),
-    '§5: its only writes are /api/setup/connect/* (postJson) and the ui-state choice — two POST sites, named');
+  ok(/sendJson\('POST'/.test(wire) && /sendJson\('PUT'/.test(wire) && /sendJson\('DELETE'/.test(wire) && (read('src/public/next/views/setup/wire.js').match(/method: 'POST'/g) || []).length === 1,
+    '§5: its writes go through ONE sender the flows use (api.post/put/del) and the ui-state choice — one more POST site, named');
   // its §7 — a REGION, not a dialog
   const html = read('src/public/next/index.html');
   ok(/<aside class="su-dock" id="setup-dock" role="region" aria-label="Setup" hidden><\/aside>/.test(html), '§7: index.html holds a labelled region, hidden until opened');
@@ -379,8 +379,8 @@ section('§12 carried over from the retired test-next-onboarding.js (re-pointed 
   // its §12 — a re-render never strands focus
   ok(/const keep = active && d\.contains\(active\) && active\.id/.test(wire) && /getElementById\('su-title'\)/.test(wire), '§12: render() keeps focus on the same control, or the title — never <body>');
   // its §13 — the re-check stops
-  ok(/function closeSetup[\s\S]{0,600}stopPoll\(\);[\s\S]{0,40}stopOverviewPoll\(\);/.test(wire), '§13: closing stops both polls');
-  ok(/document\.hidden\) return;/.test(wire), '§13: the checklist poll stops while the page is hidden');
+  ok(/function closeSetup[\s\S]{0,600}stopFlow\(\);[\s\S]{0,600}stopOverviewPoll\(\);/.test(wire), '§13: closing stops the flow (its checklist poll) and the overview poll');
+  ok(/if \(api\.hidden\(\)\) return;/.test(read('src/public/next/views/setup/flows/connect.js')), '§13: the checklist poll stops while the page is hidden');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -403,8 +403,11 @@ section('§13 Agents\' brain: "Update ready" is an optional update, never ◆ (O
   ok(!/kit-mk-needs-you|data-state="needs-you"/.test(h), '…and no ◆ on it');
   const body = M.planBody({ mode: 'update', domain: 'early-computing', project: 'exhibit-site', updateHarnesses: ['codex', 'claude-code'] });
   ok(JSON.stringify(body) === JSON.stringify({ harnesses: ['codex', 'claude-code'], role: 'build', domain: 'early-computing', project: 'exhibit-site', parts: ['instructions'] }), 'the update plans the instructions part only, for the project\'s harnesses');
-  const up = panelHtml(OV, { open: 'connect', connect: { mode: 'update', step: 2, plan: PLAN_BUILD, domain: 'early-computing', project: 'exhibit-site', label: 'Codex' } });
-  ok(/Update 3 files/.test(up) && /Your own text is not touched\./.test(up) && /does not commit it/.test(up), 'its preview says "Update N files", that your own text is not touched, and that nothing is committed');
+  // v4.17.0: the update is the instructions flow (views/setup/flows/instructions.js), step 2.
+  const IF = await import('../src/public/next/views/setup/flows/instructions.js');
+  const ist = Object.assign(IF.flow.init({ args: { domain: 'early-computing', project: 'exhibit-site' } }), { loading: false, legacy: true, step: 2, plan: PLAN_BUILD });
+  const up = IF.flow.html(ist, { pro: false });
+  ok(/Add the section/.test(up) && /does not commit it/.test(up) && /A copy of each file is kept first/.test(up), 'its preview: one press, a copy kept first, and nothing is committed');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -470,7 +473,7 @@ section('§15 UX1-2 the Connect head follows its rows; "changed" and "put back" 
     ok(/Not connected/.test(uh) && !/kit-mk-ready/.test(uh), (pro ? 'Pro' : 'Simple') + ': after Undo the head says "Not connected"', noSvg(uh));
   }
   // Control: the section's own marker (no flow open) is still the server's.
-  ok(/>Connected</.test(headOf(panelHtml(OV, { open: 'connect' }))), 'control: with no flow open the head is the server\'s "Connected"');
+  ok(/>Done</.test(headOf(panelHtml(OV, { open: 'connect' }))), 'control: with no flow open the head is the server\'s "Done"');
   // The counts name the harness and agree, or say why.
   ok(M.outcomeModel(APPLY, false, 'Codex').line === 'Codex: changed 3 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, false, 'Codex').line);
   ok(M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line === 'Claude app: undone. Put back 1 thing on this computer.', 'equal counts: the undo line names the harness and says no more', M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line);
@@ -530,32 +533,20 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
   ok(!/upload_only/.test(uo[0] + uo[1]) && /Customize › Skills › Upload a skill/.test(uo[0]) && /download/.test(uo[0]), 'the installer\'s own words say where, with no code word', uo);
 }
 
-section('§18 UX1-5 the harness list covers every harness found here, and "Other agent harnesses ›" is a press');
+section('§18 A11: four harnesses connect by themselves; every other one is ONE Custom agent harness');
 {
   const list = HARN.map((h) => (h.id === 'claude-code' ? { ...h, detected: 'used' } : h));
-  const p = M.harnessPick(list, null);
-  ok(p.found.map((h) => h.id).join() === 'codex,claude-desktop,cursor,claude-code', 'a harness that used The Curator here is listed with the found ones (after running, installed)', p.found.map((h) => h.id).join());
-  ok(p.found.find((h) => h.id === 'claude-code').word === 'used here lately', '…said as "used here lately"');
-  ok(Object.values(M.FOUND_WORDS).every((w) => !/connect/i.test(w)), 'no found word says "connected"');
+  const p = CF.pickList(list, null);
+  ok(p.auto.map((h) => h.id).sort().join() === 'antigravity,claude-code,claude-desktop,codex,opencode', 'the automatic four (the Claude app and Claude Code, Antigravity, Codex, OpenCode)', p.auto.map((h) => h.id).join());
+  ok(p.auto[0].id === 'codex' && p.auto[0].word === 'running now', 'found ones first: running, then installed, then used', p.auto.map((h) => h.word).join());
+  ok(p.auto.find((h) => h.id === 'claude-code').word === 'used here lately', 'a harness that used The Curator here says so');
+  ok(p.custom.map((h) => h.label).join() === 'Cursor (custom)', 'an existing Cursor is listed as "Cursor (custom)" (§4.1), nothing else from the long list', p.custom.map((h) => h.label).join());
   const html = panelHtml(OV, { open: 'connect', connect: { step: 1, harnesses: list, harness: 'codex' } });
-  ok(/>On this computer</.test(html) && html.includes(M.FOUND_NOTE), 'the head says "On this computer" and that a found-only harness is not connected');
-  // A harness Home lists as in use now / open now IS connected: it is said so, and the note
-  // never describes it (it is shown only while a not-connected row is in the list).
-  const live = HARN.map((h) => (h.id === 'codex' ? { ...h, live: 'inUseNow' } : h.id === 'cursor' ? { ...h, live: 'openNow' } : h));
-  const pl = M.harnessPick(live, null);
-  ok(pl.found.find((h) => h.id === 'codex').word === 'connected · in use now', '§18 an in-use harness reads "connected · in use now"');
-  ok(pl.found.find((h) => h.id === 'cursor').word === 'connected · open now', '§18 an open harness reads "connected · open now"');
-  ok(pl.found.every((h) => !/running now/.test(h.word) || !h.connected), '§18 a connected row never says "running now"');
-  ok(pl.found.find((h) => h.id === 'claude-desktop').word === 'installed', '§18 the rest keep "installed"');
-  ok(pl.found.slice(0, 2).every((h) => h.connected) && pl.found[0].id === 'codex', '§18 connected rows come first, in use before open');
-  ok(pl.note === true && panelHtml(OV, { open: 'connect', connect: { step: 1, harnesses: live, harness: 'codex' } }).includes(M.FOUND_NOTE), '§18 the note shows while a not-connected row is listed');
-  const allLive = HARN.map((h) => ({ ...h, detected: 'running', live: 'inUseNow' }));
-  const pa = M.harnessPick(allLive, null);
-  ok(pa.note === false && !panelHtml(OV, { open: 'connect', connect: { step: 1, harnesses: allLive, harness: 'codex' } }).includes(M.FOUND_NOTE), '§18 when every found row is connected there is no "not connected" note');
-  ok(!/not connected/i.test(Object.values(M.LIVE_WORDS).join(' ')) && /not connected/.test(M.FOUND_NOTE) && /Setup connects it next/.test(M.FOUND_NOTE), '§18 the note speaks of the not-connected rows only');
-  const more = (/<button[^>]*id="su-h-others"[^]*?<\/button>/.exec(html) || [''])[0];
-  ok(/<b>Other agent harnesses<\/b>/.test(more) && /<svg[^]*<svg/.test(more), '"Other agent harnesses" with a chevron, as a press', noSvg(more));
-  ok(!/Others…/.test(html), 'never the bare "Others…"');
+  ok(/<b>Custom agent harness<\/b>/.test(html) && !/Gemini CLI|goose|Aider/.test(html), 'ONE "Custom agent harness" row; no growing named list');
+  const live = HARN.map((h) => (h.id === 'codex' ? { ...h, live: 'inUseNow' } : h));
+  ok(CF.pickList(live, null).auto[0].word === 'connected · in use now', 'an in-use harness reads "connected · in use now"');
+  ok(CF.pickList([{ id: 'codex', label: 'Codex', automatic: false, detected: 'installed' }], null).custom.length === 1, 'the server\'s `automatic` wins once /harnesses carries it (I)');
+  ok(CF.pickList(list, 'cursor').isCustom === true && CF.pickList(list, 'custom').isCustom === true, 'choosing a custom one leads to the custom path');
 }
 
 section('§19 UX1-6 first-use glosses (Simple and Pro)');
@@ -571,24 +562,18 @@ section('§19 UX1-6 first-use glosses (Simple and Pro)');
   }
 }
 
-section('§20 UX1-7 one vocabulary: "To do / Done" in Setup, "Needs you" on Home; the count says why it grew');
+section('§20 one word per state (storyboard): "Needs you" in Setup as everywhere; "To do" is gone');
 {
   for (const pro of [false, true]) {
     const t = visible(panelHtml(OV, { pro }));
-    ok(!/Needs you/.test(t), (pro ? 'Pro' : 'Simple') + ': the Setup panel never says "Needs you"', (t.match(/.{0,40}Needs you.{0,40}/) || [''])[0]);
-    ok(/To do/.test(t), (pro ? 'Pro' : 'Simple') + ': a section that needs the person says "To do"');
+    ok(!/To do/.test(t), (pro ? 'Pro' : 'Simple') + ': the Setup panel never says "To do"', (t.match(/.{0,40}To do.{0,40}/) || [''])[0]);
+    ok(/Needs you/.test(t), (pro ? 'Pro' : 'Simple') + ': a section that needs the person says "Needs you"');
   }
-  const done = { ...OV, ready: 4, counted: 4, next: null, sections: OV.sections.map((x) => (x.counted ? { ...x, state: 'ready' } : x)) };
-  const dm = M.panelModel(done, {});
-  ok(dm.next === 'Every Setup section is done. Home lists anything else that needs you.' && !/Everything here is ready/.test(panelHtml(done, {})), 'all done: "Every Setup section is done…", never "Everything here is ready"', dm.next);
-  const note = M.countNote(OV);
-  const abTitle = OV.sections.find((x) => x.id === 'agents-brain').title;
-  ok(OV.counted === 4 && note === abTitle + ' counts since you made a project.', 'of 4: the head says why ("Agents’ brain counts since you made a project.")', note);
-  ok(visible(panelHtml(OV, {})).includes(note), '…and the panel shows it');
-  ok(M.countNote(FIRST) === '', 'a first run (the base sections only) says nothing extra');
-  const team = JSON.parse(JSON.stringify(OV)); Object.assign(team.sections.find((x) => x.id === 'team'), { shown: true, counted: true });
-  ok(/brain counts since you joined a Shared Brain/.test(M.countNote(team)), 'Team\'s brain joining is said too', M.countNote(team));
-  ok(/<span class="visually-hidden">: To do<\/span>/.test(panelHtml(FIRST, {})), 'a needs-you row says "To do" to a screen reader');
+  const done = { ...OV, ready: 5, counted: 5, next: null, sections: OV.sections.map((x) => (x.counted ? { ...x, state: 'ready' } : x)) };
+  ok(M.panelModel(done, {}).next === 'Everything is set up on this computer.', 'all done: "Everything is set up on this computer." (s04b)');
+  ok(visible(panelHtml(OV, {})).includes('On Mac mini · counting what you came for'), 'S1: the head says which computer, and what it counts');
+  ok(/id="su-goals-change"/.test(panelHtml(OV, {})), 'S2: "Change" opens What you came for (one press)');
+  ok(/<span class="visually-hidden">: Needs you<\/span>/.test(panelHtml(OV, { open: 'agents-brain', view: { section: 'agents-brain', kind: 'item', item: 'project:x/y', drill: { rows: [{ kind: 'needs-you', title: 'Project folder', sub: '', word: 'Needs you' }], actions: [], title: 'y' } } })), 'a needs-you line says "Needs you" to a screen reader');
 }
 
 section('§21 UX1-8 step state: harness radios, no numbered sections, one meaning for close');
@@ -596,7 +581,7 @@ section('§21 UX1-8 step state: harness radios, no numbered sections, one meanin
   const html = panelHtml(OV, { open: 'connect', connect: { step: 1, harnesses: HARN, harness: 'codex' } });
   const rows = [...html.matchAll(/<button type="button" class="su-opt[^"]*" role="radio"[^>]*data-su-act="harness"[^>]*>([^]*?)<\/button>/g)];
   ok(rows.length >= 3 && rows.every((r) => /^<span class="su-radio" aria-hidden="true"><\/span>/.test(r[1])), 'every harness row wears the purposes\' radio', rows.length);
-  const all = panelHtml(OV, { showReady: true });
+  const all = panelHtml(OV, {});
   const heads = [...all.matchAll(/<button type="button" class="su-sec-h"[^>]*>([^]*?)<\/button>/g)];
   ok(heads.length >= 5 && heads.every((x) => /^<span class="(kit-brain-tile|su-n)/.test(x[1])), 'every section head starts with a tile', heads.length);
   ok(!/<span class="su-n"[^>]*>\s*\d+\s*<\/span>/.test(all) && (all.match(/<span class="su-n"/g) || []).length >= 1, 'no section is numbered (a glyph tile, or a brain tile)');

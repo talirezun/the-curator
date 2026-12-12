@@ -61,7 +61,7 @@ export function headHtml(m, o) {
   '</header>' +
   (m.dots.length ? '<div class="su-dots" aria-hidden="true">' + m.dots.map((k) => markerShape(k, 14)).join('') + '</div>' : '') +
   // S1: Setup is about THIS computer; "Change" opens What you came for (S2).
-  (f.known ? '<p class="su-count-note" data-su-here data-never-pro>' + icon('computer', { size: 13 }) + ' ' + esc(m.here.on) + ' · ' + esc(m.here.counting) + ' ' +
+  (f.known && m.here ? '<p class="su-count-note" data-su-here data-never-pro>' + icon('computer', { size: 13 }) + ' ' + esc(m.here.on) + ' · ' + esc(m.here.counting) + ' ' +
     '<button type="button" class="kit-link" data-kit-link id="su-goals-change" data-su-act="target" data-su-target="' + esc(targetAttr({ section: 'get-started', flow: 'goals' })) + '">' + esc(SETUP_WORDS.change) + '</button></p>' : '');
 }
 
@@ -79,7 +79,7 @@ function sectionHead(sec, open, ctx) {
 function metaHtml(r, pro) {
   const mk = r.markKind ? setupMark(r.markKind, r.markWord || undefined, { solo: true }) : '';
   const parts = [r.meta].filter(Boolean);
-  return mk + '<span>' + esc(parts.join(' · ')) + '</span>' + (pro && r.proLine ? '<span class="mono">' + esc(r.proLine) + '</span>' : '');
+  return mk + '<span>' + esc(parts.join(' · ')) + '</span>' + (pro && r.proLine ? '<span class="su-pro-path">' + esc(r.proLine) + '</span>' : '');
 }
 
 /** A row you open → the pressable row (inside a drawer group's frame); a line with a state → the drawer line. */
@@ -189,7 +189,10 @@ function sectionBody(sec, ctx) {
   if (v && v.kind === 'item') return drillHtml(sec, v, ctx);
   const lead = sec.state !== 'ready' && sec.lead ? '<p class="su-lead">' + esc(sec.lead) + '</p>' : '';
   const gloss = sec.state !== 'ready' && sec.gloss ? '<p class="su-gloss" data-su-gloss>' + esc(sec.gloss) + '</p>' : '';
-  const now = sec.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(wordsOf(sec.nowYouCan, ctx.pro)) + '</p>' : '';
+  // The protected line says the SIMPLE words in both layouts; Pro adds its own beside it.
+  const nowS = sec.nowYouCan ? wordsOf(sec.nowYouCan, false) : '';
+  const nowP = sec.nowYouCan && ctx.pro ? wordsOf(sec.nowYouCan, true) : '';
+  const now = nowS ? '<p class="su-now" data-never-pro>' + esc(nowS) + '</p>' + (nowP && nowP !== nowS ? '<p class="su-pro-detail">' + esc(nowP) + '</p>' : '') : '';
   return noticeHtml(v && v.notice) + (v && v.outcome ? '<p class="su-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done', solo: true }) + '<span>' + esc(v.outcome.text) + '</span></p>' : '') +
     lead + gloss + listHtml(sec, ctx) + sectionExtras(sec, ctx) + sectionActs(sec) + now;
 }

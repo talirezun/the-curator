@@ -556,6 +556,11 @@ const OFFLINE = [
   'test-setup-api-fixtures.js',      // v4.17.0 B: the LIVE server answers in the shape of every v2 contract fixture (the contract's enforcement)
   // ── v4.17.0 I ──  (package Installer appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  'test-setup-target.js',            // v4.17.0 F: the door's pure normaliser setupTarget (contract §3.8) — every flow id and its args, unknown → section, malformed → section, gone, every fixture target valid
+  'test-setup-panel-v2.js',          // v4.17.0 F: the Setup panel over every v2 overview fixture, Simple and Pro, strict vocabulary — head per computer, sections by place, one open, A1 lists/filter/fold/drill-ins, never Pro-only, no "To do", no Home chip
+  'test-setup-flows.js',             // v4.17.0 F: every hosted flow (≤ 3 steps, strict), setup-changed once per completed step, the Backup token never stored, A6 two directions → one checklist, A12 folder, A10/A13 instructions, page doors
+  'test-setup-flow-imports.js',      // v4.17.0 F: no module outside views/setup/ imports a Setup flow (A8: one place to do) — with planted-import mutations built in
+  'test-setup-add-computer.js',      // v4.17.0 F: Add this computer (A2, r3 minus the fast-lane card) and the Backup section counted from the second computer (A3)
   // ── v4.17.0 P ──  (package Agents' brain pages, Home and other pages appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 K ──  (package Kit appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 D ──  (package Docs appends its suites ONLY inside this block; a disjoint region, no merge conflict)

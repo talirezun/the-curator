@@ -33,7 +33,7 @@ export function backupForm(st, ctx, fixedMode) {
   const pro = !!(ctx && ctx.pro);
   const mode = fixedMode || st.mode;
   return fieldHtml({ id: REPO_ID, label: 'Your backup repository on GitHub', mono: true, placeholder: 'https://github.com/you/my-knowledge', value: st.repo, busy: st.busy }) +
-    fieldHtml({ id: TOKEN_ID, label: 'GitHub token', secret: true, busy: st.busy, hint: 'A token with access to that repository. It is stored on this computer only and never shown again.' }) +
+    fieldHtml({ id: TOKEN_ID, label: 'GitHub token', secret: true, busy: st.busy, hint: 'A GitHub token with access to that repository. It is stored on this computer only and never shown again.' }) +
     (fixedMode ? '<p class="su-line" data-never-pro>' + esc(MODES[fixedMode].title + ': ' + MODES[fixedMode].line) + '</p>'
       : '<div class="su-cards" role="radiogroup" aria-label="How to start">' + Object.keys(MODES).map((k) => choiceCard({ id: 'su-bk-mode-' + k, act: 'bk-mode', value: k, on: mode === k, title: MODES[k].title, line: MODES[k].line })).join('') + '</div>') +
     (st.error ? refusalHtml(st.error, pro) : '') +
@@ -52,7 +52,7 @@ export async function backupConnect(st, api, mode) {
   st.busy = true; api.render();
   const pre = await api.post('/api/sync/preflight', { repoUrl: repo, token }).catch(() => null);
   if (pre && pre.ok === false && (pre.code === 'invalid-repo-url' || pre.code === 'invalid-token')) {
-    st.busy = false; st.error = { simple: pre.error || 'That repository or token cannot be used.', pro: pre.code }; api.render(); return false;
+    st.busy = false; st.error = { simple: pre.error || 'That repository or GitHub token cannot be used.', pro: pre.code }; api.render(); return false;
   }
   if (pre && pre.ok && needsDecision(pre, mode)) {
     st.busy = false; st.decision = 'This needs a choice about the files already here. The Backup page shows them and asks; nothing was changed.'; api.render(); return false;
@@ -61,7 +61,7 @@ export async function backupConnect(st, api, mode) {
   st.busy = false;
   if (!j || j.error || j.ok === false) {
     if (j && j.code && /overwrite|foreign|review/.test(j.code)) st.decision = 'This needs a choice about the files already here. The Backup page shows them and asks; nothing was changed.';
-    else st.error = { simple: (j && j.error) || 'Backup could not be connected. Nothing was changed.', pro: (j && j.code) || 'sync setup failed' };
+    else st.error = { simple: (j && j.error) || 'Backup could not be connected. Nothing was changed.', pro: (j && j.code) || 'Backup connect failed' };
     api.render(); return false;
   }
   api.changed({ section: 'backup', item: 'backup', flow: 'backup-connect' });
