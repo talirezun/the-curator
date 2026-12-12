@@ -39,7 +39,7 @@
     "method": "POST",
     "path": "/api/setup/connect/plan",
     "body": {
-      "harness": "cursor",
+      "harness": "antigravity",
       "role": "knowledge",
       "parts": [
         "mcp"

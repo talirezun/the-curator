@@ -53,7 +53,7 @@ export function pickList(list, chosen) {
     : (auto.find((h) => rank(h) < 9) || auto[0] || { id: null }).id;
   return {
     auto: auto.map((h) => ({ id: h.id, label: labelClean(h.label), word: word(h), found: rank(h) < 9 })),
-    custom: customFound.map((h) => ({ id: h.id, label: labelClean(h.label) + ' (custom)', word: word(h) })),
+    custom: customFound.map((h) => ({ id: h.id, label: /\(custom\)$/.test(labelClean(h.label)) ? labelClean(h.label) : labelClean(h.label) + ' (custom)', word: word(h) })),
     chosen: pick,
     chosenLabel: pick === CUSTOM_ID ? CUSTOM_LABEL : pick ? labelClean((rows.find((h) => h.id === pick) || {}).label || pick) : null,
     isCustom: pick === CUSTOM_ID || customFound.some((h) => h.id === pick),
@@ -126,6 +126,9 @@ function step2(st, ctx) {
     if (r.refused) row.action = r.upload ? downloadAction(skillNames(st.role)) : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
     return row;
   });
+  // macOS, the Claude app's settings entry (I): refused while the app runs. Setup never quits it
+  // (§9.2): the person quits it (⌘Q, not just the window), then ONE press plans and connects.
+  const running = !!(st.plan && Array.isArray(st.plan.items) && st.plan.items.some((it) => it && it.action === 'refuse' && it.reason === 'claude_app_running'));
   const grp = rows.length ? drawerGroup({ label: 'On this computer', route: pm.os, rows }) : '';
   const lines = (pm.backup ? '<p class="su-line su-backup-note" data-never-pro>' + esc(pm.backup) + '</p>' : '') +
     (pm.repo ? '<p class="su-line su-repo-note" data-never-pro>' + esc(pm.repo) + '</p>' : '') +
@@ -138,7 +141,8 @@ function step2(st, ctx) {
   const ext = st.harness === 'claude-desktop' && st.extension && st.extension.supported === true
     ? '<p class="su-line" data-never-pro>The Claude app can also take The Curator as a desktop extension, with no need to quit it.</p><p class="su-acts">' +
       button({ kind: 'secondary', size: 'sm', label: 'Use the desktop extension instead', id: 'su-ext', attrs: { 'data-su-act': 'extension' } }) + '</p>' : '';
-  const primary = dir === 'agent'
+  const primary = running ? { label: 'Connect after quitting Claude', id: 'su-connect-quit', attrs: { 'data-su-act': 'continue' } }
+    : dir === 'agent'
     ? { label: 'Copy the prompt', icon: 'copy', id: 'su-copy-agent', attrs: { 'data-su-act': 'agent-go' } }
     : canMe ? { label: st.busy ? 'Connecting…' : 'Connect ' + label, id: 'su-connect', attrs: { 'data-su-act': 'apply' }, disabled: !!st.busy }
       : { label: 'Check it now', id: 'su-check', attrs: { 'data-su-act': 'check' } };

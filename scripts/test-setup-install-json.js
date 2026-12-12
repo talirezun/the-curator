@@ -25,7 +25,7 @@
  *      (Cursor's JSON, Codex's TOML) and again in the executor (a folder swapped for a link)
  *   and the real home is untouched.
  */
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync, rmSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { makeWorld, snapshotReal, realHomeProblems, counter } from './test-helpers/setup-install-world.js';
 import { makeLocations } from './test-helpers/setup-locations-stub.js';
@@ -50,7 +50,7 @@ const sha = (p) => (existsSync(p) ? (await_sha(readFileSync(p))) : 'absent');
 import { createHash } from 'node:crypto';
 function await_sha(b) { return createHash('sha256').update(b).digest('hex'); }
 const mode = (p) => statSync(p).mode & 0o777;
-const cursorFile = path.join(HOME, '.cursor', 'mcp.json');
+const cursorFile = path.join(HOME, '.gemini', 'config', 'mcp_config.json');
 
 async function apply(input) {
   const preview = planSetup(input);
@@ -60,19 +60,19 @@ async function apply(input) {
 // ── §1 ────────────────────────────────────────────────────────────────────
 section('§1 create, not_detected, idempotent');
 {
-  const p0 = planSetup(base({ harness: 'cursor' }));
+  const p0 = planSetup(base({ harness: 'antigravity' }));
   const it = p0.items[0];
   eq('missing file, harness not found → refuse not_detected', [it.action, it.reason], ['refuse', 'not_detected']);
   ok('a refusal carries words in both layouts', !!(it.words && it.words.simple && it.words.pro));
-  const { preview, res } = await apply(base({ harness: 'cursor', detected: { cursor: true } }));
+  const { preview, res } = await apply(base({ harness: 'antigravity', detected: { antigravity: true } }));
   eq('found → add, method json-merge', [preview.items[0].action, preview.items[0].method], ['add', 'json-merge']);
   eq('created', res.results[0].outcome, 'created');
   const doc = JSON.parse(readFileSync(cursorFile, 'utf8'));
-  eq('the entry, with Cursor\'s type', doc.mcpServers['my-curator'], { type: 'stdio', command: '/app/node', args: ['/app/mcp/server.js'] });
+  eq('the entry, in Antigravity\'s shape', doc.mcpServers['my-curator'], { command: '/app/node', args: ['/app/mcp/server.js'] });
   eq('a new file is 0600', mode(cursorFile), 0o600);
-  ok('restart said', Array.isArray(preview.restart) && preview.restart[0].harness === 'cursor');
+  ok('restart said', Array.isArray(preview.restart) && preview.restart[0].harness === 'antigravity');
   ok('backup words said', /Undo puts them back, for 30 days/.test(preview.backupWords));
-  const again = await apply(base({ harness: 'cursor', detected: { cursor: true } }));
+  const again = await apply(base({ harness: 'antigravity', detected: { antigravity: true } }));
   eq('second run: none, unchanged', [again.preview.items[0].action, again.res.results[0].outcome], ['none', 'unchanged']);
   eq('second run records no run', again.res.runId, null);
 }
@@ -83,7 +83,7 @@ section('§2 update keeps the rest; backup in user data, never beside the file')
   const orig = `{\n    "mcpServers": {\n        "other": { "command": "x", "env": { "KEY": "sk-PLANTED-0000" } },\n        "my-curator": { "command": "/old/node", "args": [], "env": { "MINE": "1" } }\n    },\n    "theme": "dark"\n}\n`;
   writeFileSync(cursorFile, orig);
   chmodSync(cursorFile, 0o644);
-  const { preview, res } = await apply(base({ harness: 'cursor', detected: { cursor: true } }));
+  const { preview, res } = await apply(base({ harness: 'antigravity', detected: { antigravity: true } }));
   eq('update', preview.items[0].action, 'update');
   ok('the preview never echoes another server\'s env value', !JSON.stringify(preview).includes('sk-PLANTED'));
   eq('kept key named', preview.items[0].kept, ['env']);
@@ -94,7 +94,7 @@ section('§2 update keeps the rest; backup in user data, never beside the file')
   eq('top-level key untouched', doc.theme, 'dark');
   ok('indent (4) kept', readFileSync(cursorFile, 'utf8').includes('\n    "mcpServers"'));
   eq('mode kept (0644)', mode(cursorFile), 0o644);
-  ok('no backup beside the file', !readdirSync(path.dirname(cursorFile)).some((n) => n !== 'mcp.json'));
+  ok('no backup beside the file', !readdirSync(path.dirname(cursorFile)).some((n) => n !== 'mcp_config.json'));
   const b = res.results[0].backup;
   ok('backup inside user data\'s backups folder', typeof b === 'string' && b.startsWith(getSetupBackupsDir() + path.sep), b);
   eq('backup = the original bytes', readFileSync(b, 'utf8'), orig);
@@ -118,7 +118,7 @@ section('§3 refusals leave the file byte-identical');
   for (const [code, text] of cases) {
     writeFileSync(cursorFile, text);
     const before = sha(cursorFile);
-    const { preview, res } = await apply(base({ harness: 'cursor', detected: { cursor: true } }));
+    const { preview, res } = await apply(base({ harness: 'antigravity', detected: { antigravity: true } }));
     eq(`${code}: refused with its code`, [preview.items[0].action, preview.items[0].reason, res.results[0].outcome], ['refuse', code, 'refused']);
     eq(`${code}: byte-identical`, sha(cursorFile), before);
   }
@@ -126,18 +126,20 @@ section('§3 refusals leave the file byte-identical');
   writeFileSync(real, '{"mcpServers":{}}\n');
   const linkHome = path.join(HOME, '.gemini', 'config');
   mkdirSync(linkHome, { recursive: true });
+  rmSync(path.join(linkHome, 'mcp_config.json'), { force: true });
   symlinkSync(real, path.join(linkHome, 'mcp_config.json'));
   const { preview } = await apply(base({ harness: 'antigravity', detected: { antigravity: true } }));
   eq('symlink refused', [preview.items[0].action, preview.items[0].reason], ['refuse', 'symlink']);
   eq('link target untouched', readFileSync(real, 'utf8'), '{"mcpServers":{}}\n');
   ok('the link is still a link', lstatSync(path.join(linkHome, 'mcp_config.json')).isSymbolicLink());
+  unlinkSync(path.join(linkHome, 'mcp_config.json'));
 }
 
 // ── §4 ────────────────────────────────────────────────────────────────────
 section('§4 compare-and-swap');
 {
   writeFileSync(cursorFile, '{"mcpServers":{}}\n');
-  const input = base({ harness: 'cursor', detected: { cursor: true } });
+  const input = base({ harness: 'antigravity', detected: { antigravity: true } });
   const preview = planSetup(input);
   writeFileSync(cursorFile, '{"mcpServers":{"theirs":{"command":"y"}}}\n');
   const res = await applySetup(input, {}, { expectBasis: preview.basis });
@@ -179,9 +181,14 @@ section('§5 Linux and (simulated) Windows');
   const ro = planSetup(winIn);
   eq('Windows: a read-only file is refused', [ro.items[0].action, ro.items[0].reason], ['refuse', 'read_only']);
   chmodSync(winFile, 0o644);
-  for (const h of ['cursor', 'antigravity']) {
+  for (const h of ['antigravity']) {
     const p = planSetup(base({ harness: h, platform: 'win32', env: winEnv, detected: { [h]: true } }));
     eq(`Windows: ${h} → location_unverified (never written)`, [p.items[0].method, p.items[0].reason], ['manual', 'location_unverified']);
+  }
+  // v4.17.0 (owner A11): Cursor is a custom agent harness — its entry is the prompt's part, on every OS.
+  for (const plat of ['darwin', 'win32']) {
+    const p = planSetup(base({ harness: 'cursor', platform: plat, env: plat === 'win32' ? winEnv : {}, detected: { cursor: true } }));
+    eq(`${plat}: Cursor → custom (no_writer, never written)`, [p.items[0].method, p.items[0].reason, p.items[0].custom], ['manual', 'no_writer', true]);
   }
 }
 
@@ -219,29 +226,29 @@ section('§7 guards (M1 under-home, M2 unverified cell, M10 backup before write)
   mkdirSync(path.dirname(outside), { recursive: true });
   writeFileSync(outside, '{"mcpServers":{}}\n');
   const badLoc = { ...LOC, resolveLocation: (h, part, o) => (part === 'mcp' ? { ok: true, abs: outside, display: outside, verified: true, write: true } : LOC.resolveLocation(h, part, o)) };
-  const p = planSetup(base({ harness: 'cursor', locations: badLoc, detected: { cursor: true } }));
+  const p = planSetup(base({ harness: 'antigravity', locations: badLoc, detected: { antigravity: true } }));
   eq('M1 plan: outside_home', [p.items[0].action, p.items[0].reason], ['refuse', 'outside_home']);
-  const forged = { ...planSetup(base({ harness: 'cursor', detected: { cursor: true } })) };
+  const forged = { ...planSetup(base({ harness: 'antigravity', detected: { antigravity: true } })) };
   forged.items = forged.items.map((it) => ({ ...it, file: outside, basis: sha(outside) }));
   const r = await executeSetup(forged);
   eq('M1 execute: a forged target outside home is refused', [r.results[0].outcome, r.results[0].reason], ['refused', 'outside_home']);
   eq('M1: the outside file is byte-identical', readFileSync(outside, 'utf8'), '{"mcpServers":{}}\n');
 
   // M2: an unverified cell is never written, even with the harness found.
-  const unver = makeLocations({ overrides: { cursor: { mcp: { darwin: [{ base: 'home', segs: ['.cursor', 'mcp.json'], verified: false, write: false }] } } } });
+  const unver = makeLocations({ overrides: { antigravity: { mcp: { darwin: [{ base: 'home', segs: ['.gemini', 'config', 'mcp_config.json'], verified: false, write: false }] } } } });
   writeFileSync(cursorFile, '{"mcpServers":{}}\n');
   const before = sha(cursorFile);
-  const u = await apply(base({ harness: 'cursor', locations: unver, detected: { cursor: true } }));
+  const u = await apply(base({ harness: 'antigravity', locations: unver, detected: { antigravity: true } }));
   eq('M2: location_unverified, manual', [u.preview.items[0].method, u.preview.items[0].reason], ['manual', 'location_unverified']);
   eq('M2: file byte-identical', sha(cursorFile), before);
-  const noTable = planSetup(base({ harness: 'cursor', locations: null, detected: { cursor: true } }));
+  const noTable = planSetup(base({ harness: 'antigravity', locations: null, detected: { antigravity: true } }));
   eq('no location table at all → location_unverified (fail closed)', noTable.items[0].reason, 'location_unverified');
 
   // M10: backup first — a backup that throws replaces nothing.
   writeFileSync(cursorFile, '{"mcpServers":{"a":{"command":"b"}}}\n');
   const before2 = sha(cursorFile);
   const io = { ...defaultIO(), writeExclusive: () => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); } };
-  const input = base({ harness: 'cursor', detected: { cursor: true } });
+  const input = base({ harness: 'antigravity', detected: { antigravity: true } });
   const preview = planSetup(input);
   const res = await applySetup({ ...input, io }, { io }, { expectBasis: preview.basis });
   eq('M10: backup_failed', [res.results[0].outcome, res.results[0].reason], ['refused', 'backup_failed']);
@@ -256,10 +263,10 @@ section('§8 F4: never written through a linked folder on the way from home');
   mkdirSync(path.join(out, 'cursorcfg'), { recursive: true });
   const outCursor = path.join(out, 'cursorcfg', 'mcp.json');
   writeFileSync(outCursor, '{"mcpServers":{"other":{"command":"x","env":{"KEY":"sk-PLANTED-f4"}}}}\n');
-  const realCursorDir = path.join(HOME, '.cursor');
+  const realCursorDir = path.join(HOME, '.gemini', 'config');
   renameSync(realCursorDir, path.join(W.TMP, 'cursor-aside'));
   symlinkSync(path.join(out, 'cursorcfg'), realCursorDir);
-  const a = await apply(base({ harness: 'cursor', detected: { cursor: true } }));
+  const a = await apply(base({ harness: 'antigravity', detected: { antigravity: true } }));
   eq('a linked ~/.cursor → refused symlink in the plan', [a.preview.items[0].action, a.preview.items[0].reason], ['refuse', 'symlink']);
   eq('…the outside file is byte-identical', readFileSync(outCursor, 'utf8'), '{"mcpServers":{"other":{"command":"x","env":{"KEY":"sk-PLANTED-f4"}}}}\n');
   ok('…said in Simple', /link/.test(a.preview.items[0].words.simple));
@@ -276,7 +283,7 @@ section('§8 F4: never written through a linked folder on the way from home');
   rmSync(realCursorDir);
   renameSync(path.join(W.TMP, 'cursor-aside'), realCursorDir);
   writeFileSync(cursorFile, '{"mcpServers":{}}\n');
-  const plan = planSetup(base({ harness: 'cursor', detected: { cursor: true } }));
+  const plan = planSetup(base({ harness: 'antigravity', detected: { antigravity: true } }));
   eq('(c) planned add through the real folder', plan.items[0].action, 'add');
   renameSync(realCursorDir, path.join(W.TMP, 'cursor-aside2'));
   mkdirSync(path.join(out, 'swap'), { recursive: true });

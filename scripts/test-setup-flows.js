@@ -192,6 +192,14 @@ section('§4 A6: two directions, one checklist');
   ok(/aria-checked="true"[^>]*data-su-act="direction" data-su-value="agent"/.test(FLOWS.connect.html(un, { pro: false })), 'where the installer cannot write, "Let my agent do it" is the chosen direction');
 }
 
+{
+  const plan = { ok: true, token: null, platform: 'darwin', words: { simple: 'x', pro: 'x' }, otherWays: { prompt: 'P' },
+    items: [{ id: 'mcp:claude-desktop', part: 'mcp', action: 'refuse', reason: 'claude_app_running', words: { simple: 'Quit the Claude app first (⌘Q, or the tray icon › Quit), not just its window. Setup continues once it has quit.', pro: 'p' } }] };
+  const st = Object.assign(FLOWS.connect.init(T({ section: 'connect', flow: 'chat-app' })), { step: 2, plan, label: 'Claude app', harnesses: [], copyTexts: { prompt: 'P' } });
+  const h = FLOWS.connect.html(st, { pro: false });
+  ok(/Quit the Claude app first/.test(h) && /id="su-connect-quit"[^>]*data-su-act="continue"/.test(h), 'claude_app_running: the reason is said and ONE press plans again once Claude has quit (Setup never quits it, §9.2)');
+}
+
 section('§5 the folder (A12)');
 {
   const cands = { repoCandidates: [{ path: '/Users/x/code/exhibit-site', display: '~/code/exhibit-site', why: 'marker' }], repo: { path: '' } };

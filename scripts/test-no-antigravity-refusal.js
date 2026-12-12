@@ -84,6 +84,28 @@ section('§2  every composition the app can produce');
   ok(/"claude-code" for Claude Code,\n"antigravity" for Antigravity, "opencode" for opencode, otherwise your\n/.test(AI.TEMPLATE), 'the current block names the three scopes with "for", the wording verified live');
 }
 
+section('§2b  v4.17.0: every setup-prompt variant, the extension manifest, the CLI help');
+{
+  const SP = await import('../src/public/next/shared/setup-prompt.js');
+  const L = { command: '/Applications/The Curator.app/Contents/Resources/mcp-launcher.sh', args: [] };
+  const P = { role: 'build', domain: 'projects', project: 'harbor', os: 'macOS', launchCommand: L, unverifiedParts: ['mcp', 'skills', 'instructions'] };
+  for (const h of ['claude-code', 'claude-desktop', 'antigravity', 'codex', 'opencode', 'cursor', 'custom']) {
+    for (const variant of SP.VARIANTS) {
+      for (const keepLocal of [false, true]) {
+        const t = SP.composeSetupPrompt({ ...P, harness: h, variant, keepLocal, name: 'My agent' });
+        ok(!hits(t), `setup prompt ${variant} · ${h}${keepLocal ? ' · keep-local' : ''}: free of it`);
+      }
+    }
+  }
+  for (const [k, v] of Object.entries(SP.PARAGRAPHS)) ok(!hits(v), `setup-prompt paragraph ${k}: free of it`);
+  const M = await import('../src/brain/setup-install/mcpb.js');
+  const man = JSON.stringify(M.manifestFor('4.17.0'));
+  ok(!hits(man) && !hits(M.EXTENSION_DESCRIPTION), 'the extension manifest (name, display name, description): free of it');
+  ok(!hits(M.shimBytes().toString('utf8')), 'the extension shim\'s messages: free of it');
+  const cli = readFileSync(path.join(ROOT, 'src/cli/setup.js'), 'utf8');
+  ok(!hits(cli), 'the CLI\'s help text (src/cli/setup.js): free of it');
+}
+
 section('§3  every text an agent reads, as a file');
 {
   const walk = (p) => {

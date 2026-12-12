@@ -49,6 +49,9 @@
       "display": "~/.agents/skills/my-curator",
       "skillName": "my-curator",
       "replacingEdited": false,
+      "replacingNewer": false,
+      "installedVersion": null,
+      "appVersion": null,
       "target": {
         "abs": "/tmp/curator-world/home/.agents/skills/my-curator",
         "display": "~/.agents/skills/my-curator",

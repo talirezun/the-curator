@@ -1233,8 +1233,8 @@ section('§11 Source discipline');
 {
   // The hook names the shell registers must be the ones the registry accepts,
   // or the shell throws at boot and the app never starts.
-  eq(host.DESKTOP_HOOKS.slice().sort(), ['installUpdate', 'pickFolder', 'prepareUpdate', 'relaunch'],
-     'desktop-host accepts exactly four hooks');
+  eq(host.DESKTOP_HOOKS.slice().sort(), ['installUpdate', 'openPath', 'pickFolder', 'prepareUpdate', 'relaunch'],
+     'desktop-host accepts exactly five hooks (v4.17.0: openPath, for the Claude app extension file)');
   host.__resetDesktopHost();
   eq(host.getDesktopHook('prepareUpdate'), null, 'and neither update hook is registered by default...');
   eq(host.getDesktopHook('installUpdate'), null, '...so a consumer refuses rather than falling back');

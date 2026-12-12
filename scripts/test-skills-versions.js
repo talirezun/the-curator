@@ -253,7 +253,7 @@ const shipped = Object.fromEntries(readdirSync(path.join(SRC, 'my-curator')).map
   const f = put({ ...shipped, 'SKILL.md': Buffer.concat([shipped['SKILL.md'], Buffer.from('\na rule from v9\n')]) });
   const before = sig(f);
   const preview = planSetup(input());
-  eq('a copy matching nothing known → refused skills_changed (never replaced)', [preview.items[0].action, preview.items[0].reason], ['refuse', 'skills_changed']);
+  eq('a copy matching nothing known → refused skills_newer_or_changed (never replaced)', [preview.items[0].action, preview.items[0].reason], ['refuse', 'skills_newer_or_changed']);
   const res = await applySetup(input(), {}, { expectBasis: preview.basis });
   eq('…applying writes nothing there', sig(f), before);
   ok('…its words say it is newer or yours, and that replacing would put back THIS app\'s older copy', /newer than this app, or has your own changes/.test(preview.items[0].words.simple) && /put back this app’s older copy/.test(preview.items[0].words.simple), preview.items[0].words);
@@ -266,7 +266,7 @@ const shipped = Object.fromEntries(readdirSync(path.join(SRC, 'my-curator')).map
   const before = sig(f);
   const known = { 'my-curator': [{ from: 'v1.0.0', to: 'v1.0.0', files: hashes(path.join(SRC, 'my-curator')) }, { from: 'v9.0.0', to: 'v9.0.0', files: hashes(f) }] };
   const preview = planSetup(input({ knownSkills: known }));
-  eq('a copy equal to a release AFTER this app\'s → refused skills_changed (a downgrade)', [preview.items[0].action, preview.items[0].reason], ['refuse', 'skills_changed']);
+  eq('a copy equal to a release AFTER this app\'s → refused skills_newer_or_changed (a downgrade)', [preview.items[0].action, preview.items[0].reason], ['refuse', 'skills_newer_or_changed']);
   await applySetup(input({ knownSkills: known }), {}, { expectBasis: preview.basis });
   eq('…left byte-identical', sig(f), before);
   // CONTROL: the same folder listed BEFORE this app's copy is an older version → replaced.

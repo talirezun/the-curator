@@ -8,35 +8,22 @@
       "state": "done",
       "undoes": null,
       "harnesses": [
-        "cursor"
+        "antigravity"
       ],
       "undone": false,
       "partlyUndone": false,
       "items": [
         {
-          "id": "mcp:cursor",
+          "id": "mcp:antigravity",
           "part": "mcp",
           "method": "json-merge",
           "action": "add",
           "outcome": "written",
           "reason": null,
-          "display": "~/.cursor/mcp.json",
+          "display": "~/.gemini/config/mcp_config.json",
           "words": {
-            "simple": "Cursor's settings — add My Curator, The Curator's MCP server",
-            "pro": "~/.cursor/mcp.json — add the my-curator entry"
-          }
-        },
-        {
-          "id": "skills:my-curator:~/.agents/skills",
-          "part": "skills",
-          "method": "dir-copy",
-          "action": "none",
-          "outcome": "unchanged",
-          "reason": null,
-          "display": "~/.agents/skills/my-curator",
-          "words": {
-            "simple": "Skills — my-curator already there",
-            "pro": "~/.agents/skills/my-curator — already the shipped version"
+            "simple": "Antigravity's settings — add My Curator, The Curator's MCP server",
+            "pro": "~/.gemini/config/mcp_config.json — add the my-curator entry"
           }
         }
       ]

@@ -154,7 +154,17 @@
  *   be a "replace any directory with any other" primitive reachable from a
  *   page. Both paths come only from the record the shell built itself.
  */
-export const DESKTOP_HOOKS = Object.freeze(['pickFolder', 'relaunch', 'prepareUpdate', 'installUpdate']);
+/*
+ * `openPath(absPath) -> Promise<{ok:boolean, error?:string}>`   (v4.17.0)
+ *   Open ONE file with the application the operating system registers for
+ *   it (Electron's `shell.openPath`). Used for exactly one file: the Claude
+ *   app extension Setup made (`<user-data>/.setup-install/extension/
+ *   my-curator.mcpb`), which the Claude app then shows in its own Install
+ *   dialog. The ROUTE decides the path (from its own record, never from a
+ *   request) and checks the bytes are the ones it wrote; the hook only opens
+ *   it. Registration is the desktop shell's line in desktop/main.js.
+ */
+export const DESKTOP_HOOKS = Object.freeze(['pickFolder', 'relaunch', 'prepareUpdate', 'installUpdate', 'openPath']);
 
 /** Process-local. Never persisted, never serialised, never sent over the wire. */
 const hooks = Object.create(null);
