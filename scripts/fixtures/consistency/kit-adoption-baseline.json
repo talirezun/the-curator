@@ -90,7 +90,7 @@
     "shared/tabs.js": {"rawButton":2,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/text.js": {"rawButton":2,"btnClass":0,"inlineStyle":17,"rawFold":1,"rawNotice":0,"privateRow":1,"privateChip":1},
     "shared/toast.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
-    "shared/travel.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
+    "shared/travel.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":0,"privateChip":0},
     "shared/ui-state.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/update-phases.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/user-errors.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
