@@ -116,6 +116,10 @@ function rowsHtml(rows, ctx, label) {
       action: r.act && (r.act.target || r.act.href) ? { kind: 'secondary', label: r.act.words, id: 'su-line-' + idOf(r.id), attrs: actAttrs(r.act) } : undefined })) }) : '');
 }
 function actAttrs(a) {
+  // B amendment 2: a project never saved anywhere — its act COPIES the start prompt.
+  if (a.copy === 'start-prompt' && a.target && a.target.args && a.target.args.domain && a.target.args.project) {
+    return { 'data-su-act': 'copy-start', 'data-su-value': a.target.args.domain + '/' + a.target.args.project };
+  }
   if (a.target) return { 'data-su-act': 'target', 'data-su-target': targetAttr(a.target) };
   if (a.href) return { 'data-su-act': 'href', 'data-su-href': a.href };
   return { 'data-su-act': 'none' };
@@ -199,7 +203,7 @@ function drillHtml(sec, v, ctx) {
   const rows = d.rows.map((r) => ({
     kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word,
     extraHtml: r.route ? routeMarkHtml(r.route, { pro }) : '',
-    action: r.act && r.act.target ? { kind: 'secondary', label: r.act.words, id: 'su-row-' + idOf(r.id), attrs: { 'data-su-act': 'target', 'data-su-target': targetAttr(r.act.target) } } : undefined,
+    action: r.act && r.act.target ? { kind: 'secondary', label: r.act.words, id: 'su-row-' + idOf(r.id), attrs: actAttrs(r.act) } : undefined,
   }));
   const idle = v.idle ? '<p class="su-gloss" data-never-pro>' + esc(d.title + ' is not in use here, so nothing here needs you.') + '</p>' : '';
   const folderWhy = d.kind === 'project' && d.rows.some((r) => r.id === 'folder' && r.state === 'needs-you') ? '<p class="su-gloss su-folder-why" data-never-pro>' + esc(FOLDER_WHY) + '</p>' : '';

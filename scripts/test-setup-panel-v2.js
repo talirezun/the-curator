@@ -199,6 +199,10 @@ section('§6 one word, no chip, valid doors');
   ok(todo === 0, '"To do" never shows in Setup (storyboard: one word, "Needs you")');
   ok(bad.length === 0, 'every control\'s target is a valid door target (setupTarget)', bad.slice(0, 3));
   ok(homeChipHtml(M.homeChip(fx('overview-first-run'))) === '', 'no Home Setup chip (storyboard s05b)');
+  const ans = JSON.parse(JSON.stringify(fx('item-project-exhibit')));
+  ans.rows.find((r) => r.id === 'first-handoff').act = { words: { simple: 'Copy the start prompt', pro: 'Copy the start prompt' }, target: { section: 'agents-brain', item: ans.id, flow: null, step: 1, args: { domain: 'exhibit', project: 'exhibit-site' } }, copy: 'start-prompt' };
+  const html = panelHtml(fx('overview-macmini'), { open: 'agents-brain', view: { section: 'agents-brain', kind: 'item', item: ans.id, drill: I.drillModel(ans, { pro: false }) } });
+  ok(/data-su-act="copy-start" data-su-value="exhibit\/exhibit-site"[^>]*><span>Copy the start prompt/.test(html), 'B amendment 2: a project never saved — its ONE act copies the start prompt (never a dead door)');
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

@@ -39,6 +39,7 @@ import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from './flows/index.js';
 import { connectHead } from './flows/connect.js';
+import { continuePrompt } from '../projects/model.js';
 
 const BASE = '/api/setup/connect';
 const LEGACY_DISMISS_KEY = 'curator-next-onboarding-dismissed-v1';
@@ -552,6 +553,15 @@ function onPress(e) {
       saveSetupState({ agentsOnly: !S.ui.agentsOnly }).then(() => refreshSetup());
       render();
       return;
+    case 'copy-start': {
+      const [dm, pj] = String(el.getAttribute('data-su-value') || '').split('/');
+      copyText(continuePrompt(dm, pj)).then((ok) => {
+        if (S.view) S.view.notice = ok ? 'Copied. Paste it into your agent harness: it reads the project and saves its first handoff.' : 'Could not copy here.';
+        if (S.view && S.view.kind === 'item') S.view.outcome = { kind: ok ? 'ready' : 'waiting', text: S.view.notice };
+        render();
+      });
+      return;
+    }
     case 'first-no': S.firstNo = true; render(); focusId('su-sec-get-started-h'); return;
     case 'messaging': saveSetupState({ messaging: el.getAttribute('data-su-value') }); render(); return;
     default: break;
