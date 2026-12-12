@@ -118,7 +118,8 @@ const INIT = String.raw`(() => {
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (noisy(t)) continue;
       // Focus-ring and hover-only attributes are not a visible outcome.
-      if (m.type === 'attributes' && /^(data-focus|data-hover|tabindex)$/.test(m.attributeName || '')) continue;
+      // (html@data-input is the app's input-modality flag, set by any pointer press; data-pe-key is this harness's own tag.)
+      if (m.type === 'attributes' && /^(data-focus|data-hover|tabindex|data-pe-key|data-input)$/.test(m.attributeName || '')) continue;
       let vis = false;
       if (m.type === 'childList') {
         vis = visible(t) && ([...m.addedNodes].some((n) => (n.nodeType === 3 && n.textContent.trim()) || (n.nodeType === 1 && visible(n))) || m.removedNodes.length > 0);
@@ -362,7 +363,9 @@ export const ENUM_SRC = String.raw`
     const n = counts.get(base) || 0; counts.set(base, n + 1);
     const key = base + '|' + n;
     el.setAttribute('data-pe-key', key);
-    out.push({ key, label, region, role, href: el.tagName === 'A' ? el.getAttribute('href') : null });
+    const current = el.getAttribute('aria-selected') === 'true' || (el.hasAttribute('aria-current') && el.getAttribute('aria-current') !== 'false')
+      || (role === 'radio' && el.getAttribute('aria-checked') === 'true') || el.classList.contains('is-active') || el.classList.contains('active') || (el.tagName === 'INPUT' && el.type === 'radio' && el.checked);
+    out.push({ key, label, region, role, current, href: el.tagName === 'A' ? el.getAttribute('href') : null });
   }
   return out;`;
 

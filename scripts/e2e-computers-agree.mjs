@@ -142,7 +142,7 @@ async function onComputer(page, W, s, A, label) {
   } catch (e) { step(label, `${s.name}: reach Agents' brain › engine-sim › Handoffs`, false, e.message); }
   const card = await evalSafe(page, () => {
     const sec = document.querySelector('[data-prj-section="now"]');
-    const h = sec && (sec.querySelector('.kit-handoff, .cur-handoff, [class*="handoff"]') || sec);
+    const h = sec && (sec.querySelector('.kit-ho-note') || sec);
     return h ? h.textContent.replace(/\s+/g, ' ').trim().slice(0, 1200) : '';
   });
   step(label, `${s.name}: engine-sim's latest handoff is A's new save ("${A.headline}")`, typeof card === 'string' && card.includes(A.headline), card);
@@ -187,7 +187,7 @@ async function onComputer(page, W, s, A, label) {
   await settled(page, { quiet: 700, max: 15000 });
   const marks = await evalSafe(page, () => [...document.querySelectorAll('#sidebar .cur-sb-row')].map((r) => {
     const name = ((r.querySelector('.cur-sb-name') || r).textContent || '').trim();
-    const cnt = r.querySelector('[data-state="needs-you"], .kit-count, .kit-mk-count');
+    const cnt = r.querySelector('.kit-count-need');
     const n = cnt ? Number((cnt.textContent.match(/\d+/) || ['0'])[0]) : 0;
     return { name, need: n, text: r.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) };
   }));
@@ -229,6 +229,8 @@ try {
     const label = `${n} computers`;
     console.log(`\n═══ A world of ${n} computers ═══`);
     const W = await upWorld({ computers: n });
+    const cleanup = async () => { if (b) await b.close(); await downWorld(W, { keep: KEEP }); process.exit(130); };
+    process.once('SIGINT', cleanup); process.once('SIGTERM', cleanup);
     try {
       const [sA, ...rest] = W.servers;
       const cA = W.W.computers[0];

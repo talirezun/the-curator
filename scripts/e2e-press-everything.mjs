@@ -106,11 +106,20 @@ async function runRecipe(page, ctx, steps) {
       const open = await evalSafe(page, () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; });
       if (open !== true) { await pressSel(page, '#rail-setup'); await delay(300); await settled(page, { quiet: 500, max: 12000 }); }
     } else if (st.section) {
-      const exp = await evalSafe(page, (id) => { const b = document.querySelector('#setup-dock .su-sec-h[data-su-id="' + id + '"]'); return b ? b.getAttribute('aria-expanded') : null; }, st.section);
+      const expOf = () => evalSafe(page, (id) => { const b = document.querySelector('#setup-dock .su-sec-h[data-su-id="' + id + '"]'); return b ? b.getAttribute('aria-expanded') : null; }, st.section);
+      let exp = await expOf();
+      if (exp === null) await showReadySections(page);
+      exp = await expOf();
       if (exp === null) throw new Error('no Setup section ' + st.section);
       if (exp !== 'true') { await pressSel(page, `#setup-dock .su-sec-h[data-su-id="${st.section}"]`); await delay(250); await settled(page, { quiet: 500, max: 12000 }); }
     }
   }
+}
+
+/** Setup folds its ready sections behind "N ready · …" (#su-ready-line): open it with a real press. */
+async function showReadySections(page) {
+  const st = await evalSafe(page, () => { const b = document.getElementById('su-ready-line'); return b ? b.getAttribute('aria-expanded') : null; });
+  if (st === 'false') { await pressSel(page, '#su-ready-line'); await delay(250); await settled(page, { quiet: 400, max: 8000 }); }
 }
 
 const texts = (page, sel, inner = null) => evalSafe(page, (s, i) => [...document.querySelectorAll(s)].filter((e) => e.getBoundingClientRect().width > 0)
@@ -151,6 +160,7 @@ async function discover(page, ctx) {
   await tabsOf([{ view: 'settings' }], 'Settings', 'settings');
   // Setup over Home: each section opened
   await runRecipe(page, ctx, [{ view: 'home' }, { setup: true }]);
+  await showReadySections(page);
   const secs = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-sec-h[data-su-id]')].map((b) => [b.getAttribute('data-su-id'), b.querySelector('.su-t') ? b.querySelector('.su-t').textContent.trim() : b.textContent.trim()]));
   for (const [id, title] of Array.isArray(secs) ? secs : []) add('Setup (over Home) › ' + title, [{ view: 'home' }, { setup: true }, { section: id }], 'setup');
   // Setup's Agents' brain section over each project
@@ -194,7 +204,10 @@ async function pressScreen(page, ctx, screen, seenChrome) {
   for (const c of controls) {
     const rec = { key: c.key, label: c.label, region: c.region, role: c.role };
     // Persistent chrome is pressed once per combo; the tab strip once per entity.
-    const scope = c.region === 'rail' ? 'rail' : c.region === 'sidebar' ? 'sidebar:' + screen.group.split(':')[0] : c.role === 'tab' && c.region === 'main' ? 'tab:' + screen.group : null;
+    // The Setup panel's controls once per host (each section screen adds only its own body's controls);
+    // the page under an open Setup panel was pressed on its own screen.
+    const scope = c.region === 'rail' ? 'rail' : c.region === 'sidebar' ? 'sidebar:' + screen.group.split(':')[0] : c.role === 'tab' && c.region === 'main' ? 'tab:' + screen.group
+      : c.region === 'setup' ? 'setup:' + screen.group : screen.group.startsWith('setup') && c.region === 'main' ? 'under-setup:' + screen.group : null;
     if (scope) {
       const k = scope + '|' + c.key;
       if (seenChrome.has(k)) continue;
@@ -213,13 +226,13 @@ async function pressScreen(page, ctx, screen, seenChrome) {
     // Hover first and let hover effects settle; record what changes by itself (noise).
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
     await evalSafe(page, () => window.__pe && window.__pe.startNoise());
-    await delay(300);
+    await delay(200);
     const loadBefore = await evalSafe(page, () => window.__pe && window.__pe.stopNoise() >= 0 && window.__pe.loadId);
     await evalSafe(page, () => window.__pe.startWatch());
     const m = page.mark();
     await pressPoint(page, pt.x, pt.y);
-    await delay(250);
-    await settled(page, { quiet: 350, max: 4000 });
+    await delay(200);
+    await settled(page, { quiet: 300, max: 3000 });
     const loadAfter = await evalSafe(page, () => window.__pe && window.__pe.loadId);
     const navigated = loadAfter !== loadBefore;
     let w = navigated ? null : await evalSafe(page, () => window.__pe.stopWatch());
@@ -236,6 +249,7 @@ async function pressScreen(page, ctx, screen, seenChrome) {
     else if (w && (w.muts > 0 || opened.length || w.clip.length || w.dialogs.length)) result = 'alive';
     else if (chooser) result = 'alive';
     else if (blocked.length) result = 'blocked';
+    else if (c.current) result = 'noop-current'; // the tab / row / radio already chosen: nothing to change
     else result = 'dead';
     rec.result = result;
     rec.evidence = navigated ? 'navigated (page reloaded)' : w ? [w.muts ? w.muts + ' visible change(s): ' + w.sample.join(' ') : '', opened.map((o) => o.kind + ' ' + o.url).join(' '),
@@ -266,6 +280,8 @@ async function pressScreen(page, ctx, screen, seenChrome) {
 // ── Run ──────────────────────────────────────────────────────────────────
 
 mkdirSync(OUT, { recursive: true });
+let onSignalCleanup = null;
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { if (onSignalCleanup) await onSignalCleanup().catch(() => {}); process.exit(130); });
 const report = { startedAt: new Date().toISOString(), computers: N, matrix: MATRIX, pressCombos: PRESS_COMBOS, screenBudgetS: SCREEN_BUDGET_MS / 1000, results: [] };
 let world = null;
 let b = null;
@@ -273,6 +289,7 @@ let exitCode = 0;
 try {
   log(`building a world of ${N} computers…`);
   world = await upWorld({ computers: N });
+  onSignalCleanup = async () => { if (b) await b.close(); await downWorld(world, { keep: KEEP }); };
   for (const s of world.servers) log(`  ${s.key.toUpperCase()} ${s.name} ${s.origin}`);
   b = await openBrowser();
   for (const s of world.servers) {
@@ -320,7 +337,7 @@ const addF = (kind, screen, control, detail, where) => {
   if (!groups.has(k)) groups.set(k, { kind, screen, control, detail, where: new Set() });
   groups.get(k).where.add(where);
 };
-let screensN = 0, pressesN = 0, deadN = 0, blockedN = 0, coveredN = 0, skippedN = 0;
+let screensN = 0, pressesN = 0, deadN = 0, blockedN = 0, coveredN = 0, skippedN = 0, noopN = 0;
 for (const r of report.results) {
   if (!r.screen) { if (r.discoverError) addF('discover-error', '(discovery)', '', r.discoverError, r.computer + ' ' + r.combo); continue; }
   screensN++;
@@ -332,6 +349,7 @@ for (const r of report.results) {
     pressesN++;
     if (p.result === 'dead') { deadN++; addF('dead-press', r.screen, p.label + ' [' + p.region + ']', 'nothing visible changed', where); }
     if (p.result === 'blocked') blockedN++;
+    if (p.result === 'noop-current') noopN++;
     if (p.result === 'covered') { coveredN++; addF('covered', r.screen, p.label + ' [' + p.region + ']', p.evidence, where); }
     if (p.result === 'skipped-budget') skippedN++;
     for (const e of p.errors || []) addF('error-on-press', r.screen, p.label + ' [' + p.region + ']', e, where);
@@ -346,7 +364,7 @@ const FAIL_KINDS = new Set(['discover-error', 'screen-unreachable', 'could-not-d
 const failing = findings.filter((f) => FAIL_KINDS.has(f.kind));
 const lines = [];
 lines.push(`e2e-press-everything — ${N} computers, matrix ${MATRIX}, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
-lines.push(`screens ${screensN} · presses ${pressesN} · dead ${deadN} · blocked-by-harness ${blockedN} · covered ${coveredN} · skipped (budget) ${skippedN}`);
+lines.push(`screens ${screensN} · presses ${pressesN} · dead ${deadN} · blocked-by-harness ${blockedN} · covered ${coveredN} · already-current ${noopN} · skipped (budget) ${skippedN}`);
 lines.push(`findings: ${failing.length} failing (grouped), ${findings.length - failing.length} warnings`);
 const order = ['discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'dead-press', 'bad-link', 'restore-error', 'covered'];
 for (const kind of order) {
