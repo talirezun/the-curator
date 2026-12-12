@@ -37,12 +37,18 @@ export function projectItemId(domain, project) {
 export function projectTarget(domain, project, cls, o = {}) {
   const item = projectItemId(domain, project);
   const t = { section: 'agents-brain', item };
-  const flow = cls ? FLOW_OF_CLASS[cls] || null : null;
+  // Another copy of the project on this computer is cured by choosing which
+  // folder IS the project's (the folder flow); every other class as project-mark says.
+  const flow = cls === 'copy' ? 'folder' : cls ? FLOW_OF_CLASS[cls] || null : null;
   if (!item) return t;
-  if (flow === 'folder' || flow === 'instructions') return { ...t, flow, args: { domain, project } };
+  // A harness's own need names it, so two harnesses' needs are two places in
+  // Setup (never two doors to one place on one screen).
+  const h = isStr(o.harness) ? { harness: o.harness } : {};
+  if (flow === 'folder') return { ...t, flow, args: { domain, project } };
+  if (flow === 'instructions') return { ...t, flow, args: { domain, project, ...h } };
   if (flow === 'skills' && isStr(o.harness)) return { ...t, flow, args: { harness: o.harness } };
-  if (flow === 'connect') return { ...t, flow, args: { domain, project, ...(isStr(o.harness) ? { harness: o.harness } : {}) } };
-  return t;
+  if (flow === 'connect') return { ...t, flow, args: { domain, project, ...h } };
+  return isStr(o.harness) ? { ...t, args: h } : t;
 }
 
 /** The header's target: the project's own item in Setup (s07). */

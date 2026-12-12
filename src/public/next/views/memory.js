@@ -4686,9 +4686,8 @@ function prjRouteFacts() {
         const rows = d && d.ok !== false && Array.isArray(d.rows) ? d.rows : d && d.item && Array.isArray(d.item.rows) ? d.item.rows : [];
         const files = {};
         for (const r of rows) {
-          const name = r && r.route && r.route.detail && typeof r.route.detail.file === 'string' ? r.route.detail.file : null;
-          const titles = String((r && r.title && (r.title.simple || r.title)) || '');
-          for (const f of ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) if (r && r.route && r.route.route === 'git' && (name === f || titles.includes(f))) files[f] = r.route;
+          const name = r && typeof r.id === 'string' && /^file:/.test(r.id) ? r.id.slice(5) : null;
+          if (name && r.route && typeof r.route === 'object') files[name] = r.route;
         }
         prjRoutes.files = Object.keys(files).length ? files : null;
         if (prjRoutes.files && isCurrentMount(tk)) render(tk, 'idle');
