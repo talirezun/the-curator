@@ -12766,7 +12766,7 @@ const NOT_EXECUTED = {
   openSetupToolReader: 'openReader + bindSetup on #reader-root; the payload is setup-step.js toolReaderContent, executed in test-next-setup-step.js',
   refreshSetupToolReader: 'DOM-only (the reader\'s fold, scroll and focus across a re-check); driven in a real browser by scripts/e2e-projects.mjs (§2b, Check again with a reader open)',
   refreshOpenSheet: 'DOM-only (the folder sheet\'s scroll and focus across a new reading); driven in a real browser by scripts/e2e-projects.mjs (Agents setup fix round, M5: Use the other one)',
-  openRepoPrompt: 'DOM-only (opens the folder prompt and puts the caret in its field); driven in a real browser by scripts/e2e-projects.mjs (fix round M3: Show the file with no folder)',
+  openRepoPrompt: 'v4.17.0 (A8): the ONE door into Setup\'s folder flow — EXECUTED (lifted, with a recorded openSetupAt) in test-projects-page.js',
   setupRepoSet: 'a one-line read of state.setup through setupFor(); its press path is driven by scripts/e2e-projects.mjs (fix round M3)',
   addSetupTool: 'orchestration: putSetupToolIds with the current list plus the pick, then reloadSetupThenOpen; the listbox cfg it is picked from is executed in test-next-setup-step.js',
   putSetupToolIds: 'the tools PUT named in this file\u2019s fetch census ({ids}) \u2014 the ONE call site for add (v3.78.0) and remove (v3.80.0)',
@@ -12887,10 +12887,9 @@ for (const n of ['prjSidebarMark', 'prjNowSplit', 'prjFirstRail', 'firstTaskProm
 // Fix round p7: the one monogram (m8) and the quiet re-check (G4 / m6) are
 // EXECUTED, lifted from this file with the real glue, in test-projects-glue.js §4 and §6.
 for (const n of ['prjMonoOf', 'prjCheckingShown']) NOT_EXECUTED[n] = 'fix round p7: EXECUTED in test-projects-glue.js (§4 prjCheckingShown and the kept reading; §6 m8 one monogram), which lifts this file\'s glue over the 17 real payloads';
-const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
-for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
-const CONNECT_PICK = 'v4.11 (harness setup, D1/D2): the agent door\'s "Which do you use?" glue — it feeds the catalogue into shared/harness-pick.js (pickModel, pickListHtml, chosenHeadHtml: EXECUTED in test-harness-doors.js over the real catalogue) and repaints only the list on a keystroke; driven in a real browser by e2e-projects.mjs';
-for (const n of ['connectPickModel', 'catalogueFromSetup', 'connectPickListHtml', 'repaintConnectList', 'connectPick', 'goChatDoor']) NOT_EXECUTED[n] = CONNECT_PICK;
+// v4.17.0 (A8): the page's own connect drawer (openConnectFlow … goChatDoor) is RETIRED BY NAME;
+// its ONE door into Setup's connect flow is EXECUTED in test-projects-page.js.
+NOT_EXECUTED.connectInSetup = 'v4.17.0 (A8): the ONE door into Setup\'s connect flow — EXECUTED (lifted, with a recorded openSetupAt) in test-projects-page.js';
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
 // with the real loadIndex, initialPick and a recorded selectProject, in
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.

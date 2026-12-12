@@ -453,8 +453,8 @@
               "pro": "3 need a step"
             },
             "setupWord": {
-              "simple": "To do",
-              "pro": "To do"
+              "simple": "Needs you",
+              "pro": "Needs you"
             },
             "first": {
               "needId": "folder",

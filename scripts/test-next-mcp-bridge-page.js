@@ -117,8 +117,8 @@ section('§4 one app, one reading');
 section('§5 no machine name');
 {
   ok(!/annes-macbook|a1b2c3/.test(page()), 'no machine name on the page (the owner’s decision 4)');
-  ok(/Not on this Mac \(1\)/.test(page()) && /Not on this PC \(1\)/.test(renderMcpPage(withData((d) => { d.platform = 'win32'; })).html),
-    '"Not on this Mac / PC (n)" — the platform’s word, not the computer’s name');
+  ok(/Not on this computer \(1\)/.test(page()) && /Not on this computer \(1\)/.test(renderMcpPage(withData((d) => { d.platform = 'win32'; })).html),
+    '"Not on this computer (n)" on every platform (A26) — never the computer’s name');
 }
 
 section('§6 the section heads');

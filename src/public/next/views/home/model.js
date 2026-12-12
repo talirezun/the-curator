@@ -29,7 +29,7 @@ import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js'
 import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
 import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER } from '../../shared/words.js';
 import * as TM from '../team/model.js';
-import { projectMark, needClass } from '../../shared/project-mark.js';
+import { projectMark, needClass, countsHere } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP } from '../projects/doors.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -292,7 +292,8 @@ export function homeNeeds(o = {}) {
  * of shared/project-mark.js (the sidebar, the project header and Setup ask it
  * too): null when the project is not counted (not checked here, a reading
  * older than a day, waiting for its first handoff); otherwise its rows minus
- * an older skill (A9) and minus the folder where it is not in use (v4.14.2).
+ * an older skill (A9), the folder of a knowledge-only project (v4.14.2) and
+ * every this-computer need of a project not in use here (the idle rule).
  * A kept "newer handoffs" item (Back up now's) rides along. Snoozes are
  * applied by applySnooze. Home's rows and its Agents' brain card both count
  * THIS. PURE.
@@ -304,8 +305,8 @@ export function countedNeedRows(p, sync, now = Date.now(), hereName = '') {
   if (mk.kind === 'open-to-check' || mk.kind === 'unknown' || mk.kind === 'waiting' || projectReading(p, now).state !== 'fresh') return null;
   return rows0.filter((x) => {
     if (x.kind === 'sync-incoming') return true;
-    const c = needClass(x);
-    return c !== 'skills-old' && !(c === 'folder' && (p.knowledgeOnly === true || p.inUse === false));
+    // ONE rule with projectMark (shared/project-mark.js countsHere): A9, v4.14.2, the idle rule.
+    return countsHere(needClass(x), { inUse: p.inUse, knowledgeOnly: p.knowledgeOnly === true });
   });
 }
 

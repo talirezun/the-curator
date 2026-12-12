@@ -500,7 +500,7 @@ section('§11 config file states (v3.78.0): empty, invalid, unopenable');
   const pb = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: [], machine: { ids: [] }, machineRows: [b], repo: null, template: TEMPLATE, addedTools: ['antigravity'] });
   const fb = pb.toFix.find((f) => f.tool === 'antigravity' && f.kind === 'bridge-file');
   const emptyFile = path.join(HB, '.gemini', 'antigravity', 'mcp_config.json');
-  ok(fb && fb.text === 'Antigravity’s MCP settings file (~/.gemini/antigravity/mcp_config.json) is empty, so Antigravity can’t reach The Curator on this Mac.', 'the to-fix text names the file (v3.79.0 wording)', fb);
+  ok(fb && fb.text === 'Antigravity’s MCP settings file (~/.gemini/antigravity/mcp_config.json) is empty, so Antigravity can’t reach The Curator on this computer.', 'the to-fix text names the file (v3.79.0 wording; A26 "this computer")', fb);
   ok(fb && /^Open Antigravity once \(it fills the file\), then Check again\./.test(fb.detail) && /reveal it and fix or delete it/.test(fb.detail), '…the detail says what to do', fb?.detail);
   ok(fb && fb.fix.kind === 'reveal' && fb.fix.path === emptyFile && fb.fix.label === 'Reveal mcp_config.json', '…and the fix reveals that exact file', fb?.fix);
   ok(fb && fb.fixes.map((x) => x.kind).join() === 'reveal,recheck,settings' && fb.fixes.every((x) => x.label), '…then Check again and Tools on this Mac, each labelled', fb?.fixes);
@@ -739,7 +739,7 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     ok(wu && /not yet committed and pushed/.test(wu.detail) && wu.fixes.length === 1 && /git push$/.test(wu.fixes[0].command), 'current here but NOT committed: say so, and offer the commit-and-push command (that computer cannot pull it yet)', wu);
     const here = run({ pairs: agSave('mac-a-111111', '2026-09-23T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' } });
     const wh = here.toFix.find((f) => f.kind === 'wrong-scope');
-    ok(wh && /on this Mac\)/.test(wh.text) && wh.detail === 'Your instructions here are already current, so this clears the next time Antigravity saves.' && !wh.savedAfterInstructions, 'this Mac, saved BEFORE the file last changed: "clears the next time"', wh);
+    ok(wh && /on this computer\)/.test(wh.text) && wh.detail === 'Your instructions here are already current, so this clears the next time Antigravity saves.' && !wh.savedAfterInstructions, 'this computer, saved BEFORE the file last changed: "clears the next time"', wh);
     const after = run({ pairs: agSave('mac-a-111111', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' } });
     const wa = after.toFix.find((f) => f.kind === 'wrong-scope');
     ok(wa && wa.savedAfterInstructions === true && /ask it to save under “antigravity”/.test(wa.detail) && /If that session started before the change/.test(wa.detail) && wa.fixes.length === 0,
@@ -826,20 +826,20 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const mw = wr.toFix.find((f) => f.kind === 'marker-wrong');
     ok(mw && mw.text === `${S.tildeUnder(ROOT, gRepo)}/.curator-project says projects/zzz, so every agent here opens projects/zzz.` && mw.detail === 'Change it to projects/ott, then commit and push.', 'marker wrong: says what it names and what to change it to', mw);
     const gone = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: path.join(ROOT, 'nope-repo'), source: 'set', exists: false } });
-    ok(gone.toFix.find((f) => f.kind === 'repo-missing')?.text === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this Mac.` && !gone.toFix.some((f) => /^block-/.test(f.kind)),
-      'a folder not on this Mac: one line, and its files are not reported missing beside it', gone.toFix.map((f) => f.kind));
-    // v3.87.0: the machine word follows the platform; macOS stays "this Mac".
-    for (const [plat, word] of [['win32', 'PC'], ['linux', 'computer'], ['darwin', 'Mac']]) {
+    ok(gone.toFix.find((f) => f.kind === 'repo-missing')?.text === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this computer.` && !gone.toFix.some((f) => /^block-/.test(f.kind)),
+      'a folder not on this computer: one line, and its files are not reported missing beside it', gone.toFix.map((f) => f.kind));
+    // v4.17.0 (owner A26): ONE machine word on every platform — "this computer".
+    for (const [plat, word] of [['win32', 'computer'], ['linux', 'computer'], ['darwin', 'computer']]) {
       S.__setSetupPlatform(plat);
       try {
         const g = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: path.join(ROOT, 'nope-repo'), source: 'set', exists: false } });
         const t = g.toFix.find((f) => f.kind === 'repo-missing')?.text;
         ok(t === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this ${word}.`, `${plat}: the folder line says "this ${word}"`, t);
         ok(S.FIX.settings().label === "Open Settings › Agents", `${plat}: the settings fix reads "Open Settings › Agents" (v3.88.0: Tools on this Mac merged into it)`, S.FIX.settings());
-        if (plat !== 'darwin') ok(!/this Mac/.test(JSON.stringify(g)), `${plat}: no "this Mac" anywhere in the result`, g);
+        ok(!/this (Mac|PC)\b/.test(JSON.stringify(g)), `${plat}: no "this Mac" / "this PC" anywhere in the result`, g);
       } finally { S.__setSetupPlatform('darwin'); }
     }
-    ok(S.machineWord('win32') === 'PC' && S.machineWord('darwin') === 'Mac' && S.machineWord('') === 'computer', 'machineWord: PC / Mac / computer');
+    ok(S.machineWord('win32') === 'computer' && S.machineWord('darwin') === 'computer' && S.machineWord('') === 'computer', 'A26: machineWord is "computer" on every platform');
   }
 
   // (g) sync-incoming names the computer; (i)(j) travels and saves
@@ -1151,6 +1151,23 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   const rc = S.resolveComputers({ machines: ['desk', 'sams-mac-mini-acb035', 'sams-macbook-pro-aa11bb'], hereInstalls: ['acb035'], isHere: (m) => m === 'desk' || m === 'sams-mac-mini-acb035', hereName: 'Desk Mac' });
   ok(rc.groups.filter((g) => g.here).length === 1 && rc.nameOf('desk') === 'Desk Mac' && rc.nameOf('sams-macbook-pro-aa11bb') === 'MacBook Pro',
     'resolveComputers: this computer is ONE group (a bare hostname of it included), named by its setting; another by its tidied host part', rc.groups);
+
+  // (g) v4.17.0 (SIMPLIFY #13, one computer, one name): a computer known here ONLY
+  // by its handoffs waiting in the backup (no save of it on this computer yet) is
+  // named by its RECORDED name when its computer file has one, else "Another
+  // computer" — never its raw machine id (the owner saw "travel-macbook-7b2e20").
+  const onlyIncoming = (computerFiles, machineId) => S.collectProjectSetup({ domain: 'projects', project: 'ott',
+    pairs: [{ scope: 'claude-code', machine: 'sams-mac-mini-acb035', harness: 'Claude Code', writtenAt: iso(5) }],
+    machine, machineRows: [], repo: null, template: TEMPLATE, computerFiles,
+    sync: { configured: true, incoming: ['projects/state/ott/claude-code/' + machineId + '/current.md'] } })
+    .toFix.filter((f) => f.kind === 'sync-incoming');
+  const rec = onlyIncoming([file('7b2e20', 'Travel MacBook')], 'qz-7b2e20');
+  ok(rec.length === 1 && rec[0].computerName === 'Travel MacBook' && /^Travel MacBook saved newer handoffs;/.test(rec[0].simpleText) && rec[0].machine === 'qz-7b2e20',
+    '#13: an incoming-only computer is named by its recorded name ("Travel MacBook"); machine keeps the raw id', rec);
+  const anon = onlyIncoming([], 'qz-7b2e20');
+  ok(anon.length === 1 && anon[0].computerName === 'Another computer' && /^Another computer saved newer handoffs;/.test(anon[0].simpleText),
+    '#13: with no recorded name it is "Another computer"', anon.map((f) => f.simpleText));
+  ok(![...rec, ...anon].some((f) => /qz|7b2e20/.test(f.text + ' ' + f.simpleText + ' ' + f.computerName)), '#13: never the raw machine id in its words', [...rec, ...anon].map((f) => f.simpleText));
 }
 
 section('§20 v4.13.0 (N-6, N-7, §1.5): the Claude app row, the Claude Code row only when found or used, no prose in a cell');

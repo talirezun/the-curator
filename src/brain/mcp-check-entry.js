@@ -174,7 +174,7 @@ function vetAppBinary(entry, args, ctx, deps, refuse) {
   if (command.toLowerCase() !== ours.toLowerCase()) {
     return refuse('other_install', `Its entry starts a different copy of The Curator (${command}), not this app, so The Curator does not run it. Install for me points it at this app.`, command);
   }
-  if (!isFile(command, deps)) return refuse('launch_file_missing', `Its entry points at ${command}, which is no longer on this PC.`, command);
+  if (!isFile(command, deps)) return refuse('launch_file_missing', `Its entry points at ${command}, which is no longer on this computer.`, command);
   const realCmd = realOrNull(command, deps);
   const realOurs = realOrNull(ours, deps);
   if (!sameFile(command, ours, deps) || !samePath(realCmd, realOurs, true)) {
@@ -189,7 +189,7 @@ function vetAppBinary(entry, args, ctx, deps, refuse) {
   if (script.toLowerCase() !== server.toLowerCase()) {
     return refuse('other_install', `Its entry starts a different copy of My Curator (${script}), not this app's own, so The Curator does not run it. Install for me points it at this app.`, script);
   }
-  if (!isFile(script, deps)) return refuse('launch_file_missing', `Its entry points at ${script}, which is no longer on this PC.`, script);
+  if (!isFile(script, deps)) return refuse('launch_file_missing', `Its entry points at ${script}, which is no longer on this computer.`, script);
   if (!sameFile(script, server, deps) || !samePath(realOrNull(script, deps), realOrNull(server, deps), true)) {
     return refuse('other_install', `Its entry starts ${script}, which is not this app's own My Curator server, so The Curator does not run it.`, script);
   }
@@ -253,7 +253,7 @@ export function vetEntry(entry, ctx, deps = {}) {
     return refuse('not_allowed', `Its entry starts “${command}” by name rather than by full path, so The Curator does not start it — Install for me writes a full path.`);
   }
   const realCmd = realOrNull(command, deps);
-  if (!realCmd || !isFile(realCmd, deps)) return refuse('launch_file_missing', `Its entry points at ${command}, which is no longer on this ${win ? 'PC' : 'Mac'}.`, command);
+  if (!realCmd || !isFile(realCmd, deps)) return refuse('launch_file_missing', `Its entry points at ${command}, which is no longer on this computer.`, command);
 
   // (a) the launcher — never in the Windows app, which has none: a file that
   // happened to sit at the launcher path there would otherwise run with no
@@ -290,7 +290,7 @@ export function vetEntry(entry, ctx, deps = {}) {
     return refuse('not_allowed', 'Its entry starts node without the full path of My Curator’s server, so The Curator does not run it.');
   }
   const realScript = realOrNull(script, deps);
-  if (!realScript || !isFile(realScript, deps)) return refuse('launch_file_missing', `Its entry points at ${script}, which is no longer on this ${win ? 'PC' : 'Mac'}.`, script);
+  if (!realScript || !isFile(realScript, deps)) return refuse('launch_file_missing', `Its entry points at ${script}, which is no longer on this computer.`, script);
   const realServer = ctx.serverPath ? realOrNull(ctx.serverPath, deps) : null;
   if (!samePath(realScript, realServer, win)) {
     return refuse('other_install', `Its entry starts a different copy of My Curator (${script}), not this app’s own, so The Curator does not run it. Install for me points it at this app.`, script);

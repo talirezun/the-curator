@@ -584,7 +584,7 @@ router.get('/status', async (_req, res) => {
   try {
     res.json(await buildStatus());
   } catch (err) {
-    res.status(500).json({ error: `Could not read the agent harnesses on this ${installPlatform() === 'win32' ? 'PC' : 'Mac'}: ${err && err.message}` });
+    res.status(500).json({ error: `Could not read the agent harnesses on this computer: ${err && err.message}` });
   }
 });
 

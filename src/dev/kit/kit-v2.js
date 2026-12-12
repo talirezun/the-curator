@@ -189,15 +189,15 @@ function visuals(theme) {
 function page(theme) {
   const tabId = 'k2-tabs-' + theme;
   const rowsHtml = [
-    row({ id: 'r1-' + theme, icon: 'harness', title: 'Claude Code', meta: 'Saved 8 min ago from this Mac — all four checks hold', status: marker('ready', { word: 'Can continue' }), opens: true }),
+    row({ id: 'r1-' + theme, icon: 'harness', title: 'Claude Code', meta: 'Saved 8 min ago from this computer — all four checks hold', status: marker('ready', { word: 'Can continue' }), opens: true }),
     row({ id: 'r2-' + theme, icon: 'harness', title: 'Antigravity', meta: 'Saved under another name on Studio Mini', status: marker('needs-you'), opens: true }),
-    row({ id: 'r3-' + theme, icon: 'harness', title: 'OpenCode', meta: 'Connected; no save from this Mac yet', status: marker('off', { word: 'Not yet' }), action: { label: 'Copy the first message' }, opens: true }),
+    row({ id: 'r3-' + theme, icon: 'harness', title: 'OpenCode', meta: 'Connected; no save from this computer yet', status: marker('off', { word: 'Not yet' }), action: { label: 'Copy the first message' }, opens: true }),
   ].join('');
   const content = '<div' + tabPanelAttrs(tabId, 'harnesses') + '><div class="kit-demo-card">' + rowsHtml + '</div></div>';
   const bands = pageBands({
     brain: 'agents', place: 'Projects', title: 'exhibit-site',
     info: infoTip({ id: 'k2-pi-' + theme, key: 'context.page' }),
-    sentence: 'Claude Code saved 8 minutes ago on this Mac. Antigravity needs one step from you.',
+    sentence: 'Claude Code saved 8 minutes ago on this computer. Antigravity needs one step from you.',
     actions: button({ kind: 'secondary', label: 'Connect an agent harness', icon: 'plus' }),
     more: iconButton({ icon: 'more', label: 'More' }),
     glance: glanceBand({ visual: relay({ ...RELAY, width: 620 }), figures: [{ label: 'Saves this week', value: 6 }, { label: 'Computers', value: 2 }] }),

@@ -207,9 +207,9 @@ export const MARKER_WORDS = Object.freeze({
     // v4.17.0 (§3.7): HOW a harness is connected — through its settings entry or
     // through the Claude app's extension (the .mcpb). One word each, never ◆.
     'Connected · settings entry', 'Connected · extension']),
-  // v4.15.1 (cold gate, UX1): Setup's OWN states say 'To do' (Home keeps
-  // 'Needs you'), so the panel never contradicts Home's "Nothing needs you".
-  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS, ['To do'])),
+  // v4.17.0 (storyboard, one word per state): 'To do' (v4.15.1's Setup-only
+  // word) is retired — Setup says 'Needs you', as Home and every page do.
+  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).

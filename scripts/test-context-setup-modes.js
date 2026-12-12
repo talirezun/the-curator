@@ -161,7 +161,7 @@ section('§2 each harness\'s status and its one action (the demo payload)');
   const status = (id) => ((/<span class="mem-hr-status"><span class="cur-setup-st [^"]*">([^<]*)</.exec(rowOf(h, id).all)) || [])[1];
   const act = (id) => (/<span class="mem-hr-act">([\s\S]*?)<\/span><span class="mem-hr-chev"/.exec(rowOf(h, id).all) || ['', ''])[1];
   ok(status('claude-code') === 'Ready' && act('claude-code') === '', 'Claude Code: Ready, no action (the row opens its steps)');
-  ok(/saved <span[^>]*data-age-at=[^>]*>[^<]*<\/span> on this Mac/.test(rowOf(h, 'claude-code').all), '...its second line: saved <age> on this Mac');
+  ok(/saved <span[^>]*data-age-at=[^>]*>[^<]*<\/span> on this computer/.test(rowOf(h, 'claude-code').all), '...its second line: saved <age> on this computer');
   ok(status('antigravity') === 'Needs a fix', 'Antigravity (stale skill): Needs a fix');
   ok(/^<a class="btn btn-secondary btn-xs" href="\/api\/setup\/skills\/my-curator\.zip" download>Get the new my-curator skill \(\.zip\)<\/a>$/.test(act('antigravity')),
     '...its ONE action is the fix\'s first button, named by its outcome', act('antigravity'));
@@ -174,7 +174,7 @@ section('§2 each harness\'s status and its one action (the demo payload)');
   ok(/studio-mac saved a newer note/.test(h) && /data-setup-act="sync"[^>]*>Back up now</.test(h), 'the project-wide line (a newer note waiting) stays a loud note, with Back up now');
   ok(!/data-setup-fix="0"/.test(h), '...and a harness\'s own fix is NOT said again as a loud line (it is its row)');
   ok(/2 files here are not on GitHub yet, across all domains\./.test(h), 'files not on GitHub: on screen with Pro off (an outcome), with Back up now');
-  ok(/Where is exhibit-site’s code on this Mac\?/.test(h) && /data-setup-act="use-repo" data-path="\/Users\/t\/Projects\/exhibit-site">Use ~\/Projects\/exhibit-site</.test(h),
+  ok(/Where is exhibit-site’s code on this computer\?/.test(h) && /data-setup-act="use-repo" data-path="\/Users\/t\/Projects\/exhibit-site">Use ~\/Projects\/exhibit-site</.test(h),
     'the repository folder not set: one quiet line, with Use and Choose');
   ok(/id="mem-setup-repo-input"/.test(simple(d, { forceRepoOpen: true })) && /id="mem-setup-repo-input"[^>]*value="\/Users\/t\/Projects\/exhibit-site"/.test(simple(repoSet(), { editRepo: true })),
     '"Choose another folder" / "Change folder" open the folder field on the simple page (no fold to open)');

@@ -2062,7 +2062,7 @@ export function otherComputersOf(t, data) {
   return out.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
 }
 
-/** "One step left on this Mac. Last saved 2 months ago on travel-air." Pure. */
+/** "One step left on this computer. Last saved 2 months ago on travel-air." Pure. */
 function readerHead(t, data, tally, simple, word) {
   const n = tally.left.length;
   const lead = n ? plural(n, 'step') + ' left on this ' + word + '.' : 'Nothing left to do on this ' + word + '.';
@@ -2077,7 +2077,7 @@ function readerHead(t, data, tally, simple, word) {
 function folderRow(repo, word) {
   return '<div class="mem-setup-folder"><code class="mem-setup-inline-path">' + escapeHtml(repo.display) + '</code>'
     + '<span class="mem-k-doors">' + btn2('copy-path', 'Copy', ' data-path="' + escapeHtml(repo.path) + '"')
-    + btn2('reveal', word === 'Mac' ? 'Show in Finder' : 'Show the folder', ' data-path="' + escapeHtml(repo.path) + '"') + '</span></div>';
+    + btn2('reveal', browserPlatform() === 'darwin' ? 'Show in Finder' : 'Show the folder', ' data-path="' + escapeHtml(repo.path) + '"') + '</span></div>';
 }
 
 /**

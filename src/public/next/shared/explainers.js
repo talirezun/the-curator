@@ -225,7 +225,7 @@ const E = {
       { icon: 'computer', text: '**Computers** saved this project; two copies on one Mac count once.' },
       { icon: 'refresh', text: '**Back up now** backs up, brings in others’ changes.' },
     ],
-    try: 'Press **Connect an agent harness**. Unlisted? Pick **Another agent…**',
+    try: 'Press **Connect an agent harness**. Unlisted? **Custom agent harness**',
     guide: { key: 'context.setup', heading: 'Connecting an agent harness in the app' },
   },
 
@@ -1261,7 +1261,7 @@ export const SCREEN_WORDS = [
   'Always read', 'When needed', 'Hidden', 'Agents', 'Now', 'History', 'Budget',
   'Connect an agent', 'Notes',
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
-  'Agent harnesses', 'Connect an agent harness', 'Another agent…',
+  'Agent harnesses', 'Connect an agent harness', 'Another agent…', 'Custom agent harness',
   // Projects round 3 (P7-2): the tabs follow the questions.
   'Next handoff', 'What they read',
   'Context window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',

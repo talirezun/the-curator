@@ -94,7 +94,7 @@ section('§4 — kinds and words');
   const one = PM.projectMark({ ...base, needs: [{ needId: 'folder' }] }, { now: NOW });
   const three = PM.projectMark({ ...base, needs: [{ needId: 'folder' }, { needId: 'instructions' }, { needId: 'connect', tool: 'codex' }] }, { now: NOW });
   ok(one.word.simple === '1 needs a step' && three.word.simple === '3 need a step', '★ singular and plural ("1 needs a step", "3 need a step")', [one.word, three.word]);
-  ok(one.setupWord.simple === 'To do' && three.setupWord.pro === 'To do', 'Setup\'s marker says "To do" for needs');
+  ok(one.setupWord.simple === 'Needs you' && three.setupWord.pro === 'Needs you', 'Setup\'s marker says "Needs you" for needs ("To do" retired)');
   const order = PM.projectMark({ ...base, needs: [{ needId: 'sync-incoming' }, { needId: 'connect', tool: 'codex' }] }, { now: NOW });
   ok(order.first.flow === 'connect' && order.first.words.simple === 'connect Codex here', '★ the first need that HAS a Setup flow wins over an earlier one without', order.first);
   const noFlow = PM.projectMark({ ...base, needs: [{ needId: 'sync-incoming' }] }, { now: NOW });
@@ -102,6 +102,43 @@ section('§4 — kinds and words');
   ok(Object.keys(PM.FLOW_OF_CLASS).sort().join() === 'connect,folder,instructions,instructions-old,skills', 'the flows: folder, instructions, skills, connect');
   const total = PM.projectMark(undefined, { now: NOW });
   ok(total.kind === 'unknown', 'total: no input → unknown, never a throw');
+}
+
+section('§5 — v4.17.0 the idle rule: a project NOT in use here never needs a this-computer step');
+{
+  const HM = await import('../src/public/next/views/home/model.js');
+  const here = [{ needId: 'folder' }, { needId: 'skills', tool: 'codex' }, { needId: 'connect', tool: 'codex' }, { needId: 'first-save', tool: 'codex' }];
+  const idle = PM.projectMark({ ...base, inUse: false, needs: here }, { now: NOW });
+  ok(idle.kind === 'ready' && idle.count === 0, '★ idle: its folder, skills, connect and first save here are never counted (no ◆, no status word)', idle);
+  const used = PM.projectMark({ ...base, inUse: true, needs: here }, { now: NOW });
+  ok(used.kind === 'needs' && used.count === 4, 'control: the same four needs count when the project IS in use here', used);
+  const every = PM.projectMark({ ...base, inUse: false, needs: [...here, { needId: 'instructions' }, { needId: 'sync-incoming' }] }, { now: NOW });
+  ok(every.kind === 'needs' && every.count === 2 && every.first.needId === 'instructions', '★ idle: a need real for EVERY computer (its instruction file, newer handoffs waiting) still counts', every);
+  ok(PM.THIS_COMPUTER_CLASSES.join() === 'folder,skills,connect,first-save', 'the this-computer classes, named once');
+  // Home counts by the SAME rule (countedNeedRows) — the two never disagree.
+  const fresh = new Date(NOW - 60_000).toISOString();
+  const homeP = (inUse) => ({ domain: 'd', project: 'p', inUse, savedAnywhere: true, keptAt: fresh,
+    needs: [], needRows: [{ needId: 'skills', tool: 'codex', reason: 'No skills', title: 'Codex · No skills' }, { needId: 'connect', tool: 'codex', reason: 'Not connected', title: 'Codex · Not connected' },
+      { needId: 'instructions', reason: 'No instructions', title: 'No instructions' }] });
+  const homeIdle = HM.countedNeedRows(homeP(false), null, NOW);
+  const homeUsed = HM.countedNeedRows(homeP(true), null, NOW);
+  ok(Array.isArray(homeIdle) && homeIdle.length === 1 && Array.isArray(homeUsed) && homeUsed.length === 3,
+    '★ Home counts the idle project by the same rule (1 need: its instruction file), the in-use one by all 3', [homeIdle, homeUsed && homeUsed.length]);
+}
+
+section('§6 — v4.17.0 one word per state, one name per computer');
+{
+  const ST = await import('../src/public/next/shared/status.js');
+  ok(!ST.MARKER_WORDS['needs-you'].includes('To do') && ST.MARKER_WORDS['needs-you'][0] === 'Needs you', '★ "To do" is retired from the status vocabulary; the word is "Needs you"', ST.MARKER_WORDS['needs-you']);
+  let threw = false;
+  ST.setStrictVocab(true);
+  try { ST.marker('needs-you', { word: 'To do' }); } catch { threw = true; }
+  ok(threw, '…a marker that still says "To do" is a vocabulary fault (strict mode throws)');
+  const PJ = await import('../src/public/next/views/projects/model.js');
+  ok(PJ.friendlyGroupName({ thisComputer: false, name: 'Travel MacBook', installs: [] }, null) === 'Travel MacBook',
+    '★ #13: a computer the names list has not named yet keeps the setup reading\'s recorded name ("Travel MacBook")');
+  ok(PJ.friendlyGroupName({ thisComputer: false, installs: [] }, null) === 'Another computer' && PJ.friendlyGroupName({ thisComputer: true, installs: [] }, null) === 'This computer',
+    '#13: with no name anywhere: "Another computer" (or "This computer") — never a raw id');
 }
 
 console.log(`\n${fail ? '✗' : '✓'} test-project-mark: ${pass} passed, ${fail} failed`);

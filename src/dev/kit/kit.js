@@ -72,7 +72,7 @@ function notices(theme) {
 
 function rows(theme) {
   const list = [
-    row({ id: 'claude-' + theme, dot: identitySlotClass(2), title: 'Claude Code', meta: 'Last note 27 min ago, from this Mac', status: statusChip('ready'), opens: true }),
+    row({ id: 'claude-' + theme, dot: identitySlotClass(2), title: 'Claude Code', meta: 'Last note 27 min ago, from this computer', status: statusChip('ready'), opens: true }),
     row({ id: 'anti-' + theme, dot: identitySlotClass(4), title: 'Antigravity', meta: 'Its instructions are out of date, so it may skip saving', status: statusChip('needs-you'), action: { label: 'Update', attrs: { 'data-kit-demo': 'update' } }, opens: true }),
     row({ id: 'open-' + theme, title: 'OpenCode', meta: '2 of 3 steps left · next: connect it to The Curator', status: statusChip('off'), action: { label: 'Continue' }, opens: true }),
     row({ id: 'codex-' + theme, title: 'Codex', meta: 'Checking…', status: statusChip('working') }),
@@ -133,7 +133,7 @@ function fold() {
 
 function page(theme) {
   const agents = [
-    row({ id: 'p-claude-' + theme, title: 'Claude Code', meta: 'Last note 27 min ago, from this Mac', status: statusChip('ready'), opens: true }),
+    row({ id: 'p-claude-' + theme, title: 'Claude Code', meta: 'Last note 27 min ago, from this computer', status: statusChip('ready'), opens: true }),
     row({ id: 'p-anti-' + theme, title: 'Antigravity', meta: 'Its instructions are out of date, so it may skip saving', status: statusChip('needs-you'), action: { label: 'Update' }, opens: true }),
     row({ id: 'p-open-' + theme, title: 'OpenCode', meta: '2 of 3 steps left · next: connect it to The Curator', status: statusChip('off'), action: { label: 'Continue' }, opens: true }),
   ].join('');
@@ -145,7 +145,7 @@ function page(theme) {
   return H('8 · Page anatomy — shared/object-page.js', 'Header, one status sentence, tab strip, body. Synthetic “my-app” data.') +
     card(objectPage({
       identityDot: identitySlotClass(1), kicker: 'Work · project', title: 'my-app',
-      statusSentence: 'Claude Code saved a note 27 minutes ago on this Mac. Antigravity needs one step from you.',
+      statusSentence: 'Claude Code saved a note 27 minutes ago on this computer. Antigravity needs one step from you.',
       primaryAction: '<button type="button" class="btn btn-primary">' + esc(CONNECT) + ' an agent</button>',
       moreMenu: '<button type="button" class="btn btn-secondary" aria-label="More">···</button>',
       tabs: tabs({ id, label: 'my-app', items: TAB_ITEMS, active: 'agents', pro: false }),

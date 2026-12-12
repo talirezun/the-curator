@@ -2261,9 +2261,10 @@ function railSetupHtml() {
 }
 function railSetupInner(f) {
   const known = !!(f && f.known && f.counted > 0);
-  const ring = known
-    ? miniRingHtml({ counted: f.counted, ready: f.ready, size: 24, className: 'rail-setup-mini' })
-    : '<span class="rail-setup-blank"></span>';
+  // v4.17.0: ONE still ring in every state (the storyboard's s05 mini ring) —
+  // before the first reading it is the same ring, one quiet segment, never the
+  // v1 dashed circle.
+  const ring = miniRingHtml({ counted: known ? f.counted : 0, ready: known ? f.ready : 0, size: 24, className: 'rail-setup-mini' });
   return '<span class="rail-setup-ring" aria-hidden="true">' + ring + (known && f.need ? '<span class="rail-setup-need"></span>' : '') + '</span>' +
     '<span class="rail-setup-cap" aria-hidden="true"><span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('setup').rail) + '</span>' +
     (known ? '<span class="rail-setup-sub">' + escapeHtml(setupRailCaption(f)) + '</span>' : '') + '</span>';

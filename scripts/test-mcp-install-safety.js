@@ -310,7 +310,7 @@ try {
     const expr = start > 0 && end > start ? SRC.slice(start, SRC.indexOf(') +', SRC.indexOf("at 0600 on this computer", start)) + 1) : null;
     const words = (p) => expr && new Function(...(p === undefined ? [] : ['browserPlatform']), 'return ' + expr + ';')(...(p === undefined ? [] : [() => p]));
     ok('the note is found in settings.js', !!expr);
-    ok('win32: no "0600" (chmod protects nothing there), names the user folder', expr && !/0600/.test(words('win32')) && /user folder on this PC/.test(words('win32')), String(words('win32')));
+    ok('win32: no "0600" (chmod protects nothing there), names the user folder', expr && !/0600/.test(words('win32')) && /user folder on this computer/.test(words('win32')), String(words('win32')));
     ok('CONTROL darwin and no platform: the 0600 sentence, unchanged', expr && /at 0600 on this computer/.test(words('darwin')) && words(undefined) === words('darwin'));
   }
 } finally {

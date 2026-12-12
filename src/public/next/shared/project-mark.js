@@ -14,7 +14,7 @@
  * @property {number} count      unsnoozed needs; 0 unless kind === 'needs'
  * @property {number} snoozed
  * @property {Words} word        "N need a step" · "Can continue" · "Waiting for its first handoff" · "Not checked here" · "Open to check"
- * @property {Words} setupWord   what Setup's marker says for the same kind ("To do" for needs)
+ * @property {Words} setupWord   what Setup's marker says for the same kind ("Needs you" for needs; "To do" retired, v4.17.0)
  * @property {FirstNeed|null} first  the first need that HAS a Setup flow; a need without one → flow: null
  *
  * ── The input (B amendment, §3.3) ────────────────────────────────────────
@@ -29,8 +29,9 @@
  * Need classes: folder · instructions · instructions-old · skills ·
  * skills-old · connect · sync-incoming · wrong-scope · first-save · copy ·
  * other. "skills-old" is NEVER counted (A9). A folder need is not counted for
- * a knowledge-only project or one not in use here (the v4.14.2 rule, belt and
- * braces: the needs-summary already leaves them out).
+ * a knowledge-only project (v4.14.2), and no THIS-COMPUTER need (folder, skills,
+ * connect, first save) is counted for a project not in use here (v4.17.0, the
+ * storyboard's idle rule) — `countsHere`, shared with Home.
  *
  * The snooze key of a row is its own `snoozeKey`, else
  * `agents:<domain>/<project>:<tool>:<reasonId>` (needs-snooze-rule.js
@@ -53,6 +54,32 @@ export const NEED_CLASSES = Object.freeze(['folder', 'instructions', 'instructio
 export const FLOW_OF_CLASS = Object.freeze({
   folder: 'folder', instructions: 'instructions', 'instructions-old': 'instructions', skills: 'skills', connect: 'connect',
 });
+
+/**
+ * v4.17.0 (storyboard idle rule, integration): the classes that are a setup step
+ * on THIS computer only — its folder here, the skills here, a harness connected
+ * here, a first save from here. A project NOT in use on this computer shows a
+ * FACT (its last handoff), never a ◆ or a status word for one of these: Setup
+ * says "Not in use here · nothing needed" for it, and every surface agrees.
+ * A need real for EVERY computer (newer handoffs waiting in the backup, the
+ * project's instruction file in its repository, a save under another name,
+ * another copy) still counts.
+ */
+export const THIS_COMPUTER_CLASSES = Object.freeze(['folder', 'skills', 'connect', 'first-save']);
+
+/**
+ * Does a need of this class count for this project here? Pure, total. The ONE
+ * rule projectMark and Home's countedNeedRows share: never "Skills old" (A9);
+ * never a folder for a knowledge-only project (v4.14.2); never a this-computer
+ * class for a project not in use here.
+ */
+export function countsHere(cls, p) {
+  if (cls === 'skills-old') return false;
+  const q = p && typeof p === 'object' ? p : {};
+  if (cls === 'folder' && q.knowledgeOnly === true) return false;
+  if (q.inUse === false && THIS_COMPUTER_CLASSES.includes(cls)) return false;
+  return true;
+}
 
 /** The P7-4 reason word → its class. */
 const CLASS_OF_REASON = Object.freeze({
@@ -152,7 +179,7 @@ const W = (simple, pro) => ({ simple, pro: pro === undefined ? simple : pro });
 export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName = '' } = {}) {
   const q = p && typeof p === 'object' ? p : {};
   const mark = (kind, word, extra = {}) => ({
-    kind, count: 0, snoozed: 0, word, setupWord: kind === 'needs' ? W('To do') : W(word.simple), first: null, ...extra,
+    kind, count: 0, snoozed: 0, word, setupWord: kind === 'needs' ? W('Needs you') : W(word.simple), first: null, ...extra,
   });
   // A project never saved anywhere: the first-run walk (DESIGN §4).
   if (q.savedAnywhere === false) return mark('waiting', W('Waiting for its first handoff'));
@@ -167,8 +194,7 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   let firstAny = null;
   for (const row of rows) {
     const cls = needClass(row);
-    if (cls === 'skills-old') continue;                                          // A9: never a need
-    if (cls === 'folder' && (q.knowledgeOnly === true || q.inUse === false)) continue;   // v4.14.2
+    if (!countsHere(cls, q)) continue;   // A9 · v4.14.2 · the idle rule (THIS_COMPUTER_CLASSES)
     if (isSnz(snoozeKeyOf(q, row), row)) { nSnoozed++; continue; }
     count++;
     const flow = FLOW_OF_CLASS[cls] || null;

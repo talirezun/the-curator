@@ -65,7 +65,6 @@ import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
 import { handoff } from '../../shared/handoff.js';
 import { icon } from '../../shared/icons.js';
 import { stepsTable, filesLine } from '../../shared/steps-table.js';
-import { changeLineHtml } from '../../shared/harness-pick.js';
 import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT, FIX_IN_SETUP } from './doors.js';
@@ -93,17 +92,15 @@ export const PRO_ONLY_TABS = Object.freeze([]);
 export const RETIRED_TABS = Object.freeze({ history: 'now', budget: 'kit', computers: 'agents' });
 
 /** The embedded flows (today's code, reused), by the model key that carries each. */
+/** The one connect action's words (P6-D0 wording): the door into Setup's connect flow. */
+export const CONNECT_LABEL = 'Connect an agent harness';
+
 export const EMBEDDED_FLOWS = Object.freeze([
   'briefEditorHtml', 'documentsHtml', 'knowledgeHtml', 'plannerHtml', 'meterHtml',
   'sessionNoticesHtml', 'repoHtml', 'customHtml', 'pickerHtml', 'deleteHtml', 'budgetPickersHtml',
   'receivesHtml', 'reachHtml', 'copyOutcomeHtml', 'mirrorsHtml', 'snoozedHtml',
 ]);
 
-/** The one header action (P6-D0 wording). ALWAYS secondary (P7-10). */
-export const CONNECT_LABEL = 'Connect an agent harness';
-
-/** What the connect flow does, said where it starts. */
-export const CONNECT_PROMISE = 'The Curator sets it up for you where it can; otherwise it shows exactly what to paste.';
 
 /** The quiet line's door to Pro, in Simple. */
 export const MORE_IN_PRO_LINE = 'More in Pro';
@@ -848,68 +845,6 @@ export function historyPanel(m) {
   if (!(m.rows || []).length) out.push('<p class="prj-sub">No handoff matches.</p>');
   out.push(flow(m.deleteHtml, 'deleteHtml'));
   return '<div class="prj-stack">' + out.join('') + '</div>';
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// THE CONNECT FLOW — the "Connect an agent harness" drawer's body
-// ═══════════════════════════════════════════════════════════════════════════
-
-const KIND_TEXT = { ready: 'Can continue', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
-
-/**
- * m = { step: 'pick'|'computer'|'project', harnesses: [{id, label, meta, kind}],
- *       pickHtml (TRUSTED: shared/harness-pick.js's question, search and list
- *       — v4.11), chosen: {id, label}|null, chosenHeadHtml (TRUSTED: where it
- *       runs and "one setup covers …" — v4.11), computerHtml (trusted),
- *       projectHtml (trusted), noteHtml (TRUSTED: what this setup does not
- *       cover — v4.11), outcome, computerDone, blockDone, complete, otherHtml }
- *
- * v4.11 (harness setup, owner D2; mockups m1, m2): the rail is the four
- * things — Which do you use? · Set it up here · Knows this project · First
- * save — and the picked harness's name rides under the first step.
- */
-export function connectFlowHtml(m) {
-  const steps = [
-    { key: 'pick', title: 'Which do you use?' },
-    { key: 'computer', title: 'Set it up here' },
-    { key: 'project', title: 'Knows this project' },
-    { key: 'save', title: 'First save' },
-  ];
-  const at = m.step === 'pick' ? 0 : m.complete ? steps.length : m.computerDone ? (m.blockDone ? 3 : 2) : 1;
-  // V-1 (a): one horizontal rail. Before a pick it is a PREVIEW (numbers
-  // only, nothing marked); after it, a to-do rail with the step now ringed.
-  const head = m.step === 'pick'
-    ? stepsRail({ label: 'Connect an agent harness', kind: 'preview', steps: steps.map((s) => ({ label: s.title, state: 'todo' })) })
-    : stepsRail({ label: 'Connect an agent harness',
-      steps: steps.map((s, i) => ({ label: s.title, state: i < at ? 'done' : i === at ? 'now' : 'todo',
-        sub: i === 0 && at > 0 && m.chosen && isStr(m.chosen.label) ? m.chosen.label : undefined })) });
-  // v4.11.1 (B, picture c2): after a pick, step 1 is ✓ with the name, and
-  // "Change" goes back to the list — the one way back (was a footer button).
-  const change = m.step === 'pick' ? '' : changeLineHtml('project');
-  let body = '';
-  if (m.step === 'pick') {
-    // ONE layout with the chat door (B): rail → the question, search and
-    // list → one quiet line to the other door. No promise paragraph.
-    body = isStr(m.pickHtml)
-      ? m.pickHtml
-      : '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">Which agent harness do you use?</h3>'
-      + '<p class="prj-sub">' + esc(CONNECT_PROMISE) + '</p>'
-      + '<div class="prj-list prj-card">' + (m.harnesses || []).map((h) => row({
-        id: 'connect:' + h.id, icon: 'harness', title: h.label, meta: h.meta, status: h.kind ? marker(h.kind in KIND_TEXT ? h.kind : 'unknown') : '', opens: true,
-      })).join('') + '</div>';
-    body += (m.otherHtml ? flow(m.otherHtml, 'pickerHtml') : '');
-  } else {
-    const name = (m.chosen && m.chosen.label) || 'Your agent harness';
-    body = '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">' + esc(name) + '</h3>'
-      + (isStr(m.chosenHeadHtml) ? m.chosenHeadHtml : '')
-      + (m.outcome ? notice(m.outcome) : '')
-      + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the handoff appears on the Handoffs tab.' }) : '')
-      + (m.computerHtml ? drawerSection({ label: 'On this computer', body: m.computerHtml }) : '')
-      + (m.projectHtml ? drawerSection({ label: 'For this project', body: m.projectHtml }) : '')
-      + (isStr(m.noteHtml) ? m.noteHtml : '')
-      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: 'Done', attrs: { 'data-prj-connect': 'done' } }) + '</div>';
-  }
-  return '<div class="prj-connect">' + head + change + body + '</div>';
 }
 
 /** Is the view's one primary somewhere in this markup? (P7-10's guard, for the view.) */

@@ -188,6 +188,13 @@ try {
     ok(!PR.progressRingHtml({ size: 52, stages: ['a', 'b', 'c'], stage: 1, stageProgress: 0, still: true }).includes('pring-orbit'), 'still:true → no orbit');
     const mini = SP.miniRingHtml({ counted: 6, ready: 5, size: 24, className: 'rail-setup-mini' });
     ok(!/pring-orbit|animation/.test(mini), 'the rail\'s mini ring is static markup');
+    // v4.17.0 (integration): before the first reading the rail draws the SAME still
+    // ring (one quiet segment), never the v1 dashed circle.
+    const blank = SP.miniRingHtml({ counted: 0, ready: 0, size: 24, className: 'rail-setup-mini' });
+    ok(/class="mini-ring rail-setup-mini"/.test(blank) && (blank.match(/mini-ring-seg/g) || []).length === 1 && !/is-done|dashed|pring-orbit/.test(blank),
+      'the rail ring before any reading: one still, empty segment of the same ring', blank);
+    const shell = readFileSync(path.join(ROOT, 'src/public/next/shell.css'), 'utf8');
+    ok(!/rail-setup-blank|dashed/.test(shell.split('\n').filter((l) => /rail-setup/.test(l)).join('\n')), 'no dashed v1 placeholder is styled for the rail\'s Setup entry');
     const css = readFileSync(path.join(ROOT, 'src/public/next/views/setup/setup.css'), 'utf8');
     ok(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.mini-ring \.mini-ring-seg[^}]*transition: none/.test(css), 'reduced motion: no transition on the Setup rings');
     ok(/\.su-ring \.pring-orbit \{ display: none; \}/.test(css), 'belt: an orbit inside Setup\'s ring is never drawn');

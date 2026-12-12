@@ -950,7 +950,7 @@ section('§5 Projects opens the kept project before the index read returns');
     function settleGate(g, f) { f(); }
     function render(t, why) { calls.push('render' + (why ? ':' + why : '') + (state.loading ? ':loading' : '')); }
     async function selectProject(d, p) { calls.push('select:' + d + '/' + p); lastOpened = { domain: d, project: p }; }
-    function openConnectFlow() {} function screenSignature() { return 'sig'; }
+    function connectInSetup() {} function screenSignature() { return 'sig'; }
     ${fn(MEMORY, 'initialPick')}
     ${fn(MEMORY, 'seedFromLastIndex')}
     ${fn(MEMORY, 'arrivalPick')}
@@ -1096,7 +1096,7 @@ function dropperOf(src, label) {
     function settleGate(g, f) { f(); }
     function render(t, why) { calls.push('render' + (why ? ':' + why : '')); }
     async function selectProject(d, p) { calls.push('select:' + d + '/' + p); lastOpened = { domain: d, project: p }; state.activeDomain = d; state.activeProject = p; }
-    function openConnectFlow() { calls.push('connect'); } function screenSignature() { return 'sig'; }
+    function connectInSetup() { calls.push('connect'); } function screenSignature() { return 'sig'; }
     ${fn(MEMORY, 'initialPick')}
     ${fn(MEMORY, 'seedFromLastIndex')}
     ${fn(MEMORY, 'arrivalPick')}
