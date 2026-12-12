@@ -88,7 +88,14 @@ function run(exec, bin, argv, { env, timeoutMs }) {
   });
 }
 
-const cache = new Map(); // key → {help, version}
+const cache = new Map(); // key → {rec: {help, version}, until}
+/**
+ * Audit I F-4: an answer that TIMED OUT (a slow first start: a cold disk, a
+ * Gatekeeper check) is kept only this long, then asked again — never pinned
+ * as "cannot" until the app restarts. A complete answer is kept until the
+ * binary changes (realpath + mtime + size).
+ */
+export const TIMEOUT_RETRY_MS = 60 * 1000;
 /** TEST-ONLY. */
 export function __clearCapabilityCache() { cache.clear(); }
 export function __capabilityCacheSize() { return cache.size; }
@@ -101,16 +108,17 @@ function keyOf(real, io) {
  * Ask one binary. `{ok, bin, real, help, version}` or `{ok:false, reason}`.
  * `exec` is injectable (execFile's shape). Never throws.
  */
-export async function probeBin(bin, { platform, io, exec = execFile, home = null, timeoutMs = PROBE_TIMEOUT_MS } = {}) {
+export async function probeBin(bin, { platform, io, exec = execFile, home = null, timeoutMs = PROBE_TIMEOUT_MS, now = Date.now } = {}) {
   const vet = vetBinary(bin, { platform, io });
   if (!vet.ok) return { ok: false, reason: vet.reason };
   const key = keyOf(vet.real, io);
-  if (key && cache.has(key)) return { ok: true, bin: vet.bin, real: vet.real, ...cache.get(key) };
+  const hit = key ? cache.get(key) : null;
+  if (hit && hit.until > now()) return { ok: true, bin: vet.bin, real: vet.real, ...hit.rec };
   const env = withPathDirs(vendorEnv(home, platform), [appNodeDir(), (platform === 'win32' ? path.win32 : path).dirname(vet.bin)], platform);
   const h = await run(exec, vet.bin, ['mcp', 'add', '--help'], { env, timeoutMs });
   const v = await run(exec, vet.bin, ['--version'], { env, timeoutMs });
   const rec = { help: h.timedOut ? '' : h.text, version: v.timedOut ? null : parseVersion(v.text) };
-  if (key) cache.set(key, rec);
+  if (key) cache.set(key, { rec, until: h.timedOut || v.timedOut ? now() + TIMEOUT_RETRY_MS : Infinity });
   return { ok: true, bin: vet.bin, real: vet.real, ...rec };
 }
 
@@ -122,12 +130,12 @@ export async function probeBin(bin, { platform, io, exec = execFile, home = null
  * capable; 'capability' when there was a choice (or the first runnable one
  * was passed over); 'none' when no candidate can run our argv.
  */
-export async function chooseCapableBin(harness, { candidates = [], platform, io, exec, home = null, withEnv = false, timeoutMs } = {}) {
+export async function chooseCapableBin(harness, { candidates = [], platform, io, exec, home = null, withEnv = false, timeoutMs, now } = {}) {
   const seen = new Set();
   const tried = [];
   for (const c of candidates) {
     if (typeof c !== 'string' || !c) continue;
-    const p = await probeBin(c, { platform, io, exec, home, timeoutMs });
+    const p = await probeBin(c, { platform, io, exec, home, timeoutMs, ...(now ? { now } : {}) });
     if (!p.ok) continue;
     if (seen.has(p.real)) continue;
     seen.add(p.real);

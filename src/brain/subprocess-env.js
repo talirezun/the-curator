@@ -276,9 +276,99 @@ function liveGitInvocation() {
  */
 export function gitInvocation(args, { extraEnv = null } = {}) {
   const list = Array.isArray(args) ? args.slice() : [];
+  // Audit I F-1: on Windows a bare program name is looked up in the cwd first;
+  // close that for every spawn of this process before the first git starts.
+  closeCwdExeLookup();
   const { isBundle, plan } = liveGitInvocation();
   if (!isBundle || !plan) {
     return { file: 'git', args: list, env: extraEnv ? { ...process.env, ...extraEnv } : undefined };
   }
-  return { file: 'git', args: [...plan.configArgs, ...list], env: { ...plan.env, ...(extraEnv || {}) } };
+  // The bundled git by its ABSOLUTE path when it is there (never a name a
+  // folder could answer); otherwise `git` on the plan's PATH, as Sync starts it.
+  const file = plan.bundledPresent && typeof plan.bundledExe === 'string' && path.win32.isAbsolute(plan.bundledExe) ? plan.bundledExe : 'git';
+  return { file, args: [...plan.configArgs, ...list], env: { ...plan.env, ...(extraEnv || {}) } };
+}
+
+// ── Reads in a folder this app does not own (v4.17.0, audit I F-1 / F-2) ─────
+//
+// The installer and the route marks read git facts in a PROJECT's folder — a
+// folder the person chose, which may have arrived as a clone, an archive or a
+// copy. Two things there must never start a program:
+//
+//   F-1 (Windows): a bare `git` is looked up in the spawn's cwd FIRST (libuv's
+//       search_path), so a `git.exe` at the top of a cloned repository would
+//       run. Closed twice: the Windows app starts its bundled git by its
+//       ABSOLUTE path (gitInvocation below), and every process sets
+//       NoDefaultCurrentDirectoryInExePath=1 (closeCwdExeLookup), which libuv
+//       honours through NeedCurrentDirectoryForExePathW for EVERY spawn.
+//   F-2: `.git/config` can name programs git runs on a read (core.fsmonitor on
+//       `status`, diff.external / textconv on `diff`, log.showSignature's gpg,
+//       a filter driver's clean command on `status`). gitReadInvocation turns
+//       each off by `-c` and starts git with an allow-listed environment, never
+//       the server's whole one (keys, tokens).
+
+/** Set NoDefaultCurrentDirectoryInExePath on Windows (never elsewhere). Idempotent; returns whether it is set. */
+export function closeCwdExeLookup({ platform = process.platform, env = process.env } = {}) {
+  if (platform !== 'win32') return false;
+  if (!env.NoDefaultCurrentDirectoryInExePath) env.NoDefaultCurrentDirectoryInExePath = '1';
+  return true;
+}
+
+/** `-c` settings every read in a project folder carries (before the subcommand). */
+export const GIT_READ_CONFIG_ARGS = Object.freeze([
+  '-c', 'core.fsmonitor=false',
+  '-c', 'core.untrackedCache=false',
+  '-c', 'log.showSignature=false',
+  '-c', 'core.quotepath=off',
+]);
+
+/** The only environment names a read git gets (upper-cased compare; Windows names are case-insensitive). */
+export const GIT_READ_ENV_ALLOW = Object.freeze(new Set([
+  'PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
+  'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'XDG_CONFIG_HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES',
+  'TMPDIR', 'TEMP', 'TMP', 'USER', 'LOGNAME', 'USERNAME', 'GCM_INTERACTIVE', 'NODEFAULTCURRENTDIRECTORYINEXEPATH',
+]));
+
+/** The allow-listed copy of `src` (+ `extraEnv`). */
+export function gitReadEnv(src = process.env, extraEnv = null) {
+  const out = {};
+  for (const [k, v] of Object.entries(src || {})) {
+    if (typeof v === 'string' && GIT_READ_ENV_ALLOW.has(k.toUpperCase())) out[k] = v;
+  }
+  return { ...out, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', ...(extraEnv || {}) };
+}
+
+/**
+ * `-c` settings that turn off every filter driver named in `git config -z
+ * --get-regexp ^filter\.` output (`key\nvalue\0`…). An empty clean / smudge /
+ * process command is "no filter" to git; `required=false` keeps a missing
+ * filter from failing the read. → null when a driver name cannot be passed
+ * safely as `-c` (the caller then skips the read that would run it).
+ */
+export function filterNeutralizerArgs(configZ) {
+  const names = new Set();
+  for (const rec of String(configZ || '').split('\0')) {
+    const key = rec.split('\n')[0];
+    if (!key) continue;
+    const m = /^filter\.(.+)\.([^.]+)$/s.exec(key);
+    if (!m) continue;
+    if (/[=\r\n\0]/.test(m[1])) return null;
+    names.add(m[1]);
+  }
+  const args = [];
+  for (const n of names) {
+    for (const v of ['clean', 'smudge', 'process']) args.push('-c', `filter.${n}.${v}=`);
+    args.push('-c', `filter.${n}.required=false`);
+  }
+  return args;
+}
+
+/**
+ * `{ file, args, env }` for a READ-ONLY git in a folder this app does not own:
+ * gitInvocation's program (the Windows app's bundled git by absolute path),
+ * GIT_READ_CONFIG_ARGS (+ `configArgs`) before `args`, and an allow-listed env.
+ */
+export function gitReadInvocation(args, { configArgs = [], extraEnv = null } = {}) {
+  const g = gitInvocation([...GIT_READ_CONFIG_ARGS, ...configArgs, ...(Array.isArray(args) ? args : [])]);
+  return { file: g.file, args: g.args, env: gitReadEnv(g.env || process.env, extraEnv) };
 }

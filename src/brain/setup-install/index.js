@@ -7,7 +7,7 @@ export { applySetup, applyExtension, executeSetup, planUndo, executeUndo, listRu
 export { acquireLock, withSetupLock, LOCK_STALE_MS } from './lock.js';
 export { REASONS, reasonWords, BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, RESTART } from './words.js';
 export { readRuns, APPLY_KINDS } from './runs.js';
-export { scanInstructions, conflictsOf, WARN_WORDS, SCAN_FILES, WRITABLE_FILES } from './instructions-scan.js';
+export { scanInstructions, conflictsOf, remoteOnlyNames, WARN_WORDS, SCAN_FILES, WRITABLE_FILES } from './instructions-scan.js';
 export { resolveExcludeTarget, EXCLUDE_NAMES, EXCLUDE_HEAD } from './exclude-write.js';
 export { planExtension, extensionInstalled, extensionFilePath, EXTENSION_UNDO_WORDS } from './mcpb.js';
 export { chooseCapableBin, helpSupports } from './bin-capability.js';
