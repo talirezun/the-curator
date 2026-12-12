@@ -544,6 +544,13 @@ const OFFLINE = [
   'test-cli-setup.js',             // `my-curator setup` by spawning bin/curator.js over a fake home: usage errors exit 2, PREVIEW BY DEFAULT (home byte-identical; --dry-run beats --yes; a stray word after --yes is not a yes), --yes applies with the old bytes an exact prefix, repeatable, a refusal exits 1 with the code on stderr, --runs / --undo / --json, the held lock → busy, --repo recorded only on a clean apply.
   'test-setup-prompt.js',          // The setup prompt (the agent door): fixed paragraphs sha-pinned, steps appear when they apply (brief from the repository and three questions, foundations, get_project_context), no secret can enter (only ELECTRON_RUN_AS_NODE=1 of an env, a hostile name never spliced), pure.
   'test-ask-final-audit.js', // pre-release final audit (2026-12-08): A2 limited thinking only where the model accepts it (no `disabled` to Sonnet/Opus 5.5) and B3 the record says so only when sent; A4 step 1 priced on the planning model, a billed failed first try in the total, no second try on the same model, never `thinking` on the answer's call, a non-offerable planning default never returned; B2 Pro's step-1 tokens are both tries'; A3 a topic in a period selects the period's sources that name it and the answer answers from them.
+  // ── v4.17.0 B ──  (package Backend appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.0 I ──  (package Installer appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.0 P ──  (package Agents' brain pages, Home and other pages appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.0 K ──  (package Kit appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.0 D ──  (package Docs appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.0 T ──  (package Tests appends its suites ONLY inside this block; a disjoint region, no merge conflict)
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
