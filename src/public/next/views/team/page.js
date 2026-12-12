@@ -216,7 +216,9 @@ function listTable(rows, m) {
       '<td class="tb-td tb-td-send' + (r.send.kind === 'needs-you' ? ' is-need' : '') + '" data-label="You send">' + sendCell + '</td>' +
       '<td class="tb-td" data-label="You get">' + stateMark(r.pull.kind, r.pull.text) + '</td>' +
       '<td class="tb-td tb-td-act">' + action + '</td>' +
-      '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="open" data-tb-id="' + esc(r.id) + '" aria-label="Open ' + esc(r.name) + '">' + CHEV + '</button></td></tr>' +
+      // v4.17.0 (P2, G1): the name is the row's ONE open control; the chevron
+      // only says the row opens (it was a second button to the same page).
+      '<td class="tb-td tb-td-chev"><span class="tb-chev-btn" aria-hidden="true">' + CHEV + '</span></td></tr>' +
       // A confirm or an outcome sits on its own line UNDER its row (never in
       // the narrow action cell), still inside this connection's .sb-card so
       // its buttons reach the same handlers.
@@ -308,7 +310,7 @@ function peopleHtml(p, pro) {
   const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' <button type="button" class="kit-link" data-tb-act="people-refresh">' + esc(CHECK_AGAIN) + '</button></p>' : '';
   // v4.11.2 (screen t6 #10): the empty state is a normal row — icon · words · line.
   if (!rows.length) return '<div class="tb-card"><div class="tb-row tb-people-empty"><span class="tb-row-ic" aria-hidden="true">' + markerShape('off', 14) + '</span><span class="tb-row-text">'
-    + '<span class="tb-row-title">Nobody has sent yet</span><span class="tb-row-line">you appear here after your first send</span></span></div></div>' + asOf;
+    + '<span class="tb-row-title">No one listed yet</span><span class="tb-row-line">you appear here after your first send</span></span></div></div>' + asOf;
   if (pro) {
     const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</th><th scope="col" class="tb-th">Share of pages sent</th>' +
       '<th scope="col" class="tb-th tb-num">Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +

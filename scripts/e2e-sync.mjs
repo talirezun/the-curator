@@ -263,7 +263,9 @@ try {
 
   // ═══ 1. Not connected ═══════════════════════════════════════════════════
   await until('the Sync page', () => !!document.querySelector('.syn-page .kit-op-status'), null, 40000);
-  await until('the connect card', () => !!document.getElementById('setup-repo-url'), null, 20000);
+  // v4.17.0 (P2, owner A8): the page SHOWS, Setup DOES — not connected, the
+  // page's ONE connect control is the door into Setup › Backup › Connect.
+  await until('the door into Setup', () => !!document.getElementById('syn-connect-door'), null, 20000);
   step('not connected: one sentence', /^Not connected\./.test(await sentence()), await sentence());
   // B-25 (2026-12-02): the place reads Backup on screen — the rail caption and
   // the page's kicker and title; the view id stays sync.
@@ -274,6 +276,21 @@ try {
     return !!cap && cap.textContent.trim() === 'Backup' && !!k && k.textContent.trim() === 'Backup' && !!t && t.textContent.trim() === 'Backup and your computers';
   }));
   step('a COLD load of Sync: focus parked on #main, never body (audit 12)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'main'), JSON.stringify(await active()));
+  step('not connected: ONE connect control on the page — the door, no form, no second Connect', await page.evaluate(() =>
+    !document.getElementById('setup-repo-url') && !document.getElementById('btn-sync-connect')
+    && [...document.querySelectorAll('.syn-page button')].filter((b) => /^Connect/.test(b.textContent.trim())).length === 1));
+  // The door, pressed for real: Setup opens docked at Backup › Connect (F's backup-connect flow).
+  await press('#syn-connect-door');
+  await until('Setup at Backup › Connect', () => !!document.querySelector('[data-su-flow="backup-connect"]'), null, 15000);
+  step('the door opens Setup at Backup › Connect, the repository field there', await page.evaluate(() => !!document.querySelector('[data-su-flow="backup-connect"] #su-bk-repo')));
+  await key('Escape', 'Escape', 27);
+  await delay(500);
+  step('closing Setup returns focus to the door (never body)', (await active()).id === 'syn-connect-door', JSON.stringify(await active()));
+  // The page keeps the connect that needs a choice (Setup hands those back here), behind ONE link.
+  await press('.syn-page [data-syn-act="connect-here"]');
+  await until('the connect card', () => !!document.getElementById('setup-repo-url'), null, 20000);
+  step('…"choose how they combine" opens the form in place, focus in its first field, the door gone', (await active()).id === 'setup-repo-url'
+    && await page.evaluate(() => !document.getElementById('syn-connect-door')), JSON.stringify(await active()));
   step('not connected: today\'s connect card, its three starting directions', await page.evaluate(() =>
     [...document.querySelectorAll('.sync-setup-field .theme-seg-btn')].map((b) => b.dataset.mode).join() === 'push,merge,pull'));
   step('no sidebar column while Sync is mounted', await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')
@@ -637,9 +654,9 @@ try {
   // ═══ 8. Disconnect ═══════════════════════════════════════════════════════
   await connAct('disconnect');
   await press('#btn-disconnect-confirm');
-  await until('the connect card again', () => !!document.getElementById('setup-repo-url'), null, 30000);
+  await until('the door again', () => !!document.getElementById('syn-connect-door'), null, 30000);
   await delay(600);
-  step('Disconnect: the page returns to the connect card, focus in its first field', (await active()).id === 'setup-repo-url', JSON.stringify(await active()));
+  step('Disconnect: the page returns to not connected, focus on its door into Setup', (await active()).id === 'syn-connect-door', JSON.stringify(await active()));
   step('...the knowledge folder is untouched', existsSync(path.join(ws.domains, 'articles', 'wiki', 'concepts', 'retry-storm.md')));
 
   // ═══ 8b. The held connect card is released on /status alone (audit M2) ═══
@@ -651,8 +668,10 @@ try {
   await goTo('domains'); // the three-brain rail: Chat is hosted (Ask), not on the rail
   await press('#rail [data-view="sync"]:not(.rail-home)');
   const t0 = Date.now();
-  await until('the live card', () => { const i = document.getElementById('setup-repo-url'); return i && !i.closest('[inert]'); }, null, 2500);
+  await until('the live card', () => { const i = document.getElementById('syn-connect-door'); return i && !i.closest('[inert]'); }, null, 2500);
   const liveMs = Date.now() - t0;
+  await press('.syn-page [data-syn-act="connect-here"]');
+  await until('the form', () => !!document.getElementById('setup-repo-url'), null, 2500);
   await press('#setup-repo-url');
   await typeText('typed-while-slow');
   step('the live card is released on the status alone (' + liveMs + ' ms, the slow reads still out) and takes typing', liveMs < 2500

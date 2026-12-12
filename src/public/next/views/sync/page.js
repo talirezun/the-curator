@@ -36,7 +36,8 @@ import { tabs, segmented } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
 import { statusChip, markerShape, marker, MARKER_WORDS } from '../../shared/status.js';
 import { needsBand, primaryCount } from '../../shared/bands.js';
-import { button, infoTip } from '../../shared/button.js';
+import { button, infoTip, linkButton } from '../../shared/button.js';
+import { setupDoor } from '../projects/doors.js';
 import { icon } from '../../shared/icons.js';
 import { drawerSection, drawerGroup, drawerFacts, drawerNote } from '../../shared/drawer.js';
 import { notice } from '../../shared/notice.js';
@@ -259,21 +260,38 @@ export function connectionPanel(m) {
       ? m.folder + ' · the folder cannot change while connected'
       : 'Not recorded yet — the next backup records it' }),
     row({ id: 'token', title: 'GitHub token', meta: TOKEN_FACT }),
-    row({ id: 'disconnect', title: 'Disconnect this repository…', meta: 'Your files stay exactly as they are; only the Backup connection is removed.', action: { label: 'Disconnect…', attrs: { 'data-syn-act': 'disconnect-open', ...off } } }),
+    row({ id: 'disconnect', title: 'Disconnect this repository', meta: 'Your files stay exactly as they are; only the Backup connection is removed.' }),
   ].join('');
+  // SIMPLIFY #24 (DESIGN.md verb map): Disconnect is the kit's destructive
+  // outline; it opens the confirm (sync.js openDisconnect).
   return '<section class="syn-panel"' + panelAttrs('connection', m.active) + '>'
     + '<p class="syn-lede">' + esc(TAB_LEDES.connection) + '</p>'
     + '<div class="syn-card">' + rows + '</div>'
+    + '<div class="syn-toolbar">' + button({ kind: 'destructive', size: 'sm', label: 'Disconnect', asks: true, attrs: { 'data-syn-act': 'disconnect-open', ...off } }) + '</div>'
     + '</section>';
 }
 
-/** "···" menu options (shared/listbox.js action rows). */
-export function syncMenuOptions({ busy } = {}) {
-  return [
-    { value: 'token', label: 'Replace GitHub token…', action: true, disabled: !!busy },
-    { value: 'disconnect', label: 'Disconnect…', action: true, disabled: !!busy },
-  ];
+// ── v4.17.0 (P2, owner A8): NOT CONNECTED — the page SHOWS, Setup DOES ──
+// The connect form left the page's first screen: ONE door into Setup ›
+// Backup › Connect (F's `backup-connect` flow). Setup hands a connect that
+// needs a choice about files already on both sides back to this page, so the
+// page keeps that form behind ONE link ("…choose how they combine"); while the
+// form is open the door is not drawn (one connect control on the screen).
+export const CONNECT_DOOR_ID = 'syn-connect-door';
+export const CONNECT_DOOR_LABEL = 'Connect Backup…';
+export const CONNECT_DOOR_TARGET = Object.freeze({ section: 'backup', item: 'backup', flow: 'backup-connect' });
+export const CONNECT_HERE_LABEL = 'Files already here and on GitHub? Choose how they combine';
+
+/** The not-connected page's body: what Backup is, the ONE door, the choice link. */
+export function notConnectedHtml() {
+  return '<div class="sync-setup-card" data-syn-connect>'
+    + '<div class="sync-setup-title">Back up to a private GitHub repository</div>'
+    + '<p class="settings-hint-text">Your knowledge folder is copied to GitHub, so another computer can start from it. Setup connects it in three steps.</p>'
+    + '<div class="syn-toolbar">' + setupDoor(CONNECT_DOOR_TARGET, { label: CONNECT_DOOR_LABEL, size: 'md', id: CONNECT_DOOR_ID }) + '</div>'
+    + '<p class="settings-hint-text">' + linkButton({ label: CONNECT_HERE_LABEL, attrs: { 'data-syn-act': 'connect-here' } }) + '</p>'
+    + '</div>';
 }
+
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  v4.12.0 — THE BACKUP PAGE (pictures b1 b2 b3 b4 b5 p3)
@@ -454,5 +472,5 @@ export function changesDrawerBody(f) {
     + drawerNote('More in Pro: the list of files, Send only and Get only.');
 }
 
-/** Re-exported so views/sync.js counts primaries through its SP namespace. */
-export { primaryCount };
+/** Re-exported so views/sync.js counts primaries — and draws the kit's buttons (G3) — through its SP namespace. */
+export { primaryCount, button as kitButton };

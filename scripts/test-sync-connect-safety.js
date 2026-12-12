@@ -696,7 +696,7 @@ console.log('\n13. Copy and call-site guards\n');
      '13b: EXACTLY ONE call site in the Sync view authorises an overwrite — the button the user reaches only after seeing the count and the file list');
   ok(/data-mode="merge"/.test(code),
      '13c: the merge control exists in the connect card — the door that was missing');
-  ok(/id="btn-decide-merge"/.test(code) && /id="btn-decide-overwrite"/.test(code),
+  ok(/id(?:="|: ')btn-decide-merge/.test(code) && /id(?:="|: ')btn-decide-overwrite/.test(code),
      '13d: and the overwrite decision panel offers merge alongside it, so the destructive route is never the only one');
   // POSITIVE CONTROL for the comment-stripping above: a false positive here
   // is a red test someone reads; a false negative is this bug shipping again.

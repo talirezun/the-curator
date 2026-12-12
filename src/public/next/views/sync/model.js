@@ -657,7 +657,7 @@ export function originalsDrawerModel(og, { thisName = null } = {}) {
   const domains = (Array.isArray(o.domains) ? o.domains : []).filter((d) => d && typeof d.domain === 'string');
   const win = o.platform === 'win32';
   const TM = {
-    'no-disk': { kind: 'off', word: 'Time Machine: no backup disk is set up on this Mac' },
+    'no-disk': { kind: 'off', word: 'Time Machine: no backup disk is set up on this computer' },
     'included': { kind: 'ready', word: 'Time Machine includes this folder' },
     'excluded': { kind: 'off', word: 'Time Machine leaves this folder out' },
   };
