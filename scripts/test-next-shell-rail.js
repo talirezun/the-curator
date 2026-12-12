@@ -988,8 +988,9 @@ section('§9  THE DOMAIN REQUEST (P1-9) — recorded once, spent once, never sto
   {
     const domainsJs = readFileSync(path.join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
     const importBlock = (/import \{([\s\S]*?)\} from '\.\.\/app\.js';/.exec(domainsJs) || [])[1] || '';
-    ok(/\bNEW_PROJECT_REASON\b/.test(importBlock),
-      'views/domains.js imports it from the shell rather than typing the string');
+    // v4.17.0 (owner A8): domains.js no longer reads the reason (New project is Setup's flow).
+    ok(!/\bNEW_PROJECT_REASON\b/.test(domainsJs.replace(/\/\/.*$/gm, '')),
+      'views/domains.js no longer reads the reason (v4.17.0: New project is Setup\'s one flow; no create form opens here)');
     ok(/\bconsumeDomainRequest\b/.test(importBlock),
       '…alongside consumeDomainRequest, the half that spends the request');
     ok(!/['"]new-project['"]/.test(domainsJs),

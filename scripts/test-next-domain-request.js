@@ -323,19 +323,9 @@ section('§3  SPENT ONCE — a second mount is an ordinary arrival');
   // The slug alone cannot show this — it is re-derived from the list every
   // time and lands on the same answer either way. The two things that CAN are
   // the create form and the warning, so both are asked.
-  shellBox.requestDomain('gamma', { reason: shellBox.NEW_PROJECT_REASON });
-  __reset();
-  __setState(freshState());
-  __setFetch(serveThree);
-  onEnter(7);
-  await drain();
-  ok(__state().projectLc && __state().projectLc.mode === 'create',
-    'PRECONDITION: the first load opened the form');
-  __state().projectLc = null;
-  await loadDomainsList(7);
-  eq(__state().projectLc, null,
-    'a second loadDomainsList within one mount does NOT re-open the form — the carrier is spent');
-
+  // (v4.17.0, owner A8: the NEW_PROJECT_REASON pointer no longer opens a
+  // project create form here — New project is Setup's one flow. The warning
+  // below still shows the carrier is spent.)
   shellBox.requestDomain('does-not-exist');
   __reset();
   __setState(freshState());
@@ -381,38 +371,17 @@ section('§4  AN UNKNOWN SLUG falls back to today’s behaviour, and SAYS SO');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§5  `reason` — the pointer opens the form, and only on the one word');
+section('§5  `reason` — the pointer lands, and no longer opens a form (v4.17.0)');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  shellBox.requestDomain('gamma', { reason: shellBox.NEW_PROJECT_REASON });
-  const st = await mount();
-  eq(st.activeSlug, 'gamma', 'the pointer still lands on the named domain');
-  ok(st.projectLc && st.projectLc.mode === 'create', 'and the create form is open', JSON.stringify(st.projectLc));
-  eq(st.projectLc && st.projectLc.slug, 'gamma', '…targeting the requested domain, not domains[0]');
-}
-{
-  shellBox.requestDomain('gamma', { openCreate: true });
-  const st = await mount();
-  ok(st.projectLc && st.projectLc.mode === 'create',
-    'the {openCreate: true} shorthand reaches the same place, because the shell normalises it');
-}
-{
-  shellBox.requestDomain('gamma', { reason: 'some-other-word' });
-  const st = await mount();
-  eq(st.projectLc, null, 'a reason the consumer has not learned opens nothing — an arrival never fails on a word');
-}
-{
-  shellBox.requestDomain('gamma');
-  const st = await mount();
-  eq(st.projectLc, null, 'CONTROL: a plain request opens no form');
-}
-{
-  // A FORM ON A DOMAIN THAT IS NOT THERE would be the worst outcome of the
-  // two features meeting: the create POST targets `form.slug`.
-  shellBox.requestDomain('does-not-exist', { reason: shellBox.NEW_PROJECT_REASON });
-  const st = await mount();
-  eq(st.activeSlug, 'alpha', 'an unknown slug with the pointer reason still falls back');
-  eq(st.projectLc, null, '…and NO form is opened on the domain it fell back to');
+  // v4.17.0 (owner A8: one flow, two doors): the pointer still LANDS on the
+  // named domain, and opens NO create form here — New project is Setup's flow.
+  for (const opts of [{ reason: shellBox.NEW_PROJECT_REASON }, { openCreate: true }, { reason: 'some-other-word' }, undefined]) {
+    shellBox.requestDomain('gamma', opts);
+    const st = await mount();
+    eq(st.activeSlug, 'gamma', 'the pointer lands on the named domain (' + JSON.stringify(opts || null) + ')');
+    eq(st.projectLc, null, '…and opens no project create form on the page (' + JSON.stringify(opts || null) + ')');
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════

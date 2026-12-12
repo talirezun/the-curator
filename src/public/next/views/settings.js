@@ -197,7 +197,7 @@ import { renderRunsOn, aiActionDisabledAttrs } from '../shared/ai-run.js';
 // call sites — the monitor emits its own line rather than re-laying-out one,
 // because `.tx-readout` is a COLUMN (label above value) and no stylesheet but
 // shared/text.css may declare a `.tx-` rule to turn it into a row.
-import { renderViewHeader, renderStatus } from '../shared/text.js';
+import { renderViewHeader, renderStatus, renderDescription } from '../shared/text.js';
 // Plain-language errors (v3.99.2): a failure reads as a sentence, with its
 // technical detail on a visible, muted line below it (shared/net.js).
 import { plainError, errorDetailOf, errorCodeOf, errorDetailHtml, errorFromResponse, renderUserError, rememberErrorDetail } from '../shared/net.js';
@@ -2335,9 +2335,10 @@ function renderDefaultDomainBlock() {
       (state.defaultDomainSaving ? renderStatus({ state: 'neutral', title: 'Saving…' }) : '') +
       // v3.72.1 (truth audit F11): a refused save says so, here, beside the control.
       (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '') +
+      renderDescription(MCP_DOMAIN_CONSEQUENCE) +
     '</div>';
   return settingsBlock(null, 'default-domain', 'Default domain for agents',
-    'When an agent says “save this” without naming a domain, it goes here. ' + MCP_DOMAIN_CONSEQUENCE, body, null);
+    'Where an agent saves when it names no domain.', body, null);
 }
 
 // The map setting as last read on this computer (GET /api/config/constellation).
@@ -2538,8 +2539,10 @@ function renderSimpleLimitsBlock() {
     + '<p class="settings-block-footnote">' + escapeHtml(SCAN_LIMIT_REFUSAL) + '</p>'
     // A refusal of the last Save (made in Pro) is still said with Pro off.
     + (state.scanLimitsValidationError ? '<div class="settings-inline-error">' + escapeHtml(state.scanLimitsValidationError) + '</div>' : '')
-    // v4.17.0 (G1): ONE "Turn on Pro" per screen — the tab's quiet line below.
-    + '<p class="stg-sentence">The limits are changed in Pro.</p>';
+    // v4.17.0 (G1): ONE "Turn on Pro" per screen — this one, landing on the
+    // inputs; the tab's quiet line below says what Pro adds without a second link.
+    + '<p class="stg-sentence">The limits are changed in Pro. '
+    + linkButton({ label: 'Turn on Pro', attrs: { 'data-stg-act': 'pro-on', 'data-stg-focus': 'input-cost-ceiling' } }) + '</p>';
   return '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + settingsBlock(null, 'limits', 'Spending limits', '', body, null) + '</div>';
 }
 
@@ -2599,7 +2602,7 @@ function renderAiTab(pro) {
       + renderSimpleQualifyBlock(k)
       + chatBlock
       + renderSimpleLimitsBlock()
-      + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false);
+      + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false, { link: false });
   }
   // Pro: Chat's full block (starts on, the count, the remembered pick), which
   // carries the same range (state.chatTypicalWords) — a cost is in both modes.
@@ -6291,7 +6294,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
         // v4.17.0 (G1, one control per action): in Pro the model list below
         // offers this very pick ("Use this"), so the line names it and Simple
         // alone carries the press.
-        (simple ? '<button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
+        (!(typeof state !== 'undefined' && state && state.uiPro === true) ? '<button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
           escapeHtml(b.cheapest.model) + '" data-build-provider="' + escapeHtml(b.cheapest.provider) +
           '"' + (pickDisabled ? ' disabled' : '') + '>Use it</button>' : '') + '</span></div>';
     }
@@ -6304,7 +6307,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
     recommended = '<div class="build-cheapest"><span class="build-cheapest-tag">Recommended for adding sources</span>' +
       '<span><strong>' + escapeHtml(r.label) + '</strong>' + (r.same ? ', the one you are using' : '') + '. ' +
       escapeHtml(r.why) +
-      (r.same || !simple ? '' : ' <button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
+      (r.same || (typeof state !== 'undefined' && state && state.uiPro === true) ? '' : ' <button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
         escapeHtml(r.model) + '" data-build-provider="' + escapeHtml(r.provider) +
         '"' + (pickDisabled ? ' disabled' : '') + '>Use it</button>') +
       '</span></div>';

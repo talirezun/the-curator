@@ -87,10 +87,12 @@ export function renderTabPanel(tab, bodyHtml) {
 
 /** The quiet line in Simple: what Pro adds, the non-default settings, and
  *  "Turn on Pro ›" (the kit's linkButton: it only switches the view). '' in Pro. */
-export function renderQuietLine(text, pro) {
+export function renderQuietLine(text, pro, o) {
   if (pro || !text) return '';
-  return '<p class="stg-quiet">' + esc(text) + ' '
-    + linkButton({ label: 'Turn on Pro', attrs: { 'data-stg-act': 'pro-on' } }) + '</p>';
+  // `{link: false}` where the tab already draws its own "Turn on Pro ›" (one per screen, G1).
+  const link = !(o && o.link === false);
+  return '<p class="stg-quiet">' + esc(text)
+    + (link ? ' ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-stg-act': 'pro-on' } }) : '') + '</p>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

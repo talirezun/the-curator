@@ -371,7 +371,9 @@ section('§12 carried over from the retired test-next-onboarding.js (re-pointed 
   ok(/openSetup\(\{ focus: false \}\)/.test(wire), '§7: the automatic open never moves focus');
   // its §8 — the Settings re-open seam
   const settings = strip(read('src/public/next/views/settings.js'));
-  ok(/openSetup\(\{ focus: true, from: guideBtn\.id \}\)/.test(settings) && !/closeSetup/.test(settings), '§8: Settings › Show Setup opens it (focus back to the button); Settings never closes it');
+  // v4.17.0 (owner A8): Show Setup left Settings (the rail's Setup entry is one press away); Settings
+  // opens Setup only for a door to the retired Agents tab, at Connect, and never closes it.
+  ok(!/guideBtn|Show Setup/.test(settings) && /openSetupAt\(\{ section: landing\.setup \}\)/.test(settings) && !/closeSetup/.test(settings), '§8: Settings draws no Show Setup; it opens Setup only for a retired Agents door; it never closes it');
   // its §11 — the dock reserves the strip
   const shell = read('src/public/next/shell.css');
   ok(/body\.setup-docked \.main \{ padding-right: var\(--setup-dock-w\); \}/.test(shell) && /classList\.add\(DOCK_CLASS\)/.test(wire) && /classList\.remove\(DOCK_CLASS\)/.test(wire),

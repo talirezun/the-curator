@@ -557,12 +557,11 @@ console.log('\n§3c  The wiring is driven, not grepped');
     } catch (e) { errs.push(String(e && e.message)); }
     ok(errs.length === 0, `wireGlobalListeners runs against the fake DOM (${errs.join(' | ') || 'no error'})`);
 
-    // THEME
-    eq(dom.on('[data-theme-choice]', 'click').length, 1,
-      'EXECUTED: the theme buttons get a click listener — a commented-out forEach binds nothing');
-    for (const b of dom.on('[data-theme-choice]', 'click')) { try { b.fn(); } catch (e) { errs.push(String(e.message)); } }
-    eq(themed.join(','), 'dark',
-      'EXECUTED: clicking one calls requestTheme with THAT button\'s choice — not undefined, which falls through to the light branch');
+    // THEME — v4.17.0 (consistency audit §2, Theme ×2): Settings draws no theme
+    // control; the rail's Light/Dark pair is the one. Nothing here binds one.
+    eq(dom.on('[data-theme-choice]', 'click').length, 0,
+      'EXECUTED: General binds no theme control (the rail\'s pair is the one theme control)');
+    void themed;
 
     // TEXT SIZE
     eq(dom.on('[data-font-scale]', 'click').length, 1,
@@ -957,8 +956,8 @@ console.log('\n§7  The type ramp is expressed against the scale');
   // A bare `.theme-seg-btn` theme handler would bind to them as well, and
   // requestTheme(undefined) falls through to the light branch — so choosing a
   // text size would silently switch the theme.
-  ok(/querySelectorAll\('\[data-theme-choice\]'\)/.test(settingsSrc),
-    'the THEME handler is scoped to [data-theme-choice], not to the shared .theme-seg-btn class');
+  ok(!/data-theme-choice/.test(settingsSrc.replace(/\/\/.*$/gm, '')),
+    'v4.17.0: Settings has no theme control at all (the rail\'s pair is the one)');
   ok(!/querySelectorAll\('\.theme-seg-btn'\)/.test(settingsSrc),
     'nothing binds by the shared look-alike class (that would make a text-size click switch the theme)');
   ok(/aria-pressed="/.test(extractFunction(settingsSrc, 'renderTextSize', 'views/settings.js')),
