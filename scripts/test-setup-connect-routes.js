@@ -89,6 +89,7 @@ const seam = () => R.__setSetupDeps({
   usage,
   now: nowMs,
   env: {},
+  computer: { name: 'This Mac', named: false, platform: 'darwin' },
   ...(locations ? { locations } : {}),
 });
 seam();
