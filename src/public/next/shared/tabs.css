@@ -62,7 +62,8 @@
 .kit-seg-opt {
   display: inline-flex;
   align-items: center;
-  min-height: var(--control-md);
+  /* v4.17.0: the strip's own 1 px border is inside the 32 px, so a segmented control is exactly as tall as a md button. */
+  min-height: calc(var(--control-md) - 2px);
   padding: 0 var(--space-6);
   border: 0;
   border-left: 1px solid var(--border);

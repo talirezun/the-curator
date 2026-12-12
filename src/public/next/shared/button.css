@@ -30,6 +30,9 @@
 /* The icon button: square, quiet. Its label is its accessible name. */
 .kit-btn-icon { width: var(--control-md); padding: 0; }
 .kit-btn-icon[data-kit-size="sm"] { width: var(--control-sm); }
+/* v4.17.0 (owner A4): a square icon button has no label, so it takes no optical lift
+   (shell.css `.btn` lifts a label by padding-bottom and pushes its icons back down). */
+.kit-btn-icon svg { top: 0; }
 
 /* A link only navigates ("Open Sync ›", "GitHub ↗"). */
 .kit-link {

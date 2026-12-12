@@ -241,7 +241,7 @@ const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || ''));
   const plainPill = cascade(['shared/viz.css'], [{ tag: 'g', cls: ['kit-flow-pill'] }, { tag: 'rect', cls: [] }], 'fill');
   ok(plainPill && tokenOf(plainPill.value) !== '--st-need', 'flow: a plain pill is not amber');
   // m1, state → colour: each marker kind wears ITS state token.
-  const WANT = { ready: '--st-done', 'needs-you': '--st-need', working: '--st-work', off: '--st-off', unknown: '--st-off', error: '--st-fail', waiting: '--st-wait' };
+  const WANT = { ready: '--st-done', 'needs-you': '--st-need', working: '--st-work', off: '--st-off', unknown: '--st-off', error: '--st-fail', waiting: '--st-wait', update: '--text-2', info: '--st-off' };
   for (const k of MARKER_KINDS) {
     const c = cascade(['shared/marker.css'], [{ tag: 'span', cls: ['kit-mk', 'kit-mk-' + k] }], 'color');
     ok(c && tokenOf(c.value) === WANT[k], 'marker "' + k + '" is painted ' + WANT[k], c ? c.sel + ' → ' + c.value : 'no rule');
@@ -305,8 +305,8 @@ const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || ''));
 section('§3  THE STATE MARKER — shape + colour + word, closed');
 {
   // v4.11.1 (V-1 a): the marker kinds are the chip's six PLUS the marker-only `waiting` (the v1 chip is not widened).
-  ok(JSON.stringify(MARKER_KINDS) === JSON.stringify(STATUS_KINDS.concat(['waiting'])) && JSON.stringify(Object.keys(MARKER_WORDS)) === JSON.stringify(MARKER_KINDS),
-    'the marker kinds are the status kinds plus the marker-only "waiting"', MARKER_KINDS.join());
+  ok(JSON.stringify(MARKER_KINDS) === JSON.stringify(STATUS_KINDS.concat(['waiting', 'update', 'info'])) && JSON.stringify(Object.keys(MARKER_WORDS)) === JSON.stringify(MARKER_KINDS),
+    'the marker kinds are the status kinds plus the marker-only "waiting", "update" and "info" (v4.17.0 §3.7)', MARKER_KINDS.join());
   ok(Object.isFrozen(MARKER_WORDS) && MARKER_KINDS.every((k) => Object.isFrozen(MARKER_WORDS[k])), 'the words are frozen');
   ok(new Set(MARKER_KINDS.map((k) => MARKER_SHAPES[k])).size === MARKER_KINDS.length, 'every state has its own SHAPE (never colour alone)');
   {
@@ -464,11 +464,12 @@ section('§7  ICONS — one set, closed');
   // meaning, in the same change — or this check is red.
   const ICON_SET = {
     you: 'your brain', team: 'team’s brain', agents: 'agents’ brain', page: 'page', source: 'source', domain: 'domain', project: 'project',
-    harness: 'agent harness', computer: 'computer', handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
+    harness: 'agent harness', curator: 'the Curator', computer: 'computer', handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
     sync: 'sync', markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock', send: 'send', pull: 'pull',
     chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
     more: 'more', x: 'close', plus: 'add', copy: 'copy', ext: 'external', clock: 'time', search: 'search',
     lasso: 'select pages',   // Amendment 7 (owner Q2, 2026-12-06): the ONE added entry
+    // v4.17.0 (§3.6, package K): `curator` — the route mark for "through The Curator" — sits after `harness`.
   };
   ok(JSON.stringify(ICON_NAMES) === JSON.stringify(Object.keys(ICON_SET)), 'the icon set is EXACTLY the listed ' + Object.keys(ICON_SET).length + ' names, in order', ICON_NAMES.join(','));
   ok(JSON.stringify(ICON_MEANS) === JSON.stringify(ICON_SET), 'and each means exactly what the list says');
