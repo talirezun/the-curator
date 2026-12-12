@@ -123,24 +123,25 @@ section('§5 m6 — a grid cell names its computer');
 }
 
 section('§6 M5/M6 — Home’s needs from the server’s summary, in use from the project’s own use');
+// v4.17.0 (A9): the fixture's need is "Instructions old" — "Skills old" is never a need (projectMark), so it could not be a row.
 {
   const HM = await import(path.join(NEXT, 'views/home/model.js'));
   const now = Date.parse('2026-12-10T12:00:00Z');
   const entry = { slug: 'exhibit-site', domain: 'projects', checkedAt: new Date(now - 60e3).toISOString(),
-    needs: [{ key: 'agents:projects/exhibit-site:0', snoozeKey: 'agents:projects/exhibit-site:antigravity:skills-old', title: 'Antigravity · Skills old', tool: 'antigravity', reason: 'Skills old', kind: null, computerName: null, live: false, use: '' }] };
+    needs: [{ key: 'agents:projects/exhibit-site:0', snoozeKey: 'agents:projects/exhibit-site:antigravity:instructions-old', title: 'Antigravity · Instructions old', tool: 'antigravity', reason: 'Instructions old', kind: null, computerName: null, live: false, use: '' }] };
   const base = { domain: 'projects', project: 'exhibit-site', needs: null, needRows: null, resumes: false, keptAt: null, lastWriteAt: new Date(now - 6e4).toISOString() };
   const m = HM.mergeNeedsSummary(base, entry);
-  ok('a project never opened takes the summary’s needs (it was "Not checked here")', JSON.stringify(m.needs) === JSON.stringify(['Antigravity · Skills old']) && m.keptAt === entry.checkedAt && m.resumes === null, JSON.stringify(m));
+  ok('a project never opened takes the summary’s needs (it was "Not checked here")', JSON.stringify(m.needs) === JSON.stringify(['Antigravity · Instructions old']) && m.keptAt === entry.checkedAt && m.resumes === null, JSON.stringify(m));
   const kept = { ...base, needs: [], needRows: [], keptAt: new Date(now).toISOString() };
   ok('a kept reading NEWER than the summary wins', HM.mergeNeedsSummary(kept, entry) === kept);
   const old = { ...base, needs: ['x'], needRows: [{ title: 'x' }], keptAt: new Date(now - 30 * 36e5).toISOString() };
-  ok('a kept reading OLDER than the summary is replaced (a need no longer silently leaves)', HM.mergeNeedsSummary(old, entry).needs[0] === 'Antigravity · Skills old');
+  ok('a kept reading OLDER than the summary is replaced (a need no longer silently leaves)', HM.mergeNeedsSummary(old, entry).needs[0] === 'Antigravity · Instructions old');
   const sameCheck = { ...base, needs: [], needRows: [], keptAt: new Date(Date.parse(entry.checkedAt) - 1).toISOString() };
   ok('★ a kept reading 1 ms OLDER than the summary is the same check: the kept reading (which knows `resumes`) still wins (audit F5)', HM.mergeNeedsSummary(sameCheck, entry) === sameCheck);
   ok('no entry → unchanged', HM.mergeNeedsSummary(base, null) === base);
   const needs = HM.homeNeeds({ projects: [m], now, presence: null, domains: [], team: null, sync: null });
   const row = needs.find((n) => n.brain === 'agents');
-  ok('Home draws it as a Needs you row with the server’s snooze key', row && /Skills old/.test(row.title) && row.snoozeKey === 'agents:projects/exhibit-site:antigravity:skills-old', JSON.stringify(row));
+  ok('Home draws it as a Needs you row with the server’s snooze key', row && /Instructions old/.test(row.title) && row.snoozeKey === 'agents:projects/exhibit-site:antigravity:instructions-old', JSON.stringify(row));
   ok('the project card says "Nothing needs you" never a false "No harness resumes" when it has none', (() => {
     const cards = HM.homeCards({ projects: [HM.mergeNeedsSummary(base, { ...entry, needs: [] })], now, domains: [], team: null, sync: null });
     return cards.agents.rows[0] && /Nothing needs you/.test(cards.agents.rows[0].word);
@@ -183,7 +184,8 @@ section('§8 polish — said once');
   ok('CONTROL: with a folder the files are named', /AGENTS\.md/.test(some) && /CLAUDE\.md/.test(some));
   const pageSrc = readFileSync(path.join(NEXT, 'views/projects/page.js'), 'utf8');
   ok('the project page’s needs home carries no count (its header says it)', /needsHome\(\{ label: NEEDS_HOME_LABEL, noCount: true/.test(pageSrc));
-  ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · not set"', /Project folder', kind: 'off', word: 'not set'/.test(pageSrc));
+  // v4.17.0 (q1): the one chip names the computer — "Project folder · not set on ‹computer›" (rendered, not read from source).
+  ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · not set on …"', (none.match(/Project folder/g) || []).length === 1 && /not set on /.test(none), none.slice(0, 300));
   ok('the timeline draws no legend list under it', !/prj-relay-legend/.test(pageSrc.replace(/\/\/.*$/gm, '').replace(/export const RELAY_LEGEND[\s\S]*?\]\);/, '')));
   const EX = await import(path.join(NEXT, 'shared/explainers.js'));
   const e = (EX.EXPLAINERS || EX.default || {})['context.overview'];

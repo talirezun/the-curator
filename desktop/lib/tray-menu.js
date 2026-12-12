@@ -235,6 +235,9 @@ export const HEADER_STREAMS = 'Other handoffs';
  * menu with it, and a menubar with no menu is indistinguishable from one that
  * was never installed. A missing picture must never cost the reading beside it.
  */
+/** v4.17.0 (owner A8): the one door's words, as the app says them. */
+export const FIX_IN_SETUP = 'Fix in Setup';
+
 function image(makeIcon, spec) {
   if (typeof makeIcon !== 'function' || !spec) return null;
   try { return makeIcon(spec) || null; } catch { return null; }
@@ -331,6 +334,7 @@ function rowSubmenu(row, onOpenScope, onRowAction, onOpenMemory, makeIcon, actio
  * @param {object} o
  * @param {string}   [o.appName]
  * @param {Function} o.onOpenScope   (row) => void   — open the app on that project
+ * @param {Function} [o.onOpenSetup] (target) => void — v4.17.0: open Setup at a target (the "Fix in Setup" door)
  * @param {Function} o.onOpenMemory  () => void      — open Projects
  * @param {Function} o.onOpenApp     () => void      — reveal the window
  * @param {Function} o.onOpenSettings () => void
@@ -343,7 +347,7 @@ function rowSubmenu(row, onOpenScope, onRowAction, onOpenMemory, makeIcon, actio
 export function buildTrayMenuTemplate(model, o = {}) {
   const {
     appName = 'The Curator',
-    onOpenScope, onOpenMemory, onOpenApp, onOpenSettings, onRowAction, makeIcon,
+    onOpenScope, onOpenMemory, onOpenApp, onOpenSettings, onRowAction, makeIcon, onOpenSetup,
     // 'win32' rewords one action ("Show current.md in File Explorer"); absent
     // or anything else keeps the Mac words, so pre-Windows callers are unchanged.
     platform,
@@ -479,6 +483,10 @@ export function buildTrayMenuTemplate(model, o = {}) {
       if (n.kind === 'collision' && n.route) {
         template.push({ id: 'tray-notice-' + n.route + ':' + n.scope, label: n.text, enabled: true,
           click: () => onOpenScope(n), ...full });
+        // v4.17.0 (owner A8): a notice whose cure is a setup gets ONE door, "Fix in Setup".
+        if (n.setupTarget && typeof onOpenSetup === 'function') {
+          template.push({ id: 'tray-notice-setup-' + n.route + ':' + n.scope, label: '    ' + FIX_IN_SETUP, enabled: true, click: () => onOpenSetup(n.setupTarget) });
+        }
       } else {
         template.push({ label: n.text, enabled: false, ...full });
       }

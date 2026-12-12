@@ -375,6 +375,15 @@ async function boot() {
     // time, unparented when the window is gone, and one checked path or null.
     pickFolder: createPickFolder({ dialog, getWindow: () => mainWindow, platform: process.platform }),
     relaunch: () => { quitAuthorised = true; app.relaunch(); app.exit(0); },
+    // v4.17.0 (desktop-host.js `openPath`): open ONE file the route chose (the
+    // Claude app extension Setup built) with the app the OS registers for it.
+    // Electron resolves with an error STRING rather than rejecting.
+    openPath: async (absPath) => {
+      if (typeof absPath !== 'string' || !path.isAbsolute(absPath)) return { ok: false, error: 'not an absolute path' };
+      let err = '';
+      try { err = await shell.openPath(absPath); } catch (e) { err = (e && e.message) || String(e); }
+      return err ? { ok: false, error: String(err) } : { ok: true };
+    },
     // Registered only when the engine could be built. A partial registration is
     // the designed shape (`desktop-host.js`: "a shell that can relaunch but has
     // no folder picker registers only what it has"), and the consumer of a
@@ -1309,6 +1318,7 @@ function renderTrayFromSnapshot() {
 function trayMenuHandlers() {
   return {
     onOpenScope: openScopeInApp,
+    onOpenSetup: openSetupInApp,
     onOpenMemory: () => openMemoryView(null),
     onOpenApp: () => revealWindow(),
     onOpenSettings: () => { openSettingsView(); },
@@ -1490,6 +1500,22 @@ function trayImage(state, darkTaskbar) {
  * bare project name is what makes a row from a model that predates `route`
  * still land somewhere rather than nowhere.
  */
+/**
+ * v4.17.0 (owner A8): the menu bar's "Fix in Setup" — the app's window, then
+ * Setup at the target, through the page's own door (`curator:open-setup`,
+ * contract §3.8). The target is the tray model's (a fixed grammar), passed as
+ * JSON data, never as code.
+ */
+async function openSetupInApp(target) {
+  revealWindow();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.webContents.isLoading()) await waitForLoad(mainWindow.webContents);
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const t = target && typeof target === 'object' ? target : { section: 'agents-brain' };
+  const js = '(() => { document.dispatchEvent(new CustomEvent("curator:open-setup", { detail: JSON.parse(' + JSON.stringify(JSON.stringify(t)) + ') })); return "ok"; })()';
+  try { await mainWindow.webContents.executeJavaScript(js, true); } catch { /* the window is gone; nothing to say */ }
+}
+
 async function openScopeInApp(row) {
   const route = row && (row.route || row.project) ? (row.route || row.project) : null;
   await openMemoryView(route);

@@ -73,8 +73,8 @@ section('§1 aggregation truth');
   ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only copy is not one of Your brain’s domains');
   ok(n.some((x) => x.key === 'you:reading' && /before the wiki last changed/.test(x.detail)), 'a stale scan says it was checked before the last change');
   ok(!n.some((x) => /never-read|harbor/.test(x.key)), 'a project with no kept reading, or nothing to do, is not a need');
-  ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix it in Handoffs ›',
-    'each need is its own row, under its project, sent to Handoffs (C-14; v4.13.0 N-9 RETIRES "Fix it in Next session ›" by name)', n.slice(3));
+  ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix in Setup' && n[3].fix.kind === 'door' && n[3].fix.door.section === 'agents-brain' && /^project:/.test(n[3].fix.door.item),
+    'each need is its own row, under its project, ONE "Fix in Setup" door at that project (v4.17.0 A8 RETIRES "Fix it in Handoffs ›" by name)', n.slice(3));
   eq(HM.homeNeeds({}).length, 0, 'nothing read: nothing listed (never a guess)');
   eq(HM.homeNeeds({ team: { enabled: false, connections: TEAM.connections } }).length, 0, 'Shared Brain off: its connections add nothing');
 }
@@ -341,7 +341,7 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   const b = n.find((x) => x.brain === 'backup');
   ok(b && b.fix.kind === 'back-up-now' && b.fix.label === 'Back up now' && /Back up now also brings in MacBook Pro’s newer handoffs/.test(b.detail), 'H8/E1/OQ-6: ONE Backup row, its press Back up now, saying it also brings in MacBook Pro’s newer handoffs', b);
   const f = n.find((x) => x.brain === 'agents');
-  ok(f && f.fix.kind === 'fix-next', 'H8: "Fix it in Next session" stays only on a project fix');
+  ok(f && f.fix.kind === 'door', 'H8: a project fix is its door into Setup (v4.17.0)');
   const alone = HM.homeNeeds({ projects: [proj([incoming])], sync: { configured: true, lastSync: ago(1), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
   // v4.12.1 fix round 1 (audit F2): RETIRED BY NAME 'E1: with no Backup need,
   // the newer notes are ONE Backup row whose primary is Back up now' — incoming
@@ -411,7 +411,7 @@ section('§12 v4.13.0 N-8 — snooze: "Not now · back in 3 days" on optional ne
 for (const RULE of RULES) {
   console.log('  — with the ' + RULE.name);
   const proj = { domain: 'projects', project: 'exhibit-site', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['x', 'y'], resumes: false,
-    needRows: [{ title: 'OpenCode · Skills old', tool: 'opencode', use: 'used on this computer 4 days ago' },
+    needRows: [{ title: 'OpenCode · Instructions old', tool: 'opencode', use: 'used on this computer 4 days ago' },
       { title: 'Antigravity · Saves under another name', tool: 'antigravity', use: '' }] };
   const base = { domains: [DOMAINS[0]], projects: [proj], now: NOW,
     sync: { configured: true, lastSync: ago(2), changesCount: 20, needs: [{ id: 'stale-changes', count: 20, days: 4 }], needsCount: 1 },
@@ -419,7 +419,7 @@ for (const RULE of RULES) {
   const all = HM.homeNeeds(base);
   const keyOf = (re) => (all.find((x) => re.test(x.title)) || {}).snoozeKey;
   eq(keyOf(/choices wait in Early Computing/), 'you:early-computing:health-choices', 'a Health choice carries the key you:<domain>:health-choices');
-  eq(keyOf(/OpenCode · Skills old/), 'agents:projects/exhibit-site:opencode:skills-old', 'a harness need carries agents:<domain>/<project>:<harnessId>:<reasonId>');
+  eq(keyOf(/OpenCode · Instructions old/), 'agents:projects/exhibit-site:opencode:instructions-old', 'a harness need carries agents:<domain>/<project>:<harnessId>:<reasonId>');
   // Nothing read yet: nothing is snoozable, nothing is snoozed (fail-safe).
   const none = HM.applySnooze(all, { rule: RULE, items: null, now: NOW });
   ok(none.active.length === all.length && none.active.every((x) => !x.snoozable) && !none.snoozed.length, 'no snooze reading → nothing offered, nothing hidden');
@@ -427,7 +427,7 @@ for (const RULE of RULES) {
   ok(noRule.active.every((x) => !x.snoozable), 'no rule → nothing offered');
   const s0 = HM.applySnooze(all, { rule: RULE, items: [], now: NOW });
   const by = (re) => s0.active.find((x) => re.test(x.title));
-  ok(by(/choices wait/).snoozable && by(/Skills old/).snoozable, 'a Health choice and "Skills old" offer Not now');
+  ok(by(/choices wait/).snoozable && by(/Instructions old/).snoozable, 'a Health choice and "Instructions old" offer Not now (v4.17.0 A9: "Skills old" is never a need at all)');
   ok(!by(/Saves under another name/).snoozable, '§6-3: "Saves under another name" (writes go to the wrong place) is never snoozable');
   ok(!by(/not backed up/).snoozable && !by(/ready to send/).snoozable, 'a Backup need and a Team’s send (a cost) never offer Not now');
   // Belt and braces: even a rule that said yes to everything never snoozes a Backup row.
@@ -437,7 +437,7 @@ for (const RULE of RULES) {
     'a Backup need or a send is never snoozed, whatever a rule says (the view’s own guard)', forced.snoozed.map((x) => x.key));
   // Snooze two: they leave the ◆ count, they stay visible.
   const it1 = by(/choices wait/);
-  const it2 = by(/Skills old/);
+  const it2 = by(/Instructions old/);
   const until = new Date(NOW + 48 * 3600 * 1000).toISOString(); // derived from NOW, never a calendar date (a fixed date went stale on 2026-12-08)
   const items = [it1, it2].map((x) => ({ key: x.snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(x)), snoozedAt: ago(1) }));
   const s1 = HM.applySnooze(all, { rule: RULE, items, now: NOW });
@@ -445,7 +445,7 @@ for (const RULE of RULES) {
   eq(s1.snoozed.length, 2, 'the two are kept, as snoozed');
   ok(s1.active[0].primary === true && s1.active.filter((x) => x.primary).length === 1, 'the first counted row keeps the one primary');
   const line = HM.snoozedLine(s1);
-  ok(line && line.count === 2 && line.words === '2 snoozed · back ' + HM.fmtBackDay(until) && /Early Computing · 3 choices · OpenCode · Skills old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
+  ok(line && line.count === 2 && line.words === '2 snoozed · back ' + HM.fmtBackDay(until) && /Early Computing · 3 choices · OpenCode · Instructions old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
   eq(HM.homeSentence({ ...base, needsCount: s1.active.length }).split(' · ')[0], fmtN(s1.active.length) + ' things need you', 'the header counts the counted rows only');
   // The cards: a snoozed need leaves their ◆ too, said in grey.
   const cs = HM.homeCards({ ...base, snoozed: s1.snoozed });
@@ -532,7 +532,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   const t = words(h);
   ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
   ok(/Antigravity exhibit-site · no save here yet open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
-  ok(/Your backup GitHub · you\/my-brain 20 changes from this computer waiting/.test(t), 'the backup node: where, and what waits from this computer', t);
+  ok(/Your backup GitHub · you\/my-brain 20 changes from this computer waiting/.test(t), 'the backup node: where, and what waits from this computer (kept: storyboard s05/s06/s08 draw it)', t);
   ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used 3 days ago when it last asked \(an example\)/.test(t), 'the legend (v4.15.1: a real example, never the template "‹age›")', t);
   const mac = (h.split('<article').find((x) => /Mac mini/.test(x)) || '').split('</article>')[0];
   ok(!/in use now|open now|\blive\b/.test(words('<article' + mac).replace(/open at that backup/, '')), 'another computer is never live, in use now or open now', words('<article' + mac));
@@ -551,7 +551,8 @@ section('§14 v4.13.0 the chip from v4.12.1 kept, with this computer’s automat
   ok(HM.homeNeeds({ sync: { ...s, auto: { enabled: true, lastOutcome: 'waiting-for-back-up-now' } }, now: NOW }).length === 0, '§6-8: a paused automatic backup adds no Needs you row by itself');
   const html = homePageHtml({ pro: false, needs: [], chip: HM.backupChip({ ...s, auto: { enabled: false } }), cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
   ok(/data-hm-act="auto-backup"[^>]*>automatic backup is off on this computer</.test(html), 'the words are a link to the ONE switch (Backup › Connection)');
-  eq(HM.FIX_IN_NEXT, 'Fix it in Handoffs ›', '§6-6: "Fix it in Handoffs ›"');
+  // v4.17.0 (A8): RETIRED BY NAME '§6-6: "Fix it in Handoffs ›"' — a need's one press is "Fix in Setup".
+  ok(HM.FIX_IN_NEXT === undefined, 'A8: no "Fix it in Handoffs ›" left in Home’s model');
   ok(!/Next session/.test(readFileSync(new URL('../src/public/next/views/home/model.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[^]*?\*\//g, '')),
     'stale-word scan: no "Next session" left in Home’s words (code, not comments)');
 }
@@ -630,11 +631,16 @@ section('§16b fix round 2 (re-audit R2) — a project that is NOT open drops a 
   const { functionSource } = await import('./test-helpers/source-scan.js');
   const SRC = readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8');
   const items = [{ id: 'a', tool: 'opencode' }, { id: 'b', tool: 'codex' }];
-  const mark = (snoozedTool) => new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'keptReadingNeeds', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker', 'harnessRows',
-    functionSource(SRC, 'prjSidebarMark') + '\nreturn prjSidebarMark;')(
-    (d, p) => d + '/' + p, { setup: null, activeDomain: 'projects', activeProject: 'other', projectRead: {} }, new Map([['projects/exhibit-site', { tools: [] }]]), new Map(),
-    () => ({ state: 'fresh', count: items.length }), () => items, () => 'Mac', (it) => (it.tool === snoozedTool ? '2026-12-09T00:00:00Z' : null), () => [],
-    (n) => '<count ' + n + '>', () => '', () => [])({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
+  // v4.17.0: the row's mark is shared/project-mark.js's answer (prjMarkOf); lifted with its helpers.
+  const PM = await import('../src/public/next/shared/project-mark.js');
+  const DRS = await import('../src/public/next/views/projects/doors.js');
+  const src = ['prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(SRC, n)).join('\n');
+  const mark = (snoozedTool) => new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker',
+    'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState',
+    src + '\nreturn prjSidebarMark;')(
+    (d, p) => d + '/' + p, { setup: null, activeDomain: 'projects', activeProject: 'other', projectRead: {} }, new Map([['projects/exhibit-site', { tools: [] }]]), new Map([['projects/exhibit-site', new Date().toISOString()]]),
+    () => items, () => 'Mac', (it) => (it.tool === snoozedTool ? '2026-12-09T00:00:00Z' : null), () => [],
+    (n) => '<count ' + n + '>', () => '', PM.projectMark, DRS.classOfNeed, () => null, () => null, () => ({ word: 'Instructions old' }))({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
   ok(mark(null) === '<count 2>' && mark('opencode') === '<count 1>', '★ R2: the not-open project’s ◆ leaves out the need snoozed on Home (2 → 1)', mark(null) + ' / ' + mark('opencode'));
 }
 

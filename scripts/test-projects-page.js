@@ -38,6 +38,9 @@ const BTN = await import('../src/public/next/shared/button.js');
 const F = await import('../src/public/next/shared/format.js');
 const V = await import('../src/public/next/shared/verbs.js');
 const N = await import('../src/public/next/shared/notice.js');
+const DR = await import('../src/public/next/views/projects/doors.js');
+/** v4.17.0 (A8): the names the lifted drawers use for their ONE door into Setup. */
+const DOOR_ENV = { FIX_IN_SETUP: DR.FIX_IN_SETUP, projectTarget: DR.projectTarget, classOfNeed: DR.classOfNeed, harnessState: M.harnessState, prjHereName: () => null };
 // v4.13.0: What they read is P4's mounted tab (views/projects/read-model.js + read-page.js). read-page.js
 // imports listbox/markdown, which import app.js: stubbed as test-what-they-read does.
 {
@@ -440,14 +443,14 @@ const harnessDrawerOf = (pro, toolId, data0) => {
     harnessDrawerModel: M.harnessDrawerModel, harnessListRows: M.harnessListRows,
     toolReaderContent: S.toolReaderContent, prjCapture: () => null, fmtAge: F.fmtAge, fmtCount: F.fmtCount,
     hooksWordOf: S.hooksWord, effectiveFileOf: S.effectiveFile, harnessDrawerBody: P.harnessDrawerBody,
-    drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, escapeHtml: (x) => String(x),
+    drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, escapeHtml: (x) => String(x), ...DOOR_ENV,
   });
   return api.harnessDrawer(toolId);
 };
 const instructionsDrawerOf = (data0, pro = false) => {
   const data = data0 || demo();
   return liftMem(['instructionsDrawer'], { setupFor: () => ({ data }), thisMachine: () => 'Mac', isPro: () => pro, instructionFiles: M.instructionFiles,
-    fmtCount: F.fmtCount, instructionsDrawerBody: P.instructionsDrawerBody, drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip }).instructionsDrawer();
+    fmtCount: F.fmtCount, instructionsDrawerBody: P.instructionsDrawerBody, drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, ...DOOR_ENV }).instructionsDrawer();
 };
 // Retired v4.13.0 (What they read → read-wire.js): P.budgetPanel; the drawer is read-page.js budgetBody (its pickers are read-wire's listboxes).
 const budgetDrawerBody = () => RDP.budgetBody({ notices: [BUDGET_FAIL], windowHtml: '', budgetHtml: '', shareHtml: '', shareLabel: RDM.SHARE_LABEL });
@@ -490,12 +493,16 @@ section('§4 the layouts — Simple and Pro from one model (round 3, P7)');
   // tokens and the window bar.
   ok(!/kit-band-glance|kit-band-fig/.test(simple + pro), 'no page-level glance band or figures in either mode (P7-5)');
   ok(/<h1 class="kit-op-title">my-app<\/h1>/.test(simple), 'the title is the project\'s own name (no "Project context")');
-  const btnOf = (h) => (/<button[^>]*id="prj-connect"[^>]*>[\s\S]*?<\/button>/.exec(h) || [''])[0];
-  ok(/Connect an agent harness/.test(words(btnOf(simple))) && /Connect an agent harness/.test(words(btnOf(pro))), 'the header action says "Connect an agent harness", in both modes', words(btnOf(simple)));
+  const btnOf = (h) => (/<button[^>]*id="prj-setup"[^>]*>[\s\S]*?<\/button>/.exec(h) || [''])[0];
+  // v4.17.0 (owner A8, storyboard s01): RETIRED BY NAME 'the header action says
+  // "Connect an agent harness", in both modes' — connecting is Setup's; the
+  // header's ONE action is the door "Setup for this project", always.
+  ok(/^Setup for this project$/.test(words(btnOf(simple))) && /^Setup for this project$/.test(words(btnOf(pro))) && /data-setup-door="[^"]*agents-brain/.test(btnOf(simple))
+    && !/Connect an agent harness|id="prj-connect"|id="prj-more"/.test(simple + pro), 'the header action is the door "Setup for this project", in both modes; no Connect, no ··· menu', words(btnOf(simple)));
   // RETIRED BY NAME (round 3, P7-10): 'it is SECONDARY while a needs-you item
   // is on the page, the primary when nothing needs you' — Connect is ALWAYS
   // secondary; with nothing needing you Copy "continue" prompt is the primary.
-  ok(/btn-secondary/.test(btnOf(simple)) && /btn-secondary/.test(btnOf(whole(false, 'now', { needs: [] }))), 'Connect an agent harness is SECONDARY with or without needs (P7-10)', btnOf(simple).slice(0, 160));
+  ok(/btn-secondary/.test(btnOf(simple)) && /btn-secondary/.test(btnOf(whole(false, 'now', { needs: [] }))), 'Setup for this project is SECONDARY with or without needs (P7-10)', btnOf(simple).slice(0, 160));
   ok(/btn-primary[^"]*"\s+id="prj-copy-continue"/.test(whole(false, 'now', { needs: [] })), '…and with nothing needing you, Copy “continue” prompt is the one primary');
   for (const [mode, tabs] of [['Simple', pages(false)], ['Pro', pages(true)]]) {
     const all = Object.values(tabs).join('');
@@ -515,8 +522,10 @@ section('§4 the layouts — Simple and Pro from one model (round 3, P7)');
   // Pro's Table view is the check table' and 'the Rows/Table switch is Pro's'.
   const ag = (pro) => P.agentsPanel(agentsModel(pro));
   // RETIRED BY NAME (v4.12.0, a1/C-14): 'Agent harnesses: the steps table in both modes'.
-  ok(/data-harness="/.test(ag(false)) && !/data-part="steps-table"/.test(ag(false)) && /data-part="steps-table"/.test(ag(true)) && /data-harness="/.test(ag(true)) && !/data-kit-seg/.test(ag(true)),
-    'Agent harnesses: Simple is the grid (a1); Pro adds the steps table (a2); no Rows/Table switch');
+  // v4.17.0 (SIMPLIFY #4): RETIRED BY NAME 'Pro adds the steps table (a2)' — Pro draws the table INSTEAD of the grid.
+  ok(/data-harness="/.test(ag(false)) && !/data-part="steps-table"/.test(ag(false)) && /data-part="steps-table"/.test(ag(true)) && !/data-harness="/.test(ag(true)) && !/data-kit-seg/.test(ag(true))
+    && [false, true].every((pro) => (ag(pro).match(/data-setup-act="check"/g) || []).length === 1),
+    'Agent harnesses: Simple is the grid (a1); Pro is the steps table INSTEAD; ONE Check again; no Rows/Table switch');
   // v4.12.0 integration (screen note C3): no Backup fact on Projects, in
   // either mode — the model still hands `unsynced: 2` (an old caller) and the
   // panel says nothing of it. (Retired: the quiet "N files are only on this
@@ -543,10 +552,11 @@ section('§4b the tabbed page, in order, on every tab and in both modes (P7-5)')
       const label = (pro ? 'Pro' : 'Simple') + ' ' + tab;
       ok(order.every((x) => x >= 0) && order.every((x, i) => i === 0 || x > order[i - 1]), label + ': header → tabs → the tab’s content → quiet line', JSON.stringify(order));
       const p = (h.match(/class="btn btn-primary/g) || []).length;
-      ok(tab === 'now' ? p === 1 : p <= 1, label + ': ' + (tab === 'now' ? 'exactly ONE' : 'at most one') + ' primary', p);
+      ok(p <= 1, label + ': at most one primary', p);
       if (tab === 'now') {
+        // v4.17.0 (A8, s01): RETIRED BY NAME 'the first needs-you fix … is the primary' — a fix is a door (secondary).
         const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(h) || [''])[0];
-        ok(/class="btn btn-primary/.test(home), label + ': the first needs-you fix (in "Before your next session") is the primary');
+        ok(!/class="btn btn-primary/.test(home), label + ': no needs-you fix is the primary (a fix is a secondary door or run)');
       } else {
         ok(!/kit-home-needs/.test(h) && /data-state="needs-you"/.test(h.slice(0, h.indexOf('data-prj-panel='))), label + ': the needs-you items are NOT repeated; the count stays as state in the header and on the tab');
       }
@@ -739,7 +749,8 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
     const m = agentsModel(true);
     const withGrid = P.agentsPanel({ ...m, grid: M.harnessGrid(demo(), { machineWord: 'computer' }) });
     const heads = (withGrid.match(/<th scope="col"[^>]*>[^<]*/g) || []).map((x) => x.replace(/<th[^>]*>/, ''));
-    ok(/data-part="steps-table"/.test(withGrid) && !heads.includes('Next session') && !/class="kit-st-end"/.test(withGrid), 'N-7: beside the grid, no "Next session" column (the grid says who resumes)', JSON.stringify(heads));
+    // v4.17.0 (SIMPLIFY #4): RETIRED BY NAME 'N-7: beside the grid, no "Next session" column' — Pro draws no grid; its table says who can continue here.
+    ok(/data-part="steps-table"/.test(withGrid) && !/data-harness="/.test(withGrid) && heads.includes('Can continue here') && !heads.includes('Next session'), 'Pro: the table instead of the grid, with its "Can continue here" column', JSON.stringify(heads));
     // A check that cannot be made here: a marker and an ⓘ that holds the why — no prose in the cell.
     // A real recorded payload whose harness's skills cannot be read here.
     const FXD = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
@@ -1280,9 +1291,10 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   // the page header's "Connect an agent harness" on every tab; Simple's tab
   // draws no add menu of its own (the guarantee — one flow, no second door).
   const simpleAgents = P.agentsPanel({ ...agentsModel(false), pickerHtml: '<button id="mem-setup-add">+ Add an agent harness</button>' });
-  ok(!/prj-agents-connect/.test(simpleAgents) && !/Add an agent harness/.test(simpleAgents) && /id="prj-connect"[^>]*>[\s\S]*?Connect an agent harness/.test(whole(false, 'agents')),
-    'Simple: the ONE connect flow is the header\'s "Connect an agent harness"; the tab draws no add menu of its own');
-  ok(/mem-setup-add/.test(P.agentsPanel({ ...agentsModel(true), pickerHtml: '<button id="mem-setup-add">x</button>' })), 'Pro keeps the add menu');
+  // v4.17.0 (A8): RETIRED BY NAME 'Pro keeps the add menu' — adding a harness is Setup's; neither layout draws one.
+  ok(!/prj-agents-connect/.test(simpleAgents) && !/Add an agent harness/.test(simpleAgents) && /id="prj-setup"[^>]*>[\s\S]*?Setup for this project/.test(whole(false, 'agents')),
+    'Simple: the ONE door is the header\'s "Setup for this project"; the tab draws no add menu of its own');
+  ok(!/mem-setup-add/.test(P.agentsPanel({ ...agentsModel(true), pickerHtml: '<button id="mem-setup-add">x</button>' })), 'Pro draws no add menu either (A8)');
   ok(/openConnectFlow\(token\);\s*connectChoose\(value, token\)/.test(lift(mv, 'bindSetup')), '...whose every pick opens the ONE flow at that agent');
   // connectChoose adds nothing; going ahead does.
   {
@@ -2087,7 +2099,7 @@ section('§R5 harness rows, who resumes, and the needs-you items — one model (
       const page = whole(false, 'now', { data, needs: M.needsItems(data, { pro: false, machineWord: 'Mac' }) });
       const said = words(page);
       if (!pro) for (const it of items) if (!said.includes(words(it.reason)) || (it.detail && !said.includes(words(it.detail)))) faults.push(name + ': Simple does not say "' + it.reason.slice(0, 60) + '"');
-      if (items.length && !/<button[^>]*class="btn btn-secondary[^"]*"[^>]*id="prj-connect"|id="prj-connect"[^>]*class="btn btn-secondary/.test(page)) faults.push(name + ': header Connect is not secondary while needs exist');
+      if (items.length && !/<button[^>]*class="btn btn-secondary[^"]*"[^>]*id="prj-setup"/.test(page)) faults.push(name + ': the header door is not secondary while needs exist');
     }
   }
   ok(faults.length === 0, 'rows, who-resumes and needs-you items agree with agentKind/agentReason; one fix each; every to-fix line said; Simple says every item; the header steps down', faults.join('\n'));
@@ -2111,7 +2123,8 @@ section('§R6 the needs-you band draws ONE primary — the first item\'s fix (P6
   ok(items.length >= 2, 'CONTROL: the fixture has several needs-you items', items.length);
   const band = P.needsHtml(items);
   const btns = [...band.matchAll(/<button[^>]*class="(btn btn-[a-z]+)/g)].map((x) => x[1]);
-  ok(btns.length === items.length && btns[0] === 'btn btn-primary' && btns.slice(1).every((c) => c === 'btn btn-secondary'), 'the FIRST fix is the page\'s one primary; the rest are secondary', btns.join());
+  // v4.17.0 (A8): RETIRED BY NAME 'the FIRST fix is the page's one primary' — every fix is a secondary sm button.
+  ok(btns.length === items.length && btns.every((c) => c === 'btn btn-secondary'), 'every fix is secondary (a door into Setup, or a run that stays)', btns.join());
   // RETIRED BY NAME (round 3, P7-3 / P7-10): '<mode> <tab>: the one primary
   // is the needs-you band's first fix; the header's Connect steps down' (for
   // every tab), 'nothing needs you: no band, and "Connect an agent harness"
@@ -2121,7 +2134,7 @@ section('§R6 the needs-you band draws ONE primary — the first item\'s fix (P6
   for (const pro of [false, true]) {
     const h = whole(pro, 'now');
     const primaries = [...h.matchAll(/<button[^>]*class="btn btn-primary[^"]*"[^>]*>/g)].map((x) => x[0]);
-    ok(primaries.length === 1 && h.indexOf(primaries[0]) > h.indexOf('class="kit-home-needs"') && !/id="prj-connect"/.test(primaries[0]), (pro ? 'Pro' : 'Simple') + ' Next session: the one primary is the first needs-you fix; Connect is secondary');
+    ok(primaries.length === 0, (pro ? 'Pro' : 'Simple') + ' Handoffs with needs: no primary (the doors are secondary; Copy “continue” waits until nothing needs you)', primaries.join());
   }
   const calm = whole(false, 'now', { needs: [] });
   ok((calm.match(/class="btn btn-primary/g) || []).length === 1 && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(calm) && !/kit-home-needs/.test(calm),
@@ -2203,7 +2216,10 @@ section('§R8 the drawers — one per harness, the instructions, the reading bud
   }
   ok(fx.length === 0, 'never-hide over every harness drawer of the 17 real payloads', fx.slice(0, 8).join('\n'));
   const ins = instructionsDrawerOf();
-  ok(ins.title === 'This project’s instructions' && ins.returnFocusTo === 'prj-agents-instructions' && /data-setup-act="copy-block"/.test(D.drawerMarkup(ins)), 'the instructions drawer: Copy the instructions, focus back to its row');
+  // v4.17.0 (A8): RETIRED BY NAME 'the instructions drawer: Copy the instructions' — the drawer is read-only; its ONE door is Setup's.
+  const insM = D.drawerMarkup(ins);
+  ok(ins.title === 'This project’s instructions' && ins.returnFocusTo === 'prj-agents-instructions' && !/data-setup-act="(copy-block|choose-repo|change-repo)"|data-prj-act="copy-update-message"/.test(insM)
+    && (insM.match(/data-setup-door=/g) || []).length === 1, 'the instructions drawer: read-only, ONE door into Setup, focus back to its row');
 }
 
 section('§R9 a return to Projects paints the kept setup reading, and checks again at once (e2e-navigation G3/G4)');
@@ -2304,7 +2320,8 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   {
     const nowNeeds = SPLIT(M.nowNotices({ staleWrite: true, newer: null, elsewhere: { machine: 'studio-mac', scope: 'setup', age: '2 hr ago' } }), 'now:').needs;
     ok(nowNeeds.length >= 2, 'CONTROL: the stale-write and newer-elsewhere warnings ask for a press', nowNeeds.length);
-    const env = { setupFor: () => ({ data: demo() }), prjKitNeeds: () => [], prjNowSplit: () => ({ needs: nowNeeds }), needsItems: M.needsItems, needTitle: M.needTitle, COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, isPro: () => false, thisMachine: () => 'Mac' };
+    const env = { setupFor: () => ({ data: demo() }), prjKitNeeds: () => [], prjNowSplit: () => ({ needs: nowNeeds }), needsItems: M.needsItems, needTitle: M.needTitle, COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, isPro: () => false, thisMachine: () => 'Mac',
+      needFix: DR.needFix, classOfNeed: DR.classOfNeed, reasonWordOfItem: M.reasonWordOfItem, prjReasonWord: () => null, state: { activeDomain: 'work', activeProject: 'my-app' } };
     const got = liftMem(['prjNeeds'], env).prjNeeds({ scopes: read().scopes });
     ok(nowNeeds.every((n) => got.some((g) => g.reason === n.reason && g.fix.label === n.fix.label)),
       'V4: Now\'s warnings that ask for a press (Back up now, Reload) are needs-you items in the band (the REAL prjNeeds)', JSON.stringify(got.map((g) => g.reason)));
@@ -2324,7 +2341,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   {
     // Round 3: Pro's Table view is the steps table (P7-7).
     const t = P.agentsPanel(agentsModel(true));
-    ok(/data-part="steps-table"/.test(t) && /data-kit-row-open="instructions"/.test(t) && /data-setup-act="copy-block"/.test(t), 'm4: Pro draws "This project’s instructions" with Copy the instructions under the table');
+    ok(/data-part="steps-table"/.test(t) && /data-kit-row-open="instructions"/.test(t) && !/data-setup-act="copy-block"/.test(t), 'm4: Pro draws the instructions line under the table — its doing is Setup\'s (no Copy the instructions)');
     const rdy = PAYLOADS.find((x) => x.name === 'ready').data;
     const st2 = P.agentsPanel(agentsModel(true, null, rdy));
     ok(/Can continue/.test(words(st2)) && !/\bReady\b/.test(words(st2)), 'm5: the steps table says "Can continue" for a harness ready here — never "Ready"', words(st2).slice(0, 300));
@@ -2542,7 +2559,10 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
   {
     const g = M.harnessGrid(demo(), { ...MW });
     const html = P.harnessGridHtml(g);
-    ok(/Fix it in Handoffs/.test(words(html)) && !/Next session/.test(words(html)), 'the grid\'s ◆ cell links "Fix it in Handoffs"', words(html).slice(0, 200));
+    // v4.17.0 (A8, q1): RETIRED BY NAME 'the grid's ◆ cell links "Fix it in Handoffs"' — the cell carries ONE door into Setup.
+    const withDoor = P.harnessGridHtml({ ...g, rows: g.rows.map((r) => ({ ...r, door: DR.projectTarget('work', 'my-app', 'skills', { harness: r.id }) })) });
+    const needCells = (withDoor.match(/role="cell" data-state="needs-you"/g) || []).length;
+    ok(needCells > 0 && (withDoor.match(/data-setup-door=/g) || []).length === needCells && /Fix in Setup/.test(words(withDoor)) && !/Fix it in Handoffs|Next session/.test(words(withDoor)), 'the grid\'s ◆ cell carries ONE "Fix in Setup" door', words(withDoor).slice(0, 200));
   }
 
   // ── 2. the timeline is the tab's picture in BOTH modes; every dot a press

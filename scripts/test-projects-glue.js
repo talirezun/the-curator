@@ -77,13 +77,15 @@ function liftMem(names, env) {
 const FX = join(ROOT, 'scripts/fixtures/agents-setup');
 const PAYLOADS = readdirSync(FX).filter((f) => f.endsWith('.json')).sort().map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(readFileSync(join(FX, f), 'utf8')) }));
 const payload = (n) => JSON.parse(JSON.stringify(PAYLOADS.find((p) => p.name === n).data));
+const DRS = await import('../src/public/next/views/projects/doors.js');
+const PMK = await import('../src/public/next/shared/project-mark.js');
 const iso = (ms) => new Date(Date.now() - ms).toISOString();
 const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** The Projects glue, lifted, over a setup payload and a project read. */
 // Retired v4.13.0 (P3, the Handoffs tab): prjSavesPerDay, deleted from memory.js with the old History bars; no lifted function calls it.
 const NAMES = ['prjNowModel', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
-  'renderProjectsPage', 'prjCheckingShown', 'prjSidebarMark', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
+  'renderProjectsPage', 'prjCheckingShown', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
 function glue(data, read, o = {}) {
   const calls = { page: null };
   const state = { activeDomain: 'early-computing', activeProject: 'exhibit-site', projectRead: read, detail: o.detail || null, wsDelete: null, wsDeleteOutcome: null, ...(o.state || {}) };
@@ -106,6 +108,9 @@ function glue(data, read, o = {}) {
     renderProjectsPageHtml: (m) => { calls.page = m; return P.renderProjectsPage(m); },
     stepDownPrimaries: P.stepDownPrimaries, currentTab: () => o.tab || 'now', setupFor0: null,
     drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, toolReaderContent: () => null, hooksWordOf: S.hooksWord, effectiveFileOf: S.effectiveFile,
+    // v4.17.0 (package P1): the doors into Setup and the ONE project mark.
+    ...DRS, projectMark: PMK.projectMark, prjHereName: () => null, prjComputerNames: () => null, prjRouteFacts: () => null,
+    routeOf: () => null, routeMarkHtml: () => '',
     connectionNotice: () => null, ageWordsFor: () => '', setupToolPickerCfg: () => ({}), customField: () => '', repoNotice: () => null, repoCandidatesOf: () => [], repoCheckedFiles: () => '', simpleRepo: () => '',
   };
   const api = liftMem(NAMES, env);

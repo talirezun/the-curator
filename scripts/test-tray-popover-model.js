@@ -299,7 +299,11 @@ section('§4 THE MAC IS BYTE-IDENTICAL');
     // "Project Context…" → "Projects…" (the rail's name since v4.3.0). The
     // golden is kept and the current menu is compared with those words put
     // back, so any OTHER change to the Mac menu still reds here.
-    const now = canon({ model: m, template: macTemplate(m) });
+    // v4.17.0 (owner A8): the ONE other deliberate change — a collision notice carries its
+    // Setup target (the "Fix in Setup" door, drawn only when the shell hands onOpenSetup);
+    // it is left out of the golden and checked in scripts/test-doors-agents.js.
+    const m0 = { ...m, notices: Array.isArray(m.notices) ? m.notices.map(({ setupTarget, ...n }) => n) : m.notices };
+    const now = canon({ model: m0, template: macTemplate(m0) });
     ok(/Projects…/.test(now) && !/Project Context/.test(now), `${name}: the menu says Projects…, never Project Context`);
     eq(sha(now.replace(/Projects…/g, 'Project Context…')), want, `${name}: the Mac model + template equal v4.0.1's, but for the P5-D11 words`);
   }

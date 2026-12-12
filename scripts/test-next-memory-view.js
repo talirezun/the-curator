@@ -3866,7 +3866,10 @@ ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and t
     // v4.12.0 (C-1): the computers' friendly names, a local read named here.
     '/api/computers',
     // v4.13.0 fix round (audit F4): this computer's snoozes, a local read named here.
-    '/api/needs/snooze'];
+    '/api/needs/snooze',
+    // v4.17.0 (package P1): Setup's read-only facts for the project page — the item drill-in's
+    // route facts (r1) and "How it travels" (r2), both GETs, both sameSiteOnly on the server.
+    '/api/setup/connect/item?id=', '/api/setup/connect/travel?project='];
   return urls.every((u) => u.startsWith('/api/memory') || u === '/api/domains/' || u === '/api/domains'
     || u === '/api/reading-plan/' || TOKEN_FACTS.includes(u) || SETUP_FACTS.includes(u))
     && built && stats && list && plan;
@@ -12858,9 +12861,15 @@ ok('PHASE 2: every name retired as gone is really gone from memory.js', GONE_WIT
 // the DOM, and are driven in a real browser by scripts/e2e-projects.mjs.
 const PROJECTS_GLUE = 'phase 2 glue: gathers state into views/projects/model.js / page.js (EXECUTED in test-projects-page.js) or wires the DOM; driven in a real browser by e2e-projects.mjs';
 for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds', 'prjMachineName', 'prjHarnessRows', 'prjNewestDetail',
-  'prjSentence', 'prjMoreCfg', 'prjNowModel', 'prjAgentsModel', 'prjKitModel',
+  'prjSentence', 'prjNowModel', 'prjAgentsModel', 'prjKitModel',
   'prjBudgetNotices', 'prjBudgetModel', 'prjPanelHtml', 'renderProjectsPage', 'prjFocus', 'openBriefReader',
   'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest', 'prjNewestReadSinceWrite', 'seedKeptReadings']) NOT_EXECUTED[n] = PROJECTS_GLUE;
+// v4.17.0 (package P1): prjMoreCfg is GONE (the "···" left the header, A8). The new glue: the
+// sidebar's mark (prjMarkOf, prjNeedRow, prjReasonWord — LIFTED and EXECUTED in test-home.js §16b and
+// test-projects-glue.js §2/§9 over the 17 payloads) and the two Setup reads (prjTravel, prjRouteFacts:
+// a fetch after the paint, driven in a real browser by e2e-projects.mjs).
+for (const n of ['prjMarkOf', 'prjNeedRow', 'prjReasonWord']) NOT_EXECUTED[n] = 'v4.17.0: LIFTED and EXECUTED in scripts/test-projects-glue.js (§2, §9) and test-home.js (§16b) — the sidebar mark is shared/project-mark.js';
+for (const n of ['prjTravel', 'prjRouteFacts']) NOT_EXECUTED[n] = 'v4.17.0: one GET after the paint (Setup\'s travel / item drill-in), DOM and fetch only; driven by e2e-projects.mjs';
 // RELEASE 6.1 (kit v2): prjTiles and prjComputersModel are GONE (the tile
 // strip and the Computers tab were retired; the figures are the glance's,
 // the computers table the Agent harnesses Record band). The new glue:

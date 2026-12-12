@@ -304,7 +304,14 @@ export function toFixNotices(data, pro, o = {}) {
     // draws it): never run it through plainText, which would eat a harness
     // label such as "<my agent>" (audit minor).
     const flat = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-    const text0 = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
+    let text0 = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
+    // v4.17.0 (SIMPLIFY #13): one computer, ONE name — its recorded name, never
+    // the raw machine id the server's sentence may carry ("travel-macbook-7b2e20").
+    if (f.kind === 'sync-incoming' && isStr(f.computerName) && text0.indexOf(f.computerName) === 0) {
+      const known = computerLabel(f.machine, o.names || null, null);
+      const said = known || (simple ? 'Another computer' : f.computerName);
+      text0 = said + text0.slice(f.computerName.length);
+    }
     // Fix round B (gate #2): a row's TITLE is never a file path. When the
     // technical first sentence names one (Pro), the title is the plain twin's
     // first sentence and the technical sentence leads the line (nothing hidden).
@@ -1744,7 +1751,9 @@ export function harnessListRows(data, o = {}) {
       kind: st.kind === 'unknown' ? 'unknown' : h.kind,
       word: st.kind === 'unknown' ? st.word : kindWord(h.kind, h.connected),
       reason,
-      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
+      // own; its row opens the harness's drawer, whose ONE door is Setup.
+      action: null,
       targetId: 'mem-setup-tool-' + t.id,
       removable: h.removable,
     };
@@ -1850,7 +1859,7 @@ function allNeedsItems(data, o = {}) {
     for (const id of it.tools || []) named.add(id);
   };
   if (data) {
-    const ns = toFixNotices(data, pro, { lines: false, machineWord: word });
+    const ns = toFixNotices(data, pro, { lines: false, machineWord: word, names: o.names || null });
     ns.forEach((n, i) => {
       if (n.elsewhere) { rest.push(n); return; }
       const t = n.tool ? tools.find((x) => x.id === n.tool) : null;
@@ -2209,7 +2218,9 @@ export function harnessPicks(data, o = {}) {
       // ONE live word (one meaning per word): "in use now" only from the
       // server's inUseNow — a tool call within 10 minutes on this computer.
       live: !!(use && use.inUseNow === true),
-      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
+      // own; its row opens the harness's drawer, whose ONE door is Setup.
+      action: null,
       openId: 'harness:' + t.id,
       targetId: 'prj-pick-' + t.id.replace(/[^A-Za-z0-9_-]/g, '-'),
     };
@@ -2300,6 +2311,13 @@ export function stepsRow(t, data, o = {}) {
     const nx = nextGuideStep(steps);
     const col = nx ? { mcp: 'connected', skills: 'curator', block: 'project', save: 'saved' }[nx.key] : null;
     if (col) cells[col] = { ...cells[col], kind: 'needs-you', unseen: false, text: String(st.word || 'needs you').toLowerCase() };
+  }
+  // v4.17.0 (Pro's table INSTEAD of the grid): a harness not in use here is
+  // never ◆ in Pro either — the grid's C-3 rule ("Set up later", grey).
+  if (toolInUse(t) === false) {
+    for (const k of Object.keys(cells)) if (cells[k] && cells[k].kind === 'needs-you') cells[k] = { ...cells[k], kind: 'off' };
+    const end = st.kind === 'needs-you' ? { kind: 'off', word: st.word === 'Folder not set' ? 'Folder not set' : 'Not set up' } : st;
+    return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
   }
   return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
 }
@@ -2771,7 +2789,9 @@ export function harnessGrid(data, o = {}) {
   others.forEach((g, i) => {
     const c = computerOfGroup(g, names);
     const sub = c && c.lastBackupKnown && c.lastBackupAt ? WORDS.asOfBackup(fmtAge(c.lastBackupAt, now) || 'earlier') : c ? WORDS.backupNotKnown : '';
-    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub });
+    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub,
+      // v4.17.0 (r1): when its facts came in (its last backup), for the column's route mark.
+      asOf: c && c.lastBackupKnown && c.lastBackupAt ? c.lastBackupAt : null });
   });
   const rows = tools.map((t) => {
     const inUse = toolInUse(t);

@@ -387,7 +387,18 @@ import {
   // release 6.1: the harness drawer says what other computers' saves prove.
   otherComputersOf as otherComputersOfTool, hooksWord as hooksWordOf, effectiveFile as effectiveFileOf,
 } from './setup-step.js';
-import { machineWord as thisMachine } from '../shared/platform.js';
+// v4.17.0 (owner A26): one word for the machine — "this computer", never
+// "this Mac" (the app runs on macOS, Windows and Linux).
+const thisMachine = () => 'computer';
+// v4.17.0 (owner A8, storyboard s01–s08): "pages show, Setup does" — every
+// setup press on this page is ONE door into Setup (views/projects/doors.js),
+// handed to `openSetupAt` by ONE document listener (door-wire.js).
+import { needFix, classOfNeed, projectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
+import { wireSetupDoors, openSetupAt, hasSetupDoor } from './projects/door-wire.js';
+import { projectMark } from '../shared/project-mark.js';
+import { routeOf } from '../shared/route.js';
+import { routeMarkHtml } from '../shared/route-mark.js';
+import { travelHtml, wireTravel } from '../shared/travel.js';
 // v4.2 — THE APP-WIDE PRO SWITCH (shared/pro.js, package P). Steps 4 and 5 ask
 // `isPro()` at render and repaint on `onProChange`; the view never keeps its
 // own copy of the mode. `moreInProLine` is the one quiet door to what Pro adds.
@@ -406,7 +417,7 @@ import {
   connectChecklist, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   harnessListRows, needsItems, noteSections, keptReadingNeeds, needOrderIds, harnessStates, connectStateLine,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, harnessDrawerModel, needShortLine, needOpens, plainSteps,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
 } from './projects/model.js';
 import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, WORDS as COMPUTER_WORDS, friendlyGroupName,
@@ -1451,6 +1462,7 @@ function payloadSignature(data) {
     (k === 'ageSeconds' || k === 'writtenAgeSeconds' || k === 'arrivedAgeSeconds') ? 0 : v));
 }
 
+wireSetupDoors();
 registerView('memory', {
   // A project request waiting for this arrival (requestProject) is going
   // somewhere specific: the shell starts it at the top instead of at the
@@ -3886,31 +3898,54 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
  */
 function prjSidebarMark(p) {
   if (!p) return '';
+  const mk = prjMarkOf(p);
+  if (!mk) return '';
+  // v4.17.0 (contract §3.3): ONE answer per project — shared/project-mark.js,
+  // the same function Home, the header and Setup ask. An idle project (not in
+  // use here) shows its FACT in the row's meta, never a status word.
+  if (mk.kind === 'needs') return kitCount(mk.count, { need: true });
+  if (mk.kind === 'waiting') return kitMarker('off', { word: 'Not yet', solo: true });
+  if (mk.kind === 'ready' && mk.inUse !== false) return kitMarker('ready', { word: 'Can continue', solo: true });
+  return '';
+}
+
+/**
+ * The project's mark (shared/project-mark.js) from what this view knows: the
+ * open project's needs-you items (the header's own list), another project's
+ * KEPT reading (its needs-you items, snoozes out). null while nothing is known.
+ */
+function prjMarkOf(p) {
   const key = keyOf(p.domain, p.project);
   const open = state.setup && state.setup.domain === p.domain && state.setup.project === p.project ? state.setup : null;
   const data = (open && open.data) || setupKept.get(key) || null;
-  // ONE count source (audit m3): the open project's mark is the header's own
-  // count (prjNeeds — the very items Next session draws, before a first save
-  // too); another project's is its kept reading's needs-you items.
   const isOpen = p.domain === state.activeDomain && p.project === state.activeProject && !!state.projectRead;
-  // Gate final #1: a project that is not open is counted from its KEPT
-  // reading by keptReadingNeeds — the very function Home counts it with, the
-  // same day rule included (older than a day: no ◆, no Resumes).
-  const kept = !isOpen && !(open && open.data) ? keptReadingNeeds(data, setupKeptAt.get(key) || null) : null;
-  if (kept && kept.state === 'old') return '';
-  let n = 0;
+  const savedAnywhere = p.scopeCount > 0;
+  let items = null;
   try {
-    // Audit F4 + re-audit R2: a snoozed need leaves this row's ◆ as it leaves
-    // Home's — for a project that is NOT open too (the kept reading's count
-    // knew no snooze); `kept` still decides "old" above.
-    n = isOpen ? prjNeeds(state.projectRead).length
-      : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).filter((it) => !prjSnoozedUntil(it, data, p.domain, p.project)).length : 0);
-  } catch { n = 0; }
-  if (n > 0) return kitCount(n, { need: true });
-  if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });
-  if (!data) return open && open.loading ? kitMarker('working', { word: 'Checking…', solo: true }) : '';
-  const rows = harnessRows(data, { machineWord: thisMachine() });
-  return rows.some((r) => r.kind === 'ready') ? kitMarker('ready', { word: 'Can continue', solo: true }) : '';
+    items = isOpen ? prjNeeds(state.projectRead)
+      : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).filter((it) => !prjSnoozedUntil(it, data, p.domain, p.project)) : null);
+  } catch { items = null; }
+  const checkedAt = isOpen || (open && open.data) ? new Date().toISOString() : (setupKeptAt.get(key) || null);
+  const inUse = data && data.projectUse && typeof data.projectUse.inUse === 'boolean' ? data.projectUse.inUse : undefined;
+  const mk = projectMark({ domain: p.domain, project: p.project, savedAnywhere, inUse,
+    needRows: items ? items.map((it) => prjNeedRow(it, data)) : null, checkedAt }, { hereName: prjHereName() || '' });
+  return { ...mk, inUse };
+}
+
+/** A needs-you item as a project-mark row (its class from its reason word). */
+function prjNeedRow(it, data) {
+  return { needId: it.cls || classOfNeed(it, prjReasonWord(it, data)), tool: it.tool || undefined, title: it.reason || '' };
+}
+
+/** The P7-4 reason word of a needs-you item: the to-fix line's, else its harness's own state word. */
+function prjReasonWord(it, data) {
+  if (!it || !data) return null;
+  const m = /^fix:(\d+)$/.exec(String(it.rawId || it.id || ''));
+  const toFix = Array.isArray(data.toFix) ? data.toFix.filter(Boolean) : [];
+  const f = m ? toFix[Number(m[1])] : null;
+  if (f) return reasonWordOfItem(f);
+  const t = it.tool ? (data.tools || []).find((x) => x && x.id === it.tool) : null;
+  try { return t ? harnessState(t, data).word || null : null; } catch { return null; }
 }
 
 function renderSidebar(token) {
@@ -4060,7 +4095,9 @@ function prjMachineName(raw) {
   if (friendly) return friendly;
   const names = s && s.data ? machineNamesOf(s.data) : null;
   if (names && names.has(raw)) return names.get(raw);
-  return machineDisplayName(raw, scopes.map((x) => x && x.machine));
+  // v4.17.0 (SIMPLIFY #13): never a raw machine id on screen — the tidied name, or "another computer".
+  const tidy = machineDisplayName(raw, scopes.map((x) => x && x.machine));
+  return tidy && tidy !== raw ? tidy : 'another computer';
 }
 
 /** The harness rows for the project on screen, or null before the check answers. */
@@ -4107,6 +4144,18 @@ function maybeLoadNewest(token) {
 /** The status sentence under the project's name. */
 function prjSentence(read) {
   const s = setupFor();
+  // v4.17.0 (storyboard s05): a project NOT in use on this computer says a
+  // FACT — "Last handoff: Travel MacBook, 3 days ago." — never a status word.
+  const idle = s && s.data && s.data.projectUse && s.data.projectUse.inUse === false;
+  if (idle) {
+    const newest = newestScope((read && Array.isArray(read.scopes)) ? read.scopes : [], prjSeconds);
+    if (newest) {
+      const here = s.data && thisComputerNames(s.data).has(newest.machine);
+      const where = here ? (prjHereName() || 'this computer') : prjMachineName(newest.machine);
+      const age = formatAge(effectiveSave(newest).seconds);
+      return 'Last handoff: ' + where + (age ? ', ' + age : '') + '.';
+    }
+  }
   return statusSentence({
     read,
     harnessRows: prjHarnessRows(),
@@ -4310,20 +4359,6 @@ function prjNewestReadSinceWrite() {
   return Number.isFinite(wroteAt) && nd.at >= wroteAt;
 }
 
-/** The "···" menu: actions, not a value (listbox action rows). P7-11: Check
- *  again lives on the Agent harnesses tab, where the checks are shown. */
-function prjMoreCfg() {
-  return {
-    id: 'prj-more',
-    triggerText: '···',
-    ariaLabel: 'More actions for this project',
-    triggerClass: 'btn btn-secondary',
-    actionValues: ['copy-agent'],
-    options: [
-      { value: 'copy-agent', label: COPY_INSTRUCTIONS, action: true },
-    ],
-  };
-}
 
 /** The newest note's warnings (Now's notices), split into needs-you items
  *  (with a press) and plain notices. One read, shared by the tab and the
@@ -4369,16 +4404,19 @@ function prjFirstRail(data) {
   const repo = data && data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : '';
   let actions = [];
   let note = '';
-  if (pending && pending.action) actions = [{ label: pending.action.label, attrs: pending.action.attrs }];
-  if (pending && pending.key === 'tell') {
-    actions = [{ label: COPY_INSTRUCTIONS, attrs: { 'data-setup-act': 'copy-block' }, id: 'prj-first-copy' }];
-    if (data && data.repo) actions.push({ label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': first ? (first.reads && first.reads[0]) || 'AGENTS.md' : 'AGENTS.md' } });
+  // v4.17.0 (A8): a step that sets something up is ONE door into Setup at its flow.
+  const stepFlow = { connect: 'connect', tell: 'instructions', folder: 'folder', skills: 'skills' };
+  if (pending && (pending.action || stepFlow[pending.key])) {
+    actions = [{ label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(projectTarget(state.activeDomain, state.activeProject, stepFlow[pending.key] || null, { harness: first ? first.id : undefined })) }, id: 'prj-first-door' }];
+  }
+  if (pending && pending.key === 'tell' && data && data.repo) {
+    actions.push({ label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': first ? (first.reads && first.reads[0]) || 'AGENTS.md' : 'AGENTS.md' } });
   }
   if (pending && pending.key === 'save' && first) {
     actions = [{ label: 'Copy the first message', attrs: { 'data-setup-act': 'copy-first-task', 'data-tool': first.id, 'data-prompt': firstTaskPromptOf(data) }, id: 'prj-first-message' }];
     note = 'for ' + (first.label || first.id) + (repo ? ', in ' + repo : '') + ' on this ' + word;
   }
-  if (pending && pending.key === 'connect' && !actions.length) actions = [{ label: CONNECT_LABEL, attrs: { 'data-prj-act': 'connect' }, id: 'prj-first-connect' }];
+
   return { steps: rail.slice(0, 5), actions, note };
 }
 /** The first message a harness is given (setup-step.js firstTaskPrompt's words). */
@@ -4497,6 +4535,7 @@ function prjNowModel(read) {
     r.save = { at: r.at, stream: r.stream, machine: r.machine, kept: 'full', headline: r.title === g.who ? '' : r.title, label: g.who };
   }));
   prjIndexSaves(resp, tm, older);
+  m.travel = prjTravel();
   m.older = older ? { total: older.total, line: olderLine(older) } : null;
   const sum = resp ? everySaveSum(resp.totals, { pro, days }) : '';
   m.every = { line: sum || (resp && savesOf(resp) ? fmtCount(resp.saves.length) + ' save' + (resp.saves.length === 1 ? '' : 's') + ' in this range' + (resp.partial ? ' · at least' : '') : 'Reading the saves…') };
@@ -4533,32 +4572,114 @@ function prjAgentsModel() {
     tbl.computers = tbl.computers.map((c) => ({ ...c, index: (crs.find((r) => r.name === c.name) || {}).index }));
   }
   const files = data ? instructionFiles(data) : [];
+  const domain = state.activeDomain;
+  const project = state.activeProject;
+  const here = prjHereName();
+  // v4.17.0 (A8, q1): each harness that needs you here carries ONE door — in
+  // its grid cell (Simple) or its table row (Pro) — at the flow that fixes it.
+  const doorOf = (toolId) => {
+    const t = data && (data.tools || []).find((x) => x && x.id === toolId);
+    if (!t) return null;
+    const st = harnessState(t, data, { machineWord: word });
+    if (st.kind !== 'needs-you' || toolInUse(t) === false) return null;
+    const cls = classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word);
+    // The folder is the PROJECT's one need: its door is the files line's, never a second one per harness.
+    if (cls === 'folder' && !data.repo) return null;
+    return projectTarget(domain, project, cls, { harness: toolId });
+  };
+  const grid = data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null;
+  if (grid && Array.isArray(grid.rows)) {
+    grid.rows = grid.rows.map((r) => ({ ...r, door: doorOf(r.id) }));
+    // r1: another computer's column says how its facts came — via Backup, as of when.
+    grid.computers = (grid.computers || []).map((c) => (c.here || !c.asOf ? c
+      : { ...c, routeHtml: routeMarkHtml({ route: 'curator', words: { simple: 'via Backup · as of ' + (fmtAge(c.asOf) || 'earlier'), pro: 'via Backup · as of ' + (fmtAge(c.asOf) || 'earlier') + ' (' + c.asOf + ')' } }, { pro }) }));
+  }
+  if (tbl && pro) tbl.rows = tbl.rows.map((r) => { const d = doorOf(r.tool); return d ? { ...r, doorHtml: setupDoor(d, { id: 'prj-row-door-' + String(r.tool).replace(/[^A-Za-z0-9_-]/g, '-') }) } : r; });
+  const filesNeed = files.some((f) => f.kind === 'needs-you');
+  const filesDoor = folderNeed ? projectTarget(domain, project, 'folder')
+    : filesNeed ? projectTarget(domain, project, 'instructions') : null;
+  const routes = prjRouteFacts();
   return {
     pro,
     machineWord: word,
+    hereName: here,
     table: tbl,
-    // v4.12.0 (a1/a2, C-14): the grid agent harness × computer.
-    grid: data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null,
-    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })),
+    // v4.12.0 (a1/a2, C-14): the grid agent harness × computer (Simple; Pro draws the table instead).
+    grid,
+    routes: !!routes,
+    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, route: routes && routes[f.name] ? routeOf(f, routes[f.name]) : null })),
+    folderNeed,
+    filesDoor,
     update: data ? updateReadyOf(data) : null,
-    filesNeed: files.some((f) => f.kind === 'needs-you'),
+    filesNeed,
     skills: pro && data ? skillsFolders(data) : [],
-    travel: data && (data.tools || []).length ? NOT_TRAVEL_NOTICE : null,
     state: !s || (s.loading && !data) ? 'loading' : data ? 'ok' : 'error',
     checking: !!(s && s.loading),
     error: s && s.error,
     recheckError: data && s.error ? s.error : null,
     notices: rest.map((n) => ({ ...n, tone: 'info' })).concat(conn ? [{ ...conn, tone: 'info' }] : []),
     checkedWords: data && data.checkedAt ? ageWordsFor(data.checkedAt, Date.now(), 'checked') : '',
-    pickerHtml: data ? renderListboxHtml(setupToolPickerCfg(data, state.setupAdding === true)) : '',
-    customHtml: data ? customField({ customOpen: state.setupCustomOpen, customDraft: state.setupCustomDraft, customError: state.setupCustomError }) : '',
-    repoHtml: data ? (((n) => (n ? notice({ ...n, tone: n.tone === 'attention' ? 'info' : n.tone }) : ''))(folderNeed ? null : repoNotice(data, repoCandidatesOf(data), repoCheckedFiles(data), word))
-      + ((state.setupRepoForceOpen || state.setupEditRepo) ? simpleRepo({ ...data, repo: data.repo || { path: '' } }, {
-        forceRepoOpen: state.setupRepoForceOpen, editRepo: state.setupEditRepo, repoDraft: state.setupRepoDraft,
-        repoError: state.setupRepoError, pickUnavailable: state.setupPickUnavailable,
-      }) : '')) + (state.setupRepoError && !(state.setupRepoForceOpen || state.setupEditRepo)
-      ? '<p class="mem-setup-err" role="alert">' + escapeHtml(state.setupRepoError) + '</p>' : '') : '',
   };
+}
+
+/**
+ * v4.17.0 (r2, contract §3.6): "How it travels" for the open project —
+ * GET /api/setup/connect/travel?project=<d>/<p>, read after the paint once per
+ * project and again on `curator:setup-changed` / a finished Backup run (the
+ * view never polls). null until it answers (nothing is drawn, never a guess).
+ */
+let prjTravelRead = { key: null, data: null, asked: false };
+function prjTravel() {
+  const k = keyOf(state.activeDomain, state.activeProject);
+  if (prjTravelRead.key !== k) prjTravelRead = { key: k, data: null, asked: false };
+  if (!prjTravelRead.asked && typeof fetch === 'function' && state.activeDomain && state.activeProject) {
+    prjTravelRead.asked = true;
+    const tk = myMountToken;
+    fetch('/api/setup/connect/travel?project=' + encodeURIComponent(state.activeDomain + '/' + state.activeProject))
+      .then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (prjTravelRead.key !== k || !d || d.ok !== true) return;
+        prjTravelRead.data = d;
+        if (isCurrentMount(tk)) render(tk, 'idle');
+      }).catch(() => {});
+  }
+  return prjTravelRead.data;
+}
+/** A Setup step finished: the page re-reads what Setup may have changed (contract §3.8). */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('curator:setup-changed', () => {
+    prjTravelRead = { key: null, data: null, asked: false };
+    prjRoutes = { key: null, files: null, asked: false };
+    if (state.activeDomain && state.activeProject && isCurrentMount(myMountToken)) reloadActive(myMountToken).catch(() => {});
+  });
+}
+
+/**
+ * v4.17.0 (r1, contract §3.4/§3.6): the route facts of this project's
+ * instruction files, from Setup's item drill-in (GET /api/setup/connect/item,
+ * read after the paint, once per project; null until it answers or when the
+ * server has none). { 'CLAUDE.md': RouteFact, … }
+ */
+let prjRoutes = { key: null, files: null, asked: false };
+function prjRouteFacts() {
+  const k = keyOf(state.activeDomain, state.activeProject);
+  if (prjRoutes.key !== k) prjRoutes = { key: k, files: null, asked: false };
+  if (!prjRoutes.asked && typeof fetch === 'function' && state.activeDomain && state.activeProject) {
+    prjRoutes.asked = true;
+    const tk = myMountToken;
+    fetch('/api/setup/connect/item?id=' + encodeURIComponent('project:' + state.activeDomain + '/' + state.activeProject))
+      .then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (prjRoutes.key !== k) return;
+        const rows = d && d.ok !== false && Array.isArray(d.rows) ? d.rows : d && d.item && Array.isArray(d.item.rows) ? d.item.rows : [];
+        const files = {};
+        for (const r of rows) {
+          const name = r && typeof r.id === 'string' && /^file:/.test(r.id) ? r.id.slice(5) : null;
+          if (name && r.route && typeof r.route === 'object') files[name] = r.route;
+        }
+        prjRoutes.files = Object.keys(files).length ? files : null;
+        if (prjRoutes.files && isCurrentMount(tk)) render(tk, 'idle');
+      }).catch(() => {});
+  }
+  return prjRoutes.files;
 }
 
 
@@ -4603,7 +4724,7 @@ function prjNeeds(read) {
   const data = s && s.data;
   const kit = prjKitNeeds(read);
   const now = read && Array.isArray(read.scopes) && read.scopes.length ? prjNowSplit(read).needs : [];
-  const items = needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit), hereName: prjHereName() });
+  const items = needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit), hereName: prjHereName(), names: prjComputerNames() });
   const snoozedOut = [];
   if (typeof prjSnoozedNow !== 'undefined') prjSnoozedNow = snoozedOut;
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
@@ -4625,7 +4746,10 @@ function prjNeeds(read) {
     // Audit m10: an id keyed on WHAT the item is (kind + harness), never its
     // index — a kept button can never silently become another fix.
     const id = f ? 'fix:' + f.kind + ':' + (f.tool || 'project') : it.id;
-    return { ...it, id, reason: title || it.reason, detail, fix, opens };
+    // v4.17.0 (A8, s01): the fix is ONE "Fix in Setup" at the flow that fixes it
+    // (Back up now and What they read's own choices stay, they are not setup).
+    const cls = classOfNeed(it, f ? reasonWordOfItem(f) : prjReasonWord(it, data));
+    return { ...it, rawId: it.id, id, cls, reason: title || it.reason, detail, fix: needFix({ ...it, fix }, state.activeDomain, state.activeProject, cls), opens };
   }).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
     // Audit F4: a need snoozed on Home leaves this list's ◆ too; it is said below it, grey.
     .filter((it) => {
@@ -4802,7 +4926,7 @@ function renderProjectsPage() {
     needs: needs.length,
     // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
     subline: thisComputerLineHtml(computersRead, 'prj', true),
-    menuHtml: renderListboxHtml(prjMoreCfg()),
+    domain, project,
     counts: { harnesses: rows ? rows.length : undefined },
     panelHtml: panel,
     // Gate final #4: the footer says WHAT the folder is — this project's
@@ -4842,10 +4966,13 @@ function harnessDrawer(toolId) {
     { k: 'Hooks', v: 'optional · ' + hooksWordOf(t) },
     { k: 'Instruction file', v: effectiveFileOf(t) },
   ] : null;
-  const body = harnessDrawerBody({ ...dm, facts, word })
-    + (old && old.bodyHtml ? '<details class="cur-fold prj-drawer-steps"' + (pro || state.prjDrawerSteps ? ' open' : '') + ' data-fold-key="prj-drawer-steps"><summary class="cur-fold-summary"><span class="cur-fold-label">What Setup read, in full</span></summary><div class="cur-fold-body">' + old.bodyHtml + '</div></details>' : '');
+  // v4.17.0 (A8): the drawer is read-only detail; "What Setup read, in full"
+  // (the old setup step with its presses) left with the doing, into Setup.
+  const body = harnessDrawerBody({ ...dm, facts, word });
   const repo = data.repo && (data.repo.display || data.repo.path);
-  const removable = harnessListRows(data, { machineWord: word, hereName: prjHereName() }).find((r) => r.tool === toolId);
+  const st = harnessState(t, data, { machineWord: word });
+  const door = st.kind === 'needs-you'
+    ? projectTarget(state.activeDomain, state.activeProject, classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word), { harness: toolId }) : null;
   return drawerContent({
     kicker: 'agent harness', brain: 'agents', title: dm.label,
     infoHtml: kitInfoTip({ id: 'prj-dr-harness-info', key: 'projects.harness' }),
@@ -4853,10 +4980,11 @@ function harnessDrawer(toolId) {
     line: dm.line,
     body,
     footer: {
-      // C-3: a harness not in use here — "I use it" brings its ◆ back.
-      end: (toolInUse(t) === false ? [{ kind: 'secondary', label: COMPUTER_WORDS.iUseIt, attrs: { 'data-prj-act': 'i-use-it', 'data-tool': toolId } }] : [])
-        .concat(repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
-        .concat(removable && removable.removable ? [{ kind: 'quiet', label: 'Remove from this computer’s list', attrs: { 'data-setup-act': 'remove-tool', 'data-tool': toolId } }] : []),
+      // v4.17.0 (A8): "I use it" and "Remove from this computer's list" moved
+      // into Setup › Connect › the harness; the drawer keeps what only reads,
+      // and ONE door when this harness needs you here.
+      end: (repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
+        .concat(door ? [{ kind: 'secondary', label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(door) } }] : []),
     },
     returnFocusTo: 'mem-setup-tool-' + toolId,
   });
@@ -4878,8 +5006,11 @@ function instructionsDrawer() {
     infoHtml: kitInfoTip({ id: 'prj-dr-instr-info', key: 'projects.harness' }),
     marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions' } : repo ? { kind: 'ready', word: 'Up to date' } : { kind: 'needs-you', word: 'Folder not set' },
     line: repo ? instructionsCountLine(files) : 'The project’s folder is not set on this ' + thisMachine(),
-    body: instructionsDrawerBody({ pro, files, old: old ? { name: old.name } : null, folder: repo, domain: state.activeDomain }),
-    footer: { end: repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : [] },
+    body: instructionsDrawerBody({ pro, files, folder: repo, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
+    // v4.17.0 (A8): read-only; ONE door when a file or the folder needs you.
+    footer: { end: (repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : [])
+      .concat(old || (!repo && !(data.projectUse && data.projectUse.inUse === false))
+        ? [{ kind: 'secondary', label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(projectTarget(state.activeDomain, state.activeProject, old ? 'instructions' : 'folder')) } }] : []) },
     returnFocusTo: 'prj-agents-instructions',
   });
 }
@@ -10381,14 +10512,9 @@ function wireProjects(token) {
   const page = document.querySelector('.prj-page');
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
+  // v4.17.0 (r2): a broken lane's ONE door ("Fix in Setup") opens Setup at its target.
+  wireTravel(page, (t) => openSetupAt({ ...t, from: 'prj-travel' }));
 
-  if (document.getElementById('prj-more')) {
-    const cfg = prjMoreCfg();
-    cfg.onChange = (v) => {
-      if (v === 'copy-agent') copyAgentInstructions(token).catch((err) => reportAsyncMountFailure(token, err));
-    };
-    mountListbox(cfg);
-  }
 
   wireTabs(page, (id) => {
     if (!id) return;
@@ -10497,7 +10623,8 @@ function wireProjects(token) {
     const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-prj-act]') : null;
     if (!b || !page.contains(b)) return;
     const act = b.getAttribute('data-prj-act');
-    if (act === 'connect') { openConnectFlow(token); return; }
+    // v4.17.0 (A8): "Connect an agent harness" is Setup's — the press opens it there.
+    if (act === 'connect') { openSetupAt({ section: 'agents-brain', item: 'project:' + state.activeDomain + '/' + state.activeProject, flow: 'connect', args: { domain: state.activeDomain, project: state.activeProject }, from: b.id || undefined }); return; }
     if (act === 'harness-open') { showPrjDrawer({ kind: 'harness', key: b.getAttribute('data-tool') || '', back: b.id || null }, token); return; }
     // Fix round B (F5, restored live): a press from Before your next session
     // keeps its tab, so Esc hands focus back to the pressed fix.
@@ -10510,8 +10637,7 @@ function wireProjects(token) {
       if (home) { if (typeof home.scrollIntoView === 'function') home.scrollIntoView({ block: 'nearest' }); const first = home.querySelector('button, [href]'); if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } } }
       return;
     }
-    if (act === 'connect-tool') { openConnectFlow(token, b.getAttribute('data-tool') || ''); return; }
-    if (act === 'i-use-it') { useSetupTool(b.getAttribute('data-tool') || '', token); return; }
+
     if (act === 'pro-on') { setPro(true); return; }
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'copy-continue') { prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness'); return; }
@@ -11020,6 +11146,9 @@ function wire(token) {
   // a name slugged as typed and checked while typing, the domain, and a landing on
   // the new project's page. It no longer jumps to Your brain's Pages tab.
   document.getElementById('mem-new-project')?.addEventListener('click', () => {
+    // v4.17.0 (A8: one flow, two doors): + New project opens Setup's New
+    // project flow. STUB: the drawer below until package F's door is on this build.
+    if (hasSetupDoor()) { openSetupAt({ section: 'agents-brain', flow: 'new-project', from: 'mem-new-project' }); return; }
     const ro = Array.isArray(state.domainListReadonly) ? state.domainListReadonly : [];
     const writable = (Array.isArray(state.domainList) ? state.domainList : []).filter((d) => !ro.includes(d) && !/^shared-/.test(d));
     const domain = state.activeDomain && writable.includes(state.activeDomain) ? state.activeDomain : (writable[0] || null);

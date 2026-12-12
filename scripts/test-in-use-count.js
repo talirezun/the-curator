@@ -215,7 +215,8 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
   const OV = await import('../src/routes/setup-overview.js');
   const MW4 = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/setup-api/v2/marks-world.json'), 'utf8'));
   const now = Date.parse(MW4.now);
-  const P1_REWIRES = new Set(['ledger/ledger', 'exhibit/exhibit-guide']);
+  // v4.17.0 (package P1): Home's card now asks projectMark (home/model.js countedNeedRows) — nothing waits for P1's rewire.
+  const P1_REWIRES = new Set([]);
   let setupSame = 0;
   let homeSame = 0;
   const diffs = [];
@@ -228,6 +229,7 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
     else diffs.push('setup ' + key + ': ' + JSON.stringify(row.mark.word));
     if (P1_REWIRES.has(key)) continue;
     const homeP = { domain: input.domain, project: input.project, lastWriteAt: '2026-12-11T09:00:00.000Z', resumes: true, keptAt: input.checkedAt,
+      savedAnywhere: input.savedAnywhere, inUse: input.inUse, knowledgeOnly: input.knowledgeOnly,
       needs: input.checkedAt ? input.needRows.map((r) => r.reason) : null,
       needRows: input.checkedAt ? input.needRows.map((r) => ({ title: r.reason, reason: r.reason, tool: r.tool || null, needId: r.needId, kind: r.needId === 'sync-incoming' ? 'sync-incoming' : null })) : undefined };
     const snz = MW4.snoozed.map((k) => ({ key: k }));

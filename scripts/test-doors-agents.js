@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+/**
+ * test-doors-agents.js — v4.17.0 (package P1, owner A8 "pages show, Setup
+ * does"; storyboard s01–s08; contract §5 P1/P2). Agents' brain, Home and the
+ * menu bar keep every NEED visible and hand the DOING to Setup through ONE
+ * door per need, "Fix in Setup", plus "Setup for this project" in the project
+ * header. Renders the REAL page modules (views/projects/page.js, views/home/
+ * page.js, desktop/lib/tray-menu.js) over the 17 recorded setup payloads and
+ * the v2 Setup overview fixtures, and asserts:
+ *
+ *   §1 the project header: ONE action, the door "Setup for this project", its
+ *      target valid; no "Connect an agent harness", no ··· menu, in both layouts;
+ *   §2 every needs-you fix is either a door with a VALID target at the flow
+ *      that fixes its class, or a run that stays (Back up now, Check again,
+ *      What they read's own choices) — never a setup press on the page;
+ *   §3 never two doors to one target on one screen (Handoffs, Agent harnesses,
+ *      Home), over every payload;
+ *   §4 Agent harnesses: Simple = the grid, Pro = the table INSTEAD; ONE Check
+ *      again; no add menu, no Copy the instructions; the drawers read-only;
+ *   §5 Home: no Setup chip; a not-ready required Setup section is a Needs-you
+ *      row with ONE door (and counts in the rail's Home number); Agents'
+ *      brain and Backup sections are not repeated; ONE Back up now;
+ *   §6 the menu bar: a collision notice gets ONE "Fix in Setup" when the shell
+ *      hands `onOpenSetup`, none otherwise; the tray's target is valid.
+ *
+ * Mutation-proven (see the release report): the old Connect button left in
+ * the header, every door aimed at one target (two doors for one need), a door
+ * with an invalid section — each turns this suite red.
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const M = await import('../src/public/next/views/projects/model.js');
+const P = await import('../src/public/next/views/projects/page.js');
+const DR = await import('../src/public/next/views/projects/doors.js');
+const HM = await import('../src/public/next/views/home/model.js');
+const HP = await import('../src/public/next/views/home/page.js');
+const TM = await import('../desktop/lib/tray-menu.js');
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + String(detail).slice(0, 700) : '')); }
+}
+const section = (t) => console.log('\n' + t);
+const unesc = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/** Every door on a screen: its target (parsed) and its words. */
+const doorsOf = (html) => [...String(html).matchAll(/<button[^>]*data-setup-door="([^"]*)"[^>]*>([\s\S]*?)<\/button>/g)]
+  .map((x) => ({ target: JSON.parse(unesc(x[1])), raw: unesc(x[1]), words: x[2].replace(/<[^>]+>/g, '').trim() }));
+const FX = join(ROOT, 'scripts', 'fixtures', 'agents-setup');
+const PAYLOADS = readdirSync(FX).filter((f) => f.endsWith('.json')).sort().map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(readFileSync(join(FX, f), 'utf8')) }));
+const V2 = (n) => JSON.parse(readFileSync(join(ROOT, 'scripts', 'fixtures', 'setup-api', 'v2', n + '.json'), 'utf8'));
+const MW = { machineWord: 'computer' };
+const D0 = 'early-computing';
+const P0 = 'exhibit-site';
+
+/** The page's needs-you items, as memory.js prjNeeds hands them: each fix through needFix. */
+function pageNeeds(data) {
+  return M.needsItems(data, { ...MW, pro: false }).map((it) => {
+    const m = /^fix:(\d+)$/.exec(String(it.id || ''));
+    const f = m ? (data.toFix || []).filter(Boolean)[Number(m[1])] : null;
+    const t = it.tool ? (data.tools || []).find((x) => x && x.id === it.tool) : null;
+    const word = f ? M.reasonWordOfItem(f) : t ? M.harnessState(t, data).word : null;
+    const cls = DR.classOfNeed(it, word);
+    return { ...it, cls, fix: DR.needFix(it, D0, P0, cls) };
+  });
+}
+const page = (pro, tab, panelHtml, needs) => P.renderProjectsPage({ pro, tab, title: P0, domain: D0, project: P0, sentence: 'Claude Code can continue.', needs: needs || 0, counts: { harnesses: 2 }, panelHtml, quietPath: 'x' });
+
+section('§1 the project header — ONE door, "Setup for this project", always');
+for (const pro of [false, true]) {
+  for (const tab of ['now', 'agents', 'kit']) {
+    const h = page(pro, tab, '<p>x</p>', 2);
+    const head = h.slice(0, h.indexOf('data-kit-tabs="prj"'));
+    const doors = doorsOf(head);
+    ok(doors.length === 1 && doors[0].words === DR.SETUP_FOR_PROJECT && DR.validTarget(doors[0].target) && doors[0].target.item === 'project:' + D0 + '/' + P0,
+      (pro ? 'Pro' : 'Simple') + ' ' + tab + ': the header holds ONE door, "Setup for this project", at this project', JSON.stringify(doors));
+    ok(!/Connect an agent harness|id="prj-connect"|id="prj-more"|data-prj-act="connect"/.test(h), (pro ? 'Pro' : 'Simple') + ' ' + tab + ': no "Connect an agent harness", no ··· menu');
+    ok(!/prj-needs-line/.test(head), (pro ? 'Pro' : 'Simple') + ' ' + tab + ': the header says no second ◆ count (the tab says it)');
+  }
+}
+
+section('§2 every needs-you fix is a door at its flow, or a run that stays');
+{
+  const SETUP_PRESS = /data-setup-act="(copy-block|copy-marker|copy-command|copy-snippet|choose-repo|change-repo|use-repo|settings|download|reveal|copy-message|copy-fix-message|remove-tool)"|data-prj-act="(connect|connect-tool|i-use-it|harness-open)"/;
+  const KEPT = /data-setup-act="(sync|check)"|data-prj-act="(documents-open|budget-open|tab-kit|reload)"/;
+  const bad = [];
+  let doors = 0;
+  const classes = new Set();
+  for (const { name, data } of PAYLOADS) {
+    const items = pageNeeds(data);
+    for (const it of items) {
+      const a = it.fix.attrs || {};
+      if (a['data-setup-door']) {
+        doors++;
+        const t = JSON.parse(a['data-setup-door']);
+        classes.add(it.cls + '→' + (t.flow || 'item'));
+        if (!DR.validTarget(t)) bad.push(name + ': invalid target ' + a['data-setup-door']);
+        if (it.fix.label !== DR.FIX_IN_SETUP) bad.push(name + ': a door says "' + it.fix.label + '"');
+        const want = ({ folder: 'folder', instructions: 'instructions', 'instructions-old': 'instructions', skills: 'skills', connect: 'connect' })[it.cls];
+        if (want && t.flow !== want && !(want === 'skills' && !it.tool)) bad.push(name + ': a ' + it.cls + ' need opens "' + t.flow + '", not "' + want + '"');
+      } else if (!KEPT.test(JSON.stringify(a).replace(/"([^"]+)":"([^"]+)"/g, '$1="$2"'))) bad.push(name + ': a fix that is neither a door nor a run that stays: ' + JSON.stringify(a));
+    }
+    const html = P.nowPanel({ hasSave: true, needs: items, primary: 'fix', note: null, picks: [], others: [], notices: [], timeline: { words: 'x' } });
+    if (SETUP_PRESS.test(html)) bad.push(name + ': Handoffs draws a setup press: ' + (SETUP_PRESS.exec(html) || [''])[0]);
+  }
+  ok(doors >= 10, 'CONTROL: the 17 payloads carry real setup needs (' + doors + ' doors; classes ' + [...classes].sort().join(', ') + ')');
+  ok(bad.length === 0, 'every fix is a valid "Fix in Setup" at the flow that fixes it, or a run that stays — never a setup press on the page', bad.slice(0, 8).join('\n'));
+  ok(DR.needFix({ fix: { label: 'Back up now', attrs: { 'data-setup-act': 'sync' } } }, D0, P0, 'sync-incoming').label === 'Back up now'
+    && DR.needFix({ fix: { label: 'Choose documents', attrs: { 'data-prj-act': 'documents-open' } } }, D0, P0, 'other').label === 'Choose documents',
+  'Back up now and What they read’s own choices STAY on the page (A8: they are not setup)');
+  ok(!DR.validTarget({ section: 'agent-brain' }) && !DR.validTarget({ section: 'agents-brain', flow: 'install' }) && DR.validTarget(DR.projectTarget(D0, P0, 'skills', { harness: 'codex' })),
+    'CONTROL: validTarget refuses an unknown section or flow (contract §3.8 allow-lists)');
+}
+
+section('§3 never two doors to one target on one screen');
+{
+  const dup = [];
+  for (const { name, data } of PAYLOADS) {
+    const items = pageNeeds(data);
+    const now = page(false, 'now', P.nowPanel({ hasSave: true, needs: items, primary: 'fix', note: null, picks: [], others: [], notices: [], timeline: { words: 'x' } }), items.length);
+    const seen = new Map();
+    for (const d of doorsOf(now)) { if (seen.has(d.raw)) dup.push(name + ' (Handoffs): ' + d.raw); seen.set(d.raw, 1); }
+  }
+  ok(dup.length === 0, 'Handoffs: one door per need — no two doors aim at the same place, over every payload', dup.slice(0, 6).join('\n'));
+}
+
+section('§4 Agent harnesses — Simple the grid, Pro the table instead, read-only drawers');
+{
+  const faults = [];
+  for (const { name, data } of PAYLOADS) {
+    for (const pro of [false, true]) {
+      const grid = M.harnessGrid(data, { ...MW, pro });
+      if (grid) grid.rows = grid.rows.map((r) => ({ ...r, door: DR.projectTarget(D0, P0, 'skills', { harness: r.id }) }));
+      const table = M.stepsTableModel(data, { ...MW, pro });
+      const files = M.instructionFiles(data).map((f) => ({ name: f.name, kind: f.kind, word: f.word }));
+      const h = P.agentsPanel({ pro, state: 'ok', machineWord: 'computer', grid, table, files, filesDoor: DR.projectTarget(D0, P0, 'instructions'),
+        pickerHtml: '<button id="mem-setup-add">+ Add an agent harness</button>', customHtml: '<input id="x-custom">', repoHtml: '<button data-setup-act="choose-repo">Set</button>', notices: [] });
+      const tag = name + ' ' + (pro ? 'Pro' : 'Simple');
+      if (!grid && !table.rows.length) continue;
+      if ((h.match(/data-setup-act="check"/g) || []).length !== 1) faults.push(tag + ': Check again ×' + (h.match(/data-setup-act="check"/g) || []).length);
+      if (pro && /data-harness="/.test(h)) faults.push(tag + ': Pro draws the grid beside the table');
+      if (pro && !/data-part="steps-table"/.test(h)) faults.push(tag + ': Pro has no table');
+      if (!pro && grid && /data-part="steps-table"/.test(h)) faults.push(tag + ': Simple draws the table beside the grid');
+      if (/mem-setup-add|x-custom|data-setup-act="(copy-block|choose-repo|change-repo)"/.test(h)) faults.push(tag + ': a setup control on the tab');
+      const seen = new Map();
+      for (const d of doorsOf(h)) { if (seen.has(d.raw)) faults.push(tag + ': two doors to ' + d.raw); seen.set(d.raw, 1); }
+    }
+  }
+  ok(faults.length === 0, 'over every payload: ONE Check again; Simple the grid, Pro the table instead; no add menu, no folder or copy press; no two doors to one place', faults.slice(0, 8).join('\n'));
+  const rows = [{ kind: 'needs-you', title: 'Its skills folder', action: { label: 'Get the skills', attrs: { 'data-setup-act': 'download' } } },
+    { kind: 'ready', title: 'x', action: { label: 'Show the file', attrs: { 'data-setup-act': 'file-open' } } }];
+  const kept = rows.map(P.readOnlyLine);
+  ok(!kept[0].action && kept[1].action && kept[1].action.label === 'Show the file', 'a drawer line keeps only a press that reads (Show the file); a setup press leaves');
+  const ins = P.instructionsDrawerBody({ pro: false, files: [{ name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'] }], folder: null, hereName: 'Studio Mac' });
+  ok(!/<button/.test(ins) && /Not set on Studio Mac/.test(ins), 'the instructions drawer is read-only and names the computer, never "this Mac"', ins.slice(0, 300));
+}
+
+section('§5 Home — no Setup chip; a Setup section that needs you is a Needs-you row with ONE door');
+{
+  const first = HM.setupNeedRows(V2('overview-first-run'));
+  ok(first.length === 3 && first.map((r) => r.key).join() === 'setup:get-started,setup:your-brain,setup:connect',
+    'first run: Get started, Your brain and Connect are rows; Agents’ brain is not (its projects are rows of their own)', first.map((r) => r.key).join());
+  ok(first.every((r) => r.fix.kind === 'door' && r.fix.label === DR.FIX_IN_SETUP && DR.validTarget(r.fix.door)) && first[0].fix.door.item === 'api-key',
+    'each carries ONE valid door; Get started opens at the server’s next item (the API key)', JSON.stringify(first.map((r) => r.fix.door)));
+  ok(first[0].title === 'The Curator is not set up yet on this computer' && /API key|key/i.test(JSON.stringify(V2('overview-first-run').sections[0].summary)), 's05b: "The Curator is not set up yet on this computer"');
+  ok(HM.setupNeedRows(V2('overview-macmini')).length === 0, 'a computer where only Agents’ brain needs you adds no Setup row (no second door to the project needs)');
+  ok(HM.setupNeedRows({ v: 1, sections: [{ id: 'get-started', place: 'main', counted: true, state: 'needs-you' }] }).length === 0, 'a v1 overview adds nothing (never a guess)');
+  const needs = HM.homeNeeds({ setup: V2('overview-first-run'), now: Date.now() });
+  ok(HM.needsCount(needs) === 3, 'the rail’s Home count includes the Setup rows (needsCount is the rail’s number)', HM.needsCount(needs));
+  const html = HP.homePageHtml({ pro: false, needs: HM.applySnooze(needs, {}).active, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  ok(!/hm-setup-chip|data-hm-act="setup"|su-home-chip|Setup · \d+ of \d+/.test(html), 'Home draws no Setup chip (the rail is the one door)');
+  ok(doorsOf(html).length === 3 && doorsOf(html).every((d) => d.words === DR.FIX_IN_SETUP), 'Home draws exactly the three doors, each "Fix in Setup"');
+  // ONE Back up now: a Backup need row holds it; the status chip then says the fact only.
+  const sync = { configured: true, lastSync: new Date(Date.now() - 96 * 3600e3).toISOString(), changesCount: 15, needs: [{ id: 'stale-changes', count: 15, days: 4 }], needsCount: 1 };
+  const bn = HM.applySnooze(HM.homeNeeds({ sync, now: Date.now() }), {}).active;
+  const hb = HP.homePageHtml({ pro: false, needs: bn, chip: HM.backupChip(sync), cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  ok((hb.match(/>Back up now</g) || []).length === 1, 'ONE "Back up now" on Home when a Backup need is listed (SIMPLIFY #5)', (hb.match(/>Back up now</g) || []).length);
+  const calm = HP.homePageHtml({ pro: false, needs: [], chip: HM.backupChip({ ...sync, needs: [], needsCount: 0 }), cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  ok((calm.match(/>Back up now</g) || []).length === 1, '…and with no need row, the status line keeps its ONE "Back up now"');
+  // A project need: the door is at that project, at its flow.
+  const proj = { domain: D0, project: P0, keptAt: new Date().toISOString(), lastWriteAt: new Date().toISOString(), needs: ['Codex · No skills'],
+    needRows: [{ title: 'Codex · No skills', tool: 'codex', use: '' }] };
+  const pn = HM.homeNeeds({ projects: [proj], now: Date.now() });
+  ok(pn.length === 1 && pn[0].fix.kind === 'door' && pn[0].fix.door.flow === 'skills' && pn[0].fix.door.args.harness === 'codex' && pn[0].fix.door.item === 'project:' + D0 + '/' + P0,
+    'a project’s need on Home: ONE door at that project’s Skills flow for that harness', JSON.stringify(pn[0] && pn[0].fix));
+  const old = HM.homeNeeds({ projects: [{ ...proj, needs: ['Codex · Skills old'], needRows: [{ title: 'Codex · Skills old', tool: 'codex', use: '' }] }], now: Date.now() });
+  ok(old.length === 0, 'A9: an older skill is never a need on Home (projectMark’s rule)');
+  const idle = HM.homeNeeds({ projects: [{ ...proj, inUse: false, needs: ['This project’s folder is not set on Studio Mac.'], needRows: [{ title: 'This project’s folder is not set on Studio Mac.', needId: 'folder', use: '' }] }], now: Date.now() });
+  ok(idle.length === 0, 'a project not in use here: its folder is not a need (projectMark’s v4.14.2 rule)');
+  const fresh = HM.homeNeeds({ projects: [{ ...proj, savedAnywhere: false }], now: Date.now() });
+  ok(fresh.length === 0, 'a project never saved anywhere is "waiting for its first handoff" — no ◆ row on Home, as the sidebar shows ○ (projectMark)');
+}
+
+section('§6 the menu bar — a notice whose cure is a setup gets ONE "Fix in Setup"');
+{
+  const model = { rows: [], notices: [{ kind: 'collision', domain: D0, project: P0, scope: 'main', route: D0 + '/' + P0, text: 'Two harnesses save as main', setupTarget: { section: 'agents-brain', item: 'project:' + D0 + '/' + P0 } }] };
+  const calls = [];
+  const tpl = TM.buildTrayMenuTemplate(model, { onOpenScope: () => {}, onOpenMemory: () => {}, onOpenApp: () => {}, onOpenSettings: () => {}, onRowAction: () => {}, onOpenSetup: (t) => calls.push(t) });
+  const doors = tpl.filter((x) => x && typeof x.label === 'string' && x.label.trim() === TM.FIX_IN_SETUP);
+  ok(doors.length === 1 && doors[0].enabled === true, 'ONE "Fix in Setup" under the collision notice');
+  doors[0].click();
+  ok(calls.length === 1 && DR.validTarget(calls[0]) && calls[0].item === 'project:' + D0 + '/' + P0, 'its press hands the shell a valid Setup target', JSON.stringify(calls));
+  const noShell = TM.buildTrayMenuTemplate(model, { onOpenScope: () => {}, onOpenMemory: () => {}, onOpenApp: () => {}, onOpenSettings: () => {}, onRowAction: () => {} });
+  ok(!noShell.some((x) => x && typeof x.label === 'string' && x.label.trim() === TM.FIX_IN_SETUP), 'a shell that cannot open Setup draws no door (never a dead item)');
+  const main = readFileSync(join(ROOT, 'desktop', 'main.js'), 'utf8');
+  ok(/onOpenSetup: openSetupInApp/.test(main) && /openPath: async \(absPath\)/.test(main), 'desktop/main.js hands the tray its Setup door and registers the openPath hook (desktop-host.js)');
+}
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

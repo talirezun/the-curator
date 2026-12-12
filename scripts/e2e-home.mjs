@@ -207,14 +207,22 @@ try {
     if (!after.running) step('C-7: once the scan is not reading, no card says "checking…" (the kept result shows)', !(await page.evaluate(() => /checking…/.test(document.querySelector('.hm-cards').textContent))));
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   }
-  // Needs you: a project need goes to Next session's needs home (C-14).
-  const fix = await page.evaluate(() => { const b = document.querySelector('.hm-need [data-hm-act="fix-next"]'); return b ? b.id : null; });
+  // v4.17.0 (owner A8, s05b): RETIRED BY NAME 'C-14: Home's "Fix it in Handoffs ›" lands on the project…' —
+  // a project's need on Home is ONE "Fix in Setup": a real press opens Setup docked beside Home, and
+  // closing Setup hands focus back to the door (contract §3.8).
+  step('no Setup chip on Home (the rail is the one door to Setup; storyboard s05b)', await page.evaluate(() => !document.querySelector('#hm-setup-chip, [data-hm-act="setup"]') && !/Setup · \d+ of \d+/.test(document.querySelector('.kit-op-head, .hm-page').textContent)));
+  const fix = await page.evaluate(() => { const b = document.querySelector('.hm-need[data-brain="agents"] [data-setup-door]'); return b ? { id: b.id, words: b.textContent.trim() } : null; });
   if (fix) {
-    await pressAt('#' + fix);
-    await until('Projects', () => !!document.querySelector('[data-prj-panel="now"]'), null, 20000);
-    const f = await until('focus in the needs home', () => { const h = document.querySelector('.prj-page .kit-home-needs'); const a = document.activeElement; return h && a && h.contains(a) ? 'yes' : null; }, null, 15000).catch(() => null);
-    step('C-14: Home\'s "Fix it in Handoffs ›" lands on the project with focus in its needs home', f === 'yes');
-    await home();
+    step('a project’s need carries ONE door, "Fix in Setup"', fix.words === 'Fix in Setup', JSON.stringify(fix));
+    await pressAt('#' + fix.id);
+    const opened = await until('Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && d.textContent.trim().length > 20 && !!document.querySelector('.hm-page'); }, null, 8000).then(() => true, () => false);
+    step('a real press on it opens Setup docked beside Home (Home stays)', opened);
+    if (opened) {
+      await pressAt('#setup-dock [data-su-act="dismiss"][data-su-close]');
+      await until('Setup closed', () => { const d = document.getElementById('setup-dock'); return !d || d.hidden; }, null, 6000).catch(() => null);
+      const a = await page.evaluate(() => (document.activeElement || {}).id || '');
+      step('closing Setup hands focus back to the door', a === fix.id, a);
+    }
   } else {
     step('Needs you: no project need in this world (nothing to press) — the list says so', await page.evaluate(() => !document.querySelector('.hm-need[data-brain="agents"]')));
   }
@@ -263,7 +271,9 @@ try {
     // The chip from v4.12.1 is kept; this computer's automatic backup is said only when the server says it.
     const st = await page.evaluate(async () => (await fetch('/api/sync/status')).json());
     const chip = await page.evaluate(() => ((document.querySelector('.hm-backup-chip') || {}).textContent || '').replace(/\s+/g, ' '));
-    step('the chip says "N changes since your last backup, ‹age› · Back up now" (gate 4, m1)', /\d+ changes? since your last backup/.test(chip) && /Back up now/.test(chip), chip);
+    // v4.17.0 (SIMPLIFY #5): ONE "Back up now" on Home — the chip's, unless a Needs-you row holds it.
+    const backUps = await page.evaluate(() => [...document.querySelectorAll('#view-root button')].filter((b) => b.offsetParent !== null && b.textContent.trim() === 'Back up now').length);
+    step('the chip says "N changes since your last backup, ‹age›" and Home draws ONE "Back up now" (gate 4, m1; SIMPLIFY #5)', /\d+ changes? since your last backup/.test(chip) && backUps === 1, JSON.stringify({ chip, backUps }));
     step('automatic backup is said in the chip only when the status reading carries `auto`', st && st.auto ? /automatic|automatically/.test(chip) : !/automatic/.test(chip), JSON.stringify({ auto: st && st.auto, chip }));
   }
   // h2 — Pro: the 24-hour strip.

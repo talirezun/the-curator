@@ -84,22 +84,10 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
  * nowhere and §5 fails until it is deleted here: the list only shrinks.
  */
 export const ALLOW = [
-  { screen: /^Agents’ brain · Agent harnesses · Pro/, key: 'same-label:connect an agent harness',
-    finding: 'audit §1(1) + §2: header "Connect an agent harness" AND the legacy Pro listbox #mem-setup-add (setup-step.js setupToolPickerCfg)', owner: 'P1' },
-  { screen: /^Agents’ brain · Agent harnesses · Pro/, key: 'same-action:data-setup-act=check',
-    finding: 'audit §2: Check again ×2 on Agent harnesses (Pro) — #prj-check-again beside the grid AND #prj-check-again-2 beside the table', owner: 'P1' },
-  { screen: /^Agents’ brain · Agent harnesses · Pro/, key: /^same-action:data-kit-row-open=harness:/,
-    finding: 'audit §2: the harness name is a door twice (grid .prj-grid-name AND table .kit-st-open) to one drawer', owner: 'P1' },
-  { screen: /^Agents’ brain · Handoffs before the first save · .* · no agent harness yet$/, key: 'same-action:data-prj-act=connect',
-    finding: 'audit §1(1) class (one door to Connect), FOUND BY G1: before the first save the header "Connect an agent harness" AND the steps rail\'s "Connect" both open the connect drawer', owner: 'P1' },
-  { screen: /^Home · backup waiting/, key: 'same-label:back up now',
-    finding: 'audit §2: Back up now ×3 on Home — the header chip #hm-back-up-now AND the Backup need row (+ the rail, not rendered here)', owner: 'P1' },
 ];
 
 /** G2's known violations: one label drawn as two TYPES of control across the app. Same rule: only shrinks. */
 export const ALLOW_TYPES = [
-  { label: 'connect an agent harness', finding: 'audit §1(1): a button in the header, a listbox (#mem-setup-add) in Agent harnesses Pro — one door, one picker, one label', owner: 'P1' },
-  { label: 'fix it in handoffs', finding: 'audit §1(4): a kit-link on Agent harnesses, a button on Home — verbs.js one kind per verb', owner: 'P1' },
 ];
 const faultsSeen = new Map();   // key → [screen]
 const allowHits = new Map(ALLOW.map((a, i) => [i, 0]));

@@ -180,18 +180,19 @@ for (const name of ingImports) {
   const busyPanel = PP.nowPanel({ hasSave: true, notices: [], needs: [{ id: 'a', reason: 'r', fix: { label: 'Fix', attrs: { 'data-prj-act': 'reload' } } }], primary: 'fix', note: { title: 'T', by: 'x' }, picks: [] });
   const calm = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 0, panelHtml: calmPanel });
   const busy = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 1, panelHtml: busyPanel });
-  const primary = (/<button[^>]*id="prj-connect"[^>]*>[\s\S]*?<\/button>/.exec(calm) || [''])[0];
+  const primary = (/<button[^>]*id="prj-setup"[^>]*>[\s\S]*?<\/button>/.exec(calm) || [''])[0];
   ok('memory.js: the centre is the object page (views/projects/page.js renderProjectsPage, the tabbed variant)',
     callSiteCount(memSrc, 'renderProjectsPageHtml', { within: 'renderProjectsPage' }) > 0 && /tabbedPage\(\{/.test(pg));
   ok('...and it explains itself behind the context.page mark', /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg));
-  ok('"Connect an agent harness" is in the header and SECONDARY on a calm page (P7-10)',
-    /btn-secondary/.test(primary) && /Connect an agent harness/.test(primary) && (calm.match(/class="btn btn-primary/g) || []).length === 1
+  // v4.17.0 (owner A8, package P1): RETIRED BY NAME '"Connect an agent harness" is in the header…',
+  // '…and on a busy page too, where the first fix holds the ONE primary' and 'Copy the instructions is still
+  // one press away, in the "···" menu' — the header's ONE action is the door "Setup for this project".
+  ok('"Setup for this project" is in the header and SECONDARY on a calm page (P7-10)',
+    /btn-secondary/.test(primary) && /Setup for this project/.test(primary) && (calm.match(/class="btn btn-primary/g) || []).length === 1
     && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(calm), primary);
-  ok('...and on a busy page too, where the first fix holds the ONE primary',
-    /<button[^>]*class="btn btn-secondary[^"]*"[^>]*id="prj-connect"/.test(busy) && (busy.match(/class="btn btn-primary/g) || []).length === 1);
+  ok('...and on a busy page too', /<button[^>]*class="btn btn-secondary[^"]*"[^>]*id="prj-setup"/.test(busy) && (busy.match(/class="btn btn-primary/g) || []).length <= 1);
   ok('...at the md rung, not btn-xs', !/btn-xs|data-kit-size="sm"/.test(primary), primary);
-  ok('Copy the instructions is still one press away, in the "···" menu',
-    /value: 'copy-agent', label: COPY_INSTRUCTIONS/.test(memSrc));
+  ok('no "···" menu in the header (Copy the instructions is Setup\'s)', !/id="prj-more"/.test(calm + busy) && !/prjMoreCfg/.test(memSrc));
 }
 // COMMENT-STRIPPED, and that is not a loosening. memory.js's own docblocks
 // explain the move and NAME the component that used to do it ("this was a

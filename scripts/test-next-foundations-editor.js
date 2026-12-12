@@ -1746,6 +1746,11 @@ section('§10 — THE BINDER: wire() grows no new identifier');
     // function; loadIndex is a module function), so wire() reaches them in the
     // product; they are stubbed in the companion's sandbox like the shell pair.
     'openNewProjectDrawer', 'requestProject', 'loadIndex',
+    // v4.17.0 (package P1, A8: one flow, two doors): "+ New project" opens
+    // Setup's New project flow when package F's door is on the build
+    // (views/projects/door-wire.js); test-agent-instructions' sandbox answers
+    // both with its stub-anything proxy.
+    'hasSetupDoor', 'openSetupAt',
   ]);
   // COMMENTS STRIPPED FIRST. Proven necessary by running it: the docblocks in
   // `wire()` contain prose like "BOTH, because…" and "(the v3.11.0 shape)",

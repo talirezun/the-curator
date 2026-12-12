@@ -485,7 +485,8 @@ ok(selectOffenders.length === 0,
 //     "+ Add a tool" (`setupToolPickerCfg`) and the header's "···" (`prjMoreCfg`).
 // Retired v4.13.0 (What they read → read-wire.js): fndStartCfg, budgetPickerCfg, windowPickerCfg, harnessPickerCfg, renderKnowledgePicker — their memory.js adoptions.
 const // fix round R3: settings.js 5 → 6 (the planning model's listbox, Settings › Chat in Pro)
-expectAdoptions = { 'ingest.js': 2, 'settings.js': 6, 'chat.js': 4, 'memory.js': 2 };
+// v4.17.0 (package P1, owner A8): memory.js 2 -> 0 — the Pro "+ Add a tool" picker and the header's "···" moved into Setup.
+expectAdoptions = { 'ingest.js': 2, 'settings.js': 6, 'chat.js': 4, 'memory.js': 0 };
 let total = 0;
 for (const f of ADOPTERS) {
   const src = readFileSync(path.join(VIEWS, f), 'utf8');
@@ -502,7 +503,7 @@ for (const f of ADOPTERS) {
   ok((code.match(/closeAllListboxes\(\)/g) || []).length >= 1,
     `${f} closes any open menu on teardown/repaint (in CODE, not in a comment)`);
 }
-ok(total === 14, `FOURTEEN adoptions across four views (found ${total})`);
+ok(total === 12, `TWELVE adoptions across four views (found ${total}; v4.17.0: memory.js's two left for Setup)`);
 // v4.13.0: What they read's pickers are the SAME shared component (never a local copy).
 {
   const rp = readFileSync(path.join(VIEWS, 'projects', 'read-page.js'), 'utf8');
@@ -537,10 +538,9 @@ ok(total === 14, `FOURTEEN adoptions across four views (found ${total})`);
     'memory.js needs no render -> wire handoff array — its one picker is mounted '
     + 'from the cfg `wire` composes, in the same function');
   // Retired v4.13.0 (What they read → read-wire.js): "the one adoption is step ③'s wiki picker" (renderKnowledgePicker), deleted; Add a brain… is P4's.
-  // Re-pointed: the header's "···" — both halves are built by ONE builder, prjMoreCfg.
-  ok(/renderListboxHtml\(prjMoreCfg\(\)\)/.test(memCode) && /const cfg = prjMoreCfg\(\);[\s\S]{0,300}mountListbox\(cfg\)/.test(memCode),
-    '...and both halves are handed a cfg from the SAME builder — two literals is the '
-    + 'two-hand-maintained-copies shape the component\'s own header warns about');
+  // v4.17.0 (A8): RETIRED BY NAME '...both halves are handed a cfg from the SAME builder' — the header's
+  // "···" (prjMoreCfg) left with Copy the instructions; Agents' brain draws no menu of its own.
+  ok(!/renderListboxHtml\(|mountListbox\(prjMoreCfg/.test(memCode), 'memory.js draws no listbox any more (the add menu and the ··· menu are Setup\'s)');
   // AND THE TWO DELETED PICKERS HAVE NOT COME BACK.
   ok(!/mem-scope-lb|mem-machine-lb/.test(memSrc),
     'the scope and machine pickers stay deleted — the table replaced them');
@@ -877,8 +877,9 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
   // and each grants exactly the values it draws (domainMenuCfg, columnsCfg).
   // Phase 5 (the Sync release): FIVE — sync.js's "···" menu (Replace token…,
   // Disconnect…) is a menu of actions; its rows are drawn by views/sync/page.js.
-  ok(asks.join(',') === 'chat.js,domains.js,memory.js,setup-step.js,sync.js',
-    '§9c and today that is exactly five files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, Projects\' budget picker, "+ Add a tool" and Sync\'s "···"');
+  // v4.17.0 (package P1, A8): FOUR again — memory.js's "···" (Copy the instructions) left the project header.
+  ok(asks.join(',') === 'chat.js,domains.js,setup-step.js,sync.js',
+    '§9c and today that is exactly four files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, "+ Add a tool" (setup-step.js, retiring) and Sync\'s "···"', asks.join(','));
   {
     const sy = stripJsComments(readFileSync(path.join(VIEWS, 'sync.js'), 'utf8'));
     ok((sy.match(/actionValues:\s*options\.map\(\(o\) => o\.value\)/g) || []).length === 1,
