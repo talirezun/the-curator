@@ -40,7 +40,11 @@ function decode(raw) {
  */
 export function extractStringLiterals(src) {
   const out = [];
-  const lineAt = (i) => { let l = 1; for (let k = 0; k < i; k++) if (src.charCodeAt(k) === 10) l++; return l; };
+  // The line of offset i: a binary search over the newline offsets (was a
+  // scan from 0 per literal — quadratic on a 10,000-line view; same answers).
+  const nl = [];
+  for (let k = 0; k < src.length; k++) if (src.charCodeAt(k) === 10) nl.push(k);
+  const lineAt = (i) => { let lo = 0, hi = nl.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (nl[mid] < i) lo = mid + 1; else hi = mid; } return lo + 1; };
 
   // Returns the index just past where it stopped. With `untilBrace`, stops at
   // the `}` that closes the `${` it was called for.
