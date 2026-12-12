@@ -7,31 +7,96 @@
 //   · ≤ 1 run per MIN_INTERVAL_MS (5 min); a request NEVER waits for a run: it
 //     answers with what is kept (possibly nothing yet, `computing: true`) and
 //     starts a run when the kept answer is older than the interval.
-//   · Projects are read one at a time, newest save first, at most MAX_PROJECTS.
+//   · Projects are read one at a time — v4.17.0: the projects IN USE on this
+//     computer first, then newest save — at most max(MAX_PROJECTS, in use)
+//     (a cap of 12 by newest save alone could leave an in-use project
+//     unchecked, and Setup would then say "Checking…" for ever).
 //   · Memory only; nothing is written, nothing leaves this computer.
+//   · v4.17.0: ONE instance (`sharedNeedsSummary()`) read by
+//     /api/memory/projects/needs-summary AND Setup's overview, so Home and
+//     Setup can never keep two answers; `refresh(domain, project)` re-checks
+//     one project at once (after a folder is set, an apply, an instructions
+//     or exclude apply). Each kept entry carries `inUse: true|false`.
 
 export const MIN_INTERVAL_MS = 5 * 60 * 1000;
 export const MAX_PROJECTS = 12;
 
-export function createNeedsSummary({ listProjects, compute, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS } = {}) {
+/** How many projects one run checks: max(12, the number in use here). Pure. */
+export function capFor(inUseCount, maxProjects = MAX_PROJECTS) {
+  const n = Number.isInteger(inUseCount) && inUseCount > 0 ? inUseCount : 0;
+  return Math.max(maxProjects, n);
+}
+
+/**
+ * The order a run checks projects in: in use here first, then the newest
+ * save (`lastWriteAt`), then the store's own order. Pure; `inUse` is a Set of
+ * `domain/project` keys.
+ */
+export function orderForRun(rows, inUse) {
+  const set = inUse instanceof Set ? inUse : new Set();
+  return (Array.isArray(rows) ? rows : []).map((r, i) => ({ r, i, u: set.has(`${r.domain}/${r.project}`) ? 1 : 0 }))
+    .sort((a, b) => (b.u - a.u) || String(b.r.lastWriteAt || '').localeCompare(String(a.r.lastWriteAt || '')) || (a.i - b.i))
+    .map((x) => x.r);
+}
+
+export function createNeedsSummary({ listProjects, compute, inUseOf = null, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS } = {}) {
   let kept = new Map();      // `${domain}/${project}` → { slug, domain, needs, checkedAt }
   let lastRunAt = -Infinity;
   let running = null;
 
   async function run() {
     lastRunAt = now();
+    const startedAt = lastRunAt;
     let rows = [];
     try { rows = (await listProjects()) || []; } catch { rows = []; }
-    rows = rows.slice().sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || ''))).slice(0, maxProjects);
-    const next = new Map();
-    for (const r of rows) {
-      let needs = null;
-      try { needs = await compute(r.domain, r.project); } catch { needs = null; }
-      const key = `${r.domain}/${r.project}`;
-      if (needs === null) { if (kept.has(key)) next.set(key, kept.get(key)); continue; }   // a failed check keeps the last answer
-      next.set(key, { slug: r.project, domain: r.domain, needs, checkedAt: new Date(now()).toISOString() });
+    rows = rows.filter((r) => r && typeof r.domain === 'string' && typeof r.project === 'string');
+    // In use here, by the ONE rule (setup.js attachInUse via the overview's
+    // projectInUseHere). A project whose use could not be read counts as not
+    // in use for the ORDER only — it is still checked when the cap allows.
+    const inUse = new Set();
+    if (typeof inUseOf === 'function') {
+      let map = null;
+      try { map = await inUseOf(rows); } catch { map = null; }
+      if (map instanceof Map) for (const [k, v] of map) if (v === true) inUse.add(k);
     }
+    const ordered = orderForRun(rows, inUse).slice(0, capFor(inUse.size, maxProjects));
+    const next = new Map();
+    for (const r of ordered) {
+      const key = `${r.domain}/${r.project}`;
+      const entry = await checkOne(r.domain, r.project, inUse.has(key));
+      if (entry) next.set(key, entry);
+      else if (kept.has(key)) next.set(key, { ...kept.get(key), inUse: inUse.has(key) });   // a failed check keeps the last answer
+    }
+    // A refresh that landed while this run was going is newer than anything it read.
+    for (const [k, v] of kept) if (v && v.refreshedAt && v.refreshedAt >= startedAt && !next.has(k)) next.set(k, v);
     kept = next;
+  }
+
+  async function checkOne(domain, project, inUse) {
+    let needs = null;
+    try { needs = await compute(domain, project); } catch { needs = null; }
+    if (needs === null) return null;
+    return { slug: project, domain, needs, checkedAt: new Date(now()).toISOString(), inUse: inUse === true };
+  }
+
+  /**
+   * Re-check ONE project now (after its folder was set, an apply, an
+   * instructions or exclude apply) and keep the answer; the next read shows
+   * it. Resolves to the kept entry, or null when the check could not run
+   * (the last answer stays).
+   */
+  async function refresh(domain, project) {
+    if (typeof domain !== 'string' || typeof project !== 'string') return null;
+    const key = `${domain}/${project}`;
+    let inUse = kept.has(key) ? kept.get(key).inUse === true : false;
+    if (typeof inUseOf === 'function') {
+      try { const m = await inUseOf([{ domain, project }]); if (m instanceof Map && m.has(key)) inUse = m.get(key) === true; } catch { /* keep */ }
+    }
+    const entry = await checkOne(domain, project, inUse);
+    if (!entry) return null;
+    entry.refreshedAt = now();
+    kept.set(key, entry);
+    return entry;
   }
 
   /** Start a run when due; never awaited by a request. */
@@ -43,8 +108,57 @@ export function createNeedsSummary({ listProjects, compute, now = () => Date.now
 
   function read() {
     const computing = poke();
-    return { ok: true, computing, projects: [...kept.values()] };
+    // The answer's shape is unchanged (+ `inUse`); `refreshedAt` stays inside.
+    return { ok: true, computing, projects: [...kept.values()].map(({ refreshedAt, ...e }) => ({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
   }
 
-  return { read, poke, whenIdle: () => running || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; } };
+  /** The kept entry of one project (no run started), or null. */
+  function entryOf(domain, project) {
+    const e = kept.get(`${domain}/${project}`);
+    if (!e) return null;
+    const { refreshedAt, ...rest } = e;   // eslint-disable-line no-unused-vars
+    return { ...rest, inUse: rest.inUse === true };
+  }
+
+  return { read, poke, refresh, entryOf, whenIdle: () => running || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; } };
 }
+
+// ── The ONE instance ──────────────────────────────────────────────────────
+// Created on first use with the app's own functions (imported lazily: the
+// project list, the project page's own check — setup.js projectNeedsFor —
+// and the in-use rule — setup-overview.js projectsInUseHere). Tests replace
+// the functions with __setSharedNeedsSummaryDeps (which also drops the
+// instance) — never set in production.
+let _shared = null;
+let _sharedDeps = null;
+
+async function defaultListProjects() {
+  const ws = await import('./working-state.js');
+  const r = await ws.listAllProjects();
+  return r && r.ok !== false && Array.isArray(r.projects) ? r.projects : [];
+}
+async function defaultCompute(domain, project) {
+  return (await import('../routes/setup.js')).projectNeedsFor(domain, project);
+}
+async function defaultInUseOf(rows) {
+  return (await import('../routes/setup-overview.js')).projectsInUseHere(rows);
+}
+
+export function sharedNeedsSummary() {
+  if (!_shared) {
+    const d = _sharedDeps || {};
+    _shared = createNeedsSummary({
+      listProjects: d.listProjects || defaultListProjects,
+      compute: d.compute || defaultCompute,
+      inUseOf: Object.hasOwn(d, 'inUseOf') ? d.inUseOf : defaultInUseOf,
+      ...(d.now ? { now: d.now } : {}),
+      ...(Number.isFinite(d.minIntervalMs) ? { minIntervalMs: d.minIntervalMs } : {}),
+    });
+  }
+  return _shared;
+}
+
+/** TEST-ONLY: replace the instance's functions (null → the app's own) and drop the instance. */
+export function __setSharedNeedsSummaryDeps(d) { _sharedDeps = d || null; _shared = null; }
+/** TEST-ONLY: drop the instance (the next read makes a fresh one). */
+export function __resetSharedNeedsSummary() { _shared = null; }

@@ -1,29 +1,24 @@
 #!/usr/bin/env node
 /**
- * test-setup-overview-project.js — OFFLINE. v4.16.1, the owner's check of
- * the live v4.16.0 Setup panel and Handoffs tab:
+ * test-setup-overview-project.js — OFFLINE. v4.16.1, rewritten for v4.17.0
+ * (package B, overview v2: no `pickSetupProject`, no `?project=`):
  *
- *   §1 WHICH PROJECT: Setup's Agents' brain section reports on the project the
- *      person is looking at (?project=domain/project, from Agents' brain ›
- *      project), else the MOST RECENTLY ACTIVE one — never "the first one
- *      found" (v4.16.0 reported posts/posts on Agents' brain › curator). The
- *      brief and foundations are read from THAT project (a fixture project
- *      with a brief and three foundations, one with none), over real HTTP.
- *   §2 THE FOLDER, by the v4.14.2 rule: a need (To do) only for a project in
- *      use on this computer; otherwise "Set up later"; no folder item at all
- *      for a knowledge-only project (a domain's own project). Pure + route.
- *   §3 NO CODE WORD IN SETUP'S SIMPLE TEXT: the rendered panel in Simple (each
- *      section open in turn, over the route's real answers), and every
- *      installer refusal's simple sentence, hold no `[a-z]+_[a-z_]+` token.
- *   §4 THE RING STANDS STILL: Setup's head ring draws no orbit (the running
- *      animation); the kit ring still does for running work (dumb control);
- *      the stylesheet drops the transition under reduced motion.
- *   §5 THE HANDOFFS BANNER: the red "did not survive" only for a real loss of
- *      content; a normalisation ("noted") is at most a quiet Pro line; a
- *      dropped foundations-read receipt is an info line; the banner quotes the
- *      note that reports the loss, not the first note. Over the real store
- *      classifier with the owner's own two notes.
- *   §6 overviewQuery: the panel's query names the viewed project.
+ *   §1 NO "PROJECT ON SCREEN": Setup's Agents' brain lists EVERY project on
+ *      this computer — in use here as rows, the rest in the fold — whatever
+ *      page is open; `?project=` is refused (400); the brief and foundations
+ *      never gate the section (DESIGN §5.5), except a project never saved
+ *      anywhere ("Waiting for its first handoff").
+ *   §2 THE FOLDER, by the v4.14.2 rule: a need (To do, "Set the folder…")
+ *      only for a project in use on this computer; an idle one is in the fold
+ *      with nothing needed; a knowledge-only project never needs one; the
+ *      drill-in row says the same (GET /item).
+ *   §3 NO CODE WORD IN SETUP'S SIMPLE TEXT: every Simple string of the v2
+ *      overview (each world) and every installer refusal's simple sentence
+ *      hold no `[a-z]+_[a-z_]+` token.
+ *   §4 THE RING STANDS STILL (unchanged).
+ *   §5 THE HANDOFFS BANNER (unchanged).
+ *   §7 "in use here" is computed for real (no projectUse seam), by the SAME
+ *      rule as Home (routes/setup.js attachInUse).
  */
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -46,7 +41,6 @@ cfg.__setDomainsDirOverride(DOM);
 const WS = await import('../src/brain/working-state.js');
 const R = await import('../src/routes/setup-connect.js');
 const OV = await import('../src/routes/setup-overview.js');
-const SM = await import('../src/public/next/views/setup/model.js');
 const SP = await import('../src/public/next/views/setup/page.js');
 const PR = await import('../src/public/next/shared/progress-ring.js');
 const PM = await import('../src/public/next/views/projects/model.js');
@@ -58,7 +52,7 @@ let pass = 0;
 let fail = 0;
 function ok(c, name, detail) {
   if (c) { pass++; console.log(`  ✓ ${name}`); return; }
-  fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + String(detail).slice(0, 500) : ''}`);
+  fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 500) : ''}`);
 }
 const section = (s) => console.log(`\n${s}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,7 +83,8 @@ must(await WS.saveWorkingState('work', { project: 'curator', headline: 'newest s
 
 const NOW = Date.now();
 // The seams: no usage log, no sessions, and "in use here" per project (re-set per case).
-const seam = (use) => R.__setSetupDeps({ usage: { used: {}, started: {} }, sessions: [], now: NOW, projectUse: use });
+const BASE_DEPS = { usage: { used: {}, started: {} }, sessions: [], now: NOW, machineRows: [], computer: { name: 'Test Mac', named: true }, backup: { configured: false }, snoozes: [], needs: { ok: true, computing: false, projects: [] } };
+const seam = (use) => R.__setSetupDeps({ ...BASE_DEPS, projectUse: use });
 seam({});
 
 const app = express();
@@ -108,100 +103,77 @@ const itemOf = (sec, id) => (sec && sec.items || []).find((i) => i.id === id) ||
 
 try {
   // ─────────────────────────────────────────────────────────────────────
-  section('§1 — which project the Agents\' brain section reports on');
+  section('§1 — no "project on screen": every project on this computer');
   {
-    const viewed = await overview('?project=' + encodeURIComponent('work/curator'));
-    const s = agentsOf(viewed.body);
-    ok(viewed.status === 200 && s && s.shown, 'the overview answers with an Agents\' brain section');
-    ok(s.project && s.project.domain === 'work' && s.project.project === 'curator' && s.project.source === 'viewing', '★ ?project=work/curator reports on work/curator (the project being looked at)', JSON.stringify(s.project));
-    ok(itemOf(s, 'project').words.simple === 'Project curator', 'the section names it: "Project curator"', itemOf(s, 'project').words.simple);
-    ok(itemOf(s, 'brief').state === 'ready' && itemOf(s, 'brief').words.simple === 'Brief saved', '★ the brief is read from THAT project (a real brief → Brief saved)', JSON.stringify(itemOf(s, 'brief')));
-    ok(itemOf(s, 'foundations').state === 'ready' && itemOf(s, 'foundations').words.simple === '3 foundations', '★ its foundations are counted (3, not 0)', JSON.stringify(itemOf(s, 'foundations')));
-    ok(s.state === 'ready', 'brief + a handoff → the section is ready', s.state);
-
-    const bare = agentsOf((await overview('?project=work/bare')).body);
-    ok(bare.project.project === 'bare' && itemOf(bare, 'brief').state === 'needs-you' && itemOf(bare, 'brief').words.simple === 'Write the brief', '★ a project with NO brief says Write the brief (the other direction)', JSON.stringify(itemOf(bare, 'brief')));
-    ok(itemOf(bare, 'foundations').state === 'off' && itemOf(bare, 'foundations').words.simple === 'Foundations (optional)', '...and no foundations is the optional row', JSON.stringify(itemOf(bare, 'foundations')));
-
-    const none = agentsOf((await overview('')).body);
-    ok(none.project.domain === 'work' && none.project.project === 'curator' && none.project.source === 'recent', '★ with no project named: the MOST RECENTLY ACTIVE one (work/curator), never the first found (aaa/aaa)', JSON.stringify(none.project));
-    const ghost = agentsOf((await overview('?project=work/nope')).body);
-    ok(ghost.project.project === 'curator' && ghost.project.source === 'recent', 'a named project that does not exist falls back to the most recent', JSON.stringify(ghost.project));
-
-    // Pure: recency from a call on this computer that named a project.
-    const rows = [
-      { domain: 'aaa', project: 'aaa', writtenAt: '2026-12-01T10:00:00.000Z' },
-      { domain: 'work', project: 'curator', writtenAt: '2026-12-10T10:00:00.000Z' },
-      { domain: 'work', project: 'bare', writtenAt: '2026-12-05T10:00:00.000Z' },
-    ];
-    const use = new Map([['bare', { lastUsedAt: '2026-12-11T09:00:00.000Z' }]]);
-    ok(OV.pickSetupProject(rows, {}).project === 'curator', 'pure: the newest save wins');
-    ok(OV.pickSetupProject(rows, { useByName: use }).project === 'bare', 'pure: a newer call naming a project on this computer wins over an older save');
-    ok(OV.pickSetupProject(rows, { wanted: ['aaa', 'aaa'], useByName: use }).source === 'viewing', 'pure: the viewed project wins over recency');
-    ok(OV.pickSetupProject([], {}) === null, 'pure: no projects → null (the section is not shown)');
+    const refused = await overview('?project=' + encodeURIComponent('work/curator'));
+    ok(refused.status === 400 && refused.body.reason === 'bad_request', '★ ?project= is refused (Setup is about this computer, not the page on screen)', refused);
+    ok(typeof OV.pickSetupProject === 'undefined' && typeof OV.folderItem === 'undefined', '★ pickSetupProject and folderItem are gone');
+    seam({ 'work/curator': true, 'work/bare': true, 'aaa/aaa': false });
+    const ov = (await overview('')).body;
+    const s = agentsOf(ov);
+    const ids = [...s.items, ...((s.fold && s.fold.items) || [])].map((i) => i.id).sort();
+    ok(ids.join() === 'project:aaa/aaa,project:work/bare,project:work/curator', '★ every project is listed (in use as rows, the rest in the fold)', ids);
+    ok(s.items.map((i) => i.id).sort().join() === 'project:work/bare,project:work/curator' && s.fold.items[0].id === 'project:aaa/aaa', 'in use here → rows; not in use → the fold', [s.items.map((i) => i.id), s.fold.items.map((i) => i.id)]);
+    ok(!s.items.some((i) => /brief|foundation/i.test(i.summary.simple)), '★ the brief and foundations never gate the section (bare has no brief, curator has one)', s.items.map((i) => i.summary.simple));
+    must(await WS.createProject('work', 'unsaved'), 'create unsaved');
+    const u = agentsOf((await overview('')).body);
+    const un = u.items.find((i) => i.id === 'project:work/unsaved');
+    ok(un && un.state === 'waiting' && un.mark.word.simple === 'Waiting for its first handoff', '★ the one exception: a project never saved anywhere is in use, "Waiting for its first handoff"', un);
+    rmSync(path.join(DOM, 'work', 'state', 'unsaved'), { recursive: true, force: true });
+    seam({});
   }
 
   // ─────────────────────────────────────────────────────────────────────
   section('§2 — the project\'s folder, by the v4.14.2 rule');
   {
-    seam({ 'work/curator': false });
-    const idleOv = (await overview('?project=work/curator')).body;
-    ok(agentsOf(idleOv).state === 'ready' && !!agentsOf(idleOv).nowYouCan, '★ v4.16.1 an IDLE project without a folder (Set up later): the section is Done and its Now you can line stands', agentsOf(idleOv).state);
-    const idle = itemOf(agentsOf(idleOv), 'folder');
-    ok(idle && idle.state === 'off' && /^Set up later/.test(idle.words.simple), '★ a project NOT in use here: "Set up later", never To do', JSON.stringify(idle));
-    seam({ 'work/curator': true });
-    const used = itemOf(agentsOf((await overview('?project=work/curator')).body), 'folder');
-    ok(used && used.state === 'needs-you' && used.words.simple === 'Choose the project’s folder', '★ a project in use here: Choose the project\'s folder (To do)', JSON.stringify(used));
-    const usedOv = (await overview('?project=work/curator')).body;
-    const usedSec = agentsOf(usedOv);
-    ok(usedSec.state === 'needs-you' && usedSec.nowYouCan === null, '★ v4.16.1 a project IN USE without a folder (To do): the section header is To do and the Now you can line is not shown', usedSec.state);
-    ok(usedOv.sections.filter((x) => x.shown && x.counted && x.state === 'ready').length === usedOv.ready && usedOv.sections.find((x) => x.id === 'agents-brain').state !== 'ready', '★ v4.16.1 the section is not counted ready (N of M follows the rows)', JSON.stringify({ idle: idleOv.ready, used: usedOv.ready, next: usedOv.next }));
-    ok(usedOv.ready === idleOv.ready - 1, '...exactly one fewer ready than the idle case', JSON.stringify({ idle: idleOv.ready, used: usedOv.ready }));
-    seam({ 'aaa/aaa': true });
-    const k = agentsOf((await overview('?project=aaa/aaa')).body);
-    ok(k.project.project === 'aaa' && itemOf(k, 'folder') === null, '★ a knowledge-only project (a domain\'s own) has no folder item, even in use', JSON.stringify(k.items.map((i) => i.id)));
-    cfg.setProjectRepo('work', 'curator', path.join(TMP, 'repo'));
-    const set = itemOf(agentsOf((await overview('?project=work/curator')).body), 'folder');
-    ok(set && set.state === 'ready', 'a recorded folder is ready', JSON.stringify(set));
-    cfg.setProjectRepo('work', 'curator', null);
+    const FOLDER = { needId: 'folder', title: 'This project’s folder is not set on Test Mac.' };
+    const needs = { ok: true, computing: false, projects: ['curator', 'bare'].map((p) => ({ slug: p, domain: 'work', needs: [FOLDER], checkedAt: new Date(NOW - 60e3).toISOString(), inUse: true })) };
+    R.__setSetupDeps({ ...BASE_DEPS, projectUse: { 'work/curator': true, 'work/bare': false }, needs });
+    const ov = (await overview('')).body;
+    const s = agentsOf(ov);
+    const used = s.items.find((i) => i.id === 'project:work/curator');
+    ok(used && used.state === 'needs-you' && used.act.target.flow === 'folder' && used.act.words.simple === 'Set the folder…', '★ a project in use here without a folder: To do, "Set the folder…"', used);
+    const idle = s.fold.items.find((i) => i.id === 'project:work/bare');
+    ok(idle && idle.state === 'off' && idle.mark.count === 0 && idle.summary.simple === 'Not in use here · nothing needed', '★ a project NOT in use here: in the fold, nothing needed (never To do)', idle);
+    ok(s.state === 'needs-you' && s.nowYouCan === null, 'the section follows its rows (To do, no Now you can line)', s.state);
+    ok(ov.sections.filter((x) => x.place === 'main' && x.counted && x.state === 'ready').length === ov.ready, 'N of M follows the rows');
+    const row = (await (await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/item?id=project%3Awork%2Fcurator`)).json()).rows.find((r) => r.id === 'folder');
+    ok(row && row.state === 'needs-you' && row.words.simple === 'Choose the project’s folder', 'the drill-in says the same (Choose the project\'s folder)', row);
+    const rowIdle = (await (await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/item?id=project%3Awork%2Fbare`)).json()).rows.find((r) => r.id === 'folder');
+    ok(rowIdle && rowIdle.state === 'off' && /^Set up later/.test(rowIdle.words.simple), '…and "Set up later" for the idle one', rowIdle);
+    R.__setSetupDeps({ ...BASE_DEPS, projectUse: { 'aaa/aaa': true }, needs: { ok: true, computing: false, projects: [{ slug: 'aaa', domain: 'aaa', needs: [FOLDER], checkedAt: new Date(NOW - 60e3).toISOString(), inUse: true }] } });
+    const k = agentsOf((await overview('')).body).items.find((i) => i.id === 'project:aaa/aaa');
+    ok(k && k.mark.kind === 'ready' && k.state === 'ready', '★ a knowledge-only project (a domain\'s own) never needs a folder, even in use', k);
+    const kr = (await (await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/item?id=project%3Aaaa%2Faaa`)).json()).rows.map((r) => r.id);
+    ok(!kr.includes('folder'), '…and its drill-in has no folder row', kr);
     seam({});
-    // Pure.
-    ok(OV.folderItem({ repo: null, knowledgeOnly: false, inUse: null }).state === 'off', 'pure: in use not known → Set up later (never a need on a guess)');
-    ok(OV.folderItem({ repo: '/x', knowledgeOnly: true, inUse: true }) === null, 'pure: knowledge-only → no item, whatever else');
-    // The one line that says what the folder is for, in Simple, while it is not set.
-    const ov = (await overview('?project=work/curator')).body;
-    const html = SP.panelHtml(ov, { pro: false, open: 'agents-brain' });
-    ok(html.includes('su-folder-why') && html.includes(SM.FOLDER_WHY.replace(/’/g, '’')), '★ Simple says in one line what the folder is for (CLAUDE.md / AGENTS.md)', SM.FOLDER_WHY);
-    ok(/CLAUDE\.md or AGENTS\.md/.test(SM.FOLDER_WHY) && SM.FOLDER_WHY.split(/\s+/).length <= 25, '...one line, naming the two files');
   }
 
   // ─────────────────────────────────────────────────────────────────────
   section('§3 — no code word in Setup\'s Simple text');
   {
     const CODE = /\b[a-z]+_[a-z_]+\b/;
-    const textOf = (html) => html.replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ');
-    // Every section open in turn, over the route's real answers (in use and not).
+    const simpleStrings = (o, out = []) => {
+      if (Array.isArray(o)) { o.forEach((x) => simpleStrings(x, out)); return out; }
+      if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) { if (k === 'simple' && typeof v === 'string') out.push(v); else simpleStrings(v, out); } }
+      return out;
+    };
     const faults = [];
     for (const use of [{}, { 'work/curator': true }]) {
       seam(use);
-      for (const q of ['', '?project=work/curator', '?project=work/bare', '?project=aaa/aaa']) {
-        const ov = (await overview(q)).body;
-        for (const s of ov.sections) {
-          const t = textOf(SP.panelHtml(ov, { pro: false, open: s.id }));
-          const m = CODE.exec(t);
-          if (m) faults.push(`${q || '(none)'} ${s.id}: "${m[0]}"`);
-        }
+      for (const t of simpleStrings((await overview('')).body)) { const m = CODE.exec(t); if (m) faults.push(`"${m[0]}" in "${t}"`); }
+      for (const id of ['project:work/curator', 'project:aaa/aaa', 'backup', 'api-key']) {
+        for (const t of simpleStrings(await (await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/item?id=${encodeURIComponent(id)}`)).json())) { const m = CODE.exec(t); if (m) faults.push(`${id}: "${m[0]}"`); }
       }
     }
     seam({});
-    ok(faults.length === 0, '★ the rendered Simple panel holds no code token, every section open', faults.join(' | '));
+    ok(faults.length === 0, '★ every Simple string of the overview and the drill-ins holds no code token', faults.join(' | '));
     // Every installer refusal's simple sentence, and an unknown code.
     const bad = Object.entries(REASONS).filter(([, pair]) => CODE.test(pair[0])).map(([k]) => k);
     ok(bad.length === 0, '★ every refusal\'s simple sentence is words, never its code', bad.join(', '));
     ok(!CODE.test(reasonWords('some_new_code').simple), '★ an unknown refusal code says words in Simple (the code stays in Pro)', reasonWords('some_new_code').simple);
     ok(/some_new_code/.test(reasonWords('some_new_code').pro), '...and Pro keeps the code (dumb control: the guard is about Simple only)');
-    // Dumb cross-check: the guard's regex does see the v4.16.0 words.
-    ok(CODE.test(textOf('<b>No folder recorded (repo_not_set)</b>')), 'control: the guard catches "(repo_not_set)"');
+    ok(CODE.test('No folder recorded (repo_not_set)'), 'control: the guard catches "(repo_not_set)"');
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -279,43 +251,33 @@ try {
   }
 
   // ─────────────────────────────────────────────────────────────────────
-  section('§6 — the panel names the viewed project in its query');
-  {
-    ok(SM.overviewQuery({}) === '', 'nothing → no query');
-    ok(SM.overviewQuery({ agentsOnly: true }) === '?agentsOnly=1', 'agents only');
-    ok(SM.overviewQuery({ viewed: { domain: 'projects', project: 'curator' } }) === '?project=projects%2Fcurator', '★ the viewed project travels as project=domain/project');
-    ok(SM.overviewQuery({ agentsOnly: true, viewed: { domain: 'd', project: 'p' } }) === '?agentsOnly=1&project=d%2Fp', 'both');
-    ok(SM.overviewQuery({ viewed: { domain: 'a/b', project: 'c' } }) === '', 'a name with a slash is never sent');
-    const wire = readFileSync(path.join(ROOT, 'src/public/next/views/setup/wire.js'), 'utf8');
-    ok(/overviewQuery\(\{ agentsOnly: S\.ui\.agentsOnly, viewed \}\)/.test(wire) && /curator:viewed-project/.test(wire), 'the wire reads the overview with the viewed project, and re-reads on a change (driven for real by e2e-setup)');
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
   section('§7 — "project in use here" is computed for real (no projectUse seam), by the SAME rule as Home');
   {
     const DAY = 24 * 3600 * 1000;
     const AT = (ms) => ({ lastAt: NOW - ms });
     const sess = (o) => ({ sid: 's' + Math.random(), client: 'codex', app: null, pid: null, firstAt: NOW - 1, calls: 3, projects: ['idle'], lastProject: 'idle', saveAts: [], ...o });
     must(await WS.createProject('work', 'idle'), 'create idle');
-    const real = (sessions) => { R.__setSetupDeps({ usage: { used: {}, started: {} }, sessions, now: NOW }); };   // projectUse NOT seamed
-    const folderOf = async (q) => itemOf(agentsOf((await overview(q)).body), 'folder');
-    const Q = '?project=work/idle';
+    // Saved once, from ANOTHER computer: the project exists everywhere, and is in use here only by this computer's own evidence.
+    must(await WS.saveWorkingState('work', { project: 'idle', headline: 'elsewhere', nowState: 'e'.repeat(120), harness: 'codex', machine: 'other-computer' }), 'save idle elsewhere');
+    const real = (sessions) => { R.__setSetupDeps({ ...BASE_DEPS, sessions }); };   // projectUse NOT seamed
+    const groupOf = async (id) => { const sec = agentsOf((await overview('')).body); return [...sec.items, ...((sec.fold && sec.fold.items) || [])].find((i) => i.id === id) || null; };
+    const ID = 'project:work/idle';
 
     real([]);
-    const none = await folderOf(Q);
-    ok(none && none.state === 'off' && /^Set up later/.test(none.words.simple), 'no session and no save from here: Set up later', JSON.stringify(none));
+    const none = await groupOf(ID);
+    ok(none && none.group === 'idle' && none.state === 'off', 'no session and no save from here: not in use (the fold, nothing needed)', none);
 
     real([sess(AT(2 * DAY))]);
-    const inside = await folderOf(Q);
-    ok(inside && inside.state === 'needs-you', '★ a listed harness (codex) named the project 2 days ago: To do (real computation)', JSON.stringify(inside));
+    const inside = await groupOf(ID);
+    ok(inside && inside.group === 'in-use', '★ a listed harness (codex) named the project 2 days ago: in use here (real computation)', inside);
 
     real([sess(AT(20 * DAY))]);
-    const outside = await folderOf(Q);
-    ok(outside && outside.state === 'off', '★ the same session 20 days ago (outside the 14-day window): Set up later', JSON.stringify(outside));
+    const outside = await groupOf(ID);
+    ok(outside && outside.group === 'idle', '★ the same session 20 days ago (outside the 14-day window): not in use', outside);
 
     real([sess({ ...AT(2 * DAY), client: 'mystery-thing' })]);
-    const unattributed = await folderOf(Q);
-    ok(unattributed && unattributed.state === 'off', '★ an UNATTRIBUTED session naming the project (no listed harness): Set up later, as on Home', JSON.stringify(unattributed));
+    const unattributed = await groupOf(ID);
+    ok(unattributed && unattributed.group === 'idle', '★ an UNATTRIBUTED session naming the project (no listed harness): not in use, as on Home', unattributed);
     // Home's side: the very same facts through attachInUse (routes/setup.js).
     const { attachInUse } = await import('../src/routes/setup.js');
     const homeSays = async (sessions) => {
@@ -327,8 +289,8 @@ try {
 
     // A real save from this computer (work/bare was saved by claude-code just now).
     real([]);
-    const saved = await folderOf('?project=work/bare');
-    ok(saved && saved.state === 'needs-you', '★ a real, recent save from this computer credited to a listed harness: To do (real computation)', JSON.stringify(saved));
+    const saved = await groupOf('project:work/bare');
+    ok(saved && saved.group === 'in-use', '★ a real, recent save from this computer credited to a listed harness: in use (real computation)', saved);
     seam({});
   }
 } finally {

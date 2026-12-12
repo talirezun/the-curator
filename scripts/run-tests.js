@@ -546,6 +546,14 @@ const OFFLINE = [
   'test-setup-prompt.js',          // The setup prompt (the agent door): fixed paragraphs sha-pinned, steps appear when they apply (brief from the repository and three questions, foundations, get_project_context), no secret can enter (only ELECTRON_RUN_AS_NODE=1 of an env, a hostile name never spliced), pure.
   'test-ask-final-audit.js', // pre-release final audit (2026-12-08): A2 limited thinking only where the model accepts it (no `disabled` to Sonnet/Opus 5.5) and B3 the record says so only when sent; A4 step 1 priced on the planning model, a billed failed first try in the total, no second try on the same model, never `thinking` on the answer's call, a non-offerable planning default never returned; B2 Pro's step-1 tokens are both tries'; A3 a topic in a period selects the period's sources that name it and the answer answers from them.
   // ── v4.17.0 B ──  (package Backend appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  'test-setup-overview-v2.js',       // v4.17.0 B: overview v2 per computer — shape, ?project= refused, counted/ready/next over goals × Backup-seen-2, checking state, fold, caps, first-handoff exception
+  'test-setup-goals.js',             // v4.17.0 B: PUT/DELETE /goals — allow-list, gate, canonical per-computer storage, a GET never writes
+  'test-project-mark.js',            // v4.17.0 B: projectMark() — the marks world, need classes (Skills old never counted), snooze by the rule's fingerprint, words
+  'test-route-of.js',                // v4.17.0 B: routeOf() every route × via × state; never "pulled"; "as of" another computer; the travel payload (lane null, motion only from an event)
+  'test-git-facts.js',               // v4.17.0 B: git-facts.js over real temp repos — argv only, read-only subcommands, never fetch, no index refresh
+  'test-needs-summary-shared.js',    // v4.17.0 B: ONE needs-summary instance for Home and Setup; in use first; cap max(12, in use); refresh after the folder PUT
+  'test-setup-items.js',             // v4.17.0 B: GET /item drill-ins per kind (grammar, item_gone, sameSiteOnly) and GET /travel
+  'test-setup-api-fixtures.js',      // v4.17.0 B: the LIVE server answers in the shape of every v2 contract fixture (the contract's enforcement)
   // ── v4.17.0 I ──  (package Installer appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 P ──  (package Agents' brain pages, Home and other pages appends its suites ONLY inside this block; a disjoint region, no merge conflict)

@@ -206,7 +206,7 @@
  * and nothing is written.
  */
 
-import { createNeedsSummary } from '../brain/needs-summary.js';
+import { sharedNeedsSummary, __resetSharedNeedsSummary } from '../brain/needs-summary.js';
 import { Router } from 'express';
 import { toUserError, userErrorText } from '../brain/user-errors.js';
 import { listDomains, isDomainReadonly, readSchema, extractDomainDisplayName } from '../brain/files.js';
@@ -1467,20 +1467,12 @@ router.get('/', async (_req, res) => {
 // to each project page. Registered BEFORE the `/:domain/:project` routes,
 // which `projects/needs-summary` would otherwise match.
 // ═════════════════════════════════════════════════════════════════════════
-let _needsSummary = null;
-function needsSummary() {
-  if (!_needsSummary) {
-    _needsSummary = createNeedsSummary({
-      listProjects: async () => (await allProjects(ws())).projects,
-      compute: async (d, p) => (await import('./setup.js')).projectNeedsFor(d, p),
-    });
-  }
-  return _needsSummary;
-}
-export function __resetNeedsSummary() { _needsSummary = null; }
+// v4.17.0: the ONE instance (brain/needs-summary.js sharedNeedsSummary) —
+// Setup's overview reads the same kept answer, so Home and Setup never keep two.
+export function __resetNeedsSummary() { __resetSharedNeedsSummary(); }
 router.get('/projects/needs-summary', (_req, res) => {
   try {
-    res.json(needsSummary().read());
+    res.json(sharedNeedsSummary().read());
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
