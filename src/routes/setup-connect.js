@@ -16,6 +16,15 @@
  *   POST /undo-plan       {runId} → the preview of putting a run back
  *   POST /undo            {token} → puts it back, all-or-nothing
  *   POST /invite          {invite} → parses an invite code (reads nothing, writes nothing)
+ *   v4.17.0 (package I, contract §3.5):
+ *   GET  /harnesses       + automatic, group, bin {chosen, version, why}, the Claude app's extension facts
+ *   POST /instructions/scan   {domain, project} → which harness reads which file, the rule, A13. READ-ONLY.
+ *   POST /instructions/plan   {domain, project, files, keepLocal?, confirmWarning?} → preview + token
+ *   POST /instructions/apply  {token} → writes (a run of kind "instructions"; keepLocal adds the
+ *                             .git/info/exclude block); the needs summary re-checks the project
+ *   POST /extension/plan      {} → the Claude app extension preview + token (refused while its switch is off)
+ *   POST /extension/apply     {token} → makes <user-data>/.setup-install/extension/my-curator.mcpb (a run)
+ *   POST /extension/open      {token} → opens THAT file with the Claude app (its own Install dialog)
  *
  * The planning and the writing are ONE installer, `src/brain/setup-install/`
  * (read plan.js's header). This file never plans a path, never writes a file
