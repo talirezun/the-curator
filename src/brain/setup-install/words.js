@@ -66,7 +66,8 @@ export const REASONS = Object.freeze({
   entry_has_own_keys: ['Your My Curator entry in ‹h›\'s settings has settings of your own (‹k›). ‹h›\'s own command would drop them, so The Curator leaves the entry as it is. The setup prompt does this part and keeps them.', '‹f›: the existing my-curator entry has keys a remove-then-add would drop: ‹k› (entry_has_own_keys).'],
   cli_unverified_result: ['‹h›\'s command ran, but its settings do not show the entry The Curator asked for. A copy of the file from before was kept.', '‹f›: entry after the vendor command is not the planned one (cli_unverified_result).'],
   // skills
-  skills_changed: ['Your copy of this skill has changes The Curator did not make, so it is not replaced. Replace my copy keeps yours in Undo.', '‹f› has files that match no shipped version (skills_changed).'],
+  // v4.17.0 (owner rule A9): a copy that matches no version this app knows may be NEWER than this app — never downgraded without a confirm.
+  skills_changed: ['Your copy of this skill is newer than this app, or has your own changes, so The Curator leaves it as it is. Replacing it would put back this app’s older copy.', '‹f› matches no version this app shipped: newer than this app, or edited (skills_changed). Only an explicit Replace my copy puts this app’s older copy there; yours is kept for Undo.'],
   skills_source_missing: ['This copy of The Curator has no skills folder to copy from.', 'No skills/ folder in this install (skills_source_missing).'],
   // v4.15.1 (cold gate, UX1 item 4): where the skills come from and where they go; no code word on screen.
   upload_only: ['The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', 'The Claude app\'s chat keeps skills in your Claude account, not on this computer: download the skill zips, then upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin).'],

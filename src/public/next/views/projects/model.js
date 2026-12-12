@@ -37,6 +37,7 @@ import {
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason,
+  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -1206,8 +1207,15 @@ export function agentChecklist(t, data, o = {}) {
     const tree = t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null;
     const ev = (Array.isArray(t.evidence) ? t.evidence : []).find((e) => e && e.heading === 'Skills' && isStr(e.reveal));
     let reason; let action = null;
-    if (x.state === 'done') {
-      reason = 'Both skills are installed and current.';
+    const up = skillsUpdateOf(t);
+    if (x.state === 'done' && up.optional) {
+      // v4.17.0 (owner rule A9): an older shipped copy works — done, never ◆;
+      // the update is quiet, and ONE press where the installer can write.
+      reason = 'Both skills are installed and work. ' + SKILLS_UPDATE_LINE;
+      action = up.canUpdate ? { label: 'Update the skills', attrs: skillsUpdateAttrs(t) }
+        : { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
+    } else if (x.state === 'done') {
+      reason = skillsNewerOf(t).length ? 'Both skills are installed. ' + SKILLS_NEWER_LINE : 'Both skills are installed and current.';
       if (ev) action = { label: 'Show the folder', attrs: { 'data-setup-act': 'reveal', 'data-path': ev.reveal } };
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
@@ -2100,7 +2108,9 @@ export function noteSections(markdown) {
 export const REASON_OF_KIND = Object.freeze({
   bridge: 'Not connected',
   'bridge-file': 'Not connected',
-  skills: 'Skills old', // by reason: missing → No skills (reasonWordOfItem)
+  // v4.17.0 (owner rule A9): the server's only skills to-fix is a MISSING
+  // skill; an older shipped copy is an optional update, never ◆ ("Skills old" retired).
+  skills: 'No skills',
   'block-missing': 'No instructions',
   'block-wrong': 'Wrong project',
   'block-cap': 'Instructions cut off',
@@ -2118,7 +2128,7 @@ export const REASON_OF_KIND = Object.freeze({
 });
 export function reasonWordOfItem(f) {
   const k = String((f && f.kind) || '');
-  if (k === 'skills') return f && f.reason === 'missing' ? 'No skills' : 'Skills old';
+  if (k === 'skills') return 'No skills';
   return Object.prototype.hasOwnProperty.call(REASON_OF_KIND, k) ? REASON_OF_KIND[k] : null;
 }
 
@@ -2269,7 +2279,8 @@ export function stepsRow(t, data, o = {}) {
     curator: by.skills && by.skills.state === 'cant'
       ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
         text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it saved from here.' : ''].filter(Boolean).join(' ') } })
-      : cellOf(by.skills, itemOf('skills'), {}, {}, 'curator'),
+      // v4.17.0 (A9): an older shipped copy is a ✓ with the quiet line, in both layouts.
+      : cellOf(by.skills, itemOf('skills'), skillsUpdateOf(t).optional ? { line: SKILLS_UPDATE_WORD.toLowerCase() } : {}, {}, 'curator'),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
       : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }, 'project'),
@@ -2368,7 +2379,8 @@ export function instructionFiles(data) {
 
 /**
  * THE SKILLS FOLDERS ON THIS COMPUTER (Pro, mockup d2): one row per folder,
- * the harnesses that read it, its state ("Up to date", "Skills old", …). One
+ * the harnesses that read it, its state ("Up to date", "Works · update
+ * available · still works", "No skills", …; v4.17.0: "Skills old" retired). One
  * folder can serve several agent harnesses.
  */
 export function skillsFolders(data) {
@@ -2379,7 +2391,11 @@ export function skillsFolders(data) {
     if (!isStr(folder)) continue;
     const p = toolParts(t).skills;
     const mine = itemsHere(t, data).find((f) => f.kind === 'skills') || null;
-    const st = p.state === 'ok' ? { kind: 'ready', word: 'Up to date' }
+    // v4.17.0 (A9): an older shipped copy WORKS (✓, the quiet update said in
+    // the row's meta); a copy newer than this app works too.
+    const up = skillsUpdateOf(t);
+    const st = p.state === 'ok' ? { kind: 'ready', word: skillsNewerOf(t).length ? 'Works' : 'Up to date', ...(skillsNewerOf(t).length ? { note: 'newer than this app, or changed by you' } : {}) }
+      : up.optional ? { kind: 'ready', word: 'Works', note: SKILLS_UPDATE_WORD.toLowerCase() }
       : mine ? { kind: 'needs-you', word: reasonWordOfItem(mine) }
         : p.state === 'cant-check' ? { kind: 'unknown', word: 'Unknown' } : { kind: 'off', word: 'Not set up' };
     if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st });
@@ -2388,7 +2404,7 @@ export function skillsFolders(data) {
     // The folder's state is its worst reader's (needs-you wins).
     if (st.kind === 'needs-you' || (rec.st.kind === 'ready' && st.kind !== 'ready')) rec.st = st;
   }
-  return [...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', '), kind: r.st.kind, word: r.st.word, tool: null }));
+  return [...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', ') + (r.st.note ? ' · ' + r.st.note : ''), kind: r.st.kind, word: r.st.word, tool: null }));
 }
 
 /** A checklist line's state → the marker kind its drawer line draws. */
@@ -2546,7 +2562,7 @@ export function needTitle(kind, label, f) {
   const n = isStr(label) ? label : 'An agent harness';
   switch (kind) {
     case 'bridge': case 'bridge-file': return n + ' isn’t connected to The Curator';
-    case 'skills': return f && f.reason === 'missing' ? n + ' has no Curator skills' : n + '’s Curator skills are old';
+    case 'skills': return n + ' has no Curator skills';
     case 'block-missing': return n + ' doesn’t know this project';
     case 'block-wrong': return n + ' opens another project';
     case 'block-outdated': return f && f.reason === 'blocks-antigravity' ? n + ' can’t reach its models until you update its instructions' : f && f.reason === 'domain-missing' ? n + ' can’t tell which domain this project is in' : n + ' reads old instructions';

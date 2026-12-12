@@ -124,7 +124,7 @@ const WRITES = new Set(['compile_to_wiki', 'fix_wiki_issue', 'dismiss_wiki_issue
 
 /**
  * A realistic page: Claude Desktop connected and used, Antigravity connected
- * with an outdated skill (to fix), Cursor can be added, Cline copy-only, a
+ * with a skill from an earlier release (an optional update, v4.17.0 A9), Cursor can be added, Cline copy-only, a
  * week of agent use, two projects that saved and one that did not.
  */
 export function baseState(over = {}) {
@@ -161,9 +161,10 @@ export function baseState(over = {}) {
           hooks: { state: 'none', format: 'none', files: [] },
           files: [{ file: '/Users/ann/Library/Application Support/Claude/claude_desktop_config.json', display: '~/Library/Application Support/Claude/claude_desktop_config.json', via: 'own', present: true, named: true, status: 'ok' }] },
         { id: 'antigravity', label: 'Antigravity', bridge: { state: 'ok', word: 'configured' },
-          skills: { state: 'fix', word: 'my-curator outdated', roots: ['/Users/ann/.gemini/config'],
-            installed: [{ skill: 'my-curator', dir: '/Users/ann/.gemini/config/skills/my-curator', dirDisplay: '~/.gemini/config/skills/my-curator', match: false, differs: ['SKILL.md'], missing: [] },
-              { skill: 'curator-continuity', dir: '/Users/ann/.gemini/config/skills/curator-continuity', dirDisplay: '~/.gemini/config/skills/curator-continuity', match: true, differs: [], missing: [] }] },
+          // v4.17.0 (owner rule A9): my-curator from an EARLIER release — an optional update, never a fix.
+          skills: { state: 'optional', word: 'Update available · still works', older: ['my-curator'], canUpdate: true, roots: ['/Users/ann/.gemini/config'],
+            installed: [{ skill: 'my-curator', dir: '/Users/ann/.gemini/config/skills/my-curator', dirDisplay: '~/.gemini/config/skills/my-curator', match: false, status: 'older', differs: ['SKILL.md'], missing: [] },
+              { skill: 'curator-continuity', dir: '/Users/ann/.gemini/config/skills/curator-continuity', dirDisplay: '~/.gemini/config/skills/curator-continuity', match: true, status: 'current', differs: [], missing: [] }] },
           hooks: { state: 'ok', format: 'json', files: [{ file: '/Users/ann/work/.agents/hooks.json', display: '~/work/.agents/hooks.json', present: true, ours: true }] },
           files: [{ file: '/Users/ann/.gemini/config/mcp_config.json', display: '~/.gemini/config/mcp_config.json', via: 'own', present: true, named: true, status: 'ok' },
             { file: '/Users/ann/.gemini/antigravity/mcp_config.json', display: '~/.gemini/antigravity/mcp_config.json', via: 'own', present: false, named: false, status: 'missing' }] },
@@ -172,14 +173,14 @@ export function baseState(over = {}) {
       skills: [
         { skill: 'my-curator', checkable: 1, upToDate: 0, apps: [
           { id: 'claude', label: 'Claude', kind: 'account', state: 'unknown', dir: null },
-          { id: 'antigravity', label: 'Antigravity', kind: 'folder', state: 'outdated', dir: '/Users/ann/.gemini/config/skills/my-curator', dirDisplay: '~/.gemini/config/skills/my-curator' }] },
+          { id: 'antigravity', label: 'Antigravity', kind: 'folder', state: 'update-available', canUpdate: true, dir: '/Users/ann/.gemini/config/skills/my-curator', dirDisplay: '~/.gemini/config/skills/my-curator' }] },
         { skill: 'curator-continuity', checkable: 1, upToDate: 1, apps: [
           { id: 'claude', label: 'Claude', kind: 'account', state: 'unknown', dir: null },
           { id: 'antigravity', label: 'Antigravity', kind: 'folder', state: 'current', dir: '/Users/ann/.gemini/config/skills/curator-continuity', dirDisplay: '~/.gemini/config/skills/curator-continuity' }] },
       ] } },
     mcpInstall: { status: { data: {
       platform: 'darwin', writable: true,
-      counts: { connected: 2, toFix: 1, notConnected: 2 },
+      counts: { connected: 2, toFix: 0, notConnected: 2 },
       install: { available: 1, disabledReason: null, disabledText: null },
       notFound: [{ id: 'zed', label: 'Zed' }], manualSnippets: { cursor: ENTRY, cline: ENTRY, zed: ENTRY, 'claude-desktop': ENTRY },
       tools: [
@@ -188,9 +189,8 @@ export function baseState(over = {}) {
           files: [{ file: '/Users/ann/Library/Application Support/Claude/claude_desktop_config.json', display: '~/Library/Application Support/Claude/claude_desktop_config.json', state: 'connected' }],
           verdict: 'connected', toFix: 0 },
         { id: 'antigravity', label: 'Antigravity', status: 'connected', installer: 'file', running: { checked: true, running: false },
-          usedAt: iso(7 * 86400e3), checkEntry: true, verdict: 'to-fix', toFix: 1,
-          skill: { reason: 'outdated', skills: ['my-curator'], text: 'Its my-curator skill is older than this app’s copy (1 file differs).', detail: 'Download it, replace …/skills/my-curator with it, then start a new Antigravity session.',
-            fixes: [{ kind: 'download-skill', skill: 'my-curator' }, { kind: 'reveal', path: '/Users/ann/.gemini/skills/my-curator', label: 'Reveal folder' }] },
+          // v4.17.0 (A9): an older skill gives no verdict (setup-check machineRowVerdicts) — nothing to fix.
+          usedAt: iso(7 * 86400e3), checkEntry: true, verdict: 'connected', toFix: 0,
           files: [{ file: '/Users/ann/.gemini/config/mcp_config.json', display: '~/.gemini/config/mcp_config.json', state: 'connected' }] },
         { id: 'cursor', label: 'Cursor', status: 'not-installed', installer: 'file', running: { checked: true, running: false },
           files: [{ file: '/Users/ann/.cursor/mcp.json', display: '~/.cursor/mcp.json', state: 'missing', action: 'add' }], verdict: 'not-connected', toFix: 0 },

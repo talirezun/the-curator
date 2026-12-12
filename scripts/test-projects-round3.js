@@ -96,7 +96,8 @@ section('§1 P7-4 — every to-fix kind has its reason word (the effect, from th
       .filter((f) => /wrong place/i.test(readFileSync(path.join(ROOT, f), 'utf8').replace(/was "Saves to the wrong\s*\n?\s*\*?\s*place"/g, '')));
     ok(src.length === 0, 'V-7: "wrong place" is said nowhere on screen or in the docs (rename notes aside)', src.join(', '));
   }
-  ok(M.reasonWordOfItem({ kind: 'skills', reason: 'missing' }) === 'No skills' &&M.reasonWordOfItem({ kind: 'skills', reason: 'outdated' }) === 'Skills old', 'skills: missing → No skills, outdated → Skills old');
+  // v4.17.0 (owner rule A9): "Skills old" retired — the server's only skills to-fix is a missing skill.
+  ok(M.reasonWordOfItem({ kind: 'skills', reason: 'missing' }) === 'No skills' && M.reasonWordOfItem({ kind: 'skills', reason: 'outdated' }) === 'No skills', 'skills: missing → No skills; no item ever reads "Skills old" (A9)');
   // Every HARNESS-level item in the real payloads has a word.
   let n = 0;
   for (const [name, d] of payloads) for (const f of d.toFix || []) {

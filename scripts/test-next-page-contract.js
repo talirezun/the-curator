@@ -633,7 +633,7 @@ section('§5  THE COPY DECK\'S PRINCIPLES, PROVED BY MUTATING THE REAL CODE (v3.
   ok(checkPageContract(real, MCP_CONTRACT).length === 0, 'CONTROL — the real page, every fold open, passes the deck checks',
     checkPageContract(real, MCP_CONTRACT).join(' | '));
   ok(/class="btn btn-danger btn-xs" data-mcpi-act="remove"/.test(real) && /<a class="btn btn-secondary btn-xs" href="\/api\/setup\/skills\/my-curator.zip"/.test(real)
-    && /Next step · 2 to do/.test(real) && /Test connection/.test(real),
+    && /Next step · 1 to do/.test(real) && /Test connection/.test(real),
   'CONTROL — the real page holds Remove (danger), a Download link as a button, the sentence-case eyebrow and Test connection (the checks are not vacuous)');
   const dir = mkdtempSync(join(os.tmpdir(), 'curator-contract-'));
   // A copy of the views/shared tree the module imports, so its relative imports resolve.

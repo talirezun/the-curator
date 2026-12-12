@@ -1686,6 +1686,35 @@ export function simpleReaderWords(line) {
     .replace(/\bcopy the entry\b/g, 'copy the setup text');
 }
 
+/**
+ * v4.17.0 (owner rule A9) — AN OLDER SHIPPED SKILL STILL WORKS. Its words,
+ * said the same in Simple and Pro, and its door: "Update the skills" where
+ * the Setup installer can write the harness's skills folder (the skills
+ * cell's `canUpdate`, from the verified location table), the .zip elsewhere.
+ */
+export const SKILLS_UPDATE_WORD = 'Update available · still works';
+export const SKILLS_UPDATE_LINE = 'An update to the skills is available; nothing is wrong without it.';
+export const SKILLS_NEWER_LINE = 'Newer than this app, or changed by you — The Curator leaves them as they are.';
+/** The skills cell's update facts: {older: [names], canUpdate}. Pure. */
+export function skillsUpdateOf(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  const older = Array.isArray(c.older) ? c.older.filter(isStr) : [];
+  return { older, canUpdate: c.canUpdate === true, optional: (toolParts(t).skills.state === 'optional') };
+}
+/** The skills a harness has that are newer than this app (or changed by the person). Pure. */
+export function skillsNewerOf(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  return Array.isArray(c.newer) ? c.newer.filter(isStr) : [];
+}
+/** The one-press door: opens Setup on the skills update for this harness (preview first). */
+export function skillsUpdateAttrs(t) {
+  return { 'data-su-open': 'skills-update', 'data-su-harness': String((t && t.id) || '') };
+}
+function skillsUpdateButton(t) {
+  const a = skillsUpdateAttrs(t);
+  return '<button type="button" class="btn btn-secondary btn-xs" data-su-open="' + escapeHtml(a['data-su-open']) + '" data-su-harness="' + escapeHtml(a['data-su-harness']) + '">Update the skills</button>';
+}
+
 /** This app's own skill downloads for a tool (a payload href is data). */
 function zipLinksFor(t) {
   const own = Array.isArray(t && t.skillZips) ? t.skillZips.filter((z) => z && isStr(z.href) && SKILL_HREF_RE.test(z.href)) : [];
@@ -1798,9 +1827,18 @@ export function toolGuideSteps(t, data) {
       ({ html, doors } = fromItems(got));
       // v4.2 (audit bug 5): what a skill is, said where one is asked for.
       html = p(SKILL_GLOSS) + html;
+    } else if (parts.skills.state === 'optional') {
+      // v4.17.0 (owner rule A9): an EARLIER shipped copy still works — the
+      // step is done, never a need; an update is offered quietly. Where the
+      // Setup installer can write the folder the door is ONE press (preview,
+      // backup, Undo); elsewhere the current skill downloads.
+      state = 'done';
+      const up = skillsUpdateOf(t);
+      html = p('Both skills are installed and work. ' + SKILLS_UPDATE_LINE);
+      doors = up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t);
     } else if (parts.skills.state === 'ok') {
       state = 'done';
-      html = p('Both skills are installed and current (' + parts.skills.word + ').');
+      html = p(skillsNewerOf(t).length ? 'Both skills are installed and work (' + parts.skills.word + ').' : 'Both skills are installed and current (' + parts.skills.word + ').');
     } else if (tree && tree.accountHeld) {
       state = 'cant';
       // H10 (fix round 2): the one-line reason Pro's table says beside "can't check here".
@@ -2103,9 +2141,12 @@ function doneItem(t, data, x, o) {
   } else if (x.state === 'done' && x.key === 'skills') {
     const ev = (Array.isArray(t.evidence) ? t.evidence : []).find((e) => e && e.heading === 'Skills' && isStr(e.reveal));
     const tree = skillsFolderOf(t);
-    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? 'Both skills installed and current.'
-      : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.') + '</p>';
-    doors = ev ? btn2('reveal', simple ? 'Show the folder' : 'Reveal', ' data-path="' + escapeHtml(ev.reveal) + '"') : '';
+    const up = skillsUpdateOf(t);
+    // v4.17.0 (A9): an older shipped copy is done, with its quiet update line in BOTH layouts.
+    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? (up.optional ? 'Both skills installed and work. ' + SKILLS_UPDATE_LINE : skillsNewerOf(t).length ? 'Both skills installed. ' + SKILLS_NEWER_LINE : 'Both skills installed and current.')
+      : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.' + (up.optional ? ' ' + SKILLS_UPDATE_LINE : '')) + '</p>';
+    doors = (up.optional ? (up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t)) : '')
+      + (ev ? btn2('reveal', simple ? 'Show the folder' : 'Reveal', ' data-path="' + escapeHtml(ev.reveal) + '"') : '');
   } else if (x.state === 'done' && x.key === 'block') {
     const files = ((t.block && t.block.files) || []).filter((f) => f && isStr(f.name));
     const cur = files.find((f) => f.current && f.hasBlock && !f.wrongProject) || null;

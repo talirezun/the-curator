@@ -172,7 +172,9 @@ export function statusChip(kind, o) {
  * and the amber still mean "needs you"; the word is from this closed list.
  * The full sentence is on the row or in the drawer.
  */
-export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'Skills old', 'No instructions',
+// v4.17.0 (owner rule A9): 'Skills old' RETIRED — an older shipped skill still
+// works, so it is never a need (Setup says "Update available · still works").
+export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'No instructions',
   'Instructions old', 'Saves under another name', 'No save yet', 'Folder not set', 'Not connected here',
   // Audit m5: two kinds whose truth no word above said.
   'Wrong project', 'Instructions cut off']);

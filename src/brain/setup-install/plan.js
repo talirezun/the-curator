@@ -121,6 +121,7 @@ export function labelOf(harness) {
  *   appx, roots             Windows Claude app detection (resolveWinClaude)
  *   replaceEdited           {skillName: true} — the second confirm of "Replace my copy"
  *   io, locations, knownBlocks
+ *   knownSkills             {skillName: versions} — a test seam over known-skills.json (v4.17.0)
  * }
  */
 export function planSetup(input) {
@@ -195,7 +196,8 @@ export function planSetup(input) {
         const folder = PP.join(loc.abs, name);
         const key = platform === 'win32' ? folder.toLowerCase() : folder;
         if (byFolder.has(key)) { byFolder.get(key).harnesses.push(h); continue; }
-        const r = planSkillCopy({ name, root: loc.abs, home, skillsSource: input.skillsSource, io, platform, replaceEdited: !!(input.replaceEdited && input.replaceEdited[name]) });
+        const r = planSkillCopy({ name, root: loc.abs, home, skillsSource: input.skillsSource, io, platform, replaceEdited: !!(input.replaceEdited && input.replaceEdited[name]),
+          ...(input.knownSkills && Array.isArray(input.knownSkills[name]) ? { known: input.knownSkills[name] } : {}) });
         const it = {
           id: `skills:${name}:${loc.display || folder}`, harness: h, harnesses: [h], part: 'skills', method: 'dir-copy',
           action: r.action, reason: r.reason, basis: r.basis === undefined ? null : r.basis, file: folder,

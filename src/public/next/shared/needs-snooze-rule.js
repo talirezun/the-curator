@@ -4,8 +4,8 @@
  * (src/routes/needs.js, which refuses what this module refuses) and by the views
  * (which decide what is snoozed now). ONE rule, two callers.
  *
- * WHAT MAY BE SNOOZED (§6-3, N-8 "optional needs only"): Health choices, Skills
- * old, Instructions old, and the set-up prompts (Set up later, No save yet).
+ * WHAT MAY BE SNOOZED (§6-3, N-8 "optional needs only"): Health choices,
+ * Instructions old (v4.17.0: Skills old is no longer a need at all), and the set-up prompts (Set up later, No save yet).
  * NEVER: every Backup need (`backup:*`), a Team's brain send (`team:*`), a
  * failure, a refusal, a cost, "Saves under another name" (writes go to the
  * wrong place) and "Not connected" for a harness in use — and any key this
@@ -21,7 +21,9 @@
 export const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 export const SNOOZE_MAX_ITEMS = 200;
 
-/** The harness-level reason ids that may be snoozed (never health-choices: that is `you:`). */
+/** The harness-level reason ids that may be snoozed (never health-choices: that is `you:`).
+ *  v4.17.0 (A9): 'skills-old' is no longer produced (an older skill is never a
+ *  need); it stays here so a snooze stored before still reads. */
 export const SNOOZABLE_REASONS = Object.freeze(['skills-old', 'instructions-old', 'set-up-later', 'no-save-yet']);
 /** The one `you:` reason. */
 export const HEALTH_CHOICES = 'health-choices';
@@ -36,7 +38,6 @@ export const NEVER_SNOOZABLE_REASONS = Object.freeze([
  * views key a need the same way everywhere. A word with no id is not snoozable.
  */
 export const REASON_ID_OF_WORD = Object.freeze({
-  'Skills old': 'skills-old',
   'Instructions old': 'instructions-old',
   'No save yet': 'no-save-yet',
   'Set up later': 'set-up-later',

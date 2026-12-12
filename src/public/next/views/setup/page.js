@@ -270,13 +270,16 @@ function step2Html(c, ctx) {
     (pm.refused - pm.uploads > 0 ? '<p class="su-line su-refusal-note" data-never-pro>' + esc(pm.refused - pm.uploads === 1 ? 'One part is not done by The Curator here; the setup prompt does it.' : (pm.refused - pm.uploads) + ' parts are not done by The Curator here; the setup prompt does them.') + '</p>' : '') +
 ''; // the upload row says where the skills go, with its Download press
   const upd = c.mode === 'update';
+  const sk = c.mode === 'skills';
   const go = pm.canConnect
-    ? button({ kind: 'primary', label: c.busy ? (upd ? 'Updating…' : 'Connecting…') : (upd ? 'Update ' + pm.writes + (pm.writes === 1 ? ' file' : ' files') : 'Connect ' + label), id: 'su-connect', attrs: { 'data-su-act': 'apply' }, disabled: !!c.busy })
+    ? button({ kind: 'primary', label: c.busy ? (upd || sk ? 'Updating…' : 'Connecting…') : (upd ? 'Update ' + pm.writes + (pm.writes === 1 ? ' file' : ' files') : sk ? 'Update the skills' : 'Connect ' + label), id: 'su-connect', attrs: { 'data-su-act': 'apply' }, disabled: !!c.busy })
     : button({ kind: 'primary', label: 'Check it now', id: 'su-check', attrs: { 'data-su-act': 'check' } });
   const err = c.applyError ? '<p class="su-refusal" role="alert" data-never-pro>' + esc(c.applyError.simple || c.applyError) + '</p>' +
     (pro && c.applyError.pro ? '<p class="su-pro-detail">' + esc(c.applyError.pro) + '</p>' : '') : '';
-  return (upd ? '<p class="su-lead">Update the agent instructions · ' + esc(c.project || '') + '</p>' : railHtml(2)) +
+  return (upd ? '<p class="su-lead">Update the agent instructions · ' + esc(c.project || '') + '</p>' : sk ? '<p class="su-lead">Update the skills · ' + esc(label) + '</p>' : railHtml(2)) +
     (upd && pm.writes ? '<p class="su-line" data-never-pro>Replaces The Curator’s section in ' + pm.writes + (pm.writes === 1 ? ' file' : ' files') + '. Your own text is not touched.</p>' : '') +
+    // v4.17.0 (A9): what the skills update does, said in both layouts.
+    (sk && pm.writes ? '<p class="su-line" data-never-pro>Puts this app’s copy of the skills in ' + esc(label) + '’s skills folder. Only a copy this app shipped is replaced; one that is newer, or that you changed, is left as it is.</p>' : '') +
     '<p class="su-plan-line" data-never-pro>' + esc(pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : pm.line) + '</p>' +
     (pro && pm.proLine ? '<p class="su-pro-detail">' + esc(pm.proLine) + '</p>' : '') +
     grp + pm.glosses.map(glossHtml).join('') + lines + err +

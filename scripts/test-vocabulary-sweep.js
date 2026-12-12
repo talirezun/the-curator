@@ -18,9 +18,12 @@
  *      project idle on this computer with no folder and a harness connected;
  *      an instruction file with an older shipped block (updateReady); saves
  *      only from another computer; no folder at all; a knowledge-only project;
+ *      v4.17.0 (A9): skills from an earlier release (with and without the
+ *      installer's door) and skills newer than this app — never ◆;
  *      and every one of the 17 real setup payloads;
  *   §2 the Setup panel, over the Agents' brain section in every item state
- *      the server can send, in Simple and in Pro;
+ *      the server can send, in Simple and in Pro; and (A9) the "Update the
+ *      skills" preview with a kept newer copy;
  *   §3 STRICT is the test default and still throws; LENIENT (the running app)
  *      never throws, logs console.error and draws the neutral 'unknown' marker
  *      carrying the word — ONE place (status.js vocabFault) decides.
@@ -89,8 +92,29 @@ function olderBlock() {
   }
   return d;
 }
+/**
+ * v4.17.0 (owner rule A9): every harness's skills in one of the new states —
+ * an EARLIER shipped copy (optional "Update available · still works", with or
+ * without the installer's door) or a copy NEWER than this app (ok).
+ */
+function skillsState(kind, canUpdate) {
+  const d = clone(load('ready'));
+  for (const t of d.tools || []) {
+    if (t.id === 'claude-desktop') continue;
+    const cell = kind === 'older'
+      ? { state: 'optional', word: 'Update available · still works', older: ['my-curator'], canUpdate }
+      : { state: 'ok', word: '2 of 2 working · newer than this app, or changed by you', newer: ['my-curator'], canUpdate };
+    t.skills = { ...(t.skills || {}), ...cell };
+    t.parts = { ...(t.parts || {}), skills: { ...((t.parts && t.parts.skills) || {}), state: cell.state, word: cell.word } };
+  }
+  d.toFix = (d.toFix || []).filter((f) => f.kind !== 'skills');
+  return d;
+}
 const MATRIX = [
   ['idle on this computer · folder not set · harness connected', idleNoFolder()],
+  ['skills from an earlier release, the installer can write (A9)', skillsState('older', true)],
+  ['skills from an earlier release, no writable folder (A9)', skillsState('older', false)],
+  ['skills newer than this app, or changed by you (A9)', skillsState('newer', true)],
   ['instruction file with an older block (updateReady)', olderBlock()],
   ['saves only from another computer', load('saved-only-elsewhere')],
   ['no folder at all', load('folder-not-set')],
@@ -149,6 +173,13 @@ for (const [name, d] of MATRIX) {
   }
   for (const k of [...seen]) ok(ST.MARKER_KINDS.includes(k), 'the model says kind "' + k + '", which is in the marker vocabulary');
   ok(seen.has('waiting'), 'control: the matrix reaches the file chip kind "waiting" (an older block)');
+  // A9: an older or newer skill never draws ◆ — and the Pro folder rows draw only closed words.
+  for (const [name, d] of MATRIX.filter(([n]) => /\(A9\)$/.test(n))) {
+    const cells = (d.tools || []).map((t) => M.stepsRow(t, d, MW).cells.curator.kind);
+    ok(cells.every((k) => k !== 'needs-you'), 'A9: ' + name + ' — no skills cell is ◆', cells);
+    const rows = M.skillsFolders(d);
+    ok(rows.every((r) => (ST.MARKER_WORDS[r.kind] || []).includes(r.word) && r.kind !== 'needs-you'), 'A9: ' + name + ' — every skills folder row is a closed, non-◆ word', rows.map((r) => r.kind + ':' + r.word));
+  }
   const idle = (() => { const d = MATRIX[0][1]; return d.tools.map((t) => M.harnessState(t, d, MW)).filter((s) => s.word === 'Folder not set'); })();
   ok(idle.length > 0 && idle.every((s) => s.kind === 'off'), 'control: the matrix reaches the idle "Folder not set" off marker', idle);
 }
@@ -179,6 +210,21 @@ section('§2 the Setup panel, over the Agents\' brain section in every item stat
   }
   renders('Setup · the whole overview, every section open in turn', () => OV.sections.map((s) => SP.panelHtml(OV, { open: s.id, pro: true })).join(''));
   renders('Setup · unread (null overview)', () => SP.panelHtml(null, { pro: false }));
+  // v4.17.0 (A9): the skills update's preview — one folder replaced, one newer copy kept (✓, never ◆).
+  const plan = { ok: true, platform: 'darwin', token: 't', words: { simple: 'Antigravity’s skills', pro: 'p' },
+    items: [
+      { id: 'skills:my-curator:x', part: 'skills', action: 'update', words: { simple: 'my-curator skill — replace the older copy', pro: 'p' }, display: '~/.gemini/config/skills/my-curator' },
+      { id: 'skills:curator-continuity:x', part: 'skills', action: 'refuse', reason: 'skills_changed', words: { simple: 'Your copy of this skill is newer than this app, or has your own changes, so The Curator leaves it as it is.', pro: '~/x matches no version this app shipped: newer than this app, or edited (skills_changed).' } },
+    ] };
+  for (const pro of [false, true]) {
+    const html = renders('Setup · Update the skills preview · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(OV, { open: 'connect', pro,
+      connect: { mode: 'skills', step: 2, harness: 'antigravity', label: 'Antigravity', role: 'knowledge', plan } }));
+    const at = html.indexOf('data-su-sec="connect"');
+    const end = html.indexOf('<section class="su-sec', at + 1);
+    const sec = at === -1 ? '' : html.slice(at, end === -1 ? undefined : end);
+    ok(/Update the skills · Antigravity/.test(sec) && /Update the skills</.test(sec) && !/To do/.test(textOf(parseHtml(sec))) && /newer than this app/.test(sec),
+      'A9: the skills preview says Update the skills, and a kept newer copy is said, never "To do" (' + (pro ? 'Pro' : 'Simple') + ')', sec.slice(0, 600));
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

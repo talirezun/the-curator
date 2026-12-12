@@ -288,7 +288,8 @@ The wiki write pipeline and Health, ingest, chat and compile, and sync / Shared 
   heartbeat commit is counted in the up/pending count until the next push.
 - **Snooze is this computer's only** (`<userData>/needs-snooze.json`, never
   under `domains/`, never synced). ONE rule module for server and views
-  (`shared/needs-snooze-rule.js`): Health choices, Skills old, Instructions old,
+  (`shared/needs-snooze-rule.js`): Health choices, Instructions old (Skills old
+  retired in v4.17.0 — an earlier release's skill is never a need; the id stays parseable),
   Set up later and No save yet only; never a Backup need, a Team's brain send, a
   failure, refusal or cost, "Saves under another name" or "Not connected". A
   changed need (its fingerprint) comes back at once.

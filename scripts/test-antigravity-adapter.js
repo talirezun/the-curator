@@ -387,8 +387,10 @@ section('§5  doctor — MCP files, hook file, skills by hash, the AGENTS.md blo
   // v3.77.0: the row once read `hooks: verified` two lines above "have NOT been
   // run yet". No bare state word may appear in the row's head again.
   ok(!/hooks: (verified|unverified)/.test(block.split('\n')[0]), '…and never the bare state word that read as a claim the hooks ran', block.split('\n')[0]);
-  ok(/skill my-curator: matches this version/.test(block) && /skill curator-continuity: STALE — differs: SKILL\.md · missing: examples\.md/.test(block),
-    '…and says which skill is stale and why');
+  // v4.17.0 (owner rule A9): a copy that matches no shipped version may be
+  // NEWER than this app — never "STALE"; the comparison is still named.
+  ok(/skill my-curator: matches this version/.test(block) && /skill curator-continuity: newer than this app, or changed by you \(differs: SKILL\.md\) \(missing: examples\.md\)/.test(block) && !/STALE/.test(block),
+    '…and says which skill differs and how, never "STALE" (A9)');
   ok(/capture: NOT MEASURED/.test(block) && /observed · 2026-09-25/.test(block), '…NOT MEASURED, with the dated observations');
 
   // The markers the §-hook runs above wrote PREDATE this hook file, so they are

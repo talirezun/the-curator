@@ -507,14 +507,15 @@ export function machineWarnings(h, ctx = {}) {
   }
   const s = h.skills || {};
   if (s.state === 'fix') {
+    // v4.17.0 (owner rule A9): an older shipped skill still works and a copy
+    // that matches nothing known may be newer — neither is ever a warning.
+    // Only a copy that cannot load (no SKILL.md) is.
     for (const x of Array.isArray(s.installed) ? s.installed : []) {
-      if (!x || x.match !== false) continue;
-      const nd = (x.differs || []).length; const nm = (x.missing || []).length;
-      const how = [nd ? nd + (nd === 1 ? ' file differs' : ' files differ') : '', nm ? nm + (nm === 1 ? ' file missing' : ' files missing') : ''].filter(Boolean).join(', ');
+      if (!x || (x.status !== 'incomplete' && x.status !== 'empty')) continue;
       const name = isStr(x.skill) ? x.skill : 'my-curator';
       const where = x.dirDisplay || x.dir || 'the skill folder';
       out.push({ kind: 'skill', tone: 'warn',
-        text: 'Its ' + name + ' skill is older than this app’s copy' + (how ? ' (' + how + ').' : '.'),
+        text: 'Its ' + name + ' skill can’t be loaded: its folder has no SKILL.md.',
         strong: 'Download it, replace ' + where + ' with it, then start a new ' + label + ' session.',
         acts: [fixAct({ kind: 'download-skill', skill: name }, ctx), x.dir ? fixAct({ kind: 'reveal', path: x.dir, label: 'Reveal folder' }, ctx) : null].filter(Boolean) });
     }
@@ -766,13 +767,17 @@ export function skillDownloadLink(skill, label) {
     + escapeHtml(label || 'Download ' + s + '.zip') + '</a>';
 }
 
-/** The skills an app has OUT OF DATE (older than this version's copy), by name. Pure. */
+/**
+ * The skills an app has from an EARLIER shipped version, by name. Pure.
+ * v4.17.0 (owner rule A9): they still work — an optional update, said
+ * quietly, never an attention item; a copy that matches nothing known (newer
+ * than this app, or changed by the person) is never listed.
+ */
 export function outdatedSkills(m) {
   const sk = m.tool && m.tool.skill && typeof m.tool.skill === 'object' ? m.tool.skill : null;
-  if (sk && sk.reason === 'outdated' && Array.isArray(sk.skills)) return [...new Set(sk.skills.filter(isStr))];
   if (sk && sk.reason && sk.reason !== 'outdated') return [];
   const inst = m.h && m.h.skills && Array.isArray(m.h.skills.installed) ? m.h.skills.installed : [];
-  return [...new Set(inst.filter((x) => x && x.match === false && isStr(x.skill)).map((x) => x.skill))];
+  return [...new Set(inst.filter((x) => x && (x.status === 'older' || x.status === 'partial') && isStr(x.skill)).map((x) => x.skill))];
 }
 
 /**
@@ -913,7 +918,7 @@ export function appDefaultView(m, ctx = {}) {
     extras.push(escapeHtml(m.label + ' has been open since ' + (at || 'earlier') + ', from before The Curator updated. If My Curator seems to be missing something there, quit '
       + appWord(m) + ' completely and open it again.'));
   }
-  for (const s of outdatedSkills(m)) extras.push(escapeHtml('Its ' + s + ' skill is out of date — see Skills below.'));
+  for (const s of outdatedSkills(m)) extras.push(escapeHtml('An update to its ' + s + ' skill is available; it still works — see Skills below.'));
   return { html, acts, extras };
 }
 
@@ -1046,11 +1051,7 @@ export function nextStepItems(models) {
     if (fact && (NOTICES.has(fact.notice) ? fact.notice : noticeFor(fact.tools)) === 'warn') {
       items.push({ key: 'tools-changed', id: m.id, html: strong(m.label + ' is still using the previous version of My Curator. Quit ' + appWord(m) + ' completely and open it again.') });
     }
-    for (const s of outdatedSkills(m)) {
-      items.push({ key: 'skill', id: m.id, skill: s,
-        html: strong(m.label + '’s ' + s + ' skill is out of date.') + escapeHtml(' Download the new version and replace the old one — see Skills below.'),
-        actsHtml: skillDownloadLink(s, 'Download ' + s) });
-    }
+    // v4.17.0 (A9): an older shipped skill is never an attention item (it still works).
   }
   return items;
 }
@@ -1255,7 +1256,9 @@ export const SKILL_WORDS = Object.freeze({
   // string in /next as a browser-storage key, and this is a skill's name.
   [`curator-continuity`]: 'how to save and resume work between sessions',
 });
-const SKILL_STATE_WORDS = Object.freeze({ current: 'up to date', outdated: 'out of date', 'not-installed': 'not installed' });
+// v4.17.0 (owner rule A9): 'outdated' retired — an earlier shipped copy is
+// 'update-available' (still works), one that matches nothing known 'newer'.
+const SKILL_STATE_WORDS = Object.freeze({ current: 'up to date', 'update-available': 'update available · still works', newer: 'newer than this app, or changed by you', 'not-installed': 'not installed' });
 
 /**
  * Section ② "Skills": one fold row per skill — its download, then one line
@@ -1269,7 +1272,8 @@ export function renderSkills(machine, opts = {}) {
   const rows = list.filter((s) => s && isStr(s.skill)).map((s) => {
     const apps = Array.isArray(s.apps) ? s.apps.filter((a) => a && isStr(a.label)) : [];
     const checkable = apps.filter((a) => a.kind === 'folder');
-    const upToDate = checkable.filter((a) => a.state === 'current').length;
+    // v4.17.0 (A9): a copy newer than this app (or changed by you) counts as up to date, as the server's skillsByName counts it.
+    const upToDate = checkable.filter((a) => a.state === 'current' || a.state === 'newer').length;
     const body = [];
     if (machine.skillsShipped) {
       body.push(withAttrs(renderFoldLine({ text: '', actionHtml: skillDownloadLink(s.skill) }), ' data-mcpi-skill-download'));
@@ -1285,8 +1289,11 @@ export function renderSkills(machine, opts = {}) {
       const show = isStr(a.dir) && canReveal(platform) ? showFileBtn(a.dir, 'Show the folder') : '';
       body.push(withAttrs(itemTextFirst(escapeHtml(a.label + (word ? ' — ' + word : '')), path || null, show),
         ' data-mcpi-skill-app="' + escapeHtml(a.id || '') + '" data-mcpi-skill-state="' + escapeHtml(a.state || '') + '"'));
-      if (a.state === 'outdated') {
-        body.push(renderFoldLine({ quiet: true, text: 'Replace the folder with the downloaded one, then start a new ' + a.label + ' session.' }));
+      if (a.state === 'update-available') {
+        // The door: one press through Setup where its installer can write the folder; else the download above.
+        body.push(a.canUpdate === true
+          ? renderFoldLine({ quiet: true, text: 'Nothing is wrong without the update.', actionHtml: '<button type="button" class="btn btn-secondary btn-xs" data-su-open="skills-update" data-su-harness="' + escapeHtml(a.id || '') + '">Update the skills</button>' })
+          : renderFoldLine({ quiet: true, text: 'Nothing is wrong without the update. To update, replace the folder with the downloaded one, then start a new ' + a.label + ' session.' }));
       }
     }
     const key = 'skill-' + s.skill;

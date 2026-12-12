@@ -288,6 +288,7 @@ export function harnessPick(list, chosen) {
 export function connectFault(c) {
   const s = c || {};
   if (s.mode === 'update') return s.domain && s.project ? null : 'Choose the project first.';
+  if (s.mode === 'skills') return s.harness ? null : 'Choose an agent harness first.';
   if (!s.harness) return 'Choose an agent harness first.';
   if (!s.role) return 'Choose what it is for first.';
   if (s.role === 'build' && !(s.domain && s.project)) return 'Choose the project first.';
@@ -302,6 +303,11 @@ export function planBody(c) {
     const hs = Array.isArray(c.updateHarnesses) && c.updateHarnesses.length ? c.updateHarnesses.slice(0, 8) : [c.harness];
     return { harnesses: hs, role: 'build', domain: c.domain, project: c.project, parts: ['instructions'] };
   }
+  // v4.17.0 (owner rule A9, the door): "Update the skills" — this harness's
+  // two skill folders only, through the same preview → backup → Undo. The
+  // installer replaces only this app's copy or an EARLIER shipped one; a copy
+  // newer than this app (or changed by the person) is left as it is.
+  if (c.mode === 'skills') return { harnesses: [c.harness], role: 'build', parts: ['skills'] };
   const b = { harness: c.harness, role: c.role === 'team' ? 'knowledge' : c.role };
   if (c.role === 'build' && c.domain && c.project) { b.domain = c.domain; b.project = c.project; }
   return b;
@@ -332,6 +338,12 @@ export function planRow(item, pro) {
   const simple = splitWords(w.simple);
   const sub = pro ? String(w.pro || simple.sub || '') : simple.sub;
   const base = { title: simple.title || 'Change', sub, id: it.id || '', display: it.display || (it.target && it.target.display) || '' };
+  // v4.17.0 (owner rule A9): a skill copy that matches nothing this app
+  // shipped (newer than this app, or changed by the person) is LEFT AS IT IS
+  // and works — a ✓ with its sentence, never ◆, never a to do.
+  if (it.action === 'refuse' && it.reason === 'skills_changed') {
+    return Object.assign(base, { kind: 'ready', already: true, kept: true, title: partTitle(it), sub: pro ? String(w.pro || w.simple || '') : String(w.simple || '') });
+  }
   if (it.action === 'refuse') {
     const unseen = NOT_YOURS.indexOf(it.reason) !== -1;
     const split = String(w.simple || '').indexOf(' — ') !== -1;
@@ -368,7 +380,7 @@ export function planModel(plan, label, pro) {
   const items = Array.isArray(p.items) ? p.items : [];
   const rows = items.map((it) => planRow(it, pro));
   const writes = items.filter((it) => it.action === 'add' || it.action === 'update').length;
-  const refused = items.filter((it) => it.action === 'refuse').length;
+  const refused = items.filter((it) => it.action === 'refuse' && it.reason !== 'skills_changed').length;
   const uploads = items.filter((it) => it.action === 'refuse' && it.reason === 'upload_only').length;
   const parts = new Set(items.map((it) => it.part));
   const repo = items.some((it) => (it.part === 'instructions' || it.part === 'marker') && (it.action === 'add' || it.action === 'update'));
@@ -458,7 +470,7 @@ export function checklistModel(cl, label, pro) {
  */
 export function connectHead(c, pro) {
   const x = c || {};
-  if (x.mode === 'update' || x.step !== 3) return null;
+  if (x.mode === 'update' || x.mode === 'skills' || x.step !== 3) return null;
   const who = typeof x.label === 'string' && x.label ? x.label : '';
   if (x.undo && x.undo.result && x.undo.result.ok !== false) return { who, kind: 'off', word: 'Not connected' };
   if (!x.checklist) return { who, kind: 'working', word: 'Checking…' };
