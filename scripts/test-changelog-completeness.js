@@ -151,8 +151,8 @@ const archiveIds = archiveRows.map(idOf);
 
 section('0. The parser sees whole tables (anti-vacuity — a parser that stops early reports a loss that never happened, and one that matches nothing reports perfection forever)');
 {
-  // Floor 2, not 3, since the cap dropped to 1 (§3): a release that archives
-  // its oldest row before adding its own passes through 2 rows legitimately.
+  // Floor 1 since the cap dropped to 1 (§3, 2026-12-12): a release archives
+  // its oldest row and adds its own, so the table holds exactly one row.
   ok(fullRows.length >= 1, `CLAUDE.md full-row table parsed: ${fullRows.length} rows (a parser matching 0 or 1 rows would make every later assertion vacuous)`);
   ok(indexRows.length >= 100, `docs/dev/release-index.md index table parsed: ${indexRows.length} rows`);
   ok(claudeSrc.split('\n').every((l) => !isIndexHeader(l)), 'CLAUDE.md carries no second index table (the index lives in docs/dev/release-index.md only)');
