@@ -14,7 +14,8 @@
  *                                              into this run's backup first
  *   anything else (newer than this app, or the
  *     person edited it; v4.17.0: a version
- *     listed AFTER this app's copy too)       → refuse `skills_changed`; only an
+ *     listed AFTER this app's copy too)       → refuse `skills_newer_or_changed`
+ *                                              (v4.17.0; was `skills_changed`); only an
  *                                              explicit "Replace my copy"
  *                                              (`replaceEdited`) replaces it,
  *                                              old folder backed up the same way
@@ -36,7 +37,7 @@
  * check). v4.17.0 (A9): a version listed AFTER this app's copy is a newer
  * release, never replaced without the explicit Replace my copy.
  */
-import { knownSkillVersions } from '../skill-versions.js';
+import { knownSkillVersions, readSkillStamp, compareSemver } from '../skill-versions.js';
 import path from 'node:path';
 import { ABSENT, P, backupBytes, isUnderHome, sha256, symlinkOnPath } from './common.js';
 
@@ -133,8 +134,15 @@ export function planSkillCopy({ name, root, home, skillsSource, io, platform, re
   const at = known.findIndex(sameAsSrc);
   const versions = [srcVersion, ...((at === -1 ? known : known.slice(0, at)).map((v) => v.files))];
   if (!matchesKnownVersion(cur.files, versions)) {
-    if (!replaceEdited) return { action: 'refuse', reason: 'skills_changed', basis, folder };
-    return { action: 'update', basis, folder, replacingEdited: true, _source: src.files };
+    // v4.17.0 (contract §3.5.2): the code is `skills_newer_or_changed`. With
+    // the version stamp, a copy stamped LATER than this app's is known to be
+    // newer: a replace then says plainly that it puts back an older copy.
+    const stampOf = (f) => (f && f.bytes ? readSkillStamp(f.bytes.toString('utf8')) : null);
+    const mine = stampOf(cur.files['SKILL.md']);
+    const app = stampOf(src.files['SKILL.md']);
+    const newer = !!mine && compareSemver(mine, app) > 0;
+    if (!replaceEdited) return { action: 'refuse', reason: 'skills_newer_or_changed', basis, folder, installedVersion: mine, appVersion: app };
+    return { action: 'update', basis, folder, replacingEdited: true, replacingNewer: newer, installedVersion: mine, appVersion: app, _source: src.files };
   }
   return { action: 'update', basis, folder, _source: src.files };
 }

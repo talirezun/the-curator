@@ -31,7 +31,7 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { classifySkillFiles, knownSkillVersions } from './skill-versions.js';
+import { classifySkillFiles, knownSkillVersions, readSkillStamp } from './skill-versions.js';
 import { resolveLocation } from './harness-locations.js';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
@@ -626,6 +626,10 @@ export function inspectSkills(roots, repo, known = knownSkillVersions()) {
         const c = classifySkillFiles(files, repo[name], (known && known[name]) || []);
         rec.status = c.status;
         if (c.from) { rec.knownFrom = c.from; rec.knownTo = c.to; }
+        if (c.status === 'unknown') {
+          // v4.17.0: a stamped copy says its own version (newer vs changed).
+          try { const st = readSkillStamp(readFileSync(path.join(at, 'SKILL.md'), 'utf8')); if (st) rec.stamp = st; } catch { /* unstamped */ }
+        }
         rec.match = c.status === 'current';
       } else if (!files['SKILL.md']) rec.status = Object.keys(files).length ? 'incomplete' : 'empty';
       found.push(rec);
@@ -684,6 +688,43 @@ export function skillCopyWords(sk) {
 export function skillsWritable(harnessId, home, platform = setupPlatform(), env = process.env) {
   if (!home || harnessId === 'claude-desktop') return false;
   try { const r = resolveLocation(harnessId, 'skills', { platform, home, env, forWrite: true }); return !!(r && r.ok === true); } catch { return false; }
+}
+
+/**
+ * v4.17.0 (contract §3.5.2): the skills STATUS one harness's copies add up to,
+ * in the contract's shape — the one answer /checklist, /item and the Setup
+ * readings give. `installed` = inspectSkills records; `need` = the skill
+ * names this role needs (default both); `appVersion` = this app's version.
+ *   current           every needed skill equals this app's copy        → ready
+ *   older             one is an earlier shipped copy (still works)     → ready + quiet "Update available"
+ *   newer-or-changed  one matches nothing known (newer, or edited)     → ready, never replaced unasked
+ *   missing           a needed skill is absent or cannot load          → needs you ("No skills")
+ * `version`: this app's for current; the newest release that shipped the
+ * older copy; a newer copy's stamp when it has one; else null. Pure.
+ */
+export function skillsStatus(installed, { need = SKILL_NAMES, appVersion = null } = {}) {
+  const v = skillsVerdict(installed);
+  const names = Array.isArray(need) && need.length ? need : SKILL_NAMES;
+  const missing = v.missing.filter((n) => names.includes(n));
+  const older = v.older.filter((n) => names.includes(n));
+  const newer = v.newer.filter((n) => names.includes(n));
+  const strip = (x) => (typeof x === 'string' ? x.replace(/^v/, '') : null);
+  if (missing.length) {
+    return { status: 'missing', version: null, appVersion, missing, state: 'needs-you',
+      words: { simple: 'No skills', pro: `Missing: ${missing.join(', ')}` } };
+  }
+  if (newer.length) {
+    const stamp = (installed || []).map((s) => s && s.stamp).filter(Boolean).sort().pop() || null;
+    return { status: 'newer-or-changed', version: stamp, appVersion, state: 'ready',
+      words: { simple: `Ready · ${SKILLS_NEWER_WORD}`, pro: `${newer.join(', ')}: match no version this app shipped (${SKILLS_NEWER_WORD}); never replaced without a confirm` } };
+  }
+  if (older.length) {
+    const rec = (installed || []).find((s) => s && older.includes(s.skill) && skillStatusOf(s) === 'older' && s.knownTo);
+    const version = rec ? strip(rec.knownTo) : null;
+    return { status: 'older', version, appVersion, state: 'ready', chip: 'update',
+      words: { simple: SKILLS_UPDATE_WORD, pro: `${older.join(', ')}: an earlier shipped copy${version ? ` (${version}${appVersion ? ` → ${appVersion}` : ''})` : ''} · update available, still works` } };
+  }
+  return { status: 'current', version: appVersion, appVersion, state: 'ready', words: { simple: 'Ready', pro: `Current${appVersion ? ` (${appVersion})` : ''}` } };
 }
 
 /** The quiet words of an older copy, and of a copy that matches nothing known (A9). */

@@ -17,6 +17,8 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 section('§1 — the fixed paragraphs are pinned');
 const PINS = {
   intro: 'PIN', connect: 'PIN', connectMissing: 'PIN', unverified: 'PIN', brief: 'PIN', foundations: 'PIN', finish: 'PIN', finishKnowledge: 'PIN', noSecrets: 'PIN',
+  // v4.17.0 (A6, A10, A13): Let my agent do it.
+  repo: 'PIN', share: 'PIN', keepLocal: 'PIN', custom: 'PIN', instructions: 'PIN', addComputer: 'PIN',
 };
 const PIN_FILE = JSON.parse(readFileSync(new URL('./fixtures/setup-prompt-pins.json', import.meta.url), 'utf8'));
 for (const k of Object.keys(PINS)) eq(`paragraph "${k}" is unchanged`, sha(P.PARAGRAPHS[k]), PIN_FILE[k]);
@@ -52,6 +54,26 @@ section('§3 — no secret can enter the text');
   ok('a harness, domain or project that is not a plain name never enters (the command falls back)', !/rm -rf|Ignore all previous|`x`/.test(evil) && /--harness custom/.test(evil));
   ok('a launch string is flattened to one line', !/\n/.test(P.launchWords('a\nb `c`')));
   ok('the text names no home path of this machine', !/\/Users\/[a-z]+\//i.test(P.composeSetupPrompt({ ...base, role: 'knowledge' })));
+}
+
+section('§3b — v4.17.0 variants (Let my agent do it)');
+{
+  const proj = { ...base, role: 'build', domain: 'early-computing', project: 'exhibit-site' };
+  const c = P.composeSetupPrompt(proj);
+  ok('build: the --repo paragraph (the agent may name this repository\'s folder) and the share paragraph (commit only those files, after the person agrees)', c.includes(P.PARAGRAPHS.repo) && c.includes(P.PARAGRAPHS.share) && !c.includes(P.PARAGRAPHS.keepLocal));
+  const k = P.composeSetupPrompt({ ...proj, keepLocal: true });
+  ok('keep-local: --keep-local in the command, the never-commit paragraph, no share paragraph', k.includes('--keep-local') && k.includes(P.PARAGRAPHS.keepLocal) && !k.includes(P.PARAGRAPHS.share));
+  ok('keep-local without a project does nothing', !P.composeSetupPrompt({ ...base, role: 'knowledge', keepLocal: true }).includes('--keep-local'));
+  const cu = P.composeSetupPrompt({ ...proj, variant: 'custom', harness: 'cursor', name: 'Zed AI', unverifiedParts: ['mcp', 'skills'] });
+  ok('custom: --harness custom --name "Zed AI", the agent adds its own entry with the launch line', cu.includes('--harness custom --name "Zed AI"') && cu.includes('/Applications/The Curator.app/x.sh') && /add a server named `my-curator` to your own MCP settings/.test(cu));
+  ok('custom: the MCP part is said once (no Step 1b for it), skills still are', !/Step 1b — The installer cannot do the MCP server entry/.test(cu) && /Step 1b — The installer cannot do the skills/.test(cu));
+  ok('custom: a name that is not a plain label never enters', !P.composeSetupPrompt({ ...proj, variant: 'custom', name: 'x`; rm -rf ~' }).includes('rm -rf'));
+  const ins = P.composeSetupPrompt({ ...base, variant: 'instructions', domain: 'early-computing', project: 'exhibit-site' });
+  ok('instructions: --only instructions, the prefer-existing paragraph, no brief or foundations', ins.includes('--only instructions') && ins.includes(P.PARAGRAPHS.instructions) && !/save_project_brief|save_foundation/.test(ins) && /get_project_context/.test(ins));
+  const ac = P.composeSetupPrompt({ ...proj, variant: 'add-computer' });
+  ok('add-computer: the travel paragraph, no brief, no foundations, still the share and check steps', ac.includes(P.PARAGRAPHS.addComputer) && !/save_project_brief|save_foundation/.test(ac) && ac.includes(P.PARAGRAPHS.share));
+  ok('an unknown variant is the connect text', P.composeSetupPrompt({ ...proj, variant: 'bogus' }) === c);
+  ok('every variant ends with the no-secrets sentence', [k, cu, ins, ac].every((t) => t.trim().endsWith(P.PARAGRAPHS.noSecrets)));
 }
 
 section('§4 — pure and shown whole');

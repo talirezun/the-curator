@@ -557,6 +557,14 @@ const OFFLINE = [
   'test-setup-items.js',             // v4.17.0 B: GET /item drill-ins per kind (grammar, item_gone, sameSiteOnly) and GET /travel
   'test-setup-api-fixtures.js',      // v4.17.0 B: the LIVE server answers in the shape of every v2 contract fixture (the contract's enforcement)
   // ── v4.17.0 I ──  (package Installer appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  'test-bin-capability.js',          // v4.17.0 I: the vendor binary chosen by CAPABILITY (`mcp add --help`), never first-on-PATH — OpenCode 1.19.2 on PATH vs the bundled 2.4.2; vetted, argv only, no key, 5 s, cached
+  'test-setup-four-harnesses.js',    // v4.17.0 I: four automatic harnesses × OS × vendor present/absent; Cursor and every other one custom; /harnesses automatic/group/bin/extension; a v4.16.1 run row still undoes
+  'test-skills-status.js',           // v4.17.0 I: skills status current/older/newer-or-changed/missing (older = ready + quiet update), the version stamp, never a silent downgrade
+  'test-instructions-scan.js',       // v4.17.0 I: instruction-file precedence and THE RULE (prefer an existing file), A13 a–e over real repos, GEMINI.md never written, the /instructions routes
+  'test-exclude-write.js',           // v4.17.0 I: Keep it on this computer only — one marked block in .git/info/exclude (git's own path, worktrees, tracked refused, backup, CAS, exact Undo)
+  'test-mcpb-build.js',              // v4.17.0 I: the Claude app extension file — manifest keys, target.json real paths, 0600, run + Undo, read-only "installed", the switch OFF, the routes, settings entry wins
+  'test-mcpb-shim.js',               // v4.17.0 I: the extension shim under system Node against this install's mcp/server.js — a clean JSON-RPC stream; refusals on stderr, exit 1
+  'test-setup-legacy-retired.js',    // v4.17.0 I: /api/mcp/install/plan|apply 410 retired (words, nothing written); /status and /check-entry unchanged
   // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 P ──  (package Agents' brain pages, Home and other pages appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 K ──  (package Kit appends its suites ONLY inside this block; a disjoint region, no merge conflict)

@@ -16,6 +16,15 @@
  *   POST /undo-plan       {runId} → the preview of putting a run back
  *   POST /undo            {token} → puts it back, all-or-nothing
  *   POST /invite          {invite} → parses an invite code (reads nothing, writes nothing)
+ *   v4.17.0 (package I, contract §3.5):
+ *   GET  /harnesses       + automatic, group, bin {chosen, version, why}, the Claude app's extension facts
+ *   POST /instructions/scan   {domain, project} → which harness reads which file, the rule, A13. READ-ONLY.
+ *   POST /instructions/plan   {domain, project, files, keepLocal?, confirmWarning?} → preview + token
+ *   POST /instructions/apply  {token} → writes (a run of kind "instructions"; keepLocal adds the
+ *                             .git/info/exclude block); the needs summary re-checks the project
+ *   POST /extension/plan      {} → the Claude app extension preview + token (refused while its switch is off)
+ *   POST /extension/apply     {token} → makes <user-data>/.setup-install/extension/my-curator.mcpb (a run)
+ *   POST /extension/open      {token} → opens THAT file with the Claude app (its own Install dialog)
  *
  * The planning and the writing are ONE installer, `src/brain/setup-install/`
  * (read plan.js's header). This file never plans a path, never writes a file
@@ -59,7 +68,7 @@ import * as workingState from '../brain/working-state.js';
 import { appPath } from '../brain/paths.js';
 import { adapterFor, listHarnesses } from '../brain/harness-adapters.js';
 import {
-  collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES,
+  collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES, skillsStatus,
 } from '../brain/setup-check.js';
 import {
   detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning, detectClis, cliBinFor,
@@ -72,8 +81,11 @@ import {
 } from '../brain/setup-install/index.js';
 import { vendorFor } from '../brain/setup-install/vendor-cli.js';
 import { findBundledCli } from '../brain/harness-bin-discovery.js';
+import { chooseCapableBin } from '../brain/setup-install/bin-capability.js';
 import { defaultIO } from '../brain/setup-install/common.js';
-import { labelOf } from '../brain/setup-install/plan.js';
+import { labelOf, AUTOMATIC_HARNESSES } from '../brain/setup-install/plan.js';
+import { extensionSupported } from '../brain/harness-locations.js';
+import { extensionInstalled } from '../brain/setup-install/mcpb.js';
 import { readRuns } from '../brain/setup-install/runs.js';
 import { launchNow, detectDeps, sessionStampsById } from './mcp-install.js';
 import { presencePayload } from './computers.js';
@@ -81,10 +93,28 @@ import {
   projectUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, USED_WINDOW_MS, SAVED_WINDOW_MS,
 } from '../brain/in-use.js';
 import { decodeInviteToken } from './sharedbrain.js';
+import { execFile } from 'node:child_process';
+import { getDesktopHook } from '../brain/desktop-host.js';
+import { isBundleInstall } from '../brain/paths.js';
+import { vetRepo } from '../brain/setup-install/section-write.js';
+import { readExact } from '../brain/setup-install/common.js';
+import { scanInstructions, conflictsOf, ruleFor, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
+import { resolveExcludeTarget, EXCLUDE_NAMES } from '../brain/setup-install/exclude-write.js';
+import { planExtension, EXTENSION_UNDO_WORDS } from '../brain/setup-install/mcpb.js';
+import { applyExtension } from '../brain/setup-install/execute.js';
+import { REPO_SHARE_WORDS, REPO_KEEP_LOCAL_WORDS } from '../brain/setup-install/words.js';
 import { composeSetupPrompt } from '../public/next/shared/setup-prompt.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 
 const router = express.Router();
+
+/** This app's version (package.json), read once. */
+let _appVersion;
+export function appVersionNow() {
+  if (_appVersion !== undefined) return _appVersion;
+  try { _appVersion = JSON.parse(readFileSync(appPath('package.json'), 'utf8')).version || null; } catch { _appVersion = null; }
+  return _appVersion;
+}
 
 // ── Test seams (never set in production) ───────────────────────────────────
 let _deps = null;
@@ -293,14 +323,40 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
   }
   let running = dep('running');
   let appx;
+  // v4.17.0 (contract §4.4, §9.2): on macOS too, the Claude app's settings
+  // entry is written only once the app has QUIT (it reads the file at launch
+  // and may rewrite it on quit); Setup never quits it for the person.
+  if (platform === 'darwin' && harnesses.includes('claude-desktop') && !running) {
+    const r = await detectRunning(deps).catch(() => ({ checked: false, byId: {} }));
+    running = { 'claude-desktop': { checked: r.checked === true, running: !!(r.byId && r.byId['claude-desktop']) } };
+  }
   if (platform === 'win32' && harnesses.includes('claude-desktop')) {
     if (!running) running = { 'claude-desktop': await detectWinClaudeRunning(deps).catch(() => ({ checked: false, running: false })) };
     const fams = adapterFor('claude-desktop')?.mcpConfig?.platforms?.win32?.appxFamilies;
     appx = dep('appx') !== undefined ? dep('appx') : (fams ? await detectWinAppx(fams, deps).catch(() => undefined) : undefined);
   }
+  // v4.17.0 (contract §3.5 / §4.5): the vendor binary by CAPABILITY — PATH's
+  // and the desktop app's bundled one are each asked `mcp add --help`.
+  const needMcp = !Array.isArray(request.parts) || request.parts.includes('mcp');
+  const capability = dep('capability') || (needMcp ? await capabilityFor(harnesses, clis, { platform, home, env, launch: launchInfo.launch }) : {});
   const repo = repoOverride || (request.domain && request.project ? getProjectRepo(request.domain, request.project) : null);
   const domainNeeded = request.project ? await ambiguousNeeded(request.project) : false;
   const skills = appPath('skills');
+  // v4.17.0 (A10): the instruction files follow the scan's rule — prefer an
+  // existing file over creating a second one — unless the person chose them.
+  let instructionFiles = request.instructionFiles || null;
+  const wantsInstr = !Array.isArray(request.parts) || request.parts.includes('instructions');
+  if (!instructionFiles && wantsInstr && repo && request.domain && request.project) {
+    const io = dep('io') || defaultIO();
+    const present = new Set(['CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md'].filter((n) => { try { return io.lstat(path.join(repo, n)).isFile(); } catch { return false; } }));
+    const rule = ruleFor({ present, harnessesHere: harnesses });
+    const files = [...new Set([...rule.write, ...rule.create])];
+    if (files.length) instructionFiles = files;
+  }
+  let exclude;
+  if (request.keepLocal && repo) {
+    exclude = await resolveExcludeTarget(repo, { names: [...EXCLUDE_NAMES], io: dep('io') || defaultIO(), platform, ...(dep('gitRead') ? { git: dep('gitRead') } : {}) });
+  }
   return {
     harnesses,
     role: request.role,
@@ -314,13 +370,41 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
     launcherState: launchInfo.launcherState,
     skillsSource: existsSync(skills) ? skills : undefined,
     clis,
+    capability,
     detected,
     running,
     appx,
     replaceEdited: request.replaceEdited,
+    ...(instructionFiles ? { instructionFiles } : {}),
+    ...(request.keepLocal ? { keepLocal: true, exclude } : {}),
     ...(dep('io') ? { io: dep('io') } : {}),
     ...(dep('locations') ? { locations: dep('locations') } : {}),
   };
+}
+
+/**
+ * v4.17.0: `{harnessId: {chosen, version, why}}` for every harness in the
+ * request with a vendor command. Candidates: the binary PATH found, then the
+ * one the harness's desktop app bundles; each asked `mcp add --help`
+ * (bin-capability.js: vetted, argv only, 5 s, cached by realpath + mtime).
+ */
+export async function capabilityFor(harnesses, clis, { platform, home, env, launch }) {
+  const out = {};
+  const io = dep('io') || defaultIO();
+  const withEnv = !!(launch && launch.env && Object.keys(launch.env).length);
+  for (const h of harnesses) {
+    const v = vendorFor(h);
+    if (!v) continue;
+    const pathBin = clis && clis.byBin ? clis.byBin[v.bin] : null;
+    let bundled = null;
+    try { bundled = home ? findBundledCli(h, { platform, home, env, fs: io }) : null; } catch { bundled = null; }
+    // Under a test world the bundled lookup is the seam folder's business only.
+    if (testBinDir()) bundled = null;
+    try {
+      out[h] = await chooseCapableBin(h, { candidates: [pathBin, bundled], platform, io, home, withEnv, exec: dep('exec') || undefined });
+    } catch { out[h] = { chosen: null, version: null, why: 'none', tried: [] }; }
+  }
+  return out;
 }
 
 /** The ctx the installer's executor and undo take (seams only; defaults otherwise). */
@@ -340,7 +424,7 @@ export function fingerprintPlan(plan) {
 // Parts the agent prompt does for a refused item (never an upload; never a missing project).
 const PROMPT_REASONS = new Set(['location_unverified', 'no_writer', 'location_not_writable', 'toml_has_entry', 'toml_unreadable', 'toml_shape_conflict',
   'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_failed',
-  'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected', 'entry_has_own_keys']);
+  'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected', 'entry_has_own_keys', 'cli_capability_missing']);
 
 export function unverifiedPartsOf(plan) {
   const set = new Set();
@@ -492,6 +576,8 @@ router.post('/apply', gate, async (req, res) => {
   if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
   const results = out.results.map(publicResult);
   dropHarnessesCache();
+  // v4.17.0 (B amendment 6): the project's needs are re-checked in the ONE needs summary.
+  await refreshAfter(rec.request.domain, rec.request.project);
   // Audit F2: Undo is promised only when Undo can do it.
   const undo = await undoAnswer(out.runId);
   res.json({
@@ -585,6 +671,34 @@ let harnessDetections = 0;
 export function __harnessDetections() { return harnessDetections; }
 export function dropHarnessesCache() { harnessesCache = null; }
 
+/** v4.17.0 (A11): is `id` connected automatically on `platform`? (The Claude app has no Linux build.) */
+export function isAutomatic(id, platform) {
+  if (!AUTOMATIC_HARNESSES.includes(id)) return false;
+  if (id === 'claude-desktop' && platform === 'linux') return false;
+  return true;
+}
+
+/**
+ * v4.17.0 (A14, contract §3.5.1): which connection the Claude app's chat uses.
+ * `settings` = our entry in claude_desktop_config.json (the plan reads it:
+ * none/update = present); `installed` = a "my-curator" extension in the
+ * Claude app's extensions folder (read-only; null where unverified). The
+ * settings entry wins where both exist (the app merges config over extensions).
+ */
+export function extensionFacts({ platform, home, claudeMcp }) {
+  let settings = !!(claudeMcp && (claudeMcp.action === 'none' || claudeMcp.action === 'update' || claudeMcp.reason === 'entry_has_own_keys'));
+  // A refused plan (the app running, a file it cannot change) still says whether OUR entry is there: read it.
+  if (!settings && claudeMcp && typeof claudeMcp.file === 'string') {
+    const r = readExact(claudeMcp.file, dep('io') || defaultIO(), { platform, maxBytes: 4 * 1024 * 1024 });
+    if (r.state === 'ok') { try { const j = JSON.parse(r.bytes.toString('utf8').replace(/^\uFEFF/, '')); settings = !!(j && j.mcpServers && Object.hasOwn(j.mcpServers, 'my-curator')); } catch { /* unreadable: unknown */ } }
+  }
+  const supported = extensionSupported(platform);
+  let installed = null;
+  try { installed = extensionInstalled({ platform, home, io: dep('io') || defaultIO() }); } catch { installed = null; }
+  const active = settings ? 'settings' : installed === true ? 'extension' : 'none';
+  return { supported, installed, active, settings };
+}
+
 /** Refuse a cross-site browser read when the browser declares it. */
 export function sameSiteOnly(req, res, next) {
   const site = req.get('sec-fetch-site');
@@ -629,10 +743,15 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
     for (const id of HARNESS_IDS) {
       const a = adapterFor(id);
       const canConnect = { mcp: false, skills: false, instructions: false };
+      let binInfo = { chosen: null, version: null, why: 'none' };
+      let claudeMcp = null;
       if (PICK_FIRST.includes(id) || id === 'custom') {
         try {
           const input = await buildSetupInput({ harnesses: [id], role: 'build', domain: 'x', project: 'x' });
           const plan = planSetup({ ...input, domain: 'x', project: 'x', repo: undefined });
+          const c = input.capability && input.capability[id];
+          if (c) binInfo = { chosen: c.chosen, version: c.version, why: c.why };
+          if (id === 'claude-desktop') claudeMcp = plan.items.find((i) => i.part === 'mcp') || null;
           for (const part of ['mcp', 'skills']) {
             const its = plan.items.filter((i) => i.part === part);
             canConnect[part] = its.length > 0 && its.every((i) => i.action !== 'refuse');
@@ -646,9 +765,17 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
       // or asked within 10 min here (Home's "open now" / "in use now").
       const isRunning = (running && running.byId ? running.byId[id] === true : false) || liveHere.has(id);
       const found = tools && tools[id] && tools[id].detected;
+      // v4.17.0 (owner A11, contract §3.5.1): four harnesses (five ids) are
+      // automatic on an OS where they are verified; every other one is custom.
+      const automatic = isAutomatic(id, platform);
+      const group = automatic ? 'automatic' : 'custom';
       list.push({
         id,
-        label: id === 'custom' ? 'Another agent harness' : (a ? a.label : id),
+        label: id === 'custom' ? 'Custom agent harness' : (a ? (automatic || id === 'claude-desktop' ? a.label : `${a.label} (custom)`) : id),
+        automatic,
+        group,
+        bin: binInfo,
+        ...(id === 'claude-desktop' ? { extension: extensionFacts({ platform, home, claudeMcp }) } : {}),
         detected: isRunning ? 'running' : found ? 'installed' : id !== 'custom' && (usedHere(id) || inUseHere.has(id)) ? 'used' : null,
         canConnect,
         ...(liveBy.has(id) ? { live: liveBy.get(id) } : {}),
@@ -657,6 +784,8 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
       });
     }
     list.sort((x, y) => {
+      // The automatic ones first, then the custom ones; the synthetic Custom entry last.
+      if (x.group !== y.group) return x.group === 'automatic' ? -1 : 1;
       const ix = PICK_FIRST.indexOf(x.id); const iy = PICK_FIRST.indexOf(y.id);
       const rx = ix === -1 ? (x.id === 'custom' ? 99 : 50) : ix; const ry = iy === -1 ? (y.id === 'custom' ? 99 : 50) : iy;
       return rx - ry;
@@ -793,11 +922,13 @@ router.get('/checklist', async (req, res) => {
         }, ...(shipped ? { download: need.slice() } : {}) };
       } else {
         const installed = row && row.skills && Array.isArray(row.skills.installed) ? row.skills.installed : [];
-        const names = new Set(installed.map((s) => (s && (s.name || s.skill)) || s));
-        const have = need.filter((n) => names.has(n));
-        r = have.length === need.length
-          ? { id: 'skills', state: 'ready', words: { simple: `Found · ${have.length}`, pro: `Found: ${have.join(', ')}` } }
-          : { id: 'skills', state: 'waiting', words: { simple: 'Not found yet', pro: `Missing: ${need.filter((n) => !names.has(n)).join(', ')}` }, copyStep: { kind: 'command', text: cmd('skills') } };
+        // v4.17.0 (A9, contract §3.5.2): by known versions — an older copy is
+        // ready with a quiet "Update available", a newer or changed one is
+        // ready and never replaced unasked, only a missing one waits.
+        const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need, appVersion: appVersionNow() });
+        r = st.status !== 'missing'
+          ? { id: 'skills', state: 'ready', words: st.words, skills: st, ...(st.chip ? { chip: st.chip } : {}) }
+          : { id: 'skills', state: 'waiting', words: { simple: 'Not found yet', pro: st.words.pro }, skills: st, copyStep: { kind: 'command', text: cmd('skills') } };
       }
       rows.push(r);
     }
@@ -859,6 +990,236 @@ router.get('/checklist', async (req, res) => {
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.17.0 — instruction files (A10/A13) and the Claude app extension (A14)
+// ─────────────────────────────────────────────────────────────────────────
+
+/** After a write that may change a project's needs: re-check it in the ONE needs summary (≤ 3 s). */
+async function refreshAfter(domain, project) {
+  if (!domain || !project) return;
+  try { const { refreshNeedsOf } = await import('./setup.js'); await refreshNeedsOf(domain, project); } catch { /* next run */ }
+}
+
+/**
+ * The agent harnesses on this computer that read a project's files: found by
+ * detection (app, command, settings file) or used here in the last 14 days.
+ * The Claude app's chat reads no project file, so it is never listed.
+ */
+export async function harnessesHereNow() {
+  const seam = dep('harnessesHere');
+  if (Array.isArray(seam)) return seam.slice();
+  const { home } = target();
+  const deps = dep('deps') || detectDeps(home);
+  const nowMs = dep('now') || Date.now();
+  const [tools, stamps] = await Promise.all([
+    dep('detected')
+      ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }])))
+      : findClis(HARNESS_IDS.map(cliBinFor).filter(Boolean), deps).then((clis) => detectTools({ home, deps, clis })).catch(() => ({})),
+    Promise.resolve(dep('usage') || sessionStampsById()).catch(() => ({ used: {}, started: {} })),
+  ]);
+  const used = (id) => {
+    const t = Math.max(Date.parse((stamps && stamps.used && stamps.used[id]) || '') || 0, Date.parse((stamps && stamps.started && stamps.started[id]) || '') || 0);
+    return t > 0 && nowMs - t <= USED_HERE_MS;
+  };
+  return HARNESS_IDS.filter((id) => id !== 'custom' && id !== 'claude-desktop' && ((tools && tools[id] && tools[id].detected) || used(id)));
+}
+
+const INSTR_SCAN_KEYS = Object.freeze(['domain', 'project']);
+const INSTR_PLAN_KEYS = Object.freeze(['domain', 'project', 'files', 'keepLocal', 'confirmWarning']);
+
+/** `{domain, project}` checked, or `{error}`. */
+async function validateProjectBody(body, keys) {
+  if (!isPlainObject(body)) return { error: 'The request must be an object.' };
+  const extra = Object.keys(body).filter((k) => !keys.includes(k));
+  if (extra.length) return { error: `Unexpected field: ${extra[0]}.` };
+  if (typeof body.domain !== 'string' || !PROJECT_RE.test(body.domain)) return { error: 'domain is not a usable name.' };
+  if (typeof body.project !== 'string' || !PROJECT_RE.test(body.project) || !workingState.isSafeSegment(body.project)) return { error: 'project is not a usable name.' };
+  const domains = await listDomains();
+  if (!domains.includes(body.domain)) return { error: 'unknown_domain', unknownDomain: true };
+  return { domain: body.domain, project: body.project };
+}
+
+/** The scan for one project (read-only). Not a usable folder → `repo.known: false`. */
+export async function scanFor(domain, project) {
+  const { platform, home } = target();
+  const io = dep('io') || defaultIO();
+  let domainsDir = null;
+  try { domainsDir = getDomainsDir(); } catch { domainsDir = null; }
+  const raw = getProjectRepo(domain, project);
+  const v = vetRepo(raw, { io, platform, home, domainsDir });
+  const here = await harnessesHereNow();
+  if (!v.ok) {
+    return { repo: { known: false, reason: v.reason, words: reasonWords(v.reason) }, files: [], harnessesHere: here, recommendation: null, a13: null, _repo: null };
+  }
+  const domainNeeded = await ambiguousNeeded(project);
+  const scan = await scanInstructions({ repo: v.repo, domain, project, domainNeeded, harnessesHere: here, io, platform, ...(dep('gitFacts') ? { gitFacts: dep('gitFacts') } : {}), ...(dep('gitRead') ? { gitRead: dep('gitRead') } : {}) });
+  return { ...scan, _repo: v.repo };
+}
+
+function publicScan(scan) {
+  const { _repo, ...rest } = scan;
+  return rest;
+}
+
+router.post('/instructions/scan', gate, async (req, res) => {
+  const v = await validateProjectBody(req.body, INSTR_SCAN_KEYS);
+  if (v.error) return v.unknownDomain ? fail(res, 404, 'unknown_domain') : badRequest(res, v);
+  try { res.json({ ok: true, ...publicScan(await scanFor(v.domain, v.project)) }); } catch (e) { fail(res, 500, 'plan_failed', { error: e && e.message }); }
+});
+
+/** The installer's input for an instruction-file plan: the scan's harnesses, the chosen files, the exclude target. */
+async function instructionsInput(rec) {
+  const request = { harnesses: rec.harnesses, role: 'build', domain: rec.domain, project: rec.project, parts: ['instructions'], instructionFiles: rec.files, ...(rec.keepLocal ? { keepLocal: true } : {}) };
+  return buildSetupInput(request);
+}
+
+function repoWordsFor(plan, keepLocal) {
+  if (!plan.repoWords) return null;
+  return keepLocal ? REPO_KEEP_LOCAL_WORDS : REPO_SHARE_WORDS;
+}
+
+router.post('/instructions/plan', gate, async (req, res) => {
+  const v = await validateProjectBody(req.body, INSTR_PLAN_KEYS);
+  if (v.error) return v.unknownDomain ? fail(res, 404, 'unknown_domain') : badRequest(res, v);
+  const b = req.body;
+  if (!Array.isArray(b.files) || !b.files.length || b.files.length > 2 || !b.files.every((f) => typeof f === 'string' && WRITABLE_FILES.includes(f))) {
+    return badRequest(res, { error: 'files may only name CLAUDE.md and AGENTS.md (GEMINI.md is never written).' });
+  }
+  if (b.keepLocal !== undefined && typeof b.keepLocal !== 'boolean') return badRequest(res, { error: 'keepLocal must be true or false.' });
+  if (b.confirmWarning !== undefined && typeof b.confirmWarning !== 'boolean') return badRequest(res, { error: 'confirmWarning must be true or false.' });
+  const files = [...new Set(b.files)];
+  let scan;
+  try { scan = await scanFor(v.domain, v.project); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  if (!scan.repo.known) return res.status(409).json({ ok: false, reason: scan.repo.reason, words: scan.repo.words });
+  // The person chose a file the rule warns about: only with the warning confirmed.
+  const present = new Set(scan.files.filter((f) => f.present).map((f) => f.name));
+  const warns = conflictsOf({ present, harnessesHere: scan.harnessesHere }, files);
+  if (warns.length && b.confirmWarning !== true) {
+    return res.status(409).json({ ok: false, reason: 'instruction_rule_conflict', words: reasonWords('instruction_rule_conflict'), warn: warns.map((code) => ({ code, words: WARN_WORDS[code] })) });
+  }
+  const rec = { domain: v.domain, project: v.project, files, keepLocal: b.keepLocal === true, harnesses: scan.harnessesHere.length ? scan.harnessesHere : ['custom'] };
+  let input; let plan;
+  try { input = await instructionsInput(rec); plan = planSetup(input); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  const view = publicPlanView(plan, input);
+  const t = view.writes ? issue({ kind: 'instructions', rec, basis: plan.basis, fp: fingerprintPlan(plan) }) : { token: null, expiresAt: null };
+  res.json({ ok: true, ...t, ...view, repoWords: repoWordsFor(plan, rec.keepLocal), ...(warns.length ? { warn: warns.map((code) => ({ code, words: WARN_WORDS[code] })) } : {}) });
+});
+
+router.post('/instructions/apply', gate, async (req, res) => {
+  const t = take(req.body, 'instructions');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const rec = t.rec.rec;
+  let input; let fresh;
+  try { input = await instructionsInput(rec); fresh = planSetup(input); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  if (fingerprintPlan(fresh) !== t.rec.fp) return fail(res, 409, 'plan_changed');
+  let out;
+  try { out = await applySetup(input, installerCtx(), { expectBasis: t.rec.basis }); } catch (e) { return fail(res, 500, 'apply_failed', { error: e && e.message }); }
+  if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
+  const results = out.results.map(publicResult);
+  dropHarnessesCache();
+  await refreshAfter(rec.domain, rec.project);
+  const undo = await undoAnswer(out.runId);
+  res.json({
+    ok: true, runId: out.runId, results, writtenAt: out.writtenAt, recorded: out.recorded,
+    backupWords: results.some((r) => r.backedUp) ? (undo.ok ? BACKUP_WORDS : BACKUP_KEPT_WORDS) : null,
+    repoWords: results.some((r) => (r.part === 'instructions' || r.part === 'marker') && (r.outcome === 'written' || r.outcome === 'created')) ? repoWordsFor({ repoWords: true }, rec.keepLocal) : null,
+    undoWords: undo.ok ? { simple: 'Undo puts these back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
+    noUndoWords: undo.words,
+  });
+});
+
+// ── The Claude app extension (behind its switch) ─────────────────────────
+
+/** The environment the extension switch may read (the owner's test switch only). */
+function extensionEnv() {
+  const seam = dep('extensionEnv');
+  if (seam) return seam;
+  return { CURATOR_SETUP_EXTENSION: process.env.CURATOR_SETUP_EXTENSION };
+}
+
+function extensionInput() {
+  return { version: appVersionNow(), domainsPath: getDomainsDir(), ...(dep('extension') || {}) };
+}
+
+function extensionPreviewWords(p) {
+  return {
+    simple: `The Curator makes a small Claude app extension for this computer, "My Curator". You then press Install in the Claude app; it needs no quit.${p.rebuild ? ' The one made before points at an older place, so it is made again.' : ''}`,
+    pro: `${p.file} (manifest name my-curator, display name My Curator, ${p.version}) → node ${p.serverPath} --domains-path ${p.domainsPath}. The settings entry, where present, keeps winning (same key).`,
+  };
+}
+
+router.post('/extension/plan', gate, async (req, res) => {
+  if (!isPlainObject(req.body) || Object.keys(req.body).length) return badRequest(res, { error: 'The request body must be {}.' });
+  const { platform } = target();
+  if (!extensionSupported(platform, extensionEnv())) return fail(res, 409, 'extension_unverified');
+  const p = planExtension({ ...extensionInput(), io: dep('io') || defaultIO() });
+  if (!p.ok) return fail(res, 409, p.reason === 'extension_build_failed' ? 'extension_build_failed' : p.reason);
+  const t = issue({ kind: 'extension', basis: p.basis });
+  res.json({
+    ok: true, ...t,
+    preview: { file: p.file, manifestName: p.manifestName, displayName: p.displayName, serverPath: p.serverPath, domainsPath: p.domainsPath, version: p.version, rebuild: p.rebuild },
+    words: extensionPreviewWords(p), backupWords: BACKUP_WORDS,
+  });
+});
+
+router.post('/extension/apply', gate, async (req, res) => {
+  const t = take(req.body, 'extension');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const { platform } = target();
+  if (!extensionSupported(platform, extensionEnv())) return fail(res, 409, 'extension_unverified');
+  let out;
+  try { out = await applyExtension(extensionInput(), installerCtx(), { expectBasis: t.rec.basis }); } catch (e) { return fail(res, 500, 'extension_build_failed', { error: e && e.message }); }
+  if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : (out.reason || 'extension_build_failed'));
+  const r = out.results[0];
+  if (!r || r.outcome === 'refused') {
+    const code = r && r.reason === 'config_changed' ? 'plan_changed' : 'extension_build_failed';
+    return fail(res, 409, code, { results: out.results.map(publicResult) });
+  }
+  dropHarnessesCache();
+  // Opening is offered on macOS and Windows only, with a token bound to the exact bytes made.
+  const available = platform === 'darwin' || platform === 'win32';
+  let open = { available };
+  if (available) {
+    const o = issue({ kind: 'extension-open', file: out.file, sha: r.shaAfter });
+    open = { available, token: o.token, expiresAt: o.expiresAt };
+  }
+  const undo = await undoAnswer(out.runId);
+  res.json({
+    ok: true, runId: out.runId, file: out.file, open, results: out.results.map(publicResult),
+    words: { simple: 'The Claude app extension is ready on this computer.', pro: `Wrote ${out.file} (0600).` },
+    undoWords: undo.ok ? { ...EXTENSION_UNDO_WORDS } : null, noUndoWords: undo.words,
+  });
+});
+
+/** TEST-ONLY: how the file is opened (`(file, platform) → Promise<{ok}>`). */
+export async function openExtensionFile(file, platform) {
+  const seam = dep('openFile');
+  if (typeof seam === 'function') return seam(file, platform);
+  const hook = getDesktopHook('openPath');
+  if (hook) { try { const r = await hook(file); return { ok: !r || r.ok !== false }; } catch { return { ok: false }; } }
+  if (platform === 'darwin') {
+    if (isBundleInstall()) return { ok: false }; // a bundle without its hook refuses (desktop-host.js: no fallback)
+    return new Promise((resolve) => execFile('open', ['-b', 'com.anthropic.claudefordesktop', file], { shell: false, timeout: 10_000 }, (err) => resolve({ ok: !err })));
+  }
+  if (platform === 'win32') return new Promise((resolve) => execFile('explorer.exe', [file], { shell: false, windowsHide: false, timeout: 10_000 }, () => resolve({ ok: true })));
+  return { ok: false };
+}
+
+router.post('/extension/open', gate, async (req, res) => {
+  const t = take(req.body, 'extension-open');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const { platform } = target();
+  // The file must still be the bytes this app made (never open anything else).
+  const cur = readExact(t.rec.file, dep('io') || defaultIO(), { platform: process.platform, maxBytes: 4 * 1024 * 1024 });
+  if (cur.state !== 'ok' || cur.sha !== t.rec.sha) return fail(res, 409, 'plan_changed');
+  const r = await openExtensionFile(t.rec.file, platform);
+  if (!r.ok) return fail(res, 409, 'claude_app_missing');
+  res.json({ ok: true, words: { simple: 'The Claude app shows a preview. Press Install there.', pro: `Opened ${t.rec.file} with the Claude app (com.anthropic.claudefordesktop).` } });
 });
 
 // ─────────────────────────────────────────────────────────────────────────

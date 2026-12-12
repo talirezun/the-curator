@@ -14,8 +14,18 @@
       "id": "skills",
       "state": "ready",
       "words": {
-        "simple": "Found · 2",
-        "pro": "Found: my-curator, curator-continuity"
+        "simple": "Ready",
+        "pro": "Current (4.16.2)"
+      },
+      "skills": {
+        "status": "current",
+        "version": "4.16.2",
+        "appVersion": "4.16.2",
+        "state": "ready",
+        "words": {
+          "simple": "Ready",
+          "pro": "Current (4.16.2)"
+        }
       }
     },
     {
