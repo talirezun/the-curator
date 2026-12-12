@@ -103,8 +103,8 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (539 suites total — 492 OFFLINE
-+ 15 LIVE_CI + 32 LIVE_LOCAL — thousands of assertions). One command runs them
+The Curator has an extensive battle-test suite (541 suites total — 492 OFFLINE
++ 15 LIVE_CI + 34 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
 `OFFLINE`/`LIVE_CI`/`LIVE_LOCAL` arrays at the top of
@@ -409,6 +409,41 @@ outside that directory.
   revision rather than by trusting a same-function comparison; and the injection-defence ordering
   is asserted **and then re-asserted over the same strings deliberately mis-ordered**, so a green
   result is about order and not about presence.
+
+### The verification harness: several computers, every press
+
+Three scripts check the app the way a person meets it — on real local servers,
+several "computers" at once — so a release does not loop through live bugs.
+All three are `LIVE_LOCAL` (a browser, no key, no network, \$0); run them one at
+a time, under `nice -n 10`.
+
+- **`scripts/world-computers.mjs`** — a library and a CLI. Builds 2 or 3 isolated
+  computers (each its own user data, knowledge folder, FAKE `HOME`, install id,
+  computer name and port), sharing ONE local bare git repository as their Backup
+  remote and one local Shared Brain folder; seeds 2 domains, 5 projects with briefs
+  and foundations, handoffs from `claude-code`, `antigravity` and `opencode` written
+  by the store on the computer that made them, project folders with the current,
+  an older or no instruction block, and agent harness settings in the fake homes.
+  `node scripts/world-computers.mjs up --computers 3` prints the URLs and keeps
+  them running; `node scripts/world-computers.mjs down` stops them and deletes the
+  world. Nothing outside the OS temp folder is read or written.
+- **`scripts/e2e-press-everything.mjs`** — visits every screen (Home, each domain's
+  tabs, Team's brain, each project's tabs, Backup, Settings' tabs, each Setup
+  section) on each computer in Simple/Pro × light/dark × 1440/900 px, fails on
+  "Could not draw", console errors, exceptions and failed `/api` calls, and
+  presses every visible control with a real pointer (hit-tested, CDP mouse
+  events), failing a press after which nothing visible changed. Outward actions
+  are stopped at the server route (`BLOCKED_ROUTES` in
+  `scripts/test-helpers/press-kit.mjs`, each with its reason) and links are
+  recorded, never opened. `--matrix quick|full|draw`, `--only <regex>`,
+  `--combo <regex>`, `--screen-budget <s>`; writes `press-report.json` and
+  `press-summary.txt`.
+- **`scripts/e2e-computers-agree.mjs`** — on 2, then 3 computers: a save on A
+  through the real MCP server, Back up now on each computer through the UI, then
+  on the others: the latest handoff names A's harness and computer, Home's "Who is
+  working where" names A, the rail's Setup figure, the panel head, Home's chip and
+  the server agree, the sidebar ◆ projects are Home's Needs you projects, and every
+  project's three tabs draw without error in Simple and Pro.
 
 ---
 

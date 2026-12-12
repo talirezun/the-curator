@@ -43,6 +43,14 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites hit real
                     # not a failure. See ci-flake.js + CONTRIBUTING.md.
 # Manifest of which suites are offline vs live lives in scripts/run-tests.js.
 
+# The verification harness (LIVE_LOCAL, a browser, $0; one heavy run at a time):
+node scripts/world-computers.mjs up --computers 2   # 2-3 isolated local "computers", one shared
+node scripts/world-computers.mjs down               # local bare Backup remote; prints the URLs
+nice -n 10 node scripts/e2e-press-everything.mjs   # every screen, every press, each computer
+                    # --matrix quick|full|draw  --only <regex>  --combo <regex>
+                    # --screen-budget <s>  --out <dir>  (press-report.json, press-summary.txt)
+nice -n 10 node scripts/e2e-computers-agree.mjs    # one number per question, across computers
+
 # Retroactive backlink injection (all domains)
 node scripts/inject-summary-backlinks.js
 
