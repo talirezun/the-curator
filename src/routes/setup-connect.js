@@ -89,7 +89,7 @@ import { getDesktopHook } from '../brain/desktop-host.js';
 import { isBundleInstall } from '../brain/paths.js';
 import { vetRepo } from '../brain/setup-install/section-write.js';
 import { readExact } from '../brain/setup-install/common.js';
-import { scanInstructions, conflictsOf, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
+import { scanInstructions, conflictsOf, ruleFor, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
 import { resolveExcludeTarget, EXCLUDE_NAMES } from '../brain/setup-install/exclude-write.js';
 import { planExtension, EXTENSION_UNDO_WORDS } from '../brain/setup-install/mcpb.js';
 import { applyExtension } from '../brain/setup-install/execute.js';
@@ -326,6 +326,21 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
   const repo = repoOverride || (request.domain && request.project ? getProjectRepo(request.domain, request.project) : null);
   const domainNeeded = request.project ? await ambiguousNeeded(request.project) : false;
   const skills = appPath('skills');
+  // v4.17.0 (A10): the instruction files follow the scan's rule — prefer an
+  // existing file over creating a second one — unless the person chose them.
+  let instructionFiles = request.instructionFiles || null;
+  const wantsInstr = !Array.isArray(request.parts) || request.parts.includes('instructions');
+  if (!instructionFiles && wantsInstr && repo && request.domain && request.project) {
+    const io = dep('io') || defaultIO();
+    const present = new Set(['CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md'].filter((n) => { try { return io.lstat(path.join(repo, n)).isFile(); } catch { return false; } }));
+    const rule = ruleFor({ present, harnessesHere: harnesses });
+    const files = [...new Set([...rule.write, ...rule.create])];
+    if (files.length) instructionFiles = files;
+  }
+  let exclude;
+  if (request.keepLocal && repo) {
+    exclude = await resolveExcludeTarget(repo, { names: [...EXCLUDE_NAMES], io: dep('io') || defaultIO(), platform, ...(dep('gitRead') ? { git: dep('gitRead') } : {}) });
+  }
   return {
     harnesses,
     role: request.role,
@@ -344,8 +359,8 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
     running,
     appx,
     replaceEdited: request.replaceEdited,
-    ...(request.instructionFiles ? { instructionFiles: request.instructionFiles } : {}),
-    ...(request.keepLocal ? { keepLocal: true } : {}),
+    ...(instructionFiles ? { instructionFiles } : {}),
+    ...(request.keepLocal ? { keepLocal: true, exclude } : {}),
     ...(dep('io') ? { io: dep('io') } : {}),
     ...(dep('locations') ? { locations: dep('locations') } : {}),
   };
@@ -1036,12 +1051,7 @@ router.post('/instructions/scan', gate, async (req, res) => {
 /** The installer's input for an instruction-file plan: the scan's harnesses, the chosen files, the exclude target. */
 async function instructionsInput(rec) {
   const request = { harnesses: rec.harnesses, role: 'build', domain: rec.domain, project: rec.project, parts: ['instructions'], instructionFiles: rec.files, ...(rec.keepLocal ? { keepLocal: true } : {}) };
-  const input = await buildSetupInput(request);
-  if (rec.keepLocal && input.repo) {
-    const { platform } = target();
-    input.exclude = await resolveExcludeTarget(input.repo, { names: [...EXCLUDE_NAMES], io: input.io || defaultIO(), platform, ...(dep('gitRead') ? { git: dep('gitRead') } : {}) });
-  }
-  return input;
+  return buildSetupInput(request);
 }
 
 function repoWordsFor(plan, keepLocal) {

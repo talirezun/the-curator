@@ -63,6 +63,27 @@ export const PARAGRAPHS = Object.freeze({
     + 'then tell the person to quit and reopen this agent harness if the preview said so.',
   noSecrets:
     'This text holds no password or API key, and you must not ask for one.',
+  // v4.17.0 (owner A6, A10, A13): "Let my agent do it" — the same installer, from the agent.
+  repo:
+    'If the preview says the project\'s folder is not set on this computer, run the same command again with `--repo` and the absolute path '
+    + 'of this repository\'s folder (the folder you are working in) added, and show the person the new preview.',
+  share:
+    'If The Curator created or changed CLAUDE.md, AGENTS.md or .curator-project, ask the person whether to share them. If they agree, '
+    + 'commit only those files with a short message and push, so their other computers get them the next time they update the repository. '
+    + 'Commit nothing else.',
+  keepLocal:
+    'The person chose to keep these files on this computer only: the command adds their names to the repository\'s own ignore file. '
+    + 'Do not commit or push them, and do not change any other ignore file.',
+  custom:
+    'This agent harness is not one The Curator connects by itself, so you add its connection. After the person agrees, '
+    + 'add a server named `my-curator` to your own MCP settings that starts ‹launch›. Change nothing else in the file, keep a copy of the file first, '
+    + 'and tell the person where you saved the copy. The command above does the skills and the project\'s instruction file.',
+  instructions:
+    'This is about the project\'s instruction file only (CLAUDE.md or AGENTS.md). The command adds The Curator\'s section to the file '
+    + 'your agent harness reads, preferring a file that already exists over creating a second one. Do not edit the section by hand.',
+  addComputer:
+    'This is another computer of the person\'s: the project\'s brief and its foundations already travel with The Curator, so skip drafting them. '
+    + 'Only connect this agent harness here.',
 });
 
 const PARTS_WORDS = Object.freeze({ mcp: 'the MCP server entry', skills: 'the skills', instructions: 'the project\'s agent instructions' });
@@ -98,20 +119,44 @@ export function launchWords(launch) {
  *   launchCommand  string, or {command, args, env?} — a path and arguments
  *   unverifiedParts  subset of ['mcp','skills','instructions'] the installer cannot do here
  *   os             'macOS' | 'Windows' | 'Linux' (a word)
+ *   variant        v4.17.0: 'connect' (default) | 'custom' (a harness Setup does not
+ *                  connect by itself: the agent adds its own entry) | 'instructions'
+ *                  (the project's instruction file only) | 'add-computer' (another
+ *                  computer: no brief, no foundations — they travel)
+ *   keepLocal      with a project: `--keep-local`, and never commit or push
+ *   name           a custom harness's label (`--name`), a short plain word or none
  */
-export function composeSetupPrompt({ harness, role, domain, project, os, launchCommand, unverifiedParts } = {}) {
-  const h = typeof harness === 'string' && SAFE.test(harness) ? harness : 'custom';
-  const r = ROLES.includes(role) ? role : 'knowledge';
+export const VARIANTS = Object.freeze(['connect', 'custom', 'instructions', 'add-computer']);
+/** A custom harness's name as the person typed it: a short plain label, else none. */
+const LABEL = /^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,39}$/;
+
+export function composeSetupPrompt({ harness, role, domain, project, os, launchCommand, unverifiedParts, variant, keepLocal, name } = {}) {
+  const v = VARIANTS.includes(variant) ? variant : 'connect';
+  const h = v === 'custom' ? 'custom' : (typeof harness === 'string' && SAFE.test(harness) ? harness : 'custom');
+  const r = v === 'instructions' ? 'build' : (ROLES.includes(role) ? role : 'knowledge');
   const d = typeof domain === 'string' && SAFE.test(domain) ? domain : null;
   const p = typeof project === 'string' && SAFE.test(project) ? project : null;
   const withProject = (r === 'build' || r === 'team') && d && p;
-  const cmd = ['my-curator', 'setup', '--harness', h, '--role', r];
+  const label = typeof name === 'string' && LABEL.test(name.trim()) ? name.trim() : null;
+  const cmd = ['my-curator', 'setup', '--harness', h];
+  if (h === 'custom' && label) cmd.push('--name', /\s/.test(label) ? `"${label}"` : label);
+  cmd.push('--role', r);
   if (withProject) cmd.push('--project', `${d}/${p}`);
+  if (v === 'instructions') cmd.push('--only', 'instructions');
+  const local = keepLocal === true && withProject;
+  if (local) cmd.push('--keep-local');
   const lines = [];
   lines.push(PARAGRAPHS.intro + (os ? ` This computer runs ${clean(os, 20)}.` : ''));
+  if (v === 'add-computer') lines.push(PARAGRAPHS.addComputer);
+  if (v === 'instructions') lines.push(PARAGRAPHS.instructions);
   lines.push(PARAGRAPHS.connect.replace('‹command›', cmd.join(' ')));
   lines.push(PARAGRAPHS.connectMissing);
-  const parts = (Array.isArray(unverifiedParts) ? unverifiedParts : []).filter((x) => Object.hasOwn(PARTS_WORDS, x));
+  if (withProject) lines.push(PARAGRAPHS.repo);
+  if (v === 'custom') {
+    const launch = launchWords(launchCommand);
+    lines.push(PARAGRAPHS.custom.replace('‹launch›', launch ? launch : 'The Curator (ask the person for its command; do not guess)'));
+  }
+  const parts = (Array.isArray(unverifiedParts) ? unverifiedParts : []).filter((x) => Object.hasOwn(PARTS_WORDS, x) && !(v === 'custom' && x === 'mcp'));
   if (parts.length) {
     const words = parts.map((x) => PARTS_WORDS[x]).join(' and ');
     const launch = launchWords(launchCommand);
@@ -121,8 +166,11 @@ export function composeSetupPrompt({ harness, role, domain, project, os, launchC
       .replace('‹launch›', launch ? launch : 'The Curator (ask the person for its command; do not guess)'));
   }
   if (withProject) {
-    lines.push(PARAGRAPHS.brief.replace('‹domain›', d).replace('‹project›', p));
-    lines.push(PARAGRAPHS.foundations);
+    lines.push(local ? PARAGRAPHS.keepLocal : PARAGRAPHS.share);
+    if (v === 'connect' || v === 'custom') {
+      lines.push(PARAGRAPHS.brief.replace('‹domain›', d).replace('‹project›', p));
+      lines.push(PARAGRAPHS.foundations);
+    }
     lines.push(PARAGRAPHS.finish.replace('‹scope›', p));
   } else {
     lines.push(PARAGRAPHS.finishKnowledge);

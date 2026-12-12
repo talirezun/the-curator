@@ -196,7 +196,7 @@ export async function applySetup(input, ctx = {}, { expectBasis = null } = {}) {
       return it;
     });
     // v4.17.0: a plan of the project's instruction files alone is its own run kind.
-    const kind = Array.isArray(input.instructionFiles) ? 'instructions' : 'apply';
+    const kind = Array.isArray(input.parts) && input.parts.length === 1 && input.parts[0] === 'instructions' ? 'instructions' : 'apply';
     const out = await runItems(items, c, { kind, harnesses: plan.harnesses, role: plan.role, domain: plan.domain, project: plan.project });
     return { ok: true, ...out, restart: plan.restart };
   } finally { lock.release(); }
