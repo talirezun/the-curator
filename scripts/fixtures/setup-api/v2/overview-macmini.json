@@ -14,8 +14,8 @@
     ],
     "source": "default"
   },
-  "counted": 4,
-  "ready": 3,
+  "counted": 5,
+  "ready": 4,
   "next": {
     "section": "agents-brain",
     "item": "project:exhibit/exhibit-site"
@@ -742,57 +742,14 @@
       }
     },
     {
-      "id": "team",
-      "title": "Team's brain",
-      "place": "more",
-      "counted": false,
-      "state": "off",
-      "summary": {
-        "simple": "Not a member of a Shared Brain yet",
-        "pro": "Not a member of a Shared Brain yet"
-      },
-      "items": [],
-      "actions": [
-        {
-          "id": "sb-join",
-          "words": {
-            "simple": "Join a team",
-            "pro": "Join a team"
-          },
-          "target": {
-            "section": "team",
-            "item": null,
-            "flow": "sb-join",
-            "step": 1,
-            "args": {}
-          }
-        },
-        {
-          "id": "sb-start",
-          "words": {
-            "simple": "Start a Shared Brain",
-            "pro": "Start a Shared Brain"
-          },
-          "target": {
-            "section": "team",
-            "item": null,
-            "flow": "sb-start",
-            "step": 1,
-            "args": {}
-          }
-        }
-      ],
-      "nowYouCan": null
-    },
-    {
       "id": "backup",
       "title": "Backup",
-      "place": "more",
-      "counted": false,
+      "place": "main",
+      "counted": true,
       "state": "ready",
       "summary": {
-        "simple": "Backed up · this computer",
-        "pro": "github.com/example/knowledge-backup · 1 computer"
+        "simple": "Backed up · 2 computers",
+        "pro": "github.com/example/knowledge-backup · 2 computers"
       },
       "items": [
         {
@@ -833,6 +790,49 @@
         }
       ],
       "actions": [],
+      "nowYouCan": null
+    },
+    {
+      "id": "team",
+      "title": "Team's brain",
+      "place": "more",
+      "counted": false,
+      "state": "off",
+      "summary": {
+        "simple": "Not a member of a Shared Brain yet",
+        "pro": "Not a member of a Shared Brain yet"
+      },
+      "items": [],
+      "actions": [
+        {
+          "id": "sb-join",
+          "words": {
+            "simple": "Join a team",
+            "pro": "Join a team"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-join",
+            "step": 1,
+            "args": {}
+          }
+        },
+        {
+          "id": "sb-start",
+          "words": {
+            "simple": "Start a Shared Brain",
+            "pro": "Start a Shared Brain"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-start",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
       "nowYouCan": null
     },
     {

@@ -239,43 +239,36 @@
       "title": "Backup",
       "place": "more",
       "counted": false,
-      "state": "ready",
+      "state": "off",
       "summary": {
-        "simple": "Backed up · this computer",
-        "pro": "github.com/example/knowledge-backup · 1 computer"
+        "simple": "Not connected",
+        "pro": "Not connected"
       },
       "items": [
         {
           "id": "backup",
           "kind": "backup",
-          "state": "ready",
+          "state": "off",
           "title": {
             "simple": "Backup",
             "pro": "Backup"
           },
           "summary": {
-            "simple": "Last backup 3 min ago",
-            "pro": "last backup 2026-12-12T08:57:00Z · automatic"
+            "simple": "Not connected",
+            "pro": "Backup is not connected on this computer"
           },
           "mark": null,
-          "route": {
-            "route": "curator",
-            "via": "backup",
-            "at": "2026-12-12T08:57:00Z",
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
+          "route": null,
           "use": null,
           "act": {
             "words": {
-              "simple": "Add this computer",
-              "pro": "Add this computer"
+              "simple": "Connect Backup…",
+              "pro": "Connect Backup…"
             },
             "target": {
               "section": "backup",
               "item": "backup",
-              "flow": "add-computer",
+              "flow": "backup-connect",
               "step": 1,
               "args": {}
             }

@@ -209,6 +209,35 @@ export async function physicalComputerCount(machines) {
   } catch { return new Set(list.map((m) => { const i = installIdOfMachine(m); return i ? 'install:' + i : 'host:' + m; })).size; }
 }
 
+/**
+ * v4.17.0 (A3, contract §3.1.1) — the computers BACKUP HAS SEEN: every
+ * computer (installs of one disk are ONE computer, the app's grouping rule)
+ * with a backup record in the backup repository — its trailer on a backup
+ * commit, read from what presencePayload already reads (the local clone; no
+ * network) — plus this computer once it has backed up. Read-only; never
+ * throws: `{configured, count, computers: [{key, name, here, lastBackupAt}]}`.
+ * Setup counts Backup once `count >= 2`, the SAME on every computer, and it
+ * stays counted while the records exist.
+ */
+export async function backupComputersSeen() {
+  try {
+    const comp = await computersPayload({ machinesSeen: [] });
+    if (!comp.syncConfigured) return { configured: false, count: 0, computers: [] };
+    const trailers = (comp._sf && comp._sf.trailers && comp._sf.trailers.lastBackupAt) || {};
+    const out = [];
+    for (const g of comp._groups) {
+      let best = null;
+      for (const id of g.installIds || []) { const t = trailers[id]; if (t && (!best || Date.parse(t) > Date.parse(best))) best = t; }
+      if (g.here && !best && comp.thisComputer.lastBackupAt) best = comp.thisComputer.lastBackupAt;
+      if (!best) continue;
+      const n = g.here ? { name: comp.thisComputer.name } : (comp._names.get(g.key) || { name: 'A computer' });
+      out.push({ key: g.key, name: n.name, here: !!g.here, lastBackupAt: best });
+    }
+    out.sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0) || (Date.parse(b.lastBackupAt) || 0) - (Date.parse(a.lastBackupAt) || 0));
+    return { configured: true, count: out.length, computers: out };
+  } catch { return { configured: false, count: 0, computers: [] }; }
+}
+
 export async function readComputers() { return publicComputers(await computersPayload({ machinesSeen: await machinesSeenFromSaves() })); }
 
 router.get('/', async (req, res) => {

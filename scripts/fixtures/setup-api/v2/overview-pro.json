@@ -15,8 +15,8 @@
     ],
     "source": "chosen"
   },
-  "counted": 5,
-  "ready": 3,
+  "counted": 6,
+  "ready": 4,
   "next": {
     "section": "agents-brain",
     "item": "project:exhibit/exhibit-site"
@@ -1422,12 +1422,12 @@
     {
       "id": "backup",
       "title": "Backup",
-      "place": "more",
-      "counted": false,
+      "place": "main",
+      "counted": true,
       "state": "ready",
       "summary": {
-        "simple": "Backed up · this computer",
-        "pro": "github.com/example/knowledge-backup · 1 computer"
+        "simple": "Backed up · 2 computers",
+        "pro": "github.com/example/knowledge-backup · 2 computers"
       },
       "items": [
         {
