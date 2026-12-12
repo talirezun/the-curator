@@ -48,7 +48,7 @@ function ok(c, m, d) {
 const section = (t) => console.log('\n' + t);
 const visible = (html) => textOf(parseHtml(html), { skipPro: true }).replace(/\s+/g, ' ');
 
-const OV = fx('overview');
+const OV = JSON.parse(readFileSync(path.join(FX, 'v1', 'overview.json'), 'utf8')); // frozen v1 shape the v4.16 panel draws; package F re-points the panel to v2
 const HARN = fx('harnesses').harnesses;
 const PLAN_BUILD = fx('plan-codex-build');
 const PLAN_UNVER = fx('plan-unverified-location');

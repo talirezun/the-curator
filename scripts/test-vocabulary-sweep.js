@@ -187,7 +187,7 @@ for (const [name, d] of MATRIX) {
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 the Setup panel, over the Agents\' brain section in every item state');
 {
-  const OV = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/setup-api/overview.json'), 'utf8'));
+  const OV = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/setup-api/v1/overview.json'), 'utf8'));
   const ITEM_STATES = ['ready', 'needs-you', 'waiting', 'off', 'later', 'unknown'];
   const known = (st) => ['ready', 'needs-you', 'waiting', 'off'].includes(st);
   for (const folder of ITEM_STATES.filter(known)) {
