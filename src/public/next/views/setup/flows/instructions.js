@@ -116,6 +116,8 @@ export const flow = {
     return rail + '<p class="su-lead">' + esc(words(rec.why, pro) || 'What The Curator found in ' + st.project + '’s folder.') + '</p>' +
       (rows.length ? drawerGroup({ label: 'In the project’s folder', route: words(sc.repo && sc.repo.words, pro) || 'this computer', rows: rows.map((r) => ({ kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word })) }) : '') +
       (rec.warn ? refusalHtml(rec.warn.words || rec.warn, pro) : '') +
+      (st.conflict ? refusalHtml(st.conflict.words, pro) + (Array.isArray(st.conflict.warn) ? st.conflict.warn.map((w) => refusalHtml(w.words, pro)).join('') : '') +
+        '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Add it anyway', id: 'su-instr-confirm', attrs: { 'data-su-act': 'confirm-warning' } }) + '</p>' : '') +
       (choosable.length ? picks + keep : '') +
       mainActs(st.files.length ? { label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: st.busy } : null);
   },
@@ -124,14 +126,18 @@ export const flow = {
       case 'file': {
         const n = el.getAttribute('data-su-value');
         st.files = el.checked ? Array.from(new Set(st.files.concat([n]))) : st.files.filter((x) => x !== n);
+        st.confirmWarning = false; st.conflict = null;
         api.render(); return;
       }
       case 'keep-local': st.keepLocal = !!el.checked; api.render(); return;
+      case 'confirm-warning': st.confirmWarning = true; st.conflict = null; return flow.press('continue', el, st, api);
       case 'continue': {
         st.busy = true; api.render();
         const j = st.legacy
           ? await api.post('/api/setup/connect/plan', { harnesses: st.harnesses.slice(0, 8), role: 'build', domain: st.domain, project: st.project, parts: ['instructions'] }).catch(() => null)
-          : await api.post('/api/setup/connect/instructions/plan', { domain: st.domain, project: st.project, files: st.files, keepLocal: st.keepLocal }).catch(() => null);
+          : await api.post('/api/setup/connect/instructions/plan', Object.assign({ domain: st.domain, project: st.project, files: st.files, keepLocal: st.keepLocal }, st.confirmWarning ? { confirmWarning: true } : {})).catch(() => null);
+        // The rule warns about the files chosen: said, and ONE press confirms it (instruction_rule_conflict).
+        if (j && j.ok === false && j.reason === 'instruction_rule_conflict') { st.busy = false; st.step = 1; st.conflict = j; api.render(); return; }
         st.busy = false; st.step = 2;
         if (j && j.ok !== false && !missing(j)) { st.plan = j; st.planError = null; st.copyTexts.prompt = (j.otherWays && j.otherWays.prompt) || ''; }
         else st.planError = j && j.words ? j.words : { simple: 'The Curator could not work out what to change, so it changed nothing.' };

@@ -157,6 +157,26 @@ section('§2 setup-changed fires once per completed step, never on a refusal');
   }
 }
 
+section('§2b the rule's warning needs ONE confirm; the extension opens with its own token');
+{
+  let calls = 0;
+  const { api, log } = fakeApi({
+    '/api/setup/connect/instructions/scan': { m: 'POST', a: fx('v2/instructions-scan-rule-claude-only-codex') },
+    '/api/setup/connect/instructions/plan': { m: 'POST', a: (b) => (++calls === 1 ? { ok: false, reason: 'instruction_rule_conflict', words: { simple: 'Confirm the warning first.', pro: 'x' }, warn: [{ code: 'opencode_stops_reading_claude_md', words: { simple: 'OpenCode stops reading CLAUDE.md once AGENTS.md exists.', pro: 'x' } }] } : Object.assign({}, fx('plan-codex-build'), { seen: b })) },
+  });
+  const st = FLOWS.instructions.init(T({ flow: 'instructions', args: { domain: 'exhibit', project: 'exhibit-site' } }));
+  await FLOWS.instructions.load(st, api);
+  await FLOWS.instructions.press('continue', el({}), st, api);
+  ok(st.step === 1 && /id="su-instr-confirm"/.test(FLOWS.instructions.html(st, { pro: false })), 'instruction_rule_conflict: the warning is said, with ONE "Add it anyway"');
+  await FLOWS.instructions.press('confirm-warning', el({}), st, api);
+  const last = log.req.filter((r) => /instructions\/plan/.test(r.url)).pop();
+  ok(st.step === 2 && last.body.confirmWarning === true, '…which plans again with confirmWarning:true', last.body);
+  const e = fakeApi({ '/api/setup/connect/extension/open': { m: 'POST', a: { ok: true, words: { simple: 'The Claude app shows a preview. Press Install there.', pro: 'x' } } } });
+  const xs = Object.assign(FLOWS.extension.init(T({ flow: 'extension' })), { loading: false, step: 2, plan: { ok: true }, built: { ok: true, open: { available: true, token: 'OPEN-T' } } });
+  await FLOWS.extension.press('open', el({}), xs, e.api);
+  ok(e.log.req[0].body.token === 'OPEN-T' && /Press Install there/.test(FLOWS.extension.html(xs, { pro: false })), 'the extension opens with the apply answer\'s open token; "Press Install there."');
+}
+
 section('§3 secrets never stored (Backup)');
 {
   const SECRET = 'ghp_' + 'x'.repeat(36);

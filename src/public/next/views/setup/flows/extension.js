@@ -61,7 +61,7 @@ export const flow = {
     }
     if (act === 'open') {
       st.busy = true; api.render();
-      const j = await api.post('/api/setup/connect/extension/open', { token: st.built && st.built.token }).catch(() => null);
+      const j = await api.post('/api/setup/connect/extension/open', { token: st.built && st.built.open && st.built.open.token }).catch(() => null);
       st.busy = false;
       st.opened = j && j.ok !== false ? (j.words || { simple: 'The Claude app shows a preview. Press Install there.' }) : null;
       if (!st.opened) st.applyError = j && j.words ? j.words : { simple: 'The Claude app could not be opened from here. Open the file yourself (Pro view shows where it is).' };
