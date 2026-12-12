@@ -318,9 +318,8 @@ export function planSetup(input) {
             const ex = input.exclude || null;
             const markerTracked = !!(ex && ex.tracked && ex.tracked['.curator-project'] === true);
             const names = [...new Set([...created, ...(created.length && !markerTracked ? ['.curator-project'] : [])])].filter((n) => EXCLUDE_NAMES.includes(n));
-            if (!names.length) {
-              push({ id: 'exclude', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'exclude', method: 'exclude-append', action: 'refuse', reason: 'tracked_cannot_hide', basis: null, repoName, fileName: '.git/info/exclude' });
-            } else {
+            // Nothing created in this run → nothing to keep out of the repository (no item).
+            if (names.length) {
               const e = planExclude({ target: ex, names, io, platform });
               push({
                 id: 'exclude', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'exclude', method: 'exclude-append',
