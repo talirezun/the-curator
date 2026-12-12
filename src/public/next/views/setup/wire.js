@@ -483,6 +483,8 @@ function render() {
   const scroller = d.querySelector('.su-scroll');
   const top = scroller ? scroller.scrollTop : 0;
   const cflow = S.flow && FLOWS[S.flow.id] && S.flow.mod === FLOWS.connect ? S.flow.st : null;
+  d.classList.toggle('is-pro', isPro());
+  d.classList.toggle('is-door', S.door);
   d.innerHTML = panelHtml(S.overview, {
     pro: isPro(), loading: S.loading && !S.failed, open: S.sectionOpen, door: S.door, view: viewForRender(),
     filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,

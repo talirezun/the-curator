@@ -105,6 +105,11 @@ fs.appendFileSync(${JSON.stringify(fakeRan)}, JSON.stringify(a) + '\\n');
 const dir = process.env.CODEX_HOME || path.join(process.env.HOME || '', '.codex');
 const file = path.join(dir, 'config.toml');
 const q = (s) => '"' + String(s).replace(/\\\\/g, '\\\\\\\\').replace(/"/g, '\\\\"') + '"';
+if (a[0] === 'mcp' && a[1] === 'add' && a.includes('--help')) {
+  // The capability probe (v4.17.0, package I): the help Codex's CLI prints.
+  process.stdout.write('Usage: codex mcp add [OPTIONS] <NAME> [-- <COMMAND>...]\\n\\nOptions:\\n      --env <KEY=VALUE>  Environment variables\\n  -h, --help             Print help\\n');
+  process.exit(0);
+}
 if (a[0] === 'mcp' && a[1] === 'add') {
   const name = a[2]; let i = 3; const env = {};
   while (a[i] === '--env') { const [k, ...v] = a[i + 1].split('='); env[k] = v.join('='); i += 2; }
@@ -408,7 +413,7 @@ try {
         await pressAt('#su-folder-path');
         await page.send('Input.insertText', { text: dir });
         await pressAt('#su-folder-typed');
-        const out = await until('the outcome', () => (document.querySelector('#setup-dock [data-su-outcome]') || {}).textContent || null, null, 15000).catch(() => '');
+        const out = await until('the outcome', () => (document.querySelector('#setup-dock [data-su-outcome] > span:last-child') || {}).textContent || null, null, 15000).catch(() => '');
         step('s03 ★ the folder is set, said in place above the project\'s items ("Folder set: …")', /^Folder set: .*exhibit-site\.$/.test((out || '').trim()), out);
         await shot('v4170-s03-folder-set');
       } else step('the project offers "Set the folder…" (the world\'s folder is not set)', false, 'no #su-row-folder');
