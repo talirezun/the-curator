@@ -36,7 +36,7 @@ import { appendFileSync, cpSync, utimesSync, existsSync, mkdirSync, mkdtempSync,
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
@@ -488,8 +488,11 @@ try {
       && /Saved from here/.test(document.querySelector('table[data-part="steps-table"] thead').textContent)));
   step('Check again is on this tab (P7-11)', await exists('#prj-check-again'));
   step('the needs-you rows are not repeated here; the count stays on the tab (P7-3)', await page.evaluate(() => !document.querySelector('.kit-home-needs')));
-  step('this project’s instructions: file chips + Copy the instructions + ›', await page.evaluate(() =>
-    !!document.querySelector('.kit-files .kit-file') && !!document.querySelector('#prj-copy-instructions') && !!document.querySelector('#prj-agents-instructions')));
+  // v4.17.0 (owner A8): RETIRED BY NAME 'file chips + Copy the instructions + ›' — copying is Setup's (A6).
+  step('this project’s instructions: file chips + › (no Copy the instructions on the page)', await page.evaluate(() =>
+    !!document.querySelector('.kit-files .kit-file') && !document.querySelector('#prj-copy-instructions') && !!document.querySelector('#prj-agents-instructions')));
+  step('Pro draws the table INSTEAD of the grid, with ONE Check again (SIMPLIFY #4)', await page.evaluate(() =>
+    !document.querySelector('.prj-grid [data-harness]') && document.querySelectorAll('[data-prj-panel="agents"] [data-setup-act="check"]').length === 1));
   const p5 = await r3primaries();
   step('at most one primary on this view', p5.n <= 1, JSON.stringify(p5));
   await shot('r3-agent-harnesses-1440');
@@ -596,11 +599,11 @@ try {
   const c1 = await clip();
   step('Copy “continue” prompt puts the continue prompt for THIS project on the clipboard', /get_project_context/.test(c1) && /exhibit-site/.test(c1), c1.slice(0, 160));
   await tab('agents');
-  await pressAt('#prj-copy-instructions'); await delay(400);
-  const c2 = await clip();
-  step('Copy the instructions puts the composed block on the clipboard', /working state lives in The Curator/.test(c2) && /exhibit-site/.test(c2), c2.slice(0, 160));
+  // v4.17.0 (A8): RETIRED BY NAME 'Copy the instructions puts the composed block on the clipboard' (Setup's now).
   await pressAt('#prj-agents-instructions');
   await until('the instructions drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
+  step('the instructions drawer is read-only: no copy, no folder press (A8)', await page.evaluate(() =>
+    !document.querySelector('#reader-root [data-setup-act="copy-block"], #reader-root [data-setup-act="choose-repo"], #reader-root [data-setup-act="change-repo"], #reader-root [data-prj-act="copy-update-message"]')));
   // (Copy a message for your agent harness is pressed in R11, where the drawer has an old block to update.)
   await esc(); await closedReader();
   await setPro(false);
@@ -732,7 +735,7 @@ try {
   await setPro(true);
   await until('Projects in Pro', () => !!document.querySelector('.prj-page[data-prj-mode="pro"]'), null, 30000);
   const p8 = await r3primaries();
-  step('Pro: the same tabbed page, ONE primary, Connect secondary', p8.n === 1 && !p8.connectPrimary && await page.evaluate(() => !document.querySelector('.kit-band-glance, .kit-band-needs')), JSON.stringify(p8));
+  step('Pro: the same tabbed page, at most ONE primary, no Connect (A8)', p8.n <= 1 && p8.noConnect && !p8.connectPrimary && await page.evaluate(() => !document.querySelector('.kit-band-glance, .kit-band-needs')), JSON.stringify(p8));
   step('Pro: the saves timeline on Handoffs (as in Simple), with its legend in the ⓘ and the range chips', await page.evaluate(() =>
     !!document.querySelector('[data-prj-panel="now"] [data-viz="relay"]') && !document.querySelector('[data-prj-panel="now"] .prj-relay-legend')
       && !!document.querySelector('[data-prj-panel="now"] [data-kit-filter="range-30"]')));
@@ -748,15 +751,16 @@ try {
     const t = document.querySelector('table[data-part="steps-table"]'); const w = t.closest('.kit-st-wrap');
     const heads = [...t.querySelectorAll('thead th')].map((x) => x.textContent.trim());
     return !heads.some((x) => /its last save there|^Next session$/.test(x)) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
-  step('R-a (grid, live): in the other computer’s column, Antigravity’s save under "main" is NEUTRAL and Claude Code’s own-name save is ✓; the column is a friendly name (H5)', await page.evaluate(() => {
-    const names = [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim());
-    const row = (re) => [...document.querySelectorAll('.prj-grid-tr')].find((tr) => re.test(tr.textContent));
-    const cell = (tr) => tr && tr.querySelector('[data-col="c0"], .prj-grid-td:nth-of-type(3)');
-    const ag = cell(row(/Antigravity/)); const cc = cell(row(/Claude Code/));
-    return names.length >= 2 && !names.some((n) => /studio-mini|-[0-9a-f]{6}/i.test(n))
-      && !!ag && ag.getAttribute('data-state') === 'off' && /under the name “main”|under another name/.test(ag.textContent)
-      && !!cc && cc.getAttribute('data-state') === 'ready'; }), await page.evaluate(() =>
-    JSON.stringify([...document.querySelectorAll('.prj-grid-tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)))));
+  // v4.17.0 (SIMPLIFY #4): Pro draws the TABLE instead of the grid; the other computer is the table's column.
+  step('R-a (table, live): in the other computer’s column, Antigravity’s save under "main" is NEUTRAL and Claude Code’s own-name save is ✓; the column is a friendly name (H5)', await page.evaluate(() => {
+    const t = document.querySelector('table[data-part="steps-table"]'); if (!t) return false;
+    const heads = [...t.querySelectorAll('thead th')]; const ix = heads.findIndex((h) => /as of/i.test(h.textContent));
+    if (ix < 0 || /studio-mini|-[0-9a-f]{6}/i.test(heads[ix].textContent)) return false;
+    const rowOf = (re) => [...t.querySelectorAll('tbody tr')].find((tr) => re.test(tr.querySelector('th').textContent));
+    const cellOf = (tr) => tr && tr.children[ix];
+    const ag = cellOf(rowOf(/Antigravity/)); const cc = cellOf(rowOf(/Claude Code/));
+    return !!ag && ag.getAttribute('data-state') === 'off' && /under the name “main”|under another name/.test(ag.textContent) && !!cc && cc.getAttribute('data-state') === 'ready'; }),
+    await page.evaluate(() => JSON.stringify([...document.querySelectorAll('table[data-part="steps-table"] tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)))));
   await shot('r3-agent-harnesses-pro-1440');
   await tab('kit');
   await until('What they read, mounted', () => !!document.querySelector('#rd-host [data-rd-total]'), null, 20000).catch(() => null);
@@ -853,16 +857,20 @@ try {
       const tabN = (document.querySelector('#prj-tab-now .kit-count, #prj-tab-now .kit-tab-count') || {}).textContent || '';
       return { home: !!home, under: !!home && all.indexOf(home) > all.indexOf(rail), marker: !!home && /This folder isn’t marked as this project yet/.test(home.textContent),
         titlesNoPath: !!home && [...home.querySelectorAll('.kit-home-need-reason')].every((r) => !/(^|\s)(~?\/)\S*\//.test(r.textContent)),
-        message: !!home && !!home.querySelector('[data-setup-act="copy-message"]') && !home.querySelector('[data-setup-act="copy-command"]'),
+        message: !!home && !!home.querySelector('[data-setup-act="copy-message"], [data-setup-act="copy-command"]'),
+        door: !!home && !!home.querySelector('[data-setup-door]'), fixPrimary: !!home && !!home.querySelector('.btn-primary'),
         copyOnce: document.querySelectorAll('.prj-page [data-setup-act="copy-block"]').length <= 1,
         rows: home ? home.querySelectorAll('.kit-home-need, li').length : 0, tabN, header: ((document.querySelector('.prj-page .prj-needs-line') || {}).textContent || '').trim(),
         primaries: ps.length, primaryInRail: ps.length === 1 && !!document.querySelector('.prj-rail-foot, .prj-rail') && !!ps[0].closest('.kit-card, .prj-rail-foot') && !(home && home.contains(ps[0])) };
     });
     step('first visit: the folder was set (the route answered 200)', put === 200, String(put));
     step('M1: before a first save, the needs-you home is drawn UNDER the three-step rail, saying the folder isn’t marked as this project yet', fv.home && fv.under && fv.marker, JSON.stringify(fv));
-    step('gate #2: no row title is a path; the fix is Copy a message for your agent harness (no command); Copy the instructions once', fv.titlesNoPath && fv.message && fv.copyOnce, JSON.stringify(fv));
-    step('M1: …and counted on the tab and in the header (a real count, never 0)', /[1-9]/.test(fv.tabN) && /^[1-9]\d* needs? a step$/.test(fv.header), JSON.stringify(fv));
-    step('…ONE primary on the view, and it is the rail’s pending step (the rows’ fixes are secondary)', fv.primaries === 1 && fv.primaryInRail, JSON.stringify(fv));
+    // v4.17.0 (owner A8, storyboard s01): RETIRED BY NAME '…the fix is Copy a message for your agent harness',
+    // '…counted on the tab and in the header' and '…ONE primary … the rail’s pending step' — every fix is a
+    // secondary "Fix in Setup"; the count is said once, on the tab.
+    step('gate #2: no row title is a path; the fix is ONE "Fix in Setup" (no command, no copy on the page)', fv.titlesNoPath && fv.door && !fv.message && fv.copyOnce, JSON.stringify(fv));
+    step('M1: …and counted on the tab (a real count, never 0); the header carries no second count', /[1-9]/.test(fv.tabN) && fv.header === '', JSON.stringify(fv));
+    step('…no primary among the fixes (they are secondary doors)', fv.primaries <= 1 && !fv.fixPrimary, JSON.stringify(fv));
     await shot('j-running');
     await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'exhibit-site' })));
     await page.evaluate(() => location.reload());
@@ -966,9 +974,10 @@ try {
     await delay(200);
     await shot('drawer-r3-instructions-old');
     await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
-    await pressAt('#reader-root #prj-dr-copy-message'); await delay(400);
-    const c3 = await clip();
-    step('Copy a message for your agent harness puts the update message on the clipboard: replace ALL of the old part, keep the lines outside it, then the current instructions', /Please update The Curator instructions in AGENTS\.md/.test(c3) && /Replace ALL of that part/.test(c3) && /Keep every line OUTSIDE/.test(c3) && /working state lives in The Curator/.test(c3), c3.slice(0, 200));
+    // v4.17.0 (owner A8): RETIRED BY NAME 'Copy a message for your agent harness puts the update message on the
+    // clipboard…' — updating an old block is Setup's (A6's "Let my agent do it"); the drawer keeps ONE door.
+    step('the old block: the drawer says it and carries ONE "Fix in Setup" (no copy press)', await page.evaluate(() =>
+      !document.querySelector('#reader-root #prj-dr-copy-message, #reader-root [data-setup-act="copy-block"]') && document.querySelectorAll('#reader-root [data-setup-door]').length === 1));
     await esc(); await closedReader();
   }
   // ── R12. nothing needs you (audit item 9: R1's second primary state) ──
@@ -976,6 +985,8 @@ try {
   // on the clipboard in R7c), and Antigravity saves under its own name.
   {
     const repo = path.join(base, 'exhibit-repo');
+    // v4.17.0: the CURRENT instructions from the app's own composer (Copy the instructions left the page, A8).
+    const c2 = (await import(pathToFileURL(path.join(REPO, 'src/public/next/shared/agent-instructions.js')).href)).composeAgentInstructionsFull({ domain: 'early-computing', project: 'exhibit-site', domainNeeded: false });
     writeFileSync(path.join(repo, 'AGENTS.md'), c2.trim() + '\n');
     writeFileSync(path.join(repo, 'CLAUDE.md'), c2.trim() + '\n');
     execFileSync('git', ['-C', repo, 'add', '-A']);
@@ -1057,7 +1068,7 @@ try {
       honesty: /For other computers we only know what they saved — not their setup\./.test(document.querySelector('.prj-grid').textContent),
       other: [...document.querySelectorAll('.prj-grid-slot[data-col="c0"]')].map((c) => c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').replace(/\s+/g, ' ').trim()),
       line: ((document.querySelector('.kit-op-subline') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
-      fix: !!document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]'),
+      fix: !!document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-setup-door]'),
     }));
     step('a1: Simple is ONE grid (no steps table), this computer first, the other computer a column named by its friendly name', !a1.steps && a1.cols[0] === 'Mac mini' && a1.cols.includes('MacBook Pro'), JSON.stringify(a1));
     step('a1: another computer says only what its saves prove; the honesty line is under the grid', a1.honesty && a1.other.every((t) => /^(Saved .*setup not known here|No save there)/.test(t)), JSON.stringify(a1.other));
@@ -1066,17 +1077,14 @@ try {
       const r = document.querySelector('.prj-grid-tr.is-later'); if (!r) return false;
       const c = r.querySelector('.prj-grid-slot[data-col="here"]'); return /^Set up later/.test(c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').trim()) && c.getAttribute('data-state') !== 'needs-you'; }));
     await shot('a1-harnesses-simple');
+    // v4.17.0 (owner A8, q1): RETIRED BY NAME 'C-14: "Fix it in Handoffs ›" lands on Handoffs…' — a ◆ cell's ONE door is "Fix in Setup".
     if (a1.fix) {
-      await pressAt('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]');
-      await until('Handoffs', () => !!document.querySelector('[data-prj-panel="now"]'), null, 8000);
-      await delay(300);
-      const f = await page.evaluate(() => { const a = document.activeElement; const home = document.querySelector('.prj-page .kit-home-needs');
-        return { inHome: !!(home && a && home.contains(a)), body: a === document.body }; });
-      step('C-14: "Fix it in Handoffs ›" lands on Handoffs with focus in its needs home', f.inHome && !f.body, JSON.stringify(f));
+      const id = await page.evaluate(() => document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-setup-door]').id);
+      await setupDoorRound('#' + id, 'a ◆ cell’s “Fix in Setup”');
     } else {
-      step('C-14: no harness in use needs you in this world, so no "Fix it in Handoffs ›" is drawn', !(await exists('[data-prj-panel="agents"] .prj-grid-fix, .prj-grid [data-prj-act="needs-home"]')));
-      await tab('now');
+      step('q1: no harness in use needs you in this world, so no cell carries a door', !(await exists('.prj-grid [data-setup-door]')));
     }
+    await tab('now');
     // v4.13.0 (P3, N-10): RETIRED BY NAME 'n1: Recent sessions · last 7 days
     // lists the sessions…' and the n3 Past sessions drawer steps — re-pinned:
     // the timeline, Older handoffs (N) → its drawer (a dialog), no Delete in it.
@@ -1103,7 +1111,8 @@ try {
     // n2 / a2 — Pro: the steps table under the grid; the relay's lanes by name.
     await setPro(true);
     await tab('agents');
-    step('a2: Pro adds the steps table under the grid', await exists('[data-prj-panel="agents"] .prj-grid') && await exists('[data-prj-panel="agents"] [data-part="steps-table"]'));
+    // v4.17.0 (SIMPLIFY #4): RETIRED BY NAME 'a2: Pro adds the steps table under the grid' — the table INSTEAD of it.
+    step('a2: Pro draws the steps table INSTEAD of the grid', !(await exists('[data-prj-panel="agents"] .prj-grid')) && await exists('[data-prj-panel="agents"] [data-part="steps-table"]'));
     await shot('a2-harnesses-pro');
     await tab('now');
     const lanes = await page.evaluate(() => [...document.querySelectorAll('.kit-relay text.kit-viz-t-name')].map((t) => t.getAttribute('data-full')));
@@ -1166,19 +1175,14 @@ try {
     } else {
       step('F3: New project button is on this page', false, 'no #mem-new-project');
     }
-    // Set the folder: where a harness step offers it (the project just created has no folder set).
+    // v4.17.0 (owner A8, q1): RETIRED BY NAME 'F3: a real press on Set the folder opens the folder drawer' —
+    // the folder is set in Setup; the page's files line says "Project folder · not set on …" with ONE door.
     await tab('agents');
     await delay(800);
-    const hasFolderDoor = await exists('[data-setup-act="choose-repo"], [data-prj-act="choose-repo"]');
-    if (hasFolderDoor) {
-      await pressAt('[data-setup-act="choose-repo"], [data-prj-act="choose-repo"]');
-      await until('the folder drawer', () => !!document.querySelector('#reader-root .reader-panel #fd-path'), null, 8000).then(
-        () => step('F3: a real press on Set the folder opens the folder drawer', true),
-        () => step('F3: a real press on Set the folder opens the folder drawer', false, 'no drawer after the press'));
-      await esc(); await closedReader();
-    } else {
-      step('F3: Set the folder is offered on the new project’s Agent harnesses tab', false, 'no choose-repo door on the page');
-    }
+    const folderDoor = await page.evaluate(() => { const l = document.querySelector('.kit-files-line'); const d = l && l.querySelector('[data-setup-door]'); return d ? { id: d.id, words: l.textContent.replace(/\s+/g, ' ').trim() } : null; });
+    step('the new project’s files line says the folder is not set here, with ONE “Fix in Setup”', !!folderDoor && /Project folder/.test(folderDoor.words) && /not set on/.test(folderDoor.words), JSON.stringify(folderDoor));
+    if (folderDoor) await setupDoorRound('#' + folderDoor.id, 'the folder’s “Fix in Setup”');
+    step('no folder drawer and no Set the folder… press on the page (A8)', !(await exists('.prj-page [data-setup-act="choose-repo"], .prj-page [data-setup-act="change-repo"]')));
   }
 
   // ── v4.16.1 (owner's check of v4.16.0): the Handoffs tab says "did not

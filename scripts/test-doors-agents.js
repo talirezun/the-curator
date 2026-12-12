@@ -190,6 +190,8 @@ section('§5 Home — no Setup chip; a Setup section that needs you is a Needs-y
   ok(old.length === 0, 'A9: an older skill is never a need on Home (projectMark’s rule)');
   const idle = HM.homeNeeds({ projects: [{ ...proj, inUse: false, needs: ['This project’s folder is not set on Studio Mac.'], needRows: [{ title: 'This project’s folder is not set on Studio Mac.', needId: 'folder', use: '' }] }], now: Date.now() });
   ok(idle.length === 0, 'a project not in use here: its folder is not a need (projectMark’s v4.14.2 rule)');
+  const fresh = HM.homeNeeds({ projects: [{ ...proj, savedAnywhere: false }], now: Date.now() });
+  ok(fresh.length === 0, 'a project never saved anywhere is "waiting for its first handoff" — no ◆ row on Home, as the sidebar shows ○ (projectMark)');
 }
 
 section('§6 the menu bar — a notice whose cure is a setup gets ONE "Fix in Setup"');

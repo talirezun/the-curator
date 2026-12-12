@@ -208,7 +208,9 @@ export async function readHome() {
       try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }
     }
     const inUse = reading && reading.projectUse && typeof reading.projectUse.inUse === 'boolean' ? reading.projectUse.inUse : undefined;
-    return HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt, inUse },
+    // v4.17.0 (contract §3.3): a project never saved anywhere is "waiting for its first handoff", never a ◆ (the sidebar's rule too).
+    const savedAnywhere = typeof p.scopeCount === 'number' ? p.scopeCount > 0 : undefined;
+    return HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt, inUse, savedAnywhere },
       summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)));
   }));
   return {

@@ -191,9 +191,9 @@ export function homeNeeds(o = {}) {
     // older skill is never a need (A9); a project's folder is a need only
     // where it is in use (v4.14.2). Snoozes are applied below (applySnooze).
     const mk = projectMark({ domain: p.domain, project: p.project, needRows: rows0.filter((x) => x.kind !== 'sync-incoming'),
-      checkedAt: p.keptAt, inUse: p.inUse, knowledgeOnly: p.knowledgeOnly === true }, { now, hereName: o.hereName || '' });
+      checkedAt: p.keptAt, inUse: p.inUse, knowledgeOnly: p.knowledgeOnly === true, savedAnywhere: p.savedAnywhere }, { now, hereName: o.hereName || '' });
     const r = projectReading(p, now);
-    if (mk.kind === 'open-to-check' || mk.kind === 'unknown' || r.state !== 'fresh') continue;
+    if (mk.kind === 'open-to-check' || mk.kind === 'unknown' || mk.kind === 'waiting' || r.state !== 'fresh') continue;
     const rows = rows0.filter((x) => {
       if (x.kind === 'sync-incoming') return true;
       const c = needClass(x);
