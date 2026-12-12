@@ -167,7 +167,7 @@ export function footChild(m) {
     + (m.backupHtml || '')
     + '<p class="syn-quiet" data-never-pro>' + esc(SYNC_UNDO_NOTE) + ' ' + esc(MENU_NOTE) + '</p>'
     + (m.pro ? '' : '<p class="syn-quiet">' + esc(MORE_IN_PRO_LINE)
-      + ' <button type="button" class="syn-link" data-syn-act="pro-on">Turn on Pro ›</button></p>')
+      + ' ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-syn-act': 'pro-on' } }) + '</p>')
     + '</div>';
 }
 
@@ -370,7 +370,7 @@ export function backupRowsHtml(rows) {
 /** The quiet line under the page: the backup is plain markdown in your own GitHub repository. */
 export function backupQuietLine(pro) {
   return '<p class="syn-quiet syn-quiet-line">' + icon('git', { size: 14 }) + ' <span>Plain markdown in your own GitHub repository</span>'
-    + (pro ? '' : '<span class="syn-quiet-pro">More in Pro <button type="button" class="syn-link" data-syn-act="pro-on">Turn on Pro</button></span>') + '</p>';
+    + (pro ? '' : '<span class="syn-quiet-pro">More in Pro ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-syn-act': 'pro-on' } }) + '</span>') + '</p>';
 }
 
 /**

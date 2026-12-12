@@ -418,12 +418,15 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
   const before = SF.setYourBrainSidebarFoot(foot);
   const html = SF.yourBrainSidebarFootHtml({});
   ok(/id="dm-chat-app-door"/.test(html) && /Connect a chat app/.test(html), 'the foot draws the Connect a chat app row (focus returns to dm-chat-app-door)');
-  let handler = null; const opened = [];
+  let handler = null;
   const btn = { addEventListener: (t, f) => { if (t === 'click') handler = f; } };
   const el = { querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : null) };
-  foot.bind(el, { openChatApp: () => opened.push('chat'), openSettingsAgents: () => opened.push('settings') });
-  handler && handler();
-  ok(opened.join() === 'chat', 'pressing it opens the chat-app drawer, not Settings', opened.join());
+  foot.bind(el, {});
+  // v4.17.0 (owner A8): the press is a DOOR into Setup › Connect your AI agent
+  // (the chat-app flow) — the one document listener's, so the foot binds no click.
+  const door = /data-setup-door="([^"]*)"/.exec(html);
+  ok(!handler && door && JSON.parse(door[1].replace(/&quot;/g, '"')).flow === 'chat-app' && JSON.parse(door[1].replace(/&quot;/g, '"')).section === 'connect',
+    'pressing it opens Setup › Connect your AI agent at the chat-app flow (a door; no drawer, no Settings)', door && door[1]);
   {
     ok(/Use this brain from the Claude app/.test(foot.render()), 'E11: before any reading the foot says what it is for, no state (P11)');
     ok(loads === 1, 'E11: …and its bind starts ONE read of the install status', loads);
@@ -436,13 +439,13 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
     const f2 = make(); let line2 = null;
     f2.bind({ isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : q === '[data-yb-foot-line]' ? { set textContent(v) { line2 = v; } } : null) }, {});
     landed({ ok: true, catalogue: world([], []) });
-    ok(line2 === 'None yet on this Mac', 'E11: when the reading lands the line is patched in place to the state', line2);
+    ok(line2 === 'None yet on this computer', 'E11: when the reading lands the line is patched in place to the state (A26: "this computer")', line2);
     cat = world(['claude-desktop'], ['claude-desktop']);
     ok(/Claude app connected/.test(f2.render()) && /data-yb-foot-line/.test(f2.render()), 'E11: with the reading cached, the row draws "Claude app connected"');
     // L7 (v4.11.2 fix round): a connect or a disconnect in the chat drawer re-reads; the foot hears it.
     ok(typeof heard === 'function', 'L7: the foot listens for every new reading (onCatalogue)');
     heard && heard(world([], []));
-    ok(line2 === 'None yet on this Mac', 'L7: a disconnect in the drawer (a new reading) repaints the line without a navigation', line2);
+    ok(line2 === 'None yet on this computer', 'L7: a disconnect (a new reading) repaints the line without a navigation', line2);
     heard && heard(world(['claude-desktop'], ['claude-desktop']));
     ok(line2 === 'Claude app connected', 'L7: …and a connect repaints it back', line2);
     // L7: a FAILED first read is tried once more on the next paint, and only once.
@@ -467,14 +470,10 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
       ok(got.join() === 'g1,g2', 'L7: harness-catalogue tells its listeners each NEW answer (a cached answer is not news)', got.join());
     } finally { globalThis.fetch = fetchBefore; HC.__resetCatalogue(); }
   }
-  opened.length = 0; handler = null;
-  foot.bind(el, { openSettingsAgents: () => opened.push('settings') });
-  handler && handler();
-  ok(opened.join() === 'settings', 'control: without the drawer it falls back to Settings › Agents');
   SF.setYourBrainSidebarFoot(before === undefined ? null : before);
-  // Settings › Agents keeps a link to it (B-10).
+  // v4.17.0 (owner A8): Settings has no Agents tab; it links to no connect flow.
   const st = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-  ok(/'data-mcpi-act': 'to-chat-app'/.test(st) && /requestConnectChat\(\); navigate\('domains'\)/.test(st), 'Settings › Agents keeps a Connect a chat app link to Your brain');
+  ok(!/'data-mcpi-act': 'to-chat-app'/.test(st) && !/requestConnectChat/.test(st), 'Settings no longer carries a Connect a chat app link (the Agents tab is Setup\'s)');
 }
 
 

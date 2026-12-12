@@ -124,7 +124,7 @@ const sharedCode = assertStrippedSane(stripComments(shared), 'shared.js',
 const wizardCode = assertStrippedSane(stripComments(wizard), 'shared-brain-wizard.js',
   ['function goToStep(', 'function onWizardKeydown(', 'function isReadOnlyVerdict(']);
 const settingsCode = assertStrippedSane(stripComments(settings), 'settings.js',
-  ['const SETTINGS_SECTIONS', 'function renderMcp(']);
+  ['const SETTINGS_SECTIONS', 'function renderGeneral(']);
 const syncCode = assertStrippedSane(stripComments(syncView), 'sync.js',
   ['function renderConfigured(', 'function renderDisconnect(']);
 const ingestCode = assertStrippedSane(stripComments(ingest), 'ingest.js',

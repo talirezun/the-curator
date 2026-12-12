@@ -5,7 +5,7 @@
  * (views/settings/model.js) and what it DRAWS around today's blocks
  * (views/settings/page.js), in plain Node, in both modes.
  *
- *   §1  the five tabs: ids, labels, and SETTINGS_SECTIONS in views/settings.js
+ *   §1  the four tabs (v4.17.0: Agents left for Setup): ids, labels, and SETTINGS_SECTIONS in views/settings.js
  *       (cut out and EXECUTED) agreeing with them; SETTINGS_SECTIONS[0] lands
  *   §2  every door: old section ids and the new names resolve to a tab and an
  *       element; an unknown or inherited name is no door
@@ -61,21 +61,22 @@ function extract(source, name) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§1 the five tabs, and SETTINGS_SECTIONS agreeing with them');
+section('§1 the four tabs, and SETTINGS_SECTIONS agreeing with them');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  ok(M.SETTINGS_TAB_IDS.join(',') === 'general,providers,storage,mcp,trash', 'five tabs, in the old sidebar order, keeping the old ids', M.SETTINGS_TAB_IDS.join(','));
-  ok(M.SETTINGS_TABS.map((t) => t.label).join(' · ') === 'General · AI model & keys · Knowledge folder · Agents · Trash',
-    'their labels are P5-D1\'s (MCP server → Agents, P5-D3)', M.SETTINGS_TABS.map((t) => t.label).join(' · '));
+  // v4.17.0 (owner A8): Settings keeps preferences only — the Agents tab is Setup › Connect your AI agent.
+  ok(M.SETTINGS_TAB_IDS.join(',') === 'general,providers,storage,trash', 'four tabs, in the old sidebar order, keeping the old ids (no Agents tab)', M.SETTINGS_TAB_IDS.join(','));
+  ok(M.SETTINGS_TABS.map((t) => t.label).join(' · ') === 'General · AI model & keys · Knowledge folder · Trash',
+    'their labels are P5-D1\'s', M.SETTINGS_TABS.map((t) => t.label).join(' · '));
   const src = /const SETTINGS_SECTIONS = \[[\s\S]*?\n\];/.exec(SETTINGS);
   ok(!!src, 'SETTINGS_SECTIONS is found in views/settings.js');
   const SS = src ? new Function(src[0] + '\nreturn SETTINGS_SECTIONS;')() : [];
   ok(SS.map((r) => r[0]).join(',') === M.SETTINGS_TAB_IDS.join(','), 'its ids are the tabs\' (EXECUTED, not read)', SS.map((r) => r[0]).join(','));
   ok(SS.map((r) => r[1]).join('|') === M.SETTINGS_TABS.map((t) => t.label).join('|'), 'its labels are the tabs\'');
   ok(!SS.some((r) => r[0] === 'health'), '"health" is not a tab any more (Spending limits is on AI model & keys, P5-D2)');
-  const items = M.settingsTabItems({ trashCount: 3, agentsNeedYou: 1 });
-  ok(items.length === 5 && !items.some((t) => t.pro), 'every tab is drawn in both modes (no Pro-only tab on Settings)');
-  ok(items.find((t) => t.id === 'trash').count === 3 && items.find((t) => t.id === 'mcp').count === 1, 'Trash carries its count; Agents the agents that need you');
+  const items = M.settingsTabItems({ trashCount: 3 });
+  ok(items.length === 4 && !items.some((t) => t.pro), 'every tab is drawn in both modes (no Pro-only tab on Settings)');
+  ok(items.find((t) => t.id === 'trash').count === 3, 'Trash carries its count');
   ok(M.settingsTabItems({ trashCount: 0 }).find((t) => t.id === 'trash').count === undefined, 'an empty trash carries no count');
   ok(M.landingTab(null, null).tab === 'general' && M.landingTab(null, 'trash').tab === 'trash' && M.landingTab(null, 'nope').tab === 'general',
     'landing: the remembered tab, else the first (SETTINGS_SECTIONS[0])');
@@ -90,12 +91,15 @@ section('§2 every door resolves (P5-D1: no door in the app breaks)');
     general: ['general', null], updates: ['general', 'stg-updates'],
     providers: ['providers', null], ai: ['providers', null], health: ['providers', 'stg-limits'], limits: ['providers', 'stg-limits'],
     storage: ['storage', null], folder: ['storage', null], 'github-token': ['storage', 'stg-gh-token'],
-    mcp: ['mcp', null], agents: ['mcp', null], trash: ['trash', null],
+    mcp: ['general', null], agents: ['general', null], trash: ['trash', null],
   };
   for (const [door, [tab, anchor]] of Object.entries(want)) {
     const r = M.resolveSettingsSection(door);
     ok(r && r.tab === tab && r.anchor === anchor, 'door "' + door + '" → ' + tab + (anchor ? ' › #' + anchor : ''), JSON.stringify(r));
   }
+  // v4.17.0: the retired Agents tab's doors land on General AND open Setup › Connect your AI agent.
+  ok(M.resolveSettingsSection('mcp').setup === 'connect' && M.landingTab('agents', 'trash').setup === 'connect' && M.landingTab('trash', null).setup === undefined,
+    'a door to the retired Agents tab opens Setup › Connect (setup: "connect"); no other door does');
   ok(M.resolveSettingsSection('constructor') === null && M.resolveSettingsSection('__proto__') === null, 'an inherited name is no door');
   ok(M.resolveSettingsSection('') === null && M.resolveSettingsSection(null) === null && M.resolveSettingsSection('bogus') === null, 'an empty or unknown name is no door (the landing tab stands)');
   // The doors the app's own modules ask for, read from where they ask.
@@ -114,18 +118,16 @@ section('§3 the ONE status sentence');
   const s = M.settingsStatusSentence({
     update: { version: '4.5.0', verdict: { kind: 'current' } },
     model: { modelLabel: 'Flash Lite 3.5', providerName: 'Gemini' },
-    agents: { connected: 2, needYou: 0 },
     trashCount: 3,
   });
-  ok(s === 'Up to date — v4.5.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash.', 'the mockup\'s sentence, from real readings', s);
+  ok(s === 'Up to date — v4.5.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash.', 'the mockup\'s sentence, from real readings (v4.17.0: no agents clause — connecting is Setup\'s)', s);
   ok(M.settingsStatusSentence({ update: { version: '4.5.0', verdict: { kind: 'idle' } } }) === 'The Curator v4.5.0.', 'before a check, the running version alone (never "up to date" on a guess)');
   ok(M.settingsStatusSentence({}) === '', 'nothing read: nothing said');
   ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }) === 'Update available — v4.6.0 (you have v4.5.0).', 'an update available');
   ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'restart-required', onDisk: '4.6.0' } }) === 'Restart The Curator to finish the update to v4.6.0.', 'restart needed');
   ok(M.modelClause({ noKey: true }) === 'Add an API key to build your knowledge.', 'no key: says what to do');
   ok(M.modelClause({ modelLabel: 'Flash Lite 3.5', providerName: 'Gemini', fellBackTo: 'Flash 3.5' }) === 'Your knowledge builds on Flash 3.5 for now — Flash Lite 3.5 (Gemini) is not answering.', 'a fallback is said in the sentence');
-  ok(M.agentsClause({ connected: 0 }) === 'No agent connected on this computer yet.' && M.agentsClause({ connected: 1, needYou: 1 }) === '1 agent connected on this computer, 1 needs you.', 'agents: none, one, and one needing you');
-  ok(M.agentsClause({}) === '' && M.trashClause(0) === '' && M.trashClause(1) === '1 thing in the trash.', 'unknown agents and an empty trash say nothing');
+  ok(M.trashClause(0) === '' && M.trashClause(1) === '1 thing in the trash.', 'an empty trash says nothing');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -142,8 +144,8 @@ section('§4 the quiet lines; the spending limits said in words (P5-D2)');
     ok(q.includes(named), 'the AI tab\'s quiet line NAMES the Pro-only "' + named + '"');
   }
   ok(q.endsWith('Duplicate scans send at most 300 pairs — your setting.'), 'and states every non-default value after it');
-  ok(/Install for me/.test(M.quietLine('mcp')) && /Test all tools/.test(M.quietLine('mcp')) && /tool activity/.test(M.quietLine('mcp')), 'Agents\' quiet line names the install surface, Test all tools and tool activity');
-  ok(P.renderQuietLine('x', true) === '' && /data-stg-act="pro-on"/.test(P.renderQuietLine('x', false)), 'the quiet line is Simple\'s, with Turn on Pro ›');
+  ok(M.quietLine('mcp') === '', 'no Agents tab, no Agents quiet line (v4.17.0)');
+  ok(P.renderQuietLine('x', true) === '' && /class="kit-link"[^>]*data-stg-act="pro-on"/.test(P.renderQuietLine('x', false)), 'the quiet line is Simple\'s, with Turn on Pro › as the kit\'s linkButton');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -154,13 +156,14 @@ section('§5 the markup: kit parts only; the header in both modes');
   const simple = P.renderSettingsHeader({ pro: false, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   const pro = P.renderSettingsHeader({ pro: true, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   ok(/kit-op-kicker[\s\S]*Settings/.test(simple) && /<h1 class="kit-op-title">Settings<\/h1>/.test(simple), 'kicker and title');
-  ok((simple.match(/role="tab"/g) || []).length === 5 && (pro.match(/role="tab"/g) || []).length === 5, 'five tabs in both modes');
+  ok((simple.match(/role="tab"/g) || []).length === 4 && (pro.match(/role="tab"/g) || []).length === 4, 'four tabs in both modes');
   ok(/aria-selected="true"[^>]*data-kit-tab="providers"/.test(simple), 'the asked tab is selected');
-  ok(/id="stg-guide-btn"/.test(simple) && /id="stg-guide-btn"/.test(pro), 'Show Setup is the header\'s action in both modes');
+  // v4.17.0 (owner A8): no "Show Setup" — the rail's Setup entry is always one press away.
+  ok(!/stg-guide-btn|Show Setup/.test(simple + pro), 'no Show Setup in the header, either mode');
   ok(!simple.includes('id="strip"') && pro.includes('id="strip"'), 'the figure strip is Pro\'s');
-  const panel = P.renderTabPanel('mcp', '<p>x</p>');
-  ok(/role="tabpanel"[^>]*id="stt-panel-mcp"[^>]*aria-labelledby="stt-tab-mcp"/.test(panel), 'the panel is the tab\'s tabpanel');
-  ok(/How this works/.test(panel) && /Whether your agents can reach your knowledge/.test(words(panel)), 'each tab opens with its sentence and How this works');
+  const panel = P.renderTabPanel('storage', '<p>x</p>');
+  ok(/role="tabpanel"[^>]*id="stt-panel-storage"[^>]*aria-labelledby="stt-tab-storage"/.test(panel), 'the panel is the tab\'s tabpanel');
+  ok(/How this works/.test(panel) && /Where every domain lives on this computer/.test(words(panel)), 'each tab opens with its sentence and How this works');
   // The kit guard: a stg- class is layout only.
   const all = SETTINGS + readFileSync(join(ROOT, 'src/public/next/views/settings/page.js'), 'utf8');
   const bad = [...new Set((all.match(/\bstg-[a-z-]+/g) || []).filter((c) => /(?:^|-)(?:row|chip|note|notice|table|fold|tab|tabs|badge|pill)$/.test(c)))];
@@ -173,9 +176,6 @@ section('§5 the markup: kit parts only; the header in both modes');
   ok(/kit-row/.test(pr) && /data-status="ready"/.test(pr) && /····a91F/.test(words(pr)) && (pr.match(/<button/g) || []).length === 1, 'a provider row: kit Row, Ready chip, masked key, ONE action');
   const off = P.providerRowHtml({ id: 'anthropic', name: 'Anthropic', connected: false, tagline: 'Claude models · one key' });
   ok(/data-status="off"/.test(off) && /Not connected/.test(words(off)) && /Add key/.test(words(off)), 'not connected: the Off chip says "Not connected" and the action is Add key');
-  const ag = P.agentRowHtml({ id: 'codex', label: 'Codex', state: 'needs-you', meta: 'Its settings file needs a fix.' });
-  ok(/data-status="needs-you"/.test(ag) && /data-mcpi-act="to-projects"/.test(ag) && />Fix</.test(ag), 'an agent that needs you: Needs you, and Fix opens the connect flow');
-  ok(!/<button[^>]*data-mcpi-act/.test(P.agentRowHtml({ id: 'claude-code', label: 'Claude Code', state: 'ready' })), 'a ready agent has no action');
   const esc = P.providerRowHtml({ id: 'x', name: '<img src=x onerror=1>', connected: false });
   ok(!/<img/.test(esc), 'names are escaped');
 }
@@ -261,7 +261,6 @@ section('§7 words that must be true');
   }
   ok(M.checksSimpleShows([{ status: 'ok' }, { status: 'warn' }, { status: 'fail' }, { status: 'info' }]).length === 2, 'Simple shows every check that failed or needs you');
   ok(M.installFactsLine({ form: 'Mac app', version: '4.5.0', onDisk: '4.5.0', updateStyle: 'download-installer' }) === 'Mac app · v4.5.0 on disk and running · updates from the releases page', 'the install\'s facts line');
-  ok(M.simpleWarnWords('Its MCP entry needs attention: outdated.') === 'Its connection to The Curator needs attention: outdated.', 'an agent warning in the Simple words');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

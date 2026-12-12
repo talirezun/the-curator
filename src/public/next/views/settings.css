@@ -2950,19 +2950,8 @@
 .stg-sentence,
 .stg-facts { margin: var(--space-4) 0 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
 .stg-facts-k { color: var(--text-3); margin-right: var(--space-3); }
-.stg-empty { margin: 0; padding: var(--space-8) var(--space-10); color: var(--text-3); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
 .stg-default-domain { margin-top: var(--space-6); }
 .stg-quiet { overflow-anchor: none; margin: var(--space-10) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
-.stg-link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--text-link);
-  cursor: pointer;
-}
-.stg-link:hover { text-decoration: underline; }
-.stg-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 
 /* v4.6.0: the build picker and its wrappers shrink to the column at 375 px. */
 .build-current-popup, .build-current-popup .lb { max-width: 100%; min-width: 0; }

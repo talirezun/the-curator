@@ -421,11 +421,15 @@ section('§7 the sidebar foot hook (B-10)');
 {
   const html = F.yourBrainSidebarFootHtml({});
   ok(/^<div class="dmp-sb-foot" data-yb-foot>/.test(html) && /Connect a chat app/.test(html) && F.isDefaultSidebarFoot(), 'the default foot: "Connect a chat app"');
-  ok(!/none yet|connected|not connected/i.test(words(html)), 'the default foot claims no status it cannot know (no "none yet on this Mac")');
-  let opened = 0;
-  const el = { querySelector: () => ({ addEventListener: (ev, fn) => { if (ev === 'click') fn(); } }) };
-  F.bindYourBrainSidebarFoot({ querySelector: () => el }, { openSettingsAgents: () => { opened++; } });
-  ok(opened === 1, 'its press opens Settings › Agents (the context\'s door)');
+  ok(!/none yet|connected|not connected/i.test(words(html)), 'the default foot claims no status it cannot know (no "none yet on this computer")');
+  let bound = 0;
+  const el = { querySelector: () => ({ addEventListener: () => { bound++; } }) };
+  F.bindYourBrainSidebarFoot({ querySelector: () => el }, {});
+  // v4.17.0 (owner A8): ONE control, a door into Setup's chat-app flow; the one
+  // document listener opens it, so the foot binds no click of its own.
+  const t = /data-setup-door="([^"]*)"/.exec(html);
+  ok(bound === 0 && t && /"flow":"chat-app"/.test(t[1].replace(/&quot;/g, '"')) && /data-kit-btn="secondary"/.test(html),
+    'its one control is a kit door into Setup › Connect your AI agent (chat-app flow), not Settings', t && t[1]);
   const before = F.setYourBrainSidebarFoot({ render: (ctx) => '<button type="button" class="x" data-test-foot>' + (ctx.tag || '') + '</button>', bind: (e, ctx) => { ctx.bound = true; } });
   ok(/data-test-foot/.test(F.yourBrainSidebarFootHtml({ tag: 'T' })) && /data-test-foot>T</.test(F.yourBrainSidebarFootHtml({ tag: 'T' })) && !F.isDefaultSidebarFoot(), 'an installed foot draws instead, given the context');
   const ctx = {};

@@ -37,7 +37,7 @@ import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
 import { tag, count, filterChip } from '../../shared/labels.js';
 import { stackBar, activityBars } from '../../shared/viz.js';
-import { button, infoTip } from '../../shared/button.js';
+import { button, infoTip, linkButton } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { explainerWordMark } from '../../shared/explainer.js';
@@ -194,6 +194,18 @@ export function renderDomainHeader(m) {
     + '</div>';
 }
 
+/** Setup's New project flow for this domain (contract §3.8). PURE. */
+export function newProjectTarget(slug) {
+  const t = { section: 'agents-brain', flow: 'new-project' };
+  return typeof slug === 'string' && /^[a-z0-9][a-z0-9._-]{0,99}$/i.test(slug) ? { ...t, args: { domain: slug } } : t;
+}
+
+/** The New project door (a kit secondary carrying its Setup target). */
+export function newProjectDoor(slug) {
+  return button({ kind: 'secondary', label: 'New project', id: 'dm-proj-new-btn', icon: 'plus',
+    attrs: { 'data-setup-door': JSON.stringify(newProjectTarget(slug)) } });
+}
+
 /** The "···" menu's options (shared/listbox.js action rows). Every task the
  *  strip no longer has a tab for starts here (B-3). */
 export function domainMenuOptions(o) {
@@ -220,7 +232,7 @@ export function moreInProLine(pro) {
   // closed by the parser at it — Turn on Pro fell OUT of the line and its
   // listener (measured: e2e-domain's "Pro on" timed out).
   return '<div class="dmp-quiet">' + esc(MORE_IN_PRO_LINE) + ' ' + infoTip({ id: 'dmp-more-pro-info', key: 'domains.more-pro' })
-    + ' <button type="button" class="dmp-link" data-dm-act="pro-on">Turn on Pro ›</button></div>';
+    + ' ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-dm-act': 'pro-on' } }) + '</div>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -360,6 +372,8 @@ export function projectsPanel(m) {
     out.push(notice({ tone: 'info', title: parts[0], line: parts.slice(1).join(' ') }));
   }
   if (m.formHtml) out.push(m.formHtml);
-  else if (m.canWrite) out.push('<div class="dmp-actions"><button type="button" class="btn btn-secondary" id="dm-proj-new-btn">New project</button></div>');
+  // v4.17.0 (owner A8: one flow, two doors): New project is a DOOR into
+  // Setup's New project flow, with this domain chosen — never a second form.
+  else if (m.canWrite) out.push('<div class="dmp-actions">' + newProjectDoor(m.slug) + '</div>');
   return '<section class="dmp-panel"' + detailAttrs('projects', m.active) + '>' + backLine(m.backTo, 'projects') + lede('projects') + '<div class="dmp-stack">' + out.join('') + '</div></section>';
 }

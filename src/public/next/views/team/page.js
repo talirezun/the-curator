@@ -307,7 +307,9 @@ function peopleHtml(p, pro) {
     return '<div class="tb-card">' + (p.errorHtml || '') + '</div>';
   }
   const rows = Array.isArray(p.rows) ? p.rows : [];
-  const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' <button type="button" class="kit-link" data-tb-act="people-refresh">' + esc(CHECK_AGAIN) + '</button></p>' : '';
+  // v4.17.0 (consistency audit §1.3, G2): Check again is ONE control type
+  // app-wide — the kit's secondary, sm.
+  const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' ' + button({ kind: 'secondary', size: 'sm', label: CHECK_AGAIN, attrs: { 'data-tb-act': 'people-refresh' } }) + '</p>' : '';
   // v4.11.2 (screen t6 #10): the empty state is a normal row — icon · words · line.
   if (!rows.length) return '<div class="tb-card"><div class="tb-row tb-people-empty"><span class="tb-row-ic" aria-hidden="true">' + markerShape('off', 14) + '</span><span class="tb-row-text">'
     + '<span class="tb-row-title">No one listed yet</span><span class="tb-row-line">you appear here after your first send</span></span></div></div>' + asOf;

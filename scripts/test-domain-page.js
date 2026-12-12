@@ -157,7 +157,7 @@ const pagesModel = (pro, extra) => ({
     'Pro uses the same words (one name per thing): Entities · Concepts · Summaries, never People & things · Ideas');
   // The rows.
   const srcRow = (/<div class="kit-row[^"]*" data-kit-row="page:summaries\/src\.md">[\s\S]*?<\/div>/.exec(s) || [''])[0];
-  ok(/kit-tag">Source</.test(srcRow) && /kit-tag kit-tag-mono">retry-storms\.pdf</.test(srcRow), 'a Source row shows its kind tag and its ORIGINAL file (B-2)', srcRow.slice(0, 600));
+  ok(/kit-tag">Summary</.test(srcRow) && /kit-tag kit-tag-mono">retry-storms\.pdf</.test(srcRow), 'a Summary row shows its kind tag and its ORIGINAL file (B-2)', srcRow.slice(0, 600));
   ok(/links to 9 pages/.test(srcRow) && /2 days ago/.test(srcRow), '…one fact with its unit ("links to 9 pages") and its age');
   ok(/from 2 sources/.test(s) && /3 links in/.test(s), 'a page says "from N sources" when sources link to it, else "N links in"');
   ok(!/kit-tag-dot/.test(s), 'no type hue in Simple: the kind tags are neutral (B-20)');
@@ -174,14 +174,16 @@ const pagesModel = (pro, extra) => ({
     ok(/<span>2 projects<\/span><span class="dmp-goes-chev" aria-hidden="true">›<\/span>/.test(gt) && !/read by/.test(gt), 'H: the "Goes to" chip word reads "2 projects ›" (never "read by 2 projects")', gt);
     ok(/<span>1 project<\/span>/.test(P.goesToLine(M.goesToModel({ projects: 1 }))), 'H: …"1 project" for one');
   }
-  for (const [id, word] of [['entities', 'Person or thing'], ['concepts', 'Idea'], ['summaries', 'Source']]) {
+  for (const [id, word] of [['entities', 'Entity'], ['concepts', 'Concept'], ['summaries', 'Summary']]) {
     const only = entries.filter((e) => e.folder === id);
     const h = P.pagesPanel(pagesModel(false, { kind: id, rows: only.map((e) => M.pageRowModel(e, NOW)) }));
     const hp = P.pagesPanel(pagesModel(true, { kind: id, rows: only.map((e) => M.proPageRow(e, NOW)) }));
     ok(!new RegExp('kit-tag">' + word + '<').test(h) && /kit-row/.test(h), 'H: under the "' + id + '" chip the rows draw no "' + word + '" type tag (Simple)');
     ok(!/data-col="type"|>Type</.test(hp.replace(/data-kit-filter[^>]*>/g, '')), 'H: …and Pro draws no Type column under it');
   }
-  ok(/kit-tag">Person or thing</.test(s) && /kit-tag">Idea</.test(s) && /kit-tag">Source</.test(s), 'H CONTROL: under All, every row keeps its type tag');
+  ok(/kit-tag">Entity</.test(s) && /kit-tag">Concept</.test(s) && /kit-tag">Summary</.test(s), 'H CONTROL: under All, every row keeps its type tag');
+  // v4.17.0 (SIMPLIFY #18): ONE word per kind — the glossary's, the same as the filter chips.
+  ok(!/Person or thing|kit-tag">Idea<|kit-tag">Source</.test(s + p), 'one word per kind: the rows say Entity · Concept · Summary (the filters\' words), never Person or thing · Idea · Source');
   ok(/>Type</.test(P.pagesPanel(pagesModel(true))), 'H CONTROL: under All, Pro keeps its Type column');
   // M2 (audit, mutation 05): the "other files" line is never-hide in both modes.
   const otherLine = M.otherFilesLine(3);
@@ -192,7 +194,7 @@ const pagesModel = (pro, extra) => ({
   ok(/data-kit-segmented="dm-lens"/.test(p) && ['Wiki', 'Foundations'].every((w) => words(p).includes(w)) && !/data-kit-segmented="dm-lens"/.test(s),
     'the lens is Pro\'s, named plainly: Wiki · Foundations · All');
   ok(['Page', 'Type', 'Path', 'Links in', 'Links out', 'Size', 'Changed'].every((w) => words(p).includes(w)), 'Pro\'s columns: Page · Type · Path · Links in · Links out · Size · Changed');
-  ok(M.proPageRow(entries[2], NOW).cells.type === 'Source', 'Pro\'s Type column says the kind in the same words (no hue)');
+  ok(M.proPageRow(entries[2], NOW).cells.type === 'Summary', 'Pro\'s Type column says the kind in the same words (no hue)');
   ok(/data-kit-sort="linksIn"/.test(p) && /aria-sort="ascending"/.test(p), 'the columns sort (the sorted head says so)');
   const hid = P.pagesPanel(pagesModel(true, { hiddenColumns: ['path', 'size'] }));
   ok(!/data-kit-sort="path"/.test(hid) && !/data-kit-sort="size"/.test(hid) && /data-kit-sort="page"/.test(hid), 'the Columns picker hides columns; Page always stays');
