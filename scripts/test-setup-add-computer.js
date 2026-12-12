@@ -97,6 +97,15 @@ section('§4 step 3');
   ok(st.done && log.changed.length === 1 && /This computer is added/.test(AC.html(st, { pro: false, overview: MINI })), 'Done: said, and setup-changed once');
 }
 
+section('§0 A2: the first question of a first run');
+{
+  const h = panelHtml(FIRST, { firstQuestion: true });
+  const yes = /id="su-first-yes"[^>]*data-su-target="([^"]+)"/.exec(h);
+  const t = yes ? setupTarget(JSON.parse(yes[1].replace(/&quot;/g, '"'))) : null;
+  ok(/Already using The Curator on another computer\?/.test(h) && t && t.flow === 'add-computer' && /id="su-first-no"/.test(h), 'p0/A2: "Already using The Curator on another computer?" — Yes opens Add this computer, No goes on');
+  ok(!/su-first-yes/.test(panelHtml(MINI, { firstQuestion: true })), 'never asked once anything is set up here');
+}
+
 section('§5 A3: Backup under More until a second computer');
 {
   const first = panelHtml(FIRST, {});

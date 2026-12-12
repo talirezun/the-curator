@@ -448,6 +448,13 @@ function goHref(href) {
 
 // ── Render ─────────────────────────────────────────────────────────────
 
+/** Backup already connected here (then the A2 question is answered). */
+function backupOn() {
+  const s = S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x.id === 'backup') : null;
+  const it = s && Array.isArray(s.items) ? s.items.find((i) => i && i.id === 'backup') : null;
+  return !!(it && it.state !== 'off');
+}
+
 function viewForRender() {
   const v = S.view;
   if (!v) return null;
@@ -480,6 +487,7 @@ function render() {
     pro: isPro(), loading: S.loading && !S.failed, open: S.sectionOpen, door: S.door, view: viewForRender(),
     filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
     connectHead: cflow ? connectHead(cflow, isPro()) : null,
+    firstQuestion: !S.firstNo && !backupOn(),
   });
   const sc = d.querySelector('.su-scroll');
   if (sc) sc.scrollTop = top;
@@ -542,6 +550,7 @@ function onPress(e) {
       saveSetupState({ agentsOnly: !S.ui.agentsOnly }).then(() => refreshSetup());
       render();
       return;
+    case 'first-no': S.firstNo = true; render(); focusId('su-sec-get-started-h'); return;
     case 'messaging': saveSetupState({ messaging: el.getAttribute('data-su-value') }); render(); return;
     default: break;
   }

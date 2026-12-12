@@ -145,6 +145,16 @@ function sectionExtras(sec, ctx) {
   return '';
 }
 
+/** A2: "Already using The Curator on another computer?" — Yes opens Add this computer. */
+export const FIRST_QUESTION = 'Already using The Curator on another computer?';
+function firstQuestionHtml() {
+  return '<div class="su-cards" role="group" aria-label="' + esc(FIRST_QUESTION) + '"><p class="su-lead"><b>' + esc(FIRST_QUESTION) + '</b></p>' +
+    '<button type="button" class="su-card" id="su-first-yes" data-su-act="target" data-su-target="' + esc(targetAttr({ section: 'backup', item: 'backup', flow: 'add-computer' })) + '">' +
+      '<span class="su-card-text"><b>Yes, add this computer</b><span>Your backup brings your knowledge folder; then connect an agent harness and set your project folders.</span></span></button>' +
+    '<button type="button" class="su-card" id="su-first-no" data-su-act="first-no">' +
+      '<span class="su-card-text"><b>No, this is my first</b><span>Start here: an API key, then your first domain.</span></span></button></div>';
+}
+
 function sectionActs(sec) {
   const acts = sec.actions.filter((a) => a && a.words && (a.target || a.href));
   if (!acts.length) return '';
@@ -193,7 +203,9 @@ function sectionBody(sec, ctx) {
   const nowS = sec.nowYouCan ? wordsOf(sec.nowYouCan, false) : '';
   const nowP = sec.nowYouCan && ctx.pro ? wordsOf(sec.nowYouCan, true) : '';
   const now = nowS ? '<p class="su-now" data-never-pro>' + esc(nowS) + '</p>' + (nowP && nowP !== nowS ? '<p class="su-pro-detail">' + esc(nowP) + '</p>' : '') : '';
-  return noticeHtml(v && v.notice) + (v && v.outcome ? '<p class="su-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done', solo: true }) + '<span>' + esc(v.outcome.text) + '</span></p>' : '') +
+  // A2 (r3): the first question of a first run — another computer already uses The Curator?
+  const ask = sec.id === 'get-started' && ctx.firstQuestion ? firstQuestionHtml() : '';
+  return noticeHtml(v && v.notice) + ask + (v && v.outcome ? '<p class="su-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done', solo: true }) + '<span>' + esc(v.outcome.text) + '</span></p>' : '') +
     lead + gloss + listHtml(sec, ctx) + sectionExtras(sec, ctx) + sectionActs(sec) + now;
 }
 
@@ -214,7 +226,7 @@ export function panelHtml(ov, ui) {
   const pro = !!u.pro;
   const m = panelModel(ov, { open: u.open, pro });
   const ctx = { pro, agentsOnly: u.agentsOnly === true || m.agentsOnly, messaging: u.messaging || null, keyWhere: u.keyWhere === true,
-    view: u.view || null, filter: u.filter || {}, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null };
+    view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null };
   let body;
   if (!m.known) {
     body = u.loading
