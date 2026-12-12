@@ -95,7 +95,6 @@ import {
 import { decodeInviteToken } from './sharedbrain.js';
 import { execFile } from 'node:child_process';
 import { getDesktopHook } from '../brain/desktop-host.js';
-import { isBundleInstall } from '../brain/paths.js';
 import { vetRepo } from '../brain/setup-install/section-write.js';
 import { readExact } from '../brain/setup-install/common.js';
 import { scanInstructions, conflictsOf, ruleFor, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
@@ -1202,7 +1201,6 @@ export async function openExtensionFile(file, platform) {
   const hook = getDesktopHook('openPath');
   if (hook) { try { const r = await hook(file); return { ok: !r || r.ok !== false }; } catch { return { ok: false }; } }
   if (platform === 'darwin') {
-    if (isBundleInstall()) return { ok: false }; // a bundle without its hook refuses (desktop-host.js: no fallback)
     return new Promise((resolve) => execFile('open', ['-b', 'com.anthropic.claudefordesktop', file], { shell: false, timeout: 10_000 }, (err) => resolve({ ok: !err })));
   }
   if (platform === 'win32') return new Promise((resolve) => execFile('explorer.exe', [file], { shell: false, windowsHide: false, timeout: 10_000 }, () => resolve({ ok: true })));
