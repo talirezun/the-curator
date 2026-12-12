@@ -49,7 +49,7 @@ Each button downloads the newest version directly. The app is free.
 it, your computer asks you to confirm. That is about signing, not about what the app does.
 
 **When it opens**, a short **Setup** panel helps you add a key from an AI company
-(Google Gemini has a free tier) and connect your AI agent; [how to get one](docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter), [Setup](docs/user-guide.md#5-first-run--the-setup-panel).
+(Google Gemini has a free tier) and connect your AI agent, in one press where it can ([what a harness needs](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)); [how to get one](docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter), [Setup](docs/user-guide.md#5-first-run--the-setup-panel).
 After that the app **updates itself**: you never come back here.
 
 On **Linux**, or if you prefer The Curator in your browser, see
@@ -137,7 +137,7 @@ Read that as the shape of the effect at N=4 per condition, not a constant —
 > construction, not by choice. And capture is **advisory**: nothing forces an agent to save, and a
 > missed save returns the *previous* state — stale, never corrupted.
 > Measured: Claude Code saved in **0 of 4** headless runs with the skill alone; the block
-> **Copy agent instructions** gives you, pasted into the instructions file your agent harness loads
+> **Copy agent instructions** gives you (Setup also writes it for you), in the instructions file your agent harness loads
 > every session, took it to 3 of 4 ([the measurement and its limits](docs/working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
 
 ## What it costs
@@ -213,6 +213,7 @@ company, team or product brain can hold what was charged, agreed and built, year
 | [Official website](https://mycurator.xyz) | mycurator.xyz — the one-page overview, downloads, and an AI assistant that answers questions from these docs |
 | [Product Overview](docs/product-overview.md) | **Start here for the whole picture.** Every capability and what it is for, the memory layer, the menu bar icon, worked scenarios, where the project stands, and an explicit "what this is not". Capability-level rather than technical — also the file to hand an AI agent that needs to understand The Curator |
 | [User Guide](docs/user-guide.md) | Full setup + usage — install, add, Ask, costs, MCP, Health, back up, troubleshooting |
+| [Connect an agent harness](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) | What an agent harness needs per computer and per project (four pieces, three routes), and the two ways to connect one: **Connect it for me** or **Let my agent do it**. The one place this is explained |
 | [Knowledge Immortality (essay)](research/articles/knowledge-immortality-second-brain.md) | The why — what a brain is, why markdown matters, what compounding looks like in practice |
 | [My Curator MCP Guide](docs/mcp-user-guide.md) | Connect your wiki to any MCP client for frontier-model research over the graph |
 | [Working state](docs/working-state.md) | Carry build context between sessions, agents, models and computers; projects inside a domain; the foundations tier — foundations that travel with a project; what belongs in state vs. on a wiki page; the optional Mac menu bar icon over it |
@@ -227,7 +228,7 @@ company, team or product brain can hold what was charged, agreed and built, year
 | [Use Cases](docs/use-cases.md) | Detailed workflows for every profile, including group, team and monetization scenarios |
 | [System Check](docs/system-check.md) | Confirm the app itself is set up correctly (key, folder, credentials, back up), plus an optional AI system check |
 | [Mac App Setup](docs/mac-app.md) | Both Mac shapes — the downloadable `.dmg` app (first install, Gatekeeper, how it updates itself, the optional menu bar icon) and the Dock launcher the shell installer builds |
-| [The Windows app](docs/windows-app.md) | The Windows `.exe` app — installing it (the SmartScreen screen), where your data lives, how it updates itself, the tray icon, one-click Claude Desktop, Backup's bundled git, folders on Windows, uninstalling, and switching from the browser install |
+| [The Windows app](docs/windows-app.md) | The Windows `.exe` app — installing it (the SmartScreen screen), where your data lives, how it updates itself, the tray icon, connecting your agent harnesses on Windows, Backup's bundled git, folders on Windows, uninstalling, and switching from the browser install |
 | [Skills](skills/README.md) | The two agent skills, what they enforce, and how portable they actually are |
 
 **For developers**

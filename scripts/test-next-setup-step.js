@@ -489,10 +489,10 @@ section('§13 the explainer');
   // the files again; the agent harnesses need not be running' — the explainer
   // no longer explains the button (its words are on the button, CHECK_AGAIN).
   ok(/code checkout, not your knowledge folder; set per computer/.test(all), 'the repository: a code checkout, separate from the knowledge folder, per computer');
-  ok(/two copies on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
+  ok(/two copies on one computer count once/.test(all), 'Computers: installs on one computer are grouped');
   ok(/Back up now\*\* backs up, brings in others’ changes/.test(all), 'Back up now backs up and brings in the other computers’ changes');
   // Re-pointed (release 6.1): the connect flow's own word for a custom harness.
-  ok(/\*\*Another agent…\*\*/.test(all) && /'Another agent…'/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'custom agent harnesses: the ⓘ names the connect flow\'s own "Another agent…"');
+  ok(/\*\*Fix in Setup\*\*/.test(all), 'the ⓘ names the one door, Fix in Setup (v4.17.0: Setup does the connecting, a harness not listed is a Custom agent harness)');
   // v3.79.0 (contract §B): the marks table became HOW EACH PART TRAVELS; what
   // each mark means moved to the user guide.
   ok(JSON.stringify(e.visual.rows.map((r) => r[0])) === JSON.stringify(['Computers', 'Repository on this computer', 'Agent harnesses']),

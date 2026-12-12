@@ -563,7 +563,7 @@ costs. The reasoning behind each row is in
 |---|---|
 | Every wiki page, domain and summary | Paste your API key again |
 | Conversation history and working state | Reconnect Backup, if you use it |
-| Your Obsidian vault and graph settings | Press **Connect** (Projects → **Connect an agent**) or, with Pro on, **Install for me** (Settings › Agents), if you use it |
+| Your Obsidian vault and graph settings | Connect it again in **Setup › Connect your AI agent**, if you use it |
 
 The one thing that must work is that **your existing wiki appears**. There is no
 importer and no conversion: the wiki is plain markdown, and pointing the app at

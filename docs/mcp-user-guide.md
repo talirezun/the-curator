@@ -171,157 +171,15 @@ A frontier model can always get the full picture — it just has to ask in piece
 
 ## Setup (under 2 minutes)
 
-**On a Mac (the Mac app, or a local install on macOS), and for Claude Desktop on Windows (new in v3.86.0), The Curator does the setup for you.** It
-checks the tools it can find, shows you exactly what it would write, keeps a copy of your original
-file, and changes nothing but its own `my-curator` entry.
+**Setup connects it for you.** Open **Setup** (the rail's bottom entry) › **Connect your AI agent**, pick the harness and press **Connect it for me**, or press **Let my agent do it** and paste one prompt into your agent. Setup checks the harness, shows exactly what it would write, keeps a copy of every file it changes, and changes nothing but The Curator's own entry, skills and instruction section. There is no other place to connect an agent and nothing to paste by hand. What a harness needs, which harnesses are connected automatically (the Claude app, Claude Code, Codex, Antigravity, OpenCode; every other one is Custom), what each press writes and where, and the second computer are all in one chapter: **[Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)**.
 
-> **Since v4.3.0, start from a project: Projects → open a project → + Connect an agent.** One flow,
-> in the reader on the right: **1 · Pick the agent** → **2 · Connect it on this computer**
-> (**Connect**, or **Update it for me** — the same install as **Install for me** below,
-> with its preview, **Apply** and backup — where The Curator can write the entry; otherwise the
-> setup text to paste, with **Copy the setup text**; and the two skills) → **3 · Point it at this
-> project** (the agent instructions for the file it reads, its first save) → **Done**. The agent
-> joins the project's list only when you go ahead. Every agent's state afterwards is on that project's **Agents** tab
-> ([user guide §13e](user-guide.md#13e-connecting-an-agent-harness-in-the-app)). The steps below are the same
-> install, from **Settings › Agents** (called *MCP server* until v4.6.0) with **Pro** on: that tab
-> keeps the machine-wide view and opens with a notice — *"Connect agents from a project."* — whose
-> **Connect an agent** button opens that flow. With Pro off, Settings › Agents shows one row per agent
-> with **Fix** or **Connect** (both open the flow above) and **Test connection**.
+What stays on this page is what the MCP server **is**:
 
-1. Or open The Curator → **Settings** (rail footer) → **Agents**, turn **Pro** on, and read the **Agent harnesses** section: a **Next step** card when something needs doing, then one row per agent harness found on this computer.
-2. Tick the apps you want (the ones that need it are already ticked) and click **Install for me**. A card reads **Check the change · nothing written yet** and shows, per file, *‹app› — ‹path›*, **Adds:** (or, for an update, **Changes the My Curator setup to:**) with the exact setup text, *Your other connections stay as they are: …*, and *Backup: ‹file name›*. An update that keeps settings from the old entry names them, never their values: *Also keeps what was added to the old setup: env, disabled.* (v4.1.2)
-3. Click **Apply**. One result line per file stays on screen, for example *"✓ Cursor is set up. Quit Cursor completely and open it again to use My Curator. (⌘Q — closing the window is not enough)"*.
-4. **Fully quit and reopen the app** (⌘Q on a Mac; on Windows right-click its icon by the clock → Quit). An agent harness reads its list of MCP servers only when it starts. Claude Desktop rewrites its own file, so quitting it first is the safest install.
-5. Click **Check again** — the app's row should read **connected**; open it and press **Test connection** (*"Works — My Curator starts the way Claude Desktop starts it and answers with all 24 tools."*). Then, in Claude Desktop:
-
-    > *Use `list_domains` to show my available knowledge domains, then use `get_graph_overview` on the most interesting one to see how everything is connected.*
-
-**Which tools can be installed this way:**
-
-| Computer | Install for me writes | Copy only |
-|---|---|---|
-| **Mac** | Claude Desktop, Cursor, Antigravity | Every other tool (Claude Code, Codex, Gemini CLI, opencode and the rest) |
-| **Windows** | Claude Desktop, labelled **New on Windows — tell us if it works** | Every other tool |
-| **Linux** | Nothing | Every tool |
-
-A copy-only row says *"‹app› can't be set up automatically yet. Copy the setup text and paste it into ‹file›, inside "mcpServers"."* with a **Copy the setup text** button.
-
-> **On Windows (new in v3.86.0 — please tell us if it works).** Claude Desktop keeps its settings
-> file in one of several folders, shown as `%LOCALAPPDATA%\…` or `%APPDATA%\…`. The app writes only into
-> the one that is really in use, and **refuses with a reason instead of guessing**; the row then
-> reads **copy only**:
->
-> | Reason on the row | What to do |
-> |---|---|
-> | Claude Desktop is running | **Quit Claude Desktop fully (system tray → Quit), then press Install for me** — on Windows the app refuses to write while it runs |
-> | Settings file not found | Open Claude Desktop once, then press **Check again** |
-> | More than one config file | **Copy** the entry into the one that Claude Desktop opens from Settings → Developer → Edit Config |
-> | Location not verified yet, or the file may not be the one Claude Desktop reads (it is installed as a Windows app package) | **Copy** the entry in by hand |
-> | Claude Desktop is moving its data (or its data folder could not be looked into) | Open it, wait a minute, press **Check again** |
-> | File outside your user folder, or AppData not found | **Copy** the entry in by hand |
-> | File read-only, or in use by another program | Clear the read-only flag, or quit Claude Desktop and try again; a leftover `.tmp-…` file beside it is safe to delete |
->
-> The order on Windows: **quit Claude Desktop fully (system tray → Quit) → Install for me → reopen
-> it → Check again.** Claude Desktop's **Code** tab reads the same file; the standalone Claude Code command-line
-> tool does not, so copy the entry for it. **Reveal** appears on a Mac only. A file with a byte-order
-> mark or Windows line endings is written back as it was (on a Mac too; such a file used to be refused).
-
-### What each row can say
-
-| Status | Meaning | Ticked for you? | Buttons |
-|---|---|---|---|
-| **connected** | The file names `my-curator` and the entry is the one this install would write | No | **Remove**; **Restore original** while a backup of the previous file is still valid, and only after an install or update (v4.1.2: not after a Remove or a Restore, where it used to put the Curator entry back) |
-| **needs an update** | An entry exists but differs: it launches a missing file, names another knowledge folder, or is in some of Antigravity's files and not others | Yes | **Install for me** (updates it) |
-| **can be added** | The tool is on this Mac but has no entry | Yes | **Install for me** |
-| **can't read** | The file is corrupt, has comments, or is a symlink; the reason is shown on the row | No | **Copy**, **Reveal** |
-| **copy only** | A tool The Curator does not write for, a computer it does not write on (Linux; on Windows, every tool but Claude Desktop), or a Windows Claude Desktop whose settings file it will not pick | No | **Copy** |
-
-Tools not found on this Mac are folded under **Not found on this Mac (N)**, each with **Copy**. A row
-can also carry **running** and *used 2 days ago* — labels only (the second comes from the local usage
-log); neither changes a status or an offer.
-
-### Copy it yourself
-
-**Copy it myself** (beside **Install for me**) takes you to the tool rows. **Copy** puts one of two
-things on the clipboard, and the line under the row says which:
-
-- **Save as ‹file›** — the tool's file does not exist yet: copy the whole small file and save it under that name.
-- **Paste into ‹file› inside "mcpServers"** — the file exists: copy only the `my-curator` entry and paste it inside that key, next to your other servers.
-
-A tool whose file is not JSON (TOML or YAML) gets the snippet as that tool writes it, with an
-**Add this to ‹file›** line. Then fully quit and reopen the tool.
-
-### What it writes, and how to undo it
-
-| | |
-|---|---|
-| **Writes** | Only the `my-curator` entry in the tool's own user-level file. Your other servers and every other setting stay as they are. It never touches instruction files, skills, hooks or project files |
-| **Before writing** | The original is copied beside itself as `<file>.curator-backup-<UTC time>` (readable only by you), and the new content is checked to differ from the old in `my-curator` alone |
-| **Refuses, and writes nothing** | When the file changed after the preview, is corrupt, has comments (JSONC), is a symlink, has a repeated key, or has numbers beyond 2^53 |
-| **Undo** | **Remove** deletes only the `my-curator` entry. **Restore original** puts the backup back, but only while the file is still exactly what The Curator wrote; if it was edited since, it refuses and tells you to Remove instead |
-| **Record** | Each install, update, remove and restore is logged in `.mcp-installs.json` in the app's data folder, on this computer only |
-
-A rewrite saves the whole file with its existing indentation, so a compact one-line object can end
-up spread over several lines. The values are identical, and the backup keeps the original bytes.
-
-### The page, section by section (v3.90.0)
-
-| Section | What you see |
-|---|---|
-| **Overview** | **CONNECTED** · **NEEDS ATTENTION** · **TOOLS WORKING** (*24 of 24* from the last test) · **LAST USED** (when an agent harness last used a tool; tests do not count) |
-| **① Agent harnesses** | **Check again**; a **Next step · N to do** card only when something needs doing; one row per agent harness — one sentence, at most one button (**Test connection** or **Copy the setup text**), and a **Details** fold with each settings file that exists, **Remove** (red) and **Restore original** |
-| **② Skills** | `my-curator` and `curator-continuity`: **Download ‹skill›.zip**, and each agent harness's copy — Claude's is uploaded to your account (**Customize → Skills**), Antigravity's is *up to date*, *out of date* or *not installed*, with **Show the folder**. Skills don't update on their own |
-| **③ Connection test** | **Test connection**, **Test all 24 tools**, one result line (*"Works. …"* / *"Not working: …"*), **Details** (version, knowledge folder, how many are open right now), **Default domain for writes** |
-| **④ Tool activity** | The last time an agent harness started My Curator, the five busiest tools this week, *N tools not used this week*, and **All 24 tools** |
-
-The page writes nothing on its own: only **Install for me**, **Remove** and **Restore** change an
-app's settings file, always after a preview and a backup. **Test connection** starts My Curator the
-way the app's settings start it and writes nothing. It runs only The Curator's own bridge: since v4.1.2
-an entry whose `node` is not the page this install runs on (a script or a copy merely named `node`) is
-refused and never started, and a test that does not stop is ended after a few seconds. The screenshot below predates v3.85.0:
-
-![Settings → MCP server (since v4.6.0 the Agents tab) on the demo workspace. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over MCP server. (Screenshot predates v3.88.0.) Step 1, Connect a client: 'Works with any MCP client running local servers: Claude Desktop, Claude Code, Cursor.' over a recessed monitor reading CONFIGURED, CLIENT Claude Desktop, SERVER my-curator and DOMAINS /tmp/curator-demo-…/domains, then Re-run setup (filled), Run self-test, View config and Copy snippet. Step 2, Default domain for MCP writes, with a picker reading '— none (require an explicit domain) —' and a line on what leaving it unset means. Step 3, Tool map: 'What your agents used, and when — kept on this computer only.', a Test all 24 tools button, a monitor with LAST SESSION START 38 min ago and LAST SAVE 8 min ago, and BUSIEST · LAST 5 DAYS · AGENTS ONLY — get_project_context 8, save_working_state 7, search_wiki 7.](images/curator-mcp-bridge.png)
-
-**An older connection is reported on the agent harness's own row (v3.88.0; v3.90.0 words: *"‹app› is still using the previous version of My Curator. Quit ‹app› completely and open it again."*).** When an agent harness still has a bridge process
-open from before your last update, a warning line appears on that app's row, in its
-own colour, naming the app that opened the MCP server and the exact quit step. It appears **only when the
-tool list differs** (each bridge records its pid, version and a signature of its tool list). The same
-tools on an older version get one quiet line, and a bridge from before v3.88.0 gets one soft line, never
-a warning. The quit step is the app's own sentence (macOS: **⌘Q**, since closing the window is not
-enough; quitting Claude Desktop also ends Claude Code sessions in its Code tab).
-
-**A third monitor sits above [the tool map](user-guide.md#the-tool-map--what-your-agents-used)**,
-headed **Bridge sessions**: its two lines are the headline readings the whole memory tier exists to
-answer — *when did a session last start*, and *when did one last save* — and it re-counts each age
-in place, once a second, with no page reload and no re-fetch, for as long as the block is on screen.
-
-**If your `claude_desktop_config.json` already exists but contains a JSON syntax error**, the row reads
-**can't read**, with the reason, and **Install for me** is not offered for it. That is deliberate: a
-file that cannot be parsed cannot be merged into, and writing a new one would delete every other MCP
-server you have configured. Fix the syntax error first, then press **Check again**. **Copy** remains
-safe to paste by hand. The same goes for a file with comments (JSONC), which a rewrite would strip.
-
-**What the self-test actually checks** (v3.6.1+): it spawns **exactly the command the snippet
-prescribes** — in a source install, `mcp/server.js` with the same `--domains-path`; in the packaged
-app, the launcher script with no arguments — so a wrong knowledge folder (Settings › Knowledge folder) can no longer
-produce a green pass. Note what that deliberately does *not* do: it never reads the command Claude
-Desktop has actually saved, and always computes a fresh one, so a bridge failure can never be
-misattributed to a stale config file. It reports two things separately — whether the MCP server speaks MCP
-(that is what pass/fail means), and what happened when it asked for your domains. A brand-new
-install with no domains yet passes, and says so, rather than being reported as broken. It never
-reads or validates `claude_desktop_config.json` — see Troubleshooting below.
-
-**And what a green pass does not cover.** The self-test spawns a *new* bridge; it cannot see the
-one your agent harness already has open. An agent harness keeps a bridge process alive until it is quit, so a
-bridge started before an update carries on serving the tools it was launched with — on one computer one
-had been running for two days across five updates, offering 22 tools while the files on disk offered 24.
-Since v3.88.0 the reading compares the MCP server's recorded **tool-list signature** with the one on disk
-(never file times), names the agent harness that opened it (its parent process), and warns only when they
-differ. Nothing in The Curator can restart the app for you — the process belongs to it. `my-curator doctor`
-reports the same reading in the terminal.
-
-The reading is taken from the process table and is **read-only**. Where it cannot be taken at all, the
-app says the reading was **not taken**, with the reason, rather than reporting that nothing is stale.
+- **The entry it writes** is a command that starts `mcp/server.js` with your knowledge folder (`--domains-path`) as an argument, or, in the Mac and Windows apps, the app's own small launcher that reads your current setting each time. In the apps, moving your knowledge folder does not make the entry stale; on a source install it does, and Setup shows **Needs you** with **Fix in Setup**.
+- **A connection is green only at the harness's first real call and save**: a harness reads its MCP list only when it starts, so quit and reopen it after connecting.
+- **Tools** are exactly the 24 in `mcp/tools/index.js`; count them there. ChatGPT's web app cannot connect, because it cannot run a local server.
+- **The usage log** (tool names, domains, success and time, never content) is kept on this computer, never backed up.
+- **Default domain for writes**: Settings › General › **Default domain for agents** sets where an agent saves when it names no domain.
 
 ---
 
@@ -375,10 +233,7 @@ You should see `my-curator` in the list. Edits to the file take effect mid-sessi
 
 ### Install — Claude Desktop
 
-**Since v3.90.0:** download `my-curator.zip` from **Settings › Agents → Skills** (Pro), or from the connect flow's skills step, and upload it to
-your Claude account in Claude: **Customize → Skills** → **+** → upload the `.zip`. Claude Desktop and
-Claude Code then read the same copy. Skills don't update on their own: download and upload again
-after a release that changes the skill.
+**Setup does the folders; the Claude app's chat takes an upload.** For Claude Code, Codex, Antigravity and OpenCode, Setup copies the skills into the harness's own skills folder. The Claude app's chat does not read a skills folder: **Download the skills** in Setup, then upload each ZIP in the Claude app under **Customize › Skills › Upload a skill**. Skills do not update on their own; Setup shows **Update available** (it still works) and updates a folder in one press, and for the Claude app you download and upload again.
 
 The older way, still working, is the **Project knowledge** mechanism in any Claude Desktop project:
 
@@ -677,7 +532,7 @@ The same write pipeline used by The Curator app's in-app **Save to wiki** button
 - **Dry-run mode**: pass `dry_run: true` to preview what *would* be written without touching disk. Claude knows to use this for cautious confirmations before committing.
 - **Hard caps**: 50 KB per page, max 10 pages per call. A confused or malicious model can't trash the wiki in one tool call.
 - **Idempotency**: same conversation + same title + same date → same slug → second call is refused with a clear message ("Already saved to X").
-- **Default domain**: in The Curator's **Settings › Agents › Default domain for writes**, you can set a default domain for MCP writes. When you say "my wiki" without specifying which one, Claude uses that. Without a default, Claude must call `list_domains` first and confirm with you.
+- **Default domain**: in The Curator's **Settings › General › Default domain for agents**, you can set a default domain for MCP writes. When you say "my wiki" without specifying which one, Claude uses that. Without a default, Claude must call `list_domains` first and confirm with you.
 - **Audit log**: every MCP write is recorded to `domains/<d>/.mcp-write-log.jsonl` (local-only, never backed up to GitHub) — your private record of what happened, when, and by which tool.
 - **Link grounding (v2.5.5+)**: see below.
 
@@ -815,14 +670,14 @@ Composing every answer from source text instead of the compiled wiki would quiet
 | | **Source install** (git checkout) | **The packaged Mac app** |
 |---|---|---|
 | The entry Claude Desktop gets | your Node binary, `mcp/server.js`, **and `--domains-path <your folder>`** | a small launcher script the app writes for itself, with **no arguments at all** |
-| Move the knowledge folder | **The entry goes stale.** The tool's row in **Settings › Agents** reads **Needs you**: press **Fix** (or, with Pro on, **Install for me** in **Agent harnesses**), then restart Claude Desktop. The status card shows a banner naming every cause | **Nothing to do.** There is no folder path in the entry, so the MCP server resolves the same live Settings value the app does |
+| Move the knowledge folder | **The entry goes stale.** The harness's row reads **Needs you**: press **Fix in Setup**, then **Connect it for me** (or **Let my agent do it**), then restart the harness | **Nothing to do.** There is no folder path in the entry, so the MCP server resolves the same live Settings value the app does |
 | Move the app itself | Rebuild the Dock launcher (`bash scripts/build-app.sh`) | The launcher script is **regenerated at every app launch**, so it repairs itself — with one honest gap: between moving the app and next opening it, the script still names the old location for one session. Launching The Curator once fixes it |
 
 The flag was dropped in the app deliberately. It is a **snapshot** taken when the config was written, and it outranks your live Settings choice — so under the app it would silently point the MCP server at a folder you had already moved on from. The source install keeps it, equally deliberately: removing it there would mark every existing user's config stale overnight.
 
 **The MCP and the app now agree on `DOMAINS_PATH` vs Settings.** If you've set a `DOMAINS_PATH` environment variable (the developer-oriented `.env` fallback described in [user-guide.md](user-guide.md)) *and* a different knowledge folder (Settings › Knowledge folder) in Settings, the Settings value wins — in both the app and in Claude Desktop, identically. That particular disagreement can no longer happen.
 
-The one way they can still drift apart is the one described just above, **and it applies to a source install only** — the packaged app's entry carries no folder path, so there is nothing to go stale. In a source install, the `--domains-path` baked into `claude_desktop_config.json` is a **snapshot** taken the last time the entry was written. If you change the folder in Settings › Knowledge folder afterward without updating the entry (**Fix** in Settings › Agents, or **Install for me** with Pro on), Claude Desktop's read tools keep looking at the OLD folder (that baked-in argument always wins for reads) while the browser shows the NEW one. Writes don't follow the same path, though: `compile_to_wiki` and the Health-fix tools save through the Curator's own current knowledge folder, not the snippet's baked-in path — so in this exact stale state, asking Claude to save research writes into the NEW folder while every read tool is still showing you the OLD one, and the pages will look missing even though they saved successfully. The fix is exactly what's already described above — Settings → MCP server → Agent harnesses → **Install for me** → restart Claude Desktop — and it's worth doing promptly, not just eventually, precisely because of that read/write split.
+The one way they can still drift apart is the one described just above, **and it applies to a source install only** — the packaged app's entry carries no folder path, so there is nothing to go stale. In a source install, the `--domains-path` baked into `claude_desktop_config.json` is a **snapshot** taken the last time the entry was written. If you change the folder in Settings › Knowledge folder afterward without updating the entry (**Fix in Setup**), Claude Desktop's read tools keep looking at the OLD folder (that baked-in argument always wins for reads) while the browser shows the NEW one. Writes don't follow the same path, though: `compile_to_wiki` and the Health-fix tools save through the Curator's own current knowledge folder, not the snippet's baked-in path — so in this exact stale state, asking Claude to save research writes into the NEW folder while every read tool is still showing you the OLD one, and the pages will look missing even though they saved successfully. The fix is exactly what's already described above — Settings → MCP server → Agent harnesses → **Install for me** → restart Claude Desktop — and it's worth doing promptly, not just eventually, precisely because of that read/write split.
 
 **The Curator server does not need to be running.** Claude Desktop spawns `mcp/server.js` as a child process on demand. It's a separate, read-only path into the same markdown files.
 
@@ -831,8 +686,7 @@ The one way they can still drift apart is the one described just above, **and it
 **Privacy.** Everything stays on your computer. There is no network component. No telemetry.
 
 **The usage log.** Since v3.60.0, My Curator keeps a small local record of which tools your
-agents have actually called — the data behind **Settings › Agents → Tool activity** (Pro;
-[the tool map](user-guide.md#the-tool-map--what-your-agents-used)). It is kept **on this
+agents have actually called — the data a tool-activity view reads (the block left Settings in v4.17.0). It is kept **on this
 computer only, never backed up, never uploaded**, at `<user-data>/.mcp-usage.jsonl` — a sibling of
 your credential files, not of `domains/`, so it can never travel with a knowledge folder or ride
 along with GitHub back up. Each line is one JSON object: the tool's name, the domain it touched,
@@ -889,7 +743,7 @@ own id, so a desktop-chat session never lands in a coding harness's row. `claude
 campaign's window, and no other label appeared.
 
 **`via`, the optional field added in v3.61.0.** A line written by the app's own
-**[Test all 24 tools](user-guide.md#test-all-24-tools--lighting-the-map-yourself)** run carries
+The **Test all 24 tools** run (since retired from Settings) carries
 `"via": "self-test"`, and nothing else ever does. It is as content-free as the rest — the only
 value the code will write is that exact word, matched literally, so a line written by an ordinary
 client is byte-for-byte what v3.60.0 wrote and the field is simply **absent** rather than
@@ -931,9 +785,9 @@ A dot still buys nothing towards a path: `..` anywhere, a leading dot (so a dotf
 
 | Symptom | Most likely cause | Fix |
 |---|---|---|
-| Claude Desktop shows no `my-curator` tools | The tool was not restarted, or the entry was pasted incorrectly | Open **Settings › Agents**: the agent's row should read **Ready** (with Pro on, press **Check again** in **Agent harnesses**; the row reads **connected**). Then ⌘Q and reopen the tool |
-| "Stale config" banner in Settings | **Source install:** knowledge folder (Settings › Knowledge folder) changed since you last generated the snippet. **Packaged app:** a folder change cannot cause this — the entry holds no folder path — so look for a moved app or a hand-edited config instead | Click **Install for me** on the tool's row, then restart Claude Desktop. In the app, launching it once also rewrites its own launcher script |
-| "Needs an update" **and** a green self-test at the same time | Not a contradiction, and not a detection bug. They answer different questions: staleness compares the command **saved on disk** in Claude Desktop's config against what this install would generate now, while the self-test deliberately never reads that file and always spawns the freshly-computed command — so a broken saved config can never be blamed on the MCP server | Press **Install for me** to refresh what is saved on disk |
+| Claude Desktop shows no `my-curator` tools | The tool was not restarted, or the entry was pasted incorrectly | Open **Setup › Connect your AI agent**: the checklist should read **Connected**. Then quit and reopen the harness |
+| "Needs you" on a harness after you moved the knowledge folder | **Source install:** knowledge folder (Settings › Knowledge folder) changed since you last generated the snippet. **Packaged app:** a folder change cannot cause this — the entry holds no folder path — so look for a moved app or a hand-edited config instead | Press **Fix in Setup** on the harness's row, then restart it. In the app, launching it once also rewrites its own launcher script |
+| "Needs an update" **and** a green self-test at the same time | Not a contradiction, and not a detection bug. They answer different questions: staleness compares the command **saved on disk** in Claude Desktop's config against what this install would generate now, while the self-test deliberately never reads that file and always spawns the freshly-computed command — so a broken saved config can never be blamed on the MCP server | Press **Fix in Setup** to refresh what is saved on disk |
 | Self-test reports the MCP server is fine but says your knowledge folder is missing | The knowledge folder (Settings › Knowledge folder) points somewhere that no longer exists | Set a valid path in **Settings › Knowledge folder**, then press **Fix** on the agent's row in **Settings › Agents** (or **Install for me**, with Pro on) to rewrite the entry. Note the self-test deliberately still **passes** here: `ok` means "the MCP server speaks MCP", and a working bridge with an empty or missing folder is a real, distinguishable state rather than a broken install. Since v3.6.1 it says which one — the folder being genuinely empty and the folder not existing at all no longer look the same |
 | Tools show but return "no domains" | You haven't created any domains yet | Open the Curator, create a domain, add a source |
 | Claude finds a page in search but gets "Invalid slug" when it tries to open it | The slug contains a character the MCP refused. Before v3.9.1 that was any dot (`claude-sonnet-3.5`) | Update to v3.9.1 or later. If it persists, the slug likely has an accented character or a space — rename the file to plain lowercase-and-hyphens, or open the page in the Curator app instead |

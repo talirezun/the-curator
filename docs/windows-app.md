@@ -217,40 +217,21 @@ icon.)
 
 ---
 
-## Connecting Claude Desktop (one click)
+## Connecting your agent harnesses on Windows
 
-The app can write its own entry into Claude Desktop's settings for you:
+Setup connects them: open **Setup** (the rail's bottom entry) › **Connect your AI agent**. The whole story, with the diagrams, is one chapter, [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). What is specific to Windows:
 
-1. **Quit Claude Desktop fully**: right-click its icon by the clock → **Quit** (closing its window is not enough).
-2. In The Curator: **Projects** → open a project → **+ Connect an agent** → **Claude Desktop**, and
-   on **Connect it on this computer** click **Connect**, then **Apply**. *(With **Pro** on, the
-   same install is also in **Settings › Agents**, section **Agent harnesses** — tick Claude Desktop,
-   **Install for me**, **Apply**.)*
-3. Open Claude Desktop again, then click **Check again** in The Curator; its row should read
-   **Ready** once it has saved the project from this PC (in Settings › Agents: **Ready**).
+| Harness | What a press does on Windows | What your agent or you do |
+|---|---|---|
+| **Claude app** | Writes its settings entry, only with the app fully quit | Quit it from the system tray (right-click its icon by the clock › **Quit**; closing its window is not enough), press **Connect after quitting Claude**, open it again. Upload the two skill ZIPs (Customize › Skills › Upload a skill) |
+| **Claude Code** | Its own command, `claude mcp add`; skills; `CLAUDE.md` | Start a new session |
+| **Codex** | Its own command, `codex mcp add`; `AGENTS.md` | Skills: **Let my agent do it** |
+| **Antigravity**, **OpenCode** | Through the harness's own command when it is installed (found inside the Antigravity and OpenCode apps too); `AGENTS.md` | Otherwise the MCP entry and skills: **Let my agent do it** |
+| **Any other** | Nothing: a **Custom agent harness** | **Let my agent do it** |
 
-**Projects → a project → Agents agrees (v4.1.2).** The project's setup check reads Claude Desktop's Windows
-settings file from every place the installer looks (under `%APPDATA%` and `%LOCALAPPDATA%`), and
-shows paths in those words, such as `%APPDATA%\Claude\claude_desktop_config.json`. Before v4.1.2 it
-looked only for the Mac's file and said "no config file found" after a successful install. On Windows
-there is no **Reveal** button (it opens Finder, a Mac-only window); open the path the row names in File
-Explorer instead. The **my-curator.zip** and **curator-continuity.zip** skill downloads work on
-Windows too.
+Windows locations are verified one harness at a time on a real PC, so a cell that says *prompt* may become a press later. The Claude app's settings file is looked for in the places the app uses (`%APPDATA%\Claude`, and a packaged install's own folder); with more than one or none, Setup says so and does not guess. There is no **Reveal** button on Windows; open the path the row names in File Explorer.
 
-The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with the setting
-`ELECTRON_RUN_AS_NODE=1` that makes it run as a background helper instead of opening a second
-window. You never need to type it. Install for me refuses, with the reason, when the app runs from
-Downloads or a temporary folder (a path that would later disappear): install it with the installer
-and open it from the Start menu. All of the reasons, and what each row can say, are in
-[the MCP guide § Setup](mcp-user-guide.md#setup-under-2-minutes).
-
-**Every other AI tool** (Claude Code, Cursor, Codex, Gemini CLI and the rest) is copy and paste on
-Windows: **Copy the setup text** on that tool's row, and paste it into the file the row names. The
-copied text already includes the `ELECTRON_RUN_AS_NODE` setting.
-
-> **Not measured yet:** an automated test that runs on Windows starts the entry and checks that it answers, but
-> Claude Desktop itself starting it has not yet been watched on a real PC. If **Test connection**
-> fails, please [tell us](https://github.com/talirezun/the-curator/issues).
+The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; you never type it. Setup refuses, with the reason, when the app runs from Downloads or a temporary folder (a path that would later disappear): install it with the installer and open it from the Start menu. Every refusal is in [errors](errors.md#setup-refusals-when-connecting-an-agent-harness). The `my-curator` command is not on your PATH in the Windows app; the **Let my agent do it** prompt carries what the agent needs.
 
 ---
 
@@ -336,9 +317,9 @@ from each other.
    token. The app finds the browser install's back up history next to that folder and carries on with
    it, instead of starting a second history over the same files. If you later replace the token in
    one install, replace it in the other too.
-5. Press **Connect** (**Projects → Connect an agent → Claude Desktop**; it reads **Update
-   it for me** when an older entry is there), or, with Pro on, **Install for me** in **Settings › Agents**, so Claude Desktop starts the app's bridge
-   instead of the browser install's (Claude Desktop holds one My Curator entry).
+5. Connect the Claude app again in **Setup › Connect your AI agent** (quit it first; Setup says
+   **Update available** when an older entry is there), so it starts the app's bridge
+   instead of the browser install's (the Claude app holds one My Curator entry).
 
 **Run one of them at a time.** Two installs writing into one knowledge folder at once can get in
 each other's way; the app shows *"Another Curator is running over this same knowledge folder"* if

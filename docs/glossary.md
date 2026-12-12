@@ -22,11 +22,11 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 |---|---|---|
 | Your brain · Team's brain · Agents' brain | The three top-level areas of the app | "Second brain" on screen; "Build your brain" |
 | Domain | One subject area with its own wiki | "brain" for a single domain; "topic", "notebook", "space" |
-| Knowledge folder | The folder on your computer that holds every domain | "knowledge base"; "domains folder"; "the graph" |
+| Knowledge folder | The folder on your computer that holds every domain | "knowledge base"; "domains folder"; "Vault folder"; "the graph" |
 | Wiki | The pages of one domain | "your wiki" for everything (say "your brain") |
 | Source | A file you add to a domain | "raw"; "raw source"; "document" (for a source) |
 | Original file | The stored bytes of a source, kept unchanged | "raw" |
-| Entities · Concepts · Summaries | The three kinds of page: entities are people, companies, products and places; concepts are ideas; summaries are one per source | "People & things"; "Ideas"; "Sources" as a kind of page |
+| Entities · Concepts · Summaries | The three kinds of page: entities are people, companies, products and places; concepts are ideas; summaries are one per source | "People & things"; "Person or thing"; "Ideas"; "Sources" as a kind of page |
 | Cited pages | The pages an answer quoted | "Sources" (for cited pages) |
 | Page | One wiki file, drawn as one dot on the Map | "node" |
 | Link | A `[[wikilink]]` between two pages ("wikilink" is used only for agents) | "line"; "connection" |
@@ -76,13 +76,21 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | MCP server entry | The lines in a harness's settings that start the MCP server (Pro). Simple says "setup text". | "entry" alone |
 | Connect | Connecting a harness. "Connection steps" is the list. | "Set it up for me"; "Setup check" |
 | Connection | What a harness has to The Curator, always said in full: "MCP server connection", "GitHub remote", "Shared Brain membership" | A bare "Connection" |
-| Setup | The one right-side panel that shows what is set up for your agents and brains, headed "Setup · N of M ready". It opens on first launch for new users, never blocks and can be closed. It is reopened from the rail's Setup entry, Home's Setup chip and Settings' "Show Setup". | "Getting started"; "Setup guide"; "first-run panel"; "wizard" |
-| Setup entry (rail) | The permanent entry in the rail's bottom group. Its ring shows "N/M"; a ◆ appears when a required section needs you. One press opens or closes Setup. | "Getting started" |
-| Setup sections | The parts of the Setup panel, shown by need: Get started · Your brain · Connect your AI agent · Team's brain · Agents' brain · Messaging (optional) · Orchestrate (optional, "Coming next" until it ships) | "Setup guide sections" |
-| To do · Done | A Setup section's own state: what is left for you, and what is finished. Home says "Needs you" for its own list; Setup never does. | "Needs you" inside Setup |
+| Setup | The one right-side panel, headed "Setup · N of M ready". It is the **only** place anything is set up, connected or fixed, and it is about this computer. It opens on first launch for new users only, never blocks and can be closed. It is reopened from the rail's Setup entry and from any **Fix in Setup** door. | "Getting started"; "Setup guide"; "first-run panel"; "wizard"; "Show Setup"; a Setup chip on Home |
+| Setup entry (rail) | The permanent entry in the rail's bottom group. Its ring shows "N/M"; a ◆ appears when a counted section needs you. One press opens or closes Setup. | "Getting started" |
+| Setup sections | The parts of the Setup panel, shown by need: Get started · Your brain · Connect your AI agent · Team's brain · Agents' brain · Backup · Messaging (optional) · Orchestrate (optional, "Coming next" until it ships) | "Setup guide sections" |
+| What you came for | Four ticks in Setup (Your brain, Team's brain, Connect your AI agent, Agents' brain) that decide which sections count. The default gives "0 of 4" on a first run, on every computer. | "Goals" (on screen) |
+| Needs you · Not yet · Done · Update available | The closed words for a state. **Needs you** is the one that asks something of you, in Setup and on Home alike. **Not yet** is a thing nothing was started in (with a "Next: …" line). **Update available** is an optional update that still works, never a need. | "To do"; "Update ready"; "Needs you" for a thing that is only optional |
+| Fix in Setup | The one door from any page to Setup, docked beside the page at the section, item and step that fixes a need. Pages show; Setup does. | "Fix…" (for a Setup need); "Connect…" as a door; "Open Settings › Agents" |
 | Close Setup | The panel's ×, and the button at its foot: both close it. Setup on the left reopens it. | "Dismiss Setup" |
 | Connect ‹harness› | The button in Setup's "Connect your AI agent" section that sets up one agent harness: a preview first, then a live checklist. Names the harness, for example "Connect Codex". | "Set it up for me"; "Connect" alone as a button |
-| Update ready | A known older agent-instructions section in CLAUDE.md or AGENTS.md. Its one button is "Update". It is never a ◆ need. | "Instructions old"; "outdated" (on screen) |
+| Connect it for me · Let my agent do it | The two directions to connect a harness. **Connect it for me** is one press with a preview, a backup and Undo. **Let my agent do it** is one prompt that makes the agent run `my-curator setup`. Both end in the same live checklist. | "Set it up for me"; "Install for me"; "Copy MCP entry" |
+| Custom agent harness | Any harness other than the Claude app, Claude Code, Codex, Antigravity and OpenCode (for example Cursor). Connected through a prompt, never written by Setup. | "Another agent harness…"; "unsupported" |
+| Connect after quitting Claude | The one button when the Claude app is running: Setup writes its settings only with the app fully quit, and never quits it for you. | "Quit Claude and connect" |
+| Keep it on this computer only | A choice for a new instruction file in a team's repository: it is listed in the repository's own ignore file, so it does not travel to your other computers or your team. | "Hide it"; "local only" |
+| Add this computer | Setup's three steps on a second computer: Backup, each harness, each project folder. | "Second computer wizard" |
+| Route mark · How it travels | The small mark on a row that says how a thing reaches another computer: *via Backup*, *from the project's repository*, *this computer only*, with when. "How it travels" is the view that draws the three routes. | "Sync status"; "synced" |
+| Update available | A known older agent-instructions section, or older skills, that still work. Its one button is "Update" (skills: "Update the skills"). It is never a ◆ need. | "Update ready"; "Instructions old"; "outdated" (on screen) |
 | System check | The app's own read-only self-test, in Settings | "Connection test"; "Setup check" |
 | Project | One thing being built, with its context | — |
 | Project context | Everything a project hands an agent at the start: brief, foundations, Spec and handoffs | "Memory" (except in marketing); "agent memory"; "Starting kit" |
@@ -96,7 +104,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Scope | The name a handoff is saved under. A technical word: Pro, the MCP and the skills only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
 | Session | One run of an agent in a harness. Only this meaning. | "Recent sessions"; "Next session"; "Session start" (for a handoff or a list) |
 | Continue | A harness carrying on from a handoff: "Can continue", "Continue in Codex" | "Resumes"; "Ready to resume"; "picks it up" |
-| Computer | One physical computer | "machine" (on screen) |
+| Computer | One physical computer. The app says "this computer" everywhere, never "this Mac" (it runs on macOS, Windows and Linux). | "machine" (on screen); "this Mac" |
 | Copy of The Curator | One install on one computer. Pro says "install". | "Another Curator install"; "two installs" |
 | In use now · open now · used | Whether a harness is active | — |
 | Copy message for ‹person› | The app writes a message and you copy it to the person yourself | "Send to ‹person›" (for this) |
