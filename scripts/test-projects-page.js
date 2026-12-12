@@ -1280,7 +1280,8 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(/id="dm-proj-connect">Connect an agent harness<\/button>/.test(dm) && /requestProject\(f\.slug, f\.project, \{ connect: true \}\)/.test(dm) && !/Copy marker line|Copy agent instructions/.test(lift(dm, 'renderProjectCreated')),
     'Domains\' post-create card opens the ONE flow (no pastes of its own)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-  ok(/requestProject\(null, null, \{ connect: true \}\); navigate\('memory'\)/.test(st), 'Settings › MCP server\'s notice opens the ONE flow');
+  // v4.17.0 (owner A8): Settings has no Agents tab and no connect notice — connecting is Setup › Connect.
+  ok(!/connect: true/.test(st) && !/data-mcpi-act/.test(st), 'Settings carries no connect flow of its own (v4.17.0: Setup › Connect)');
   ok(/want && want\.connect === true && isCurrentMount\(token\)\) connectInSetup\(\)/.test(lift(mv, 'loadIndex')), 'Projects opens Setup\'s connect flow on an arrival that asked for it');
   // ── e2e M2: + New project always has a domain to open the form on ──
   // RETIRED BY NAME (audit M7): "+ New project" no longer jumps to Your brain's create form (requestDomain … openCreate).

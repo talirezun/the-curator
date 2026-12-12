@@ -148,7 +148,7 @@ const SECTIONS_FIXTURE = [
   ['general', 'General', 'hint'],
   ['providers', 'Providers & keys', 'hint'],
   ['storage', 'Knowledge base', 'hint'],
-  ['mcp', 'MCP bridge', 'hint'],
+  // v4.17.0: no `mcp` (the Agents tab is Setup's).
   ['health', 'Health & scan limits', 'hint'],
 ];
 
@@ -213,10 +213,10 @@ function prefetchHarness({ section: current = 'general', tokenOk = () => true } 
   h.S.prefetchOtherSections(7);
   await h.drain();
   const names = h.calls.map((c) => c.name).sort();
-  ok(h.calls.length === 3,
-    `the prefetch fires exactly three loads from the General landing (got ${h.calls.length}: ${names.join(', ')})`);
-  ok(JSON.stringify(names) === JSON.stringify(['loadAiHealth', 'loadKeys', 'loadMcp']),
-    'and they are the three the landing section did NOT already warm — storage shares loadConfig with general');
+  ok(h.calls.length === 2,
+    `the prefetch fires exactly two loads from the General landing (got ${h.calls.length}: ${names.join(', ')})`);
+  ok(JSON.stringify(names) === JSON.stringify(['loadAiHealth', 'loadKeys']),
+    'and they are the two the landing section did NOT already warm — storage shares loadConfig with general (v4.17.0: no Agents load)');
   ok(h.calls.every((c) => c.token === 7), 'every load is passed the mount token it was started under');
   // v4.6.0 final round: a prefetch is nobody's press, so what it reads is
   // painted by renderIdle (deferred while a listbox is open or a field has
@@ -251,7 +251,7 @@ function prefetchHarness({ section: current = 'general', tokenOk = () => true } 
   h.runSlot();
   ok(h.calls.length === 2, 'and the next only enters the queue once that one has settled');
   await h.drain();
-  ok(h.calls.length === 3, 'CONTROL: draining the rest really does run them (otherwise the lines above pass vacuously)');
+  ok(h.calls.length === 2, 'CONTROL: draining runs every load the landing did not warm, and no more (v4.17.0: two, the Agents load is gone)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -348,11 +348,10 @@ function mainHarness(initialState) {
     // v4.6.0: the object page — its tab composers and header are stood in
     // for (their output is test-settings-behaviour.js's); what is measured
     // here is renderMain's own write-or-skip.
-    SETTINGS_SECTIONS: [['general'], ['providers'], ['storage'], ['mcp'], ['trash']],
+    SETTINGS_SECTIONS: [['general'], ['providers'], ['storage'], ['trash']],
     settingsPro: () => false,
     renderGeneralTab: () => '<div class="g">' + escapeHtml(String(state.probe || '')) + '</div>',
     renderAiTab: () => '<div class="p"></div>',
-    renderAgentsTab: () => '<div class="m"></div>',
     renderFolderTab: () => '<div class="s"></div>',
     renderTrash: () => '<div class="t"></div>',
     renderQuietLine: () => '',

@@ -520,13 +520,11 @@ section('§4 the wiring a browser runs');
 
   const settings = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
   const gen = /\nfunction renderGeneral\(\) \{[\s\S]*?\n\}\n/.exec(settings);
-  ok(gen && /renderProMode\(\)/.test(gen[0].replace(/\/\/.*$/gm, '')), 'Settings › General renders the Pro block');
-  const pm = /\nfunction renderProMode\(\) \{[\s\S]*?\n\}\n/.exec(settings);
-  // RETIRED BY NAME (v4.6.0 fix round, screen review 4): '…under the heading
-  // "Pro mode"' — Pro is ONE ROW in the Appearance group (the mockup's), with
-  // the same switch and the one-sentence hint.
-  ok(pm && /proSwitchHtml\(\{ id: 'settings-pro-switch' \}\)/.test(pm[0]) && /PRO_SWITCH_HINT/.test(pm[0]) && !/settingsBlock\(/.test(pm[0]),
-    '…with the same proSwitchHtml switch, as one row (label, the hint, the switch) — no block of its own');
+  // v4.17.0 (consistency audit §2: "Pro ×3" on Settings › General): ONE Pro
+  // switch app-wide, the rail's tile. Retired by name: "Settings › General
+  // renders the Pro block" (v4.2–v4.16).
+  ok(gen && !/renderProMode|proSwitchHtml/.test(gen[0].replace(/\/\/.*$/gm, '')) && !/\nfunction renderProMode\(/.test(settings),
+    'Settings › General draws no Pro switch of its own (the rail\'s tile is the one Pro switch)');
 }
 
 // ════════════════════════════════════════════════════════════════════════

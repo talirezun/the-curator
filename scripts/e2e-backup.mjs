@@ -244,7 +244,7 @@ try {
   step('C: focus lands on the drawer’s title', (await activeId()) === 'kit-drawer-title', await activeId());
   const dr = await words('#reader-root');
   step('C: 97 files · 412 MB · in 6 domains; Show in Finder ×6; the Time Machine line; Copy the list',
-    /97 files · 412 MB · in 6 domains/.test(dr) && (dr.match(/Show in Finder/g) || []).length >= 6 && /Time Machine: no backup disk is set up on this Mac/.test(dr) && /Copy the list/.test(dr), dr.slice(0, 300));
+    /97 files · 412 MB · in 6 domains/.test(dr) && (dr.match(/Show in Finder/g) || []).length >= 6 && /Time Machine: no backup disk is set up on this computer/.test(dr) && /Copy the list/.test(dr), dr.slice(0, 300));
   let inside = true;
   for (let i = 0; i < 24; i++) {
     await key('Tab', 'Tab', 9);

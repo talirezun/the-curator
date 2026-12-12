@@ -332,10 +332,9 @@ section('§4  The pill and its reconciliation note are retired');
 {
   ok(!/function deriveMcpStatus\s*\(/.test(settingsJs), 'deriveMcpStatus() is gone: no hard-coded "client: Claude Desktop" pill');
   ok(!/function shouldShowMcpStaleNote\s*\(/.test(settingsJs), 'shouldShowMcpStaleNote() is gone');
-  const renderMcpBody = extractFunction(settingsJs, 'renderMcp');
-  ok(!/settings-mcp-stale-note/.test(renderMcpBody) && !/Install in your tools/.test(renderMcpBody),
-    'renderMcp() builds no stale-config note and names no "Install in your tools" button');
-  ok(/renderAgentAppsCard\s*\(\)/.test(renderMcpBody), 'CONTROL: renderMcp() still composes section 1 (renderAgentAppsCard)');
+  // v4.17.0 (owner A8): the whole MCP page left with the Agents tab.
+  ok(!/function renderMcp\s*\(/.test(settingsJs) && !/settings-mcp-stale-note|Install in your tools/.test(settingsJs),
+    'no MCP page in Settings (v4.17.0): no stale-config note, no "Install in your tools"');
 }
 
 console.log(`\n────────────────────────────────────────────────────────────`);

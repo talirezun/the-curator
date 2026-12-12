@@ -7,7 +7,7 @@
  * the shell mounts it, over fixture answers captured from an isolated demo
  * install (scripts/test-helpers/settings-fixtures.json, paths scrubbed).
  *
- *   §A every tab renders in BOTH modes; one header, one sentence, five tabs
+ *   §A every tab renders in BOTH modes; one header, one sentence, four tabs (v4.17.0: Agents is Setup's)
  *   §B NEVER-HIDE: the never-hide items of PROPOSAL-phase5 (b), each set as
  *      the press that makes it would leave it, rendered by the real page in
  *      both modes; pageParityFaults over the tab, and its words checked in
@@ -72,15 +72,18 @@ async function paint(tab, pro, mutate, over) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§A every tab, both modes: one header, one sentence, five tabs');
+section('§A every tab, both modes: one header, one sentence, four tabs');
 // ═══════════════════════════════════════════════════════════════════════════
 const sentences = {};
 for (const tab of M.SETTINGS_TAB_IDS) {
   for (const pro of [false, true]) {
     const html = await paint(tab, pro);
-    const ok1 = selectedTab(html) === tab && (html.match(/role="tab"/g) || []).length === 5
+    const ok1 = selectedTab(html) === tab && (html.match(/role="tab"/g) || []).length === 4
       && /<h1 class="kit-op-title">Settings<\/h1>/.test(html) && panelOf(html).length > 200;
-    ok(ok1, tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': the header, five tabs, this tab selected, its panel drawn', words(html).slice(0, 300));
+    ok(ok1, tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': the header, four tabs, this tab selected, its panel drawn', words(html).slice(0, 300));
+    // v4.17.0 (owner A8 + consistency audit §2): no Show Setup, no second Pro switch, no second theme control.
+    ok(!/Show Setup|stg-guide-btn|btn-show-setup-guide|settings-pro-switch|data-theme-choice/.test(html),
+      tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': no Show Setup, no Pro switch and no theme control of its own (the rail holds each, once)');
     const s = /<p class="kit-op-status">([^<]*)<\/p>/.exec(html);
     sentences[tab + pro] = s ? s[1] : '';
   }
@@ -133,8 +136,6 @@ const fixtures = [
   // Audit minor 5: three errors Pro said and Simple did not.
   { tab: 'storage', name: 'the domain list could not be read', words: 'The server did not answer.',
     mutate: (s) => { s.vaultDomainsError = 'The server did not answer.'; s.vaultDomains = null; } },
-  { tab: 'mcp', name: 'this computer could not be checked', words: 'Could not check this computer',
-    mutate: (s) => { s.setupMachine = { data: null, error: 'The check timed out.', loading: false }; } },
   { tab: 'providers', name: 'a model list check that failed', words: 'Gemini did not answer',
     mutate: (s) => { s.modelCheckError = { gemini: 'Gemini did not answer.' }; } },
   { tab: 'storage', name: 'the folder refused while Backup is connected', words: 'while Backup is connected',
@@ -146,16 +147,8 @@ const fixtures = [
   { tab: 'storage', name: 'a saved GitHub token that failed its test', words: 'GitHub said 404',
     over: { '/api/config/github-read-token': { ok: true, present: true, last4: '7c2e', kind: 'fine-grained' } },
     mutate: (s) => { s.ghTokenTest = { ok: false, repo: 'owner/repo', message: 'GitHub said 404.' }; } },
-  { tab: 'mcp', name: 'a connection test that failed', words: 'did not answer in 10 s',
-    mutate: (s) => { s.mcpExerciseError = 'My Curator did not answer in 10 s'; } },
-  // P5-D12 on Agents: Pro says the install surface's technical sentence, Simple
-  // its twin (simpleWarnWords) — the parity check maps one to the other, so a
-  // warning with no Simple twin on screen is red.
-  { tab: 'mcp', name: 'an agent whose setup needs a fix', simpleWords: 'Its connection to The Curator needs attention: outdated',
-    mutate: (s) => { s.mcpInstall.status.data.tools[0].setupFix = { word: 'outdated' }; } },
-  { tab: 'mcp', name: 'an agent whose entry is out of date', simpleWords: 'Claude Desktop needs a fix',
-    mutate: (s) => { Object.assign(s.mcpInstall.status.data.tools[0], { status: 'needs-update', installer: 'file', reason: { code: 'entry_outdated', message: 'Its MCP entry is out of date.' } }); } },
-  { tab: 'mcp', name: 'the default domain not saved', words: 'refused the domain',
+  // v4.17.0: the agents' default domain for writes is a preference on General.
+  { tab: 'general', name: 'the default domain not saved', words: 'refused the domain',
     mutate: (s) => { s.defaultDomainError = 'The server refused the domain.'; } },
   { tab: 'trash', name: 'a trash outcome', words: 'Restored handoff',
     mutate: (s) => { s.trashOutcome = { text: 'Restored handoff “test-run” to exhibit-site. It is back in Projects.' }; } },
@@ -202,7 +195,7 @@ section('§C every door lands, in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'stg-updates'], ['providers', 'providers', null],
   ['health', 'providers', 'stg-limits'], ['storage', 'storage', null], ['github-token', 'storage', 'stg-gh-token'],
-  ['mcp', 'mcp', null], ['agents', 'mcp', null], ['trash', 'trash', null], ['bogus', 'general', null],
+  ['mcp', 'general', null], ['agents', 'general', null], ['trash', 'trash', null], ['bogus', 'general', null],
   ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-limits'],
   ['ai', 'providers', null], ['folder', 'storage', null], ['constructor', 'general', null]]) {
   for (const pro of [false, true]) {
@@ -269,14 +262,13 @@ section('§E Simple\'s rows: tasks finish in Simple');
   const proHtml = await paint('providers', true);
   ok(/per 1M/.test(words(proHtml)) && /A <strong>local model<\/strong>/.test(proHtml), 'Pro keeps the rates and the footnote');
 
-  const agents = await paint('mcp', false);
-  const tools = FIX['/api/mcp/install/status'].tools.length;
-  ok((agents.match(/class="kit-row"/g) || []).length === tools, 'one kit Row per agent on this computer (' + tools + ')');
-  ok(/kit-notice-info[\s\S]*btn-primary[^>]*data-mcpi-act="to-projects"/.test(agents), 'Connect agents from a project, with Connect an agent as the primary');
-  ok(!/id="btn-mcp-exercise"/.test(agents) && /id="btn-mcp-self-test"/.test(agents), 'Test connection in Simple; Test all tools is Pro\'s');
-  ok(/data-lb-trigger="select-default-domain"|id="select-default-domain"/.test(agents) || /select-default-domain/.test(agents), 'the default domain for writes is a setting: its picker is in Simple');
-  const proAgents = await paint('mcp', true);
-  ok(/id="btn-mcp-exercise"/.test(proAgents) && /id="mcp-overview"/.test(proAgents), 'Pro adds Test all tools and the tile strip');
+  // v4.17.0 (owner A8): Settings keeps preferences only — the agents' default
+  // domain for writes stays (General, both modes); connecting is Setup's.
+  for (const pro of [false, true]) {
+    const gen = await paint('general', pro);
+    ok(/select-default-domain/.test(gen) && /Default domain for agents/.test(words(gen)), (pro ? 'Pro' : 'Simple') + ': the default domain for agents\' writes is a preference on General, its picker drawn');
+    ok(!/data-mcpi-act|Connect an agent|Install for me/.test(gen), (pro ? 'Pro' : 'Simple') + ': General draws no connect or install control');
+  }
 
   const quiet = await paint('providers', false, null, { '/api/health/ai-settings': Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 }) });
   ok(/Duplicate scans stop at 150,000 tokens — your setting\./.test(words(quiet)), 'a non-default spending limit is said in Simple, in words');
@@ -360,10 +352,11 @@ section('§K the screen review (REVIEW-screen-v460) items, on the real page');
     ok(/You’re up to date · running v4\.5\.0/.test(words(c)) && (words(c).match(/You’re up to date/g) || []).length === 1,
       '3. ' + (pro ? 'Pro' : 'Simple') + ': after a check, "You’re up to date · running v4.5.0" — said once (no second box)', words(c).slice(0, 300));
   }
-  // 4. Pro is one row in Appearance, no "Free — nothing is removed".
+  // 4. v4.17.0 (consistency audit §2: Pro ×3, Theme ×2 on one screen): the
+  // Pro switch and the theme are the rail's, once each — General draws neither.
   const g = await paint('general', false);
-  ok(!/nothing is removed/.test(words(g)) && /Shows full tables, more tabs and every figure on every page\. Saved on this computer\./.test(words(g))
-    && !/settings-block-pro-mode/.test(g), '4. the Pro row: one sentence, in Appearance, no block of its own');
+  ok(!/nothing is removed/.test(words(g)) && !/block-pro-mode|settings-pro-switch/.test(g) && !/data-theme-choice/.test(g),
+    '4. no Pro switch row and no theme control on General (the rail holds each, once)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -398,11 +391,11 @@ section('§H the GitHub read token on Knowledge folder: in Simple, as the orches
   const sS = panelOf(await paint('storage', false, null, saved));
   const sP = panelOf(await paint('storage', true, null, saved));
   ok(/A GitHub read-only token is saved\./.test(words(sS)) && /A GitHub read-only token is saved\./.test(words(sP)), 'saved: said in a sentence, in both modes');
-  ok(/id="gh-token-edit"[^>]*>Replace GitHub token</.test(sS) && /id="gh-token-test"/.test(sS) && /id="gh-token-disconnect"/.test(sS),
+  ok(/id="gh-token-edit"[^>]*><span>Replace GitHub token</.test(sS) && /id="gh-token-test"/.test(sS) && /id="gh-token-disconnect"/.test(sS),
     'Simple: Replace token, Test and Disconnect (every token task finishes in Simple)');
   ok(!/ends in/.test(words(sS)) && /ends in …7c2e · fine-grained/.test(words(sP)), 'the token\'s detail line (ends in …, its kind) is Pro\'s', words(sS).slice(0, 300));
   const nS = panelOf(await paint('storage', false, null, none));
-  ok(/No GitHub read-only token\./.test(words(nS)) && /id="gh-token-edit"[^>]*>Add GitHub token</.test(nS) && !/id="gh-token-test"/.test(nS),
+  ok(/No GitHub read-only token\./.test(words(nS)) && /id="gh-token-edit"[^>]*><span>Add GitHub token</.test(nS) && !/id="gh-token-test"/.test(nS),
     'not saved: the sentence and Add token (nothing to test yet)');
   const okTest = panelOf(await paint('storage', false, (st) => { st.ghTokenTest = { ok: true, repo: 'owner/repo', ref: 'main', sha: 'abcdef1234' }; }, saved));
   ok(/GitHub token reads this repository/.test(words(okTest)) && !/kit-notice-attention/.test(okTest), 'a passing test: its result in Simple, and no needs-you notice');
@@ -420,42 +413,6 @@ section('§H the GitHub read token on Knowledge folder: in Simple, as the orches
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§I an install outcome (a Pro task) is said as a toast, so it survives Pro off');
-// ═══════════════════════════════════════════════════════════════════════════
-{
-  // THE SHAPE THE SERVER SENDS (src/routes/mcp-install.js applyHandler): a
-  // 200 with one result per FILE and an `outcome` each — including a 200 in
-  // which every file was refused (audit M1: the toast counted results and
-  // said "Set up" over a refusal).
-  const res = (id, label, outcome, extra) => Object.assign({ id, label, file: '~/.' + id + '/config', action: 'add', outcome,
-    message: outcome === 'refused' ? '~/.' + id + '/config changed after the plan was made. Nothing was written — plan again.' : 'Written.',
-    restart: outcome === 'written' || outcome === 'created' ? 'Quit and reopen ' + label : null }, extra || {});
-  const ok200 = (results) => ({ '/api/mcp/install/apply': { ok: true, action: 'install', results } });
-  const jsonErr = () => ({ ok: false, status: 409, json: async () => ({ ok: false, code: 'stale', message: 'The file changed since the preview.' }), text: async () => '', headers: { get: () => 'application/json' } });
-  const cases = [
-    ['an Apply that wrote one file', ok200([res('cursor', 'Cursor', 'written', { backup: '~/.cursor/mcp.json.bak' })]),
-      (t) => t.tone === 'success' && t.title === 'Set up for 1 agent' && /Quit and reopen Cursor/.test(t.lines[0]) && /backup/.test(t.lines[1] || '')],
-    ['an Apply whose every file was refused (a 200)', ok200([res('cursor', 'Cursor', 'refused', { reason: 'config_changed' }), res('codex', 'Codex', 'refused', { reason: 'read_only', message: '~/.codex/config.toml is read-only. Nothing was written.' })]),
-      (t) => t.tone === 'attention' && t.title === 'Nothing was changed' && /^Cursor was not changed: ~\/\.cursor\/config changed after the plan/.test(t.lines[0]) && /1 more file/.test(t.lines[1])],
-    ['an Apply that wrote one and was refused one', ok200([res('cursor', 'Cursor', 'created'), res('codex', 'Codex', 'refused', { reason: 'write_failed', message: 'Could not write ~/.codex/config.toml (EACCES). The original is unchanged.' })]),
-      (t) => t.tone === 'attention' && t.title === 'Set up for 1 agent; 1 agent not changed' && /^Codex was not changed: could not write/.test(t.lines[0]) && /Quit and reopen Cursor/.test(t.lines[1])],
-    ['an Apply that had nothing to write', ok200([res('cursor', 'Cursor', 'unchanged')]),
-      (t) => t.tone === 'neutral' && /nothing was written/.test(t.title)],
-    ['an outcome the client does not know is never called done', ok200([res('cursor', 'Cursor', 'exploded')]),
-      (t) => t.tone === 'attention' && t.title === 'Nothing was changed'],
-    ['an Apply the route refused (409)', { '/api/mcp/install/apply': () => jsonErr() },
-      (t) => t.tone === 'attention' && /Nothing was changed/.test(t.title) && /changed since the preview/.test(t.lines[0])],
-  ];
-  for (const [name, over, check] of cases) {
-    await paint('mcp', true, (st) => { st.mcpInstall.plan = { token: 'plan-1', action: 'install', items: [{ tool: 'cursor' }] }; st.stgInstallToast = undefined; }, over);
-    await T.applyInstall();
-    await settle(10);
-    const t = T.state.stgInstallToast;
-    ok(!!t && check(t), name + ': the toast (the outcome\'s only form with Pro off) says what was written', JSON.stringify(t));
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 section('§J a background read waits while the user types or a menu is open (audit M2)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
@@ -464,15 +421,12 @@ section('§J a background read waits while the user types or a menu is open (aud
   const field = { tagName: 'INPUT', type: 'number', id: 'input-cost-ceiling', closest: (sel) => (/#view-root/.test(sel) ? {} : null) };
   await paint('providers', true);
   const n0 = world.paints.main.length;
-  // Something the read changes on screen: the agents count in the header.
+  // Something the read changes on screen: the spending limit (v4.17.0: the
+  // agents count left the header with the Agents tab).
   const before = lastMain();
   document.activeElement = field;
-  // Something the read changes on screen: two agents now connected (the
-  // header's status sentence counts them, on every tab).
-  const needsFix = clone(FIX['/api/mcp/install/status']);
-  needsFix.counts.connected = 2;
-  world.answers['/api/mcp/install/status'] = needsFix;
-  await T.loadInstallStatus(false);
+  world.answers['/api/health/ai-settings'] = Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 175000 });
+  await T.loadAiHealth();
   await settle(10);
   ok(world.paints.main.length === n0, 'a background read that lands while a field has focus paints nothing', world.paints.main.length - n0);
   await new Promise((r) => setTimeout(r, 800));
@@ -480,13 +434,8 @@ section('§J a background read waits while the user types or a menu is open (aud
   document.activeElement = null;
   await new Promise((r) => setTimeout(r, 800));
   ok(world.paints.main.length > n0 && lastMain() !== before, 'once the field lets go, the deferred paint lands (nothing is lost)');
-  // A PRESS (Check again) is never deferred, even with a field focused.
-  document.activeElement = field;
-  const n1 = world.paints.main.length;
-  world.answers['/api/mcp/install/status'] = clone(FIX['/api/mcp/install/status']);
-  await T.loadInstallStatus(true);
-  await settle(10);
-  ok(world.paints.main.length > n1, 'a paint a press asked for (Check again) lands at once, field focused or not');
+  // (v4.17.0: the press-read case — Agents' Check again — left with the Agents tab;
+  // a tab press's read is held by §L's `{pressed: true}` path.)
   // The late price and the scan limits read are background reads too.
   // (Each answer differs from what is on screen, so a paint WOULD change it.)
   // The price is first taken OFF the screen (a paint), so the late price
@@ -609,7 +558,7 @@ section('§N a return paints the last read in its first frame, then reads again 
   await new Promise((r) => setTimeout(r, 300));
   await settle(30);
   const paths = world.requests.slice(r0).map((x) => x.path);
-  ok(['/api/config/api-keys', '/api/config', '/api/trash', '/api/mcp/config', '/api/version'].every((p) => paths.includes(p)), 'every kept reading is read again in the background', paths.join(' '));
+  ok(['/api/config/api-keys', '/api/config', '/api/trash', '/api/config/default-domain', '/api/version'].every((p) => paths.includes(p)), 'every kept reading is read again in the background', paths.join(' '));
   ok(T.state.staleReads.size === 0 || [...T.state.staleReads].every((k) => !['keys', 'config', 'trash', 'mcp', 'version'].includes(k)), '…and is no longer stale once read', [...T.state.staleReads].join());
   ok(T.state.version && T.state.version.version === '9.9.9', '…and what the new read says replaces the kept one', T.state.version && T.state.version.version);
   // A failed re-read keeps the last good reading on screen.

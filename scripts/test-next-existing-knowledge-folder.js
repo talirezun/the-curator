@@ -71,6 +71,7 @@ import { formatDayAge, freshnessDotHtml, clockGlyph, formatAge } from '../src/pu
 import { renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass }
   from '../src/public/next/shared/sidebar.js';
 import { tmpdir } from 'os';
+import { button as kitButton } from '../src/public/next/shared/button.js';
 import path from 'path';
 
 const REPO = path.resolve(new URL('..', import.meta.url).pathname);
@@ -326,7 +327,7 @@ try {
     // so the lifted renderSidebar calls this one. A module-level import is
     // NOT visible inside a lifted body, so it is a PARAMETER, and it is the
     // REAL function rather than a stub returning a fixed slot.
-    'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge',
+    'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge', 'kitButton',
     PREAMBLE +
     FNS.map((n) => extractFunction(src, n)).join('\n\n') + '\n' +
     `return { ${FNS.join(', ')},
@@ -345,7 +346,7 @@ try {
       __node: makeNode,
       __nodes: () => domNodes };`
   )(formatDayAge, freshnessDotHtml, clockGlyph,
-    renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge);
+    renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, kitButton);
 } catch (err) {
   console.log('FATAL: could not build the sandbox from domains.js — ' + err.message);
   process.exit(1);
@@ -633,9 +634,12 @@ section('§5  Undo — and the server’s validation is not pre-empted');
 section('§6  THE TRAP: the route must survive the wrong click');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  // If this affordance lived only on the empty card, an existing user pressing
-  // "New domain" would make the list non-empty, DESTROY the empty card, and
-  // take the only route to their real wiki with it.
+  // Until v4.17.0 the sidebar drew "Use existing folder" in every state, so an
+  // existing user who first pressed "New domain" (destroying the empty card)
+  // kept a route to their real wiki. v4.17.0 (owner A8, "pages show, Setup
+  // does"): that durable route is Setup › Get started › Knowledge folder (the
+  // rail, every page, every state), and this page keeps ONE route of its own,
+  // on the card that needs it — never a second copy in the sidebar beside it.
   const branches = [
     ['still loading', { loaded: false, loadError: null, domains: [], readonlySet: new Set(), healthSummary: {}, activeSlug: null }],
     ['load error', { loaded: true, loadError: 'ENOENT', domains: [], readonlySet: new Set(), healthSummary: {}, activeSlug: null }],
@@ -648,9 +652,9 @@ section('§6  THE TRAP: the route must survive the wrong click');
     __setState(Object.assign(baseState(), st));
     renderSidebar(1);
     const html = __calls().sidebar.join('');
-    ok(html.includes('dm-kb-choose-btn'),
-       'the sidebar offers "use existing folder" when ' + label +
-       ' — the route survives every state, including the one the wrong click produces');
+    ok(!html.includes('dm-kb-choose-btn') && !/Use existing folder/.test(html) && /id="dm-new-domain-btn"/.test(html),
+       'the sidebar draws New domain and NO "Use existing folder" when ' + label +
+       ' (v4.17.0: the knowledge folder is set up in Setup; one control per action per screen)');
   }
 
   // And the create path is not demoted anywhere: the sidebar keeps a
@@ -670,10 +674,15 @@ section('§6  THE TRAP: the route must survive the wrong click');
   // the other leaves a live-looking button dead.
   __reset();
   __setState(baseState());
-  __node('dm-new-domain-btn'); __node('dm-kb-choose-btn');
+  __node('dm-new-domain-btn');
   bindSidebarButtons();
   ok(__calls().listeners.includes('dm-new-domain-btn:click'), 'New domain is wired');
-  ok(__calls().listeners.includes('dm-kb-choose-btn:click'), 'Use existing folder is wired');
+  // The load-error card's route (dm-kb-choose-btn) is wired with the card's.
+  __reset();
+  __setState(baseState());
+  __node('dm-kb-choose-btn');
+  bindKnowledgeListeners();
+  ok(__calls().listeners.includes('dm-kb-choose-btn:click'), 'the load-error card\'s Use existing folder is wired');
 
   __reset();
   __setState(baseState({ kbNotice: { state: 'attention', title: 't', detail: 'd', undoPath: '/back' } }));
@@ -727,34 +736,20 @@ section('§7  Rendering: escaped, honest, and never silent');
   ok(renderLookedInLine() === '',
      'and it renders NOTHING when the config read failed — an invented path is worse than none');
 
-  // ── THE SECONDARY ACTION IS A DESCRIPTOR NOW (v3.65.0) ────────────────
-  // It returned a `<button>` string through v3.64.2 and returns the SPEC the
-  // sidebar kit's head renders. Both halves are asserted, in one breath: the
-  // decision this function still owns (disabled, and what it says while it
-  // waits), and the MARKUP the real `renderSidebarHead` makes of it — because
-  // a descriptor nobody renders proves nothing, and this suite is the one
-  // place that can check the two ends against each other.
-  const headOf = (spec) => renderSidebarHead({ title: 'Domains', secondary: spec });
+  // ── THE CARD'S ROUTE, DRAWN BY THE KIT (v4.17.0) ──────────────────────
+  // knowledgeFolderBtn returned the sidebar head's DESCRIPTOR until v4.17.0,
+  // and the load-error card printed it as "[object Object]". It is now a kit
+  // button, drawn in the card that needs it.
   __setState(baseState({ kbBusy: true }));
-  const busySpec = knowledgeFolderBtn();
-  ok(busySpec && typeof busySpec === 'object' && !Array.isArray(busySpec),
-     'CONTROL — knowledgeFolderBtn returns the action DESCRIPTOR, not markup');
-  ok(busySpec.disabled === true && /picker/i.test(busySpec.label),
-     'while the picker is open the action is disabled AND says what it is waiting for');
-  ok(headOf(busySpec).includes(' disabled'),
-     '…and the REAL kit head renders that as a disabled button, so the decision reaches the DOM');
+  const busy = knowledgeFolderBtn();
+  ok(typeof busy === 'string' && /data-kit-btn="secondary"/.test(busy) && / disabled/.test(busy) && /picker/i.test(busy),
+     'while the picker is open the route is a disabled kit button that says what it is waiting for');
   __setState(baseState({ kbBusy: false }));
-  const idleSpec = knowledgeFolderBtn();
-  ok(idleSpec.disabled === false && !headOf(idleSpec).includes(' disabled'), 'and enabled otherwise');
-  ok(idleSpec.id === 'dm-kb-choose-btn' && headOf(idleSpec).includes('id="dm-kb-choose-btn"'),
-     'the id the click binder reaches for is the id the head writes — the two ends of a '
-     + 'cross-module contract, checked against each other rather than each against a literal');
-  ok(/class="btn btn-secondary/.test(headOf(idleSpec)),
-     'it is a plain .btn, so it inherits shell.css’s press, disabled and reduced-motion rules ' +
-     'rather than introducing a new interaction vocabulary');
-  ok(/class="btn btn-secondary[^"]*\bdm-kb-btn\b/.test(headOf(idleSpec)),
-     '…and it still carries this view’s own `dm-kb-btn` token, so nothing that addresses it '
-     + 'by name lost its handle when the button moved into the kit');
+  const idle = knowledgeFolderBtn();
+  ok(/id="dm-kb-choose-btn"/.test(idle) && !/ disabled/.test(idle) && /Use existing folder/.test(idle) && !/object Object/.test(idle),
+     'idle: the load-error card\'s "Use existing folder" (id dm-kb-choose-btn), a kit button, never "[object Object]"');
+  ok(/id="dm-empty-kb-btn"/.test(knowledgeFolderBtn('dm-empty-kb-btn', 'primary')) && /data-kit-btn="primary"/.test(knowledgeFolderBtn('dm-empty-kb-btn', 'primary')),
+     'the first-run card\'s route is the same kit button as its primary (id dm-empty-kb-btn)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

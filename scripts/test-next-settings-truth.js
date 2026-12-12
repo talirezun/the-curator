@@ -82,8 +82,7 @@ const escapeHtml = (s) => String(s === undefined || s === null ? '' : s)
 const FNS = ['browseBandPass', 'formatIsoDay', 'formatSyncedAt', 'formatModelPrice', 'providerLabel',
   'priceAsOfText', 'livePriceText', 'renderQuickSummary', 'markSystemCheckStale', 'setLiveRunsOn',
   'openLiveConfirm',
-  'refreshMcpUsage', 'onSaveDefaultDomain', 'scanCeilingHint', 'formatTokenCount', 'renderHealthLimits',
-  'ageSecondsOf', 'paintMcpCard', 'paintMcpOverview'];
+  'onSaveDefaultDomain', 'scanCeilingHint', 'formatTokenCount', 'renderHealthLimits'];
 const CONSTS = ['MODEL_PRICE_BANDS', 'SETTINGS_SECTIONS',
   'SCAN_LIMIT_REFUSAL', 'MCP_DOMAIN_CONSEQUENCE'];
 const state = {};
@@ -234,22 +233,10 @@ section('§4. The Verify confirm re-reads its model; old check results say they 
 }
 
 // ─────────────────────────────────────────────────────────────────────────
-section('§5. The handoff reading left the MCP page (v3.90.0, the owner): the 30 s tick never re-reads it');
+section('§5. The MCP page and its 30 s tick are gone (v4.17.0, owner A8)');
 {
-  // v3.89.0's ④ Across projects re-read `?include=projects` on a tick where an
-  // agent saved [F9]. v3.90.0 removed the section (handoffs are project memory,
-  // which the Context page shows), so no tick and no load may fetch it.
-  H.acrossLoads.length = 0;
-  H.fetches.length = 0;
-  state.section = 'mcp';
-  state.mcpUsage = { sessions: { lastSaveAt: '2026-09-25T09:00:00Z', lastBootstrapAt: 'b1' }, tools: [] };
-  state.mcpUsageSig = 'old';
-  H.usageVerdict = { ok: true, data: { sessions: { lastSaveAt: '2026-09-25T09:05:00Z', lastBootstrapAt: 'b1' }, tools: [1] } };
-  await S.refreshMcpUsage(1);
-  eq(H.acrossLoads.length, 0, '★ a tick where an agent SAVED no longer re-reads a per-project reading');
-  ok(!H.fetches.some((u) => /include=projects/.test(String(u))), '…and fetches no `?include=projects`');
-  ok(!/include=projects|loadAcrossProjects|renderAcrossProjectsBody/.test(settings.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')),
-    '★ settings.js holds no per-project handoff reading at all (comments aside)');
+  ok(!/include=projects|loadAcrossProjects|renderAcrossProjectsBody|refreshMcpUsage|scheduleUsagePoll/.test(settings.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')),
+    '★ settings.js holds no per-project handoff reading and no usage tick at all (comments aside)');
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -282,8 +269,8 @@ section('§7. The MCP pill and the providers subtitle say what is true [F12, F13
 
   // F13's pill ("Configured", never "Connected") is retired with block 1's hard-coded Claude Desktop monitor (v3.88.0):
   // each agent app's row now says its own status, and "Bridge answers" says only what the self-test observed.
-  ok(!/function deriveMcpStatus\s*\(/.test(settings) && !/'Connected'/.test(extractFunction(settings, 'renderBridgeCard')),
-    '★ no pill claims a client "Connected"; "Bridge answers" reports only the self-test [F13]');
+  ok(!/function deriveMcpStatus\s*\(/.test(settings) && !/function renderBridgeCard\s*\(/.test(settings),
+    '★ no pill claims a client "Connected" (v4.17.0: the bridge card left with the Agents tab) [F13]');
 
   const prov = S.SETTINGS_SECTIONS.find(([id]) => id === 'providers');
   ok(prov && !/local/i.test(prov[2]), '★ the Providers subtitle advertises no "local" provider — none exists [F14]');

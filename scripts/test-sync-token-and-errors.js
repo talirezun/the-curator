@@ -948,13 +948,14 @@ section('§9  The view and the runner');
   const viewSrc = fs.readFileSync(path.join(ROOT, 'src/public/next/views/sync.js'), 'utf8');
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/public/next/app.js'), 'utf8');
   const { isCatalogueCode } = await import('../src/public/next/shared/user-errors.js');
-  const box = new Function('isCatalogueCode',
+  const SP = await import('../src/public/next/views/sync/page.js');
+  const box = new Function('isCatalogueCode', 'SP',
     `const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];\n` +
     extractFunction(appSrc, 'escapeHtml', 'app.js') + '\n' +
     ['freshState', 'seedFromSyncRun', 'syncErrorHtml', 'tokenErrorCodes', 'tokenPanelOpen', 'renderTokenPanel']
       .map((n) => extractFunction(viewSrc, n, 'views/sync.js')).join('\n') + '\n' +
     'let state = freshState();\n' +
-    'return { freshState, seedFromSyncRun, syncErrorHtml, tokenPanelOpen, renderTokenPanel, setState: (s) => { state = s; } };')(isCatalogueCode);
+    'return { freshState, seedFromSyncRun, syncErrorHtml, tokenPanelOpen, renderTokenPanel, setState: (s) => { state = s; } };')(isCatalogueCode, SP);
   const st = box.seedFromSyncRun(box.freshState(), null, o);
   ok(st.actionErrorCode === 'sync-token-rejected' && st.actionErrorDetail === 'fatal: x', 'a mount seeds the code and the detail');
   ok(box.tokenPanelOpen(st) === true, 'a token code opens Replace token beside the error');

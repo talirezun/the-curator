@@ -80,8 +80,8 @@ function extractConst(name) {
 
 const LIFT = ['freshState', 'renderConfigured', 'renderTokenPanel', 'renderDisconnect', 'tokenPanelOpen', 'tokenErrorCodes',
   'syncErrorHtml', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'syncNowButtonHtml',
-  'runButtonsHtml', 'syncMenuCfg', 'filesRegionHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
-  'renderUnconfigured', 'renderSetupDecision', 'foreignDecisionHtml', 'asideOutcomeHtml', 'keptNotConnected', 'renderMain', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
+  'runButtonsHtml', 'filesRegionHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
+  'renderUnconfigured', 'connectFormOpen', 'renderSetupDecision', 'foreignDecisionHtml', 'asideOutcomeHtml', 'keptNotConnected', 'renderMain', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
   'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead',
   // Sync fix round: the figure marks, the failed status read, the kept
   // set-aside outcome, the two foreign-card presses and focus.
@@ -188,7 +188,7 @@ const FIXTURES = [
   ['a status read error with its detail', (st) => { st.statusError = 'Sync could not read the repository. Check the folder.'; st.statusErrorDetail = 'fatal: not a git repository'; }, /Sync could not read the repository\..*fatal: not a git repository/],
   ['a token error opens the token panel beside it', (st) => { st.actionError = 'GitHub refused the token. Paste a new one.'; st.actionErrorCode = 'sync-token-rejected'; }, /GitHub refused the token\..*Replace the GitHub token.*Check and save/],
   ['a Replace token form with its own error', (st) => { st.tokenForm = { ...st.tokenForm, open: true, error: 'GitHub did not accept that token. Nothing was changed.', detail: 'HTTP 401', code: null }; }, /GitHub did not accept that token\..*Technical detail \(for support\): HTTP 401/],
-  ['two backup histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two backup histories over one folder.*Disconnect in “···”/],
+  ['two backup histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two backup histories over one folder.*open Connection and choose Disconnect/],
   ['waiting on another write', (st, v) => { v.setBusy(true); }, /Waiting on another write.*A write \(ingest\) is running for domain "articles"/],
   ['the run outcome, pruned and kept', (st) => { st.actionMessage = 'Updated 3 files from GitHub, removed 1 folder deleted on another computer (old), kept 1 folder that still holds local files (notes).'; }, /Updated 3 files from GitHub, removed 1 folder deleted on another computer \(old\), kept 1 folder/],
   ['the backup report', (st) => { st.backup = { configured: true, nestedRepos: ['vault'], rawSources: { count: 2, files: ['a/raw/lecture-4.pdf', 'a/raw/lecture-5.pdf'] }, credentialsLeftOut: { count: 1, files: ['a/.env'] }, obsidianFiles: { count: 0, files: [] }, ownRules: { count: 0, files: [] }, nonDomain: [], housekeepingCount: 0, brokenLinks: [], credentialsInRepo: { count: 0, files: [] } }; }, /One folder is not backed up/],
@@ -276,7 +276,7 @@ for (const [name, decision, re] of DECISIONS) {
   st.setupForm.repoUrl = '';
   V.lastRead = { status: { configured: false }, domains: [], readAt: 1 };
   const h = V.renderMain(1);
-  ok(/data-syn-placeholder/.test(h) && /<div class="syn-held" inert aria-hidden="true"><div class="sync-setup-card">/.test(h) && /Not connected\./.test(words(h)) && !/stub-loader/.test(h),
+  ok(/data-syn-placeholder/.test(h) && /<div class="syn-held" inert aria-hidden="true"><div class="sync-setup-card" data-syn-connect>/.test(h) && /Not connected\./.test(words(h)) && !/stub-loader/.test(h),
     'a kept not-connected read: the card, inert and hidden from the reader, until the read lands', h.slice(0, 300));
   ok(st.loading === true && !st.revalidating, '...and the state is NOT seeded (still loading)');
   V.lastRead = { status: { configured: false }, statusError: 'x', domains: [] };
@@ -285,7 +285,14 @@ for (const [name, decision, re] of DECISIONS) {
   ok(!/data-syn-placeholder/.test(V.renderMain(1)) && /Reading the Backup status/.test(V.renderMain(1)), 'no kept read: the header that says it is reading');
   st.loading = false;
   st.status = { configured: false };
-  ok(!/inert/.test(V.renderMain(1)) && /id="setup-repo-url"/.test(V.renderMain(1)), 'once read: the live card, not inert');
+  // v4.17.0 (P2, A8): the not-connected page's ONE connect control is the
+  // door into Setup › Backup; the form only after "choose how they combine".
+  ok(!/inert/.test(V.renderMain(1)) && /id="syn-connect-door"/.test(V.renderMain(1)) && /"flow":"backup-connect"/.test(V.renderMain(1).replace(/&quot;/g, '"'))
+    && !/id="setup-repo-url"/.test(V.renderMain(1)) && !/id="btn-sync-connect"/.test(V.renderMain(1)), 'once read: the live card — the door into Setup, no form');
+  st.setupForm.manual = true;
+  ok(/id="setup-repo-url"/.test(V.renderMain(1)) && /id="btn-sync-connect"/.test(V.renderMain(1)) && !/id="syn-connect-door"/.test(V.renderMain(1)),
+    '...the form after "choose how they combine": one connect control at a time (no door beside it)');
+  st.setupForm.manual = false;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -318,7 +325,7 @@ section('§B the two layouts');
   const busy = columnFor((st, v) => { v.setBusy(true); }, false);
   ok(/id="btn-sync-now"[^>]* disabled/.test(busy) && /Waiting on another write/.test(words(busy)), 'a write elsewhere: Back up now disabled, and the notice says why');
   const running = columnFor((st) => { st.acting = 'sync'; }, true, 'changes');
-  ok(/sync-now-icon is-spinning/.test(running) && /Backing up…/.test(running) && /id="btn-sync-push" disabled/.test(running), 'a running sync: the icon turns, every run button waits');
+  ok(/sync-now-icon is-spinning/.test(running) && /Backing up…/.test(running) && /id="btn-sync-push"[^>]* disabled/.test(running), 'a running sync: the icon turns, every run button waits');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

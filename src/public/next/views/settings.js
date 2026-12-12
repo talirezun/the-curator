@@ -133,9 +133,6 @@
 //
 // Owns views/settings.css.
 
-// v4.3.0 fix round (e2e M6): the MCP bridge's notice opens the ONE connect flow.
-import { requestProject } from './memory.js';
-import { requestConnectChat } from './connect-chat.js';
 import {
   registerView, setSidebar, setMain, eyebrow, escapeHtml, icon, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure,
@@ -143,10 +140,10 @@ import {
   preserveMainScroll, resetMainScroll, revealInMain,
   currentFontScale, fontScaleOptions, setFontScale,
   consumeSettingsSection, refreshSyncBadge, onKeptDataDrop,
-  // Phase 2: the MCP bridge's notice opens Projects › Agents.
   navigate,
 } from '../app.js';
 import { notice as kitNotice } from '../shared/notice.js';
+import { button as kitButton, linkButton } from '../shared/button.js';
 import { row as kitRow } from '../shared/row.js';
 // ── SETTINGS › TRASH (v3.76.0) ────────────────────────────────────────────
 // The words, the one typed-confirmation predicate and the outcome sentences,
@@ -157,31 +154,10 @@ import {
   trashRestoreBody, trashRestoreOutcomeText, trashDeleteOutcomeText,
 } from './trash-list.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
-// v3.85.0 — the status check and the one-click install; v3.88.0 — one row per
-// agent app, and the three adapters; v3.89.0 — drawn with the section kit,
-// and Check entry. The words live in a DOM-free module (its suite imports the
-// real builders); this file owns the state, the requests and the listeners.
-import {
-  adaptBridges, adaptMachine, tildePath, copyPlanFor, renderAgentApps, fetchInstallStatus, requestPlan, requestApply,
-  requestCheckEntry, failureWords, installButtonState, tickedIds, machineWord, countsFor, appRowModels,
-  renderSkills, clockWords,
-} from './mcp-install.js';
-// v3.89.0 — the Domain page's building blocks, shared: Settings › MCP bridge
-// is drawn with them (scripts/test-next-page-contract.js holds it there).
-import {
-  renderSectionHead, renderCard, renderControlRow, renderFoldRows, renderFoldRow, renderFoldItem, renderStatusLine,
-  renderFoldLine, renderPageFoot, renderPageLede,
-} from '../shared/section.js';
-import { renderOverview } from '../shared/overview.js';
-// D-C / ARCHITECTURE.md R7: "a tour you can never get back is worse than
-// none." This is the one control that re-opens the dismissed first-run
-// guidance panel.
-//
-// NOTE: this view's teardown must NOT close the panel. The Setup panel
-// (views/setup/wire.js, which replaced the first-run panel) is
-// a SHELL-level layer whose entire purpose is to point AT other views — it
-// is opened from app.js's boot() and is required to survive navigate().
-import { openSetup } from './setup/wire.js';
+// v4.17.0 (owner A8): Settings opens Setup only where a door still asks for
+// the retired Agents tab (`mcp`, `agents`) — Setup › Connect your AI agent.
+// NOTE: this view's teardown must NOT close the panel (a shell-level layer).
+import { openSetupAt } from './setup/wire.js';
 // The in-design replacement for window.confirm — see shared/confirm.js's
 // header for why it takes the ACTION rather than returning a DECISION.
 // Closed unconditionally by this view's teardown.
@@ -263,8 +239,8 @@ import { depthIdentitySlotClass } from '../shared/depth-bar.js';
 // near-byte copy of the first. One component now, and `views/sync.js` makes
 // the same call shape.
 import { renderMonitor } from '../shared/monitor.js';
-// v4.2 — the Pro switch in General (renderProMode). The rail draws the same one.
-import { proSwitchHtml, isPro, onProChange, setPro } from '../shared/pro.js';
+// v4.17.0: the Pro switch is the rail's alone (one control per action).
+import { isPro, onProChange, setPro } from '../shared/pro.js';
 // ── THE PAGE ON THE KIT (v4.6.0, phase 5 release 1, CONTRACT-settings-v460) ──
 // One object page with five tabs and no sidebar (P5-D1). What the page SAYS is
 // views/settings/model.js; its markup is views/settings/page.js (kit parts
@@ -272,13 +248,13 @@ import { proSwitchHtml, isPro, onProChange, setPro } from '../shared/pro.js';
 // the tabs, Simple and Pro composed per the proposal's table (a).
 import {
   SETTINGS_TABS_ID, landingTab, settingsTabItems,
-  settingsStatusSentence, PRO_SWITCH_HINT, quietLine, limitWords, folderSentence, ghTokenSentence,
-  checksSimpleShows, installFactsLine, simpleWarnWords, checkChipKind, installOutcomeWords, updateStateLine,
+  settingsStatusSentence, quietLine, limitWords, folderSentence, ghTokenSentence,
+  checksSimpleShows, installFactsLine, checkChipKind, updateStateLine,
 } from './settings/model.js';
 import {
   renderSettingsHeader, renderTabPanel, renderQuietLine, providerRowHtml, providersCardHtml,
   chatRowHtml, aiStripHtml, checksTableHtml, installFactsHtml,
-  folderSentenceHtml, ghTokenFailNotice, agentRowHtml, agentsCardHtml,
+  folderSentenceHtml, ghTokenFailNotice,
 } from './settings/page.js';
 import { wireTabs } from '../shared/tabs.js';
 import { statusChip } from '../shared/status.js';
@@ -357,7 +333,6 @@ const SETTINGS_SECTIONS = [
   ['general',   'General',          'Updates, appearance, Pro, system check'],
   ['providers', 'AI model & keys',  'Keys, your AI model, what it costs'],
   ['storage',   'Knowledge folder', 'Where your domains live, GitHub token'],
-  ['mcp',       'Agents',           'Whether your agents reach your knowledge'],
   // v3.76.0: last, because it is the least often visited — a place you go
   // to after a delete, not a setting. See views/trash-list.js.
   ['trash',     'Trash',            'Deleted domains, projects, handoffs'],
@@ -1120,55 +1095,11 @@ function freshState() {
     // repaints on a keystroke in the search box.
     browseRowOpen: {},
 
-    // MCP bridge
-    mcp: null,              // GET /api/mcp/config
-    mcpError: null,
-    selfTest: null,
-    selfTestLoading: false,
-    selfTestAt: null,       // when this page's own self-test answered (v3.88.0)
+    // The agents' default domain for writes (General, v4.17.0).
     defaultDomainInfo: null, // { defaultDomain, domains }
     defaultDomainSaving: false,
     defaultDomainError: null,
 
-    // ── The tool map (block ③) ───────────────────────────────────────────
-    // GET /api/mcp/usage. A SEPARATE field from `state.mcp` and a separately
-    // tolerated failure: the bridge's own status must still render when the
-    // call log cannot be read, because "which client is connected" is the
-    // question this section exists for and the map is an observation about it.
-    mcpUsage: null,
-    mcpUsageError: null,
-    // What the last payload PAINTS, as one comparable string. The 30s
-    // revalidate repaints the block body only when this moves — see
-    // usageSignature, which names the fields rather than stringifying the
-    // whole envelope, so a field nobody draws cannot cost a repaint.
-    mcpUsageSig: null,
-    // ── "Test all N tools" (block ③'s control) ───────────────────────────
-    // POST /api/mcp/exercise. Its OUTCOME is state rather than DOM, because
-    // the 30 s revalidate replaces the block body and a result held only in
-    // the markup would vanish at the next tick — which is the one tick that
-    // is certain to fire right after a run, since the run moved the payload.
-    mcpExercise: null,       // { ok, ranAt, durationMs, results, covered, missing }
-    // (v3.90.0: the Across projects / Handoffs reading left this page — the
-    // route's `?include=projects` half stays, unused here.)
-    // ── ⑤ Tools on this Mac (v3.77.0) ────────────────────────────────────
-    // GET /api/setup/machine, `{data, error, loading}`. Read once per section
-    // load and on "Check again" — never by the 30 s revalidate: it reads
-    // files, and a config file does not change in 30 seconds.
-    setupMachine: null,
-    setupMachineFolds: {},
-    setupMachineCopied: null,
-    // v3.85.0 — My Curator in your tools. `status` is GET /api/mcp/install/status
-    // ({data, error, loading}); `ticks` the person's own checkbox overrides
-    // (id → bool, defaults come from the statuses); `plan` the previewed
-    // plan awaiting Apply; `results` the last apply, kept until dismissed.
-    // NOTHING here is written by a load: only a click on Install / Remove /
-    // Restore asks for a plan, and only a click on Apply writes.
-    mcpInstall: { status: null, ticks: {}, plan: null, results: null, busy: null, error: null, copied: null },
-    // v3.89.0 — Check entry: id → {busy, result, error}, and the one in flight.
-    mcpChecks: {},
-    mcpCheckBusy: null,
-    mcpExerciseBusy: false,
-    mcpExerciseError: null,
 
     // Health & scan limits
     aiHealth: null,          // { costCeilingTokens, semanticDupeMaxPairs }
@@ -1264,7 +1195,7 @@ let keptDroppedThisMount = false;
 onKeptDataDrop(() => { keptRead = null; keptDroppedThisMount = true; });
 
 /** The readings a fresh mount may paint before they are read again. */
-export const KEPT_READINGS = ['version', 'config', 'keys', 'trash', 'mcp', 'defaultDomainInfo', 'mcpUsage', 'mcpUsageSig', 'aiHealth', 'ghToken', 'vaultDomains'];
+export const KEPT_READINGS = ['version', 'config', 'keys', 'trash', 'defaultDomainInfo', 'aiHealth', 'ghToken', 'vaultDomains'];
 
 /** A copy of the readings in `st`; a reading `st` does not hold (null — not
  *  read yet, or its read failed) keeps the one in `prev`. PURE. */
@@ -1274,10 +1205,6 @@ export function snapshotSettingsReadings(st, prev) {
     const v = st ? st[k] : null;
     out[k] = v !== null && v !== undefined ? v : (prev && prev[k] !== undefined ? prev[k] : null);
   }
-  const sm = st && st.setupMachine && st.setupMachine.data;
-  out.setupMachineData = sm || (prev ? prev.setupMachineData || null : null);
-  const is = st && st.mcpInstall && st.mcpInstall.status && st.mcpInstall.status.data;
-  out.installStatusData = is || (prev ? prev.installStatusData || null : null);
   return out;
 }
 
@@ -1295,8 +1222,6 @@ export function seedSettingsFromKept(st, read) {
     st.costCeilingInput = String(st.aiHealth.costCeilingTokens);
     st.maxPairsInput = String(st.aiHealth.semanticDupeMaxPairs);
   }
-  if (read.setupMachineData) st.setupMachine = { data: read.setupMachineData, error: null, loading: false };
-  if (read.installStatusData && st.mcpInstall) st.mcpInstall.status = { data: read.installStatusData, error: null, loading: false };
   return st;
 }
 
@@ -1312,14 +1237,6 @@ function markRead(key) {
 // function, and threaded through rather than re-derived afterward.
 let myMountToken = 0;
 
-// ── THE TOOL MAP'S AGE CLOCK ──────────────────────────────────────────────
-// One second, because the map's freshest reading is "just now" and a widget
-// that says "just now" for five minutes is not a widget. It costs one
-// `Date.parse` per painted reading per second and asks the server nothing —
-// the NETWORK cost is the separate, thirty-second revalidate. Conflating the
-// two is how views/memory.js records the age clock nearly being lost.
-const MCP_AGE_TICK_MS = 1000;
-let ageTimer = null;
 
 // Delay-gated loading indicator for this view's section loads. Built in
 // onEnter, cancelled in the teardown. See shared/loading-gate.js.
@@ -1435,6 +1352,10 @@ registerView('settings', {
     // with no door, the tab this device remembers; else SETTINGS_SECTIONS[0].
     const askedSection = consumeSettingsSection();
     const landing = landingTab(askedSection, rememberedSettingsTab());
+    // v4.17.0 (owner A8): a door that still asks for the retired Agents tab
+    // (`mcp` / `agents`) lands on General and opens Setup › Connect your AI
+    // agent — the one place that connects an agent harness or a chat app.
+    if (landing.setup) { try { openSetupAt({ section: landing.setup }); } catch { /* Setup unavailable: General stands */ } }
     if (Object.prototype.hasOwnProperty.call(SECTION_TITLES, landing.tab)) state.section = landing.tab;
     state.landAnchor = landing.anchor;
     state.landTries = 0;
@@ -1456,8 +1377,6 @@ registerView('settings', {
     // own clock). The age clock writes `textContent` into named nodes and is a
     // no-op on every section that carries none; the revalidate is a setTimeout
     // chain that ends itself the moment this mount stops being current.
-    if (typeof setInterval === 'function') ageTimer = setInterval(tickMcpAges, MCP_AGE_TICK_MS);
-    scheduleUsagePoll(mountToken);
     render(mountToken);
     // Background reads (renderIdle): a menu opened in the first second is
     // not closed by them landing. See ensureSectionData.
@@ -1522,15 +1441,6 @@ registerView('settings', {
       // Timer hygiene (load-bearing): an armed delay timer that survives
       // this teardown would paint a loader into whatever view comes next.
       if (loadGate) { loadGate.cancel(); loadGate = null; }
-      // The same rule for the tool map's two: an age clock left armed would go
-      // on walking a DOM that belongs to whatever mounted next, once a second,
-      // for the life of the page — and the revalidate would keep FETCHING for
-      // a view nobody is looking at, which is worse than a wasted tick.
-      if (ageTimer !== null) {
-        if (typeof clearInterval === 'function') clearInterval(ageTimer);
-        ageTimer = null;
-      }
-      stopUsagePoll();
       closeConfirmIfOpen();
     };
   },
@@ -1632,7 +1542,6 @@ function sectionLoaderFor(section) {
   // read again: its loader still runs, in the background.
   const need = (k) => state[k] === null || !!(state.staleReads && state.staleReads.has(k));
   if (section === 'providers') return need('keys') ? loadKeys : null;
-  if (section === 'mcp') return need('mcp') ? loadMcp : null;
   if (section === 'health') return need('aiHealth') ? loadAiHealth : null;
   if (section === 'storage') return need('config') ? loadConfig : null;
   if (section === 'general') return need('config') ? loadConfig : null;
@@ -1693,7 +1602,7 @@ function startSectionLoad(section, token, paint) {
 
 /** The reading a section draws, by its state key (null: none). PURE. */
 function sectionReadingKey(section) {
-  return section === 'providers' ? 'keys' : section === 'mcp' ? 'mcp' : section === 'health' ? 'aiHealth'
+  return section === 'providers' ? 'keys' : section === 'health' ? 'aiHealth'
     : (section === 'storage' || section === 'general') ? 'config' : section === 'trash' ? 'trash' : null;
 }
 
@@ -1843,213 +1752,17 @@ async function loadKeys(token, paint) {
   if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
-async function loadMcp(token, paint) {
-  try {
-    // THE THIRD REQUEST CANNOT FAIL THE OTHER TWO. `fetchMcpUsage` resolves to
-    // a verdict and never rejects, so an install whose bridge has never been
-    // called — or one running a server too old to answer this route at all —
-    // still renders blocks ① and ②. The alternative (a third `fetch` in this
-    // array) would put the whole section behind `state.mcpError` the first
-    // time the route 404s, which is the v3.0.17 "one consumer drops the
-    // section" shape with the blast radius pointed at the wrong block.
-    // ① and ②'s readings: started, never awaited, each its own failure.
-    loadSetupMachine(token);
-    loadInstallStatus(token);
-    const [cfgRes, ddRes, usage] = await Promise.all([
-      fetch('/api/mcp/config'),
-      fetch('/api/config/default-domain'),
-      fetchMcpUsage(),
-    ]);
-    const cfg = await cfgRes.json();
-    const dd = await ddRes.json();
-    if (!isCurrentMount(token)) return;
-    state.mcp = cfg;
-    state.defaultDomainInfo = dd;
-    state.mcpError = null;
-    applyUsageVerdict(usage);
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    state.mcpError = plainError(err, { fallback: 'Could not load MCP status.' });
-  }
-  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
-}
 
-/**
- * GET /api/mcp/usage, as a VERDICT rather than as a throw.
- *
- * `{ok: true, data}` or `{ok: false, error}` — never a rejection, so every
- * caller (the section load, the 30s revalidate) can be written without a
- * try/catch and cannot accidentally take the whole section down with it.
- *
- * THE SHAPE IS CHECKED, not assumed. A missing route on a server that serves
- * the SPA fallback answers 200 with `index.html`, which `res.json()` rejects
- * on — but a future route answering `{}` would not, and `data.tools.map` on
- * an absent array is the blank-screen class this view's own header warns
- * about. `Array.isArray(data.tools)` is the whole contract the renderer needs.
- */
-async function fetchMcpUsage() {
-  try {
-    const res = await fetch('/api/mcp/usage');
-    if (!res.ok) return { ok: false, error: 'The MCP server could not read its own call log.' };
-    const data = await res.json();
-    if (!data || typeof data !== 'object' || !Array.isArray(data.tools)) {
-      return { ok: false, error: 'The MCP server could not read its own call log.' };
-    }
-    return { ok: true, data };
-  } catch (err) {
-    return { ok: false, error: plainError(err, { fallback: 'The MCP server could not read its own call log.' }) };
-  }
-}
 
-/** Commit a verdict to state. Split out so the load path and the revalidate
- *  path cannot disagree about which fields a failure leaves behind — the
- *  last good payload is KEPT on a failed refresh (a map that empties itself
- *  because one poll missed is worse than a map one poll stale). */
-function applyUsageVerdict(verdict) {
-  if (verdict && verdict.ok) {
-    state.mcpUsage = verdict.data;
-    state.mcpUsageSig = usageSignature(verdict.data);
-    state.mcpUsageError = null;
-    return true;
-  }
-  state.mcpUsageError = (verdict && verdict.error) || 'The MCP server could not read its own call log.';
-  return false;
-}
 
-/**
- * ⑤ TOOLS ON THIS MAC — GET /api/setup/machine. Never throws; a failure is
- * its own state and never state.mcpError. A failed RE-check keeps the last
- * good reading on screen, with the error beside it.
- */
-async function loadSetupMachine(token, pressed) {
-  const prev = state.setupMachine;
-  state.setupMachine = { data: prev ? prev.data : null, error: null, loading: true };
-  let data = null, err = null;
-  try {
-    const res = await fetch('/api/setup/machine');
-    const j = await res.json();
-    if (res.ok && j && j.ok && Array.isArray(j.harnesses)) data = j;
-    else err = plainError(j, { status: res.status });
-  } catch (e) {
-    err = plainError(e, { fallback: 'Could not check this computer.' });
-  }
-  if (!isCurrentMount(token)) return;
-  state.setupMachine = { data: data || (prev && prev.data) || null, error: err, loading: false };
-  // v4.6.0: every tab — the header's status sentence counts the agents. A
-  // background read waits for the user (renderIdle); Check again's does not.
-  if (pressed) render(token); else renderIdle(token);
-}
 
-/**
- * v3.85.0 — GET /api/mcp/install/status, read-only. A failure is its own
- * state; a failed RE-check keeps the last good reading beside the error.
- */
-async function loadInstallStatus(token, pressed) {
-  const mi = state.mcpInstall;
-  const prev = mi.status;
-  mi.status = { data: prev ? prev.data : null, error: null, loading: true };
-  const r = await fetchInstallStatus();
-  if (!isCurrentMount(token)) return;
-  mi.status = { data: r.ok ? r.data : (prev && prev.data) || null, error: r.ok ? null : failureWords(r), loading: false };
-  // v4.6.0: every tab — the header's status sentence counts the agents. A
-  // background read waits for the user (renderIdle); Check again's does not.
-  if (pressed) render(token); else renderIdle(token);
-}
 
-/** display path → absolute path, from the Setup machine reading, so Reveal can name a real file. */
-function installRevealPaths() {
-  const out = {};
-  const hs = state.setupMachine && state.setupMachine.data && state.setupMachine.data.harnesses;
-  for (const h of Array.isArray(hs) ? hs : []) {
-    for (const f of Array.isArray(h.files) ? h.files : []) if (f && f.display && f.file) out[f.display] = f.file;
-  }
-  return out;
-}
 
-/** id → the files /api/setup/machine read for that tool — names the file a copy-only row's entry belongs in. */
-function installMachineFiles() {
-  const out = {};
-  const hs = state.setupMachine && state.setupMachine.data && state.setupMachine.data.harnesses;
-  for (const h of Array.isArray(hs) ? hs : []) {
-    if (h && h.id) out[h.id] = (Array.isArray(h.files) ? h.files : []).filter((f) => f && f.display).map((f) => ({ display: f.display, file: f.file, present: f.present === true }));
-  }
-  return out;
-}
 
-/** Ask for a PLAN (writes nothing) for the given action and tool ids. */
-async function planInstall(token, action, ids) {
-  const mi = state.mcpInstall;
-  if (mi.busy || !ids.length) return;
-  mi.busy = 'plan'; mi.error = null; mi.results = null; mi.plan = null;
-  render(token);
-  const r = await requestPlan(action, ids);
-  if (!isCurrentMount(token)) return;
-  mi.busy = null;
-  if (r.ok) mi.plan = { action, token: r.data.token, expiresAt: r.data.expiresAt, items: r.data.items };
-  else mi.error = failureWords(r);
-  render(token);
-}
 
-/** Apply the previewed plan — reached only from the Apply button's click. */
-async function applyInstall(token) {
-  const mi = state.mcpInstall;
-  const plan = mi.plan;
-  if (mi.busy || !plan || !plan.token) return;
-  mi.busy = 'apply'; mi.error = null;
-  render(token);
-  const r = await requestApply(plan.token);
-  if (!isCurrentMount(token)) return;
-  mi.busy = null;
-  if (r.ok) {
-    mi.results = { action: plan.action, planItems: plan.items, items: r.data.results };
-    mi.plan = null;
-    mi.ticks = {};
-    loadInstallStatus(token);
-  } else {
-    const words = failureWords(r);
-    mi.error = words + ' Preview again to continue.';
-    // The composed sentence keeps the detail (and code) failureWords remembered.
-    rememberErrorDetail(mi.error, errorDetailOf(words), errorCodeOf(words));
-    mi.plan = null;
-  }
-  // v4.6.0: the install surface is Pro's; its OUTCOME is mirrored as a toast,
-  // so it is still said after Pro is switched off (never-hide).
-  installOutcomeToast(r.ok ? mi.results : null, r.ok ? null : mi.error);
-  render(token);
-}
 
-/** The platform the install status reported ('darwin' | 'win32' | 'linux'); '' before it is known, which words as "this computer". */
-function installPlatform() {
-  const d = state.mcpInstall && state.mcpInstall.status && state.mcpInstall.status.data;
-  return (d && typeof d.platform === 'string') ? d.platform : '';
-}
 
-/**
- * What "this version" is, for an older bridge's quiet line: the version this
- * install runs (the machine reading's) and how many tools the bridge serves
- * (the tool map's catalogue — one row per tool, used or not). Either may be
- * unknown, and the line then says less rather than guessing.
- */
-function currentBridgeFacts() {
-  const mm = adaptMachine(state.setupMachine);
-  const cur = adaptBridges(state.mcp).current || {};
-  const tools = state.mcpUsage && Array.isArray(state.mcpUsage.tools) ? state.mcpUsage.tools.length : null;
-  return { version: cur.version || (mm && mm.version) || null, toolCount: cur.toolCount || tools || null };
-}
 
-function renderAgentAppsCard() {
-  const m = state.setupMachine;
-  const mi = state.mcpInstall;
-  const busy = !!(m && m.loading) || !!(mi.status && mi.status.loading);
-  const ctx = mcpInstallCtx();
-  return renderControlRow('<button type="button" class="btn btn-secondary" data-setup-act="machine-check"' + (busy ? ' disabled' : '') + '>'
-      + icon('refresh', 14) + '<span>' + (busy ? 'Checking…' : 'Check again') + '</span></button>')
-    + (m && m.error && !m.data ? renderUserError({ error: m.error, detail: errorDetailOf(m.error) }, { title: 'Could not check this computer' }) : '')
-    + renderAgentApps({
-      status: mi.status, ticks: mi.ticks, plan: mi.plan, results: mi.results, busy: mi.busy, error: mi.error,
-      copied: mi.copied, checks: state.mcpChecks, checkBusy: state.mcpCheckBusy, ...ctx,
-    });
-}
 
 
 async function loadAiHealth(token) {
@@ -2103,6 +1816,10 @@ async function loadConfig(token, paint) {
   // The Vault folder's "Domains in this folder" monitor (v3.66.0) rides this
   // load the same way and for the same reason; its failure is its own state.
   const domainsLoad = loadVaultDomains(token);
+  // v4.17.0: the agents' default domain for writes is a PREFERENCE, so it
+  // stays in Settings (General) now that the Agents tab is Setup's. It rides
+  // this load the same way; its failure is its own state.
+  const ddLoad = loadDefaultDomain(token);
   try {
     const res = await fetch('/api/config');
     const data = await res.json();
@@ -2115,7 +1832,17 @@ async function loadConfig(token, paint) {
   }
   await tokenLoad;
   await domainsLoad;
+  await ddLoad;
   if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
+}
+
+/** GET /api/config/default-domain → state.defaultDomainInfo. Never throws. */
+async function loadDefaultDomain(token) {
+  try {
+    const res = await fetch('/api/config/default-domain');
+    const dd = res.ok ? await res.json() : null;
+    if (isCurrentMount(token) && dd && typeof dd === 'object') state.defaultDomainInfo = dd;
+  } catch { /* the block says nothing it cannot know: no picker until it is read */ }
 }
 
 /**
@@ -2171,60 +1898,8 @@ async function loadGhTokenStatus(token) {
   }
 }
 
-// ── Theme (General → Appearance) ─────────────────────────────────────────
-//
-// app.js owns theme state (localStorage 'curator-next-theme' + the
-// data-theme attribute) and exposes no setter — only a rail button wired
-// to its own internal toggleTheme(). Rather than duplicate that
-// persistence logic here (which would desync app.js's in-memory
-// state.theme from the DOM the next time the rail button is clicked),
-// this view reads the CURRENT theme straight off the attribute (which
-// app.js always keeps in sync — see its applyTheme() comment) and, when
-// the user picks the theme that ISN'T current, simulates a click on the
-// rail's own toggle button so the one real implementation runs. This is
-// a pragmatic bridge, not a shared API — a `setTheme()` export on app.js
-// would be the cleaner fix; flagged in this session's report.
-function currentTheme() {
-  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-}
-function requestTheme(target) {
-  if (target !== 'light' && target !== 'dark') return;
-  if (currentTheme() === target) return;
-  // v4.15.1 (UX1): the rail's single toggle this used to press is gone (the
-  // C2-final sun | moon pair replaced it), so the old fallback set the
-  // attribute while app.js's state and the rail pair stayed on the other
-  // theme. Press the rail's OWN half for the target: app.js's one
-  // implementation (applyTheme) runs, and it announces `curator:theme`.
-  const half = document.querySelector('#rail [data-theme-set="' + target + '"]');
-  if (half) {
-    half.click();
-  } else {
-    // Defensive fallback — should not happen; the rail always renders.
-    document.documentElement.setAttribute('data-theme', target);
-    try { localStorage.setItem('curator-next-theme', target); } catch { /* ignore */ }
-  }
-  render(myMountToken);
-  // The rail's handler focuses its own half; the press was HERE, so focus
-  // comes back to the segment the person pressed.
-  const back = document.querySelector('[data-theme-choice="' + target + '"]');
-  if (back && typeof back.focus === 'function') back.focus({ preventScroll: true });
-}
-
-/** v4.15.1 (UX1, cold gate): the segment follows EVERY theme change — a press
- *  on the rail's sun / moon while Settings is open used to leave "Dark"
- *  highlighted on a light page. Repaints only the two segment buttons. */
-export function paintThemeSegment() {
-  if (typeof document === 'undefined') return;
-  const cur = currentTheme();
-  document.querySelectorAll('[data-theme-choice]').forEach((b) => {
-    const on = b.getAttribute('data-theme-choice') === cur;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-}
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('curator:theme', paintThemeSegment);
-}
+// v4.17.0: the theme is ONE control, the rail's Light/Dark pair (consistency
+// audit §2, Theme ×2 on Settings › General). Settings no longer draws a copy.
 
 // ── Render ───────────────────────────────────────────────────────────────
 
@@ -2510,7 +2185,6 @@ function renderMain(token, force) {
   let body;
   if (tab === 'general') body = renderGeneralTab(pro);
   else if (tab === 'providers') body = renderAiTab(pro);
-  else if (tab === 'mcp') body = renderAgentsTab(pro);
   else if (tab === 'trash') body = renderTrash() + renderQuietLine(quietLine('trash'), pro);
   // The GitHub read-only token block (v3.65.2) is composed at the call site
   // (renderFolderTab), never inside renderStorage: scripts/test-next-settings-
@@ -2564,16 +2238,6 @@ function settingsPro() {
   try { return typeof isPro === 'function' && isPro() === true; } catch { return false; }
 }
 
-/** The agents on this computer as the install status reads them: { connected, needYou } or null. */
-function agentCounts() {
-  const mi = state.mcpInstall;
-  const data = mi && mi.status && mi.status.data;
-  if (!data) return null;
-  try {
-    const c = countsFor(data, appRowModels(mi.status, mcpInstallCtx()));
-    return { connected: c.connected, needYou: c.fix };
-  } catch { return null; }
-}
 
 /** The header's ONE status sentence, from what the page has read (model.js). */
 function settingsSentence() {
@@ -2600,17 +2264,14 @@ function settingsSentence() {
   return settingsStatusSentence({
     update: { version: state.version && state.version.version, verdict },
     model,
-    agents: agentCounts(),
     trashCount: trash,
   });
 }
 
-/** The tab strip's items now (Trash's count, Agents' needs-you count). */
+/** The tab strip's items now (Trash's count). */
 function settingsTabItemsNow() {
-  const a = agentCounts();
   return settingsTabItems({
     trashCount: state.trash && Array.isArray(state.trash.entries) ? state.trash.entries.length : null,
-    agentsNeedYou: a ? a.needYou : null,
   });
 }
 
@@ -2641,7 +2302,43 @@ function renderGeneralTab(pro) {
     settingsBlock(null, 'map', MAP_SETTING_TITLE, escapeHtml(MAP_SETTING_LEDE),
       '<div id="stg-map-host">' + mapSettingBodyHtml(mapSettingCache.setting, { loaded: mapSettingCache.loaded }) + '</div>', null) +
     '</div>';
+  state.defaultDomainHtml = renderDefaultDomainBlock();
   return renderGeneral() + renderQuietLine(quietLine('general'), pro);
+}
+
+// v3.90.0 — the copy deck's muted line under the default-domain picker.
+const MCP_DOMAIN_CONSEQUENCE = 'Leave it on “Ask every time” to make the agent name the domain.';
+
+/**
+ * The agents' default domain for writes (was in Settings › Agents' bridge
+ * card until v4.17.0; a preference, so it stays in Settings). The same shared
+ * listbox, both modes; '' until the reading lands (never a guessed value).
+ */
+function renderDefaultDomainBlock() {
+  if (!state.defaultDomainInfo) return '';
+  const domains = Array.isArray(state.defaultDomainInfo.domains) ? state.defaultDomainInfo.domains : [];
+  const defaultDomain = state.defaultDomainInfo.defaultDomain || null;
+  // The empty value is a real, selectable option: "Ask every time" is a decision.
+  const cfg = {
+    id: 'select-default-domain',
+    ariaLabel: 'Default domain for agents’ writes',
+    value: defaultDomain || '',
+    disabled: !!state.defaultDomainSaving,
+    minWidth: 220,
+    options: [{ value: '', label: 'Ask every time', typeahead: 'ask' }]
+      .concat(domains.map((d) => ({ value: d, label: d }))),
+    onChange: (value) => onSaveDefaultDomain(value, myMountToken),
+  };
+  pendingListboxes.push(cfg);
+  const body = '<div class="settings-field-block" data-stg-default-domain>' +
+      '<div class="settings-btn-row">' + renderListboxHtml(cfg) + '</div>' +
+      (state.defaultDomainSaving ? renderStatus({ state: 'neutral', title: 'Saving…' }) : '') +
+      // v3.72.1 (truth audit F11): a refused save says so, here, beside the control.
+      (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '') +
+      renderDescription(MCP_DOMAIN_CONSEQUENCE) +
+    '</div>';
+  return settingsBlock(null, 'default-domain', 'Default domain for agents',
+    'Where an agent saves when it names no domain.', body, null);
 }
 
 // The map setting as last read on this computer (GET /api/config/constellation).
@@ -2842,8 +2539,10 @@ function renderSimpleLimitsBlock() {
     + '<p class="settings-block-footnote">' + escapeHtml(SCAN_LIMIT_REFUSAL) + '</p>'
     // A refusal of the last Save (made in Pro) is still said with Pro off.
     + (state.scanLimitsValidationError ? '<div class="settings-inline-error">' + escapeHtml(state.scanLimitsValidationError) + '</div>' : '')
+    // v4.17.0 (G1): ONE "Turn on Pro" per screen — this one, landing on the
+    // inputs; the tab's quiet line below says what Pro adds without a second link.
     + '<p class="stg-sentence">The limits are changed in Pro. '
-    + '<button type="button" class="stg-link" data-stg-act="pro-on" data-stg-focus="input-cost-ceiling">Turn on Pro ›</button></p>';
+    + linkButton({ label: 'Turn on Pro', attrs: { 'data-stg-act': 'pro-on', 'data-stg-focus': 'input-cost-ceiling' } }) + '</p>';
   return '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + settingsBlock(null, 'limits', 'Spending limits', '', body, null) + '</div>';
 }
 
@@ -2903,7 +2602,7 @@ function renderAiTab(pro) {
       + renderSimpleQualifyBlock(k)
       + chatBlock
       + renderSimpleLimitsBlock()
-      + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false);
+      + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false, { link: false });
   }
   // Pro: Chat's full block (starts on, the count, the remembered pick), which
   // carries the same range (state.chatTypicalWords) — a cost is in both modes.
@@ -3017,72 +2716,8 @@ function renderFolderTab(pro) {
 
 // ── AGENTS ─────────────────────────────────────────────────────────────────
 
-/** One agent's Simple row model, from the install status's row model. */
-function simpleAgentRow(m) {
-  let state0 = 'off';
-  let meta = 'Not set up on this computer yet.';
-  if (m.status === 'cant-read') { state0 = 'needs-you'; meta = 'Its settings file can’t be read.'; }
-  else if (m.fix) {
-    state0 = 'needs-you';
-    const w = Array.isArray(m.warnings) && m.warnings[0] ? m.warnings[0] : null;
-    meta = !w ? 'Needs a fix.'
-      : w.kind === 'skill' ? 'Its skills are out of date.'
-        : w.kind === 'bridge-file' ? 'Its settings file needs a fix.'
-          : 'Its connection to The Curator needs a fix.';
-  } else if (m.connected) { state0 = 'ready'; meta = 'Reaches The Curator.'; }
-  // v4.11.1 (owner, 2026-12-03): named only in another product's file.
-  else if (m.via) meta = 'Connected in ' + (m.via.id === 'claude-desktop' ? 'the Claude app' : (m.via.label || 'another app')) + ' only.';
-  return { id: m.id, label: m.label, state: state0, meta };
-}
 
-function renderAgentsTab(pro) {
-  if (pro) return renderMcp();
-  const head = MCP_PROJECTS_NOTICE(true);
-  if (!state.mcp && !state.mcpError) {
-    if (!(loadGate && loadGate.visible)) return head;
-    return head + gatedLoader(loadGate, 'Checking your agents…', 'tx-note');
-  }
-  if (state.mcpError) {
-    return head + renderUserError({ error: state.mcpError, detail: errorDetailOf(state.mcpError) }, { title: 'Could not check your agents' });
-  }
-  const mi = state.mcpInstall;
-  const models = mi && mi.status ? appRowModels(mi.status, mcpInstallCtx()) : [];
-  const rows = models.map((m) => agentRowHtml(simpleAgentRow(m))).join('');
-  // Every warning an agent's row carries is SAID in Simple (never-hide), in
-  // the Simple words; its fix is the row's one action (the connect flow).
-  const warns = [];
-  for (const m of models) {
-    for (const w of Array.isArray(m.warnings) ? m.warnings : []) {
-      if (w && typeof w.text === 'string' && w.text) {
-        warns.push(kitNotice({ tone: 'attention', title: m.label + ' needs a fix', line: simpleWarnWords(w.text) }));
-      }
-    }
-  }
-  const statusErr = (mi && mi.status && mi.status.error
-    ? renderUserError({ error: mi.status.error, detail: errorDetailOf(mi.status.error) }, { title: 'Could not read your agents’ settings' }) : '')
-    // The computer check's failure (Pro says it above its Check again; audit
-    // minor 5: Simple was silent).
-    + (state.setupMachine && state.setupMachine.error
-      ? renderUserError({ error: state.setupMachine.error, detail: errorDetailOf(state.setupMachine.error) }, { title: 'Could not check this computer' }) : '');
-  const loading = mi && mi.status && mi.status.loading && !models.length;
-  return head
-    + settingsBlock(null, 'agents', 'On this computer', '',
-      statusErr + (loading ? gatedLoader(loadGate, 'Checking your agents…', 'tx-note') : agentsCardHtml(rows)) + warns.join(''), null)
-    + settingsBlock(null, 'bridge', 'Connection test', '', renderBridgeCard(), null)
-    + renderQuietLine(quietLine('mcp'), false);
-}
 
-/** The install surface's outcome as a toast (it survives Pro off). */
-function installOutcomeToast(results, error) {
-  // Audit M1: the outcome per FILE decides the words and the tone (a 200 can
-  // carry only refusals); views/settings/model.js installOutcomeWords.
-  const w = installOutcomeWords(results, error);
-  const t = w ? Object.assign({ key: 'settings-install' }, w) : null;
-  // The last outcome said, for the test seam (scripts/test-settings-behaviour.js).
-  state.stgInstallToast = t;
-  if (!t) return;
-  try { showToast(t); } catch { /* the page itself still shows the outcome in Pro */ }
-}
 
 // ── WIRING ─────────────────────────────────────────────────────────────────
 
@@ -3189,12 +2824,6 @@ function wireSettingsPage() {
   if (typeof document === 'undefined') return;
   const head = document.querySelector('.stg-head');
   if (head) wireTabs(head, (id) => switchSettingsTab(id));
-  // Show Setup: the header's (every tab) and General's row — the secondary
-  // door to the Setup panel (the rail's Setup entry is the first). Focus moves
-  // into the panel and comes back to the pressed button when it closes.
-  document.querySelectorAll('#btn-show-setup-guide, #stg-guide-btn').forEach((guideBtn) => {
-    guideBtn.addEventListener('click', () => openSetup({ focus: true, from: guideBtn.id }));
-  });
   // "Turn on Pro ›": Pro on, then focus the tab — or the control it names
   // (Spending limits' inputs), in view. Never body.
   document.querySelectorAll('[data-stg-act="pro-on"]').forEach((btn) => {
@@ -3207,11 +2836,6 @@ function wireSettingsPage() {
   // Open Sync, beside the refusal that names it.
   document.querySelectorAll('[data-stg-act="open-sync"]').forEach((btn) => {
     btn.addEventListener('click', () => navigate('sync'));
-  });
-  // An agent's row (Simple): Fix / Connect opens the ONE connect flow in
-  // Projects (owner D8), as the notice above the rows does.
-  document.querySelectorAll('[data-stg-agent][data-mcpi-act="to-projects"]').forEach((btn) => {
-    btn.addEventListener('click', () => { requestProject(null, null, { connect: true }); navigate('memory'); });
   });
   // (The notice's own Connect an agent is wired by wireInstallListeners, which
   // runs on Agents in both modes.)
@@ -3414,7 +3038,6 @@ function landDoor() {
 // an app no way to tell the user WHICH of three things ate its icon.
 
 function renderGeneral() {
-  const dark = currentTheme() === 'dark';
   // Re-checking mid-install would race the very process being replaced.
   const updatesBusy = updatesAreBusy(state, inAppUpdate);
   const installerMode = installUpdateStyle() === 'download-installer';
@@ -3496,24 +3119,15 @@ function renderGeneral() {
   const appearanceLede = (typeof browserPlatform === 'function' && browserPlatform() === 'win32')
     // v4.15.1 (cold gate): "Saved in this browser" puzzled someone who
     // installed an app, beside Pro's "Saved on this computer".
-    ? 'Theme, text size and the tray icon. Saved on this computer.'
-    : 'Theme, text size and the menu bar icon. Saved on this computer.';
+    ? 'Text size and the tray icon. Saved on this computer.'
+    : 'Text size and the menu bar icon. Saved on this computer.';
 
   const appearanceBody =
     '<div class="cur-group cur-group-fields">' +
-      // Appearance. The label sits in a `.cur-group-label` column and the
-      // control to its right — the kit's row axis. See the note in
-      // views/settings.css on why the stacked axis was reverted.
-      '<div class="settings-field-block">' +
-        '<div class="cur-group-label">' +
-          '<span class="settings-field-label">Appearance</span>' +
-        '</div>' +
-        '<div class="theme-segmented" role="group" aria-label="Theme">' +
-          '<button type="button" class="theme-seg-btn' + (dark ? ' active' : '') + '" data-theme-choice="dark" aria-pressed="' + (dark ? 'true' : 'false') + '">Dark</button>' +
-          '<button type="button" class="theme-seg-btn' + (!dark ? ' active' : '') + '" data-theme-choice="light" aria-pressed="' + (!dark ? 'true' : 'false') + '">Light</button>' +
-        '</div>' +
-      '</div>' +
-
+      // v4.17.0 (owner A8 + consistency audit §2: Theme ×2, Pro ×3 on one
+      // screen): the theme and Pro are each ONE control, on the rail (the
+      // Light/Dark pair and the Pro tile, on every page). This group keeps
+      // the preferences only Settings holds.
       // Text size. Same KIND of setting as Appearance — how the app looks on
       // this screen — and the same segmented control for the same reason.
       //
@@ -3525,8 +3139,6 @@ function renderGeneral() {
       // Menu bar. Same KIND of setting — where the app puts itself on this
       // machine.
       renderBackgroundMode() +
-      // Pro: how the app presents itself on this computer, too (screen review 4).
-      renderProMode() +
     '</div>';
 
   // ── SYSTEM CHECK ───────────────────────────────────────────────────────
@@ -3569,17 +3181,6 @@ function renderGeneral() {
       (quick && quick.error ? '<div class="settings-inline-error">' + escapeHtml(quick.error) + '</div>' + errorDetailHtml(quick.error) : '') +
     '</div>';
 
-  // ── SETUP GUIDE (D-C) ──────────────────────────────────────────────────
-  // The first-run panel is dismissible, so it needs exactly one place it can
-  // be found again (the Setup release: the rail's Setup entry is the first
-  // door; this is the second).
-  const guideLede = 'Opens Setup: what is set up on this computer, and what is next.';
-
-  const guideBody =
-    '<div class="settings-btn-row">' +
-      '<button type="button" class="btn btn-secondary" id="btn-show-setup-guide">Show Setup</button>' +
-    '</div>';
-
   return (
     // The `updates` door's anchor wraps the WHOLE block, heading included
     // (audit minor 3: it named #block-updates, below the heading).
@@ -3588,41 +3189,11 @@ function renderGeneral() {
     '</div>' +
     settingsBlock(null, 'appearance', 'Appearance', appearanceLede, appearanceBody, 'settings.appearance') +
     ((typeof state !== 'undefined' && state && typeof state.mapSettingHtml === 'string') ? state.mapSettingHtml : '') +
-    settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check') +
-    // Setup guide: NO ⓘ (v3.71.1, cut) — its lede already says what the one
-    // button does; the rest ("dismissing is never permanent") is in the guide.
-    settingsBlock(null, 'setup-guide', 'Setup', guideLede, guideBody, null)
+    ((typeof state !== 'undefined' && state && typeof state.defaultDomainHtml === 'string') ? state.defaultDomainHtml : '') +
+    settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check')
+    // v4.17.0 (owner A8): no "Show Setup" block — the rail's Setup entry is
+    // always one press away.
   );
-}
-
-/**
- * Pro mode (v4.2) — the SAME switch as the rail's, in Settings › General.
- *
- * One state, two places (owner, 2026-11-26): the rail item above Settings is
- * the visible one, this block is where app-wide preferences live and where
- * the switch is explained. Both are `proSwitchHtml()`; shared/pro.js owns the
- * click and keeps every copy's aria-checked in step, so nothing here binds a
- * listener and a re-render needs no re-wiring.
- *
- * The lede is the contract's tooltip sentence; the hint says the two facts a
- * user would otherwise have to guess — it is per computer, and which page it
- * changes today (a switch that silently did nothing on Chat would read as
- * broken). NO ⓘ: the lede already says what it does.
- */
-function renderProMode() {
-  // v4.6.0 fix round (screen review 4): ONE ROW in the Appearance group, as
-  // the mockup draws it — "Pro · Shows full tables, more tabs and every figure
-  // on every page. Saved on this computer." and the switch. The block of its
-  // own and its lede ("Free — nothing is removed", which read like pricing)
-  // are gone. What Pro does ACROSS the app is PRO_SWITCH_HINT (the old "Today
-  // it opens more of the Projects page" was false since v4.4.0).
-  return '<div class="settings-field-block" id="block-pro-mode">' +
-      '<div class="cur-group-label">' +
-        '<span class="settings-field-label">Pro</span>' +
-        '<span class="settings-hint-text">' + escapeHtml(PRO_SWITCH_HINT) + '</span>' +
-      '</div>' +
-      proSwitchHtml({ id: 'settings-pro-switch' }) +
-    '</div>';
 }
 
 /**
@@ -6720,9 +6291,12 @@ function renderBuildCurrent(k, pickDisabled, opts) {
         '<span>For the keys you have connected, that is <strong>' + escapeHtml(cName) + '</strong>' +
         (cPriceLabel ? ' — <span class="mono">' + escapeHtml(cPriceLabel) + '</span>' : '') +
         escapeHtml(vs) + '. ' +
-        '<button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
+        // v4.17.0 (G1, one control per action): in Pro the model list below
+        // offers this very pick ("Use this"), so the line names it and Simple
+        // alone carries the press.
+        (!(typeof state !== 'undefined' && state && state.uiPro === true) ? '<button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
           escapeHtml(b.cheapest.model) + '" data-build-provider="' + escapeHtml(b.cheapest.provider) +
-          '"' + (pickDisabled ? ' disabled' : '') + '>Use it</button></span></div>';
+          '"' + (pickDisabled ? ' disabled' : '') + '>Use it</button>' : '') + '</span></div>';
     }
   }
 
@@ -6733,7 +6307,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
     recommended = '<div class="build-cheapest"><span class="build-cheapest-tag">Recommended for adding sources</span>' +
       '<span><strong>' + escapeHtml(r.label) + '</strong>' + (r.same ? ', the one you are using' : '') + '. ' +
       escapeHtml(r.why) +
-      (r.same ? '' : ' <button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
+      (r.same || (typeof state !== 'undefined' && state && state.uiPro === true) ? '' : ' <button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
         escapeHtml(r.model) + '" data-build-provider="' + escapeHtml(r.provider) +
         '"' + (pickDisabled ? ' disabled' : '') + '>Use it</button>') +
       '</span></div>';
@@ -10138,336 +9712,27 @@ function renderModelOption(m, index, defaultId, ctx) {
 
 // ── MCP bridge ────────────────────────────────────────────────────────────
 
-/** The install kind in a person's words: "Mac app" / "PC app" / "app", or "source install". */
-function installWords(label) {
-  if (typeof label !== 'string' || !label) return '';
-  if (/packaged/i.test(label)) {
-    const w = machineWord(installPlatform());
-    return w === 'computer' ? 'app' : w + ' app';
-  }
-  if (/source|git/i.test(label)) return 'source install';
-  return label;
-}
-
-/**
- * ADAPTER — THE LAST SELF-TEST. This page's own press (`state.selfTest`, with
- * the moment it answered) wins; otherwise the usage log's record of the last
- * one, which GET /api/mcp/usage carries as `lastSelfTest` (v3.88.0) — so the
- * reading survives a reload instead of vanishing with the page. Returns
- * `{ok, toolCount, at, error, domainsStatus, domainsDir, toolNames}` or null.
- */
-function lastSelfTest() {
-  const r = state.selfTest;
-  if (r && typeof r === 'object') {
-    return {
-      ok: r.ok === true, toolCount: Number.isInteger(r.tool_count) ? r.tool_count : null,
-      at: typeof state.selfTestAt === 'string' ? state.selfTestAt : null,
-      error: r.ok === true ? null : (r.error || 'The MCP server did not respond as expected.'),
-      domainsStatus: typeof r.domains_status === 'string' ? r.domains_status : null,
-      domainsDir: typeof r.domains_dir === 'string' ? r.domains_dir : null,
-      domains: Array.isArray(r.domains) ? r.domains : null,
-    };
-  }
-  const u = state.mcpUsage;
-  const L = u && u.lastSelfTest && typeof u.lastSelfTest === 'object' ? u.lastSelfTest : null;
-  if (!L) return null;
-  const at = typeof L.at === 'string' ? L.at : (typeof L.ranAt === 'string' ? L.ranAt : null);
-  return {
-    ok: L.ok !== false,
-    toolCount: Number.isInteger(L.toolCount) ? L.toolCount : (Number.isInteger(L.tools) ? L.tools : null),
-    at, error: L.ok === false ? (typeof L.error === 'string' ? L.error : 'The last self-test failed.') : null,
-    domainsStatus: null, domainsDir: null, domains: null,
-  };
-}
-
-/** v3.90.0 — the MCP page's one-line lede under its title (the copy deck). */
-const MCP_LEDE = 'This page connects your agent harnesses — the apps your agent runs in: Claude Code, Codex, Cursor, Antigravity and others — to your knowledge, and shows whether the connection works.';
-/** v3.90.0 — the page's closing line (the copy deck). */
-const MCP_FOOT = 'The Curator only reads your agent harnesses’ settings files. It changes one only when you press Install for me, Remove or Restore, and it always keeps a backup first.';
-/** v3.90.0 — ② Skills' lede (the copy deck; one bold sentence, so it is HTML). */
-const SKILLS_LEDE_HTML = 'Skills are instruction files that teach your agent how to use My Curator well — how to search your knowledge, save a handoff and write to your knowledge. '
-  + '<strong>They don’t update on their own.</strong> When The Curator updates its skills, download them again here.';
-
-/** How many tools My Curator has: the usage catalogue's rows, else the open connections' count. */
-function mcpToolCount() {
-  const u = state.mcpUsage;
-  if (u && Array.isArray(u.tools) && u.tools.length) return u.tools.length;
-  const f = currentBridgeFacts();
-  return Number.isInteger(f.toolCount) ? f.toolCount : null;
-}
-
-/**
- * THE LAST TEST, whichever ran last — Test connection (the self-test) or
- * Test all N tools: `{kind, ok, answered, total, at, reason}` or null.
- */
-function lastConnectionTest() {
-  const r = lastSelfTest();
-  const ex = lastExerciseRun();
-  const N = mcpToolCount();
-  const t = (x) => (x && typeof x.at === 'string' && Number.isFinite(Date.parse(x.at)) ? Date.parse(x.at) : -1);
-  const fromSelf = r ? { kind: 'self', ok: r.ok, at: r.at,
-    answered: r.ok ? (Number.isInteger(r.toolCount) ? r.toolCount : N) : 0,
-    total: Number.isInteger(N) ? N : (Number.isInteger(r.toolCount) ? r.toolCount : null),
-    reason: r.ok ? '' : (r.error || '') } : null;
-  const fromEx = ex ? { kind: 'all', ok: ex.failed.length === 0, at: ex.at,
-    answered: ex.answered === null ? ex.total - ex.failed.length : ex.answered, total: ex.total,
-    reason: ex.failed.length ? 'no answer from ' + ex.failed.join(', ') : '' } : null;
-  if (fromSelf && fromEx) return t(fromEx) > t(fromSelf) ? fromEx : fromSelf;
-  return fromSelf || fromEx;
-}
-
-/** When an AI app last called any tool (tests excluded), or null. */
-function lastAgentUseAt() {
-  const u = state.mcpUsage;
-  let last = null;
-  for (const t of u && Array.isArray(u.tools) ? u.tools : []) {
-    const a = t ? agentReading(t).lastAgentAt : null;
-    if (a && Number.isFinite(Date.parse(a)) && (!last || Date.parse(a) > Date.parse(last))) last = a;
-  }
-  return last;
-}
-
-/** The last time an AI app started My Curator: the newest app start the install status saw, else the usage log's last session start. */
-function lastAppStartAt() {
-  const d = state.mcpInstall && state.mcpInstall.status && state.mcpInstall.status.data;
-  let last = null;
-  for (const t of d && Array.isArray(d.tools) ? d.tools : []) {
-    const a = t && typeof t.lastStartedAt === 'string' ? t.lastStartedAt : null;
-    if (a && Number.isFinite(Date.parse(a)) && (!last || Date.parse(a) > Date.parse(last))) last = a;
-  }
-  if (last) return last;
-  const s = state.mcpUsage && state.mcpUsage.sessions;
-  return s && typeof s.lastBootstrapAt === 'string' ? s.lastBootstrapAt : null;
-}
-
-/** ② Skills' card. */
-function renderSkillsCard() {
-  const m = state.setupMachine;
-  if (m && m.error && !m.data) return renderUserError({ error: m.error, detail: errorDetailOf(m.error) }, { title: 'Could not check this computer' });
-  return renderSkills(adaptMachine(m), { platform: installPlatform(), folds: state.setupMachineFolds });
-}
 
 
-// PHASE 2 (owner decision D8): connecting an agent is one flow started from a
-// project. This page keeps its content (phase 5 slims it) and says so first.
-// v4.6.0: ONE notice, the same words in both modes. Connect an agent is the
-// tab's primary in Simple; in Pro the install surface's Install for me is the
-// page's one primary (scripts/test-next-page-contract.js), so it is secondary.
-const MCP_PROJECTS_NOTICE = (primary) => kitNotice({ tone: 'info', title: 'Connect agents from a project.',
-  line: 'Projects walks you through it, one agent at a time: The Curator sets it up for you where it can; otherwise it shows exactly what to paste.',
-  actions: [{ label: 'Connect an agent', primary: primary === true, attrs: { 'data-mcpi-act': 'to-projects' } },
-    // B-10 (integration, 2026-12-02): the chat-app door lives at the foot of
-    // Your brain's sidebar; Settings › Agents keeps this link to it.
-    { label: 'Connect a chat app', attrs: { 'data-mcpi-act': 'to-chat-app' } }] });
-
-function renderMcp() {
-  // THE PAGE (v3.90.0, the copy deck): OVERVIEW, then four numbered sections
-  // — ① Your AI apps · ② Skills · ③ Connection test · ④ Tool activity —
-  // each a head + ONE card, then the closing line. The view header (with its
-  // lede) is renderMain's. Held to scripts/test-next-page-contract.js.
-  const apps = (meta, inner) => mcpSection(1, 'apps', 'Agent harnesses', explainerMark('mcp-sec-apps-info', 'settings.mcp-connect'), meta, inner);
-  if (!state.mcp && !state.mcpError) {
-    // Nothing yet: the overview and section ① only, so the page does not
-    // jump when the readings land — and only once the gate says a loader is
-    // worth showing (no flash on a fast load).
-    if (!(loadGate && loadGate.visible)) return '';
-    return renderPageLede(MCP_LEDE) + MCP_PROJECTS_NOTICE() + mcpOverviewHtml() + apps('', gatedLoader(loadGate, 'Checking your agent harnesses…', 'tx-note'));
-  }
-  if (state.mcpError) {
-    return renderPageLede(MCP_LEDE) + MCP_PROJECTS_NOTICE() + mcpOverviewHtml() + apps('', renderUserError({ error: state.mcpError, detail: errorDetailOf(state.mcpError) }, { title: 'Could not check your agent harnesses' }));
-  }
-  const n = mcpToolCount();
-  // The page's one-line lede is the column's first block under the view
-  // header (renderViewHeader has, on purpose, no prose slot).
-  return renderPageLede(MCP_LEDE) + MCP_PROJECTS_NOTICE() + mcpOverviewHtml()
-    + apps(appsMetaWords(), renderAgentAppsCard())
-    + mcpSection(2, 'skills', 'Skills', explainerMark('mcp-sec-skills-info', 'settings.mcp-skills'), skillsMetaWords(), renderSkillsCard(),
-      { lede: SKILLS_LEDE_HTML, ledeIsHtml: true })
-    + mcpSection(3, 'bridge', 'Connection test', explainerMark('mcp-sec-bridge-info', 'settings.mcp-bridge'), bridgeMetaWords(), renderBridgeCard(),
-      { lede: 'Starts My Curator the way your agent harnesses do and checks that it answers.' })
-    + mcpSection(4, 'use', 'Tool activity', explainerMark('mcp-sec-use-info', 'settings.mcp-tool-map'), agentUseMetaWords(), renderToolMapBody(),
-      { lede: 'Which of My Curator’s ' + (Number.isInteger(n) ? n + ' ' : '') + 'tools your agent harnesses used in the last 7 days. Tests are not counted.' })
-    + renderPageFoot(MCP_FOOT);
-}
 
 
-/**
- * One numbered section: the head (numeral · title · ⓘ · its one reading ·
- * its lede) and ONE card, siblings (rule 2). The card carries an id so the
- * 30 s revalidate can repaint ITS insides and nothing else.
- */
-function mcpSection(num, key, title, info, meta, innerHtml, o) {
-  const opts = o && typeof o === 'object' ? o : {};
-  return renderSectionHead({ num, title, titleId: 'mcp-sec-' + key, focusable: true, info,
-      meta: meta || '', metaId: 'mcp-meta-' + key, lede: opts.lede, ledeIsHtml: opts.ledeIsHtml === true })
-    + renderCard(innerHtml).replace(/^<div class="cur-card"/, '<div class="cur-card" id="mcp-card-' + key + '"');
-}
 
 
-/**
- * THE OVERVIEW (rule 1; v3.90.0 the copy deck's four figures): CONNECTED ·
- * NEEDS ATTENTION · TOOLS WORKING · LAST USED — every figure a door to its
- * section. Status ink only through the host's own `toneClass`, beside its
- * word, the card label.
- */
-function mcpOverviewHtml() {
-  const mi = state.mcpInstall;
-  const data = mi && mi.status && mi.status.data;
-  const c = data ? countsFor(data, appRowModels(mi.status, mcpInstallCtx())) : null;
-  const tw = lastConnectionTest();
-  const last = lastAgentUseAt();
-  const secs = ageSecondsOf(last, Date.now());
-  const lastWords = secs === null ? null : formatAge(secs);
-  const dash = '—';
-  return renderOverview({
-    id: 'mcp-overview',
-    eyebrow: 'OVERVIEW',
-    sectionClass: 'settings-ov-section',
-    infoText: explainerHtml('settings.mcp-overview'),
-    infoHtml: true,
-    minTrack: 120,
-    cards: [
-      { label: 'CONNECTED', value: c ? String(c.connected) : dash, toneClass: c && c.connected > 0 ? 'settings-ov-ok' : '',
-        jump: 'mcp-sec-apps', name: c ? c.connected + ' agent harnesses connected — open Agent harnesses' : 'Agent harnesses' },
-      { label: 'NEEDS ATTENTION', value: c ? String(c.fix) : dash, toneClass: c && c.fix > 0 ? 'settings-ov-attn' : '',
-        jump: c && c.fix > 0 ? 'mcpi-next-step' : 'mcp-sec-apps', name: c ? c.fix + ' need attention — open Agent harnesses' : 'Agent harnesses' },
-      { label: 'TOOLS WORKING', value: tw && Number.isInteger(tw.total) ? tw.answered + ' of ' + tw.total : dash,
-        toneClass: tw && !tw.ok ? 'settings-ov-attn' : '', jump: 'mcp-sec-bridge', name: 'Tools working — open Connection test' },
-      { label: 'LAST USED', value: lastWords || dash,
-        markHtml: lastWords ? '<span class="fresh-dot fresh-' + freshnessTier(secs) + '" aria-hidden="true"></span>' : '',
-        ageAt: lastWords ? last : undefined, jump: 'mcp-sec-use', name: 'Last used — open Tool activity' },
-    ],
-  });
-}
 
 
-/** The install panel's context (the readings every row model needs). */
-function mcpInstallCtx() {
-  return { ticks: state.mcpInstall.ticks, folds: state.setupMachineFolds, paths: installRevealPaths(),
-    machineFiles: installMachineFiles(), machine: adaptMachine(state.setupMachine), bridges: adaptBridges(state.mcp),
-    current: currentBridgeFacts() };
-}
-
-/** The section heads' readings, ticking in place (tickMcpAges): id → {iso, prefix}. */
-const mcpMetaAges = {};
-function metaAge(key, iso, prefix, otherwise) {
-  const secs = ageSecondsOf(iso, Date.now());
-  const words = secs === null ? null : formatAge(secs);
-  if (!words) { delete mcpMetaAges['mcp-meta-' + key]; return otherwise; }
-  mcpMetaAges['mcp-meta-' + key] = { iso, prefix };
-  return prefix + ' ' + words;
-}
-function appsMetaWords() {
-  const at = state.setupMachine && state.setupMachine.data && state.setupMachine.data.checkedAt;
-  return metaAge('apps', at, 'checked', state.mcpInstall.status && state.mcpInstall.status.loading ? 'checking…' : '');
-}
-function bridgeMetaWords() {
-  const t = lastConnectionTest();
-  return t ? metaAge('bridge', t.at, 'last test', '') : '';
-}
-
-function agentUseMetaWords() {
-  return metaAge('use', lastAgentUseAt(), 'last use', '');
-}
-
-function skillsMetaWords() {
-  const mm = adaptMachine(state.setupMachine);
-  return mm && mm.version ? 'carried by The Curator ' + mm.version : '';
-}
 
 
-/**
- * ③ CONNECTION TEST (v3.90.0, the copy deck): Test connection · Test all N
- * tools, the last result as one status line, then two folds — Details (the
- * version, the knowledge folder, what is open right now) and the default
- * project for writes.
- */
-function renderBridgeCard() {
-  const cfg = state.mcp || {};
-  const r = lastSelfTest();
-  const mm = adaptMachine(state.setupMachine);
-  const bridges = adaptBridges(state.mcp);
-  const home = mm && mm.home;
-  const facts = currentBridgeFacts();
-  const toolN = mcpToolCount();
-  const busy = !!state.selfTestLoading;
-  const exBusy = state.mcpExerciseBusy === true;
-  // v4.6.0: Simple (Settings › Agents) draws Test connection, its result and
-  // the default domain picker; Test all N tools and Details are Pro's.
-  const simple = state.uiPro === false;
 
-  const control = renderControlRow('<div class="cur-card-top-group">'
-    + '<button type="button" class="btn btn-secondary" id="btn-mcp-self-test"' + (busy ? ' disabled' : '') + '>'
-      + icon('activity', 14) + '<span>' + (busy ? 'Testing…' : 'Test connection') + '</span></button>'
-    + (toolN && !simple ? '<button type="button" class="btn btn-secondary" id="btn-mcp-exercise"' + (exBusy ? ' disabled' : '') + '>'
-      + icon('check', 14) + '<span>' + escapeHtml(exBusy ? 'Testing…' : 'Test all ' + toolN + ' tools') + '</span></button>' : '')
-    + '</div>');
 
-  // ── THE RESULT LINE: what is wrong first, else the last test ─────────────
-  const notWorking = (reason) => renderStatusLine('<strong>Not working:</strong> ' + escapeHtml(String(reason).replace(/\.$/, '')) + '.', '', { textIsHtml: true });
-  const folderPath = (r && typeof r.domainsDir === 'string' && r.domainsDir.trim()) || (typeof cfg.domains_dir === 'string' ? cfg.domains_dir : '');
-  const domainsStatus = r && typeof r.domainsStatus === 'string' ? r.domainsStatus : (cfg.domains_dir_exists === false ? 'missing_folder' : null);
-  let line = '';
-  if (cfg.mcp_server_exists === false) line = notWorking('The Curator’s own files are incomplete — update or reinstall The Curator');
-  else if (domainsStatus === 'missing_folder') {
-    // Said as what it is: the folder, not an AI app's settings (v3.75.x D1).
-    line = notWorking('your knowledge folder ' + (folderPath ? tildePath(folderPath, home) : '') + ' does not exist, so an agent harness connects and sees nothing. '
-      + 'This is not a mistake in an agent harness’s settings — open Settings › Knowledge folder and choose the folder your knowledge lives in');
-  } else if (state.mcpExerciseError) line = notWorking(state.mcpExerciseError);
-  else {
-    const t = lastConnectionTest();
-    if (t && t.ok) {
-      const at = clockWords(t.at);
-      line = renderStatusLine('<strong>Works.</strong> ' + escapeHtml('My Curator started and answered with all ' + t.answered + ' tools' + (at ? ' (' + at + ')' : '') + '.'
-        + (t.kind === 'self' && r && r.domainsStatus === 'empty' ? ' Your knowledge folder is empty (normal on a fresh install).' : '')), '', { textIsHtml: true });
-    } else if (t) line = notWorking(t.reason || 'it did not answer as expected');
-  }
 
-  // ── DETAILS: version · knowledge folder · open right now ─────────────────
-  const bits = ['Version ' + (facts.version || 'unknown'),
-    'knowledge folder ' + (tildePath(typeof cfg.domains_dir === 'string' ? cfg.domains_dir : '', home) || 'unknown')];
-  if (bridges.checked) {
-    const n = Number.isInteger(bridges.running) ? bridges.running : bridges.list.length;
-    const apps = [...new Set(bridges.list.map((b) => b.appLabel).filter((x) => typeof x === 'string' && x))];
-    if (n > 0) bits.push(n + ' open right now' + (apps.length ? ' in ' + apps.join(', ') : ''));
-  }
 
-  // ── DEFAULT PROJECT FOR WRITES — the shared listbox in a fold ────────────
-  const domains = (state.defaultDomainInfo && state.defaultDomainInfo.domains) || [];
-  const defaultDomain = state.defaultDomainInfo ? state.defaultDomainInfo.defaultDomain : null;
-  // ONE cfg, rendered below and hydrated from pendingListboxes. The empty
-  // value is a real, selectable option: "Ask every time" is a decision.
-  const defaultDomainCfg = {
-    id: 'select-default-domain',
-    ariaLabel: 'Default domain for writes',
-    value: defaultDomain || '',
-    disabled: !!state.defaultDomainSaving,
-    triggerClass: 'mono',
-    minWidth: 220,
-    options: [{ value: '', label: 'Ask every time', typeahead: 'ask' }]
-      .concat(domains.map((d) => ({ value: d, label: d }))),
-    onChange: (value) => onSaveDefaultDomain(value, myMountToken),
-  };
-  pendingListboxes.push(defaultDomainCfg);
-  const domainBody = renderFoldLine({ text: 'When an agent says “save this to my wiki” without naming a domain, it goes to:',
-      actionHtml: renderListboxHtml(defaultDomainCfg) })
-    + (state.defaultDomainSaving ? renderStatus({ state: 'neutral', title: 'Saving…' }) : '')
-    // v3.72.1 (truth audit F11): a refused save says so, here, beside the control.
-    + (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '')
-    + renderDescription(MCP_DOMAIN_CONSEQUENCE);
 
-  if (simple) {
-    // The picker is a SETTING, so it is in both modes — open, not in a fold.
-    return control + (line ? '<div class="cur-card-notes">' + line + '</div>' : '')
-      + '<div class="stg-default-domain" data-stg-default-domain>' + domainBody + '</div>';
-  }
-  const folds = renderFoldRows(
-    renderFoldRow({ key: 'bridge-answers', label: 'Details',
-      open: !!state.setupMachineFolds['bridge-answers'], bodyHtml: renderFoldLine({ text: bits.join(' · ') }) })
-    + renderFoldRow({ key: 'default-domain', label: 'Default domain for writes', meta: defaultDomain || 'Ask every time',
-      open: !!state.setupMachineFolds['default-domain'], bodyHtml: domainBody }));
-  return control + (line ? '<div class="cur-card-notes">' + line + '</div>' : '') + folds;
-}
+
+
+
+
+
+
 
 
 // ══ BLOCK ③ — THE TOOL MAP ═══════════════════════════════════════════════
@@ -10493,28 +9758,8 @@ function renderBridgeCard() {
 // working-state.js applies to an absent age: a fact and its ABSENCE must never
 // share a presentation.
 
-/** How often the map re-asks the server while the section is on screen. */
-const USAGE_POLL_MS = 30000;
 
-/**
- * The ONE element either repaint is allowed to replace.
- *
- * A const rather than the string written twice: two callers now paint this
- * body — the 30 s revalidate and the "Test all N tools" run — and a selector
- * typed in two places is a selector that can come to mean two elements.
- */
-const TOOL_MAP_BODY_SEL = '#mcp-card-use';
 
-/**
- * The revalidate timer's handle, in an OBJECT rather than in a bare `let`.
- *
- * Not defensiveness and not style: `scripts/test-next-mcp-tool-map.js` lifts
- * `scheduleUsagePoll`/`stopUsagePoll` out of this file and EXECUTES them
- * against a fake clock, and a function extracted on its own cannot carry a
- * module-level `let` with it. A one-field object can be injected by name, so
- * the assignments the suite is asserting about are the real ones.
- */
-const usagePoll = { timer: null };
 
 /**
  * What the map PAINTS, as one comparable string.
@@ -10527,218 +9772,15 @@ const usagePoll = { timer: null };
  * it does not.
  */
 
-function usageSignature(data) {
-  if (!data || typeof data !== 'object') return 'none';
-  const tools = Array.isArray(data.tools) ? data.tools : [];
-  const s = data.sessions && typeof data.sessions === 'object' ? data.sessions : {};
-  return JSON.stringify([
-    data.present === true,
-    data.logStartedAt || null,
-    // v3.76.0 (F8): PAINTED — the busiest-tools window words ("last 5 days")
-    // are derived from `logStartedAt` and the clock, so the whole-day span
-    // the log covers belongs here or "last 5 days" would stand past day 6.
-    data.countWindowDays || null,
-    typeof data.logStartedAt === 'string' && Number.isFinite(Date.parse(data.logStartedAt))
-      ? Math.round((Date.now() - Date.parse(data.logStartedAt)) / 86400000) : null,
-    s.lastBootstrapAt || null,
-    s.lastSaveAt || null,
-    tools.map((t) => [t && t.name, t && t.group, t && t.mutates === true,
-      t && t.purpose, t && t.lastUsedAt, t && t.lastOk,
-      t && t.count7d, t && t.countTotal, t && t.refusedTotal,
-      // v3.66.0 — PAINTED (the busiest-tools monitor is drawn from it), so it
-      // belongs here: a week of agent calls that moved only this must repaint.
-      t && t.count7dAgent,
-      // `lastVia` decides whether `lastUsedAt` may stand in for an agent's
-      // last use (an older server); `lastAgentAt` (v3.88.0) is that use.
-      // `selfTestTotal` is deliberately NOT here: the envelope carries it and
-      // nothing on this screen draws it, and a field nobody draws must not be
-      // able to cost a repaint — the rule this projection exists for.
-      t && t.lastVia, t && t.lastAgentAt]),
-    // v3.88.0 — PAINTED: the runner's "Last run …" and Bridge answers' self-test line.
-    data.lastExercise || null,
-    data.lastSelfTest || null,
-  ]);
-}
-
-/** Whole seconds between an ISO stamp and now, or null when it is not a date.
- *  Clamped at zero: a stamp from a machine whose clock is ahead is not a
- *  negative age, and `formatAge` refuses one anyway. */
-function ageSecondsOf(iso, now) {
-  const t = typeof iso === 'string' && iso ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(t)) return null;
-  return Math.max(0, Math.round((now - t) / 1000));
-}
-
-/**
- * THE WINDOW A 7-DAY TOOL COUNT REALLY COVERS (v3.76.0, truth audit F8).
- *
- * `count7d` / `count7dAgent` are counted over the last `windowDays` (the
- * route's `countWindowDays`, 7) — but a usage log that began five days ago
- * cannot support "7 days", "this week" or "not called … this week". Returns
- * the span the log really covers, in the words Agent connections already
- * uses ("last 5 days — the log begins 20 Sep"):
- *   { covered, short: '7 days' | '5 days', last: 'last 5 days',
- *     inWords: 'in the last 5 days', begins: '20 Sep' | '' }
- * From the payload's own `logStartedAt`; never typed.
- */
-function usageWindowWords(logStartedAt, now, windowDays) {
-  const days = Number.isFinite(windowDays) && windowDays > 0 ? windowDays : 7;
-  const at = typeof now === 'number' ? now : Date.now();
-  const begins = typeof logStartedAt === 'string' ? Date.parse(logStartedAt) : NaN;
-  if (Number.isFinite(begins) && begins > at - days * 86400000) {
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const n = Math.round(Math.max(0, at - begins) / 86400000);
-    const d = new Date(begins);
-    return {
-      covered: false,
-      short: n < 1 ? 'under a day' : (n === 1 ? '1 day' : n + ' days'),
-      last: n < 1 ? 'under a day' : 'last ' + (n === 1 ? 'day' : n + ' days'),
-      inWords: n < 1 ? 'in under a day' : 'in the last ' + (n === 1 ? 'day' : n + ' days'),
-      begins: d.getDate() + ' ' + MONTHS[d.getMonth()],
-    };
-  }
-  return { covered: true, short: days + ' days', last: 'last ' + days + ' days',
-    inWords: 'in the last ' + days + ' days', begins: '' };
-}
-
-/**
- * A window as the short footnote words (v3.88.0 polish): "Last 7 days", or
- * "Last 5 days (log begins 27 Oct)" when the log is younger than the window.
- * `win` is usageWindowWords' result.
- */
-function footWindowWords(win) {
-  const w = win && typeof win === 'object' ? win : {};
-  const last = typeof w.last === 'string' && w.last ? w.last : '';
-  const head = last ? last.charAt(0).toUpperCase() + last.slice(1) : '';
-  return head + (!w.covered && w.begins ? ' (log begins ' + w.begins + ')' : '');
-}
-
-/**
- * ADAPTER — ONE MCP TOOL'S AGENT READING (v3.88.0, truth audit T4).
- *
- * The tiles this replaced showed `lastUsedAt` — which a "Test all N tools"
- * run moves for every tool — so every tile read "self-test · 9 min ago". What
- * a person asks is when an AGENT last used it. `lastAgentAt` (GET
- * /api/mcp/usage, v3.88.0) is that; a server that does not send it gives the
- * last use only when that use was not a test run, else nothing — never a
- * test run's age passed off as an agent's.
- *   → `{name, group, purpose, calls (agent calls in the window, or null), lastAgentAt}`
- */
-function agentReading(t) {
-  const lastAgentAt = typeof t.lastAgentAt === 'string' && t.lastAgentAt ? t.lastAgentAt
-    : (!('lastAgentAt' in t) && t.lastVia !== 'self-test' && typeof t.lastUsedAt === 'string' && t.lastUsedAt ? t.lastUsedAt : null);
-  return {
-    name: typeof t.name === 'string' ? t.name : '(unnamed)',
-    group: t.group === 'write' ? 'write' : 'read',
-    purpose: typeof t.purpose === 'string' ? t.purpose : '',
-    calls: Number.isInteger(t.count7dAgent) && t.count7dAgent >= 0 ? t.count7dAgent : null,
-    lastAgentAt,
-  };
-}
-
-/** A reading the 1 s clock can re-word: `<before>` then the age words, inside the tick hook. */
-function tickedAgeHtml(before, iso, now) {
-  const secs = ageSecondsOf(iso, now);
-  const words = secs === null ? null : formatAge(secs);
-  if (!words) return escapeHtml(before || '');
-  // No class of this view's own (the page contract): the hook is the data
-  // attribute, and the one target the clock writes is `[data-mcp-age-words]`.
-  return escapeHtml(before || '') + '<span data-mcp-age-at="' + escapeHtml(iso) + '">'
-    + '<span data-mcp-age-words>' + escapeHtml(words) + '</span></span>';
-}
-
-/**
- * A session reading for the "Agent use" monitor. NOT a blank and not "never":
- * an absent reading says the log has nothing since it began.
- */
-function sessionLine(key, iso, now) {
-  const secs = ageSecondsOf(iso, now);
-  if (secs === null || formatAge(secs) === null) return { key, value: 'none since this log began' };
-  // The app's freshness dot before the age (the monitor kit's one mark).
-  return { key, value: '', markHtml: '<span class="fresh-dot fresh-' + freshnessTier(secs) + '" aria-hidden="true"></span>' + tickedAgeHtml('', iso, now) };
-}
-/**
- * ADAPTER — THE LAST "Test all N tools" RUN. This page's own run wins; else
- * the usage log's record of the last one (GET /api/mcp/usage `lastExercise`,
- * v3.88.0). `{at, total, answered, refused, durationMs, failed: [names],
- * refusals: [{tool, note}]}` or null.
- */
-function lastExerciseRun() {
-  const r = state.mcpExercise;
-  if (r && Array.isArray(r.results)) {
-    return {
-      at: typeof r.ranAt === 'string' ? r.ranAt : null,
-      total: r.results.length,
-      answered: r.results.filter((x) => x && (x.ok === true || x.refused === true)).length,
-      refused: r.results.filter((x) => x && x.refused === true).length,
-      durationMs: Number.isFinite(r.durationMs) ? r.durationMs : null,
-      failed: r.results.filter((x) => x && x.ok !== true && x.refused !== true).map((x) => x.tool).filter((x) => typeof x === 'string'),
-      refusals: r.results.filter((x) => x && x.refused === true).map((x) => ({ tool: x.tool, note: x.note })),
-    };
-  }
-  const u = state.mcpUsage;
-  const L = u && u.lastExercise && typeof u.lastExercise === 'object' ? u.lastExercise : null;
-  if (!L || !Number.isInteger(L.total)) return null;
-  return {
-    at: typeof L.at === 'string' ? L.at : (typeof L.ranAt === 'string' ? L.ranAt : null),
-    total: L.total,
-    answered: Number.isInteger(L.answered) ? L.answered : null,
-    refused: Number.isInteger(L.refused) ? L.refused : 0,
-    durationMs: Number.isFinite(L.durationMs) ? L.durationMs : null,
-    failed: Array.isArray(L.failed) ? L.failed.filter((x) => typeof x === 'string') : [],
-    refusals: Array.isArray(L.refusals) ? L.refusals.filter((x) => x && typeof x.tool === 'string') : [],
-  };
-}
 
 
-/** How many busiest tools the "Agent use" monitor names (the rest are counted in words). */
-const AGENT_USE_TOP = 5;
 
-function renderToolMapBody(now) {
-  // ④ TOOL ACTIVITY (v3.90.0, the copy deck): the last time an AI app
-  // started My Curator, the five busiest tools of the week (tests excluded),
-  // how many went unused, and every tool in a closed fold with one plain line
-  // of what it does (the catalogue's `purpose`).
-  const at = typeof now === 'number' ? now : Date.now();
-  if (state.mcpUsageError && !state.mcpUsage) {
-    return renderUserError({ error: state.mcpUsageError, detail: errorDetailOf(state.mcpUsageError) }, { title: 'Could not read which tools were used' });
-  }
-  const u = state.mcpUsage;
-  if (!u) return gatedLoader(loadGate, 'Reading which tools were used…', 'tx-note');
-  const tools = (Array.isArray(u.tools) ? u.tools : []).filter((t) => t && typeof t === 'object');
-  const readings = tools.map(agentReading);
-  // `count7dAgent`, never `count7d`: the latter counts this page's own test
-  // run. NEVER RED (max, not budget).
-  const counted = readings.every((r) => r.calls !== null);
-  const lines = [sessionLine('last time an agent harness started My Curator', lastAppStartAt(), at)];
-  if (lines[0].value === 'none since this log began') lines[0] = { key: lines[0].key, value: '—' };
-  let note = '';
-  if (counted) {
-    const called = readings.filter((r) => r.calls > 0)
-      .sort((a, b) => (b.calls - a.calls) || a.name.localeCompare(b.name));
-    const shown = called.slice(0, AGENT_USE_TOP);
-    const busiest = shown.length ? shown[0].calls : 0;
-    for (const r of shown) {
-      lines.push({ key: r.name, value: r.calls,
-        depth: { amount: r.calls, max: busiest, label: r.calls + (r.calls === 1 ? ' use' : ' uses') } });
-    }
-    const unused = readings.length - called.length;
-    note = unused + (unused === 1 ? ' tool' : ' tools') + ' not used this week.';
-  }
-  const mon = renderMonitor({ id: 'mcp-agent-use', label: 'Tool activity', keys: 'identifier', lines, note });
-  // ALL N TOOLS — closed by default: name (mono) · what it does · its week.
-  const item = (r) => renderFoldItem({
-    main: r.name,
-    hostClass: 'cur-fold-item-wrap',
-    metaHtml: escapeHtml(r.purpose ? r.purpose + ' · ' : '')
-      + (r.calls > 0
-        ? escapeHtml(r.calls + (r.calls === 1 ? ' use' : ' uses') + ' · ') + (r.lastAgentAt ? tickedAgeHtml('last ', r.lastAgentAt, at) : '')
-        : escapeHtml('not used this week')),
-  });
-  const fold = renderFoldRows(renderFoldRow({ key: 'all-tools', label: 'All ' + readings.length + ' tools',
-    open: !!state.setupMachineFolds['all-tools'], bodyHtml: readings.map(item).join('') }));
-  return mon + fold;
-}
+
+
+
+
+
+
 
 
 
@@ -10793,187 +9835,14 @@ function renderVaultDomains() {
     }) + '</div>';
 }
 
-/**
- * THE AGE CLOCK FOR THIS BLOCK, and it is not a render.
- *
- * Byte-for-byte the shape views/memory.js uses (see its `tickAges`): walk the
- * elements carrying the hook, write `textContent` into ONE named child, write
- * only when the words actually changed. It must never call `render()` —
- * settings.js shipped a 1s `render()` tick once and v3.53.1 records what it
- * cost: every ⓘ panel and every `<details>` on the section closed itself while
- * the user was reading.
- *
- * ONE NAMED TARGET, never `el.textContent`: every hooked element on this block
- * carries a `.mcp-age-words` span this view owns — a tool tile's meta line
- * writes one directly, and the session monitor's two lines compose one inside
- * the `markHtml` they hand the kit (see tickedAgeHtml for why the hook
- * lives there). Writing the wrapper's own text would delete the caption beside
- * it. It WAS two targets: `.tx-readout-value` was the first, back when the
- * session strip painted through shared/text.js's readout, and that branch went
- * with the strip in v3.65.0 rather than being left as a selector matching
- * nothing.
- */
-function tickMcpAges() {
-  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-  const now = Date.now();
-  const nodes = document.querySelectorAll('[data-mcp-age-at]');
-  for (let i = 0; i < nodes.length; i++) {
-    const el = nodes[i];
-    const at = el.getAttribute('data-mcp-age-at');
-    const t = at ? Date.parse(at) : NaN;
-    if (!Number.isFinite(t)) continue;
-    const words = formatAge(Math.max(0, Math.round((now - t) / 1000)));
-    if (words === null) continue;
-    const target = el.querySelector('[data-mcp-age-words]');
-    if (target && target.textContent !== words) target.textContent = words;
-  }
-  // v3.89.0 — the section heads' readings ("checked 2 min ago"), by id …
-  for (const [id, v] of Object.entries(mcpMetaAges)) {
-    const el = document.getElementById(id);
-    const t = v && Date.parse(v.iso);
-    if (!el || !Number.isFinite(t)) continue;
-    const words = formatAge(Math.max(0, Math.round((now - t) / 1000)));
-    if (words && el.textContent !== v.prefix + ' ' + words) el.textContent = v.prefix + ' ' + words;
-  }
-  // … and the shared clock's own hooks (the overview's LAST SAVE, an app's "used …").
-  const body = document.getElementById('settings-view-body');
-  if (body) tickAges(body, now);
-}
 
-/**
- * The 30s revalidate, and what it is allowed to repaint.
- *
- * ONE BLOCK BODY, and only when the signature moved. An agent working in
- * another window is the whole reason this poll exists — the map would
- * otherwise be as old as the last time the user changed sections — but a
- * re-render of the column every thirty seconds would shut every fold on the
- * page for a reading nobody is watching. So the payload is compared first, the
- * body is replaced second, and `#view-root` is never touched.
- *
- * When the block is NOT in the document (the user is on another section) the
- * state is still updated and nothing is painted: the next `render()` reads the
- * fresh payload, which is the same answer one frame later.
- */
-async function refreshMcpUsage(token) {
-  const verdict = await fetchMcpUsage();
-  if (!isCurrentMount(token)) return;
-  const sig = verdict.ok ? usageSignature(verdict.data) : null;
-  // NOTHING MOVED, NOTHING REPAINTS — not even the error, which is unchanged.
-  if (verdict.ok && sig === state.mcpUsageSig) return;
-  // v3.72.1 (truth audit F9): block ④ (Across projects) counts the same saves
-  // and sessions, and was read once per section entry — so while an agent
-  // saved, block ③'s `save_working_state` tile moved and block ④ did not: two
-  // readings of one fact disagreeing on one screen. When the save or session
-  // stamp moved, ④ is re-read on the same tick.
-  applyUsageVerdict(verdict);
-  if (state.section !== 'mcp') return;
-  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  paintMcpCard(TOOL_MAP_BODY_SEL, renderToolMapBody(), 'mcp-meta-use', agentUseMetaWords());
-  paintMcpOverview();
-}
 
-/**
- * The poll's repaint of ONE section card (v3.89.0): its insides, its head's
- * reading, and the fold toggles inside it re-bound — nothing else on the page
- * is touched, so a listbox, a caret or an open ⓘ elsewhere stays exactly as
- * the person left it. Every fold's open state is STATE, so a fold the person
- * opened is drawn open again.
- */
-function paintMcpCard(sel, html, metaId, metaWords) {
-  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  const card = document.querySelector(sel);
-  if (!card) return;
-  card.innerHTML = html;
-  wireMcpFolds(card);
-  const meta = document.getElementById(metaId);
-  if (meta && typeof metaWords === 'string' && meta.textContent !== metaWords) meta.textContent = metaWords;
-}
 
-/** The overview moves with the same readings: swapped whole, its jumps re-bound. */
-function paintMcpOverview() {
-  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  const ov = document.querySelector('#settings-view-body > .cur-ov');
-  if (!ov) return;
-  const wasOpen = !!document.querySelector('#mcp-overview:not([hidden])');
-  ov.outerHTML = mcpOverviewHtml();
-  if (wasOpen) {
-    const panel = document.getElementById('mcp-overview');
-    const btn = document.getElementById('mcp-overview-btn');
-    if (panel && btn) { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
-  }
-  wireMcpJumps();
-}
 
-/** Every MCP fold row records its open state (key → open) — record, never re-render. */
-function wireMcpFolds(root) {
-  const scope = root || document;
-  scope.querySelectorAll('details.cur-fold[data-fold-key]').forEach((d) => {
-    d.addEventListener('toggle', () => { state.setupMachineFolds[d.dataset.foldKey] = d.open; });
-  });
-}
 
-/** The overview's figures are doors: each scrolls to (and focuses) its section or card. */
-function wireMcpJumps() {
-  document.querySelectorAll('#settings-view-body .cur-ov [data-ov-jump]').forEach((b) => {
-    b.addEventListener('click', () => {
-      // A figure whose target is not on screen (no Next step card) opens its section.
-      const el = document.getElementById(b.dataset.ovJump) || document.getElementById('mcp-sec-apps');
-      if (!el) return;
-      if (typeof el.scrollIntoView === 'function') {
-        try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { el.scrollIntoView(); }
-      }
-      if (typeof el.focus === 'function' && el.hasAttribute('tabindex')) el.focus({ preventScroll: true });
-    });
-  });
-}
 
-/**
- * "Check again" (v3.88.0): re-reads the three readings block ① is made of —
- * the files (machine), the install status, AND the open bridges (GET
- * /api/mcp/config), so a bridge closed by quitting its app leaves the row on
- * the next press rather than the next section load.
- */
-function recheckAgentApps(token) {
-  // A PRESS (Check again): its answer is painted at once.
-  loadSetupMachine(token, true);
-  loadInstallStatus(token, true);
-  (async () => {
-    try {
-      const res = await fetch('/api/mcp/config');
-      const cfg = res.ok ? await res.json() : null;
-      if (!isCurrentMount(token) || !cfg || typeof cfg !== 'object') return;
-      state.mcp = cfg;
-      if (state.section === 'mcp') render(token);
-    } catch { /* the last reading stays on screen */ }
-  })();
-  render(token);
-}
 
-/** Arm the revalidate. A setTimeout CHAIN, not setInterval: a slow answer must
- *  delay the next request rather than stack one behind it — the rule
- *  views/memory.js's poll records. */
-function scheduleUsagePoll(token) {
-  stopUsagePoll();
-  if (typeof setTimeout !== 'function') return;
-  usagePoll.timer = setTimeout(() => {
-    usagePoll.timer = null;
-    // A DEAD MOUNT ENDS THE CHAIN. Without this the poll would keep fetching
-    // for a view nobody is looking at, for the life of the page.
-    if (!isCurrentMount(token)) return;
-    refreshMcpUsage(token).catch(() => {}).then(() => {
-      if (isCurrentMount(token)) scheduleUsagePoll(token);
-    });
-  }, USAGE_POLL_MS);
-}
 
-/** Disarm it. Called by the teardown, and by `scheduleUsagePoll` itself so
- *  there is exactly one armed timer however many times it is called. */
-function stopUsagePoll() {
-  if (usagePoll.timer !== null) {
-    if (typeof clearTimeout === 'function') clearTimeout(usagePoll.timer);
-    usagePoll.timer = null;
-  }
-}
 
 // ── Health & scan limits ──────────────────────────────────────────────────
 
@@ -11004,8 +9873,6 @@ function stopUsagePoll() {
  * truncate") is in the header's ⓘ, where it already was.
  */
 const SCAN_LIMIT_REFUSAL = 'A scan estimates its cost first, and does not start when the estimate is over the ceiling.';
-// v3.90.0 — the copy deck's muted line under the default-project picker.
-const MCP_DOMAIN_CONSEQUENCE = 'Leave it on “Ask every time” to make the agent name the domain.';
 
 /**
  * The cost-ceiling hint, from the route's own figures (v3.72.1, audit F7 /
@@ -11277,16 +10144,18 @@ function renderStorage(domainsMonitorHtml) {
   const lede = 'The folder every domain lives in. Point Obsidian at it as a vault.';
 
   const body =
-    // Row-level buttons, so `btn-xs`: the SIZE is the container's decision.
-    // One primary (Choose folder is the action that completes the block) and
-    // one ghost — "Copy" is a clipboard read, which is the ghost case exactly.
+    // Row-level buttons, so sm: the SIZE is the container's decision.
+    // v4.17.0 (consistency audit §1.10, SIMPLIFY #25): kit secondaries — a
+    // tab of preferences has no primary "next thing"; Copy is secondary +
+    // the copy icon, as it is everywhere (DESIGN.md verb map).
     '<div class="storage-path-row">' +
       '<code class="mono storage-path">' + escapeHtml(state.config.domainsPath) + '</code>' +
-      '<button type="button" class="btn btn-primary btn-xs" id="btn-choose-folder"' + (chooseDisabled ? ' disabled' : '') + chooseTitle + '>' +
-        (state.pickingFolder ? (browserPlatform() === 'darwin' ? 'Waiting for Finder…' : 'Waiting for the folder picker…') : 'Choose folder') +
-      '</button>' +
+      kitButton({ kind: 'secondary', size: 'sm', id: 'btn-choose-folder', disabled: !!chooseDisabled,
+        title: chooseTitle ? crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.') : undefined,
+        label: state.pickingFolder ? (browserPlatform() === 'darwin' ? 'Waiting for Finder…' : 'Waiting for the folder picker…') : 'Choose folder' }) +
       // "Copy" is a clipboard-only read — deliberately not gated (see file-header comment).
-      '<button type="button" class="btn btn-ghost btn-xs" id="btn-copy-path">Copy' + (state.pathCopyFeedback ? ' — ' + escapeHtml(state.pathCopyFeedback) : '') + '</button>' +
+      kitButton({ kind: 'secondary', size: 'sm', icon: 'copy', id: 'btn-copy-path',
+        label: 'Copy' + (state.pathCopyFeedback ? ' — ' + state.pathCopyFeedback : '') }) +
     '</div>' +
     '<div class="settings-note-row">' +
       icon('folder', 15) +
@@ -11297,7 +10166,9 @@ function renderStorage(domainsMonitorHtml) {
     // v3.66.0: "Domains in this folder", composed by the caller (see renderMain).
     (typeof domainsMonitorHtml === 'string' ? domainsMonitorHtml : '');
 
-  return settingsBlock(null, 'storage-folder', 'Vault folder', lede, body, 'settings.vault-folder',
+  // v4.17.0 (SIMPLIFY #19): ONE name for the folder — the tab's, "Knowledge
+  // folder" ("Point Obsidian at it as a vault" stays as the hint).
+  return settingsBlock(null, 'storage-folder', 'Knowledge folder', lede, body, 'settings.vault-folder',
     renderCrossWriteBanner('wait for it to finish before changing the knowledge folder.'));
 }
 
@@ -11388,16 +10259,16 @@ function renderGithubReadToken() {
       fieldHtml =
         (simple ? '' : '<code class="provider-key-field mono' + (present ? '' : ' provider-key-empty') + '" id="gh-token-status">' +
           escapeHtml(statusText) + '</code>') +
-        '<span class="provider-pill ' + (present ? 'provider-pill-on' : 'provider-pill-off') + '">' +
-          (present ? '<span class="provider-state-icon" aria-hidden="true">' + icon('checkAlt', 11) + '</span>Saved' : 'Not saved') +
-        '</span>' +
+        // v4.17.0 (consistency audit §3, SIMPLIFY #25): the kit's status chip,
+        // closed words — no third chip family.
+        statusChip(present ? 'ready' : 'off') +
         '<div class="provider-row-actions">' +
           (present
             ? '<button type="button" class="btn btn-ghost btn-xs" id="gh-token-disconnect"' + (busy ? ' disabled' : '') + '>' +
                 (busy === 'disconnect' ? 'Disconnecting\u2026' : 'Disconnect') + '</button>'
             : '') +
-          '<button type="button" class="btn btn-' + (present ? 'secondary' : 'primary') + ' btn-xs" id="gh-token-edit"' +
-            (busy ? ' disabled' : '') + '>' + (present ? 'Replace GitHub token' : 'Add GitHub token') + '</button>' +
+          kitButton({ kind: 'secondary', size: 'sm', id: 'gh-token-edit', disabled: !!busy,
+            label: present ? 'Replace GitHub token' : 'Add GitHub token' }) +
         '</div>';
     }
     // TEST — only when a token is saved: with none there is nothing to test,
@@ -11514,7 +10385,6 @@ function wireGlobalListeners() {
   if (state.section === 'general') wireGeneralListeners();
   // v4.6.0: Spending limits (was Health & scan limits) lives on AI model & keys.
   else if (state.section === 'providers') { wireProviderListeners(); wireHealthListeners(); }
-  else if (state.section === 'mcp') wireMcpListeners();
   else if (state.section === 'health') wireHealthListeners();
   else if (state.section === 'storage') wireStorageListeners();
   else if (state.section === 'trash') wireTrashListeners();
@@ -11523,15 +10393,6 @@ function wireGlobalListeners() {
 function wireGeneralListeners() {
   // Constellation: "Map beside Ask" reads its setting once and saves a press.
   wireMapSetting(document.getElementById('view-root') || document, mapSettingCache);
-  // Scoped by the presence of data-theme-choice rather than by class: the
-  // text-size buttons reuse .theme-seg-btn for its look, and a bare
-  // `.theme-seg-btn` selector would bind the theme handler to them too —
-  // `requestTheme(undefined)` then falls through to the light branch, so
-  // picking a text size would silently switch the theme.
-  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-    btn.addEventListener('click', () => requestTheme(btn.dataset.themeChoice));
-  });
-
   // Text size. setFontScale applies AND persists, and normalises anything
   // it does not recognise, so a hand-edited data attribute cannot get a
   // junk value into the CSS custom property. render() afterwards re-marks
@@ -11560,12 +10421,6 @@ function wireGeneralListeners() {
   if (confirmBtn) confirmBtn.addEventListener('click', () => onVerifyAiConfirm(myMountToken));
   const cancelBtn = document.getElementById('btn-verify-ai-cancel');
   if (cancelBtn) cancelBtn.addEventListener('click', () => { state.liveConfirmOpen = false; render(myMountToken); });
-
-  // D-C. No mount token needed: the panel is shell-owned, lives on
-  // document.body, and is meant to survive navigating away from Settings —
-  // so there is no view-scoped DOM here that could go stale.
-  // v4.6.0: General's Show Setup and the header's (every tab) are wired
-  // together in wireSettingsPage (the Setup release: they open the panel).
 
   // Updates. Every one of these three is re-bound on each render on a
   // freshly-created node, like every other binding in this file.
@@ -11885,137 +10740,8 @@ function focusReplaceInput() {
   if (el) el.focus();
 }
 
-/** v3.85.0 — the install panel's controls. Every write starts at a click here. */
-function wireInstallListeners(token) {
-  const mi = state.mcpInstall;
-  // Phase 2: the page's notice (above the overview) opens Projects.
-  document.querySelectorAll('.kit-notice [data-mcpi-act="to-projects"]').forEach((el) => {
-    // e2e M6: the ONE connect flow, on the project Projects opens.
-    el.addEventListener('click', () => { requestProject(null, null, { connect: true }); navigate('memory'); });
-  });
-  // B-10: Your brain › Connect a chat app (the drawer opens on Domains).
-  document.querySelectorAll('.kit-notice [data-mcpi-act="to-chat-app"]').forEach((el) => {
-    el.addEventListener('click', () => { requestConnectChat(); navigate('domains'); });
-  });
-  const root = '#mcp-card-apps ';
-  document.querySelectorAll(root + '[data-mcpi-tick]').forEach((el) => {
-    el.addEventListener('change', () => {
-      mi.ticks[el.dataset.mcpiTick] = el.checked;
-      // The chip's words follow the ticks without a repaint (the card would
-      // otherwise lose the focus the person just put on the checkbox).
-      const b = document.getElementById('mcpi-install-btn');
-      if (b) {
-        const st = installButtonState(mi.status, mi.ticks, mi.busy);
-        b.disabled = st.disabled;
-      }
-    });
-  });
-  document.querySelectorAll(root + '[data-mcpi-act]').forEach((el) => {
-    el.addEventListener('click', async () => {
-      const act = el.dataset.mcpiAct;
-      const tools = (mi.status && mi.status.data && mi.status.data.tools) || [];
-      if (act === 'install') { planInstall(token, 'install', tickedIds(tools, mi.ticks, mi.status && mi.status.data && mi.status.data.platform)); return; }
-      if (act === 'remove') { planInstall(token, 'remove', [el.dataset.tool]); return; }
-      if (act === 'restore') { planInstall(token, 'restore', [el.dataset.tool]); return; }
-      if (act === 'apply') { applyInstall(token); return; }
-      if (act === 'cancel') { mi.plan = null; mi.error = null; render(token); return; }
-      if (act === 'dismiss') { mi.results = null; render(token); return; }
-      if (act === 'check-again') { mi.results = null; recheckAgentApps(token); return; }
-      if (act === 'check-entry') { checkEntry(token, el.dataset.tool); return; }
-      if (act === 'copy-myself' && !el.dataset.tool) {
-        // No app to copy for: opens the first app that is not connected, so its
-        // own sentence (and its Copy the setup text) is on screen.
-        const row = document.querySelector('#mcpi-rows details.cur-fold:not([data-mcpi-status="connected"]):not([data-mcpi-status="via"])')
-          || document.querySelector('#mcpi-rows details.cur-fold');
-        if (row) {
-          row.open = true;
-          if (row.dataset.foldKey) state.setupMachineFolds[row.dataset.foldKey] = true;
-          if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        return;
-      }
-      if (act === 'copy' || act === 'copy-myself') {
-        // Next step's Copy the setup text follows the ticks as they are NOW
-        // (a tick does not repaint the card): the first ticked app, else the
-        // app the button was drawn for.
-        const ticked = act === 'copy-myself' ? tickedIds(tools, mi.ticks, mi.status && mi.status.data && mi.status.data.platform)
-          .filter((id) => mi.status.data.manualSnippets && mi.status.data.manualSnippets[id]) : [];
-        const id = ticked[0] || el.dataset.tool;
-        const plan = mi.status && mi.status.data ? copyPlanFor(id, mi.status.data, installMachineFiles()) : null;
-        if (!plan) return;
-        try { await copyToClipboard(plan.text); mi.copied = 'Setup text copied. ' + plan.line.replace(/\.$/, '') + '.'; }
-        catch { mi.copied = 'Could not copy.'; }
-        if (!isCurrentMount(token)) return;
-        render(token);
-        setTimeout(() => { if (isCurrentMount(token)) { mi.copied = null; render(token); } }, 6000);
-        return;
-      }
-      if (act === 'reveal') {
-        try {
-          await fetch('/api/setup/reveal', {
-            method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ path: el.dataset.path || '' }),
-          });
-        } catch (err) { reportAsyncActionFailure(err); }
-      }
-    });
-  });
-}
 
-/**
- * Check entry (v3.89.0) — POST /api/mcp/install/check-entry with the app's
- * id ONLY. The server reads the command from the file it resolves itself and
- * starts it only if it is this app's own launcher or node with this install's
- * own server (src/brain/mcp-check-entry.js). The outcome is a status on the
- * card, unfolded.
- */
-async function checkEntry(token, id) {
-  if (!id || state.mcpCheckBusy) return;
-  state.mcpCheckBusy = id;
-  state.mcpChecks = { ...state.mcpChecks, [id]: { busy: true } };
-  render(token);
-  const r = await requestCheckEntry(id);
-  if (!isCurrentMount(token)) return;
-  state.mcpCheckBusy = null;
-  state.mcpChecks = { ...state.mcpChecks, [id]: r.ok ? { result: r.data } : { error: failureWords(r) } };
-  render(token);
-}
 
-function wireMcpListeners() {
-  // ── ① Agent apps: Check again, reveal, and the install panel.
-  {
-    const token = myMountToken;
-    document.querySelectorAll('#settings-view-body [data-setup-act]').forEach((el) => {
-      el.addEventListener('click', async () => {
-        const act = el.dataset.setupAct;
-        if (act === 'machine-check') { recheckAgentApps(token); return; }
-        if (act === 'reveal') {
-          try {
-            await fetch('/api/setup/reveal', {
-              method: 'POST', headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ path: el.dataset.path || '' }),
-            });
-          } catch (err) { reportAsyncActionFailure(err); }
-        }
-      });
-    });
-    wireInstallListeners(token);
-  }
-  // Every fold row on the page records its open state; the overview's figures jump.
-  wireMcpFolds(document.getElementById('settings-view-body') || document);
-  wireMcpJumps();
-  // ② Bridge's control row: the self-test keeps its own button (the owner's
-  // decision 2), beside Test all N tools. `myMountToken` is read here,
-  // synchronously at bind time — wireGlobalListeners() re-runs after each
-  // render on freshly-created nodes, so there is nothing to removeEventListener.
-  const testBtn = document.getElementById('btn-mcp-self-test');
-  if (testBtn) testBtn.addEventListener('click', () => onMcpSelfTest(myMountToken));
-  const exBtn = document.getElementById('btn-mcp-exercise');
-  if (exBtn) exBtn.addEventListener('click', () => onMcpExercise(myMountToken));
-  // The default-domain picker is the shared listbox — mounted from
-  // pendingListboxes in wireGlobalListeners, with its onChange built beside
-  // the markup in renderBridgeCard(). Nothing to wire here.
-}
 
 function wireHealthListeners() {
   const saveBtn = document.getElementById('btn-save-scan-limits');
@@ -13776,82 +12502,7 @@ async function onCheckModels(provider, token) {
   }
 }
 
-async function onMcpSelfTest(token) {
-  state.selfTestLoading = true;
-  render(token);
-  try {
-    const res = await fetch('/api/mcp/self-test', { method: 'POST' });
-    const data = await res.json();
-    if (!isCurrentMount(token)) return;
-    state.selfTest = data;
-    state.selfTestAt = new Date().toISOString();
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    state.selfTest = { ok: false, error: plainError(err) };
-    state.selfTestAt = new Date().toISOString();
-  } finally {
-    if (isCurrentMount(token)) { state.selfTestLoading = false; render(token); }
-  }
-}
 
-/**
- * "Test all N tools" — POST /api/mcp/exercise, then repaint the map.
- *
- * ── WHY THIS DOES NOT CALL `render()` ──────────────────────────────────────
- * It paints through `renderToolMapBody` twice (once for the busy state, once
- * for the outcome) and lets `refreshMcpUsage` do the third. A `render()` here
- * would shut every ⓘ and every `<details>` on the section — including the
- * privacy fold this block's own copy invites the user to open — which is
- * v3.53.1 exactly.
- *
- * ── THE ORDER MATTERS ─────────────────────────────────────────────────────
- * The run's lines are already on disk by the time the response lands, so the
- * usage refresh AFTER it is what lights the tiles; it is forced rather than
- * left to the 30 s tick, because a user who just pressed a button will not
- * wait thirty seconds to see whether it did anything. The signature has moved
- * (every tool's `lastUsedAt` and `lastVia` just changed), so that refresh
- * repaints the body once, and the outcome held in `state.mcpExercise` is
- * re-rendered with it.
- */
-async function onMcpExercise(token) {
-  if (state.mcpExerciseBusy) return;
-  state.mcpExerciseBusy = true;
-  state.mcpExerciseError = null;
-  state.mcpExercise = null;
-  render(token);
-  try {
-    const res = await fetch('/api/mcp/exercise', { method: 'POST' });
-    const data = await res.json().catch(() => null);
-    if (!isCurrentMount(token)) return;
-    if (!res.ok || !data) {
-      state.mcpExerciseError = (data && data.error)
-        ? plainError(data)
-        : 'The self-test run did not complete. The MCP server may not be reachable from here.';
-    } else if (!Array.isArray(data.results)) {
-      state.mcpExerciseError = data.error ? plainError(data) : 'The self-test run returned nothing to show.';
-    } else {
-      state.mcpExercise = data;
-      // `missing` is the driver's own honesty field: a tool in the catalogue
-      // the run has no case for. It must be empty, and a suite reds when it is
-      // not — but if one ever reaches a user, the user is told rather than
-      // shown "23 of 24" with no explanation of the twenty-fourth.
-      if (Array.isArray(data.missing) && data.missing.length) {
-        state.mcpExerciseError = 'This build has no test case for: ' + data.missing.join(', ');
-      }
-    }
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    state.mcpExerciseError = plainError(err, { fallback: 'The self-test run did not complete.' });
-  } finally {
-    if (isCurrentMount(token)) {
-      state.mcpExerciseBusy = false;
-      render(token);
-      // The run just moved every row in the log, so this repaints once more
-      // with the real readings and the new markers.
-      refreshMcpUsage(token).catch(() => {});
-    }
-  }
-}
 
 /**
  * Menu bar — record the mode.
@@ -13892,6 +12543,7 @@ async function onSetBackgroundMode(mode, token) {
   state.backgroundModeSaving = false;
   render(token);
 }
+
 
 async function onSaveDefaultDomain(value, token) {
   state.defaultDomainSaving = true;
@@ -14079,8 +12731,6 @@ export const __testing = Object.freeze({
   get keptRead() { return keptRead; },
   repaint() { render(myMountToken); },
   switchTab(id) { switchSettingsTab(id, { focus: false }); },
-  applyInstall() { return applyInstall(myMountToken); },
-  loadInstallStatus(pressed) { return loadInstallStatus(myMountToken, pressed); },
   loadAiHealth() { return loadAiHealth(myMountToken); },
   refreshBuildTypical() { return refreshBuildTypical(myMountToken); },
 });

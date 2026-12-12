@@ -350,7 +350,6 @@ try {
     const { stripComments, functionSource } = await import('./test-helpers/source-scan.js');
     const settings = stripComments(readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8'));
     const TR = await import('../src/public/next/views/trash-list.js');
-    const MI = await import('../src/public/next/views/mcp-install.js');
     const fn = (name) => { const f = functionSource(settings, name); if (!f) throw new Error(name + ' not found'); return f; };
 
     // 5a: an empty reply to GET /api/trash: the fallback is read after the
@@ -377,20 +376,9 @@ try {
     await loadTrash(async () => ({ ok: false, status: 500, json: async () => ({ error: "EACCES: permission denied, open '/Users/x/.curator-trash/a'" }) }), stRaw, () => true, () => {})(1);
     ok(/^This computer didn't let The Curator use a file/.test(stRaw.trashError), 'trash: CONTROL a server message still wins over the fallback', stRaw.trashError);
 
-    // 5b: a failed apply keeps the detail failureWords remembered.
-    const mi = { busy: null, plan: { action: 'install', token: 't', items: [] }, error: null };
-    // v4.6.0: the outcome is also mirrored as a toast (it survives Pro off).
-    const toasts = [];
-    const applyInstall = new Function('state', 'isCurrentMount', 'render', 'requestApply', 'failureWords', 'loadInstallStatus', 'installOutcomeToast',
-      fn('applyInstall') + '\nreturn applyInstall;')(
-      { mcpInstall: mi }, () => true, () => {},
-      async () => ({ ok: false, code: 'write-failed', message: 'The setup file could not be written.', detail: "EACCES: permission denied, open '~/x.json'" }),
-      MI.failureWords, () => {}, (results, error) => toasts.push({ results, error }));
-    await applyInstall(1);
-    ok(toasts.length === 1 && toasts[0].results === null && toasts[0].error === mi.error, 'install apply: the refusal is also said as a toast (v4.6.0: it outlives Pro off)', JSON.stringify(toasts));
-    ok(/Nothing was changed\. Preview again to continue\.$/.test(mi.error || ''), 'install apply: CONTROL the composed sentence', mi.error);
-    ok(net.errorDetailHtml(mi.error).includes("EACCES: permission denied, open '~/x.json'".replace(/'/g, '&#39;')),
-      'install apply: the composed sentence keeps its technical detail', net.errorDetailHtml(mi.error));
+    // 5b (the install apply's composed refusal) left with Settings › Agents in
+    // v4.17.0 (owner A8: Setup › Connect connects; its refusals are Setup's).
+    ok(!/function applyInstall\(/.test(settings), 'install apply: gone from Settings (v4.17.0)');
 
     // item 7: the OpenRouter qualify stream's error frame goes through net.js.
     const qState = { qualify: null, qualifyAbort: null, qualifyTickId: null };

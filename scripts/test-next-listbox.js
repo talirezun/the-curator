@@ -878,12 +878,13 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
   // Phase 5 (the Sync release): FIVE — sync.js's "···" menu (Replace token…,
   // Disconnect…) is a menu of actions; its rows are drawn by views/sync/page.js.
   // v4.17.0 (package P1, A8): FOUR again — memory.js's "···" (Copy the instructions) left the project header.
-  ok(asks.join(',') === 'chat.js,domains.js,setup-step.js,sync.js',
-    '§9c and today that is exactly four files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, "+ Add a tool" (setup-step.js, retiring) and Sync\'s "···"', asks.join(','));
+  // v4.17.0 (package P2, A8): THREE — Sync's dead "···" (never drawn since v4.12.0) is deleted:
+  // Replace GitHub token… and Disconnect… live in Connection only.
+  ok(asks.join(',') === 'chat.js,domains.js,setup-step.js',
+    '§9c and today that is exactly three files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, "+ Add a tool" (setup-step.js, retiring)', asks.join(','));
   {
     const sy = stripJsComments(readFileSync(path.join(VIEWS, 'sync.js'), 'utf8'));
-    ok((sy.match(/actionValues:\s*options\.map\(\(o\) => o\.value\)/g) || []).length === 1,
-      '§9c sync.js grants exactly the values its "···" menu draws, no more');
+    ok(!/actionValues:/.test(sy), '§9c sync.js draws no action menu (its "···" is gone)');
   }
   {
     const dm = stripJsComments(readFileSync(path.join(VIEWS, 'domains.js'), 'utf8'));

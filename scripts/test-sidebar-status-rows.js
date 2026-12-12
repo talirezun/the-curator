@@ -1167,7 +1167,13 @@ function isPro() { return PRO; }
       .replace(/<svg width="12" height="12"[\s\S]*?<\/svg>/g, '')
       // …and New domain's face is secondary (one primary per view, pictures y2/y4).
       .replace(/btn-secondary( cur-sb-primary)/g, 'btn-primary$1');
-    const normalise = (h) => stripRoundA(stripHealth(h))
+    // v4.17.0 — A SIXTH, NAMED NORMALISATION (owner A8, "pages show, Setup
+    // does"): the head's second action, "Use existing folder", left the
+    // sidebar (Setup › Get started holds the knowledge folder; the first-run
+    // and load-error cards keep the page's one route). Stripped from the
+    // reference arm only; the CONTROL below proves it is really there.
+    const stripKbRoute = (h) => h.replace(/<button[^>]*id="dm-kb-choose-btn"[^>]*>[\s\S]*?<\/button>/g, '');
+    const normalise = (h) => stripKbRoute(stripRoundA(stripHealth(h)))
       .replace(/cur-sb-[a-z0-9-]+ ?/g, '')
       .replace(/ type="button"/g, '')
       .replace(/<div class="cur-eyebrow" style="margin-top:10px">/g, '<div class="cur-eyebrow">');
@@ -1202,8 +1208,10 @@ function isPro() { return PRO; }
       'CONTROL — the v3.76.0 health strip leaves the ISSUES state (the reference\'s own) untouched');
     ok(stripHealth(nowApi.run(st())) !== nowApi.run(st()),
       'CONTROL — …and it really does remove the new states from this fixture (read-only copy and fresh are unchecked, business is clean)');
+    ok(/id="dm-kb-choose-btn"/.test(refApi.run(st())) && !/id="dm-kb-choose-btn"/.test(nowApi.run(st())),
+      'CONTROL — the sixth normalisation strips a button the reference really drew and the v4.17.0 sidebar really does not');
     const nowRows = stripRoundA(stripHealth(nowApi.run(st())));
-    const refRows = stripRoundA(refApi.run(st()));
+    const refRows = stripKbRoute(stripRoundA(refApi.run(st())));
     const classesOf = (h) => [...h.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
     const refCls = classesOf(refRows);
     const nowCls = classesOf(nowRows);

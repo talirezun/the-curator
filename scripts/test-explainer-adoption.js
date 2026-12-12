@@ -323,7 +323,7 @@ for (const m of secKeys) APP_KEYS.add(m[2]);
 {
   const pageCode = code(readFileSync(join(ROOT, 'src/public/next/views/settings/page.js'), 'utf8'));
   const tabKeys = [...pageCode.matchAll(/^\s*[a-z]+:\s*'(settings\.[a-z.-]+)',/gm)].map((m) => m[1]);
-  ok(tabKeys.length === 5 && tabKeys.every((k) => !!EXPLAINERS[k]) && /explainerWordMark\('stg-why-' \+ tab, key, 'How this works'\)/.test(pageCode),
+  ok(tabKeys.length === 4 && tabKeys.every((k) => !!EXPLAINERS[k]) && /explainerWordMark\('stg-why-' \+ tab, key, 'How this works'\)/.test(pageCode),
     'each Settings tab opens its section’s key through the one How-this-works mark (' + tabKeys.join(', ') + ')');
   for (const k of tabKeys) APP_KEYS.add(k);
 }
@@ -374,13 +374,21 @@ const unknown = [...APP_KEYS].filter((k) => !EXPLAINERS[k]);
 ok(unknown.length === 0, 'every key the app names is an entry' + (unknown.length ? ' — unknown: ' + unknown.join(', ') : ''));
 // v4.12.0 integration: the seven new entries are all rendered (the
 // PENDING_V412 set of the package builds is retired, CONTRACT A16).
-const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k));
+// v4.17.0 (package P2, owner A8): Settings › Agents left with its five
+// explainers; package D1 deletes these entries from shared/explainers.js at
+// integration. Until then they are named here — and this list can only
+// shrink: an entry that is gone from explainers.js must leave it.
+const RETIRED_PENDING_D1 = ['settings.mcp-connect', 'settings.mcp-skills', 'settings.mcp-bridge', 'settings.mcp-overview', 'settings.mcp-tool-map'];
+ok(RETIRED_PENDING_D1.every((k) => !!EXPLAINERS[k] && !APP_KEYS.has(k)),
+  'the retired Settings › Agents explainers are still in explainers.js and rendered nowhere (D1 deletes them; then delete them here)',
+  RETIRED_PENDING_D1.filter((k) => !EXPLAINERS[k] || APP_KEYS.has(k)).join(', '));
+const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k) && !RETIRED_PENDING_D1.includes(k));
 ok(orphans.length === 0, 'every entry is rendered somewhere in the app' + (orphans.length ? ' — orphans: ' + orphans.join(', ') : ''));
-ok(APP_KEYS.size === Object.keys(EXPLAINERS).length,
+ok(APP_KEYS.size === Object.keys(EXPLAINERS).length - RETIRED_PENDING_D1.length,
   'the app names exactly as many keys (' + APP_KEYS.size + ') as explainers.js holds (' + Object.keys(EXPLAINERS).length + ')');
 // A raw count, independent of the parser: each literal key string appears in app code.
 const allCode = FILES.filter((f) => f.rel !== 'shared/explainers.js').map((f) => code(f.src)).join('\n');
-ok(Object.keys(EXPLAINERS).every((k) => allCode.includes("'" + k + "'")),
+ok(Object.keys(EXPLAINERS).filter((k) => !RETIRED_PENDING_D1.includes(k)).every((k) => allCode.includes("'" + k + "'")),
   'grep agrees: each entry’s key appears as a literal in app code');
 
 // ═════════════════════════════════════════════════════════════════════════

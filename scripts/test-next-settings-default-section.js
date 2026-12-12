@@ -190,12 +190,13 @@ console.log('\n§4  THE SIDEBAR ORDER — deliberately pinned, and here is why')
 // v3.76.0: Trash joins LAST — a place you go to after a delete, not a setting.
 // v4.6.0 (P5-D1/D2): the five TABS, in the same order; `health` is no longer
 // a place — Health & scan limits is AI model & keys › Spending limits.
-const EXPECTED_ORDER = ['general', 'providers', 'storage', 'mcp', 'trash'];
+// v4.17.0 (owner A8): the Agents tab (`mcp`) left — connecting is Setup's.
+const EXPECTED_ORDER = ['general', 'providers', 'storage', 'trash'];
 const actualOrder = SETTINGS_SECTIONS.map(([id]) => id);
 ok(JSON.stringify(actualOrder) === JSON.stringify(EXPECTED_ORDER),
   `the rail is ordered by how often a section is returned to: ${EXPECTED_ORDER.join(' -> ')} (got ${actualOrder.join(' -> ')})`);
-ok(actualOrder.indexOf('storage') < actualOrder.indexOf('mcp'),
-  'Knowledge base is ABOVE the MCP bridge — "where does my wiki live" is asked far more often than a bridge that is set up once per client');
+ok(!actualOrder.includes('mcp'),
+  'no Agents tab (v4.17.0, owner A8: Settings keeps preferences only; Setup › Connect your AI agent connects)');
 // RETIRED by name (v4.6.0): "Health & scan limits is the last SETTING" — it
 // is not a tab; its door resolves to Spending limits (test-settings-page §2).
 ok(!actualOrder.includes('health'), 'Health & scan limits is not a tab of its own (P5-D2: Spending limits, on AI model & keys)');
@@ -248,12 +249,12 @@ if (renderGeneralSrc) {
   const iUpdates = renderGeneralSrc.indexOf('id="block-updates"');
   const iGroup = renderGeneralSrc.indexOf('cur-group cur-group-fields');
   const iCheck = renderGeneralSrc.indexOf('btn-run-quick-check');
-  const iGuide = renderGeneralSrc.indexOf('btn-show-setup-guide');
-  ok(iUpdates >= 0 && iGroup >= 0 && iCheck >= 0 && iGuide >= 0,
-    `CONTROL: all four of General's blocks were located (${iUpdates}/${iGroup}/${iCheck}/${iGuide}) — a missing one would make the comparisons below vacuous`);
+  // v4.17.0 (owner A8): no Show Setup block — the rail's Setup entry is one press away.
+  ok(renderGeneralSrc.indexOf('btn-show-setup-guide') === -1, 'no Show Setup block on General (v4.17.0)');
+  ok(iUpdates >= 0 && iGroup >= 0 && iCheck >= 0,
+    `CONTROL: all three of General's blocks were located (${iUpdates}/${iGroup}/${iCheck}) — a missing one would make the comparisons below vacuous`);
   ok(iUpdates < iGroup, 'Software update comes BEFORE the appearance group — the reported defect');
   ok(iUpdates < iCheck, '…and before System check');
-  ok(iUpdates < iGuide, '…and before the Setup guide, so it is the first thing the section shows');
   ok(renderGeneralSrc.indexOf('id="block-updates"', iUpdates + 1) === -1,
     'there is exactly one update block — it was MOVED, not copied');
 }
@@ -299,9 +300,9 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
   const gsrc = functionSource(settingsCode, 'renderGeneral');
   ok(gsrc !== null, 'renderGeneral() is found');
   const nullBlocks = (gsrc.match(/settingsBlock\(null,/g) || []).length;
-  ok(nullBlocks >= 4,
-    `renderGeneral composes at least four settingsBlock(null, …) blocks (found ${nullBlocks}) — the same ` +
-    'component Providers & keys uses, and `null` because none of General\'s four is step 1 of anything');
+  ok(nullBlocks >= 3,
+    `renderGeneral composes at least three settingsBlock(null, …) blocks (found ${nullBlocks}) — the same ` +
+    'component Providers & keys uses, and `null` because none of General\'s is step 1 of anything');
   ok(!/class="settings-section"/.test(gsrc),
     'and it concatenates them BARE, with no .settings-section wrapper — that wrapper is `display: flex; ' +
     'gap: 24px` and the blocks already carry a 24px margin, so keeping both would put 73px between them');
@@ -318,7 +319,7 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     // explainer kit, injected below as `explainerMark`.
     constSrc(/const BACKGROUND_MODE_LABELS = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS'),
     fnSrc('settingsBlock'), fnSrc('installUpdateStyle'),
-    fnSrc('renderTextSize'), fnSrc('renderBackgroundMode'), fnSrc('renderProMode'), fnSrc('renderGeneral'),
+    fnSrc('renderTextSize'), fnSrc('renderBackgroundMode'), fnSrc('renderGeneral'),
   ].join('\n\n');
 
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -380,7 +381,8 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
       .map((m) => stripTags(m[1]));
     // v4.6.0 fix round (screen review 4): Pro is a row in Appearance — four
     // ledes (retired by name: "five ledes, one per block (v4.2: + Pro mode)").
-    eq(ledes.length, 4, `"${label}" renders four ledes, one per block (Pro is a row in Appearance)`);
+    // v4.17.0 (owner A8): three — the Setup block and the Pro row left (retired by name: "four ledes, one per block").
+    eq(ledes.length, 3, `"${label}" renders three ledes, one per block (no Setup block, no Pro row)`);
     for (const l of ledes) {
       const n = l.split(/\s+/).filter(Boolean).length;
       ledesSeen++;
@@ -388,7 +390,7 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
       ok(n <= 13, `"${label}" lede is ${n} visible words (ceiling 13, the v3.58.0 rule): ${l}`);
     }
   }
-  ok(ledesSeen === 12, `CONTROL: twelve ledes were actually measured across the three modes (got ${ledesSeen}) — ` +
+  ok(ledesSeen === 9, `CONTROL: nine ledes were actually measured across the three modes (got ${ledesSeen}) — ` +
     'a mode that silently rendered none would make the ceiling above vacuous');
   console.log(`      (longest lede across all three install modes: ${worst} words)`);
 

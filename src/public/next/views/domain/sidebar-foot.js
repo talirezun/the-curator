@@ -18,23 +18,24 @@
 //                            on every paint, so binding twice is impossible.
 //   })
 //
-//   ctx = { openSettingsAgents() }  — today's door (Settings › Agents, where
-//                                     the Claude app install lives:
-//                                     views/mcp-install.js), so a foot can
-//                                     keep "Settings › Agents" as its fallback.
+//   ctx = {}                        — v4.17.0: the door is Setup's
+//                                     (`data-setup-door`); no fallback.
 //
 // `setYourBrainSidebarFoot(null)` restores the default. The previous foot is
 // returned (a test can put it back). A foot whose render() throws is not
 // allowed to take the sidebar down: the default is drawn instead.
 //
 // ── THE DEFAULT ─────────────────────────────────────────────────────────────
-// One row: "Connect a chat app" and a plain line saying what it is for. The
-// default says NO status: a status it cannot know is never drawn (P11). Since
+// One row: "Chat apps" and a plain line saying what it is for. The default
+// says NO status: a status it cannot know is never drawn (P11). Since
 // v4.11.2 (E11) the installed foot (views/domains.js) draws the state from
-// the install-status reading once it exists (sidebarFootRowHtml(line)). The
-// default press opens Settings › Agents.
+// the install-status reading once it exists (sidebarFootRowHtml(line)).
+// v4.17.0 (owner A8): the one control is "Connect a chat app", a door into
+// Setup › Connect your AI agent (the chat-app flow); Settings › Agents is gone.
 //
 // DOM-free at import: scripts/test-your-brain-domain.js renders it in Node.
+
+import { button } from '../../shared/button.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -44,31 +45,35 @@ function esc(s) {
 
 export const DEFAULT_FOOT_LABEL = 'Connect a chat app';
 export const DEFAULT_FOOT_LINE = 'Use this brain from the Claude app';
+/** v4.17.0 (owner A8): the foot SHOWS the state; its one control is a door
+ *  into Setup › Connect your AI agent, at the chat-app flow (contract §3.8). */
+export const CHAT_APP_TARGET = Object.freeze({ section: 'connect', flow: 'chat-app' });
+export const CHAT_APP_DOOR_ID = 'dm-chat-app-door';
 
 const CHAT_GLYPH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5h16v10.5H9.5L4 20z"/></svg>';
 
 /**
- * The row with a line (v4.11.2, screen compare E11): the line is the state
- * when it is KNOWN ("None yet on this Mac" / "Claude app connected"), from
- * the same catalogue reading the chat door's state line draws; before that
- * reading exists, the default line — never a guessed state (P11).
+ * The foot (v4.17.0): a read-only line — the state when it is KNOWN ("None
+ * yet on this computer" / "Claude app connected"), from the same catalogue
+ * reading; before that reading exists, the default line, never a guessed
+ * state (P11) — and ONE door, a kit secondary carrying its Setup target. The
+ * press is handled by the one document listener (views/projects/door-wire.js
+ * `[data-setup-door]`), so nothing here binds a click.
  */
 export function sidebarFootRowHtml(line) {
   const l = typeof line === 'string' && line.trim() ? line : DEFAULT_FOOT_LINE;
-  return '<button type="button" class="dmp-sb-foot-btn" id="dm-chat-app-door" data-yb-foot-open>'
+  return '<div class="dmp-sb-foot-head">'
     + '<span class="dmp-sb-foot-ic">' + CHAT_GLYPH + '</span>'
-    + '<span class="dmp-sb-foot-text"><span class="dmp-sb-foot-title">' + esc(DEFAULT_FOOT_LABEL) + '</span>'
-    + '<span class="dmp-sb-foot-line" data-yb-foot-line>' + esc(l) + '</span></span>'
-    + '<span class="dmp-sb-foot-chev" aria-hidden="true">›</span></button>';
+    + '<span class="dmp-sb-foot-text"><span class="dmp-sb-foot-title">Chat apps</span>'
+    + '<span class="dmp-sb-foot-line" data-yb-foot-line>' + esc(l) + '</span></span></div>'
+    + button({ kind: 'secondary', size: 'sm', label: DEFAULT_FOOT_LABEL, id: CHAT_APP_DOOR_ID,
+      attrs: { 'data-setup-door': JSON.stringify(CHAT_APP_TARGET), 'data-yb-foot-open': '' } });
 }
 
 const DEFAULT_FOOT = Object.freeze({
   render() { return sidebarFootRowHtml(null); },
-  bind(el, ctx) {
-    const b = el && el.querySelector ? el.querySelector('[data-yb-foot-open]') : null;
-    if (!b) return;
-    b.addEventListener('click', () => { if (ctx && typeof ctx.openSettingsAgents === 'function') ctx.openSettingsAgents(); });
-  },
+  // The door's press is the document listener's (data-setup-door).
+  bind() {},
 });
 
 let current = DEFAULT_FOOT;

@@ -81,21 +81,38 @@ export function actionOf(n) {
   return parts.sort().join(' ');
 }
 
-/** Every visible control on a screen: [{label, kind, action, id}]. */
+/** A row's own identity, when an element carries one (`data-<x>-id="…"`). */
+function rowIdentity(a) {
+  for (const [k, v] of Object.entries(a || {})) if (/^data-[a-z-]+-id$/.test(k) && v) return k + '=' + v;
+  return '';
+}
+/**
+ * Every visible control on a screen: [{label, kind, action, id}].
+ *
+ * v4.17.0 (package P2, extending G1 to Settings): a control whose own action
+ * attributes carry NO value (`data-trash-restore`, the target read from its
+ * row) takes its nearest row's identity (`data-trash-id="…"`) into its
+ * action, so a Restore per Trash row is a LIST, not a duplicate. A control
+ * that names its own target keeps exactly its own attributes, so two doors to
+ * one place in two different rows stay a duplicate (the audit's flagship).
+ */
 export function controlsOf(html, { pro = true } = {}) {
   const out = [];
-  const walk = (n, inListbox) => {
+  const walk = (n, inListbox, rowId) => {
     if (!n || n.tag === '#text') return;
     const a = n.attrs || {};
     if ('hidden' in a || a['aria-hidden'] === 'true') return;
     if (!pro && a['data-detail'] === 'pro') return;
     if (String(a.role || '') === 'listbox') inListbox = true;
+    rowId = rowIdentity(a) || rowId;
     if (!inListbox && isControl(n)) {
-      out.push({ label: labelOf(n), kind: kindOf(n), action: actionOf(n), id: a.id || '' });
+      let action = actionOf(n);
+      if (action && rowId && action.split(' ').every((p) => /=$/.test(p))) action += ' row:' + rowId;
+      out.push({ label: labelOf(n), kind: kindOf(n), action, id: a.id || '' });
     }
-    for (const c of n.children || []) walk(c, inListbox);
+    for (const c of n.children || []) walk(c, inListbox, rowId);
   };
-  walk(parseHtml(String(html || '')), false);
+  walk(parseHtml(String(html || '')), false, '');
   return out;
 }
 

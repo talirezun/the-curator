@@ -162,7 +162,8 @@ section('§5 the panels');
   ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Replace GitHub token…/.test(cw), 'Connection: the repository and Replace token…');
   ok(/Folder this backup is bound to ~\/Knowledge · the folder cannot change while connected/.test(cw), 'the bound folder, ~-relative');
   ok(cw.includes(M.TOKEN_FACT), 'the token fact: saved here; GitHub sends no expiry');
-  ok(/Disconnect this repository…/.test(cw) && /data-syn-act="disconnect-open"/.test(conn), 'Disconnect…');
+  ok(/Disconnect this repository/.test(cw) && /data-syn-act="disconnect-open"[^>]*>|<button[^>]*data-kit-btn="destructive"[^>]*data-syn-act="disconnect-open"/.test(conn)
+    && /<button[^>]*data-kit-btn="destructive"[^>]*>.*?Disconnect…/.test(conn), 'Disconnect… — the kit destructive outline that opens its confirm (SIMPLIFY #24)');
   ok(/Not recorded yet/.test(words(P.connectionPanel({ active: true, repo: 'r', folder: null }))), 'no folder recorded: said, not guessed');
   ok((P.connectionPanel({ active: true, repo: 'r', folder: 'f', busy: true }).match(/aria-disabled="true"/g) || []).length === 2, 'busy: both actions aria-disabled');
 }
@@ -180,8 +181,7 @@ section('§6 the alerts\' parts and the menu');
   ok(/kit-notice-attention/.test(P.attentionNotice('Waiting on another write', 'An ingest is running.')), 'a warning: the attention tone');
   ok(M.splitFirstSentence('One. Two three.').title === 'One.' && M.splitFirstSentence('No stop').line === '', 'splitFirstSentence');
   ok(M.supportLine('d', 'c') === 'd (code: c)' && M.supportLine('', 'c') === 'code: c' && M.supportLine('', '') === '', 'supportLine');
-  ok(JSON.stringify(P.syncMenuOptions({ busy: false }).map((x) => [x.value, x.label, x.action, x.disabled])) === JSON.stringify([['token', 'Replace GitHub token…', true, false], ['disconnect', 'Disconnect…', true, false]]), '"···": Replace token… and Disconnect…');
-  ok(P.syncMenuOptions({ busy: true }).every((x) => x.disabled), '...disabled while a run or a write holds the folder');
+  ok(P.syncMenuOptions === undefined, 'no "···" menu: Replace GitHub token… and Disconnect… live in Connection only (one control each)');
   ok(P.alertsChild(['', null, '<b>x</b>']) === '<div class="syn-alerts" data-syn-alerts aria-live="polite"><b>x</b></div>', 'the alerts child keeps only what is drawn');
 }
 
@@ -194,7 +194,7 @@ section('§7 the kit guard');
   const bad = [...classes].filter((c) => /(row|chip|pill|badge|note|notice|table|fold|status|tab)(s)?(-|$)/.test(c.replace(/^syn-/, '')));
   ok(classes.size > 5 && bad.length === 0, 'no `syn-` class names a row, chip, note, table, tab or fold', [...classes].join(' ') + ' | bad: ' + bad.join(' '));
   const imports = [...pageSrc.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  ok(imports.every((p) => /^\.\.\/\.\.\/shared\/(object-page|tabs|row|status|notice|table|overview|explainer|format|bands|button|icons|drawer)\.js$/.test(p) || p === './model.js'), 'page.js imports only kit parts and its model', imports.join(' '));
+  ok(imports.every((p) => /^\.\.\/\.\.\/shared\/(object-page|tabs|row|status|notice|table|overview|explainer|format|bands|button|icons|drawer)\.js$/.test(p) || p === './model.js' || p === '../projects/doors.js'), 'page.js imports only kit parts and its model', imports.join(' '));
   ok(!/document\.|window\./.test(pageSrc.replace(/\/\/.*$/gm, '')) && !/document\.|window\./.test(readFileSync(join(ROOT, 'src/public/next/views/sync/model.js'), 'utf8').replace(/\/\/.*$/gm, '')), 'model.js and page.js are DOM-free');
 }
 

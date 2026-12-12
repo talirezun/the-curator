@@ -143,7 +143,7 @@ function stripComments(s) {
 const code = stripComments(src);
 // A stripper that over-reaches deletes the thing under test and every guard
 // below passes vacuously. Pin that it did not.
-for (const needle of ['function renderMcp(', 'function renderStorage(', 'settings-job-lede']) {
+for (const needle of ['function renderGeneral(', 'function renderStorage(', 'settings-job-lede']) {
   if (!code.includes(needle)) throw new Error(`stripComments over-reached: "${needle}" is gone`);
 }
 
@@ -187,7 +187,6 @@ const REAL = [
   extractFunction(src, 'installUpdateStyle'),
   extractFunction(src, 'renderTextSize'),
   extractFunction(src, 'renderBackgroundMode'),
-  extractFunction(src, 'renderProMode'), // v4.2 — General's Pro block, lifted real
   // ── BLOCK ③'s CHAIN, LIFTED REAL ───────────────────────────────────────
   // `renderMcp` calls `renderToolMap`, which calls the rest. Every one is
   // lifted rather than stubbed because G3 measures the lede block ③ paints
@@ -206,8 +205,9 @@ const SCAN_LIMIT_REFUSAL_REAL = new Function(
 const { formatUsdHonest: FORMAT_USD_HONEST } = await import('../src/public/next/shared/format-usd.js');
 
 const MI = await import('../src/public/next/views/mcp-install.js');
+const { button: KIT_BUTTON } = await import('../src/public/next/shared/button.js');
+const { statusChip: KIT_STATUS_CHIP } = await import('../src/public/next/shared/status.js');
 const SETTINGS_MODEL = await import('../src/public/next/views/settings/model.js');
-const SM = await import('../src/public/next/views/setup-machine.js');
 
 function baseState() {
   return {
@@ -271,13 +271,14 @@ function lift(name, state, over) {
     // markup this section actually ships.
     renderMonitor,
     proSwitchHtml, // v4.2 — the REAL Pro switch (shared/pro.js), so General renders as shipped
+    kitButton: KIT_BUTTON, // v4.17.0 — Knowledge folder's controls are kit buttons
+    statusChip: KIT_STATUS_CHIP,
     gatedLoader: () => '<LOADER/>',
     loadGate: null,
     renderSelfTestResult: () =>
       '<div class="settings-check-results"><div class="check-row check-ok">Bridge responds</div></div>',
     renderListboxHtml: () => '<LISTBOX/>',
-    // v3.88.0 — block ①'s real builders and adapters.
-    checkHead: SM.checkHead,
+    // v3.88.0 — block ①'s real builders and adapters (v4.17.0: views/setup-machine.js retired, no caller).
     renderInstallPanel: MI.renderInstallPanel,
     adaptMachine: MI.adaptMachine,
     adaptBridges: MI.adaptBridges,
@@ -477,7 +478,7 @@ function visibleWords(fragment) {
   // it is a block that no longer says what it is for. This number must not
   // fall when the ceiling does.
   // v3.89.0: 8 → 6, the MCP page's blocks left this pattern (exactly what it counted).
-  ok(total >= 6, `CONTROL: ${total} ledes measured across the three sections (a collapse to 0 would pass everything)`);
+  ok(total >= 5, `CONTROL: ${total} ledes measured across the three sections (a collapse to 0 would pass everything)`);
 
   // …AND THE UPDATE LEDE IN ALL THREE INSTALL MODES. See INSTALL_MODES above.
   let modeLedes = 0;
@@ -487,7 +488,8 @@ function visibleWords(fragment) {
     // v4.6.0 fix round (screen review 4): Pro is a ROW in Appearance now, not
     // a block with its own lede — so four ledes (retired by name: "five
     // ledes, one per General block (v4.2: + Pro mode)").
-    ok(ledes.length === 4, `"${label}" renders four ledes, one per General block (Pro is a row in Appearance) (${ledes.length})`);
+    // v4.17.0 (owner A8): the Setup block left (the rail's Setup entry is one press away) — three blocks.
+    ok(ledes.length === 3, `"${label}" renders three ledes, one per General block (no Setup block, no Pro row) (${ledes.length})`);
     for (const l of ledes) {
       const words = visibleWords(l);
       modeLedes++;
@@ -495,7 +497,7 @@ function visibleWords(fragment) {
         `"${label}": "${words.slice(0, 6).join(' ')}…" is ${words.length} visible words (4..13)`);
     }
   }
-  ok(modeLedes === 12,
+  ok(modeLedes === 9,
     `CONTROL: ${modeLedes} ledes measured across the three install modes — a mode rendering none would make the ceiling vacuous`);
 }
 
@@ -567,7 +569,7 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
         : `${name}: nothing but the lede and its ⓘ fold sits between each heading and its body`);
   }
   // v3.89.0: 8 → 6 for the same reason.
-  ok(gapsSeen >= 6, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
+  ok(gapsSeen >= 5, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
 
   // POSITIVE CONTROL. A detector that can never say "loose" is the same green
   // as a clean page. Inject the exact shape the rule forbids — a bare

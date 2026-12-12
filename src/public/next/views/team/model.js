@@ -192,9 +192,11 @@ export function combineState(conn, members, selfId, o) {
     return { kind: 'unknown', text: 'None seen', asOf: age, asOfAt, count: null, names: [], canRun: true, stale: true };
   }
   // v4.11.1 (gate-3 #8, picture t3): a Combine that never ran with nobody
-  // who sent is NOT done — "○ Not run yet · nobody has sent", no button.
+  // who sent is NOT done — "○ Not run yet", no button. v4.17.0 (P2, SIMPLIFY
+  // #22): "nobody has sent" is said ONCE, in the page's facts line; the row
+  // shows its own state only.
   if (!after.length && since === null && !members.length) {
-    return { kind: 'off', text: 'Not run yet · nobody has sent', count: 0, names: [], canRun: false, never: true };
+    return { kind: 'off', text: 'Not run yet', count: 0, names: [], canRun: false, never: true };
   }
   if (!after.length) return { kind: 'ready', text: 'Nothing new to combine', asOf: age, asOfAt, count: 0, names: [], canRun: false };
   const names = after.map((m) => SBM.memberName(m, selfId)).map((n) => (n === 'you' ? 'You' : n));

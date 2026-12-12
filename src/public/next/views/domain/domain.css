@@ -26,7 +26,7 @@
 }
 .dmp-goes-label {
   margin-right: var(--space-2);
-  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -80,7 +80,7 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0 0 var(--space-5);
-  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -188,26 +188,18 @@
   .dmp-manage { padding: var(--space-6); }
 }
 
-/* The foot of Your brain's sidebar (B-10): the "Connect a chat app" door
-   (views/domain/sidebar-foot.js). It sits at the bottom of the sidebar. */
+/* The foot of Your brain's sidebar (B-10): whether a chat app reaches this
+   brain, and ONE kit door into Setup (v4.17.0; views/domain/sidebar-foot.js).
+   It sits at the bottom of the sidebar. */
 .sidebar-inner:has(> .dmp-sb-foot) { min-height: 100%; box-sizing: border-box; }
 .dmp-sb-foot { margin-top: auto; padding-top: var(--space-6); border-top: 1px solid var(--border-subtle); }
-.dmp-sb-foot-btn {
-  appearance: none;
+.dmp-sb-foot-head {
   display: flex;
   align-items: center;
   gap: var(--space-5);
-  width: 100%;
-  padding: var(--space-5) var(--space-6);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: none;
+  padding: 0 var(--space-2) var(--space-5);
   color: var(--text);
-  text-align: left;
-  cursor: pointer;
 }
-.dmp-sb-foot-btn:hover { background: var(--mat-row-hover); }
-.dmp-sb-foot-btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
 .dmp-sb-foot-ic {
   flex: none;
   display: inline-grid;
@@ -221,4 +213,3 @@
 .dmp-sb-foot-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 auto; }
 .dmp-sb-foot-title { font: var(--weight-semibold) var(--text-base)/var(--leading-snug) var(--font-sans); }
 .dmp-sb-foot-line { font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-3); }
-.dmp-sb-foot-chev { flex: none; color: var(--text-3); }

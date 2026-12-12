@@ -534,7 +534,9 @@ section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Comb
     ok(/your first send · The group gets an AI summary of each page, never your original files/.test(w), mode + ': the band line: your first send · the one sentence (the reading has no entry for you)');
     ok(/Send 6 ≈ \$0\.004/.test(w), mode + ': Send 6 carries its price');
     ok(/Combine what people sent/.test(w) && /data-explainer="team\.combine"/.test(h), mode + ': Combine is "Combine what people sent" with an ⓘ');
-    ok(/Not run yet · nobody has sent/.test(w) && !/Nothing new to combine/.test(w), mode + ': a never-run Combine reads "Not run yet · nobody has sent"');
+    ok(/Not run yet/.test(w) && !/Nothing new to combine/.test(w), mode + ': a never-run Combine reads "Not run yet"');
+    // v4.17.0 (P2, SIMPLIFY #22): "nobody has sent" is said ONCE on the screen (the facts line), never again by a row.
+    ok((w.match(/nobody has sent/gi) || []).length <= 1, mode + ': "nobody has sent" said at most once on the screen', (w.match(/.{40}nobody has sent.{20}/gi) || []).join(' | '));
     const combineRow = (h.match(/data-tb-rowkey="synth"[\s\S]*?tb-row-line[\s\S]*?<\/div>/) || [''])[0];
     ok(/data-state="off"/.test(combineRow) && !/data-state="ready"/.test(combineRow) && !/synthesize-open/.test(combineRow), mode + ': …as ○ (never ✓) with no Combine button', combineRow.slice(0, 300));
     const pullRow = (h.match(/data-tb-rowkey="pull"[\s\S]*?<\/div>/) || [''])[0];
@@ -545,7 +547,7 @@ section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Comb
   ok(typeof TM.firstSteps === 'undefined', 'firstSteps is retired (nothing draws a first-send stepper)');
   // Mutation #7 guard, at the model: a never-run Combine with nobody is never ✓.
   const never = TM.combineState({ ...FIELD }, [], 'f-you', { at: ago(0.01) });
-  ok(never.kind === 'off' && never.canRun === false && never.text === 'Not run yet · nobody has sent', 'model: never run + nobody → ○ "Not run yet · nobody has sent"', JSON.stringify(never));
+  ok(never.kind === 'off' && never.canRun === false && never.text === 'Not run yet', 'model: never run + nobody → ○ "Not run yet" (the facts line says nobody has sent)', JSON.stringify(never));
   const ready = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(0.05) });
   ok(ready.kind === 'ready' && ready.asOf && ready.asOfAt, '"Nothing new to combine" always carries its "as of ‹age›"', JSON.stringify(ready));
   // TM.getState: empty only when nobody has sent and nothing was combined.

@@ -21,6 +21,13 @@
  *   §2 the Setup panel: every section open in turn, the v1 overview and the
  *      v2 overviews (first run, MacBook, Mac mini, Pro, team);
  *   §3 Home and Backup (Simple and Pro);
+ *   §3b (v4.17.0, package P2) Settings — the REAL views/settings.js mounted
+ *      tab by tab (scripts/test-helpers/settings-screens.mjs, in a child
+ *      process: its module hooks are its own); the Domain page — the REAL
+ *      renderMain, tab by tab and the Projects detail, plus the sidebar's
+ *      foot (scripts/test-helpers/domain-sandbox.js); Team's brain — the
+ *      REAL teamMainHtml, the list, a Shared Brain open, the empty page
+ *      (scripts/test-helpers/team-sandbox.js);
  *   §4 G7: at most ONE md primary (btn-primary without btn-xs) per screen;
  *      §4b G2: one label is ONE type of control app-wide (a listbox, a link,
  *      an icon button, a button — emphasis and size follow state and place,
@@ -31,12 +38,11 @@
  *   §6 the checker itself, proven on hand-made screens (a duplicate it must
  *      catch, a list it must not).
  *
- * NOT RENDERED HERE (stated, not hidden): Settings (views/settings.js draws
- * its tabs against the DOM — Show Setup ×2, Pro ×3, Theme ×2 of audit §2 are
- * held by the e2e press world, package T1), the Domain page (its renderMain
- * runs in test-domain-behaviour.js's sandbox), Team's brain, Ask, Map, and
- * the rail (drawn by app.js against a DOM — the rail-vs-page duplicates of
- * audit §2, Home's Setup chip and Back up now beside the rail, are T1's).
+ * NOT RENDERED HERE (stated, not hidden): Ask, Map, and the rail (drawn by
+ * app.js against a DOM — the rail-vs-page duplicates of audit §2, Settings'
+ * Pro ×3 and Theme ×2 among them, are held by test-settings-behaviour.js §A
+ * (no Pro switch, no theme control, no Show Setup on any Settings tab) and by
+ * the e2e press world, package T1).
  *
  * THE ALLOW-LIST. A violation the audit already knows is listed in ALLOW with
  * its finding and the package that removes it; the suite is green today and
@@ -84,10 +90,21 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
  * nowhere and §5 fails until it is deleted here: the list only shrinks.
  */
 export const ALLOW = [
+  // Found by P2 extending G1 to Settings (v4.17.0): AI model & keys in Pro
+  // offers one model's build pick twice — the picker's "Use this" and the All
+  // models table's "Use for building" (the v3.53.1 known-and-unfixed "a
+  // freshly passed row offers the build control twice", one level up).
+  { screen: /^Settings · providers · Pro$/, key: /^same-action:data-build-model=.* data-build-provider=/,
+    finding: 'audit §2 (same action twice on one screen) — Settings › AI model & keys, Pro: picker "Use this" and the All models table "Use for building" for one model', owner: 'C2' },
+  { screen: /^Settings · providers · Pro$/, key: /^same-label:free \d+$/,
+    finding: 'audit §3 (choice ×7, theme-seg) — the All models browser draws "Free N" in its lane filter AND its price-band filter, two private segmented groups', owner: 'C2' },
 ];
 
 /** G2's known violations: one label drawn as two TYPES of control across the app. Same rule: only shrinks. */
 export const ALLOW_TYPES = [
+  // The Domain page's Pro lens (Wiki · Foundations · All, a segmented) and
+  // the kind filter chips are two pickers over one list (SIMPLIFY #35, P2-later).
+  { label: 'all', finding: 'audit §3 (choice ×7) and SIMPLIFY #35 — "All" is a kit-filter chip on Agents’ brain and a segmented option on the Domain page’s Pro lens', owner: 'P2' },
 ];
 const faultsSeen = new Map();   // key → [screen]
 const allowHits = new Map(ALLOW.map((a, i) => [i, 0]));
@@ -275,6 +292,49 @@ section('§3 Home and Backup (Simple and Pro)');
           tabsHtml: pro ? tabs({ id: BM.SYNC_TABS_ID, label: 'Backup', items: BM.backupTabItems(f), active: tab, pro: true }) : '', panelsHtml: panels }), pro);
       }
     }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§3b Settings, the Domain page and Team\'s brain (v4.17.0, package P2; Simple and Pro)');
+{
+  // Settings: the REAL module, mounted tab by tab, in a child process.
+  const { execFileSync } = await import('node:child_process');
+  let shots = [];
+  try {
+    shots = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts/test-helpers/settings-screens.mjs')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  } catch (e) { ok(false, 'Settings — the screens rendered', e && e.message); }
+  ok(shots.length >= 9, 'control: Settings rendered every tab in both modes (' + shots.length + ' screens)');
+  for (const sh of shots) screen(sh.name, sh.html, sh.pro);
+
+  // The Domain page: the REAL renderMain over the sandbox's world, every tab this mode draws and the Projects detail.
+  const DS = await import('./test-helpers/domain-sandbox.js');
+  const FOOT = await import('../src/public/next/views/domain/sidebar-foot.js');
+  const worlds = { 'a domain': {}, 'a domain with a project': { projects: [{ project: 'exhibit-site', hasBrief: true, writtenAt: null }] },
+    'a read-only copy': { readonly: true, slug: 'shared-cohort' } };
+  let domainScreens = 0;
+  for (const [w, over] of Object.entries(worlds)) {
+    for (const pro of [false, true]) {
+      const tabsOut = DS.renderTabs(over, pro);
+      for (const [tab, html] of Object.entries(tabsOut)) {
+        // The page on screen: its column, and the sidebar's foot (the one sidebar part with a control of its own).
+        screen('Domain page · ' + w + ' · ' + tab + ' · ' + (pro ? 'Pro' : 'Simple'), html + FOOT.yourBrainSidebarFootHtml({}), pro);
+        domainScreens++;
+      }
+    }
+  }
+  ok(domainScreens >= 12, 'control: the Domain page rendered its tabs and the Projects detail in both modes (' + domainScreens + ' screens)');
+
+  // Team's brain: the REAL composition.
+  const TS = await import('./test-helpers/team-sandbox.js');
+  const teamWorlds = {
+    'the list': { connections: [TS.LAB, TS.STAR, TS.BOOK], people: TS.PEOPLE_LAB },
+    'Lab Notes open': { connections: [TS.LAB, TS.STAR, TS.BOOK], people: TS.PEOPLE_LAB, open: 'c-lab' },
+    'a read-only copy open': { connections: [TS.LAB, TS.STAR, TS.BOOK], people: TS.PEOPLE_LAB, open: 'c-book' },
+    'no Shared Brain yet': { connections: [] },
+  };
+  for (const [w, o] of Object.entries(teamWorlds)) {
+    for (const pro of [false, true]) screen('Team\'s brain · ' + w + ' · ' + (pro ? 'Pro' : 'Simple'), () => TS.view({ ...o, pro }).html, pro);
   }
 }
 
