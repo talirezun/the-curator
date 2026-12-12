@@ -60,6 +60,11 @@ section('§1 the plan per harness × OS × vendor command');
       eq(`${h} · ${os} · no capable command → ${without}`, got, without);
     }
   }
+  const qa = { harness: 'claude-desktop', role: 'knowledge', parts: ['mcp'], platform: 'darwin', home: W.HOME, env: {}, launch: LAUNCH, detected: { 'claude-desktop': true } };
+  const run = planSetup({ ...qa, running: { 'claude-desktop': { checked: true, running: true } } });
+  eq('the Claude app RUNNING on macOS → its settings entry waits: refused claude_app_running (Setup never quits it)', [run.items[0].action, run.items[0].reason], ['refuse', 'claude_app_running']);
+  ok('…the words say quit the app, not just its window (both layouts)', /not just its window/.test(run.items[0].words.simple) && /claude_app_running/.test(run.items[0].words.pro));
+  eq('…once it has quit, the settings entry is written', planSetup({ ...qa, running: { 'claude-desktop': { checked: true, running: false } } }).items[0].action, 'add');
   const lin = planSetup({ harness: 'opencode', role: 'knowledge', parts: ['mcp'], platform: 'linux', home: W.HOME, env: {}, launch: LAUNCH, capability: { opencode: { chosen: null, version: null, why: 'none' } } });
   eq('OpenCode with no capable command anywhere → cli_capability_missing (Let my agent do it)', lin.items[0].reason, 'cli_capability_missing');
 }

@@ -400,6 +400,11 @@ export function planSetup(input) {
         const run = input.running && input.running['claude-desktop'];
         if (run && run.checked === true && run.running === true) return { ...base, method: 'json-merge', action: 'refuse', reason: 'app_running', basis: null, file };
       }
+      if (h === 'claude-desktop' && platform === 'darwin') {
+        // v4.17.0 (§4.4, §9.2): the settings-entry path waits for the Claude app to QUIT.
+        const run = input.running && input.running['claude-desktop'];
+        if (run && run.checked === true && run.running === true) return { ...base, method: 'json-merge', action: 'refuse', reason: 'claude_app_running', basis: null, file };
+      }
       if (!isUnderHome(home, file, platform)) return { ...base, method: 'manual', action: 'refuse', reason: 'outside_home', basis: null, file };
       // Audit F4: never written through a linked (or junction) folder on the way from home.
       if (symlinkOnPath(home, file, io, platform)) return { ...base, method: 'manual', action: 'refuse', reason: 'symlink', basis: null, file };

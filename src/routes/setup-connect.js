@@ -323,6 +323,13 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
   }
   let running = dep('running');
   let appx;
+  // v4.17.0 (contract §4.4, §9.2): on macOS too, the Claude app's settings
+  // entry is written only once the app has QUIT (it reads the file at launch
+  // and may rewrite it on quit); Setup never quits it for the person.
+  if (platform === 'darwin' && harnesses.includes('claude-desktop') && !running) {
+    const r = await detectRunning(deps).catch(() => ({ checked: false, byId: {} }));
+    running = { 'claude-desktop': { checked: r.checked === true, running: !!(r.byId && r.byId['claude-desktop']) } };
+  }
   if (platform === 'win32' && harnesses.includes('claude-desktop')) {
     if (!running) running = { 'claude-desktop': await detectWinClaudeRunning(deps).catch(() => ({ checked: false, running: false })) };
     const fams = adapterFor('claude-desktop')?.mcpConfig?.platforms?.win32?.appxFamilies;
