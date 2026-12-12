@@ -107,7 +107,7 @@ function routes() {
 function travel() {
   return card('How it travels · motion only from a real event (v4.17.0)',
     '<div class="k2-vizgrid k2-vizgrid-2"><div>' + travelHtml(TRAVEL, { now: NOW }) + '</div><div>' + travelHtml(TRAVEL_BROKEN, { pro: true, now: NOW }) + '</div></div>' +
-    '<p class="k2-small">Left: a real Backup event moves the dot once; git and this computer are still. Right (Pro words): a refused token — ◆, the words and the door, no dot.</p>', true);
+    '<p class="k2-small">Left: a real Backup event moves the dot once; git and this computer are still. Right (Pro words): a refused GitHub token — ◆, the words and the door, no dot.</p>', true);
 }
 
 function bandsList() {
