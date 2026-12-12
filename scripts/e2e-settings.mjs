@@ -485,8 +485,14 @@ try {
     await page.evaluate(() => {
       const real = window.__realFetch || window.fetch;
       window.__realFetch = real;
-      window.fetch = (u, o) => (/\/api\/mcp\/install\/status|\/api\/setup\/machine/.test(String(u))
-        ? new Promise((r) => setTimeout(r, 4000)).then(() => real(u, o)) : real(u, o));
+      // v4.17.0: the Agents tab's reads left with it; the late reads are General's and Trash's.
+      // The late trash read carries one more item, so the header's sentence changes when it paints.
+      const more = (res) => res.clone().json().then((j) => {
+        if (j && Array.isArray(j.entries) && j.entries.length) j.entries = j.entries.concat([{ ...j.entries[0], id: String(j.entries[0].id) + '-late' }]);
+        return new Response(JSON.stringify(j), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+      }).catch(() => res);
+      window.fetch = (u, o) => (/\/api\/config\/default-domain|\/api\/trash/.test(String(u))
+        ? new Promise((r) => setTimeout(r, /\/api\/trash/.test(String(u)) ? 6000 : 4000)).then(() => real(u, o)).then((res) => (/\/api\/trash/.test(String(u)) ? more(res) : res)) : real(u, o));
     });
     await press('#rail [data-view="domains"]'); // Chat is hosted (Ask), not on the rail
     await delay(600);
@@ -509,8 +515,9 @@ try {
     await press('[data-view="settings"]');
     await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
     // Let the entry's own first reads (keys, config, domains, price) land; the
-    // delayed agents read is the one under test.
+    // delayed reads (default domain, trash) are the ones under test.
     await delay(1500);
+    await page.evaluate(() => { const h = document.querySelector('.kit-op-status'); window.__statusBeforeMenu = h ? h.textContent : ''; });
     await press('[data-lb-trigger="build-model-lb"]');
     await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
     await delay(5500);
@@ -518,7 +525,8 @@ try {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await delay(1500);
-    step('…and once the menu closes, the deferred paint lands (the agents are counted in the header)', /agent/.test(await page.evaluate(() => document.querySelector('.kit-op-status').textContent)),
+    step('…and once the menu closes, the deferred paint lands (the late trash reading is on screen: 2 things)', await page.evaluate(() => {
+      const h = document.querySelector('.kit-op-status'); return !!h && /2 things in the trash/.test(h.textContent); }),
       await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
     await page.evaluate(() => { window.fetch = window.__realFetch; });
   }
