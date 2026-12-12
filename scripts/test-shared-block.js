@@ -204,7 +204,7 @@ const FIXTURES = [
       ledeHtml: 'It exists.', bodyHtml: '', infoKey: null, noticeHtml: '' }],
   ['num as a STRING, which the helper stringifies either way',
     { num: '12', id: 'twelve', title: 'Twelve',
-      ledeHtml: 'Twelve.', bodyHtml: '<p>b</p>', infoKey: 'settings.mcp-connect', noticeHtml: '' }],
+      ledeHtml: 'Twelve.', bodyHtml: '<p>b</p>', infoKey: 'settings.storage', noticeHtml: '' }],
   // The apostrophe is deliberate. Mutating block.js’s escapeHtml to drop `'`
   // from its character class left §1 GREEN and only §5 red, because no fixture
   // carried one — and §5 compares the copies to each other, not to what the

@@ -3035,17 +3035,7 @@ your back up credential — set it once in **Settings › Knowledge folder › G
 which shows only its last four characters back and offers a one-click **Test** against a named
 repository before you rely on it.
 
-**And connection steps, so you don't have to remember the preconditions (v3.77.0–v4.3.0).** Projects →
-a project → **Agents** checks, for that project on this computer, what several agent harnesses
-(the apps your agent runs in: Claude Code, Codex, Cursor, Antigravity…) and several computers need,
-one row per agent with one status (Ready · Needs you · Not connected) and its next step — and
-**+ Connect an agent** walks a new one through it in one flow: each harness's MCP entry, both skills, the agent instructions in
-`CLAUDE.md` / `AGENTS.md`, a committed and pushed `.curator-project`, and a newer handoff waiting
-from another computer. Every problem is one line with its own fix button; the check writes nothing to your
-harnesses or your repository (only **Connect** writes, an MCP entry, after a preview). It also says which route each thing travels by — **Backup** for
-handoffs, the brief and Documents; **the project's own git** for the instruction files and the
-marker; **nothing** for MCP settings, skills and hooks, which are set up on each computer
-([what travels how](user-guide.md#what-travels-between-your-computers-and-how)).
+**And connection steps, so you don't have to remember the preconditions.** What a harness needs per computer and per project is one chapter, [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do): four pieces (the connection, its own handoffs folder, an instruction file, the brief and foundations) over three routes (**Backup**, **the project's own git**, **this computer only**). Agents' brain › a project shows each one's state read-only, and **Fix in Setup** opens Setup, the only place that writes (a preview first; the MCP entry, the skills, and The Curator's section of `CLAUDE.md` / `AGENTS.md` and `.curator-project`).
 
 **Simple by default, Pro for every detail (v4.2.0; two layouts of one data model since v4.3.0):** one free switch on the rail; Simple answers in a sentence, Pro shows the full tables, and a warning, a cost or a result is never Pro-only ([Simple and Pro](user-guide.md#7c-simple-and-pro)).
 

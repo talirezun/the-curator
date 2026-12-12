@@ -2323,7 +2323,7 @@ Audit log (v2.5.2+, write tools only):
 
 Default domain (v2.5.2+):
       .curator-config.json → defaultDomain
-      Set/cleared via /api/config/default-domain (the Default domain for writes picker in Settings › Agents).
+      Set/cleared via /api/config/default-domain (the Default domain for agents picker in Settings › General).
       MCP write tools fall back to it when domain is omitted.
 ```
 
@@ -3406,3 +3406,23 @@ folder, never backed up.
 **Handoffs (N-10, N-11).** `working-state.js listProjectSaves` /
 `readHandoffAt` (read-only, `resolveInsideState`) serve the saves timeline and
 one save; full text only while kept.
+
+## v4.17.0 "one place to do" — Setup, the installer and the doors
+
+The user-facing model is the user guide's [§5b](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do); the channels, the one-writer rule and the fast-lane design are [multi-harness-architecture.md](multi-harness-architecture.md). This section is the code map.
+
+```mermaid
+flowchart LR
+    P["a page (Home, Agents' brain, Backup …)<br/>shows state, route marks, ONE door"] -->|"Fix in Setup<br/>{section,item,flow,step}"| T["views/setup/target.js<br/>the door API"]
+    T --> S["Setup panel<br/>views/setup/page.js + flows/*"]
+    S -->|GET overview v2| O["routes/setup-overview.js<br/>sections, items, goals, ONE count"]
+    S -->|plan · apply · undo| R["routes/setup-connect.js"]
+    R --> I["brain/setup-install/<br/>plan → execute (backup · CAS · run row · Undo)"]
+    C["my-curator setup (src/cli/setup.js)"] --> I
+```
+
+- **One count.** `setup-overview.js` `placeSections`/`head` is the only place that decides which sections count and how many are ready; the panel head, the rail ring and Home's Needs-you rows read it (`countedNeedRows`, `shared/project-mark.js`).
+- **Doors, not drawers.** Every page calls only the door API (`target.js`); no page imports an installer. `scripts/test-one-control-per-action.js` renders the real views and fails on a second control for one action.
+- **The installer** (`src/brain/setup-install/`): `plan.js` (preview, no write) → `execute.js` (apply and undo; all-or-nothing, compare-and-swap, a run row before the first write, backups under the user-data folder, a 30-day Undo). New in v4.17.0: `instructions-scan.js`, `exclude-write.js`, `bin-capability.js`, `mcpb.js` (built, not on). Every location comes from `src/brain/harness-locations.js`; an unverified cell is never written.
+- **Reads that never write**: `setup-check.js` (harness and skills state), `skill-versions.js` (known versions), `git-facts.js` (argv-only git, never fetches).
+- **The legacy routes** `/api/mcp/install/plan|apply` answer `retired` (410); Settings has four tabs and no installer.

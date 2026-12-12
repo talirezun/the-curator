@@ -243,7 +243,7 @@ This one has no code, and it does not come from The Curator. It appears in **Goo
 | | |
 |---|---|
 | **Cause** | Antigravity puts `AGENTS.md` and `GEMINI.md` into the model's system prompt, and Google's service refuses every request while those files hold a conditional line that tells the reader which scope name to use when it is Claude Code. The Curator's instructions before version 4.16.0 had one such line, in the sentence that names the scope each agent harness saves under. It is not a quota or billing problem. The same section in `CLAUDE.md` does no harm. |
-| **Fix** | Open **Agents' brain**, the project, **Agent harnesses**. Setup marks the file *can stop Antigravity answering* and offers **Update The Curator instructions** (one press; your own lines stay). |
+| **Fix** | Open **Agents' brain**, the project, and press **Fix in Setup**. Setup marks the file *can stop Antigravity answering* and offers **Update** (one press; your own lines stay). |
 | **By hand** | In `AGENTS.md` or `GEMINI.md`, write the sentence as `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode, otherwise your agent harness's own name`, then restart Antigravity. |
 
 ## Setup: "Your project's repository already has this file"
@@ -254,6 +254,31 @@ Code `file_on_remote`. Setup was about to create `CLAUDE.md`, `AGENTS.md` or `.c
 |---|---|
 | **Why it refuses** | A second copy made here would stop the next `git pull` ("untracked working tree files would be overwritten"), or, if it were kept on this computer only, be replaced by the remote's file on the next pull without a word. Nothing is written. |
 | **Fix** | Run `git pull` in the project's folder, then press Connect again: Setup then adds its section to the file the repository already has. |
+
+## Setup: refusals when connecting an agent harness
+
+Setup's installer says what it did not do, in plain words in Simple and with the code in Pro. A refusal is never Pro-only, and it is never an error of your computer: it is Setup declining to write where it is not sure. Nothing is changed when it refuses. For what connecting is, see [Connect an agent harness](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
+
+| Code | What it means | What to do |
+|---|---|---|
+| `location_unverified` | The Curator has not verified where this harness keeps that file on your operating system, so it does not write there | Press **Let my agent do it**: the prompt does that part |
+| `no_writer` · `cli_capability_missing` | No verified way to write this harness, or no installed copy of its own command can add the entry | **Let my agent do it** |
+| `claude_app_running` | The Claude app is running. Its settings are read only at start and rewritten at times, so Setup waits for it to be fully quit | Quit it (⌘Q, or the tray icon › Quit), then press **Connect after quitting Claude** |
+| `claude_app_missing` | The Claude app was not found on this computer | Install it, open it once, check again |
+| `extension_unverified` · `extension_build_failed` | The Claude app extension is not switched on for this computer, or could not be made. The extension is not on yet | Connect the Claude app with its settings entry |
+| `upload_only` | The Claude app takes skills only as an upload | **Download the skills**, then upload each in the Claude app (Customize › Skills › Upload a skill) |
+| `skills_newer_or_changed` | The installed skills match no version this app shipped: newer than this app, or edited by you. Replacing them would put back an older copy | Nothing; they work. Replace only if you mean to |
+| `instruction_rule_conflict` | The file you chose would change which file another harness reads (for example a new `CLAUDE.md` beside a team's `AGENTS.md`) | Read the warning, then confirm it, or choose the other file |
+| `file_on_remote` | The project's repository already has this file, but this copy does not | `git pull`, then connect again |
+| `tracked_cannot_hide` | The file is already tracked by the repository, so **Keep it on this computer only** cannot hide it | Keep it, or remove it from the repository yourself |
+| `not_a_git_repo` · `exclude_outside_git` · `exclude_changed` | There is nothing to keep out of, the repository's own ignore file is not in a place Setup may write, or it changed after the preview | Preview again; the file stays on this computer anyway |
+| `goals_invalid` | The choices under **What you came for** could not be saved | Pick from the four sections |
+| `item_gone` · `already_done` | The item is no longer listed, or was already done | Close it; Setup refreshes |
+| `retired` (HTTP 410) | An old route that moved: *This moved to Setup › Connect your AI agent.* | Use Setup |
+| `config_changed` · `changed_since` | A file changed after the preview, or after Setup wrote it, so Setup will not overwrite or undo it | Check again; Undo names the file |
+| `undo_expired` · `already_undone` · `run_not_found` | Undo is kept 30 days on this computer, once | None |
+
+Every other installer code (an unreadable or commented settings file, a link, a locked file, `block_edited`, `repo_is_home` and so on) carries its own sentence in the app, in both layouts.
 
 ## Where the sentences come from
 

@@ -26,8 +26,8 @@ in the table at the top.
 No administrator rights and no folder to choose. Your notes, keys and settings live in
 `%LOCALAPPDATA%\TheCurator\App`, outside the program folder, so updates and uninstalling never
 touch them. **It updates itself** (Settings → General, or **Help → Check for Updates…**), can show
-an optional **tray icon** with what your agents just saved, connects **Claude Desktop in one click**
-(Projects → Connect an agent → Connect), and **Backup works out of the box** with the git it carries
+an optional **tray icon** with what your agents just saved, connects your agent harnesses from **Setup**
+([what a harness needs](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)), and **Backup works out of the box** with the git it carries
 (MinGit from Git for Windows; every component's licence is in the app's `THIRD-PARTY-NOTICES.txt`,
 and the source of each GPL, LGPL or MPL part is attached to the same release as the installer).
 Everything, including switching from the browser install: **[docs/windows-app.md](windows-app.md)**.
@@ -187,11 +187,10 @@ Then open **http://localhost:3333**. Stop it with **Ctrl+C**. To update, stop it
 > or `yad` (otherwise paste the path); add, Ask, wiki, MCP, back up and Health work identically. Set `DOMAINS_PATH=…` to point at your knowledge folder.
 > `CURATOR_NO_OPEN=1` keeps the server from trying to open a browser for you.
 >
-> **Connecting your AI tools:** in Projects → **Connect an agent**, **Connect** writes The
-> Curator's entry into your agent harnesses' config files on a Mac (Claude Desktop, Cursor, Antigravity) and
-> into **Claude Desktop only** on Windows (labelled "New on Windows — tell us if it works").
-> It refuses with a reason rather than guess which settings file Claude Desktop reads. On Linux, and
-> for every other agent harness on Windows, copy the entry from the same screen and paste it in yourself.
+> **Connecting your AI tools:** one place, **Setup › Connect your AI agent**, on macOS, Windows and
+> Linux. It connects the Claude app, Claude Code, Codex, Antigravity and OpenCode in one press where
+> your operating system is verified, and any other agent harness through one prompt your agent runs.
+> It refuses with a reason rather than guess. What it needs and what it writes: [the chapter](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 > **Install with a coding agent** — Claude Code, Cursor, Cline and friends can do the whole thing
 > from one pasted prompt: [User Guide § 20](user-guide.md#20-install-with-a-coding-agent).

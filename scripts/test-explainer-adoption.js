@@ -374,14 +374,13 @@ const unknown = [...APP_KEYS].filter((k) => !EXPLAINERS[k]);
 ok(unknown.length === 0, 'every key the app names is an entry' + (unknown.length ? ' — unknown: ' + unknown.join(', ') : ''));
 // v4.12.0 integration: the seven new entries are all rendered (the
 // PENDING_V412 set of the package builds is retired, CONTRACT A16).
-// v4.17.0 (package P2, owner A8): Settings › Agents left with its five
-// explainers; package D1 deletes these entries from shared/explainers.js at
-// integration. Until then they are named here — and this list can only
-// shrink: an entry that is gone from explainers.js must leave it.
-const RETIRED_PENDING_D1 = ['settings.mcp-connect', 'settings.mcp-skills', 'settings.mcp-bridge', 'settings.mcp-overview', 'settings.mcp-tool-map'];
-ok(RETIRED_PENDING_D1.every((k) => !!EXPLAINERS[k] && !APP_KEYS.has(k)),
-  'the retired Settings › Agents explainers are still in explainers.js and rendered nowhere (D1 deletes them; then delete them here)',
-  RETIRED_PENDING_D1.filter((k) => !EXPLAINERS[k] || APP_KEYS.has(k)).join(', '));
+// v4.17.0 (owner A8): Settings › Agents left with its five explainers, and
+// D1 deleted them from shared/explainers.js. They must not come back.
+const RETIRED_AGENTS_KEYS = ['settings.mcp-connect', 'settings.mcp-skills', 'settings.mcp-bridge', 'settings.mcp-overview', 'settings.mcp-tool-map'];
+ok(RETIRED_AGENTS_KEYS.every((k) => !EXPLAINERS[k]),
+  'the retired Settings › Agents explainers are gone from explainers.js',
+  RETIRED_AGENTS_KEYS.filter((k) => EXPLAINERS[k]).join(', '));
+const RETIRED_PENDING_D1 = [];
 const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k) && !RETIRED_PENDING_D1.includes(k));
 ok(orphans.length === 0, 'every entry is rendered somewhere in the app' + (orphans.length ? ' — orphans: ' + orphans.join(', ') : ''));
 ok(APP_KEYS.size === Object.keys(EXPLAINERS).length - RETIRED_PENDING_D1.length,

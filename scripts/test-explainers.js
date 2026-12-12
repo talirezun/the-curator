@@ -220,8 +220,7 @@ const REQUIRED = [
   'settings.providers', 'settings.connect', 'settings.build', 'settings.chat', 'settings.all-models',
   'settings.measured', 'settings.fetched-models', 'settings.update', 'settings.update-recovery',
   'settings.update-recovery-installer', 'settings.appearance', 'settings.system-check',
-  'settings.mcp', 'settings.mcp-connect', 'settings.mcp-bridge', 'settings.mcp-overview', 'settings.mcp-tool-map',
-  'settings.mcp-skills', 'settings.health', 'settings.storage', 'settings.vault-folder',
+  'settings.mcp', 'settings.health', 'settings.storage', 'settings.vault-folder',
   'settings.trash',
   'settings.github-token',
   'team.who-wrote', 'team.send', 'home.page', 'domains.health-ai', 'domains.more-pro',   // Team's brain and Home (2026-12-02)
