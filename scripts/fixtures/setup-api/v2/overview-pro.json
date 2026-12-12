@@ -472,8 +472,8 @@
       "counted": true,
       "state": "needs-you",
       "summary": {
-        "simple": "9 projects in use here · 1 to do",
-        "pro": "9 in use here (exhibit/exhibit-site, harbor/harbor, …) · 1 to do · 21 listed"
+        "simple": "9 projects in use here · 1 project needs you",
+        "pro": "9 in use here (exhibit/exhibit-site, harbor/harbor, …) · 1 project needs you · 21 listed"
       },
       "items": [
         {

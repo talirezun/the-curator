@@ -209,7 +209,7 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
   else if (!inUse.length) summary = W('No project in use here · ' + plural(rows.length, 'project', 'projects') + ' in your brain');
   else {
     const base = plural(inUse.length, 'project', 'projects') + ' in use here';
-    const tail = todo ? ' · ' + fmtCount(todo) + ' to do' : isChecking ? ' · checking…' : '';
+    const tail = todo ? ' · ' + plural(todo, 'project needs you', 'projects need you') : isChecking ? ' · checking…' : '';
     summary = W(base + tail, base + ' (' + inUse.slice(0, 4).map((r) => r.item.id.slice(8)).join(', ') + (inUse.length > 4 ? ', …' : '') + ')' + tail + ' · ' + fmtCount(rows.length) + ' listed');
   }
   const actions = [action('new-project', 'New project', tgt('agents-brain', null, 'new-project', {}))];
@@ -487,7 +487,7 @@ export async function buildOverview({ agentsOnly = false } = {}) {
   const gsTodo = (keyOk ? 0 : 1) + (folderOk ? 0 : 1);
   const sGet = mkSection('get-started', 'Get started', {
     state: gsTodo ? 'needs-you' : 'ready',
-    summary: gsTodo ? W(fmtCount(gsTodo) + ' to do') : W('Ready', (hasKey ? 'API key set' : 'Agents only: no API key') + ' · knowledge folder chosen'),
+    summary: gsTodo ? W(plural(gsTodo, 'step needs you', 'steps need you')) : W('Ready', (hasKey ? 'API key set' : 'Agents only: no API key') + ' · knowledge folder chosen'),
     items: [
       mkItem({ id: 'api-key', kind: 'api-key', state: hasKey ? 'ready' : agentsOnly ? 'off' : 'needs-you', title: 'API key',
         summary: hasKey ? W('API key set', 'A key is stored on this computer') : agentsOnly ? W('Not needed for agents only', 'Agents only: no key needed') : W('Add an API key', 'No key stored'),

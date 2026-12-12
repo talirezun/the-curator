@@ -511,8 +511,8 @@
       "counted": true,
       "state": "needs-you",
       "summary": {
-        "simple": "2 projects in use here · 1 to do",
-        "pro": "2 in use here (exhibit/exhibit-site, harbor/harbor) · 1 to do · 6 listed"
+        "simple": "2 projects in use here · 1 project needs you",
+        "pro": "2 in use here (exhibit/exhibit-site, harbor/harbor) · 1 project needs you · 6 listed"
       },
       "items": [
         {

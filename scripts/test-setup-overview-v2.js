@@ -187,7 +187,7 @@ try {
     ok(fresh && fresh.group === 'in-use' && fresh.state === 'waiting' && fresh.mark.kind === 'waiting' && fresh.act && fresh.act.copy === 'start-prompt', '★ a project never saved anywhere: in use, "Waiting for its first handoff", Copy the start prompt', fresh);
     ok(a.fold && a.fold.count === 1 && a.fold.items[0].id === 'project:atlas/atlas-maps' && a.fold.items[0].state === 'off', 'an idle project is in the fold, "not in use here"', a.fold);
     ok(/1 more project, not in use here · nothing needed/.test(a.fold.words.simple), 'the fold says it in one line', a.fold.words);
-    ok(a.state === 'needs-you' && /in use here · 2 to do/.test(a.summary.simple), 'the section is To do while an in-use project needs a step', a.summary);
+    ok(a.state === 'needs-you' && /in use here · 2 projects need you/.test(a.summary.simple), 'the section is Needs you while an in-use project needs a step', a.summary);
 
     // checking: an in-use project with no kept answer yet
     seam({ needs: { ok: true, computing: true, projects: [entry('harbor', 'harbor-app', [])] }, projectUse: { 'exhibit/exhibit-site': true, 'harbor/harbor-app': true, 'atlas/atlas-maps': false }, });

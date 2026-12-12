@@ -31,8 +31,8 @@
       "counted": true,
       "state": "needs-you",
       "summary": {
-        "simple": "1 to do",
-        "pro": "1 to do"
+        "simple": "1 step needs you",
+        "pro": "1 step needs you"
       },
       "items": [
         {
@@ -661,8 +661,8 @@
       "counted": true,
       "state": "needs-you",
       "summary": {
-        "simple": "1 project in use here · 1 to do",
-        "pro": "1 project in use here (early-computing/exhibit-site) · 1 to do · 1 listed"
+        "simple": "1 project in use here · 1 project needs you",
+        "pro": "1 project in use here (early-computing/exhibit-site) · 1 project needs you · 1 listed"
       },
       "items": [
         {
