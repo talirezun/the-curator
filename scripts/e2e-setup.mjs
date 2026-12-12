@@ -194,7 +194,7 @@ try {
       docked: document.body.classList.contains('setup-docked'),
       railFigure: ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || ''),
       head: document.getElementById('su-title').textContent,
-      firstOpen: (document.querySelector('.su-sec.is-open .su-t') || {}).textContent || '',
+      firstOpen: (document.querySelector('.su-sec.is-open .su-t .kit-row-title') || {}).textContent || '',
       agentsOnly: /Only using agents\? You don’t need an API key\./.test(d.textContent),
     };
   });
@@ -213,7 +213,7 @@ try {
   });
   step('UX1-1: Get started says whose key it is and that the provider bills per use', k0.whose, JSON.stringify(k0));
   step('UX1-6: Get started glosses "domain"', k0.gloss);
-  step('UX1-7: Setup says "To do", never "Needs you"', k0.todo && !k0.needs, JSON.stringify(k0));
+  step('v4.17.0 (storyboard): Setup says "Needs you", never "To do"', !k0.todo && k0.needs, JSON.stringify(k0));
   if (await tryPress('"Where to get one ›" is pressable', '#su-key-where')) {
     await delay(250);
     const k1 = await page.evaluate(() => ({ exp: document.getElementById('su-key-where').getAttribute('aria-expanded'), shown: !document.getElementById('su-key-list').hidden && document.getElementById('su-key-list').getBoundingClientRect().height > 20,
@@ -232,10 +232,10 @@ try {
   const tabbed = await page.evaluate(() => ({ inDock: document.getElementById('setup-dock').contains(document.activeElement), onBody: document.activeElement === document.body }));
   step('keyboard: Tab from the title moves to the next control in the panel, never <body>', tabbed.inDock && !tabbed.onBody, JSON.stringify(tabbed));
   // UX1-8: the × and the footer say the same thing ("Close Setup"), and the footer says where it comes back from.
-  step('UX1-8: × and footer are both "Close Setup"; the footer names where it comes back', await page.evaluate(() => document.querySelector('#setup-dock [data-su-close]').getAttribute('aria-label') === 'Close Setup'
-    && document.getElementById('su-dismiss').textContent.trim() === 'Close Setup' && /Reopen it any time from Setup on the left\./.test(document.querySelector('#setup-dock .su-foot').textContent) && !/Dismiss/.test(document.getElementById('setup-dock').textContent)));
+  step('ONE Close (the ×, "Close Setup"); the footer says once where it comes back (SIMPLIFY #7)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-close]').length === 1 && document.querySelector('#setup-dock [data-su-close]').getAttribute('aria-label') === 'Close Setup'
+    && !document.getElementById('su-dismiss') && (document.getElementById('setup-dock').textContent.match(/Reopen it any time/g) || []).length === 1 && !/Dismiss/.test(document.getElementById('setup-dock').textContent)));
   // Close Setup (the footer's), with a real press.
-  if (await tryPress('Close Setup is pressable', '#su-dismiss')) {
+  if (await tryPress('Close Setup (the ×) is pressable', '#setup-dock [data-su-close]')) {
     await until('the panel to close', () => document.getElementById('setup-dock').hidden, null, 5000).catch(() => null);
     step('Close Setup closes it and hands focus to the rail\'s Setup entry', !(await dockOpen()) && (await active()) === 'rail-setup' && !(await page.evaluate(() => document.body.classList.contains('setup-docked'))), await active());
   }
@@ -282,7 +282,7 @@ try {
   const fig = await until('the rail figure', () => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '') || null, null, 10000).catch(() => '');
   step('the rail figure is the server\'s {ready}/{counted}', fig === ov.ready + '/' + ov.counted, JSON.stringify([fig, ov.ready, ov.counted]));
   const railName = await page.evaluate(() => document.getElementById('rail-setup').getAttribute('aria-label'));
-  step('the rail entry\'s name says the exact figure', railName.startsWith('Setup — ' + (ov.ready >= ov.counted ? 'all' : ov.ready + ' of ' + ov.counted)), railName);
+  step('S1: the rail entry\'s name says the computer and the exact figure', railName.startsWith('Setup on ' + ov.computer.name + ' — ' + (ov.ready >= ov.counted ? 'all' : ov.ready + ' of ' + ov.counted)), railName);
   // ── U1 (v4.15.1): the docked panel never starves the page ────────────
   // At 1000 and 1180 px, Simple and Pro: either the main column keeps its
   // minimum beside the reserved strip, or the panel overlays (no strip); the
@@ -319,7 +319,7 @@ try {
       await delay(400);
       const lp = await layoutProbe();
       const tag = vw + '×800 ' + (wantPro ? 'Pro' : 'Simple') + ': ';
-      step(tag + 'the panel is open at its ' + (wantPro ? '560' : '420') + ' px', lp.dockOpen && Math.abs(lp.dockW - (wantPro ? 560 : 420)) < 1.5, JSON.stringify(lp));
+      step(tag + 'the panel is open at its ONE width, 420 px (Pro adds words, not width)', lp.dockOpen && Math.abs(lp.dockW - 420) < 1.5, JSON.stringify(lp));
       step(tag + 'the page keeps >= ' + MAIN_MIN + ' px beside the strip, or the panel overlays (no strip)', lp.usable >= MAIN_MIN || lp.padR === 0, JSON.stringify(lp));
       step(tag + 'Home\'s H1 is ONE line, never broken mid-word', !!lp.h1 && lp.h1.lines === 1 && lp.h1.h <= lp.h1.lh * 1.5 && lp.h1.text === 'Home', JSON.stringify(lp.h1));
       step(tag + 'no head button overlaps the breadcrumb', lp.kicker && lp.btnCount >= 1 && lp.btns.every((b) => !b.hitsKicker), JSON.stringify(lp.btns));
@@ -336,7 +336,7 @@ try {
         // The cold gate: at 1000 px in Pro, Continue was cut in half by the footer. Open the flow at step 1, scroll to the top.
         if (!(await page.evaluate(() => document.querySelector('[data-su-sec="connect"]').classList.contains('is-open')))) await pressAt('[data-su-sec="connect"] .su-sec-h');
         await delay(300);
-        if (await page.evaluate(() => !!document.getElementById('su-another') && !document.getElementById('su-continue'))) await pressAt('#su-another');
+        if (await page.evaluate(() => !document.getElementById('su-continue'))) await pressAt(await page.evaluate(() => (document.getElementById('su-another') ? '#su-another' : '#su-act-connect-connect')));
         await until('Continue', () => !!document.getElementById('su-continue'), null, 8000).catch(() => null);
         const cont = await page.evaluate(() => {
           const sc = document.querySelector('#setup-dock .su-scroll'); sc.scrollTop = 0;
@@ -348,7 +348,7 @@ try {
         step('1000×800 Pro: Continue sits whole above the footer and takes a press, with the panel scrolled to its top', cont.whole && cont.pressable, JSON.stringify(cont));
         await shot('ux1-1000-pro-continue');
       }
-      await pressAt('#su-dismiss'); await delay(300);
+      await pressAt('#setup-dock [data-su-close]'); await delay(300);
     }
   }
   // Wide again: the strip IS reserved where the page keeps its minimum (Simple 1440), and Pro leaves Simple.
@@ -357,20 +357,9 @@ try {
   await pressAt('#rail-setup'); await delay(500);
   const wideP = await layoutProbe();
   step('1440×900 Simple: the strip is reserved (420 px) and the page keeps >= ' + MAIN_MIN + ' px', wideP.padR === 420 && wideP.usable >= MAIN_MIN, JSON.stringify(wideP));
-  await pressAt('#su-dismiss'); await delay(300);
-  if (ov.ready < ov.counted) {
-    const chip = await until('Home\'s chip', () => (document.getElementById('hm-setup-chip') || {}).textContent || null, null, 10000).catch(() => null);
-    step('Home\'s chip says the same "Setup · N of M ready"', (chip || '').includes('Setup · ' + ov.ready + ' of ' + ov.counted + ' ready'), chip);
-    if (await tryPress('Home\'s chip is pressable', '#hm-setup-chip')) {
-      await delay(300);
-      const head = await page.evaluate(() => (document.getElementById('su-title') || {}).textContent);
-      step('the chip opens Setup; its head says the same figure', (await dockOpen()) && head === 'Setup · ' + ov.ready + ' of ' + ov.counted + ' ready', head);
-      await shot('s1-existing-open');
-      await pressAt('#su-dismiss');
-      await delay(200);
-      step('closing hands focus back to the chip', (await active()) === 'hm-setup-chip', await active());
-    }
-  }
+  await pressAt('#setup-dock [data-su-close]'); await delay(300);
+  // v4.17.0 (storyboard s05b): NO Home Setup chip — the rail entry is the one door.
+  step('no Home Setup chip (the rail entry is the one door)', await page.evaluate(() => !document.getElementById('hm-setup-chip')));
   // The rail entry toggles the panel from Home, a domain page and Agents' brain.
   for (const [view, label] of [['home', 'Home'], ['domains', 'a domain page (Your brain)'], ['memory', 'Agents’ brain']]) {
     if (view !== 'home') {
@@ -390,93 +379,52 @@ try {
     const off = !(await dockOpen()) && (await railExpanded()) === 'false' && (await active()) === 'rail-setup';
     step('the rail\'s Setup toggles the panel from ' + label + ' (open → title focused; again → closed, focus back)', on && off, JSON.stringify({ on, off }));
   }
-  // ── v4.16.1 (owner's check of v4.16.0): Setup's Agents' brain section is
-  // about the project the person is LOOKING AT; its folder follows the
-  // v4.14.2 rule; Simple shows no code word; the ring stands still.
+  // ── v4.17.0 (A1, s02–s06): every project is reachable INSIDE Setup —
+  // its drill-in and its folder flow open in the panel (never a drawer on the
+  // page); the door (`curator:open-setup`) opens the exact item.
   {
     await page.setViewport(1440, 900, 1);
     if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) { await pressAt('#rail-pro-switch'); await delay(500); }
-    if (!(await page.evaluate(() => !!document.querySelector('#rail .rail-btn[data-view="memory"].active')))) {
-      await pressAt('#rail .rail-btn[data-view="memory"]');
-      await until('Agents’ brain', () => !!document.querySelector('#rail .rail-btn[data-view="memory"].active'), null, 10000).catch(() => null);
+    if (!(await dockOpen())) { await pressAt('#rail-setup'); await delay(400); }
+    await until('the Agents’ brain section', () => !!document.getElementById('su-sec-agents-brain-h'), null, 15000);
+    if (await page.evaluate(() => document.getElementById('su-sec-agents-brain-h').getAttribute('aria-expanded') !== 'true')) { await pressAt('#su-sec-agents-brain-h'); await delay(300); }
+    const rowSel = '#setup-dock [data-kit-row-open="su-it:project:early-computing/exhibit-site"]';
+    const rows = await until('the project rows', () => { const r = [...document.querySelectorAll('#setup-dock [data-su-sec="agents-brain"] [data-kit-row-open^="su-it:project:"]')].map((b) => b.getAttribute('data-kit-row-open').slice(6)); return r.length ? r : null; }, null, 10000).catch(() => []);
+    const listed = await page.evaluate(async () => { const o = await (await fetch('/api/setup/connect/overview')).json(); const s = o.sections.find((x) => x.id === 'agents-brain'); return s.items.concat(s.fold ? s.fold.items : []).map((i) => i.id); });
+    step('A1 ★ Agents’ brain lists every project the server lists, each a pressable row', listed.length > 0 && listed.every((id) => rows.includes(id)), JSON.stringify({ rows, listed }));
+    await shot('v4170-s05-projects');
+    if (await tryPress('A1: a project row is pressable', rowSel)) {
+      const drill = await until('the drill-in', () => { const g = document.querySelector('#setup-dock [data-su-sec="agents-brain"] .kit-drawer-grp'); return g && !document.querySelector('#setup-dock [aria-busy="true"]') ? g.textContent.replace(/\s+/g, ' ') : null; }, null, 15000).catch(() => '');
+      step('A1 ★ the project opens INSIDE the panel: its folder, its agent harnesses, "‹ All projects"', /Project folder/.test(drill) && await page.evaluate(() => /‹ All projects/.test((document.getElementById('su-back-list') || {}).textContent || '')), drill.slice(0, 300));
+      await shot('v4170-s06-item');
+      const folderBtn = await page.evaluate(() => (document.getElementById('su-row-folder') ? '#su-row-folder' : null));
+      if (folderBtn) {
+        await pressAt(folderBtn);
+        const fl = await until('the folder flow', () => !!document.querySelector('#setup-dock .su-flow[data-su-flow="folder"]') && !document.querySelector('#setup-dock [aria-busy="true"]'), null, 10000).catch(() => false);
+        step('A12 ★ "Set the folder…" opens the folder step IN Setup (Choose… / paste), no drawer on the page', fl && !(await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) && await page.evaluate(() => /Choose (another|the) folder…/.test(document.getElementById('setup-dock').textContent) && /Paste a path instead/.test(document.getElementById('setup-dock').textContent)));
+        await shot('v4170-s02-folder');
+        const dir = path.join(W.ws.home, 'code', 'exhibit-site'); mkdirSync(dir, { recursive: true });
+        await pressAt('#setup-dock details[data-fold-key="su-folder-paste"] > summary');
+        await pressAt('#su-folder-path');
+        await page.send('Input.insertText', { text: dir });
+        await pressAt('#su-folder-typed');
+        const out = await until('the outcome', () => (document.querySelector('#setup-dock [data-su-outcome]') || {}).textContent || null, null, 15000).catch(() => '');
+        step('s03 ★ the folder is set, said in place above the project\'s items ("Folder set: …")', /^Folder set: .*exhibit-site\.$/.test((out || '').trim()), out);
+        await shot('v4170-s03-folder-set');
+      } else step('the project offers "Set the folder…" (the world\'s folder is not set)', false, 'no #su-row-folder');
+      await pressAt('#su-back-list');
+      step('"‹ All projects" goes back to the list', !!(await until('the list', (x) => !!document.querySelector(x), rowSel, 8000).catch(() => false)));
     }
-    const rowSel = (p) => '#sidebar .mem-row[data-mem-domain="early-computing"][data-mem-project="' + p + '"]';
-    const pick = async (p) => {
-      await until('the sidebar row ' + p, (x) => !!document.querySelector(x), rowSel(p), 15000);
-      await pressAt(rowSel(p));
-      await until('the project page ' + p, (n) => new RegExp('\\b' + n + '\\b').test((document.querySelector('.kit-op-title') || {}).textContent || ''), p, 15000);
-    };
-    // The section, opened with real presses wherever it sits (folded under the ready line, or in the list).
-    const agentsSection = async () => {
-      await until('the Agents’ brain section', () => !!document.getElementById('su-sec-agents-brain-h') || !!document.getElementById('su-ready-line'), null, 15000);
-      if (!(await page.evaluate(() => !!document.getElementById('su-sec-agents-brain-h')))) { await pressAt('#su-ready-line'); await delay(300); }
-      if (await page.evaluate(() => document.getElementById('su-sec-agents-brain-h').getAttribute('aria-expanded') !== 'true')) { await pressAt('#su-sec-agents-brain-h'); await delay(300); }
-      return page.evaluate(() => { const sec = document.querySelector('[data-su-sec="agents-brain"]'); return sec ? sec.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    };
-    const serverWords = (p) => page.evaluate(async (x) => {
-      const ov = await (await fetch('/api/setup/connect/overview?project=' + encodeURIComponent('early-computing/' + x))).json();
-      const sec = ov.sections.find((q) => q.id === 'agents-brain');
-      return { items: Object.fromEntries(sec.items.map((i) => [i.id, i.words.simple])), states: Object.fromEntries(sec.items.map((i) => [i.id, i.state])) };
-    }, p);
-
-    // 1 · open the panel from Agents' brain › lecture-series
-    await pick('lecture-series');
-    if (await dockOpen()) { await pressAt('#rail-setup'); await delay(300); }
-    await pressAt('#rail-setup');
-    await until('the panel to open', () => !document.getElementById('setup-dock').hidden, null, 5000);
-    const t1 = await until('the section to name lecture-series', () => { const sec = document.querySelector('[data-su-sec="agents-brain"]'); return sec || document.getElementById('su-ready-line') ? true : null; }, null, 15000).then(agentsSection);
-    const w1 = await serverWords('lecture-series');
-    step('v4.16.1 ★ opened from Agents’ brain › lecture-series, Setup names THAT project ("Project lecture-series")', /Project lecture-series/.test(t1) && !/Project exhibit-site/.test(t1), t1);
-    step('v4.16.1 ★ …its brief and foundations rows are that project’s (the server’s words for it)', t1.includes(w1.items.brief) && t1.includes(w1.items.foundations), JSON.stringify({ t1, w1 }));
-    step('v4.16.1 ★ lecture-series is not in use here: its folder is "Set up later", never To do', w1.states.folder === 'off' && /Set up later/.test(t1) && !/Choose the project’s folder/.test(t1), JSON.stringify(w1));
-    step('v4.16.1: Simple says in one line what the folder is for', /where The Curator writes its section of CLAUDE\.md or AGENTS\.md/.test(t1), t1);
-
-    // 2 · with the panel open, a real press on another project re-reads it for that project
-    await pick('exhibit-site');
-    const t2 = await until('the section to follow to exhibit-site', () => {
-      const sec = document.querySelector('[data-su-sec="agents-brain"]');
-      return sec && /Project exhibit-site/.test(sec.textContent) ? sec.textContent.replace(/\s+/g, ' ').trim() : null;
-    }, null, 15000).catch(() => '');
-    const w2 = await serverWords('exhibit-site');
-    step('v4.16.1 ★ a press on Agents’ brain › exhibit-site with Setup open: the section follows ("Project exhibit-site")', /Project exhibit-site/.test(t2), t2);
-    step('v4.16.1 ★ exhibit-site IS in use here (a call named it a minute ago): its folder is a To do', w2.states.folder === 'needs-you' ? /Choose the project’s folder/.test(t2) : w2.states.folder === 'ready', JSON.stringify(w2));
-    {
-      const hdr = await page.evaluate(async () => {
-        const ov = await (await fetch('/api/setup/connect/overview?project=' + encodeURIComponent('early-computing/exhibit-site'))).json();
-        const sec = ov.sections.find((q) => q.id === 'agents-brain');
-        const h = document.getElementById('su-sec-agents-brain-h');
-        return { state: sec.state, head: h ? h.textContent.replace(/\s+/g, ' ').trim() : '' };
-      });
-      step('v4.16.1 ★ a project in use with its folder To do: the section header is not Done', w2.states.folder !== 'needs-you' || (hdr.state === 'needs-you' && !/Done/.test(hdr.head)), JSON.stringify(hdr));
-    }
-    await shot('v4161-setup-agents-brain-project');
-
-    // 2b · v4.16.2 ★ "Set the folder…" from Setup, with Agents' brain ALREADY on screen, opens
-    // the folder drawer (a real pointer press; the press used to land on the page and show nothing).
-    {
-      const sel = '#su-act-agents-brain-folder';
-      const there = await page.evaluate((x) => !!document.querySelector(x), sel);
-      step('v4.16.2: the Agents’ brain section offers "Set the folder…" for the project in use (control)', there, await serverWords('exhibit-site').then((w) => JSON.stringify(w.states)));
-      if (there) {
-        const viewBefore = await page.evaluate(() => (document.querySelector('#rail .rail-btn.active') || {}).dataset && document.querySelector('#rail .rail-btn.active').dataset.view);
-        await pressAt(sel);
-        const drawer = await until('the folder drawer', () => !!document.querySelector('#reader-root #fd-path'), null, 8000).catch(() => false);
-        step('v4.16.2 ★ pressing "Set the folder…" in Setup while on Agents’ brain opens the folder drawer (the field #fd-path is on screen)', viewBefore === 'memory' && !!drawer, JSON.stringify({ viewBefore, drawer }));
-        const name = await page.evaluate(() => { const r = document.getElementById('reader-root'); return r ? r.textContent.replace(/\s+/g, ' ').slice(0, 160) : ''; });
-        step('v4.16.2: …and it is for the project Setup named (exhibit-site)', /exhibit-site/.test(name), name);
-        await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        await delay(500);
-        if (await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) { await pressAt('#reader-root [data-drawer-close]').catch(() => {}); await delay(300); }
-        // The same press again opens it again (the request is spent, never stuck).
-        await pressAt(sel);
-        step('v4.16.2: pressing it a second time opens the drawer again', !!(await until('the folder drawer again', () => !!document.querySelector('#reader-root #fd-path'), null, 8000).catch(() => false)));
-        await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-        await delay(500);
-      }
-    }
-
+    // THE DOOR: a page fires curator:open-setup with a target and the element to come back to.
+    await pressAt('#setup-dock [data-su-close]'); await delay(300);
+    await page.evaluate(() => { const b = document.getElementById('rail-setup'); b.focus(); document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain', item: 'project:early-computing/lecture-series', from: 'rail-setup' } })); });
+    const door = await until('the door to open Setup at the item', () => !!document.querySelector('#setup-dock [data-su-head="door"]') && !!document.getElementById('su-back-list'), null, 10000).catch(() => false);
+    const dw = await page.evaluate(() => document.getElementById('setup-dock').getBoundingClientRect().width);
+    step('§3.8 ★ the door opens Setup at the exact item, 420 px, with ONE sticky head line', door && Math.abs(dw - 420) < 1.5, JSON.stringify({ door, dw }));
+    await shot('v4170-q3-door');
+    await page.pressKey('Escape'); await delay(300);
+    step('§3.8: closing returns focus to the door (`from`)', !(await dockOpen()) && (await active()) === 'rail-setup', await active());
+    await pressAt('#rail-setup'); await delay(400);
     // 3 · no code word anywhere in Setup's Simple text (every section open in turn)
     const codes = await page.evaluate(() => {
       const out = [];
@@ -511,7 +459,7 @@ try {
   if (await tryPress('Settings › Show Setup is pressable', '#stg-guide-btn')) {
     await delay(300);
     step('Settings › Show Setup opens it', await dockOpen());
-    await pressAt('#su-dismiss');
+    await pressAt('#setup-dock [data-su-close]');
     await delay(200);
     step('…and focus comes back to Show Setup', (await active()) === 'stg-guide-btn', await active());
   }
@@ -524,33 +472,26 @@ try {
   if (!connOpen) await pressAt('[data-su-sec="connect"] .su-sec-h');
   // A connected section shows its items first: start a new connection.
   await delay(400);
-  if (await page.evaluate(() => !!document.getElementById('su-another') && !document.querySelector('[data-su-act="harness"]'))) await pressAt('#su-another');
-  await until('the harness picker', () => document.querySelectorAll('[data-su-act="harness"]').length > 0 || document.getElementById('su-h-others'), null, 10000);
-  // UX1-5 / UX1-8: every harness row wears a radio; "Other agent harnesses ›" reads as a press; "On this computer" says found is not connected.
+  if (await page.evaluate(() => !document.querySelector('[data-su-act="harness"]'))) await pressAt(await page.evaluate(() => (document.getElementById('su-another') ? '#su-another' : '#su-act-connect-connect')));
+  await until('the harness picker', () => document.querySelectorAll('[data-su-act="harness"]').length > 0, null, 10000);
+  // A11 / UX1-8: every harness row wears a radio; four connect by themselves, the rest is ONE "Custom agent harness".
   const pk = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('#setup-dock [data-su-act="harness"]')];
-    const o = document.getElementById('su-h-others');
     const t = document.getElementById('setup-dock').textContent.replace(/\s+/g, ' ');
-    return { rows: rows.length, radios: rows.every((r) => !!r.querySelector('.su-radio')), others: o ? o.textContent.replace(/\s+/g, ' ').trim() : null, cursor: o ? getComputedStyle(o).cursor : null,
-      head: /On this computer/i.test(t) && (/not connected yet: Setup connects it next/.test(t) || !document.querySelector('#setup-dock .su-opt[data-su-act="harness"] span:not(.su-radio)') || [...document.querySelectorAll('#setup-dock [data-su-act="harness"] > span:not(.su-radio)')].every((x) => /^connected · (in use|open) now$/.test(x.textContent))), gloss: /An agent harness is the app an AI agent runs in/.test(t), connected: [...document.querySelectorAll('#setup-dock .su-opt span')].some((x) => /connected/i.test(x.textContent) && !/^connected · (in use|open) now$/.test(x.textContent.trim())) };
+    return { rows: rows.length, ids: rows.map((r) => r.getAttribute('data-su-value')), radios: rows.every((r) => !!r.querySelector('.su-radio')), gloss: /An agent harness is the app an AI agent runs in/.test(t),
+      custom: rows.filter((r) => r.getAttribute('data-su-value') === 'custom').length, long: /Gemini CLI|goose|Aider|Kilo/.test(t) };
   });
   step('UX1-8: every harness row has the purposes\' radio', pk.rows > 0 && pk.radios, JSON.stringify(pk));
-  step('UX1-5: "Other agent harnesses" is a press (pointer cursor), never "Others…"; found is "connected" only as "connected · in use now" / "open now"', (!pk.others || (/^Other agent harnesses/.test(pk.others) && pk.cursor === 'pointer')) && !pk.connected, JSON.stringify(pk));
-  step('UX1-5/6: the list says what found means, and "agent harness" is glossed', pk.head && pk.gloss, JSON.stringify(pk));
-  // UX1-5: every harness Home shows on THIS computer is in Setup's "On this computer" list (one source).
+  step('A11 ★ the four automatic harnesses, then ONE "Custom agent harness" — no growing named list', ['claude-desktop', 'claude-code', 'antigravity', 'codex', 'opencode'].every((x) => pk.ids.includes(x)) && pk.custom === 1 && !pk.long, JSON.stringify(pk));
+  step('UX1-6: "agent harness" is glossed', pk.gloss);
+  // One source: every harness Home lists on THIS computer is in Setup's list.
   const par = await page.evaluate(() => {
     const home = [...document.querySelectorAll('.hm-pc-node.is-here .hm-pc-chip[data-presence]')].map((c) => c.getAttribute('data-presence')).filter((id) => id && !/chat/.test(id));
-    const found = [];
-    let inFound = false;
-    for (const el of document.querySelectorAll('#setup-dock .su-pick > *')) {
-      if (el.classList.contains('su-ph')) inFound = /On this computer/i.test(el.textContent);
-      else if (inFound && el.getAttribute('data-su-act') === 'harness') found.push(el.getAttribute('data-su-value'));
-    }
+    const found = [...document.querySelectorAll('#setup-dock [data-su-act="harness"]')].map((el) => el.getAttribute('data-su-value'));
     return { home, found, missing: home.filter((id) => !found.includes(id)) };
   });
-  step('UX1-5: every harness Home lists on this computer is in Setup\'s "On this computer" (' + par.home.join(', ') + ')', par.home.length > 0 && par.missing.length === 0, JSON.stringify(par));
+  step('every harness Home lists on this computer is in Setup\'s list (' + par.home.join(', ') + ')', par.home.length > 0 && par.missing.length === 0, JSON.stringify(par));
   await shot('ux1-connect-step1');
-  if (!(await page.evaluate(() => !!document.getElementById('su-h-codex')))) await pressAt('#su-h-others');
   await until('Codex in the picker', () => !!document.getElementById('su-h-codex'), null, 5000);
   await pressAt('#su-h-codex');
   await pressAt('#su-role-knowledge');
@@ -567,7 +508,7 @@ try {
   step('step 2: the preview\'s one press reads "Connect Codex"', label === 'Connect Codex', label);
   step('step 2: the backup/undo line is said in Simple ("A copy of each file is kept first…")', pv.backup && /A copy of each file is kept first\. Undo puts them back, for 30 days\./.test(pv.text), pv.text.slice(0, 400));
   step('step 2: the restart line is said', /Then /.test(pv.restart), pv.restart);
-  step('step 2: Back and Other ways are there', /Back/.test(pv.text) && /Other ways/.test(pv.text));
+  step('A6 ★ step 2: Back, and the two directions side by side ("Connect it for me" / "Let my agent do it")', /Back/.test(pv.text) && /Connect it for me/.test(pv.text) && /Let my agent do it/.test(pv.text));
   await shot('s3-connect-preview');
   await pressAt('#su-connect');
   await until('the checklist', () => !!document.querySelector('#setup-dock .su-outcome') && document.querySelectorAll('#setup-dock .kit-drawer-row').length >= 2, null, 20000).catch(() => null);
@@ -608,7 +549,6 @@ try {
   // json-merge into the fake HOME) — the one Undo restores exactly.
   await pressAt('#su-another');
   await until('the picker again', () => document.querySelectorAll('[data-su-act="harness"]').length > 0, null, 10000);
-  if (!(await page.evaluate(() => !!document.getElementById('su-h-claude-desktop')))) await pressAt('#su-h-others');
   await pressAt('#su-h-claude-desktop');
   await pressAt('#su-role-knowledge');
   await pressAt('#su-continue');
@@ -662,7 +602,7 @@ try {
   const tileStyle = await page.evaluate(() => { const t = document.getElementById('rail-pro-switch'); const cs = getComputedStyle(t); const act = document.querySelector('#rail .rail-btn.active'); return { bg: cs.backgroundColor, border: cs.borderTopColor, activeBg: act ? getComputedStyle(act).backgroundColor : null, w: t.getBoundingClientRect().width }; });
   step('C2-1: the ON tile never wears the active view\'s tint (frame and plate stay neutral)', tileStyle.bg !== tileStyle.activeBg && tileStyle.w <= 60.5, JSON.stringify(tileStyle));
   await shot('s6-pro-dark');
-  await pressAt('#su-dismiss');
+  await pressAt('#setup-dock [data-su-close]');
   await pressAt('#rail .rail-btn[data-view="settings"]');
   await until('Settings', () => !!document.getElementById('settings-pro-switch'), null, 15000).catch(() => null);
   step('Settings › General\'s switch is in step (aria-checked="true")', await page.evaluate(() => (document.getElementById('settings-pro-switch') || {}).getAttribute && document.getElementById('settings-pro-switch').getAttribute('aria-checked') === 'true'));
@@ -691,7 +631,7 @@ try {
   await delay(400);
   await shot('rail-light-pro');
   await pressAt('#rail-pro-switch');
-  await pressAt('#su-dismiss');
+  await pressAt('#setup-dock [data-su-close]');
   await pressAt('#rail [data-theme-set="dark"]');
   await delay(300);
   step('the moon half turns dark back on', await page.evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark' && document.activeElement && document.activeElement.getAttribute('data-theme-set') === 'dark'));

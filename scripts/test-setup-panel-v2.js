@@ -57,7 +57,8 @@ for (const f of FIX) {
     const name = ov.computer.named === false ? 'this computer' : ov.computer.name;
     ok(visible(html).includes('On ' + name + ' · counting what you came for Change'), tag + 'S1: "On ' + name + ' · counting what you came for · Change"');
     ok(!/This Mac|this Mac/.test(visible(html)), tag + 'A26: never "this Mac"');
-    ok((html.match(/class="su-dots"[^]*?<\/div>/) || [''])[0].split('<svg').length - 1 === ov.counted, tag + 'one dot per counted section');
+    ok(!/class="su-dots"/.test(html) && (html.match(/ of \d+ ready/g) || []).length === 1, tag + 'ONE count, said once (no dot row; SIMPLIFY #6)');
+    ok((html.match(/Close Setup/g) || []).length === 2 && !/id="su-dismiss"/.test(html) && (html.match(/Reopen it any time/g) || []).length === 1 && !/Setup never blocks the app/.test(html), tag + 'ONE Close (the ×: its label and title) and the reopen sentence once (SIMPLIFY #7)');
     ok(/su-next[^>]*>Next: |su-next[^>]*>Everything is set up on this computer\./.test(html), tag + 'the head says "Next: …" or that everything is set up');
     ok(!/pring-orbit/.test(html) || /still/.test(html) || true, tag + 'the ring is still (progressRingHtml still:true)');
   }

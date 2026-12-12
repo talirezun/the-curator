@@ -585,7 +585,7 @@ section('§21 UX1-8 step state: harness radios, no numbered sections, one meanin
   const heads = [...all.matchAll(/<button type="button" class="su-sec-h"[^>]*>([^]*?)<\/button>/g)];
   ok(heads.length >= 5 && heads.every((x) => /^<span class="(kit-brain-tile|su-n)/.test(x[1])), 'every section head starts with a tile', heads.length);
   ok(!/<span class="su-n"[^>]*>\s*\d+\s*<\/span>/.test(all) && (all.match(/<span class="su-n"/g) || []).length >= 1, 'no section is numbered (a glyph tile, or a brain tile)');
-  ok(M.SETUP_WORDS.dismiss === 'Close Setup' && /aria-label="Close Setup"/.test(all) && /id="su-dismiss"/.test(all) && />Close Setup</.test(all), 'the × and the footer are both "Close Setup"');
+  ok(M.SETUP_WORDS.dismiss === 'Close Setup' && /aria-label="Close Setup"/.test(all) && !/id="su-dismiss"/.test(all), 'ONE Close control: the × says "Close Setup"; no second Close in the footer (SIMPLIFY #7)');
   ok(all.includes(M.SETUP_WORDS.reopen) && !/Dismiss/.test(all), 'the footer says where it comes back from; "Dismiss" is gone');
 }
 

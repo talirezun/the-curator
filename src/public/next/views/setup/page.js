@@ -59,7 +59,7 @@ export function headHtml(m, o) {
       infoTip({ id: 'su-frame-info', key: 'onboarding.frame' }) + '</div>' +
     '<p class="su-next" data-never-pro>' + esc(m.next) + '</p></div>' + close +
   '</header>' +
-  (m.dots.length ? '<div class="su-dots" aria-hidden="true">' + m.dots.map((k) => markerShape(k, 14)).join('') + '</div>' : '') +
+  // ONE count, said once (SIMPLIFY #6): the still ring and the title; no dot row.
   // S1: Setup is about THIS computer; "Change" opens What you came for (S2).
   (f.known && m.here ? '<p class="su-count-note" data-su-here data-never-pro>' + icon('computer', { size: 13 }) + ' ' + esc(m.here.on) + ' · ' + esc(m.here.counting) + ' ' +
     '<button type="button" class="kit-link" data-kit-link id="su-goals-change" data-su-act="target" data-su-target="' + esc(targetAttr({ section: 'get-started', flow: 'goals' })) + '">' + esc(SETUP_WORDS.change) + '</button></p>' : '');
@@ -224,11 +224,12 @@ export function panelHtml(ov, ui) {
   } else {
     const main = m.main.map((s) => sectionHtml(s, m.open === s.id, ctx, false)).join('');
     const more = m.more.length ? drawerSection({ label: SETUP_WORDS.more, body: m.more.map((s) => sectionHtml(s, m.open === s.id, ctx, true)).join('') }) : '';
-    body = main + more + drawerNote(SETUP_WORDS.note);
+    body = main + more;
   }
   return '<div class="su-panel' + (u.door ? ' is-door' : '') + '" data-su-mode="' + (pro ? 'pro' : 'simple') + '">' +
     '<div class="su-scroll">' + headHtml(m, { door: !!u.door }) + '<div class="su-body">' + body + '</div></div>' +
-    '<footer class="su-foot"><span class="su-foot-note">' + esc(SETUP_WORDS.reopen) + '</span>' + button({ kind: 'quiet', label: SETUP_WORDS.dismiss, id: 'su-dismiss', attrs: { 'data-su-act': 'dismiss' } }) + '</footer>' +
+    // ONE Close (the × in the head) and the "reopen" sentence once (SIMPLIFY #7).
+    '<footer class="su-foot"><span class="su-foot-note">' + esc(SETUP_WORDS.reopen) + '</span></footer>' +
   '</div>';
 }
 
