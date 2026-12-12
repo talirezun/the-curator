@@ -157,7 +157,7 @@ section('§2 setup-changed fires once per completed step, never on a refusal');
   }
 }
 
-section('§2b the rule's warning needs ONE confirm; the extension opens with its own token');
+section('§2b the rule’s warning needs ONE confirm; the extension opens with its own token');
 {
   let calls = 0;
   const { api, log } = fakeApi({
