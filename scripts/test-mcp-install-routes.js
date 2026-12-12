@@ -75,6 +75,7 @@ const backups = (f) => readdirSync(path.dirname(f)).filter((n) => n.includes('.c
 
 const app = express();
 app.use(express.json());
+app.use('/api/mcp/install', R.__legacyEngineRouterForTest()); // v4.17.0: the retired engine, test-only
 app.use('/api/mcp/install', R.default);
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
@@ -278,19 +279,17 @@ try {
       ok('the router is mounted on the real server (JSON, not the SPA)', st && Array.isArray(st.tools), out.split('\n').slice(0, 4).join(' | '));
       ok('status: Cursor not-installed under the fake HOME', st && tool(st, 'cursor')?.status === 'not-installed');
       const opt = { origin: `http://127.0.0.1:${port}`, port };
+      // v4.17.0: the real server answers 410 retired for the legacy installer, with or without Origin; nothing is written.
+      const before = readFileSync(path.join(xh, '.cursor', 'mcp.json'), 'utf8');
       const noOrigin = await call('POST', '/api/mcp/install/plan', { action: 'install', ids: ['cursor'] }, { origin: null, port });
-      ok('no Origin → 403 here (the global guard alone would let it through)', noOrigin.status === 403 && noOrigin.body.reason === 'origin_required');
+      ok('v4.17.0: /plan with no Origin → 410 retired', noOrigin.status === 410 && noOrigin.body.reason === 'retired');
       const p = await call('POST', '/api/mcp/install/plan', { action: 'install', ids: ['cursor'] }, opt);
-      const a = await call('POST', '/api/mcp/install/apply', { token: p.body.token }, opt);
-      ok('plan → apply written on the real server', a.status === 200 && a.body.results[0].outcome === 'written');
+      ok('v4.17.0: /plan → 410 retired, words in both layouts', p.status === 410 && p.body.reason === 'retired' && !!(p.body.words && p.body.words.simple && p.body.words.pro), p.body);
+      const a = await call('POST', '/api/mcp/install/apply', { token: 'x'.repeat(43) }, opt);
+      ok('v4.17.0: /apply → 410 retired', a.status === 410 && a.body.reason === 'retired', a.body);
+      eq('nothing written', readFileSync(path.join(xh, '.cursor', 'mcp.json'), 'utf8'), before);
       const s2 = await call('GET', '/api/mcp/install/status', undefined, opt);
-      eq('status turns connected', tool(s2.body, 'cursor').status, 'connected');
-      const rp = await call('POST', '/api/mcp/install/plan', { action: 'remove', ids: ['cursor'] }, opt);
-      const ra = await call('POST', '/api/mcp/install/apply', { token: rp.body.token }, opt);
-      ok('remove written', ra.body.results[0].outcome === 'written');
-      const final = JSON.parse(readFileSync(path.join(xh, '.cursor', 'mcp.json'), 'utf8'));
-      ok('only the other server is left', JSON.stringify(final) === JSON.stringify({ mcpServers: { other: { command: 'o' } } }));
-      ok('the manifest landed in the child\'s user data', existsSync(path.join(xud, '.mcp-installs.json')));
+      ok('/status still answers', s2.status === 200 && Array.isArray(s2.body.tools));
     } finally {
       child.kill('SIGTERM');
     }

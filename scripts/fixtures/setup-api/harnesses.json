@@ -5,6 +5,13 @@
     {
       "id": "claude-code",
       "label": "Claude Code",
+      "automatic": true,
+      "group": "automatic",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -15,6 +22,19 @@
     {
       "id": "claude-desktop",
       "label": "Claude app (chat)",
+      "automatic": true,
+      "group": "automatic",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
+      "extension": {
+        "supported": false,
+        "installed": false,
+        "active": "none",
+        "settings": false
+      },
       "detected": "installed",
       "canConnect": {
         "mcp": true,
@@ -25,6 +45,13 @@
     {
       "id": "codex",
       "label": "Codex",
+      "automatic": true,
+      "group": "automatic",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": "running",
       "canConnect": {
         "mcp": true,
@@ -35,9 +62,16 @@
     {
       "id": "antigravity",
       "label": "Antigravity",
-      "detected": null,
+      "automatic": true,
+      "group": "automatic",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
+      "detected": "installed",
       "canConnect": {
-        "mcp": false,
+        "mcp": true,
         "skills": true,
         "instructions": true
       }
@@ -45,6 +79,13 @@
     {
       "id": "opencode",
       "label": "OpenCode",
+      "automatic": true,
+      "group": "automatic",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -54,17 +95,31 @@
     },
     {
       "id": "cursor",
-      "label": "Cursor",
+      "label": "Cursor (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": "installed",
       "canConnect": {
-        "mcp": true,
+        "mcp": false,
         "skills": true,
         "instructions": true
       }
     },
     {
       "id": "gemini-cli",
-      "label": "Gemini CLI",
+      "label": "Gemini CLI (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -75,7 +130,14 @@
     },
     {
       "id": "copilot-cli",
-      "label": "GitHub Copilot",
+      "label": "GitHub Copilot (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -86,7 +148,14 @@
     },
     {
       "id": "cline",
-      "label": "Cline",
+      "label": "Cline (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -97,7 +166,14 @@
     },
     {
       "id": "goose",
-      "label": "goose",
+      "label": "goose (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -108,7 +184,14 @@
     },
     {
       "id": "kilo",
-      "label": "Kilo",
+      "label": "Kilo (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -119,7 +202,14 @@
     },
     {
       "id": "dsh",
-      "label": "DeepSeek Harness",
+      "label": "DeepSeek Harness (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -130,7 +220,14 @@
     },
     {
       "id": "windsurf",
-      "label": "Devin Desktop (Windsurf)",
+      "label": "Devin Desktop (Windsurf) (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -141,7 +238,14 @@
     },
     {
       "id": "zed",
-      "label": "Zed",
+      "label": "Zed (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -152,7 +256,14 @@
     },
     {
       "id": "aider",
-      "label": "Aider",
+      "label": "Aider (custom)",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
@@ -163,11 +274,18 @@
     },
     {
       "id": "custom",
-      "label": "Another agent harness",
+      "label": "Custom agent harness",
+      "automatic": false,
+      "group": "custom",
+      "bin": {
+        "chosen": null,
+        "version": null,
+        "why": "none"
+      },
       "detected": null,
       "canConnect": {
         "mcp": false,
-        "skills": false,
+        "skills": true,
         "instructions": true
       },
       "custom": true

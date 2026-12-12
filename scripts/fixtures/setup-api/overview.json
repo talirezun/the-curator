@@ -183,7 +183,7 @@
       "state": "ready",
       "summary": {
         "simple": "1 connected",
-        "pro": "codex: ready · gemini-cli: needs-you · cursor: needs-you · copilot-cli: needs-you · cline: needs-you · opencode: needs-you · goose: needs-you · kilo: needs-you · dsh: needs-you · windsurf: needs-you · zed: needs-you"
+        "pro": "codex: ready · gemini-cli: needs-you · antigravity: needs-you · cursor: needs-you · copilot-cli: needs-you · cline: needs-you · opencode: needs-you · goose: needs-you · kilo: needs-you · dsh: needs-you · windsurf: needs-you · zed: needs-you"
       },
       "items": [
         {
@@ -252,6 +252,44 @@
           }
         },
         {
+          "id": "harness:antigravity",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Antigravity",
+            "pro": "antigravity"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "antigravity · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": "<iso>",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Antigravity",
+              "pro": "Connect Antigravity"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:antigravity",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "antigravity"
+              }
+            }
+          }
+        },
+        {
           "id": "harness:cursor",
           "kind": "harness",
           "state": "needs-you",
@@ -267,7 +305,7 @@
           "route": {
             "route": "here",
             "via": null,
-            "at": "<iso>",
+            "at": null,
             "from": null,
             "state": "ok",
             "detail": {}

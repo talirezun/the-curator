@@ -6,16 +6,29 @@
   "words": null,
   "results": [
     {
-      "id": "mcp:cursor",
+      "id": "skills:my-curator:~/.gemini/config/skills",
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "remove",
+      "outcome": "removed",
+      "reason": null,
+      "display": "~/.gemini/config/skills/my-curator",
+      "words": {
+        "simple": "Remove the my-curator skill The Curator added",
+        "pro": "~/.gemini/config/skills/my-curator: remove"
+      }
+    },
+    {
+      "id": "mcp:antigravity",
       "part": "mcp",
       "method": "json-merge",
       "action": "restore",
       "outcome": "restored",
       "reason": null,
-      "display": "~/.cursor/mcp.json",
+      "display": "~/.gemini/config/mcp_config.json",
       "words": {
-        "simple": "Put back ~/.cursor/mcp.json as it was",
-        "pro": "~/.cursor/mcp.json: restore the copy taken before run <runId>"
+        "simple": "Put back ~/.gemini/config/mcp_config.json as it was",
+        "pro": "~/.gemini/config/mcp_config.json: restore the copy taken before run <runId>"
       }
     }
   ]

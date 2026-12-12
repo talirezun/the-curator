@@ -71,3 +71,25 @@ export function classifySkillFiles(installed, current, versions) {
 /** The statuses a harness can use (a skill folder that loads). */
 export const USABLE_SKILL_STATUSES = Object.freeze(['current', 'older', 'partial', 'unknown']);
 
+
+/**
+ * v4.17.0 (contract §9.6): the optional version stamp `<!-- curator-skill X.Y.Z -->`
+ * that `skills/build.mjs --stamp` puts at the end of each SKILL.md. Lets a copy
+ * that matches nothing known be told NEWER (a later stamp) from CHANGED (the
+ * person's edit). Unstamped copies keep the hash classification. Pure.
+ */
+export const STAMP_RE = /<!--\s*curator-skill\s+(\d+)\.(\d+)\.(\d+)\s*-->/;
+export function readSkillStamp(text) {
+  const m = STAMP_RE.exec(String(text == null ? '' : text));
+  return m ? `${Number(m[1])}.${Number(m[2])}.${Number(m[3])}` : null;
+}
+/** -1 / 0 / 1 for two x.y.z strings (null sorts first). */
+export function compareSemver(a, b) {
+  if (a === b) return 0;
+  if (!a) return -1;
+  if (!b) return 1;
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0) ? -1 : 1;
+  return 0;
+}

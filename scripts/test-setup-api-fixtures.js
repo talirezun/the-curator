@@ -231,7 +231,9 @@ try {
       ok(files.length === 12, 'the route is not built yet (package I): 12 scan fixtures wait for it, and no wrong shape is served', files.length);
     } else {
       const body = await r.json();
-      const faults = files.flatMap((f) => shapeFaults({ ...fx(f), files: [], recommendation: { ...fx(f).recommendation } }, body).map((x) => f + ' ' + x));
+      // v4.17.0 (package I): `recommendation.warn` is an object OR null (contract §3.5.3: "warn": null) — one live
+      // world cannot carry every fixture's warning, so a null warn is compared as null.
+      const faults = files.flatMap((f) => shapeFaults({ ...fx(f), files: [], recommendation: { ...fx(f).recommendation, ...(body.recommendation && body.recommendation.warn === null ? { warn: null } : {}) } }, body).map((x) => f + ' ' + x));
       ok(faults.length === 0, 'the live scan answers in the fixtures\' shape', faults.slice(0, 5));
     }
   }
