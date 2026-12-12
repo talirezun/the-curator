@@ -41,7 +41,7 @@ const payload = () => ({
       files: [{ file: '/h/.gemini/config/mcp_config.json', display: '~/.gemini/config/mcp_config.json', via: 'own', present: true, named: true },
         { file: '/h/.gemini/antigravity/mcp_config.json', display: '~/.gemini/antigravity/mcp_config.json', via: 'own', present: true, named: false }],
       bridge: { state: 'fix', word: 'not in 1 of 2 files' },
-      skills: { state: 'fix', word: 'my-curator outdated', installed: [{ skill: 'my-curator', dir: '/h/.gemini/config/plugins/p/skills/my-curator', dirDisplay: '~/…/my-curator', match: false, differs: ['SKILL.md'], missing: [] }] },
+      skills: { state: 'optional', word: 'Update available · still works', installed: [{ skill: 'my-curator', dir: '/h/.gemini/config/plugins/p/skills/my-curator', dirDisplay: '~/…/my-curator', match: false, status: 'older', differs: ['SKILL.md'], missing: [] }] },
       hooks: { state: 'unmeasured', word: 'wired in the user file only · not seen working',
         files: [{ file: '/h/.gemini/config/hooks.json', display: '~/.gemini/config/hooks.json', scope: 'user', present: true, ours: true,
           observation: 'ran once (2026-09-26) but its injection was not seen used; the project file\'s was' }],
@@ -80,7 +80,8 @@ section('§2  verdicts');
 {
   const [cc, ag, oc] = payload().harnesses;
   ok(M.toolVerdict(cc).word === 'configured', 'Claude Code configured via another app\'s file: configured');
-  ok(M.toolVerdict(ag).word === '2 to fix' && M.toolVerdict(ag).state === 'fix' && M.toolVerdict(ag).fixes === 2, 'Antigravity: bridge + skills = 2 to fix (hooks never count)');
+  // v4.17.0 (A9): an older skill is an optional update, never a fix — the bridge alone counts.
+  ok(M.toolVerdict(ag).word === '1 to fix' && M.toolVerdict(ag).state === 'fix' && M.toolVerdict(ag).fixes === 1, 'Antigravity: the bridge = 1 to fix (an older skill and hooks never count)');
   ok(M.toolVerdict(oc).word === 'no entry found', 'OpenCode: its own words');
 }
 
@@ -94,7 +95,8 @@ section('§3  actions');
   ok(/data-path="\/h\/\.config\/opencode\/opencode\.jsonc"/.test(oc) && /read with comments allowed/.test(oc), 'Reveal for the .jsonc, which was read with comments allowed');
   ok(/href="\/api\/setup\/skills\/my-curator\.zip" download/.test(cc) && /curator-continuity\.zip/.test(cc), 'Claude (can\'t check here, app carries a copy): the two zips');
   ok(!/\.zip/.test(D(byId('claude-code'), { ...payload(), skillsShipped: false }).html), 'no zips when this app carries no copy');
-  ok(/older — SKILL\.md differs/.test(ag), 'a stale skill names the file that differs ("older — SKILL.md differs")', ag.match(/older[^<]*/)?.[0]);
+  // v4.17.0 (owner rule A9): an earlier release's skill still works — neutral ink, never "to fix".
+  ok(/cur-setup-st-none">an earlier version · update available, still works/.test(ag) && !/cur-setup-st-fix">an earlier version/.test(ag), 'an older skill reads "an earlier version · update available, still works", never inked to fix', ag.match(/earlier[^<]*/)?.[0]);
   ok(/cur-setup-st-none">present · no my-curator entry/.test(cc), 'Claude Code configured via another file: its own entry-less file is NOT inked to fix');
   ok(/cur-setup-st-fix">present · no my-curator entry/.test(ag), 'Antigravity "not in 1 of 2 files": the entry-less file IS inked to fix');
   ok(/another app’s file, read for this app/.test(cc), 'the readAlso file says whose file it is');

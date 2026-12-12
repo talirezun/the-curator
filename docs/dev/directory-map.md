@@ -548,6 +548,9 @@ src/brain/setup-install/         — the ONE installer: plan.js (preview, no wri
                                    all-or-nothing, compare-and-swap) · json-merge.js · toml-append.js ·
                                    vendor-cli.js · skills-copy.js · section-write.js · runs.js (run log,
                                    backups) · lock.js · words.js · known-skills.json
+src/brain/skill-versions.js      — v4.17.0 (A9): which shipped version an installed skill folder is
+                                   (classifySkillFiles over known-skills.json); dependency-free, read by
+                                   setup-check.js and setup-install/skills-copy.js
 src/brain/harness-locations.js   — the verified per-harness location table (files, vendor commands)
 src/cli/setup.js                 — `my-curator setup`, the same installer from a terminal
 scripts/test-setup-*.js          — test-setup-connect-routes (routes + fixtures in scripts/fixtures/setup-api/),

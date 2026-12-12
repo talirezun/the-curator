@@ -76,12 +76,26 @@ function fileRow(f, extraAct = '', missingIsFix = false, toolFix = false) {
     + '</div>';
 }
 
+/**
+ * One installed skill copy as [state, words] through `mark(state, word)`.
+ * v4.17.0 (owner rule A9): by KNOWN VERSIONS — an older shipped copy still
+ * works ('optional', "update available · still works"), a copy that matches
+ * nothing known is newer than this app or changed by the person ('ok'), and
+ * only a copy that cannot load is a fix. Never "older" for an unknown copy.
+ */
+export function skillCopyMark(x, mark) {
+  const s = x && typeof x.status === 'string' ? x.status : (x && x.match === true ? 'current' : x && x.match === null ? 'not-compared' : 'unknown');
+  if (s === 'current') return mark('ok', 'matches this version');
+  if (s === 'older' || s === 'partial') return mark('optional', 'an earlier version · update available, still works');
+  if (s === 'unknown') return mark('ok', 'newer than this app, or changed by you');
+  if (s === 'incomplete' || s === 'empty') return mark('fix', 'cannot be loaded (no SKILL.md)');
+  return mark('cant-check', 'installed · not compared');
+}
+
 function skillRows(h, shipped) {
   const s = h.skills || {};
   const rows = (s.installed || []).map((x) => {
-    const v = x.match === null ? st('cant-check', 'installed · not compared')
-      : x.match ? st('ok', 'matches this version')
-        : st('fix', 'older — ' + [x.differs.length ? x.differs.join(', ') + (x.differs.length === 1 ? ' differs' : ' differ') : '', x.missing.length ? x.missing.join(', ') + ' missing' : ''].filter(Boolean).join(' · '));
+    const v = skillCopyMark(x, st);
     return '<div class="settings-setup-file">'
       + '<span class="cur-setup-path">' + escapeHtml(x.dirDisplay || x.dir) + '</span>'
       + '<span>' + v + '</span>'
@@ -168,10 +182,7 @@ export function appDetailItems(h, data, opts = {}) {
   if (!noSkillFolder) {
     const inst = s.installed || [];
     for (const x of inst) {
-      const v = x.match === null ? 'skill installed · not compared'
-        : x.match ? 'skill matches this version'
-          : 'skill older — ' + [x.differs && x.differs.length ? x.differs.join(', ') + (x.differs.length === 1 ? ' differs' : ' differ') : '',
-            x.missing && x.missing.length ? x.missing.join(', ') + ' missing' : ''].filter(Boolean).join(' · ');
+      const v = 'skill ' + skillCopyMark(x, (_s, w) => w);
       out.push({ main: x.dirDisplay || x.dir || '', meta: v, reveal: x.dir || null });
     }
     if (!inst.length) {

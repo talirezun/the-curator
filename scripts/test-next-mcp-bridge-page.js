@@ -13,7 +13,7 @@
  *   §2 an older connection serving the SAME tools raising anything (the
  *      owner's decision 3); CHANGED tools are a bold line in the Next step
  *      card and the app's fold; UNKNOWN tools one plain sentence in the fold;
- *   §3 the out-of-date skill said in the Next step card with its Download,
+ *   §3 (v4.17.0, A9) a skill from an earlier release: never in the Next step card, a quiet line and Update the skills,
  *      and in ② Skills with the folder and Show the folder (macOS only);
  *   §4 one app read two ways: Claude Code "through Claude Desktop's settings";
  *   §5 no machine name anywhere;
@@ -49,7 +49,10 @@ section('§1 the overview — the deck’s four figures');
   const o = ov(h);
   ok(/<section class="cur-ov settings-ov-section"/.test(o) && /OVERVIEW/.test(o), 'ONE overview, first in the column (rule 1)');
   ok(/data-ov-jump="mcp-sec-apps"[^]*CONNECTED<\/div><div class="cur-ov-value settings-ov-ok">2</.test(o), 'CONNECTED is the backend’s count, in the success ink');
-  ok(/data-ov-jump="mcpi-next-step"[^]*NEEDS ATTENTION<\/div><div class="cur-ov-value settings-ov-attn">1</.test(o), 'NEEDS ATTENTION in the attention ink, its door the Next step card');
+  // v4.17.0 (A9): the sandbox's older skill is no longer a fix — the count is the backend's, said in the attention ink when it is not 0.
+  const o1 = ov(renderMcpPage(withData((d) => { d.counts.toFix = 1; })).html);
+  ok(/data-ov-jump="mcpi-next-step"[^]*NEEDS ATTENTION<\/div><div class="cur-ov-value settings-ov-attn">1</.test(o1), 'NEEDS ATTENTION in the attention ink, its door the Next step card');
+  ok(/NEEDS ATTENTION<\/div><div class="cur-ov-value">0</.test(o), 'A9: an older skill is not counted as needing attention (0, never the attention ink)');
   ok(/data-ov-jump="mcp-sec-bridge"[^]*TOOLS WORKING<\/div><div class="cur-ov-value">24 of 24</.test(o), 'TOOLS WORKING: "24 of 24" from the last test (the log’s, after a reload)');
   ok(/data-ov-jump="mcp-sec-use"[^]*LAST USED<\/div><div class="cur-ov-value"><span class="fresh-dot fresh-[a-z]+" aria-hidden="true"><\/span><span data-age-at=[^>]*>17 min ago</.test(o),
     'LAST USED: when an AI app last called a tool (tests excluded), the freshness dot, then a ticking age');
@@ -77,19 +80,22 @@ section('§2 the stale-connection rule');
     && !/data-mcpi-item="tools-changed"/.test(unknown), 'UNKNOWN tools: the deck’s plain sentence in its fold, never a Next step item');
 }
 
-section('§3 the out-of-date skill');
+section('§3 a skill from an earlier release (v4.17.0, owner rule A9): still works, never a need');
 {
   const h = page();
   const n = next(h);
-  ok(/Next step · 2 to do/.test(n) && /<strong>Antigravity’s my-curator skill is out of date\.<\/strong> Download the new version and replace the old one — see Skills below\./.test(n),
-    'the deck’s sentence, in the Next step card, for its app');
-  ok(/<a class="btn btn-secondary btn-xs" href="\/api\/setup\/skills\/my-curator\.zip" download data-mcpi-download="my-curator">Download my-curator<\/a>/.test(n),
-    'Download my-curator: this app’s own zip, as the shared secondary button');
-  ok(/Its my-curator skill is out of date — see Skills below\./.test(row(h, 'antigravity')), 'the app’s fold says it once, pointing at Skills');
+  ok(/Next step · 1 to do/.test(n) && !/skill is out of date|skill is older/.test(n), 'the Next step card never lists an older skill (it still works)', n.slice(0, 300));
+  ok(/An update to its my-curator skill is available; it still works — see Skills below\./.test(row(h, 'antigravity')), 'the app’s fold says it once, quietly, pointing at Skills');
   const skills = h.slice(h.indexOf('id="mcp-card-skills"'), h.indexOf('id="mcp-card-bridge"'));
-  ok(/data-mcpi-skill-app="antigravity" data-mcpi-skill-state="outdated"><span class="cur-fold-item-meta">Antigravity — out of date<\/span><span class="mono cur-fold-item-main">~\/\.gemini\/config\/skills\/my-curator<\/span><button type="button" class="btn btn-secondary btn-xs" data-setup-act="reveal" data-path="\/Users\/ann\/\.gemini\/config\/skills\/my-curator">Show the folder<\/button>/.test(skills),
-    '② Skills: "Antigravity — out of date" · its folder (mono) · Show the folder');
-  ok(/Replace the folder with the downloaded one, then start a new Antigravity session\./.test(skills), '…and what to do');
+  ok(/data-mcpi-skill-app="antigravity" data-mcpi-skill-state="update-available"><span class="cur-fold-item-meta">Antigravity — update available · still works<\/span><span class="mono cur-fold-item-main">~\/\.gemini\/config\/skills\/my-curator<\/span><button type="button" class="btn btn-secondary btn-xs" data-setup-act="reveal" data-path="\/Users\/ann\/\.gemini\/config\/skills\/my-curator">Show the folder<\/button>/.test(skills),
+    '② Skills: "Antigravity — update available · still works" · its folder (mono) · Show the folder');
+  ok(/Nothing is wrong without the update\.[\s\S]*data-su-open="skills-update" data-su-harness="antigravity">Update the skills</.test(skills), '…and the door: Update the skills (one press through Setup), where the installer can write');
+  const noDoor = renderMcpPage(withData((d, st) => { st.setupMachine.data.skills[0].apps[1].canUpdate = false; })).html;
+  const sk2 = noDoor.slice(noDoor.indexOf('id="mcp-card-skills"'), noDoor.indexOf('id="mcp-card-bridge"'));
+  ok(!/data-su-open="skills-update"/.test(sk2) && /To update, replace the folder with the downloaded one, then start a new Antigravity session\./.test(sk2), '…where it cannot, the download and what to do');
+  const newer = renderMcpPage(withData((d, st) => { st.setupMachine.data.skills[0].apps[1].state = 'newer'; })).html;
+  const mcRow = (newer.match(/<details[^>]*data-mcpi-skill="my-curator"[\s\S]*?<\/details>/) || [''])[0];
+  ok(/newer than this app, or changed by you/.test(mcRow) && /1 of 1 harness up to date/.test(mcRow), 'A9: a copy newer than this app reads so, and counts as up to date', mcRow.slice(0, 300));
   const lin = renderMcpPage(withData((d) => { d.platform = 'linux'; })).html;
   ok(!/data-setup-act="reveal"/.test(lin), 'Show the file / folder is macOS-only — never a dead button');
 }

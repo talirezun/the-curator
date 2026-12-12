@@ -534,7 +534,7 @@ function onPress(e) {
     case 'new-project': newProject(); return;
     case 'invite': readInvite().catch(() => {}); return;
     case 'continue': plan().catch(() => {}); return;
-    case 'back': if (c && c.mode === 'update') { S.connect = null; render(); focusId('su-title'); return; }
+    case 'back': if (c && (c.mode === 'update' || c.mode === 'skills')) { S.connect = null; render(); focusId('su-title'); return; }
       if (c) { c.step = 1; c.plan = null; c.planError = null; c.applyError = null; render(); focusId('su-continue'); } return;
     case 'apply': apply().catch(() => {}); return;
     case 'check': if (c) { c.step = 3; c.since = null; c.sinceMs = Date.now(); c.outcome = null; render(); pollChecklist(true); } return;
@@ -581,9 +581,35 @@ export function openInstructionsUpdate(o) {
   ensureConnect().then(() => plan()).catch(() => {});
 }
 
+/**
+ * v4.17.0 (owner rule A9, the door): "Update the skills" — wherever an older
+ * shipped skill is shown (Agents' brain, Settings › Agents in Pro): opens
+ * Setup on the skills update's preview for that harness (skills only), then
+ * the same Connect/Undo path. Nothing is written before the press there.
+ */
+export function openSkillsUpdate(o) {
+  const x = o || {};
+  if (!x.harness) return;
+  S.connect = freshConnect();
+  // role 'knowledge' for the checklist after the press (no instruction rows);
+  // planBody asks for both skills (mode 'skills').
+  Object.assign(S.connect, { mode: 'skills', role: 'knowledge', harness: x.harness, canBack: false });
+  S.sectionOpen = 'connect';
+  openSetup({ focus: true, from: x.from || null });
+  ensureConnect().then(() => plan()).catch(() => {});
+}
+
 function onDocPress(e) {
   const el = e.target && e.target.closest ? e.target.closest('[data-su-open]') : null;
-  if (!el || el.getAttribute('data-su-open') !== 'update') return;
+  if (!el) return;
+  const kind = el.getAttribute('data-su-open');
+  if (kind === 'skills-update') {
+    e.preventDefault();
+    if (!el.id) el.id = 'su-skills-from';
+    openSkillsUpdate({ harness: el.getAttribute('data-su-harness') || '', from: el.id });
+    return;
+  }
+  if (kind !== 'update') return;
   e.preventDefault();
   if (!el.id) el.id = 'su-update-from';
   openInstructionsUpdate({ domain: el.getAttribute('data-su-domain') || '', project: el.getAttribute('data-su-project') || '',

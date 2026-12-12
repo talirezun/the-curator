@@ -97,11 +97,14 @@ section('§1  The tool-list signature');
 section('§2  The per-app row verdicts');
 // ─────────────────────────────────────────────────────────────────────────
 const SKILL_DIR = path.join(HOME, '.gemini', 'config', 'plugins', 'the-curator', 'skills', 'my-curator');
+const CC_SKILL_DIR = path.join(path.dirname(SKILL_DIR), 'curator-continuity');
 const AG_MACHINE = {
   id: 'antigravity', label: 'Antigravity',
   bridge: { state: S.STATES.OK, word: 'configured' },
-  skills: { state: S.STATES.FIX, word: 'my-curator outdated', roots: [path.dirname(SKILL_DIR)],
-    installed: [{ skill: 'my-curator', dir: SKILL_DIR, match: false, differs: ['SKILL.md', 'examples.md'], missing: [] }] },
+  // v4.17.0 (owner rule A9): the only skills to-fix is a MISSING skill — here
+  // curator-continuity is there and my-curator is not.
+  skills: { state: S.STATES.FIX, word: 'my-curator missing', roots: [path.dirname(SKILL_DIR)],
+    installed: [{ skill: 'curator-continuity', dir: CC_SKILL_DIR, match: true, status: 'current', differs: [], missing: [] }] },
   hooks: { state: S.STATES.NONE, files: [] },
   files: [{ file: path.join(HOME, '.gemini/config/mcp_config.json'), display: '~/.gemini/config/mcp_config.json', via: 'own', named: true, present: true }],
 };
@@ -115,15 +118,18 @@ const CC_MACHINE = {
 };
 {
   const v = S.machineRowVerdicts(AG_MACHINE, HOME);
-  ok('an outdated skill gives a skill verdict', !!v.skill);
+  ok('a missing skill gives a skill verdict', !!v.skill);
   eq('…whose text is Setup’s own sentence, word for word',
-    v.skill.text, 'Antigravity’s my-curator skill is older than the copy this app carries (in ~/.gemini/config/plugins/the-curator/skills).');
-  // v4.11.2 (O4): the instruction now leads with WHICH skill changed (only my-curator is installed here).
-  eq('…with Setup’s own instruction, led by which skill changed', v.skill.detail, 'my-curator changed in this update. Download the current .zip, replace the folder with it, then start a new Antigravity session.');
+    v.skill.text, 'Antigravity has the curator-continuity skill but not my-curator (in ~/.gemini/config/plugins/the-curator/skills).');
+  eq('…with Setup’s own instruction', v.skill.detail, 'Download it and unzip it beside the other one, then start a new Antigravity session.');
   eq('…the Download and Reveal actions, in that order', v.skill.fixes.map((f) => f.kind).join(','), 'download-skill,reveal');
   eq('…the download is the app’s own skill .zip', v.skill.fixes[0].href, '/api/setup/skills/my-curator.zip');
-  eq('…the reveal opens the skill folder', v.skill.fixes[1].path, SKILL_DIR);
-  eq('…and the files that differ are named', v.skill.differs.join(','), 'SKILL.md,examples.md');
+  eq('…the reveal opens the skills folder', v.skill.fixes[1].path, path.dirname(SKILL_DIR));
+  // A9: an EARLIER shipped copy still works — no verdict; one matching nothing known (maybe newer) — none either.
+  ok('A9: an older shipped skill gives NO verdict', S.machineRowVerdicts({ ...AG_MACHINE, skills: { state: S.STATES.OPTIONAL, roots: [], installed: [
+    { skill: 'my-curator', dir: SKILL_DIR, match: false, status: 'older', differs: ['SKILL.md'], missing: [] }, { skill: 'curator-continuity', dir: CC_SKILL_DIR, match: true, status: 'current', differs: [], missing: [] }] } }, HOME).skill === null);
+  ok('A9: a newer (unknown) skill gives NO verdict', S.machineRowVerdicts({ ...AG_MACHINE, skills: { state: S.STATES.OK, roots: [], installed: [
+    { skill: 'my-curator', dir: SKILL_DIR, match: false, status: 'unknown', differs: ['SKILL.md'], missing: [] }, { skill: 'curator-continuity', dir: CC_SKILL_DIR, match: true, status: 'current', differs: [], missing: [] }] } }, HOME).skill === null);
   ok('a current skill gives none', S.machineRowVerdicts({ ...AG_MACHINE, skills: { state: S.STATES.OK, installed: [] } }, HOME).skill === null);
 
   const c = S.machineRowVerdicts(CC_MACHINE, HOME);
@@ -150,10 +156,14 @@ const CC_MACHINE = {
   eq('skillsByName: one entry per skill this app carries, in order', by.map((x) => x.skill).join(','), 'my-curator,curator-continuity');
   const mc = by[0];
   eq('…Claude Desktop and Claude Code (account-held, no local copy) are ONE "Claude" line, first', mc.apps.map((a) => a.label + ':' + a.kind).join(','), 'Claude:account,Antigravity:folder');
-  eq('…Antigravity’s stale copy is "outdated", with its folder', mc.apps[1].state + ' ' + mc.apps[1].dir, 'outdated ' + SKILL_DIR);
+  eq('…Antigravity without my-curator reads "not-installed"', mc.apps[1].state, 'not-installed');
+  const olderBy = S.skillsByName([{ ...AG_MACHINE, skills: { state: S.STATES.OPTIONAL, roots: [path.dirname(SKILL_DIR)], canUpdate: true, installed: [{ skill: 'my-curator', dir: SKILL_DIR, match: false, status: 'older' }] } }]);
+  eq('A9: an older shipped copy is "update-available", with its folder and the door', olderBy[0].apps[0].state + ' ' + olderBy[0].apps[0].dir + ' ' + olderBy[0].apps[0].canUpdate, 'update-available ' + SKILL_DIR + ' true');
+  const newerBy = S.skillsByName([{ ...AG_MACHINE, skills: { state: S.STATES.OK, roots: [path.dirname(SKILL_DIR)], installed: [{ skill: 'my-curator', dir: SKILL_DIR, match: false, status: 'unknown' }] } }]);
+  eq('A9: a copy matching nothing known is "newer" and counts as up to date', newerBy[0].apps[0].state + ' ' + newerBy[0].upToDate, 'newer 1');
   ok('…an app with no known skill folder is left out (Cursor)', !mc.apps.some((a) => a.id === 'cursor'));
   eq('…"0 of 1 apps up to date": only folder apps are counted', mc.upToDate + ' of ' + mc.checkable, '0 of 1');
-  eq('…an app whose folder lacks the skill reads "not-installed"', by[1].apps.find((a) => a.id === 'antigravity').state, 'not-installed');
+  eq('…an app whose folder has the current skill reads "current"', by[1].apps.find((a) => a.id === 'antigravity').state, 'current');
   const local = S.skillsByName([CD_MACHINE, CC_LOCAL]);
   eq('a Claude Code with a LOCAL copy of a skill is its own folder line for that skill', local[1].apps.map((a) => a.id + ':' + a.state).join(','), 'claude:unknown,claude-code:current');
   eq('…and for the skill it has no local copy of, it is the account line', local[0].apps.map((a) => a.id).join(','), 'claude');
@@ -213,7 +223,7 @@ R.__setBridgeDeps({
   eq('…counting ONE reason: "can be added" is not-connected, never a fix', cd.toFix, 1);
 
   const ag = row('antigravity');
-  ok('Antigravity carries Setup’s skill sentence on its row', ag && ag.skill && /older than the copy this app carries/.test(ag.skill.text), ag && ag.skill);
+  ok('Antigravity carries Setup’s skill sentence on its row', ag && ag.skill && /has the curator-continuity skill but not my-curator/.test(ag.skill.text), ag && ag.skill);
   eq('…and is to-fix', ag.verdict, 'to-fix');
 
   const cc = row('claude-code');

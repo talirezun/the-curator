@@ -277,20 +277,24 @@ try {
 
   section('§W2 — the skill-zip link is drawn on every platform (the route serves the zip on each: test-win-setup-check.js W2)');
   {
-    const machine = { skillsShipped: true, raw: { skills: [{ skill: 'my-curator', apps: [{ id: 'claude-code', label: 'Claude Code', kind: 'folder', state: 'outdated', dir: '/h/.claude/skills/my-curator' }] }] } };
+    const machine = { skillsShipped: true, raw: { skills: [{ skill: 'my-curator', apps: [{ id: 'claude-code', label: 'Claude Code', kind: 'folder', state: 'update-available', dir: '/h/.claude/skills/my-curator' }] }] } };
     const zip = /\/api\/setup\/skills\/my-curator\.zip/;
     for (const plat of ['win32', 'linux', 'darwin']) {
       const h = V.renderSkills(machine, { platform: plat });
       ok(`${plat}: Skills draws the zip link`, zip.test(h), h.slice(0, 300));
       ok(`${plat}: …and never tells the person to copy a folder out of the install`, !/Copy the my-curator folder/.test(h));
-      const hh = { id: 'claude-code', label: 'Claude Code', skills: { state: 'fix', installed: [{ skill: 'my-curator', match: false, differs: ['SKILL.md'], dir: '/h/.claude/skills/my-curator' }] } };
+      // v4.17.0 (owner rule A9): only a skill that cannot load is a warning; an older one never.
+      const hh = { id: 'claude-code', label: 'Claude Code', skills: { state: 'fix', installed: [{ skill: 'my-curator', match: false, status: 'incomplete', differs: [], missing: ['SKILL.md'], dir: '/h/.claude/skills/my-curator' }] } };
       const ww = V.machineWarnings(hh, { platform: plat });
-      ok(`${plat}: the out-of-date skill warning carries the link and says Download`, ww.length === 1 && ww[0].acts.some((a) => zip.test(a)) && /^Download/.test(ww[0].strong), JSON.stringify(ww));
+      ok(`${plat}: the skill-that-cannot-load warning carries the link and says Download`, ww.length === 1 && ww[0].acts.some((a) => zip.test(a)) && /^Download/.test(ww[0].strong), JSON.stringify(ww));
+      const older = V.machineWarnings({ id: 'claude-code', label: 'Claude Code', skills: { state: 'optional', installed: [{ skill: 'my-curator', match: false, status: 'older', differs: ['SKILL.md'], missing: [], dir: '/h/.claude/skills/my-curator' }] } }, { platform: plat });
+      ok(`${plat}: A9 — an older skill is never a warning`, older.length === 0, JSON.stringify(older));
       const setupFix = V.machineWarnings({ id: 'claude-code', label: 'Claude Code', toFix: [{ kind: 'skill', text: 'x', fixes: [{ kind: 'download-skill', skill: 'my-curator' }] }] }, { platform: plat });
       ok(`${plat}: a Setup-check download fix draws its link`, setupFix.length === 1 && setupFix[0].acts.some((a) => zip.test(a)), JSON.stringify(setupFix));
-      const model = { id: 'claude-code', label: 'Claude Code', status: 'connected', platform: plat, tool: { skill: { reason: 'outdated', skills: ['my-curator'] } } };
+      const model = { id: 'claude-code', label: 'Claude Code', status: 'connected', platform: plat, tool: { skill: { reason: 'outdated', skills: ['my-curator'] } },
+        h: { skills: { installed: [{ skill: 'my-curator', status: 'older' }] } } };
       const items = V.nextStepItems([model]).filter((x) => x.key === 'skill');
-      ok(`${plat}: the Next step skill item draws the link`, items.length === 1 && zip.test(items[0].actsHtml || '') && /Download the new version/.test(items[0].html), JSON.stringify(items));
+      ok(`${plat}: A9 — the Next step card never lists an older skill`, items.length === 0, JSON.stringify(items));
     }
     const unshipped = V.renderSkills({ ...machine, skillsShipped: false }, { platform: 'win32' });
     ok('CONTROL: an install that ships no skills draws no zip link (the route answers 404 there)', !zip.test(unshipped));

@@ -258,16 +258,17 @@ try {
     step('…its head: "carried by The Curator {version}", and the lede says they don’t update on their own',
       /^carried by The Curator \d+\.\d+\.\d+$/.test(sk.meta) && /They don’t update on their own\./.test(sk.lede), sk.meta);
     step('…a Download button for each skill, this app’s own zip', mc.download === '/api/setup/skills/my-curator.zip' && cc.download === '/api/setup/skills/curator-continuity.zip');
-    step('…Antigravity’s stale my-curator reads "out of date", its folder and Show the folder', /^Antigravity — out of date~\/\.gemini\/config\/skills\/my-curator/.test(mc.ag) && mc.show, mc.ag);
+    // v4.17.0 (owner rule A9): a copy matching no version this app shipped may be NEWER — never "out of date".
+    step('…Antigravity’s my-curator (matches no shipped version) reads "newer than this app, or changed by you", its folder and Show the folder', /^Antigravity — newer than this app, or changed by you~\/\.gemini\/config\/skills\/my-curator/.test(mc.ag) && mc.show, mc.ag);
     step('…its current curator-continuity reads "up to date"', /^Antigravity — up to date/.test(cc.ag), cc.ag);
-    step('…"0 of 1 harness up to date" / "1 of 1 harness up to date"', mc.meta === '0 of 1 harness up to date' && cc.meta === '1 of 1 harness up to date', mc.meta + ' | ' + cc.meta);
+    step('…"1 of 1 harness up to date" for both (a newer copy counts as up to date)', mc.meta === '1 of 1 harness up to date' && cc.meta === '1 of 1 harness up to date', mc.meta + ' | ' + cc.meta);
     step('…Claude: the upload path, and that The Curator can’t see the account', /^Claude — upload it in Claude: Customize → Skills\. The Curator can’t see your Claude account/.test(mc.claude), mc.claude);
     const res = await fetch(origin + mc.download);
     const buf = Buffer.from(await res.arrayBuffer());
     step('…and the Download serves a zip', res.ok && buf.slice(0, 2).toString() === 'PK', res.status + ' ' + buf.length + ' bytes');
     const nx = await text('#mcpi-next-step');
-    step('Next step: "Antigravity’s my-curator skill is out of date." with Download my-curator',
-      /Antigravity’s my-curator skill is out of date\. Download the new version and replace the old one — see Skills below\.Download my-curator/.test(nx || ''), (nx || '').slice(0, 400));
+    step('Next step never lists a skill that is newer than this app (A9: never a need)',
+      !/skill is out of date|skill is older/.test(nx || ''), (nx || '').slice(0, 400));
     await closeAll();
   }
 

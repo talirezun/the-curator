@@ -65,7 +65,11 @@ section('§1 what may be snoozed');
   for (const w of ['Saves under another name', 'Not connected']) {
     ok(!R.isSnoozable(R.harnessNeedKey('d', 'p', 'cursor', R.REASON_ID_OF_WORD[w])), `★ the P7-4 word "${w}" is never snoozable`);
   }
-  for (const w of ['Skills old', 'Instructions old', 'No save yet']) {
+  // v4.17.0 (owner rule A9): "Skills old" is no longer a need, so no word maps to it;
+  // a snooze stored before still reads (the id stays snoozable).
+  ok(!Object.prototype.hasOwnProperty.call(R.REASON_ID_OF_WORD, 'Skills old') && R.isSnoozable(R.harnessNeedKey('d', 'p', 'cursor', 'skills-old')),
+    'A9: "Skills old" is no word any more; a stored skills-old snooze key still parses');
+  for (const w of ['Instructions old', 'No save yet']) {
     ok(R.isSnoozable(R.harnessNeedKey('d', 'p', 'cursor', R.REASON_ID_OF_WORD[w])), `the P7-4 word "${w}" is snoozable`);
   }
   ok(R.SNOOZE_MS === 3 * 24 * 3600 * 1000, 'SNOOZE_MS is 3 days');

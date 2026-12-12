@@ -313,7 +313,7 @@ export function reasonOfRow(row) {
   const i = t.lastIndexOf(' · ');
   return row && row.tool && i > 0 ? t.slice(i + 3) : '';
 }
-/** "Skills old" → "skills-old" (the key's reasonId). */
+/** "Instructions old" → "instructions-old" (the key’s reasonId). */
 export function reasonId(word) {
   return String(word || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }

@@ -12,7 +12,9 @@
  *     (this install's `skills/`, or any release
  *     listed in known-skills.json)            → replace: the old folder is copied
  *                                              into this run's backup first
- *   anything else (the person edited it)     → refuse `skills_changed`; only an
+ *   anything else (newer than this app, or the
+ *     person edited it; v4.17.0: a version
+ *     listed AFTER this app's copy too)       → refuse `skills_changed`; only an
  *                                              explicit "Replace my copy"
  *                                              (`replaceEdited`) replaces it,
  *                                              old folder backed up the same way
@@ -29,10 +31,12 @@
  * distinct version of each skill folder: `git ls-tree` + `git show` per tag,
  * sha256 of each file). Regenerate it in the release that changes a skill —
  * `node scripts/gen-known-skills.mjs` (`--check` is the offline test); the current
- * folder always counts as known whether or not it is listed.
+ * folder always counts as known whether or not it is listed. It is read
+ * through `../skill-versions.js` (one reader for the installer and the Setup
+ * check). v4.17.0 (A9): a version listed AFTER this app's copy is a newer
+ * release, never replaced without the explicit Replace my copy.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { knownSkillVersions } from '../skill-versions.js';
 import path from 'node:path';
 import { ABSENT, P, backupBytes, isUnderHome, sha256, symlinkOnPath } from './common.js';
 
@@ -41,16 +45,7 @@ export const OS_FILES = Object.freeze(['.DS_Store', 'Thumbs.db', 'desktop.ini'])
 const MAX_FILES = 500;
 const MAX_BYTES = 20 * 1024 * 1024;
 
-let _known = null;
-/** `{name: [{from, to, files: {rel: sha}}]}` — every shipped version at a release tag. */
-export function knownSkillVersions() {
-  if (_known) return _known;
-  try {
-    const p = path.join(path.dirname(fileURLToPath(import.meta.url)), 'known-skills.json');
-    _known = JSON.parse(readFileSync(p, 'utf8')).skills || {};
-  } catch { _known = {}; }
-  return _known;
-}
+export { knownSkillVersions, classifySkillFiles, USABLE_SKILL_STATUSES } from '../skill-versions.js';
 
 /**
  * Every file under `dir`, read exactly: `{state: 'missing'|'ok'|'cant-read',
@@ -116,7 +111,7 @@ export function matchesKnownVersion(installed, versions) {
  * Plan one skill folder. `{action, reason?, basis, _source, replacingEdited?}`.
  * `root` is the harness's skills folder (absolute, from the location table).
  */
-export function planSkillCopy({ name, root, home, skillsSource, io, platform, replaceEdited = false }) {
+export function planSkillCopy({ name, root, home, skillsSource, io, platform, replaceEdited = false, known: knownIn = undefined }) {
   const PP = P(platform, home);
   if (!SKILL_NAMES.includes(name)) return { action: 'refuse', reason: 'no_writer' };
   const folder = PP.join(root, name);
@@ -130,7 +125,13 @@ export function planSkillCopy({ name, root, home, skillsSource, io, platform, re
   if (cur.state === 'missing') return { action: 'add', basis, folder, _source: src.files };
   if (contentKey(cur.files) === contentKey(src.files)) return { action: 'none', basis, folder };
   const srcVersion = Object.fromEntries(Object.entries(src.files).map(([r, f]) => [r, f.sha]));
-  const versions = [srcVersion, ...((knownSkillVersions()[name] || []).map((v) => v.files))];
+  // v4.17.0 (A9): only this app's copy and the versions shipped BEFORE it are
+  // safe to replace. A copy equal to a LATER release (newer than this app)
+  // is treated like the person's own: replacing it would be a downgrade.
+  const known = (Array.isArray(knownIn) ? knownIn : knownSkillVersions()[name]) || [];
+  const sameAsSrc = (v) => contentKey(v.files) === contentKey(src.files);
+  const at = known.findIndex(sameAsSrc);
+  const versions = [srcVersion, ...((at === -1 ? known : known.slice(0, at)).map((v) => v.files))];
   if (!matchesKnownVersion(cur.files, versions)) {
     if (!replaceEdited) return { action: 'refuse', reason: 'skills_changed', basis, folder };
     return { action: 'update', basis, folder, replacingEdited: true, _source: src.files };

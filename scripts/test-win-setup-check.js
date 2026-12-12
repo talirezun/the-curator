@@ -195,14 +195,15 @@ section('W2. The skill zip off macOS');
     const V = await import('../src/public/next/views/mcp-install.js');
     const S = await import('../src/public/next/views/setup-step.js');
     const stale = path.join(HOME, '.claude', 'skills', 'my-curator');
-    for (const f of list(src)) w(path.join(stale, f), readFileSync(path.join(src, f)));
-    w(path.join(stale, 'SKILL.md'), '---\nname: my-curator\n---\nan older copy\n');
+    // v4.17.0 (owner rule A9): an older or unknown copy still works and is never a
+    // warning; the skill warning with its download is a copy that CANNOT load (no SKILL.md).
+    for (const f of list(src)) if (f !== 'SKILL.md') w(path.join(stale, f), readFileSync(path.join(src, f)));
     for (const plat of ['win32', 'linux', 'darwin']) {
       if (plat === 'darwin' && process.platform !== 'darwin') continue; // ditto only on a Mac
       SC.__setSetupPlatform(plat);
       const m = await call('GET', '/api/setup/machine');
       const cc = (m.body.harnesses || []).find((x) => x.id === 'claude-code');
-      ok(cc && cc.skills && cc.skills.state === 'fix', `${plat}: the stale skill reads as a fix`, cc && cc.skills);
+      ok(cc && cc.skills && cc.skills.state === 'fix', `${plat}: the skill that cannot load reads as a fix`, cc && cc.skills);
       const ww = cc ? V.machineWarnings(cc, { platform: plat }) : [];
       const skillWarn = ww.find((x) => x.kind === 'skill');
       const hrefs = [...String(skillWarn ? skillWarn.acts.join('') : '').matchAll(/href="([^"]+)"/g)].map((x) => x[1]);
