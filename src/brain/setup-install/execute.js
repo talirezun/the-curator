@@ -30,6 +30,7 @@ import { execVendor, commandLine, entryFingerprint, readVendorEntry, runVendor, 
 import { execSkillCopy, listTree, removeTree, replaceTree, treeHash } from './skills-copy.js';
 import { execMarker, execSection } from './section-write.js';
 import { execExclude } from './exclude-write.js';
+import { remoteOnlyNames, WRITABLE_FILES } from './instructions-scan.js';
 import { execExtension, planExtension, EXTENSION_UNDO_WORDS } from './mcpb.js';
 import { reasonWords, osWord, partialUndoWords } from './words.js';
 
@@ -174,6 +175,15 @@ function pruneOld(c) {
   try { pruneSetupBackups({ backupsDir: c.backupsDir, now: c.now().getTime() }); } catch { /* next time */ }
 }
 
+/** The input's own `onRemote` plus git's answer now (never throws; no repository → as given). */
+async function remoteFactsFor(input, c) {
+  const given = Array.isArray(input.onRemote) ? input.onRemote : [];
+  const wants = !Array.isArray(input.parts) || input.parts.includes('instructions');
+  if (!wants || typeof input.repo !== 'string' || !input.domain || !input.project) return given;
+  const now = await remoteOnlyNames(input.repo, ['.curator-project', ...WRITABLE_FILES], { io: input.io || c.io, platform: c.platform, ...(c.git ? { git: c.git } : {}) }).catch(() => []);
+  return [...new Set([...given, ...now])];
+}
+
 /**
  * Apply the plan for `input` (see planSetup) under the cross-process lock,
  * re-planned from disk. `expectBasis` is the preview's `basis` map: an item
@@ -184,7 +194,10 @@ export async function applySetup(input, ctx = {}, { expectBasis = null } = {}) {
   const lock = acquireLock(c.lockFile);
   if (!lock.ok) return { ok: false, reason: 'busy', holder: lock.holder || null };
   try {
-    const plan = planSetup({ ...input, io: input.io || c.io });
+    // Audit I F-3: re-read, under the lock, which of the repository files the
+    // remote already has, so no door can create a second copy here.
+    const onRemote = await remoteFactsFor(input, c);
+    const plan = planSetup({ ...input, io: input.io || c.io, ...(onRemote.length ? { onRemote } : {}) });
     const items = plan.items.map((it) => {
       if (expectBasis && Object.hasOwn(expectBasis, it.id) && expectBasis[it.id] !== it.basis && WRITES.has(it.action)) {
         return { ...it, action: 'refuse', reason: 'config_changed' };

@@ -143,6 +143,13 @@ export function labelOf(harness) {
  *   keepLocal               with instructionFiles: add the created, untracked names (+ .curator-project)
  *                           to the repository's .git/info/exclude (exclude-write.js)
  *   exclude                 the route's async git answer for keepLocal: {ok, file, prefix, tracked{name:bool}} | {ok:false, reason}
+ *   onRemote                the route's async git answer (v4.17.0, audit I F-3): the names among
+ *                           .curator-project / CLAUDE.md / AGENTS.md absent here and present at the
+ *                           remote-tracking branch. Such a file is NEVER created here (file_on_remote):
+ *                           a second copy would block the next `git pull`, or — kept local — be
+ *                           replaced by it silently.
+ *   unconfirmedWarn         {name: warnCode} — a file the door chose itself whose creation carries a
+ *                           precedence warning nobody confirmed (instruction_rule_conflict)
  * }
  */
 export function planSetup(input) {
@@ -258,7 +265,12 @@ export function planSetup(input) {
           const RP = P(platform, repo.repo);
           const repoName = RP.basename(repo.repo);
           const markerFile = RP.join(repo.repo, '.curator-project');
-          const mk = planMarker({ file: markerFile, domain, project, io, platform });
+          const onRemote = new Set(Array.isArray(input.onRemote) ? input.onRemote.filter((n) => typeof n === 'string') : []);
+          const unconfirmed = input.unconfirmedWarn && typeof input.unconfirmedWarn === 'object' ? input.unconfirmedWarn : {};
+          // Audit I F-3: a file this run would CREATE that the remote already has is refused.
+          const createsRemote = (name, r) => r.action === 'add' && r.basis === ABSENT && onRemote.has(name);
+          const mk0 = planMarker({ file: markerFile, domain, project, io, platform });
+          const mk = createsRemote('.curator-project', mk0) ? { action: 'refuse', reason: 'file_on_remote', basis: null } : mk0;
           push({
             id: 'marker', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'marker', method: 'section-write',
             action: mk.action, reason: mk.reason, basis: mk.basis === undefined ? null : mk.basis, file: markerFile,
@@ -305,6 +317,11 @@ export function planSetup(input) {
             if (markerWrong) { push({ ...common, action: 'refuse', reason: 'marker_wrong_project', basis: null }); continue; }
             // The file must sit directly in the chosen folder (no link on the way).
             const s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, known: input.knownBlocks || null });
+            if (createsRemote(f.name, s)) { push({ ...common, action: 'refuse', reason: 'file_on_remote', basis: null }); continue; }
+            if (s.action === 'add' && s.basis === ABSENT && typeof unconfirmed[f.name] === 'string') {
+              push({ ...common, action: 'refuse', reason: 'instruction_rule_conflict', warn: unconfirmed[f.name], basis: null });
+              continue;
+            }
             push({
               ...common, action: s.action, reason: s.reason, basis: s.basis === undefined ? null : s.basis, diff: s.diff,
               blockDiff: s.blockDiff, copyText: s.copyText, replaces: s.replaces,

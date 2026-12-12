@@ -29,7 +29,6 @@
  * "to fix" rows is the only aggregate, because it counts real rows.
  */
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { classifySkillFiles, knownSkillVersions, readSkillStamp } from './skill-versions.js';
 import { resolveLocation } from './harness-locations.js';
@@ -40,7 +39,7 @@ import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
 import { normaliseHarness, harnessRowLabel } from './harness-names.js';
-import { gitInvocation } from './subprocess-env.js';
+import { gitRead as gitFactsRead } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 
 // v3.87.0: the machine word in user-visible text — "this Mac" on macOS (every
@@ -1198,19 +1197,15 @@ export function compareBlock(want, region, { domain = '', domainNeeded = false }
 }
 
 /** Run git read-only in `cwd`. Never throws; resolves `{ok, out}`. */
-export function gitRead(cwd, args, { timeoutMs = 3000 } = {}) {
-  return new Promise((resolve) => {
-    try {
-      // Never take index.lock while the user is committing. The SAME git Sync
-      // runs (gitInvocation, audit M4): in the Windows app the bundled one;
-      // elsewhere bare `git` with exactly the environment that was built here.
-      const g = gitInvocation(args, { extraEnv: { GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' } });
-      execFile(g.file, g.args, {
-        cwd, timeout: timeoutMs, maxBuffer: 256 * 1024,
-        env: g.env,
-      }, (err, stdout) => resolve(err ? { ok: false, out: '', code: err.code ?? null } : { ok: true, out: String(stdout) }));
-    } catch { resolve({ ok: false, out: '' }); }
-  });
+export async function gitRead(cwd, args, { timeoutMs = 3000 } = {}) {
+  // The SAME hardened read git-facts.js runs (audit I F-1/F-2, v4.17.0): the
+  // app's one git (gitInvocation, audit M4; the Windows app's bundled git by
+  // absolute path), never index.lock, no program the folder's config names,
+  // an allow-listed environment. A subcommand off its read-only list → not ok.
+  try {
+    const r = await gitFactsRead(cwd, args, { timeoutMs });
+    return r.code === 0 ? { ok: true, out: String(r.stdout) } : { ok: false, out: '', code: r.code === -1 ? 'ENOENT' : r.code };
+  } catch { return { ok: false, out: '' }; }
 }
 
 /**

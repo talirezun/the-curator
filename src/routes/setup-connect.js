@@ -97,7 +97,7 @@ import { execFile } from 'node:child_process';
 import { getDesktopHook } from '../brain/desktop-host.js';
 import { vetRepo } from '../brain/setup-install/section-write.js';
 import { readExact } from '../brain/setup-install/common.js';
-import { scanInstructions, conflictsOf, ruleFor, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
+import { scanInstructions, conflictsOf, ruleFor, remoteOnlyNames, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
 import { resolveExcludeTarget, EXCLUDE_NAMES } from '../brain/setup-install/exclude-write.js';
 import { planExtension, EXTENSION_UNDO_WORDS } from '../brain/setup-install/mcpb.js';
 import { applyExtension } from '../brain/setup-install/execute.js';
@@ -345,12 +345,25 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
   // existing file over creating a second one — unless the person chose them.
   let instructionFiles = request.instructionFiles || null;
   const wantsInstr = !Array.isArray(request.parts) || request.parts.includes('instructions');
-  if (!instructionFiles && wantsInstr && repo && request.domain && request.project) {
+  // Audit I F-3: what the remote already has is never created here (the
+  // planner refuses `file_on_remote`), on EVERY door — so it is read here.
+  let onRemote = [];
+  let unconfirmedWarn = null;
+  if (wantsInstr && repo && request.domain && request.project) {
     const io = dep('io') || defaultIO();
-    const present = new Set(['CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md'].filter((n) => { try { return io.lstat(path.join(repo, n)).isFile(); } catch { return false; } }));
-    const rule = ruleFor({ present, harnessesHere: harnesses });
-    const files = [...new Set([...rule.write, ...rule.create])];
-    if (files.length) instructionFiles = files;
+    onRemote = await remoteOnlyNames(repo, ['.curator-project', ...WRITABLE_FILES], { io, platform, ...(dep('gitRead') ? { git: dep('gitRead') } : {}) });
+    if (!instructionFiles) {
+      // The scan's answer: the harnesses on THIS computer (plus the ones asked
+      // for), so a file that changes what another harness here reads is
+      // seen — and, with no confirm on this door, not created.
+      const present = new Set(['CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md', '.claude/CLAUDE.md'].filter((n) => { try { return io.lstat(path.join(repo, ...n.split('/'))).isFile(); } catch { return false; } }));
+      const here = [...new Set([...(await harnessesHereNow().catch(() => [])), ...harnesses])];
+      const rule = ruleFor({ present, harnessesHere: here });
+      const files = [...new Set([...rule.write, ...rule.create])];
+      if (files.length) instructionFiles = files;
+      const warns = conflictsOf({ present, harnessesHere: here }, rule.create);
+      if (warns.length) unconfirmedWarn = Object.fromEntries(rule.create.map((n) => [n, warns[0]]));
+    }
   }
   let exclude;
   if (request.keepLocal && repo) {
@@ -375,6 +388,8 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
     appx,
     replaceEdited: request.replaceEdited,
     ...(instructionFiles ? { instructionFiles } : {}),
+    ...(onRemote.length ? { onRemote } : {}),
+    ...(unconfirmedWarn ? { unconfirmedWarn } : {}),
     ...(request.keepLocal ? { keepLocal: true, exclude } : {}),
     ...(dep('io') ? { io: dep('io') } : {}),
     ...(dep('locations') ? { locations: dep('locations') } : {}),
@@ -808,7 +823,7 @@ function queryBody(q) {
   return { body: o, extra };
 }
 
-router.get('/prompt', async (req, res) => {
+router.get('/prompt', sameSiteOnly, async (req, res) => {
   const { body, extra } = queryBody(req.query);
   if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
   const v = await validateRequest(body);
@@ -859,7 +874,7 @@ async function topicFor(domain) {
   return domain;
 }
 
-router.get('/checklist', async (req, res) => {
+router.get('/checklist', sameSiteOnly, async (req, res) => {
   const q = req.query;
   const extra = Object.keys(q).filter((k) => !['harness', 'role', 'domain', 'project', 'since'].includes(k));
   if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
@@ -1143,6 +1158,11 @@ function extensionInput() {
   return { version: appVersionNow(), domainsPath: getDomainsDir(), ...(dep('extension') || {}) };
 }
 
+/** What an extension preview showed, as one comparable string. */
+function extensionShown(p) {
+  return JSON.stringify([p.serverPath, p.domainsPath, p.version, p.basis]);
+}
+
 function extensionPreviewWords(p) {
   return {
     simple: `The Curator makes a small Claude app extension for this computer, "My Curator". You then press Install in the Claude app; it needs no quit.${p.rebuild ? ' The one made before points at an older place, so it is made again.' : ''}`,
@@ -1156,7 +1176,9 @@ router.post('/extension/plan', gate, async (req, res) => {
   if (!extensionSupported(platform, extensionEnv())) return fail(res, 409, 'extension_unverified');
   const p = planExtension({ ...extensionInput(), io: dep('io') || defaultIO() });
   if (!p.ok) return fail(res, 409, p.reason === 'extension_build_failed' ? 'extension_build_failed' : p.reason);
-  const t = issue({ kind: 'extension', basis: p.basis });
+  // Audit I F-5: the token is bound to what the preview SHOWED — where the
+  // file points (server, knowledge folder), the version, and our previous file's bytes.
+  const t = issue({ kind: 'extension', basis: p.basis, shown: extensionShown(p) });
   res.json({
     ok: true, ...t,
     preview: { file: p.file, manifestName: p.manifestName, displayName: p.displayName, serverPath: p.serverPath, domainsPath: p.domainsPath, version: p.version, rebuild: p.rebuild },
@@ -1170,8 +1192,13 @@ router.post('/extension/apply', gate, async (req, res) => {
   if (t.code) return fail(res, 409, t.code);
   const { platform } = target();
   if (!extensionSupported(platform, extensionEnv())) return fail(res, 409, 'extension_unverified');
+  // The plan now must be the plan the person was shown: same server, same
+  // knowledge folder, same version, same previous bytes — else nothing is made.
+  const inp = extensionInput();
+  const now = planExtension({ ...inp, io: dep('io') || defaultIO() });
+  if (!now.ok || extensionShown(now) !== t.rec.shown) return fail(res, 409, 'plan_changed');
   let out;
-  try { out = await applyExtension(extensionInput(), installerCtx(), { expectBasis: t.rec.basis }); } catch (e) { return fail(res, 500, 'extension_build_failed', { error: e && e.message }); }
+  try { out = await applyExtension(inp, installerCtx(), { expectBasis: t.rec.basis }); } catch (e) { return fail(res, 500, 'extension_build_failed', { error: e && e.message }); }
   if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : (out.reason || 'extension_build_failed'));
   const r = out.results[0];
   if (!r || r.outcome === 'refused') {
@@ -1194,17 +1221,35 @@ router.post('/extension/apply', gate, async (req, res) => {
   });
 });
 
-/** TEST-ONLY: how the file is opened (`(file, platform) → Promise<{ok}>`). */
+/**
+ * How the file is opened (`(file, platform) → Promise<{ok, via}>`; a test seam
+ * replaces it). `via` says who took the file: 'claude-app' only where the
+ * Claude app is named (macOS `open -b`), else 'default-program' — the program
+ * this computer has for .mcpb files, which nothing here checks (audit I F-6).
+ * Programs by ABSOLUTE path (never a name a folder could answer).
+ */
+export function openerFor(file, platform, env = process.env) {
+  if (platform === 'darwin') return { file: '/usr/bin/open', args: ['-b', 'com.anthropic.claudefordesktop', file], via: 'claude-app' };
+  if (platform === 'win32') {
+    const root = (env && (env.SystemRoot || env.SYSTEMROOT || env.windir)) || 'C:\\Windows';
+    return { file: path.win32.join(root, 'explorer.exe'), args: [file], via: 'default-program' };
+  }
+  return null;
+}
+
 export async function openExtensionFile(file, platform) {
   const seam = dep('openFile');
   if (typeof seam === 'function') return seam(file, platform);
   const hook = getDesktopHook('openPath');
-  if (hook) { try { const r = await hook(file); return { ok: !r || r.ok !== false }; } catch { return { ok: false }; } }
-  if (platform === 'darwin') {
-    return new Promise((resolve) => execFile('open', ['-b', 'com.anthropic.claudefordesktop', file], { shell: false, timeout: 10_000 }, (err) => resolve({ ok: !err })));
-  }
-  if (platform === 'win32') return new Promise((resolve) => execFile('explorer.exe', [file], { shell: false, windowsHide: false, timeout: 10_000 }, () => resolve({ ok: true })));
-  return { ok: false };
+  if (hook) { try { const r = await hook(file); return { ok: !r || r.ok !== false, via: 'default-program' }; } catch { return { ok: false }; } }
+  const o = openerFor(file, platform);
+  if (!o) return { ok: false };
+  return new Promise((resolve) => execFile(o.file, o.args, { shell: false, windowsHide: false, timeout: 10_000 }, (err) => {
+    // explorer.exe answers exit code 1 even when it opened the file: on Windows
+    // only a failure to START it (a string code such as ENOENT) or a timeout is a failure.
+    const failed = o.via === 'claude-app' ? !!err : !!(err && (typeof err.code === 'string' || err.killed));
+    resolve({ ok: !failed, via: o.via });
+  }));
 }
 
 router.post('/extension/open', gate, async (req, res) => {
@@ -1217,7 +1262,10 @@ router.post('/extension/open', gate, async (req, res) => {
   if (cur.state !== 'ok' || cur.sha !== t.rec.sha) return fail(res, 409, 'plan_changed');
   const r = await openExtensionFile(t.rec.file, platform);
   if (!r.ok) return fail(res, 409, 'claude_app_missing');
-  res.json({ ok: true, words: { simple: 'The Claude app shows a preview. Press Install there.', pro: `Opened ${t.rec.file} with the Claude app (com.anthropic.claudefordesktop).` } });
+  const words = r.via === 'default-program'
+    ? { simple: 'The file was opened. If the Claude app shows a preview, press Install there.', pro: `Opened ${t.rec.file} with the program this computer has for .mcpb files (not checked to be the Claude app).` }
+    : { simple: 'The Claude app shows a preview. Press Install there.', pro: `Opened ${t.rec.file} with the Claude app (com.anthropic.claudefordesktop).` };
+  res.json({ ok: true, words });
 });
 
 // ─────────────────────────────────────────────────────────────────────────

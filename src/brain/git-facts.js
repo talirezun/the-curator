@@ -13,19 +13,23 @@
  *     the LAST fetch the person made; git keeps no pull time, so none is read.
  *   · NEVER a write: GIT_OPTIONAL_LOCKS=0 keeps `git status` from refreshing
  *     the index; no subcommand that writes is on the list.
+ *   · NEVER a program the folder names (audit I F-1/F-2, v4.17.0): git is
+ *     started through subprocess-env.js gitReadInvocation — the app's one git
+ *     (the Windows app's bundled one, by absolute path), core.fsmonitor and
+ *     log.showSignature off, every filter driver's command emptied before a
+ *     `status`, `--no-ext-diff --no-textconv` on `diff`, and an allow-listed
+ *     environment (never the server's keys or tokens).
  *   · Never throws: a folder that is not a repository, a missing git, a
  *     timeout → `{ok: false, reason}`; an unreadable fact → null.
  */
 import { execFile } from 'node:child_process';
 import { statSync } from 'node:fs';
 import path from 'node:path';
+import { gitReadInvocation, filterNeutralizerArgs } from './subprocess-env.js';
 
 /** The only subcommands this module may run (all read-only, all local). */
 export const READ_ONLY_SUBCOMMANDS = Object.freeze(['rev-parse', 'symbolic-ref', 'rev-list', 'ls-files', 'status', 'log', 'diff', 'merge-base']);
 const TIMEOUT_MS = 5000;
-const ENV = Object.freeze({
-  GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_ASKPASS: '', SSH_ASKPASS: '', LC_ALL: 'C',
-});
 
 let _exec = null;
 /** TEST-ONLY: observe or replace the runner `(file, args, opts) → Promise<{code, stdout}>`. null → the real one. */
@@ -40,17 +44,39 @@ function realRun(file, args, opts) {
   });
 }
 
+/** Per-subcommand flags that stop a config-named program (diff.external, textconv, submodule config). */
+const HARDENING = Object.freeze({
+  diff: ['--no-ext-diff', '--no-textconv'],
+  log: ['--no-show-signature', '--no-ext-diff', '--no-textconv'],
+  status: ['--ignore-submodules=all'],
+});
+
+function spawnRead(cwd, args, extra, timeoutMs) {
+  const [sub, ...rest] = args;
+  const inv = gitReadInvocation([sub, ...(HARDENING[sub] || []), ...rest], { configArgs: extra });
+  const opts = { cwd, timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 1024, env: inv.env };
+  return (_exec || realRun)(inv.file, inv.args, opts);
+}
+
 /**
  * Run ONE read-only git command in `cwd`. `args` must be an array whose first
  * element is an allow-listed subcommand; anything else throws (a programming
  * error, never a user's input). → {code, stdout}.
  */
-export async function gitRead(cwd, args) {
+export async function gitRead(cwd, args, { timeoutMs = TIMEOUT_MS } = {}) {
   if (!Array.isArray(args) || !args.length || !args.every((a) => typeof a === 'string')) throw new TypeError('git-facts: args must be an array of strings');
   if (!READ_ONLY_SUBCOMMANDS.includes(args[0])) throw new Error('git-facts: ' + args[0] + ' is not a read-only subcommand');
   if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) throw new TypeError('git-facts: cwd must be absolute');
-  const opts = { cwd, timeout: TIMEOUT_MS, windowsHide: true, maxBuffer: 1024 * 1024, env: { ...process.env, ...ENV } };
-  return (_exec || realRun)('git', ['-c', 'core.quotepath=off', ...args], opts);
+  let extra = [];
+  if (args[0] === 'status') {
+    // `status` may re-hash a file through a filter driver's clean command:
+    // empty every driver git knows of here first (a read of config only).
+    const cfg = await spawnRead(cwd, ['config', '-z', '--get-regexp', '^filter\\.'], [], timeoutMs);
+    if (cfg.code === -1) return cfg;
+    extra = filterNeutralizerArgs(cfg.code === 0 ? cfg.stdout : '');
+    if (extra === null) return { code: 128, stdout: '' };
+  }
+  return spawnRead(cwd, args, extra, timeoutMs);
 }
 
 const line = (r) => (r && r.code === 0 ? r.stdout.trim() : '');

@@ -119,8 +119,12 @@ try {
     await GF.gitFacts(A, ['CLAUDE.md', 'AGENTS.md']);
     GF.__setGitRunnerForTest(null);
     ok(calls.length > 5 && calls.every((c) => c.file === 'git' && Array.isArray(c.args) && c.args.every((a) => typeof a === 'string')), '★ every call is execFile("git", [argv…])', calls.length);
-    const subs = calls.map((c) => c.args.find((a, i) => i >= 2 && !a.startsWith('-')));
-    ok(subs.every((s) => GF.READ_ONLY_SUBCOMMANDS.includes(s)), '★ only read-only subcommands ran', [...new Set(subs)]);
+    // The subcommand: the first argument that is neither a global `-c k=v` nor an option.
+    const subOf = (args) => { for (let i = 0; i < args.length; i++) { if (args[i] === '-c') { i++; continue; } if (!args[i].startsWith('-')) return { sub: args[i], rest: args.slice(i + 1) }; } return { sub: null, rest: [] }; };
+    const subs = calls.map((c) => subOf(c.args));
+    // v4.17.0 audit I F-2: the one `config` read lists filter drivers (to empty them before a `status`).
+    const readOnly = (s) => GF.READ_ONLY_SUBCOMMANDS.includes(s.sub) || (s.sub === 'config' && JSON.stringify(s.rest) === JSON.stringify(['-z', '--get-regexp', '^filter\\.']));
+    ok(subs.every(readOnly), '★ only read-only subcommands ran', [...new Set(subs.map((s) => s.sub))]);
     ok(!calls.some((c) => c.args.some((a) => /^(fetch|pull|push|remote|ls-remote|clone|commit|reset|checkout|update-index|gc)$/.test(a))), '★ never fetch / pull / push / a write', calls.map((c) => c.args.join(' ')).filter((x) => /fetch|pull|push/.test(x)));
     ok(!calls.some((c) => c.args.some((a) => /ORIG_HEAD|reflog|pull/i.test(a)) && !/FETCH_HEAD/.test(c.args.join(' '))), 'no command reads a "pull time" (git keeps none)');
     ok(calls.every((c) => c.opts && c.opts.env && c.opts.env.GIT_OPTIONAL_LOCKS === '0' && c.opts.env.GIT_TERMINAL_PROMPT === '0' && c.opts.timeout > 0), 'GIT_OPTIONAL_LOCKS=0, no prompt, a timeout');

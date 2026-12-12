@@ -163,8 +163,14 @@ export function readTargetFromZip(buf) {
   } catch { return null; }
 }
 
-/** A minimal reader for the zips `zipEntries` writes (local headers, stored or deflate). */
-export function unzipEntries(buf) {
+/**
+ * The most any one entry may inflate to (audit I F-5): our own entries are a
+ * few KiB; a file planted in user data must never inflate to gigabytes.
+ */
+export const UNZIP_ENTRY_MAX = 64 * 1024;
+
+/** A minimal reader for the zips `zipEntries` writes (local headers, stored or deflate). Throws past UNZIP_ENTRY_MAX. */
+export function unzipEntries(buf, { maxEntryBytes = UNZIP_ENTRY_MAX } = {}) {
   const out = {};
   let p = 0;
   while (p + 30 <= buf.length && buf.readUInt32LE(p) === 0x04034b50) {
@@ -174,7 +180,10 @@ export function unzipEntries(buf) {
     const xlen = buf.readUInt16LE(p + 28);
     const name = buf.subarray(p + 30, p + 30 + nlen).toString('utf8');
     const body = buf.subarray(p + 30 + nlen + xlen, p + 30 + nlen + xlen + csize);
-    if (!name.endsWith('/')) out[name] = method === 8 ? inflateRawSync(body) : Buffer.from(body);
+    if (!name.endsWith('/')) {
+      if (method !== 8 && body.length > maxEntryBytes) throw new RangeError('zip entry too large');
+      out[name] = method === 8 ? inflateRawSync(body, { maxOutputLength: maxEntryBytes }) : Buffer.from(body);
+    }
     p += 30 + nlen + xlen + csize;
   }
   return out;

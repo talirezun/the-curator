@@ -43,7 +43,7 @@
 import { gitFacts as defaultGitFacts, gitRead as defaultGitRead } from '../git-facts.js';
 import { analyseInstructionText } from '../setup-check.js';
 import { TEMPLATE } from '../../public/next/shared/agent-instructions.js';
-import { P, decodeUtf8, hasBom, readExact } from './common.js';
+import { P, decodeUtf8, defaultIO, hasBom, readExact } from './common.js';
 import { planSection } from './section-write.js';
 
 /** The files the scan reports, in order; only the first two are ever written. */
@@ -153,6 +153,30 @@ function blockOf(name, file, ctx) {
   if (s.reason === 'block_edited') return { present: true, block: 'edited', ready: a.current === true, writable: false };
   if (s.reason === 'block_wrong_project') return { present: true, block: 'wrong-project', ready: false, writable: false };
   return { present: true, block: 'unreadable', reason: s.reason, ready: false, writable: false };
+}
+
+/**
+ * The names (of `names`, bare top-level files) that are ABSENT in `repo` and
+ * present at its remote-tracking branch as of the last fetch (audit I F-3).
+ * Read-only, never the network. No repository, no upstream, no git → [].
+ * `git(cwd, argv)` → {code, stdout} (git-facts.js gitRead, injectable).
+ */
+export async function remoteOnlyNames(repo, names, { git = defaultGitRead, io = defaultIO(), platform = process.platform } = {}) {
+  try {
+    const PP = P(platform, repo);
+    const up = await git(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
+    if (!up || up.code !== 0 || !String(up.stdout || '').trim()) return [];
+    const out = [];
+    for (const name of names || []) {
+      if (typeof name !== 'string' || !name || /[\\/]/.test(name)) continue;
+      let here = false;
+      try { here = !!io.lstat(PP.join(repo, name)); } catch { here = false; }
+      if (here) continue;
+      const r = await git(repo, ['log', '-1', '--format=%H', '@{u}', '--', name]).catch(() => null);
+      if (r && r.code === 0 && String(r.stdout || '').trim()) out.push(name);
+    }
+    return out;
+  } catch { return []; }
 }
 
 /**
