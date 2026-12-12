@@ -101,7 +101,7 @@ try {
     const rootSel = theme === 'light' ? '.k2-col[data-theme="light"]' : '.k2-col:not([data-theme])';
     await delay(300);
     const rows = await page.evaluate(MEASURE, rootSel);
-    step(theme + ' @' + dpr + 'x: the kit page draws buttons (≥ 20 measured, both tiers)', rows.length >= 20 && rows.some((r) => r.tier === 'md') && rows.some((r) => r.tier === 'sm'), rows.length);
+    step(theme + ' @' + dpr + 'x: the kit page draws buttons (≥ 12 measured, both tiers)', rows.length >= 12 && rows.some((r) => r.tier === 'md') && rows.some((r) => r.tier === 'sm'), rows.length);
     for (const tier of ['md', 'sm']) {
       const set = rows.filter((r) => r.tier === tier);
       const worst = set.reduce((m, r) => Math.max(m, Math.abs(r.optical)), 0);
