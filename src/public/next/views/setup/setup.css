@@ -249,7 +249,8 @@
 .su-pick label.su-opt .cur-check { flex: none; }
 /* Rows inside a section (A1): the kit row, edge to edge in the card. */
 .su-sec-b .kit-row { margin: 0; }
-.su-sec-b .kit-row-meta-tags .su-pro-path { display: block; }
+.su-sec-b .kit-row-meta-tags { flex-wrap: wrap; }
+.su-sec-b .kit-row-meta-tags .su-pro-path { display: block; flex-basis: 100%; color: var(--text-3); }
 /* ★ K STUB (kit-stubs.js, replace at merge): the route mark and the travel view,
    until shared/route-mark.css and shared/travel.css land. */
 .su-route { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-3); font: var(--type-body-sm); }
