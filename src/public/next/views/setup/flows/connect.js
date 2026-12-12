@@ -23,7 +23,7 @@ import { GLOSS_AGENT_HARNESS } from '../../../shared/words.js';
 import {
   ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, undoModel, undoOutcomeLine, pollDelay, SETUP_WORDS,
 } from '../model.js';
-import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs } from './common.js';
+import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton } from './common.js';
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
 /** A11: the harnesses Setup connects by itself (the server's `automatic` wins once I's /harnesses carries it). */
@@ -62,9 +62,8 @@ export function pickList(list, chosen) {
 }
 
 function pickRow(h, chosen) {
-  return '<button type="button" class="su-opt' + (h.id === chosen ? ' is-on' : '') + '" role="radio" aria-checked="' + (h.id === chosen ? 'true' : 'false') + '"' +
-    ' id="su-h-' + esc(String(h.id).replace(/[^A-Za-z0-9_-]/g, '-')) + '" data-su-act="harness" data-su-value="' + esc(h.id) + '"><span class="su-radio" aria-hidden="true"></span>' + icon('harness', { size: 16 }) +
-    '<b>' + esc(h.label) + '</b>' + (h.word ? '<span>' + esc(h.word) + '</span>' : '') + '</button>';
+  return optionButton({ cls: 'su-opt', radio: true, on: h.id === chosen, id: 'su-h-' + String(h.id).replace(/[^A-Za-z0-9_-]/g, '-'), act: 'harness', value: h.id,
+    inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('harness', { size: 16 }) + '<b>' + esc(h.label) + '</b>' + (h.word ? '<span>' + esc(h.word) + '</span>' : '') });
 }
 
 function skillNames(role) { return role === 'knowledge' ? ['my-curator'] : ['my-curator', 'curator-continuity']; }
@@ -88,9 +87,8 @@ function step1(st, ctx) {
       (projects === null ? '<p class="su-lead su-pad" aria-busy="true">Reading your projects…</p>' : projects.map((p) => {
         const v = p.domain + '/' + p.project;
         const on = v === value;
-        return '<button type="button" class="su-opt' + (on ? ' is-on' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" id="su-p-' + esc(v.replace(/[^A-Za-z0-9_-]/g, '-')) + '"' +
-          ' data-su-act="project-pick" data-su-value="' + esc(v) + '"><span class="su-radio" aria-hidden="true"></span>' + icon('project', { size: 16 }) + '<b>' + esc(p.project) + '</b>' +
-          (ctx.pro ? '<span>' + esc(p.domain) + '</span>' : '') + '</button>';
+        return optionButton({ cls: 'su-opt', radio: true, on, id: 'su-p-' + v.replace(/[^A-Za-z0-9_-]/g, '-'), act: 'project-pick', value: v,
+          inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('project', { size: 16 }) + '<b>' + esc(p.project) + '</b>' + (ctx.pro ? '<span>' + esc(p.domain) + '</span>' : '') });
       }).join('')) + '</div></div>';
   }
   let team = '';
@@ -99,7 +97,7 @@ function step1(st, ctx) {
     team = '<div class="su-build"><label class="su-field-k" for="su-invite">Invite</label>' +
       '<div class="su-field"><input type="text" class="cur-input su-invite" id="su-invite" autocomplete="off" spellcheck="false" placeholder="Paste the invite here" value="' + esc((st.invite && st.invite.text) || '') + '">' +
       button({ kind: 'secondary', size: 'sm', label: 'Read the invite', id: 'su-invite-read', attrs: { 'data-su-act': 'invite' } }) + '</div>' +
-      (r ? '<p class="' + (r.ok === false ? 'su-refusal' : 'su-now') + '" data-never-pro' + (r.ok === false ? ' role="alert"' : '') + '>' + esc((ctx.pro ? (r.words || {}).pro : (r.words || {}).simple) || '') + '</p>' : '') +
+      (r ? (r.ok === false ? refusalHtml(r.words || { simple: 'The invite could not be read.' }, ctx.pro) : '<p class="su-now" data-never-pro>' + esc((ctx.pro ? (r.words || {}).pro : (r.words || {}).simple) || '') + '</p>') : '') +
       '</div>';
   }
   const cards = pk.isCustom ? '' : '<div class="su-cards" role="radiogroup" aria-label="What for?">' + ROLES.map((r) =>
@@ -108,7 +106,7 @@ function step1(st, ctx) {
     '<p class="su-gloss" data-su-gloss>' + esc(GLOSS_AGENT_HARNESS) + '</p>' +
     drawerSection({ label: 'Which agent harness?', body: list }) +
     (cards ? drawerSection({ label: 'What for?', body: cards }) : '<p class="su-line" data-never-pro>A custom agent harness is connected by a prompt you copy into it. Continue to get it.</p>') +
-    (st.fault ? '<p class="su-refusal" role="alert" data-never-pro>' + esc(st.fault) + '</p>' : '') +
+    (st.fault ? refusalHtml(st.fault, false) : '') +
     mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy }, st.canBack ? { act: 'flow-back' } : null);
 }
 
@@ -153,7 +151,7 @@ function step2(st, ctx) {
     (pro && pm.proLine ? '<p class="su-pro-detail">' + esc(pm.proLine) + '</p>' : '') +
     grp + pm.glosses.map((g) => '<p class="su-gloss" data-su-gloss>' + esc(g) + '</p>').join('') + lines + dirs + ext +
     (st.applyError ? refusalHtml(st.applyError, pro) : '') +
-    (st.copied ? '<p class="su-line" role="status" data-never-pro>' + esc(st.copied) + '</p>' : '') +
+    saidLine(st.copied) +
     mainActs(primary, { act: 'back' }) +
     (pro && pm.command ? '<pre class="su-pre">' + esc(pm.command) + '</pre>' : '') + (pro && dir === 'agent' && pm.prompt ? '<pre class="su-pre su-pre-prompt">' + esc(pm.prompt) + '</pre>' : '') + adds;
 }
@@ -163,8 +161,7 @@ function step3(st, ctx) {
   const label = st.label || 'it';
   const out = st.outcome ? outcomeModel(st.outcome, pro, label) : null;
   const cm = checklistModel(st.checklist, label, pro);
-  const outcome = out ? '<p class="su-outcome" role="status" data-never-pro data-su-outcome="' + out.kind + '">' +
-      marker(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', { word: out.kind === 'error' ? 'Refused' : out.kind === 'needs-you' ? 'Needs you' : 'Done', solo: true }) + '<span>' + esc(out.line) + '</span></p>' +
+  const outcome = out ? outcomeHtml(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', out.line) +
     (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
       action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
   const agentLine = st.dir === 'agent' && !st.outcome ? '<p class="su-line" data-never-pro>Paste the prompt into ' + esc(label) + '. This list turns green when ' + esc(label) + ' first calls The Curator.</p>' : '';
@@ -182,12 +179,12 @@ function step3(st, ctx) {
       button({ kind: 'quiet', size: 'sm', label: 'Keep them', id: 'su-undo-keep', attrs: { 'data-su-act': 'undo-keep' } }) + '</p></div>';
   } else if (st.undo && st.undo.result) {
     const om = undoOutcomeLine(st.undo.result, label, Number.isInteger(st.changed) ? st.changed : undefined);
-    undo = '<p class="su-outcome" role="status" data-never-pro>' + esc(om.line) + '</p>' + (pro && om.proLine ? '<p class="su-pro-detail">' + esc(om.proLine) + '</p>' : '');
+    undo = outcomeHtml(om.kind === 'error' ? 'error' : om.kind === 'needs-you' ? 'needs-you' : 'ready', om.line, om.proLine, pro);
   }
   const canUndo = !!st.runId && !(st.undo && (st.undo.preview || st.undo.result));
   return railHtml('Connect your AI agent', CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + tryIt +
     (cm.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(cm.nowYouCan) + '</p>' : '') +
-    (st.copied ? '<p class="su-line" role="status" data-never-pro>' + esc(st.copied) + '</p>' : '') + undo +
+    saidLine(st.copied) + undo +
     '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
       (canUndo ? button({ kind: 'quiet', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo', attrs: { 'data-su-act': 'undo-plan' } }) : '') + '</p>';
 }

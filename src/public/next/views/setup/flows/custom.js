@@ -7,7 +7,7 @@
 // press). Ends in "Try it": the custom harness's first call shows on the
 // Connect section like every other one.
 
-import { esc, words, mainActs, fieldHtml, refusalHtml } from './common.js';
+import { esc, words, mainActs, fieldHtml, refusalHtml, saidLine } from './common.js';
 
 export const NAME_ID = 'su-custom-name';
 
@@ -20,7 +20,7 @@ export const flow = {
     return '<p class="su-lead">Any other agent harness connects by a prompt: paste it into the harness, and it sets up its own connection with The Curator’s setup command, showing you each change first.</p>' +
       fieldHtml({ id: NAME_ID, label: 'Its name', placeholder: 'Cursor, Zed, …', value: st.name, hint: 'Only used in the prompt’s words.' }) +
       (st.error ? refusalHtml(st.error, pro) : '') +
-      (st.copied ? '<p class="su-line" role="status" data-never-pro>' + esc(st.copied) + '</p>' : '') +
+      saidLine(st.copied) +
       (pro && st.prompt ? '<pre class="su-pre su-pre-prompt">' + esc(st.prompt) + '</pre>' : '') +
       mainActs({ label: st.busy ? 'Getting it…' : 'Copy the prompt', icon: 'copy', id: 'su-custom-copy', attrs: { 'data-su-act': 'custom-copy' }, disabled: st.busy });
   },

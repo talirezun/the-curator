@@ -11,7 +11,7 @@
 
 import { drawerGroup } from '../../../shared/drawer.js';
 import { planModel } from '../model.js';
-import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml } from './common.js';
+import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine } from './common.js';
 
 function labelOf(list, id) {
   const h = (Array.isArray(list) ? list : []).find((x) => x && x.id === id);
@@ -56,7 +56,7 @@ export const flow = {
       (pm.backup ? '<p class="su-line su-backup-note" data-never-pro>' + esc(pm.backup) + '</p>' : '') +
       (pm.prompt && !pm.nothing ? directionsHtml(dir) : '') +
       (st.applyError ? refusalHtml(st.applyError, pro) : '') +
-      (st.copied ? '<p class="su-line" role="status" data-never-pro>' + esc(st.copied) + '</p>' : '') +
+      saidLine(st.copied) +
       (primary && !pm.nothing ? mainActs(primary) : '');
   },
   async press(act, el, st, api) {

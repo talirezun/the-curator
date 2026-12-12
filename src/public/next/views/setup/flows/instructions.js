@@ -19,7 +19,7 @@
 import { button } from '../../../shared/button.js';
 import { drawerGroup } from '../../../shared/drawer.js';
 import { planModel } from '../model.js';
-import { esc, words, railHtml, refusalHtml, directionsHtml, mainActs, outcomeHtml, missing } from './common.js';
+import { esc, words, railHtml, refusalHtml, directionsHtml, mainActs, outcomeHtml, missing, saidLine } from './common.js';
 
 export const STEPS = Object.freeze(['What it needs', 'What changes', 'Done']);
 const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'changed by hand', unreadable: 'could not be read' };
@@ -74,7 +74,7 @@ export const flow = {
     if (st.step === 3) {
       return rail + (st.outcome ? outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro) : '') +
         (st.outcome && st.outcome.share ? '<p class="su-line" data-never-pro>' + esc(st.outcome.share) + '</p>' : '') +
-        (st.copied ? '<p class="su-line" role="status" data-never-pro>' + esc(st.copied) + '</p>' : '') +
+        saidLine(st.copied) +
         '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Check again', id: 'su-instr-again', attrs: { 'data-su-act': 'rescan' } }) + '</p>';
     }
     if (st.step === 2) {
@@ -91,7 +91,7 @@ export const flow = {
         '<p class="su-line su-repo-note" data-never-pro>' + esc(st.keepLocal ? 'Kept on this computer only: your other computers and your team will not get it.' : 'The Curator changes the file; it does not commit it. Let my agent do it may commit and push it.') + '</p>' +
         (pm.prompt && !pm.nothing ? directionsHtml(dir, { agent: { line: 'Copy one prompt into your agent harness. It runs The Curator’s own setup, then may commit and push the file so your other computers get it.' } }) : '') +
         (st.applyError ? refusalHtml(st.applyError, pro) : '') +
-        (st.copied ? '<p class="su-line" role="status" data-never-pro>' + esc(st.copied) + '</p>' : '') +
+        saidLine(st.copied) +
         mainActs(pm.nothing ? null : primary, { act: 'back' });
     }
     // Step 1

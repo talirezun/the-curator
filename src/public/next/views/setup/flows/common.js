@@ -20,6 +20,8 @@
 import { button } from '../../../shared/button.js';
 import { marker } from '../../../shared/status.js';
 import { stepsRail } from '../../../shared/viz.js';
+import { liveLine, optionButton, choiceCard as pageChoiceCard } from '../page.js';
+export { liveLine, optionButton };
 
 export function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,14 +38,14 @@ export function railHtml(label, steps, step, done) {
 
 /** "‹ All projects" — the one back form (s02, s06). */
 export function backLink(label, act) {
-  return '<p class="su-lead"><button type="button" class="kit-link" data-kit-link data-su-act="' + esc(act || 'flow-back') + '">‹ ' + esc(label) + '</button></p>';
+  return '<p class="su-lead">' + optionButton({ cls: 'kit-link', act: act || 'flow-back', extra: ' data-kit-link', inner: '‹ ' + esc(label) }) + '</p>';
 }
 
 /** An outcome, said in both layouts: a marker and the sentence. */
 export function outcomeHtml(kind, text, proText, pro) {
   const k = kind === 'error' ? 'error' : kind === 'needs-you' ? 'needs-you' : kind === 'waiting' ? 'waiting' : 'ready';
   const word = k === 'error' ? 'Refused' : k === 'needs-you' ? 'Needs you' : k === 'waiting' ? 'Waiting' : 'Done';
-  return '<p class="su-outcome" role="status" data-never-pro data-su-outcome="' + k + '">' + marker(k, { word, solo: true }) + '<span>' + esc(text) + '</span></p>' +
+  return liveLine('su-outcome', marker(k, { word, solo: true }) + '<span>' + esc(text) + '</span>', 'status', ' data-never-pro data-su-outcome="' + k + '"') +
     (pro && proText && proText !== text ? '<p class="su-pro-detail">' + esc(proText) + '</p>' : '');
 }
 
@@ -52,15 +54,11 @@ export function refusalHtml(w, pro) {
   const simple = words(w, false);
   if (!simple) return '';
   const proT = pro ? words(w, true) : '';
-  return '<p class="su-refusal" role="alert" data-never-pro>' + esc(simple) + '</p>' + (proT && proT !== simple ? '<p class="su-pro-detail">' + esc(proT) + '</p>' : '');
+  return liveLine('su-refusal', esc(simple), 'alert', ' data-never-pro') + (proT && proT !== simple ? '<p class="su-pro-detail">' + esc(proT) + '</p>' : '');
 }
 
-/** One choice card (a radio). */
-export function choiceCard(o) {
-  return '<button type="button" class="su-card' + (o.on ? ' is-on' : '') + '" role="radio" aria-checked="' + (o.on ? 'true' : 'false') + '" id="' + esc(o.id) + '"' +
-    ' data-su-act="' + esc(o.act) + '" data-su-value="' + esc(o.value) + '"><span class="su-radio" aria-hidden="true"></span>' +
-    '<span class="su-card-text"><b>' + esc(o.title) + '</b><span>' + esc(o.line) + '</span></span></button>';
-}
+/** One choice card (a radio) — the panel's own (page.js). */
+export const choiceCard = pageChoiceCard;
 
 /** A6 — the two directions, side by side in Simple and Pro. */
 export const DIRECTIONS = Object.freeze({
@@ -90,9 +88,12 @@ export function fieldHtml(o) {
     '<input type="' + (o.secret ? 'password' : 'text') + '" class="cn-input' + (o.mono ? ' mono' : '') + '" id="' + id + '" spellcheck="false" autocomplete="off"' +
       (o.placeholder ? ' placeholder="' + esc(o.placeholder) + '"' : '') + (o.secret ? '' : ' value="' + esc(o.value || '') + '"') +
       (o.error ? ' aria-invalid="true" aria-describedby="' + id + '-err"' : '') + (o.busy ? ' disabled' : '') + '>' +
-    (o.error ? '<p class="cn-error" id="' + id + '-err" role="alert">' + esc(o.error) + '</p>' : '') +
+    (o.error ? liveLine('cn-error', esc(o.error), 'alert', ' id="' + id + '-err"') : '') +
     (o.hint ? '<p class="cn-hint">' + esc(o.hint) + '</p>' : '') + '</div>';
 }
 
 /** A server answer that is not this route's JSON (a route not built yet answers 404 HTML → null). */
+/** A polite line the person just caused ("Copied. …"), both layouts. */
+export function saidLine(text) { return text ? liveLine('su-line', esc(text), 'status', ' data-never-pro') : ''; }
+
 export const missing = (j) => !j || typeof j !== 'object' || (j.ok !== true && !j.reason && !j.words && !j.error);

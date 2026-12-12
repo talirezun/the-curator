@@ -41,6 +41,21 @@ export const DOWNLOAD_SKILL = 'Download the skill';
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// ── The panel's own live lines and pressable options (ONE place; every flow draws through these) ──
+/** A live line: `tone` 'status' (polite: a copy, a waiting step) or 'alert' (a refusal). Always both layouts. */
+export function liveLine(cls, text, tone, attrs) {
+  const role = tone === 'alert' ? 'alert' : 'status';
+  return '<p class="' + esc(cls) + '" role="' + role + '"' + (attrs || '') + '>' + text + '</p>';
+}
+/** A pressable option of the panel (a choice card, a picker row, a back link): one <button>. */
+export function optionButton(o) {
+  const radio = o.radio === true;
+  return '<button type="button" class="' + esc(o.cls) + (o.on ? ' is-on' : '') + '"' + (radio ? ' role="radio" aria-checked="' + (o.on ? 'true' : 'false') + '"' : '') +
+    (o.id ? ' id="' + esc(o.id) + '"' : '') + (o.act ? ' data-su-act="' + esc(o.act) + '"' : '') + (o.value !== undefined ? ' data-su-value="' + esc(o.value) + '"' : '') +
+    (o.extra || '') + '>' + (o.inner || '') + '</button>';
+}
+
 const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 /** A SetupTarget carried by a control (the wire parses it and opens it through setupTarget). */
 const targetAttr = (t) => (t && typeof t === 'object' ? JSON.stringify({ section: t.section, item: t.item || null, flow: t.flow || null, step: t.step || 1, args: t.args || {} }) : '');
@@ -130,10 +145,9 @@ function keyWhereHtml(ctx) {
       '<li class="su-key-then">Then paste it in Settings › AI model &amp; keys: <b>Add an API key</b> opens it.</li></ul>';
 }
 
-function choiceCard(o) {
-  return '<button type="button" class="su-card' + (o.on ? ' is-on' : '') + '" role="radio" aria-checked="' + (o.on ? 'true' : 'false') + '" id="' + o.id + '"' +
-    ' data-su-act="' + o.act + '" data-su-value="' + esc(o.value) + '"><span class="su-radio" aria-hidden="true"></span>' +
-    '<span class="su-card-text"><b>' + esc(o.title) + '</b><span>' + esc(o.line) + '</span></span></button>';
+export function choiceCard(o) {
+  return optionButton({ cls: 'su-card', radio: true, on: o.on, id: o.id, act: o.act, value: o.value,
+    inner: '<span class="su-radio" aria-hidden="true"></span><span class="su-card-text"><b>' + esc(o.title) + '</b><span>' + esc(o.line) + '</span></span>' });
 }
 
 function sectionExtras(sec, ctx) {
@@ -170,7 +184,7 @@ function sectionActs(sec) {
 }
 
 function noticeHtml(n) {
-  return n ? '<p class="su-line" role="status" data-never-pro data-su-notice>' + esc(n) + '</p>' : '';
+  return n ? liveLine('su-line', esc(n), 'status', ' data-never-pro data-su-notice') : '';
 }
 
 function drillHtml(sec, v, ctx) {

@@ -33,7 +33,7 @@ import { navigate, afterViewMount, requestDomain, requestDomainFold, ADD_SOURCES
 import { requestProject } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
-import { panelHtml } from './page.js';
+import { panelHtml, liveLine } from './page.js';
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
@@ -461,7 +461,7 @@ function viewForRender() {
   const pro = isPro();
   if (v.kind === 'flow' && S.flow) {
     let html = '';
-    try { html = S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } html = '<p class="su-refusal" role="alert" data-never-pro>This step could not be drawn.</p>'; }
+    try { html = S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } html = liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
     const parentWords = S.flow.parent ? 'Back to ' + (S.flow.parent.id === 'add-computer' ? 'Add this computer' : 'the last step') : null;
     return { section: v.section, kind: 'flow', flow: S.flow.id, flowHtml: html, backWords: parentWords || (S.flow.target.item ? backItemWords(S.flow.target.item) : null) };
   }
@@ -584,7 +584,7 @@ function onKey(e) {
   if (!d || !d.contains(document.activeElement)) return;
   if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'search') {
     // Enter in a flow's field presses that flow's primary.
-    const p = d.querySelector('.su-flow .su-acts-main .btn-primary:not([disabled]), .su-flow .cn-field ~ .su-acts .btn:not([disabled])');
+    const p = d.querySelector('.su-flow .su-acts-main .btn-primary:not([disabled]), .su-flow .cn-field ~ .su-acts [data-kit-btn]:not([disabled])');
     if (p) { e.preventDefault(); p.click(); }
     return;
   }

@@ -234,7 +234,7 @@
   padding: var(--space-5) var(--space-12) var(--space-4) var(--space-8);
   background: var(--surface-overlay); border-bottom: 1px solid var(--border-subtle);
 }
-.su-head-line .su-title { font: var(--type-body); font-weight: var(--weight-semibold); white-space: nowrap; }
+.su-head-line .su-title { white-space: nowrap; }
 .su-head-line .su-next { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .su-head-line > [data-su-close] { top: var(--space-2); right: var(--space-3); }
 /* The computer line (S1) carries its glyph in the line's own colour. */

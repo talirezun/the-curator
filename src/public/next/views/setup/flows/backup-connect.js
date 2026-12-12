@@ -37,7 +37,7 @@ export function backupForm(st, ctx, fixedMode) {
     (fixedMode ? '<p class="su-line" data-never-pro>' + esc(MODES[fixedMode].title + ': ' + MODES[fixedMode].line) + '</p>'
       : '<div class="su-cards" role="radiogroup" aria-label="How to start">' + Object.keys(MODES).map((k) => choiceCard({ id: 'su-bk-mode-' + k, act: 'bk-mode', value: k, on: mode === k, title: MODES[k].title, line: MODES[k].line })).join('') + '</div>') +
     (st.error ? refusalHtml(st.error, pro) : '') +
-    (st.decision ? '<p class="su-refusal" role="alert" data-never-pro>' + esc(st.decision) + '</p>' : '') +
+    (st.decision ? refusalHtml(st.decision, false) : '') +
     mainActs(st.decision ? { label: 'Open the Backup page', id: 'su-bk-page', attrs: { 'data-su-act': 'bk-page' } }
       : { label: st.busy ? 'Connecting…' : 'Connect Backup', id: 'su-bk-go', attrs: { 'data-su-act': 'bk-connect' }, disabled: st.busy });
 }
