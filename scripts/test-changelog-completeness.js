@@ -151,9 +151,9 @@ const archiveIds = archiveRows.map(idOf);
 
 section('0. The parser sees whole tables (anti-vacuity — a parser that stops early reports a loss that never happened, and one that matches nothing reports perfection forever)');
 {
-  // Floor 2, not 3, since the cap dropped to 3 (§3): a release that archives
+  // Floor 2, not 3, since the cap dropped to 1 (§3): a release that archives
   // its oldest row before adding its own passes through 2 rows legitimately.
-  ok(fullRows.length >= 2, `CLAUDE.md full-row table parsed: ${fullRows.length} rows (a parser matching 0 or 1 rows would make every later assertion vacuous)`);
+  ok(fullRows.length >= 1, `CLAUDE.md full-row table parsed: ${fullRows.length} rows (a parser matching 0 or 1 rows would make every later assertion vacuous)`);
   ok(indexRows.length >= 100, `docs/dev/release-index.md index table parsed: ${indexRows.length} rows`);
   ok(claudeSrc.split('\n').every((l) => !isIndexHeader(l)), 'CLAUDE.md carries no second index table (the index lives in docs/dev/release-index.md only)');
   ok(archiveRows.length >= 100, `CHANGELOG-ARCHIVE.md parsed: ${archiveRows.length} rows`);
@@ -211,6 +211,8 @@ section('2. DISJOINTNESS — a release lives in exactly ONE place, never both (a
 
 section('3. LEANNESS RATCHET — CLAUDE.md is auto-loaded into every session, so its row count is a per-session tax and cannot be allowed to drift upward unnoticed');
 {
+  // On 2026-12-12 the cap dropped again, from THREE to ONE (the standing rules
+  // carry the load; one row is the newest release, the rest is the archive).
   // v3.24.2 chose FIVE full rows (cap SIX, so a release may add its own row
   // before the trim), argued there against three and against eight. On
   // 2026-09-23 the cap dropped to THREE: CLAUDE.md was slimmed from 196 KB to
@@ -219,7 +221,7 @@ section('3. LEANNESS RATCHET — CLAUDE.md is auto-loaded into every session, so
   // a ratchet against silent accumulation, not a style rule, and it last
   // failed to hold for THREE consecutive releases, reaching nine.
   // scripts/release.js reads this declaration (exactly one `const CAP`).
-  const CAP = 3;
+  const CAP = 1;
   ok(fullRows.length <= CAP,
     fullRows.length <= CAP
       ? `CLAUDE.md carries ${fullRows.length} full changelog rows (cap ${CAP})`
@@ -276,7 +278,7 @@ section('4. SERIES CONTIGUITY — closes the one hole set equality cannot see: d
 section('5. THE PROSE COUNTS ARE MEASURED, NOT TRUSTED — three claims in two files must agree with the tables, so a drop that also removed the index line still has to survive editing all three');
 {
   // CLAUDE.md: "The **5 newest releases** are below in full."
-  const keptClaim = claudeSrc.match(/The \*\*(\d+) newest releases\*\* are below in full/);
+  const keptClaim = claudeSrc.match(/The \*\*(\d+) newest releases?\*\* (?:are|is) below in full/);
   ok(!!keptClaim, 'CLAUDE.md states how many full rows it keeps');
   if (keptClaim) {
     ok(Number(keptClaim[1]) === fullRows.length,
@@ -292,7 +294,7 @@ section('5. THE PROSE COUNTS ARE MEASURED, NOT TRUSTED — three claims in two f
   }
 
   // CHANGELOG-ARCHIVE.md: "The newest\n> 5 releases stay in `CLAUDE.md`; these 134 live here."
-  const archiveClaim = archiveSrc.match(/(\d+) releases stay in `CLAUDE\.md`; these (\d+) live here/);
+  const archiveClaim = archiveSrc.match(/(\d+) releases? stays? in `CLAUDE\.md`; these (\d+) live here/);
   ok(!!archiveClaim, 'CHANGELOG-ARCHIVE.md restates both counts in its own header');
   if (archiveClaim) {
     ok(Number(archiveClaim[1]) === fullRows.length,

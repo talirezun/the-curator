@@ -52,7 +52,7 @@
  *   2. Write the release's row into CLAUDE.md's full-row changelog table.
  *      Leave `- **Version:** X.Y.Z` ALONE — this script moves it, together
  *      with package.json and package-lock.json, so the three cannot disagree.
- *      If the table is already AT the leanness cap (3 since 2026-09-23, read
+ *      If the table is already AT the leanness cap (1 since 2026-12-12, 3 from 2026-09-23, read
  *      from scripts/test-changelog-completeness.js), first move its OLDEST row
  *      to the top of CHANGELOG-ARCHIVE.md's table byte-for-byte, add that
  *      row's one-line entry at the top of docs/dev/release-index.md, and update
