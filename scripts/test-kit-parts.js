@@ -378,7 +378,9 @@ const KIT_CSS = ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css',
   // kit v2 additions (Projects round 3, P7): the handoff, the steps table, the diff, the skeletons
   'handoff.css', 'steps-table.css', 'diff.css', 'skeleton.css',
   // v4.11 (harness setup, D1/D2): the two Connect drawers' pick step
-  'harness-pick.css'];
+  'harness-pick.css',
+  // v4.17.0 (package K): the route mark and the "how it travels" view
+  'route-mark.css', 'travel.css'];
 {
   for (const f of KIT_JS) {
     const src = read('shared/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -427,6 +429,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     'drawer.css': ['kit-drawer'],
     'handoff.css': ['kit-ho'], 'steps-table.css': ['kit-st', 'kit-files', 'kit-file'], 'diff.css': ['kit-diff'], 'skeleton.css': ['kit-sk'],
     'harness-pick.css': ['kit-pick'],
+    'route-mark.css': ['kit-route'], 'travel.css': ['kit-travel', 'kit-lane'],
   };
   const BRAIN_SWITCH = new Set(['[data-brain="you"]', '[data-brain="team"]', '[data-brain="agents"]']);
   const cssRules = (css) => {

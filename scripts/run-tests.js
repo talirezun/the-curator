@@ -560,6 +560,8 @@ const OFFLINE = [
   // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 P ──  (package Agents' brain pages, Home and other pages appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 K ──  (package Kit appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  'test-button-centring.js',         // v4.17.0 K (owner A4): a button's label on its centre — the cascade of .btn/.btn-xs computed from the stylesheets: an even leftover, the measured font offset removed to within 0.5 px, one answer for both themes, the icon un-lifted, kit-seg and listbox the height of their tier. The real measurement is e2e-button-centring.mjs.
+  'test-travel-view.js',             // v4.17.0 K: the route mark (three routes, one neutral look, words always) and the how-it-travels view over the real fixtures — motion only from a real `moved`, the reserved lane ignored, the app-closed note always drawn, a broken lane's ◆ + words + one door; the §3.7 vocabulary additions and the `curator` glyph.
   // ── v4.17.0 D ──  (package Docs appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 T ──  (package Tests appends its suites ONLY inside this block; a disjoint region, no merge conflict)
 ];
@@ -746,6 +748,8 @@ const LIVE_LOCAL = [
   // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
   // e2e-home.mjs: Home in a real browser on the isolated demo world (fake HOME, CURATOR_NO_OPEN, CURATOR_TEST_USER_DATA_DIR) — Who is working where first, 'in use now' only from inUseNow, the chat app's own words, another computer only its saves, 'checking…' while the background scan reads, a needs press landing on Next session's needs home with focus, no layout shift, 375 px. `--shots <dir>` writes h1, h2, p1. Self-skips at exit 0 without a browser.
   'e2e-home.mjs',
+  // e2e-button-centring.mjs: v4.17.0 K (owner A4) — every kit button measured with getBoundingClientRect in the real app, light and dark: label centre within 0.5 px of the button centre at every size, the icon on the centre, kit-seg and listbox the height of their tier. Self-skips at exit 0 without a browser.
+  'e2e-button-centring.mjs',
   // e2e-setup.mjs (the Setup release, S4): the Setup panel in a real browser with REAL pointer presses — a first run opens it (non-modal, no focus taken), Dismiss and reopen from the rail (aria-expanded, focus back), Home's chip, Settings › Show Setup, the rail toggle from Home, a domain page and Agents' brain; Connect Codex through a FAKE vendor binary in a FAKE HOME (preview → Connect → checklist turned green by a usage-log line → Try it), Undo (said honestly for a vendor change; exact restore for the Claude app's file); the Pro tile and the theme pair.
   'e2e-setup.mjs',
   // ── end package C ──

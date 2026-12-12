@@ -16,6 +16,9 @@ import { pageBands, glanceBand, needsBand, recordBand, quietLine } from '/next/s
 import { row } from '/next/shared/row.js';
 import { tabs, tabPanelAttrs } from '/next/shared/tabs.js';
 import { renderFoldItem } from '/next/shared/section.js';
+import { routeOf } from '/next/shared/route.js';
+import { routeMarkHtml, routeLegendHtml } from '/next/shared/route-mark.js';
+import { travelHtml } from '/next/shared/travel.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,6 +47,9 @@ function states() {
     line(marker('error') + ' ' + marker('error', { word: 'Refused' }), 'red ✕ + the reason') +
     line(marker('off', { word: 'Not set up' }) + ' ' + marker('unknown'), 'grey ring; dashed = unknown') +
     line(marker('waiting') + ' ' + marker('waiting', { word: 'people sent since', count: 2, countFirst: true }), 'grey ● waiting — work is there, nothing is wrong (never amber)') +
+    line(marker('update') + ' ' + marker('info', { word: 'Not committed yet' }) + ' ' + marker('info', { word: 'Older here' }), 'v4.17.0 · update = quiet ring + arrow; info = ring + i (a fact, never amber)') +
+    line(marker('ready', { word: 'Connected · settings entry' }) + ' ' + marker('ready', { word: 'Connected · extension' }) + ' ' + marker('waiting', { word: 'Waiting for its first handoff' }), 'v4.17.0 · how it is connected; waiting for the first save') +
+    line(marker('unknown', { word: 'Not checked here' }) + ' ' + marker('unknown', { word: 'Checking…' }), 'v4.17.0 · another computer, or a read in flight') +
     line('<span class="k2-quiet">' + icon('info') + ' info: no colour</span> <span class="k2-quiet">≈ <code>$0.003</code> cost: no colour</span>', 'never a state'));
 }
 
@@ -71,6 +77,37 @@ function buttons(theme) {
     '<div class="k2-btns">' + linkButton({ label: 'Open Backup' }) + linkButton({ label: 'GitHub', href: 'https://github.com/', external: true }) +
       '<span class="k2-tiprow">Now ' + infoTip({ id: 'k2-tip-' + theme, key: 'context.memory', more: { label: 'More in the drawer' } }) + '</span></div>' +
     '<p class="k2-small"><b>primary</b> the one next thing (the needs-you fix wins) · <b>secondary</b> everything else · <b>AI-paid</b> spark + price ON the button · <b>destructive</b> outline → confirm → solid · <b>quiet</b> Cancel/Close only · “…” asks first · <b>link</b> only navigates · ⓘ is a toggletip, never a word</p>', true);
+}
+
+const TRAVEL = {
+  ok: true, here: { name: 'Mac mini', live: true }, others: [{ name: 'MacBook Pro', asOf: new Date(NOW - 60e3).toISOString(), via: 'backup' }],
+  lanes: [
+    { route: 'curator', through: 'GitHub', carries: ['brief', 'foundations', 'pages', 'handoffs'], state: 'ok',
+      moved: { at: new Date(NOW - 2 * 60e3).toISOString(), what: { simple: 'Handoff from Claude Code on MacBook Pro · “Labels sent to the printer”', pro: 'Handoff from Claude Code on MacBook Pro · “Labels sent to the printer”' } } },
+    { route: 'git', through: 'git pull', carries: ['CLAUDE.md', 'AGENTS.md', '.curator-project'], state: 'ok', moved: null },
+    { route: 'here', carries: ['connection', 'skills', 'folder', 'API key'], state: 'ok', moved: null }],
+  header: { simple: 'by Backup only', pro: 'by Backup only · last backup 3 min ago' },
+  appClosedNote: { simple: 'The Curator carries changes while it is open.', pro: 'The Curator carries changes while it is open.' }, lane: null,
+};
+const TRAVEL_BROKEN = { ...TRAVEL, lanes: [{ route: 'curator', through: 'GitHub', carries: ['brief', 'pages'], state: 'broken', moved: null,
+  words: { simple: 'GitHub token refused · Fix in Setup', pro: 'GitHub refused the saved GitHub token for Backup · Fix in Setup' },
+  fix: { section: 'backup', item: 'backup', flow: 'backup-token', step: 1, args: {} } }].concat(TRAVEL.lanes.slice(1)) };
+
+function routes() {
+  const f = (o) => routeOf(null, { route: 'curator', via: null, at: null, from: null, state: 'ok', detail: {}, ...o }, { now: NOW });
+  const mk = (r) => routeMarkHtml(r);
+  return card('Route marks · how a thing reaches another computer (v4.17.0)',
+    line(mk(f({ via: 'backup', at: new Date(NOW - 4 * D).toISOString() })), 'The Curator · glyph `curator`') +
+    line(mk(f({ route: 'git', at: new Date(NOW - H).toISOString() })) + ' ' + mk(f({ route: 'git', state: 'uncommitted' })), 'git · glyph `git`') +
+    line(mk(f({ route: 'here' })) + ' ' + routeMarkHtml(f({ route: 'here' }), { compact: true }), 'this computer only · glyph `computer` · compact = glyph alone') +
+    '<div class="k2-gap">' + routeLegendHtml() + '</div>' +
+    '<p class="k2-small">One neutral look for all three — a route is a fact about the path, never a state, so it never wears a status colour.</p>', true);
+}
+
+function travel() {
+  return card('How it travels · motion only from a real event (v4.17.0)',
+    '<div class="k2-vizgrid k2-vizgrid-2"><div>' + travelHtml(TRAVEL, { now: NOW }) + '</div><div>' + travelHtml(TRAVEL_BROKEN, { pro: true, now: NOW }) + '</div></div>' +
+    '<p class="k2-small">Left: a real Backup event moves the dot once; git and this computer are still. Right (Pro words): a refused GitHub token — ◆, the words and the door, no dot.</p>', true);
 }
 
 function bandsList() {
@@ -177,7 +214,7 @@ function page(theme) {
 function column(theme) {
   return '<section class="k2-col"' + (theme === 'light' ? ' data-theme="light"' : '') + ' aria-label="Kit v2, ' + theme + ' theme">' +
     '<p class="kit-demo-theme">Kit v2 · ' + (theme === 'light' ? 'Light' : 'Dark') + '</p>' +
-    '<div class="k2-grid">' + brains() + states() + labels() + buttons(theme) + bandsList() + icons() + visuals(theme) + page(theme) + '</div></section>';
+    '<div class="k2-grid">' + brains() + states() + labels() + buttons(theme) + routes() + travel() + bandsList() + icons() + visuals(theme) + page(theme) + '</div></section>';
 }
 
 const root = document.getElementById('kit-v2-root');
