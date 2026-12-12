@@ -138,10 +138,11 @@ section('§4 — repeatable');
 section('§5 — a refusal exits 1');
 {
   const before = tree(HOME);
-  const r = run(['setup', '--harness', 'cursor', '--yes']);
-  ok('Cursor is not found here: exit 1, the reason code on stderr', r.code === 1 && /not_detected/.test(r.err), `${r.code} ${r.err}`);
-  ok('stdout still says what happened, in plain words', /Cursor/.test(r.out) && /not found|was not found/i.test(r.out));
-  ok('the part that could be done (the skill, already there) did not change; no Cursor file was created', !existsSync(path.join(HOME, '.cursor', 'mcp.json')));
+  // v4.17.0: Cursor is a custom harness now; Antigravity (not found here) is the refusal case.
+  const r = run(['setup', '--harness', 'antigravity', '--only', 'mcp', '--yes']);
+  ok('Antigravity is not found here: exit 1, the reason code on stderr', r.code === 1 && /not_detected/.test(r.err), `${r.code} ${r.err}`);
+  ok('stdout still says what happened, in plain words', /Antigravity/.test(r.out) && /not found|was not found/i.test(r.out));
+  ok('no Antigravity settings file was created', !existsSync(path.join(HOME, '.gemini', 'config', 'mcp_config.json')));
   eq('the fake home is byte-identical', tree(HOME), before);
 }
 
@@ -233,6 +234,26 @@ section('§10 — F8: "Recorded" only when the record reads back');
   try { r = run(['setup', '--harness', 'codex', '--project', `${D}/second-site`, '--repo', REPO2, '--only', 'instructions', '--yes']); } finally { chmodSync(cfg, 0o600); }
   ok('a record that cannot be written → exit 1 record_failed, never "Recorded", says so', r.code === 1 && /record_failed/.test(r.err) && !/^Recorded/m.test(r.out) && /could not be recorded/.test(r.out), `${r.code} ${r.out} ${r.err}`);
   ok('…and the folder is not in the record', !configText().includes(REPO2));
+}
+
+section('§11 — v4.17.0: --harness custom --name, --keep-local, --extension');
+{
+  eq('--name without --harness custom → usage, exit 2', run(['setup', '--harness', 'codex', '--name', 'Zed']).code, 2);
+  eq('--name that is not a plain label → usage, exit 2', run(['setup', '--harness', 'custom', '--name', 'x`;rm']).code, 2);
+  const before = tree(HOME);
+  const c = run(['setup', '--harness', 'custom', '--name', 'Zed AI']);
+  ok('custom preview: exit 0 (its connection is never ours to write), the steps for its own entry printed', c.code === 0 && /Its connection is yours to add/.test(c.out) && /--harness custom --name "Zed AI"/.test(c.out) && /add a server named `my-curator`/.test(c.out), `${c.code} ${c.err} ${c.out.slice(0, 300)}`);
+  eq('…a preview writes nothing', tree(HOME), before);
+  const cy = run(['setup', '--harness', 'custom', '--name', 'Zed AI', '--yes']);
+  ok('custom --yes: the skills go into ~/.agents/skills, no harness settings file is touched, exit 0', cy.code === 0 && existsSync(path.join(HOME, '.agents', 'skills', 'my-curator', 'SKILL.md')) && !existsSync(path.join(HOME, '.cursor')), `${cy.code} ${cy.err}`);
+  eq('--keep-local without --project → usage, exit 2', run(['setup', '--harness', 'codex', '--keep-local']).code, 2);
+  const e = run(['setup', '--harness', 'claude-desktop', '--extension']);
+  ok('--extension while the switch is off → exit 1 extension_unverified, nothing made', e.code === 1 && /extension_unverified/.test(e.err) && !existsSync(path.join(UD, '.setup-install', 'extension')), `${e.code} ${e.err}`);
+  eq('--extension with another harness → usage, exit 2', run(['setup', '--harness', 'codex', '--extension']).code, 2);
+  const ep = run(['setup', '--harness', 'claude-desktop', '--extension'], { env: { CURATOR_SETUP_EXTENSION: '1' } });
+  ok('switch on (owner test): a preview, nothing made', ep.code === 0 && /preview/.test(ep.out) && !existsSync(path.join(UD, '.setup-install', 'extension')), `${ep.code} ${ep.err} ${ep.out}`);
+  const ey = run(['setup', '--harness', 'claude-desktop', '--extension', '--yes'], { env: { CURATOR_SETUP_EXTENSION: '1' } });
+  ok('--yes: the file made in user data, its path printed, never opened, and how to undo', ey.code === 0 && existsSync(path.join(UD, '.setup-install', 'extension', 'my-curator.mcpb')) && /Open it/.test(ey.out) && /--undo/.test(ey.out), `${ey.code} ${ey.err} ${ey.out}`);
 }
 
 section('the real home');
