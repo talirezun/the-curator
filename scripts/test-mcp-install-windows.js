@@ -683,6 +683,7 @@ try {
     });
     const app = express();
     app.use(express.json());
+    app.use('/api/mcp/install', R.__legacyEngineRouterForTest()); // v4.17.0: the retired engine, test-only
     app.use('/api/mcp/install', R.default);
     const server = app.listen(0, '127.0.0.1');
     await new Promise((r) => server.once('listening', r));
@@ -850,6 +851,7 @@ try {
     R.__setCheckRunner(async (vet) => { ranWith = vet; return { starts: true, toolCount: 27, durationMs: 1 }; });
     const app = express();
     app.use(express.json());
+    app.use('/api/mcp/install', R.__legacyEngineRouterForTest()); // v4.17.0: the retired engine, test-only
     app.use('/api/mcp/install', R.default);
     const server = app.listen(0, '127.0.0.1');
     await new Promise((r) => server.once('listening', r));
@@ -968,6 +970,7 @@ try {
       runAppx: async () => '', runWinProcs: async () => '' });
     const app = express();
     app.use(express.json());
+    app.use('/api/mcp/install', R.__legacyEngineRouterForTest()); // v4.17.0: the retired engine, test-only
     app.use('/api/mcp/install', R.default);
     const server = app.listen(0, '127.0.0.1');
     await new Promise((r) => server.once('listening', r));

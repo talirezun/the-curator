@@ -83,6 +83,7 @@ const MARK = path.join(TMP, 'MARKER');
 
 const app = express();
 app.use(express.json());
+app.use('/api/mcp/install', R.__legacyEngineRouterForTest()); // v4.17.0: the retired engine, test-only
 app.use('/api/mcp/install', R.default);
 app.use('/api/mcp', RM.default);
 const server = app.listen(0, '127.0.0.1');

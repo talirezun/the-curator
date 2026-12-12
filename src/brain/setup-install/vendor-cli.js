@@ -262,9 +262,10 @@ export function vendorDroppedKeys(harness, entry, launch) {
  * app bundles (`harness-bin-discovery.js`, needs `home`). Vetted afterwards by
  * `vetBinary` like any other.
  */
-export function resolveVendorBin({ harness, bin, io, platform, home, env }) {
+export function resolveVendorBin({ harness, bin, io, platform, home, env, noBundled = false }) {
   if (bin) return bin;
-  if (!home) return null;
+  // v4.17.0: a caller that chose by capability already tried the bundled CLI.
+  if (!home || noBundled) return null;
   return findBundledCli(harness, { platform, home, env, fs: io });
 }
 
@@ -275,8 +276,8 @@ export function resolveVendorBin({ harness, bin, io, platform, home, env }) {
  * method cannot be used here (the planner tries the next one), else a partial
  * item `{applies: true, action, reason?, basis, _bin, _argvs, diff}`.
  */
-export function planVendor({ harness, file, launch, io, platform, bin: pathBin, add, remove, home, env }) {
-  const bin = resolveVendorBin({ harness, bin: pathBin, io, platform, home, env });
+export function planVendor({ harness, file, launch, io, platform, bin: pathBin, add, remove, home, env, noBundled = false }) {
+  const bin = resolveVendorBin({ harness, bin: pathBin, io, platform, home, env, noBundled });
   const v = vendorFor(harness);
   if (!v) return { applies: false, reason: 'no_writer' };
   if (!add || !add.ok) return { applies: false, reason: 'no_writer' };

@@ -1,0 +1,78 @@
+{
+  "_about": "A v4.16.1 Setup run row (Cursor written by JSON merge, AGENTS.md created), frozen. test-setup-four-harnesses.js materialises <HOME>/<BACKUPS>/<REPO>/<AT>, writes the files with these exact bytes and proves v4.17.0 Undo still puts it back (Cursor is a custom harness now).",
+  "files": {
+    "before": "{\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"o\"\n    }\n  }\n}\n",
+    "after": "{\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"o\"\n    },\n    \"my-curator\": {\n      \"type\": \"stdio\",\n      \"command\": \"/Applications/The Curator.app/Contents/Resources/mcp-launcher.sh\",\n      \"args\": []\n    }\n  }\n}\n",
+    "agents": "<AGENTS>"
+  },
+  "row": {
+    "v": 1,
+    "runId": "20261210T101500Z-a1b2c3",
+    "at": "<AT>",
+    "kind": "apply",
+    "harnesses": [
+      "cursor",
+      "codex"
+    ],
+    "role": "build",
+    "domain": "early-computing",
+    "project": "exhibit-site",
+    "platform": "darwin",
+    "state": "done",
+    "items": [
+      {
+        "id": "mcp:cursor",
+        "part": "mcp",
+        "method": "json-merge",
+        "action": "update",
+        "harness": "cursor",
+        "harnesses": [
+          "cursor"
+        ],
+        "outcome": "written",
+        "reason": null,
+        "detail": null,
+        "basis": "6e7dbbcab9e72ae0bcc5c17d354d94a7fe5dca066711d232121ec9efb87c596e",
+        "file": "<HOME>/.cursor/mcp.json",
+        "display": "~/.cursor/mcp.json",
+        "shaBefore": "6e7dbbcab9e72ae0bcc5c17d354d94a7fe5dca066711d232121ec9efb87c596e",
+        "shaAfter": "5807114bce31de41f01e72b7ff739c77ce6f52309860772ccdc648c65b9792ca",
+        "entryAfter": null,
+        "backup": "<BACKUPS>/20261210T101500Z-a1b2c3/01-mcp.json",
+        "appended": null,
+        "argvs": null,
+        "words": {
+          "simple": "Cursor's settings — add My Curator, The Curator's MCP server",
+          "pro": "~/.cursor/mcp.json — add the my-curator entry"
+        }
+      },
+      {
+        "id": "instructions:AGENTS.md",
+        "part": "instructions",
+        "method": "section-write",
+        "action": "add",
+        "harness": "cursor",
+        "harnesses": [
+          "cursor",
+          "codex"
+        ],
+        "outcome": "created",
+        "reason": null,
+        "detail": null,
+        "basis": "absent",
+        "file": "<REPO>/AGENTS.md",
+        "display": "exhibit-site/AGENTS.md",
+        "shaBefore": "absent",
+        "shaAfter": "a60e65aeff1c6a345124d6079c005c72942bbad8d9b17cb5c501998d0e60c83b",
+        "entryAfter": null,
+        "backup": null,
+        "appended": null,
+        "argvs": null,
+        "words": {
+          "simple": "AGENTS.md in exhibit-site — add The Curator's section",
+          "pro": "x"
+        }
+      }
+    ]
+  }
+}

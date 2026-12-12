@@ -68,6 +68,8 @@ export const REASONS = Object.freeze({
   // skills
   // v4.17.0 (owner rule A9): a copy that matches no version this app knows may be NEWER than this app — never downgraded without a confirm.
   skills_changed: ['Your copy of this skill is newer than this app, or has your own changes, so The Curator leaves it as it is. Replacing it would put back this app’s older copy.', '‹f› matches no version this app shipped: newer than this app, or edited (skills_changed). Only an explicit Replace my copy puts this app’s older copy there; yours is kept for Undo.'],
+  // v4.17.0 (contract §3.5.2/§3.9): the code's new name; skills_changed stays for runs recorded before.
+  skills_newer_or_changed: ['Your copy of this skill is newer than this app, or has your own changes, so The Curator leaves it as it is. Replacing it would put back this app’s older copy.', '‹f› matches no version this app shipped: newer than this app, or edited (skills_newer_or_changed). Only an explicit Replace my copy puts this app’s copy there; yours is kept for Undo.'],
   skills_source_missing: ['This copy of The Curator has no skills folder to copy from.', 'No skills/ folder in this install (skills_source_missing).'],
   // v4.15.1 (cold gate, UX1 item 4): where the skills come from and where they go; no code word on screen.
   upload_only: ['The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', 'The Claude app\'s chat keeps skills in your Claude account, not on this computer: download the skill zips, then upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin).'],
@@ -86,6 +88,17 @@ export const REASONS = Object.freeze({
   repo_harness_folder: ['This folder holds an agent harness\'s own settings (like .claude or .codex). Choose the project\'s own folder instead.', 'The project folder is, or is inside, an agent harness\'s settings folder under home (repo_harness_folder). Choose the project\'s own folder.'],
   unreadable_text: ['This file is not plain text The Curator can change.', '‹f› is not UTF-8 text (unreadable_text).'],
   no_instruction_file: ['‹h› reads no instruction file The Curator writes.', '‹h›: no instruction file (no_instruction_file).'],
+  // v4.17.0 (contract §3.9): the vendor binary by capability, the exclude file, the extension
+  cli_capability_missing: ['No copy of ‹h›\'s own command on this computer can add My Curator the way The Curator needs, so it does not run one. Let my agent do it does this part.', 'No ‹h› binary whose `mcp add --help` lists every flag The Curator passes and a command (cli_capability_missing). Use the setup prompt.'],
+  tracked_cannot_hide: ['This file is already part of the project\'s repository, so it cannot be kept on this computer only.', '‹f› is tracked by git; .git/info/exclude cannot hide a tracked file (tracked_cannot_hide).'],
+  exclude_outside_git: ['The Curator could not find this repository\'s own ignore file in a place it may write, so it changes nothing there.', 'git rev-parse --git-path info/exclude resolves outside the repository\'s common git folder, or into a worktree\'s private folder (exclude_outside_git).'],
+  not_a_git_repo: ['This folder is not a git repository, so there is nothing to keep out of one. The file stays on this computer anyway.', 'The project folder is not inside a git work tree (not_a_git_repo).'],
+  exclude_changed: ['The repository\'s ignore file changed after the preview, or a file was not created as planned. Nothing was added to it — preview again.', '‹f› differs from the preview, or a planned name was not created in this run (exclude_changed).'],
+  extension_unverified: ['The Claude app extension is not switched on for this computer yet. Connect the Claude app with its settings entry instead.', 'The per-computer Claude Desktop Extension is off for this OS until the owner\'s tests pass (extension_unverified).'],
+  extension_build_failed: ['The Claude app extension could not be made, so nothing was changed.', 'Building my-curator.mcpb failed (extension_build_failed).'],
+  claude_app_missing: ['The Claude app was not found on this computer.', 'No Claude app installation found (claude_app_missing).'],
+  claude_app_running: ['Quit the Claude app first (⌘Q, or the tray icon › Quit), not just its window. Setup continues once it has quit.', 'The Claude app is running; its settings file is read only at launch and may be rewritten on quit (claude_app_running).'],
+  instruction_rule_conflict: ['The file you chose changes which file another agent harness reads. Confirm the warning to go ahead.', 'A chosen file triggers a precedence warning that was not confirmed (instruction_rule_conflict).'],
   // harness has no writer here
   no_writer: ['The Curator cannot connect ‹h› by itself. The setup prompt does it.', '‹h›: manual only (no_writer).'],
   // runs and undo
@@ -141,6 +154,9 @@ export const BACKUP_WORDS = 'A copy of each file is kept first. Undo puts them b
  */
 export const BACKUP_WORDS_CLAUDE_CODE_UPDATE = 'A copy of each file is kept first. Undo puts them back, for 30 days, except Claude Code\'s settings: Claude Code\'s own command changes those, and Undo cannot change them back.';
 export const REPO_WORDS = 'The Curator changes the file; it does not commit it.';
+/** v4.17.0 (A13): the outcome of an instruction-file write says how it reaches the other computers. */
+export const REPO_SHARE_WORDS = 'The Curator changes the file; it does not commit it. Commit and push it to share it with your other computers.';
+export const REPO_KEEP_LOCAL_WORDS = 'The Curator changes the file and keeps it on this computer only: it is not committed and does not reach your other computers.';
 
 /** One change, as a row (contract §2 step 2). */
 export function itemWords(part, action, { harness, file, skills, repoName, fileName }) {
@@ -148,6 +164,10 @@ export function itemWords(part, action, { harness, file, skills, repoName, fileN
   if (part === 'mcp') {
     const s = action === 'none' ? `${harness}'s settings — My Curator already there` : `${harness}'s settings — ${verb} My Curator, The Curator's MCP server`;
     return { simple: s, pro: `${file} — ${action === 'none' ? 'my-curator entry already as planned' : `${verb} the my-curator entry`}` };
+  }
+  if (part === 'exclude') {
+    const s = action === 'none' ? `Keep on this computer only — already listed in ${repoName}'s ignore file` : `Keep on this computer only — add them to ${repoName}'s own ignore file (never committed)`;
+    return { simple: s, pro: `${file} — ${action === 'none' ? 'patterns already present' : 'append one marked block'}` };
   }
   if (part === 'skills') {
     const s = action === 'none' ? `Skills — ${skills} already there` : `Skills — ${verb} ${skills}`;

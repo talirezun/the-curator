@@ -426,8 +426,9 @@ section('§8 the REAL location table (S0), when this tree has it');
     const realIn = (h, o = {}) => input(h, { locations: S0, clis: { byBin: {} }, ...o });
     eq('S0: Claude Code without its command → the prompt', planSetup(realIn('claude-code')).items[0].method, 'manual');
     eq('S0: Codex without its command → TOML at ~/.codex/config.toml', [planSetup(realIn('codex')).items[0].method, planSetup(realIn('codex')).items[0].display], ['toml-append', '~/.codex/config.toml']);
-    eq('S0: Cursor → JSON merge', planSetup(realIn('cursor')).items[0].method, 'json-merge');
-    eq('S0: Cursor on Windows → location_unverified', planSetup(realIn('cursor', { platform: 'win32', home: 'C:\\Users\\dana' })).items[0].reason, 'location_unverified');
+    // v4.17.0 (owner A11): Cursor is a custom agent harness — its entry is the prompt's part.
+    eq('S0: Cursor → custom (the prompt)', [planSetup(realIn('cursor')).items[0].method, planSetup(realIn('cursor')).items[0].reason], ['manual', 'no_writer']);
+    eq('S0: Antigravity on Windows → location_unverified', planSetup(realIn('antigravity', { platform: 'win32', home: 'C:\\Users\\dana' })).items[0].reason, 'location_unverified');
     eq('S0: Claude Code ~/.claude.json is never a file target', S0.resolveLocation('claude-code', 'mcp', { platform: 'darwin', home: '/Users/dana', forWrite: true }).refusal, 'location_not_writable');
   }
 }
