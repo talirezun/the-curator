@@ -80,7 +80,7 @@ const LAUNCH = { command: '/Applications/The Curator.app/Contents/Resources/mcp-
 const NOW0 = Date.parse('2026-12-11T10:00:00.000Z');
 let usage = { used: {}, started: {} };
 let nowMs = NOW0;
-let detected = { codex: true, cursor: true, antigravity: true, 'claude-desktop': true };
+let detected = { codex: true, cursor: true, 'claude-desktop': true };
 let locations;
 const seam = () => R.__setSetupDeps({
   launch: { launch: LAUNCH, launcherState: { required: false, present: true, message: null } },
@@ -297,12 +297,13 @@ try {
     // The harness stops being found between preview and confirm: the plan has changed.
     writeFileSync(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
     rmSync(path.join(HOME, '.gemini', 'config', 'mcp_config.json'), { force: true });
+    detected = { ...detected, antigravity: true }; seam();
     const p2 = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] });
     ok('a missing settings file of a harness found here is created (add)', p2.body.items.find((i) => i.id === 'mcp:antigravity').action === 'add');
     detected = { ...detected, antigravity: false }; seam();
     const a2 = await call('POST', '/apply', { token: p2.body.token });
     ok('the harness no longer found → 409 plan_changed, nothing created', a2.status === 409 && a2.body.reason === 'plan_changed' && !existsSync(CURSOR));
-    detected = { ...detected, antigravity: true }; seam();
+    delete detected.antigravity; seam();
     put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
 
     // Audit F5: the project's folder changes between preview and confirm (another window,
@@ -385,7 +386,7 @@ try {
   section('§6 — runs and undo');
   let cursorRun;
   {
-    const p = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge' });
+    const p = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] });
     const a = await call('POST', '/apply', { token: p.body.token });
     cursorRun = a.body.runId;
     ok('Cursor connected: the other server kept, ours added', /"other"/.test(readFileSync(CURSOR, 'utf8')) && /my-curator/.test(readFileSync(CURSOR, 'utf8')));

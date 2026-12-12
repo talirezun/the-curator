@@ -6,19 +6,6 @@
   "words": null,
   "results": [
     {
-      "id": "skills:my-curator:~/.gemini/config/skills",
-      "part": "skills",
-      "method": "dir-copy",
-      "action": "remove",
-      "outcome": "removed",
-      "reason": null,
-      "display": "~/.gemini/config/skills/my-curator",
-      "words": {
-        "simple": "Remove the my-curator skill The Curator added",
-        "pro": "~/.gemini/config/skills/my-curator: remove"
-      }
-    },
-    {
       "id": "mcp:antigravity",
       "part": "mcp",
       "method": "json-merge",

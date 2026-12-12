@@ -5,19 +5,6 @@
   "expiresAt": "<iso>",
   "items": [
     {
-      "id": "skills:my-curator:~/.gemini/config/skills",
-      "part": "skills",
-      "method": "dir-copy",
-      "harness": "antigravity",
-      "action": "remove",
-      "reason": null,
-      "display": "~/.gemini/config/skills/my-curator",
-      "words": {
-        "simple": "Remove the my-curator skill The Curator added",
-        "pro": "~/.gemini/config/skills/my-curator: remove"
-      }
-    },
-    {
       "id": "mcp:antigravity",
       "part": "mcp",
       "method": "json-merge",
@@ -33,7 +20,7 @@
   ],
   "refusals": [],
   "words": {
-    "simple": "Undo puts back 2 things on this computer, exactly as they were.",
-    "pro": "Restores 2 item(s) from run <runId>; all or nothing."
+    "simple": "Undo puts back 1 thing on this computer, exactly as they were.",
+    "pro": "Restores 1 item(s) from run <runId>; all or nothing."
   }
 }

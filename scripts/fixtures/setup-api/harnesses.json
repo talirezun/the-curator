@@ -69,7 +69,7 @@
         "version": null,
         "why": "none"
       },
-      "detected": "installed",
+      "detected": null,
       "canConnect": {
         "mcp": true,
         "skills": true,

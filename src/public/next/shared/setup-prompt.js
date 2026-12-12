@@ -69,11 +69,12 @@ export const PARAGRAPHS = Object.freeze({
     + 'of this repository\'s folder (the folder you are working in) added, and show the person the new preview.',
   share:
     'If The Curator created or changed CLAUDE.md, AGENTS.md or .curator-project, ask the person whether to share them. If they agree, '
-    + 'commit only those files with a short message and push, so their other computers get them the next time they update the repository. '
+    + 'commit only those files, with a short message, and send that commit to the project\'s remote repository, so their other computers get them '
+    + 'the next time they update it. '
     + 'Commit nothing else.',
   keepLocal:
     'The person chose to keep these files on this computer only: the command adds their names to the repository\'s own ignore file. '
-    + 'Do not commit or push them, and do not change any other ignore file.',
+    + 'Do not commit them, and do not change any other ignore file.',
   custom:
     'This agent harness is not one The Curator connects by itself, so you add its connection. After the person agrees, '
     + 'add a server named `my-curator` to your own MCP settings that starts ‹launch›. Change nothing else in the file, keep a copy of the file first, '
