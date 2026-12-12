@@ -51,7 +51,7 @@
  */
 
 import { button } from './button.js';
-import { marker as markerHtml, markerShape, MARKER_WORDS, STATUS_KINDS, UNSEEN_WORD } from './status.js';
+import { marker as markerHtml, markerShape, MARKER_WORDS, MARKER_KINDS, UNSEEN_WORD, safeKind } from './status.js';
 import { brainTile, brainOf } from './brains.js';
 import { icon as iconSvg } from './icons.js';
 
@@ -145,7 +145,8 @@ export function drawerChecks(list) {
   const items = (Array.isArray(list) ? list : []).filter((x) => x && str(x.label));
   if (!items.length) return '';
   return '<ul class="kit-drawer-checks" data-part="checks">' + items.map((x) => {
-    if (STATUS_KINDS.indexOf(x.kind) === -1) throw new Error('drawer: unknown check state "' + x.kind + '"');
+    const xk = safeKind('drawer check', x.kind, MARKER_KINDS);
+    if (xk !== x.kind) x = { ...x, kind: xk, word: str(x.word) || String(x.kind) };
     const unseen = x.unseen === true && x.kind === 'unknown';
     return '<li class="kit-drawer-check is-' + x.kind + '" data-state="' + x.kind + '">' + markerShape(x.kind, 16, unseen ? 'unseen' : undefined) +
       '<span class="kit-drawer-check-label">' + escapeHtml(x.label) + '</span>' +
@@ -182,7 +183,8 @@ export function drawerGroup(o) {
           (acts.length ? '<span class="kit-drawer-row-act">' + acts.map((a) => button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, attrs: a.attrs, id: a.id })).join('') + '</span>' : '') +
         '</div>';
       }
-      if (STATUS_KINDS.indexOf(r.kind) === -1) throw new Error('drawer: unknown line state "' + r.kind + '"');
+      const rk = safeKind('drawer line', r.kind, MARKER_KINDS);
+      if (rk !== r.kind) r = { ...r, kind: rk, word: str(r.word) || String(r.kind) };
       const unseen = r.unseen === true && r.kind === 'unknown';
       return '<div class="kit-drawer-row is-' + r.kind + '" data-state="' + r.kind + '">' + markerShape(r.kind, 16, unseen ? 'unseen' : undefined) +
         '<span class="kit-drawer-row-text"><span class="kit-drawer-row-title">' + escapeHtml(r.title) +

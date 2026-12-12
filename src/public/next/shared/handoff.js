@@ -33,7 +33,7 @@
  * DOM-free: returns a string. Bad data THROWS.
  */
 
-import { marker, inUseNowMark, STATUS_KINDS } from './status.js';
+import { marker, inUseNowMark, STATUS_KINDS, safeKind } from './status.js';
 import { button, infoTip } from './button.js';
 import { tag } from './labels.js';
 
@@ -86,10 +86,10 @@ export function handoff(o) {
   if (!n || typeof n !== 'object') throw new Error('handoff: a handoff is required');
   const title = str(n.title);
   if (!title) throw new Error('handoff: the handoff needs its headline');
-  const picks = Array.isArray(opts.picks) ? opts.picks : [];
+  const picks = (Array.isArray(opts.picks) ? opts.picks : []).map((p) => (p && typeof p === 'object' ? { ...p } : p));
   for (const p of picks) {
     if (!p || !str(p.name)) throw new Error('handoff: every pick needs a name');
-    if (STATUS_KINDS.indexOf(p.kind) === -1) throw new Error('handoff: unknown pick state "' + (p && p.kind) + '"');
+    p.kind = safeKind('handoff pick', p.kind, STATUS_KINDS);
   }
   const openId = str(n.openId);
   const tid = str(n.targetId) && ID_RE.test(n.targetId) ? ' id="' + n.targetId + '"' : '';

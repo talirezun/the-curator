@@ -36,7 +36,7 @@
  * DOM-free: returns strings. Bad data THROWS.
  */
 
-import { marker, markerShape, MARKER_WORDS, STATUS_KINDS, UNSEEN_WORD } from './status.js';
+import { marker, markerShape, MARKER_WORDS, MARKER_KINDS, UNSEEN_WORD, safeKind } from './status.js';
 import { infoTip } from './button.js';
 
 function escapeHtml(s) {
@@ -48,8 +48,11 @@ const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const ID_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const CHEV = '<svg class="kit-st-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
+// v4.16.2: a table cell or a file chip may be any MARKER kind — the six plus
+// the marker-only neutral `waiting` ("update ready": an optional update, never ◆).
+// An unknown kind is status.js's vocabFault: throws under test, draws 'unknown' in the app.
 function checkKind(where, kind) {
-  if (STATUS_KINDS.indexOf(kind) === -1) throw new Error(where + ': unknown state "' + kind + '" (' + STATUS_KINDS.join(', ') + ')');
+  return safeKind(where, kind, MARKER_KINDS);
 }
 
 /** One check cell: the mark, its short word or figure, and an optional mono line. */
@@ -57,7 +60,8 @@ export function stepsCell(c, label) {
   const cell = c && typeof c === 'object' ? c : null;
   const dl = str(label) ? ' data-label="' + escapeHtml(label) + '"' : '';
   if (!cell) return '<td role="cell" class="kit-st-cell is-empty"' + dl + '><span class="kit-st-none">—</span></td>';
-  checkKind('stepsTable', cell.kind);
+  const ck = checkKind('stepsTable', cell.kind);
+  if (ck !== cell.kind) return stepsCell({ ...cell, kind: ck }, label);
   const unseen = cell.unseen === true && cell.kind === 'unknown';
   const text = str(cell.text);
   // A check that holds says "Done" (never "Ready": "Resumes" is the outcome's word).
@@ -106,17 +110,17 @@ export function stepsTable(o) {
   const body = rows.map((r) => {
     if (!r || !str(r.name)) throw new Error('stepsTable: every row needs a name');
     if (!r.end || typeof r.end !== 'object') throw new Error('stepsTable: every row says its outcome');
-    checkKind('stepsTable', r.end.kind);
+    const endKind = checkKind('stepsTable', r.end.kind);
     const oid = str(r.openId);
     const tid = str(r.targetId) && ID_RE.test(r.targetId) ? ' id="' + r.targetId + '"' : '';
     const nameHtml = oid
       ? '<button type="button" class="kit-st-open" data-kit-row-open="' + escapeHtml(oid) + '"' + tid + '>' + escapeHtml(r.name) + '</button>'
       : '<span class="kit-st-name">' + escapeHtml(r.name) + '</span>';
     const cells = r.cells && typeof r.cells === 'object' ? r.cells : {};
-    return '<tr role="row" class="kit-st-row' + (r.end.kind === 'needs-you' ? ' is-need' : '') + '"' + (str(r.id) ? ' data-kit-row="' + escapeHtml(r.id) + '"' : '') + '>'
+    return '<tr role="row" class="kit-st-row' + (endKind === 'needs-you' ? ' is-need' : '') + '"' + (str(r.id) ? ' data-kit-row="' + escapeHtml(r.id) + '"' : '') + '>'
       + '<th scope="row" role="rowheader" class="kit-st-lead">' + nameHtml + (str(r.sub) ? '<span class="kit-st-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</th>'
       + cols.map((c) => stepsCell(cells[c.id], c.label)).join('')
-      + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(r.end.kind, r.end.word !== undefined ? { word: r.end.word } : undefined)
+      + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(endKind, r.end.word !== undefined ? { word: r.end.word } : undefined)
         + (str(r.end.tip) && str(r.targetId) && ID_RE.test(r.targetId) ? tipHtml({ id: r.targetId + '-end-tip', key: r.end.tip }) : '') + '</td>')
       + '<td role="cell" class="kit-st-chev-c">' + (oid ? CHEV : '') + '</td></tr>';
   }).join('');
@@ -146,8 +150,8 @@ export function fileChips(o) {
   const files = o && Array.isArray(o.files) ? o.files : [];
   return '<ul class="kit-files">' + files.map((f) => {
     if (!f || !str(f.name)) throw new Error('fileChips: every file needs a name');
-    checkKind('fileChips', f.kind);
-    return '<li class="kit-file is-' + f.kind + '" data-state="' + f.kind + '">' + markerShape(f.kind, 14)
+    const kind = checkKind('fileChips', f.kind);
+    return '<li class="kit-file is-' + kind + '" data-state="' + kind + '">' + markerShape(kind, 14)
       + '<span class="kit-file-name">' + escapeHtml(f.name) + '</span>'
       + (str(f.word) ? '<span class="kit-file-word">· ' + escapeHtml(f.word) + '</span>' : '') + '</li>';
   }).join('') + '</ul>';

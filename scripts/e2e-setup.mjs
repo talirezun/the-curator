@@ -451,6 +451,32 @@ try {
     }
     await shot('v4161-setup-agents-brain-project');
 
+    // 2b · v4.16.2 ★ "Set the folder…" from Setup, with Agents' brain ALREADY on screen, opens
+    // the folder drawer (a real pointer press; the press used to land on the page and show nothing).
+    {
+      const sel = '#su-act-agents-brain-folder';
+      const there = await page.evaluate((x) => !!document.querySelector(x), sel);
+      step('v4.16.2: the Agents’ brain section offers "Set the folder…" for the project in use (control)', there, await serverWords('exhibit-site').then((w) => JSON.stringify(w.states)));
+      if (there) {
+        const viewBefore = await page.evaluate(() => (document.querySelector('#rail .rail-btn.active') || {}).dataset && document.querySelector('#rail .rail-btn.active').dataset.view);
+        await pressAt(sel);
+        const drawer = await until('the folder drawer', () => !!document.querySelector('#reader-root #fd-path'), null, 8000).catch(() => false);
+        step('v4.16.2 ★ pressing "Set the folder…" in Setup while on Agents’ brain opens the folder drawer (the field #fd-path is on screen)', viewBefore === 'memory' && !!drawer, JSON.stringify({ viewBefore, drawer }));
+        const name = await page.evaluate(() => { const r = document.getElementById('reader-root'); return r ? r.textContent.replace(/\s+/g, ' ').slice(0, 160) : ''; });
+        step('v4.16.2: …and it is for the project Setup named (exhibit-site)', /exhibit-site/.test(name), name);
+        await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await delay(500);
+        if (await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) { await pressAt('#reader-root [data-drawer-close]').catch(() => {}); await delay(300); }
+        // The same press again opens it again (the request is spent, never stuck).
+        await pressAt(sel);
+        step('v4.16.2: pressing it a second time opens the drawer again', !!(await until('the folder drawer again', () => !!document.querySelector('#reader-root #fd-path'), null, 8000).catch(() => false)));
+        await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await delay(500);
+      }
+    }
+
     // 3 · no code word anywhere in Setup's Simple text (every section open in turn)
     const codes = await page.evaluate(() => {
       const out = [];

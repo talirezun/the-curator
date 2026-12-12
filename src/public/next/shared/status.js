@@ -52,6 +52,44 @@ export const STATUS_WORDS = Object.freeze({
 /** The closed list of kinds, in the order the kit page shows them. */
 export const STATUS_KINDS = Object.freeze(Object.keys(STATUS_WORDS));
 
+// ═══════════════════════════════════════════════════════════════════════════
+//  THE VOCABULARY FAULT (v4.16.2) — ONE place that decides throw vs degrade.
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// The vocabulary stays CLOSED, but a word outside it must never kill a whole
+// tab for a person (v4.16.1: "Folder not set" and a "waiting" file chip each
+// blanked a tab on a second computer). Every kit part that checks a kind or a
+// word reports through vocabFault():
+//   STRICT  (node: every test; a browser with window.CURATOR_STRICT_VOCAB = true
+//            or localStorage "curator.strictVocab" = "1")  → THROWS, as before.
+//   LENIENT (the running app)  → console.error, then the part draws the
+//            neutral 'unknown' kind, carrying the word it was given.
+// Tests flip it with setStrictVocab(); the default follows the environment.
+
+let strictOverride = null;
+function envStrict() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return true; // node: tests
+  try {
+    if (window.CURATOR_STRICT_VOCAB === true) return true;
+    if (window.localStorage && window.localStorage.getItem('curator.strictVocab') === '1') return true;
+  } catch (_) { /* storage blocked: lenient */ }
+  return false;
+}
+export function setStrictVocab(v) { strictOverride = v === null || v === undefined ? null : !!v; }
+export function isStrictVocab() { return strictOverride === null ? envStrict() : strictOverride; }
+/** Report a word or kind outside the vocabulary: throw (strict) or log (lenient). */
+export function vocabFault(message) {
+  if (isStrictVocab()) throw new Error(message);
+  if (typeof console !== 'undefined' && console.error) console.error('[vocabulary] ' + message);
+}
+/** A kind that is one of `allowed` (default: the six), else the fault and 'unknown'. */
+export function safeKind(where, kind, allowed) {
+  const list = allowed || STATUS_KINDS;
+  if (list.indexOf(kind) !== -1) return kind;
+  vocabFault(where + ': unknown state "' + kind + '" (' + list.join(', ') + ')');
+  return 'unknown';
+}
+
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -64,10 +102,12 @@ function escapeHtml(s) {
  * @returns {string} HTML
  */
 export function statusChip(kind, o) {
-  if (!Object.prototype.hasOwnProperty.call(STATUS_WORDS, kind)) {
-    throw new Error('statusChip: unknown status kind "' + kind + '" (the vocabulary is closed: ' + STATUS_KINDS.join(', ') + ')');
-  }
   const opts = o || {};
+  if (!Object.prototype.hasOwnProperty.call(STATUS_WORDS, kind)) {
+    vocabFault('statusChip: unknown status kind "' + kind + '" (the vocabulary is closed: ' + STATUS_KINDS.join(', ') + ')');
+    kind = 'unknown';
+    if (typeof opts.label !== 'string') opts.label = undefined;
+  }
   let text;
   if (opts.count !== undefined && opts.count !== null) {
     const n = fmtCount(opts.count);
@@ -76,7 +116,8 @@ export function statusChip(kind, o) {
     text = n + ' ' + what;
   } else if (opts.label !== undefined) {
     if (STATUS_WORDS[kind].indexOf(opts.label) === -1) {
-      throw new Error('statusChip: "' + opts.label + '" is not a word of "' + kind + '" (' + STATUS_WORDS[kind].join(' · ') + ')');
+      vocabFault('statusChip: "' + opts.label + '" is not a word of "' + kind + '" (' + STATUS_WORDS[kind].join(' · ') + ')');
+      kind = 'unknown';
     }
     text = opts.label;
   } else {
@@ -165,7 +206,10 @@ export const MARKER_WORDS = Object.freeze({
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet', 'Coming next']),
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet', 'Coming next',
+    // v4.16.2: a harness connected here whose project is idle on this computer and
+    // has no folder set (v4.15.0 idleFolder): quiet, not ◆ — nothing to fix now.
+    'Folder not set']),
   // v4.13.0 (owner T1): 'Connected · entry not found' — a harness PROVEN
   // connected on this computer (it called within the in-use window, or its
   // connection is open now) whose settings entry The Curator did not find.
@@ -208,7 +252,8 @@ export const UNSEEN_SHAPE = '<circle cx="8" cy="8" r="6.2" fill="none" stroke="c
  *  `variant: 'unseen'` draws the static can't-be-seen glyph (kind unknown). */
 export function markerShape(kind, size, variant) {
   if (!Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind)) {
-    throw new Error('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + MARKER_KINDS.join(', ') + ')');
+    vocabFault('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + MARKER_KINDS.join(', ') + ')');
+    kind = 'unknown';
   }
   const s = Number.isFinite(size) && size > 0 ? Math.round(size) : 14;
   const unseen = variant === 'unseen' && kind === 'unknown';
@@ -223,14 +268,20 @@ export function markerShape(kind, size, variant) {
  */
 export function marker(kind, o) {
   const opts = o || {};
-  const shape = markerShape(kind, undefined, kind === 'unknown' && opts.word === UNSEEN_WORD ? 'unseen' : undefined);
+  let unknownWord = false;
+  if (!Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind)) {
+    vocabFault('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + MARKER_KINDS.join(', ') + ')');
+    kind = 'unknown'; unknownWord = true;
+  }
   let word = MARKER_WORDS[kind][0];
   if (opts.word !== undefined) {
     if (MARKER_WORDS[kind].indexOf(opts.word) === -1) {
-      throw new Error('marker: "' + opts.word + '" is not a word of "' + kind + '" (' + MARKER_WORDS[kind].join(' · ') + ')');
+      vocabFault('marker: "' + opts.word + '" is not a word of "' + kind + '" (' + MARKER_WORDS[kind].join(' · ') + ')');
+      kind = 'unknown'; unknownWord = true;
     }
-    word = opts.word;
+    word = typeof opts.word === 'string' && opts.word ? opts.word : word;
   }
+  const shape = markerShape(kind, undefined, kind === 'unknown' && opts.word === UNSEEN_WORD ? 'unseen' : undefined);
   let count = '';
   if (opts.count !== undefined && opts.count !== null) {
     if (!Number.isInteger(opts.count) || opts.count < 0) throw new Error('marker: a count must be a whole number ≥ 0');
@@ -238,7 +289,7 @@ export function marker(kind, o) {
   }
   const said = !count ? escapeHtml(word) : opts.countFirst === true ? count + ' ' + escapeHtml(word) : escapeHtml(word) + ' ' + count;
   const solo = opts.solo === true;
-  return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + '" data-state="' + kind + '">' + shape +
+  return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + '" data-state="' + kind + '"' + (unknownWord ? ' data-vocab-fault="1"' : '') + '>' + shape +
     '<span class="' + (solo ? 'visually-hidden' : 'kit-mk-word') + '">' + said + '</span></span>';
 }
 

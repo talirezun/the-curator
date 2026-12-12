@@ -471,7 +471,7 @@ function go(kind, el) {
       return;
     case 'ask': navigate('chat'); return;
     case 'team': navigate('shared'); return;
-    case 'folder': requestProject(dm, pj, { needs: true }); navigate('memory'); return;
+    case 'folder': requestProject(dm, pj, { needs: true, folder: true }); navigate('memory'); return;
     case 'project': requestProject(dm, pj); navigate('memory'); return;
     case 'connect': openConnect(); return;
     default: return;

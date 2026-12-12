@@ -51,6 +51,7 @@
 .kit-st-cell.is-ready .kit-st-mark { color: var(--st-done); }
 .kit-st-cell.is-needs-you .kit-st-mark { color: var(--st-need); }
 .kit-st-cell.is-off .kit-st-mark, .kit-st-cell.is-unknown .kit-st-mark { color: var(--st-off); }
+.kit-st-cell.is-waiting .kit-st-mark { color: var(--st-wait); }
 .kit-st-cell.is-working .kit-st-mark { color: var(--st-work); }
 .kit-st-cell.is-error .kit-st-mark { color: var(--st-fail); }
 .kit-st-line { font: var(--weight-regular) var(--text-2xs)/1.35 var(--font-mono); color: var(--text-2); overflow-wrap: anywhere; }
@@ -79,6 +80,7 @@
 .kit-file.is-needs-you { border-color: var(--status-attn-border); background: var(--status-attn-tint); }
 .kit-file.is-needs-you svg, .kit-file.is-needs-you .kit-file-word { color: var(--st-need); }
 .kit-file.is-off svg, .kit-file.is-unknown svg { color: var(--st-off); }
+.kit-file.is-waiting svg { color: var(--st-wait); }
 .kit-file-word { color: var(--text-3); }
 
 @media (max-width: 700px) {

@@ -2573,7 +2573,14 @@ export function requestProject(domain, project, opts) {
   // v4.12.0 (C-14): Home's "Fix it in Next session ›" lands on that
   // project's Next session with its needs home in view and focused.
   pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p } : null;
+  // v4.16.2: Setup's "Set the folder…" opens the folder drawer itself, on
+  // arrival (or at once when this view is already mounted on that project),
+  // instead of only landing on the project and hoping the person finds it.
+  pendingFolderDrawer = opts && opts.folder === true ? { domain: d, project: p } : null;
 }
+
+/** v4.16.2: a project whose folder drawer to open, once, when it is on screen. */
+let pendingFolderDrawer = null;
 
 /** C-14: a project to open on Next session's needs home, once. */
 let pendingNeedsFocus = null;
@@ -10354,6 +10361,15 @@ function wireProjects(token) {
       const first = home.querySelector('button, [href]');
       if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
     }, 0);
+  }
+  // v4.16.2: Setup's "Set the folder…" — the drawer, once the project is on
+  // screen and its reading is in (the candidates come from it). Spent as it opens.
+  if (pendingFolderDrawer && pendingFolderDrawer.domain === state.activeDomain && pendingFolderDrawer.project === state.activeProject) {
+    const s1 = setupFor();
+    if (s1 && s1.data && !s1.loading) {
+      pendingFolderDrawer = null;
+      setTimeout(() => { if (isCurrentMount(token)) openRepoPrompt(token); }, 0);
+    }
   }
   // P7-12: a "Copied ✓" face survives the repaint it may have caused.
   prjFlashApply();
