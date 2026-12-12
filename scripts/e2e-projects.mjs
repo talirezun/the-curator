@@ -754,7 +754,7 @@ try {
   // v4.17.0 (SIMPLIFY #4): Pro draws the TABLE instead of the grid; the other computer is the table's column.
   step('R-a (table, live): in the other computer’s column, Antigravity’s save under "main" is NEUTRAL and Claude Code’s own-name save is ✓; the column is a friendly name (H5)', await page.evaluate(() => {
     const t = document.querySelector('table[data-part="steps-table"]'); if (!t) return false;
-    const heads = [...t.querySelectorAll('thead th')]; const ix = heads.findIndex((h) => /as of/i.test(h.textContent));
+    const heads = [...t.querySelectorAll('thead th')]; const ix = heads.findIndex((h, i) => i > 0 && /Saved from here/.test((heads[i - 1] || {}).textContent || ''));
     if (ix < 0 || /studio-mini|-[0-9a-f]{6}/i.test(heads[ix].textContent)) return false;
     const rowOf = (re) => [...t.querySelectorAll('tbody tr')].find((tr) => re.test(tr.querySelector('th').textContent));
     const cellOf = (tr) => tr && tr.children[ix];
@@ -1180,7 +1180,9 @@ try {
     await tab('agents');
     await delay(800);
     const folderDoor = await page.evaluate(() => { const l = document.querySelector('.kit-files-line'); const d = l && l.querySelector('[data-setup-door]'); return d ? { id: d.id, words: l.textContent.replace(/\s+/g, ' ').trim() } : null; });
-    step('the new project’s files line says the folder is not set here, with ONE “Fix in Setup”', !!folderDoor && /Project folder/.test(folderDoor.words) && /not set on/.test(folderDoor.words), JSON.stringify(folderDoor));
+    // A brand-new project has no agent harness yet: the tab says so, and its ONE door is the header's.
+    const noHarness = await page.evaluate(() => /No agent harness on this project yet/.test((document.querySelector('[data-prj-panel="agents"]') || {}).textContent || ''));
+    step('the new project: the folder line with ONE “Fix in Setup”, or (no harness yet) the empty tab and the header’s door', (!!folderDoor && /Project folder/.test(folderDoor.words) && /not set on/.test(folderDoor.words)) || (noHarness && await exists('#prj-setup[data-setup-door]')), JSON.stringify({ folderDoor, noHarness }));
     if (folderDoor) await setupDoorRound('#' + folderDoor.id, 'the folder’s “Fix in Setup”');
     step('no folder drawer and no Set the folder… press on the page (A8)', !(await exists('.prj-page [data-setup-act="choose-repo"], .prj-page [data-setup-act="change-repo"]')));
   }

@@ -183,22 +183,9 @@ export function homeNeeds(o = {}) {
   // name and keeps its Back up now press (H8's point was the press).
   const incomingRows = [];
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
-    const rows0 = projectNeedRows(p, o.sync, { keepStale: true });
-    if (!rows0.length) continue;
-    // v4.17.0 (contract §3.3): ONE answer per project — shared/project-mark.js,
-    // the function the sidebar, the project header and Setup ask too. A
-    // reading older than a day is "Open to check", never a ◆ (audit M6); an
-    // older skill is never a need (A9); a project's folder is a need only
-    // where it is in use (v4.14.2). Snoozes are applied below (applySnooze).
-    const mk = projectMark({ domain: p.domain, project: p.project, needRows: rows0.filter((x) => x.kind !== 'sync-incoming'),
-      checkedAt: p.keptAt, inUse: p.inUse, knowledgeOnly: p.knowledgeOnly === true, savedAnywhere: p.savedAnywhere }, { now, hereName: o.hereName || '' });
+    const rows = countedNeedRows(p, o.sync, now, o.hereName);
+    if (!rows || !rows.length) continue;
     const r = projectReading(p, now);
-    if (mk.kind === 'open-to-check' || mk.kind === 'unknown' || mk.kind === 'waiting' || r.state !== 'fresh') continue;
-    const rows = rows0.filter((x) => {
-      if (x.kind === 'sync-incoming') return true;
-      const c = needClass(x);
-      return c !== 'skills-old' && !(c === 'folder' && (p.knowledgeOnly === true || p.inUse === false));
-    });
     rows.forEach((row, i) => {
       if (row.kind === 'sync-incoming') {
         // A backup that ran AFTER this reading brought in everything the
@@ -298,6 +285,28 @@ export function homeNeeds(o = {}) {
   // E1: the first row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
+}
+
+/**
+ * v4.17.0 (contract §3.3): a project's need rows AS COUNTED — the ONE answer
+ * of shared/project-mark.js (the sidebar, the project header and Setup ask it
+ * too): null when the project is not counted (not checked here, a reading
+ * older than a day, waiting for its first handoff); otherwise its rows minus
+ * an older skill (A9) and minus the folder where it is not in use (v4.14.2).
+ * A kept "newer handoffs" item (Back up now's) rides along. Snoozes are
+ * applied by applySnooze. Home's rows and its Agents' brain card both count
+ * THIS. PURE.
+ */
+export function countedNeedRows(p, sync, now = Date.now(), hereName = '') {
+  const rows0 = projectNeedRows(p, sync, { keepStale: true });
+  const mk = projectMark({ domain: p.domain, project: p.project, needRows: rows0.filter((x) => x.kind !== 'sync-incoming'),
+    checkedAt: p.keptAt, inUse: p.inUse, knowledgeOnly: p.knowledgeOnly === true, savedAnywhere: p.savedAnywhere }, { now, hereName: hereName || '' });
+  if (mk.kind === 'open-to-check' || mk.kind === 'unknown' || mk.kind === 'waiting' || projectReading(p, now).state !== 'fresh') return null;
+  return rows0.filter((x) => {
+    if (x.kind === 'sync-incoming') return true;
+    const c = needClass(x);
+    return c !== 'skills-old' && !(c === 'folder' && (p.knowledgeOnly === true || p.inUse === false));
+  });
 }
 
 /** The words of a Setup section as a Home need (s05b). */
@@ -515,7 +524,11 @@ export function homeCards(o = {}) {
     // Fix round 2 (re-audit R1): ONE count — the card counts the same list the
     // Needs you rows are made from (projectNeedRows: a kept "newer notes" item
     // a later backup already brought in is not a step).
-    const all = Array.isArray(p.needs) || Array.isArray(p.needRows) ? projectNeedRows(p, o.sync).length : null;
+    // v4.17.0: the SAME rows Needs you lists (countedNeedRows, projectMark's answer); a stale "newer
+    // handoffs" item a later backup brought in is not a step (projectNeedRows' rule, kept).
+    const counted = Array.isArray(p.needs) || Array.isArray(p.needRows) ? countedNeedRows(p, o.sync, now, o.hereName) : null;
+    const waiting = p.savedAnywhere === false;
+    const all = counted ? counted.filter((x) => !x.stale).length : (Array.isArray(p.needs) || Array.isArray(p.needRows)) ? 0 : null;
     const pre = 'agents:' + p.domain + '/' + p.project + ':';
     const snoozedHere = [...snz].filter((k) => k.startsWith(pre)).length;
     const needs = all === null ? null : Math.max(0, all - snoozedHere);
@@ -527,8 +540,8 @@ export function homeCards(o = {}) {
     return {
       key: p.domain + '/' + p.project, title: str(p.project),
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
-      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
-      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
+      kind: waiting ? 'off' : needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
+      word: waiting ? 'Waiting for its first handoff' : needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
       target: { domain: p.domain, project: p.project },
     };
   });
