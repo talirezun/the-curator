@@ -1,0 +1,98 @@
+/* shared/travel.css — v4.17.0 (package K). Owns `kit-travel` and `kit-lane`.
+   The picture is the storyboard's r2: two computer tiles, then three lanes,
+   each a thin track between two ends. NOTHING here is coloured by route, and
+   nothing moves unless the markup carries a `.kit-lane-pulse` (which it does
+   only from a real event). */
+.kit-travel {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+}
+.kit-travel-h {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-3);
+  font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.kit-travel-live { margin-left: auto; text-transform: none; letter-spacing: 0; font: var(--type-body-sm); color: var(--text-3); }
+.kit-travel-pcs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
+.kit-travel-pcs.is-alone { grid-template-columns: 1fr; }
+.kit-travel-pc {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.kit-travel-pc.is-other { border-style: dashed; text-align: right; }
+.kit-travel-pc b { display: flex; align-items: center; gap: var(--space-3); color: var(--text); font-weight: var(--weight-semibold); }
+.kit-travel-pc.is-other b { justify-content: flex-end; }
+.kit-travel-pc > span { color: var(--text-2); font: var(--type-body-sm); }
+
+.kit-lane { display: grid; gap: var(--space-3); }
+.kit-lane-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.kit-lane-h .kit-route b { font-weight: var(--weight-semibold); color: var(--text); }
+.kit-lane-what { color: var(--text-3); font: var(--type-body-sm); text-align: right; }
+.kit-lane-track { position: relative; display: flex; align-items: center; height: 14px; }
+.kit-lane-track::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; border-top: 1.6px solid var(--text-faint); }
+.kit-lane.is-local .kit-lane-track::before { right: auto; width: 22%; border-top-style: dashed; }
+.kit-lane.is-local .kit-lane-track::after { content: ""; position: absolute; right: 6px; width: 22%; top: 50%; border-top: 1.6px dashed var(--text-faint); }
+.kit-lane.is-off .kit-lane-track::before { border-top-style: dashed; }
+.kit-lane-end {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  border: 1.6px solid var(--text-2);
+}
+.kit-lane-end.is-l { left: 2px; }
+.kit-lane-end.is-r { right: 2px; }
+.kit-lane-stay,
+.kit-lane-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface-sunken);
+  color: var(--text-3);
+}
+.kit-lane-stay { padding: 0 var(--space-3); font: var(--type-body-sm); }
+.kit-lane-hub {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font: var(--weight-medium) var(--text-2xs)/1.6 var(--font-mono);
+  letter-spacing: 0.06em;
+}
+/* The moving dot — present ONLY from a real event; runs once and rests at the far end. */
+.kit-lane-pulse {
+  position: absolute;
+  top: 50%;
+  left: calc(100% - 11px);
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 18%, transparent);
+  animation: kit-lane-travel 1.6s var(--ease-out) 1 both;
+}
+@keyframes kit-lane-travel { from { left: 2px; } to { left: calc(100% - 11px); } }
+@media (prefers-reduced-motion: reduce) { .kit-lane-pulse { animation: none; } }
+.kit-lane-moved { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--text-2); font: var(--type-body-sm); }
+.kit-lane-problem { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text-2); font: var(--type-body-sm); }
+/* A broken lane says it with its ◆ and its words and its door — never colour alone. */
+.kit-lane-problem.is-broken { color: var(--text); }
+.kit-lane-need { flex: none; width: 8px; height: 8px; border-radius: 1px; transform: rotate(45deg); background: var(--st-need); }
+.kit-travel-note { margin: 0; color: var(--text-3); font: var(--type-body-sm); }

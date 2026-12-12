@@ -239,21 +239,11 @@
 .su-head-line > [data-su-close] { top: var(--space-2); right: var(--space-3); }
 /* The computer line (S1) carries its glyph in the line's own colour. */
 .su-count-note svg { vertical-align: -2px; }
-/* The section head's text part is the page row's (kit-row-title + kit-row-meta). */
-.su-sec-h .kit-row-meta { display: block; font-weight: var(--weight-regular); }
 /* A6: the two directions side by side. */
 .su-dirs { grid-template-columns: 1fr 1fr; }
 @media (max-width: 480px) { .su-dirs { grid-template-columns: 1fr; } }
 /* A tick list (What you came for, the instruction files): label rows in the picker frame. */
 .su-pick label.su-opt { cursor: pointer; }
 .su-pick label.su-opt .cur-check { flex: none; }
-/* Rows inside a section (A1): the kit row, edge to edge in the card. */
-.su-sec-b .kit-row { margin: 0; }
-.su-sec-b .kit-row-meta-tags { flex-wrap: wrap; }
-.su-sec-b .kit-row-meta-tags .su-pro-path { display: block; flex-basis: 100%; color: var(--text-3); }
-/* ★ K STUB (kit-stubs.js, replace at merge): the route mark and the travel view,
-   until shared/route-mark.css and shared/travel.css land. */
-.su-route { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-3); font: var(--type-body-sm); }
-.su-travel-lanes { list-style: none; margin: 0; padding: 0 var(--space-5) var(--space-3); display: grid; gap: var(--space-2); color: var(--text-2); font: var(--type-body-sm); }
-.su-travel-lanes svg { vertical-align: -2px; margin-right: var(--space-2); }
-.su-travel-lanes b { color: var(--text); font-weight: var(--weight-medium); }
+/* Pro's path on a project row: a quiet fact after the row's words (s08). */
+.su-pro-path { color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

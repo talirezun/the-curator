@@ -25,7 +25,14 @@ import { renderFoldRow } from '../../shared/section.js';
 import { row } from '../../shared/row.js';
 import { SETUP_WORDS, FOLDER_WHY, panelModel, wordsOf } from './model.js';
 import { sectionList, BACK_WORDS } from './items.js';
-import { setupMark, routeMark } from './kit-stubs.js';
+import { MARKER_WORDS } from '../../shared/status.js';
+import { routeMarkHtml } from '../../shared/route-mark.js';
+
+/** A marker in the section's or row's word when that word is on the closed list; else the kind's own word (the meta line says the rest). */
+function setupMark(kind, word, o) {
+  const ok = word && Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind) && MARKER_WORDS[kind].indexOf(word) !== -1;
+  return marker(kind, Object.assign({}, o || {}, ok ? { word } : {}));
+}
 import { API_KEY_WHOSE, API_KEY_WHERE, API_KEY_PROVIDERS } from '../../shared/words.js';
 
 export const DOWNLOAD_SKILLS = 'Download the skills';
@@ -177,7 +184,7 @@ function drillHtml(sec, v, ctx) {
   if (d.gone || d.error) return back + '<p class="su-refusal" role="alert" data-never-pro>' + esc(d.words || (d.gone ? 'That is no longer listed here.' : 'This could not be read just now.')) + '</p>';
   const rows = d.rows.map((r) => ({
     kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word,
-    extraHtml: r.route ? routeMark(r.route, { pro }) : '',
+    extraHtml: r.route ? routeMarkHtml(r.route, { pro }) : '',
     action: r.act && r.act.target ? { kind: 'secondary', label: r.act.words, id: 'su-row-' + idOf(r.id), attrs: { 'data-su-act': 'target', 'data-su-target': targetAttr(r.act.target) } } : undefined,
   }));
   const idle = v.idle ? '<p class="su-gloss" data-never-pro>' + esc(d.title + ' is not in use here, so nothing here needs you.') + '</p>' : '';

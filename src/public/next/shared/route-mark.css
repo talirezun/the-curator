@@ -1,0 +1,29 @@
+/* shared/route-mark.css — v4.17.0 (package K). Owns `kit-route`. ONE look for
+   all three routes: a neutral glyph and quiet words. A route is a fact about
+   the PATH, not a state, so it never takes a status tone (no amber, no teal)
+   and no rule here is keyed on `data-route` for colour (test-kit-parts). */
+.kit-route {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font: var(--type-body-sm);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.kit-route .kit-ic { flex: none; color: var(--text-2); }
+.kit-route-compact { gap: 0; }
+.kit-route-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  color: var(--text-3);
+  font: var(--type-body-sm);
+}
+.kit-route-legend > span:first-child {
+  font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}

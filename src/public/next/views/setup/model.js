@@ -90,7 +90,7 @@ export function kindOfState(s) {
     case 'ready': return 'ready';
     case 'needs-you': return 'needs-you';
     case 'waiting': return 'waiting';
-    case 'update': return 'waiting';
+    case 'update': return 'update';
     case 'checking': case 'working': return 'working';
     case 'error': return 'error';
     case 'unknown': return 'unknown';

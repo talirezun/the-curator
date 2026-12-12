@@ -1939,6 +1939,25 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
    of this rule that can be true. */
 .btn-xs { height: var(--control-sm); padding: 0 var(--space-4); font-size: var(--text-xs); }
 
+/* ── LABEL CENTRING (owner A4, v4.17.0; one place, every `.btn`) ──────────
+   `.btn` set `line-height: 1` (13 px md, 11 px sm): an ODD line box inside a
+   32 / 28 px button, so the line landed on a half pixel; and the system sans
+   sits LOW in its own line box. MEASURED on the running app (zero-size
+   baseline probe + the font's x-height and cap-height, light and dark, same
+   numbers): the lowercase centre was +1.55 px below the button centre at md
+   and +1.08 px at sm; capitals +0.42 / +0.12.
+   Two corrections, here and nowhere else (no page re-tunes a label):
+   1. an EVEN line height — 14 px md, 12 px sm (was 13 / 11, odd) — so the line
+      box is a whole number of pixels either side of the baseline;
+   2. an OPTICAL lift, `--btn-optical`: the mean of the lowercase and capital
+      offsets (1 px md, 0.5 px sm), taken from the bottom padding. A leading
+      icon is pushed back down by the same amount, so a glyph stays on the
+      button's centre. Measured after: every size within 0.5 px, both themes
+      (scripts/e2e-button-centring.mjs; scripts/test-button-centring.js). */
+.btn { --btn-optical: 1px; line-height: 14px; padding-bottom: calc(var(--btn-optical) * 2); }
+.btn-xs { --btn-optical: 0.5px; line-height: 12px; }
+.btn svg { position: relative; top: var(--btn-optical); }
+
 /* ── THE FACE GRADIENT IS A ::before, NOT A background-image ──────────────
    So the FACE and the button's own background-COLOR stay independent: a
    hover that changes the fill does not have to restate the gradient, and a

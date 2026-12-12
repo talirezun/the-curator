@@ -11,7 +11,7 @@
 
 import { button } from '../../../shared/button.js';
 import { drawerGroup } from '../../../shared/drawer.js';
-import { travelView } from '../kit-stubs.js';
+import { travelHtml } from '../../../shared/travel.js';
 import { esc, words, railHtml, mainActs, outcomeHtml } from './common.js';
 import { backupForm, backupConnect } from './backup-connect.js';
 
@@ -57,7 +57,7 @@ export const flow = {
         return rail + '<p class="su-lead">Connect the same GitHub repository your other computer backs up to. Your knowledge folder comes from it.</p>' + backupForm(st, ctx, 'pull');
       }
       return rail + drawerGroup({ label: 'Backup', route: 'done', rows: [{ kind: 'ready', title: 'Connected to your backup on GitHub', sub: '' }] }) +
-        (st.travel ? travelView(st.travel, { pro }) : '') +
+        (st.travel && st.travel.ok !== false ? travelHtml(st.travel, { pro }) : '') +
         '<p class="su-line" data-never-pro>Next: connect an agent harness on this computer. Its connection and skills never travel, so each computer sets them once.</p>' +
         mainActs({ label: 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'next' } });
     }

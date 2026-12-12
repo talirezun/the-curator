@@ -100,6 +100,9 @@
   font-size: var(--text-xs);
   background: var(--surface-inset);
 }
+/* v4.17.0: `.lb-btn.btn-xs` is the 28 px tier, not a 32 px one (it was drawn md: this sheet's `.lb-btn` height out-ranked `.btn-xs`). */
+.lb-btn.btn-xs { height: var(--control-sm); padding: 0 7px 0 8px; font-size: var(--text-xs); }
+
 /* Field variant — ingest's domain field and settings' default-domain field:
    a full-width block control rather than an inline toolbar one. */
 .lb-btn.lb-field {
