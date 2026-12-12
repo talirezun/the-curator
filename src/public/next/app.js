@@ -4080,6 +4080,11 @@ import './views/settings.js';
 // rail's Setup entry; the same cyclic-evaluation rule holds (no shell call at
 // its top level).
 import { initSetup, toggleSetup, paintSetupToggles, onSetupOverview, setupFigureNow } from './views/setup/wire.js';
+// v4.17.0 (contract §3.8): THE DOOR. Every page opens Setup through
+// openSetupAt({section, item?, flow?, step?, args?, from?}); the
+// `curator:open-setup` event (the tray's deep link, any page) is heard by
+// views/setup/wire.js and lands in the same function.
+export { openSetupAt, SETUP_CHANGED, OPEN_SETUP } from './views/setup/wire.js';
 
 // ── Keyboard ─────────────────────────────────────────────────────────────
 // Esc closes the reader — global shell state, handled directly here. The

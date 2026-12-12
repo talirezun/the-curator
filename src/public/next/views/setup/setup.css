@@ -21,6 +21,10 @@
 }
 .su-dock[hidden] { display: none; }
 .su-dock.is-pro { width: var(--setup-dock-w-pro); }
+/* v4.17.0 (storyboard §6 rule 5): ONE dock width — Pro adds words, not width,
+   so the page keeps its column. shell.css still declares the 560 px Pro token;
+   until its owner aligns it, Setup's own sheet pins it to the one width. */
+:root { --setup-dock-w-pro: var(--setup-dock-w); }
 
 .su-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .su-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-8) var(--space-8) var(--space-6); }
@@ -218,3 +222,37 @@
 }
 .su-title-row { display: flex; align-items: center; gap: var(--space-2); }
 .su-chip-need { width: 7px; height: 7px; background: var(--st-need); transform: rotate(45deg); border-radius: 1px; flex: none; }
+
+
+/* ── v4.17.0 (package F) ─────────────────────────────────────────────────── */
+/* A door opened Setup beside a page (q3, s02): ONE sticky head line, so the
+   page keeps its context and the panel its place. */
+.su-head-line {
+  position: sticky; top: calc(-1 * var(--space-8)); z-index: 2;
+  display: flex; align-items: center; gap: var(--space-3);
+  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) var(--space-5);
+  padding: var(--space-5) var(--space-12) var(--space-4) var(--space-8);
+  background: var(--surface-overlay); border-bottom: 1px solid var(--border-subtle);
+}
+.su-head-line .su-title { font: var(--type-body); font-weight: var(--weight-semibold); white-space: nowrap; }
+.su-head-line .su-next { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-head-line > [data-su-close] { top: var(--space-2); right: var(--space-3); }
+/* The computer line (S1) carries its glyph in the line's own colour. */
+.su-count-note svg { vertical-align: -2px; }
+/* The section head's text part is the page row's (kit-row-title + kit-row-meta). */
+.su-sec-h .kit-row-meta { display: block; font-weight: var(--weight-regular); }
+/* A6: the two directions side by side. */
+.su-dirs { grid-template-columns: 1fr 1fr; }
+@media (max-width: 480px) { .su-dirs { grid-template-columns: 1fr; } }
+/* A tick list (What you came for, the instruction files): label rows in the picker frame. */
+.su-pick label.su-opt { cursor: pointer; }
+.su-pick label.su-opt .cur-check { flex: none; }
+/* Rows inside a section (A1): the kit row, edge to edge in the card. */
+.su-sec-b .kit-row { margin: 0; }
+.su-sec-b .kit-row-meta-tags .mono { display: block; }
+/* ★ K STUB (kit-stubs.js, replace at merge): the route mark and the travel view,
+   until shared/route-mark.css and shared/travel.css land. */
+.su-route { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-3); font: var(--type-body-sm); }
+.su-travel-lanes { list-style: none; margin: 0; padding: 0 var(--space-5) var(--space-3); display: grid; gap: var(--space-2); color: var(--text-2); font: var(--type-body-sm); }
+.su-travel-lanes svg { vertical-align: -2px; margin-right: var(--space-2); }
+.su-travel-lanes b { color: var(--text); font-weight: var(--weight-medium); }
