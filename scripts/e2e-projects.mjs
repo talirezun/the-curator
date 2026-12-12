@@ -1182,7 +1182,10 @@ try {
     const folderDoor = await page.evaluate(() => { const l = document.querySelector('.kit-files-line'); const d = l && l.querySelector('[data-setup-door]'); return d ? { id: d.id, words: l.textContent.replace(/\s+/g, ' ').trim() } : null; });
     // A brand-new project has no agent harness yet: the tab says so, and its ONE door is the header's.
     const noHarness = await page.evaluate(() => /No agent harness on this project yet/.test((document.querySelector('[data-prj-panel="agents"]') || {}).textContent || ''));
-    step('the new project: the folder line with ONE “Fix in Setup”, or (no harness yet) the empty tab and the header’s door', (!!folderDoor && /Project folder/.test(folderDoor.words) && /not set on/.test(folderDoor.words)) || (noHarness && await exists('#prj-setup[data-setup-door]')), JSON.stringify({ folderDoor, noHarness }));
+    // A project not in use here yet: its folder is no need (v4.14.2), so no door but the header's.
+    const anyDoor = await page.evaluate(() => document.querySelectorAll('[data-prj-panel="agents"] [data-setup-door]').length);
+    step('the new project: a folder line with ONE “Fix in Setup” when its folder is a need here, else no door but the header’s (never a folder press on the page)',
+      ((!!folderDoor && /Project folder/.test(folderDoor.words) && /not set on/.test(folderDoor.words)) || (!folderDoor && anyDoor === 0)) && await exists('#prj-setup[data-setup-door]'), JSON.stringify({ folderDoor, noHarness, anyDoor }));
     if (folderDoor) await setupDoorRound('#' + folderDoor.id, 'the folder’s “Fix in Setup”');
     step('no folder drawer and no Set the folder… press on the page (A8)', !(await exists('.prj-page [data-setup-act="choose-repo"], .prj-page [data-setup-act="change-repo"]')));
   }
