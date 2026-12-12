@@ -4,7 +4,7 @@ import path from 'path';
 import { readFileSync, chmodSync, existsSync, openSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { execFile, spawn } from 'child_process';
-import { planBrowserOpen } from './brain/subprocess-env.js';
+import { planBrowserOpen, closeCwdExeLookup } from './brain/subprocess-env.js';
 import { startHealthUndo } from './brain/health-undo.js';
 import domainsRouter from './routes/domains.js';
 import ingestRouter from './routes/ingest.js';
@@ -50,6 +50,10 @@ import { recordDomainIdentities } from './brain/domain-identity.js';
 import { userErrorBodies, apiNotFound, apiErrorHandler } from './brain/user-errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Audit I F-1 (v4.17.0): on Windows, never let a bare program name (git, npm,
+// explorer) be found in a spawn's cwd — a project folder could hold git.exe.
+closeCwdExeLookup();
 // APP_ROOT is the CODE root (read-only in a packaged .app). Used for the
 // restart spawn and as its cwd. User-data paths come from paths.js instead.
 const PROJECT_ROOT = APP_ROOT;

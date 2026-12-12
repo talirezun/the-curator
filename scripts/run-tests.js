@@ -565,6 +565,7 @@ const OFFLINE = [
   'test-mcpb-build.js',              // v4.17.0 I: the Claude app extension file — manifest keys, target.json real paths, 0600, run + Undo, read-only "installed", the switch OFF, the routes, settings entry wins
   'test-mcpb-shim.js',               // v4.17.0 I: the extension shim under system Node against this install's mcp/server.js — a clean JSON-RPC stream; refusals on stderr, exit 1
   'test-setup-legacy-retired.js',    // v4.17.0 I: /api/mcp/install/plan|apply 410 retired (words, nothing written); /status and /check-entry unchanged
+  'test-setup-hardening.js',         // v4.17.0 audit I fixes: git reads in a project folder via the app's one git by absolute path + no cwd lookup on Windows (F-1), no config-named program and an allow-listed env (F-2), file_on_remote enforced on every door (F-3), timed-out probe retried (F-4), extension token bound + capped inflate (F-5), absolute openers (F-6), sameSiteOnly GETs (F-7)
   // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   'test-setup-target.js',            // v4.17.0 F: the door's pure normaliser setupTarget (contract §3.8) — every flow id and its args, unknown → section, malformed → section, gone, every fixture target valid
   'test-setup-panel-v2.js',          // v4.17.0 F: the Setup panel over every v2 overview fixture, Simple and Pro, strict vocabulary — head per computer, sections by place, one open, A1 lists/filter/fold/drill-ins, never Pro-only, no "To do", no Home chip

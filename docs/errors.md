@@ -246,6 +246,15 @@ This one has no code, and it does not come from The Curator. It appears in **Goo
 | **Fix** | Open **Agents' brain**, the project, **Agent harnesses**. Setup marks the file *can stop Antigravity answering* and offers **Update The Curator instructions** (one press; your own lines stay). |
 | **By hand** | In `AGENTS.md` or `GEMINI.md`, write the sentence as `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode, otherwise your agent harness's own name`, then restart Antigravity. |
 
+## Setup: "Your project's repository already has this file"
+
+Code `file_on_remote`. Setup was about to create `CLAUDE.md`, `AGENTS.md` or `.curator-project` in a project's folder, but the repository's remote already has that file (as of the last `git fetch`) and this copy does not yet.
+
+| | |
+|---|---|
+| **Why it refuses** | A second copy made here would stop the next `git pull` ("untracked working tree files would be overwritten"), or, if it were kept on this computer only, be replaced by the remote's file on the next pull without a word. Nothing is written. |
+| **Fix** | Run `git pull` in the project's folder, then press Connect again: Setup then adds its section to the file the repository already has. |
+
 ## Where the sentences come from
 
 The sentences in the "What you see" column are not copied by hand. `scripts/build-error-catalogue.mjs` produces them by calling the same code the app uses to write them, and `npm test` fails if this page and the app ever disagree (`scripts/test-error-catalogue.js`). To change a message, change it in the code (`src/public/next/shared/user-errors.js`, or `src/brain/sync.js` for Backup), then run `node scripts/build-error-catalogue.mjs`.

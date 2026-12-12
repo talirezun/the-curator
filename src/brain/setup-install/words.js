@@ -98,6 +98,8 @@ export const REASONS = Object.freeze({
   extension_build_failed: ['The Claude app extension could not be made, so nothing was changed.', 'Building my-curator.mcpb failed (extension_build_failed).'],
   claude_app_missing: ['The Claude app was not found on this computer.', 'No Claude app installation found (claude_app_missing).'],
   claude_app_running: ['Quit the Claude app first (⌘Q, or the tray icon › Quit), not just its window. Setup continues once it has quit.', 'The Claude app is running; its settings file is read only at launch and may be rewritten on quit (claude_app_running).'],
+  // v4.17.0 (audit I F-3): a file the repository's remote has is never created here.
+  file_on_remote: ['Your project\'s repository already has this file, but this copy does not yet. Update it with git pull first; The Curator does not create a second one.', '‹f› exists at the remote-tracking branch (as of the last fetch) but not in this working tree; creating it here would block the next git pull (file_on_remote).'],
   instruction_rule_conflict: ['The file you chose changes which file another agent harness reads. Confirm the warning to go ahead.', 'A chosen file triggers a precedence warning that was not confirmed (instruction_rule_conflict).'],
   // harness has no writer here
   no_writer: ['The Curator cannot connect ‹h› by itself. The setup prompt does it.', '‹h›: manual only (no_writer).'],
@@ -156,7 +158,7 @@ export const BACKUP_WORDS_CLAUDE_CODE_UPDATE = 'A copy of each file is kept firs
 export const REPO_WORDS = 'The Curator changes the file; it does not commit it.';
 /** v4.17.0 (A13): the outcome of an instruction-file write says how it reaches the other computers. */
 export const REPO_SHARE_WORDS = 'The Curator changes the file; it does not commit it. Commit and push it to share it with your other computers.';
-export const REPO_KEEP_LOCAL_WORDS = 'The Curator changes the file and keeps it on this computer only: it is not committed and does not reach your other computers.';
+export const REPO_KEEP_LOCAL_WORDS = 'The Curator changes the file and keeps it on this computer only: it is not committed and does not reach your other computers. If the repository later gets a file of the same name, git may replace this one when you pull, switch branches or clean.';
 
 /** One change, as a row (contract §2 step 2). */
 export function itemWords(part, action, { harness, file, skills, repoName, fileName }) {
