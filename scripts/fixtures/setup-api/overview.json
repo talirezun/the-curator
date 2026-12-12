@@ -1,209 +1,853 @@
 {
   "ok": true,
+  "v": 2,
+  "computer": {
+    "name": "MacBook Pro",
+    "named": false,
+    "platform": "darwin"
+  },
+  "goals": {
+    "chosen": [
+      "your-brain",
+      "connect",
+      "agents-brain"
+    ],
+    "source": "default"
+  },
   "counted": 4,
   "ready": 1,
-  "next": "get-started",
+  "next": {
+    "section": "get-started",
+    "item": "api-key"
+  },
+  "agentsOnly": false,
+  "keptAt": null,
+  "stale": false,
   "sections": [
     {
       "id": "get-started",
       "title": "Get started",
-      "shown": true,
+      "place": "main",
       "counted": true,
       "state": "needs-you",
+      "summary": {
+        "simple": "1 to do",
+        "pro": "1 to do"
+      },
       "items": [
         {
           "id": "api-key",
+          "kind": "api-key",
           "state": "needs-you",
-          "words": {
+          "title": {
+            "simple": "API key",
+            "pro": "API key"
+          },
+          "summary": {
             "simple": "Add an API key",
             "pro": "No key stored"
           },
+          "mark": null,
+          "route": null,
+          "use": null,
           "act": {
-            "kind": "settings",
-            "to": "models"
+            "words": {
+              "simple": "Add an API key…",
+              "pro": "Add an API key…"
+            },
+            "target": {
+              "section": "get-started",
+              "item": "api-key",
+              "flow": "api-key",
+              "step": 1,
+              "args": {}
+            }
           }
         },
         {
-          "id": "first-domain",
+          "id": "knowledge-folder",
+          "kind": "knowledge-folder",
           "state": "ready",
-          "words": {
-            "simple": "You have a domain",
-            "pro": "1 domain"
+          "title": {
+            "simple": "Knowledge folder",
+            "pro": "Knowledge folder"
           },
-          "act": {
-            "kind": "domains"
-          }
+          "summary": {
+            "simple": "Chosen",
+            "pro": "Knowledge folder chosen on this computer"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
         }
       ],
-      "nowYouCan": null
+      "actions": [],
+      "nowYouCan": null,
+      "shown": true
     },
     {
       "id": "your-brain",
       "title": "Your brain",
-      "shown": true,
+      "place": "main",
       "counted": true,
       "state": "needs-you",
+      "summary": {
+        "simple": "1 domain",
+        "pro": "1 domain · early-computing"
+      },
       "items": [
         {
-          "id": "first-source",
-          "state": "ready",
-          "words": {
-            "simple": "Your brain has pages",
-            "pro": "1 page"
+          "id": "ask",
+          "kind": "ask",
+          "state": "needs-you",
+          "title": {
+            "simple": "Ask your brain",
+            "pro": "Ask your brain"
           },
+          "summary": {
+            "simple": "Ask your brain a question",
+            "pro": "No conversation yet"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
           "act": {
-            "kind": "add"
+            "words": {
+              "simple": "Ask…",
+              "pro": "Ask…"
+            },
+            "target": {
+              "section": "your-brain",
+              "item": "ask",
+              "flow": null,
+              "step": 1,
+              "args": {}
+            }
           }
         },
         {
-          "id": "ask-map",
-          "state": "needs-you",
-          "words": {
-            "simple": "Ask your brain a question",
-            "pro": "0 conversations"
+          "id": "domain:early-computing",
+          "kind": "domain",
+          "state": "ready",
+          "title": {
+            "simple": "early-computing",
+            "pro": "early-computing"
           },
+          "summary": {
+            "simple": "1 page",
+            "pro": "1 page · not backed up"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
           "act": {
-            "kind": "ask"
+            "words": {
+              "simple": "Open the domain",
+              "pro": "Open the domain"
+            },
+            "target": {
+              "section": "your-brain",
+              "item": "domain:early-computing",
+              "flow": null,
+              "step": 1,
+              "args": {}
+            }
           }
         }
       ],
-      "nowYouCan": null
+      "actions": [
+        {
+          "id": "new-domain",
+          "words": {
+            "simple": "New domain",
+            "pro": "New domain"
+          },
+          "target": {
+            "section": "your-brain",
+            "item": null,
+            "flow": "new-domain",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null,
+      "shown": true
     },
     {
       "id": "connect",
       "title": "Connect your AI agent",
-      "shown": true,
+      "place": "main",
       "counted": true,
       "state": "ready",
+      "summary": {
+        "simple": "1 connected",
+        "pro": "codex: ready · gemini-cli: needs-you · cursor: needs-you · copilot-cli: needs-you · cline: needs-you · opencode: needs-you · goose: needs-you · kilo: needs-you · dsh: needs-you · windsurf: needs-you · zed: needs-you"
+      },
       "items": [
         {
           "id": "harness:codex",
+          "kind": "harness",
           "state": "ready",
+          "title": {
+            "simple": "Codex",
+            "pro": "codex"
+          },
+          "summary": {
+            "simple": "Connected · settings entry",
+            "pro": "codex · settings entry · a session was seen · skills found"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": "<iso>",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": {
+            "simple": "just now",
+            "pro": "<iso>"
+          },
+          "act": null
+        },
+        {
+          "id": "harness:gemini-cli",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Gemini CLI",
+            "pro": "gemini-cli"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "gemini-cli · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Gemini CLI",
+              "pro": "Connect Gemini CLI"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:gemini-cli",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "gemini-cli"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:cursor",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Cursor",
+            "pro": "cursor"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "cursor · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": "<iso>",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Cursor",
+              "pro": "Connect Cursor"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:cursor",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "cursor"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:copilot-cli",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "GitHub Copilot",
+            "pro": "copilot-cli"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "copilot-cli · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect GitHub Copilot",
+              "pro": "Connect GitHub Copilot"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:copilot-cli",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "copilot-cli"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:cline",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Cline",
+            "pro": "cline"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "cline · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Cline",
+              "pro": "Connect Cline"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:cline",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "cline"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:opencode",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "OpenCode",
+            "pro": "opencode"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "opencode · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect OpenCode",
+              "pro": "Connect OpenCode"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:opencode",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "opencode"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:goose",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "goose",
+            "pro": "goose"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "goose · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect goose",
+              "pro": "Connect goose"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:goose",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "goose"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:kilo",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Kilo",
+            "pro": "kilo"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "kilo · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Kilo",
+              "pro": "Connect Kilo"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:kilo",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "kilo"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:dsh",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "DeepSeek Harness",
+            "pro": "dsh"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "dsh · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect DeepSeek Harness",
+              "pro": "Connect DeepSeek Harness"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:dsh",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "dsh"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:windsurf",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Devin Desktop (Windsurf)",
+            "pro": "windsurf"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "windsurf · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Devin Desktop (Windsurf)",
+              "pro": "Connect Devin Desktop (Windsurf)"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:windsurf",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "windsurf"
+              }
+            }
+          }
+        },
+        {
+          "id": "harness:zed",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Zed",
+            "pro": "zed"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "zed · no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Zed",
+              "pro": "Connect Zed"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:zed",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "zed"
+              }
+            }
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "connect",
           "words": {
-            "simple": "Codex: connected",
-            "pro": "codex: entry present, a session was seen, skills found"
+            "simple": "Connect an agent harness",
+            "pro": "Connect an agent harness"
+          },
+          "target": {
+            "section": "connect",
+            "item": null,
+            "flow": "connect",
+            "step": 1,
+            "args": {}
           }
         }
       ],
       "nowYouCan": {
         "simple": "Now you can ask Codex what your brain knows.",
         "pro": "codex reads your brain."
-      }
-    },
-    {
-      "id": "team",
-      "title": "Team's brain",
-      "shown": false,
-      "counted": false,
-      "state": "off",
-      "items": [
-        {
-          "id": "membership",
-          "state": "off",
-          "words": {
-            "simple": "Not a member of a Shared Brain yet",
-            "pro": "0 connection(s)"
-          },
-          "act": {
-            "kind": "team"
-          }
-        }
-      ],
-      "nowYouCan": null
+      },
+      "shown": true
     },
     {
       "id": "agents-brain",
       "title": "Agents' brain",
-      "shown": true,
+      "place": "main",
       "counted": true,
       "state": "needs-you",
+      "summary": {
+        "simple": "1 project in use here · 1 to do",
+        "pro": "1 project in use here (early-computing/exhibit-site) · 1 to do · 1 listed"
+      },
       "items": [
         {
-          "id": "project",
-          "state": "ready",
-          "words": {
-            "simple": "Project exhibit-site",
-            "pro": "early-computing/exhibit-site · the most recently active project"
-          }
-        },
-        {
-          "id": "folder",
-          "state": "ready",
-          "words": {
-            "simple": "Project folder set",
-            "pro": "Folder recorded on this computer"
-          }
-        },
-        {
-          "id": "brief",
-          "state": "ready",
-          "words": {
-            "simple": "Brief saved",
-            "pro": "Brief present"
-          }
-        },
-        {
-          "id": "foundations",
-          "state": "off",
-          "words": {
-            "simple": "Foundations (optional)",
-            "pro": "No foundations listed"
-          }
-        },
-        {
-          "id": "handoff",
+          "id": "project:early-computing/exhibit-site",
+          "kind": "project",
           "state": "waiting",
+          "title": {
+            "simple": "exhibit-site",
+            "pro": "exhibit-site · early-computing"
+          },
+          "summary": {
+            "simple": "Waiting for its first handoff",
+            "pro": "Waiting for its first handoff"
+          },
+          "mark": {
+            "kind": "waiting",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Waiting for its first handoff",
+              "pro": "Waiting for its first handoff"
+            },
+            "setupWord": {
+              "simple": "Waiting for its first handoff",
+              "pro": "Waiting for its first handoff"
+            },
+            "first": null
+          },
+          "route": null,
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Copy the start prompt",
+              "pro": "Copy the start prompt"
+            },
+            "target": {
+              "section": "agents-brain",
+              "item": "project:early-computing/exhibit-site",
+              "flow": null,
+              "step": 1,
+              "args": {
+                "domain": "early-computing",
+                "project": "exhibit-site"
+              }
+            },
+            "copy": "start-prompt"
+          },
+          "group": "in-use"
+        }
+      ],
+      "actions": [
+        {
+          "id": "new-project",
           "words": {
-            "simple": "Not yet · it appears after your agent's first save",
-            "pro": "No save"
+            "simple": "New project",
+            "pro": "New project"
+          },
+          "target": {
+            "section": "agents-brain",
+            "item": null,
+            "flow": "new-project",
+            "step": 1,
+            "args": {}
           }
         }
       ],
       "nowYouCan": null,
-      "project": {
-        "domain": "early-computing",
-        "project": "exhibit-site",
-        "source": "recent"
-      }
+      "shown": true
+    },
+    {
+      "id": "team",
+      "title": "Team's brain",
+      "place": "more",
+      "counted": false,
+      "state": "off",
+      "summary": {
+        "simple": "Not a member of a Shared Brain yet",
+        "pro": "Not a member of a Shared Brain yet"
+      },
+      "items": [],
+      "actions": [
+        {
+          "id": "sb-join",
+          "words": {
+            "simple": "Join a team",
+            "pro": "Join a team"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-join",
+            "step": 1,
+            "args": {}
+          }
+        },
+        {
+          "id": "sb-start",
+          "words": {
+            "simple": "Start a Shared Brain",
+            "pro": "Start a Shared Brain"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-start",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null,
+      "shown": false
+    },
+    {
+      "id": "backup",
+      "title": "Backup",
+      "place": "more",
+      "counted": false,
+      "state": "off",
+      "summary": {
+        "simple": "Not connected",
+        "pro": "Not connected"
+      },
+      "items": [
+        {
+          "id": "backup",
+          "kind": "backup",
+          "state": "off",
+          "title": {
+            "simple": "Backup",
+            "pro": "Backup"
+          },
+          "summary": {
+            "simple": "Not connected",
+            "pro": "Backup is not connected on this computer"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Backup…",
+              "pro": "Connect Backup…"
+            },
+            "target": {
+              "section": "backup",
+              "item": "backup",
+              "flow": "backup-connect",
+              "step": 1,
+              "args": {}
+            }
+          }
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null,
+      "shown": false
     },
     {
       "id": "messaging",
       "title": "Messaging",
-      "shown": false,
+      "place": "more",
       "counted": false,
       "state": "off",
+      "summary": {
+        "simple": "Not set up",
+        "pro": "Not set up"
+      },
       "items": [
         {
           "id": "messages",
+          "kind": "messages",
           "state": "off",
-          "words": {
-            "simple": "Messages (AgentLink) not set up",
+          "title": {
+            "simple": "Messages",
+            "pro": "Messages"
+          },
+          "summary": {
+            "simple": "Not set up",
             "pro": "agentlink entry not found"
-          }
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
         }
       ],
-      "nowYouCan": null
+      "actions": [],
+      "nowYouCan": null,
+      "shown": false
     },
     {
       "id": "orchestrate",
       "title": "Orchestrate",
-      "shown": false,
+      "place": "more",
       "counted": false,
-      "state": "off",
+      "state": "coming",
+      "summary": {
+        "simple": "Coming next",
+        "pro": "Coming next"
+      },
       "items": [
         {
           "id": "coming",
-          "state": "off",
-          "words": {
+          "kind": "coming",
+          "state": "coming",
+          "title": {
+            "simple": "Orchestrate",
+            "pro": "Orchestrate"
+          },
+          "summary": {
             "simple": "Coming next",
             "pro": "Orchestration is not built yet."
-          }
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
         }
       ],
-      "nowYouCan": null
+      "actions": [],
+      "nowYouCan": null,
+      "shown": false
     }
-  ],
-  "keptAt": null,
-  "stale": false,
-  "agentsOnly": false
+  ]
 }

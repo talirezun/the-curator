@@ -570,7 +570,7 @@ fs.writeFileSync(f, JSON.stringify(d));
       rmSync(WIND, { force: true });
       usage = keepUsage; seam();
     }
-    // The first run: an empty install reads "0 of 3" and a hidden section is never needs-you
+    // The first run: an empty install reads "0 of 4" and a hidden section is never needs-you
     {
       const EMPTY = path.join(TMP, 'domains-empty');
       mkdirSync(EMPTY, { recursive: true });
@@ -580,7 +580,7 @@ fs.writeFileSync(f, JSON.stringify(d));
       const fr = await get('/overview');
       cfg.__setDomainsDirOverride(DOM); usage = keepUsage; seam();
       const ids = fr.body.sections.filter((x) => x.shown && x.counted).map((x) => x.id);
-      eq('first run: Get started · Your brain · Connect, nothing ready', [fr.body.counted, fr.body.ready, ids.join()], [3, 0, 'get-started,your-brain,connect']);
+      eq('first run: Get started · Your brain · Connect · Agents\' brain, nothing ready', [fr.body.counted, fr.body.ready, ids.join()], [4, 0, 'get-started,your-brain,connect,agents-brain']);
       ok('a section that is not shown is never marked needs-you', fr.body.sections.every((x) => x.shown || x.state !== 'needs-you') && ov.body.sections.every((x) => x.shown || x.state !== 'needs-you'));
     }
     fixture('overview', ov.body);
