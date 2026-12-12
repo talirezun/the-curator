@@ -133,6 +133,18 @@ try {
     ok(ov.goals.source === 'chosen' && ov.goals.chosen.join() === 'connect' && ov.counted === 2, 'the overview reads the choice ("of 2": Get started + Connect)', { goals: ov.goals, counted: ov.counted });
     R.__setSetupDeps(null);
   }
+  section('§5 — the folder picker\'s "project" prompt (A12, the pick-path key)');
+  {
+    const C = await import('../src/routes/config.js');
+    const said = [];
+    const fakeRes = () => { const r = { code: 200, body: null, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+    const pick = async (prompt) => { const res = fakeRes(); await C.pickPathHandler({ body: { prompt } }, res, { caps: { folderPickerStyle: 'native-dialog' }, pickFolderHook: async (o) => { said.push(o.prompt); return '/picked'; } }); return res; };
+    const r = await pick('project');
+    ok(r.body && r.body.ok === true && r.body.path === '/picked' && said[0] === 'Choose this project’s folder:', '★ prompt "project" → the dialog says "Choose this project’s folder:" (a server literal)', { body: r.body, said });
+    await pick('Delete everything');
+    ok(said[1] === 'Choose a folder:', 'any other text never reaches the dialog (generic)', said[1]);
+  }
+
 } finally {
   server.close();
   rmSync(TMP, { recursive: true, force: true });
