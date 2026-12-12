@@ -63,6 +63,8 @@ function renders(label, fn) {
 
 ok(ST.isStrictVocab() === true, 'control: the vocabulary is STRICT under test (a word outside it throws)');
 
+const DRS = await import('../src/public/next/views/projects/doors.js');
+const RO = await import('../src/public/next/shared/route.js');
 const FX = path.join(ROOT, 'scripts/fixtures/agents-setup');
 const load = (n) => JSON.parse(readFileSync(path.join(FX, n + '.json'), 'utf8'));
 const real = readdirSync(FX).filter((f) => f.endsWith('.json')).map((f) => [f.replace(/\.json$/, ''), load(f.replace(/\.json$/, ''))]);
@@ -134,10 +136,11 @@ for (const [name, d] of MATRIX) {
     const o = { ...MW, pro };
     // Handoffs
     renders(tag + ' · Handoffs', () => {
-      const needs = M.needsItems(d, o);
+      // v4.17.0 (P1, s01/q2): every fix as the page draws it — a door into Setup, or a run that stays.
+      const needs = M.needsItems(d, o).map((it) => ({ ...it, fix: DRS.needFix(it, 'work', 'p', DRS.classOfNeed(it, null)) }));
       const panel = P.nowPanel({ pro, hasSave: true, notices: [], needs, primary: M.primaryByState({ hasSave: true, needs: needs.length }),
         note: NOTE, picks: M.harnessPicks(d, o), picksLabel: 'Picks it up on this Mac' });
-      return P.renderProjectsPage({ pro, tab: 'now', title: 'p', sentence: 's', needs: needs.length, counts: { harnesses: (d.tools || []).length }, panelHtml: panel });
+      return P.renderProjectsPage({ pro, tab: 'now', title: 'p', domain: 'work', project: 'p', sentence: 's', needs: needs.length, counts: { harnesses: (d.tools || []).length }, panelHtml: panel });
     });
     // Agent harnesses: the table, the grid, the files, the update notice, the drawers
     renders(tag + ' · Agent harnesses', () => {
@@ -145,8 +148,11 @@ for (const [name, d] of MATRIX) {
       M.needsItems(d, { ...o, rest });
       const files = M.instructionFiles(d);
       return P.renderProjectsPage({ pro, tab: 'agents', title: 'p', sentence: 's', needs: 0, panelHtml: P.agentsPanel({
-        pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), grid: M.harnessGrid(d, o),
-        files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
+        // v4.17.0 (P1, q1/r1): the grid's ◆ cells carry their door, the files their route mark (Pro), the line ONE door.
+        pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), routes: true,
+        grid: (() => { const g = M.harnessGrid(d, o); return g ? { ...g, rows: g.rows.map((r) => ({ ...r, door: DRS.projectTarget('work', 'p', 'skills', { harness: r.id }) })) } : g; })(),
+        files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, route: RO.routeOf(f, { route: 'git', state: 'uncommitted', at: new Date().toISOString() }) })), filesNeed: files.some((f) => f.kind === 'needs-you'),
+        filesDoor: files.some((f) => f.kind === 'needs-you') ? DRS.projectTarget('work', 'p', 'instructions') : null,
         update: M.updateReadyOf(d), skills: pro ? M.skillsFolders(d) : [], travel: M.NOT_TRAVEL_NOTICE,
         notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' }) });
     });

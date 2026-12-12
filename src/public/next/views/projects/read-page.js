@@ -51,9 +51,13 @@ export function pictureHtml(m, o = {}) {
       : '<section class="rd-card rd-picture" aria-busy="true"><p class="rd-wait">Measuring what an agent harness reads…</p><div class="rd-skel"></div><div class="rd-skel rd-skel-2"></div></section>');
     return out.join('');
   }
-  const chips = '<span class="rd-chips" role="group" aria-label="Context window size">'
-    + '<span class="rd-chips-label">Context window size, tokens</span>'
-    + m.chips.map((c) => filterChip({ id: 'rdwin-' + c.id, label: c.label, on: c.on })).join('') + '</span>';
+  // v4.17.0 (SIMPLIFY #20): ONE control per setting in Simple — the window's
+  // VALUE is said, and "Change window or budget…" changes it; Pro adds the chips.
+  const chips = m.pro
+    ? '<span class="rd-chips" role="group" aria-label="Context window size">'
+      + '<span class="rd-chips-label">Context window size, tokens</span>'
+      + m.chips.map((c) => filterChip({ id: 'rdwin-' + c.id, label: c.label, on: c.on })).join('') + '</span>'
+    : '<span class="rd-chips"><span class="rd-chips-label" data-rd-window="' + esc(m.windowName) + '">Context window size: ' + esc(m.windowName) + ' tokens</span></span>';
   const top = '<div class="rd-top"><p class="rd-big"><span class="rd-big-n" data-rd-total>' + esc(m.headline) + '</span>'
     + '<span class="rd-sub"> · ' + esc(m.shareLine) + ' · ' + esc(m.leftLine) + '</span></p>' + chips + '</div>';
   const scale = '<div class="rd-scale" data-rd-scale="' + esc(m.share) + '">'

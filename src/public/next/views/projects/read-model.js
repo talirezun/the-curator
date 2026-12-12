@@ -150,7 +150,8 @@ export function pictureModel(o) {
   })();
   const parts = layers.map((l) => {
     const p = PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
-    const label = l.key === 'read' ? plural(readDocs || 1, 'foundational document') + ', always read' : p.label;
+    // v4.17.0 (SIMPLIFY #20): one word — "Foundations", the row's own name (never "foundational document").
+    const label = l.key === 'read' ? 'Foundations · ' + fmtCount(readDocs || 1) + ', always read' : p.label;
     return { key: l.key, label, sub: p.sub, value: fig(l.tokens), tokens: l.tokens, tone: p.tone, figure: sayTokens(l.tokens, pro) };
   });
   const scaleParts = [{ label: 'Read at the start', value: fig(total), tone: 'brain' }];
