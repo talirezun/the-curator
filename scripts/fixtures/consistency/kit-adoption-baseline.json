@@ -143,7 +143,7 @@
     "views/setup-machine.js": {"rawButton":4,"btnClass":8,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/setup-step.js": {"rawButton":13,"btnClass":13,"inlineStyle":0,"rawFold":2,"rawNotice":4,"privateRow":15,"privateChip":0},
     "views/setup/model.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
-    "views/setup/page.js": {"rawButton":9,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":9,"privateRow":2,"privateChip":4},
+    "views/setup/page.js": {"rawButton":9,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":4,"privateRow":2,"privateChip":0},
     "views/setup/target.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/setup/wire.js": {"rawButton":0,"btnClass":0,"inlineStyle":3,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/shared-brain-wizard.js": {"rawButton":21,"btnClass":24,"inlineStyle":2,"rawFold":0,"rawNotice":0,"privateRow":2,"privateChip":0},

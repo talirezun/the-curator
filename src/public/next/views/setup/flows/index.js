@@ -1,0 +1,20 @@
+// views/setup/flows/index.js — every flow Setup hosts, by id (v4.17.0, F).
+// ONLY views/setup/ imports a flow module (test-setup-flow-imports.js): every
+// other page opens a flow through the door, openSetupAt({...}).
+import { flow as folder } from './folder.js';
+import { flow as connect } from './connect.js';
+import { flow as skills } from './skills.js';
+import { flow as instructions } from './instructions.js';
+import { flow as custom } from './custom.js';
+import { flow as extension } from './extension.js';
+import { flow as goals } from './goals.js';
+import { flow as addComputer } from './add-computer.js';
+import { flow as backupConnect } from './backup-connect.js';
+import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
+
+/** flow id → its module (connect hosts `connect`, `harness` and `chat-app`). */
+export const FLOWS = Object.freeze({
+  folder, connect, harness: connect, 'chat-app': connect, skills, instructions, custom, extension, goals,
+  'add-computer': addComputer, 'backup-connect': backupConnect,
+});
+export { pageDoorOf, PAGE_DOOR_FLOWS };

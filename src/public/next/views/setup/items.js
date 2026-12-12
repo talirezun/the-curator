@@ -1,0 +1,178 @@
+// views/setup/items.js — A SECTION'S ITEMS AND AN ITEM'S DRILL-IN (v4.17.0,
+// package F; owner A1, contract §3.1 Item and §3.4 DetailRow; s05, s06, s08).
+//
+// PURE and DOM-free. Every item a section lists is reachable INSIDE the panel
+// (A1): a thing you OPEN (a domain, a Shared Brain, a project, an agent
+// harness, Backup) is the app's pressable row (shared/row.js, `opens`) inside
+// a drawer group's frame; a thing with a state and at most one action (the API
+// key, the knowledge folder, Ask) is a drawer-group line (STYLE-AUDIT §3).
+// Opening an item never leaves the panel: its drill-in is GET /item's rows,
+// each a drawer line with ≤ 1 action (a SetupTarget) and its route mark.
+
+import { kindOfState, wordsOf, allItems } from './model.js';
+import { routeOf } from '../../shared/route.js';
+import { sectionOfItem } from './target.js';
+
+/** A filter box appears once a section lists more than this many items (A1). */
+export const FILTER_OVER = 8;
+/** Kinds whose row OPENS a drill-in inside the panel. */
+export const OPENABLE = Object.freeze(['domain', 'sharedbrain', 'project', 'harness', 'backup']);
+/** The tile icon per item kind (closed icon set). */
+export const KIND_ICON = Object.freeze({ domain: 'domain', sharedbrain: 'team', project: 'project', harness: 'harness', backup: 'sync',
+  'api-key': 'key', 'knowledge-folder': 'markdown', 'first-source': 'source', ask: 'chat', goals: 'choice', messages: 'send', coming: 'choice' });
+
+/** The frame's label over a section's list (STYLE-AUDIT §7: open-able rows inside a drawer group's frame). */
+export const GROUP_LABEL = Object.freeze({ 'your-brain': 'Domains', team: 'Shared Brains', connect: 'On this computer', backup: 'Backup', 'get-started': 'On this computer' });
+
+/** The section's "back" words in a drill-in (s02: "‹ All projects"). */
+export const BACK_WORDS = Object.freeze({ 'agents-brain': 'All projects', 'your-brain': 'All domains', team: 'All Shared Brains',
+  connect: 'All agent harnesses', backup: 'Backup', 'get-started': 'Get started', messaging: 'Messaging', orchestrate: 'Orchestrate' });
+
+const lc = (s) => String(s || '').toLowerCase();
+
+/**
+ * One item → a row spec. `idle` (a project not in use here) draws no mark and
+ * no state word: only the fact (STYLE-AUDIT §8.1).
+ */
+export function itemRow(it, o) {
+  const opts = o || {};
+  const pro = !!opts.pro;
+  const title = wordsOf(it.title, false) || it.id;
+  const idle = it.group === 'idle';
+  const summary = wordsOf(it.summary, pro);
+  const kind = kindOfState(it.state);
+  const markWord = it.mark && it.mark.word ? wordsOf(it.mark.word, pro) : '';
+  // A project's mark is the ONE projectMark word (Home, the sidebar, the page, Setup agree).
+  let meta = summary;
+  if (it.kind === 'project' && markWord && !idle && summary.indexOf(markWord) !== 0) meta = markWord + (summary ? ' · ' + summary : '');
+  const route = it.route ? routeOf(it, it.route) : null;
+  return {
+    id: it.id, kind: it.kind, title, meta, idle, state: it.state, markKind: idle ? null : kind,
+    markWord: idle ? '' : (markWord || ''), opens: OPENABLE.indexOf(it.kind) !== -1,
+    // Pro adds facts, not controls: the path / ids on a second meta line (s08).
+    proLine: pro && it.title && it.title.pro && it.title.pro !== title ? wordsOf(it.title, true) : '',
+    act: it.act && it.act.words ? { words: wordsOf(it.act.words, false), target: it.act.target || null, href: it.act.href || null, copy: it.act.copy || null } : null,
+    route,
+    icon: KIND_ICON[it.kind] || 'page',
+  };
+}
+
+/** Does an item match the filter text (title, either words)? */
+export function matches(it, q) {
+  const t = lc(q).trim();
+  if (!t) return true;
+  return [wordsOf(it.title, false), wordsOf(it.title, true), wordsOf(it.summary, false)].some((x) => lc(x).indexOf(t) !== -1);
+}
+
+/**
+ * A section's list: groups of rows, the filter box, the fold.
+ *   st = { pro, filter: string, foldOpen: boolean|undefined }
+ * → { filter: bool, groups: [{label, rows, fold?}], empty: bool, matchesNone: bool }
+ * Agents' brain: "In use here" first, then the idle projects in a fold
+ * ("N more projects, not in use here") that opens in Simple and Pro.
+ */
+export function sectionList(sec, st) {
+  const s = st || {};
+  const pro = !!s.pro;
+  const items = Array.isArray(sec && sec.items) ? sec.items : [];
+  const fold = sec && sec.fold && Array.isArray(sec.fold.items) ? sec.fold : null;
+  const total = items.length + (fold ? Number(fold.count) || fold.items.length : 0);
+  const showFilter = total > FILTER_OVER;
+  const q = showFilter ? String(s.filter || '') : '';
+  const rows = items.filter((i) => i && matches(i, q)).map((i) => itemRow(i, { pro }));
+  const groups = [];
+  if (sec && sec.id === 'agents-brain') {
+    if (rows.length) groups.push({ label: 'In use here', rows });
+    if (fold && fold.items.length) {
+      const fr = fold.items.filter((i) => i && matches(i, q)).map((i) => itemRow(Object.assign({}, i, { group: i.group || 'idle' }), { pro }));
+      // The fold opens in Simple and Pro (A1); a filter opens it (a match must never hide in a closed fold).
+      const open = q ? true : s.foldOpen === undefined ? true : !!s.foldOpen;
+      if (fr.length || !q) groups.push({ label: 'Not in use here', rows: fr, fold: { open, words: wordsOf(fold.words, pro) || (fold.count + ' more projects, not in use here'), count: Number(fold.count) || fr.length } });
+    }
+  } else if (rows.length) {
+    groups.push({ label: GROUP_LABEL[sec && sec.id] || null, rows });
+  }
+  const shown = groups.reduce((n, g) => n + g.rows.length, 0);
+  return { filter: showFilter, query: q, groups, empty: total === 0, matchesNone: !!q && shown === 0 };
+}
+
+/** The title of a drill-in row by its fixed id (contract §3.4). */
+const ROW_TITLES = Object.freeze({
+  folder: 'Project folder', 'first-handoff': 'First handoff', brief: 'Brief', 'read-token': 'GitHub token for foundations',
+  mcp: 'Connection', skills: 'Skills', 'last-call': 'Last call', 'last-save': 'Last save', runs: 'Setup’s changes',
+  pages: 'Pages', sources: 'Sources', projects: 'Projects', backup: 'Backup', members: 'Members', 'last-update': 'Last update',
+  token: 'GitHub token', shares: 'What it shares', 'send-get': 'Send and get', repository: 'Repository', 'last-backup': 'Last backup',
+  automatic: 'Automatic backup', computers: 'Computers', 'add-computer': 'Another computer',
+});
+
+/** Split "Claude Code · Can continue, 2 h ago" into a title and the rest. */
+function splitDot(t) {
+  const s = String(t || '');
+  const i = s.indexOf(' · ');
+  return i === -1 ? { title: s, rest: '' } : { title: s.slice(0, i), rest: s.slice(i + 3) };
+}
+
+/**
+ * One DetailRow → a drawer line spec {kind|icon, title, sub, word, act, route, never}.
+ * `info` rows are THINGS (an icon, no hollow circle that reads as a box).
+ */
+export function detailRow(r, o) {
+  const pro = !!(o && o.pro);
+  const id = String(r.id || '');
+  const words = wordsOf(r.words, pro);
+  let title = ROW_TITLES[id] || '';
+  let sub = words;
+  if (!title) {
+    if (/^file:/.test(id)) { title = id.slice(5); }
+    else { const sp = splitDot(wordsOf(r.words, false)); title = sp.title || id; sub = pro ? words : sp.rest; }
+  }
+  const extra = r.sub ? wordsOf(r.sub, pro) : '';
+  if (extra) sub = sub ? sub + ' · ' + extra : extra;
+  const route = r.route ? routeOf(r, r.route) : null;
+  const thing = r.state === 'info';
+  return {
+    id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
+    word: r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : undefined,
+    act: r.act && r.act.words ? { words: wordsOf(r.act.words, false), target: r.act.target || null, copy: r.act.copy || null } : null,
+    route, never: r.never_pro === true,
+    facts: r.facts && typeof r.facts === 'object' ? r.facts : null,
+  };
+}
+
+/** The drill-in: {title, rows, actions, gone, checkedAt}. `ans` is GET /item's answer. */
+export function drillModel(ans, o) {
+  const pro = !!(o && o.pro);
+  if (!ans) return { loading: true, rows: [], actions: [] };
+  if (ans.ok === false) return { gone: ans.reason === 'item_gone', error: ans.reason !== 'item_gone', words: wordsOf(ans.words, pro), rows: [], actions: [] };
+  const rows = (Array.isArray(ans.rows) ? ans.rows : []).filter((r) => r && r.id)
+    // read-token is a Pro row (S24 "Pro words") — Pro adds facts, never a control Simple lacks
+    // unless it is a need (then it shows in both).
+    .filter((r) => pro || r.id !== 'read-token' || r.state === 'needs-you')
+    .map((r) => detailRow(r, { pro }));
+  // s03/s04: a project's folder that is set keeps ONE way to change it here.
+  const pm = /^project:([^/]+)\/(.+)$/.exec(String(ans.id || ''));
+  for (const r of rows) {
+    if (pm && r.id === 'folder' && r.state === 'ready' && !r.act) {
+      r.act = { words: 'Change…', target: { section: 'agents-brain', item: ans.id, flow: 'folder', args: { domain: pm[1], project: pm[2] } } };
+    }
+    // Simple shows how a thing travels only when it travels (git, The Curator); Pro shows every route.
+    if (!pro && r.route && r.route.route === 'here') r.route = null;
+  }
+  return {
+    id: ans.id, kind: ans.kind, section: sectionOfItem(ans.id),
+    title: wordsOf(ans.title, false) || ans.id, proTitle: pro ? wordsOf(ans.title, true) : '',
+    rows,
+    actions: (Array.isArray(ans.actions) ? ans.actions : []).filter((a) => a && a.words).map((a) => ({ id: a.id, words: wordsOf(a.words, false), href: a.href || null, target: a.target || null })),
+    checkedAt: ans.checkedAt || null,
+    mark: ans.mark || null,
+  };
+}
+
+/** Find an item in an overview by id (list or fold). */
+export function findItem(ov, id) {
+  for (const s of (ov && Array.isArray(ov.sections) ? ov.sections : [])) {
+    const it = allItems(s).find((i) => i && i.id === id);
+    if (it) return { section: s, item: it };
+  }
+  return null;
+}

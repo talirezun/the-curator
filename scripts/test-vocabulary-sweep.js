@@ -45,6 +45,9 @@ const RM = await import('../src/public/next/views/projects/read-model.js');
 const RP = await import('../src/public/next/views/projects/read-page.js');
 const SM = await import('../src/public/next/views/setup/model.js');
 const SP = await import('../src/public/next/views/setup/page.js');
+const ITEMS = await import('../src/public/next/views/setup/items.js');
+const TGT = await import('../src/public/next/views/setup/target.js');
+const SKILLS = await import('../src/public/next/views/setup/flows/skills.js');
 const ST = await import('../src/public/next/shared/status.js');
 const { stepsTable, fileChips } = await import('../src/public/next/shared/steps-table.js');
 
@@ -187,26 +190,29 @@ for (const [name, d] of MATRIX) {
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 the Setup panel, over the Agents\' brain section in every item state');
 {
-  const OV = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/setup-api/v1/overview.json'), 'utf8'));
-  const ITEM_STATES = ['ready', 'needs-you', 'waiting', 'off', 'later', 'unknown'];
-  const known = (st) => ['ready', 'needs-you', 'waiting', 'off'].includes(st);
-  for (const folder of ITEM_STATES.filter(known)) {
-    for (const handoff of ITEM_STATES.filter(known)) {
-      for (const pro of [false, true]) {
-        const ov = clone(OV);
-        const sec = ov.sections.find((s) => s.id === 'agents-brain');
-        sec.items.find((i) => i.id === 'folder').state = folder;
-        sec.items.find((i) => i.id === 'handoff').state = handoff;
-        sec.state = folder === 'needs-you' || handoff === 'needs-you' ? 'needs-you' : folder === 'ready' && handoff === 'ready' ? 'ready' : 'off';
-        renders('Setup · folder ' + folder + ' · handoff ' + handoff + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(ov, { open: 'agents-brain', pro }));
-      }
+  // v4.17.0 (package F): the v2 overview (per computer). Every item state of
+  // every list, every section open in turn, the project drill-in and each
+  // flow on screen — in both layouts, strict vocabulary.
+  const FX2 = (n) => JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/setup-api/v2/' + n + '.json'), 'utf8'));
+  const OV = FX2('overview-macmini');
+  const ITEM_STATES = ['ready', 'needs-you', 'waiting', 'checking', 'off', 'coming', 'later'];
+  for (const st of ITEM_STATES) {
+    for (const pro of [false, true]) {
+      const ov = clone(OV);
+      for (const s of ov.sections) for (const i of (s.items || [])) i.state = st;
+      for (const s of ov.sections) renders('Setup v2 · every item ' + st + ' · ' + s.id + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(ov, { open: s.id, pro }));
     }
   }
-  for (const key of ['first-run', 'no project', 'no projects']) {
-    const ov = clone(OV);
-    const sec = ov.sections.find((s) => s.id === 'agents-brain');
-    if (key !== 'first-run') { sec.items = []; delete sec.project; }
-    renders('Setup · ' + key + ' (Agents\' brain without a project)', () => SP.panelHtml(ov, { open: 'agents-brain', pro: false }));
+  for (const f of ['overview-first-run', 'overview-macbook', 'overview-pro', 'overview-team']) {
+    const ov = FX2(f);
+    for (const pro of [false, true]) renders('Setup v2 · ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => ov.sections.map((s) => SP.panelHtml(ov, { open: s.id, pro })).join(''));
+  }
+  for (const f of ['item-project-exhibit', 'item-harness-antigravity', 'item-harness-claude-app-extension', 'item-domain', 'item-sharedbrain', 'item-backup']) {
+    const ans = FX2(f);
+    for (const pro of [false, true]) {
+      const view = { section: TGT.sectionOfItem(ans.id), kind: 'item', item: ans.id, drill: ITEMS.drillModel(ans, { pro }) };
+      renders('Setup v2 · drill-in ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(OV, { open: view.section, pro, view }));
+    }
   }
   renders('Setup · the whole overview, every section open in turn', () => OV.sections.map((s) => SP.panelHtml(OV, { open: s.id, pro: true })).join(''));
   renders('Setup · unread (null overview)', () => SP.panelHtml(null, { pro: false }));
@@ -217,13 +223,15 @@ section('§2 the Setup panel, over the Agents\' brain section in every item stat
       { id: 'skills:curator-continuity:x', part: 'skills', action: 'refuse', reason: 'skills_changed', words: { simple: 'Your copy of this skill is newer than this app, or has your own changes, so The Curator leaves it as it is.', pro: '~/x matches no version this app shipped: newer than this app, or edited (skills_changed).' } },
     ] };
   for (const pro of [false, true]) {
+    const st = SKILLS.flow.init({ args: { harness: 'antigravity' } });
+    Object.assign(st, { loading: false, label: 'Antigravity', plan });
     const html = renders('Setup · Update the skills preview · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(OV, { open: 'connect', pro,
-      connect: { mode: 'skills', step: 2, harness: 'antigravity', label: 'Antigravity', role: 'knowledge', plan } }));
+      view: { section: 'connect', kind: 'flow', flow: 'skills', flowHtml: SKILLS.flow.html(st, { pro }) } }));
     const at = html.indexOf('data-su-sec="connect"');
     const end = html.indexOf('<section class="su-sec', at + 1);
     const sec = at === -1 ? '' : html.slice(at, end === -1 ? undefined : end);
-    ok(/Update the skills · Antigravity/.test(sec) && /Update the skills</.test(sec) && !/To do/.test(textOf(parseHtml(sec))) && /newer than this app/.test(sec),
-      'A9: the skills preview says Update the skills, and a kept newer copy is said, never "To do" (' + (pro ? 'Pro' : 'Simple') + ')', sec.slice(0, 600));
+    ok(/Antigravity’s skills/.test(sec) && /Get the skills</.test(sec) && !/To do/.test(textOf(parseHtml(sec))) && /newer than this app/.test(sec),
+      'A9: the skills preview says Get the skills, and a kept newer copy is said, never "To do" (' + (pro ? 'Pro' : 'Simple') + ')', sec.slice(0, 600));
   }
 }
 

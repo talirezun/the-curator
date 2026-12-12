@@ -94,15 +94,12 @@ export const ALLOW = [
     finding: 'audit §1(1) class (one door to Connect), FOUND BY G1: before the first save the header "Connect an agent harness" AND the steps rail\'s "Connect" both open the connect drawer', owner: 'P1' },
   { screen: /^Home · backup waiting/, key: 'same-label:back up now',
     finding: 'audit §2: Back up now ×3 on Home — the header chip #hm-back-up-now AND the Backup need row (+ the rail, not rendered here)', owner: 'P1' },
-  { screen: /^Setup · /, key: 'same-label:close setup',
-    finding: 'audit §1/§2 class: Setup draws two "Close Setup" controls (the head icon button and a ghost button), one action (data-su-act=dismiss)', owner: 'F' },
 ];
 
 /** G2's known violations: one label drawn as two TYPES of control across the app. Same rule: only shrinks. */
 export const ALLOW_TYPES = [
   { label: 'connect an agent harness', finding: 'audit §1(1): a button in the header, a listbox (#mem-setup-add) in Agent harnesses Pro — one door, one picker, one label', owner: 'P1' },
   { label: 'fix it in handoffs', finding: 'audit §1(4): a kit-link on Agent harnesses, a button on Home — verbs.js one kind per verb', owner: 'P1' },
-  { label: 'close setup', finding: 'audit §1/§2 class: Setup closes by an icon button AND a ghost button', owner: 'F' },
 ];
 const faultsSeen = new Map();   // key → [screen]
 const allowHits = new Map(ALLOW.map((a, i) => [i, 0]));
@@ -214,7 +211,7 @@ for (const [name, d] of PAYLOADS) {
 section('§2 the Setup panel — every section open in turn (Simple and Pro)');
 {
   const dir = path.join(ROOT, 'scripts/fixtures/setup-api');
-  const files = ['v1/overview.json', ...readdirSync(path.join(dir, 'v2')).filter((f) => /^overview-.*\.json$/.test(f)).sort().map((f) => 'v2/' + f)];
+  const files = [...readdirSync(path.join(dir, 'v2')).filter((f) => /^overview-.*\.json$/.test(f)).sort().map((f) => 'v2/' + f)];
   for (const f of files) {
     const OV = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
     for (const pro of [false, true]) {
@@ -224,6 +221,13 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
         screen('Setup · ' + f + ' · ' + (s.id || 'all closed') + ' · ' + (pro ? 'Pro' : 'Simple'), html, pro);
       }
     }
+  }
+  // v4.17.0 (F): a flow on screen — Connect's step 1 (its ONE md primary, Continue).
+  const CF = await import('../src/public/next/views/setup/flows/connect.js');
+  const OV2 = JSON.parse(readFileSync(path.join(dir, 'v2/overview-macmini.json'), 'utf8'));
+  for (const pro of [false, true]) {
+    const st = Object.assign(CF.flow.init({ args: {}, flow: 'connect' }), { harnesses: JSON.parse(readFileSync(path.join(dir, 'harnesses.json'), 'utf8')).harnesses });
+    screen('Setup · Connect step 1 · ' + (pro ? 'Pro' : 'Simple'), SP.panelHtml(clone(OV2), { open: 'connect', pro, view: { section: 'connect', kind: 'flow', flow: 'connect', flowHtml: CF.flow.html(st, { pro }) } }), pro);
   }
 }
 
