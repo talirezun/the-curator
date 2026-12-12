@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "repo": {
+    "known": true,
+    "words": {
+      "simple": "The project’s folder on this computer",
+      "pro": "~/Projects/exhibit-site"
+    }
+  },
+  "files": [
+    {
+      "name": "AGENTS.md",
+      "present": false,
+      "block": "none",
+      "git": null,
+      "readBy": [
+        "codex",
+        "opencode",
+        "antigravity",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "CLAUDE.md",
+      "present": true,
+      "block": "current",
+      "git": {
+        "tracked": true,
+        "uncommitted": false,
+        "unpushed": false,
+        "behind": false,
+        "lastCommitAt": "2026-12-12T07:00:00Z",
+        "fetchedAt": "2026-12-12T06:00:00Z"
+      },
+      "readBy": [
+        "claude-code",
+        "opencode"
+      ]
+    }
+  ],
+  "harnessesHere": [
+    "claude-code",
+    "codex",
+    "opencode"
+  ],
+  "recommendation": {
+    "rule": "create-agents",
+    "write": [
+      "AGENTS.md"
+    ],
+    "create": [
+      "AGENTS.md"
+    ],
+    "why": {
+      "simple": "Codex reads AGENTS.md, which does not exist; create it. You can add the section to both files.",
+      "pro": "Codex reads AGENTS.md, which does not exist; create it. You can add the section to both files."
+    },
+    "warn": {
+      "code": "opencode_stops_reading_claude_md",
+      "words": {
+        "simple": "OpenCode stops reading CLAUDE.md once AGENTS.md exists. Add the section to both files.",
+        "pro": "OpenCode stops reading CLAUDE.md once AGENTS.md exists. Add the section to both files."
+      }
+    }
+  },
+  "a13": "missing-for-harness"
+}

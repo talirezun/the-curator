@@ -1,0 +1,93 @@
+{
+  "ok": true,
+  "id": "sharedbrain:harbor-team",
+  "kind": "sharedbrain",
+  "title": {
+    "simple": "harbor-team",
+    "pro": "harbor-team · github.com/example/harbor-team"
+  },
+  "rows": [
+    {
+      "id": "members",
+      "state": "ready",
+      "words": {
+        "simple": "3 members",
+        "pro": "member · 3 contributors"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "last-update",
+      "state": "ready",
+      "words": {
+        "simple": "Last update from Ana · 2 h ago",
+        "pro": "update from ana 2026-12-12T07:00:00Z"
+      },
+      "route": {
+        "route": "curator",
+        "via": "backup",
+        "at": "2026-12-12T07:00:00Z",
+        "from": "MacBook Pro",
+        "state": "ok",
+        "detail": {}
+      },
+      "act": null
+    },
+    {
+      "id": "token",
+      "state": "needs-you",
+      "words": {
+        "simple": "GitHub token refused",
+        "pro": "GitHub rejected the stored token (401)"
+      },
+      "route": null,
+      "act": {
+        "words": {
+          "simple": "Replace the GitHub token…",
+          "pro": "Replace the GitHub token…"
+        },
+        "target": {
+          "section": "team",
+          "item": "sharedbrain:harbor-team",
+          "flow": "sb-token",
+          "step": 1,
+          "args": {
+            "id": "harbor-team"
+          }
+        }
+      }
+    },
+    {
+      "id": "shares",
+      "state": "ready",
+      "words": {
+        "simple": "Shares 1 domain",
+        "pro": "harbor"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "send-get",
+      "state": "off",
+      "words": {
+        "simple": "Nothing waiting to send",
+        "pro": "0 pages ahead, 0 behind"
+      },
+      "route": null,
+      "act": null
+    }
+  ],
+  "actions": [
+    {
+      "id": "open-page",
+      "words": {
+        "simple": "Open the page",
+        "pro": "Open the page"
+      },
+      "href": "#/team/harbor-team"
+    }
+  ],
+  "checkedAt": "2026-12-12T08:00:00Z"
+}

@@ -1,0 +1,221 @@
+{
+  "ok": true,
+  "id": "project:exhibit/exhibit-site",
+  "kind": "project",
+  "title": {
+    "simple": "exhibit-site",
+    "pro": "exhibit-site · exhibit"
+  },
+  "rows": [
+    {
+      "id": "folder",
+      "state": "needs-you",
+      "words": {
+        "simple": "Choose the project’s folder",
+        "pro": "No folder recorded on this computer"
+      },
+      "route": {
+        "route": "here",
+        "via": null,
+        "at": null,
+        "from": null,
+        "state": "ok",
+        "detail": {}
+      },
+      "act": {
+        "words": {
+          "simple": "Set the folder…",
+          "pro": "Set the folder…"
+        },
+        "target": {
+          "section": "agents-brain",
+          "item": "project:exhibit/exhibit-site",
+          "flow": "folder",
+          "step": 1,
+          "args": {
+            "domain": "exhibit",
+            "project": "exhibit-site"
+          }
+        }
+      },
+      "sub": {
+        "simple": "An agent here uses this project",
+        "pro": "claude-code called 2 h ago"
+      }
+    },
+    {
+      "id": "file:CLAUDE.md",
+      "state": "needs-you",
+      "words": {
+        "simple": "CLAUDE.md has no Curator section",
+        "pro": "CLAUDE.md · no block"
+      },
+      "route": {
+        "route": "git",
+        "via": null,
+        "at": null,
+        "from": null,
+        "state": "unknown",
+        "detail": {
+          "branch": "main",
+          "commit": "a1b2c3d",
+          "fetchedAt": "2026-12-12T08:00:00Z"
+        }
+      },
+      "act": {
+        "words": {
+          "simple": "Add the section…",
+          "pro": "Add the section…"
+        },
+        "target": {
+          "section": "agents-brain",
+          "item": "project:exhibit/exhibit-site",
+          "flow": "instructions",
+          "step": 1,
+          "args": {
+            "domain": "exhibit",
+            "project": "exhibit-site"
+          }
+        }
+      }
+    },
+    {
+      "id": "file:AGENTS.md",
+      "state": "ready",
+      "words": {
+        "simple": "AGENTS.md is up to date",
+        "pro": "AGENTS.md · block current"
+      },
+      "route": {
+        "route": "git",
+        "via": null,
+        "at": "2026-12-12T07:00:00Z",
+        "from": null,
+        "state": "uncommitted",
+        "detail": {
+          "branch": "main",
+          "commit": "a1b2c3d",
+          "fetchedAt": "2026-12-12T08:00:00Z"
+        }
+      },
+      "act": null
+    },
+    {
+      "id": "file:GEMINI.md",
+      "state": "info",
+      "words": {
+        "simple": "GEMINI.md has an old Curator section",
+        "pro": "GEMINI.md · older block (read-only)"
+      },
+      "route": {
+        "route": "git",
+        "via": null,
+        "at": "2026-11-01T10:00:00Z",
+        "from": null,
+        "state": "ok",
+        "detail": {
+          "branch": "main",
+          "commit": "a1b2c3d",
+          "fetchedAt": "2026-12-12T08:00:00Z"
+        }
+      },
+      "act": null,
+      "sub": {
+        "simple": "The Curator never edits this file. An old section can stop Antigravity answering.",
+        "pro": "Read-only; remove the block by hand"
+      }
+    },
+    {
+      "id": "harness:claude-code",
+      "state": "ready",
+      "words": {
+        "simple": "Claude Code · Can continue, 2 h ago",
+        "pro": "claude-code · mcp ok · skills current · first save here 2026-12-12T07:00:00Z"
+      },
+      "route": {
+        "route": "here",
+        "via": null,
+        "at": "2026-12-10T10:00:00Z",
+        "from": null,
+        "state": "ok",
+        "detail": {
+          "file": "~/.claude.json"
+        }
+      },
+      "act": null
+    },
+    {
+      "id": "harness:antigravity",
+      "state": "needs-you",
+      "words": {
+        "simple": "Antigravity is not connected",
+        "pro": "antigravity · no my-curator entry"
+      },
+      "route": null,
+      "act": {
+        "words": {
+          "simple": "Connect Antigravity",
+          "pro": "Connect Antigravity"
+        },
+        "target": {
+          "section": "connect",
+          "item": "harness:antigravity",
+          "flow": "harness",
+          "step": 1,
+          "args": {
+            "harness": "antigravity"
+          }
+        }
+      }
+    },
+    {
+      "id": "first-handoff",
+      "state": "ready",
+      "words": {
+        "simple": "First handoff saved",
+        "pro": "a save exists · 2026-12-12T07:00:00Z"
+      },
+      "route": {
+        "route": "curator",
+        "via": "local",
+        "at": "2026-12-12T07:00:00Z",
+        "from": null,
+        "state": "ok",
+        "detail": {}
+      },
+      "act": null
+    },
+    {
+      "id": "brief",
+      "state": "info",
+      "words": {
+        "simple": "A brief is saved",
+        "pro": "brief present · 1 foundation"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "read-token",
+      "state": "off",
+      "words": {
+        "simple": "GitHub token for foundations: not needed",
+        "pro": "no repository foundations configured"
+      },
+      "route": null,
+      "act": null,
+      "never_pro": false
+    }
+  ],
+  "actions": [
+    {
+      "id": "open-page",
+      "words": {
+        "simple": "Open the page",
+        "pro": "Open the page"
+      },
+      "href": "#/agents/exhibit/exhibit-site"
+    }
+  ],
+  "checkedAt": "2026-12-12T08:00:00Z"
+}

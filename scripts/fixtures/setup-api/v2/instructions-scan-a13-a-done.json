@@ -1,0 +1,63 @@
+{
+  "ok": true,
+  "repo": {
+    "known": true,
+    "words": {
+      "simple": "The project’s folder on this computer",
+      "pro": "~/Projects/exhibit-site"
+    }
+  },
+  "files": [
+    {
+      "name": "AGENTS.md",
+      "present": true,
+      "block": "current",
+      "git": {
+        "tracked": true,
+        "uncommitted": false,
+        "unpushed": false,
+        "behind": false,
+        "lastCommitAt": "2026-12-12T07:00:00Z",
+        "fetchedAt": "2026-12-12T06:00:00Z"
+      },
+      "readBy": [
+        "codex",
+        "opencode",
+        "antigravity",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "CLAUDE.md",
+      "present": true,
+      "block": "current",
+      "git": {
+        "tracked": true,
+        "uncommitted": false,
+        "unpushed": false,
+        "behind": false,
+        "lastCommitAt": "2026-12-12T07:00:00Z",
+        "fetchedAt": "2026-12-12T06:00:00Z"
+      },
+      "readBy": [
+        "claude-code",
+        "opencode"
+      ]
+    }
+  ],
+  "harnessesHere": [
+    "claude-code",
+    "antigravity"
+  ],
+  "recommendation": {
+    "rule": "add-to-both",
+    "write": [],
+    "create": [],
+    "why": {
+      "simple": "Both files already hold the current section.",
+      "pro": "Both files already hold the current section."
+    },
+    "warn": null
+  },
+  "a13": "done"
+}

@@ -1,0 +1,109 @@
+{
+  "ok": true,
+  "id": "backup",
+  "kind": "backup",
+  "title": {
+    "simple": "Backup",
+    "pro": "Backup"
+  },
+  "rows": [
+    {
+      "id": "repository",
+      "state": "ready",
+      "words": {
+        "simple": "Backed up to GitHub",
+        "pro": "github.com/example/knowledge-backup · branch main"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "last-backup",
+      "state": "ready",
+      "words": {
+        "simple": "Last backup 3 min ago",
+        "pro": "last backup 2026-12-12T08:57:00Z"
+      },
+      "route": {
+        "route": "curator",
+        "via": "backup",
+        "at": "2026-12-12T08:57:00Z",
+        "from": null,
+        "state": "ok",
+        "detail": {}
+      },
+      "act": null
+    },
+    {
+      "id": "automatic",
+      "state": "ready",
+      "words": {
+        "simple": "Automatic backup is on",
+        "pro": "every 15 min while the app is open"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "computers",
+      "state": "ready",
+      "words": {
+        "simple": "2 computers",
+        "pro": "Mac mini (this) · MacBook Pro as of its backup 2026-12-12T08:40:00Z"
+      },
+      "route": null,
+      "act": null,
+      "sub": {
+        "simple": "MacBook Pro · as of its backup 4 h ago",
+        "pro": "MacBook Pro · as of its backup 4 h ago"
+      },
+      "facts": {
+        "computers": [
+          {
+            "name": "Mac mini",
+            "here": true,
+            "backedUpAt": "2026-12-12T08:57:00Z"
+          },
+          {
+            "name": "MacBook Pro",
+            "here": false,
+            "asOf": "2026-12-12T04:40:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "add-computer",
+      "state": "off",
+      "words": {
+        "simple": "Add another computer",
+        "pro": "run Setup on the other computer and choose \"Already using The Curator\""
+      },
+      "route": null,
+      "act": {
+        "words": {
+          "simple": "Add this computer",
+          "pro": "Add this computer"
+        },
+        "target": {
+          "section": "backup",
+          "item": "backup",
+          "flow": "add-computer",
+          "step": 1,
+          "args": {}
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "open-page",
+      "words": {
+        "simple": "Open the page",
+        "pro": "Open the page"
+      },
+      "href": "#/sync"
+    }
+  ],
+  "checkedAt": "2026-12-12T08:00:00Z"
+}

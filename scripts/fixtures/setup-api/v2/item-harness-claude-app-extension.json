@@ -1,0 +1,109 @@
+{
+  "ok": true,
+  "id": "harness:claude-desktop",
+  "kind": "harness",
+  "title": {
+    "simple": "Claude app",
+    "pro": "claude-desktop"
+  },
+  "rows": [
+    {
+      "id": "mcp",
+      "state": "ready",
+      "words": {
+        "simple": "Connected · extension",
+        "pro": "claude-desktop · extension my-curator active; settings entry also present"
+      },
+      "route": null,
+      "act": null,
+      "sub": {
+        "simple": "The extension is the one in use",
+        "pro": "active: extension"
+      },
+      "facts": {
+        "where": "extension",
+        "settings": true,
+        "extension": true
+      }
+    },
+    {
+      "id": "skills",
+      "state": "ready",
+      "words": {
+        "simple": "Skills are up to date",
+        "pro": "skills current 4.17.0"
+      },
+      "route": null,
+      "act": null,
+      "facts": {
+        "skills": {
+          "status": "current",
+          "version": "4.17.0",
+          "appVersion": "4.17.0"
+        }
+      }
+    },
+    {
+      "id": "last-call",
+      "state": "ready",
+      "words": {
+        "simple": "Last asked 2 h ago",
+        "pro": "last call 2026-12-12T07:00:00Z"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "last-save",
+      "state": "ready",
+      "words": {
+        "simple": "Last saved yesterday",
+        "pro": "last save 2026-12-11T16:00:00Z"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "runs",
+      "state": "ready",
+      "words": {
+        "simple": "2 runs · the latest can be undone",
+        "pro": "2 runs"
+      },
+      "route": null,
+      "act": null,
+      "facts": {
+        "runs": [
+          {
+            "runId": "run-20261210-1",
+            "at": "2026-12-10T10:00:00Z",
+            "undoable": true
+          },
+          {
+            "runId": "run-20261212-1",
+            "at": "2026-12-12T06:00:00Z",
+            "undoable": true
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "extension",
+      "words": {
+        "simple": "Add the Claude app extension",
+        "pro": "Add the Claude app extension"
+      },
+      "href": null,
+      "target": {
+        "section": "connect",
+        "item": "harness:claude-desktop",
+        "flow": "extension",
+        "step": 1,
+        "args": {}
+      }
+    }
+  ],
+  "checkedAt": "2026-12-12T08:00:00Z"
+}

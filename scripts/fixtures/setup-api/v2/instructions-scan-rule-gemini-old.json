@@ -1,0 +1,61 @@
+{
+  "ok": true,
+  "repo": {
+    "known": true,
+    "words": {
+      "simple": "The project’s folder on this computer",
+      "pro": "~/Projects/exhibit-site"
+    }
+  },
+  "files": [
+    {
+      "name": "AGENTS.md",
+      "present": true,
+      "block": "current",
+      "git": {
+        "tracked": true,
+        "uncommitted": false,
+        "unpushed": false,
+        "behind": false,
+        "lastCommitAt": "2026-12-12T07:00:00Z",
+        "fetchedAt": "2026-12-12T06:00:00Z"
+      },
+      "readBy": [
+        "codex",
+        "opencode",
+        "antigravity",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "GEMINI.md",
+      "present": true,
+      "block": "older",
+      "git": {
+        "tracked": true,
+        "uncommitted": false,
+        "unpushed": false,
+        "behind": false,
+        "lastCommitAt": "2026-12-12T07:00:00Z",
+        "fetchedAt": "2026-12-12T06:00:00Z"
+      },
+      "readBy": [
+        "antigravity"
+      ]
+    }
+  ],
+  "harnessesHere": [
+    "antigravity"
+  ],
+  "recommendation": {
+    "rule": "add-to-existing",
+    "write": [],
+    "create": [],
+    "why": {
+      "simple": "GEMINI.md holds an old Curator section. The Curator never writes that file; remove the section by hand.",
+      "pro": "GEMINI.md holds an old Curator section. The Curator never writes that file; remove the section by hand."
+    },
+    "warn": null
+  },
+  "a13": "update-available"
+}

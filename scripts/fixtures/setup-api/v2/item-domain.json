@@ -1,0 +1,91 @@
+{
+  "ok": true,
+  "id": "domain:exhibit",
+  "kind": "domain",
+  "title": {
+    "simple": "exhibit",
+    "pro": "exhibit · ~/knowledge/exhibit"
+  },
+  "rows": [
+    {
+      "id": "pages",
+      "state": "ready",
+      "words": {
+        "simple": "42 pages",
+        "pro": "42 pages · 24 entities, 12 concepts, 6 summaries"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "folder",
+      "state": "ready",
+      "words": {
+        "simple": "Inside your knowledge folder",
+        "pro": "~/knowledge/exhibit"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "backup",
+      "state": "ready",
+      "words": {
+        "simple": "Backed up · 3 min ago",
+        "pro": "pushed 2026-12-12T08:57:00Z"
+      },
+      "route": {
+        "route": "curator",
+        "via": "backup",
+        "at": "2026-12-12T08:57:00Z",
+        "from": null,
+        "state": "ok",
+        "detail": {}
+      },
+      "act": null
+    },
+    {
+      "id": "sources",
+      "state": "ready",
+      "words": {
+        "simple": "8 sources added",
+        "pro": "8 raw sources"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "projects",
+      "state": "ready",
+      "words": {
+        "simple": "1 project",
+        "pro": "exhibit/exhibit-site"
+      },
+      "route": null,
+      "act": {
+        "words": {
+          "simple": "Open the project",
+          "pro": "Open the project"
+        },
+        "target": {
+          "section": "agents-brain",
+          "item": "project:exhibit/exhibit-site",
+          "flow": null,
+          "step": 1,
+          "args": {}
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "open-page",
+      "words": {
+        "simple": "Open the page",
+        "pro": "Open the page"
+      },
+      "href": "#/domains/exhibit"
+    }
+  ],
+  "checkedAt": "2026-12-12T08:00:00Z"
+}

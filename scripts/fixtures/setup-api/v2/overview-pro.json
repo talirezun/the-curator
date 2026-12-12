@@ -1,0 +1,1538 @@
+{
+  "ok": true,
+  "v": 2,
+  "computer": {
+    "name": "Mac mini",
+    "named": true,
+    "platform": "darwin"
+  },
+  "goals": {
+    "chosen": [
+      "your-brain",
+      "team",
+      "connect",
+      "agents-brain"
+    ],
+    "source": "chosen"
+  },
+  "counted": 5,
+  "ready": 3,
+  "next": {
+    "section": "agents-brain",
+    "item": "project:exhibit/exhibit-site"
+  },
+  "agentsOnly": false,
+  "keptAt": null,
+  "stale": false,
+  "sections": [
+    {
+      "id": "get-started",
+      "title": "Get started",
+      "place": "main",
+      "counted": true,
+      "state": "ready",
+      "summary": {
+        "simple": "Ready",
+        "pro": "API key set · knowledge folder ~/knowledge"
+      },
+      "items": [
+        {
+          "id": "api-key",
+          "kind": "api-key",
+          "state": "ready",
+          "title": {
+            "simple": "API key",
+            "pro": "API key"
+          },
+          "summary": {
+            "simple": "API key set",
+            "pro": "A key is stored on this computer"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": "2026-12-01T09:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": null
+        },
+        {
+          "id": "knowledge-folder",
+          "kind": "knowledge-folder",
+          "state": "ready",
+          "title": {
+            "simple": "Knowledge folder",
+            "pro": "Knowledge folder"
+          },
+          "summary": {
+            "simple": "Chosen",
+            "pro": "~/knowledge"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
+        }
+      ],
+      "actions": [],
+      "nowYouCan": {
+        "simple": "Now you can add sources to your brain.",
+        "pro": "Add sources."
+      }
+    },
+    {
+      "id": "your-brain",
+      "title": "Your brain",
+      "place": "main",
+      "counted": true,
+      "state": "ready",
+      "summary": {
+        "simple": "5 domains",
+        "pro": "5 domains · exhibit, harbor, atlas, ledger, notes"
+      },
+      "items": [
+        {
+          "id": "domain:exhibit",
+          "kind": "domain",
+          "state": "ready",
+          "title": {
+            "simple": "exhibit",
+            "pro": "exhibit · ~/knowledge/exhibit"
+          },
+          "summary": {
+            "simple": "42 pages",
+            "pro": "42 pages · backed up"
+          },
+          "mark": null,
+          "route": {
+            "route": "curator",
+            "via": "backup",
+            "at": "2026-12-08T09:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Open the domain",
+              "pro": "Open the domain"
+            },
+            "target": {
+              "section": "your-brain",
+              "item": "domain:exhibit",
+              "flow": null,
+              "step": 1,
+              "args": {}
+            }
+          }
+        },
+        {
+          "id": "domain:harbor",
+          "kind": "domain",
+          "state": "ready",
+          "title": {
+            "simple": "harbor",
+            "pro": "harbor · ~/knowledge/harbor"
+          },
+          "summary": {
+            "simple": "17 pages",
+            "pro": "17 pages · backed up"
+          },
+          "mark": null,
+          "route": {
+            "route": "curator",
+            "via": "backup",
+            "at": "2026-12-08T09:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Open the domain",
+              "pro": "Open the domain"
+            },
+            "target": {
+              "section": "your-brain",
+              "item": "domain:harbor",
+              "flow": null,
+              "step": 1,
+              "args": {}
+            }
+          }
+        },
+        {
+          "id": "domain:atlas",
+          "kind": "domain",
+          "state": "ready",
+          "title": {
+            "simple": "atlas",
+            "pro": "atlas · ~/knowledge/atlas"
+          },
+          "summary": {
+            "simple": "9 pages",
+            "pro": "9 pages · backed up"
+          },
+          "mark": null,
+          "route": {
+            "route": "curator",
+            "via": "backup",
+            "at": "2026-12-08T09:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Open the domain",
+              "pro": "Open the domain"
+            },
+            "target": {
+              "section": "your-brain",
+              "item": "domain:atlas",
+              "flow": null,
+              "step": 1,
+              "args": {}
+            }
+          }
+        },
+        {
+          "id": "domain:ledger",
+          "kind": "domain",
+          "state": "ready",
+          "title": {
+            "simple": "ledger",
+            "pro": "ledger · ~/knowledge/ledger"
+          },
+          "summary": {
+            "simple": "31 pages",
+            "pro": "31 pages · backed up"
+          },
+          "mark": null,
+          "route": {
+            "route": "curator",
+            "via": "backup",
+            "at": "2026-12-08T09:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Open the domain",
+              "pro": "Open the domain"
+            },
+            "target": {
+              "section": "your-brain",
+              "item": "domain:ledger",
+              "flow": null,
+              "step": 1,
+              "args": {}
+            }
+          }
+        },
+        {
+          "id": "domain:notes",
+          "kind": "domain",
+          "state": "ready",
+          "title": {
+            "simple": "notes",
+            "pro": "notes · ~/knowledge/notes"
+          },
+          "summary": {
+            "simple": "5 pages",
+            "pro": "5 pages · backed up"
+          },
+          "mark": null,
+          "route": {
+            "route": "curator",
+            "via": "backup",
+            "at": "2026-12-08T09:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Open the domain",
+              "pro": "Open the domain"
+            },
+            "target": {
+              "section": "your-brain",
+              "item": "domain:notes",
+              "flow": null,
+              "step": 1,
+              "args": {}
+            }
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "new-domain",
+          "words": {
+            "simple": "New domain",
+            "pro": "New domain"
+          },
+          "target": {
+            "section": "your-brain",
+            "item": null,
+            "flow": "new-domain",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": {
+        "simple": "Now you can ask your brain and see the pages it read on the Map.",
+        "pro": "Ask, and open the Map."
+      }
+    },
+    {
+      "id": "team",
+      "title": "Team's brain",
+      "place": "main",
+      "counted": true,
+      "state": "needs-you",
+      "summary": {
+        "simple": "Not a member of a Shared Brain yet",
+        "pro": "Not a member of a Shared Brain yet"
+      },
+      "items": [],
+      "actions": [
+        {
+          "id": "sb-join",
+          "words": {
+            "simple": "Join a team",
+            "pro": "Join a team"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-join",
+            "step": 1,
+            "args": {}
+          }
+        },
+        {
+          "id": "sb-start",
+          "words": {
+            "simple": "Start a Shared Brain",
+            "pro": "Start a Shared Brain"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-start",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "connect",
+      "title": "Connect your AI agent",
+      "place": "main",
+      "counted": true,
+      "state": "ready",
+      "summary": {
+        "simple": "2 connected",
+        "pro": "claude-code: ready · claude-desktop: ready · antigravity: needs-you"
+      },
+      "items": [
+        {
+          "id": "harness:claude-code",
+          "kind": "harness",
+          "state": "ready",
+          "title": {
+            "simple": "Claude Code",
+            "pro": "claude-code"
+          },
+          "summary": {
+            "simple": "Connected · settings entry",
+            "pro": "claude-code · entry in ~/.claude.json · last call 2 h ago"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": "2026-12-10T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": {
+            "simple": "2 h ago",
+            "pro": "2026-12-12T07:00:00Z"
+          },
+          "act": null
+        },
+        {
+          "id": "harness:claude-desktop",
+          "kind": "harness",
+          "state": "ready",
+          "title": {
+            "simple": "Claude app",
+            "pro": "claude-desktop"
+          },
+          "summary": {
+            "simple": "Connected · settings entry",
+            "pro": "claude-desktop · settings entry (extension not installed)"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": "2026-12-10T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": {
+            "simple": "yesterday",
+            "pro": "2026-12-11T16:00:00Z"
+          },
+          "act": null
+        },
+        {
+          "id": "harness:antigravity",
+          "kind": "harness",
+          "state": "needs-you",
+          "title": {
+            "simple": "Antigravity",
+            "pro": "antigravity"
+          },
+          "summary": {
+            "simple": "Found on this computer · not connected",
+            "pro": "antigravity · installed, no my-curator entry"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": "2026-12-10T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Connect Antigravity",
+              "pro": "Connect Antigravity"
+            },
+            "target": {
+              "section": "connect",
+              "item": "harness:antigravity",
+              "flow": "harness",
+              "step": 1,
+              "args": {
+                "harness": "antigravity"
+              }
+            }
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "connect",
+          "words": {
+            "simple": "Connect an agent harness",
+            "pro": "Connect an agent harness"
+          },
+          "target": {
+            "section": "connect",
+            "item": null,
+            "flow": "connect",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": {
+        "simple": "Now you can ask Claude Code what your brain knows.",
+        "pro": "claude-code reads your brain."
+      }
+    },
+    {
+      "id": "agents-brain",
+      "title": "Agents' brain",
+      "place": "main",
+      "counted": true,
+      "state": "needs-you",
+      "summary": {
+        "simple": "9 projects in use here · 1 to do",
+        "pro": "9 in use here (exhibit/exhibit-site, harbor/harbor, …) · 1 to do · 21 listed"
+      },
+      "items": [
+        {
+          "id": "project:exhibit/exhibit-site",
+          "kind": "project",
+          "state": "needs-you",
+          "title": {
+            "simple": "exhibit-site",
+            "pro": "exhibit-site · exhibit"
+          },
+          "summary": {
+            "simple": "3 need a step · first: its folder on Mac mini",
+            "pro": "3 need a step (folder, instructions, connect) · first: its folder on Mac mini"
+          },
+          "mark": {
+            "kind": "needs",
+            "count": 3,
+            "snoozed": 0,
+            "word": {
+              "simple": "3 need a step",
+              "pro": "3 need a step"
+            },
+            "setupWord": {
+              "simple": "To do",
+              "pro": "To do"
+            },
+            "first": {
+              "needId": "folder",
+              "words": {
+                "simple": "its folder on Mac mini",
+                "pro": "its folder on Mac mini"
+              },
+              "flow": "folder"
+            }
+          },
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": {
+            "simple": "Claude Code, 2 h ago",
+            "pro": "claude-code · 2026-12-12T07:00:00Z"
+          },
+          "act": {
+            "words": {
+              "simple": "Set the folder…",
+              "pro": "Set the folder…"
+            },
+            "target": {
+              "section": "agents-brain",
+              "item": "project:exhibit/exhibit-site",
+              "flow": "folder",
+              "step": 1,
+              "args": {
+                "domain": "exhibit",
+                "project": "exhibit-site"
+              }
+            }
+          },
+          "group": "in-use"
+        },
+        {
+          "id": "project:harbor/harbor",
+          "kind": "project",
+          "state": "ready",
+          "title": {
+            "simple": "harbor",
+            "pro": "harbor · harbor"
+          },
+          "summary": {
+            "simple": "Can continue",
+            "pro": "Can continue"
+          },
+          "mark": {
+            "kind": "ready",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "setupWord": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "first": null
+          },
+          "route": {
+            "route": "git",
+            "via": null,
+            "at": "2026-12-11T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {
+              "branch": "main",
+              "commit": "a1b2c3d",
+              "fetchedAt": "2026-12-12T08:00:00Z",
+              "file": "AGENTS.md"
+            }
+          },
+          "use": {
+            "simple": "Claude Code, 2 h ago",
+            "pro": "claude-code · 2026-12-12T07:00:00Z"
+          },
+          "act": null,
+          "group": "in-use"
+        },
+        {
+          "id": "project:atlas/atlas",
+          "kind": "project",
+          "state": "ready",
+          "title": {
+            "simple": "atlas",
+            "pro": "atlas · atlas"
+          },
+          "summary": {
+            "simple": "Can continue",
+            "pro": "Can continue"
+          },
+          "mark": {
+            "kind": "ready",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "setupWord": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "first": null
+          },
+          "route": {
+            "route": "git",
+            "via": null,
+            "at": "2026-12-11T10:00:00Z",
+            "from": null,
+            "state": "uncommitted",
+            "detail": {
+              "branch": "main",
+              "commit": "a1b2c3d",
+              "fetchedAt": "2026-12-12T08:00:00Z",
+              "file": "AGENTS.md"
+            }
+          },
+          "use": {
+            "simple": "Claude Code, 3 h ago",
+            "pro": "claude-code · 2026-12-12T06:00:00Z"
+          },
+          "act": null,
+          "group": "in-use"
+        },
+        {
+          "id": "project:ledger/ledger",
+          "kind": "project",
+          "state": "ready",
+          "title": {
+            "simple": "ledger",
+            "pro": "ledger · ledger"
+          },
+          "summary": {
+            "simple": "Can continue",
+            "pro": "Can continue"
+          },
+          "mark": {
+            "kind": "ready",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "setupWord": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "first": null
+          },
+          "route": {
+            "route": "git",
+            "via": null,
+            "at": "2026-12-11T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {
+              "branch": "main",
+              "commit": "a1b2c3d",
+              "fetchedAt": "2026-12-12T08:00:00Z",
+              "file": "AGENTS.md"
+            }
+          },
+          "use": {
+            "simple": "Claude Code, 4 h ago",
+            "pro": "claude-code · 2026-12-12T05:00:00Z"
+          },
+          "act": null,
+          "group": "in-use"
+        },
+        {
+          "id": "project:notes/notes-site",
+          "kind": "project",
+          "state": "ready",
+          "title": {
+            "simple": "notes-site",
+            "pro": "notes-site · notes"
+          },
+          "summary": {
+            "simple": "Can continue",
+            "pro": "Can continue"
+          },
+          "mark": {
+            "kind": "ready",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "setupWord": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "first": null
+          },
+          "route": {
+            "route": "git",
+            "via": null,
+            "at": "2026-12-11T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {
+              "branch": "main",
+              "commit": "a1b2c3d",
+              "fetchedAt": "2026-12-12T08:00:00Z",
+              "file": "AGENTS.md"
+            }
+          },
+          "use": {
+            "simple": "Claude Code, 5 h ago",
+            "pro": "claude-code · 2026-12-12T04:00:00Z"
+          },
+          "act": null,
+          "group": "in-use"
+        },
+        {
+          "id": "project:exhibit/exhibit-guide",
+          "kind": "project",
+          "state": "ready",
+          "title": {
+            "simple": "exhibit-guide",
+            "pro": "exhibit-guide · exhibit"
+          },
+          "summary": {
+            "simple": "Can continue",
+            "pro": "Can continue"
+          },
+          "mark": {
+            "kind": "ready",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "setupWord": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "first": null
+          },
+          "route": {
+            "route": "git",
+            "via": null,
+            "at": "2026-12-11T10:00:00Z",
+            "from": null,
+            "state": "uncommitted",
+            "detail": {
+              "branch": "main",
+              "commit": "a1b2c3d",
+              "fetchedAt": "2026-12-12T08:00:00Z",
+              "file": "AGENTS.md"
+            }
+          },
+          "use": {
+            "simple": "Claude Code, 6 h ago",
+            "pro": "claude-code · 2026-12-12T03:00:00Z"
+          },
+          "act": null,
+          "group": "in-use"
+        },
+        {
+          "id": "project:harbor/harbor-docs",
+          "kind": "project",
+          "state": "ready",
+          "title": {
+            "simple": "harbor-docs",
+            "pro": "harbor-docs · harbor"
+          },
+          "summary": {
+            "simple": "Can continue",
+            "pro": "Can continue"
+          },
+          "mark": {
+            "kind": "ready",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "setupWord": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "first": null
+          },
+          "route": {
+            "route": "git",
+            "via": null,
+            "at": "2026-12-11T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {
+              "branch": "main",
+              "commit": "a1b2c3d",
+              "fetchedAt": "2026-12-12T08:00:00Z",
+              "file": "AGENTS.md"
+            }
+          },
+          "use": {
+            "simple": "Claude Code, 7 h ago",
+            "pro": "claude-code · 2026-12-12T02:00:00Z"
+          },
+          "act": null,
+          "group": "in-use"
+        },
+        {
+          "id": "project:atlas/atlas-maps",
+          "kind": "project",
+          "state": "ready",
+          "title": {
+            "simple": "atlas-maps",
+            "pro": "atlas-maps · atlas"
+          },
+          "summary": {
+            "simple": "Can continue",
+            "pro": "Can continue"
+          },
+          "mark": {
+            "kind": "ready",
+            "count": 0,
+            "snoozed": 0,
+            "word": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "setupWord": {
+              "simple": "Can continue",
+              "pro": "Can continue"
+            },
+            "first": null
+          },
+          "route": {
+            "route": "git",
+            "via": null,
+            "at": "2026-12-11T10:00:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {
+              "branch": "main",
+              "commit": "a1b2c3d",
+              "fetchedAt": "2026-12-12T08:00:00Z",
+              "file": "AGENTS.md"
+            }
+          },
+          "use": {
+            "simple": "Claude Code, 8 h ago",
+            "pro": "claude-code · 2026-12-12T01:00:00Z"
+          },
+          "act": null,
+          "group": "in-use"
+        }
+      ],
+      "actions": [
+        {
+          "id": "new-project",
+          "words": {
+            "simple": "New project",
+            "pro": "New project"
+          },
+          "target": {
+            "section": "agents-brain",
+            "item": null,
+            "flow": "new-project",
+            "step": 1,
+            "args": {}
+          }
+        },
+        {
+          "id": "more-in-use",
+          "words": {
+            "simple": "and 1 more in use · Open Agents' brain",
+            "pro": "and 1 more in use · Open Agents' brain"
+          },
+          "target": {
+            "section": "agents-brain",
+            "item": null,
+            "flow": null,
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null,
+      "fold": {
+        "count": 12,
+        "words": {
+          "simple": "12 more projects, not in use here · nothing needed",
+          "pro": "12 more projects, not in use here · nothing needed"
+        },
+        "items": [
+          {
+            "id": "project:archive/archive-01",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-01",
+              "pro": "archive-01 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-01",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-02",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-02",
+              "pro": "archive-02 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-02",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-03",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-03",
+              "pro": "archive-03 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-03",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-04",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-04",
+              "pro": "archive-04 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-04",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-05",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-05",
+              "pro": "archive-05 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-05",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-06",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-06",
+              "pro": "archive-06 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-06",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-07",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-07",
+              "pro": "archive-07 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-07",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-08",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-08",
+              "pro": "archive-08 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-08",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-09",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-09",
+              "pro": "archive-09 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-09",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-10",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-10",
+              "pro": "archive-10 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-10",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-11",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-11",
+              "pro": "archive-11 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-11",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          },
+          {
+            "id": "project:archive/archive-12",
+            "kind": "project",
+            "state": "off",
+            "title": {
+              "simple": "archive-12",
+              "pro": "archive-12 · archive"
+            },
+            "summary": {
+              "simple": "Not in use here · nothing needed",
+              "pro": "Not in use here · nothing needed"
+            },
+            "mark": {
+              "kind": "ready",
+              "count": 0,
+              "snoozed": 0,
+              "word": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "setupWord": {
+                "simple": "Can continue",
+                "pro": "Can continue"
+              },
+              "first": null
+            },
+            "route": null,
+            "use": null,
+            "act": {
+              "words": {
+                "simple": "Open the project",
+                "pro": "Open the project"
+              },
+              "target": {
+                "section": "agents-brain",
+                "item": "project:archive/archive-12",
+                "flow": null,
+                "step": 1,
+                "args": {}
+              }
+            },
+            "group": "idle"
+          }
+        ]
+      }
+    },
+    {
+      "id": "backup",
+      "title": "Backup",
+      "place": "more",
+      "counted": false,
+      "state": "ready",
+      "summary": {
+        "simple": "Backed up · this computer",
+        "pro": "github.com/example/knowledge-backup · 1 computer"
+      },
+      "items": [
+        {
+          "id": "backup",
+          "kind": "backup",
+          "state": "ready",
+          "title": {
+            "simple": "Backup",
+            "pro": "Backup"
+          },
+          "summary": {
+            "simple": "Last backup 3 min ago",
+            "pro": "last backup 2026-12-12T08:57:00Z · automatic"
+          },
+          "mark": null,
+          "route": {
+            "route": "curator",
+            "via": "backup",
+            "at": "2026-12-12T08:57:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Add this computer",
+              "pro": "Add this computer"
+            },
+            "target": {
+              "section": "backup",
+              "item": "backup",
+              "flow": "add-computer",
+              "step": 1,
+              "args": {}
+            }
+          }
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null
+    },
+    {
+      "id": "messaging",
+      "title": "Messaging",
+      "place": "more",
+      "counted": false,
+      "state": "off",
+      "summary": {
+        "simple": "Not set up",
+        "pro": "Not set up"
+      },
+      "items": [
+        {
+          "id": "messages",
+          "kind": "messages",
+          "state": "off",
+          "title": {
+            "simple": "Messages",
+            "pro": "Messages"
+          },
+          "summary": {
+            "simple": "Not set up",
+            "pro": "Not set up"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null
+    },
+    {
+      "id": "orchestrate",
+      "title": "Orchestrate",
+      "place": "more",
+      "counted": false,
+      "state": "coming",
+      "summary": {
+        "simple": "Coming next",
+        "pro": "Coming next"
+      },
+      "items": [
+        {
+          "id": "coming",
+          "kind": "coming",
+          "state": "coming",
+          "title": {
+            "simple": "Orchestrate",
+            "pro": "Orchestrate"
+          },
+          "summary": {
+            "simple": "Coming next",
+            "pro": "Orchestration is not built yet."
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null
+    }
+  ]
+}

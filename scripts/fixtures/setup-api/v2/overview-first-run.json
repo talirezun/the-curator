@@ -1,0 +1,353 @@
+{
+  "ok": true,
+  "v": 2,
+  "computer": {
+    "name": "This Mac",
+    "named": false,
+    "platform": "darwin"
+  },
+  "goals": {
+    "chosen": [
+      "your-brain",
+      "connect",
+      "agents-brain"
+    ],
+    "source": "default"
+  },
+  "counted": 4,
+  "ready": 0,
+  "next": {
+    "section": "get-started",
+    "item": "api-key"
+  },
+  "agentsOnly": false,
+  "keptAt": null,
+  "stale": false,
+  "sections": [
+    {
+      "id": "get-started",
+      "title": "Get started",
+      "place": "main",
+      "counted": true,
+      "state": "needs-you",
+      "summary": {
+        "simple": "2 to do",
+        "pro": "No API key · no knowledge folder"
+      },
+      "items": [
+        {
+          "id": "api-key",
+          "kind": "api-key",
+          "state": "needs-you",
+          "title": {
+            "simple": "API key",
+            "pro": "API key"
+          },
+          "summary": {
+            "simple": "Add an API key",
+            "pro": "No key stored"
+          },
+          "mark": null,
+          "route": {
+            "route": "here",
+            "via": null,
+            "at": null,
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Add an API key…",
+              "pro": "Add an API key…"
+            },
+            "target": {
+              "section": "get-started",
+              "item": "api-key",
+              "flow": "api-key",
+              "step": 1,
+              "args": {}
+            }
+          }
+        },
+        {
+          "id": "knowledge-folder",
+          "kind": "knowledge-folder",
+          "state": "needs-you",
+          "title": {
+            "simple": "Knowledge folder",
+            "pro": "Knowledge folder"
+          },
+          "summary": {
+            "simple": "Choose your knowledge folder",
+            "pro": "Not chosen"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Choose the folder…",
+              "pro": "Choose the folder…"
+            },
+            "target": {
+              "section": "get-started",
+              "item": "knowledge-folder",
+              "flow": "knowledge-folder",
+              "step": 1,
+              "args": {}
+            }
+          }
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null
+    },
+    {
+      "id": "your-brain",
+      "title": "Your brain",
+      "place": "main",
+      "counted": true,
+      "state": "needs-you",
+      "summary": {
+        "simple": "No domain yet",
+        "pro": "No domain yet"
+      },
+      "items": [],
+      "actions": [
+        {
+          "id": "new-domain",
+          "words": {
+            "simple": "New domain",
+            "pro": "New domain"
+          },
+          "target": {
+            "section": "your-brain",
+            "item": null,
+            "flow": "new-domain",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "connect",
+      "title": "Connect your AI agent",
+      "place": "main",
+      "counted": true,
+      "state": "needs-you",
+      "summary": {
+        "simple": "None found yet",
+        "pro": "None found yet"
+      },
+      "items": [],
+      "actions": [
+        {
+          "id": "connect",
+          "words": {
+            "simple": "Connect an agent harness",
+            "pro": "Connect an agent harness"
+          },
+          "target": {
+            "section": "connect",
+            "item": null,
+            "flow": "connect",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "agents-brain",
+      "title": "Agents' brain",
+      "place": "main",
+      "counted": true,
+      "state": "needs-you",
+      "summary": {
+        "simple": "No projects yet",
+        "pro": "No projects yet"
+      },
+      "items": [],
+      "actions": [
+        {
+          "id": "new-project",
+          "words": {
+            "simple": "New project",
+            "pro": "New project"
+          },
+          "target": {
+            "section": "agents-brain",
+            "item": null,
+            "flow": "new-project",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "team",
+      "title": "Team's brain",
+      "place": "more",
+      "counted": false,
+      "state": "off",
+      "summary": {
+        "simple": "Not a member of a Shared Brain yet",
+        "pro": "Not a member of a Shared Brain yet"
+      },
+      "items": [],
+      "actions": [
+        {
+          "id": "sb-join",
+          "words": {
+            "simple": "Join a team",
+            "pro": "Join a team"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-join",
+            "step": 1,
+            "args": {}
+          }
+        },
+        {
+          "id": "sb-start",
+          "words": {
+            "simple": "Start a Shared Brain",
+            "pro": "Start a Shared Brain"
+          },
+          "target": {
+            "section": "team",
+            "item": null,
+            "flow": "sb-start",
+            "step": 1,
+            "args": {}
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "backup",
+      "title": "Backup",
+      "place": "more",
+      "counted": false,
+      "state": "ready",
+      "summary": {
+        "simple": "Backed up · this computer",
+        "pro": "github.com/example/knowledge-backup · 1 computer"
+      },
+      "items": [
+        {
+          "id": "backup",
+          "kind": "backup",
+          "state": "ready",
+          "title": {
+            "simple": "Backup",
+            "pro": "Backup"
+          },
+          "summary": {
+            "simple": "Last backup 3 min ago",
+            "pro": "last backup 2026-12-12T08:57:00Z · automatic"
+          },
+          "mark": null,
+          "route": {
+            "route": "curator",
+            "via": "backup",
+            "at": "2026-12-12T08:57:00Z",
+            "from": null,
+            "state": "ok",
+            "detail": {}
+          },
+          "use": null,
+          "act": {
+            "words": {
+              "simple": "Add this computer",
+              "pro": "Add this computer"
+            },
+            "target": {
+              "section": "backup",
+              "item": "backup",
+              "flow": "add-computer",
+              "step": 1,
+              "args": {}
+            }
+          }
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null
+    },
+    {
+      "id": "messaging",
+      "title": "Messaging",
+      "place": "more",
+      "counted": false,
+      "state": "off",
+      "summary": {
+        "simple": "Not set up",
+        "pro": "Not set up"
+      },
+      "items": [
+        {
+          "id": "messages",
+          "kind": "messages",
+          "state": "off",
+          "title": {
+            "simple": "Messages",
+            "pro": "Messages"
+          },
+          "summary": {
+            "simple": "Not set up",
+            "pro": "Not set up"
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null
+    },
+    {
+      "id": "orchestrate",
+      "title": "Orchestrate",
+      "place": "more",
+      "counted": false,
+      "state": "coming",
+      "summary": {
+        "simple": "Coming next",
+        "pro": "Coming next"
+      },
+      "items": [
+        {
+          "id": "coming",
+          "kind": "coming",
+          "state": "coming",
+          "title": {
+            "simple": "Orchestrate",
+            "pro": "Orchestrate"
+          },
+          "summary": {
+            "simple": "Coming next",
+            "pro": "Orchestration is not built yet."
+          },
+          "mark": null,
+          "route": null,
+          "use": null,
+          "act": null
+        }
+      ],
+      "actions": [],
+      "nowYouCan": null
+    }
+  ]
+}
