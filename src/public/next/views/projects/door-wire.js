@@ -44,4 +44,10 @@ export function wireSetupDoors() {
     if (!el.id) el.id = 'setup-door-' + Math.random().toString(36).slice(2, 8);
     openSetupAt({ ...t, from: el.id });
   });
+  // The tray's deep link (desktop/main.js openSetupInApp) fires `curator:open-setup`.
+  // STUB: package F's wire.js listens for it itself; until it is on this build, this does.
+  document.addEventListener('curator:open-setup', (e) => {
+    if (hasSetupDoor()) return;
+    openSetupAt(e && e.detail && typeof e.detail === 'object' ? e.detail : { section: 'agents-brain' });
+  });
 }

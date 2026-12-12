@@ -4549,6 +4549,7 @@ function prjNowModel(read) {
     r.save = { at: r.at, stream: r.stream, machine: r.machine, kept: 'full', headline: r.title === g.who ? '' : r.title, label: g.who };
   }));
   prjIndexSaves(resp, tm, older);
+  m.travel = prjTravel();
   m.older = older ? { total: older.total, line: olderLine(older) } : null;
   const sum = resp ? everySaveSum(resp.totals, { pro, days }) : '';
   m.every = { line: sum || (resp && savesOf(resp) ? fmtCount(resp.saves.length) + ' save' + (resp.saves.length === 1 ? '' : 's') + ' in this range' + (resp.partial ? ' · at least' : '') : 'Reading the saves…') };
@@ -4633,6 +4634,37 @@ function prjAgentsModel() {
     notices: rest.map((n) => ({ ...n, tone: 'info' })).concat(conn ? [{ ...conn, tone: 'info' }] : []),
     checkedWords: data && data.checkedAt ? ageWordsFor(data.checkedAt, Date.now(), 'checked') : '',
   };
+}
+
+/**
+ * v4.17.0 (r2, contract §3.6): "How it travels" for the open project —
+ * GET /api/setup/connect/travel?project=<d>/<p>, read after the paint once per
+ * project and again on `curator:setup-changed` / a finished Backup run (the
+ * view never polls). null until it answers (nothing is drawn, never a guess).
+ */
+let prjTravelRead = { key: null, data: null, asked: false };
+function prjTravel() {
+  const k = keyOf(state.activeDomain, state.activeProject);
+  if (prjTravelRead.key !== k) prjTravelRead = { key: k, data: null, asked: false };
+  if (!prjTravelRead.asked && typeof fetch === 'function' && state.activeDomain && state.activeProject) {
+    prjTravelRead.asked = true;
+    const tk = myMountToken;
+    fetch('/api/setup/connect/travel?project=' + encodeURIComponent(state.activeDomain + '/' + state.activeProject), { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (prjTravelRead.key !== k || !d || d.ok !== true) return;
+        prjTravelRead.data = d;
+        if (isCurrentMount(tk)) render(tk, 'idle');
+      }).catch(() => {});
+  }
+  return prjTravelRead.data;
+}
+/** A Setup step finished: the page re-reads what Setup may have changed (contract §3.8). */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('curator:setup-changed', () => {
+    prjTravelRead = { key: null, data: null, asked: false };
+    prjRoutes = { key: null, files: null, asked: false };
+    if (state.activeDomain && state.activeProject && isCurrentMount(myMountToken)) reloadActive(myMountToken).catch(() => {});
+  });
 }
 
 /**
@@ -10495,6 +10527,8 @@ function wireProjects(token) {
   const page = document.querySelector('.prj-page');
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
+  // v4.17.0 (r2): a broken lane's ONE door ("Fix in Setup") opens Setup at its target.
+  wireTravel(page, (t) => openSetupAt({ ...t, from: 'prj-travel' }));
 
 
   wireTabs(page, (id) => {

@@ -1751,7 +1751,9 @@ export function harnessListRows(data, o = {}) {
       kind: st.kind === 'unknown' ? 'unknown' : h.kind,
       word: st.kind === 'unknown' ? st.word : kindWord(h.kind, h.connected),
       reason,
-      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
+      // own; its row opens the harness's drawer, whose ONE door is Setup.
+      action: null,
       targetId: 'mem-setup-tool-' + t.id,
       removable: h.removable,
     };
@@ -2216,7 +2218,9 @@ export function harnessPicks(data, o = {}) {
       // ONE live word (one meaning per word): "in use now" only from the
       // server's inUseNow — a tool call within 10 minutes on this computer.
       live: !!(use && use.inUseNow === true),
-      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
+      // own; its row opens the harness's drawer, whose ONE door is Setup.
+      action: null,
       openId: 'harness:' + t.id,
       targetId: 'prj-pick-' + t.id.replace(/[^A-Za-z0-9_-]/g, '-'),
     };

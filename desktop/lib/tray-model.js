@@ -1684,6 +1684,9 @@ function collisionNotice(domain, project, name, scope, harnesses) {
     scope,
     // A notice that names a project can OPEN it: the same route a row carries.
     route: domain ? domain + '/' + project : project,
+    // v4.17.0 (owner A8): its cure is a setup (each harness saves under its own
+    // name) — ONE "Fix in Setup", at the project in Setup › Agents' brain.
+    setupTarget: domain && project ? { section: 'agents-brain', item: 'project:' + domain + '/' + project } : null,
     text: collisionLine(name, scope),
     full,
   };

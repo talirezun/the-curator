@@ -383,6 +383,9 @@ export function nowPanel(m) {
     out.push(skeletonBlock(skeletonHandoff({ picks: (m.picks || []).length || 2 }), m.noteWait));
   }
   out.push(flow(m.deleteHtml, 'deleteHtml'));
+  // v4.17.0 (r2, DESIGN-ROUTES): HOW IT TRAVELS — this computer, the others
+  // (each "as of …"), the three lanes; motion only from a real event (K's kit part).
+  if (m.travel) out.push(travelHtml(m.travel, { pro: !!m.pro }));
   out.push(timelineHtml(m.timeline || {}, m.pro));
   out.push(handoffRowsHtml(m));
   return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
