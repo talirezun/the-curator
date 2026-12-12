@@ -26,7 +26,7 @@
 }
 .dmp-goes-label {
   margin-right: var(--space-2);
-  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -80,7 +80,7 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0 0 var(--space-5);
-  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-3);

@@ -12,7 +12,7 @@
  * centre with elementFromPoint and pressed with CDP mouse events; a covered
  * control is a failure (the v4.5.0 B1 lesson), never `el.click()`.
  *
- *   1. one page, no sidebar: the header, the ONE sentence, five tabs
+ *   1. one page, no sidebar: the header, the ONE sentence, four tabs
  *   2. every tab in Simple, pressed; focus on the tab, never <body>
  *   3. Pro toggled on every tab with the rail switch: the tab stays, Pro's
  *      instruments appear, focus never on <body>
@@ -90,7 +90,8 @@ child.stderr.on('data', (d) => { serverLog += d; });
 const origin = `http://localhost:${port}`;
 for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
 
-const TABS = ['general', 'providers', 'storage', 'mcp', 'trash'];
+// v4.17.0 (owner A8): four tabs — the Agents tab is Setup › Connect your AI agent.
+const TABS = ['general', 'providers', 'storage', 'trash'];
 
 let browser = null;
 let conn = null;
@@ -191,12 +192,13 @@ try {
       sentence: (document.querySelector('.stg-head .kit-op-status') || {}).textContent || '',
       tabs: [...document.querySelectorAll('.stg-head [role="tab"]')].map((t) => t.getAttribute('data-kit-tab')),
       sidebar: getComputedStyle(document.getElementById('sidebar')).display,
-      guide: !!document.getElementById('stg-guide-btn'),
+      guide: !!document.getElementById('stg-guide-btn') || /Show Setup/.test(document.getElementById('view-root').textContent),
+      own: !!document.querySelector('#view-root [data-theme-choice], #view-root #settings-pro-switch'),
     }));
-    step('one object page: the title, five tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
+    step('one object page: the title, four tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
     step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your knowledge builds on .+\(Gemini\)\./.test(h.sentence), h.sentence);
     step('no sidebar (the tabs are the navigation)', h.sidebar === 'none', h.sidebar);
-    step('Show Setup is the header\'s action', h.guide);
+    step('no Show Setup, no theme control and no Pro switch of its own (v4.17.0: the rail holds each, once)', !h.guide && !h.own);
   }
   await shot('simple-general-1440-dark');
 
@@ -213,7 +215,9 @@ try {
     if (t === 'providers') step('Simple · Ask: the light model carries the info note "… for Ask" (the recommended model, else "A stronger model answers more accurately — choose one for Ask"), never "in Settings"',
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /(For the most accurate answers, choose .+ for Ask|A stronger model answers more accurately — choose one for Ask)/.test(n.textContent) && !/in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }),
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return n ? n.textContent : 'no note'; }));
-    step('Simple · ' + t + ': the quiet line names what Pro adds, with Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet [data-stg-act="pro-on"]')));
+    // v4.17.0 (G1): ONE Turn on Pro › per screen — on AI model & keys it is the Spending limits' (it lands on the inputs).
+    step('Simple · ' + t + ': the quiet line names what Pro adds, with ONE Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet')
+      && document.querySelectorAll('#view-root [data-stg-act="pro-on"]').length === 1));
     await shot('simple-' + t + '-1440-dark');
   }
   // Keyboard: arrows move along the strip.
@@ -225,31 +229,21 @@ try {
   await delay(300);
   step('← → move along the tabs, and focus follows (never <body>)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'stt-tab-providers'), await activeId());
 
-  // ── 2b. v4.11.1 B (unrun by its builder): Settings › Agents keeps its link
-  //    to Your brain › Connect a chat app, and the drawer it opens is the ONE
-  //    connect layout (a preview rail before a pick, one quiet line back). ──
-  for (const [w, h, dpr] of [[1440, 1000, 1], [375, 812, 2]]) {
-    await page.setViewport(w, h, dpr);
-    await pressTab('mcp');
-    const has = await page.evaluate(() => !!document.querySelector('[data-mcpi-act="to-chat-app"]'));
-    step(w + ': Settings › Agents carries the Connect a chat app link', has);
-    if (has) {
-      await press('[data-mcpi-act="to-chat-app"]');
-      await until('the chat door', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 30000);
-      step(w + ': …it opens Your brain › Connect a chat app: state line, preview rail, search, one quiet line to the other door', await page.evaluate(() => {
-        const r = document.getElementById('reader-root');
-        return !!r.querySelector('.kit-drawer-state') && !!r.querySelector('[data-rail-kind="preview"]') && !r.querySelector('.kit-steps-item.is-now')
-          && !!r.querySelector('input#cc-pick-q[type="search"]') && r.querySelectorAll('[data-part="cross-door"]').length === 1; }));
-      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-      await delay(400);
-      await press('[data-view="settings"]').catch(() => null);
-      await delay(600);
-    }
+  // ── 2b. v4.17.0 (owner A8): a door that still asks for the retired Agents
+  //    tab lands on General and opens Setup › Connect your AI agent. ──
+  {
+    await page.evaluate(() => { if (window.__curatorSettingsDoor) window.__curatorSettingsDoor('mcp'); });
+    await press('[data-view="home"]').catch(() => {});
+    await delay(300);
+    await press('[data-view="settings"]');
+    await until('Setup opened', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; }, null, 30000).catch(() => {});
+    step('a door to the retired Agents tab lands on General and opens Setup (Connect your AI agent)',
+      await selected() === 'general' && await page.evaluate(() => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; }));
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await delay(400);
   }
   await page.setViewport(1440, 1000, 1);
-  // At 375 the rail is the top bar's menu, so the press back to Settings above
-  // may not land; at 1440 the rail is there, so go back to Settings now.
   if (!(await page.evaluate(() => !!document.getElementById('stt-tab-general')))) {
     await press('[data-view="settings"]');
     await until('Settings again', () => !!document.getElementById('stt-tab-general'), null, 30000);
@@ -268,7 +262,6 @@ try {
     if (t === 'providers') step('Pro · AI model & keys › Ask: "Pages chosen by Flash 3.7" with its listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning] [data-stg-planning-pick]')));
     if (t === 'providers') step('Pro · Ask: the same info note beside the light model', await page.evaluate(() => !!document.querySelector('[data-stg-light-tier]')));
-    if (t === 'mcp') step('Pro · Agents: the tile strip and Test all tools', on.mcpOv && await page.evaluate(() => !!document.getElementById('btn-mcp-exercise')));
     await shot('pro-' + t + '-1440-dark');
     await pressPro();
     step('Pro off · ' + t + ': back to Simple on the same tab, focus not on <body>', await selected() === t && !(await isPro()) && await notBody(), await activeId());
@@ -605,7 +598,7 @@ try {
   await page.setViewport(1440, 1000, 1);
   await setTheme('light');
   await delay(400);
-  for (const t of ['general', 'providers', 'mcp']) { await pressTab(t); await shot('simple-' + t + '-1440-light'); }
+  for (const t of ['general', 'providers', 'storage']) { await pressTab(t); await shot('simple-' + t + '-1440-light'); }
   await pressPro();
   await pressTab('providers');
   await shot('pro-providers-1440-light');

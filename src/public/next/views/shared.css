@@ -44,7 +44,7 @@
      size at --font-scale 1 and then STAYED at 10px at every other setting,
      so the pill shrank against the sidebar title beside it on Larger and
      Largest. The pill two rules below already spelt it this way. */
-  font: var(--weight-medium) var(--text-2xs)/1.6 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.6 var(--font-mono);
   color: var(--accent-text);
   background: var(--accent-tint);
   border: 1px solid var(--accent-border);
@@ -85,7 +85,7 @@
    COLOUR stays --text — see scripts/test-next-contrast-ratchet.js, which pins
    it against the `.sb-conn-state` beside it. */
 .sb-conn-name { flex: 1; min-width: 0; font-size: var(--text-md); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sb-conn-state { font-size: var(--text-2xs); color: var(--text-2); }
+.sb-conn-state { font-size: var(--text-xs); color: var(--text-2); }
 
 /* ── Disabled (feature-flag off) state ───────────────────────────────── */
 
@@ -216,7 +216,7 @@
   gap: 5px;
   margin-left: 6px;
   padding: 2px 8px;
-  font: var(--weight-medium) var(--text-2xs)/1.6 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.6 var(--font-mono);
   color: var(--text);
   background: var(--attention-tint);
   border: 1px solid var(--attention-text);
@@ -238,7 +238,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
   margin-bottom: 12px;
 }
 .sb-card-stats > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); color: var(--text); }
-.sb-card-stat-label { font-size: var(--text-2xs); color: var(--text-2); text-transform: uppercase; letter-spacing: var(--track-eyebrow); }
+.sb-card-stat-label { font-size: var(--text-xs); color: var(--text-2); text-transform: uppercase; letter-spacing: var(--track-eyebrow); }
 
 /* ── Pending / busy notices ───────────────────────────────────────────── */
 
@@ -255,7 +255,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 }
 .sb-card-pending { color: var(--text); background: var(--attention-tint); border: 1px solid var(--attention-text); }
 .sb-card-pending > svg, .sb-card-busy-note > svg { flex: none; }
-.sb-card-pending-note { font-size: var(--text-2xs); color: var(--text-2); }
+.sb-card-pending-note { font-size: var(--text-xs); color: var(--text-2); }
 .sb-card-busy-note { color: var(--text-2); background: var(--surface-inset); border: 1px dashed var(--border-strong); }
 
 /* ── Actions ──────────────────────────────────────────────────────────── */
@@ -346,7 +346,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 
 .sb-card-note {
   margin: 0 0 12px;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-2);
 }
 
@@ -361,7 +361,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
   flex-wrap: wrap;
 }
 .sb-fellow-pill {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-2);
   padding: 2px 8px;
   border-radius: var(--radius-full);
@@ -474,7 +474,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .sb-admin-note-danger { color: var(--danger-text); }
 
 .sb-irreversible-pill {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: var(--track-eyebrow);
   color: var(--danger-text);
@@ -532,7 +532,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .sb-revoke-panel { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
 .sb-revoke-step { display: flex; flex-direction: column; gap: 6px; }
 .sb-revoke-step-label {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: var(--track-eyebrow);
   color: var(--text-2);
@@ -576,14 +576,14 @@ a.sb-card-repo:hover { color: var(--text-link); }
   flex-wrap: wrap;
 }
 .sb-member-self {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--accent-text);
   background: var(--accent-tint);
   border-radius: var(--radius-full);
   padding: 1px 7px;
   letter-spacing: var(--track-eyebrow);
 }
-.sb-member-meta { font-size: var(--text-2xs); color: var(--text-2); overflow-wrap: anywhere; }
+.sb-member-meta { font-size: var(--text-xs); color: var(--text-2); overflow-wrap: anywhere; }
 
 .sb-revoke-input {
   width: 100%;
@@ -671,12 +671,12 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .sb-outcome-danger .sb-outcome-headline { color: var(--danger-text); }
 
 .sb-outcome-erasure { font-size: var(--text-xs); color: var(--text); line-height: var(--leading-normal); }
-.sb-outcome-counts { font-size: var(--text-2xs); color: var(--text-2); }
+.sb-outcome-counts { font-size: var(--text-xs); color: var(--text-2); }
 
 .sb-outcome-lines { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; }
 .sb-outcome-lines li { font-size: var(--text-xs); color: var(--text); line-height: var(--leading-normal); }
 .sb-outcome-line-label { display: block; font-weight: var(--weight-medium); }
-.sb-outcome-line-detail { display: block; margin-top: 2px; font-size: var(--text-2xs); color: var(--text-2); overflow-wrap: anywhere; }
+.sb-outcome-line-detail { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--text-2); overflow-wrap: anywhere; }
 
 .sb-outcome-notice {
   font-size: var(--text-xs);
@@ -691,7 +691,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .sb-outcome-notice-warning { border-color: var(--attention-text); color: var(--text); }
 .sb-outcome-notice-ok { color: var(--text-2); }
 
-.sb-outcome-raw summary { cursor: pointer; user-select: none; -webkit-user-select: none; font-size: var(--text-2xs); color: var(--text-2); }
+.sb-outcome-raw summary { cursor: pointer; user-select: none; -webkit-user-select: none; font-size: var(--text-xs); color: var(--text-2); }
 .sb-outcome-summary {
   margin: 7px 0 0;
   font-size: var(--text-xs);
@@ -950,7 +950,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .sbw-field-row .sbw-field { flex: 1; min-width: 180px; }
 .sbw-label { font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--text-2); }
 .sbw-label-note { font-weight: var(--weight-regular); color: var(--text-2); }
-.sbw-help { font-size: var(--text-2xs); color: var(--text-2); line-height: var(--leading-normal); }
+.sbw-help { font-size: var(--text-xs); color: var(--text-2); line-height: var(--leading-normal); }
 .sbw-help code, .sbw-hint code, .sbw-steps code { font-family: var(--font-mono); background: var(--surface-inset); padding: 1px 4px; border-radius: 4px; }
 
 .sbw-input {
@@ -1016,7 +1016,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .sbw-preview.sbw-hidden { display: none; }
 .sbw-preview h4 { margin: 0 0 8px; font-size: var(--text-sm); color: var(--success-text); display: flex; align-items: center; gap: 6px; }
 .sbw-preview dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
-.sbw-preview dt { font-size: var(--text-2xs); color: var(--text-2); }
+.sbw-preview dt { font-size: var(--text-xs); color: var(--text-2); }
 .sbw-preview dd { margin: 0; font-size: var(--text-sm); color: var(--text); }
 
 /* ── Step 2: access confirmation ─────────────────────────────────────── */
@@ -1120,7 +1120,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
   background: var(--surface-inset);
 }
 .sbw-review dl { margin: 0; display: grid; grid-template-columns: 1fr 1.4fr; gap: 7px 12px; }
-.sbw-review dt { font-size: var(--text-2xs); color: var(--text-2); text-transform: uppercase; letter-spacing: var(--track-eyebrow); align-self: center; }
+.sbw-review dt { font-size: var(--text-xs); color: var(--text-2); text-transform: uppercase; letter-spacing: var(--track-eyebrow); align-self: center; }
 .sbw-review dd { margin: 0; font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
 
 .sbw-consent { padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-inset); font-size: var(--text-sm); color: var(--text-2); }
@@ -1255,7 +1255,7 @@ a.sb-card-repo:hover { color: var(--text-link); }
 .upd-detail { display: block; margin-top: 5px; overflow-wrap: anywhere; }
 .upd-sha {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: var(--track-mono);
   color: var(--text-2);
 }
