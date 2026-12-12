@@ -177,9 +177,7 @@ export function presenceHtml(m, o = {}) {
     + '</article>').join('');
   // The backup node between the computers: where it is and what waits from here.
   const b = o.link;
-  // v4.17.0 (SIMPLIFY #31): the "Your backup" card repeated the status line's
-  // backup fact — gone; the computers stand side by side.
-  const link = false && m.others.length && (b || o.backup)
+  const link = m.others.length && (b || o.backup)
     ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong>'
       + (b ? '<span class="hm-pc-line">' + esc(b.where) + '</span>' + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
         : '<span class="hm-pc-line">' + esc(o.backup) + '</span>')
