@@ -29,7 +29,7 @@ export const presenceRouter = Router();
 const router = Router();
 
 let _presenceCache = { at: 0, value: null };
-export function invalidatePresence() { _presenceCache = { at: 0, value: null }; _machinesCache = { at: 0, value: null }; }
+export function invalidatePresence() { _presenceCache = { at: 0, value: null }; _machinesCache = { at: 0, value: null }; _seenCache = { at: 0, value: null }; }
 /** TEST-ONLY: plant a cached presence answer / ask whether one is held. */
 export function __setPresenceCacheForTest(value) { _presenceCache = { at: Date.now(), value }; }
 export function __presenceCacheHeld() { return !!_presenceCache.value; }
@@ -219,23 +219,41 @@ export async function physicalComputerCount(machines) {
  * Setup counts Backup once `count >= 2`, the SAME on every computer, and it
  * stays counted while the records exist.
  */
+let _seenCache = { at: 0, value: null };
 export async function backupComputersSeen() {
+  // Setup's overview is read often; the computers' grouping reads the clone
+  // (git, local) — kept 60 s like presence, forgotten by invalidatePresence().
+  if (_seenCache.value && Date.now() - _seenCache.at < PRESENCE_TTL_MS) return _seenCache.value;
+  const value = await readBackupComputersSeen();
+  _seenCache = { at: Date.now(), value };
+  return value;
+}
+async function readBackupComputersSeen() {
   try {
     const comp = await computersPayload({ machinesSeen: [] });
     if (!comp.syncConfigured) return { configured: false, count: 0, computers: [] };
-    const trailers = (comp._sf && comp._sf.trailers && comp._sf.trailers.lastBackupAt) || {};
-    const out = [];
-    for (const g of comp._groups) {
-      let best = null;
-      for (const id of g.installIds || []) { const t = trailers[id]; if (t && (!best || Date.parse(t) > Date.parse(best))) best = t; }
-      if (g.here && !best && comp.thisComputer.lastBackupAt) best = comp.thisComputer.lastBackupAt;
-      if (!best) continue;
-      const n = g.here ? { name: comp.thisComputer.name } : (comp._names.get(g.key) || { name: 'A computer' });
-      out.push({ key: g.key, name: n.name, here: !!g.here, lastBackupAt: best });
-    }
-    out.sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0) || (Date.parse(b.lastBackupAt) || 0) - (Date.parse(a.lastBackupAt) || 0));
-    return { configured: true, count: out.length, computers: out };
+    return backupComputersFrom({ groups: comp._groups, names: comp._names, trailers: (comp._sf && comp._sf.trailers && comp._sf.trailers.lastBackupAt) || {}, thisComputer: comp.thisComputer });
   } catch { return { configured: false, count: 0, computers: [] }; }
+}
+
+/**
+ * PURE (test-setup-overview-v2): the computers Backup has seen, from the
+ * grouping (one physical computer per group), the backup trailers by install
+ * id, and this computer's own last backup. A group with no record is not
+ * counted; this computer counts once it has backed up.
+ */
+export function backupComputersFrom({ groups = [], names = new Map(), trailers = {}, thisComputer = {} } = {}) {
+  const out = [];
+  for (const g of groups) {
+    let best = null;
+    for (const id of g.installIds || []) { const t = trailers[id]; if (t && (!best || Date.parse(t) > Date.parse(best))) best = t; }
+    if (g.here && !best && thisComputer.lastBackupAt) best = thisComputer.lastBackupAt;
+    if (!best) continue;
+    const n = g.here ? { name: thisComputer.name } : ((names && names.get(g.key)) || { name: 'A computer' });
+    out.push({ key: g.key, name: n.name || 'A computer', here: !!g.here, lastBackupAt: best });
+  }
+  out.sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0) || (Date.parse(b.lastBackupAt) || 0) - (Date.parse(a.lastBackupAt) || 0));
+  return { configured: true, count: out.length, computers: out };
 }
 
 export async function readComputers() { return publicComputers(await computersPayload({ machinesSeen: await machinesSeenFromSaves() })); }

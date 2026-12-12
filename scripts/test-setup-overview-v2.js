@@ -154,6 +154,15 @@ try {
     ok(two.counted === 5 && b.place === 'main' && b.counted === true, '★ Backup has seen 2 computers: counted ("of 5"), in the main list', { counted: two.counted, b: [b.place, b.counted] });
     ok(two.sections.findIndex((s) => s.id === 'backup') === two.sections.findIndex((s) => s.id === 'agents-brain') + 1, '…right after Agents\' brain');
     ok(/2 computers/.test(b.summary.simple), '…and says so', b.summary);
+    // The count itself (routes/computers.js): one physical computer per group, a record needed.
+    const { backupComputersFrom } = await import('../src/routes/computers.js');
+    const groups = [{ key: 'install:a', here: true, installIds: ['a', 'a2'] }, { key: 'install:b', here: false, installIds: ['b'] }, { key: 'install:c', here: false, installIds: ['c'] }];
+    const names = new Map([['install:b', { name: 'MacBook Pro' }], ['install:c', { name: 'Old PC' }]]);
+    const seen1 = backupComputersFrom({ groups, names, trailers: { a: iso(60e3), a2: iso(30e3) }, thisComputer: { name: 'Mac mini', lastBackupAt: iso(30e3) } });
+    ok(seen1.count === 1 && seen1.computers[0].here && seen1.computers[0].lastBackupAt === iso(30e3), '★ two installs of ONE disk with records are ONE computer; others without a record are not counted', seen1);
+    const seen2 = backupComputersFrom({ groups, names, trailers: { a: iso(60e3), b: iso(3600e3) }, thisComputer: { name: 'Mac mini' } });
+    ok(seen2.count === 2 && seen2.computers.map((c) => c.name).join() === 'Mac mini,MacBook Pro', '★ a second computer\'s backup record → 2 (Backup counted on BOTH computers)', seen2);
+    ok(backupComputersFrom({ groups, names, trailers: {}, thisComputer: { name: 'Mac mini', lastBackupAt: iso(1) } }).count === 1, 'this computer counts once it has backed up (no trailer yet)');
     seam();
     cfg.setSetupGoals([]);
     const none = (await overview()).body;
