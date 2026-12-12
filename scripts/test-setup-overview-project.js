@@ -45,6 +45,7 @@ const cfg = await import('../src/brain/config.js');
 cfg.__setDomainsDirOverride(DOM);
 const WS = await import('../src/brain/working-state.js');
 const R = await import('../src/routes/setup-connect.js');
+const OV = await import('../src/routes/setup-overview.js');
 const SM = await import('../src/public/next/views/setup/model.js');
 const SP = await import('../src/public/next/views/setup/page.js');
 const PR = await import('../src/public/next/shared/progress-ring.js');
@@ -93,6 +94,7 @@ seam({});
 
 const app = express();
 app.use(express.json());
+app.use('/api/setup/connect', OV.default);
 app.use('/api/setup/connect', R.default);
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
@@ -133,10 +135,10 @@ try {
       { domain: 'work', project: 'bare', writtenAt: '2026-12-05T10:00:00.000Z' },
     ];
     const use = new Map([['bare', { lastUsedAt: '2026-12-11T09:00:00.000Z' }]]);
-    ok(R.pickSetupProject(rows, {}).project === 'curator', 'pure: the newest save wins');
-    ok(R.pickSetupProject(rows, { useByName: use }).project === 'bare', 'pure: a newer call naming a project on this computer wins over an older save');
-    ok(R.pickSetupProject(rows, { wanted: ['aaa', 'aaa'], useByName: use }).source === 'viewing', 'pure: the viewed project wins over recency');
-    ok(R.pickSetupProject([], {}) === null, 'pure: no projects → null (the section is not shown)');
+    ok(OV.pickSetupProject(rows, {}).project === 'curator', 'pure: the newest save wins');
+    ok(OV.pickSetupProject(rows, { useByName: use }).project === 'bare', 'pure: a newer call naming a project on this computer wins over an older save');
+    ok(OV.pickSetupProject(rows, { wanted: ['aaa', 'aaa'], useByName: use }).source === 'viewing', 'pure: the viewed project wins over recency');
+    ok(OV.pickSetupProject([], {}) === null, 'pure: no projects → null (the section is not shown)');
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -164,8 +166,8 @@ try {
     cfg.setProjectRepo('work', 'curator', null);
     seam({});
     // Pure.
-    ok(R.folderItem({ repo: null, knowledgeOnly: false, inUse: null }).state === 'off', 'pure: in use not known → Set up later (never a need on a guess)');
-    ok(R.folderItem({ repo: '/x', knowledgeOnly: true, inUse: true }) === null, 'pure: knowledge-only → no item, whatever else');
+    ok(OV.folderItem({ repo: null, knowledgeOnly: false, inUse: null }).state === 'off', 'pure: in use not known → Set up later (never a need on a guess)');
+    ok(OV.folderItem({ repo: '/x', knowledgeOnly: true, inUse: true }) === null, 'pure: knowledge-only → no item, whatever else');
     // The one line that says what the folder is for, in Simple, while it is not set.
     const ov = (await overview('?project=work/curator')).body;
     const html = SP.panelHtml(ov, { pro: false, open: 'agents-brain' });

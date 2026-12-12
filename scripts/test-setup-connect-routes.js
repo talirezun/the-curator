@@ -55,6 +55,7 @@ cfg.__setDomainsDirOverride(DOM);
 const M = await import('../src/brain/mcp-install.js');
 M.__setPlatformOverride('darwin');
 const R = await import('../src/routes/setup-connect.js');
+const OV = await import('../src/routes/setup-overview.js');
 const I = await import('../src/brain/setup-install/index.js');
 const WS = await import('../src/brain/working-state.js');
 const { encodeInviteToken, decodeInviteToken } = await import('../src/routes/sharedbrain.js');
@@ -115,6 +116,7 @@ function tree(dir) {
 // ── The server ─────────────────────────────────────────────────────────────
 const app = express();
 app.use(express.json());
+app.use('/api/setup/connect', OV.default);   // v4.17.0: GET /overview, mounted before the installer's router (as server.js does)
 app.use('/api/setup/connect', R.default);
 app.use('/api/mcp/install', LEGACY.default);
 const server = app.listen(0, '127.0.0.1');

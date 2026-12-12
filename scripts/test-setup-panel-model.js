@@ -313,7 +313,8 @@ section('§10 the first-launch decision reads config keys and ui-state only — 
     set('GEMINI_API_KEY', 'AIza-test-only-env-key'); set('ANTHROPIC_API_KEY', 'sk-ant-test-only-env-key');
     const express = (await import('express')).default;
     const router = (await import('../src/routes/setup-connect.js')).default;
-    const app = express(); app.use(express.json()); app.use('/api/setup/connect', router);
+    const ovRouter = (await import('../src/routes/setup-overview.js')).default;
+    const app = express(); app.use(express.json()); app.use('/api/setup/connect', ovRouter); app.use('/api/setup/connect', router);
     const srv = await new Promise((res) => { const x = app.listen(0, '127.0.0.1', () => res(x)); });
     try {
       const r = await fetch('http://127.0.0.1:' + srv.address().port + '/api/setup/connect/overview');
