@@ -2790,9 +2790,7 @@ export function harnessGrid(data, o = {}) {
     const quiet = live ? '' : presenceWord(use, now);
     let here;
     if (inUse === false) {
-      // v4.17.0: a harness not in use here says so — no reason word (its
-      // folder is nothing to fix now; the fact is its last use, quiet).
-      here = { kind: 'off', text: WORDS.setUpLater, later: true, quiet, live: false };
+      here = { kind: 'off', text: WORDS.setUpLater + (st.kind === 'needs-you' && st.word ? ' · ' + st.word : ''), later: true, quiet, live: false };
     } else if (st.kind === 'needs-you') {
       here = { kind: 'needs-you', text: st.word || 'Needs you', fix: true, quiet, live };
     } else {

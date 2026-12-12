@@ -83,7 +83,7 @@ export function doorFix(target) {
  *   it    { id, fix, tool, reasonWord? }   cls: the item's need class
  */
 const KEPT_SETUP_ACTS = new Set(['sync', 'check']);
-const KEPT_PRJ_ACTS = new Set(['documents-open', 'budget-open', 'tab-kit']);
+const KEPT_PRJ_ACTS = new Set(['documents-open', 'budget-open', 'tab-kit', 'reload', 'copy-continue', 'history-open']);
 export function needFix(it, domain, project, cls) {
   const a = it && it.fix && it.fix.attrs ? it.fix.attrs : {};
   if (KEPT_SETUP_ACTS.has(a['data-setup-act']) || KEPT_PRJ_ACTS.has(a['data-prj-act'])) return it.fix;

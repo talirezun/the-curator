@@ -582,8 +582,10 @@ export function agentsPanel(m) {
   const rows = m.table && Array.isArray(m.table.rows) ? m.table.rows : [];
   // Simple = the grid; Pro = the table INSTEAD of it (owner A16/A17: Pro adds
   // the per-check facts, never a second picture of the same thing).
-  const useTable = !!m.pro && rows.length > 0;
-  const gridHtml = useTable ? '' : harnessGridHtml(m.grid);
+  const grid0 = harnessGridHtml(m.grid);
+  // A model with no grid (an older reading) draws the table in both layouts.
+  const useTable = rows.length > 0 && (!!m.pro || !grid0);
+  const gridHtml = useTable ? '' : grid0;
   const has = !!gridHtml || useTable;
   out.push(eyebrow('Which agent harness can pick this project up', { info: infoTip({ id: 'prj-harness-info', key: 'projects.harness' }), aside: has ? tools : '' }));
   // Route marks (r1): where each fact comes from, said once as a legend.
@@ -597,8 +599,10 @@ export function agentsPanel(m) {
     // A8: an empty project says where it is set up — Setup — through the header's door.
     out.push(card('<div class="prj-empty"><p>No agent harness on this project yet. An agent harness is the app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity. Setup for this project connects one.</p></div>', 'Agent harnesses'));
   } else if (useTable) {
-    out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
-      lead: { label: 'Agent harness' }, end: { label: 'Can continue here' }, columns: m.table.columns, rows }));
+    // The grid's other-computer columns join the table (the same facts, one picture).
+    const t = tableWithComputers(m.table, m.grid);
+    out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', the four things it needs, and what other computers saved',
+      lead: { label: 'Agent harness' }, end: { label: 'Can continue here' }, columns: t.columns, rows: t.rows }));
   } else {
     out.push(gridHtml);
   }
@@ -624,6 +628,31 @@ export function agentsPanel(m) {
   if (m.update && Array.isArray(m.update.files) && m.update.files.length) out.push(updateReadyHtml(m.update));
   out.push(notices(m.notices));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
+}
+
+/**
+ * v4.17.0 (SIMPLIFY #4): Pro's table carries the grid's other-computer
+ * columns — "‹computer› · as of its backup", each cell what a save there
+ * proves — so Pro loses no fact when it draws the table INSTEAD of the grid.
+ */
+export function tableWithComputers(table, grid) {
+  const cols = grid && Array.isArray(grid.computers) ? grid.computers.filter((c) => c && !c.here) : [];
+  if (!table || !cols.length) return table;
+  const KINDS = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting', 'off'];
+  const byHarness = new Map((grid.rows || []).map((r) => [r.id, r]));
+  return {
+    ...table,
+    columns: table.columns.concat(cols.map((c) => ({ id: 'pc-' + c.id, label: c.name, sub: c.sub || 'as of its backup' }))),
+    rows: table.rows.map((r) => {
+      const g = byHarness.get(r.tool);
+      const cells = { ...(r.cells || {}) };
+      for (const c of cols) {
+        const x = g && g.cells ? g.cells[c.id] : null;
+        cells['pc-' + c.id] = x ? { kind: KINDS.includes(x.kind) ? x.kind : 'off', text: x.text || '', line: x.quiet || '' } : null;
+      }
+      return { ...r, cells };
+    }),
+  };
 }
 
 /** The "Update ready" row (§5.4): an info notice with ONE press, "Update…". */

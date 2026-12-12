@@ -285,8 +285,8 @@ export function homeNeeds(o = {}) {
     for (const y of incomingRows) if (!projects.includes(y.p.project)) projects.push(y.p.project);
     out.push({
       key: incomingRows.length === 1 ? 'agents:' + x.p.domain + '/' + x.p.project + ':incoming:' + x.i : 'agents:incoming', brain: 'agents',
-      title: theirNotes.charAt(0).toUpperCase() + theirNotes.slice(1) + (projects.length === 1 ? ' wait' : ' wait') + ' in your backup on GitHub',
-      detail: [projects.slice(0, 3).join(', ') + (projects.length > 3 ? ' +' + fmtCount(projects.length - 3) : ''), x.r.age ? 'checked ' + x.r.age : ''].filter(Boolean).join(' · '),
+      title: (incomingFrom.length === 1 ? x.who : fromWords) + ' saved newer handoffs',
+      detail: [projects.slice(0, 3).join(', ') + (projects.length > 3 ? ' +' + fmtCount(projects.length - 3) : ''), 'waiting in your backup on GitHub', x.r.age ? 'checked ' + x.r.age : ''].filter(Boolean).join(' · '),
       fix: { kind: 'back-up-now', label: BACK_UP_NOW },
     });
   }
