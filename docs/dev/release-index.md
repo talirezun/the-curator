@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.15.0` | The word pass: one name per thing across the app, the server and MCP sentences, both skills, the README, every doc and llm-docs, from the owner-approved glossary, with a new public docs/glossary.md; the Handoffs timeline names a Claude Code save "Claude Code". |
 | `v4.14.2` | Home and the sidebar agree on what needs you: a folder need only for a project in use on this computer, folder needs grouped into one row, one count everywhere, a save named by the harness that wrote it. |
 | `v4.14.1` | Agents' brain finished after the v4.14.0 audit: Rename works again, `seen` holds only delivered documents, Home's needs no longer wait for a visit, "In use now" per project, New project and Set the folder as drawers. |
 | `v4.14.0` | The Map release: a 3D map of the brain beside Ask with answer focus, Select and ask, layers and a light map; Ask plans which pages to read, then reads them; "latest" and "in month" questions select by publication date. |
