@@ -735,6 +735,10 @@ const LIVE_LOCAL = [
   'e2e-world-v412.mjs',
   // e2e-what-they-read.mjs (v4.13.0, N-14…N-17): What they read on the ONE world through the real app's Projects tab — three rows into the right-side drawer with the pressed row kept selected, the brief edited in the Markdown editor and saved through PATCH, the picture re-read after the write, one Add a document door, Add a brain… listing a Shared Brain mirror; real pointer presses. `--shots <dir>` writes r1–r4. Self-skips at exit 0 without a browser.
   'e2e-what-they-read.mjs',
+  // e2e-press-everything.mjs (verification harness): every screen of every computer of a 2-computer world (scripts/world-computers.mjs: isolated servers, one local bare Backup remote) in Simple/Pro × light/dark × 1440/900, failing on "Could not draw", console errors, exceptions and failed /api; every visible control pressed with a real pointer and a press that changes nothing visible is a dead press. Outward routes answered by the harness (press-kit.mjs BLOCKED_ROUTES). Long (tens of minutes). Self-skips at exit 0 without a browser.
+  'e2e-press-everything.mjs',
+  // e2e-computers-agree.mjs (verification harness): 2 then 3 computers — a save on A through the real MCP server, Back up now on each through the UI, then the latest handoff, Home's presence, Setup's figure (rail, panel, chip, server) and the sidebar ◆ agree; every project's three tabs draw without error. Self-skips at exit 0 without a browser.
+  'e2e-computers-agree.mjs',
 ];
 
 // All live suites, for labelling.
