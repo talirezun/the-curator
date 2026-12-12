@@ -111,3 +111,6 @@
   .kit-files-ic { display: none; }
   .kit-files-act { grid-column: 1; }
 }
+
+/* v4.17.0 (A8): a row's ONE door into Setup sits under its outcome mark. */
+.kit-st-door { margin-top: var(--space-3); }

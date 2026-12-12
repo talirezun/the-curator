@@ -121,7 +121,9 @@ export function stepsTable(o) {
       + '<th scope="row" role="rowheader" class="kit-st-lead">' + nameHtml + (str(r.sub) ? '<span class="kit-st-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</th>'
       + cols.map((c) => stepsCell(cells[c.id], c.label)).join('')
       + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(endKind, r.end.word !== undefined ? { word: r.end.word } : undefined)
-        + (str(r.end.tip) && str(r.targetId) && ID_RE.test(r.targetId) ? tipHtml({ id: r.targetId + '-end-tip', key: r.end.tip }) : '') + '</td>')
+        + (str(r.end.tip) && str(r.targetId) && ID_RE.test(r.targetId) ? tipHtml({ id: r.targetId + '-end-tip', key: r.end.tip }) : '')
+        // v4.17.0 (A8): a row that needs you carries its ONE door into Setup (TRUSTED: views/projects/doors.js).
+        + (typeof r.doorHtml === 'string' && r.doorHtml ? '<div class="kit-st-door">' + r.doorHtml + '</div>' : '') + '</td>')
       + '<td role="cell" class="kit-st-chev-c">' + (oid ? CHEV : '') + '</td></tr>';
   }).join('');
   return '<div class="kit-st-wrap"><table role="table" class="kit-st" id="' + id + '" data-part="steps-table"' + (str(opts.caption) ? ' aria-label="' + escapeHtml(opts.caption) + '"' : '') + '>'
@@ -153,6 +155,8 @@ export function fileChips(o) {
     const kind = checkKind('fileChips', f.kind);
     return '<li class="kit-file is-' + kind + '" data-state="' + kind + '">' + markerShape(kind, 14)
       + '<span class="kit-file-name">' + escapeHtml(f.name) + '</span>'
-      + (str(f.word) ? '<span class="kit-file-word">· ' + escapeHtml(f.word) + '</span>' : '') + '</li>';
+      + (str(f.word) ? '<span class="kit-file-word">· ' + escapeHtml(f.word) + '</span>' : '')
+      // v4.17.0 (r1): where the file comes from — a route mark (TRUSTED: shared/route-mark.js).
+      + (typeof f.routeHtml === 'string' ? f.routeHtml : '') + '</li>';
   }).join('') + '</ul>';
 }

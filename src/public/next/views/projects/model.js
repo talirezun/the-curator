@@ -304,7 +304,14 @@ export function toFixNotices(data, pro, o = {}) {
     // draws it): never run it through plainText, which would eat a harness
     // label such as "<my agent>" (audit minor).
     const flat = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-    const text0 = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
+    let text0 = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
+    // v4.17.0 (SIMPLIFY #13): one computer, ONE name — its recorded name, never
+    // the raw machine id the server's sentence may carry ("travel-macbook-7b2e20").
+    if (f.kind === 'sync-incoming' && isStr(f.computerName) && text0.indexOf(f.computerName) === 0) {
+      const known = computerLabel(f.machine, o.names || null, null);
+      const said = known || (simple ? 'Another computer' : f.computerName);
+      text0 = said + text0.slice(f.computerName.length);
+    }
     // Fix round B (gate #2): a row's TITLE is never a file path. When the
     // technical first sentence names one (Pro), the title is the plain twin's
     // first sentence and the technical sentence leads the line (nothing hidden).
@@ -1850,7 +1857,7 @@ function allNeedsItems(data, o = {}) {
     for (const id of it.tools || []) named.add(id);
   };
   if (data) {
-    const ns = toFixNotices(data, pro, { lines: false, machineWord: word });
+    const ns = toFixNotices(data, pro, { lines: false, machineWord: word, names: o.names || null });
     ns.forEach((n, i) => {
       if (n.elsewhere) { rest.push(n); return; }
       const t = n.tool ? tools.find((x) => x.id === n.tool) : null;
@@ -2771,7 +2778,9 @@ export function harnessGrid(data, o = {}) {
   others.forEach((g, i) => {
     const c = computerOfGroup(g, names);
     const sub = c && c.lastBackupKnown && c.lastBackupAt ? WORDS.asOfBackup(fmtAge(c.lastBackupAt, now) || 'earlier') : c ? WORDS.backupNotKnown : '';
-    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub });
+    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub,
+      // v4.17.0 (r1): when its facts came in (its last backup), for the column's route mark.
+      asOf: c && c.lastBackupKnown && c.lastBackupAt ? c.lastBackupAt : null });
   });
   const rows = tools.map((t) => {
     const inUse = toolInUse(t);
@@ -2781,7 +2790,9 @@ export function harnessGrid(data, o = {}) {
     const quiet = live ? '' : presenceWord(use, now);
     let here;
     if (inUse === false) {
-      here = { kind: 'off', text: WORDS.setUpLater + (st.kind === 'needs-you' && st.word ? ' · ' + st.word : ''), later: true, quiet, live: false };
+      // v4.17.0: a harness not in use here says so — no reason word (its
+      // folder is nothing to fix now; the fact is its last use, quiet).
+      here = { kind: 'off', text: WORDS.setUpLater, later: true, quiet, live: false };
     } else if (st.kind === 'needs-you') {
       here = { kind: 'needs-you', text: st.word || 'Needs you', fix: true, quiet, live };
     } else {

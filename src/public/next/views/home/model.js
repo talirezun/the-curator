@@ -29,13 +29,15 @@ import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js'
 import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
 import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER } from '../../shared/words.js';
 import * as TM from '../team/model.js';
+import { projectMark, needClass } from '../../shared/project-mark.js';
+import { projectTarget, setupSectionNeeds, FIX_IN_SETUP } from '../projects/doors.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' ? v : '');
 
 /** The brain order everywhere (B-26). */
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
-export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup' });
+export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup', setup: 'Setup' });
 
 /** Your brain's domains: not the read-only mirrors, newest addition first. */
 export function yourDomains(domains) {
@@ -106,7 +108,8 @@ export function mergeNeedsSummary(p, entry) {
     computerName: n.computerName || null, live: n.live === true, reason: str(n.reason) ? n.reason : undefined,
     snoozeKey: typeof n.snoozeKey === 'string' ? n.snoozeKey : null, fromSummary: true,
   }));
-  return { ...p, needs: rows.map((r) => r.title), needRows: rows, resumes: null, keptAt: entry.checkedAt };
+  return { ...p, needs: rows.map((r) => r.title), needRows: rows, resumes: null, keptAt: entry.checkedAt,
+    ...(typeof entry.inUse === 'boolean' ? { inUse: entry.inUse } : {}) };
 }
 
 /** "in use on this computer now" / "used 3 h ago on this computer" from THIS project's own use (presence.projects). PURE. */
@@ -180,12 +183,22 @@ export function homeNeeds(o = {}) {
   // name and keeps its Back up now press (H8's point was the press).
   const incomingRows = [];
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
-    const rows = projectNeedRows(p, o.sync, { keepStale: true });
-    if (!rows.length) continue;
-    // A reading older than a day is not a need any more: the card says
-    // "Open to check" (audit M6), never a ◆ from an old check.
+    const rows0 = projectNeedRows(p, o.sync, { keepStale: true });
+    if (!rows0.length) continue;
+    // v4.17.0 (contract §3.3): ONE answer per project — shared/project-mark.js,
+    // the function the sidebar, the project header and Setup ask too. A
+    // reading older than a day is "Open to check", never a ◆ (audit M6); an
+    // older skill is never a need (A9); a project's folder is a need only
+    // where it is in use (v4.14.2). Snoozes are applied below (applySnooze).
+    const mk = projectMark({ domain: p.domain, project: p.project, needRows: rows0.filter((x) => x.kind !== 'sync-incoming'),
+      checkedAt: p.keptAt, inUse: p.inUse, knowledgeOnly: p.knowledgeOnly === true }, { now, hereName: o.hereName || '' });
     const r = projectReading(p, now);
-    if (r.state !== 'fresh') continue;
+    if (mk.kind === 'open-to-check' || mk.kind === 'unknown' || r.state !== 'fresh') continue;
+    const rows = rows0.filter((x) => {
+      if (x.kind === 'sync-incoming') return true;
+      const c = needClass(x);
+      return c !== 'skills-old' && !(c === 'folder' && (p.knowledgeOnly === true || p.inUse === false));
+    });
     rows.forEach((row, i) => {
       if (row.kind === 'sync-incoming') {
         // A backup that ran AFTER this reading brought in everything the
@@ -214,7 +227,8 @@ export function homeNeeds(o = {}) {
         needId: row.needId || null,
         detail: [str(p.project), rowUse, r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
         live: rowLive,
-        fix: { kind: 'fix-next', label: FIX_IN_NEXT, target: { domain: p.domain, project: p.project } },
+        // v4.17.0 (A8, s05b): ONE "Fix in Setup", at the flow that fixes this need.
+        fix: { kind: 'door', label: FIX_IN_SETUP, door: projectTarget(p.domain, p.project, needClass(row), { harness: row.tool || undefined }), target: { domain: p.domain, project: p.project } },
       });
     });
   }
@@ -233,7 +247,8 @@ export function homeNeeds(o = {}) {
       short: fmtCount(folderRows.length) + ' projects have no folder',
       title: fmtCount(folderRows.length) + ' projects have no folder on ' + where,
       detail: 'So The Curator can’t check their instruction files there · ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + fmtCount(names.length - 3) : ''),
-      fix: { kind: 'folders', label: 'Set the folders…', target: folderRows.map((x) => ({ domain: x.fix.target.domain, project: x.fix.target.project })) },
+      // v4.17.0 (A8): one door into Setup › Agents' brain, where each project's folder is set.
+      fix: { kind: 'door', label: FIX_IN_SETUP, door: { section: 'agents-brain' }, target: folderRows.map((x) => ({ domain: x.fix.target.domain, project: x.fix.target.project })) },
     };
     const rest = out.filter((x) => !folderRows.includes(x));
     rest.splice(Math.min(at, rest.length), 0, group);
@@ -262,19 +277,49 @@ export function homeNeeds(o = {}) {
   // No Backup need, but notes wait on GitHub: one row per project, tagged
   // Agents' brain with the project's name (fix round 1, audit F2 — RETIRED:
   // v4.12.0 H8's ONE "backup:incoming" row tagged Backup).
-  if (theirNotes && !folded) {
-    for (const x of incomingRows) {
-      out.push({
-        key: 'agents:' + x.p.domain + '/' + x.p.project + ':incoming:' + x.i, brain: 'agents',
-        title: x.who + ' saved newer handoffs',
-        detail: [str(x.p.project), 'waiting in your backup on GitHub', x.r.age ? 'checked ' + x.r.age : ''].filter(Boolean).join(' · '),
-        fix: { kind: 'back-up-now', label: BACK_UP_NOW },
-      });
-    }
+  // v4.17.0 (SIMPLIFY #5): ONE Back up now on the screen — several projects
+  // waiting on another computer's handoffs are ONE row that names them.
+  if (theirNotes && !folded && incomingRows.length) {
+    const x = incomingRows[0];
+    const projects = [];
+    for (const y of incomingRows) if (!projects.includes(y.p.project)) projects.push(y.p.project);
+    out.push({
+      key: incomingRows.length === 1 ? 'agents:' + x.p.domain + '/' + x.p.project + ':incoming:' + x.i : 'agents:incoming', brain: 'agents',
+      title: theirNotes.charAt(0).toUpperCase() + theirNotes.slice(1) + (projects.length === 1 ? ' wait' : ' wait') + ' in your backup on GitHub',
+      detail: [projects.slice(0, 3).join(', ') + (projects.length > 3 ? ' +' + fmtCount(projects.length - 3) : ''), x.r.age ? 'checked ' + x.r.age : ''].filter(Boolean).join(' · '),
+      fix: { kind: 'back-up-now', label: BACK_UP_NOW },
+    });
   }
+  // v4.17.0 (storyboard s05b, SIMPLIFY #1): NO Setup chip on Home — a
+  // required Setup section that is not ready is an ordinary Needs-you row with
+  // ONE "Fix in Setup". Agents' brain and Backup are not repeated here: their
+  // needs are already rows of their own above (one door per need).
+  out.unshift(...setupNeedRows(o.setup));
   // E1: the first row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
+}
+
+/** The words of a Setup section as a Home need (s05b). */
+const SETUP_NEED_TITLES = Object.freeze({
+  'get-started': 'The Curator is not set up yet on this computer',
+  'your-brain': 'Your brain is not set up yet on this computer',
+  team: 'Team’s brain is not set up yet on this computer',
+  connect: 'No AI agent is connected on this computer yet',
+});
+/**
+ * v4.17.0 (s05b): the Setup overview's (v2, contract §3.1) counted, not-ready
+ * main sections → Home's Needs-you rows, each with ONE door at its section
+ * (and its next item when the server names one). PURE.
+ */
+export function setupNeedRows(ov) {
+  if (!ov || ov.v !== 2 || !Array.isArray(ov.sections)) return [];
+  return ov.sections.filter((sec) => setupSectionNeeds(sec) && SETUP_NEED_TITLES[sec.id]).map((sec) => ({
+    key: 'setup:' + sec.id, brain: 'setup',
+    title: SETUP_NEED_TITLES[sec.id],
+    detail: sec.summary && str(sec.summary.simple) ? sec.summary.simple : '',
+    fix: { kind: 'door', label: FIX_IN_SETUP, door: { section: sec.id, ...(ov.next && ov.next.section === sec.id && str(ov.next.item) ? { item: ov.next.item } : {}) } },
+  }));
 }
 
 /**
@@ -301,9 +346,6 @@ export function needsCount(list) {
   return (Array.isArray(list) ? list : []).reduce((n, it) => n + (it && Number.isInteger(it.count) && it.count > 0 ? it.count : 1), 0);
 }
 
-/** The press that takes a project's need to its ONE fix (C-14, P7-3);
- *  v4.13.0 (N-9, §6-6): the tab is Handoffs. */
-export const FIX_IN_NEXT = 'Fix it in Handoffs ›';
 
 /** A need row's P7-4 reason word: its own `reason` (home.js adds it from the
  *  harness's state), else the word after "‹Harness› · " in its title. */
@@ -793,4 +835,4 @@ export function activityModel(p, o = {}) {
  * the Setup panel's head and the rail's ring (views/setup/model.js homeChip) —
  * Home never counts sections on its own.
  */
-export { homeChip as setupChip } from '../setup/model.js';
+

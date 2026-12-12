@@ -19,7 +19,7 @@ import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
-import { homeChipHtml } from '../setup/page.js';
+import { setupDoor } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
 import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW } from './model.js';
 
@@ -38,10 +38,11 @@ function mark(kind, text) {
 /** One needs-you row's button: its kind decides the press; the first is primary. */
 function fixButton(it) {
   const f = it.fix;
+  // v4.17.0 (A8, s05b): a door into Setup — secondary sm, one per need.
+  if (f.kind === 'door') return setupDoor(f.door, { id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-') });
   const attrs = { 'data-hm-act': f.kind, 'data-hm-key': it.key };
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);
   if (f.kind === 'open' || f.kind === 'fix-next') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
-  if (f.kind === 'folders') attrs['aria-haspopup'] = 'dialog';
   return button({ kind: it.primary ? 'primary' : 'secondary', size: 'sm', label: f.label, paid: f.kind === 'send' && f.paid ? f.paid : undefined,
     id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs });
 }
@@ -66,7 +67,7 @@ export function snoozedLineHtml(line) {
 
 function needRowHtml(it, fixHtml, detailHtml, state = 'needs-you') {
   return '<li class="hm-need' + (state === 'needs-you' ? '' : ' hm-need-snoozed') + '" data-state="' + state + '" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' + (it.snoozable ? ' data-snoozable="1"' : '') + '>' +
-    (it.brain === 'backup' ? '<span class="kit-brain-tile hm-backup-tile" aria-hidden="true">' + icon('sync', { size: 15 }) + '</span>' : brainTile(it.brain)) +
+    (it.brain === 'backup' || it.brain === 'setup' ? '<span class="kit-brain-tile hm-backup-tile" aria-hidden="true">' + icon(it.brain === 'setup' ? (it.key === 'setup:get-started' ? 'key' : 'gear') : 'sync', { size: 15 }) + '</span>' : brainTile(it.brain)) +
     '<span class="hm-need-text"><span class="hm-need-title">' + esc(it.title) + '</span>' +
       '<span class="hm-need-detail"><span class="hm-need-brain">' + esc(BRAIN_NAMES[it.brain]) + '</span>' + detailHtml + '</span></span>' +
     '<span class="hm-need-fix">' + fixHtml + '</span></li>';
@@ -90,14 +91,6 @@ export function snoozedDrawerBody(list, fmtDay) {
     + '<ul class="hm-needs-list hm-snoozed-list">' + rows + '</ul>';
 }
 
-/** The grouped folder row's drawer body: each project, its own press into its needs home. */
-export function foldersDrawerBody(targets) {
-  const rows = (Array.isArray(targets) ? targets : []).map((t, i) =>
-    '<li class="hm-need" data-state="needs-you" data-brain="agents"><span class="hm-need-text"><span class="hm-need-title">' + esc(t.project) + '</span></span>'
-    + '<span class="hm-need-fix">' + button({ kind: 'secondary', size: 'sm', label: 'Set the folder…', id: 'hm-folder-' + i,
-      attrs: { 'data-hm-fold-domain': t.domain, 'data-hm-fold-project': t.project } }) + '</span></li>').join('');
-  return '<p class="kit-drawer-lede">Each press opens that project’s fix, where you choose its folder on this computer.</p><ul class="hm-needs-list">' + rows + '</ul>';
-}
 
 function card(brain, c, loading) {
   const name = BRAIN_NAMES[brain];
@@ -184,7 +177,9 @@ export function presenceHtml(m, o = {}) {
     + '</article>').join('');
   // The backup node between the computers: where it is and what waits from here.
   const b = o.link;
-  const link = m.others.length && (b || o.backup)
+  // v4.17.0 (SIMPLIFY #31): the "Your backup" card repeated the status line's
+  // backup fact — gone; the computers stand side by side.
+  const link = false && m.others.length && (b || o.backup)
     ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong>'
       + (b ? '<span class="hm-pc-line">' + esc(b.where) + '</span>' + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
         : '<span class="hm-pc-line">' + esc(o.backup) + '</span>')
@@ -236,7 +231,9 @@ export function homePageHtml(m) {
   const needs = Array.isArray(m.needs) ? m.needs : [];
   // The Setup release: "Setup · N of M ready" (first-run discovery; the rail's
   // Setup entry is the permanent door). Gone once every counted section is ready.
-  const actions = (m.setupChip ? homeChipHtml(m.setupChip) : '') +
+  // v4.17.0 (storyboard s05b, SIMPLIFY #1): no Setup chip — the rail's Setup
+  // is the one door; a not-ready required section is a Needs-you row.
+  const actions =
     button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'hm-ask', attrs: { 'data-hm-act': 'ask' } }) +
     button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'hm-add', attrs: { 'data-hm-act': 'add' } });
   // The count is said ONCE on the page — the band head — and once on the
@@ -251,7 +248,8 @@ export function homePageHtml(m) {
       // and a change of it is announced politely (the words are a live region).
       + '<span class="hm-backup-chip-word" role="status" aria-live="polite">' + markerShape(m.chip.kind === 'needs-you' ? 'needs-you' : 'waiting', 12)
       + (m.chip.kind === 'needs-you' ? '<span class="visually-hidden">Backup needs you: </span>' : '') + esc(m.chip.words) + '</span>' + (m.chip.auto ? '<button type="button" class="kit-link hm-backup-auto" id="hm-auto-backup" data-hm-act="auto-backup">' + esc(m.chip.auto) + '</button>' : '')
-      + button({ kind: 'secondary', size: 'sm', label: BACK_UP_NOW, id: 'hm-back-up-now', attrs: { 'data-hm-act': 'back-up-now' } }) + '</span>'
+      // SIMPLIFY #5: ONE Back up now per screen — the Needs-you row's when it has one.
+      + (needs.some((n) => n && n.fix && n.fix.kind === 'back-up-now') ? '' : button({ kind: 'secondary', size: 'sm', label: BACK_UP_NOW, id: 'hm-back-up-now', attrs: { 'data-hm-act': 'back-up-now' } })) + '</span>'
     : '';
   const statusMark = chip;
   const loadingNeeds = m.loading
