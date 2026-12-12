@@ -2312,6 +2312,13 @@ export function stepsRow(t, data, o = {}) {
     const col = nx ? { mcp: 'connected', skills: 'curator', block: 'project', save: 'saved' }[nx.key] : null;
     if (col) cells[col] = { ...cells[col], kind: 'needs-you', unseen: false, text: String(st.word || 'needs you').toLowerCase() };
   }
+  // v4.17.0 (Pro's table INSTEAD of the grid): a harness not in use here is
+  // never ◆ in Pro either — the grid's C-3 rule ("Set up later", grey).
+  if (toolInUse(t) === false) {
+    for (const k of Object.keys(cells)) if (cells[k] && cells[k].kind === 'needs-you') cells[k] = { ...cells[k], kind: 'off' };
+    const end = st.kind === 'needs-you' ? { kind: 'off', word: st.word === 'Folder not set' ? 'Folder not set' : 'Not set up' } : st;
+    return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
+  }
   return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
 }
 
