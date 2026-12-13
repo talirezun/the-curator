@@ -82,6 +82,6 @@
 .kit-copy > .is-off { visibility: hidden; }
 .kit-copy-a { display: inline-flex; align-items: center; gap: var(--space-3); }
 .kit-copy-b { justify-self: center; }
-.btn.kit-copied { color: var(--st-done); border-color: var(--status-ok); }
-.btn.kit-copy-failed { color: var(--st-fail); border-color: var(--status-err-border); }
+.kit-btn.kit-copied { color: var(--st-done); border-color: var(--status-ok); }
+.kit-btn.kit-copy-failed { color: var(--st-fail); border-color: var(--status-err-border); }
 .kit-copy-ta { position: fixed; left: -9999px; opacity: 0; }

@@ -251,7 +251,7 @@
    the Back crumb, the combined preview, the option list with a consequence,
    numbered steps. Existing tokens only. */
 .su-head-left { position: relative; padding-right: 40px; min-height: 44px; display: block; }
-.su-head-left > .kit-btn-icon { position: absolute; top: 0; right: 0; }
+.su-head-left > button:last-child { position: absolute; top: 0; right: 0; }
 .su-next-line { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .su-checking.is-off { visibility: hidden; }
 .su-done-line { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); font: var(--type-body-sm); color: var(--text-2); }
@@ -261,16 +261,16 @@
 .su-nextcard.is-broken { border-color: var(--status-err-border); background: linear-gradient(180deg, var(--status-err-tint), transparent 70%), var(--surface); }
 .su-nextcard.is-done { border-color: var(--border); background: var(--surface); }
 .su-card-k { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-5); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
-.su-card-k .kit-mk { letter-spacing: 0; text-transform: none; font-family: var(--font-sans); }
+.su-card-k > :first-child { letter-spacing: 0; text-transform: none; font-family: var(--font-sans); }
 .su-card-k-end { margin-left: auto; letter-spacing: 0.04em; }
 .su-card-t { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
 .su-card-s { margin: var(--space-2) 0 0; font: var(--type-body-sm); color: var(--text-2); max-width: 60ch; text-wrap: pretty; }
 .su-card-acts { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-7); flex-wrap: wrap; }
 .su-card-aside { color: var(--text-3); font: var(--type-body-sm); }
 .su-card-ok { display: flex; align-items: flex-start; gap: var(--space-4); margin: var(--space-6) 0 0; font: var(--type-body-sm); color: var(--text-2); }
-.su-card-ok .kit-mk-shape { flex: none; margin-top: 2px; }
+.su-card-ok > svg { flex: none; margin-top: 2px; }
 .su-card-flow { margin-top: var(--space-6); }
-.su-nextcard .kit-diff { border: 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent; }
+.su-nextcard .su-diff { border: 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent; }
 .su-fixall { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-10); color: var(--text-3); font: var(--type-body-sm); }
 .su-eyebrow { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
 .su-lines { margin: 0 0 var(--space-10); }
@@ -287,9 +287,9 @@
 .su-li-s { display: block; margin-top: 1px; font: var(--type-body-sm); color: var(--text-3); }
 .su-li-word { font: var(--type-body-sm); color: var(--text-2); white-space: nowrap; }
 .su-li.is-dim .su-li-t { color: var(--text-2); font-weight: var(--weight-regular); }
-.su-li .kit-row-chev { color: var(--text-faint); }
+.su-li > svg:last-child { color: var(--text-faint); }
 .su-crumb { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-8); }
-.su-crumb .kit-btn svg { transform: rotate(180deg); }
+.su-crumb button svg { transform: rotate(180deg); }
 .su-crumb-t { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.25 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
 .su-group { margin: var(--space-6) 0 var(--space-8); }
 .su-group-h { display: flex; align-items: baseline; gap: var(--space-4); margin: 0 0 var(--space-3); font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); }
@@ -298,7 +298,7 @@
 .su-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4) 0; font: var(--type-body-sm); color: var(--text-2); text-wrap: pretty; }
 .su-steps li + li { border-top: 1px solid var(--border-subtle); }
 .su-steps li b { color: var(--text); font-weight: var(--weight-medium); }
-.su-steps li .kit-mk-shape { margin-top: 2px; }
+.su-steps li > svg { margin-top: 2px; }
 .su-total { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-6) 0 0; margin-top: var(--space-4); flex-wrap: wrap; }
 .su-total p { flex: 1; min-width: 12em; margin: 0; font: var(--type-body-sm); color: var(--text-2); }
 .su-opt-why { align-items: flex-start; }

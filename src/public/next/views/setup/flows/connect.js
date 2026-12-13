@@ -330,8 +330,9 @@ export const flow = {
         const ok = await api.copy(st.copyTexts.prompt || '');
         st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the prompt and copy it yourself.';
         // D10: the button says "Copied ✓" on itself first; then the checklist takes its place.
+        const at = st.step;
         if (ok) await new Promise((r) => setTimeout(r, 2000));
-        if (ok && !api.isCurrent(st)) return;
+        if (st.step !== at) return;   // the person moved on meanwhile
         if (ok) { st.step = 3; st.dir = 'agent'; st.since = new Date().toISOString(); st.sinceMs = Date.now(); st.checklist = null; api.render(); pollChecklist(st, api, true); return; }
         api.render(); return;
       }

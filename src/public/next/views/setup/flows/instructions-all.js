@@ -99,7 +99,7 @@ export const flow = {
     if (st.error) return refusalHtml(st.error, pro);
     const pv = previewOf(st);
     const head = pv.diff ? '<div class="su-group"><p class="su-group-h">The Curator’s section <small>only this part of each file changes</small></p>' +
-      '<div class="kit-diff"><div class="kit-diff-l is-gap"><span class="kit-diff-who">now</span><span class="kit-diff-text">The Curator’s older section</span></div>' +
+      '<div class="kit-diff su-diff"><div class="kit-diff-l is-gap"><span class="kit-diff-who">now</span><span class="kit-diff-text">The Curator’s older section</span></div>' +
       pv.diff.split('\n').filter((l) => l.trim()).slice(0, 6).map((l, i) => '<div class="kit-diff-l"><span class="kit-diff-who">' + (i === 0 ? 'after' : '') + '</span><span class="kit-diff-text">' + esc(l) + '</span></div>').join('') + '</div></div>' : '';
     const list = pv.writes.length ? '<ul class="su-steps">' + pv.writes.map((w) => '<li>' + markerShape('update', 14) + '<span><b>' + esc(w.project) + '</b> · ' + esc(w.files.join(' and ')) + (w.note ? ' · ' + esc(w.note) : '') + '</span></li>').join('') + '</ul>' : '';
     const picks = pv.team.map((t) => teamPick(t, st.team[t.key] === 'update' ? 'update' : 'keep')).join('');

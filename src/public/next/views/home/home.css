@@ -200,7 +200,7 @@
 .hm-lvl-count { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); height: 18px; border-radius: var(--radius-full); font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); letter-spacing: 0; vertical-align: middle; }
 .hm-lvl-red .hm-lvl-count { background: var(--status-err-tint); color: var(--st-fail); }
 .hm-lvl-amber .hm-lvl-count { background: var(--status-attn-tint); color: var(--text); }
-.hm-lvl-amber .hm-lvl-count .kit-mk-shape { color: var(--st-need); }
+.hm-lvl-amber .hm-lvl-count > svg { color: var(--st-need); }
 .hm-lvl-grey .hm-lvl-count { background: var(--surface-raised); color: var(--text-2); }
 .hm-lvl-red .hm-needs-list { border-color: var(--status-err-border); background: linear-gradient(90deg, var(--status-err-tint), transparent 60%), var(--surface); }
 .hm-lvl-grey .hm-needs-list { border-color: var(--border); background: var(--surface); }

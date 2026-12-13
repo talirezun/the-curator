@@ -423,7 +423,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   const OWNS = {
     'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
     'table.css': ['kit-table', 'kit-th', 'kit-tr', 'kit-td', 'kit-num', 'kit-wide'], 'object-page.css': ['kit-op'], 'checklist.css': ['kit-cl'],
-    'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip'],
+    'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip', 'kit-copy'],   // v4.17.1 (D10, approved A31 style 9): the copy face
     'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-relay', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],
     'bands.css': ['kit-brain', 'kit-band', 'kit-rail', 'kit-home'],
     'drawer.css': ['kit-drawer'],

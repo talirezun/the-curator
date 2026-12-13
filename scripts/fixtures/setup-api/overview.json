@@ -214,7 +214,10 @@
             "simple": "just now",
             "pro": "<iso>"
           },
-          "act": null
+          "act": null,
+          "failed": false,
+          "skills": "current",
+          "manual": false
         },
         {
           "id": "harness:antigravity",
@@ -252,7 +255,10 @@
                 "harness": "antigravity"
               }
             }
-          }
+          },
+          "failed": false,
+          "skills": "current",
+          "manual": false
         }
       ],
       "actions": [
@@ -333,7 +339,10 @@
             },
             "copy": "start-prompt"
           },
-          "group": "in-use"
+          "group": "in-use",
+          "needs": [],
+          "folderSet": true,
+          "knowledgeOnly": false
         }
       ],
       "actions": [
