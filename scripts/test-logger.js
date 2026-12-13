@@ -141,6 +141,15 @@ section('§1  getLogsDir() resolves through paths.js, honouring both test seams'
   // Default, with NEITHER seam active — must never be a tempdir.
   paths.__setLogDirOverride(null);
   delete process.env.CURATOR_TEST_LOG_DIR;
+  // v4.17.1 (F1): the runner's fallback folder (set for every suite) is
+  // honoured where the real folder would be used — and only there.
+  const fallbackDir = freshDir('fallback');
+  process.env.CURATOR_TEST_LOG_FALLBACK_DIR = fallbackDir;
+  eq(paths.getLogsDir(), fallbackDir, 'CURATOR_TEST_LOG_FALLBACK_DIR replaces the real folder when no other seam is set');
+  process.env.CURATOR_TEST_LOG_DIR = freshDir('env-over-fallback');
+  eq(paths.getLogsDir(), process.env.CURATOR_TEST_LOG_DIR, 'CURATOR_TEST_LOG_DIR still wins over the fallback');
+  delete process.env.CURATOR_TEST_LOG_DIR;
+  delete process.env.CURATOR_TEST_LOG_FALLBACK_DIR;
   const dflt = paths.getLogsDir();
   eq(dflt, path.join(os.homedir(), 'Library', 'Logs', 'The Curator'), 'default resolves to ~/Library/Logs/The Curator');
   assert(path.isAbsolute(dflt), 'the default is an absolute path');

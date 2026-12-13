@@ -23,7 +23,8 @@
  */
 
 import { spawn } from 'child_process';
-import { readdirSync, readFileSync, existsSync } from 'fs';
+import { readdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { hasTransientMarker, hasModelVarianceMarker, classifyLiveOutcome } from './ci-flake.js';
@@ -585,6 +586,8 @@ const OFFLINE = [
   // ── v4.17.1 GATE ──  (package GATE appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   'test-real-states-fixtures.js',    // v4.17.1 GATE (G1): the owner's REAL states (scripts/fixtures/real-states/) are safe in a public repo — no credential (the pre-commit hook's own pattern), home folder, owner/team name or unmasked env value, a planted leak of each kind caught — and still the shapes the findings rest on (OpenCode's json+jsonc pair with the vendor's mcp.servers block, Codex's config.toml, Antigravity's 0-byte file on Windows, hash/version-named CLI folders, the AGENTS.md symlink, the git-ignored CLAUDE.md, team repos, the 11-project knowledge folder); the sandbox builder reproduces every recorded git state.
   'test-real-states-readings.js',    // v4.17.1 GATE (G1, G3's offline half): the REAL server over a sandbox computer built from those states: every instruction file the reading marks as a need is one the installer can act on (R1; B1 B2 B4), a git-ignored CLAUDE.md is not "not committed" (B3), Home's needs on the 11 projects (C3 B7), OpenCode connected the way OpenCode 2.4.2's own `mcp add` writes (A2 A3 A13 C4), Codex's TOML append (control), ~/.claude.json read (A9 control), Windows shapes (A4 A6 A7 F3). Acceptance RATCHET (test-helpers/pending-ratchet.mjs): known v4.17.0 failures print PENDING <id> and stay green; a pending id that passes is red until removed; REAL_STATES_STRICT=1 makes pending red.
+  // ── v4.17.1 CPU ──  (package CPU appends its suites ONLY inside this block)
+  'test-cpu-v4171.js',               // v4.17.1 CPU (owner R2): the one git limiter (≤ 3 at once, the slow-machine brake, the content-free counter by call site), ONE Sync status reading kept and shared (≤ 7 children, 0 warm, a change seen within one poll: commit/fetch at once, an app write at once, the watcher, the 15 s lifetime), git facts per repository (one reading, kept, equal to the old per-command one over six states), a slow git (1.1 s) never runs more than the limit, the needs run reads status once and waits out the page load, the polls end/yield, F1 a suite never writes the real app log, F4 only this app's own old backups pruned, /api/diagnostics/spawns
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
@@ -992,6 +995,13 @@ if (process.env.RUN_TESTS_LIVE_ONLY) {
 }
 
 // ── Runner ────────────────────────────────────────────────────────────────
+let _runLogDir = null;
+function runLogDir() {
+  if (!_runLogDir) _runLogDir = mkdtempSync(path.join(tmpdir(), 'curator-test-logs-'));
+  return _runLogDir;
+}
+process.on('exit', () => { if (_runLogDir) { try { rmSync(_runLogDir, { recursive: true, force: true }); } catch { /* gone */ } } });
+
 function runSuite(file, { stripCreds, timeoutMs }) {
   return new Promise((resolve) => {
     // CURATOR_NO_OPEN: src/server.js opens the default browser on start unless this
@@ -1000,6 +1010,12 @@ function runSuite(file, { stripCreds, timeoutMs }) {
     // gets it here; test-suites-never-open-a-browser.js holds each spawner to it too.
     const env = { ...process.env, CURATOR_NO_OPEN: '1' };
     if (stripCreds) for (const k of CREDENTIAL_ENV) delete env[k];
+    // v4.17.1 (F1): a suite that logs and names no log folder of its own writes
+    // HERE, never into the person's real app log. (test-user-errors' synthetic
+    // "prompt is too long: 250000 tokens" line had been landing in the real
+    // ~/Library/Logs/The Curator/curator.log on every run since v3.99.2 and
+    // read there as a paid job failing every ~15 minutes.)
+    if (!env.CURATOR_TEST_LOG_FALLBACK_DIR) env.CURATOR_TEST_LOG_FALLBACK_DIR = runLogDir();
 
     const started = Date.now();
     const child = spawn(process.execPath, [path.join(__dirname, file)], {

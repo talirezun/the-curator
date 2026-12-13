@@ -2202,6 +2202,30 @@ This endpoint never returns a non-200 status — availability is a soft signal, 
 
 ---
 
+## GET /api/diagnostics/spawns
+
+v4.17.1. The git children this app has started since it started, for field diagnosis ("the app keeps the computer busy"). Read-only and **content-free**: a call site is `file.js:function subcommand` — never a path, an argument or an output.
+
+**Success response** `200 OK`
+
+```json
+{
+  "ok": true,
+  "total": 81,
+  "active": 0,
+  "queued": 0,
+  "limit": 3,
+  "maxActive": 3,
+  "slow": false,
+  "lastSlowMs": null,
+  "bySite": [{ "site": "sync.js:readUp rev-parse", "n": 4 }]
+}
+```
+
+`limit` is the most git children that ever run at once (`src/brain/git-limit.js`; the rest wait their turn). `slow` is the slow-machine brake: a local git read took longer than 1 s within the last minute, so kept answers are served instead of asking git again (`lastSlowMs` is that read's time).
+
+---
+
 ## GET /api/diagnostics/quick
 
 Run the **free, local** self-diagnostics behind the Settings → General → System check panel (v3.0.1-beta.23+). No network call, no API cost; never touches wiki content (the folder-writable probe writes a self-deleting temp file).
