@@ -205,7 +205,11 @@ console.log('\n§7 v4.15.0: the lane says the harness (CC, not CA); the Connect 
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
   const calls = src.match(/setHomeNeedsCount\(.*\)/g) || [];
-  ok(calls.length >= 3 && calls.every((c) => /needsCount\(/.test(c)), 'the rail’s Home count is always HM.needsCount(...) (a grouped row counts its N)', calls);
+  // v4.17.1 (package UI, A31): the rail's Home count is homeLevels' `badge` (red + amber), which
+  // is needsCount over those rows (a grouped row counts its N) — pinned by behaviour below.
+  ok(calls.length >= 2 && calls.every((c) => /\.badge\b/.test(c)), 'the rail’s Home count is always homeLevels(…).badge', calls);
+  const lv = HM.homeLevels([{ key: 'g', brain: 'backup', count: 3, title: 'grouped', fix: { kind: 'backup' } }, { key: 'b', brain: 'backup', title: 'one', fix: { kind: 'backup' } }], { known: true, items: [], count: 0 });
+  ok(lv.badge === 4 && lv.badge === HM.needsCount(lv.red) + HM.needsCount(lv.amber), '…and that badge is needsCount over red + amber: a grouped row counts its N', lv.badge);
 }
 
 console.log(`\n${fail ? '✗' : '✓'} test-needs-one-count: ${pass} passed, ${fail} failed`);

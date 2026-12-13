@@ -485,7 +485,8 @@ section('§4 the wiring a browser runs');
     const setupFigureNow = () => null; const toggleSetup = () => {}; const paintSetupToggles = () => {};
     const onThemeKey = () => {}; const applyTheme = () => {}; const railPlaceChosen = () => {}; const setRailMenuOpen = () => {}; const railMenuOpen = () => false; const paintMenuNeeds = () => {};
     ${['railStroke', 'SUN', 'MOON', 'TABLE', 'COG'].map(constSrc).join('\n')}
-    ${['escapeHtml', 'railGlyph', 'themeHalf', 'proTileHtml', 'railSetupHtml', 'railSetupInner', 'renderRail'].map(fnSrc).join('\n')}
+    const setupLeftFigure = () => null;
+    ${['escapeHtml', 'railGlyph', 'themeHalf', 'proTileHtml', 'railSetupHtml', 'railSetupInner', 'setupRailNameLeft', 'renderRail'].map(fnSrc).join('\n')}
     return renderRail;`);
   const BR = await import('../src/public/next/shared/brains.js');
   const SM = await import('../src/public/next/views/setup/model.js');

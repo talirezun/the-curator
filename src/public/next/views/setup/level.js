@@ -23,6 +23,7 @@ import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { LEVEL_WORDS, leftTitle, leftSentence, nextCard } from './left.js';
+import { liveLine, optionButton } from './page.js';
 
 export function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -50,8 +51,8 @@ export function copyButton(o) {
   const id = o.id;
   const st = copiedNow(id);
   const b = button({ kind: o.kind || 'secondary', size: o.size || 'md', label: 'X', id, attrs: o.attrs || {} });
-  return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }) }))
-    .replace('class="btn ', 'class="btn ' + (st === 'ok' ? 'kit-copied ' : st === 'failed' ? 'kit-copy-failed ' : ''));
+  // The pressed tone (kit-copied) is painted by shared/copy.js after each patch (repaintCopied).
+  return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }) }));
 }
 
 /** The head (no ring): title, the sentence + "Checking…" at its end, the × pinned right. */
@@ -59,7 +60,7 @@ export function levelHead(m, o) {
   const opts = o || {};
   const sentence = opts.sentence || leftSentence(m);
   return '<header class="su-head su-head-left">' +
-    '<div class="su-head-text"><div class="su-title-row"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(leftTitle(m)) + '</h2></div>' +
+    '<div class="su-head-text"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(leftTitle(m)) + '</h2>' +
     '<p class="su-next su-next-line" data-never-pro><span>' + esc(sentence) + '</span>' +
       '<span class="su-checking' + (opts.checking ? '' : ' is-off') + '" aria-hidden="' + (opts.checking ? 'false' : 'true') + '">' + marker('working', { word: LEVEL_TEXT.checking }) + '</span></p></div>' +
     iconButton({ icon: 'x', label: LEVEL_TEXT.close, attrs: { 'data-su-act': 'dismiss', 'data-su-close': '1', id: 'su-close' } }) +
@@ -69,11 +70,11 @@ export function levelHead(m, o) {
 /** This visit's outcomes, newest first, each with its Undo (kept until Setup closes). */
 export function doneLinesHtml(done) {
   const list = Array.isArray(done) ? done : [];
-  return list.map((d) => '<p class="su-done-line" data-su-done="' + esc(d.id) + '" role="status" data-never-pro>' +
+  return list.map((d) => liveLine('su-done-line',
     markerShape(d.kind === 'error' ? 'error' : d.kind === 'undone' ? 'off' : 'ready', 14) + '<span>' + esc(d.text) + '</span>' +
     (d.runIds && d.runIds.length && d.kind !== 'undone'
-      ? button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(d.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': d.id } }) : '') +
-  '</p>').join('');
+      ? button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(d.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': d.id } }) : ''),
+    'status', ' data-su-done="' + esc(d.id) + '" data-never-pro')).join('');
 }
 
 /** What a card says under its title. */
@@ -113,7 +114,7 @@ export function cardHtml(card, o) {
   } else if (it.kind === 'commit') {
     acts = '<p class="su-card-ok">' + markerShape('info', 14) + '<span>' + esc(LEVEL_TEXT.commitWhere) + '</span></p>' +
       '<div class="su-card-acts">' + copyButton({ id: 'su-commit-copy', label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit' } }) +
-      '<button type="button" class="kit-link" data-kit-link id="su-commit-done" data-su-act="commit-done">' + esc(LEVEL_TEXT.commitDone) + '</button></div>';
+      optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', extra: ' data-kit-link', inner: esc(LEVEL_TEXT.commitDone) }) + '</div>';
   } else {
     acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: true, id: opts.id ? opts.id + '-go' : 'su-card-go',
       attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) +
@@ -135,10 +136,10 @@ export function fixAllLineHtml(m) {
 
 /** One line: mark · title · quiet sub · one word · chevron; it only OPENS its card. */
 export function lineHtml(l) {
-  return '<li><button type="button" class="su-li' + (l.dim ? ' is-dim' : '') + '" id="su-li-' + idOf(l.key) + '" data-su-act="open-line" data-su-value="' + esc(l.key) + '">' +
-    markerShape(l.markKind || 'off', 16) +
-    '<span class="su-li-text"><span class="su-li-t">' + esc(l.title) + '</span>' + (l.sub ? '<span class="su-li-s">' + esc(l.sub) + '</span>' : '') + '</span>' +
-    '<span class="su-li-word">' + esc(l.word) + '</span>' + ROW_CHEVRON + '</button></li>';
+  return '<li>' + optionButton({ cls: 'su-li' + (l.dim ? ' is-dim' : ''), id: 'su-li-' + idOf(l.key), act: 'open-line', value: l.key,
+    inner: markerShape(l.markKind || 'off', 16) +
+      '<span class="su-li-text"><span class="su-li-t">' + esc(l.title) + '</span>' + (l.sub ? '<span class="su-li-s">' + esc(l.sub) + '</span>' : '') + '</span>' +
+      '<span class="su-li-word">' + esc(l.word) + '</span>' + ROW_CHEVRON }) + '</li>';
 }
 export function linesHtml(label, lines) {
   if (!lines || !lines.length) return '';
@@ -183,7 +184,7 @@ export function itemPageHtml(line, item, e) {
       : (line.manual || line.word === 'Folder not set') ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: line.manual ? 'Show the steps' : 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>' : '') +
     '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
   const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
-    '<li class="su-li su-li-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
+    '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
   return crumbHtml(line.title) + doneLinesHtml(x.done) + calmCard + facts;
 }
 
@@ -194,7 +195,7 @@ export function recentPageHtml(runs, done) {
     const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
     const title = what[0] || 'Setup changed something here';
     const sub = (what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (r.undone ? 'put back' : 'Undo works for 30 days');
-    return '<li class="su-li su-li-fact">' + markerShape(r.undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
+    return '<li class="su-fact">' + markerShape(r.undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
       (r.undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
   }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
   return crumbHtml(LEVEL_TEXT.recent) + doneLinesHtml(done) + rows;

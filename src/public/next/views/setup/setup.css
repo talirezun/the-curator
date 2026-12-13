@@ -281,8 +281,7 @@
 .su-li:hover { background: var(--mat-row-hover); }
 .su-li:active { background: var(--mat-row-active); }
 .su-li:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
-.su-li-fact { grid-template-columns: 18px minmax(0, 1fr) auto; cursor: default; }
-.su-li-fact:hover { background: transparent; }
+.su-fact { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); min-height: 48px; padding: var(--space-4) var(--space-6); }
 .su-li-text { min-width: 0; }
 .su-li-t { display: block; font: var(--weight-medium) var(--text-base)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
 .su-li-s { display: block; margin-top: 1px; font: var(--type-body-sm); color: var(--text-3); }

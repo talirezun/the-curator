@@ -740,12 +740,12 @@ function composePanel() {
   } else if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
     body = crumbHtml('Changes to commit') + doneLinesHtml(S.done) + (it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
-      : '<p class="su-card-s" role="status" data-never-pro>Nothing is waiting to be committed.</p>');
+      : liveLine('su-card-s', 'Nothing is waiting to be committed.', 'status', ' data-never-pro'));
   } else if (pg.kind === 'item') {
     const line = m.projects.concat(m.agents).find((l) => l.key === pg.key);
     const item = m.items.find((i) => i.key === pg.key) || null;
     body = line ? itemPageHtml(line, item, { done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts })
-      : crumbHtml('Setup') + '<p class="su-card-s" role="status" data-never-pro>That is no longer listed on this computer.</p>';
+      : crumbHtml('Setup') + liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
   } else if (pg.kind === 'fixall') {
     body = crumbHtml(LEVEL_TEXT.fixAll) + doneLinesHtml(S.done) + (S.flow && S.card === 'fixall' ? '<div class="su-flow" data-su-flow="fix-all">' + flowHtml() + '</div>' : '');
   } else if (pg.kind === 'recent') {

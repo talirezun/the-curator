@@ -17,7 +17,7 @@
 
 import { button } from '../../../shared/button.js';
 import { markerShape } from '../../../shared/status.js';
-import { esc, words, refusalHtml } from './common.js';
+import { esc, words, refusalHtml, optionButton } from './common.js';
 
 const PLAN = '/api/setup/instructions-all/plan';
 const APPLY = '/api/setup/instructions-all/apply';
@@ -80,9 +80,9 @@ async function planNow(st, api) {
 
 function teamPick(t, chosen) {
   return '<div class="su-pick" role="radiogroup" aria-label="' + esc(t.project + ' · shared with your team') + '"><p class="su-ph">' + esc(t.project) + ' · shared with your team</p>' +
-    TEAM_CHOICES.map((c) => '<button type="button" class="su-opt su-opt-why' + (chosen === c.id ? ' is-on' : '') + '" role="radio" aria-checked="' + (chosen === c.id) + '"' +
-      ' id="su-ia-' + esc(t.key.replace(/[^A-Za-z0-9_-]/g, '-')) + '-' + c.id + '" data-su-act="ia-pick" data-su-value="' + esc(t.key + ':' + c.id) + '">' +
-      '<span class="su-radio" aria-hidden="true"></span><span class="su-opt-text"><b>' + esc(c.title) + '</b><span>' + esc(c.why) + '</span></span></button>').join('') + '</div>';
+    TEAM_CHOICES.map((c) => optionButton({ cls: 'su-opt su-opt-why', radio: true, on: chosen === c.id, id: 'su-ia-' + t.key.replace(/[^A-Za-z0-9_-]/g, '-') + '-' + c.id,
+      act: 'ia-pick', value: t.key + ':' + c.id,
+      inner: '<span class="su-radio" aria-hidden="true"></span><span class="su-opt-text"><b>' + esc(c.title) + '</b><span>' + esc(c.why) + '</span></span>' })).join('') + '</div>';
 }
 
 export const flow = {

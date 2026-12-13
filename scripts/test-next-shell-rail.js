@@ -246,7 +246,9 @@ const NEEDED_CONSTS = ['NAV_VIEWS', 'HOSTED_VIEWS', 'FOOTER_VIEWS', 'ALL_VIEWS',
                        'VIEW_META', 'RAIL_DIVIDER_AFTER', 'HOME_VIEW'];
 const NEEDED_FNS = ['renderRail', 'pickStartView', 'escapeHtml',
   // The Setup release (C2-final): the bottom group's REAL helpers.
-  'railGlyph', 'themeHalf', 'proTileHtml', 'railSetupHtml', 'railSetupInner'];
+  'railGlyph', 'themeHalf', 'proTileHtml', 'railSetupHtml', 'railSetupInner',
+  // v4.17.1 (package UI): the rail's name and figure say Setup's "N left".
+  'setupRailNameLeft'];
 
 /**
  * Build one sandbox around the real renderRail()/pickStartView().
@@ -289,6 +291,7 @@ function buildSandbox({ dividerAfter } = {}) {
     ${extractConst(appJs, 'VIEW_META')}
     const { railFooter, RAIL_CONTROLS, miniRingHtml, setupRailName, setupRailCaption } = __env;
     const setupFigureNow = __env.setupFigureNow || (() => null);
+    const setupLeftFigure = __env.setupLeftFigure || (() => null);
     const toggleSetup = __env.toggleSetup || (() => {});
     const paintSetupToggles = __env.paintSetupToggles || (() => {});
     const onThemeKey = () => {};

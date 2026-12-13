@@ -519,7 +519,8 @@ async function connectFacts(rows, now) {
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
     const manual = !isAutomatic(r.id, platformNow());
-    if (!bridgeOk && !entryBroken && !usedHere && manual && !ownFileHere) continue;
+    // Only the five harnesses Setup knows by name (never the custom group, review M5).
+    if (!bridgeOk && !entryBroken && !usedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
     const label = r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
@@ -542,12 +543,15 @@ async function connectFacts(rows, now) {
       id, kind: 'harness', state, title: W(label, r.id), summary,
       route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null),
       use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
-      act: state === 'ready' ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
+      act: state === 'ready' || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
     harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk });
   }
   return { items, proven, connected };
 }
+
+/** The harnesses a quiet "can't be connected automatically yet" line may name (picture 09). */
+const MANUAL_LISTED = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);
 
 /** v4.17.1 (package UI): what "left" needs to know about one harness item. */
 function harnessExtras(item, r, { entryBroken = false, manual = false } = {}) {
