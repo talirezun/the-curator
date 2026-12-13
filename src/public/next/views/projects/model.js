@@ -38,6 +38,7 @@ import {
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason,
   skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
+  firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -1647,22 +1648,8 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * same rule itemInUse applies to the folder item. harnessState, hereCell and
  * with them the Connect drawer's line and the grid all ask this ONE function.
  */
-/**
- * v4.17.1 (B7, the owner's live test): "Antigravity · No save yet ◆" on a
- * project Antigravity was never used on. A harness whose ONLY step left is its
- * first save, that has never saved THIS project on any computer and has no
- * to-fix line of its own here, is not used on this project: not a need, no ◆,
- * not on Home. It becomes ready by its first save, as before. harnessRow,
- * harnessState and hereCell ask this ONE function.
- */
-export const NOT_USED_HERE_WORD = 'Not on this project'; // shared/status.js MARKER_WORDS.off — one word per state
-export function firstSaveOnlyNeverUsed(t, data) {
-  if (!t || (t.saved && t.saved.at)) return false;
-  const { steps } = toolGuideSteps(t, data);
-  const nx = nextGuideStep(steps);
-  if (!(nx && nx.key === 'save' && nx.state === 'todo')) return false;
-  return itemsHere(t, data).length === 0;
-}
+// v4.17.1 (B7): the rule lives in setup-step.js (agentKind asks it too, so every view agrees).
+export { firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD };
 
 export function folderOnlyOnIdleProject(t, data) {
   if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;

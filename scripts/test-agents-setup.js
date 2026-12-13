@@ -62,9 +62,10 @@ const CAUSES = {
   'first save missing (saved on another computer)': {
     f: (d) => { d.tools[0].saved = { state: 'ok', at: iso(60 * 86400e3), scope: 'antigravity', machine: 'travel-air', thisMachine: false }; },
     reason: /^Has not saved from this Mac yet — it last saved .+ on travel-air\.$/, next: 'save', kind: 'needs-you' },
-  'first save missing (never saved)': {
+  'first save missing (never saved: not on this project, B7)': {
+    // v4.17.1 (B7): never saved this project anywhere, only the first save left → not on this project: off, not a need.
     f: (d) => { d.tools[0].saved = { state: 'none', at: null }; },
-    reason: /^Has not saved this project yet\.$/, next: 'save', kind: 'needs-you' },
+    reason: /^Has not saved this project yet\.$/, next: 'save', kind: 'off' },
   'saved under another name': {
     f: (d) => { d.tools[0].saved.wrongScope = true; d.toFix = [{ tool: 'antigravity', kind: 'wrong-scope', text: 'Antigravity saved under “main”, not under its own name.', fixes: [{ kind: 'copy-block' }] }]; },
     reason: /^It saved under another name\.$/, next: 'save', kind: 'needs-you' },
