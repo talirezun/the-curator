@@ -44,8 +44,8 @@
           "pro": "3 need a step"
         },
         "setupWord": {
-          "simple": "To do",
-          "pro": "To do"
+          "simple": "Needs you",
+          "pro": "Needs you"
         },
         "first": {
           "needId": "folder",
@@ -241,8 +241,8 @@
           "pro": "1 needs a step · 1 snoozed"
         },
         "setupWord": {
-          "simple": "To do",
-          "pro": "To do"
+          "simple": "Needs you",
+          "pro": "Needs you"
         },
         "first": {
           "needId": "folder",
@@ -278,8 +278,8 @@
           "pro": "1 needs a step"
         },
         "setupWord": {
-          "simple": "To do",
-          "pro": "To do"
+          "simple": "Needs you",
+          "pro": "Needs you"
         },
         "first": {
           "needId": "sync-incoming",

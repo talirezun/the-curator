@@ -208,7 +208,6 @@ const MI = await import('../src/public/next/views/mcp-install.js');
 const { button: KIT_BUTTON } = await import('../src/public/next/shared/button.js');
 const { statusChip: KIT_STATUS_CHIP } = await import('../src/public/next/shared/status.js');
 const SETTINGS_MODEL = await import('../src/public/next/views/settings/model.js');
-const SM = await import('../src/public/next/views/setup-machine.js');
 
 function baseState() {
   return {
@@ -279,8 +278,7 @@ function lift(name, state, over) {
     renderSelfTestResult: () =>
       '<div class="settings-check-results"><div class="check-row check-ok">Bridge responds</div></div>',
     renderListboxHtml: () => '<LISTBOX/>',
-    // v3.88.0 — block ①'s real builders and adapters.
-    checkHead: SM.checkHead,
+    // v3.88.0 — block ①'s real builders and adapters (v4.17.0: views/setup-machine.js retired, no caller).
     renderInstallPanel: MI.renderInstallPanel,
     adaptMachine: MI.adaptMachine,
     adaptBridges: MI.adaptBridges,

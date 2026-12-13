@@ -763,8 +763,8 @@ try {
         s = await call('GET', '/api/mcp/install/status');
         cd = cdOf(s);
         eq(`[${K}] an entry whose node.exe is gone → needs-update, never connected`, cd.status, 'needs-update');
-        ok(`[${K}] …the reason in words, naming the missing node.exe and "this PC"`, cd.reason && cd.reason.code === 'launch_file_missing'
-          && cd.reason.message === 'Its entry points at C:\\Program Files\\nodejs-uninstalled\\node.exe, which is no longer on this PC.', JSON.stringify(cd.reason));
+        ok(`[${K}] …the reason in words, naming the missing node.exe and "this computer" (A26)`, cd.reason && cd.reason.code === 'launch_file_missing'
+          && cd.reason.message === 'Its entry points at C:\\Program Files\\nodejs-uninstalled\\node.exe, which is no longer on this computer.', JSON.stringify(cd.reason));
         ok(`[${K}] …both missing files listed (command first, then the old server.js)`, cd.reason.missing.length === 2 && cd.reason.missing[1].endsWith('mcp\\server.js'));
         ok(`[${K}] …and the file is planned for an update (ticked for Install for me)`, cd.files.length === 1 && cd.files[0].action === 'update' && cd.files[0].state === 'differs');
         ok(`[${K}] …counted as to fix`, cd.verdict === 'to-fix' && s.body.install.available >= 1);

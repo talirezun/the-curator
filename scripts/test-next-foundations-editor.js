@@ -706,7 +706,7 @@ section('§5 — THE CHOOSER, RENDERED, IN BOTH HOSTS');
   ok('...and the LOCAL read-only copy arm says "folder", never "repository"',
     !/repositor/i.test(localArm.slice(localArm.indexOf('fnd-init-arm'))),
     localArm.slice(localArm.indexOf('fnd-init-arm'), localArm.indexOf('fnd-init-arm') + 800));
-  ok('...and the read-only copy arm says "folder"', /Mirror a folder on this Mac/.test(full));
+  ok('...and the read-only copy arm says "folder" (A26: "this computer")', /Mirror a folder on this computer/.test(full));
   // ── AND THE THIRD CARD IS THE ONE THAT MAY SAY IT ────────────────────
   ok('the GitHub card is offered beside the other two',
     /data-fnd-own="remote"/.test(full) && /Mirror a GitHub repository/.test(full),
@@ -1740,17 +1740,12 @@ section('§10 — THE BINDER: wire() grows no new identifier');
     // v4.3.0 fix round (e2e M2): "+ New project" with no domain says so in a
     // toast — the companion suite injects its `showToast` spy.
     'showToast',
-    // pa-front (audit M7): "+ New project" is a drawer inside Agents' brain.
-    // All three are REAL names in views/memory.js (openNewProjectDrawer is an
-    // import from ../shared/new-project.js; requestProject is an exported
-    // function; loadIndex is a module function), so wire() reaches them in the
-    // product; they are stubbed in the companion's sandbox like the shell pair.
-    'openNewProjectDrawer', 'requestProject', 'loadIndex',
-    // v4.17.0 (package P1, A8: one flow, two doors): "+ New project" opens
-    // Setup's New project flow when package F's door is on the build
-    // (views/projects/door-wire.js); test-agent-instructions' sandbox answers
-    // both with its stub-anything proxy.
-    'hasSetupDoor', 'openSetupAt',
+    // v4.17.0 (A8, integration): "+ New project" opens Setup's New project flow
+    // through the ONE door (views/projects/door-wire.js openSetupAt);
+    // test-agent-instructions' sandbox answers it with its stub-anything proxy.
+    // RETIRED BY NAME: openNewProjectDrawer, requestProject, loadIndex, hasSetupDoor
+    // (the page's own drawer and P1's stub).
+    'openSetupAt',
   ]);
   // COMMENTS STRIPPED FIRST. Proven necessary by running it: the docblocks in
   // `wire()` contain prose like "BOTH, because…" and "(the v3.11.0 shape)",

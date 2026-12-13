@@ -42,17 +42,17 @@ import { normaliseHarness, harnessRowLabel } from './harness-names.js';
 import { gitRead as gitFactsRead } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 
-// v3.87.0: the machine word in user-visible text — "this Mac" on macOS (every
-// string byte-identical to before), "this PC" on Windows, "this computer"
-// elsewhere. The same words as src/public/next/shared/platform.js.
+// The machine word in user-visible text (v3.87.0; v4.17.0, owner A26: "this
+// computer" on every OS). The same word as src/public/next/shared/platform.js.
 let _platformOverride = null;
 /** Test seam: pin the platform for the strings below; null clears. */
 export function __setSetupPlatform(p) { _platformOverride = p || null; }
-/** 'Mac' | 'PC' | 'computer'. */
-// CURATOR_TEST_SETUP_PLATFORM is the cross-process test seam (never set in
-// production); the in-process override beats it.
-export function machineWord(platform = _platformOverride || process.env.CURATOR_TEST_SETUP_PLATFORM || process.platform) {
-  return platform === 'win32' ? 'PC' : platform === 'darwin' ? 'Mac' : 'computer';
+/**
+ * The machine word: always 'computer' (v4.17.0, owner A26 — "this computer" on
+ * every OS, never "this Mac" / "this PC"). Callers may still pass a platform.
+ */
+export function machineWord() {
+  return 'computer';
 }
 const thisMachineText = () => `this ${machineWord()}`;
 
@@ -1708,7 +1708,12 @@ export function collectProjectSetup(o) {
   // with /api/computers and the views); the raw machine id stays in `machine`.
   const computerFiles = Array.isArray(o.computerFiles) ? o.computerFiles : [];
   const hereName = typeof o.thisComputerName === 'string' && o.thisComputerName ? o.thisComputerName : null;
-  const resolved = resolveComputers({ machines: pairs.map((p) => p && p.machine), files: computerFiles, hereInstalls, isHere, hereName });
+  // v4.17.0 (SIMPLIFY #13, one computer, one name): the machines whose saves
+  // only WAIT in the backup are resolved too, so a computer known here only by
+  // its incoming handoffs is named by the same rule (its recorded name, else
+  // "Another computer") — never its raw machine id.
+  const incomingMachines = (Array.isArray(o.sync && o.sync.incoming) ? o.sync.incoming : []).map((f) => incomingMachine(f, o.domain, o.project)).filter(Boolean);
+  const resolved = resolveComputers({ machines: [...pairs.map((p) => p && p.machine), ...incomingMachines], files: computerFiles, hereInstalls, isHere, hereName });
   const machineRows = Array.isArray(o.machineRows) ? o.machineRows : [];
   const byId = new Map(machineRows.map((r) => [r.id, r]));
   // A folder that is set but NOT on this computer is not read (v3.79.0): its
@@ -2251,7 +2256,8 @@ export function collectProjectSetup(o) {
     if (!waiting) continue;
     const c = g.installs.find((x) => x.waiting) || g.installs[0];
     const newest = g.installs.map((x) => x.newestSaveAt).filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
-    const name = g.name || c.primary;
+    // SIMPLIFY #13: the computer's recorded name, else "Another computer" — never a raw machine id.
+    const name = g.name || 'Another computer';
     toFix.push(item({
       kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting,
       ...(newest ? { at: newest } : {}),
@@ -2474,7 +2480,7 @@ export function commitPushCommand(file, message) {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** "25 Sep" — this Mac's local date, for a sentence. Null for no date. */
+/** "25 Sep" — this computer's local date, for a sentence. Null for no date. */
 export function shortDate(iso) {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
@@ -2682,7 +2688,7 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
   const where = s.thisMachine ? thisMachineText() : (s.machine || 'another computer');
   // Simple names the computer as the app does everywhere (travel-air, not
   // travel-air-9a8b7c) and never the agent's internal id (audit minor 4).
-  const whereSimple = s.thisMachine ? thisMachineText() : (machineShort || s.machine || 'another computer');
+  const whereSimple = s.thisMachine ? thisMachineText() : (machineShort || 'another computer');
   const simpleText = `${label}’s last save (${when ? `${when}, ` : ''}on ${whereSimple}) went under “${s.scope}”, not under its own name.`;
   const fields = { tool: id, at: s.at, machine: s.machine || null, thisMachine: !!s.thisMachine, scope: s.scope };
   if (blockItem) {

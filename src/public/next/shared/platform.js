@@ -1,5 +1,6 @@
-// The machine this app runs on, in the words a user reads: "this Mac" on
-// macOS, "this PC" on Windows, "this computer" on Linux or when unknown.
+// The machine this app runs on. v4.17.0 (owner A26): the words a user reads say
+// "this computer" on every OS, never "this Mac" / "this PC"; the platform itself
+// (browserPlatform) still decides OS-specific behaviour.
 //
 // The server is local-only (127.0.0.1), so the browser that draws the page runs
 // on the same machine as the server and `navigator` is a truthful source. A view
@@ -27,8 +28,7 @@ export function browserPlatform() {
   return '';
 }
 
-/** 'Mac' | 'PC' | 'computer' — for "this <word>". With no argument, the browser's platform. */
-export function machineWord(platform) {
-  const p = arguments.length ? platform : browserPlatform();
-  return p === 'win32' ? 'PC' : p === 'darwin' ? 'Mac' : 'computer';
+/** 'computer' — for "this <word>" (A26: one word on every OS). Callers may still pass a platform. */
+export function machineWord() {
+  return 'computer';
 }

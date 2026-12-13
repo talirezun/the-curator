@@ -2744,6 +2744,10 @@ export function computerLabel(machineId, names, fallback, o = {}) {
 export function friendlyGroupName(g, names) {
   const c = computerOfGroup(g, names);
   if (c && isStr(c.name)) return c.name;
+  // v4.17.0 (SIMPLIFY #13, one computer, one name): the setup reading's own
+  // name for the group (setup-check.js resolveComputers — the same rule and
+  // computer files as GET /api/computers) when that list has not named it yet.
+  if (g && isStr(g.name) && g.name.trim()) return g.name;
   return g && g.thisComputer ? 'This computer' : 'Another computer';
 }
 

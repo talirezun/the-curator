@@ -79,21 +79,14 @@ section('§2 M7 — New project drawer');
   ok('ONE primary, "Create project"', (full.match(/btn-primary/g) || []).length === 1 && /Create project/.test(full));
   const none = NP.newProjectDrawerContent({ name: '', domains: [] });
   ok('no writable domain: one sentence, no form, no primary', /no domain you can write to/.test(JSON.stringify(none)) && !/np-name/.test(JSON.stringify(none)) && !/btn-primary/.test(JSON.stringify(none)));
-  ok('"+ New project" opens the drawer in Agents’ brain, not Your brain’s form', /openNewProjectDrawer\(\{/.test(memSrc) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(memSrc));
+  // v4.17.0 (A8): RETIRED BY NAME '"+ New project" opens the drawer in Agents’ brain' — it opens Setup's New project flow.
+  ok('"+ New project" opens Setup’s New project flow, never a drawer of its own nor Your brain’s form', /flow: 'new-project'/.test(memSrc) && !/openNewProjectDrawer/.test(memSrc) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(memSrc));
 }
 
-section('§3 m5 — Set the folder… drawer');
+section('§3 m5 — Set the folder… (v4.17.0: shared/folder-drawer.js RETIRED BY NAME, no caller; Setup › folder flow)');
 {
-  const FD = await import(path.join(NEXT, 'shared/folder-drawer.js'));
-  const c = FD.folderDrawerContent({ project: 'exhibit-site', word: 'Mac', checked: 'CLAUDE.md', candidates: [{ path: '~/code/exhibit-site', display: '~/code/exhibit-site', why: 'a git checkout' }] });
-  const j = JSON.stringify(c);
-  ok('it has a real label (not only a placeholder) and says what the folder is for', /<label class=\\"cn-label\\" for=\\"fd-path\\">Folder on this Mac/.test(j) && /Where exhibit-site is checked out/.test(j));
-  ok('the folders found here are offered, one press each', /data-fd-act=\\"use-found\\"/.test(j) && /Found on this Mac/.test(j));
-  ok('Choose… is there, and ONE primary Use this folder', /data-fd-act=\\"pick\\"/.test(j) && (j.match(/btn-primary/g) || []).length === 1);
-  const np = JSON.stringify(FD.folderDrawerContent({ project: 'p', pickable: false, pickUnavailable: 'There is no folder picker here.' }));
-  ok('without a picker: no Choose…, and it says so', !/data-fd-act=\\"pick\\"/.test(np) && /no folder picker/.test(np));
-  ok('an error is said under the field', /role=\\"alert\\"/.test(JSON.stringify(FD.folderDrawerContent({ project: 'p', error: 'There is no folder at /x.' }))));
-  ok('"Set the folder…" opens the drawer and never moves the page to another tab', /openReader\(folderDrawerContent\(ui\), token\)/.test(lift(memSrc, 'openRepoPrompt')) && !/state\.tab = /.test(lift(memSrc, 'openRepoPrompt')));
+  // v4.17.0 (A8): RETIRED BY NAME the page's folder drawer — "Set the folder…" opens Setup's folder flow.
+  ok('"Set the folder…" opens Setup’s folder flow and never moves the page to another tab', /flow: 'folder'/.test(lift(memSrc, 'openRepoPrompt')) && /openSetupAt\(/.test(lift(memSrc, 'openRepoPrompt')) && !/state\.tab = /.test(lift(memSrc, 'openRepoPrompt')));
 }
 
 section('§4 m2 — the timeline’s words count saves');

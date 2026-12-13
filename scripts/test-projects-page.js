@@ -953,8 +953,7 @@ section('§11 ESCAPING — hostile project, harness, headline, computer and docu
       ...data.tools.map((t) => D.drawerMarkup(harnessDrawerOf(true, t.id, data))),
       D.drawerMarkup(instructionsDrawerOf(data)),
       P.historyPanel({ rows: M.historyRows(rd.scopes), harnesses: [H], canDelete: true }),
-      P.connectFlowHtml({ step: 'pick', harnesses: [{ id: H, label: H, meta: H, kind: 'off' }] }),
-      P.connectFlowHtml({ step: 'computer', chosen: { id: H, label: H } }),
+      // v4.17.0 (A8): RETIRED BY NAME P.connectFlowHtml — connecting a harness is Setup's flow.
     ].join('\n');
     const label = JSON.stringify(H).slice(0, 40);
     ok(!/<script/i.test(html), label + ': no <script> element reaches the page');
@@ -1061,22 +1060,9 @@ section('§13 audit M3 — every fix kind the server sends gives an action');
   ok(M.toFixNotices(odd)[0].title.includes('<my agent>'), 'a harness label written with <…> survives in the notice (plain text is not stripped as markup)');
 }
 
-section('§14 audit M5 — every press on the connect flow\'s plan and result cards is handled');
-{
-  const MI = await import('../src/public/next/views/mcp-install.js');
-  const plan = MI.renderPlanCard({ action: 'install', items: [
-    { id: 'cursor', label: 'Cursor', refused: { message: 'The file is not valid JSON' } },
-    { id: 'claude-desktop', label: 'Claude Desktop', file: '~/x.json', entryText: '{}', basis: 'present', backupWillBe: 'x.bak' }] }, [], null);
-  const res = MI.renderResults({ action: 'install', items: [{ id: 'cursor', label: 'Cursor', outcome: 'refused', message: 'no' },
-    { id: 'claude-desktop', label: 'Claude Desktop', outcome: 'written' }] }, [], 'darwin');
-  const acts = [...new Set([...(plan + res).matchAll(/data-mcpi-act="([a-z-]+)"/g)].map((x) => x[1]))];
-  ok(acts.includes('copy'), 'CONTROL: a refused plan item and a refused result each offer "Copy the setup text"', acts);
-  const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  const i = mv.indexOf('function paintConnect(');
-  const body = mv.slice(i, mv.indexOf('\n}\n', i));
-  for (const a of acts) ok(new RegExp("a === '" + a + "'").test(body), 'the connect flow handles data-mcpi-act="' + a + '"');
-  ok(/function connectCopy\(/.test(mv) && /copyPlanFor\(id, c\.status/.test(mv), 'its copy is the same setup text Settings › MCP server copies (copyPlanFor)');
-}
+// §14 audit M5 ('every press on the connect flow's plan and result cards is handled'):
+// RETIRED BY NAME (v4.17.0, A8) with the page's own connect drawer — Setup's connect
+// flow owns the plan and its results (views/setup/flows/connect.js, test-setup-flows.js).
 
 section('§15 owner decision 2026-11-27 — Starting kit\'s controls in Simple');
 {
@@ -1223,12 +1209,21 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
     // Fix round: "Set the folder" and "Show the file" with no folder both open
     // the prompt through openRepoPrompt — a press, so its paint is pressed.
     ok(!/patchSetup\(token\)/.test(bs) && (bs.match(/patchSetup\(token, true\)/g) || []).length >= 6
-      && /openRepoPrompt\(token\)/.test(bs),
+      && /openRepoPrompt\(\)/.test(bs),
       'bindSetup: every patchSetup in the press handlers is pressed (none is a background paint)');
     // RETIRED BY NAME (audit m5): openRepoPrompt painted the field on the Agent harnesses tab with patchSetup(token, true).
-    // It is a drawer now (shared/folder-drawer.js): no tab jump, no page field.
-    const orp = lift(mv, 'openRepoPrompt');
-    ok(/openReader\(folderDrawerContent\(ui\), token\)/.test(orp) && !/patchSetup|rememberTab|state\.tab = /.test(orp), 'm5: Set the folder… opens a drawer from any tab (it no longer moves the page to Agent harnesses)');
+    // RETIRED BY NAME (v4.17.0, A8): the page's own folder drawer (shared/folder-drawer.js). "Set the folder…"
+    // opens Setup's folder flow for this project through the ONE door — EXECUTED here.
+    {
+      const doors = [];
+      const orp = new Function('state', 'openSetupAt', 'document', lift(mv, 'openRepoPrompt') + '\nreturn openRepoPrompt;')(
+        { activeDomain: 'projects', activeProject: 'ott', tab: 'kit' }, (t) => doors.push(t), { activeElement: { id: 'prj-fix-folder' } });
+      orp();
+      ok(doors.length === 1 && doors[0].flow === 'folder' && doors[0].section === 'agents-brain' && doors[0].item === 'project:projects/ott'
+        && doors[0].args.domain === 'projects' && doors[0].args.project === 'ott' && doors[0].from === 'prj-fix-folder',
+        'v4.17.0: Set the folder… opens Setup\'s folder flow for THIS project (focus returns to the press); no page drawer, no tab jump', doors);
+      ok(!/folder-drawer\.js|folderDrawerContent|openReader\(/.test(lift(mv, 'openRepoPrompt')) && !/folder-drawer\.js/.test(mv), '…and Agents\' brain no longer imports the retired folder drawer');
+    }
     ok(!/maybeLoadSetup\(token, true\)/.test(bs) && /act === 'check'\) \{ maybeLoadSetup\(token, true, true\)/.test(bs), '...and every re-check a press asks for is pressed');
     ok(/maybeLoadSetup\(token, true\);/.test(lift(mv, 'refreshSetupOnWake')), 'the wake re-check stays a background paint');
   }
@@ -1259,67 +1254,40 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(!/#mem-fold-(streams|journal|foundations)'/.test(mv.slice(mv.indexOf('const FOCUS_FALLBACK'), mv.indexOf('};', mv.indexOf('const FOCUS_FALLBACK')))),
     'no focus fallback names a fold the five-step page took with it');
   // ── e2e M5/M6, m9, m14: one honest connect flow ──
-  const pick = P.connectFlowHtml({ step: 'pick', harnesses: [{ id: 'cursor', label: 'Cursor', meta: 'x', kind: 'off' }] });
-  ok(words(pick).includes(P.CONNECT_PROMISE), 'the flow says what is true: it sets the agent up where it can, otherwise shows exactly what to paste');
-  ok(M.connectChecklist({ harnessRows: [], setup: { tools: [] } })[1].line.includes('sets it up for you where it can; otherwise it shows exactly what to paste'), '...and so does the checklist');
-  const atComputer = P.connectFlowHtml({ step: 'computer', chosen: { id: 'c', label: 'Cursor' }, computerHtml: '<p>c</p>', projectHtml: '<p>p</p>' });
-  const atProject = P.connectFlowHtml({ step: 'computer', chosen: { id: 'c', label: 'Cursor' }, computerHtml: '<p>c</p>', projectHtml: '<p>p</p>', computerDone: true });
-  const done = P.connectFlowHtml({ step: 'computer', chosen: { id: 'c', label: 'Cursor' }, computerHtml: '<p>c</p>', projectHtml: '<p>p</p>', computerDone: true, complete: true });
-  // Release 6.1: the step header is the kit's vertical steps rail (its
-  // states say done / to do in words); the pin re-pointed from prj-step's
-  // is-current/✓ to the rail's data-step-state.
-  const states = (h) => [...h.matchAll(/data-step-state="([a-z-]+)"/g)].map((x) => x[1]).join();
-  // v4.11 (harness setup, owner D2, mockups m1/m2): the rail is the FOUR
-  // things — Which do you use? · Set it up here · Knows this project · First
-  // save. RETIRED BY NAME: the three-step 'done,todo,todo' header and "Pick
-  // the agent harness" (the steps of the 6.1 flow).
-  const atBlock = P.connectFlowHtml({ step: 'computer', chosen: { id: 'c', label: 'Cursor' }, computerHtml: '<p>c</p>', projectHtml: '<p>p</p>', computerDone: true, blockDone: true });
-  ok(states(atComputer) === 'done,now,todo,todo' && states(atProject) === 'done,done,now,todo' && states(atBlock) === 'done,done,done,now' && states(done) === 'done,done,done,done',
-    'the step header ADVANCES with the readings (picked → set up here → knows this project → first save; the step now is a ring, v4.11.1 V-1)', [states(atComputer), states(atProject), states(atBlock), states(done)]);
-  // v4.11.1 (V-1 a): before a pick the head is a PREVIEW — numbers only, nothing marked; never vertical.
-  ok(/data-rail-kind="preview"/.test(pick) && states(pick) === 'todo,todo,todo,todo' && !/kit-steps-now|is-vertical/.test(pick) && /data-rail-kind="todo"/.test(atComputer),
-    'the connect head: a preview before a pick, a to-do rail after it (horizontal, one shape)');
-  ok(/aria-label="Connect an agent harness"/.test(done) && /Which do you use\?/.test(words(done)) && /Set it up here/.test(words(done)) && /First save/.test(words(done)),
-    'the rail says "agent harness" (P6-D0) and names the four things');
-  ok(/kit-steps-sub">Cursor</.test(atComputer), '…and the picked harness rides under the first step');
-  ok(/data-prj-connect="done"/.test(atComputer) && /set up for this project/.test(words(done)), 'there is a Done, and a finished flow says so');
-  ok(/On this computer[\s\S]*For this project/.test(words(atComputer)), 'the computer part comes first, then the project part');
-  const cm = lift(mv, 'connectModel');
-  ok(/PER_COMPUTER = \['mcp', 'skills'\]/.test(cm), 'the skills step is under "On this computer" (it is set up once per computer), not under "For this project"');
-  // RETIRED BY NAME (release 6.1): 'Simple\'s Agents toolbar says "+ Connect
-  // an agent" (the ONE flow), not "+ Add an agent harness"'. The ONE flow is
-  // the page header's "Connect an agent harness" on every tab; Simple's tab
-  // draws no add menu of its own (the guarantee — one flow, no second door).
-  const simpleAgents = P.agentsPanel({ ...agentsModel(false), pickerHtml: '<button id="mem-setup-add">+ Add an agent harness</button>' });
-  // v4.17.0 (A8): RETIRED BY NAME 'Pro keeps the add menu' — adding a harness is Setup's; neither layout draws one.
-  ok(!/prj-agents-connect/.test(simpleAgents) && !/Add an agent harness/.test(simpleAgents) && /id="prj-setup"[^>]*>[\s\S]*?Setup for this project/.test(whole(false, 'agents')),
-    'Simple: the ONE door is the header\'s "Setup for this project"; the tab draws no add menu of its own');
-  ok(!/mem-setup-add/.test(P.agentsPanel({ ...agentsModel(true), pickerHtml: '<button id="mem-setup-add">x</button>' })), 'Pro draws no add menu either (A8)');
-  ok(/openConnectFlow\(token\);\s*connectChoose\(value, token\)/.test(lift(mv, 'bindSetup')), '...whose every pick opens the ONE flow at that agent');
-  // connectChoose adds nothing; going ahead does.
+  // v4.17.0 (A8): RETIRED BY NAME the page's own connect drawer (connectFlowHtml,
+  // connectModel, connectChoose, connectAdd, connectPlan, connectApply, openConnectFlow):
+  // connecting an agent harness is Setup's connect flow. Every press on this page that
+  // connects one opens it through the ONE door — EXECUTED here.
+  ok(M.connectChecklist({ harnessRows: [], setup: { tools: [] } })[1].line.includes('sets it up for you where it can; otherwise it shows exactly what to paste'), 'the checklist says what is true about connecting');
   {
-    const puts = [];
-    const c = { step: 'pick' };
-    const state = { connect: c, activeDomain: 'd', activeProject: 'p' };
-    const fn = new Function('state', 'setupFor', 'CUSTOM_TOOL_VALUE', 'paintConnect', 'putSetupToolIds', 'loadSetup', 'connectStatus', 'closeReader', 'render', 'prjFocus',
-      lift(mv, 'connectChoose') + '\n' + lift(mv, 'connectAdd') + '\nreturn { connectChoose, connectAdd };')(
-      state, () => ({ data: { tools: [{ id: 'claude-code' }], addedTools: [] } }), '__custom__', () => {}, async (ids) => { puts.push(ids); return true; },
-      async () => {}, async () => {}, () => {}, () => {}, () => {});
-    await fn.connectChoose('cursor', 1);
-    ok(puts.length === 0 && c.tool === 'cursor', 'picking an agent adds NOTHING to the project (Back leaves the list unchanged)', JSON.stringify(puts));
-    await fn.connectAdd(1);
-    ok(puts.length === 1 && puts[0].includes('cursor'), '...it is added when the user goes ahead', JSON.stringify(puts));
+    const doors = [];
+    const mk = (st) => new Function('state', 'openSetupAt', 'CUSTOM_TOOL_VALUE', lift(mv, 'connectInSetup') + '\nreturn connectInSetup;')(st, (t) => doors.push(t), '__custom__');
+    const onProject = mk({ activeDomain: 'projects', activeProject: 'ott' });
+    onProject('cursor', 'prj-connect-cursor');
+    onProject('');
+    onProject('__custom__');
+    mk({ activeDomain: null, activeProject: null })('codex');
+    ok(doors[0].section === 'connect' && doors[0].flow === 'connect' && doors[0].args.harness === 'cursor' && doors[0].args.domain === 'projects' && doors[0].args.project === 'ott' && doors[0].from === 'prj-connect-cursor',
+      'a pick (or a harness drawer\'s Connect) opens Setup\'s connect flow at that harness, for this project', doors[0]);
+    ok(doors[1].flow === 'connect' && !('harness' in doors[1].args), 'no harness named: the connect flow\'s first step (which harness?)', doors[1]);
+    ok(doors[2].flow === 'custom' && !('harness' in doors[2].args), 'the custom pick opens Setup\'s custom flow', doors[2]);
+    ok(doors[3].flow === 'connect' && doors[3].args.harness === 'codex' && !('domain' in doors[3].args), 'with no project open, no project args', doors[3]);
+    ok(!/function (openConnectFlow|connectModel|connectChoose|paintConnect|connectApply)\b/.test(mv) && !/connectFlowHtml/.test(readFileSync(join(ROOT, 'src/public/next/views/projects/page.js'), 'utf8')),
+      'the page\'s own connect drawer is gone (one flow, in Setup)');
   }
+  ok(/connectInSetup\(value, 'mem-setup-add'\)/.test(lift(mv, 'bindSetup')), '...the setup picker\'s every pick opens the ONE flow at that agent');
   const dm = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
   ok(/id="dm-proj-connect">Connect an agent harness<\/button>/.test(dm) && /requestProject\(f\.slug, f\.project, \{ connect: true \}\)/.test(dm) && !/Copy marker line|Copy agent instructions/.test(lift(dm, 'renderProjectCreated')),
     'Domains\' post-create card opens the ONE flow (no pastes of its own)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
   // v4.17.0 (owner A8): Settings has no Agents tab and no connect notice — connecting is Setup › Connect.
   ok(!/connect: true/.test(st) && !/data-mcpi-act/.test(st), 'Settings carries no connect flow of its own (v4.17.0: Setup › Connect)');
-  ok(/want && want\.connect === true && pick && isCurrentMount\(token\)\) openConnectFlow\(token\)/.test(lift(mv, 'loadIndex')), 'Projects opens the flow on an arrival that asked for it');
+  ok(/want && want\.connect === true && isCurrentMount\(token\)\) connectInSetup\(\)/.test(lift(mv, 'loadIndex')), 'Projects opens Setup\'s connect flow on an arrival that asked for it');
   // ── e2e M2: + New project always has a domain to open the form on ──
   // RETIRED BY NAME (audit M7): "+ New project" no longer jumps to Your brain's create form (requestDomain … openCreate).
-  ok(/openNewProjectDrawer\(\{/.test(mv) && /writable\[0\]/.test(mv) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(mv), '+ New project opens a drawer inside Agents\' brain on the open project\'s domain, else the first writable one');
+  // RETIRED BY NAME (v4.17.0, A8): '+ New project opens a drawer inside Agents' brain' — it opens Setup's New project flow.
+  ok(/getElementById\('mem-new-project'\)\?\.addEventListener\('click', \(\) => \{\s*openSetupAt\(\{ section: 'agents-brain', flow: 'new-project', from: 'mem-new-project' \}\);/.test(mv)
+    && !/openNewProjectDrawer|new-project\.js/.test(mv) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(mv), '+ New project opens Setup\'s New project flow (never the old drawer from Agents\' brain)');
   ok(/pendingCreateFocus/.test(dm) && /dm-proj-name/.test(dm.slice(dm.indexOf('if (state.pendingCreateFocus) {'))), 'Domains puts focus in the form\'s name field and keeps it in view while the page settles');
   // ── review items 3, 4, 5, 7, 9, 11 (the CSS) ──
   const tabsCss = readFileSync(join(ROOT, 'src/public/next/shared/tabs.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

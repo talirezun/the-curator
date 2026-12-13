@@ -56,7 +56,7 @@ function escapeHtml(s) {
 }
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
-/** "PC" on Windows, "Mac" on macOS, "computer" elsewhere — shared/platform.js's words. */
+/** "computer" on every OS (A26) — shared/platform.js's word. */
 export function machineWord(platform) { return platformMachineWord(platform); }
 
 // ── the vocabulary ─────────────────────────────────────────────────────────
@@ -1017,7 +1017,7 @@ export function appFoldRow(m, ctx = {}) {
   }), ' data-mcpi-tool="' + escapeHtml(m.id) + '" data-mcpi-status="' + escapeHtml(m.via ? 'via' : m.status) + '"');
 }
 
-/** "Not on this Mac (n)" — closed; one line naming the apps. */
+/** "Not on this computer (n)" — closed; one line naming the apps. */
 export function notFoundFoldRow(data, ctx = {}) {
   const nf = Array.isArray(data && data.notFound) ? data.notFound.filter((t) => t && isStr(t.id)) : [];
   if (!nf.length) return '';

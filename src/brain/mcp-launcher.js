@@ -287,7 +287,7 @@ export function ensureMcpLauncherShim(opts = {}) {
     const message =
       `The Claude app launcher would be written inside your knowledge folder ` +
       `(${domainsDir}), which Backup commits and sends to GitHub. Refusing: that file names a ` +
-      `path that only exists on this Mac. Point your knowledge folder somewhere else, or move it.`;
+      `path that only exists on this computer. Point your knowledge folder somewhere else, or move it.`;
     console.error(`[The Curator] MCP launcher not written: ${message}`);
     return { ok: false, written: false, path: target, reason: 'inside-domains', message, style };
   }

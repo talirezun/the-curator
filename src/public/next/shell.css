@@ -970,7 +970,6 @@ textarea {
 .rail-setup-ring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
 .rail-setup-mini .mini-ring-seg { stroke: color-mix(in srgb, var(--text-3) 40%, transparent); }
 .rail-setup-mini .mini-ring-seg.is-done { stroke: var(--text); }
-.rail-setup-blank { width: 20px; height: 20px; border-radius: var(--radius-full); border: 2px dashed color-mix(in srgb, var(--text-3) 60%, transparent); box-sizing: border-box; }
 .rail-setup-need {
   position: absolute; left: 8.5px; top: 8.5px; width: 7px; height: 7px;
   background: var(--st-need); transform: rotate(45deg); border-radius: 1px;

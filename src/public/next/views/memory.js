@@ -394,7 +394,7 @@ const thisMachine = () => 'computer';
 // setup press on this page is ONE door into Setup (views/projects/doors.js),
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
 import { needFix, classOfNeed, projectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
-import { wireSetupDoors, openSetupAt, hasSetupDoor } from './projects/door-wire.js';
+import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { projectMark } from '../shared/project-mark.js';
 import { routeOf } from '../shared/route.js';
 import { routeMarkHtml } from '../shared/route-mark.js';
@@ -408,7 +408,6 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 // shared kit in views/projects/page.js; this view gathers its state into them.
 import {
   TAB_ITEMS, RETIRED_TABS, renderProjectsPage as renderProjectsPageHtml, loadingPanel, nowPanel, agentsPanel,
-  connectFlowHtml, CONNECT_LABEL,
   harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, everySaveDrawerBody, saveDrawerBody, olderDrawerBody, diffFold, relayWidthFor, needsFixId,
   COPY_INSTRUCTIONS, stepDownPrimaries,
 } from './projects/page.js';
@@ -416,7 +415,7 @@ import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, earlierNotes,
   connectChecklist, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
-  harnessListRows, needsItems, noteSections, keptReadingNeeds, needOrderIds, harnessStates, connectStateLine,
+  harnessListRows, needsItems, noteSections, keptReadingNeeds, needOrderIds, harnessStates,
   harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
 } from './projects/model.js';
 import {
@@ -442,24 +441,15 @@ import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
 import { infoTip as kitInfoTip } from '../shared/button.js';
 import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
-import { openNewProjectDrawer } from '../shared/new-project.js';
-import { folderDrawerContent, PATH_INPUT_ID } from '../shared/folder-drawer.js';
 import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows, row as kitRowHtml } from '../shared/row.js';
 import { wireTable, nextSort } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
 import { statusChip, marker as kitMarker } from '../shared/status.js';
 import { count as kitCount } from '../shared/labels.js';
-import {
-  fetchInstallStatus, requestPlan, requestApply, renderPlanCard, renderResults, isInstallable, failureWords, copyPlanFor,
-} from './mcp-install.js';
 // v4.11 (harness setup, owner D1 · D2 · D10): "Which do you use?" with search,
 // the shared cached catalogue, and the cross-link to Your brain's chat door.
-import {
-  pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords, chosenHeadHtml, chosenNoteHtml, crossLineHtml,
-} from '../shared/harness-pick.js';
 import { cachedCatalogue, loadCatalogue, prefetchCatalogue } from './harness-catalogue.js';
-import { requestConnectChat } from './connect-chat.js';
 // v4.2.0 fix (e2e A, confusion 7): a computer is shown by its NAME, never its folder id.
 import { machineDisplayName } from '../shared/machine-name.js';
 // v3.99.2: plain-language errors. A failed request on this page becomes the
@@ -2585,14 +2575,7 @@ export function requestProject(domain, project, opts) {
   // v4.12.0 (C-14): Home's "Fix it in Next session ›" lands on that
   // project's Next session with its needs home in view and focused.
   pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p } : null;
-  // v4.16.2: Setup's "Set the folder…" opens the folder drawer itself, on
-  // arrival (or at once when this view is already mounted on that project),
-  // instead of only landing on the project and hoping the person finds it.
-  pendingFolderDrawer = opts && opts.folder === true ? { domain: d, project: p } : null;
 }
-
-/** v4.16.2: a project whose folder drawer to open, once, when it is on screen. */
-let pendingFolderDrawer = null;
 
 /** C-14: a project to open on Next session's needs home, once. */
 let pendingNeedsFocus = null;
@@ -2719,7 +2702,7 @@ async function loadIndex(token) {
     if (pick && !same) await selectProject(pick.domain, pick.project, token);
     else if (!pick && seededPick) { state.activeDomain = null; state.activeProject = null; render(token); }
     else if (screenSignature() !== renderedSignature) render(token, 'idle');
-    if (want && want.connect === true && pick && isCurrentMount(token)) openConnectFlow(token);
+    if (want && want.connect === true && isCurrentMount(token)) connectInSetup();
     return;
   }
 
@@ -2749,7 +2732,7 @@ async function loadIndex(token) {
   });
 
   if (pick) await selectProject(pick.domain, pick.project, token);
-  if (want && want.connect === true && pick && isCurrentMount(token)) openConnectFlow(token);
+  if (want && want.connect === true && isCurrentMount(token)) connectInSetup();
 }
 
 /**
@@ -4087,8 +4070,8 @@ function prjMachineName(raw) {
   const read = state.projectRead;
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const s = setupFor();
-  // This computer is "this Mac" everywhere on the page (the sentence, the
-  // rows and the tables say it the same way).
+  // This computer is "this computer" everywhere on the page (the sentence,
+  // the rows and the tables say it the same way; A26).
   if (s && s.data && thisComputerNames(s.data).has(raw)) return 'this ' + thisMachine();
   // v4.12.0 (C-1): another computer by the name it published.
   const friendly = computerLabel(raw, prjComputerNames(), null);
@@ -5184,7 +5167,7 @@ function showPrjDrawer(which, token) {
   }));
   root.querySelectorAll('[data-prj-act]').forEach((b) => b.addEventListener('click', () => {
     const act = b.getAttribute('data-prj-act');
-    if (act === 'connect-tool') openConnectFlow(token, b.getAttribute('data-tool') || '');
+    if (act === 'connect-tool') connectInSetup(b.getAttribute('data-tool') || '', b.id || undefined);
     else if (act === 'receives-full') openSessionFullReader(token);
     else if (act === 'i-use-it') useSetupTool(b.getAttribute('data-tool') || '', token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
@@ -9079,7 +9062,6 @@ function patchSetup(token, pressed = false) {
     else if (setupReader.kind === 'open') refreshOpenSheet(setupReader.key, s1.data, token);
     else refreshSetupToolReader(setupReader.key, token);
   }
-  if (state.connect && state.connect.epoch !== null && isCurrentReader(state.connect.epoch)) paintConnect(token);
 }
 
 /**
@@ -9438,61 +9420,17 @@ function setupRepoSet() {
 }
 
 /**
- * "Set the folder…", from any tab (audit m5): a drawer (shared/folder-drawer.js)
- * — what the folder is for, the folders found here, Choose… or type one, Use.
- * It never moves the page to another tab.
+ * "Set the folder…", from any tab: v4.17.0 (A8, "pages show, Setup does") —
+ * Setup's folder flow for this project, through the ONE door (contract §3.8).
+ * The page's own folder drawer is retired.
  */
-function openRepoPrompt(token) {
-  const s0 = setupFor();
-  const data = s0 && s0.data ? s0.data : null;
-  const ui = { project: state.activeProject, word: thisMachine(), checked: data ? repoCheckedFiles(data) : '',
-    candidates: data ? repoCandidatesOf(data) : [], draft: undefined, error: null, busy: false, pickUnavailable: null,
-    current: data && data.repo && data.repo.path ? data.repo.path : '', returnFocusTo: undefined };
+function openRepoPrompt() {
+  const domain = state.activeDomain;
+  const project = state.activeProject;
+  if (!domain || !project) return;
   const active = typeof document !== 'undefined' ? document.activeElement : null;
-  if (active && active.id) ui.returnFocusTo = active.id;
-  let epoch = null;
-  const paint = () => {
-    if (epoch !== null && !isCurrentReader(epoch)) return;
-    epoch = openReader(folderDrawerContent(ui), token);
-    if (epoch === -1) return;
-    const input = document.getElementById(PATH_INPUT_ID);
-    if (input) {
-      input.addEventListener('input', () => { ui.draft = input.value; });
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(input.value.trim()); } });
-    }
-    const root = document.getElementById('reader-root');
-    if (root) root.querySelectorAll('[data-fd-act]').forEach((b) => b.addEventListener('click', () => onPress(b)));
-    if (input) input.focus();
-  };
-  async function save(p) {
-    if (ui.busy) return;
-    const domain = state.activeDomain;
-    const project = state.activeProject;
-    ui.draft = p; ui.busy = true; ui.error = null; paint();
-    try {
-      const { res, j } = await putRepoFolder(domain, project, p);
-      ui.busy = false;
-      if (!res.ok) { ui.error = failText(j, res.status, 'The folder was not saved.'); paint(); return; }
-    } catch (err) { ui.busy = false; ui.error = 'The folder was not saved. Nothing was changed.'; paint(); return; }
-    closeReader();
-    state.setupRepoError = null; state.setupEditRepo = false; state.setupRepoDraft = null; state.setupRepoForceOpen = false;
-    if (isCurrentMount(token)) maybeLoadSetup(token, true, true);
-  }
-  async function onPress(b) {
-    const act = b.getAttribute('data-fd-act');
-    if (act === 'use') { const i = document.getElementById(PATH_INPUT_ID); await save(i ? i.value.trim() : ''); return; }
-    if (act === 'use-found') { await save(b.getAttribute('data-path') || ''); return; }
-    if (act === 'pick') {
-      b.disabled = true;
-      const got = await pickFolder();
-      if (!isCurrentMount(token)) return;
-      if (got.ok) { await save(got.path); return; }
-      if (got.reason === 'no-dialog') { ui.pickable = false; ui.pickUnavailable = got.message || 'There is no folder picker here. Type the folder’s full path instead.'; }
-      else if (got.reason !== 'cancelled') ui.error = 'The folder picker failed: ' + (got.message || 'no answer');
-      paint();
-    }
-  }
-  paint();
+  openSetupAt({ section: 'agents-brain', item: 'project:' + domain + '/' + project, flow: 'folder', args: { domain, project },
+    ...(active && active.id ? { from: active.id } : {}) });
 }
 
 /** Every control step 5 draws (on the page, or in the reader), bound once per node. */
@@ -9512,8 +9450,7 @@ function bindSetup(root, token) {
         return;
       }
       // e2e M6: the add menu leads to the ONE connect flow, at that harness.
-      openConnectFlow(token);
-      connectChoose(value, token).catch((err) => reportAsyncMountFailure(token, err));
+      connectInSetup(value, 'mem-setup-add');
     };
     mountListbox(cfg);
   }
@@ -9562,12 +9499,12 @@ function bindSetup(root, token) {
       if (act === 'file-open' && !setupRepoSet()) {
         if (document.getElementById('reader-root') && document.getElementById('reader-root').contains(el)) closeReader();
         showToast({ key: 'setup-copy', tone: 'neutral', title: 'Set this project’s folder first', lines: ['Then The Curator can show ' + (el.dataset.name || 'the file') + ' and check it.'] });
-        openRepoPrompt(token);
+        openRepoPrompt();
         return;
       }
       if (act === 'file-open') { await openSetupFileReader(el.dataset.name || '', token); return; }
       // Set it up for me, from the reader's connect step (audit minor 8).
-      if (act === 'connect-tool') { openConnectFlow(token, el.dataset.tool || ''); return; }
+      if (act === 'connect-tool') { connectInSetup(el.dataset.tool || '', el.id || undefined); return; }
       if (act === 'computer-open') { openSetupComputerReader(el.dataset.computer || '', token); return; }
       if (act === 'copy-block') { copyAgentInstructions(token); return; }
       // v4.6.0 (owner P-2): the reader's "What to do next" for a harness that
@@ -9712,7 +9649,7 @@ function bindSetup(root, token) {
         await removeSetupTool(el.dataset.tool || '', token);
         return;
       }
-      if (act === 'choose-repo') { openRepoPrompt(token); return; }
+      if (act === 'choose-repo') { openRepoPrompt(); return; }
       if (act === 'change-repo') {
         state.setupEditRepo = true;
         state.setupRepoError = null;
@@ -10493,15 +10430,6 @@ function wireProjects(token) {
       if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
     }, 0);
   }
-  // v4.16.2: Setup's "Set the folder…" — the drawer, once the project is on
-  // screen and its reading is in (the candidates come from it). Spent as it opens.
-  if (pendingFolderDrawer && pendingFolderDrawer.domain === state.activeDomain && pendingFolderDrawer.project === state.activeProject) {
-    const s1 = setupFor();
-    if (s1 && s1.data && !s1.loading) {
-      pendingFolderDrawer = null;
-      setTimeout(() => { if (isCurrentMount(token)) openRepoPrompt(token); }, 0);
-    }
-  }
   // P7-12: a "Copied ✓" face survives the repaint it may have caused.
   prjFlashApply();
   const pf = typeof document.getElementById === 'function' ? document.getElementById('prj-filter') : null;
@@ -10651,365 +10579,19 @@ function wireProjects(token) {
   });
 }
 
-// ── THE CONNECT FLOW (owner decision D8): ONE flow, in the reader ─────────
+// ── CONNECT AN AGENT HARNESS (v4.17.0, A8): Setup's, never this page's ──
 //
-// Pick the agent → the part on THIS computer (today's one-click install with
-// its preview and backup, views/mcp-install.js and the /api/mcp/install
-// routes, or the MCP entry to copy where the app cannot write the file) →
-// the part for THIS project (the agent's own setup steps 2–4: the skill, the
-// instructions paste, the first save), each with its outcome on screen.
-// Nothing is written without a press; the install writes only after Apply on
-// a preview of the exact change, exactly as Settings › MCP bridge does.
+// Every press on this page that connects a harness (the arrival that asked
+// for it, the harness drawer's Connect, the setup picker) opens Setup's
+// connect flow through the ONE door (contract §3.8). The page's own connect
+// drawer (D8, v3.x) is retired: Setup is the only place that does setup.
 
-function openConnectFlow(token, toolId = '') {
-  state.connect = { step: 'pick', tool: null, status: null, plan: null, results: null, busy: null, error: null, epoch: null, query: '', extra: null };
-  if (!setupFor()) maybeLoadSetup(token);
-  paintConnect(token);
-  // v4.11: the pick list (one entry per harness, where it runs, what was
-  // found here) comes from the shared, cached install status; until it
-  // lands the list is a skeleton, and only the list is repainted.
-  if (!cachedCatalogue()) {
-    const c = state.connect;
-    loadCatalogue().then((r) => {
-      if (state.connect !== c) return;
-      // A status that could not be read is not the end of the flow: the
-      // list falls back to this project's setup reading (no "found here").
-      if (!r || !r.ok) c.catalogueFailed = true;
-      if (c.step === 'pick' && isCurrentMount(token)) repaintConnectList();
-    });
-  }
-  if (toolId && toolId !== CUSTOM_TOOL_VALUE) connectChoose(toolId, token).catch((err) => reportAsyncMountFailure(token, err));
-}
-
-const GUIDE_CHIP = { done: 'ready', fix: 'needs-you', todo: 'needs-you', wait: 'needs-you', cant: 'unknown', optional: 'unknown', skip: 'off' };
-
-function connectModel() {
-  const c = state.connect;
-  const s = setupFor();
-  const data = s && s.data;
-  const m = { step: c.step, chosen: null };
-  if (c.step === 'pick') {
-    // v4.11 (owner D1 · D2, mockups m1/m4): "Which do you use?" with search.
-    m.pickHtml = pickStepHtml({ inputId: CONNECT_PICK_ID, query: c.query || '', listHtml: connectPickListHtml(),
-      countWords: connectPickModel() ? pickCountWords(connectPickModel()) : '' });
-    // v4.11.1 (B, picture c2): ONE quiet line to the other door.
-    m.otherHtml = crossLineHtml('project');
-    return m;
-  }
-  if (c.step === 'extra') {
-    // An entry with its own setup the app cannot check (D1's real two-setup
-    // case: Gemini Code Assist in JetBrains). Said, never checked.
-    const e = (cachedCatalogue() || []).find((x) => x && x.id === c.tool) || null;
-    m.step = 'computer';
-    m.chosen = { id: c.tool, label: e ? e.label : c.tool };
-    m.chosenHeadHtml = e ? chosenHeadHtml(e, { pro: isPro() }) : '';
-    m.computerHtml = '<p class="prj-sub">' + escapeHtml(e && e.ownSetup ? e.ownSetup : 'The Curator can’t check this one from here.') + '</p>';
-    return m;
-  }
-  const t = data && (data.tools || []).find((x) => x && x.id === c.tool);
-  // e2e m14: a harness picked from the list is NOT added to the project until
-  // the user goes ahead; until then its words come from the addable list.
-  const a = !t && data ? (data.addable || []).find((x) => x && x.id === c.tool) : null;
-  m.chosen = { id: c.tool, label: (t && t.label) || (a && a.label) || c.tool };
-  // v4.11 (mockup m2): where it runs, "one setup covers …", and what this
-  // setup does not cover — from the shared catalogue when it is in hand.
-  {
-    const e = (cachedCatalogue() || []).find((x) => x && x.id === c.tool) || null;
-    const base = e || (t && Array.isArray(t.surfaces) ? { surfaces: t.surfaces, oneSetup: t.oneSetup || null, outOfReach: t.outOfReach || [] } : null);
-    if (base) {
-      m.chosenHeadHtml = chosenHeadHtml(base, { pro: isPro() });
-      m.noteHtml = chosenNoteHtml(base);
-    }
-  }
-  if (c.error) m.outcome = { tone: 'error', title: 'That did not finish.', line: c.error };
-  if (c.busy === 'status' || c.busy === 'add' || (!t && !a)) {
-    m.computerHtml = '<p class="prj-wait" aria-busy="true">Checking ' + escapeHtml(m.chosen.label) + ' on this computer…</p>';
-    return m;
-  }
-  const steps = t ? toolGuideSteps(t, data).steps : [];
-  const st = c.status;
-  const it = st && Array.isArray(st.tools) ? st.tools.find((x) => x && x.id === c.tool) : null;
-  const platform = st && st.platform;
-  const stepHtml = (x) => '<div class="prj-flow-part" data-guide-step="' + escapeHtml(x.key) + '">'
-    + '<p class="prj-step-title">' + escapeHtml(x.title) + ' ' + statusChip(GUIDE_CHIP[x.state] || 'unknown')
-    + (x.when ? ' <span class="prj-sub">' + escapeHtml(x.when) + '</span>' : '') + '</p>'
-    + x.html + (x.doors ? '<div class="prj-actions">' + x.doors + '</div>' : '') + '</div>';
-  // ONE COMPUTER PART, ONE PROJECT PART (e2e m9): the connection and the
-  // skills are set up once per computer; the instruction file and the first
-  // save belong to this project.
-  const PER_COMPUTER = ['mcp', 'skills'];
-  const mine = steps.filter((x) => PER_COMPUTER.includes(x.key));
-  const project = steps.filter((x) => !PER_COMPUTER.includes(x.key));
-  const settled = (x) => ['done', 'optional', 'cant', 'skip'].includes(x.state);
-  let part;
-  if (c.results) {
-    part = renderResults(c.results, (st && st.tools) || [], platform);
-  } else if (c.plan) {
-    part = renderPlanCard(c.plan, (st && st.tools) || [], c.busy);
-  } else if (it && isInstallable(it, platform)) {
-    // Installable first: an entry from an older version is "connected" by
-    // the guide's reading but still wants the update the installer offers.
-    const upd = it.status === 'needs-update';
-    part = '<p class="prj-sub">' + escapeHtml(upd
-      ? m.chosen.label + '’s connection was written by an older version of The Curator. The Curator can update it for you.'
-      : 'The Curator can add itself to ' + m.chosen.label + '’s settings for you.')
-      + ' You see the exact change first, and a copy of the file is kept.</p>'
-      + '<div class="prj-actions"><button type="button" class="btn btn-primary btn-xs" data-prj-connect="plan"'
-      + (c.busy ? ' disabled' : '') + '>' + (c.busy === 'plan' ? 'Preparing…' : (upd ? 'Update it for me' : 'Connect')) + '</button></div>';
-  } else if (mine[0] && mine[0].state === 'done') {
-    part = notice({ tone: 'info', title: m.chosen.label + ' is connected on this computer.', line: plainOf(mine[0].html) });
-  } else if (mine[0]) {
-    part = '<p class="prj-sub">' + escapeHtml('The Curator cannot change ' + m.chosen.label + '’s settings for you here. Paste this into them:') + '</p>' + stepHtml(mine[0]);
-  } else {
-    part = '<p class="prj-sub">' + escapeHtml('Go ahead to see exactly what to paste into ' + m.chosen.label + '’s settings.') + '</p>';
-  }
-  m.computerHtml = part + mine.slice(1).map(stepHtml).join('');
-  m.projectHtml = t ? project.map(stepHtml).join('')
-    : '<p class="prj-sub">' + escapeHtml(m.chosen.label + ' is not on this project’s list yet. Go ahead to add it and see this project’s steps.') + '</p>'
-      + '<div class="prj-actions"><button type="button" class="btn btn-primary btn-xs" data-prj-connect="go-ahead">'
-      + escapeHtml('Add ' + m.chosen.label + ' to this project') + '</button></div>';
-  m.computerDone = !!t && mine.length > 0 && mine.every(settled);
-  m.blockDone = !!t && project.filter((x) => x.key === 'block').every(settled);
-  m.complete = !!t && m.computerDone && project.length > 0 && project.every(settled);
-  return m;
-}
-
-// ── v4.11: THE PICK LIST of the agent door ────────────────────────────────
-const CONNECT_PICK_ID = 'prj-pick-q';
-
-/** The pick list's model, or null while the catalogue loads. */
-function connectPickModel() {
-  const c = state.connect;
-  const s = setupFor();
-  const data = s && s.data;
-  const cat = cachedCatalogue() || (c && c.catalogueFailed && data ? catalogueFromSetup(data) : null);
-  if (!c || !cat) return null;
-  const onProject = new Set(((data && data.tools) || []).filter((t) => t && t.id).map((t) => t.id));
-  // v4.11.1 (B): each harness on this project says its Projects state, and
-  // the ones that need you come first in Next session's order (prjNeeds'
-  // own needsItems call, same arguments).
-  const o = { pro: isPro(), machineWord: thisMachine() };
-  return pickModel(cat, { door: 'project', query: c.query || '', onProject, pro: isPro(),
-    states: data ? harnessStates(data, o) : null, needOrder: data ? needOrderIds(data, o) : [] });
-}
-
-/** The pick list from the setup payload alone (tools + addable carry `surfaces`). */
-function catalogueFromSetup(data) {
-  const out = [];
-  for (const t of (data && data.tools) || []) {
-    if (t && t.id && t.label) out.push({ id: t.id, label: t.label, useCases: ['project', 'knowledge'], surfaces: t.surfaces || [], pickAliases: [], adapter: true, found: false, connected: false });
-  }
-  for (const a of (data && data.addable) || []) {
-    if (!a || !a.id || a.id === CUSTOM_TOOL_VALUE || out.some((x) => x.id === a.id)) continue;
-    out.push({ id: a.id, label: a.label || a.id, useCases: Array.isArray(a.useCases) ? a.useCases : ['project'], surfaces: a.surfaces || [], pickAliases: [], adapter: true, found: false, connected: false });
-  }
-  return out;
-}
-
-/** The list under the field: a skeleton until the catalogue is in. */
-function connectPickListHtml() {
-  const m = connectPickModel();
-  if (!m) return pickSkeletonHtml();
-  const s = setupFor();
-  const data = s && s.data;
-  const onProject = new Set(((data && data.tools) || []).filter((t) => t && t.id).map((t) => t.id));
-  return pickListHtml(m, { pro: isPro(), onProject, machineWord: thisMachine(), othersOpen: state.connect && state.connect.othersOpen === true,
-    otherRowHtml: kitRowHtml({ id: 'connect:' + CUSTOM_TOOL_VALUE, title: 'Another agent…', meta: 'Any other agent that can connect to The Curator — you name it', icon: 'harness', opens: true }) });
-}
-
-/** A keystroke repaints ONLY the list and its count (the field keeps focus and caret). */
-function repaintConnectList() {
-  if (typeof document === 'undefined') return;
-  const list = document.getElementById(CONNECT_PICK_ID + '-list');
-  if (!list) return;
-  list.innerHTML = connectPickListHtml();
-  const m = connectPickModel();
-  const cnt = document.getElementById(CONNECT_PICK_ID + '-count');
-  if (cnt) cnt.textContent = m ? pickCountWords(m) : '';
-}
-
-/** A pick-list press: a chat app crosses to Your brain; an extra pick is said; the rest is today's flow. */
-function connectPick(id, token) {
-  const e = (cachedCatalogue() || []).find((x) => x && x.id === id) || null;
-  const uc = e && Array.isArray(e.useCases) ? e.useCases : [];
-  if (e && !uc.includes('project')) { goChatDoor(); return; }
-  if (e && e.adapter === false) {
-    const c = state.connect;
-    c.step = 'extra'; c.tool = id; c.error = null;
-    paintConnect(token);
-    return;
-  }
-  connectChoose(id, token).catch((err) => reportAsyncMountFailure(token, err));
-}
-
-/** Your brain › Connect a chat app: the foot of Your brain's sidebar (B-10). */
-function goChatDoor() {
-  state.connect = null;
-  closeReader();
-  requestConnectChat();
-  navigate('domains');
-}
-
-/** Markup → text, for a one-line notice. */
-function plainOf(html) {
-  return String(html || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
-}
-
-function paintConnect(token) {
-  const c = state.connect;
-  if (!c || !isCurrentMount(token)) return;
-  if (c.epoch !== null && !isCurrentReader(c.epoch)) { state.connect = null; return; }
-  prjDrawerOpen = null;
-  const sData = setupFor() && setupFor().data;
-  const sl = sData ? connectStateLine(sData, { pro: isPro(), machineWord: thisMachine() }) : null;
-  c.epoch = openReader(drawerContent({
-    kicker: 'agent harness', brain: 'agents', title: CONNECT_LABEL,
-    infoHtml: kitInfoTip({ id: 'prj-dr-connect-info', key: 'projects.harness' }),
-    marker: sl ? sl.marker : undefined, line: sl ? sl.line : undefined,
-    body: connectFlowHtml(connectModel()),
-    returnFocusTo: 'prj-connect',
-  }), token);
-  const root = typeof document !== 'undefined' && typeof document.getElementById === 'function'
-    ? document.getElementById('reader-root') : null;
-  if (!root) return;
-  bindSetup(root, token);
-  // #reader-root outlives every paint: ONE delegated row listener at a time
-  // (v4.11; before, each repaint added another, and a press ran once per paint).
-  if (connectUnwire) connectUnwire();
-  connectUnwire = wireRows(root, (id) => {
-    const s = String(id || '');
-    if (state.connect !== c || !isCurrentReader(c.epoch)) return;
-    if (s.startsWith('pick:')) { connectPick(s.slice(5), token); return; }
-    if (s.startsWith('connect:') && s !== 'connect:wait') connectChoose(s.slice(8), token).catch((err) => reportAsyncMountFailure(token, err));
-  });
-  const pickInput = document.getElementById(CONNECT_PICK_ID);
-  if (pickInput) pickInput.addEventListener('input', () => { if (state.connect === c) { c.query = pickInput.value; repaintConnectList(); } });
-  root.querySelectorAll('[data-prj-connect], [data-mcpi-act]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const a = b.getAttribute('data-prj-connect') || b.getAttribute('data-mcpi-act');
-      if (a === 'back') { c.step = 'pick'; c.tool = null; c.plan = null; c.results = null; c.error = null; paintConnect(token); }
-      else if (a === 'chat-door') goChatDoor();
-      else if (a === 'done') { state.connect = null; closeReader(); prjFocus('prj-connect'); }
-      else if (a === 'go-ahead') connectAdd(token).then(() => paintConnect(token)).catch((err) => reportAsyncMountFailure(token, err));
-      else if (a === 'plan') connectPlan(token).catch((err) => reportAsyncMountFailure(token, err));
-      else if (a === 'apply') connectApply(token).catch((err) => reportAsyncMountFailure(token, err));
-      else if (a === 'cancel') { c.plan = null; paintConnect(token); }
-      else if (a === 'check-again') { c.results = null; connectStatus(token).catch((err) => reportAsyncMountFailure(token, err)); }
-      // audit M5: the plan's and the results' "Copy the setup text" (a
-      // refused write says "add by hand" and offers it).
-      else if (a === 'copy' || a === 'copy-myself') { connectCopy(b.getAttribute('data-tool') || c.tool); connectAdd(token).then((added) => { if (added) paintConnect(token); }).catch((err) => reportAsyncMountFailure(token, err)); }
-      else if (a === 'dismiss') { c.results = null; paintConnect(token); }
-    });
-  });
-  prjFocus(c.step === 'pick' && document.getElementById(CONNECT_PICK_ID) ? CONNECT_PICK_ID : 'prj-connect-h');
-}
-let connectUnwire = null;
-
-/** Copy one agent's setup text (the same text Settings › MCP bridge copies),
- *  with the line that says where it goes; a refusal hands the text over. */
-async function connectCopy(id) {
-  const c = state.connect;
-  const plan = c && c.status && id ? copyPlanFor(id, c.status, null) : null;
-  if (!plan) {
-    showToast({ key: 'prj-connect-copy', tone: 'danger', title: 'No setup text to copy', lines: ['Press Check again, then try again.'] });
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(plan.text);
-    showToast({ key: 'prj-connect-copy', tone: 'success', title: 'The set-up text was copied', lines: [plan.line.replace(/\.$/, '') + '.'] });
-  } catch {
-    showToast({ key: 'prj-connect-copy', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand — ' + plan.line.replace(/\.$/, '') + ':', plan.text] });
-  }
-}
-
-async function connectChoose(id, token) {
-  const c = state.connect;
-  const s = setupFor();
-  const data = s && s.data;
-  if (!c || !data) return;
-  if (id === CUSTOM_TOOL_VALUE) {
-    closeReader();
-    state.connect = null;
-    state.tab = 'agents';
-    state.setupCustomOpen = true;
-    render(token);
-    prjFocus('mem-setup-custom-input');
-    return;
-  }
-  c.step = 'computer'; c.tool = id; c.error = null; c.busy = 'status'; c.plan = null; c.results = null;
-  paintConnect(token);
-  // e2e m14: NOT added to the project here — only when the user goes ahead
-  // (connectAdd), so Back leaves the list as it was.
-  await connectStatus(token);
-}
-
-/** Going ahead: put the chosen harness on this project's list, once. True when it is there. */
-async function connectAdd(token) {
-  const c = state.connect;
-  const s = setupFor();
-  const data = s && s.data;
-  if (!c || !data || !c.tool) return false;
-  if ((data.tools || []).some((t) => t && t.id === c.tool)) return true;
-  c.busy = 'add'; c.error = null;
-  paintConnect(token);
-  const ok = await putSetupToolIds([...(data.addedTools || []), c.tool], token);
-  if (state.connect !== c) return false;
-  if (!ok) { c.busy = null; c.error = 'It could not be added to this computer’s list.'; return false; }
-  await loadSetup(state.activeDomain, state.activeProject, token, true);
-  if (state.connect !== c) return false;
-  c.busy = null;
-  return true;
-}
-
-async function connectStatus(token) {
-  const c = state.connect;
-  if (!c) return;
-  c.busy = 'status';
-  const r = await fetchInstallStatus();
-  if (state.connect !== c || !isCurrentMount(token)) return;
-  c.busy = null;
-  c.status = r.ok ? r.data : null;
-  // A failed status read is not a failure of the flow: the copy-the-entry
-  // step still works, so it is said only when nothing else can be offered.
-  paintConnect(token);
-}
-
-async function connectPlan(token) {
-  const c = state.connect;
-  if (!c || c.busy) return;
-  // Set it up for me IS going ahead: the harness joins the project's list.
-  if (!(await connectAdd(token)) || state.connect !== c) { if (state.connect === c) paintConnect(token); return; }
-  c.busy = 'plan'; c.error = null;
-  paintConnect(token);
-  const r = await requestPlan('install', [c.tool]);
-  if (state.connect !== c) return;
-  c.busy = null;
-  if (r.ok) c.plan = { action: 'install', token: r.data.token, expiresAt: r.data.expiresAt, items: r.data.items };
-  else c.error = failureWords(r);
-  paintConnect(token);
-}
-
-async function connectApply(token) {
-  const c = state.connect;
-  if (!c || c.busy || !c.plan || !c.plan.token) return;
-  c.busy = 'apply';
-  paintConnect(token);
-  const r = await requestApply(c.plan.token);
-  if (state.connect !== c) return;
-  c.busy = null;
-  if (r.ok) {
-    c.results = { action: c.plan.action, planItems: c.plan.items, items: r.data.results };
-    c.plan = null;
-    // v4.11: the doors' pick list says "connected" from the status — re-read it.
-    loadCatalogue({ fresh: true }).catch(() => {});
-    await loadSetup(state.activeDomain, state.activeProject, token, true);
-    if (state.connect !== c) return;
-  } else {
-    c.error = failureWords(r) + ' Preview again to continue.';
-    c.plan = null;
-  }
-  paintConnect(token);
+function connectInSetup(toolId = '', from) {
+  const args = {};
+  if (state.activeDomain && state.activeProject) { args.domain = state.activeDomain; args.project = state.activeProject; }
+  const id = typeof toolId === 'string' ? toolId : '';
+  if (id && id !== CUSTOM_TOOL_VALUE) args.harness = id;
+  openSetupAt({ section: 'connect', flow: id === CUSTOM_TOOL_VALUE ? 'custom' : 'connect', args, ...(from ? { from } : {}) });
 }
 
 function wire(token) {
@@ -11142,23 +10724,10 @@ function wire(token) {
   // that suite supplies — and one new name is one stub rather than three.
   bindKnowledgeRows(document, token);
 
-  // Audit M7: "+ New project" is a drawer INSIDE Agents' brain (shared/new-project.js):
-  // a name slugged as typed and checked while typing, the domain, and a landing on
-  // the new project's page. It no longer jumps to Your brain's Pages tab.
+  // v4.17.0 (A8: one flow, two doors): "+ New project" opens Setup's New
+  // project flow (contract §3.8); the page never opens its own drawer.
   document.getElementById('mem-new-project')?.addEventListener('click', () => {
-    // v4.17.0 (A8: one flow, two doors): + New project opens Setup's New
-    // project flow. STUB: the drawer below until package F's door is on this build.
-    if (hasSetupDoor()) { openSetupAt({ section: 'agents-brain', flow: 'new-project', from: 'mem-new-project' }); return; }
-    const ro = Array.isArray(state.domainListReadonly) ? state.domainListReadonly : [];
-    const writable = (Array.isArray(state.domainList) ? state.domainList : []).filter((d) => !ro.includes(d) && !/^shared-/.test(d));
-    const domain = state.activeDomain && writable.includes(state.activeDomain) ? state.activeDomain : (writable[0] || null);
-    openNewProjectDrawer({
-      domains: writable, domain, projects: state.projects, token, returnFocusTo: 'mem-new-project',
-      onCreated: (d, p) => {
-        requestProject(d, p);
-        loadIndex(token).catch((err) => reportAsyncMountFailure(token, err));
-      },
-    }).catch((err) => reportAsyncMountFailure(token, err));
+    openSetupAt({ section: 'agents-brain', flow: 'new-project', from: 'mem-new-project' });
   });
 
   document.getElementById('mem-copy-agent')?.addEventListener('click', () => {

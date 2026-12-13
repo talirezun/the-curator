@@ -2376,7 +2376,7 @@ function renderSimpleConnectBlock(k, crossBusy) {
     : providerRowHtml({ id: p.id, name: p.name, tagline: PROVIDER_TAGLINES[p.id] || p.vendor,
       connected: providerConnected(p, k), keyTail: keyTailOf(p, k) }))).join('');
   const lock = (typeof browserPlatform === 'function' && browserPlatform() === 'win32')
-    ? 'Keys stay in a file in your user folder on this PC, and go only to the provider you call.'
+    ? 'Keys stay in a file in your user folder on this computer, and go only to the provider you call.'
     : 'Keys stay in a file only you can read on this computer, and go only to the provider you call.';
   const body = renderActivationNotice(state.keysActivationNotice)
     + providersCardHtml(rows)
@@ -5340,7 +5340,7 @@ function renderConnectBlock(k, crossBusy) {
       // v4.1.2 (audit W11): "0600" is a Unix permission; on Windows chmod
       // protects nothing, so the Windows app names the place, not the mode.
       ((typeof browserPlatform === 'function' && browserPlatform() === 'win32')
-        ? '<span>Keys live in <code class="mono">.curator-config.json</code> in your user folder on this PC. Never committed, '
+        ? '<span>Keys live in <code class="mono">.curator-config.json</code> in your user folder on this computer. Never committed, '
         : '<span>Keys live in <code class="mono">.curator-config.json</code> at 0600 on this computer. Never committed, ') +
       'never sent anywhere except the provider you call.</span>' +
     '</div>';
