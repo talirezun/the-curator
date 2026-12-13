@@ -32,6 +32,8 @@ import { execMarker, execSection } from './section-write.js';
 import { execExclude } from './exclude-write.js';
 import { remoteOnlyNames, WRITABLE_FILES } from './instructions-scan.js';
 import { execExtension, planExtension, EXTENSION_UNDO_WORDS } from './mcpb.js';
+import { execOpenCode } from './opencode-write.js';
+import { harnessSees } from './seen.js';
 import { reasonWords, osWord, partialUndoWords } from './words.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -54,6 +56,8 @@ const WRITES = new Set(['add', 'update']);
 /** Carry out one item. Never throws. */
 async function runItem(item, c, slot) {
   if (item.action === 'refuse') return { outcome: 'refused', reason: item.reason };
+  // v4.17.1 (A11): a part waiting for the project's folder is neither done nor refused.
+  if (item.action === 'wait') return { outcome: 'waiting', reason: item.reason || null };
   if (!WRITES.has(item.action)) return { outcome: 'unchanged' };
   const x = { io: c.io, platform: c.platform, home: c.home, runDir: c.runDir, slot, launch: c.launch, exec: c.exec, vendorEnv: c.vendorEnv, vendorTimeoutMs: c.vendorTimeoutMs, git: c.git, createdInRun: c.createdInRun, now: c.now, version: c.version };
   // Every home-level target must still sit under home (rule 1), checked again here.
@@ -65,6 +69,8 @@ async function runItem(item, c, slot) {
   try {
     switch (item.method) {
       case 'json-merge': return execJsonMerge(item, x);
+      // v4.17.1 (A1): OpenCode is written directly, never through its vendor command.
+      case 'opencode-merge': return execOpenCode(item, x);
       case 'toml-append': return execTomlAppend(item, x);
       case 'vendor-cli': return await execVendor(item, x);
       case 'dir-copy': return execSkillCopy(item, x);
@@ -125,8 +131,8 @@ function resultRow(item, r, c) {
 function pendingRow(item) {
   return {
     id: item.id, part: item.part, method: item.method, action: item.action, harness: item.harness,
-    harnesses: item.harnesses || [item.harness], outcome: WRITES.has(item.action) ? 'pending' : (item.action === 'refuse' ? 'refused' : 'unchanged'),
-    reason: item.action === 'refuse' ? (item.reason || null) : null, file: item.file || null, display: item.display || null,
+    harnesses: item.harnesses || [item.harness], outcome: WRITES.has(item.action) ? 'pending' : (item.action === 'refuse' ? 'refused' : item.action === 'wait' ? 'waiting' : 'unchanged'),
+    reason: item.action === 'refuse' || item.action === 'wait' ? (item.reason || null) : null, file: item.file || null, display: item.display || null,
     basis: item.basis === undefined ? null : item.basis, shaBefore: null, shaAfter: null, entryAfter: null, backup: null,
     appended: null, argvs: item._argvs || null, words: item.words,
   };
@@ -161,6 +167,9 @@ async function runItems(items, c, meta) {
     results[k] = resultRow(item, r, c);
     // (Its outcome reaches the log with the next item's 'started', or the end's 'done'.)
   }
+  // v4.17.1 (A2): ONE check, for a created, changed or unchanged entry alike —
+  // does the harness itself see My Curator now? Never "done" otherwise.
+  await markSeen(items, results, cc);
   const wrote = results.some((r) => r.outcome === 'written' || r.outcome === 'created' || r.outcome === 'removed' || r.backup);
   const writtenAt = c.now().toISOString();
   let recorded = false;
@@ -168,6 +177,30 @@ async function runItems(items, c, meta) {
   else if (anyWrite) { try { removeRun(runId, meta.kind || 'apply', c.runsFile); } catch { /* an empty in-progress row reads as nothing to undo */ } }
   pruneOld(c);
   return { runId: wrote ? runId : null, results, writtenAt, recorded };
+}
+
+/**
+ * Each harness's MCP row gets `seen` (true | false | null) and `seenBy`
+ * ('harness' | 'file'). A write the harness does not see keeps its outcome (so
+ * Undo can put it back) and says `not_seen` instead of the change's words.
+ */
+async function markSeen(items, results, c) {
+  if (!c.launch) return;
+  for (let k = 0; k < items.length; k++) {
+    const it = items[k];
+    const r = results[k];
+    if (it.part !== 'mcp' || it.stray || it.method === 'manual' || typeof it.file !== 'string') continue;
+    if (!['written', 'created', 'unchanged'].includes(r.outcome)) continue;
+    let s;
+    try {
+      s = await harnessSees(it.harness, { file: it.file, launch: c.launch, io: c.io, platform: c.platform, home: c.home, bins: c.seenBins || {}, versions: c.seenVersions || {}, exec: c.seenExec || c.exec, timeoutMs: c.seenTimeoutMs });
+    } catch { s = { seen: null, by: null }; }
+    results[k] = { ...r, seen: s.seen, seenBy: s.by };
+    if (s.seen === false) {
+      results[k].reason = 'not_seen';
+      results[k].words = reasonWords('not_seen', { harness: harnessLabel(it.harness), file: it.display || harnessLabel(it.harness), os: osWord(c.platform) });
+    }
+  }
 }
 
 /** Audit F3: copies older than 30 days (+1) go, after every run and undo. Never throws. */
@@ -184,13 +217,28 @@ async function remoteFactsFor(input, c) {
   return [...new Set([...given, ...now])];
 }
 
+/** The harness CLIs `seen.js` may ask (the ones this computer's detection found). */
+export function seenFrom(input) {
+  const byBin = input && input.clis && input.clis.byBin ? input.clis.byBin : {};
+  const cap = input && input.capability ? input.capability : {};
+  const bins = {};
+  const versions = {};
+  if (cap.codex && cap.codex.chosen) { bins.codex = cap.codex.chosen; versions.codex = cap.codex.version || null; } else if (byBin.codex) bins.codex = byBin.codex;
+  if (cap.opencode && cap.opencode.chosen) { bins.opencode = cap.opencode.chosen; versions.opencode = cap.opencode.version || null; } else if (byBin.opencode) {
+    bins.opencode = byBin.opencode;
+    const t = cap.opencode && Array.isArray(cap.opencode.tried) ? cap.opencode.tried.find((x) => x.bin === byBin.opencode) : null;
+    versions.opencode = t ? t.version : null;
+  }
+  return { seenBins: bins, seenVersions: versions };
+}
+
 /**
  * Apply the plan for `input` (see planSetup) under the cross-process lock,
  * re-planned from disk. `expectBasis` is the preview's `basis` map: an item
  * whose basis moved is refused `config_changed`.
  */
 export async function applySetup(input, ctx = {}, { expectBasis = null } = {}) {
-  const c = ctxDefaults({ ...ctx, platform: input.platform, home: input.home, launch: input.launch });
+  const c = ctxDefaults({ ...seenFrom(input), ...ctx, platform: input.platform, home: input.home, launch: input.launch });
   const lock = acquireLock(c.lockFile);
   if (!lock.ok) return { ok: false, reason: 'busy', holder: lock.holder || null };
   try {

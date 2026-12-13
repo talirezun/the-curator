@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "agentlink": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@4thtech-io/agentlink",
+        "mcp",
+        "--agent",
+        "owner-macbook"
+      ],
+      "enabled": true
+    },
+    "servers": {
+      "my-curator": {
+        "type": "local",
+        "command": [
+          "/Users/owner/Library/Application Support/The Curator/bin/my-curator-mcp"
+        ]
+      }
+    }
+  }
+}

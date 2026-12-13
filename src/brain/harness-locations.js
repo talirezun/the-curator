@@ -60,6 +60,9 @@ const DATE = '2026-12-10';
 /** Cells re-read on the owner's Windows PC (and the CLIs' real help text) on this date. */
 const WIN_DATE = '2026-12-11';
 const WIN_NOTE = 'Folder confirmed on a real Windows 11 PC (owner check, 2026-12-11); layout from the docs.';
+/** v4.17.1: the owner's second Windows report (WINDOWS-REPORT-2026-12-13.md, read-only check of v4.17.0). */
+const WIN2_DATE = '2026-12-13';
+const WIN2_NOTE = 'Observed on a real Windows 11 PC (owner report, 2026-12-13);';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Cells
@@ -166,7 +169,10 @@ const CODEX = frozen({
   skills: frozen({
     user: osMap(
       [home(['.agents', 'skills'], 'docs', 'S10')],
-      [un('home', ['.agents', 'skills'], 'S10', { note: 'The doc uses $HOME; the Windows form is not verified.' })],
+      // v4.17.1 (A5): the doc's $HOME is the home folder Codex resolves (S9: no Windows branch,
+      // %USERPROFILE%); the same folder Codex, OpenCode and Cursor share. Codex's own
+      // %USERPROFILE%\.codex\skills holds its bundled .system skills only (owner report 2026-12-13).
+      [home(['.agents', 'skills'], 'docs', 'S10', { verifiedOn: WIN2_DATE, note: `$HOME/.agents/skills (S10) with $HOME = %USERPROFILE% (S9). ${WIN2_NOTE} %USERPROFILE%\\.codex exists; the skills folder is created on write.` })],
       [home(['.agents', 'skills'], 'docs', 'S10')],
     ),
     project: frozen([proj(['.agents', 'skills'], 'docs', 'S10')]),
@@ -196,7 +202,9 @@ const ANTIGRAVITY = frozen({
         home(['.gemini', 'antigravity', 'mcp_config.json'], 'observed', 'S12', { role: 'also-read', write: false }),
         home(['.gemini', 'antigravity-ide', 'mcp_config.json'], 'observed', 'S12', { role: 'also-read', write: false }),
       ],
-      [un('home', ['.gemini', 'config', 'mcp_config.json'], 'S12', { note: 'Docs give ~ paths only; the Windows form is not verified.' })],
+      // v4.17.1 (A6): Antigravity 2.40 creates this file on Windows — 0 bytes until a server is
+      // added (read as empty, never an error). No `agy` command ships on Windows, so it is merged directly.
+      [home(['.gemini', 'config', 'mcp_config.json'], 'observed', 'S12', { verifiedOn: WIN2_DATE, note: `${WIN2_NOTE} Antigravity 2.40 created %USERPROFILE%\\.gemini\\config\\mcp_config.json (0 bytes = empty).` })],
       [home(['.gemini', 'config', 'mcp_config.json'], 'docs', 'S12')],
     ),
     project: frozen([proj(['.agents', 'mcp_config.json'], 'docs', 'S12')]),
@@ -208,7 +216,7 @@ const ANTIGRAVITY = frozen({
         also(home(['.gemini', 'skills'], 'docs', 'S14'), 'CLI only.'),
         also(home(['.gemini', 'antigravity-cli', 'skills'], 'docs', 'S14'), 'CLI only.'),
       ],
-      [un('home', ['.gemini', 'config', 'skills'], 'S14', { note: '~ forms only; the Windows form is not verified.' })],
+      [home(['.gemini', 'config', 'skills'], 'observed', 'S14', { verifiedOn: WIN2_DATE, note: `${WIN2_NOTE} Antigravity's %USERPROFILE%\\.gemini\\config folder exists; layout from the docs (S14). The skills folder is created on write.` })],
       [
         home(['.gemini', 'config', 'skills'], 'docs', 'S14'),
         also(home(['.gemini', 'skills'], 'docs', 'S14'), 'CLI only.'),
@@ -238,11 +246,16 @@ const ANTIGRAVITY = frozen({
 const OPENCODE = frozen({
   label: 'OpenCode',
   mcp: frozen({
+    // v4.17.1 (A1–A3): written DIRECTLY (setup-install/opencode-write.js), never through
+    // `opencode mcp add`. Docs (S16, read 2026-12-13): `mcp.servers.<name>`; OpenCode 2.4.2 and
+    // 1.19.2 (real CLIs, sandbox HOME, 2026-12-13) load BOTH files below and merge them, .jsonc
+    // last (it wins); inside a file `servers` wins over the deprecated flat `mcp.<name>`.
+    // $XDG_CONFIG_HOME moves the folder (S17; observed with 2.4.2).
     format: 'jsonc', serversKey: 'mcp.servers', legacyServersKey: 'mcp',
     user: osMap(
-      [home(['.config', 'opencode', 'opencode.json'], 'docs', 'S17'), also(home(['.config', 'opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed.')],
-      [home(['.config', 'opencode', 'opencode.json'], 'observed', 'S17', { verifiedOn: WIN_DATE, note: `${WIN_NOTE} Also opencode.jsonc. Written only through its own command.` }), also(home(['.config', 'opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed.')],
-      [home(['.config', 'opencode', 'opencode.json'], 'docs', 'S17'), also(home(['.config', 'opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed.')],
+      [cell('xdgConfig', ['opencode', 'opencode.json'], 'docs', 'S17'), also(cell('xdgConfig', ['opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed; merged after opencode.json (it wins).')],
+      [cell('xdgConfig', ['opencode', 'opencode.json'], 'observed', 'S17', { verifiedOn: WIN2_DATE, note: `${WIN2_NOTE} OpenCode's %USERPROFILE%\\.config\\opencode folder exists (desktop app 2.2.5); no config file until one is written.` }), also(cell('xdgConfig', ['opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed; merged after opencode.json (it wins).')],
+      [cell('xdgConfig', ['opencode', 'opencode.json'], 'docs', 'S17'), also(cell('xdgConfig', ['opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed; merged after opencode.json (it wins).')],
     ),
     project: frozen([proj(['opencode.json'], 'docs', 'S17'), also(proj(['opencode.jsonc'], 'docs', 'S17')), also(proj(['.opencode', 'opencode.json'], 'docs', 'S17'))]),
   }),
@@ -250,7 +263,8 @@ const OPENCODE = frozen({
     // ~/.agents/skills is read by OpenCode "for compatibility" (S19); its own folder is also verified.
     user: osMap(
       [home(['.agents', 'skills'], 'docs', 'S19'), also(home(['.config', 'opencode', 'skills'], 'docs', 'S19')), also(home(['.claude', 'skills'], 'docs', 'S19'))],
-      [un('home', ['.agents', 'skills'], 'S19', { note: 'Windows path forms are not verified.' })],
+      // v4.17.1 (A5): S19's `~` is the home folder; OpenCode's own %USERPROFILE%\.config\opencode exists on Windows.
+      [home(['.agents', 'skills'], 'docs', 'S19', { verifiedOn: WIN2_DATE, note: `~/.agents/skills (S19, "global compatibility"), ~ = %USERPROFILE%. ${WIN2_NOTE} %USERPROFILE%\\.config\\opencode exists.` }), also(home(['.config', 'opencode', 'skills'], 'docs', 'S19')), also(home(['.claude', 'skills'], 'docs', 'S19'))],
       [home(['.agents', 'skills'], 'docs', 'S19'), also(home(['.config', 'opencode', 'skills'], 'docs', 'S19')), also(home(['.claude', 'skills'], 'docs', 'S19'))],
     ),
     project: frozen([proj(['.agents', 'skills'], 'docs', 'S19'), also(proj(['.opencode', 'skills'], 'docs', 'S19')), also(proj(['.claude', 'skills'], 'docs', 'S19'))]),

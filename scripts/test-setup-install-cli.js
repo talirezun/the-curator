@@ -209,14 +209,16 @@ section('§3 Windows: script shims refused (M5)');
 section('§4 Codex, Antigravity, OpenCode');
 {
   const c = await apply(input('codex'));
-  eq('Codex: vendor first when a real executable exists', [c.preview.items[0].method, c.res.results[0].outcome], ['vendor-cli', 'created']);
-  eq('Codex argv', argvOf(CODEX), ['mcp', 'add', 'my-curator', '--', LAUNCH.command, ...LAUNCH.args]);
+  // v4.17.1 (A4): Codex is written by the TOML append; its CLI only CHECKS the result.
+  eq('Codex: the TOML append even when a real executable exists', [c.preview.items[0].method, c.res.results[0].outcome], ['toml-append', 'created']);
+  eq('Codex\'s own command is asked only to read it back (`mcp get … --json`), never to add', argvOf(CODEX), ['mcp', 'get', 'my-curator', '--json']);
   const a = await apply(input('antigravity'));
   eq('Antigravity: vendor, verified', [a.preview.items[0].method, a.res.results[0].outcome], ['vendor-cli', 'created']);
   eq('agy argv: flags, then the name, then `--`', argvOf(AGY), ['mcp', 'add', 'my-curator', '--', LAUNCH.command, ...LAUNCH.args]);
   const winLaunch = { ...LAUNCH, env: { ELECTRON_RUN_AS_NODE: '1' } };
   const o = planSetup(input('opencode', { launch: winLaunch }));
-  eq('OpenCode with a launch env → its own command, --env before the name', [o.items[0].method, o.items[0]._argvs.at(-1).slice(0, 6)], ['vendor-cli', ['mcp', 'add', '--global', '--env', 'ELECTRON_RUN_AS_NODE=1', 'my-curator']]);
+  // v4.17.1 (A1): OpenCode is never connected through its own command; the env goes under `environment`.
+  eq('OpenCode with a launch env → written directly, env under `environment`', [o.items[0].method, JSON.parse(o.items[0]._next.toString('utf8')).mcp.servers['my-curator'].environment], ['opencode-merge', { ELECTRON_RUN_AS_NODE: '1' }]);
   const a2 = planSetup(input('antigravity', { launch: winLaunch }));
   eq('agy with env: -e K=V, the name, then `--`', a2.items[0]._argvs.at(-1).slice(0, 6), ['mcp', 'add', '-e', 'ELECTRON_RUN_AS_NODE=1', 'my-curator', '--']);
   const c2 = planSetup(input('claude-code', { launch: winLaunch }));
@@ -263,22 +265,23 @@ section('§6 Undo of a vendor add');
   eq('Claude Code update → undo_manual (never a file write of ~/.claude.json)', u3.refusals[0] && u3.refusals[0].reason, 'undo_manual');
 }
 
-section('§6b Undo where the vendor\'s remove is unverified (Codex): the verified file goes back, compare-and-swap');
+section('§6b Undo of Codex\'s TOML append (v4.17.1: Codex is never written by its command): the verified file goes back, compare-and-swap');
 {
   const CFG = path.join(HOME, '.codex', 'config.toml');
   const uctx = { home: HOME, platform: 'darwin', clis, locations: LOC };
   // (a) the vendor created the file → undo removes exactly that file
   rmSync(CFG, { force: true });
-  const a = await apply(input('codex'));
+  rmSync(`${CODEX}.argv`, { force: true });
+  const a = await apply(input('codex'), { seenBins: {} });
   eq('Codex created the file', [a.res.results[0].outcome, existsSync(CFG)], ['created', true]);
   const ua = planUndo(a.res.runId, uctx);
   eq('preview: a file removal, not the vendor\'s remove', [ua.ok, ua.items[0] && ua.items[0].action], [true, 'remove']);
   const ra = await executeUndo(a.res.runId, uctx, { expectBasis: ua.basis });
-  eq('undone: the file the vendor made is gone, no vendor command run', [ra.ok, existsSync(CFG), argvOf(CODEX)[1]], [true, false, 'add']);
+  eq('undone: the file the append made is gone, no vendor command run', [ra.ok, existsSync(CFG), existsSync(`${CODEX}.argv`)], [true, false, false]);
   // (b) the file existed → the copy taken before goes back, byte for byte
   const before = '[other]\nkeep = "me"\n';
   writeFileSync(CFG, before);
-  const b = await apply(input('codex'));
+  const b = await apply(input('codex'), { seenBins: {} });
   eq('Codex wrote into an existing file', b.res.results[0].outcome, 'written');
   ok('the file now holds our entry', readFileSync(CFG, 'utf8').includes('my-curator'));
   const ub = planUndo(b.res.runId, uctx);
@@ -287,7 +290,7 @@ section('§6b Undo where the vendor\'s remove is unverified (Codex): the verifie
   eq('undone: the earlier bytes are back', [rb.ok, readFileSync(CFG, 'utf8')], [true, before]);
   // (c) the file moved since our write → refused, nothing written
   writeFileSync(CFG, before);
-  const c = await apply(input('codex'));
+  const c = await apply(input('codex'), { seenBins: {} });
   const moved = readFileSync(CFG, 'utf8') + '# the person added this\n';
   writeFileSync(CFG, moved);
   const uc = planUndo(c.res.runId, uctx);
@@ -428,7 +431,8 @@ section('§8 the REAL location table (S0), when this tree has it');
     eq('S0: Codex without its command → TOML at ~/.codex/config.toml', [planSetup(realIn('codex')).items[0].method, planSetup(realIn('codex')).items[0].display], ['toml-append', '~/.codex/config.toml']);
     // v4.17.0 (owner A11): Cursor is a custom agent harness — its entry is the prompt's part.
     eq('S0: Cursor → custom (the prompt)', [planSetup(realIn('cursor')).items[0].method, planSetup(realIn('cursor')).items[0].reason], ['manual', 'no_writer']);
-    eq('S0: Antigravity on Windows → location_unverified', planSetup(realIn('antigravity', { platform: 'win32', home: 'C:\\Users\\dana' })).items[0].reason, 'location_unverified');
+    // v4.17.1 (A6): verified from the owner's 2026-12-13 Windows report — merged directly (no `agy` there).
+    eq('S0: Antigravity on Windows → the JSON writer at %USERPROFILE%\\.gemini\\config\\mcp_config.json', [planSetup(realIn('antigravity', { platform: 'win32', home: 'C:\\Users\\dana' })).items[0].method, planSetup(realIn('antigravity', { platform: 'win32', home: 'C:\\Users\\dana' })).items[0].display], ['json-merge', '%USERPROFILE%\\.gemini\\config\\mcp_config.json']);
     eq('S0: Claude Code ~/.claude.json is never a file target', S0.resolveLocation('claude-code', 'mcp', { platform: 'darwin', home: '/Users/dana', forWrite: true }).refusal, 'location_not_writable');
   }
 }

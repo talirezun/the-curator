@@ -19,7 +19,9 @@
       "words": {
         "simple": "Codex's settings — add My Curator, The Curator's MCP server",
         "pro": "~/.codex/config.toml — add the my-curator entry"
-      }
+      },
+      "seen": true,
+      "seenBy": "file"
     },
     {
       "id": "skills:my-curator:~/.agents/skills",
@@ -56,5 +58,10 @@
     "simple": "Undo puts these back, for 30 days.",
     "pro": "Run <runId>: Undo restores the copies, for 30 days, on this computer."
   },
-  "noUndoWords": null
+  "noUndoWords": null,
+  "connected": {
+    "codex": true
+  },
+  "done": true,
+  "needsFolder": false
 }

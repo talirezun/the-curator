@@ -225,13 +225,14 @@ Setup connects them: open **Setup** (the rail's bottom entry) › **Connect your
 |---|---|---|
 | **Claude app** | Writes its settings entry, only with the app fully quit | Quit it from the system tray (right-click its icon by the clock › **Quit**; closing its window is not enough), press **Connect after quitting Claude**, open it again. Upload the two skill ZIPs (Customize › Skills › Upload a skill) |
 | **Claude Code** | Its own command, `claude mcp add`; skills; `CLAUDE.md` | Start a new session |
-| **Codex** | Its own command, `codex mcp add`; `AGENTS.md` | Skills: **Let my agent do it** |
-| **Antigravity**, **OpenCode** | Through the harness's own command when it is installed (found inside the Antigravity and OpenCode apps too); `AGENTS.md` | Otherwise the MCP entry and skills: **Let my agent do it** |
+| **Codex** | Appends to `%USERPROFILE%\.codex\config.toml` and checks it with Codex's own `codex.exe` (found in `%LOCALAPPDATA%\OpenAI\Codex\bin\…`); skills into `%USERPROFILE%\.agents\skills`; `AGENTS.md` | Restart Codex |
+| **Antigravity** | Merges into `%USERPROFILE%\.gemini\config\mcp_config.json` (an empty file is fine); skills into `%USERPROFILE%\.gemini\config\skills`; `AGENTS.md` | Restart Antigravity |
+| **OpenCode** | Writes `%USERPROFILE%\.config\opencode\opencode.json` (created if missing) and checks it with OpenCode's own `opencode-cli.exe` (found in `%APPDATA%\ai.opencode.desktop\cli\…`); skills into `%USERPROFILE%\.agents\skills`; `AGENTS.md` | Restart OpenCode |
 | **Any other** | Nothing: a **Custom agent harness** | **Let my agent do it** |
 
 Windows locations are verified one harness at a time on a real PC, so a cell that says *prompt* may become a press later. The Claude app's settings file is looked for in the places the app uses (`%APPDATA%\Claude`, and a packaged install's own folder); with more than one or none, Setup says so and does not guess. There is no **Reveal** button on Windows; open the path the row names in File Explorer.
 
-The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; you never type it. Setup refuses, with the reason, when the app runs from Downloads or a temporary folder (a path that would later disappear): install it with the installer and open it from the Start menu. Every refusal is in [errors](errors.md#setup-refusals-when-connecting-an-agent-harness). The `my-curator` command is not on your PATH in the Windows app; the **Let my agent do it** prompt carries what the agent needs.
+The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; you never type it. Setup refuses, with the reason, when the app runs from Downloads or a temporary folder (a path that would later disappear): install it with the installer and open it from the Start menu. Every refusal is in [errors](errors.md#setup-refusals-when-connecting-an-agent-harness). The `my-curator` command is not on your PATH in the Windows app; the **Let my agent do it** prompt names this install's own command by its full path (PowerShell form, with `ELECTRON_RUN_AS_NODE=1` set first), so nothing has to be on PATH.
 
 ---
 

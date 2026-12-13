@@ -421,7 +421,9 @@ try {
       ok(`[${K}] lone #4, Appx NOT checked → manual config_unconfirmed`, !r.decision.ok && r.decision.reason === 'config_unconfirmed');
       w.mkdir(L.pkg);
       r = decide(w, { checked: true, families: [] });
-      ok(`[${K}] lone #4 beside an MSIX package folder → config_unconfirmed`, !r.decision.ok && r.decision.reason === 'config_unconfirmed');
+      // v4.17.1 (A10): observed on the owner's PC (Claude 19.9903.1.0 MSIX, WINDOWS-REPORT-2026-12-13):
+      // with no virtualised copy, the packaged app reads the lone %APPDATA%\Claude file.
+      ok(`[${K}] lone #4 beside an MSIX package folder → #4 is the target (observed: MSIX reads it when no virtualised copy exists)`, r.decision.ok && r.decision.file === L.c[4] && r.decision.role === 'observed');
     }
     {
       // Redirected AppData (a network share) — outside the user folder.

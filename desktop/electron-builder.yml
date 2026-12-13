@@ -197,6 +197,10 @@ files:
     filter:
       - src/**/*
       - mcp/**/*
+      # v4.17.1 (A8): the `my-curator` command itself, so Setup's "Let my agent
+      # do it" prompt can name THIS install's CLI by absolute path (nothing is
+      # on PATH on Windows). One small script; it imports src/cli/.
+      - bin/**/*
       # v3.77.0 — the two agent skills, so the app can compare installed
       # copies file by file (Setup check) and hand out a current .zip
       # without a repository checkout. Markdown only, ~40 KB.

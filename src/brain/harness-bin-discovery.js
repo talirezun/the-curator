@@ -12,6 +12,13 @@
  *     macOS    ~/Library/Application Support/ai.opencode.desktop/cli/<version>-<arch>/opencode-cli
  *     Linux    not verified: no answer
  *
+ *   Codex, carried by the ChatGPT / Codex desktop app (v4.17.1, owner A4)
+ *     Windows  %LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe  (MSIX OpenAI.Codex;
+ *              the <hash> folder changes on update — discovered, never hard-coded;
+ *              the newest file wins)
+ *     macOS    /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex
+ *              (or under ~/Applications) — codex-cli 0.177.4, read 2026-12-13
+ *
  * NEVER `%LOCALAPPDATA%\AnthropicClaude\claude.exe`: that is the desktop app,
  * not the CLI, and is not looked at.
  *
@@ -36,6 +43,11 @@ const HARNESS = Object.freeze({
   opencode: Object.freeze({
     win32: Object.freeze({ base: 'appdata', dir: ['ai.opencode.desktop', 'cli'], version: /^(\d+)\.(\d+)\.(\d+)-(?:x64|arm64|aarch64|x86_64|amd64|ia32)$/, hashed: false, file: ['opencode-cli.exe'] }),
     darwin: Object.freeze({ base: 'home', dir: ['Library', 'Application Support', 'ai.opencode.desktop', 'cli'], version: /^(\d+)\.(\d+)\.(\d+)-(?:x64|arm64|aarch64|x86_64|amd64)$/, hashed: false, file: ['opencode-cli'] }),
+  }),
+  codex: Object.freeze({
+    win32: Object.freeze({ base: 'localappdata', dir: ['OpenAI', 'Codex', 'bin'], hashOnly: /^[0-9a-f]{6,64}$/i, file: ['codex.exe'] }),
+    // Inside an application bundle, not under home: an exact path in /Applications or ~/Applications.
+    darwin: Object.freeze({ appBundle: ['ChatGPT.app', 'Contents', 'Resources', 'codex-cli', 'bin', 'codex'] }),
   }),
 });
 
@@ -62,6 +74,7 @@ function inside(PP, platform, parent, child) {
 
 /** `[major, minor, patch]` of a folder name this harness's pattern accepts, else null. */
 export function parseVersionDir(name, pattern) {
+  if (!pattern) return null;
   const m = pattern.exec(String(name));
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
@@ -76,7 +89,7 @@ export function compareVersionsDesc(a, b) {
  * The bundled CLI's absolute path, or null.
  * `findBundledCli(harness, {platform, home, env, fs})`.
  */
-export function findBundledCli(harness, { platform, home, env, fs } = {}) {
+export function findBundledCli(harness, { platform, home, env, fs, appsDirs = null } = {}) {
   const rule = HARNESS[harness] && HARNESS[harness][platform];
   if (!rule || !fs || typeof fs.readdir !== 'function' || typeof fs.lstat !== 'function' || typeof fs.realpath !== 'function') return null;
   const PP = platform === 'win32' ? path.win32 : path.posix;
@@ -87,14 +100,34 @@ export function findBundledCli(harness, { platform, home, env, fs } = {}) {
   try { realHome = fs.realpath(homeAbs); } catch { return null; }
   if (typeof realHome !== 'string' || !PP.isAbsolute(realHome)) return null;
 
-  // The base folder. A set %APPDATA% that is not inside home is ignored (never trusted).
+  if (rule.appBundle) {
+    // macOS: the app's own copy, in /Applications or ~/Applications only.
+    // `appsDirs` (injected) replaces the two folders — a test world never sees this machine's apps.
+    const dirs = Array.isArray(appsDirs) ? appsDirs.filter((d) => typeof d === 'string' && PP.isAbsolute(d)) : ['/Applications', PP.join(homeAbs, 'Applications')];
+    for (const apps of dirs) {
+      const file = PP.join(apps, ...rule.appBundle);
+      let real;
+      try { real = fs.realpath(file); } catch { continue; }
+      const appRoot = PP.join(apps, rule.appBundle[0]);
+      let realRoot;
+      try { realRoot = fs.realpath(appRoot); } catch { continue; }
+      if (typeof real !== 'string' || !inside(PP, platform, realRoot, real)) continue;
+      let st;
+      try { st = fs.lstat(real); } catch { continue; }
+      if (st && typeof st.isFile === 'function' && st.isFile() && ((st.mode || 0) & 0o111) !== 0) return file;
+    }
+    return null;
+  }
+
+  // The base folder. A set %APPDATA% / %LOCALAPPDATA% that is not inside home is ignored (never trusted).
   let baseDir = homeAbs;
-  if (rule.base === 'appdata') {
-    const raw = envGet(env, 'APPDATA', platform);
+  if (rule.base === 'appdata' || rule.base === 'localappdata') {
+    const name = rule.base === 'appdata' ? 'APPDATA' : 'LOCALAPPDATA';
+    const raw = envGet(env, name, platform);
     const set = raw && PP.isAbsolute(raw) && !raw.includes('\0') ? PP.normalize(raw) : '';
     baseDir = set && (inside(PP, platform, homeAbs, set) || inside(PP, platform, realHome, set))
       ? set
-      : PP.join(homeAbs, 'AppData', 'Roaming');
+      : PP.join(homeAbs, 'AppData', rule.base === 'appdata' ? 'Roaming' : 'Local');
   }
   const root = PP.join(baseDir, ...rule.dir);
 
@@ -115,6 +148,19 @@ export function findBundledCli(harness, { platform, home, env, fs } = {}) {
     if (platform !== 'win32' && ((st.mode || 0) & 0o111) === 0) return false;
     return true;
   };
+
+  if (rule.hashOnly) {
+    // Folders named by a hash, no version: the usable file written last wins.
+    let best = null;
+    for (const h of list(root).filter((n) => rule.hashOnly.test(n))) {
+      const file = PP.join(root, h, ...rule.file);
+      if (!usable(file)) continue;
+      let t = 0;
+      try { t = Number(fs.lstat(file).mtimeMs) || 0; } catch { t = 0; }
+      if (!best || t > best.t || (t === best.t && file > best.file)) best = { file, t };
+    }
+    return best ? best.file : null;
+  }
 
   for (const { name } of versions) {
     const vdir = PP.join(root, name);
