@@ -29,8 +29,12 @@ import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js'
 import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
 import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER } from '../../shared/words.js';
 import * as TM from '../team/model.js';
-import { projectMark, needClass, countsHere } from '../../shared/project-mark.js';
-import { projectTarget, setupSectionNeeds, FIX_IN_SETUP } from '../projects/doors.js';
+import { projectMark, needClass, countsHere, isStaleIncoming } from '../../shared/project-mark.js';
+import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
+import { sectionMarker } from '../setup/model.js';
+
+/** A need Setup has no step for: Home's press opens the project (its row says what to copy). */
+export const OPEN_THE_PROJECT = 'Open the project';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -109,7 +113,8 @@ export function mergeNeedsSummary(p, entry) {
     snoozeKey: typeof n.snoozeKey === 'string' ? n.snoozeKey : null, fromSummary: true,
   }));
   return { ...p, needs: rows.map((r) => r.title), needRows: rows, resumes: null, keptAt: entry.checkedAt,
-    ...(typeof entry.inUse === 'boolean' ? { inUse: entry.inUse } : {}) };
+    ...(typeof entry.inUse === 'boolean' ? { inUse: entry.inUse } : {}),
+    ...(typeof entry.knowledgeOnly === 'boolean' ? { knowledgeOnly: entry.knowledgeOnly } : {}) };
 }
 
 /** "in use on this computer now" / "used 3 h ago on this computer" from THIS project's own use (presence.projects). PURE. */
@@ -215,7 +220,12 @@ export function homeNeeds(o = {}) {
         detail: [str(p.project), rowUse, r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
         live: rowLive,
         // v4.17.0 (A8, s05b): ONE "Fix in Setup", at the flow that fixes this need.
-        fix: { kind: 'door', label: FIX_IN_SETUP, door: projectTarget(p.domain, p.project, needClass(row), { harness: row.tool || undefined }), target: { domain: p.domain, project: p.project } },
+        // v4.17.0 review M1: a need Setup has NO step for (a save under another
+        // name, the project mark) opens the project, whose row carries the
+        // message to copy — never a door into a Setup screen that cannot fix it.
+        fix: hasSetupFlow(needClass(row))
+          ? { kind: 'door', label: FIX_IN_SETUP, door: projectTarget(p.domain, p.project, needClass(row), { harness: row.tool || undefined }), target: { domain: p.domain, project: p.project } }
+          : { kind: 'open', label: OPEN_THE_PROJECT, target: { domain: p.domain, project: p.project } },
       });
     });
   }
@@ -310,26 +320,31 @@ export function countedNeedRows(p, sync, now = Date.now(), hereName = '') {
   });
 }
 
-/** The words of a Setup section as a Home need (s05b). */
-const SETUP_NEED_TITLES = Object.freeze({
-  'get-started': 'The Curator is not set up yet on this computer',
-  'your-brain': 'Your brain is not set up yet on this computer',
-  team: 'Team’s brain is not set up yet on this computer',
-  connect: 'No AI agent is connected on this computer yet',
-});
 /**
- * v4.17.0 (s05b): the Setup overview's (v2, contract §3.1) counted, not-ready
- * main sections → Home's Needs-you rows, each with ONE door at its section
- * (and its next item when the server names one). PURE.
+ * v4.17.0 owner decision M8 (2026-12-13; s05b): Setup's not-ready required
+ * sections are ONE quiet row on Home — "Setup: N steps left", ONE "Fix in
+ * Setup" at Setup's next section — never one row per section. It is a ◆
+ * (counted once, in the rail's Home count too) only when a section that was
+ * STARTED is not ready; a fresh install (nothing started) reads "Not yet",
+ * never ◆. PURE. Returns [] or [row].
  */
+export const SETUP_ROW_KEY = 'setup';
+const SETUP_ROW_SECTIONS = Object.freeze(['get-started', 'your-brain', 'team', 'connect']);
 export function setupNeedRows(ov) {
   if (!ov || ov.v !== 2 || !Array.isArray(ov.sections)) return [];
-  return ov.sections.filter((sec) => setupSectionNeeds(sec) && SETUP_NEED_TITLES[sec.id]).map((sec) => ({
-    key: 'setup:' + sec.id, brain: 'setup',
-    title: SETUP_NEED_TITLES[sec.id],
-    detail: sec.summary && str(sec.summary.simple) ? sec.summary.simple : '',
-    fix: { kind: 'door', label: FIX_IN_SETUP, door: { section: sec.id, ...(ov.next && ov.next.section === sec.id && str(ov.next.item) ? { item: ov.next.item } : {}) } },
-  }));
+  // Agents' brain's projects and Backup's needs are rows of their own (one door per need).
+  const left = ov.sections.filter((sec) => setupSectionNeeds(sec) && SETUP_ROW_SECTIONS.includes(sec.id));
+  if (!left.length) return [];
+  const started = left.some((sec) => sectionMarker(sec).kind === 'needs-you');
+  const nextSec = (ov.next && left.find((x) => x && x.id === ov.next.section)) || left[0];
+  const n = left.length;
+  const nextWord = 'Next: ' + (nextSec && str(nextSec.title) ? nextSec.title : 'Setup');
+  return [{
+    key: SETUP_ROW_KEY, brain: 'setup', quiet: !started,
+    title: 'Setup: ' + fmtCount(n) + (n === 1 ? ' step left' : ' steps left'),
+    detail: (started ? '' : 'Not yet · ') + nextWord,
+    fix: { kind: 'door', label: FIX_IN_SETUP, door: { section: nextSec.id, ...(ov.next && ov.next.section === nextSec.id && str(ov.next.item) ? { item: ov.next.item } : {}) } },
+  }];
 }
 
 /**
@@ -343,17 +358,17 @@ export function setupNeedRows(ov) {
 export function projectNeedRows(p, sync, o = {}) {
   const rows = Array.isArray(p && p.needRows) ? p.needRows.filter((r) => r && str(r.title))
     : (Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x).map((x) => ({ title: x, use: '' })) : []);
-  const last = sync && sync.configured === true && typeof sync.lastSync === 'string' ? Date.parse(sync.lastSync) : NaN;
-  const kept = Date.parse(p && p.keptAt);
-  const later = Number.isFinite(last) && Number.isFinite(kept) && last > kept;
-  const marked = rows.map((r) => (r.kind === 'sync-incoming' && later ? { ...r, stale: true } : r));
+  // ONE rule with projectMark and the needs-summary (shared/project-mark.js isStaleIncoming).
+  const last = sync && sync.configured === true && typeof sync.lastSync === 'string' ? sync.lastSync : null;
+  const marked = rows.map((r) => (isStaleIncoming(r, p && p.keptAt, last) ? { ...r, stale: true } : r));
   return o.keepStale ? marked : marked.filter((r) => !r.stale);
 }
 
 /** ONE count: what the header, the rail, the sentence and the band's badge say.
  *  A grouped row stands for `count` projects (its own), every other row for one. PURE. */
 export function needsCount(list) {
-  return (Array.isArray(list) ? list : []).reduce((n, it) => n + (it && Number.isInteger(it.count) && it.count > 0 ? it.count : 1), 0);
+  // M8: the quiet Setup row ("Not yet") is said, never counted as a ◆.
+  return (Array.isArray(list) ? list : []).reduce((n, it) => n + (it && it.quiet === true ? 0 : it && Number.isInteger(it.count) && it.count > 0 ? it.count : 1), 0);
 }
 
 

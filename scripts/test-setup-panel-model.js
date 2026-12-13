@@ -320,7 +320,9 @@ section('§10 the first-launch decision reads config keys and ui-state only — 
       const r = await fetch('http://127.0.0.1:' + srv.address().port + '/api/setup/connect/overview');
       const ov = await r.json();
       const key = ov.sections && ov.sections[0].items.find((i) => i.id === 'api-key');
-      ok(key && key.state === 'needs-you', 'a key only in the environment (.env) is NOT a configured key', key);
+      // v4.17.0 owner decision M8 (2026-12-13): a key in .env counts as SET for Get started (the app
+      // uses it); the first-run trigger still never reads .env (shouldAutoOpen reads no key at all).
+      ok(key && key.state === 'ready', '★ M8: a key only in the environment (.env) counts as set — an upgrading user gets no new ◆', key);
       ok(M.shouldAutoOpen({ overview: ov }) === true, 'and that person still gets Setup on first launch');
     } finally { srv.close(); }
     // §11 (in the same isolated world): POST /api/config/ui-state stores
@@ -379,7 +381,7 @@ section('§12 carried over from the retired test-next-onboarding.js (re-pointed 
   ok(/body\.setup-docked \.main \{ padding-right: var\(--setup-dock-w\); \}/.test(shell) && /classList\.add\(DOCK_CLASS\)/.test(wire) && /classList\.remove\(DOCK_CLASS\)/.test(wire),
     '§11: open adds body.setup-docked, the shell reserves the strip, close removes it');
   // its §12 — a re-render never strands focus
-  ok(/const keep = active && d\.contains\(active\) && active\.id/.test(wire) && /getElementById\('su-title'\)/.test(wire), '§12: render() keeps focus on the same control, or the title — never <body>');
+  ok(/const hadFocus = [^\n]*d\.contains\(active\)/.test(wire) && /const keep = pending \|\| \(hadFocus && active\.id/.test(wire) && /focusFirstField\(true\)/.test(wire) && /getElementById\('su-title'\)/.test(wire), '§12: render() keeps focus on the same control, else the flow\'s first control (a control with no id, v4.17.0 gate), or the title — never <body> (behaviour: e2e-setup)');
   // its §13 — the re-check stops
   ok(/function closeSetup[\s\S]{0,600}stopFlow\(\);[\s\S]{0,600}stopOverviewPoll\(\);/.test(wire), '§13: closing stops the flow (its checklist poll) and the overview poll');
   ok(/if \(api\.hidden\(\)\) return;/.test(read('src/public/next/views/setup/flows/connect.js')), '§13: the checklist poll stops while the page is hidden');

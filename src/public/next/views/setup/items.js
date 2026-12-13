@@ -132,7 +132,7 @@ export function detailRow(r, o) {
   const thing = r.state === 'info';
   return {
     id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
-    word: r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : undefined,
+    word: r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : r.state === 'ready' ? 'Done' : undefined,
     act: r.act && r.act.words ? { words: wordsOf(r.act.words, false), target: r.act.target || null, copy: r.act.copy || null } : null,
     route, never: r.never_pro === true,
     facts: r.facts && typeof r.facts === 'object' ? r.facts : null,

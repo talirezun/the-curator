@@ -388,6 +388,30 @@ try {
   step('the latest note is a compact card that opens its drawer (P7-1)', await exists('.kit-ho-note[data-kit-row-open="note:latest"]'));
   step('who can continue from it on this Mac: one pick per agent harness, each with its state word', await page.evaluate(() =>
     document.querySelectorAll('.kit-ho-pick').length >= 1 && [...document.querySelectorAll('.kit-ho-pick')].every((p) => (p.querySelector('.kit-mk-word') || {}).textContent)));
+  // v4.17.0 review M7 + M3: Setup docked at 1440 — the latest-handoff card
+  // stacks by its OWN width (never 98 px wide, one word a line), and Pro docks
+  // beside the page exactly like Simple (one dock width, one threshold).
+  {
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain' } })));
+    await until('Setup docked', () => document.body.classList.contains('setup-docked') && !document.getElementById('setup-dock').hidden, null, 10000).catch(() => null);
+    await delay(500);
+    const dk = await page.evaluate(() => {
+      const note = document.querySelector('.kit-ho-note');
+      const main = document.querySelector('.main');
+      const pad = (m) => parseFloat(getComputedStyle(m).paddingRight) || 0;
+      const simplePad = pad(main);
+      const was = document.documentElement.getAttribute('data-pro');
+      document.documentElement.setAttribute('data-pro', 'on');
+      const proPad = pad(main);
+      const dockW = document.getElementById('setup-dock').getBoundingClientRect().width;
+      if (was === null) document.documentElement.removeAttribute('data-pro'); else document.documentElement.setAttribute('data-pro', was);
+      return { noteW: note ? Math.round(note.getBoundingClientRect().width) : null, simplePad, proPad, dockW: Math.round(dockW) };
+    });
+    step('M7 ★ docked at 1440: the latest-handoff card keeps a readable width (it stacks by its own width)', dk.noteW !== null && dk.noteW >= 280, JSON.stringify(dk));
+    step('M3 ★ docked at 1440: Pro reserves the dock\'s width exactly as Simple does (420 px), so nothing sits under the panel', dk.simplePad === 420 && dk.proPad === 420, JSON.stringify(dk));
+    await pressAt('#setup-dock [data-su-close]').catch(() => {});
+    await delay(300);
+  }
   step('an Every save row (no Record band) opens the Every save drawer (v4.13.0; was History, P7-6)', await exists('[data-kit-row-open="history"]'));
   step('the sidebar rows are TWO lines (no headline line) with a mark (P7-11)', await page.evaluate(() => {
     const r = document.querySelector('#sidebar .mem-row.active'); return !!r && !r.querySelector('.cur-sb-event') && !document.getElementById('mem-refresh'); }));

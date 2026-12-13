@@ -12,7 +12,7 @@ export function pageDoorOf(flowId, args) {
   const a = args || {};
   switch (flowId) {
     case 'api-key': return { page: 'settings', section: 'providers' };
-    case 'knowledge-folder': return { page: 'settings', section: 'knowledge' };
+    case 'knowledge-folder': return { page: 'settings', section: 'storage' };   // review m3: the Knowledge folder tab's id
     case 'new-domain': return { page: 'domains', create: true };
     case 'first-source': return { page: 'domains', domain: a.domain || null, add: true };
     case 'new-project': return { page: 'new-project', domain: a.domain || null };

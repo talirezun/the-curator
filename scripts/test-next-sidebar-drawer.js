@@ -151,18 +151,21 @@ section('§1  The geometry at each band, evaluated from shell.css');
   ok(w1099.setupPad === '0' && w800.setupPad === '0', '800-1099 the dock overlays (a strip would starve the column: U1, measured at 1000 px)', JSON.stringify([w1099.setupPad, w800.setupPad]));
   // U1: every Simple/Pro threshold is recomputed from the tokens, never trusted.
   {
-    const dockS = px('var(--setup-dock-w)', 1440), dockP = px('var(--setup-dock-w-pro)', 1440), min = px('var(--setup-main-min)', 1440);
+    const dockS = px('var(--setup-dock-w)', 1440), min = px('var(--setup-main-min)', 1440);
     const rail = px('var(--app-rail-w)', 1440), side = px('var(--app-sidebar-w)', 1440);
-    const proSel = 'html[data-pro="on"] body.setup-docked .main';
     // The smallest width at which the strip is still reserved = first width the max-width override no longer applies.
     const reservedFrom = (sel) => { for (let w = 900; w < 2400; w++) if (valueAt(sel, 'padding-right', w) !== '0') return w; return null; };
-    eq(reservedFrom('body.setup-docked .main'), rail + side + dockS + min, 'Simple (sidebar): reserved from rail+sidebar+dock+640 = 1404');
-    eq(reservedFrom(proSel), rail + side + dockP + min, 'Pro (sidebar): reserved from rail+sidebar+560+640 = 1544');
-    const nsS = /:root\[data-no-sidebar\]:not\(\[data-pro="on"\]\) body\.setup-docked \.main \{ padding-right: var\(--setup-dock-w\); \}/.test(shellCss);
-    const nsP = /:root\[data-no-sidebar\]\[data-pro="on"\] body\.setup-docked \.main \{ padding-right: var\(--setup-dock-w-pro\); \}/.test(shellCss);
-    ok(!!nsS && !!nsP, 'the no-sidebar pages have their own (lower) thresholds');
-    ok(/min-width: 1132px\) and \(max-width: 1403px/.test(shellCss) && 1132 === rail + dockS + min, 'no sidebar, Simple: reserved from 72+420+640 = 1132');
-    ok(/min-width: 1272px\) and \(max-width: 1543px/.test(shellCss) && 1272 === rail + dockP + min, 'no sidebar, Pro: reserved from 72+560+640 = 1272');
+    eq(reservedFrom('body.setup-docked .main'), rail + side + dockS + min, 'reserved from rail+sidebar+dock+640 = 1404');
+    ok(/:root\[data-no-sidebar\] body\.setup-docked \.main \{ padding-right: var\(--setup-dock-w\); \}/.test(shellCss), 'the no-sidebar pages have their own (lower) threshold');
+    ok(/min-width: 1132px\) and \(max-width: 1403px/.test(shellCss) && 1132 === rail + dockS + min, 'no sidebar: reserved from 72+420+640 = 1132');
+    // v4.17.0 review M3: the dock is ONE width in Simple and Pro, so the
+    // shell's ONE threshold set is right for both — measured from the dock's
+    // REAL width rules (setup.css), never from a token the dock does not use.
+    const setupCss = stripComments(read('views/setup/setup.css'));
+    const dockWidths = [...setupCss.matchAll(/\.su-dock[^{,]*\{[^}]*?\bwidth:\s*([^;]+);/g)].map((m) => m[1].trim());
+    ok(dockWidths.length >= 1 && dockWidths.every((w) => w === 'var(--setup-dock-w)'), '★ M3: every .su-dock width rule (Simple and Pro) is var(--setup-dock-w)', dockWidths);
+    ok(!/data-pro="on"\][^{]*setup-docked|setup-docked[^{]*data-pro/.test(shellCss) && !/--setup-dock-w-pro/.test(shellCss + setupCss),
+      '★ M3: no Pro-only dock threshold or width (Pro at 1440 docks beside the page, s08)');
   }
   // < 800: drawer.
   ok(!w568.sidebarInGrid, '568: the sidebar leaves the grid (position: fixed — a drawer)');

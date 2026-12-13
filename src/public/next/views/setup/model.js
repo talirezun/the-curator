@@ -108,7 +108,8 @@ export function rowKind(state) {
 /** Was anything started in this section (so a not-ready section is "Needs you", not "Not yet")? */
 export function sectionStarted(sec) {
   const items = (sec && Array.isArray(sec.items) ? sec.items : []).concat(sec && sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []);
-  return items.some((i) => i && (i.state === 'ready' || /^(project|domain|sharedbrain|harness):/.test(String(i.id || ''))
+  // M8: an item that is only FOUND (a harness never connected, state off) does not start a section.
+  return items.some((i) => i && (i.state === 'ready' || (/^(project|domain|sharedbrain|harness):/.test(String(i.id || '')) && i.state !== 'off')
     || (i.kind === 'backup' && i.state !== 'off')));
 }
 

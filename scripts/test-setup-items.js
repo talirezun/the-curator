@@ -167,5 +167,16 @@ try {
   rmSync(TMP, { recursive: true, force: true });
 }
 
+{
+  // review m6: ONE word per state in Setup — a ready row and a ready item read "Done" (the section's word), never "Ready" beside it.
+  const IT = await import('../src/public/next/views/setup/items.js');
+  const PG = await import('../src/public/next/views/setup/page.js');
+  ok(IT.detailRow({ id: 'mcp', state: 'ready', words: { simple: 'Connected · settings entry', pro: 'x' } }, { pro: false }).word === 'Done', 'review m6: a ready drill-in row says "Done"');
+  const html = PG.panelHtml({ v: 2, ok: true, ready: 1, counted: 1, sections: [{ id: 'connect', title: 'Connect your AI agent', place: 'main', counted: true, state: 'ready', summary: { simple: '1 connected', pro: '1' },
+    items: [{ id: 'harness:codex', kind: 'harness', state: 'ready', title: { simple: 'Codex', pro: 'codex' }, summary: { simple: 'Connected · settings entry', pro: 'x' }, mark: null, route: null, use: null, act: null }], actions: [] }] },
+  { pro: false, open: 'connect', view: { section: 'connect', kind: 'list' } });
+  ok(/Done/.test(html) && !/>Ready</.test(html), 'review m6: the Connect list says "Done" for a ready harness, as the project\'s item does', (html.match(/kit-mk-word[^>]*>[^<]*/g) || []).join(' | '));
+}
+
 console.log(`\n${fail ? '✗' : '✓'} test-setup-items: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

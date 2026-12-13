@@ -18,6 +18,8 @@
 //     one project at once (after a folder is set, an apply, an instructions
 //     or exclude apply). Each kept entry carries `inUse: true|false`.
 
+import { isStaleIncoming } from '../public/next/shared/project-mark.js';
+
 export const MIN_INTERVAL_MS = 5 * 60 * 1000;
 export const MAX_PROJECTS = 12;
 
@@ -39,10 +41,17 @@ export function orderForRun(rows, inUse) {
     .map((x) => x.r);
 }
 
-export function createNeedsSummary({ listProjects, compute, inUseOf = null, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS } = {}) {
+export function createNeedsSummary({ listProjects, compute, inUseOf = null, knowledgeOnlyOf = null, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS } = {}) {
   let kept = new Map();      // `${domain}/${project}` → { slug, domain, needs, checkedAt }
   let lastRunAt = -Infinity;
   let running = null;
+  let syncedAt = null;       // this computer's last backup (ms), from noteSynced
+
+  // v4.17.0 gate (bug 5): a "newer handoffs" row read before the last backup
+  // is stale (that backup brought them in) — never served, by the ONE rule
+  // (shared/project-mark.js isStaleIncoming) Home and projectMark apply.
+  const fresh = (e) => (syncedAt === null || !Array.isArray(e.needs) ? e
+    : { ...e, needs: e.needs.filter((n) => !isStaleIncoming(n, e.checkedAt, syncedAt)) });
 
   async function run() {
     lastRunAt = now();
@@ -76,7 +85,11 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, now 
     let needs = null;
     try { needs = await compute(domain, project); } catch { needs = null; }
     if (needs === null) return null;
-    return { slug: project, domain, needs, checkedAt: new Date(now()).toISOString(), inUse: inUse === true };
+    // `knowledgeOnly` (the domain's own project, which never needs a folder):
+    // carried so every reader of this answer passes projectMark the same facts.
+    let knowledgeOnly = false;
+    if (typeof knowledgeOnlyOf === 'function') { try { knowledgeOnly = (await knowledgeOnlyOf(domain, project)) === true; } catch { knowledgeOnly = false; } }
+    return { slug: project, domain, needs, checkedAt: new Date(now()).toISOString(), inUse: inUse === true, knowledgeOnly };
   }
 
   /**
@@ -108,8 +121,9 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, now 
 
   function read() {
     const computing = poke();
-    // The answer's shape is unchanged (+ `inUse`); `refreshedAt` stays inside.
-    return { ok: true, computing, projects: [...kept.values()].map(({ refreshedAt, ...e }) => ({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
+    // The answer's shape is unchanged (+ `inUse`, + `lastSyncAt`); `refreshedAt` stays inside.
+    return { ok: true, computing, lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
+      projects: [...kept.values()].map(({ refreshedAt, ...e }) => fresh({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
   }
 
   /** The kept entry of one project (no run started), or null. */
@@ -117,10 +131,22 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, now 
     const e = kept.get(`${domain}/${project}`);
     if (!e) return null;
     const { refreshedAt, ...rest } = e;   // eslint-disable-line no-unused-vars
-    return { ...rest, inUse: rest.inUse === true };
+    return fresh({ ...rest, inUse: rest.inUse === true });
   }
 
-  return { read, poke, refresh, entryOf, whenIdle: () => running || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; } };
+  /**
+   * A backup finished on this computer at `at` (ISO or ms): what it brought
+   * in is no longer waiting, and every project is checked again at the next
+   * read (the run is due at once).
+   */
+  function noteSynced(at) {
+    const ms = typeof at === 'string' ? Date.parse(at) : at;
+    if (!Number.isFinite(ms)) return;
+    if (syncedAt === null || ms > syncedAt) syncedAt = ms;
+    lastRunAt = -Infinity;
+  }
+
+  return { read, poke, refresh, entryOf, noteSynced, whenIdle: () => running || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
 }
 
 // ── The ONE instance ──────────────────────────────────────────────────────
@@ -140,6 +166,9 @@ async function defaultListProjects() {
 async function defaultCompute(domain, project) {
   return (await import('../routes/setup.js')).projectNeedsFor(domain, project);
 }
+async function defaultKnowledgeOnlyOf(domain, project) {
+  return (await import('./working-state.js')).isDefaultProject(domain, project) === true;
+}
 async function defaultInUseOf(rows) {
   return (await import('../routes/setup-overview.js')).projectsInUseHere(rows);
 }
@@ -151,11 +180,28 @@ export function sharedNeedsSummary() {
       listProjects: d.listProjects || defaultListProjects,
       compute: d.compute || defaultCompute,
       inUseOf: Object.hasOwn(d, 'inUseOf') ? d.inUseOf : defaultInUseOf,
+      knowledgeOnlyOf: Object.hasOwn(d, 'knowledgeOnlyOf') ? d.knowledgeOnlyOf : defaultKnowledgeOnlyOf,
       ...(d.now ? { now: d.now } : {}),
       ...(Number.isFinite(d.minIntervalMs) ? { minIntervalMs: d.minIntervalMs } : {}),
     });
+    if (_lastSynced !== null) _shared.noteSynced(_lastSynced);
   }
   return _shared;
+}
+
+/**
+ * A backup succeeded on this computer (brain/sync.js recordSyncSuccess): the
+ * ONE instance forgets what it brought in and re-checks at the next read.
+ * Never throws; writes nothing (stdout stays clean for the MCP).
+ */
+let _lastSynced = null;
+export function noteBackupSucceeded(at) {
+  try {
+    const ms = typeof at === 'string' ? Date.parse(at) : at;
+    if (!Number.isFinite(ms)) return;
+    _lastSynced = _lastSynced === null ? ms : Math.max(_lastSynced, ms);
+    if (_shared) _shared.noteSynced(ms);
+  } catch { /* never fails a backup */ }
 }
 
 /** TEST-ONLY: replace the instance's functions (null → the app's own) and drop the instance. */

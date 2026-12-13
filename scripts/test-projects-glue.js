@@ -85,7 +85,7 @@ const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&':
 /** The Projects glue, lifted, over a setup payload and a project read. */
 // Retired v4.13.0 (P3, the Handoffs tab): prjSavesPerDay, deleted from memory.js with the old History bars; no lifted function calls it.
 const NAMES = ['prjNowModel', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
-  'renderProjectsPage', 'prjCheckingShown', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
+  'renderProjectsPage', 'prjCheckingShown', 'prjOpenNeedCount', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
 function glue(data, read, o = {}) {
   const calls = { page: null };
   const state = { activeDomain: 'early-computing', activeProject: 'exhibit-site', projectRead: read, detail: o.detail || null, wsDelete: null, wsDeleteOutcome: null, ...(o.state || {}) };
@@ -102,7 +102,7 @@ function glue(data, read, o = {}) {
     foundationsFacts: () => ({ docs: [], sources: [] }), foundationsBudgetWarning: () => '',
     // Retired v4.13.0 (What they read → read-wire.js): the prjKitFigure stub, its function is deleted and nothing lifted calls it.
     COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, CONNECT_LABEL: P.CONNECT_LABEL,
-    kitCount: LABELS.count, kitMarker: STATUS.marker,
+    kitCount: LABELS.count, kitMarker: STATUS.marker, prjNeedsSummary: o.needsSummary || null, prjSnoozes: null,
     renderCopyOutcome: () => '', prjPanelHtml: o.panel || ((tab, rd) => (rd && rd.scopes && rd.scopes.length ? '' : '')),
     renderListboxHtml: () => '', prjMoreCfg: () => ({}), prjSentence: () => 'sentence.',
     renderProjectsPageHtml: (m) => { calls.page = m; return P.renderProjectsPage(m); },

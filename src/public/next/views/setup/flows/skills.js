@@ -10,8 +10,12 @@
 // app's chat skills are an upload (said on screen, with Download the skills).
 
 import { drawerGroup } from '../../../shared/drawer.js';
+import { button } from '../../../shared/button.js';
 import { planModel } from '../model.js';
-import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine } from './common.js';
+import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine, undoHtml, undoButton, undoPress } from './common.js';
+
+/** A refused part's quiet second line (its reason code's own words, else nothing). */
+function pro2(x) { return String((x && x.words && x.words.pro) || (x && x.reason) || ''); }
 
 function labelOf(list, id) {
   const h = (Array.isArray(list) ? list : []).find((x) => x && x.id === id);
@@ -23,7 +27,7 @@ export const flow = {
   steps: null,
   init(t) {
     return { harness: t.args.harness, domain: t.args.domain || null, project: t.args.project || null, label: t.args.harness, plan: null, planError: null,
-      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {} };
+      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null };
   },
   async load(st, api) {
     const h = await api.get('/api/setup/connect/harnesses').catch(() => null);
@@ -37,7 +41,14 @@ export const flow = {
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     const head = '<p class="su-lead">' + esc(st.label) + '’s skills: the two short guides that teach it how to use The Curator.</p>';
-    if (st.outcome) return head + outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro);
+    // v4.17.0 review M4: the outcome carries the Undo it promised (30 days).
+    if (st.outcome) {
+      return head + (st.undo && st.undo.result ? '' : outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro)) +
+        (st.outcome.rows && st.outcome.rows.length ? drawerGroup({ label: 'Not done', rows: st.outcome.rows }) : '') +
+        undoHtml(st, pro, st.label) +
+        (st.outcome.kind === 'needs-you' || undoButton(st) ? '<p class="su-acts">' +
+          (st.outcome.kind === 'needs-you' ? button({ kind: 'secondary', size: 'sm', label: 'Try again', id: 'su-skills-retry', attrs: { 'data-su-act': 'retry' } }) : '') + undoButton(st) + '</p>' : '');
+    }
     if (st.loading) return head + '<p class="su-lead" aria-busy="true">Working out what would change…</p>';
     if (st.planError) return head + refusalHtml(st.planError, pro);
     const pm = planModel(st.plan, st.label, pro);
@@ -60,6 +71,8 @@ export const flow = {
       (primary && !pm.nothing ? mainActs(primary) : '');
   },
   async press(act, el, st, api) {
+    if (await undoPress(act, st, api, { section: 'connect', item: 'harness:' + st.harness, flow: 'undo' })) return;
+    if (act === 'retry') { st.outcome = null; st.undo = null; st.loading = true; st.planError = null; st.applyError = null; api.render(); await flow.load(st, api); api.focus('su-skills-go') || api.focus('su-title'); return; }
     if (act === 'direction') { st.dir = el.getAttribute('data-su-value') === 'agent' ? 'agent' : 'me'; api.render(); return; }
     if (act === 'download-skills') {
       api.download(['my-curator', 'curator-continuity'].map((n) => ({ href: '/api/setup/skills/' + n + '.zip', name: n + '.zip' })));
@@ -77,12 +90,18 @@ export const flow = {
       const j = await api.post('/api/setup/connect/apply', { token: st.plan.token }).catch(() => null);
       st.busy = false;
       if (!j || j.ok === false) { st.applyError = j && j.words ? j.words : { simple: 'Nothing was changed.' }; api.render(); return; }
-      const refused = (Array.isArray(j.results) ? j.results : []).filter((x) => x && x.outcome === 'refused').length;
-      st.outcome = refused ? { kind: 'needs-you', text: st.label + ': ' + refused + (refused === 1 ? ' part was' : ' parts were') + ' not done.' }
+      st.runId = j.runId || null;
+      const refusedRows = (Array.isArray(j.results) ? j.results : []).filter((x) => x && x.outcome === 'refused');
+      const refused = refusedRows.length;
+      // review m5: a part not done says WHICH and WHY (its own words), and the retry.
+      st.outcome = refused ? { kind: 'needs-you', text: st.label + ': ' + refused + (refused === 1 ? ' part was' : ' parts were') + ' not done. Try again, or copy the prompt for your agent harness.',
+        rows: refusedRows.map((x) => ({ kind: 'needs-you', title: String((x.words && x.words.simple) || x.display || x.name || 'A skill'), sub: pro2(x) })) }
         : { kind: 'ready', text: st.label + '’s skills are installed. It can continue from its next session.' };
+      if (refused) { st.plan = null; st.loading = false; }
       api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: 'skills' });
+      // review m4: a door from a project (s04 → s04b) comes back to that project.
       if (st.domain && st.project && !refused) api.finish({ item: 'project:' + st.domain + '/' + st.project, outcome: st.outcome });
-      else api.render();
+      else { api.render(); api.focus('su-undo') || api.focus('su-title'); }
     }
   },
 };

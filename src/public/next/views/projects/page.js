@@ -628,8 +628,11 @@ export function agentsPanel(m) {
   }
   if (m.pro && Array.isArray(m.skills) && m.skills.length) {
     out.push(eyebrow('Skills on this ' + word, { count: m.skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }), aside: '<span class="prj-sub">one folder can serve several agent harnesses</span>' }));
+    // A skills folder is a FACT (a path), like the project folder in the
+    // instructions drawer: plain text, never a control (v4.17.0 gate: as an
+    // opening row it was a press that did nothing). Its fix is the harness's.
     out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
-      status: marker(s.kind, s.word ? { word: s.word } : undefined), opens: true })).join('') + '</div>', 'Skills on this ' + word));
+      status: marker(s.kind, s.word ? { word: s.word } : undefined) })).join('') + '</div>', 'Skills on this ' + word));
   }
   // The Setup release (§5.4): an optional "Update ready" row — never ◆; its
   // press opens the update in Setup (Update…, A8 refinement 3).

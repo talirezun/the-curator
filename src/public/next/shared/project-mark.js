@@ -81,6 +81,21 @@ export function countsHere(cls, p) {
   return true;
 }
 
+/**
+ * v4.17.0 gate (bug 5): "Another computer saved newer handoffs" read BEFORE
+ * the last backup is stale — that backup brought them in. ONE rule for every
+ * surface (Home's projectNeedRows, projectMark, the needs-summary's answer):
+ * a sync-incoming row of a reading checked before `lastSyncAt` is not a need.
+ * Pure, total; unknown times → not stale (never hide on a guess).
+ */
+export function isStaleIncoming(row, checkedAt, lastSyncAt) {
+  if (!row || typeof row !== 'object' || row.kind !== 'sync-incoming') return false;
+  const t = (v) => (typeof v === 'string' ? Date.parse(v) : Number.isFinite(v) ? v : NaN);
+  const last = t(lastSyncAt);
+  const kept = t(checkedAt);
+  return Number.isFinite(last) && Number.isFinite(kept) && last > kept;
+}
+
 /** The P7-4 reason word → its class. */
 const CLASS_OF_REASON = Object.freeze({
   'Folder not set': 'folder',
@@ -173,10 +188,11 @@ const W = (simple, pro) => ({ simple, pro: pro === undefined ? simple : pro });
 /**
  * @param {{domain: string, project: string, needs?: any, needRows?: Array<Object>,
  *          checkedAt: (string|null), inUse: boolean, savedAnywhere: boolean, knowledgeOnly: boolean}} p
- * @param {{snoozed?: (Set<string>|Array<string|Object>), now?: number, hereName?: string}} [o]
+ * @param {{snoozed?: (Set<string>|Array<string|Object>), now?: number, hereName?: string, lastSyncAt?: (string|number|null)}} [o]
+ *   `lastSyncAt`: this computer's last backup — a "newer handoffs" row read before it is not counted (isStaleIncoming).
  * @returns {ProjectMark}
  */
-export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName = '' } = {}) {
+export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName = '', lastSyncAt = null } = {}) {
   const q = p && typeof p === 'object' ? p : {};
   const mark = (kind, word, extra = {}) => ({
     kind, count: 0, snoozed: 0, word, setupWord: kind === 'needs' ? W('Needs you') : W(word.simple), first: null, ...extra,
@@ -193,6 +209,7 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   let firstFlow = null;
   let firstAny = null;
   for (const row of rows) {
+    if (isStaleIncoming(row, q.checkedAt, lastSyncAt)) continue;   // a later backup brought them in
     const cls = needClass(row);
     if (!countsHere(cls, q)) continue;   // A9 · v4.14.2 · the idle rule (THIS_COMPUTER_CLASSES)
     if (isSnz(snoozeKeyOf(q, row), row)) { nSnoozed++; continue; }

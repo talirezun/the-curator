@@ -15,7 +15,7 @@
     "source": "default"
   },
   "counted": 4,
-  "ready": 1,
+  "ready": 2,
   "next": {
     "section": "get-started",
     "item": "api-key"
@@ -91,7 +91,7 @@
       "title": "Your brain",
       "place": "main",
       "counted": true,
-      "state": "needs-you",
+      "state": "ready",
       "summary": {
         "simple": "1 domain",
         "pro": "1 domain · early-computing"
@@ -100,7 +100,7 @@
         {
           "id": "ask",
           "kind": "ask",
-          "state": "needs-you",
+          "state": "off",
           "title": {
             "simple": "Ask your brain",
             "pro": "Ask your brain"
@@ -172,7 +172,10 @@
           }
         }
       ],
-      "nowYouCan": null,
+      "nowYouCan": {
+        "simple": "Now you can ask your brain and see the pages it read on the Map.",
+        "pro": "Ask, and open the Map."
+      },
       "shown": true
     },
     {
@@ -183,7 +186,7 @@
       "state": "ready",
       "summary": {
         "simple": "1 connected",
-        "pro": "codex: ready · gemini-cli: needs-you · antigravity: needs-you · cursor: needs-you · copilot-cli: needs-you · cline: needs-you · opencode: needs-you · goose: needs-you · kilo: needs-you · dsh: needs-you · windsurf: needs-you · zed: needs-you"
+        "pro": "codex: ready · antigravity: off"
       },
       "items": [
         {
@@ -214,54 +217,16 @@
           "act": null
         },
         {
-          "id": "harness:gemini-cli",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "Gemini CLI",
-            "pro": "gemini-cli"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "gemini-cli · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect Gemini CLI",
-              "pro": "Connect Gemini CLI"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:gemini-cli",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "gemini-cli"
-              }
-            }
-          }
-        },
-        {
           "id": "harness:antigravity",
           "kind": "harness",
-          "state": "needs-you",
+          "state": "off",
           "title": {
             "simple": "Antigravity",
             "pro": "antigravity"
           },
           "summary": {
             "simple": "Found on this computer · not connected",
-            "pro": "antigravity · no my-curator entry"
+            "pro": "antigravity · its own settings file · no my-curator entry"
           },
           "mark": null,
           "route": {
@@ -285,348 +250,6 @@
               "step": 1,
               "args": {
                 "harness": "antigravity"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:cursor",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "Cursor",
-            "pro": "cursor"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "cursor · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect Cursor",
-              "pro": "Connect Cursor"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:cursor",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "cursor"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:copilot-cli",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "GitHub Copilot",
-            "pro": "copilot-cli"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "copilot-cli · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect GitHub Copilot",
-              "pro": "Connect GitHub Copilot"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:copilot-cli",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "copilot-cli"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:cline",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "Cline",
-            "pro": "cline"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "cline · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect Cline",
-              "pro": "Connect Cline"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:cline",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "cline"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:opencode",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "OpenCode",
-            "pro": "opencode"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "opencode · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect OpenCode",
-              "pro": "Connect OpenCode"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:opencode",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "opencode"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:goose",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "goose",
-            "pro": "goose"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "goose · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect goose",
-              "pro": "Connect goose"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:goose",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "goose"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:kilo",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "Kilo",
-            "pro": "kilo"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "kilo · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect Kilo",
-              "pro": "Connect Kilo"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:kilo",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "kilo"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:dsh",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "DeepSeek Harness",
-            "pro": "dsh"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "dsh · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect DeepSeek Harness",
-              "pro": "Connect DeepSeek Harness"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:dsh",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "dsh"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:windsurf",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "Devin Desktop (Windsurf)",
-            "pro": "windsurf"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "windsurf · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect Devin Desktop (Windsurf)",
-              "pro": "Connect Devin Desktop (Windsurf)"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:windsurf",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "windsurf"
-              }
-            }
-          }
-        },
-        {
-          "id": "harness:zed",
-          "kind": "harness",
-          "state": "needs-you",
-          "title": {
-            "simple": "Zed",
-            "pro": "zed"
-          },
-          "summary": {
-            "simple": "Found on this computer · not connected",
-            "pro": "zed · no my-curator entry"
-          },
-          "mark": null,
-          "route": {
-            "route": "here",
-            "via": null,
-            "at": null,
-            "from": null,
-            "state": "ok",
-            "detail": {}
-          },
-          "use": null,
-          "act": {
-            "words": {
-              "simple": "Connect Zed",
-              "pro": "Connect Zed"
-            },
-            "target": {
-              "section": "connect",
-              "item": "harness:zed",
-              "flow": "harness",
-              "step": 1,
-              "args": {
-                "harness": "zed"
               }
             }
           }
@@ -659,10 +282,10 @@
       "title": "Agents' brain",
       "place": "main",
       "counted": true,
-      "state": "needs-you",
+      "state": "waiting",
       "summary": {
-        "simple": "1 project in use here · 1 project needs you",
-        "pro": "1 project in use here (early-computing/exhibit-site) · 1 project needs you · 1 listed"
+        "simple": "1 project in use here · 1 project waits for its first handoff",
+        "pro": "1 project in use here (early-computing/exhibit-site) · 1 project waits for its first handoff · 1 listed"
       },
       "items": [
         {

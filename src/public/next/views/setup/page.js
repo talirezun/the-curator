@@ -99,7 +99,8 @@ function sectionHead(sec, open, ctx) {
 }
 
 function metaHtml(r, pro) {
-  const mk = r.markKind ? setupMark(r.markKind, r.markWord || undefined, { solo: true }) : '';
+  // review m6: ONE word per state in Setup — a ready item reads "Done", as its section does.
+  const mk = r.markKind ? setupMark(r.markKind, r.markWord || (r.markKind === 'ready' ? 'Done' : undefined), { solo: true }) : '';
   const parts = [r.meta].filter(Boolean);
   return mk + '<span>' + esc(parts.join(' · ')) + '</span>' + (pro && r.proLine ? '<span class="su-pro-path">' + esc(r.proLine) + '</span>' : '');
 }
@@ -112,7 +113,7 @@ function rowsHtml(rows, ctx, label) {
   const frame = (l, body) => (l ? '<section class="kit-drawer-grp" aria-label="' + esc(l) + '"><h3 class="kit-drawer-grp-h">' + esc(l) + '</h3>' + body + '</section>' : body);
   return (opens.length ? frame(label, openHtml) : '') +
     (lines.length ? drawerGroup({ label: opens.length || !label ? 'Also here' : label, rows: lines.map((r) => ({ kind: r.markKind || 'off', title: r.title, sub: r.meta,
-      word: r.state === 'needs-you' ? 'Needs you' : undefined,
+      word: r.state === 'needs-you' ? 'Needs you' : r.markKind === 'ready' ? 'Done' : undefined,
       action: r.act && (r.act.target || r.act.href) ? { kind: 'secondary', label: r.act.words, id: 'su-line-' + idOf(r.id), attrs: actAttrs(r.act) } : undefined })) }) : '');
 }
 function actAttrs(a) {

@@ -51,7 +51,8 @@ const TEAM = { enabled: true, connections: [
   { id: 'c4', label: 'Book Circle', read_only: true, local_domains: [], pending_pages: 0, last_pull_at: ago(24) },
 ] };
 const PROJECTS = [
-  { domain: 'projects', project: 'tidepool', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['Codex reads old instructions', 'Antigravity saves to the wrong place'], resumes: false },
+  { domain: 'projects', project: 'tidepool', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['Codex reads old instructions', 'Antigravity saves to the wrong place'],
+    needRows: [{ title: 'Codex reads old instructions', tool: 'codex', reason: 'Instructions old', use: '' }, { title: 'Antigravity saves to the wrong place', tool: 'antigravity', reason: 'Saves under another name', use: '' }], resumes: false },
   { domain: 'projects', project: 'harbor-api', lastWriteAt: ago(3), keptAt: ago(2), needs: [], resumes: true },
   { domain: 'projects', project: 'never-read', lastWriteAt: null, needs: null, resumes: false },
 ];
@@ -75,6 +76,8 @@ section('§1 aggregation truth');
   ok(!n.some((x) => /never-read|harbor/.test(x.key)), 'a project with no kept reading, or nothing to do, is not a need');
   ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix in Setup' && n[3].fix.kind === 'door' && n[3].fix.door.section === 'agents-brain' && /^project:/.test(n[3].fix.door.item),
     'each need is its own row, under its project, ONE "Fix in Setup" door at that project (v4.17.0 A8 RETIRES "Fix it in Handoffs ›" by name)', n.slice(3));
+  ok(n[4].fix.kind === 'open' && n[4].fix.label === HM.OPEN_THE_PROJECT && n[4].fix.target.project === 'tidepool',
+    '★ review M1: a save under another name (Setup has no step for it) opens the project, where its message is copied — never a dead-end door', n[4].fix);
   eq(HM.homeNeeds({}).length, 0, 'nothing read: nothing listed (never a guess)');
   eq(HM.homeNeeds({ team: { enabled: false, connections: TEAM.connections } }).length, 0, 'Shared Brain off: its connections add nothing');
 }
@@ -334,7 +337,7 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
 {
   const proj = (rows) => ({ domain: 'd', project: 'exhibit-site', lastWriteAt: ago(0.1), keptAt: ago(0.01), needs: rows.map((r) => r.title), needRows: rows });
   const incoming = { title: 'MacBook Pro saved newer handoffs; they’re waiting in your backup on GitHub.', kind: 'sync-incoming', computerName: 'MacBook Pro', use: '' };
-  const folder = { title: 'This project’s folder is not set on this computer.', kind: 'repo-unset', use: '' };
+  const folder = { title: 'This project’s folder is not set on this computer.', kind: 'repo-unset', needId: 'folder', use: '' };
   const stale = { configured: true, lastSync: ago(96), changesCount: 15, needs: [{ id: 'stale-changes', count: 15, days: 4 }], needsCount: 1 };
   const n = HM.homeNeeds({ projects: [proj([incoming, folder])], sync: stale, now: NOW });
   ok(n.length === 2 && !n.some((x) => /saved newer (notes|handoffs)/.test(x.title)), 'H8: "MacBook Pro saved newer handoffs" is not a row of its own beside the Backup need', JSON.stringify(n.map((x) => x.title)));
@@ -636,11 +639,11 @@ section('§16b fix round 2 (re-audit R2) — a project that is NOT open drops a 
   const DRS = await import('../src/public/next/views/projects/doors.js');
   const src = ['prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(SRC, n)).join('\n');
   const mark = (snoozedTool) => new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker',
-    'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState',
+    'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState', 'prjNeedsSummary', 'prjSnoozes',
     src + '\nreturn prjSidebarMark;')(
     (d, p) => d + '/' + p, { setup: null, activeDomain: 'projects', activeProject: 'other', projectRead: {} }, new Map([['projects/exhibit-site', { tools: [] }]]), new Map([['projects/exhibit-site', new Date().toISOString()]]),
     () => items, () => 'Mac', (it) => (it.tool === snoozedTool ? '2026-12-09T00:00:00Z' : null), () => [],
-    (n) => '<count ' + n + '>', () => '', PM.projectMark, DRS.classOfNeed, () => null, () => null, () => ({ word: 'Instructions old' }))({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
+    (n) => '<count ' + n + '>', () => '', PM.projectMark, DRS.classOfNeed, () => null, () => null, () => ({ word: 'Instructions old' }), null, null)({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
   ok(mark(null) === '<count 2>' && mark('opencode') === '<count 1>', '★ R2: the not-open project’s ◆ leaves out the need snoozed on Home (2 → 1)', mark(null) + ' / ' + mark('opencode'));
 }
 

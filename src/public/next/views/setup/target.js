@@ -65,6 +65,8 @@ export const FLOW_ARGS = Object.freeze({
   'backup-token': { args: {}, req: [] },
   'backup-disconnect': { args: {}, req: [] },
   'read-token': { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  // v4.17.0 review M4: put back one of Setup's runs (the harness item's runs row).
+  undo: { args: { runId: 'run', harness: 'harness' }, req: ['runId'] },
 });
 export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
 /** Tier-2 flows: the door is the page's own control until they move in. */
@@ -78,7 +80,7 @@ export const FLOW_SECTION = Object.freeze({
   'first-source': 'your-brain', 'chat-app': 'connect', 'api-key': 'get-started', 'knowledge-folder': 'get-started',
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
   'sb-token': 'team', 'sb-rotate': 'team', 'sb-leave': 'team', 'backup-token': 'backup', 'backup-disconnect': 'backup',
-  'read-token': 'agents-brain',
+  'read-token': 'agents-brain', undo: 'connect',
 });
 
 /** The section an item id belongs to (contract §3.1 grammar). null when the id is not of the grammar. */
@@ -107,6 +109,7 @@ function cleanArg(kind, v) {
   if (kind === 'slug') return SLUG_RE.test(t) ? t : null;
   if (kind === 'harness') return SLUG_RE.test(t) || CUSTOM_RE.test(t) ? t : null;
   if (kind === 'role') return ROLE_IDS.indexOf(t) !== -1 ? t : null;
+  if (kind === 'run') return /^\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(t) ? t : null;
   if (kind === 'name') return t.length <= 60 && !/[\u0000-\u001f<>]/.test(t) ? t : null;
   return null;
 }

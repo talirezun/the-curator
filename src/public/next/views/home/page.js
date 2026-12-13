@@ -75,7 +75,8 @@ function needRowHtml(it, fixHtml, detailHtml, state = 'needs-you') {
 
 function needsList(items, snoozed) {
   if (!items.length) return '';
-  const rows = items.map((it) => needRowHtml(it, fixButton(it) + notNowButton(it), it.detail ? ' · ' + esc(it.detail) : '')).join('');
+  // M8: the quiet Setup row ("Not yet") is drawn off, never ◆.
+  const rows = items.map((it) => needRowHtml(it, fixButton(it) + notNowButton(it), it.detail ? ' · ' + esc(it.detail) : '', it.quiet ? 'off' : 'needs-you')).join('');
   return '<section class="hm-needs" data-state="needs-you" aria-label="Needs you">' +
     '<h2 class="hm-sec-head">Needs you ' + count(needsCount(items), { need: true }) + '</h2>' +
     '<ul class="hm-needs-list">' + rows + '</ul>' + snoozedLineHtml(snoozed) + '</section>';

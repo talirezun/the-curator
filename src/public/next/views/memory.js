@@ -3903,6 +3903,19 @@ function prjMarkOf(p) {
   const data = (open && open.data) || setupKept.get(key) || null;
   const isOpen = p.domain === state.activeDomain && p.project === state.activeProject && !!state.projectRead;
   const savedAnywhere = p.scopeCount > 0;
+  // v4.17.0 gate (bug 5): a project that is NOT open counts from the ONE
+  // needs-summary Home and Setup read (GET /api/memory/projects/needs-summary),
+  // when its answer is at least as new as this page's kept reading — so the
+  // sidebar's ◆, Home's rows and Setup's item are one number, and a "newer
+  // handoffs" row a later backup brought in is not counted (lastSyncAt).
+  const sum = !isOpen && !(open && open.data) && prjNeedsSummary ? prjNeedsSummary.byKey.get(key) : null;
+  const keptMs = Date.parse(setupKeptAt.get(key) || '');
+  if (sum && Array.isArray(sum.needs) && (!Number.isFinite(keptMs) || Date.parse(sum.checkedAt) >= keptMs)) {
+    const mk = projectMark({ domain: p.domain, project: p.project, savedAnywhere, inUse: sum.inUse === true,
+      knowledgeOnly: sum.knowledgeOnly === true, needs: sum.needs, checkedAt: sum.checkedAt },
+    { hereName: prjHereName() || '', snoozed: Array.isArray(prjSnoozes) ? prjSnoozes : [], lastSyncAt: prjNeedsSummary.lastSyncAt });
+    return { ...mk, inUse: sum.inUse === true };
+  }
   let items = null;
   try {
     items = isOpen ? prjNeeds(state.projectRead)
@@ -3911,8 +3924,41 @@ function prjMarkOf(p) {
   const checkedAt = isOpen || (open && open.data) ? new Date().toISOString() : (setupKeptAt.get(key) || null);
   const inUse = data && data.projectUse && typeof data.projectUse.inUse === 'boolean' ? data.projectUse.inUse : undefined;
   const mk = projectMark({ domain: p.domain, project: p.project, savedAnywhere, inUse,
-    needRows: items ? items.map((it) => prjNeedRow(it, data)) : null, checkedAt }, { hereName: prjHereName() || '' });
+    needRows: items ? items.map((it) => prjNeedRow(it, data)) : null, checkedAt },
+  { hereName: prjHereName() || '', lastSyncAt: isOpen || (open && open.data) ? null : (prjNeedsSummary && prjNeedsSummary.lastSyncAt) || null });
   return { ...mk, inUse };
+}
+
+/** The open project's ◆ figure: its projectMark count (0 unless it needs you). */
+function prjOpenNeedCount(needs) {
+  const p = (state.projects || []).find((x) => x && x.domain === state.activeDomain && x.project === state.activeProject);
+  let mk = null;
+  try { mk = p ? prjMarkOf(p) : null; } catch { mk = null; }
+  if (!mk) return Array.isArray(needs) ? needs.length : 0;
+  return mk.kind === 'needs' ? mk.count : 0;
+}
+
+/**
+ * The ONE needs-summary (GET /api/memory/projects/needs-summary), as the
+ * sidebar reads it: { byKey: Map<domain\nproject, entry>, lastSyncAt }.
+ * Read at most every 5 s; again shortly while the server is still computing;
+ * one repaint of the sidebar when it changed.
+ */
+let prjNeedsSummary = null;
+let prjNeedsSummaryAt = 0;
+function seedNeedsSummary(token) {
+  if (typeof fetch !== 'function' || Date.now() - prjNeedsSummaryAt < 5000) return;
+  prjNeedsSummaryAt = Date.now();
+  fetch('/api/memory/projects/needs-summary').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+    if (!j || j.ok === false || !Array.isArray(j.projects)) return;
+    const byKey = new Map();
+    for (const e of j.projects) if (e && e.domain && (e.slug || e.project)) byKey.set(keyOf(e.domain, e.slug || e.project), e);
+    const next = { byKey, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
+    const changed = JSON.stringify([...byKey.entries(), next.lastSyncAt]) !== JSON.stringify(prjNeedsSummary ? [...prjNeedsSummary.byKey.entries(), prjNeedsSummary.lastSyncAt] : null);
+    prjNeedsSummary = next;
+    if (j.computing === true) setTimeout(() => { prjNeedsSummaryAt = 0; if (isCurrentMount(token)) seedNeedsSummary(token); }, 2500);
+    if (changed && isCurrentMount(token)) renderSidebar(token);
+  });
 }
 
 /** A needs-you item as a project-mark row (its class from its reason word). */
@@ -4022,6 +4068,7 @@ function renderSidebar(token) {
   if (liveList && typeof patchSidebar === 'function' && typeof prjLedger !== 'undefined' && prjLedger && typeof prjLedger.begin === 'function') patchSidebar(head + rows, token);
   else setSidebar(head + rows, token);
   seedKeptReadings(token);
+  seedNeedsSummary(token);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -4906,7 +4953,11 @@ function renderProjectsPage() {
     checking: prjCheckingShown(s),
     asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',
     machineWord: thisMachine(),
-    needs: needs.length,
+    // v4.17.0 gate (bug 5): the Handoffs ◆ is the project's ONE mark
+    // (shared/project-mark.js, the sidebar's own answer for the open project):
+    // a project waiting for its first handoff carries no ◆, a need of another
+    // class rule (Skills old, idle) is not counted — the list below still says each.
+    needs: prjOpenNeedCount(needs),
     // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
     subline: thisComputerLineHtml(computersRead, 'prj', true),
     domain, project,

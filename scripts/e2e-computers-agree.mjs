@@ -41,7 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { upWorld, downWorld, PROJECTS } from './world-computers.mjs';
+import { upWorld, downWorld, PROJECTS, COMPUTERS } from './world-computers.mjs';
 import { findBrowser, openBrowser, makeGatePage, goto, settled, evalSafe, pressSel, setUiDetail, couldNotDraw, vocabFaults, errorsOf, fmtErr, withTimeout, hardExit } from './test-helpers/press.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -128,6 +128,22 @@ async function backUpNow(page, s, label) {
     await settled(page, { quiet: 700, max: 15000 });
   } catch (e) { outcome = 'press failed: ' + e.message; }
   step(label, `Back up now on ${s.name} (a real press) ends in a backed-up outcome`, /Backed up|Nothing (new )?to back up/.test(outcome), outcome || '(no outcome sentence on the page)');
+}
+
+/**
+ * v4.17.0 gate (bug 6): never a raw machine id on Home — before this
+ * computer pulled another's computer file it reads "Another computer", after
+ * it the computer's name. Checks Home's main text (the Needs you rows, Who is
+ * working where) for any of the world's machine ids or their install ids.
+ */
+async function noRawMachineId(page, s, label, when) {
+  await load(page, s.origin, 'home');
+  await delay(1200);
+  await settled(page, { quiet: 700, max: 15000 });
+  const text = await evalSafe(page, () => (document.querySelector('#main') || document.body).textContent.replace(/\s+/g, ' '));
+  const ids = COMPUTERS.flatMap((c) => [c.machine, c.id]);
+  const hits = ids.filter((id) => String(text || '').includes(id));
+  step(label, `${s.name} (${when}): Home names no computer by a raw machine id`, typeof text === 'string' && hits.length === 0, json({ hits, around: hits.map((h) => text.slice(Math.max(0, text.indexOf(h) - 60), text.indexOf(h) + 60)) }));
 }
 
 const num = (t) => { const m = String(t || '').match(/\d+/); return m ? Number(m[0]) : 0; };
@@ -289,7 +305,9 @@ try {
       const page = await makeGatePage(b.conn);
       await page.setViewport(1440, 1000, 1);
       const bounded = async (what, ms, fn) => { doing = what + ` (${label})`; try { await withTimeout(fn(), ms, what); } catch (e) { step(label, what + ' finishes in time', false, e.message); } };
+      for (const s of W.servers) await bounded(`Home on ${s.name} before Back up now`, 120_000, () => noRawMachineId(page, s, label, 'before it pulled the others\' files'));
       for (const s of [sA, ...rest, sA]) await bounded(`Back up now on ${s.name}`, 180_000, () => backUpNow(page, s, label));
+      for (const s of W.servers) await bounded(`Home on ${s.name} after Back up now`, 120_000, () => noRawMachineId(page, s, label, 'after Back up now'));
       for (const s of W.servers) { console.log(`  — on ${s.name}`); await bounded(`the checks on ${s.name}`, 600_000, () => onComputer(page, W, s, A, label, s === sA)); }
       await page.close();
     } finally {

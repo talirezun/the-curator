@@ -20,6 +20,7 @@ import { button } from '../../../shared/button.js';
 import { drawerGroup } from '../../../shared/drawer.js';
 import { planModel } from '../model.js';
 import { esc, words, railHtml, refusalHtml, directionsHtml, mainActs, outcomeHtml, missing, saidLine } from './common.js';
+import { undoHtml, undoButton, undoPress } from './common.js';
 
 export const STEPS = Object.freeze(['What it needs', 'What changes', 'Done']);
 const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'changed by hand', unreadable: 'could not be read' };
@@ -41,12 +42,39 @@ export function scanRows(scan, pro) {
   });
 }
 
+/**
+ * The apply's outcome, said truly (review m5): only the instruction FILES
+ * count ("in 2 files" — `.curator-project` is the project mark, said on its
+ * own); a refused part is counted and named; all refused is never "Nothing
+ * needed changing". PURE.
+ */
+export function instructionsOutcome(results, keepLocal) {
+  const rs = Array.isArray(results) ? results : [];
+  const nameOf = (x) => String((x && (x.name || x.file || x.display || x.path)) || '');
+  const isMark = (x) => (x && x.part === 'marker') || /(^|[\\/])\.curator-project$/.test(nameOf(x));
+  const done = rs.filter((x) => x && ['written', 'created'].indexOf(x.outcome) !== -1);
+  const files = done.filter((x) => !isMark(x)).length;
+  const mark = done.some(isMark);
+  const refused = rs.filter((x) => x && x.outcome === 'refused');
+  const share = keepLocal ? '' : 'Commit and push it to share it with your other computers.';
+  const parts = [];
+  if (files) parts.push('The Curator’s section is in ' + (files === 1 ? 'the file' : files + ' files') + '.');
+  if (mark) parts.push('The folder is marked as this project.');
+  if (refused.length) {
+    const why = refused.map((x) => String((x.words && x.words.simple) || nameOf(x) || 'A file')).join(' ');
+    parts.push(refused.length + (refused.length === 1 ? ' part was' : ' parts were') + ' not done: ' + why + ' Check again to try once more.');
+    return { kind: 'needs-you', text: parts.join(' '), share: files || mark ? share : '' };
+  }
+  if (!parts.length) return { kind: 'ready', text: 'Nothing needed changing: the section is already there.', share: '' };
+  return { kind: 'ready', text: parts.join(' '), share };
+}
+
 export const flow = {
   id: 'instructions',
   steps: STEPS,
   init(t) {
     return { domain: t.args.domain, project: t.args.project, step: 1, scan: null, legacy: false, loading: true, files: [], keepLocal: false,
-      plan: null, planError: null, applyError: null, busy: false, dir: 'me', outcome: null, copied: null, copyTexts: {}, harnesses: [] };
+      plan: null, planError: null, applyError: null, busy: false, dir: 'me', outcome: null, copied: null, copyTexts: {}, harnesses: [], runId: null, undo: null };
   },
   async load(st, api) {
     const j = await api.post('/api/setup/connect/instructions/scan', { domain: st.domain, project: st.project }).catch(() => null);
@@ -72,10 +100,11 @@ export const flow = {
     const rail = railHtml('Agent instructions', STEPS, st.step, !!st.outcome);
     if (st.loading) return rail + '<p class="su-lead" aria-busy="true">Reading the project’s folder…</p>';
     if (st.step === 3) {
-      return rail + (st.outcome ? outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro) : '') +
-        (st.outcome && st.outcome.share ? '<p class="su-line" data-never-pro>' + esc(st.outcome.share) + '</p>' : '') +
-        saidLine(st.copied) +
-        '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Check again', id: 'su-instr-again', attrs: { 'data-su-act': 'rescan' } }) + '</p>';
+      const undone = !!(st.undo && st.undo.result);
+      return rail + (st.outcome && !undone ? outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro) : '') +
+        (st.outcome && st.outcome.share && !undone ? '<p class="su-line" data-never-pro>' + esc(st.outcome.share) + '</p>' : '') +
+        saidLine(st.copied) + undoHtml(st, pro, st.project) +
+        '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Check again', id: 'su-instr-again', attrs: { 'data-su-act': 'rescan' } }) + undoButton(st) + '</p>';
     }
     if (st.step === 2) {
       if (st.planError) return rail + refusalHtml(st.planError, pro) + mainActs(null, { act: 'back' });
@@ -157,14 +186,15 @@ export const flow = {
         const j = await api.post(st.legacy ? '/api/setup/connect/apply' : '/api/setup/connect/instructions/apply', { token: st.plan.token }).catch(() => null);
         st.busy = false;
         if (!j || j.ok === false) { st.applyError = j && j.words ? j.words : { simple: 'Nothing was changed.' }; api.render(); return; }
-        const n = (Array.isArray(j.results) ? j.results : []).filter((x) => ['written', 'created'].indexOf(x.outcome) !== -1).length;
+        st.runId = j.runId || null;
+        st.outcome = instructionsOutcome(j.results, st.keepLocal);
         st.step = 3;
-        st.outcome = { kind: 'ready', text: n ? 'The Curator’s section is in ' + (n === 1 ? 'the file' : n + ' files') + '.' : 'Nothing needed changing.',
-          share: st.keepLocal ? '' : 'Commit and push it to share it with your other computers.' };
         api.changed({ section: 'agents-brain', item: 'project:' + st.domain + '/' + st.project, flow: 'instructions' });
         api.render(); return;
       }
-      case 'rescan': st.step = 1; st.loading = true; st.outcome = null; st.copied = null; api.render(); await flow.load(st, api); return;
+      case 'undo-plan': case 'undo-go': case 'undo-keep':
+        await undoPress(act, st, api, { section: 'agents-brain', item: 'project:' + st.domain + '/' + st.project, flow: 'undo' }); return;
+      case 'rescan': st.undo = null; st.step = 1; st.loading = true; st.outcome = null; st.copied = null; api.render(); await flow.load(st, api); return;
       default: return;
     }
   },

@@ -20,7 +20,7 @@ export const SETUP_FOR_PROJECT = 'Setup for this project';
 export const SETUP_SECTIONS = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain', 'backup', 'messaging', 'orchestrate']);
 export const SETUP_FLOWS = Object.freeze(['goals', 'connect', 'harness', 'custom', 'extension', 'skills', 'folder', 'instructions',
   'add-computer', 'backup-connect', 'first-source', 'chat-app', 'api-key', 'knowledge-folder', 'new-domain', 'new-project',
-  'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token']);
+  'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token', 'undo']);
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
@@ -46,7 +46,8 @@ export function projectTarget(domain, project, cls, o = {}) {
   const h = isStr(o.harness) ? { harness: o.harness } : {};
   if (flow === 'folder') return { ...t, flow, args: { domain, project } };
   if (flow === 'instructions') return { ...t, flow, args: { domain, project, ...h } };
-  if (flow === 'skills' && isStr(o.harness)) return { ...t, flow, args: { harness: o.harness } };
+  // review m4: the project rides along, so the skills flow comes back to it (s04 → s04b).
+  if (flow === 'skills' && isStr(o.harness)) return { ...t, flow, args: { harness: o.harness, domain, project } };
   if (flow === 'connect') return { ...t, flow, args: { domain, project, ...h } };
   return isStr(o.harness) ? { ...t, args: h } : t;
 }
@@ -93,8 +94,19 @@ const KEPT_PRJ_ACTS = new Set(['documents-open', 'budget-open', 'tab-kit', 'relo
 export function needFix(it, domain, project, cls) {
   const a = it && it.fix && it.fix.attrs ? it.fix.attrs : {};
   if (KEPT_SETUP_ACTS.has(a['data-setup-act']) || KEPT_PRJ_ACTS.has(a['data-prj-act'])) return it.fix;
+  // v4.17.0 review M1: a need Setup has NO step for (a save under another
+  // name, the project mark not committed or not marked, …) keeps its own
+  // message to copy — a door would open Setup where nothing fixes it.
+  if (!hasSetupFlow(cls) && COPY_ACTS.has(a['data-setup-act'])) return it.fix;
   return doorFix(projectTarget(domain, project, cls, { harness: it && it.tool }));
 }
+
+/** Does Setup have a flow for this need class? (The ONE test a door is offered by.) */
+export function hasSetupFlow(cls) {
+  return cls === 'copy' || !!(cls && FLOW_OF_CLASS[cls]);
+}
+/** The page's own copy actions: a message or command the user pastes — not a setup write. */
+const COPY_ACTS = new Set(['copy-fix-message', 'copy-message', 'copy-marker', 'copy-command']);
 
 /**
  * A needs-you item's class (shared/project-mark.js needClass), from what the

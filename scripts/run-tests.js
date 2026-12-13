@@ -549,6 +549,8 @@ const OFFLINE = [
   'test-project-mark.js',            // v4.17.0 B: projectMark() — the marks world, need classes (Skills old never counted), snooze by the rule's fingerprint, words
   'test-route-of.js',                // v4.17.0 B: routeOf() every route × via × state; never "pulled"; "as of" another computer; the travel payload (lane null, motion only from an event)
   'test-git-facts.js',               // v4.17.0 B: git-facts.js over real temp repos — argv only, read-only subcommands, never fetch, no index refresh
+  'test-needs-agree-backup.js',      // v4.17.0 gate fix: ONE "needs you" number per project after Back up now — the stale "newer handoffs" rule in projectMark, Home and the needs-summary (re-checked after a backup); the sidebar counts from the needs-summary; the page's Handoffs ◆ is the project's mark
+  'test-setup-client-routes.js',     // v4.17.0 gate fix: Setup's project list (Connect › build, New project) reads GET /api/memory — a route that exists (was /api/memory/projects, a 404)
   'test-needs-summary-shared.js',    // v4.17.0 B: ONE needs-summary instance for Home and Setup; in use first; cap max(12, in use); refresh after the folder PUT
   'test-setup-items.js',             // v4.17.0 B: GET /item drill-ins per kind (grammar, item_gone, sameSiteOnly) and GET /travel
   'test-setup-api-fixtures.js',      // v4.17.0 B: the LIVE server answers in the shape of every v2 contract fixture (the contract's enforcement)

@@ -40,7 +40,7 @@ import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
-import { onSetupOverview, setupOverview } from './setup/wire.js';
+import { onSetupOverview, setupOverview, SETUP_CHANGED } from './setup/wire.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
 
@@ -357,4 +357,17 @@ onSetupOverview(() => { if (homeCache) setHomeNeedsCount(HM.needsCount(splitNeed
 
 if (typeof onProChange === 'function') {
   onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });
+}
+
+// v4.17.0 review M2: a completed Setup step (`curator:setup-changed`, contract
+// §3.8 "every page re-reads on it") re-reads Home — its rows and the rail's
+// Home count — whether Home is on screen or not. ONE listener, the same read.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener(SETUP_CHANGED, () => { onSetupChanged().catch(() => {}); });
+}
+export async function onSetupChanged() {
+  if (myToken && isCurrentMount(myToken)) { needsPolls = 0; await refresh(myToken); return; }
+  const data = withNewestSync(await readHome());
+  homeCache = data;
+  setHomeNeedsCount(HM.needsCount(splitNeeds(data).active));
 }

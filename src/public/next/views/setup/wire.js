@@ -38,7 +38,7 @@ import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems } from './m
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from './flows/index.js';
-import { connectHead } from './flows/connect.js';
+import { connectHead, listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
 
 const BASE = '/api/setup/connect';
@@ -296,7 +296,7 @@ function startFlow(t, opts) {
   S.view = { section: t.section, kind: 'flow' };
   render();
   focusFirstField() || focusId('su-title');
-  if (typeof mod.load === 'function') Promise.resolve(mod.load(st, api)).then(() => focusFirstField()).catch((e) => { try { console.error('[setup] flow load failed', e); } catch { /* */ } });
+  if (typeof mod.load === 'function') Promise.resolve(mod.load(st, api)).then(() => { if (S.flow && S.flow.st === st) focusFirstField() || focusInDock() || focusId('su-title'); }).catch((e) => { try { console.error('[setup] flow load failed', e); } catch { /* */ } });
 }
 
 function stopFlow() {
@@ -331,10 +331,17 @@ function changed(detail) {
   refreshSetup().catch(() => {});
 }
 
-function focusFirstField() {
+/** Is focus already on a control inside the panel (a flow put it there)? */
+function focusInDock() {
+  const d = dock();
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  return !!(d && a && a !== document.body && d.contains(a) && a.id !== 'su-title');
+}
+
+function focusFirstField(keepScroll) {
   const d = dock();
   const el = d ? d.querySelector('.su-flow input:not([type="hidden"]):not([disabled]), .su-flow .btn-primary:not([disabled])') : null;
-  if (el && typeof el.focus === 'function') { el.focus({ preventScroll: false }); return true; }
+  if (el && typeof el.focus === 'function') { el.focus({ preventScroll: !!keepScroll }); return true; }
   return false;
 }
 
@@ -414,7 +421,13 @@ function pageDoor(door) {
       if (door.create) afterViewMount(() => { const b = document.getElementById('dm-new-domain-btn'); if (b) b.click(); });
       return;
     case 'new-project': newProject(door.domain); return;
-    case 'team': navigate('shared'); return;
+    // review M9: "Join a team" / "Start a Shared Brain" open Team's brain WITH
+    // its Start or join wizard on that door (one press, never a second hunt);
+    // an invite / token / leave door opens that Shared Brain's page.
+    case 'team': import('../shared.js').then((m) => {
+      if (door.door === 'join' || door.door === 'start') m.goToTeamBrain(null, { drawer: 'start-join', chosen: door.door });
+      else m.goToTeamBrain(door.id || null);
+    }).catch(() => navigate('shared')); return;
     case 'backup': navigate('sync'); return;
     case 'project': requestProject(door.domain, door.project); navigate('memory'); return;
     default: return;
@@ -427,8 +440,7 @@ async function newProject(domain) {
     const doms = await getJson('/api/domains').catch(() => null);
     const list = Array.isArray(doms) ? doms : doms && Array.isArray(doms.domains) ? doms.domains : [];
     const domains = list.map((x) => (typeof x === 'string' ? x : x && (x.slug || x.name))).filter(Boolean);
-    const pj = await getJson('/api/memory/projects').catch(() => null);
-    const projects = pj && Array.isArray(pj.projects) ? pj.projects.map((p) => ({ domain: p.domain, project: p.project })) : [];
+    const projects = await listProjects(getJson);
     openNewProjectDrawer({ token: currentMountToken(), domains, domain: domain || domains[0], projects, returnFocusTo: 'su-act-agents-brain-new-project',
       onCreated: (d, p) => { changed({ section: 'agents-brain', item: 'project:' + d + '/' + p, flow: 'new-project' }); openItem('project:' + d + '/' + p); } });
   } catch (err) { try { console.error('[setup] new project failed', err); } catch { /* */ } }
@@ -475,15 +487,60 @@ function backItemWords(id) {
   return t ? 'Back to ' + t : null;
 }
 
+/**
+ * v4.17.0 review M6: what the person TYPED survives a paint — every text
+ * field's value (by id; a token included: it stays in the DOM only, never in
+ * a flow's state) and every fold's open state (by id, else by its summary's
+ * words). A field the new paint fills itself keeps the paint's value.
+ */
+function keepTyped(d) {
+  const out = { fields: new Map(), folds: new Map() };
+  d.querySelectorAll('input[id], textarea[id]').forEach((el) => {
+    const t = String(el.type || '').toLowerCase();
+    if (t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'file') return;
+    if (el.value) out.fields.set(el.id, el.value);
+  });
+  d.querySelectorAll('details').forEach((el) => {
+    const s = el.querySelector('summary');
+    const k = el.id ? '#' + el.id : s ? 'summary:' + s.textContent.replace(/\s+/g, ' ').trim() : null;
+    if (k) out.folds.set(k, el.open);
+  });
+  return out;
+}
+function restoreTyped(d, typed) {
+  if (!typed) return;
+  for (const [id, v] of typed.fields) {
+    const el = document.getElementById(id);
+    if (el && d.contains(el) && !el.value) el.value = v;
+  }
+  d.querySelectorAll('details').forEach((el) => {
+    const s = el.querySelector('summary');
+    const k = el.id ? '#' + el.id : s ? 'summary:' + s.textContent.replace(/\s+/g, ' ').trim() : null;
+    if (k && typed.folds.has(k) && typed.folds.get(k) === true && !el.open) el.open = true;
+  });
+}
+
+/** A control that had focus but was disabled at the last paint (review m1). */
+let pendingFocus = null;
+
 function render() {
   const d = dock();
   if (!d || !S.open) return;
   const active = document.activeElement;
-  const keep = active && d.contains(active) && active.id ? active.id : null;
+  // Focus inside the panel survives a paint (the press rule: focus never
+  // lands on <body>). An element with an id is found again; one without
+  // (a flow's checkbox, an unnamed primary) falls to the flow's first
+  // control, else the panel's title.
+  const hadFocus = !!(active && active !== document.body && d.contains(active));
+  // review m1: a control disabled while busy cannot hold focus; the title
+  // holds it meanwhile and the control gets it back once it is enabled again.
+  const pending = (active && active.id === 'su-title') || !active || active === document.body ? pendingFocus : null;
+  const keep = pending || (hadFocus && active.id ? active.id : null);
   const caret = keep && active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
   const scroller = d.querySelector('.su-scroll');
   const top = scroller ? scroller.scrollTop : 0;
   const cflow = S.flow && FLOWS[S.flow.id] && S.flow.mod === FLOWS.connect ? S.flow.st : null;
+  const typed = keepTyped(d);
   d.classList.toggle('is-pro', isPro());
   d.classList.toggle('is-door', S.door);
   d.innerHTML = panelHtml(S.overview, {
@@ -492,12 +549,15 @@ function render() {
     connectHead: cflow ? connectHead(cflow, isPro()) : null,
     firstQuestion: !S.firstNo && !backupOn(),
   });
+  restoreTyped(d, typed);
   const sc = d.querySelector('.su-scroll');
   if (sc) sc.scrollTop = top;
-  if (keep) {
-    const el = document.getElementById(keep);
-    if (el) { el.focus({ preventScroll: true }); if (caret && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(caret[0], caret[1]); } catch { /* */ } } }
-    else { const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
+  pendingFocus = null;
+  if (hadFocus || pending) {
+    const el = keep ? document.getElementById(keep) : null;
+    if (el && el.disabled) { pendingFocus = keep; const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
+    else if (el) { el.focus({ preventScroll: true }); if (caret && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(caret[0], caret[1]); } catch { /* */ } } }
+    else if (!(S.flow && focusFirstField(true))) { const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
   }
 }
 

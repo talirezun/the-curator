@@ -84,8 +84,11 @@ for (const pro of [false, true]) {
 
 section('§2 every needs-you fix is a door at its flow, or a run that stays');
 {
-  const SETUP_PRESS = /data-setup-act="(copy-block|copy-marker|copy-command|copy-snippet|choose-repo|change-repo|use-repo|settings|download|reveal|copy-message|copy-fix-message|remove-tool)"|data-prj-act="(connect|connect-tool|i-use-it|harness-open)"/;
+  const SETUP_PRESS = /data-setup-act="(copy-block|copy-snippet|choose-repo|change-repo|use-repo|settings|download|reveal|remove-tool)"|data-prj-act="(connect|connect-tool|i-use-it|harness-open)"/;
   const KEPT = /data-setup-act="(sync|check)"|data-prj-act="(documents-open|budget-open|tab-kit|reload)"/;
+  // v4.17.0 review M1: a need Setup has NO step for keeps its own message to copy.
+  const COPY = /data-setup-act="(copy-fix-message|copy-message|copy-marker|copy-command)"/;
+  let copies = 0;
   const bad = [];
   let doors = 0;
   const classes = new Set();
@@ -101,16 +104,27 @@ section('§2 every needs-you fix is a door at its flow, or a run that stays');
         if (it.fix.label !== DR.FIX_IN_SETUP) bad.push(name + ': a door says "' + it.fix.label + '"');
         const want = ({ folder: 'folder', instructions: 'instructions', 'instructions-old': 'instructions', skills: 'skills', connect: 'connect' })[it.cls];
         if (want && t.flow !== want && !(want === 'skills' && !it.tool)) bad.push(name + ': a ' + it.cls + ' need opens "' + t.flow + '", not "' + want + '"');
+      } else if (COPY.test(JSON.stringify(a).replace(/"([^"]+)":"([^"]+)"/g, '$1="$2"'))) {
+        copies++;
+        if (DR.hasSetupFlow(it.cls)) bad.push(name + ': a ' + it.cls + ' need (Setup has a flow) keeps a copy press instead of its door');
       } else if (!KEPT.test(JSON.stringify(a).replace(/"([^"]+)":"([^"]+)"/g, '$1="$2"'))) bad.push(name + ': a fix that is neither a door nor a run that stays: ' + JSON.stringify(a));
     }
     const html = P.nowPanel({ hasSave: true, needs: items, primary: 'fix', note: null, picks: [], others: [], notices: [], timeline: { words: 'x' } });
     if (SETUP_PRESS.test(html)) bad.push(name + ': Handoffs draws a setup press: ' + (SETUP_PRESS.exec(html) || [''])[0]);
   }
   ok(doors >= 10, 'CONTROL: the 17 payloads carry real setup needs (' + doors + ' doors; classes ' + [...classes].sort().join(', ') + ')');
+  ok(copies >= 1, '★ M1: a need Setup has no step for (a save under another name, the project mark) keeps its message to copy — never a dead-end door (' + copies + ')');
+  ok(DR.needFix({ fix: { label: 'Copy the fix message', attrs: { 'data-setup-act': 'copy-fix-message' } } }, D0, P0, 'wrong-scope').label === 'Copy the fix message'
+    && DR.needFix({ fix: { label: 'Copy', attrs: { 'data-setup-act': 'copy-message' } } }, D0, P0, 'instructions').label === DR.FIX_IN_SETUP,
+  '★ M1: wrong-scope keeps "Copy the fix message"; a class Setup has a flow for becomes the door');
   ok(bad.length === 0, 'every fix is a valid "Fix in Setup" at the flow that fixes it, or a run that stays — never a setup press on the page', bad.slice(0, 8).join('\n'));
   ok(DR.needFix({ fix: { label: 'Back up now', attrs: { 'data-setup-act': 'sync' } } }, D0, P0, 'sync-incoming').label === 'Back up now'
     && DR.needFix({ fix: { label: 'Choose documents', attrs: { 'data-prj-act': 'documents-open' } } }, D0, P0, 'other').label === 'Choose documents',
   'Back up now and What they read’s own choices STAY on the page (A8: they are not setup)');
+  {
+    const sk = DR.projectTarget(D0, P0, 'skills', { harness: 'codex' });
+    ok(sk.flow === 'skills' && sk.args.domain === D0 && sk.args.project === P0 && sk.args.harness === 'codex', '★ review m4: a skills door carries its project, so the flow comes back to it (s04 → s04b)', sk);
+  }
   ok(!DR.validTarget({ section: 'agent-brain' }) && !DR.validTarget({ section: 'agents-brain', flow: 'install' }) && DR.validTarget(DR.projectTarget(D0, P0, 'skills', { harness: 'codex' })),
     'CONTROL: validTarget refuses an unknown section or flow (contract §3.8 allow-lists)');
 }
@@ -160,19 +174,25 @@ section('§4 Agent harnesses — Simple the grid, Pro the table instead, read-on
 
 section('§5 Home — no Setup chip; a Setup section that needs you is a Needs-you row with ONE door');
 {
+  // v4.17.0 owner decision M8 (2026-12-13, s05b): ONE quiet row, never one per section.
   const first = HM.setupNeedRows(V2('overview-first-run'));
-  ok(first.length === 3 && first.map((r) => r.key).join() === 'setup:get-started,setup:your-brain,setup:connect',
-    'first run: Get started, Your brain and Connect are rows; Agents’ brain is not (its projects are rows of their own)', first.map((r) => r.key).join());
-  ok(first.every((r) => r.fix.kind === 'door' && r.fix.label === DR.FIX_IN_SETUP && DR.validTarget(r.fix.door)) && first[0].fix.door.item === 'api-key',
-    'each carries ONE valid door; Get started opens at the server’s next item (the API key)', JSON.stringify(first.map((r) => r.fix.door)));
-  ok(first[0].title === 'The Curator is not set up yet on this computer' && /API key|key/i.test(JSON.stringify(V2('overview-first-run').sections[0].summary)), 's05b: "The Curator is not set up yet on this computer"');
+  ok(first.length === 1 && first[0].key === 'setup' && /^Setup: 3 steps left$/.test(first[0].title),
+    '★ M8 first run: ONE row "Setup: 3 steps left" (Get started, Your brain, Connect), never a row per section', first.map((r) => r.title));
+  ok(first[0].fix.kind === 'door' && first[0].fix.label === DR.FIX_IN_SETUP && DR.validTarget(first[0].fix.door) && first[0].fix.door.section === 'get-started' && first[0].fix.door.item === 'api-key',
+    'its ONE door opens Setup at the next section (Get started › the API key)', JSON.stringify(first[0].fix.door));
+  ok(first[0].quiet === true && /^Not yet · Next: Get started$/.test(first[0].detail), '★ M8: a fresh install (nothing started) reads "Not yet" — never ◆', first[0]);
   ok(HM.setupNeedRows(V2('overview-macmini')).length === 0, 'a computer where only Agents’ brain needs you adds no Setup row (no second door to the project needs)');
   ok(HM.setupNeedRows({ v: 1, sections: [{ id: 'get-started', place: 'main', counted: true, state: 'needs-you' }] }).length === 0, 'a v1 overview adds nothing (never a guess)');
   const needs = HM.homeNeeds({ setup: V2('overview-first-run'), now: Date.now() });
-  ok(HM.needsCount(needs) === 3, 'the rail’s Home count includes the Setup rows (needsCount is the rail’s number)', HM.needsCount(needs));
+  ok(HM.needsCount(needs) === 0, '★ M8: the quiet row is not counted — the rail’s Home count stays 0 on a fresh install', HM.needsCount(needs));
+  // A STARTED section that is not ready: the ONE row is a ◆, counted once.
+  const started = JSON.parse(JSON.stringify(V2('overview-first-run')));
+  for (const sec of started.sections) if (sec.id === 'connect') sec.items = [{ id: 'harness:codex', kind: 'harness', state: 'needs-you' }];
+  const sr = HM.setupNeedRows(started);
+  ok(sr.length === 1 && sr[0].quiet === false && HM.needsCount(HM.homeNeeds({ setup: started, now: Date.now() })) === 1, '★ M8: a started section that is not ready makes the ONE row a ◆, counted ONCE', sr);
   const html = HP.homePageHtml({ pro: false, needs: HM.applySnooze(needs, {}).active, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
   ok(!/hm-setup-chip|data-hm-act="setup"|su-home-chip|Setup · \d+ of \d+/.test(html), 'Home draws no Setup chip (the rail is the one door)');
-  ok(doorsOf(html).length === 3 && doorsOf(html).every((d) => d.words === DR.FIX_IN_SETUP), 'Home draws exactly the three doors, each "Fix in Setup"');
+  ok(doorsOf(html).length === 1 && doorsOf(html).every((d) => d.words === DR.FIX_IN_SETUP) && /data-need="setup"[^>]*>|data-state="off"/.test(html), 'Home draws exactly ONE door, "Fix in Setup", on a quiet (off) row');
   // ONE Back up now: a Backup need row holds it; the status chip then says the fact only.
   const sync = { configured: true, lastSync: new Date(Date.now() - 96 * 3600e3).toISOString(), changesCount: 15, needs: [{ id: 'stale-changes', count: 15, days: 4 }], needsCount: 1 };
   const bn = HM.applySnooze(HM.homeNeeds({ sync, now: Date.now() }), {}).active;
@@ -196,6 +216,13 @@ section('§5 Home — no Setup chip; a Setup section that needs you is a Needs-y
 
 section('§6 the menu bar — a notice whose cure is a setup gets ONE "Fix in Setup"');
 {
+  // v4.17.0 review M1: the collision notice's cure is a message (save under
+  // your own name), which Setup has no step for — the REAL model gives it no door.
+  const TMOD = await import('../desktop/lib/tray-model.js');
+  const real = TMOD.buildTrayModel({ ok: true, projects: [], streams: [] });
+  ok(Array.isArray(real.notices) ? real.notices.every((n) => !n.setupTarget) : true, 'the real tray model names no Setup target for any notice');
+  const TSRC = readFileSync(join(ROOT, 'desktop', 'lib', 'tray-model.js'), 'utf8');
+  ok(/setupTarget: null,/.test(TSRC.slice(TSRC.indexOf('function collisionNotice'), TSRC.indexOf('function collisionNotices'))), '★ M1: the collision notice carries no "Fix in Setup" (no dead end)');
   const model = { rows: [], notices: [{ kind: 'collision', domain: D0, project: P0, scope: 'main', route: D0 + '/' + P0, text: 'Two harnesses save as main', setupTarget: { section: 'agents-brain', item: 'project:' + D0 + '/' + P0 } }] };
   const calls = [];
   const tpl = TM.buildTrayMenuTemplate(model, { onOpenScope: () => {}, onOpenMemory: () => {}, onOpenApp: () => {}, onOpenSettings: () => {}, onRowAction: () => {}, onOpenSetup: (t) => calls.push(t) });

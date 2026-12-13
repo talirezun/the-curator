@@ -10,11 +10,12 @@ import { flow as extension } from './extension.js';
 import { flow as goals } from './goals.js';
 import { flow as addComputer } from './add-computer.js';
 import { flow as backupConnect } from './backup-connect.js';
+import { flow as undo } from './undo.js';
 import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
 
 /** flow id → its module (connect hosts `connect`, `harness` and `chat-app`). */
 export const FLOWS = Object.freeze({
   folder, connect, harness: connect, 'chat-app': connect, skills, instructions, custom, extension, goals,
-  'add-computer': addComputer, 'backup-connect': backupConnect,
+  'add-computer': addComputer, 'backup-connect': backupConnect, undo,
 });
 export { pageDoorOf, PAGE_DOOR_FLOWS };

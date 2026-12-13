@@ -4582,12 +4582,21 @@ export async function updateCheckHandler(_req, res, deps = null) {
       localCommit = stdout.trim();
     } catch { /* not a git repo — skip commit comparison */ }
 
-    // Get remote version from GitHub
-    const response = await fetch(
-      'https://raw.githubusercontent.com/talirezun/the-curator/' + branch + '/package.json'
-    );
-    if (!response.ok) throw new Error('Could not reach GitHub');
-    const remote = await response.json();
+    // Get remote version from GitHub. v4.17.0 gate: no network (offline, a
+    // refused or failed answer) is NOT a server error — it answers 200 with a
+    // plain sentence and `reason`, the same words as the installer arm
+    // (classifyReleaseFailure), and `updateAvailable: false`. Only a fault of
+    // THIS install (its package.json unreadable) stays a 500.
+    let response = null;
+    try {
+      response = await fetch('https://raw.githubusercontent.com/talirezun/the-curator/' + branch + '/package.json');
+    } catch { response = null; }
+    let remote = null;
+    if (response && response.ok) { try { remote = await response.json(); } catch { remote = null; } }
+    if (!remote || typeof remote.version !== 'string') {
+      const f = response && !response.ok ? classifyReleaseFailure('http', response.status, response.headers) : classifyReleaseFailure('network');
+      return res.json({ ...f.body, current, latest: null, localCommit, remoteCommit: null, updateAvailable: false, localAhead: false, channel, branch });
+    }
     const latest = remote.version;
 
     // Get remote git commit hash

@@ -504,8 +504,46 @@ try {
     return { home, found, missing: home.filter((id) => !found.includes(id)) };
   });
   step('every harness Home lists on this computer is in Setup\'s list (' + par.home.join(', ') + ')', par.home.length > 0 && par.missing.length === 0, JSON.stringify(par));
+  // v4.17.0 gate (bug 2): focus on a flow's control WITHOUT an id survives a
+  // repaint (an overview refresh): it moves to the flow's first control or the
+  // panel title, never to <body> (the "Fix in Setup" › instructions doors).
+  const fr = await page.evaluate(async () => {
+    const d = document.getElementById('setup-dock');
+    const el = d.querySelector('.su-flow input:not([type="hidden"]), .su-flow [data-su-act]');
+    if (!el) return { none: true };
+    el.removeAttribute('id'); el.focus();
+    const before = document.activeElement === el;
+    const m = await import('/next/views/setup/wire.js');
+    await m.refreshSetup();
+    const a = document.activeElement;
+    return { before, onBody: !a || a === document.body, inDock: d.contains(a), at: a ? (a.id || a.tagName) : null };
+  });
+  step('a repaint keeps focus inside the flow, never on <body> (focus was on a control with no id)', fr.before && !fr.onBody && fr.inDock, JSON.stringify(fr));
+  // v4.17.0 review M2: a completed Setup step re-reads Home (its rows and the rail's count).
+  const m2 = await page.evaluate(async () => {
+    let n = 0;
+    const real = window.fetch;
+    window.fetch = (u, o) => { if (/\/api\/memory\/projects\/needs-summary/.test(String(u))) n++; return real(u, o); };
+    document.dispatchEvent(new CustomEvent('curator:setup-changed', { detail: { section: 'agents-brain', item: null, flow: 'folder' } }));
+    await new Promise((r) => setTimeout(r, 2500));
+    window.fetch = real;
+    return { reads: n, view: localStorage.getItem('curator-next-view') };
+  });
+  step('M2 ★ curator:setup-changed makes Home read again (its needs and the rail\'s count)', m2.reads >= 1, JSON.stringify(m2));
+  // v4.17.0 review M6: what the person typed survives a repaint (Backup connect: the address, then the mode).
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'backup', flow: 'backup-connect' } })));
+  const bk = await until('the Backup connect flow', () => !!document.getElementById('su-bk-repo') && !!document.getElementById('su-bk-mode-pull'), null, 10000).catch(() => null);
+  if (step('the Backup connect flow opens from a door', !!bk)) {
+    await page.evaluate(() => { const r = document.getElementById('su-bk-repo'); r.focus(); r.value = 'https://github.com/you/brain'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+    await pressAt('#su-bk-mode-pull');
+    await delay(300);
+    const kept = await page.evaluate(() => ({ repo: (document.getElementById('su-bk-repo') || {}).value, pressed: (document.getElementById('su-bk-mode-pull') || { getAttribute: () => null }).getAttribute('aria-checked') }));
+    step('M6 ★ choosing the mode keeps the typed repository address (a repaint never wipes a field)', kept.repo === 'https://github.com/you/brain' && kept.pressed === 'true', JSON.stringify(kept));
+  }
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', flow: 'connect' } })));
+  await until('the harness picker again', () => document.querySelectorAll('[data-su-act="harness"]').length > 0, null, 10000).catch(() => null);
   await shot('ux1-connect-step1');
-  await until('Codex in the picker', () => !!document.getElementById('su-h-codex'), null, 5000);
+  await until('Codex in the picker',() => !!document.getElementById('su-h-codex'), null, 5000);
   await pressAt('#su-h-codex');
   await pressAt('#su-role-knowledge');
   const s2 = await page.evaluate(() => ({ codex: document.getElementById('su-h-codex').getAttribute('aria-checked'), role: document.getElementById('su-role-knowledge').getAttribute('aria-checked') }));

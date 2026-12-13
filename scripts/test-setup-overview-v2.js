@@ -74,7 +74,7 @@ const INS_OLD = { needId: 'fix:0', title: 'Codex · Instructions old', tool: 'co
 let deps = {};
 function seam(o = {}) {
   deps = {
-    usage: { used: {}, started: {} }, sessions: [], now: NOW, machineRows: [],
+    usage: { used: {}, started: {} }, sessions: [], now: NOW, machineRows: [], envKey: false,
     computer: { name: 'Mac mini', named: true, platform: 'darwin' },
     backup: { configured: true, lastBackupAt: iso(180_000), autoBackup: true, repoUrl: 'github.com/example/knowledge-backup', computers: [{ name: 'Mac mini', here: true, lastBackupAt: iso(180_000) }] },
     projectUse: { 'exhibit/exhibit-site': true, 'harbor/harbor-app': true, 'atlas/atlas-maps': false },
@@ -187,7 +187,12 @@ try {
     ok(fresh && fresh.group === 'in-use' && fresh.state === 'waiting' && fresh.mark.kind === 'waiting' && fresh.act && fresh.act.copy === 'start-prompt', '★ a project never saved anywhere: in use, "Waiting for its first handoff", Copy the start prompt', fresh);
     ok(a.fold && a.fold.count === 1 && a.fold.items[0].id === 'project:atlas/atlas-maps' && a.fold.items[0].state === 'off', 'an idle project is in the fold, "not in use here"', a.fold);
     ok(/1 more project, not in use here · nothing needed/.test(a.fold.words.simple), 'the fold says it in one line', a.fold.words);
-    ok(a.state === 'needs-you' && /in use here · 2 projects need you/.test(a.summary.simple), 'the section is Needs you while an in-use project needs a step', a.summary);
+    ok(a.state === 'needs-you' && /in use here · 1 project needs you · 1 project waits for its first handoff$/.test(a.summary.simple), 'the section is Needs you while an in-use project needs a step; a project waiting for its first handoff is NOT counted as needing you (v4.17.0 gate)', a.summary);
+    // Waiting only: never Needs you, never ready (the one first-handoff exception).
+    seam({ projectUse: { 'exhibit/exhibit-site': false, 'harbor/harbor-app': true, 'atlas/atlas-maps': false }, needs: { ok: true, computing: false, projects: [entry('exhibit', 'exhibit-site', [FOLDER]), entry('harbor', 'harbor-app', []), entry('atlas', 'atlas-maps', [])] } });
+    const wo = sec((await overview()).body, 'agents-brain');
+    ok(wo.state === 'waiting' && !/need/.test(wo.summary.simple) && /1 project waits for its first handoff/.test(wo.summary.simple), '★ only a project waiting for its first handoff: the section is Waiting — not Needs you, not ready', [wo.state, wo.summary]);
+    seam();
 
     // checking: an in-use project with no kept answer yet
     seam({ needs: { ok: true, computing: true, projects: [entry('harbor', 'harbor-app', [])] }, projectUse: { 'exhibit/exhibit-site': true, 'harbor/harbor-app': true, 'atlas/atlas-maps': false }, });
@@ -236,6 +241,46 @@ try {
     const placed = OV.placeSections([OV.mkSection('get-started', 'G', { state: 'ready' }), OV.mkSection('team', 'T', { state: 'needs-you' }), OV.mkSection('backup', 'B', { state: 'ready' })], { goals: [], backupCount: 1 });
     ok(OV.overviewCounts(placed).counted === 1, 'pure: Backup with one computer is not counted');
     ok(OV.overviewCounts(OV.placeSections([OV.mkSection('get-started', 'G', { state: 'ready' }), OV.mkSection('backup', 'B', { state: 'ready' })], { goals: [], backupCount: 2 })).counted === 2, 'pure: with two it is');
+  }
+  // ─────────────────────────────────────────────────────────────────────
+  section('§6 — review M5: a harness is on this computer by ITSELF, never by a shared skills folder');
+  {
+    const skills = { installed: [{ name: 'my-curator' }, { name: 'curator-continuity' }] };
+    seam({ machineRows: [
+      { id: 'goose', label: 'goose', bridge: { state: 'none' }, skills, files: [] },
+      { id: 'opencode', label: 'OpenCode', bridge: { state: 'none' }, skills, files: [] },
+      { id: 'antigravity', label: 'Antigravity', bridge: { state: 'none' }, skills, files: [{ present: true, via: 'readAlso' }] },
+      { id: 'cursor', label: 'Cursor', bridge: { state: 'none' }, skills, files: [{ present: true, via: 'readAlso' }] },
+      { id: 'codex', label: 'Codex', bridge: { state: 'none' }, skills, files: [{ present: true, via: 'own' }] },
+      { id: 'zed', label: 'Zed', bridge: { state: 'none' }, skills: { installed: [] }, files: [{ present: true, via: 'own' }] },
+    ] });
+    const c = sec((await overview()).body, 'connect');
+    const ids = c.items.map((i) => i.id);
+    ok(!ids.includes('harness:opencode') && !ids.includes('harness:antigravity') && !ids.includes('harness:goose') && !ids.includes('harness:cursor'), '★ skills alone, or a file it only reads also, is not presence (OpenCode, Antigravity, goose, Cursor not listed)', ids);
+    ok(!ids.includes('harness:zed'), '★ a harness Setup cannot connect by itself (custom group) is listed only when connected or used here', ids);
+    const cx = c.items.find((i) => i.id === 'harness:codex');
+    ok(cx && cx.state === 'off' && c.items.every((i) => i.state !== 'needs-you'), '★ found by its own settings file, never connected or used: "Not yet" (off), never ◆ Needs you', c.items.map((i) => i.id + ':' + i.state));
+    seam();
+  }
+  // ─────────────────────────────────────────────────────────────────────
+  section('§7 — owner decision M8: an upgrading user who already works gets no new ◆');
+  {
+    seam({ envKey: false });
+    let ov = (await overview()).body;
+    const key0 = sec(ov, 'get-started').items.find((i) => i.id === 'api-key');
+    seam({ envKey: true });
+    ov = (await overview()).body;
+    const key1 = sec(ov, 'get-started').items.find((i) => i.id === 'api-key');
+    ok(key0.state === 'needs-you' && key1.state === 'ready', '★ a key in .env counts as set (Get started: API key)', [key0.state, key1.state]);
+    const yb = sec(ov, 'your-brain');
+    ok(yb.state === 'ready' && (yb.items.find((i) => i.id === 'ask') || { state: 'off' }).state === 'off', '★ pages without an in-app conversation are a working brain; "Ask your brain" is offered, never a need', [yb.state, yb.items.map((i) => i.id + ':' + i.state)]);
+    seam({ envKey: true, sessions: [{ sid: 's1', client: 'claude-code', app: null, pid: 1, firstAt: NOW - 3600e3, lastAt: NOW - 60e3, projects: new Set(['exhibit-site']), lastProject: 'exhibit-site', saveAts: [NOW - 60e3], calls: 3 }] });
+    const c = sec((await overview()).body, 'connect');
+    ok(c.state === 'ready' && /already use The Curator/.test(c.summary.simple), '★ "no agent connected" alone is not ◆ for someone whose agents already talk to The Curator here', [c.state, c.summary]);
+    seam({ envKey: false });
+    const c0 = sec((await overview()).body, 'connect');
+    ok(c0.state === 'needs-you', 'CONTROL: no session and nothing connected → Connect still needs a step', c0.state);
+    seam();
   }
 } finally {
   server.close();

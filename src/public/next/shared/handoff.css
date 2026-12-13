@@ -4,6 +4,10 @@
    (the only amber is needs-you); the card's hover is the brain's line. */
 
 .kit-ho {
+  /* v4.17.0 review M7: the picture stacks by ITS OWN width (Setup docked
+     at 1440 leaves the column ~620 px), never by the window's. */
+  container-type: inline-size;
+  container-name: kitho;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background: var(--surface);
@@ -142,7 +146,7 @@
 .kit-ho-note.is-sk { gap: var(--space-5); }
 .kit-ho-pick.is-sk { grid-template-columns: 26px minmax(0, 1fr) 0 0 auto 14px; }
 
-@media (max-width: 900px) {
+@container kitho (max-width: 760px) {
   .kit-ho-main { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-7); }
   .kit-ho-flow { justify-items: center; }
   .kit-ho-flow svg { display: none; }

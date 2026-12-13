@@ -69,11 +69,12 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     if ('harnesses' in st && st.harnesses === null) st.harnesses = fx('harnesses').harnesses;
     if (id === 'extension') st.plan = { ok: true, token: 't', preview: { displayName: 'My Curator', version: '4.17.0' } };
     if (id === 'instructions') st.scan = fx('v2/instructions-scan-rule-claude-only-codex');
+    if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
     for (const pro of [false, true]) {
       let html = '', threw = null;
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
       ok(!threw && html.length > 40, id + ' (' + (pro ? 'Pro' : 'Simple') + '): renders', threw);
-      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
+      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
       ok(((html.match(/btn-primary/g) || []).length) <= 1, id + ' (' + (pro ? 'Pro' : 'Simple') + '): at most one primary');
     }
   }
@@ -240,6 +241,59 @@ section('§7 page doors (Tier 2, A24)');
 {
   for (const f of PAGE_DOOR_FLOWS) ok(pageDoorOf(f, { domain: 'exhibit', project: 'x', id: 'y' }) && typeof pageDoorOf(f, {}).page === 'string', f + ' → its page');
   ok(pageDoorOf('first-source', { domain: 'exhibit' }).add === true, 'first-source opens the domain\'s own Add tab (the existing ingest, A24)');
+  // review m3: every Settings door names a section Settings resolves to a tab (never the remembered tab by accident).
+  const SM = await import('../src/public/next/views/settings/model.js');
+  for (const f of PAGE_DOOR_FLOWS) {
+    const d = pageDoorOf(f, { domain: 'exhibit', project: 'x', id: 'y' });
+    if (d && d.page === 'settings') ok(!!SM.SECTION_ALIASES[d.section] || SM.SETTINGS_TABS.some((t) => t.id === d.section), f + ': Settings knows section "' + d.section + '"');
+  }
+  ok(pageDoorOf('knowledge-folder', {}).section === 'storage', '★ m3: Choose the folder… lands on the Knowledge folder tab');
+}
+
+section('§8 review M4: Undo is a control wherever it is promised (skills, instructions, the harness item)');
+{
+  const RUN = '20261213T101500Z-a1b2c3';
+  const PREVIEW = { ok: true, token: 'u1', items: [{ action: 'restore', words: { simple: 'Codex’s skills' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } };
+  // skills
+  {
+    const { api, log } = fakeApi({ '/api/setup/connect/apply': { m: 'POST', a: { ok: true, runId: RUN, results: [{ outcome: 'written', part: 'skills' }] } },
+      '/api/setup/connect/undo-plan': { m: 'POST', a: PREVIEW }, '/api/setup/connect/undo': { m: 'POST', a: { ok: true, results: [{ outcome: 'restored' }] } } });
+    const st = FLOWS.skills.init(T({ flow: 'skills', args: { harness: 'codex' } }), {});
+    st.loading = false; st.label = 'Codex'; st.plan = { ok: true, token: 'p1', items: [] };
+    await FLOWS.skills.press('apply', el({}), st, api);
+    const h = FLOWS.skills.html(st, { pro: false });
+    ok(st.runId === RUN && /id="su-undo"/.test(h) && /data-su-act="undo-plan"/.test(h), '★ skills: the outcome keeps the run and shows Undo', h.slice(0, 300));
+    await FLOWS.skills.press('undo-plan', el({}), st, api);
+    ok(log.req.some((r) => r.url === '/api/setup/connect/undo-plan' && r.body.runId === RUN) && /id="su-undo-go"/.test(FLOWS.skills.html(st, { pro: false })), 'skills: Undo previews that run, then offers "Undo these changes"');
+    await FLOWS.skills.press('undo-go', el({}), st, api);
+    ok(log.req.some((r) => r.url === '/api/setup/connect/undo' && r.body.token === 'u1') && /[Uu]ndone/.test(FLOWS.skills.html(st, { pro: false })) && log.changed.length >= 2, 'skills: "Undo these changes" puts it back, says so, and tells the pages');
+  }
+  // instructions
+  {
+    const { api, log } = fakeApi({ '/api/setup/connect/instructions/apply': { m: 'POST', a: { ok: true, runId: RUN, results: [{ outcome: 'written', part: 'instructions', display: 'CLAUDE.md' }, { outcome: 'created', part: 'instructions', display: 'AGENTS.md' }, { outcome: 'created', part: 'marker', display: '.curator-project' }] } },
+      '/api/setup/connect/undo-plan': { m: 'POST', a: PREVIEW } });
+    const st = FLOWS.instructions.init(T({ flow: 'instructions', args: { domain: 'exhibit', project: 'exhibit-site' } }), {});
+    st.loading = false; st.step = 2; st.plan = { ok: true, token: 'p2' };
+    await FLOWS.instructions.press('apply', el({}), st, api);
+    const h = FLOWS.instructions.html(st, { pro: false });
+    ok(/id="su-undo"/.test(h), '★ instructions: the outcome shows Undo', h.slice(0, 300));
+    ok(/section is in 2 files/.test(h) && /marked as this project/.test(h), 'review m5: the project mark is not counted as an instruction file ("2 files", the mark said on its own)', h.slice(0, 400));
+    await FLOWS.instructions.press('undo-plan', el({}), st, api);
+    ok(log.req.some((r) => r.url === '/api/setup/connect/undo-plan' && r.body.runId === RUN), 'instructions: Undo previews that run');
+    const IO = await import('../src/public/next/views/setup/flows/instructions.js');
+    const refused = IO.instructionsOutcome([{ outcome: 'refused', part: 'instructions', words: { simple: 'AGENTS.md changed since the preview.' } }]);
+    ok(refused.kind === 'needs-you' && !/Nothing needed changing/.test(refused.text) && /1 part was not done: AGENTS\.md changed/.test(refused.text), 'review m5: all refused is never "Nothing needed changing" — it counts and names the part', refused);
+  }
+  // the harness item's runs row → the undo flow
+  {
+    const tgt = setupTarget({ section: 'connect', item: 'harness:codex', flow: 'undo', args: { runId: RUN, harness: 'codex' } });
+    ok(tgt.valid && tgt.flow === 'undo' && tgt.args.runId === RUN, 'the undo flow is a valid door with its run id');
+    ok(!setupTarget({ flow: 'undo', args: { runId: '../x' } }).valid, '…and a malformed run id is refused');
+    const { api, log } = fakeApi({ '/api/setup/connect/undo-plan': { m: 'POST', a: PREVIEW } });
+    const st = FLOWS.undo.init(tgt, {});
+    await FLOWS.undo.load(st, api);
+    ok(log.req.some((r) => r.url === '/api/setup/connect/undo-plan' && r.body.runId === RUN) && /id="su-undo-go"/.test(FLOWS.undo.html(st, { pro: false })), '★ the harness item\'s "Undo the last change…" opens the preview and its Undo');
+  }
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

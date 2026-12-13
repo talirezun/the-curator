@@ -20,11 +20,8 @@
   flex-direction: column;
 }
 .su-dock[hidden] { display: none; }
-.su-dock.is-pro { width: var(--setup-dock-w-pro); }
-/* v4.17.0 (storyboard §6 rule 5): ONE dock width — Pro adds words, not width,
-   so the page keeps its column. shell.css still declares the 560 px Pro token;
-   until its owner aligns it, Setup's own sheet pins it to the one width. */
-:root { --setup-dock-w-pro: var(--setup-dock-w); }
+/* v4.17.0 (storyboard §6 rule 5, review M3): ONE dock width in Simple and
+   Pro (shell.css --setup-dock-w) — Pro adds words, not width. */
 
 .su-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .su-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-8) var(--space-8) var(--space-6); }

@@ -2621,5 +2621,14 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
   }
 }
 
+section('§BF3 (v4.17.0 gate) — a skills folder in Pro is a fact, not a press that does nothing');
+{
+  const d = demo();
+  const skills = M.skillsFolders(d);
+  const html = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(d, { ...MW, pro: true }), files: M.instructionFiles(d), skills, notices: [] });
+  ok(skills.length > 0 && skills.every((s) => words(html).includes(s.folder)), 'each skills folder is shown', skills.map((s) => s.folder));
+  ok(!/data-kit-row-open="skills:/.test(html), 'no skills folder row is an open target (nothing handles it)', (html.match(/data-kit-row-open="skills:[^"]*"/g) || []).join());
+}
+
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

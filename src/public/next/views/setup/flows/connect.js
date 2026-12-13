@@ -21,9 +21,9 @@ import { drawerGroup, drawerSection } from '../../../shared/drawer.js';
 import { renderFoldRow } from '../../../shared/section.js';
 import { GLOSS_AGENT_HARNESS } from '../../../shared/words.js';
 import {
-  ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, undoModel, undoOutcomeLine, pollDelay, SETUP_WORDS,
+  ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, SETUP_WORDS,
 } from '../model.js';
-import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton } from './common.js';
+import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress } from './common.js';
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
 /** A11: the harnesses Setup connects by itself (the server's `automatic` wins once I's /harnesses carries it). */
@@ -170,23 +170,12 @@ function step3(st, ctx) {
   const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead" aria-busy="true">' + SETUP_WORDS.checking + '</p>';
   const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
     button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'su-copy-try', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'try' } }) + '</div>' : '';
-  let undo = '';
-  if (st.undo && st.undo.preview) {
-    const um = undoModel(st.undo.preview, pro);
-    undo = '<div class="su-undo"><p class="su-line" data-never-pro>' + esc(um.line) + '</p>' + (pro && um.proLine ? '<p class="su-pro-detail">' + esc(um.proLine) + '</p>' : '') +
-      (um.rows.length ? drawerGroup({ label: 'Undo puts back', rows: um.rows }) : '') +
-      '<p class="su-acts">' + (um.canUndo ? button({ kind: 'secondary', size: 'sm', label: 'Undo these changes', icon: 'undo', id: 'su-undo-go', attrs: { 'data-su-act': 'undo-go' } }) : '') +
-      button({ kind: 'quiet', size: 'sm', label: 'Keep them', id: 'su-undo-keep', attrs: { 'data-su-act': 'undo-keep' } }) + '</p></div>';
-  } else if (st.undo && st.undo.result) {
-    const om = undoOutcomeLine(st.undo.result, label, Number.isInteger(st.changed) ? st.changed : undefined);
-    undo = outcomeHtml(om.kind === 'error' ? 'error' : om.kind === 'needs-you' ? 'needs-you' : 'ready', om.line, om.proLine, pro);
-  }
-  const canUndo = !!st.runId && !(st.undo && (st.undo.preview || st.undo.result));
+  const undo = undoHtml(st, pro, label);
   return railHtml('Connect your AI agent', CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + tryIt +
     (cm.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(cm.nowYouCan) + '</p>' : '') +
     saidLine(st.copied) + undo +
     '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
-      (canUndo ? button({ kind: 'quiet', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo', attrs: { 'data-su-act': 'undo-plan' } }) : '') + '</p>';
+      undoButton(st) + '</p>';
 }
 
 /** The Connect head while step 3 is open (UX1 item 2): it follows the rows, never the server alone. */
@@ -350,21 +339,12 @@ export const flow = {
         api.render(); return;
       }
       case 'another': stopPoll(st); api.open({ section: 'connect', flow: 'connect', args: {} }); return;
-      case 'undo-plan': {
-        if (!st.runId) return;
-        st.undo = { preview: await api.post('/api/setup/connect/undo-plan', { runId: st.runId }).catch(() => null) || { ok: false } };
-        api.render(); api.focus('su-undo-go') || api.focus('su-undo-keep'); return;
-      }
+      case 'undo-plan': case 'undo-keep': await undoPress(act, st, api); return;
       case 'undo-go': {
-        const p = st.undo && st.undo.preview;
-        if (!p || !p.token) return;
-        const j = await api.post('/api/setup/connect/undo', { token: p.token }).catch(() => null) || { ok: false };
-        st.undo = { result: j };
-        if (j.ok !== false) { st.runId = null; st.outcome = null; }
-        api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: 'undo' });
-        api.render(); api.focus('su-title'); pollChecklist(st, api, true); return;
+        await undoPress(act, st, api, { section: 'connect', item: 'harness:' + st.harness, flow: 'undo' });
+        if (!st.runId) st.outcome = null;
+        api.render(); pollChecklist(st, api, true); return;
       }
-      case 'undo-keep': st.undo = null; api.render(); api.focus('su-undo'); return;
       default: return;
     }
   },
@@ -373,9 +353,20 @@ export const flow = {
   resume(st, api) { if (st.step === 3) pollChecklist(st, api, true); },
 };
 
+/**
+ * Every project on this computer, as {domain, project} — the ONE read Setup
+ * makes for a project list (this flow and Setup's "New project"). The list
+ * route is GET /api/memory; /api/memory/projects is a PROJECT named
+ * "projects" (it answered 404 in the v4.17.0 gate).
+ */
+export const PROJECT_LIST_URL = '/api/memory';
+export async function listProjects(get) {
+  const j = await Promise.resolve().then(() => get(PROJECT_LIST_URL)).catch(() => null);
+  return j && Array.isArray(j.projects) ? j.projects.filter((p) => p && p.domain && p.project).map((p) => ({ domain: p.domain, project: p.project })) : [];
+}
+
 async function loadProjects(st, api) {
-  const j = await api.get('/api/memory/projects').catch(() => null);
-  st.projects = j && Array.isArray(j.projects) ? j.projects.filter((p) => p && p.domain && p.project).map((p) => ({ domain: p.domain, project: p.project })) : [];
+  st.projects = await listProjects(api.get);
   if (!st.project && st.projects[0]) { st.domain = st.projects[0].domain; st.project = st.projects[0].project; }
   api.render();
 }

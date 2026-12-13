@@ -1060,35 +1060,27 @@ html[data-pro="on"] .rail-pro-tile[data-pro-switch][aria-checked="true"]:focus-v
    broke letter by letter. A media query cannot read a variable, so the
    thresholds are written out; test-next-sidebar-drawer.js recomputes them from
    the tokens (rail + sidebar + dock + min) and goes red if any drifts:
-     with the sidebar column (272 px at >= 1100):  Simple 72+272+420+640 = 1404
-                                                   Pro    72+272+560+640 = 1544
-     without it (Settings, data-no-sidebar):       Simple 72+420+640     = 1132
-                                                   Pro    72+560+640     = 1272
+     with the sidebar column (272 px at >= 1100):  72+272+420+640 = 1404
+     without it (Settings, data-no-sidebar):       72+420+640     = 1132
+   v4.17.0 (review M3; storyboard §6 rule 5, A16): ONE dock width and ONE set
+   of thresholds for Simple AND Pro — Pro adds words, not width — so Pro at
+   1440 docks beside the page (s08) instead of covering it.
    (800–1099 the sidebar is 240 px, so those widths always overlay; under 900
    the dock is also capped to the viewport.) */
 :root {
   --setup-dock-w: 420px;
-  --setup-dock-w-pro: 560px;
   --setup-main-min: 640px;
 }
 body.setup-docked .main { padding-right: var(--setup-dock-w); }
-html[data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-pro); }
 @media (max-width: 1403px) {
   body.setup-docked .main { padding-right: 0; }
 }
-@media (max-width: 1543px) {
-  html[data-pro="on"] body.setup-docked .main { padding-right: 0; }
-}
 @media (min-width: 1132px) and (max-width: 1403px) {
-  :root[data-no-sidebar]:not([data-pro="on"]) body.setup-docked .main { padding-right: var(--setup-dock-w); }
-}
-@media (min-width: 1272px) and (max-width: 1543px) {
-  :root[data-no-sidebar][data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-pro); }
+  :root[data-no-sidebar] body.setup-docked .main { padding-right: var(--setup-dock-w); }
 }
 @media (max-width: 899px) {
-  :root { --setup-dock-w: min(420px, 100vw); --setup-dock-w-pro: min(420px, 100vw); }
+  :root { --setup-dock-w: min(420px, 100vw); }
   body.setup-docked .main { padding-right: 0; }
-  html[data-pro="on"] body.setup-docked .main { padding-right: 0; }
 }
 
 /* v4.2: `.rail-avatar` (a decorative gradient circle at the foot of the

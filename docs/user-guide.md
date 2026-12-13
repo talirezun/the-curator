@@ -762,38 +762,38 @@ Two things make this easy to stay on top of:
 
 ## 5. First run — the Setup panel
 
-This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is the **only place that sets anything up**: every other page shows state and, where something needs you, offers one door, **Fix in Setup**. What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
+This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the GitHub tokens of Backup and a Shared Brain. They move inside Setup in v4.17.1. What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 ### What Setup is
 
 **Setup** is one panel on the right side of the screen, headed **"Setup · N of M ready"**. It is about **this computer**: the count is the same wherever you look and is decided by this computer's own state and by **what you came for**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
 
-- **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with **Close Setup** at its foot or the × at its top right (both do the same), and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically.
+- **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically.
 - **You can reopen it at any time** from the **Setup** entry at the bottom of the rail (on every page), and from any **Fix in Setup** door. There is no Setup chip on Home and no Show Setup button in Settings: the rail entry is always one press away.
 - **What "N of M ready" counts.** Under **What you came for**, four ticks decide what counts: **Your brain**, **Team's brain**, **Connect your AI agent** and **Agents' brain**. Get started always counts. The default ticks Your brain, Connect your AI agent and Agents' brain, so **a first run reads "Setup · 0 of 4 ready"** on every computer. **Change** them any time; a section you did not tick sits under **More, when you need it** and never counts. **Backup** is counted once Backup has seen a second computer. Orchestrate never counts until it ships. The same number appears in the panel, on the rail's ring and nowhere else.
-- **A section that is not ready is a need on Home.** A required section that is not ready shows on Home as a **Needs you** row with **Fix in Setup**, and the rail's Home count includes it. The count and the rows come from the same list, so they cannot disagree.
+- **Setup is one quiet row on Home.** While a required section is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup** that opens Setup at the next section. On a fresh install it reads **Not yet** and never ◆. It becomes a ◆ need, counted once in the rail's Home count, only when a section you started is not ready. An install that already works gets no new ◆ from Setup: a key in `.env` counts as set, pages make a working brain without an in-app conversation, and an agent that already talks to The Curator here counts as connected.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
 
 ### Pages show, Setup does
 
-Setup is **one place to do, many places to see**. Home, Your brain, Team's brain, Agents' brain, Backup and Settings show state, read-only, with a small route mark where something travels. Where a need exists, one door, **Fix in Setup**, opens Setup docked beside the page at the section, item and step that fixes it, and focus returns to the door when Setup closes. The create buttons (**New domain**, **+ New project**, **Start or join**) stay on their pages as doors into the same Setup flow. Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a box filters the list once it holds more than eight items. **Settings keeps preferences only** ([§16](#16-settings)).
+Setup is **one place to do, many places to see**. Home, Your brain, Team's brain, Agents' brain, Backup and Settings show state, read-only, with a small route mark where something travels. Where a need exists, one door, **Fix in Setup**, opens Setup docked beside the page at the section, item and step that fixes it, and focus returns to the door when Setup closes. **+ New project** opens Setup's New project. **New domain** and **Start or join** are still their pages' own controls in this release; Setup's Your brain and Team's brain open those pages, with Start or join already open on the door you pressed. Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a box filters the list once it holds more than eight items. **Settings keeps preferences only** ([§16](#16-settings)).
 
 ### The sections
 
-Each section shows one line of why when it is not ready, and one **"Now you can…"** line when it is. A ready section folds into a single line and can still be opened. One section is open at a time; the first one that is not ready opens by default. An optional section offers **Not now · back in 3 days**.
+Each section shows one line of why when it is not ready, and one **"Now you can…"** line when it is. A ready section folds into a single line and can still be opened. One section is open at a time; the first one that is not ready opens by default.
 
 | Section | Counts when | Ready when |
 |---|---|---|
-| **Get started** | always | you have a domain, and an API key is set (or you chose **I only use agents**) |
-| **Your brain** | ticked (default) | a page exists and you have had one conversation with Ask |
+| **Get started** | always | an API key is set, in the app or in `.env` (or you chose **I only use agents**), and your knowledge folder is chosen |
+| **Your brain** | ticked (default) | a page exists (asking in the app is offered, never required) |
 | **Connect your AI agent** | ticked (default) | at least one agent harness has connected to The Curator and its skills are found |
 | **Team's brain** | ticked | you belong to at least one Shared Brain |
-| **Agents' brain** | ticked (default) | each project in use here has its brief, its folder, current agent instructions for a connected harness and a first handoff |
-| **Backup** | a second computer has backed up | Backup is connected on this computer |
+| **Agents' brain** | ticked (default) | no project in use here needs a step (its folder here, its instruction file, its harnesses' skills and connection); a project never saved anywhere waits for its first handoff. The brief never gates it |
+| **Backup** | a second computer has backed up | Backup is connected on this computer and has backed up at least once |
 | **Messaging** | never (optional) | you chose AgentLink, or **Copy messages yourself** |
 | **Orchestrate** | never | **Coming next**: orchestration is not built yet |
 
-**One word per state.** A section says **Done**, **Needs you**, **Not yet**, **Checking…**, **Update available** or **Coming next**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike ("To do" is retired). A fresh install reads **Not yet** and a line, **Next: …**, never **Needs you**. When every counted section is done, the head says *"Everything is set up on this computer."* While you connect an agent harness, the head names it and follows its checklist (*"Claude app · 1 step left"*), **Connected** then, and **Not connected** after an Undo.
+**One word per state.** A section says **Done**, **Needs you**, **Not yet**, **Checking…**, **Update available** or **Coming next**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike ("To do" is retired). A section you have not started reads **Not yet** and a line, **Next: …**, never **Needs you**; an item that is ready reads **Done**, in the list and in its own page alike. When every counted section is done, the head says *"Everything is set up on this computer."* While you connect an agent harness, the head names it and follows its checklist (*"Claude app · 1 step left"*), **Connected** then, and **Not connected** after an Undo.
 
 No section is numbered. The first time Setup uses a word it says what it means in one quiet line: a **domain**, an **agent harness**, the **MCP server**, **skills** and a **handoff**.
 
@@ -827,13 +827,13 @@ Setup walks it: **which harness and what for** (Knowledge · Build a project · 
 
 Setup is the same in every install. The Mac app and the Windows app start with no domains if you already have a knowledge folder elsewhere, because they never go looking for one: point the app at your folder under **Settings › Knowledge folder**, and your domains appear. [Moving an existing wiki](#moving-an-existing-wiki-into-the-app) has the steps.
 
-Developers on the browser install can also put `GEMINI_API_KEY=…` in a `.env` file. Keys saved in Settings take priority over `.env`, and a key that lives only in `.env` does not tick off **Get started**, because Setup reads the keys saved through the app.
+Developers on the browser install can also put `GEMINI_API_KEY=…` in a `.env` file. Keys saved in Settings take priority over `.env`; a key that lives only in `.env` also ticks off **Get started** (the app uses it). Setup opening by itself on a first run never reads `.env`.
 
 ---
 
 ## 5b. Connect an agent harness: what it needs, and what you do
 
-**This is the one chapter that says what an agent harness needs and what you do about it.** Every other page, the app's own ⓘ cards and the README point here and do not repeat it. An **agent harness** is the app an AI agent runs in: the Claude app (with its Code tab and Claude Code), Codex, Antigravity, OpenCode, or any other. Setup ([§5](#5-first-run--the-setup-panel)) is the only place in the app that connects one.
+**This is the one chapter that says what an agent harness needs and what you do about it.** Every other page, the app's own ⓘ cards and the README point here and do not repeat it. An **agent harness** is the app an AI agent runs in: the Claude app (with its Code tab and Claude Code), Codex, Antigravity, OpenCode, or any other. Setup ([§5](#5-first-run--the-setup-panel)) is the only place in the app that connects one, and every change it makes there has an **Undo**: at the end of Connect, the skills and the instructions, and on the harness's own item (**Undo the last change…**), for 30 days.
 
 ### The one-minute picture
 
@@ -985,6 +985,7 @@ The connection turns green only at the harness's **first real call and save**: a
 | What you see | What it means | What you do |
 |---|---|---|
 | A row says **Needs you** on Home, Agents' brain or a project page | A required piece is missing on this computer | Press **Fix in Setup**; Setup opens docked beside the page at that item |
+| A need Setup has no step for: an agent harness **saves under another name**, or the project's mark is not committed or not pushed | The fix is a message to your agent harness, not a setup step | On the project page the row offers **Copy the fix message** (or the command to copy); paste it into that harness. Home's row opens the project |
 | *Waiting for ‹harness› to start it* | The entry is written; the harness has not started it | Quit and reopen the harness |
 | *Not started yet* | Five minutes passed with no session | Restart the harness, then **Check again** |
 | **Connect after quitting Claude** | The Claude app is running | Quit it from the menu or the system tray, then press the button |

@@ -43,7 +43,10 @@ import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
 import { sessionStampsById } from './mcp-install.js';
-import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS } from './setup-connect.js';
+import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic } from './setup-connect.js';
+
+/** This computer's platform (the seam `platform` in tests). */
+const platformNow = () => dep('platform') || process.platform;
 
 const router = express.Router();
 
@@ -197,19 +200,26 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
   const idle = rows.filter((r) => r.item.group === 'idle').sort((a, b) => b.lastAt - a.lastAt);
   const shown = inUse.slice(0, AGENTS_ITEM_CAP).map((r) => r.item);
   const extra = inUse.length - shown.length;
-  const todo = inUse.filter((r) => r.item.state === 'needs-you' || r.item.state === 'waiting').length;
+  // "Needs you" counts ONLY projects that need a step (projectMark kind
+  // `needs`). A project waiting for its first handoff is NOT needs-you
+  // (storyboard / A-rules): it keeps the section from ready (the one
+  // exception to "the first handoff does not gate"), said as Waiting.
+  const todo = inUse.filter((r) => r.item.state === 'needs-you').length;
+  const waiting = inUse.filter((r) => r.item.state === 'waiting').length;
   const isChecking = inUse.some((r) => r.item.state === 'checking');
   let state;
   if (!rows.length) state = 'needs-you';
   else if (todo > 0) state = 'needs-you';
   else if (isChecking) state = 'checking';
+  else if (waiting > 0) state = 'waiting';
   else state = 'ready';
   let summary;
   if (!rows.length) summary = W('No projects yet');
   else if (!inUse.length) summary = W('No project in use here · ' + plural(rows.length, 'project', 'projects') + ' in your brain');
   else {
     const base = plural(inUse.length, 'project', 'projects') + ' in use here';
-    const tail = todo ? ' · ' + plural(todo, 'project needs you', 'projects need you') : isChecking ? ' · checking…' : '';
+    const tail = (todo ? ' · ' + plural(todo, 'project needs you', 'projects need you') : isChecking ? ' · checking…' : '') +
+      (waiting ? ' · ' + plural(waiting, 'project waits for its first handoff', 'projects wait for their first handoff') : '');
     summary = W(base + tail, base + ' (' + inUse.slice(0, 4).map((r) => r.item.id.slice(8)).join(', ') + (inUse.length > 4 ? ', …' : '') + ')' + tail + ' · ' + fmtCount(rows.length) + ' listed');
   }
   const actions = [action('new-project', 'New project', tgt('agents-brain', null, 'new-project', {}))];
@@ -436,11 +446,17 @@ async function connectFacts(rows, now) {
     // On this computer: connected, an entry that needs fixing, files or
     // skills of its own here, or used here within 14 days. (The login-shell
     // detection of /harnesses is NOT run on this polled read.)
-    const filesHere = (r.files || []).some((f) => f && f.present === true);
-    const skillsHere = ((r.skills && r.skills.installed) || []).length > 0;
+    // v4.17.0 review M5: PRESENCE IS THE HARNESS ITSELF — its own settings
+    // file, an entry (working or broken), or a session here. Never skills
+    // alone (~/.claude/skills is read by several harnesses) and never a file
+    // it only reads also. A harness Setup cannot connect by itself (custom
+    // group) is listed only when it is actually connected or used here.
+    const ownFileHere = (r.files || []).some((f) => f && f.present === true && f.via === 'own');
     const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
-    if (!bridgeOk && !entryBroken && !filesHere && !skillsHere && !(seenAt && now - seenAt <= 14 * 24 * 3600 * 1000)) continue;
+    const usedHere = !!(seenAt && now - seenAt <= 14 * 24 * 3600 * 1000);
+    if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
+    if (!bridgeOk && !entryBroken && !usedHere && !isAutomatic(r.id, platformNow())) continue;
     ids.add(r.id);
     const label = r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
@@ -452,7 +468,10 @@ async function connectFacts(rows, now) {
     if (ready && !proven) proven = { id: r.id, label };
     const id = `harness:${r.id}`;
     let state; let summary;
-    if (!bridgeOk) { state = 'needs-you'; summary = entryBroken ? W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`) : W('Found on this computer · not connected', `${r.id} · no my-curator entry`); }
+    // A harness found but never connected or used is "Not yet" (off), never
+    // ◆: nothing needs you for a harness you do not use (A-rules).
+    if (!bridgeOk && !entryBroken && !usedHere) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
+    else if (!bridgeOk) { state = 'needs-you'; summary = entryBroken ? W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`) : W('Found on this computer · not connected', `${r.id} · no my-curator entry`); }
     else if (ready) { state = 'ready'; summary = W('Connected · settings entry', `${r.id} · settings entry · a session was seen · skills found`); }
     else if (sessionSeen) { state = 'waiting'; summary = W('Connected · skills not found', `${r.id} · settings entry · skills missing`); }
     else { state = 'waiting'; summary = W('Waiting for it to start My Curator', `${r.id} · settings entry · no session yet`); }
@@ -480,7 +499,11 @@ export async function buildOverview({ agentsOnly = false } = {}) {
 
   // Get started
   const keys = getApiKeys();
-  const hasKey = !!(keys.geminiApiKey || keys.anthropicApiKey || keys.openrouterApiKey);
+  // M8 (owner, 2026-12-13): a key in `.env` (older installs) counts as set —
+  // the app uses it (config.js getProviderKey falls back to it). Seam `envKey`.
+  const envKey = dep('envKey') !== undefined ? dep('envKey') === true
+    : !!(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.OPENROUTER_API_KEY);
+  const hasKey = !!(keys.geminiApiKey || keys.anthropicApiKey || keys.openrouterApiKey) || envKey;
   const keyOk = hasKey || agentsOnly;
   let folderOk = false;
   try { folderOk = existsSync(getDomainsDir()); } catch { folderOk = false; }
@@ -514,9 +537,12 @@ export async function buildOverview({ agentsOnly = false } = {}) {
       act: { words: W(n ? 'Open the domain' : 'Add a source…'), target: n ? tgt('your-brain', `domain:${d}`, null, {}) : tgt('your-brain', `domain:${d}`, 'first-source', { domain: d }) },
     }));
   }
-  const brainReady = pages > 0 && conversations > 0;
+  // M8 (owner, 2026-12-13): pages make a working brain — people who ask
+  // through their agent harness never open an in-app conversation. Asking
+  // here is offered, never a need.
+  const brainReady = pages > 0;
   const askItem = domains.length && pages > 0 && !conversations
-    ? [mkItem({ id: 'ask', kind: 'ask', state: 'needs-you', title: 'Ask your brain', summary: W('Ask your brain a question', 'No conversation yet'), act: { words: W('Ask…'), target: tgt('your-brain', 'ask', null, {}) } })] : [];
+    ? [mkItem({ id: 'ask', kind: 'ask', state: 'off', title: 'Ask your brain', summary: W('Ask your brain a question', 'No conversation yet'), act: { words: W('Ask…'), target: tgt('your-brain', 'ask', null, {}) } })] : [];
   const sBrain = mkSection('your-brain', 'Your brain', {
     state: brainReady ? 'ready' : 'needs-you',
     summary: !domains.length ? W('No domain yet') : W(plural(domains.length, 'domain', 'domains'), plural(domains.length, 'domain', 'domains') + ' · ' + domains.slice(0, 6).join(', ') + (domains.length > 6 ? ', …' : '')),
@@ -550,9 +576,14 @@ export async function buildOverview({ agentsOnly = false } = {}) {
   // Connect your AI agent
   const rows = machineRowsFor(home, '');
   const cf = await connectFacts(rows, now);
+  // M8 (owner, 2026-12-13): an agent that already talks to The Curator here
+  // (a session in this computer's usage log) means agents are connected —
+  // "no agent connected" alone is never ◆ for someone whose agents work.
+  const agentsWork = !cf.proven && (await sessionsOfThisComputer()).length > 0;
   const sConnect = mkSection('connect', 'Connect your AI agent', {
-    state: cf.proven ? 'ready' : 'needs-you',
-    summary: !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')) : W('Not connected yet', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')),
+    state: cf.proven || agentsWork ? 'ready' : 'needs-you',
+    summary: agentsWork ? W('Your agents already use The Curator here', 'a session in this computer’s usage log; ' + (cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ') || 'no harness entry read'))
+      : !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')) : W('Not connected yet', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')),
     items: cf.items,
     actions: [action('connect', 'Connect an agent harness', tgt('connect', null, 'connect', {}))],
     nowYouCan: cf.proven ? W(`Now you can ask ${cf.proven.label} what your brain knows.`, `${cf.proven.id} reads your brain.`) : null,
@@ -804,7 +835,10 @@ async function harnessItem(p, now) {
       route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
     mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W('Last call ' + (fmtAge(lastCall, now) || 'earlier'), new Date(lastCall).toISOString()) : W('No call from it yet') }),
     mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
-    mkRow({ id: 'runs', state: runs.length ? 'ready' : 'off', words: runs.length ? W(plural(runs.length, 'change by Setup', 'changes by Setup'), runs.map((x) => x.runId).join(', ')) : W('No change by Setup'), facts: { runs } }),
+    // v4.17.0 review M4: the newest change Undo can still put back gets ONE
+    // "Undo the last change…" (the undo flow: preview, then put back).
+    mkRow({ id: 'runs', state: runs.length ? 'ready' : 'off', words: runs.length ? W(plural(runs.length, 'change by Setup', 'changes by Setup'), runs.map((x) => x.runId).join(', ')) : W('No change by Setup'), facts: { runs },
+      act: (() => { const last = runs.filter((x) => x.undoable).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; return last ? { words: W('Undo the last change…'), target: tgt('connect', id, 'undo', { runId: last.runId, harness: p.harnessId }) } : null; })() }),
   ];
   const actions = bridgeOk ? [] : [{ id: 'connect', words: W('Connect ' + label), href: null, target: tgt('connect', id, 'harness', { harness: p.harnessId }) }];
   return { ok: true, id, kind: 'harness', title: W(label, p.harnessId), rows: rowsOut, actions, checkedAt: new Date(now).toISOString() };
