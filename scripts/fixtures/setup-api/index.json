@@ -1,5 +1,5 @@
 {
-  "_about": "Frozen answers of /api/setup/connect, written by scripts/test-setup-connect-routes.js (UPDATE_FIXTURES=1 rewrites them). Volatile values are placeholders: <token>, <runId>, <iso>, <sha>; the scratch folder is /tmp/curator-world.",
+  "_about": "Frozen answers of /api/setup/connect, written by scripts/test-setup-connect-routes.js (UPDATE_FIXTURES=1 rewrites them). Volatile values are placeholders: <token>, <runId>, <iso>, <sha>, <app-version>; the scratch folder is /tmp/curator-world.",
   "overview": {
     "method": "GET",
     "path": "/api/setup/connect/overview"

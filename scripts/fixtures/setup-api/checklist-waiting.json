@@ -15,16 +15,16 @@
       "state": "ready",
       "words": {
         "simple": "Ready",
-        "pro": "Current (4.16.2)"
+        "pro": "Current (<app-version>)"
       },
       "skills": {
         "status": "current",
-        "version": "4.16.2",
-        "appVersion": "4.16.2",
+        "version": "<app-version>",
+        "appVersion": "<app-version>",
         "state": "ready",
         "words": {
           "simple": "Ready",
-          "pro": "Current (4.16.2)"
+          "pro": "Current (<app-version>)"
         }
       }
     }

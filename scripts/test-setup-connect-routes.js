@@ -137,9 +137,13 @@ const get = (url, o) => call('GET', url, undefined, { origin: null, ...(o || {})
 
 // ── Fixtures ───────────────────────────────────────────────────────────────
 const FIX = {};
+// This app's own version is a placeholder too: a release bumps it, and a frozen
+// answer that names it would go red on every release (v4.17.0's release run).
+const APP_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 function normalize(v) {
   const s = JSON.stringify(v)
     .split(TMP).join('/tmp/curator-world')
+    .split(APP_VERSION).join('<app-version>')
     .replace(/[0-9a-f]{48}/g, '<token>')
     .replace(/\d{8}T\d{6}Z-[0-9a-f]{6}/g, '<runId>')
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, '<iso>')
@@ -762,7 +766,7 @@ fs.writeFileSync(f, JSON.stringify(d));
   {
     mkdirSync(FIX_DIR, { recursive: true });
     const index = {
-      _about: 'Frozen answers of /api/setup/connect, written by scripts/test-setup-connect-routes.js (UPDATE_FIXTURES=1 rewrites them). Volatile values are placeholders: <token>, <runId>, <iso>, <sha>; the scratch folder is /tmp/curator-world.',
+      _about: 'Frozen answers of /api/setup/connect, written by scripts/test-setup-connect-routes.js (UPDATE_FIXTURES=1 rewrites them). Volatile values are placeholders: <token>, <runId>, <iso>, <sha>, <app-version>; the scratch folder is /tmp/curator-world.',
       'overview': { method: 'GET', path: '/api/setup/connect/overview' },
       'harnesses': { method: 'GET', path: '/api/setup/connect/harnesses' },
       'plan-codex-knowledge': { method: 'POST', path: '/api/setup/connect/plan', body: { harness: 'codex', role: 'knowledge' } },
