@@ -894,6 +894,8 @@ function onPress(e) {
     case 'back-to-list': { const sec = S.view ? S.view.section : S.sectionOpen; stopFlow(); S.view = { section: sec, kind: 'list' }; render(); focusId('su-sec-' + sec + '-h'); return; }
     case 'flow-close': {
       const f = S.flow;
+      // Inside a card, the flow's own back closes the card (the page stays where it is).
+      if (f && f.card) { stopFlow(); S.card = null; render(); focusId('su-card-go') || focusId('su-card-2-go') || focusId('su-title'); return; }
       if (f && f.parent) { finish({}); return; }
       stopFlow();
       if (f && f.target.item) { openItem(f.target.item); return; }
