@@ -1196,8 +1196,8 @@ export function agentKind(t, data) {
 
 /**
  * v4.17.1 (B7, the owner's live test): "Antigravity · No save yet ◆" on a
- * project Antigravity was never used on. A harness whose ONLY step left is its
- * first save, that has never saved THIS project on any computer and has no
+ * project Antigravity was never used on. A harness whose ONLY steps left are
+ * the project's instructions and its first save, that has never saved THIS project on any computer and has no
  * to-fix line of its own here, is not used on this project: not a need, no ◆,
  * not on Home. It becomes ready by its first save, as before. agentKind,
  * projects/model.js harnessRow / harnessState / hereCell ask this ONE function.
@@ -1207,7 +1207,12 @@ export function firstSaveOnlyNeverUsed(t, data) {
   if (!t || (t.saved && t.saved.at)) return false;
   const { steps } = toolGuideSteps(t, data);
   const nx = nextGuideStep(steps);
-  if (!(nx && nx.key === 'save' && nx.state === 'todo')) return false;
+  // The same rule for its instructions (v4.17.1, B7 on the owner's real
+  // folder): "Claude app: its instructions don't mention this project yet" on
+  // a project the Claude app never saved is not a need either — the first
+  // steps left being the instructions, then the first save, of a harness
+  // never used on this project.
+  if (!(nx && (nx.key === 'save' || nx.key === 'block') && nx.state === 'todo')) return false;
   return itemsHere(t, data).length === 0;
 }
 /** The kind's words (shared/status.js STATUS_WORDS' first word) and the reader's ink. */
@@ -1924,6 +1929,14 @@ export function toolGuideSteps(t, data) {
       // folder is Pro's (and the folder sheet's).
       doors = btn2('copy-block', 'Copy the instructions') + btn2('file-open', 'Show the file', ' data-name="' + escapeHtml(cur ? cur.name : file) + '"')
         + (repo && !setupWordsSimple() ? btnG('change-repo', 'Change folder') : '');
+    } else if (parts.block.state === 'optional' && t.block && t.block.updateReady === true) {
+      // v4.17.1 (C3/B7 on the owner's real folder): an EARLIER section The
+      // Curator wrote still works — "Update available", never a need, and
+      // never "its instructions don't mention this project yet".
+      state = 'done';
+      const old = isStr(t.block.note) ? t.block.note : file;
+      html = p('The agent instructions in ' + old + ' are an earlier version that still works. An update is available; nothing is wrong without it.');
+      doors = btn2('file-open', 'Show the file', ' data-name="' + escapeHtml(old) + '"');
     } else if (!names.length) {
       state = 'optional';
       html = p(label + ' reads no instruction file The Curator knows — it keeps its own rules. Paste the agent instructions into them, or skip this step.');

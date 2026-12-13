@@ -42,7 +42,6 @@ import { getDomainsDir, getProjectRepos } from '../brain/config.js';
 import * as workingState from '../brain/working-state.js';
 import { gitFacts as defaultGitFacts } from '../brain/git-facts.js';
 import { vetRepo, planSection } from '../brain/setup-install/section-write.js';
-import { linkTargetIn } from '../brain/setup-install/instructions-scan.js';
 import { defaultIO, readExact } from '../brain/setup-install/common.js';
 import { applyItems } from '../brain/setup-install/execute.js';
 import { installHome, installPlatform, newToken, TOKEN_RE, TOKEN_TTL_MS } from '../brain/mcp-install.js';
@@ -193,19 +192,21 @@ export async function planAll(choices = {}) {
       const cur = readExact(file, io, { platform });
       if (cur.state === 'missing') continue;
       if (cur.state === 'cant-read' && cur.reason === 'symlink') {
-        const link = linkTargetIn(file, { io, platform, repo: v.real || v.repo });
-        row.files.push(link.inside && link.name
-          ? { name, state: 'link', linkTo: link.name, choice: null, words: fillW(W.link, { '‹f›': link.name }) }
+        // B2: the installer's own answer (planSection `via_link`), so this
+        // one-press route and the per-project plan say the same of a link.
+        const ls = planSection({ file, domain, project, domainNeeded, io, platform, repo: v.real || v.repo });
+        row.files.push(ls.reason === 'via_link'
+          ? { name, state: 'link', linkTo: ls.linkTo, choice: null, words: fillW(W.link, { '‹f›': ls.linkTo }) }
           : { name, state: 'refused', reason: 'symlink_outside', choice: null, words: W.linkOutside });
         continue;
       }
       const s = planSection({ file, domain, project, domainNeeded, io, platform, replaceCustom: choices[k] === 'replace' });
       const f = { name, git };
-      if (s.action === 'none') Object.assign(f, { state: 'current', choice: null, words: W.current });
-      else if (s.action === 'add') Object.assign(f, { state: 'no-section', choice: null, words: W.noSection });
-      else if (s.action === 'refuse' && s.reason === 'block_custom') {
+      if (s.reason === 'block_custom') {
         Object.assign(f, { state: 'custom', replaceable: s.replaceable === true, choices: s.replaceable ? ['keep', 'replace'] : [], choice: 'keep', words: s.replaceable ? W.customReplaceable : W.custom });
-      } else if (s.action === 'refuse') {
+      } else if (s.action === 'none') Object.assign(f, { state: 'current', choice: null, words: W.current });
+      else if (s.action === 'add') Object.assign(f, { state: 'no-section', choice: null, words: W.noSection });
+      else if (s.action === 'refuse') {
         Object.assign(f, { state: 'refused', reason: s.reason, choice: null, words: fillW(W.refused, { '‹r›': REFUSAL_WORDS[s.reason] || s.reason }) });
       } else {
         // An update (or a chosen replacement).

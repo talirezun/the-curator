@@ -20,7 +20,9 @@
  *     or with the person's words added   → update: replace exactly that range;
  *                                          added words are listed (`additions`)
  *   working-state text the app never
- *     wrote (the person's own)           → refuse `block_custom`; with
+ *     wrote (the person's own)           → none `block_custom` (v4.17.1, B1:
+ *                                          never a need, never a dead end — the
+ *                                          person's words stay); with
  *                                          `replaceCustom` and a section under
  *                                          its own heading, replace that section
  *   two sections                         → refuse `block_twice`
@@ -29,8 +31,11 @@
  *     harness's cap (Codex 32 KiB,
  *     Antigravity 24,000 bytes)          → refuse `block_cap`
  *   no folder chosen / folder gone       → refuse `repo_not_set` / `repo_missing`
- *   the file or the folder a link        → refuse `symlink` (the scan says
- *                                          where an in-folder link points: B2)
+ *   the file a link to another
+ *     instruction file in the same folder → none `via_link` (B2, v4.17.1: it
+ *                                          gets the same section through its
+ *                                          target; the link is never touched)
+ *   the file or the folder another link  → refuse `symlink`
  *
  * THE PERSON'S BYTES. Everything before and after the replaced range is
  * byte-identical (asserted in the executor on the CURRENT bytes: M9). A UTF-8
@@ -189,14 +194,41 @@ function vetRepoShape(repo, { io, platform }) {
   return { ok: true, repo: resolved, real };
 }
 
+/** The instruction files a link in a project's folder may point at (B2). */
+export const LINKABLE_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
+
+/**
+ * Where a link in the project's folder points (B2), read-only:
+ * {inside, name, path} — `inside` when its real target sits directly in the
+ * folder's real path (`repo`, else the link's own folder), `name` when that
+ * target is one of LINKABLE_FILES.
+ */
+export function linkTargetIn(file, { io, platform, repo = null }) {
+  try {
+    const PP = P(platform, file);
+    const rp = typeof io.realpath === 'function' ? io.realpath : (x) => x;
+    const real = rp(file);
+    const root = rp(repo || PP.dirname(file));
+    if (PP.dirname(real) !== root) return { inside: false, name: null, path: real };
+    const base = PP.basename(real);
+    return { inside: true, name: LINKABLE_FILES.includes(base) ? base : null, path: real };
+  } catch { return { inside: false, name: null, path: null }; }
+}
+
 /**
  * Plan the section for one file. Returns a partial item:
  * `{action, reason?, basis, diff?, replaces?, additions?, _range: {start, end}, _insert: Buffer, _next: Buffer}`.
  * Offsets are BYTES of the current file. `replaceCustom` (the person chose it
  * in the preview) lets a custom section under its own heading be replaced.
  */
-export function planSection({ file, domain, project, domainNeeded, cap = null, io, platform, replaceCustom = false }) {
+export function planSection({ file, domain, project, domainNeeded, cap = null, io, platform, replaceCustom = false, repo = null }) {
   const cur = readExact(file, io, { platform });
+  if (cur.state === 'cant-read' && cur.reason === 'symlink') {
+    // B2 (v4.17.1): AGENTS.md → CLAUDE.md in the same folder reads what its
+    // target holds: nothing to do to the link, the section reaches it there.
+    const link = linkTargetIn(file, { io, platform, repo });
+    if (link.inside && link.name && link.name !== P(platform, file).basename(file)) return { action: 'none', reason: 'via_link', linkTo: link.name, basis: null };
+  }
   if (cur.state === 'cant-read') return { action: 'refuse', reason: cur.reason, basis: cur.sha };
   const current = currentSection({ domain, project, domainNeeded });
   const finish = (oldBytes, start, end, insertText) => {
@@ -256,7 +288,11 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
   }
   if (k.state === 'custom') {
     if (replaceCustom === true && k.replaceable) return replace('custom', { replacesCustom: true });
-    return { action: 'refuse', reason: 'block_custom', basis: cur.sha, replaceable: k.replaceable === true, copyText: current };
+    // B1 (v4.17.1, owner decision A30): the person's own working-state text
+    // already points the agent at The Curator, and get_project_context
+    // delivers the rest — not a need, so the plan has nothing to do here
+    // (never a refusal the person cannot act on). Their words stay as they are.
+    return { action: 'none', reason: 'block_custom', custom: true, basis: cur.sha, replaceable: k.replaceable === true, copyText: current };
   }
   // No section: append after one blank line.
   let sep = '';

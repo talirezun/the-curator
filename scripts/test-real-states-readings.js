@@ -41,15 +41,9 @@ import path from 'node:path';
 import * as RW from './test-helpers/real-world.mjs';
 import { ratchet } from './test-helpers/pending-ratchet.mjs';
 
-// Known to fail on v4.17.0 (measured on these fixtures, 2026-12-13). Each line: the id, then why.
-const PENDING = {
-  B1: 'shipped sections in the owner\'s other line wraps (pipeline, civic-shield) read as hand-edited: the installer refuses block_edited',
-  B2: 'lantern AGENTS.md is a symlink to CLAUDE.md: refused `symlink`, nothing resolves it',
-  B3: 'a git-ignored CLAUDE.md reads "not committed" (a13 not-committed)',
-  B4: 'the reading says "Update available" / outdated while the installer says block_edited — two classifiers',
-  C3: 'an older but working section is a ◆ need ("Instructions old") on Home',
-  F3: 'Windows readings mix separators (C:\\Users\\x/.codex/config.toml)',
-};
+// Known to fail (measured on these fixtures, 2026-12-13). Each line: the id, then why.
+// v4.17.1 FIX1: B1, B2, B3, B4, C3 and F3 landed and left (the pending ratchet).
+const PENDING = {};
 const R = ratchet(PENDING);
 const { check, section } = R;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -118,7 +112,20 @@ console.log('MCP server "' + name + '" added to ' + f);
   const act = (p, f) => { const x = plans[p + ':' + f]; return x.item ? x.item.action + (x.item.reason ? ':' + x.item.reason : '') : 'http-' + x.status + ':' + x.reason; };
   // Controls (must pass today): the sections the app already knows.
   check(null, act('notebook', 'CLAUDE.md') === 'update' && act('notebook', 'AGENTS.md') === 'update', 'notebook: an earlier shipped section (as committed) is updated in place', act('notebook', 'CLAUDE.md') + ' / ' + act('notebook', 'AGENTS.md'));
-  check(null, act('owner-site', 'CLAUDE.md') === 'none' && act('curator', 'CLAUDE.md') === 'none', 'owner-site and curator: the current section needs nothing', act('owner-site', 'CLAUDE.md') + ' / ' + act('curator', 'CLAUDE.md'));
+  // Owner decision A30 (v4.17.1): the SHORT section is current; the v4.17.0 four
+  // paragraphs (owner-site's files, and this app's own repository 'curator' at
+  // its release tag) are an earlier section: offered the update, never refused.
+  check(null, ['owner-site', 'curator'].every((p) => act(p, 'CLAUDE.md') === 'update'), 'owner-site and curator: the v4.17.0 four paragraphs are offered the update to the short section', act('owner-site', 'CLAUDE.md') + ' / ' + act('curator', 'CLAUDE.md'));
+  check(null, act('owner-site', 'AGENTS.md') === 'update' && !/^refuse/.test(act('curator', 'AGENTS.md')), 'owner-site and curator AGENTS.md: the same', act('owner-site', 'AGENTS.md') + ' / ' + act('curator', 'AGENTS.md'));
+  {
+    // The control's other half: once updated, a project holding the SHORT section needs nothing.
+    const pl = await A('POST', '/api/setup/connect/instructions/plan', { domain: D, project: 'owner-site', files: ['CLAUDE.md'], confirmWarning: true });
+    const ap = pl.body && pl.body.token ? await A('POST', '/api/setup/connect/instructions/apply', { token: pl.body.token }) : { status: 0, body: null };
+    check(null, ap.status === 200 && ap.body && ap.body.ok, 'owner-site CLAUDE.md: the update applies', ap.status + ' ' + JSON.stringify(ap.body || {}).slice(0, 200));
+    const again = await A('POST', '/api/setup/connect/instructions/plan', { domain: D, project: 'owner-site', files: ['CLAUDE.md'], confirmWarning: true });
+    const it = ((again.body && again.body.items) || []).find((x) => x.part === 'instructions') || null;
+    check(null, !!it && it.action === 'none' && !it.reason, 'owner-site and curator: a project holding the SHORT section needs nothing', it ? it.action + (it.reason ? ':' + it.reason : '') : 'http-' + again.status);
+  }
   // B1: the same shipped wording in the owner's OTHER line wraps and with "the name exists in two domains".
   check('B1', act('pipeline', 'CLAUDE.md') === 'update', 'pipeline CLAUDE.md (a shipped section, other line wraps): updated, not refused', act('pipeline', 'CLAUDE.md'));
   check('B1', act('pipeline', 'AGENTS.md') === 'update', 'pipeline AGENTS.md (the same): updated, not refused', act('pipeline', 'AGENTS.md'));
@@ -176,6 +183,12 @@ console.log('MCP server "' + name + '" added to ' + f);
     const HID = { claude: 'claude-desktop', 'claude-app': 'claude-desktop', 'claude-code': 'claude-code', antigravity: 'antigravity', opencode: 'opencode', codex: 'codex' };
     const used = p.scopes.some((s) => s.scope === n.tool || s.saves.some((v) => HID[String(v.harness || '').toLowerCase().replace(/\s+/g, '-')] === n.tool));
     if (/save|No save/i.test(n.title || '') || n.needId === 'save:' + n.tool) check('B7', used, `${n.project}: "${n.title}" only where ${n.tool} is used`, 'never saved there');
+  }
+  // B7/C3: a project whose instruction files hold a Curator section (an earlier
+  // one that still works) is never told its instructions "don't mention this project".
+  for (const p of ['projects/civic-shield', 'projects/pipeline', 'projects/notebook', 'projects/owner-site']) {
+    const bad = rows.filter((n) => n.project === p && /mention this project/i.test(n.title || ''));
+    check('B7', bad.length === 0, `${p}: no "instructions don't mention this project" while its files hold a section`, bad.map((n) => n.title).join('; '));
   }
 
   // ── §4 ──────────────────────────────────────────────────────────────

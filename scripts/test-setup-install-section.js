@@ -154,7 +154,8 @@ section('§4 refusals leave the file byte-identical');
     const before = sha(AG);
     const { preview } = await apply(input());
     const it = item(preview, 'instructions:AGENTS.md');
-    eq(`${name} → ${code}`, [it.action, it.reason], ['refuse', code]);
+    // v4.17.1 FIX1 (B1, A30): the person's own text is not a need — nothing to do, never a refusal.
+    eq(`${name} → ${code}`, [it.action, it.reason], [code === 'block_custom' ? 'none' : 'refuse', code]);
     eq(`${name}: byte-identical`, sha(AG), before);
   }
   reset();

@@ -78,6 +78,8 @@ export const REASONS = Object.freeze({
   // instructions
   // v4.17.1: working-state text The Curator never wrote (or an earlier section with a word changed): the person's own.
   block_custom: ['This is your own working-state section, not one The Curator wrote, so it stays as it is. You can choose to replace it with The Curator\'s short section.', '‹f›: custom working-state text (block_custom): left unless the person chooses to replace it.'],
+  // v4.17.1 (B2): a link to another instruction file in the same folder — nothing to do to the link.
+  via_link: ['This file is a link to another instruction file in the same folder, so it gets the same section through that file. The link stays as it is.', '‹f›: symbolic link to an instruction file in the same folder (via_link): read through its target, never written.'],
   plan_changed: ['What would change is no longer what you were shown. Nothing was written — preview again.', 'The plan differs from the one that was previewed (plan_changed). Nothing was written.'],
   block_edited: ['You changed The Curator\'s section in this file, so it is not replaced. Copy the new text instead.', '‹f›: the section differs from every known version (block_edited).'],
   block_twice: ['This file has The Curator\'s section twice, so it is not changed.', '‹f› holds two sections (block_twice).'],
@@ -168,7 +170,7 @@ export const REPO_SHARE_WORDS = 'The Curator changes the file; it does not commi
 export const REPO_KEEP_LOCAL_WORDS = 'The Curator changes the file and keeps it on this computer only: it is not committed and does not reach your other computers. If the repository later gets a file of the same name, git may replace this one when you pull, switch branches or clean.';
 
 /** One change, as a row (contract §2 step 2). */
-export function itemWords(part, action, { harness, file, skills, repoName, fileName }) {
+export function itemWords(part, action, { harness, file, skills, repoName, fileName, reason = null, linkTo = null }) {
   const verb = action === 'update' ? 'update' : action === 'none' ? 'already there' : 'add';
   if (part === 'mcp') {
     const s = action === 'none' ? `${harness}'s settings — My Curator already there` : `${harness}'s settings — ${verb} My Curator, The Curator's MCP server`;
@@ -185,6 +187,14 @@ export function itemWords(part, action, { harness, file, skills, repoName, fileN
   if (part === 'marker') {
     const s = action === 'none' ? `The project line in .curator-project — already there` : `The project line in .curator-project — ${verb}`;
     return { simple: s, pro: `${file} — ${action === 'none' ? 'names this project' : `${verb} the project line`}` };
+  }
+  // v4.17.1 (B2): a link to another instruction file — nothing to do to it.
+  if (part === 'instructions' && action === 'none' && reason === 'via_link') {
+    return { simple: `${fileName} in ${repoName} — a link to ${linkTo}, so it gets the same section through ${linkTo}`, pro: `${file} — symbolic link to ${linkTo} in the same folder (via_link): left as it is, read through its target` };
+  }
+  // v4.17.1 (B1, A30): the person's own working-state text — not a need.
+  if (part === 'instructions' && action === 'none' && reason === 'block_custom') {
+    return { simple: `${fileName} in ${repoName} — your own working-state text already points the agent at The Curator; it stays as it is`, pro: `${file} — custom working-state text (block_custom): left as it is, nothing to do` };
   }
   const s = action === 'none' ? `${fileName} in ${repoName} — The Curator's section is current` : `${fileName} in ${repoName} — ${action === 'update' ? 'replace' : 'add'} The Curator's section`;
   return { simple: s, pro: `${file} — ${action === 'none' ? 'section current' : action === 'update' ? 'replace the section (a known earlier version)' : 'add the section'}` };

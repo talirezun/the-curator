@@ -134,13 +134,13 @@ try {
     const dn = plan(folder({ 'CLAUDE.md': fx('domain-note-claude.md') }), 'CLAUDE.md', 'beacon-yard', { domainNeeded: true });
     ok(Array.isArray(dn.additions) && dn.additions.length === 1 && /the name exists in two domains/.test(dn.additions[0].text), 'the person\'s words inside the old section are LISTED for the preview (never dropped silently)', dn.additions);
     const own = plan(folder({ 'CLAUDE.md': fx('own-section-claude.md') }), 'CLAUDE.md', 'lantern');
-    ok(own.action === 'refuse' && own.reason === 'block_custom' && own.replaceable === true, 'lumina CLAUDE.md shape: the person\'s own section (own heading) → left (block_custom), replaceable on request', own);
+    ok(own.action === 'none' && own.reason === 'block_custom' && own.replaceable === true, 'lumina CLAUDE.md shape: the person\'s own section (own heading) → left (none, block_custom: never a need), replaceable on request', own);
     const ownR = plan(folder({ 'CLAUDE.md': fx('own-section-claude.md') }), 'CLAUDE.md', 'lantern', { replaceCustom: true });
     const ownNext = ownR._next ? ownR._next.toString('utf8') : '';
     ok(ownR.action === 'update' && ownR.replacesCustom === true && ownNext.includes('## Hard stops that hold even before the brief is read\n\n- Never touch production data.\n')
       && ownNext.startsWith('# Lantern — guide for agents\n\nShort intro.') && !ownNext.includes('get_working_state'), '…and chosen, exactly that section is replaced; the text before and the next section stay', ownNext.slice(0, 300));
     const team = plan(folder({ 'AGENTS.md': fx('team-bullet-agents.md') }), 'AGENTS.md', 'relay');
-    ok(team.action === 'refuse' && team.reason === 'block_custom' && team.replaceable === false, 'agentlink AGENTS.md shape: a team\'s own bullet → left, and never replaceable (no section of its own)', team);
+    ok(team.action === 'none' && team.reason === 'block_custom' && team.replaceable === false, 'agentlink AGENTS.md shape: a team\'s own bullet → left, and never replaceable (no section of its own)', team);
     const ptr = plan(folder({ 'CLAUDE.md': fx('team-pointer-claude.md') }), 'CLAUDE.md', 'relay');
     ok(ptr.action === 'add', 'agentlink CLAUDE.md shape (a pointer to AGENTS.md, no calls): no section', ptr.action);
     const cur = plan(folder({ 'CLAUDE.md': AI.composeProjectSection({ domain: 'projects', project: 'harbor' }) }), 'CLAUDE.md', 'harbor');
@@ -154,7 +154,8 @@ try {
       ['rewrapped-claude.md', 'harbor', false, 'update-ready', 'older', 'update'],
       ['domain-note-claude.md', 'beacon-yard', true, 'update-ready', 'older', 'update'],
       ['v4160-claude.md', 'quiet-notes', false, 'update-ready', 'older', 'update'],
-      ['own-section-claude.md', 'lantern', false, 'custom', 'custom', 'refuse'],
+      // v4.17.1 FIX1 (B1, A30): the person's own section is never a need: the installer has nothing to do.
+      ['own-section-claude.md', 'lantern', false, 'custom', 'custom', 'none'],
     ];
     for (const [file, project, dn, overview, scanWord, action] of cases) {
       const dir = folder({ 'CLAUDE.md': fx(file) });
@@ -219,6 +220,7 @@ try {
   section('§5  B7: a harness never used on this project is not a need');
   {
     const M = await import('../src/public/next/views/projects/model.js');
+    const SS = await import('../src/public/next/views/setup-step.js');
     const fxd = (f) => JSON.parse(readFileSync(path.join(HERE, 'fixtures', 'agents-setup', f), 'utf8'));
     const d = fxd('marker-missing.json');
     const t = d.tools.find((x) => x.id === 'antigravity');
@@ -229,6 +231,31 @@ try {
     const d2 = fxd('saved-only-elsewhere.json');
     const t2 = d2.tools.find((x) => x.id === 'antigravity');
     ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'No save yet', 'CONTROL: a harness that saved this project on another computer still asks for its first save here');
+    // v4.17.1 FIX1 (B7 on the owner's real folder): the same rule for the
+    // instructions step, and an earlier section that still works is never
+    // "its instructions don't mention this project yet".
+    const withBlock = (blk, saved) => {
+      const d3 = JSON.parse(JSON.stringify(d));
+      const t3 = d3.tools.find((x) => x.id === 'antigravity');
+      t3.parts = { ...t3.parts, block: blk };
+      t3.block = { ...t3.block, ...blk };
+      if (saved) t3.saved = { state: 'ok', at: '2026-12-01T00:00:00Z', scope: 'antigravity', thisMachine: true, ownScope: true };
+      return [t3, d3];
+    };
+    const mention = (dd) => M.needsItems(dd).filter((it) => /mention this project/.test(it.reason || ''));
+    {
+      const [t3, d3] = withBlock({ state: 'none', word: 'no section' }, false);
+      ok(M.harnessState(t3, d3).kind === 'off' && mention(d3).length === 0, 'never saved here or anywhere, its instructions and first save left: "Not on this project", no "don\'t mention" need', [M.harnessState(t3, d3), mention(d3)]);
+    }
+    {
+      const [t3, d3] = withBlock({ state: 'none', word: 'no section' }, true);
+      ok(M.harnessState(t3, d3).kind === 'needs-you' && mention(d3).length === 1, 'CONTROL: a harness that saved this project and reads no section still needs its instructions', [M.harnessState(t3, d3), mention(d3)]);
+    }
+    {
+      const [t3, d3] = withBlock({ state: 'optional', word: 'Update ready', updateReady: true }, true);
+      const blockStep = SS.toolGuideSteps(t3, d3).steps.find((x) => x.key === 'block');
+      ok(blockStep && blockStep.state === 'done' && M.harnessState(t3, d3).kind === 'ready' && mention(d3).length === 0, 'an earlier section that still works ("Update ready"): the instructions step is done, never "don\'t mention this project"', [blockStep && blockStep.state, M.harnessState(t3, d3).kind, mention(d3)]);
+    }
     const { MARKER_WORDS } = await import('../src/public/next/shared/status.js');
     ok(MARKER_WORDS.off.includes(M.NOT_USED_HERE_WORD), 'the word is the existing "off" word (one word per state)');
   }
