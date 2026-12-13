@@ -65,7 +65,7 @@ import path from 'node:path';
 import { getDomainsDir, getApiKeys, getProjectRepo, getUiState } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
-import { appPath } from '../brain/paths.js';
+import { appPath, isBundleInstall } from '../brain/paths.js';
 import { adapterFor, listHarnesses } from '../brain/harness-adapters.js';
 import {
   collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES, skillsStatus,
@@ -101,8 +101,9 @@ import { scanInstructions, conflictsOf, ruleFor, remoteOnlyNames, WARN_WORDS, WR
 import { resolveExcludeTarget, EXCLUDE_NAMES } from '../brain/setup-install/exclude-write.js';
 import { planExtension, EXTENSION_UNDO_WORDS } from '../brain/setup-install/mcpb.js';
 import { applyExtension } from '../brain/setup-install/execute.js';
+import { harnessSees, claudeCodeTruth } from '../brain/setup-install/seen.js';
 import { REPO_SHARE_WORDS, REPO_KEEP_LOCAL_WORDS } from '../brain/setup-install/words.js';
-import { composeSetupPrompt } from '../public/next/shared/setup-prompt.js';
+import { composeSetupPrompt, cliWords } from '../public/next/shared/setup-prompt.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 
 const router = express.Router();
@@ -451,10 +452,29 @@ export function unverifiedPartsOf(plan) {
 
 const OS_WORD = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
 
+/**
+ * v4.17.1 (A8): THIS install's `my-curator` command by absolute path — nothing
+ * is on PATH on Windows, and a version-hashed path changes on update, so the
+ * prompt carries the runtime and the script of this very install. The
+ * packaged app runs its own binary as Node (ELECTRON_RUN_AS_NODE=1, as the MCP
+ * server does); a repository install runs its node. null when this install
+ * has no `bin/curator.js` (then the prompt says the bare `my-curator`).
+ */
+export function cliLaunch() {
+  const seam = dep('cli');
+  if (seam !== undefined) return seam;
+  const script = appPath('bin', 'curator.js');
+  if (!existsSync(script)) return null;
+  return isBundleInstall()
+    ? { command: process.execPath, args: [script], env: { ELECTRON_RUN_AS_NODE: '1' } }
+    : { command: process.execPath, args: [script] };
+}
+
 export function promptFor(plan, input) {
   return composeSetupPrompt({
     harness: plan.harnesses[0] || 'custom', role: plan.role, domain: plan.domain, project: plan.project,
     os: OS_WORD[plan.platform] || null, launchCommand: input.launch, unverifiedParts: unverifiedPartsOf(plan),
+    cli: cliLaunch(),
   });
 }
 
@@ -469,6 +489,12 @@ export function planWords(plan) {
   return { simple: simple + tail, pro: `${n} to write, ${plan.items.length - n - refused} unchanged, ${refused} refused.${tail ? ' ' + tail.trim() : ''}` };
 }
 
+/** A `my-curator …` line with this install's own command by absolute path (A8). */
+export function commandHere(line, platform) {
+  const head = cliWords(cliLaunch(), OS_WORD[platform] || null);
+  return head && typeof line === 'string' && line.startsWith('my-curator ') ? `${head}${line.slice('my-curator'.length)}` : line;
+}
+
 export function publicPlanView(plan, input) {
   const items = plan.items.map(publicItem);
   const writes = plan.items.some((i) => i.action === 'add' || i.action === 'update');
@@ -481,7 +507,9 @@ export function publicPlanView(plan, input) {
     items,
     refusals: plan.refusals.map((r) => r.id),
     restart: plan.restart,
-    otherWays: { command: plan.otherWays.command, prompt: promptFor(plan, input) },
+    otherWays: { command: commandHere(plan.otherWays.command, plan.platform), prompt: promptFor(plan, input) },
+    // v4.17.1 (A11): the project's folder is not set on this computer: the flow asks for it.
+    needsFolder: plan.needsFolder === true,
     backupWords: plan.backupWords || (writes ? BACKUP_WORDS : null),
     repoWords: plan.repoWords || null,
     writes,
@@ -563,7 +591,30 @@ export function publicResult(r) {
     id: r.id, part: r.part, method: r.method, action: r.action, harness: r.harness, harnesses: r.harnesses,
     outcome: r.outcome, reason: r.reason || null, detail: r.detail || null, display: r.display || null,
     backedUp: !!r.backup, words: r.words,
+    // v4.17.1 (A2): does the harness itself see My Curator now (and how that was read).
+    ...(r.part === 'mcp' && r.seen !== undefined ? { seen: r.seen, seenBy: r.seenBy || null } : {}),
   };
+}
+
+/**
+ * v4.17.1 (A13): per harness, is it CONNECTED after this run — only when the
+ * harness itself sees My Curator (`seen: true` on its MCP row). A refused or
+ * unseen row is false; a harness with no MCP row in the run is left out.
+ */
+export function connectedOf(results) {
+  const out = {};
+  for (const r of results || []) {
+    if (r.part !== 'mcp' || /:stray$/.test(String(r.id))) continue;
+    const ok = r.outcome !== 'refused' && r.seen === true;
+    out[r.harness] = Object.hasOwn(out, r.harness) ? out[r.harness] && ok : ok;
+  }
+  return out;
+}
+
+/** v4.17.1 (A13): the run is done only when every part is done and every harness sees My Curator. */
+export function runDone(results) {
+  return (results || []).every((r) => r.outcome !== 'refused' && r.outcome !== 'waiting' && r.reason !== 'not_seen'
+    && !(r.part === 'mcp' && !/:stray$/.test(String(r.id)) && r.seen === false));
 }
 
 router.post('/apply', gate, async (req, res) => {
@@ -605,6 +656,9 @@ router.post('/apply', gate, async (req, res) => {
     repoWords: fresh.repoWords || null,
     undoWords: undo.ok ? { simple: 'Undo puts these back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
     noUndoWords: undo.words,
+    connected: connectedOf(out.results),
+    done: runDone(out.results),
+    needsFolder: out.results.some((r) => r.outcome === 'waiting' && r.reason === 'folder_needed'),
   });
 });
 
@@ -713,6 +767,33 @@ export function extensionFacts({ platform, home, claudeMcp }) {
   return { supported, installed, active, settings };
 }
 
+/**
+ * v4.17.1 (A9, A13): is `id` connected now? Read-only, from the file(s) the
+ * harness loads (no command is run here: the picker is polled). Claude Code
+ * answers for its two places: the terminal (~/.claude.json, at user scope or
+ * any project's) and the Claude app's Code tab (the Claude app's settings).
+ */
+export async function connectedNow(id, plan, input) {
+  const io = dep('io') || defaultIO();
+  const { platform, home, launch } = input;
+  if (id === 'claude-code') {
+    return claudeCodeTruth({ home, platform, io, launch, desktopFile: claudeDesktopFile(input) });
+  }
+  const it = (plan.items || []).find((i) => i.part === 'mcp' && !i.stray && typeof i.file === 'string');
+  if (!it) return { seen: null };
+  const s = await harnessSees(id, { file: it.file, launch, io, platform, home, bins: {} });
+  return { seen: s.seen };
+}
+
+/** The Claude app's settings file on this computer (for the Code tab's answer), or null. */
+function claudeDesktopFile(input) {
+  try {
+    const plan = planSetup({ ...input, harnesses: ['claude-desktop'], parts: ['mcp'], running: undefined });
+    const it = plan.items.find((i) => i.part === 'mcp' && typeof i.file === 'string');
+    return it ? it.file : null;
+  } catch { return null; }
+}
+
 /** Refuse a cross-site browser read when the browser declares it. */
 export function sameSiteOnly(req, res, next) {
   const site = req.get('sec-fetch-site');
@@ -759,6 +840,8 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
       const canConnect = { mcp: false, skills: false, instructions: false };
       let binInfo = { chosen: null, version: null, why: 'none' };
       let claudeMcp = null;
+      let why = null;
+      let connected = null;
       if (PICK_FIRST.includes(id) || id === 'custom') {
         try {
           const input = await buildSetupInput({ harnesses: [id], role: 'build', domain: 'x', project: 'x' });
@@ -769,9 +852,13 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
           for (const part of ['mcp', 'skills']) {
             const its = plan.items.filter((i) => i.part === part);
             canConnect[part] = its.length > 0 && its.every((i) => i.action !== 'refuse');
+            // v4.17.1 (A6): a part Setup cannot do here SAYS why, in plain words (both layouts).
+            const no = its.find((i) => i.action === 'refuse');
+            if (no) (why ||= {})[part] = no.words || reasonWords(no.reason, { harness: labelOf(id) });
           }
+          if (id !== 'custom' && id !== 'cursor') connected = await connectedNow(id, plan, input).catch(() => null);
           // Instructions need a project's folder; whether the file can be written depends on the table only.
-          const ins = plan.items.filter((i) => i.part === 'instructions' && i.reason !== 'repo_not_set' && i.reason !== 'project_not_set');
+          const ins = plan.items.filter((i) => i.part === 'instructions' && i.action !== 'wait' && i.reason !== 'repo_not_set' && i.reason !== 'project_not_set');
           canConnect.instructions = id !== 'claude-desktop' && !ins.some((i) => i.reason === 'no_instruction_file' || i.reason === 'location_unverified');
         } catch { /* a harness that cannot be planned reads as can't-connect */ }
       }
@@ -792,6 +879,9 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
         ...(id === 'claude-desktop' ? { extension: extensionFacts({ platform, home, claudeMcp }) } : {}),
         detected: isRunning ? 'running' : found ? 'installed' : id !== 'custom' && (usedHere(id) || inUseHere.has(id)) ? 'used' : null,
         canConnect,
+        ...(why ? { why } : {}),
+        // v4.17.1 (A9, A13): read now from the file(s) the harness loads — true, false, or null (could not read).
+        ...(connected ? { connected } : {}),
         ...(liveBy.has(id) ? { live: liveBy.get(id) } : {}),
         ...(id === 'custom' ? { custom: true } : {}),
         ...(PICK_FIRST.includes(id) || id === 'custom' ? {} : { more: true }),
@@ -895,7 +985,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
     const row = machineRowsFor(home, repoOk ? repo : '').find((r) => r.id === harness) || null;
     const stamps = dep('usage') || await sessionStampsById();
     const nowMs = dep('now') ? dep('now') : Date.now();
-    const cmd = (only) => `my-curator setup --harness ${harness} --role ${role}${domain && project ? ` --project ${domain}/${project}` : ''}${only ? ` --only ${only}` : ''}`;
+    const cmd = (only) => commandHere(`my-curator setup --harness ${harness} --role ${role}${domain && project ? ` --project ${domain}/${project}` : ''}${only ? ` --only ${only}` : ''}`, platform);
     const rows = [];
 
     // 1 · MCP server connection
@@ -972,7 +1062,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
         try { const b = await workingState.readProjectBrief(domain, project); present = !!(b && b.ok && b.present && String(b.text || '').trim()); } catch { present = false; }
         rows.push(present
           ? { id: 'brief', state: 'ready', words: { simple: 'Saved', pro: 'Brief present' } }
-          : { id: 'brief', state: 'off', words: { simple: `Not yet · ask ${label} to draft it`, pro: 'No brief saved (ask the agent to draft it and call save_project_brief)' }, copyStep: { kind: 'prompt', text: composeSetupPrompt({ harness, role, domain, project, os: OS_WORD[platform] }) } });
+          : { id: 'brief', state: 'off', words: { simple: `Not yet · ask ${label} to draft it`, pro: 'No brief saved (ask the agent to draft it and call save_project_brief)' }, copyStep: { kind: 'prompt', text: composeSetupPrompt({ harness, role, domain, project, os: OS_WORD[platform], cli: cliLaunch() }) } });
       }
       // 5 · First handoff
       {
@@ -1142,6 +1232,9 @@ router.post('/instructions/apply', gate, async (req, res) => {
     repoWords: results.some((r) => (r.part === 'instructions' || r.part === 'marker') && (r.outcome === 'written' || r.outcome === 'created')) ? repoWordsFor({ repoWords: true }, rec.keepLocal) : null,
     undoWords: undo.ok ? { simple: 'Undo puts these back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
     noUndoWords: undo.words,
+    connected: connectedOf(out.results),
+    done: runDone(out.results),
+    needsFolder: out.results.some((r) => r.outcome === 'waiting' && r.reason === 'folder_needed'),
   });
 });
 

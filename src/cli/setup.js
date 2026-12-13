@@ -65,7 +65,7 @@ function wantsYes(flags) {
 function say(words) { return words && words.simple ? words.simple : ''; }
 
 function marker(state) {
-  return state === 'refuse' ? 'x' : state === 'none' ? '=' : '+';
+  return state === 'refuse' ? 'x' : state === 'none' ? '=' : state === 'wait' ? '-' : '+';
 }
 
 export async function runSetup(parsed) {
@@ -228,7 +228,8 @@ export async function runSetup(parsed) {
     return EXIT_REFUSED;
   }
   const results = res.results.map(SC.publicResult);
-  const bad = results.find((r) => r.outcome === 'refused' && !(harness === 'custom' && r.part === 'mcp'));
+  // v4.17.1 (A2): a connection the harness itself does not see is not done.
+  const bad = results.find((r) => (r.outcome === 'refused' || r.reason === 'not_seen') && !(harness === 'custom' && r.part === 'mcp'));
   // Record the typed folder only when nothing about the project's own files was refused.
   let recorded = false;
   let recordFailed = false;
@@ -241,7 +242,7 @@ export async function runSetup(parsed) {
   if (json) out(JSON.stringify({ ok: !bad && !recordFailed, runId: res.runId, results, writtenAt: res.writtenAt, restart: res.restart, recordedFolder: recorded, ...(recordFailed ? { reason: 'record_failed', words: { simple: RECORD_FAILED, pro: `${RECORD_FAILED} (record_failed)` } } : {}) }, null, 2));
   else {
     out(res.runId ? `Done. Run ${res.runId}.` : 'Nothing needed changing.');
-    for (const r of results) out(`  ${r.outcome === 'refused' ? 'x' : r.outcome === 'unchanged' ? '=' : '+'} ${say(r.words)}`);
+    for (const r of results) out(`  ${r.outcome === 'refused' || r.reason === 'not_seen' ? 'x' : r.outcome === 'unchanged' ? '=' : r.outcome === 'waiting' ? '-' : '+'} ${say(r.words)}`);
     if (res.runId) {
       // Audit F2: Undo is promised only when Undo can do it.
       const u = await SC.undoAnswer(res.runId);

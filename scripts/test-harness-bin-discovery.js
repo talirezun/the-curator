@@ -128,5 +128,28 @@ section('§5 Hostile input, purity, wiring');
   ok(resolveVendorBin({ harness: 'codex', bin: null, io, platform: 'darwin', home: MH, env: {} }) === null, 'wiring: a harness with no bundled CLI stays null');
 }
 
+section('§9 v4.17.1 (A4, A7): Codex inside the ChatGPT / Codex app; OpenCode Windows CLI (the owner report of 2026-12-13)');
+{
+  // Windows: MSIX OpenAI.Codex, CLI at %LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe — the hash is discovered.
+  const WIN_CX = `${WH}\\AppData\\Local\\OpenAI\\Codex\\bin`;
+  const fsW = makeFs('win32', { [`${WIN_CX}\\687af9035ca1144a\\codex.exe`]: 'file', [`${WIN_CX}\\notahash!\\codex.exe`]: 'file', [`${WIN_CX}\\00aa11bb\\codex.cmd`]: 'file' });
+  const realLstat = fsW.lstat;
+  fsW.lstat = (p) => ({ ...realLstat(p), mtimeMs: 1 });
+  ok(findBundledCli('codex', { platform: 'win32', home: WH, env: WENV, fs: fsW }) === `${WIN_CX}\\687af9035ca1144a\\codex.exe`, 'Windows Codex: the hash folder\'s codex.exe is found (no PATH needed)');
+  const two = makeFs('win32', { [`${WIN_CX}\\aaaaaaaa\\codex.exe`]: 'file', [`${WIN_CX}\\bbbbbbbb\\codex.exe`]: 'file' });
+  const l2 = two.lstat;
+  two.lstat = (p) => ({ ...l2(p), mtimeMs: p.includes('aaaaaaaa') ? 200 : 100 });
+  ok(findBundledCli('codex', { platform: 'win32', home: WH, env: WENV, fs: two }) === `${WIN_CX}\\aaaaaaaa\\codex.exe`, 'two hash folders (an update left the old one): the newest file wins');
+  ok(findBundledCli('codex', { platform: 'win32', home: WH, env: { LOCALAPPDATA: 'D:\\elsewhere' }, fs: fsW }) === `${WIN_CX}\\687af9035ca1144a\\codex.exe`, 'a %LOCALAPPDATA% outside home is ignored (the home-derived folder is used)');
+  // macOS: inside the app bundle, /Applications or ~/Applications only.
+  const MAC_CX = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex';
+  ok(find('codex', 'darwin', { [MH]: 'dir', [MAC_CX]: 'exe' }) === MAC_CX, 'macOS Codex: /Applications/ChatGPT.app/…/codex-cli/bin/codex');
+  ok(find('codex', 'darwin', { [MH]: 'dir', [`${MH}/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`]: 'exe' }) === `${MH}/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`, 'macOS Codex: or under ~/Applications');
+  ok(find('codex', 'darwin', { [MH]: 'dir', [MAC_CX]: 'file' }) === null, 'a copy without the execute bit is not used');
+  ok(find('codex', 'darwin', { [MH]: 'dir', [MAC_CX]: { link: '/tmp/evil' }, '/tmp/evil': 'exe' }) === null, 'a link that leaves the app bundle is not used');
+  // OpenCode's Windows desktop CLI 2.2.5 (report §5): %APPDATA%\ai.opencode.desktop\cli\2.2.5-x64\opencode-cli.exe.
+  ok(find('opencode', 'win32', { [`${WIN_OC}\\2.2.5-x64\\opencode-cli.exe`]: 'file' }) === `${WIN_OC}\\2.2.5-x64\\opencode-cli.exe`, 'Windows OpenCode 2.2.5: found in its version folder');
+}
+
 console.log(`\n${failed === 0 ? '✓' : '✗'} test-harness-bin-discovery: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

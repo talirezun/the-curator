@@ -64,6 +64,8 @@ export const REASONS = Object.freeze({
   cli_changed: ['‹h›\'s own command failed after changing its settings. A copy from before was kept; Undo puts it back.', '‹f› changed although the command failed (cli_changed). Undo restores the copy taken first.'],
   cli_changed_manual: ['Claude Code\'s own command failed after changing its settings. The Curator does not put Claude Code\'s settings file back; check My Curator with: claude mcp list', '‹f› changed although the command failed (cli_changed). ~/.claude.json is never restored by file.'],
   entry_has_own_keys: ['Your My Curator entry in ‹h›\'s settings has settings of your own (‹k›). ‹h›\'s own command would drop them, so The Curator leaves the entry as it is. The setup prompt does this part and keeps them.', '‹f›: the existing my-curator entry has keys a remove-then-add would drop: ‹k› (entry_has_own_keys).'],
+  // v4.17.1 (A2): never "done" unless the harness itself sees it.
+  not_seen: ['The Curator wrote ‹h›\'s settings, but ‹h› does not show My Curator yet, so it is not connected. Undo puts its settings back as they were.', '‹f›: written, but ‹h›\'s own reading of its settings does not name the planned my-curator entry (not_seen).'],
   cli_unverified_result: ['‹h›\'s command ran, but its settings do not show the entry The Curator asked for. A copy of the file from before was kept.', '‹f›: entry after the vendor command is not the planned one (cli_unverified_result).'],
   // skills
   // v4.17.0 (owner rule A9): a copy that matches no version this app knows may be NEWER than this app — never downgraded without a confirm.
@@ -81,6 +83,8 @@ export const REASONS = Object.freeze({
   marker_wrong_project: ['This folder\'s .curator-project names another project, so nothing here is changed.', '‹f› names another project (marker_wrong_project).'],
   project_not_set: ['Choose the project first.', 'No project given (project_not_set).'],
   repo_not_set: ['Choose the project\'s folder on this computer first.', 'No project folder set (repo_not_set).'],
+  // v4.17.1 (A11): not a failure — the flow asks for the folder, or leaves the instruction file out.
+  folder_needed: ['This project has no folder on this computer yet. Choose its folder to add The Curator\'s note to its instruction file, or connect without it.', 'No recorded project folder on this computer: the instruction-file part waits for a folder (folder_needed).'],
   repo_missing: ['The project\'s folder is not on this computer.', 'The project folder is missing (repo_missing).'],
   repo_knowledge_folder: ['This folder is your knowledge folder, or inside it. The Curator does not put agent instructions there. Choose the project\'s own folder (where its code or files live).', 'The project folder is, or sits inside, the knowledge folder (repo_knowledge_folder). Choose the project\'s own folder.'],
   repo_odd_path: ['This folder is written in a form Windows reads as another folder (a \\\\?\\ or \\\\.\\ prefix, or a name ending in a dot or a space). Choose it again from the folder picker.', 'The project folder uses a device prefix or a segment ending in a dot or space (repo_odd_path). Choose it again, written normally.'],

@@ -42,9 +42,12 @@ section('§1 the plan per harness × OS × vendor command');
   const expect = {
     // [vendor present, vendor absent] → method/reason, per OS (real table; win32 vendor needs an .exe → absent only).
     'claude-code': { darwin: ['vendor-cli', 'refuse'], linux: ['vendor-cli', 'refuse'], win32: [null, 'refuse'] },
-    codex: { darwin: ['vendor-cli', 'toml-append'], linux: ['vendor-cli', 'toml-append'], win32: [null, 'toml-append'] },
-    antigravity: { darwin: ['vendor-cli', 'json-merge'], linux: ['vendor-cli', 'json-merge'], win32: [null, 'location_unverified'] },
-    opencode: { darwin: ['vendor-cli', 'refuse'], linux: ['vendor-cli', 'refuse'], win32: [null, 'refuse'] },
+    // v4.17.1 (A4): Codex is always the TOML append; its command only checks.
+    codex: { darwin: ['toml-append', 'toml-append'], linux: ['toml-append', 'toml-append'], win32: [null, 'toml-append'] },
+    // v4.17.1 (A6): Antigravity on Windows is verified (owner report 2026-12-13); no `agy` there → merged directly.
+    antigravity: { darwin: ['vendor-cli', 'json-merge'], linux: ['vendor-cli', 'json-merge'], win32: [null, 'json-merge'] },
+    // v4.17.1 (A1): OpenCode is written directly, with or without its command.
+    opencode: { darwin: ['opencode-merge', 'opencode-merge'], linux: ['opencode-merge', 'opencode-merge'], win32: [null, 'opencode-merge'] },
     'claude-desktop': { darwin: [null, 'json-merge'], linux: [null, 'json-merge'] },
   };
   for (const [h, byOs] of Object.entries(expect)) {
@@ -66,7 +69,10 @@ section('§1 the plan per harness × OS × vendor command');
   ok('…the words say quit the app, not just its window (both layouts)', /not just its window/.test(run.items[0].words.simple) && /claude_app_running/.test(run.items[0].words.pro));
   eq('…once it has quit, the settings entry is written', planSetup({ ...qa, running: { 'claude-desktop': { checked: true, running: false } } }).items[0].action, 'add');
   const lin = planSetup({ harness: 'opencode', role: 'knowledge', parts: ['mcp'], platform: 'linux', home: W.HOME, env: {}, launch: LAUNCH, capability: { opencode: { chosen: null, version: null, why: 'none' } } });
-  eq('OpenCode with no capable command anywhere → cli_capability_missing (Let my agent do it)', lin.items[0].reason, 'cli_capability_missing');
+  // v4.17.1 (A1): no command is needed — OpenCode's settings are written directly (R1: the app resolves it).
+  eq('OpenCode with no capable command anywhere, not on this computer → no file is created', [lin.items[0].method, lin.items[0].reason], ['opencode-merge', 'not_detected']);
+  const lin2 = planSetup({ harness: 'opencode', role: 'knowledge', parts: ['mcp'], platform: 'linux', home: W.HOME, env: {}, launch: LAUNCH, detected: { opencode: true }, capability: { opencode: { chosen: null, version: null, why: 'none' } } });
+  eq('…found here, still no capable command → connected by the app all the same (R1)', [lin2.items[0].method, lin2.items[0].action], ['opencode-merge', 'add']);
 }
 
 section('§2 Cursor and every other harness are custom');

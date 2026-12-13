@@ -381,6 +381,14 @@ export function harnessTargets({ home = '', project = '', platform = setupPlatfo
 
 /** Our own entry in a parsed config object, or null. */
 function ourEntry(json, key) {
+  // v4.17.1 (A1): OpenCode's documented shape is `mcp.servers.<name>`, and
+  // inside one file it wins over the older flat `mcp.<name>` (real CLIs 2.4.2
+  // and 1.19.2, 2026-12-13) — the shape Setup now writes.
+  if (key === 'mcp' && json && typeof json === 'object' && json.mcp && typeof json.mcp === 'object') {
+    const s = json.mcp.servers;
+    const n = s && typeof s === 'object' && !Array.isArray(s) ? s[MCP_SERVER_NAME] : undefined;
+    if (n && typeof n === 'object') return n;
+  }
   const servers = json && typeof json === 'object' ? json[key] : null;
   const e = servers && typeof servers === 'object' ? servers[MCP_SERVER_NAME] : undefined;
   return e && typeof e === 'object' ? e : null;
@@ -2131,7 +2139,10 @@ export function collectProjectSetup(o) {
       const rootDirs = (Array.isArray(tree?.roots) ? tree.roots : []).filter((r) => r && (r.base === 'home' || r.base === 'project'))
         .map((r) => ({ base: r.base, display: displayTemplate(r) + '/skills' }));
       row.skillsTarget = tree
-        ? { path: typeof tree.path === 'string' && tree.path ? tree.path : null, verified: tree.verified === true, accountHeld: tree.accountHeld === true,
+        // v4.17.1 (A5): ONE source of truth for "verified" — the location table
+        // for THIS computer's OS (harness-locations.js), the same answer the
+        // installer acts on; never the adapter's OS-blind flag alone.
+        ? { path: typeof tree.path === 'string' && tree.path ? tree.path : null, verified: tree.verified === true && (tree.accountHeld === true || !a || skillsWritable(a.id, o.home || '', setupPlatform())), accountHeld: tree.accountHeld === true,
           roots: rootDirs }
         : null;
     }
