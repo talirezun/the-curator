@@ -65,7 +65,7 @@ import path from 'node:path';
 import { getDomainsDir, getApiKeys, getProjectRepo, getUiState } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
-import { appPath, isBundleInstall } from '../brain/paths.js';
+import { appPath } from '../brain/paths.js';
 import { adapterFor, listHarnesses } from '../brain/harness-adapters.js';
 import {
   collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES, skillsStatus,
@@ -472,7 +472,8 @@ export function cliLaunch() {
   if (process.env.CURATOR_TEST_INSTALL_HOME || process.env.CURATOR_TEST_USER_DATA_DIR) return null;
   const script = appPath('bin', 'curator.js');
   if (!existsSync(script)) return null;
-  return isBundleInstall()
+  // Capability, not install form: an Electron binary runs a script only as Node.
+  return (process.versions && process.versions.electron)
     ? { command: process.execPath, args: [script], env: { ELECTRON_RUN_AS_NODE: '1' } }
     : { command: process.execPath, args: [script] };
 }
