@@ -282,10 +282,15 @@ export async function findClis(bins, deps, ctx = null) {
     if (byBin[b]) continue;
     const id = harnessIdForBin(b);
     let f = null;
-    try { f = id && t.home ? findBundledCli(id, { platform: t.platform, home: t.home, env: t.env, fs: io }) : null; } catch { f = null; }
+    try { f = id && t.home ? findBundledCli(id, { platform: t.platform, home: t.home, env: t.env, fs: io, appsDirs: testAppsDirs(t.home) }) : null; } catch { f = null; }
     if (f) { byBin[b] = f; filled = true; } else if (!(b in byBin)) byBin[b] = null;
   }
   return { checked: !!(r && r.checked) || filled, byBin };
+}
+
+/** Under a test world only the fake home's Applications folder is looked in (never this machine's /Applications). */
+export function testAppsDirs(home) {
+  return process.env.CURATOR_TEST_INSTALL_HOME && home ? [path.join(home, 'Applications')] : null;
 }
 
 /** The harness whose vendor command starts with `bin`, or null. */
@@ -412,7 +417,7 @@ export async function capabilityFor(harnesses, clis, { platform, home, env, laun
     if (!v) continue;
     const pathBin = clis && clis.byBin ? clis.byBin[v.bin] : null;
     let bundled = null;
-    try { bundled = home ? findBundledCli(h, { platform, home, env, fs: io }) : null; } catch { bundled = null; }
+    try { bundled = home ? findBundledCli(h, { platform, home, env, fs: io, appsDirs: testAppsDirs(home) }) : null; } catch { bundled = null; }
     // Under a test world the bundled lookup is the seam folder's business only.
     if (testBinDir()) bundled = null;
     try {
@@ -463,6 +468,8 @@ const OS_WORD = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
 export function cliLaunch() {
   const seam = dep('cli');
   if (seam !== undefined) return seam;
+  // An isolated test process names no real path of this machine (frozen fixtures).
+  if (process.env.CURATOR_TEST_INSTALL_HOME || process.env.CURATOR_TEST_USER_DATA_DIR) return null;
   const script = appPath('bin', 'curator.js');
   if (!existsSync(script)) return null;
   return isBundleInstall()

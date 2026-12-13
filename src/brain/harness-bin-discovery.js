@@ -89,7 +89,7 @@ export function compareVersionsDesc(a, b) {
  * The bundled CLI's absolute path, or null.
  * `findBundledCli(harness, {platform, home, env, fs})`.
  */
-export function findBundledCli(harness, { platform, home, env, fs } = {}) {
+export function findBundledCli(harness, { platform, home, env, fs, appsDirs = null } = {}) {
   const rule = HARNESS[harness] && HARNESS[harness][platform];
   if (!rule || !fs || typeof fs.readdir !== 'function' || typeof fs.lstat !== 'function' || typeof fs.realpath !== 'function') return null;
   const PP = platform === 'win32' ? path.win32 : path.posix;
@@ -102,7 +102,9 @@ export function findBundledCli(harness, { platform, home, env, fs } = {}) {
 
   if (rule.appBundle) {
     // macOS: the app's own copy, in /Applications or ~/Applications only.
-    for (const apps of ['/Applications', PP.join(homeAbs, 'Applications')]) {
+    // `appsDirs` (injected) replaces the two folders — a test world never sees this machine's apps.
+    const dirs = Array.isArray(appsDirs) ? appsDirs.filter((d) => typeof d === 'string' && PP.isAbsolute(d)) : ['/Applications', PP.join(homeAbs, 'Applications')];
+    for (const apps of dirs) {
       const file = PP.join(apps, ...rule.appBundle);
       let real;
       try { real = fs.realpath(file); } catch { continue; }

@@ -190,9 +190,12 @@ section('§4 refusals leave the file byte-identical');
   writeFileSync(MK, `${PJ}\n`);
   eq('a marker naming this project (short form) → none', item(planSetup(input()), 'marker').action, 'none');
   // Folder.
-  eq('no folder → repo_not_set', planSetup(input({ repo: undefined })).items[0].reason, 'repo_not_set');
-  eq('a relative folder → repo_not_set', planSetup(input({ repo: 'exhibit-site' })).items[0].reason, 'repo_not_set');
-  eq('a folder that is gone → repo_missing', planSetup(input({ repo: path.join(W.TMP, 'gone') })).items[0].reason, 'repo_missing');
+  // v4.17.1 (A11): no folder on this computer is not a failure — the part WAITS for it (the flow asks).
+  const wait = (o) => { const it = planSetup(input(o)).items[0]; return [it.action, it.reason, it.was, it.needsFolder]; };
+  eq('no folder → waits for the folder (was repo_not_set)', wait({ repo: undefined }), ['wait', 'folder_needed', 'repo_not_set', true]);
+  eq('a relative folder → waits for the folder (was repo_not_set)', wait({ repo: 'exhibit-site' }), ['wait', 'folder_needed', 'repo_not_set', true]);
+  eq('a folder that is gone → waits for the folder (was repo_missing)', wait({ repo: path.join(W.TMP, 'gone') }), ['wait', 'folder_needed', 'repo_missing', true]);
+  ok('…the plan says so, and nothing is refused for it', planSetup(input({ repo: undefined })).needsFolder === true && planSetup(input({ repo: undefined })).refusals.length === 0);
   eq('no project → project_not_set', planSetup(input({ project: undefined })).items.map((i) => i.reason), ['project_not_set']);
   reset();
   const target = path.join(W.TMP, 'shared-agents.md');

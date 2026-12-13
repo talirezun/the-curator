@@ -31,7 +31,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { classifySkillFiles, knownSkillVersions, readSkillStamp } from './skill-versions.js';
-import { resolveLocation } from './harness-locations.js';
+import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
 import { renderTemplate, KNOWN_BLOCKS, composeKnownBlock, stopsAntigravity } from '../public/next/shared/agent-instructions.js';
@@ -2142,7 +2142,7 @@ export function collectProjectSetup(o) {
         // v4.17.1 (A5): ONE source of truth for "verified" — the location table
         // for THIS computer's OS (harness-locations.js), the same answer the
         // installer acts on; never the adapter's OS-blind flag alone.
-        ? { path: typeof tree.path === 'string' && tree.path ? tree.path : null, verified: tree.verified === true && (tree.accountHeld === true || !a || skillsWritable(a.id, o.home || '', setupPlatform())), accountHeld: tree.accountHeld === true,
+        ? { path: typeof tree.path === 'string' && tree.path ? tree.path : null, verified: tree.verified === true && (tree.accountHeld === true || !a || !Object.hasOwn(HARNESS_LOCATIONS, a.id) || skillsWritable(a.id, o.home || '', setupPlatform())), accountHeld: tree.accountHeld === true,
           roots: rootDirs }
         : null;
     }

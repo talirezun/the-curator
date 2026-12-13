@@ -888,12 +888,12 @@ flowchart TB
 |---|---|---|---|---|
 | **Claude app** (chat and its Code tab; Claude Code is its own row) | The app's settings file `claude_desktop_config.json`, only while the app is fully quit | Not a folder: you upload the two skill ZIPs once (below) | None for chat | Open the Claude app again |
 | **Claude Code** | Its own command, `claude mcp add --transport stdio --scope user` (`~/.claude.json` is never edited by hand) | `~/.claude/skills` | `CLAUDE.md` | Start a new session |
-| **Codex** | Its own command, `codex mcp add`; else append-only `~/.codex/config.toml` | `~/.agents/skills` | `AGENTS.md` | Restart Codex |
+| **Codex** | Append-only `~/.codex/config.toml`; then Codex's own `codex mcp get` (the copy inside the ChatGPT / Codex app too) checks that Codex sees it | `~/.agents/skills` | `AGENTS.md` | Restart Codex |
 | **Antigravity** | Its own command, `agy mcp add`; else `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` | `AGENTS.md` | Restart Antigravity |
-| **OpenCode** | Its own command, `opencode mcp add --global`; else its global JSON file | `~/.agents/skills` | `AGENTS.md` | Restart OpenCode |
+| **OpenCode** | Its global settings, written directly (never its `opencode mcp add`): one entry under `mcp.servers`, in `opencode.jsonc` when you have one (OpenCode reads it last), else `opencode.json`; any other My Curator entry in either file is taken out, comments kept; then OpenCode's own reading of its settings checks it | `~/.agents/skills` | `AGENTS.md` | Restart OpenCode |
 | **Custom agent harness** (Cursor, Cline, Gemini CLI, Zed and every other) | Never written by Setup: the prompt gives your agent the setup text to add to its own settings | By the prompt | `AGENTS.md`, the shared convention | As the harness says |
 
-Cursor was a named harness in v4.16 and is **Custom** from v4.17.0, so the list never grows into a catalogue. A harness not on PATH is still found when its own desktop app carries the command (the Claude app, the OpenCode desktop app). An older OpenCode on PATH never wins over the newer command the OpenCode desktop app carries: the program is chosen by what it can do, not by its place on PATH.
+Cursor was a named harness in v4.16 and is **Custom** from v4.17.0, so the list never grows into a catalogue. **Connected** means the harness itself sees My Curator (from v4.17.1): after every write Setup asks the harness — its own command where it has one, else the exact file it loads — and a write it does not see says so ("does not show My Curator yet") instead of "done"; Undo puts it back. A project with no folder on this computer yet is not a failure: Setup connects the harness and asks for the folder for the instruction file. A harness not on PATH is still found when its own desktop app carries the command (the Claude app, the OpenCode desktop app). An older OpenCode on PATH never wins over the newer command the OpenCode desktop app carries: the program is chosen by what it can do, not by its place on PATH.
 
 #### Which operating system gets a press
 

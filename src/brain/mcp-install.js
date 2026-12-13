@@ -380,12 +380,17 @@ export function resolveWinClaude({ home, roots, io = defaultIO(), appx } = {}) {
     const c = out.live[0];
     if (!c.write) {
       out.decision = { ok: false, reason: 'config_unverified', message: `The Claude app's settings are in ${c.display}, a location The Curator has not verified yet, so it will not write there. Copy the entry in by hand.` };
-    } else if (c.n === 4 && out.msix !== false) {
+    } else if (c.n === 4 && out.msix === null) {
+      // v4.17.1 (A10): an MSIX install whose ONLY live file is %APPDATA%\Claude reads
+      // that file — observed on the owner's Windows 11 PC (Claude 19.9903.1.0 MSIX,
+      // WINDOWS-REPORT-2026-12-13 §3/§5: the my-curator servers in that file run as
+      // children of the packaged Claude.exe; no virtualised copy exists). Only when
+      // the package check could not run at all is the file still unconfirmed.
       out.decision = { ok: false, reason: 'config_unconfirmed', message: `${c.display} exists, but the Claude app ${out.msix ? 'is installed as a Windows app package, which may keep its settings elsewhere' : 'could not be checked for a Windows app package install'}, so The Curator cannot be sure this is the file it reads. Add the entry by hand from Settings › Developer › Edit Config.` };
     } else if (!isUnderHome(home, c.file, platform)) {
       out.decision = { ok: false, reason: 'outside_home', message: `${c.display} is outside your user folder, so The Curator will not write it. Copy the entry in by hand.` };
     } else {
-      out.decision = { ok: true, file: c.file, n: c.n, role: c.n === 4 ? 'documented' : 'observed', createAllowed: false };
+      out.decision = { ok: true, file: c.file, n: c.n, role: c.n === 4 && !out.msix ? 'documented' : 'observed', createAllowed: false };
     }
   } else {
     const legacyFile = out.candidates.find((c) => c.n === 4);
