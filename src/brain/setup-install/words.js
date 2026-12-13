@@ -76,6 +76,9 @@ export const REASONS = Object.freeze({
   // v4.15.1 (cold gate, UX1 item 4): where the skills come from and where they go; no code word on screen.
   upload_only: ['The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', 'The Claude app\'s chat keeps skills in your Claude account, not on this computer: download the skill zips, then upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin).'],
   // instructions
+  // v4.17.1: working-state text The Curator never wrote (or an earlier section with a word changed): the person's own.
+  block_custom: ['This is your own working-state section, not one The Curator wrote, so it stays as it is. You can choose to replace it with The Curator\'s short section.', '‹f›: custom working-state text (block_custom): left unless the person chooses to replace it.'],
+  plan_changed: ['What would change is no longer what you were shown. Nothing was written — preview again.', 'The plan differs from the one that was previewed (plan_changed). Nothing was written.'],
   block_edited: ['You changed The Curator\'s section in this file, so it is not replaced. Copy the new text instead.', '‹f›: the section differs from every known version (block_edited).'],
   block_twice: ['This file has The Curator\'s section twice, so it is not changed.', '‹f› holds two sections (block_twice).'],
   block_wrong_project: ['The section in this file names another project, so it is not changed.', '‹f› names another project (block_wrong_project).'],

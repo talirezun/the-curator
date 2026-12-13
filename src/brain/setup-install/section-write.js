@@ -2,29 +2,35 @@
  * Setup installer — The Curator's SECTION of a repository's CLAUDE.md /
  * AGENTS.md (`section-write`), and the `.curator-project` marker beside it.
  *
- * WHAT "THE CURATOR'S SECTION" IS. The composed block itself — the exact text
- * `composeAgentInstructionsFull()` returns for this project (heading "##
- * Working state" and four paragraphs), or exactly one of the KNOWN earlier
- * compositions (`KNOWN_BLOCKS` in agent-instructions.js, rendered for this
- * project). Its "markers" are therefore its own first and last bytes: no
- * extra comment lines are added (Decision J: the section's text is the
- * composition and nothing else), and a section is recognised only when it is
- * BYTE-EQUAL to a known composition — with the heading or without it, with
- * its final line ending or without it, in the file's own line endings.
- * Anything else that looks like a block is the person's text: refused.
+ * WHAT "THE CURATOR'S SECTION" IS (v4.17.1, owner decision R4/A30). The
+ * short, stable section `composeProjectSection()` returns for this project
+ * (heading "## Working state" and six lines: which project, call
+ * get_project_context first and follow what it returns). The full agent
+ * instructions are no longer in the file: get_project_context delivers them
+ * every session. A section is found by the ONE classifier,
+ * `classifySection()` in setup-check.js — the overview, the scan and the
+ * file reader ask the same function, so they can never disagree (B4):
  *
  *   no file                              → create it, holding the section
- *   a file with no block                 → append the section after one blank line
- *   a known EARLIER composition, once    → replace exactly those bytes
- *   the current composition              → none
- *   a block that matches nothing known   → refuse `block_edited` (diff for Pro)
- *   two blocks                           → refuse `block_twice`
- *   a block naming another project       → refuse `block_wrong_project`
+ *   a file with no section               → append the section after one blank line
+ *   the current section (any whitespace) → none
+ *   any EARLIER text this app ever wrote
+ *     (KNOWN_BLOCKS, every release, any
+ *     whitespace or line breaks), alone
+ *     or with the person's words added   → update: replace exactly that range;
+ *                                          added words are listed (`additions`)
+ *   working-state text the app never
+ *     wrote (the person's own)           → refuse `block_custom`; with
+ *                                          `replaceCustom` and a section under
+ *                                          its own heading, replace that section
+ *   two sections                         → refuse `block_twice`
+ *   a section naming another project     → refuse `block_wrong_project`
  *   the section would END past the
  *     harness's cap (Codex 32 KiB,
  *     Antigravity 24,000 bytes)          → refuse `block_cap`
  *   no folder chosen / folder gone       → refuse `repo_not_set` / `repo_missing`
- *   the file or the folder a link        → refuse `symlink`
+ *   the file or the folder a link        → refuse `symlink` (the scan says
+ *                                          where an in-folder link points: B2)
  *
  * THE PERSON'S BYTES. Everything before and after the replaced range is
  * byte-identical (asserted in the executor on the CURRENT bytes: M9). A UTF-8
@@ -37,73 +43,31 @@
  * directly in that folder (its parent's realpath is the folder's realpath).
  */
 import * as AI from '../../public/next/shared/agent-instructions.js';
-import { analyseInstructionText, compareBlock } from '../setup-check.js';
+import { classifySection } from '../setup-check.js';
 import { ABSENT, P, decodeUtf8, hasBom, readExact, replaceFile } from './common.js';
 
-/** The block's lead sentence, any whitespace between its words. */
-const LEAD_RE = /This\s+repository's\s+working\s+state\s+lives\s+in\s+The\s+Curator/g;
-
-/** The current composition and every known earlier one, for this project, newest first. */
-export function knownCompositions({ domain, project, domainNeeded = false }, extra = null) {
-  const args = { domain, project, domainNeeded: domainNeeded === true };
-  const current = AI.composeAgentInstructionsFull(args);
-  const out = [{ id: 'current', text: current, current: true }];
-  const list = Array.isArray(extra) ? extra : (Array.isArray(AI.KNOWN_BLOCKS) ? AI.KNOWN_BLOCKS : []);
-  for (const e of list) {
-    let raw = null;
-    if (typeof e === 'string') raw = e;
-    else if (e && typeof AI.composeKnownBlock === 'function' && Array.isArray(e.paragraphs)) raw = AI.composeKnownBlock(e);
-    else if (e && Array.isArray(e.paragraphs)) raw = `${AI.HEADING}\n\n${e.paragraphs.join('\n')}`;
-    if (typeof raw !== 'string' || !raw) continue;
-    // Each known version in both renderings: a name found in one domain, and
-    // (v4.10.1+) the `and domain "…"` form.
-    for (const dn of [false, true]) {
-      const text = AI.renderTemplate(raw, { domain, project, domainNeeded: dn });
-      if (text !== current && !out.some((o) => o.text === text)) out.push({ id: e.id || e.release || 'known', text, current: false });
-    }
-  }
-  return out;
-}
-
-/** The forms a composition can be found in: with/without heading, with/without the last line ending. */
-function formsOf(text, eol) {
-  const conv = (s) => (eol === '\r\n' ? s.replace(/\r?\n/g, '\r\n') : s);
-  const head = `${AI.HEADING}\n\n`;
-  const forms = [{ kind: 'full', s: text }];
-  if (text.startsWith(head)) forms.push({ kind: 'body', s: text.slice(head.length) });
-  const out = [];
-  for (const f of forms) {
-    out.push({ kind: f.kind, nl: true, s: conv(f.s) });
-    if (f.s.endsWith('\n')) out.push({ kind: f.kind, nl: false, s: conv(f.s.slice(0, -1)) });
-  }
-  return out;
+/** The current section for this project (heading, blank line, six lines; LF; final newline). */
+export function currentSection({ domain, project, domainNeeded = false }) {
+  return AI.composeProjectSection({ domain, project, domainNeeded: domainNeeded === true });
 }
 
 /**
- * Does the text between the match and the nearest heading on each side hold
- * MORE of a Curator block (a tool name the block uses)? Then the match is
- * only part of a longer block the person edited — e.g. an earlier, shorter
- * composition matching the first paragraphs of an edited newer one — and
- * replacing just that part would leave a half-old block behind.
+ * The current section and every earlier composition, for this project, newest
+ * first (whole compositions only, both renderings) — for suites and the file
+ * reader. `extra` is ignored (kept for the old signature).
  */
-const BLOCK_WORDS_RE = /get_project_context|save_working_state|get_working_state|save_foundation|foundations_read|curator-project/;
-function partOfLongerBlock(text, start, end) {
-  const after = text.slice(end);
-  const nextHead = after.search(/^#{1,6}[ \t]/m);
-  const tail = nextHead === -1 ? after : after.slice(0, nextHead);
-  const before = text.slice(0, start);
-  const lines = before.split('\n');
-  let k = lines.length - 1;
-  while (k >= 0 && !/^#{1,6}[ \t]/.test(lines[k])) k--;
-  const head = k < 0 ? before : lines.slice(k + 1).join('\n');
-  return BLOCK_WORDS_RE.test(tail) || BLOCK_WORDS_RE.test(head);
-}
-
-function occurrences(hay, needle) {
-  const at = [];
-  let k = hay.indexOf(needle);
-  while (k !== -1) { at.push(k); k = hay.indexOf(needle, k + 1); }
-  return at;
+export function knownCompositions({ domain, project, domainNeeded = false }, extra = null) {
+  void extra;
+  const current = currentSection({ domain, project, domainNeeded });
+  const out = [{ id: 'current', text: current, current: true }];
+  for (const e of AI.KNOWN_BLOCKS) {
+    const raw = AI.composeKnownBlock(e);
+    for (const dn of [false, true]) {
+      const text = AI.renderTemplate(raw, { domain, project, domainNeeded: dn });
+      if (!out.some((o) => o.text === text)) out.push({ id: e.id, text, current: false });
+    }
+  }
+  return out;
 }
 
 /**
@@ -227,22 +191,21 @@ function vetRepoShape(repo, { io, platform }) {
 
 /**
  * Plan the section for one file. Returns a partial item:
- * `{action, reason?, basis, diff?, _range: {start, end}, _insert: Buffer, _next: Buffer}`.
- * Offsets are BYTES of the current file.
+ * `{action, reason?, basis, diff?, replaces?, additions?, _range: {start, end}, _insert: Buffer, _next: Buffer}`.
+ * Offsets are BYTES of the current file. `replaceCustom` (the person chose it
+ * in the preview) lets a custom section under its own heading be replaced.
  */
-export function planSection({ file, domain, project, domainNeeded, cap = null, io, platform, known = null }) {
+export function planSection({ file, domain, project, domainNeeded, cap = null, io, platform, replaceCustom = false }) {
   const cur = readExact(file, io, { platform });
   if (cur.state === 'cant-read') return { action: 'refuse', reason: cur.reason, basis: cur.sha };
-  const comps = knownCompositions({ domain, project, domainNeeded }, known);
-  const current = comps[0].text;
-  const finish = (oldBytes, start, end, insertText, bom) => {
+  const current = currentSection({ domain, project, domainNeeded });
+  const finish = (oldBytes, start, end, insertText) => {
     const insert = Buffer.from(insertText, 'utf8');
     const next = Buffer.concat([oldBytes.subarray(0, start), insert, oldBytes.subarray(end)]);
-    const endBytes = start + insert.length;
-    return { insert, next, endBytes, bom };
+    return { insert, next, endBytes: start + insert.length };
   };
   if (cur.state === 'missing') {
-    const f = finish(Buffer.alloc(0), 0, 0, current, false);
+    const f = finish(Buffer.alloc(0), 0, 0, current);
     if (cap && f.endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: ABSENT };
     return { action: 'add', basis: ABSENT, diff: { before: null, after: current }, _range: { start: 0, end: 0 }, _insert: f.insert, _next: f.next, _create: true };
   }
@@ -252,59 +215,54 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
   const text = decodeUtf8(body);
   if (text === null) return { action: 'refuse', reason: 'unreadable_text', basis: cur.sha };
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const conv = (t) => (eol === '\r\n' ? t.replace(/\r?\n/g, '\r\n') : t);
   const offset = bom ? 3 : 0;
+  // The classifier reads LF text; its offsets map back to this file's own characters.
+  const norm = text.replace(/\r\n/g, '\n');
+  const rawAt = (k) => {
+    if (norm === text) return k;
+    let n = 0;
+    let i = 0;
+    for (; i < text.length && n < k; i++) if (!(text[i] === '\r' && text[i + 1] === '\n')) n++;
+    return i;
+  };
   const byteAt = (charIdx) => offset + Buffer.byteLength(text.slice(0, charIdx), 'utf8');
-  const leads = text.match(LEAD_RE) || [];
-  if (leads.length > 1) return { action: 'refuse', reason: 'block_twice', basis: cur.sha };
-  const a = analyseInstructionText(text, { domain, project });
-  if (a.hasBlock && a.wrongProject) return { action: 'refuse', reason: 'block_wrong_project', basis: cur.sha };
-
-  // A known composition, exactly once? (Longest forms first: the full form
-  // with its line ending wins over the bare body.)
-  const hits = [];
-  for (const c of comps) {
-    for (const f of formsOf(c.text, eol)) {
-      const at = occurrences(text, f.s);
-      if (at.length) hits.push({ comp: c, form: f, at });
-    }
+  const k = classifySection(norm, { domain, project, domainNeeded: domainNeeded === true });
+  if (k.state === 'wrong-project') return { action: 'refuse', reason: 'block_wrong_project', basis: cur.sha };
+  if (k.state === 'twice') return { action: 'refuse', reason: 'block_twice', basis: cur.sha };
+  if (k.state === 'current' || k.state === 'current-edited') {
+    if (cap && byteAt(rawAt(k.end)) > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
+    return { action: 'none', basis: cur.sha, ...(k.state === 'current-edited' ? { edited: true } : {}) };
   }
-  hits.sort((x, y) => y.form.s.length - x.form.s.length);
-  if (hits.length) {
-    const h = hits[0];
-    if (h.at.length > 1) return { action: 'refuse', reason: 'block_twice', basis: cur.sha };
-    if (partOfLongerBlock(text, h.at[0], h.at[0] + h.form.s.length)) {
-      return { action: 'refuse', reason: 'block_edited', basis: cur.sha, blockDiff: a.blockDiff || null, copyText: current };
-    }
-    if (h.comp.current) {
-      const endBytes = byteAt(h.at[0] + h.form.s.length);
-      if (cap && endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
-      return { action: 'none', basis: cur.sha };
-    }
-    // Replace exactly those bytes with the current composition in the SAME form.
-    const want = formsOf(current, eol).find((f) => f.kind === h.form.kind && f.nl === h.form.nl);
-    const start = byteAt(h.at[0]);
-    const end = byteAt(h.at[0] + h.form.s.length);
-    const f = finish(bytes, start, end, want.s, bom);
+  const replace = (why, extra = {}) => {
+    const start = byteAt(rawAt(k.start));
+    const end = byteAt(rawAt(k.end));
+    const withHeading = k.heading || why === 'custom';
+    const want = conv((withHeading ? current : current.slice(AI.HEADING.length + 2)).replace(/\n$/, ''));
+    const f = finish(bytes, start, end, want);
     if (cap && f.endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
     return {
-      action: 'update', basis: cur.sha, replaces: h.comp.id,
-      diff: { before: h.form.s, after: want.s },
+      action: 'update', basis: cur.sha, replaces: k.id || why,
+      diff: { before: text.slice(rawAt(k.start), rawAt(k.end)), after: want },
+      ...extra,
       _range: { start, end }, _insert: f.insert, _next: f.next,
     };
+  };
+  if (k.state === 'known' || k.state === 'known-edited') {
+    return replace('known', {
+      ...(k.additions && k.additions.length ? { additions: k.additions.map((x) => ({ text: x.text, ...(x.negation ? { negation: true } : {}) })) } : {}),
+      ...(k.antigravity ? { antigravity: true } : {}),
+    });
   }
-  if (a.hasBlock) {
-    // The person's text inside (or around) the block: never ours to change.
-    let diff = a.blockDiff || null;
-    if (!diff && a.blockStart !== null) {
-      try { diff = compareBlock(AI.renderTemplate(AI.TEMPLATE, { domain, project }), text.slice(a.blockStart, a.blockEnd), {}).diff; } catch { diff = null; }
-    }
-    return { action: 'refuse', reason: 'block_edited', basis: cur.sha, blockDiff: diff, copyText: current };
+  if (k.state === 'custom') {
+    if (replaceCustom === true && k.replaceable) return replace('custom', { replacesCustom: true });
+    return { action: 'refuse', reason: 'block_custom', basis: cur.sha, replaceable: k.replaceable === true, copyText: current };
   }
-  // Append after one blank line.
+  // No section: append after one blank line.
   let sep = '';
   if (text.length) sep = text.endsWith(eol + eol) || text.endsWith('\n\n') ? '' : text.endsWith('\n') ? eol : eol + eol;
-  const insertText = sep + formsOf(current, eol)[0].s;
-  const f = finish(bytes, bytes.length, bytes.length, insertText, bom);
+  const insertText = sep + conv(current);
+  const f = finish(bytes, bytes.length, bytes.length, insertText);
   if (cap && f.endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
   return { action: 'add', basis: cur.sha, diff: { before: null, after: current }, _range: { start: bytes.length, end: bytes.length }, _insert: f.insert, _next: f.next };
 }

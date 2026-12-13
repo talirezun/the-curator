@@ -82,7 +82,7 @@ import { openPublishedDrawer } from './domain/published-dates.js';
 // composing the words in two places is how two model-read instruction sets
 // start disagreeing.
 import {
-  composeAgentInstructions, composeAgentInstructionsFull,
+  composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection,
   COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
 } from '../shared/agent-instructions.js';
 // v3.67.2: the ONE "message that results from an action" (a copy confirmation).
@@ -6618,7 +6618,7 @@ async function copyForProject(project, kind) {
   const rows = state.projects && state.projects.slug === domain && Array.isArray(state.projects.rows) ? state.projects.rows : [];
   const domainNeeded = rows.some((r) => r && r.project === project && r.domainNeeded === true);
   const text = kind === 'agent'
-    ? composeAgentInstructionsFull({ domain, project, domainNeeded })
+    ? composeProjectSection({ domain, project, domainNeeded })
     : domain + '/' + project;
   const token = myMountToken;
   // FEEDBACK FIRST (Y-S7, P7-12): the pressed control says "Copied" before

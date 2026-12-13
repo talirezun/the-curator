@@ -95,7 +95,7 @@ S.__setLaunchExists((p) => /(^|[\\/])mcp[\\/]server\.js$/i.test(p) || existsSync
 // wording assertions are the macOS strings, so pin darwin — they then hold on
 // a Linux CI runner and on Windows too. The per-platform words are tested below.
 S.__setSetupPlatform('darwin');
-const { TEMPLATE } = await import('../src/public/next/shared/agent-instructions.js');
+const { TEMPLATE, SECTION_TEMPLATE } = await import('../src/public/next/shared/agent-instructions.js');
 
 // ── Fixture ────────────────────────────────────────────────────────────────
 const ROOT = mkdtempSync(path.join(os.tmpdir(), 'curator-setup-'));
@@ -137,7 +137,8 @@ w(path.join(HOME2, '.claude.json'), JSON.stringify({ mcpServers: {} }));
 w(path.join(HOME2, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'), JSON.stringify({ mcpServers: { 'my-curator': ours, ...other } }));
 
 // The repo: git, CLAUDE.md with the current block, AGENTS.md without one.
-const block = (dp, p) => TEMPLATE.split('{{DOMAIN_PROJECT}}').join(dp).split('{{PROJECT}}').join(p);
+// v4.17.1 (R4/A30): the current text in a file is the short section.
+const block = (dp, p) => SECTION_TEMPLATE.split('{{DOMAIN_PROJECT}}').join(dp).split('{{PROJECT}}').join(p);
 const git = (...args) => execFileSync('git', args, { cwd: REPO, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString();
 git('init', '-q');
 w(path.join(REPO, 'CLAUDE.md'), `# ott\n\n## Working state\n\n${block('projects/ott', 'ott')}\n## More\n`);
@@ -314,7 +315,7 @@ section('§7  the instruction block');
   const none = S.inspectInstructionFile(path.join(REPO, 'AGENTS.md'), opts);
   ok(none.present && !none.hasBlock, 'AGENTS.md: present, no block');
   const old = path.join(ROOT, 'old.md');
-  w(old, block('projects/ott', 'ott').replace('call `get_project_context` again before acting', 'call it again'));
+  w(old, block('projects/ott', 'ott').replace('and call it again when the user says continue or resume. ', ''));
   ok(S.inspectInstructionFile(old, opts).hasBlock && !S.inspectInstructionFile(old, opts).current, 'a block one sentence off the current text is outdated');
   const wrong = path.join(ROOT, 'wrong.md');
   w(wrong, block('projects/curator', 'curator'));
@@ -345,7 +346,7 @@ section('§7  the instruction block');
   w(wrappedTab, reflow(curBlock, 100).replace(/ /g, (m, i) => (i % 7 === 0 ? '\t' : m)));
   ok(S.inspectInstructionFile(wrappedTab, opts).current, '…and with tabs and wider lines too');
   const oneWord = path.join(ROOT, 'one-word.md');
-  w(oneWord, reflow(curBlock.replace('at least every ten tool calls', 'at least every twenty tool calls'), 62));
+  w(oneWord, reflow(curBlock.replace('first action of every session', 'second action of every session'), 62));
   const ow = S.inspectInstructionFile(oneWord, opts);
   ok(ow.hasBlock && !ow.current, 'a re-wrapped block that differs in ONE word is not current', ow);
   // The REAL older texts, verbatim from the tags (projects/ott substituted).
@@ -759,11 +760,13 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
   // (d) an OUTDATED block: one line, the block's, which explains the save
   {
     const oldRepo = path.join(ROOT, 'oldrepo');
-    w(path.join(oldRepo, 'AGENTS.md'), `## Working state\n\n${cur.replace('call `get_project_context` again before acting', 'call it again')}\n`);
+    // v4.17.1: an earlier text is a need in AGENTS.md only when it holds the sentence Antigravity refuses (v3.76.1 does).
+    const AIx = await import('../src/public/next/shared/agent-instructions.js');
+    w(path.join(oldRepo, 'AGENTS.md'), AIx.renderTemplate(AIx.composeKnownBlock(AIx.KNOWN_BLOCKS.find((e) => e.id === 'v3.76.1')), { domain: 'projects', project: 'ott' }) + '\n');
     const r = run({ pairs: agSave('mac-b-222222', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: oldRepo, source: 'set' } });
     const bo = r.toFix.find((f) => f.kind === 'block-outdated');
     ok(!r.toFix.some((f) => f.kind === 'wrong-scope'), 'outdated block + wrong save: no separate wrong-name line');
-    ok(bo && bo.text === `AGENTS.md in ${S.tildeUnder(ROOT, oldRepo)} has older Curator instructions, so Antigravity may not re-read on “continue” or save under its own name.`
+    ok(bo && bo.text === `AGENTS.md in ${S.tildeUnder(ROOT, oldRepo)} has an earlier version of The Curator’s instructions, and one sentence in it can stop Google Antigravity from reaching its models (it answers “models unavailable”, HTTP 429).`
       && /That is why its 25 Sep save went under “main”\.$/.test(bo.detail) && bo.at === '2026-09-25T12:00:00Z', '…the block line names the file and folder, and mentions the save', bo);
     ok(bo && bo.fixes.map((x) => x.kind + ':' + x.label).join(' | ') === `copy-block:Copy instructions | reveal:Reveal AGENTS.md | copy-command:Copy the git command that commits and pushes it`
       && bo.fixes[1].path === path.join(oldRepo, 'AGENTS.md') && bo.fixes[2].cwd === oldRepo && /^git add -- AGENTS\.md && git commit -m ".+" -- AGENTS\.md && git push$/.test(bo.fixes[2].command),

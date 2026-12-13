@@ -122,6 +122,7 @@ async function fitDigest() {
   const all = {};
   let machine = null;
   const caps = new Set();
+  const instr = new Set();
   let maxReply = 0;
   for (const p of FIT_CASES) {
     for (const o of FIT_OPTS) {
@@ -137,6 +138,10 @@ async function fitDigest() {
     const o = {};
     for (const [k, x] of Object.entries(v)) {
       if (TIME_KEY.test(k)) continue;
+      // v4.17.1 (R4/A30): the field ADDED on purpose — the full agent
+      // instructions every reply now carries. Counted, then set aside, so the
+      // rest stays pinned to v3.69.0; asserted on its own below.
+      if (k === 'agent_instructions') { instr.add(JSON.stringify(x)); continue; }
       // THE ONE VALUE v3.70.0 MOVES ON PURPOSE: the store ceiling 200 KB →
       // 800 KB. Normalised here, asserted separately below.
       if (parentKey === 'budget' && k === 'cap') { caps.add(x); o[k] = '<cap>'; continue; }
@@ -156,7 +161,7 @@ async function fitDigest() {
   // v3.69.0; the new wording is asserted on its own in §0.
   json = json.replace(/, written <ts>\./g, ', saved <ts>.');
   if (process.env.CP_DUMP) writeFileSync(process.env.CP_DUMP, json);
-  return { digest: sha(json), bytes: json.length, caps: [...caps], maxReply };
+  return { digest: sha(json), bytes: json.length, caps: [...caps], maxReply, instr: [...instr] };
 }
 // v3.69.0's handler (main = 6e1f2b2) over this exact fixture, with `budget.cap`
 // normalised the same way. Derived 2026-09-24 by running this fixture on the
@@ -183,6 +188,8 @@ section('0. A REPLY THAT FITS ONE PAGE IS BYTE-IDENTICAL TO v3.69.0');
   assert(b.maxReply > WS.CONTEXT_PAGE_BYTES - 8 * 1024, `PRECONDITION: …and the largest is within 8 KB of the edge, so the page check is exercised near its boundary (${b.maxReply} B)`);
   eq(b.digest, FIT_BASELINE, `the handler over 4 untouched fixtures × 6 option sets hashes to v3.69.0's digest (${b.bytes} normalised bytes)`);
   eq(JSON.stringify(b.caps), JSON.stringify([WS.CONTEXT_MAX_BYTES_CAP]), '…and `budget.cap` reports the new 800 KB ceiling everywhere');
+  // v4.17.1: every reply carries the full agent instructions, and only the fixtures' own projects differ in them.
+  assert(b.instr.length === FIT_CASES.length && b.instr.every((x) => { const v = JSON.parse(x); return typeof v.note === 'string' && /save_working_state/.test(v.text) && /get_project_context/.test(v.text); }), `…and every reply carries \`agent_instructions\` (the four paragraphs, one per project: ${b.instr.length})`);
   const one = await handler({ domain: 'fit', project: 'unflag' });
   assert(!('page' in one.foundations) && !('continuation' in one.foundations) && !('delivery' in one.foundations),
     'a fitting reply carries NO paging field (page / continuation / delivery)');

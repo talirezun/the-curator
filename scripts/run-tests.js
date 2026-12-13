@@ -559,6 +559,7 @@ const OFFLINE = [
   'test-bin-capability.js',          // v4.17.0 I: the vendor binary chosen by CAPABILITY (`mcp add --help`), never first-on-PATH — OpenCode 1.19.2 on PATH vs the bundled 2.4.2; vetted, argv only, no key, 5 s, cached
   'test-setup-four-harnesses.js',    // v4.17.0 I: four automatic harnesses × OS × vendor present/absent; Cursor and every other one custom; /harnesses automatic/group/bin/extension; a v4.16.1 run row still undoes
   'test-skills-status.js',           // v4.17.0 I: skills status current/older/newer-or-changed/missing (older = ready + quiet update), the version stamp, never a silent downgrade
+  'test-instructions-short-section.js', // v4.17.1 INS (R4/A30, B1–B7): the short stable section, every earlier text recognised, one classifier, links, git-ignored, never-used harness, the one-press update over every project (one run, one Undo), agent_instructions in get_project_context
   'test-instructions-scan.js',       // v4.17.0 I: instruction-file precedence and THE RULE (prefer an existing file), A13 a–e over real repos, GEMINI.md never written, the /instructions routes
   'test-exclude-write.js',           // v4.17.0 I: Keep it on this computer only — one marked block in .git/info/exclude (git's own path, worktrees, tracked refused, backup, CAS, exact Undo)
   'test-mcpb-build.js',              // v4.17.0 I: the Claude app extension file — manifest keys, target.json real paths, 0600, run + Undo, read-only "installed", the switch OFF, the routes, settings entry wins
@@ -582,6 +583,9 @@ const OFFLINE = [
   'test-travel-view.js',             // v4.17.0 K: the route mark (three routes, one neutral look, words always) and the how-it-travels view over the real fixtures — motion only from a real `moved`, the reserved lane ignored, the app-closed note always drawn, a broken lane's ◆ + words + one door; the §3.7 vocabulary additions and the `curator` glyph.
   // ── v4.17.0 D ──  (package Docs appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 T ──  (package Tests appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.1 GATE ──  (package GATE appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  'test-real-states-fixtures.js',    // v4.17.1 GATE (G1): the owner's REAL states (scripts/fixtures/real-states/) are safe in a public repo — no credential (the pre-commit hook's own pattern), home folder, owner/team name or unmasked env value, a planted leak of each kind caught — and still the shapes the findings rest on (OpenCode's json+jsonc pair with the vendor's mcp.servers block, Codex's config.toml, Antigravity's 0-byte file on Windows, hash/version-named CLI folders, the AGENTS.md symlink, the git-ignored CLAUDE.md, team repos, the 11-project knowledge folder); the sandbox builder reproduces every recorded git state.
+  'test-real-states-readings.js',    // v4.17.1 GATE (G1, G3's offline half): the REAL server over a sandbox computer built from those states: every instruction file the reading marks as a need is one the installer can act on (R1; B1 B2 B4), a git-ignored CLAUDE.md is not "not committed" (B3), Home's needs on the 11 projects (C3 B7), OpenCode connected the way OpenCode 2.4.2's own `mcp add` writes (A2 A3 A13 C4), Codex's TOML append (control), ~/.claude.json read (A9 control), Windows shapes (A4 A6 A7 F3). Acceptance RATCHET (test-helpers/pending-ratchet.mjs): known v4.17.0 failures print PENDING <id> and stay green; a pending id that passes is red until removed; REAL_STATES_STRICT=1 makes pending red.
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
@@ -777,6 +781,10 @@ const LIVE_LOCAL = [
   'e2e-computers-agree.mjs',
   // e2e-setup-world.mjs (v4.17.0 RELEASE GATE, T1): two isolated computers (world-computers.mjs), Simple and Pro, light, 1440 and 900 px: every screen drawn and every control pressed with a real pointer (test-helpers/press.mjs); fails on a crash ("Could not draw", exception, console error, failed /api), a DEAD press outside its shrinking allow-list, a vocabulary fault ([data-vocab-fault]), a Setup door that does not open its section/item/flow with focus in the panel and back on close, a bad link, a press skipped for time. --group shards by view.
   'e2e-setup-world.mjs',
+  // test-real-states-vendor-cli.js (v4.17.1 GATE, G2): after The Curator's Connect (its own HTTP routes, an isolated server, HOME a sandbox from the owner's real states) the REAL vendor CLIs are asked: OpenCode's desktop CLI `debug config --standalone` (2.4.2's `mcp list` prints "No MCP servers configured" even for its own entries — measured) and Codex's `mcp list --json` (the ChatGPT app's CLI) must hold my-curator, the resolved launch line must start and answer tools/list, and the app's checklist must agree with the harness. Other servers made inert (no network). Self-skips (⊘) per absent CLI. Ratchet: OpenCode A2/A13 pending on v4.17.0; Codex passes.
+  'test-real-states-vendor-cli.js',
+  // e2e-real-computer.mjs (v4.17.1 GATE, G3/G4 — THE REAL-COMPUTER GATE): a COPY of this computer's user data (no keys, no Shared Brain) + knowledge folder + clones of its project folders, HOME a sandbox from the real-state fixtures, a spawn-counting preload; Home in Simple at 1440 with real pointer presses: R2 page load ≤ 80 git children and idle ≤ 1/min, C1 one row per project, C5 one word per state, D4 no codes/ids/ISO times, R1 every need resolved by the app and D1 in ≤ 3 presses. Self-skips (⊘) without The Curator's user data or a browser. Ratchet as above; REAL_STATES_STRICT=1 for the release.
+  'e2e-real-computer.mjs',
 ];
 
 // All live suites, for labelling.
@@ -955,6 +963,7 @@ const LIVE_SUITE_TIMEOUT_MS = {
   // browser; measured on this machine (see CONTRIBUTING.md).
   'e2e-setup-world.mjs': 15_600_000,        // 260 min: a DRIVER of 10 shards run one at a time, each its own process under a 22-min wall clock (killed at 25)
   'e2e-computers-agree.mjs': 1_800_000,     // 30 min
+  'e2e-real-computer.mjs': 1_500_000,       // 25 min: its own wall clock is 20 min (a 3-min idle measure + the press walk)
 };
 
 // ── Args ────────────────────────────────────────────────────────────────────

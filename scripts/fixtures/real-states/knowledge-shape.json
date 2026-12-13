@@ -1,0 +1,1276 @@
+{
+  "domains": [
+    {
+      "domain": "articles",
+      "pages": 3509
+    },
+    {
+      "domain": "business",
+      "pages": 52
+    },
+    {
+      "domain": "civic-shield",
+      "pages": 40
+    },
+    {
+      "domain": "lectures",
+      "pages": 570
+    },
+    {
+      "domain": "posts",
+      "pages": 968
+    },
+    {
+      "domain": "projects",
+      "pages": 1202
+    },
+    {
+      "domain": "research",
+      "pages": 66
+    },
+    {
+      "domain": "runbooks",
+      "pages": 101
+    }
+  ],
+  "projects": [
+    {
+      "domain": "posts",
+      "project": "session-2026-09-01-brand-social",
+      "brief": false,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "this-macbook-0a1b2c",
+          "legacyFlat": true,
+          "saves": [
+            {
+              "machine": null,
+              "daysAgo": 103,
+              "harness": "Antigravity"
+            }
+          ]
+        }
+      ],
+      "repoFolder": null
+    },
+    {
+      "domain": "projects",
+      "project": "relay",
+      "brief": true,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "main",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 40,
+              "harness": null
+            }
+          ]
+        },
+        {
+          "scope": "orchestrator",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 2,
+              "harness": "claude-code"
+            }
+          ]
+        }
+      ],
+      "repoFolder": "relay"
+    },
+    {
+      "domain": "projects",
+      "project": "pipeline",
+      "brief": true,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "antigravity",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "other-computer-1",
+              "daysAgo": 49,
+              "harness": "antigravity"
+            },
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 40,
+              "harness": "antigravity"
+            }
+          ]
+        },
+        {
+          "scope": "claude-code",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 17,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "main",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 79,
+              "harness": "Antigravity"
+            }
+          ]
+        }
+      ],
+      "repoFolder": "pipeline-agent"
+    },
+    {
+      "domain": "projects",
+      "project": "curator",
+      "brief": true,
+      "foundations": 22,
+      "scopes": [
+        {
+          "scope": "antigravity",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "other-computer-1",
+              "daysAgo": 2,
+              "harness": "antigravity"
+            },
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 2,
+              "harness": "antigravity"
+            }
+          ]
+        },
+        {
+          "scope": "claude-code",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 0,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-1",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 38,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-2",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 37,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-3",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 37,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-4",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 38,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-5",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 37,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-6",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 106,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-7",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 107,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-8",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "other-computer-3",
+              "daysAgo": 106,
+              "harness": "claude-code"
+            },
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 106,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-9",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "other-computer-3",
+              "daysAgo": 105,
+              "harness": "claude-code"
+            },
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 105,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-10",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "other-computer-3",
+              "daysAgo": 105,
+              "harness": "claude-code"
+            },
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 105,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-11",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 105,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-12",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 104,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-13",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 103,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-14",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 102,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-15",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 94,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-16",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 87,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-17",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 90,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-18",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 87,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-19",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 87,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-20",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 86,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-21",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 85,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-22",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 85,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-23",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 84,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-24",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 81,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-25",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 81,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-26",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 79,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-27",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 78,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-28",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 76,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-29",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 75,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-30",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 74,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-31",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 66,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-32",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 63,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-33",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 43,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-34",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 48,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-35",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 42,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-36",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 42,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-37",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 38,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-38",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 38,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-39",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 36,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-40",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 36,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-41",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 36,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-42",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 17,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-43",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 16,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-44",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 11,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-45",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 12,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-46",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 10,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-47",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 9,
+              "harness": "claude-code"
+            }
+          ]
+        }
+      ],
+      "repoFolder": "curator-app (this app's own public repository)"
+    },
+    {
+      "domain": "projects",
+      "project": "civic-shield",
+      "brief": true,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "claude-code",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 11,
+              "harness": "claude-code"
+            }
+          ]
+        }
+      ],
+      "repoFolder": "civic-shield"
+    },
+    {
+      "domain": "projects",
+      "project": "notebook",
+      "brief": true,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "claude-code",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 11,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "main",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 88,
+              "harness": "Claude"
+            }
+          ]
+        }
+      ],
+      "repoFolder": "notebook"
+    },
+    {
+      "domain": "projects",
+      "project": "lantern",
+      "brief": true,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "session-48",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 101,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-49",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 100,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-50",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 99,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-51",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 98,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-52",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 95,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-53",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 94,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-54",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 94,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-55",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 94,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-56",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-57",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-58",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-59",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-60",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-61",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-62",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-63",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-64",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-65",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-66",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-67",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-68",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-69",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 93,
+              "harness": "Claude"
+            }
+          ]
+        },
+        {
+          "scope": "session-70",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 73,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-71",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 66,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-72",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 55,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-73",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 55,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-74",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 41,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-75",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 41,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-76",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 41,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-77",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 40,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-78",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 38,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-79",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 36,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-80",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 33,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-81",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 25,
+              "harness": "claude-code"
+            }
+          ]
+        },
+        {
+          "scope": "session-82",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 11,
+              "harness": "claude-code"
+            }
+          ]
+        }
+      ],
+      "repoFolder": "lantern-app"
+    },
+    {
+      "domain": "projects",
+      "project": "travel-mcp",
+      "brief": true,
+      "foundations": 2,
+      "scopes": [
+        {
+          "scope": "claude-code",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 46,
+              "harness": "claude-code"
+            }
+          ]
+        }
+      ],
+      "repoFolder": null
+    },
+    {
+      "domain": "projects",
+      "project": "ott",
+      "brief": true,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "antigravity",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "other-computer-1",
+              "daysAgo": 78,
+              "harness": "antigravity"
+            },
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 79,
+              "harness": "antigravity"
+            }
+          ]
+        },
+        {
+          "scope": "claude-code",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 78,
+              "harness": "claude-code_"
+            }
+          ]
+        },
+        {
+          "scope": "main",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 79,
+              "harness": "Claude"
+            }
+          ]
+        }
+      ],
+      "repoFolder": null
+    },
+    {
+      "domain": "projects",
+      "strayFile": "project.md"
+    },
+    {
+      "domain": "projects",
+      "project": "session-2026-09-01-brand-social",
+      "brief": false,
+      "foundations": 0,
+      "scopes": [
+        {
+          "scope": "this-macbook-0a1b2c",
+          "legacyFlat": true,
+          "saves": [
+            {
+              "machine": null,
+              "daysAgo": 103,
+              "harness": "Antigravity"
+            }
+          ]
+        }
+      ],
+      "repoFolder": null
+    },
+    {
+      "domain": "projects",
+      "project": "owner-site",
+      "brief": true,
+      "foundations": 1,
+      "scopes": [
+        {
+          "scope": "antigravity",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "other-computer-1",
+              "daysAgo": 0,
+              "harness": "antigravity"
+            },
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 1,
+              "harness": "antigravity"
+            }
+          ]
+        },
+        {
+          "scope": "claude-code",
+          "legacyFlat": false,
+          "saves": [
+            {
+              "machine": "this-macbook-0a1b2c",
+              "daysAgo": 0,
+              "harness": "claude-code"
+            }
+          ]
+        }
+      ],
+      "repoFolder": "owner-site"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "my-curator": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/node <HOME>/second-brain/bin/curator.js hook session-start --harness antigravity",
+        "timeout": 30
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/node <HOME>/second-brain/bin/curator.js hook stop --harness antigravity",
+        "timeout": 30
+      }
+    ]
+  }
+}

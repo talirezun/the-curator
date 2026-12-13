@@ -298,10 +298,10 @@ section('§7 — the copy confirmation says WHERE: the very top, and which file'
   let renders = 0;
   // The REAL copyAgentInstructions, against the REAL toaster.
   const copy = new Function('state', 'navigator', 'writeClipboard', 'isCurrentMount', 'render', 'showToast',
-    'composeAgentInstructionsFull', 'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES',
+    'composeProjectSection', 'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES',
     functionSource(memSrc, 'copyAgentInstructions') + '\nreturn copyAgentInstructions;')(
     state, { clipboard: { writeText: async (x) => { clip.push(x); } } }, async (x) => { clip.push(x); return true; }, () => true, () => { renders++; },
-    (o) => t.show(o), AI.composeAgentInstructionsFull, AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES);
+    (o) => t.show(o), AI.composeProjectSection, AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES);
   await copy(1);
   ok('SETUP: the block reached the clipboard', clip.length === 1 && /## Working state/.test(clip[0]));
   ok('v4.10.1: a one-domain project\'s block names no domain', !/and domain "acme"/.test(clip[0]));
@@ -309,8 +309,9 @@ section('§7 — the copy confirmation says WHERE: the very top, and which file'
   // domains — the REAL copy then names the domain at both calls.
   state.setup = { domain: 'acme', project: 'lumina', data: { domainNeeded: true } };
   await copy(1);
-  ok('v4.10.1: setup says domainNeeded → the copied block names the domain at both calls',
-    clip.length === 2 && clip[1].split('project "lumina" and domain "acme"').length - 1 === 2, clip[1]);
+  // v4.17.1 (R4/A30): the short section makes ONE call, and names the domain there.
+  ok('v4.10.1: setup says domainNeeded → the copied section names the domain at its call',
+    clip.length === 2 && clip[1].split('project "lumina" and domain "acme"').length - 1 === 1, clip[1]);
   state.setup = null;
   state.projects = [{ domain: 'acme', project: 'lumina', domainNeeded: true }];
   await copy(1);
