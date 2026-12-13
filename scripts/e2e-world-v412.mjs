@@ -612,17 +612,17 @@ try {
     step('A3: Codex’s drawer says “Connected · entry not found” and why, never “Not connected to The Curator”, never “Connect”',
       /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|don’t name The Curator/.test(dr) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))) && !(await page.evaluate(() => !!document.querySelector('#reader-root [data-prj-act="connect-tool"], #reader-root [data-prj-connect="plan"]'))), dr.slice(0, 500));
     await esc();
-    await pressAt('#prj-connect');
-    await until('the pick list', () => !!document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'), null, 15000).catch(() => null);
-    const pk = await page.evaluate(() => { const b = document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'); const r = b && (b.closest('li') || b.closest('.kit-row') || b.parentElement); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    step('A3: the Connect drawer’s pick list says “Connected · entry not found” for Codex, never “Not connected here”', /Connected · entry not found/.test(pk) && !/Not connected here/.test(pk), pk);
-    // Re-audit F2: pick Codex — the drawer's Connect step says the proof and offers no set-up.
-    await pressAt('#reader-root [data-kit-row-open="pick:codex"]');
-    await until('Codex’s steps', () => /Connect it to The Curator|its settings file was not found/.test(((document.querySelector('#reader-root') || {}).textContent) || ''), null, 10000).catch(() => null);
-    await delay(400);
-    const cd = await words('#reader-root');
-    step('F2: after picking Codex, the Connect drawer says “its settings file was not found” and never offers “Connect”',
-      /its settings file was not found/.test(cd) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))) && !(await page.evaluate(() => !!document.querySelector('#reader-root [data-prj-act="connect-tool"], #reader-root [data-prj-connect="plan"]'))) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
+    // v4.17.0 (T2, owner A8): the project page's Connect drawer is gone — connecting is
+    // Setup's. The same truth there: Setup › Connect your AI agent, opened from the
+    // rail with real presses, never calls Codex "Not connected" while its drawer says Connected.
+    await pressAt('#rail-setup');
+    await until('the Setup panel', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!d.querySelector('[data-su-sec="connect"]'); }, null, 15000).catch(() => null);
+    if (!(await page.evaluate(() => { const s = document.querySelector('#setup-dock [data-su-sec="connect"]'); return !!s && s.classList.contains('is-open'); }))) await pressAt('#setup-dock [data-su-sec="connect"] .su-sec-h');
+    await until('Codex in Setup', () => !!document.querySelector('#setup-dock [id="su-it-harness-codex"]'), null, 10000).catch(() => null);
+    const sc = await page.evaluate(() => { const b = document.querySelector('#setup-dock [id="su-it-harness-codex"]'); const r = b && (b.closest('li') || b.closest('.kit-row') || b.parentElement); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    step('A3 (v4.17.0 re-pointed): Setup › Connect lists Codex and never says it is not connected while its drawer says Connected',
+      !!sc && !/Not connected/.test(sc), sc || '(no Codex row in Setup › Connect)');
+    await pressAt('#setup-dock [data-su-close]');
     await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {

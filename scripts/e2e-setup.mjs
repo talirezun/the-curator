@@ -18,8 +18,9 @@
  *       on PATH (a script in the OS temp folder that writes the planned TOML
  *       table, the way `codex mcp add` does):
  *       Setup never opens by itself (O8); the rail entry's figure equals the
- *       panel head's; Home's chip opens it; the rail entry toggles it from
- *       Home, a domain page and Agents' brain; Settings › Show Setup opens it;
+ *       panel head's; Home has no Setup chip; the rail entry toggles it from
+ *       Home, a domain page and Agents' brain; Settings has no Show Setup
+ *       (v4.17.0) and a project page's door opens it, focus back on close;
  *       Connect Codex runs the three steps (preview with the backup line →
  *       "Connect Codex" → the checklist), the fake vendor binary was run, a
  *       usage-log session line turns the MCP row green, Try it copies, Undo
@@ -458,15 +459,22 @@ try {
     await pressAt('#rail-setup');
     await delay(300);
   }
-  // Settings › Show Setup (the secondary door).
+  // v4.17.0 (T2): Settings › Show Setup is retired; the second way in is a
+  // page's door. Agents' brain's "Setup for this project" (data-setup-door)
+  // opens Setup at that project's item; closing gives focus back to the door.
   await pressAt('#rail .rail-btn[data-view="settings"]');
-  await until('Settings', () => !!document.getElementById('stg-guide-btn'), null, 15000).catch(() => null);
-  if (await tryPress('Settings › Show Setup is pressable', '#stg-guide-btn')) {
-    await delay(300);
-    step('Settings › Show Setup opens it', await dockOpen());
+  await until('Settings', () => !!document.querySelector('#main [role="tab"]'), null, 15000).catch(() => null);
+  step('v4.17.0: Settings has no Show Setup (the rail and the pages\' doors open Setup)', await page.evaluate(() => !document.getElementById('stg-guide-btn') && !/Show Setup/.test((document.getElementById('view-root') || document.body).textContent)));
+  await pressAt('#rail .rail-btn[data-view="memory"]');
+  await until('a project page door', () => !!document.querySelector('#main [data-setup-door]'), null, 15000).catch(() => null);
+  const door = await page.evaluate(() => { const d = document.querySelector('#main [data-setup-door]'); if (!d) return null; if (!d.id) d.id = 'e2e-door-1'; return { id: d.id, label: d.textContent.trim(), target: JSON.parse(d.getAttribute('data-setup-door')) }; });
+  if (step('Agents\' brain shows a Setup door on the project page', !!door, 'no [data-setup-door] in #main') && await tryPress('the door is pressable', '#' + door.id)) {
+    await delay(500);
+    const st = await page.evaluate(() => { const d = document.getElementById('setup-dock'); const s = d && d.querySelector('.su-sec.is-open'); return { open: !!d && !d.hidden, section: s ? s.getAttribute('data-su-sec') : null, inPanel: !!d && d.contains(document.activeElement) }; });
+    step('"' + door.label + '" opens Setup at ' + door.target.section + ', focus inside the panel', st.open && st.section === door.target.section && st.inPanel, JSON.stringify({ st, target: door.target }));
     await pressAt('#setup-dock [data-su-close]');
     await delay(200);
-    step('…and focus comes back to Show Setup', (await active()) === 'stg-guide-btn', await active());
+    step('…and closing Setup gives focus back to the door', (await active()) === door.id, await active());
   }
   // ── Connect Codex ─────────────────────────────────────────────────────
   await pressAt('#rail .rail-btn[data-view="home"]');

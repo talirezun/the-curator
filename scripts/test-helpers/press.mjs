@@ -1,0 +1,379 @@
+// scripts/test-helpers/press.mjs — THE SHARED REAL-POINTER HELPER of the
+// v4.17.0 release gates (contract §5 T1): scripts/e2e-setup-world.mjs and
+// scripts/e2e-computers-agree.mjs.
+//
+// Built on press-kit.mjs (the browser side: CDP page, route block list,
+// outward actions recorded, every press hit-tested with elementFromPoint and
+// sent as CDP mouse events — never el.click()). This file adds what a GATE
+// needs on top of the exploratory harness (scripts/e2e-press-everything.mjs):
+//
+//   · screens: recipes (a view, then real presses) and their discovery, in a
+//     stable order, from what the app draws;
+//   · a press CLASSIFIER that counts as alive a visible change, a navigation,
+//     a recorded link / copy / dialog / file chooser, an /api request, or a
+//     focus move — and as DEAD a press with none of these;
+//   · VOCABULARY FAULTS: a `[data-vocab-fault]` mark on screen (the lenient
+//     running app draws an unknown word as a neutral mark carrying it,
+//     shared/status.js) or a "[vocabulary]" console line;
+//   · DOORS (contract §3.8): a control carrying `data-setup-door` (or a v4.16
+//     `data-su-open` door) is checked against its target — Setup opens at
+//     the named section, at the item's drill-in or the flow, focus inside the
+//     panel, no fallback notice; closing Setup gives focus back to the door.
+import { setTimeout as delay } from 'node:timers/promises';
+import * as kit from './press-kit.mjs';
+
+export * from './press-kit.mjs';
+const { evalSafe, pressSel, pressPoint, key, reload, settled, setUiDetail, couldNotDraw, signature, enumerate, pointForKey } = kit;
+
+/** Setup's own flows (views/setup/flows/index.js FLOWS); every other flow id is a page door. */
+export const PANEL_FLOWS = Object.freeze(['folder', 'connect', 'harness', 'chat-app', 'skills', 'instructions', 'custom', 'extension', 'goals', 'add-computer', 'backup-connect']);
+
+/**
+ * A page from press-kit with one more record: every request the page sends,
+ * with its time — so a press that only asks the server something is alive.
+ */
+export async function makeGatePage(conn) {
+  const page = await kit.makePage(conn);
+  const reqs = [];
+  conn.on(page.sessionId, 'Network.requestWillBeSent', (p) => {
+    const url = (p.request && p.request.url) || '';
+    if (/\/api\//.test(url)) reqs.push({ t: Date.now(), method: p.request.method, url });
+  });
+  page.requestsSince = (t) => reqs.filter((r) => r.t >= t);
+  return page;
+}
+
+// ── Screens ──────────────────────────────────────────────────────────────
+// A recipe is the way to a screen from a fresh load: the view, then real
+// presses. Each step: { view } | { press: css, text?: regex-source } | { setup: true } | { section: id }.
+
+export async function applyCombo(page, combo) {
+  await setUiDetail(page, combo.mode === 'pro');
+  await evalSafe(page, (c) => {
+    localStorage.setItem('curator-next-theme', c.theme);
+    localStorage.setItem('curator-next-pro', c.mode === 'pro' ? '1' : '0');
+    localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
+    sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1');
+  }, combo);
+}
+
+export async function runRecipe(page, ctx, steps) {
+  for (const st of steps) {
+    if (st.view) {
+      await applyCombo(page, ctx.combo);
+      await evalSafe(page, (v) => { localStorage.setItem('curator-next-view', v); }, st.view);
+      await reload(page);
+      await settled(page, { quiet: 600, max: 15000 });
+    } else if (st.press) {
+      await pressSel(page, st.press, st.text || null);
+      await delay(250);
+      await settled(page, { quiet: 500, max: 12000 });
+    } else if (st.setup) {
+      if (!(await setupOpen(page))) { await pressSel(page, '#rail-setup'); await delay(300); await settled(page, { quiet: 500, max: 12000 }); }
+    } else if (st.section) {
+      const exp = await evalSafe(page, (id) => { const b = document.querySelector('#setup-dock .su-sec-h[data-su-id="' + id + '"]'); return b ? b.getAttribute('aria-expanded') : null; }, st.section);
+      if (exp === null || (exp && exp.__error)) throw new Error('no Setup section ' + st.section);
+      if (exp !== 'true') { await pressSel(page, `#setup-dock .su-sec-h[data-su-id="${st.section}"]`); await delay(250); await settled(page, { quiet: 500, max: 12000 }); }
+    }
+  }
+}
+
+export const setupOpen = async (page) => (await evalSafe(page, () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; })) === true;
+
+const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const texts = (page, sel, inner = null) => evalSafe(page, (s, i) => [...document.querySelectorAll(s)].filter((e) => e.getBoundingClientRect().width > 0)
+  .map((e) => ((i && e.querySelector(i)) || e).textContent.replace(/\s+/g, ' ').trim()).filter(Boolean), sel, inner);
+
+/**
+ * The screens of one combo, in a stable order. `group` names the shard a
+ * screen belongs to: home · domains · shared · memory · sync · settings · setup.
+ */
+export async function discoverScreens(page, ctx, { only = null, groups = null } = {}) {
+  const screens = [];
+  const want = (g) => !groups || groups.includes(g);
+  const add = (p, steps, group, entity) => { if ((!only || only.test(p)) && want(group)) screens.push({ path: p, steps, group, entity: entity || group }); };
+  const tabsOf = async (steps, base, group, entity) => {
+    if (!want(group)) return;
+    await runRecipe(page, ctx, steps);
+    const tabs = await texts(page, '#main [role="tab"]', '.kit-tab-label');
+    if (!Array.isArray(tabs) || !tabs.length) { add(base, steps, group, entity); return; }
+    for (const t of [...new Set(tabs)]) add(base + ' › ' + t, [...steps, { press: '#main [role="tab"]', text: '^\\s*' + esc(t) }], group, entity);
+  };
+  add('Home', [{ view: 'home' }], 'home');
+  if (want('domains')) {
+    await runRecipe(page, ctx, [{ view: 'domains' }]);
+    const domains = await texts(page, '#sidebar .cur-sb-row', '.cur-sb-name');
+    for (const d of Array.isArray(domains) ? [...new Set(domains)] : []) {
+      await tabsOf([{ view: 'domains' }, { press: '#sidebar .cur-sb-row', text: esc(d) }], 'Your brain › ' + d, 'domains', 'domains:' + d);
+    }
+  }
+  if (want('shared')) {
+    await tabsOf([{ view: 'shared' }], "Team's brain", 'shared', 'shared');
+    await runRecipe(page, ctx, [{ view: 'shared' }]);
+    const brains = await texts(page, '#main [data-tb-act="open"]');
+    for (const b of Array.isArray(brains) ? [...new Set(brains)] : []) {
+      await tabsOf([{ view: 'shared' }, { press: '#main [data-tb-act="open"]', text: esc(b.slice(0, 40)) }], "Team's brain › " + b.slice(0, 40), 'shared', 'shared:' + b);
+    }
+  }
+  let projectList = [];
+  if (want('memory') || want('setup')) {
+    await runRecipe(page, ctx, [{ view: 'memory' }]);
+    const projects = await texts(page, '#sidebar .cur-sb-row', '.cur-sb-name');
+    projectList = Array.isArray(projects) ? [...new Set(projects)] : [];
+  }
+  for (const p of projectList) await tabsOf([{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }], "Agents' brain › " + p, 'memory', 'memory:' + p);
+  await tabsOf([{ view: 'sync' }], 'Backup', 'sync', 'sync');
+  await tabsOf([{ view: 'settings' }], 'Settings', 'settings', 'settings');
+  if (want('setup')) {
+    await runRecipe(page, ctx, [{ view: 'home' }, { setup: true }]);
+    const secs = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-sec-h[data-su-id]')].map((b) => [b.getAttribute('data-su-id'), b.querySelector('.su-t') ? b.querySelector('.su-t').textContent.trim() : b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)]));
+    for (const [id, title] of Array.isArray(secs) ? secs : []) add('Setup (over Home) › ' + title, [{ view: 'home' }, { setup: true }, { section: id }], 'setup', 'setup');
+    for (const p of projectList) {
+      add("Setup (over Agents' brain › " + p + ") › Agents' brain", [{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }, { setup: true }, { section: 'agents-brain' }], 'setup', 'setup:' + p);
+    }
+  }
+  return screens;
+}
+
+// ── Faults on screen ─────────────────────────────────────────────────────
+
+/** Every visible `[data-vocab-fault]` mark (the word it carries and where). */
+export async function vocabFaults(page) {
+  const r = await evalSafe(page, () => [...document.querySelectorAll('[data-vocab-fault]')].filter((e) => e.getBoundingClientRect().width > 0 || e.getClientRects().length)
+    .map((e) => {
+      const host = e.closest('#setup-dock') ? 'setup' : e.closest('#sidebar') ? 'sidebar' : e.closest('#main') ? 'main' : e.closest('#rail') ? 'rail' : 'other';
+      return host + ': ' + (e.textContent || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    }));
+  return Array.isArray(r) ? r : [];
+}
+
+export const errorsOf = (evs) => evs.filter((e) => e.kind === 'console-error' || e.kind === 'exception' || e.kind === 'api-fail');
+export const fmtErr = (e) => e.kind === 'api-fail' ? `${e.method || ''} ${String(e.url).replace(/^https?:\/\/[^/]+/, '')} → ${e.status}${e.error ? ' ' + e.error : ''}` : `${e.kind}: ${e.text}`;
+
+export async function drawScreen(page, ctx, screen) {
+  const m = page.mark();
+  let recipeError = null;
+  try { await runRecipe(page, ctx, screen.steps); } catch (e) { recipeError = String(e.message || e); }
+  await delay(300);
+  const cnd = await couldNotDraw(page);
+  const evs = page.since(m);
+  return {
+    recipeError, couldNotDraw: cnd.filter((c) => c.visible).map((c) => c.text), errors: errorsOf(evs).map(fmtErr),
+    vocab: await vocabFaults(page),
+    blocked: evs.filter((e) => e.kind === 'blocked').map((e) => e.method + ' ' + e.url.replace(/^https?:\/\/[^/]+/, '') + ' (' + e.reason + ')'),
+  };
+}
+
+// ── Doors ────────────────────────────────────────────────────────────────
+
+/** The Setup target a control carries, if it is a door (by its press key). */
+export async function doorOfKey(page, k) {
+  return evalSafe(page, (key) => {
+    const el = document.querySelector('[data-pe-key="' + CSS.escape(key) + '"]');
+    if (!el) return null;
+    const d = el.closest('[data-setup-door]');
+    if (d && !el.closest('#setup-dock')) { try { return { kind: 'door', target: JSON.parse(d.getAttribute('data-setup-door')), id: d.id || null }; } catch (e) { return { kind: 'door', target: null, bad: String(e) }; } }
+    const o = el.closest('[data-su-open]');
+    if (o && !el.closest('#setup-dock')) {
+      const kind = o.getAttribute('data-su-open');
+      if (kind === 'target') { try { return { kind: 'door', target: JSON.parse(o.getAttribute('data-su-target')), id: o.id || null }; } catch (e) { return { kind: 'door', target: null }; } }
+      if (kind === 'update') return { kind: 'door', target: { section: 'agents-brain', flow: 'instructions' }, id: o.id || null, legacy: kind };
+      if (kind === 'skills-update') return { kind: 'door', target: { section: 'connect', flow: 'skills' }, id: o.id || null, legacy: kind };
+    }
+    return null;
+  }, k);
+}
+
+/**
+ * What Setup shows right now, read from the panel's own markers: the open
+ * section, whether it is an item's drill-in or a flow (and which), any
+ * fallback notice, where focus is.
+ */
+export async function setupState(page) {
+  return evalSafe(page, () => {
+    const d = document.getElementById('setup-dock');
+    const open = !!d && !d.hidden;
+    const sec = open ? d.querySelector('.su-sec.is-open') : null;
+    const ae = document.activeElement;
+    return {
+      open,
+      section: sec ? sec.getAttribute('data-su-sec') : null,
+      flow: sec && sec.querySelector('.su-flow[data-su-flow]') ? sec.querySelector('.su-flow[data-su-flow]').getAttribute('data-su-flow') : null,
+      drill: !!(sec && sec.querySelector('#su-back-list')) && !(sec && sec.querySelector('.su-flow')),
+      refusal: sec && sec.querySelector('.su-refusal') ? sec.querySelector('.su-refusal').textContent.replace(/\s+/g, ' ').trim() : null,
+      notice: sec && sec.querySelector('[data-su-notice]') ? sec.querySelector('[data-su-notice]').textContent.replace(/\s+/g, ' ').trim() : null,
+      focusInPanel: !!(open && ae && d.contains(ae)),
+      focusOnBody: !ae || ae === document.body,
+      focusId: ae && ae.id ? ae.id : null,
+      view: (() => { try { return localStorage.getItem('curator-next-view'); } catch { return null; } })(),
+      scrollY: window.scrollY,
+    };
+  });
+}
+
+/**
+ * Judge a door's press: `before` is setupState() before the press, `after`
+ * after it. Returns { ok, why }.
+ *   · a Setup flow: the panel is open at the section with that flow drawn
+ *     (or, for a step that is already done, the item's drill-in);
+ *   · an item (no flow): the item's drill-in in that section;
+ *   · a section only: that section open;
+ *   · a page door (a flow Setup hands to its page): the page moved;
+ *   · never a fallback notice ("no longer listed", "could not open that"),
+ *     focus inside the panel, never on <body>.
+ */
+export function judgeDoor(target, before, after) {
+  if (!target || typeof target !== 'object' || !target.section) return { ok: false, why: 'the door carries no Setup target' };
+  if (!after || after.__error) return { ok: false, why: 'could not read Setup after the press' };
+  const pageDoor = target.flow && !PANEL_FLOWS.includes(target.flow);
+  if (pageDoor) {
+    if (after.view !== before.view || after.open) return { ok: true, why: 'page door: ' + (after.view !== before.view ? 'moved to ' + after.view : 'Setup opened') };
+    return { ok: false, why: 'page door ' + target.flow + ': nothing moved' };
+  }
+  if (!after.open) return { ok: false, why: 'Setup did not open' };
+  if (after.section !== target.section) return { ok: false, why: `Setup opened at ${after.section || 'no section'}, the door names ${target.section}` };
+  if (after.notice) return { ok: false, why: 'Setup fell back: ' + after.notice };
+  if (after.refusal) return { ok: false, why: 'Setup refused: ' + after.refusal };
+  if (target.flow) {
+    if (after.flow !== target.flow && !(after.drill && target.item)) return { ok: false, why: `Setup shows ${after.flow ? 'flow ' + after.flow : after.drill ? 'the item' : 'the section list'}, the door names flow ${target.flow}` };
+  } else if (target.item && !after.drill) return { ok: false, why: `Setup shows ${after.flow ? 'flow ' + after.flow : 'the section list'}, the door names item ${target.item}` };
+  if (after.focusOnBody) return { ok: false, why: 'focus fell to <body>' };
+  if (!after.focusInPanel) return { ok: false, why: 'focus is not in Setup (' + (after.focusId || '?') + ')' };
+  return { ok: true, why: `opens ${target.section}${target.item ? ' › ' + target.item : ''}${target.flow ? ' › ' + target.flow : ''}` };
+}
+
+/** Close Setup with a real press on its ×; focus must come back to the door (`doorId`). */
+export async function closeSetupBack(page, doorId) {
+  try { await pressSel(page, '#setup-dock [data-su-close]'); } catch (e) { return { ok: false, why: 'no pressable × in Setup: ' + e.message }; }
+  await delay(250);
+  const st = await setupState(page);
+  if (st.open) return { ok: false, why: 'Setup is still open after ×' };
+  if (st.focusOnBody) return { ok: false, why: 'closing Setup dropped focus on <body>' };
+  if (doorId && st.focusId !== doorId) return { ok: false, why: `focus went to ${st.focusId || '?'}, not back to the door ${doorId}` };
+  return { ok: true };
+}
+
+// ── Pressing ─────────────────────────────────────────────────────────────
+
+function validOpened(o) {
+  if (o.kind === 'external-link' || o.kind === 'window.open') {
+    try { const u = new URL(o.url); return u.protocol === 'https:' || u.protocol === 'mailto:' || (u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname)); } catch { return false; }
+  }
+  return true;
+}
+
+/**
+ * Draw a screen, then press every visible control on it with a real pointer.
+ * `seen` dedupes persistent chrome per combo (rail once, a sidebar once per
+ * view, a tab strip once per entity, Setup's controls once per host).
+ * `which(control, isDoor)` → false skips a control (not pressed, not counted).
+ * Returns { recipeError, couldNotDraw, errors, vocab, presses: [{key,label,region,role,result,evidence,door?,...}] }.
+ */
+export async function pressScreen(page, ctx, screen, seen, { budgetMs = 120000, which = null } = {}) {
+  const startedAt = Date.now();
+  const res = await drawScreen(page, ctx, screen);
+  res.presses = [];
+  if (res.recipeError) return res;
+  let base = await signature(page);
+  const baseCnd = new Set((await couldNotDraw(page)).map((c) => c.text));
+  const baseVocab = new Set(res.vocab);
+  const controls = await enumerate(page);
+  res.controls = controls.length;
+  for (const c of controls) {
+    const rec = { key: c.key, label: c.label, region: c.region, role: c.role };
+    const scope = c.region === 'rail' ? 'rail' : c.region === 'sidebar' ? 'sidebar:' + screen.group : c.role === 'tab' && c.region === 'main' ? 'tab:' + screen.entity
+      : c.region === 'setup' ? 'setup:' + screen.entity : screen.group === 'setup' && c.region === 'main' ? 'under-setup:' + screen.entity : null;
+    if (scope) {
+      const k = scope + '|' + c.key;
+      if (seen.has(k)) continue;
+      seen.add(k);
+    }
+    if (Date.now() - startedAt > budgetMs) { rec.result = 'skipped-budget'; res.presses.push(rec); continue; }
+    // pointForKey re-enumerates (re-tags the DOM after a restore), so the door is read after it.
+    let pt = await pointForKey(page, c.key);
+    if (pt && (pt.missing || pt.__error)) {
+      try { await runRecipe(page, ctx, screen.steps); base = await signature(page); } catch { /* recorded below */ }
+      pt = await pointForKey(page, c.key);
+    }
+    const door = pt && !pt.missing && !pt.__error ? await doorOfKey(page, c.key) : null;
+    if (which && !which(c, !!door)) continue;
+    if (!pt || pt.missing || pt.__error || pt.zero) { rec.result = 'vanished'; res.presses.push(rec); continue; }
+    if (pt.covered) { rec.result = 'covered'; rec.evidence = 'elementFromPoint hit ' + pt.covered; res.presses.push(rec); continue; }
+    const before = door ? await setupState(page) : null;
+    // Hover first and let hover effects settle; what changes by itself is noise.
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+    await evalSafe(page, () => window.__pe && window.__pe.startNoise());
+    await delay(200);
+    const loadBefore = await evalSafe(page, () => window.__pe && window.__pe.stopNoise() >= 0 && window.__pe.loadId);
+    await evalSafe(page, () => window.__pe.startWatch());
+    const focusBefore = await evalSafe(page, () => { window.__peFocusBefore = document.activeElement; return true; });
+    const m = page.mark();
+    const tPress = Date.now();
+    await pressPoint(page, pt.x, pt.y);
+    await delay(250);
+    await settled(page, { quiet: 300, max: 3000 });
+    const loadAfter = await evalSafe(page, () => window.__pe && window.__pe.loadId);
+    // Focus landing on the pressed control itself is the browser's doing, not an outcome.
+    const focusElsewhere = focusBefore === true ? await evalSafe(page, (key) => {
+      const el = document.querySelector('[data-pe-key="' + CSS.escape(key) + '"]');
+      const a = document.activeElement;
+      if (!a || a === document.body || a === window.__peFocusBefore) return null;
+      if (el && (a === el || el.contains(a) || a.contains(el))) return null;
+      return a.tagName.toLowerCase() + (a.id ? '#' + a.id : '');
+    }, c.key) : null;
+    const navigated = loadAfter !== loadBefore;
+    let w = navigated ? null : await evalSafe(page, () => window.__pe.stopWatch());
+    if (w && w.__error) w = null;
+    const evs = page.since(m);
+    const reqs = page.requestsSince ? page.requestsSince(tPress) : [];
+    const errs = errorsOf(evs).map(fmtErr);
+    const blocked = evs.filter((e) => e.kind === 'blocked');
+    const chooser = evs.some((e) => e.kind === 'file-chooser');
+    const cndNow = (await couldNotDraw(page)).filter((x) => x.visible && !baseCnd.has(x.text)).map((x) => x.text);
+    const vocabNow = (await vocabFaults(page)).filter((x) => !baseVocab.has(x));
+    const opened = w ? w.opened : [];
+    const badOpened = opened.filter((o) => !validOpened(o));
+    let result;
+    if (navigated) result = 'alive';
+    else if (w && (w.muts > 0 || opened.length || w.clip.length || w.dialogs.length)) result = 'alive';
+    else if (typeof focusElsewhere === 'string') result = 'alive';
+    else if (chooser) result = 'alive';
+    else if (blocked.length) result = 'blocked';
+    else if (reqs.length) result = 'alive';
+    else if (c.current) result = 'noop-current';
+    else result = 'dead';
+    rec.result = result;
+    rec.evidence = navigated ? 'navigated (page reloaded)' : [w && w.muts ? w.muts + ' visible change(s): ' + w.sample.join(' ') : '', opened.map((o) => o.kind + ' ' + o.url).join(' '),
+      w && w.clip.length ? 'copied' : '', w ? w.dialogs.map((d) => d.kind + ': ' + d.text).join(' ') : '', chooser ? 'file chooser' : '', typeof focusElsewhere === 'string' ? 'focus → ' + focusElsewhere : '',
+      reqs.length ? reqs.length + ' request(s): ' + reqs.slice(0, 3).map((r) => r.method + ' ' + r.url.replace(/^https?:\/\/[^/]+/, '')).join(', ') : ''].filter(Boolean).join(' · ');
+    if (errs.length) rec.errors = errs;
+    if (cndNow.length) rec.couldNotDraw = cndNow;
+    if (vocabNow.length) rec.vocab = vocabNow;
+    if (blocked.length) rec.blocked = blocked.map((b) => b.method + ' ' + b.url.replace(/^https?:\/\/[^/]+/, '') + ' (' + b.reason + ')');
+    if (badOpened.length) rec.badLinks = badOpened.map((o) => o.kind + ' ' + o.url);
+    if (door) {
+      const after = await setupState(page);
+      const j = judgeDoor(door.target, before, after);
+      rec.door = { target: door.target, ok: j.ok, why: j.why };
+      if (j.ok && after.open && !(door.target.flow && !PANEL_FLOWS.includes(door.target.flow))) {
+        const doorId = await evalSafe(page, (key) => { const el = document.querySelector('[data-pe-key="' + CSS.escape(key) + '"]'); const d = el && (el.closest('[data-setup-door]') || el.closest('[data-su-open]')); return d ? d.id || null : null; }, c.key);
+        const back = await closeSetupBack(page, typeof doorId === 'string' ? doorId : null);
+        if (!back.ok) { rec.door.ok = false; rec.door.why = j.why + '; but ' + back.why; }
+      }
+    }
+    res.presses.push(rec);
+    // Restore: Escape, else the recipe again.
+    const now = await signature(page);
+    if (now !== base) {
+      await key(page, 'Escape');
+      await delay(300);
+      await settled(page, { quiet: 300, max: 3000 });
+      if ((await signature(page)) !== base) {
+        try { await runRecipe(page, ctx, screen.steps); } catch (e) { rec.restoreError = String(e.message || e); }
+        base = await signature(page);
+      }
+    }
+  }
+  res.ms = Date.now() - startedAt;
+  return res;
+}
