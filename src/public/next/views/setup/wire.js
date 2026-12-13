@@ -442,7 +442,9 @@ async function newProject(domain) {
     const domains = list.map((x) => (typeof x === 'string' ? x : x && (x.slug || x.name))).filter(Boolean);
     const projects = await listProjects(getJson);
     openNewProjectDrawer({ token: currentMountToken(), domains, domain: domain || domains[0], projects, returnFocusTo: 'su-act-agents-brain-new-project',
-      onCreated: (d, p) => { changed({ section: 'agents-brain', item: 'project:' + d + '/' + p, flow: 'new-project' }); openItem('project:' + d + '/' + p); } });
+      // The new project's page is where you go next (the press lands on it, F2/F3),
+      // with its own item open in Setup beside it.
+      onCreated: (d, p) => { requestProject(d, p); navigate('memory'); changed({ section: 'agents-brain', item: 'project:' + d + '/' + p, flow: 'new-project' }); openItem('project:' + d + '/' + p); } });
   } catch (err) { try { console.error('[setup] new project failed', err); } catch { /* */ } }
 }
 

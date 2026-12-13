@@ -893,7 +893,10 @@ try {
     // '…counted on the tab and in the header' and '…ONE primary … the rail’s pending step' — every fix is a
     // secondary "Fix in Setup"; the count is said once, on the tab.
     step('gate #2: no row title is a path; the fix is ONE "Fix in Setup" (no command, no copy on the page)', fv.titlesNoPath && fv.door && !fv.message && fv.copyOnce, JSON.stringify(fv));
-    step('M1: …and counted on the tab (a real count, never 0); the header carries no second count', /[1-9]/.test(fv.tabN) && fv.header === '', JSON.stringify(fv));
+    // v4.17.0 gate fix (bug 5) + storyboard: a project never saved anywhere is "Waiting for its first
+    // handoff" — NOT needs-you — on every surface (sidebar, Setup, Home); the page's Handoffs tab follows
+    // the same ONE mark (projectMark), so it carries no ◆ while the needs are still LISTED above.
+    step('M1: …listed, and the tab carries no ◆ before a first save (Waiting, one number with the sidebar, Setup and Home); the header carries no second count', fv.rows >= 1 && !/[1-9]/.test(fv.tabN) && fv.header === '', JSON.stringify(fv));
     step('…no primary among the fixes (they are secondary doors)', fv.primaries <= 1 && !fv.fixPrimary, JSON.stringify(fv));
     await shot('j-running');
     await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'exhibit-site' })));
