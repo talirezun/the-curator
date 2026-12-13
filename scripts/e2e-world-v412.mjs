@@ -201,10 +201,13 @@ try {
     const btn = chip && chip.querySelector('[data-hm-act="back-up-now"]');
     return { chip: chip ? Number(chip.getAttribute('data-hm-backup-count')) : null, chipState: chip ? chip.getAttribute('data-state') : null,
       chipWords: chip ? chip.textContent.replace(/\s+/g, ' ').trim() : '', secondary: !!btn && !/primary/.test(btn.className),
+      // SIMPLIFY #5 (v4.17.0): ONE Back up now per screen — the Needs-you row's when it has one, else the chip's.
+      backUpNow: [...document.querySelectorAll('.hm-page [data-hm-act="back-up-now"], .hm-page [data-fix-kind="back-up-now"]')].concat([...document.querySelectorAll('.hm-page button')].filter((b) => b.textContent.trim() === 'Back up now')).filter((b, i, a) => a.indexOf(b) === i).filter((b) => !/primary/.test(b.className)).length,
+      backUpNowAll: [...document.querySelectorAll('.hm-page button')].filter((b) => b.textContent.trim() === 'Back up now').length,
       line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
   });
   const rb = await railBadge();
-  step('h1 Q0: Home’s chip says "◆ 15 changes since your last backup, 4 days ago · Back up now" (a need: stale changes), Back up now secondary', one.chip === 15 && one.chipState === 'needs-you' && /15 changes since your last backup, 4 days ago\s*(automatic backup is off on this computer\s*)?Back up now/.test(one.chipWords) && one.secondary, JSON.stringify(one));
+  step('h1 Q0: Home’s chip says "◆ 15 changes since your last backup, 4 days ago" (a need: stale changes), and Home has ONE Back up now, secondary (v4.17.0 SIMPLIFY #5: the Needs-you row\'s when it has one)', one.chip === 15 && one.chipState === 'needs-you' && /15 changes since your last backup, 4 days ago/.test(one.chipWords) && one.backUpNowAll === 1 && one.backUpNow === 1, JSON.stringify(one));
   step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
   step('h1 Q0: "Your backup" says the same 15', /15 changes (from this computer )?waiting/.test(one.line), one.line);
   // Q4: the ⓘ of the other computer travels with its "as of" words.
@@ -292,8 +295,9 @@ try {
   await go('memory', prjReady);
   await tab('agents');
   await until('the steps table', () => !!document.querySelector('[data-prj-panel="agents"] [data-part="steps-table"]'), null, 20000);
-  const a2cols = await page.evaluate(() => [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim()));
-  step('a2 G3: Pro\'s column heads are friendly names too', a2cols.includes('MacBook Pro') && !a2cols.some((c) => /^demo|-[a-f0-9]{6}$/i.test(c)), JSON.stringify(a2cols));
+  // v4.17.0 (owner A16/A17): Pro draws the steps TABLE instead of the grid; its column heads carry the computers.
+  const a2cols = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] [data-part="steps-table"] th, [data-prj-panel="agents"] [data-part="steps-table"] [role="columnheader"]')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  step('a2 G3: Pro\'s column heads (the steps table, v4.17.0) are friendly names too', a2cols.some((c) => c.startsWith('MacBook Pro')) && !a2cols.some((c) => /^demo|-[a-f0-9]{6}\b/i.test(c)), JSON.stringify(a2cols));
   const a2heads = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] [data-part="steps-table"] th')].map((x) => x.textContent.trim()));
   // v4.12.1 (N-7): RETIRED BY NAME 'a2 H5: the steps table never heads a column
   // with a raw host name' in its "a MacBook Pro column exists" form — the

@@ -25,7 +25,7 @@
  *       "Connect Codex" → the checklist), the fake vendor binary was run, a
  *       usage-log session line turns the MCP row green, Try it copies, Undo
  *       previews and puts the file back; the Pro tile and the theme pair are
- *       pressed (Pro on/off kept in step with Settings' switch, both themes).
+ *       pressed (Pro on/off and both themes; Settings has neither since v4.17.0).
  *
  *   v4.15.1 (UX1, the cold-gate round): the API key's "Where to get one ›"
  *   opens three providers' key pages; the Connect head follows its rows
@@ -35,7 +35,7 @@
  *   app's "Download the skills" saves the zips; every harness row has a radio
  *   and "Other agent harnesses ›" is a press; "Close Setup" for × and footer;
  *   Continue is never under the footer at 1000 px Pro; the backup chip never
- *   overlaps Home's sentence; Settings' theme segment follows the rail.
+ *   overlaps Home's sentence.
  *
  *   node scripts/e2e-setup.mjs [--shots <dir>] [--keep]
  */
@@ -607,7 +607,7 @@ try {
     step('UX1-2: after Undo the head says "Claude app · Not connected", never a green "Connected"', /Claude app ·\s*Not connected/.test(uh.text) && !uh.ready, JSON.stringify(uh));
     await shot('ux1-after-undo');
   }
-  // ── Pro: the rail tile and Settings' switch, one state ────────────────
+  // ── Pro: the rail tile (Settings has no switch of its own since v4.17.0) ─
   await pressAt('#rail-pro-switch');
   await delay(400);
   const proOn = await page.evaluate(() => ({ html: document.documentElement.getAttribute('data-pro'), tile: document.getElementById('rail-pro-switch').getAttribute('aria-checked'), dock: document.getElementById('setup-dock').classList.contains('is-pro') }));
@@ -617,8 +617,9 @@ try {
   await shot('s6-pro-dark');
   await pressAt('#setup-dock [data-su-close]');
   await pressAt('#rail .rail-btn[data-view="settings"]');
-  await until('Settings', () => !!document.getElementById('settings-pro-switch'), null, 15000).catch(() => null);
-  step('Settings › General\'s switch is in step (aria-checked="true")', await page.evaluate(() => (document.getElementById('settings-pro-switch') || {}).getAttribute && document.getElementById('settings-pro-switch').getAttribute('aria-checked') === 'true'));
+  await until('Settings', () => !!document.querySelector('#main [role="tab"]'), null, 15000).catch(() => null);
+  // v4.17.0 (T2): Settings has no Pro switch and no theme segment of its own — the rail holds each, once.
+  step('v4.17.0: Settings has no Pro switch and no theme segment of its own (the rail holds each, once)', await page.evaluate(() => !document.getElementById('settings-pro-switch') && !document.querySelector('[data-theme-choice]')));
   await pressAt('#rail-pro-switch');
   await delay(400);
   step('a second press turns it off — both switches follow', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off' && document.getElementById('rail-pro-switch').getAttribute('aria-checked') === 'false' && (!document.getElementById('settings-pro-switch') || document.getElementById('settings-pro-switch').getAttribute('aria-checked') === 'false')));
@@ -626,17 +627,6 @@ try {
   await pressAt('#rail [data-theme-set="light"]');
   await delay(300);
   step('the sun half turns the light theme on in one press (aria-checked moves)', await page.evaluate(() => document.documentElement.getAttribute('data-theme') === 'light' && document.querySelector('#rail [data-theme-set="light"]').getAttribute('aria-checked') === 'true' && document.querySelector('#rail [data-theme-set="dark"]').getAttribute('aria-checked') === 'false'));
-  // The cold gate: Settings › Appearance kept "Dark" highlighted on a light page after a rail press.
-  const seg = await page.evaluate(() => [...document.querySelectorAll('[data-theme-choice]')].map((b) => b.getAttribute('data-theme-choice') + ':' + (b.classList.contains('active') ? 'on' : 'off') + ':' + b.getAttribute('aria-pressed')).join());
-  step('Settings › Appearance follows the rail: "Light" is the highlighted segment', seg === 'dark:off:false,light:on:true', seg);
-  // …and a press on Settings' own segment moves the rail too (and keeps focus on the segment).
-  if (await tryPress('Settings\' "Dark" segment is pressable', '[data-theme-choice="dark"]')) {
-    await delay(300);
-    const back = await page.evaluate(() => ({ theme: document.documentElement.getAttribute('data-theme'), rail: document.querySelector('#rail [data-theme-set="dark"]').getAttribute('aria-checked'), focus: document.activeElement && document.activeElement.getAttribute('data-theme-choice'), seg: document.querySelector('[data-theme-choice="dark"]').classList.contains('active') }));
-    step('Settings\' Dark: the theme, the rail pair and the segment agree; focus stays on the segment', back.theme === 'dark' && back.rail === 'true' && back.seg && back.focus === 'dark', JSON.stringify(back));
-    await pressAt('#rail [data-theme-set="light"]');
-    await delay(300);
-  }
   await pressAt('#rail-setup');
   await delay(400);
   await shot('rail-light-simple');
