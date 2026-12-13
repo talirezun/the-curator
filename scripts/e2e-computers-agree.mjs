@@ -32,7 +32,7 @@
  *        draw with no "Could not draw", console error, exception, failed /api
  *        or vocabulary fault, in Simple and in Pro.
  *
- *   node scripts/e2e-computers-agree.mjs [--only 2|3] [--no-tabs] [--out <dir>] [--keep]
+ *   node scripts/e2e-computers-agree.mjs [--only 2|3] [--no-tabs] [--wall <min>] [--out <dir>] [--keep]
  * Exits 1 when any check fails; writes <out>/agree-report.json.
  */
 import { spawn } from 'node:child_process';
@@ -42,7 +42,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { upWorld, downWorld, PROJECTS } from './world-computers.mjs';
-import { findBrowser, openBrowser, makeGatePage, goto, settled, evalSafe, pressSel, setUiDetail, couldNotDraw, vocabFaults, errorsOf, fmtErr } from './test-helpers/press.mjs';
+import { findBrowser, openBrowser, makeGatePage, goto, settled, evalSafe, pressSel, setUiDetail, couldNotDraw, vocabFaults, errorsOf, fmtErr, withTimeout, hardExit } from './test-helpers/press.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -251,13 +251,32 @@ async function onComputer(page, W, s, A, label, isA) {
 
 mkdirSync(OUT, { recursive: true });
 const t0 = Date.now();
+// BOUNDED: each Back up now ≤ 3 min, each computer's checks ≤ 10 min, the whole
+// run under its wall clock (default 25 min; --wall <min>) — past it the run
+// FAILS saying what it was doing, and stops its servers and browser.
+const WALL_MS = Number(val('--wall', '25')) * 60_000;
+let doing = 'starting';
+let liveWorld = null;
+const writeReport = () => writeFileSync(path.join(OUT, 'agree-report.json'), JSON.stringify({ passed, failed, minutes: (Date.now() - t0) / 60000, checks }, null, 1));
+const wallTimer = setTimeout(() => {
+  failed++;
+  checks.push({ name: 'wall clock', ok: false, detail: `exceeded ${WALL_MS / 60000} min while ${doing}` });
+  console.log(`  \x1b[31m✗\x1b[0m wall clock (${WALL_MS / 60000} min) exceeded while ${doing}`);
+  try { for (const s of (liveWorld && liveWorld.servers) || []) s.child.kill('SIGKILL'); } catch { /* gone */ }
+  try { if (b && b.browser) b.browser.close().catch(() => {}); } catch { /* gone */ }
+  writeReport();
+  console.log(`\n${passed} passed, ${failed} failed`);
+  hardExit(1, 'e2e-computers-agree');
+}, WALL_MS);
 let b = null;
 try {
   b = await openBrowser();
   for (const n of SIZES) {
     const label = `${n} computers`;
     console.log(`\n═══ A world of ${n} computers ═══`);
+    doing = `building a world of ${n} computers`;
     const W = await upWorld({ computers: n });
+    liveWorld = W;
     const cleanup = async () => { if (b) await b.close(); await downWorld(W, { keep: KEEP }); process.exit(130); };
     process.once('SIGINT', cleanup); process.once('SIGTERM', cleanup);
     try {
@@ -269,10 +288,9 @@ try {
       step(label, `${cA.name}: save_working_state through the real MCP server succeeds`, r && r.result && !r.result.isError, JSON.stringify(r && r.result || r).slice(0, 400));
       const page = await makeGatePage(b.conn);
       await page.setViewport(1440, 1000, 1);
-      await backUpNow(page, sA, label);
-      for (const s of rest) await backUpNow(page, s, label);
-      await backUpNow(page, sA, label);
-      for (const s of W.servers) { console.log(`  — on ${s.name}`); await onComputer(page, W, s, A, label, s === sA); }
+      const bounded = async (what, ms, fn) => { doing = what + ` (${label})`; try { await withTimeout(fn(), ms, what); } catch (e) { step(label, what + ' finishes in time', false, e.message); } };
+      for (const s of [sA, ...rest, sA]) await bounded(`Back up now on ${s.name}`, 180_000, () => backUpNow(page, s, label));
+      for (const s of W.servers) { console.log(`  — on ${s.name}`); await bounded(`the checks on ${s.name}`, 600_000, () => onComputer(page, W, s, A, label, s === sA)); }
       await page.close();
     } finally {
       await downWorld(W, { keep: KEEP });
@@ -285,6 +303,7 @@ try {
 } finally {
   if (b) await b.close();
 }
-writeFileSync(path.join(OUT, 'agree-report.json'), JSON.stringify({ passed, failed, minutes: (Date.now() - t0) / 60000, checks }, null, 1));
+writeReport();
 console.log(`\n${passed} passed, ${failed} failed (${((Date.now() - t0) / 60000).toFixed(1)} min) — ${path.join(OUT, 'agree-report.json')}`);
-process.exit(failed ? 1 : 0);
+clearTimeout(wallTimer);
+hardExit(failed ? 1 : 0, 'e2e-computers-agree');

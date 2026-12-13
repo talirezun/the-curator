@@ -948,7 +948,7 @@ const LIVE_SUITE_TIMEOUT_MS = {
   'e2e-wiki-health.mjs': 1_800_000,         // 30 min
   // The v4.17.0 release gates walk two (and three) real computers in a
   // browser; measured on this machine (see CONTRIBUTING.md).
-  'e2e-setup-world.mjs': 7_200_000,         // 120 min
+  'e2e-setup-world.mjs': 12_600_000,        // 210 min: a DRIVER of 8 shards run one at a time, each its own process under a 22-min wall clock (killed at 25)
   'e2e-computers-agree.mjs': 1_800_000,     // 30 min
 };
 

@@ -446,19 +446,26 @@ a time, under `nice -n 10`.
   per project ONE number for "needs you" (the sidebar ◆, the project page's Handoffs
   ◆, Setup's item, the Home rows naming it); Setup's "N projects need you" line counts
   what Setup marks; every project's three tabs draw without error or vocabulary
-  fault in Simple and Pro. `--only 2|3`, `--no-tabs`.
+  fault in Simple and Pro. `--only 2|3`, `--no-tabs`, `--wall <min>` (default 25:
+  past it the run fails saying what it was doing).
 - **`scripts/e2e-setup-world.mjs`** — the v4.17.0 PRESS-EVERYTHING RELEASE GATE,
   on `scripts/test-helpers/press.mjs` (the shared real-pointer helper). Two
   computers, Simple and Pro (light) at 1440 and 900 px: every screen drawn; at 1440
-  every control pressed, at 900 the rail, the Setup panel and every door. Fails on a
-  crash, a dead press (no visible change, request, link, copy, dialog or focus move)
-  outside its allow-list (`ALLOW`, each entry with its reason; a full run fails on an
-  entry that matched nothing, so it only shrinks), a `[data-vocab-fault]` mark, a
-  Setup door (`data-setup-door`) that does not open its section, item and flow with
-  focus in the panel and back on the door when Setup closes, a bad link, or a press
-  skipped for time. `--group home,domains,shared,memory,sync,settings,setup` shards
-  by view; `--combo`, `--only`, `--press-all`; writes `gate-report.json` and
-  `gate-summary.txt`.
+  Simple every control pressed and in Pro what Simple did not show; at 900 the rail,
+  the Setup panel and every door. Fails on a crash, a dead press (no visible change,
+  request, link, copy, dialog or focus move) outside its allow-list (`ALLOW`, each
+  entry with its reason; a full run fails on an entry that matched nothing, so it
+  only shrinks), a `[data-vocab-fault]` mark, a Setup door (`data-setup-door`) that
+  does not open its section, item and flow with focus in the panel and back on the
+  door when Setup closes, a bad link, a press skipped for time, or a time-out.
+  BOUNDED: each press ≤ 45 s and each screen ≤ its budget + 90 s (a wedged tab is
+  recreated, never reused); 8 SHARDS (`--list`; one computer × one part, each under
+  ~20 min) each under a 22-min wall clock, past which it fails saying what it was
+  doing. With no arguments it runs every shard one after another, each its own
+  process; run one with `--shard <id>`. A dev slice: `--group`, `--combo`,
+  `--computer`, `--only`. Writes `gate-report.json` and `gate-summary.txt`. Both
+  gates exit through a watchdog: a measured Node exit once hung for hours joining
+  a libuv worker thread after the verdict was printed.
 
 ---
 

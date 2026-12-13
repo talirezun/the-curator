@@ -19,10 +19,38 @@
 //     `data-su-open` door) is checked against its target — Setup opens at
 //     the named section, at the item's drill-in or the flow, focus inside the
 //     panel, no fallback notice; closing Setup gives focus back to the door.
+import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as kit from './press-kit.mjs';
 
 export * from './press-kit.mjs';
+/** Race `p` against `ms`; on time-out reject with `what`. */
+export function withTimeout(p, ms, what) {
+  let t;
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error('timed out after ' + Math.round(ms / 1000) + ' s: ' + what), { timeout: true })), ms); })]).finally(() => clearTimeout(t));
+}
+/**
+ * Exit, for certain. MEASURED (v4.17.0, 2026-12-13): a gate printed its verdict,
+ * called process.exit(1) and then sat for hours inside Node's exit, joining a
+ * libuv worker thread (uv__threadpool_cleanup → pthread_join), holding the
+ * Mac's one heavy-run slot. A tiny detached watchdog SIGKILLs this process 15 s
+ * later if it is still this script (checked by its command line, so a reused
+ * pid is never touched); then the normal exit runs.
+ */
+export function hardExit(code, scriptName) {
+  try {
+    const pid = process.pid;
+    const name = String(scriptName || '').replace(/[^\w.-]/g, '');
+    spawn('/bin/sh', ['-c', `sleep 15; ps -o command= -p ${pid} | grep -q '${name}' && kill -9 ${pid}`], { detached: true, stdio: 'ignore' }).unref();
+  } catch { /* no shell: the plain exit below */ }
+  process.exit(code);
+}
+
+/** Is the page still answering? (a wedged tab is recreated by the caller) */
+export async function pageAlive(page, ms = 8000) {
+  try { return (await withTimeout(page.evaluate(() => 1), ms, 'page health check')) === 1; } catch { return false; }
+}
+
 const { evalSafe, pressSel, pressPoint, key, reload, settled, setUiDetail, couldNotDraw, signature, enumerate, pointForKey } = kit;
 
 /** Setup's own flows (views/setup/flows/index.js FLOWS); every other flow id is a page door. */
@@ -97,7 +125,9 @@ export async function discoverScreens(page, ctx, { only = null, groups = null } 
     await runRecipe(page, ctx, steps);
     const tabs = await texts(page, '#main [role="tab"]', '.kit-tab-label');
     if (!Array.isArray(tabs) || !tabs.length) { add(base, steps, group, entity); return; }
-    for (const t of [...new Set(tabs)]) add(base + ' › ' + t, [...steps, { press: '#main [role="tab"]', text: '^\\s*' + esc(t) }], group, entity);
+    // A tab's label carries live counts ("Changes ↑1 ↓0", "Pages6"): name it by its words only.
+    const names = [...new Set(tabs.map((t) => ((t.match(/^[^\d↑↓·]+/) || [t])[0]).trim()).filter(Boolean))];
+    for (const t of names) add(base + ' › ' + t, [...steps, { press: '#main [role="tab"]', text: '^\\s*' + esc(t) }], group, entity);
   };
   add('Home', [{ view: 'home' }], 'home');
   if (want('domains')) {
@@ -267,9 +297,14 @@ function validOpened(o) {
  * `seen` dedupes persistent chrome per combo (rail once, a sidebar once per
  * view, a tab strip once per entity, Setup's controls once per host).
  * `which(control, isDoor)` → false skips a control (not pressed, not counted).
+ * `dedupeAcrossModes`: a page control already pressed on this screen (by a
+ * `seen` shared across Simple and Pro) is not pressed again — Pro adds facts,
+ * not controls, so Pro presses only what Simple did not show.
+ * Each press is bounded by `pressMs`: a press that does not finish records
+ * 'press-timeout' and THROWS (err.wedged), so the caller recreates the tab.
  * Returns { recipeError, couldNotDraw, errors, vocab, presses: [{key,label,region,role,result,evidence,door?,...}] }.
  */
-export async function pressScreen(page, ctx, screen, seen, { budgetMs = 120000, which = null } = {}) {
+export async function pressScreen(page, ctx, screen, seen, { budgetMs = 120000, which = null, pressMs = 45000, dedupeAcrossModes = false } = {}) {
   const startedAt = Date.now();
   const res = await drawScreen(page, ctx, screen);
   res.presses = [];
@@ -281,97 +316,108 @@ export async function pressScreen(page, ctx, screen, seen, { budgetMs = 120000, 
   res.controls = controls.length;
   for (const c of controls) {
     const rec = { key: c.key, label: c.label, region: c.region, role: c.role };
+    // The page under an open Setup panel was pressed on its own screen.
+    if (screen.group === 'setup' && c.region !== 'setup') continue;
     const scope = c.region === 'rail' ? 'rail' : c.region === 'sidebar' ? 'sidebar:' + screen.group : c.role === 'tab' && c.region === 'main' ? 'tab:' + screen.entity
-      : c.region === 'setup' ? 'setup:' + screen.entity : screen.group === 'setup' && c.region === 'main' ? 'under-setup:' + screen.entity : null;
+      : c.region === 'setup' ? 'setup:' + screen.entity : dedupeAcrossModes ? 'page:' + screen.path : null;
     if (scope) {
       const k = scope + '|' + c.key;
       if (seen.has(k)) continue;
       seen.add(k);
     }
     if (Date.now() - startedAt > budgetMs) { rec.result = 'skipped-budget'; res.presses.push(rec); continue; }
-    // pointForKey re-enumerates (re-tags the DOM after a restore), so the door is read after it.
-    let pt = await pointForKey(page, c.key);
-    if (pt && (pt.missing || pt.__error)) {
-      try { await runRecipe(page, ctx, screen.steps); base = await signature(page); } catch { /* recorded below */ }
-      pt = await pointForKey(page, c.key);
-    }
-    const door = pt && !pt.missing && !pt.__error ? await doorOfKey(page, c.key) : null;
-    if (which && !which(c, !!door)) continue;
-    if (!pt || pt.missing || pt.__error || pt.zero) { rec.result = 'vanished'; res.presses.push(rec); continue; }
-    if (pt.covered) { rec.result = 'covered'; rec.evidence = 'elementFromPoint hit ' + pt.covered; res.presses.push(rec); continue; }
-    const before = door ? await setupState(page) : null;
-    // Hover first and let hover effects settle; what changes by itself is noise.
-    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
-    await evalSafe(page, () => window.__pe && window.__pe.startNoise());
-    await delay(200);
-    const loadBefore = await evalSafe(page, () => window.__pe && window.__pe.stopNoise() >= 0 && window.__pe.loadId);
-    await evalSafe(page, () => window.__pe.startWatch());
-    const focusBefore = await evalSafe(page, () => { window.__peFocusBefore = document.activeElement; return true; });
-    const m = page.mark();
-    const tPress = Date.now();
-    await pressPoint(page, pt.x, pt.y);
-    await delay(250);
-    await settled(page, { quiet: 300, max: 3000 });
-    const loadAfter = await evalSafe(page, () => window.__pe && window.__pe.loadId);
-    // Focus landing on the pressed control itself is the browser's doing, not an outcome.
-    const focusElsewhere = focusBefore === true ? await evalSafe(page, (key) => {
-      const el = document.querySelector('[data-pe-key="' + CSS.escape(key) + '"]');
-      const a = document.activeElement;
-      if (!a || a === document.body || a === window.__peFocusBefore) return null;
-      if (el && (a === el || el.contains(a) || a.contains(el))) return null;
-      return a.tagName.toLowerCase() + (a.id ? '#' + a.id : '');
-    }, c.key) : null;
-    const navigated = loadAfter !== loadBefore;
-    let w = navigated ? null : await evalSafe(page, () => window.__pe.stopWatch());
-    if (w && w.__error) w = null;
-    const evs = page.since(m);
-    const reqs = page.requestsSince ? page.requestsSince(tPress) : [];
-    const errs = errorsOf(evs).map(fmtErr);
-    const blocked = evs.filter((e) => e.kind === 'blocked');
-    const chooser = evs.some((e) => e.kind === 'file-chooser');
-    const cndNow = (await couldNotDraw(page)).filter((x) => x.visible && !baseCnd.has(x.text)).map((x) => x.text);
-    const vocabNow = (await vocabFaults(page)).filter((x) => !baseVocab.has(x));
-    const opened = w ? w.opened : [];
-    const badOpened = opened.filter((o) => !validOpened(o));
-    let result;
-    if (navigated) result = 'alive';
-    else if (w && (w.muts > 0 || opened.length || w.clip.length || w.dialogs.length)) result = 'alive';
-    else if (typeof focusElsewhere === 'string') result = 'alive';
-    else if (chooser) result = 'alive';
-    else if (blocked.length) result = 'blocked';
-    else if (reqs.length) result = 'alive';
-    else if (c.current) result = 'noop-current';
-    else result = 'dead';
-    rec.result = result;
-    rec.evidence = navigated ? 'navigated (page reloaded)' : [w && w.muts ? w.muts + ' visible change(s): ' + w.sample.join(' ') : '', opened.map((o) => o.kind + ' ' + o.url).join(' '),
-      w && w.clip.length ? 'copied' : '', w ? w.dialogs.map((d) => d.kind + ': ' + d.text).join(' ') : '', chooser ? 'file chooser' : '', typeof focusElsewhere === 'string' ? 'focus → ' + focusElsewhere : '',
-      reqs.length ? reqs.length + ' request(s): ' + reqs.slice(0, 3).map((r) => r.method + ' ' + r.url.replace(/^https?:\/\/[^/]+/, '')).join(', ') : ''].filter(Boolean).join(' · ');
-    if (errs.length) rec.errors = errs;
-    if (cndNow.length) rec.couldNotDraw = cndNow;
-    if (vocabNow.length) rec.vocab = vocabNow;
-    if (blocked.length) rec.blocked = blocked.map((b) => b.method + ' ' + b.url.replace(/^https?:\/\/[^/]+/, '') + ' (' + b.reason + ')');
-    if (badOpened.length) rec.badLinks = badOpened.map((o) => o.kind + ' ' + o.url);
-    if (door) {
-      const after = await setupState(page);
-      const j = judgeDoor(door.target, before, after);
-      rec.door = { target: door.target, ok: j.ok, why: j.why };
-      if (j.ok && after.open && !(door.target.flow && !PANEL_FLOWS.includes(door.target.flow))) {
-        const doorId = await evalSafe(page, (key) => { const el = document.querySelector('[data-pe-key="' + CSS.escape(key) + '"]'); const d = el && (el.closest('[data-setup-door]') || el.closest('[data-su-open]')); return d ? d.id || null : null; }, c.key);
-        const back = await closeSetupBack(page, typeof doorId === 'string' ? doorId : null);
-        if (!back.ok) { rec.door.ok = false; rec.door.why = j.why + '; but ' + back.why; }
-      }
-    }
-    res.presses.push(rec);
-    // Restore: Escape, else the recipe again.
-    const now = await signature(page);
-    if (now !== base) {
-      await key(page, 'Escape');
-      await delay(300);
-      await settled(page, { quiet: 300, max: 3000 });
-      if ((await signature(page)) !== base) {
-        try { await runRecipe(page, ctx, screen.steps); } catch (e) { rec.restoreError = String(e.message || e); }
-        base = await signature(page);
-      }
+    const one = async () => {
+        // pointForKey re-enumerates (re-tags the DOM after a restore), so the door is read after it.
+        let pt = await pointForKey(page, c.key);
+        if (pt && (pt.missing || pt.__error)) {
+          try { await runRecipe(page, ctx, screen.steps); base = await signature(page); } catch { /* recorded below */ }
+          pt = await pointForKey(page, c.key);
+        }
+        const door = pt && !pt.missing && !pt.__error ? await doorOfKey(page, c.key) : null;
+        if (which && !which(c, !!door)) return;
+        if (!pt || pt.missing || pt.__error || pt.zero) { rec.result = 'vanished'; res.presses.push(rec); return; }
+        if (pt.covered) { rec.result = 'covered'; rec.evidence = 'elementFromPoint hit ' + pt.covered; res.presses.push(rec); return; }
+        const before = door ? await setupState(page) : null;
+        // Hover first and let hover effects settle; what changes by itself is noise.
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+        await evalSafe(page, () => window.__pe && window.__pe.startNoise());
+        await delay(200);
+        const loadBefore = await evalSafe(page, () => window.__pe && window.__pe.stopNoise() >= 0 && window.__pe.loadId);
+        await evalSafe(page, () => window.__pe.startWatch());
+        const focusBefore = await evalSafe(page, () => { window.__peFocusBefore = document.activeElement; return true; });
+        const m = page.mark();
+        const tPress = Date.now();
+        await pressPoint(page, pt.x, pt.y);
+        await delay(250);
+        await settled(page, { quiet: 300, max: 3000 });
+        const loadAfter = await evalSafe(page, () => window.__pe && window.__pe.loadId);
+        // Focus landing on the pressed control itself is the browser's doing, not an outcome.
+        const focusElsewhere = focusBefore === true ? await evalSafe(page, (key) => {
+          const el = document.querySelector('[data-pe-key="' + CSS.escape(key) + '"]');
+          const a = document.activeElement;
+          if (!a || a === document.body || a === window.__peFocusBefore) return null;
+          if (el && (a === el || el.contains(a) || a.contains(el))) return null;
+          return a.tagName.toLowerCase() + (a.id ? '#' + a.id : '');
+        }, c.key) : null;
+        const navigated = loadAfter !== loadBefore;
+        let w = navigated ? null : await evalSafe(page, () => window.__pe.stopWatch());
+        if (w && w.__error) w = null;
+        const evs = page.since(m);
+        const reqs = page.requestsSince ? page.requestsSince(tPress) : [];
+        const errs = errorsOf(evs).map(fmtErr);
+        const blocked = evs.filter((e) => e.kind === 'blocked');
+        const chooser = evs.some((e) => e.kind === 'file-chooser');
+        const cndNow = (await couldNotDraw(page)).filter((x) => x.visible && !baseCnd.has(x.text)).map((x) => x.text);
+        const vocabNow = (await vocabFaults(page)).filter((x) => !baseVocab.has(x));
+        const opened = w ? w.opened : [];
+        const badOpened = opened.filter((o) => !validOpened(o));
+        let result;
+        if (navigated) result = 'alive';
+        else if (w && (w.muts > 0 || opened.length || w.clip.length || w.dialogs.length)) result = 'alive';
+        else if (typeof focusElsewhere === 'string') result = 'alive';
+        else if (chooser) result = 'alive';
+        else if (blocked.length) result = 'blocked';
+        else if (reqs.length) result = 'alive';
+        else if (c.current) result = 'noop-current';
+        else result = 'dead';
+        rec.result = result;
+        rec.evidence = navigated ? 'navigated (page reloaded)' : [w && w.muts ? w.muts + ' visible change(s): ' + w.sample.join(' ') : '', opened.map((o) => o.kind + ' ' + o.url).join(' '),
+          w && w.clip.length ? 'copied' : '', w ? w.dialogs.map((d) => d.kind + ': ' + d.text).join(' ') : '', chooser ? 'file chooser' : '', typeof focusElsewhere === 'string' ? 'focus → ' + focusElsewhere : '',
+          reqs.length ? reqs.length + ' request(s): ' + reqs.slice(0, 3).map((r) => r.method + ' ' + r.url.replace(/^https?:\/\/[^/]+/, '')).join(', ') : ''].filter(Boolean).join(' · ');
+        if (errs.length) rec.errors = errs;
+        if (cndNow.length) rec.couldNotDraw = cndNow;
+        if (vocabNow.length) rec.vocab = vocabNow;
+        if (blocked.length) rec.blocked = blocked.map((b) => b.method + ' ' + b.url.replace(/^https?:\/\/[^/]+/, '') + ' (' + b.reason + ')');
+        if (badOpened.length) rec.badLinks = badOpened.map((o) => o.kind + ' ' + o.url);
+        if (door) {
+          const after = await setupState(page);
+          const j = judgeDoor(door.target, before, after);
+          rec.door = { target: door.target, ok: j.ok, why: j.why };
+          if (j.ok && after.open && !(door.target.flow && !PANEL_FLOWS.includes(door.target.flow))) {
+            const doorId = await evalSafe(page, (key) => { const el = document.querySelector('[data-pe-key="' + CSS.escape(key) + '"]'); const d = el && (el.closest('[data-setup-door]') || el.closest('[data-su-open]')); return d ? d.id || null : null; }, c.key);
+            const back = await closeSetupBack(page, typeof doorId === 'string' ? doorId : null);
+            if (!back.ok) { rec.door.ok = false; rec.door.why = j.why + '; but ' + back.why; }
+          }
+        }
+        res.presses.push(rec);
+        // Restore: Escape, else the recipe again.
+        const now = await signature(page);
+        if (now !== base) {
+          await key(page, 'Escape');
+          await delay(300);
+          await settled(page, { quiet: 300, max: 3000 });
+          if ((await signature(page)) !== base) {
+            try { await runRecipe(page, ctx, screen.steps); } catch (e) { rec.restoreError = String(e.message || e); }
+            base = await signature(page);
+          }
+        }
+    };
+    try { await withTimeout(one(), pressMs, 'pressing “' + String(c.label).slice(0, 60) + '” on ' + screen.path); } catch (e) {
+      if (!e.timeout) throw e;
+      rec.result = 'press-timeout'; rec.evidence = e.message;
+      if (!res.presses.includes(rec)) res.presses.push(rec);
+      res.ms = Date.now() - startedAt;
+      throw Object.assign(new Error(e.message), { wedged: true, partial: res });
     }
   }
   res.ms = Date.now() - startedAt;
