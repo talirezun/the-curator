@@ -103,8 +103,8 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (568 suites total — 519 OFFLINE
-+ 15 LIVE_CI + 34 LIVE_LOCAL — thousands of assertions). One command runs them
+The Curator has an extensive battle-test suite (569 suites total — 519 OFFLINE
++ 15 LIVE_CI + 35 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
 `OFFLINE`/`LIVE_CI`/`LIVE_LOCAL` arrays at the top of
@@ -438,12 +438,34 @@ a time, under `nice -n 10`.
   recorded, never opened. `--matrix quick|full|draw`, `--only <regex>`,
   `--combo <regex>`, `--screen-budget <s>`; writes `press-report.json` and
   `press-summary.txt`.
-- **`scripts/e2e-computers-agree.mjs`** — on 2, then 3 computers: a save on A
-  through the real MCP server, Back up now on each computer through the UI, then
-  on the others: the latest handoff names A's harness and computer, Home's "Who is
-  working where" names A, the rail's Setup figure, the panel head, Home's chip and
-  the server agree, the sidebar ◆ projects are Home's Needs you projects, and every
-  project's three tabs draw without error in Simple and Pro.
+- **`scripts/e2e-computers-agree.mjs`** — a v4.17.0 RELEASE GATE. On 2, then 3
+  computers: a save on A through the real MCP server, Back up now on each computer
+  through the UI (then A again), then on EVERY computer: engine-sim's latest
+  handoff is A's save naming A's harness and computer; the rail's Setup figure, the
+  panel head and the server agree; the rail's Home badge is Home's Needs you figure;
+  per project ONE number for "needs you" (the sidebar ◆, the project page's Handoffs
+  ◆, Setup's item, the Home rows naming it); Setup's "N projects need you" line counts
+  what Setup marks; every project's three tabs draw without error or vocabulary
+  fault in Simple and Pro. `--only 2|3`, `--no-tabs`, `--wall <min>` (default 25:
+  past it the run fails saying what it was doing).
+- **`scripts/e2e-setup-world.mjs`** — the v4.17.0 PRESS-EVERYTHING RELEASE GATE,
+  on `scripts/test-helpers/press.mjs` (the shared real-pointer helper). Two
+  computers, Simple and Pro (light) at 1440 and 900 px: every screen drawn; at 1440
+  Simple every control pressed and in Pro what Simple did not show; at 900 the rail,
+  the Setup panel and every door. Fails on a crash, a dead press (no visible change,
+  request, link, copy, dialog or focus move) outside its allow-list (`ALLOW`, each
+  entry with its reason; a full run fails on an entry that matched nothing, so it
+  only shrinks), a `[data-vocab-fault]` mark, a Setup door (`data-setup-door`) that
+  does not open its section, item and flow with focus in the panel and back on the
+  door when Setup closes, a bad link, a press skipped for time, or a time-out.
+  BOUNDED: each press ≤ 45 s and each screen ≤ its budget + 90 s (a wedged tab is
+  recreated, never reused); 10 SHARDS (`--list`; one computer × one part, each under
+  ~20 min) each under a 22-min wall clock, past which it fails saying what it was
+  doing. With no arguments it runs every shard one after another, each its own
+  process; run one with `--shard <id>`. A dev slice: `--group`, `--combo`,
+  `--computer`, `--only`. Writes `gate-report.json` and `gate-summary.txt`. Both
+  gates exit through a watchdog: a measured Node exit once hung for hours joining
+  a libuv worker thread after the verdict was printed.
 
 ---
 

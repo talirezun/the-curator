@@ -770,6 +770,8 @@ const LIVE_LOCAL = [
   'e2e-press-everything.mjs',
   // e2e-computers-agree.mjs (verification harness): 2 then 3 computers — a save on A through the real MCP server, Back up now on each through the UI, then the latest handoff, Home's presence, Setup's figure (rail, panel, chip, server) and the sidebar ◆ agree; every project's three tabs draw without error. Self-skips at exit 0 without a browser.
   'e2e-computers-agree.mjs',
+  // e2e-setup-world.mjs (v4.17.0 RELEASE GATE, T1): two isolated computers (world-computers.mjs), Simple and Pro, light, 1440 and 900 px: every screen drawn and every control pressed with a real pointer (test-helpers/press.mjs); fails on a crash ("Could not draw", exception, console error, failed /api), a DEAD press outside its shrinking allow-list, a vocabulary fault ([data-vocab-fault]), a Setup door that does not open its section/item/flow with focus in the panel and back on close, a bad link, a press skipped for time. --group shards by view.
+  'e2e-setup-world.mjs',
 ];
 
 // All live suites, for labelling.
@@ -944,6 +946,10 @@ const LIVE_SUITE_TIMEOUT_MS = {
   // machine (2026-11-07), so the flat 600 s cap killed a passing suite every
   // time. 1,800 s is ~2.1x the measurement, the same margin as beta15 above.
   'e2e-wiki-health.mjs': 1_800_000,         // 30 min
+  // The v4.17.0 release gates walk two (and three) real computers in a
+  // browser; measured on this machine (see CONTRIBUTING.md).
+  'e2e-setup-world.mjs': 15_600_000,        // 260 min: a DRIVER of 10 shards run one at a time, each its own process under a 22-min wall clock (killed at 25)
+  'e2e-computers-agree.mjs': 1_800_000,     // 30 min
 };
 
 // ── Args ────────────────────────────────────────────────────────────────────
