@@ -57,7 +57,7 @@
  *   COMPUTERS, PROJECTS, DOMAINS — the data table above.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,8 +128,26 @@ function writeProjectFolder(dir, { domain, project, kind, texts }) {
   git(['commit', '-q', '-m', 'project folder'], { cwd: dir });
 }
 
+/**
+ * v4.17.0 gate fix: each computer's harness entries name ITS OWN checkout —
+ * `<computer>/app`, symlinks to this repo's package.json, bin/ and mcp/ (the
+ * MCP server still runs this repo's code; its realpath is this repo's). Two
+ * real computers never share one checkout; when they all named THIS repo,
+ * the install-id file a developer's checkout holds became a "sibling" of
+ * every connected computer and Back up now's computer files merged them
+ * (Studio Mac named "Travel MacBook" on the third computer).
+ */
+function ownCheckout(c) {
+  const dir = path.join(path.dirname(c.home), 'app');
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
+    for (const n of ['package.json', 'bin', 'mcp']) symlinkSync(path.join(REPO, n), path.join(dir, n));
+  }
+  return dir;
+}
+
 function harnessConfigs(c, ids) {
-  const entry = { command: process.execPath, args: [path.join(REPO, 'mcp', 'server.js'), '--domains-path', c.domains] };
+  const entry = { command: process.execPath, args: [path.join(ownCheckout(c), 'mcp', 'server.js'), '--domains-path', c.domains] };
   for (const id of ids) {
     if (id === 'claude-code') {
       writeFileSync(path.join(c.home, '.claude.json'), JSON.stringify({ mcpServers: { 'my-curator': { type: 'stdio', ...entry, env: {} } } }, null, 2) + '\n');
