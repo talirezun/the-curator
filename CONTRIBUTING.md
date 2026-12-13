@@ -459,7 +459,7 @@ a time, under `nice -n 10`.
   does not open its section, item and flow with focus in the panel and back on the
   door when Setup closes, a bad link, a press skipped for time, or a time-out.
   BOUNDED: each press ≤ 45 s and each screen ≤ its budget + 90 s (a wedged tab is
-  recreated, never reused); 8 SHARDS (`--list`; one computer × one part, each under
+  recreated, never reused); 10 SHARDS (`--list`; one computer × one part, each under
   ~20 min) each under a 22-min wall clock, past which it fails saying what it was
   doing. With no arguments it runs every shard one after another, each its own
   process; run one with `--shard <id>`. A dev slice: `--group`, `--combo`,

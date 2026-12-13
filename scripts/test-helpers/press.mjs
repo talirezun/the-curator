@@ -157,7 +157,8 @@ export async function discoverScreens(page, ctx, { only = null, groups = null } 
   if (want('setup')) {
     await runRecipe(page, ctx, [{ view: 'home' }, { setup: true }]);
     const secs = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-sec-h[data-su-id]')].map((b) => [b.getAttribute('data-su-id'), b.querySelector('.su-t') ? b.querySelector('.su-t').textContent.trim() : b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)]));
-    for (const [id, title] of Array.isArray(secs) ? secs : []) add('Setup (over Home) › ' + title, [{ view: 'home' }, { setup: true }, { section: id }], 'setup', 'setup');
+    // Named by the section's id: its head also carries a live summary ("5 projects need you").
+    for (const [id] of Array.isArray(secs) ? secs : []) add('Setup (over Home) › ' + id, [{ view: 'home' }, { setup: true }, { section: id }], 'setup', 'setup');
     for (const p of projectList) {
       add("Setup (over Agents' brain › " + p + ") › Agents' brain", [{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }, { setup: true }, { section: 'agents-brain' }], 'setup', 'setup:' + p);
     }

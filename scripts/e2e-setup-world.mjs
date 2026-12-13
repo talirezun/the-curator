@@ -67,12 +67,12 @@ const args = process.argv.slice(2);
 const val = (f, d = null) => { const k = args.indexOf(f); return k >= 0 ? args[k + 1] : d; };
 const ALL_GROUPS = ['home', 'domains', 'shared', 'memory', 'sync', 'settings', 'setup'];
 const PAGE_GROUPS = ['home', 'domains', 'shared', 'sync', 'settings'];
-const AGENT_GROUPS = ['memory', 'setup'];
 
 /** The shards: one computer × one part, each sized to stay under ~20 min. */
 export const SHARDS = Object.freeze(['a', 'b'].flatMap((k) => [
   { id: k + '-1440-pages', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: PAGE_GROUPS },
-  { id: k + '-1440-agents', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: AGENT_GROUPS },
+  { id: k + '-1440-agents', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: ['memory'] },
+  { id: k + '-1440-setup', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: ['setup'] },
   { id: k + '-900-simple', computer: k, widths: [900], modes: ['simple'], groups: ALL_GROUPS },
   { id: k + '-900-pro', computer: k, widths: [900], modes: ['pro'], groups: ALL_GROUPS },
 ]));
