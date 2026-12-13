@@ -283,6 +283,13 @@ export function judgeDoor(target, before, after) {
     const fw = focusWhy();
     return fw ? { ok: false, why: fw } : { ok: true, why: 'opens ' + want + '’s card at level 2' };
   }
+  // A page's door that names only Setup's section and a card's flow (the project page's legacy
+  // `data-su-open` "Update…") lands on THIS project's card at level 2 — the one landing.
+  if ((target.section === 'agents-brain' || target.section === 'connect') && !target.item && target.flow && after.level === '2' && after.back
+    && after.card && after.card.startsWith(target.section === 'connect' ? 'harness:' : 'project:')) {
+    const fw = focusWhy();
+    return fw ? { ok: false, why: fw } : { ok: true, why: 'opens ' + after.card + '’s card at level 2 (' + target.flow + ')' };
+  }
   if ((target.section === 'agents-brain' || target.section === 'connect') && !target.item && !target.flow) {
     if (after.level !== '1') return { ok: false, why: `Setup shows ${after.section || after.card || 'level ' + after.level}, the door names Setup's ${target.section} (level 1)` };
     const fw = focusWhy();
