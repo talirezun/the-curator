@@ -657,7 +657,7 @@ the pinned model disappears, the next one is used and the app tells you which on
 client that can spawn a local program — Claude Code, Claude Desktop, Cursor and others. It
 reads your markdown directly and **does not need the web app to be running**.
 
-**Connecting it.** On a Mac, **Projects → Connect an agent → Connect** (or, with Pro on, **Settings › Agents → Agent harnesses → Install for me**) adds the `my-curator` entry to Claude Desktop, Cursor and Antigravity after a preview, keeping a copy of the original file and changing nothing else; every other agent harness is copy-and-paste. Quit and reopen the agent harness afterwards.
+**Connecting it.** **Setup › Connect your AI agent** does it, on macOS, Windows and Linux: **Connect it for me** (one press, after a preview, keeping a copy of the original file and changing nothing else) or **Let my agent do it** (one prompt your agent runs). Five agent harnesses are connected automatically; every other one is Custom. What a harness needs, per computer and per project, is [one chapter](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). Quit and reopen the agent harness afterwards.
 
 **Twenty-four tools ship** (a reading taken at v3.59.0; the authoritative list is the server's own
 tool registration). Fourteen read; ten sit in the write block, of which **seven actually change

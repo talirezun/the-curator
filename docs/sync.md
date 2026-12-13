@@ -356,6 +356,8 @@ Once back up is working on your first computer, adding a second one takes about 
 
 Once it connects, all your wiki pages and conversations will appear on the new computer.
 
+**Then connect your agent harnesses here, too.** Backup brings the knowledge folder, projects, briefs, foundations and handoffs. It never brings a harness's connection, its skills or your API key: those are per computer. Setup's **Add this computer** walks the rest in three steps (Backup, each agent harness, each project's folder); what travels by which route is one table in [Connect an agent harness](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). A project's `CLAUDE.md` or `AGENTS.md` comes with the project's own git, not with Backup: `git pull` in the project's folder.
+
 **If you left Step 5 on Send this computer’s folder** (the default), the push is refused because GitHub already holds
 a wiki, and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both
 work. Before v4.1.2 they did not: Merge then failed every time ("a branch named 'main' already

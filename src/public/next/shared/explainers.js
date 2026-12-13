@@ -61,13 +61,13 @@ const E = {
   'projects.harness': {
     label: 'About an agent harness',
     title: 'An agent harness',
-    lead: 'The app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity. It needs three things, then one save.',
+    lead: 'The app an AI agent runs in: Claude Code, Codex, Antigravity, OpenCode. It needs four pieces.',
     points: [
-      { icon: 'harness', text: 'Connected and knowing The Curator are set up on each computer.' },
-      { icon: 'folder', text: 'Knowing this project is the instruction file, in the project’s git.' },
+      { icon: 'harness', text: 'The connection and skills are set up on each computer.' },
+      { icon: 'folder', text: 'The instruction file travels in the project’s git.' },
       { icon: 'check', text: 'The first save from a computer is the proof.' },
     ],
-    guide: { key: 'context.setup', heading: 'Connecting an agent harness in the app' },
+    guide: { key: 'context.setup', heading: 'Connect an agent harness: what it needs, and what you do' },
   },
 
   // v4.11 (harness setup, owner D1 · D2, 2026-12-02): the two Connect doors.
@@ -79,7 +79,7 @@ const E = {
       { icon: 'harness', text: 'Simple names the places its maker confirms.' },
       { icon: 'computer', text: 'A cloud or web version cannot reach this computer.' },
     ],
-    guide: { key: 'connect.one-setup', heading: 'Where each agent harness runs — one setup, several places' },
+    guide: { key: 'connect.one-setup', heading: 'Connect an agent harness: what it needs, and what you do' },
   },
   // v4.11.1 (B; owner bug, 2026-12-03): the Claude app and Claude Code are
   // two products — the paragraph the drawer used to print, now this ⓘ.
@@ -91,7 +91,7 @@ const E = {
       { icon: 'harness', text: 'Claude Code in the Terminal, VS Code and JetBrains reads its own.' },
       { icon: 'check', text: 'One is never counted as set up because of the other.' },
     ],
-    guide: { key: 'connect.one-setup', heading: 'Where each agent harness runs — one setup, several places' },
+    guide: { key: 'connect.one-setup', heading: 'Connect an agent harness: what it needs, and what you do' },
   },
   'connect.chat-app': {
     label: 'About connecting a chat app',
@@ -209,24 +209,24 @@ const E = {
   'context.setup': {
     label: 'About continuing',
     title: 'Can continue',
-    lead: 'Each agent harness on each computer, by four checks. Another computer shows only what a save there proves.',
+    lead: 'Each agent harness on each computer. Another computer shows only what a save there proves.',
     visual: {
       type: 'table',
-      caption: 'How each part reaches another computer (the Agent harnesses tab’s Record)',
+      caption: 'How each part reaches another computer',
       head: ['', 'What', 'Travels by'],
       rows: [
-        ['Computers', 'handoffs, the brief', 'Back up now'],
+        ['Computers', 'handoffs, the brief, foundations', 'Back up now'],
         ['Repository on this computer', 'instruction files, the marker', 'your project’s own git'],
         ['Agent harnesses', 'MCP, skills, hooks', 'set up per computer'],
       ],
     },
     points: [
       { icon: 'folder', text: 'The **repository**: a code checkout, not your knowledge folder; set per computer.' },
-      { icon: 'computer', text: '**Computers** saved this project; two copies on one Mac count once.' },
+      { icon: 'computer', text: '**Computers** saved this project; two copies on one computer count once.' },
       { icon: 'refresh', text: '**Back up now** backs up, brings in others’ changes.' },
     ],
-    try: 'Press **Connect an agent harness**. Unlisted? **Custom agent harness**',
-    guide: { key: 'context.setup', heading: 'Connecting an agent harness in the app' },
+    try: 'Press **Fix in Setup** where a piece needs you.',
+    guide: { key: 'context.setup', heading: 'Connect an agent harness: what it needs, and what you do' },
   },
 
   'context.drafting-request': {
@@ -804,7 +804,7 @@ const E = {
       { icon: 'search', text: '**Text size** scales every word; controls and layout keep their size.' },
       { icon: 'computer', text: '**Menu bar** shows what your agents just saved. Mac app only.' },
     ],
-    guide: { key: 'settings.text-size', heading: 'Appearance and Setup' },
+    guide: { key: 'settings.text-size', heading: 'Appearance' },
   },
 
   // General · System check — `settings-block-info-system-check`.
@@ -830,70 +830,6 @@ const E = {
       { icon: 'lock', text: 'A read-only Shared Brain domain is never written to.' },
     ],
     guide: { key: 'settings.mcp', heading: 'Three ways to talk to your knowledge (Ask · Obsidian · MCP)' },
-  },
-
-  // MCP section 1 · Your AI apps — `mcp-sec-apps-info` (v3.90.0).
-  'settings.mcp-connect': {
-    label: 'About Agent harnesses',
-    title: 'Agent harnesses',
-    lead: 'One row per agent harness found on this computer, and whether it reaches My Curator.',
-    points: [
-      { icon: 'computer', text: 'Works with the Claude app, Claude Code, Cursor and Antigravity.' },
-      { icon: 'check', text: 'Install for me changes only The Curator’s own line, keeping a backup.' },
-      { icon: 'search', text: 'ChatGPT’s web app cannot connect: it cannot run local servers.' },
-    ],
-    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
-  },
-
-  // MCP section 2 · Skills — `mcp-sec-skills-info` (v3.90.0).
-  'settings.mcp-skills': {
-    label: 'About Skills',
-    title: 'Skills',
-    lead: 'Skills teach an agent harness how to use My Curator well. Download them again after an update.',
-    points: [
-      { icon: 'refresh', text: 'A skill never updates itself: replace the old copy.' },
-      { icon: 'agent', text: 'Claude keeps skills in your Claude account, out of sight here.' },
-    ],
-    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
-  },
-
-  // MCP section 3 · Connection test — `mcp-sec-bridge-info` (v3.90.0).
-  'settings.mcp-bridge': {
-    label: 'About Connection test',
-    title: 'Connection test',
-    lead: 'Starts My Curator the way your agent harnesses do and checks that it answers.',
-    points: [
-      { icon: 'check', text: 'Test all tools runs every tool on a throwaway copy.' },
-      { icon: 'lock', text: 'Nothing of yours changes during a test.' },
-      { icon: 'folder', text: 'Default domain for writes: where an unnamed write goes.' },
-    ],
-    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
-  },
-
-  // Settings › MCP bridge's OVERVIEW.
-  'settings.mcp-overview': {
-    label: 'About the overview',
-    title: 'Overview',
-    lead: 'Is everything working? Each figure opens its section.',
-    points: [
-      { icon: 'agent', text: 'Connected counts the agent harnesses that reach My Curator.' },
-      { icon: 'check', text: 'Tools working comes from the last test on this page.' },
-      { icon: 'clock', text: 'Last used: an agent harness’s newest tool call. Tests never count.' },
-    ],
-    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
-  },
-
-  // MCP section 4 · Tool activity — `mcp-sec-use-info` (v3.90.0).
-  'settings.mcp-tool-map': {
-    label: 'About Tool activity',
-    title: 'Tool activity',
-    lead: 'Tool activity shows which tools your agent harnesses used, and when. It stays on this computer.',
-    points: [
-      { icon: 'lock', text: 'It keeps tool names and times, never what was read or written.' },
-      { icon: 'computer', text: 'It is never backed up; deleting it only restarts the count.' },
-      { icon: 'check', text: 'A test from this page is never counted.' },
-    ],
-    guide: { key: 'settings.mcp-tool-map', heading: 'The tool map — what your agents used' },
   },
 
   // SECTION_INFO.health · the Health & scan limits header. ALSO replaces the
@@ -930,7 +866,7 @@ const E = {
     title: 'Knowledge folder',
     lead: 'The **Knowledge folder** is the folder on this computer that holds every domain you have.',
     points: [
-      { icon: 'folder', text: '**Vault folder** — where your knowledge lives. Obsidian opens it too.' },
+      { icon: 'folder', text: '**Knowledge folder** — your knowledge; Obsidian opens it as a vault folder.' },
       { icon: 'repo', text: '**GitHub read-only token** — lets Foundations mirror from GitHub.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
@@ -938,9 +874,9 @@ const E = {
 
   // Knowledge base · Vault folder — `settings-block-info-storage-folder`.
   'settings.vault-folder': {
-    label: 'About Vault folder',
-    title: 'Vault folder',
-    lead: 'The **Vault folder** holds every domain as plain files, with no database behind them.',
+    label: 'About the folder path',
+    title: 'Knowledge folder',
+    lead: 'The **Knowledge folder** holds every domain as plain files, with no database behind them.',
     points: [
       { icon: 'folder', text: 'In Obsidian, use Open folder as vault to see the graph.' },
       { icon: 'refresh', text: '**Choose folder** points The Curator elsewhere; it moves nothing itself.' },
@@ -1173,7 +1109,7 @@ const E = {
       { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
       { icon: 'computer', text: 'Other computers: what they saved and had open, as of their backup.' },
     ],
-    guide: { key: 'home.presence', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
+    guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },
   // v4.12.0 integration (screen note C6): another computer's node on Home —
   // the honesty line is this ⓘ, not prose on the node.
@@ -1185,7 +1121,7 @@ const E = {
       { icon: 'computer', text: 'What it saved arrives with its last backup.' },
       { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
   },
   // v4.12.1 (N-7, owner 2026-12-05): a check this computer cannot make —
   // Pro's steps-table cell is the marker "can’t check here" and this ⓘ; the
@@ -1198,7 +1134,7 @@ const E = {
       { icon: 'agent', text: 'The agent harness keeps it somewhere The Curator does not read.' },
       { icon: 'computer', text: 'A save from here still proves the harness picks the project up.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
   },
   // v4.13.0 (owner T1): "Connected · entry not found" — a harness that
   // reached The Curator from this computer (a call within the in-use window,
@@ -1211,7 +1147,7 @@ const E = {
       { icon: 'agent', text: 'So its other setup steps can’t be checked here.' },
       { icon: 'computer', text: 'Its calls from here prove the connection; nothing needs you.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
   },
   'projects.set-up-later': {
     label: 'About Set up later',
@@ -1221,7 +1157,7 @@ const E = {
       { icon: 'harness', text: 'Not used for two weeks, not saved here for a month.' },
       { icon: 'check', text: 'Press **I use it** to bring one back to Handoffs.' },
     ],
-    guide: { key: 'projects.set-up-later', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
+    guide: { key: 'projects.set-up-later', heading: 'Connect an agent harness: what it needs, and what you do' },
   },
 
   // ── Chat (views/chat.js) ─────────────────────────────────────────────────
@@ -1261,7 +1197,7 @@ export const SCREEN_WORDS = [
   'Always read', 'When needed', 'Hidden', 'Agents', 'Now', 'History', 'Budget',
   'Connect an agent', 'Notes',
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
-  'Agent harnesses', 'Connect an agent harness', 'Another agent…', 'Custom agent harness',
+  'Agent harnesses', 'Connect an agent harness', 'Another agent…', 'Fix in Setup', 'Custom agent harness',
   // Projects round 3 (P7-2): the tabs follow the questions.
   'Next handoff', 'What they read',
   'Context window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',

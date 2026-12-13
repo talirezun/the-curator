@@ -1,0 +1,477 @@
+# Agents, computers and people: what lives where, how it travels, and why
+
+This page is for developers, people who change the code, and people who run The Curator on several computers or with
+several agent harnesses. It explains where each piece of a project is stored, which channel carries it to
+another computer, who may write it, and why the design is shaped that way. For the step-by-step version,
+read the user guide's chapter [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)
+and the [Setup panel](user-guide.md#5-first-run--the-setup-panel). This page does not repeat those steps.
+Words follow [the glossary](glossary.md).
+
+Every section opens with a status line:
+
+| Status | Meaning |
+|---|---|
+| **Shipped in vX.Y.Z** | In the app today, from that version |
+| **Built, not on** | The code exists and its tests pass, but it is switched off until a proof is done |
+| **Designed, not built** | Approved or proposed in writing; no code yet |
+| **Planned** | On the roadmap; the design is still open |
+
+---
+
+## 1. The goal
+
+**Status: Planned (the direction); its parts are marked below.**
+
+One person often has several frontier subscriptions, from different labs, and more than one computer. The
+goal is to let that person point all of them at ONE project: an agent harness on the main computer plans
+and reviews, another on a second computer builds or runs heavy jobs, a third writes the docs, and every
+one of them starts from the same project context and leaves a handoff the next can continue from. Work is
+routed to the model that fits it, and code can be reviewed by a model that did not write it. Later, the
+same model extends to teams: different people, each with their own agents, working on one Team project.
+The bar is simplicity: if connecting a second computer or a second agent harness is complex, nobody will
+do it.
+
+---
+
+## 2. The pieces of a project and their channels
+
+**Status: Shipped (v4.16.0; the route marks on screen from v4.17.0). The Spec and task reports are Planned.**
+
+A project is made of pieces that travel by **three different channels**, and the channels never mix.
+Most multi-computer mistakes come from expecting one channel to carry a piece that travels by another (for
+example expecting **Back up now** to bring a `CLAUDE.md`).
+
+| Piece | How many | Single writer | Channel | Latency to another computer | Conflict behaviour |
+|---|---|---|---|---|---|
+| **Brief** (`project.md`) and **Foundations** (`foundations/`) | One per project, the same for every agent harness on every computer | The owner, or an agent the owner commissions (`save_foundation` needs `commissioned_by_owner`) | **Backup** (your private GitHub repository) | Until both computers have run a backup in each direction (today: **Back up now**; the opt-in automatic backup only sends) | No `<machine>` segment, by design: they take the splice risk (git's merge with `-X theirs`). Edited rarely, by one person; foundations take a lock on one computer |
+| **Handoffs and save history** (`current.md`, `journal.jsonl`, optional `previous.md`) | One folder per agent harness × computer: `state/<project>/<scope>/<machine>/` | Only that agent harness on that computer | **Backup** today; the **fast lane** (§7) is designed | Today as for the brief. With the fast lane: about one send tick plus one receive tick, while the app is open on both computers | None possible: two computers never write the same file. `journal.jsonl` is a record file, re-merged three-way after git's merge (`sync-records.js`) |
+| **Instructions files** (`CLAUDE.md`, `AGENTS.md`) and `.curator-project` | One per copy of the code folder (each computer's clone has its own) | Setup's installer writes The Curator's section; the person (or their agent) commits it | **The project's own git** (`git commit`, `git push`, `git pull`), never Backup | Whenever the change is committed, sent and fetched | Git's own merge in the project repository. Setup replaces its section only when it matches a known earlier version; a section you edited is never overwritten ("Copy the new text") |
+| **Per-computer setup**: the MCP server entry, skills, the project folder setting, API keys, app settings, GitHub tokens | Per computer | Setup, on this computer | **Never travels** | — | Every Setup write is previewed, backed up, compare-and-swap, and undoable for 30 days on that computer |
+| **Spec** (`SPEC.md`) and **task reports** | One Spec per project; one report file per worker | The orchestrator writes the Spec; each worker writes only its own reports | The fast lane, like handoffs | As handoffs with the fast lane | None possible: one writer each, each in its own folder |
+
+```mermaid
+flowchart LR
+    subgraph C1["COMPUTER 1"]
+        K1["Knowledge folder<br/>brief · foundations · handoffs<br/>wiki · .curator/computers/"]
+        R1["Project folder (git clone)<br/>code · CLAUDE.md · AGENTS.md<br/>.curator-project"]
+        L1["This computer only<br/>MCP server entry · skills<br/>project folder setting<br/>API keys · GitHub tokens"]
+    end
+    subgraph GH["GITHUB"]
+        B["① Backup<br/>your private repository"]
+        P["② The project's own repository"]
+    end
+    subgraph C2["COMPUTER 2"]
+        K2["Knowledge folder"]
+        R2["Project folder (git clone)"]
+        L2["Set up again here"]
+    end
+    K1 <-->|"Back up now<br/>(fast lane: handoffs, designed)"| B
+    B <-->|"Back up now"| K2
+    R1 <-->|"project git"| P
+    P <-->|"project git"| R2
+    L1 -.-|"③ nothing travels"| L2
+```
+
+**What a session needs on a computer.** An agent harness can continue a project on a computer when all of
+these hold there: its MCP server entry and skills are installed (③), the project's folder is known and its
+instructions file holds a current agent instructions section (②), and the brief, foundations and newest
+handoffs have arrived (①). Setup checks each of them per computer.
+
+---
+
+## 3. One writer per file
+
+**Status: Shipped (the `<machine>` segment since v3.23.x; the on-disk format is
+[`working-state/1`](spec/working-state-v1.md)).**
+
+The rule: **every file under `state/` has exactly one writer**, and the writer is named by the path.
+
+```
+domains/<domain>/state/<project>/
+  project.md                       ← tier 1, the brief (no <machine>)
+  project.json                     ← optional metadata
+  foundations/manifest.json        ← tier 0 (no <machine>)
+  foundations/<slug>.md
+  <scope>/<machine>/current.md     ← tier 2, overwritten every save
+  <scope>/<machine>/journal.jsonl  ← tier 3, appended, never rewritten
+  <scope>/<machine>/previous.md    ← optional, one kept copy (v3.74.0)
+```
+
+A domain's own project lives at the state root (`domains/<domain>/state/`), never at
+`state/<domain>/`. That layout is frozen: an older copy of The Curator reading a moved tree would see a
+blank project, not an error.
+
+**Why it matters.**
+
+- **Backup safety.** Backup's merge for ordinary files is `git merge -X theirs` (`sync.js`). On a
+  conflicting hunk that keeps the other side silently, and where only some lines conflict it **splices**:
+  a well-formed handoff that neither computer wrote, with a provenance line attributing it to someone who
+  never made that decision. Per-computer paths mean no hunk ever conflicts.
+- **State supersedes, knowledge accumulates.** A handoff replaces the last one ("a blocker resolved on
+  Tuesday must not come back on Wednesday"); a union merge cannot say "no longer true". So `state/` never
+  goes through the wiki's write path (`writePage`), and a save is always complete.
+- **The `<machine>` segment** is `<hostname-slug>-<install-id>` (for example `mac-862f5b`). It is
+  remembered in `.curator-machine-id` in the user-data folder, not recomputed, because renaming a computer
+  once gave one laptop two state folders. Dropping it, or reusing another computer's segment,
+  reintroduces the splice silently.
+- **Record files are re-merged as records (2026-11-14).** `journal.jsonl`, `.raw-manifest.jsonl`,
+  `.health-dismissed.jsonl` and `log.md` are recomputed after git's merge as a three-way set of records
+  (`reconcileRecordFiles`, `sync-records.js`), never `-X theirs` and never `merge=union`. Wiki pages,
+  `index.md`, `project.md` and `current.md` are not record files.
+- **The honest carve-out.** The brief and foundations have no `<machine>` segment, because they are one
+  thing per project. They take the splice risk on purpose: one person edits them, rarely.
+- **One agent harness on two computers is two writers**, so two folders: `codex/<computer-1>/` and
+  `codex/<computer-2>/`. Two agent harnesses that fall back to one shared scope on the same computer would
+  overwrite each other; that is why the agent instructions name each harness's own scope.
+
+---
+
+## 4. A session, from start to save
+
+**Status: Shipped (turn-taking). Task-based continuity is Planned (§9).**
+
+```mermaid
+sequenceDiagram
+    participant H as Agent harness
+    participant F as Instructions file<br/>(CLAUDE.md / AGENTS.md)
+    participant M as MCP server<br/>(this computer)
+    participant S as state/ in the knowledge folder
+    participant O as Other computers
+    H->>F: reads it when the session starts
+    F-->>H: agent instructions: call get_project_context first
+    H->>M: get_project_context(project)
+    M->>S: read brief, foundations, newest handoffs, save history
+    S-->>M: local files (+ files that arrived from other computers)
+    M-->>H: brief · foundations (Always read in full) · newest handoff · seen map
+    Note over H: works on the project
+    H->>M: save_working_state(scope = its own harness, foundations_read = seen)
+    M->>S: overwrite <scope>/<machine>/current.md, append journal.jsonl
+    S-->>O: Backup today · fast lane (designed)
+    Note over O: the next agent anywhere starts from this handoff
+```
+
+| | Turn-taking (today) | Task-based (Planned, with orchestration on) |
+|---|---|---|
+| Unit of continuity | The person: the newest save of any agent harness on any computer | The task: each handoff is tagged with its task(s) |
+| What `get_project_context` returns | The newest handoff (`scope: latest`), plus the save history | The Spec, the caller's own latest handoff, and the latest handoff of every task assigned to it (even if another agent worked on it before) |
+| Parallel agents | Work, but each agent's next session may open another agent's handoff | Never: each agent keeps its own folder, and "Continue T-4 in Claude Code" moves the task and its handoff together |
+| Who reads everything | Any agent | The orchestrator reads the Spec and every agent's headline |
+
+---
+
+## 5. Instructions files: who reads which
+
+**Status: Shipped in v4.16.0 (one file per harness's primary name, safe agent instructions); the scan, the
+prefer-existing rule and "keep it on this computer only" in v4.17.0.**
+
+The agent instructions are **the same paragraphs in every file**. They tell the agent to call
+`get_project_context` first and to save under its own scope, naming the scope by mapping (`"claude-code"`
+for Claude Code, `"antigravity"` for Antigravity, `"opencode"` for opencode).
+
+| Agent harness | Reads | Notes |
+|---|---|---|
+| Claude Code, and the Claude app's Code tab | `CLAUDE.md` | Reads `AGENTS.md` only when there is no `CLAUDE.md` or `CLAUDE.local.md` in the folder or above (Claude Code 2.1.277 and later) |
+| The Claude app's chat | none | It has no instructions file |
+| Codex | `AGENTS.md` | `AGENTS.override.md` in the same folder replaces it; a 32 KiB cap |
+| OpenCode | `AGENTS.md` | Reads `CLAUDE.md` only when there is no `AGENTS.md`; a folder's `AGENTS.md` always wins |
+| Antigravity | `AGENTS.md`, also `GEMINI.md` | Never `CLAUDE.md`; 24,000 bytes per file, a rules budget of 20,000 model tokens |
+
+Two agent harnesses that open the same project folder share the same files.
+
+**The precedence hazard.** Creating a file can switch another agent harness OFF the file it was reading:
+
+- a new `CLAUDE.md` beside a team's `AGENTS.md` makes Claude Code stop reading `AGENTS.md`;
+- a new `AGENTS.md` beside a `CLAUDE.md` hides the `CLAUDE.md` from OpenCode;
+- a `CLAUDE.local.md` also turns off `AGENTS.md` for Claude Code.
+
+v4.16 created a missing file without looking at what exists. Since v4.17.0 Setup scans first (`src/brain/setup-install/instructions-scan.js`) and follows one rule:
+**prefer adding to an existing file over creating a second one.**
+
+| The folder holds | v4.17.0 adds the section to |
+|---|---|
+| `AGENTS.md` only | `AGENTS.md` (it serves Codex, OpenCode, Antigravity and Claude Code 2.1.277+); never creates `CLAUDE.md`. For an older Claude Code, a one-line `CLAUDE.md` holding `@AGENTS.md` |
+| `CLAUDE.md` only, and only OpenCode besides Claude | `CLAUDE.md` |
+| `CLAUDE.md` only, with Codex or Antigravity | `AGENTS.md` must be created: Setup says that OpenCode then stops reading `CLAUDE.md`, and offers an `AGENTS.md` that imports it, or the section in both |
+| Both | Both |
+| Neither | `AGENTS.md` if any non-Claude agent harness is used here, else `CLAUDE.md` |
+
+The scan covers `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md` and
+`.curator-project`, and whether each is tracked by git. `GEMINI.md` is never written: Antigravity reads
+`AGENTS.md`, and an old section found in `GEMINI.md` is only reported.
+
+**Keep it on this computer only** (for a team repository): a NEW, untracked file
+(and `.curator-project`) can be listed in the repository's `.git/info/exclude` (found with
+`git rev-parse --git-path info/exclude`), on press, after a preview, with backup and Undo like every
+Setup write. A tracked file cannot be hidden this way. The trade-off is said on screen: the file then
+does not travel to your other computers or the team.
+
+**The second-computer rule.** The section travels by the project's git. On a second computer, after
+`git pull`, a file with a current section counts as **done** once the project folder is known there
+(Setup finds it from `.curator-project`). Then Setup asks only for what never travels: each agent
+harness's MCP server entry and skills. Edge cases:
+
+| Case | What Setup says |
+|---|---|
+| The section is an older version | A quiet "Update available", plus "older here · update it with git pull" when the clone is behind (a read-only git check) |
+| An agent harness here reads a file the repository lacks | The guided flow above, then commit and send so the first computer gets it too |
+| Computer 1 created the file but never committed or sent it | On computer 1: "not committed yet · your other computers won't get it" |
+| No file anywhere | The first computer that needs one creates it; every other computer only fetches |
+
+The app never commits. "Let my agent do it" (§6) may commit and push.
+
+**Identity claims in model-read text.** In December 2026 Google Antigravity's backend refused every
+request (HTTP 429, "models unavailable") while an instructions file made an identity claim about another
+vendor's agent. Since v4.16.0 the agent instructions name agent harnesses only by mapping to their scope,
+and one guard, `scripts/test-no-antigravity-refusal.js`, checks every model-read text (the agent
+instructions, the skills, MCP descriptions and replies, the setup and continue prompts). An older
+section is "Update ready" in `CLAUDE.md`, and a need in `AGENTS.md` / `GEMINI.md`, where it can stop
+Antigravity answering.
+
+---
+
+## 6. Setup
+
+**Status: Shipped. The panel, one-press Connect, `my-curator setup` and the live checklist in v4.16.0; one place
+to do, the four automatic agent harnesses, the two directions, skills status and the folder picker in v4.17.0.
+The Claude app's desktop extension is Built, not on.**
+
+### One place to do, many places to see
+
+Setup is a right-side panel, "Setup · N of M ready", about **this computer**. Since v4.17.0
+it is the **only** place where anything is set up, connected or fixed. Every other page shows state,
+read-only, and where something needs you offers one door, **Fix in Setup**, that opens Setup docked
+beside the page at that section, item and step. Create buttons ("New domain", "+ New project", "Start or
+join") stay on their pages as doors into the same Setup flow. Settings keeps preferences only.
+
+| Since v4.17.0 | What it means |
+|---|---|
+| "What you came for" | Four ticks (Your brain, Team's brain, Connect your AI agent, Agents' brain) decide what counts; Get started always counts, and the default gives "0 of 4" on a first run, on every computer |
+| Every item can be opened | Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a filter box over 8 items |
+| Agents' brain | Projects in use on this computer first (an agent harness here named it within 14 days, or saved it from here within 30), from the same need source as Home, the sidebar and the project page, then every other project; there is no Setup chip on Home, and a counted section that is not ready is a Home Needs-you row with Fix in Setup |
+| First question at first run | "Already using The Curator on another computer?" Yes → Add this computer: connect Backup → connect each agent harness → set the project folders |
+| Backup section | Under "More" until Backup has seen a second computer (`BACKUP_COUNTED_AT = 2`); counted after |
+
+### Per computer, and for the whole app
+
+| Done once per computer | Done once for the whole app (travels) | Done once per copy of a code folder |
+|---|---|---|
+| API key, MCP server entry per agent harness, skills, the project folder setting, the Backup connection and its GitHub token, "Keep your computers in step" | Domains, wiki, projects, briefs, foundations, handoffs, Shared Brain membership records (by Backup) | The agent instructions section in `CLAUDE.md` / `AGENTS.md`, and `.curator-project` (by the project's git) |
+
+### The two directions to connect
+
+```mermaid
+flowchart TB
+    A["Setup › Connect your AI agent › an agent harness"] --> B["① Connect it for me<br/>one press · preview · backup · Undo"]
+    A --> C["② Let my agent do it<br/>copy one prompt into the agent harness"]
+    C --> D["the agent runs my-curator setup<br/>(preview, then --yes)<br/>and may commit the instructions file"]
+    B --> E["The live checklist<br/>green only at that harness's first real call and save"]
+    D --> E
+```
+
+1. **Connect it for me** (default): today's installer, for verified agent harness × operating system.
+2. **Let my agent do it**: a prompt that makes the agent run The Curator's own installer,
+   `my-curator setup --harness <id> --project <domain/project> [--repo <dir>]`, preview first, then
+   `--yes`, and never hand-edit settings files. It covers unverified combinations, custom agent harnesses,
+   choosing the project folder, and a computer where nobody presses in the app.
+
+`my-curator setup` exists today (v4.16.0): it never asks a question, previews by default, applies with
+`--yes`, lists runs with `--runs` and undoes with `--undo <run-id>`; exit 0 done, 1 refused, 2 misused.
+
+### What Setup writes, and where its own records live
+
+| It writes | It never |
+|---|---|
+| The `my-curator` entry in the agent harness's own settings, by the harness's own command when installed (`claude mcp add --transport stdio --scope user`, `codex mcp add`, `agy mcp add`, `opencode mcp add --global`), else a JSON merge or append-only TOML at a location verified for that operating system (`src/brain/harness-locations.js`) | Edits `~/.claude.json` by hand |
+| The skill folders `my-curator` and `curator-continuity` | Installs hooks (`my-curator install-hooks` stays a command) |
+| The Curator's section of `CLAUDE.md` / `AGENTS.md`, and `.curator-project` (create-only) | Commits, stages or sends anything |
+| | Puts an API key or a GitHub token in any of these files |
+
+Backups, the run log and the lock live in `<user-data>/.setup-install/` (`backups/`, `runs.jsonl`,
+`setup-install.lock`), 0700/0600, pruned after 30 days, never in the knowledge folder. A run row is
+written before the first write; Undo is all-or-nothing for 30 days and refuses if a file changed since.
+
+### Four automatic agent harnesses, everything else custom (since v4.17.0)
+
+Automatic Connect for **the Claude app (with its Code tab and Claude Code), Antigravity, Codex and
+OpenCode**, on macOS and Windows, and on Linux where the harness exists. Every other agent harness is one
+**Custom agent harness** path (manual, with a prompt). Cursor, automatic in v4.16, is custom since v4.17.0. Two
+bugs found by research were fixed in the same release: an older OpenCode on PATH without `--global` would
+win over the newer CLI the OpenCode desktop app carries, so the binary is chosen by capability, not PATH
+order; and on a computer without `agy`, Antigravity's real path is the JSON merge into
+`~/.gemini/config/mcp_config.json`.
+
+### Why the Claude app's chat needs a quit
+
+Claude Code and the Code tab take `claude mcp add --scope user`: no quit. The Claude app's chat reads its
+settings file only at launch, and users report it rewriting that file (dropping MCP entries) on launch,
+quit or sign-in. So a write needs the app fully quit (closing the window is not quitting). Since v4.17.0
+both macOS and Windows refuse the settings-entry write while the app runs (`claude_app_running`), and the
+one button reads **Connect after quitting Claude**; Setup never quits another app.
+
+**Built, not on:** a per-computer **Claude app extension** (`.mcpb`, `src/brain/setup-install/mcpb.js`). The
+Claude app registers `.mcpb`, and extensions live outside the settings file. The extension is a small shim
+that starts THIS install's `mcp/server.js` by absolute path with `--domains-path`, so app updates flow
+without reinstalling. It is keyed `my-curator`, the same key as the settings entry, so where the entry
+exists it wins and nothing changes for existing users, and where the app has wiped the entry the extension
+takes over. It stays off (`EXTENSION_SUPPORTED` is false on every operating system, and every
+`/extension/*` route answers `extension_unverified`) until a proof shows that an absolute command outside
+the bundle is accepted, which Node version the app ships, whether the Code tab loads extensions, and what
+happens when an extension and a settings entry share a name. Until then **Connect after quitting Claude**
+is the only route.
+
+### Skills status
+
+| | v4.16 | Since v4.17.0 |
+|---|---|---|
+| How it decides | sha256 equality with the app's own copy (`setup-check.js inspectSkills`) | Classified against known versions (`src/brain/setup-install/known-skills.json`, `skill-versions.js`) |
+| Installed = current | Ready | Ready |
+| Installed = a known older version | "outdated", a need | Ready + a quiet "Update available"; never a need |
+| Installed = nothing known | "outdated"; Replace could downgrade newer skills from an older app | Ready, "newer than this app, or changed by you"; no downgrade offered |
+| Missing | A need | A need |
+
+The bug: equality, never direction. A computer running an OLDER app called the newest skills old.
+
+### The project folder
+
+Since v4.17.0, **Choose…** opens the operating system's own folder picker (Electron's dialog in the desktop
+app; for the local-server install a per-OS picker where one is safely available, else the path field), a
+path field accepts a pasted (or dragged) path, and folders whose `.curator-project` names this project are
+one-press picks. Every path is vetted as today (`vetRepo`): not the home folder, not the knowledge folder,
+no symlinked parents, identity by device and inode rather than spelling.
+
+### The live checklist
+
+After either direction, a checklist turns green by itself: MCP server connection, skills, agent
+instructions. A connection is **green only when that agent harness's first real call and save arrive**:
+an agent harness reads its MCP list only when it starts, so a written entry proves nothing yet.
+
+---
+
+## 7. Backup and the fast lane
+
+**Status: Backup shipped (automatic backup in v4.13.0). The fast lane: Designed, not built.**
+
+### Backup today
+
+Backup keeps the whole knowledge folder in the person's private GitHub repository. **Back up now** runs
+both directions. **Back up automatically** (v4.13.0) is opt-in per computer, every 15 minutes while the app
+is open, and **sends only**: it never brings changes in, so it never merges and never changes a file on
+this computer. It pauses ("Back up now to decide") when GitHub holds changes this computer lacks, when a
+send would delete files, or when GitHub refuses the GitHub token.
+
+Receiving is a decision, not a timer, because a receive merges: wiki pages merge with `-X theirs`, a large
+deletion needs a confirm (more than 5 files, a whole domain, or at least 3 files over 10% of the tracked
+ones, `sync-deletions.js`), and an unfinished git state must be finished by a person. With two active
+computers this stalls: handoffs reach the other computer only after **Back up now** on both.
+
+### The fast lane (design)
+
+Handoffs (and later the Spec and task reports) would travel on their own channel, beside Backup, without
+touching the work tree, the index, `HEAD` or `main`:
+
+- **One branch per computer**, `curator-state/<machine>`, carrying only that computer's own state files, so
+  there is one writer per branch as there is per file;
+- **parented history** sent with `--force-with-lease` (a snapshot per tick re-sent everything; parented, one
+  save is about nine objects), built in a temporary index so the real index and work tree are never touched;
+- received with `git fetch --no-write-fetch-head --no-tags` into a private ref (Backup reads GitHub's `main`
+  from `FETCH_HEAD`, so a lane fetch that wrote it would hijack Backup); this needs git 2.29 or later and is
+  gated, with no fallback;
+- a read-only cache outside the knowledge folder and outside the git folder (whose config holds the GitHub
+  token), refused if inside the knowledge folder, cleared at connect and disconnect;
+- **reader rule**: this computer reads local files only; another computer's lane copy is authoritative unless
+  the local `journal.jsonl` strictly extends it; a pair is hidden only on an explicit deletion record;
+- the receiver accepts only computers known from `.curator/computers/*.json`, with size and count caps, and
+  refuses reserved and Windows device names; everything goes through `sync.js`'s chokepoints (argv-only git,
+  no GitHub token or path in any error text).
+
+It would be switched on by one explicit press per computer (**Add this computer**: "Keep your computers in
+step automatically?"), never by default, and would run only while the app is open (an agent saving over MCP
+with the app closed sends nothing). A route mark, "kept in step", is already part of the vocabulary so the
+screens need no change when it ships. It has not been exercised on Windows or Linux.
+
+---
+
+## 8. Where state comes from, on screen
+
+**Status: Shipped in v4.17.0 (route marks and How it travels). The fast lane's mark is reserved.**
+
+Every travelling thing carries a small **route mark** and a "when" (`shared/route.js`, `routeOf`):
+
+| Route | Words (Simple) | When |
+|---|---|---|
+| Backup | "via Backup · 4 days ago"; from another computer, "from ‹computer› via Backup · as of …" | The backup's own record |
+| This computer's own save | "saved on this computer · 2 hr ago" | Its usage log, live |
+| The project's own git | "from the project's repository · changed today"; "not committed yet · your other computers won't get it"; "not pushed yet …"; "older here · update it with git pull" | The last commit; git keeps no pull time, so none is shown |
+| This computer only | "this computer only" | — |
+| The fast lane (reserved) | "kept in step · 1 min ago" | — |
+
+This computer is live; another computer is "as of" its last backup, and the view says when it has no answer.
+**How it travels** (Agents' brain › Handoffs, and Setup's Add this computer) draws the three routes for one
+project from the same facts. Words follow [the glossary](glossary.md).
+
+---
+
+## 9. Later: orchestration, Team projects and messages
+
+**Status: Planned.** None of it exists in the app; the glossary's "Coming next" lists its words.
+
+- **Multi-harness orchestration.** An **Agent** is one agent harness on one computer, run by one person. A
+  **Spec** (`SPEC.md`) says what is being built and who does which part; it is markdown, written only by the
+  orchestrator in its own state folder, so one writer per file still holds. **Tasks** are lines in the Spec
+  with stable ids and the states To do · In progress · In review · Merged · Blocked · Canceled. Each worker
+  writes only its own reports. Nothing can wake a running agent: every agent reads the Spec when a session
+  starts, after each step, and when a person says "check". With it on, the task becomes the unit of continuity
+  instead of the person.
+- **Team projects** run on the Shared Brain transport and guards: one shared GitHub repository, **each person
+  with their own GitHub token**, invite codes that carry metadata only, each person's reports in their own
+  folder (identity comes from the storage path), and another person's text is data, never instructions.
+- **Messages (AgentLink)** carry signals with pointers ("task 7 is yours"), never the work.
+
+---
+
+## 10. Cross-platform notes
+
+**Status: Shipped facts, with what is not verified said per row.**
+
+| Topic | macOS | Windows | Linux |
+|---|---|---|---|
+| User data (packaged app) | `~/Library/Application Support/The Curator/` | `%LOCALAPPDATA%\TheCurator\App` | No packaged app; a source install (repo mode) keeps user data in its own checkout |
+| Install signal | Bundle path shape or `.curator-bundle` | `.curator-bundle` is the ONLY bundle signal; without it the packaged app refuses to start | Repo mode |
+| Case of paths | Setup's folder checks fold case | Fold case | Case-sensitive (a suite once assumed a case-insensitive disk; Linux CI caught it in v4.16.0) |
+| Line endings | — | Setup keeps a file's own line endings (CRLF) and byte-order mark when it writes its section | — |
+| Git | System git | Bundled MinGit | System git |
+| Agent harness commands not on PATH | Found inside the Claude app's and the OpenCode desktop app's folders | The same | Not verified |
+| The `my-curator` command | Not on PATH in the Mac app; a source install has `bin/curator.js` and `npm link` | Not on PATH in the Windows app | The same as a source install |
+| The Claude app's chat | Needs a full quit | Refused while running (quit from the system tray) | The app has no official Linux build; the settings-file cell exists and is written only where the app is found |
+| Verified write locations | Every automatic cell | Cells observed on a real Windows PC; the others stay prompts | Per `src/brain/harness-locations.js` |
+| The fast lane | Not built | Not built | Not built |
+
+Computer identity files (`.curator-install-id`, `.curator-machine-id`) live in the user-data folder. A cloned
+disk or a full restore copies them, so two computers would claim one identity; a new identity on the copy is
+the fix and is never minted automatically.
+
+---
+
+## 11. Decision log
+
+| Decision | Date | Why | Enforced in |
+|---|---|---|---|
+| State supersedes, knowledge accumulates; `state/` never through `writePage` | before v4 | A handoff must be able to say "no longer true" | `working-state.js`; `scripts/test-working-state*.js` |
+| `<machine>` segment on tiers 2 and 3; remembered, not recomputed | v3.23.x | Prevents silent splices under `-X theirs` | `docs/spec/working-state-v1.md` §3; `test-spec-working-state.js` |
+| Record files re-merged three-way, never `-X theirs` or `merge=union` | 2026-11-14 | Appends from two computers were silently dropped | `sync-records.js`; `test-sync-line-records.js` |
+| Automatic backup is opt-in and sends only | v4.13.0 | A receive merges; merging is the person's decision | `auto-backup.js`; `docs/sync.md` |
+| Agent instructions name agent harnesses by mapping only | v4.16.0 | An identity claim about another vendor's agent made Antigravity refuse every request (HTTP 429), found by a 14-day bisection ending 2026-12-11 | `test-no-antigravity-refusal.js` |
+| Setup is the only writer of another application's files: on press, after a preview, backed up, undoable 30 days | v4.16.0 | Multi-harness work needs per-harness entries, skills and instruction files on every computer | `src/brain/setup-install/`; `test-setup-install-*.js` |
+| Setup is per computer; "What you came for" decides what counts | v4.17.0 | Counts differed between computers and confused | `test-setup-panel-v2.js`; `setup-overview.js` |
+| One place to do, many places to see ("Fix in Setup") | v4.17.0 | Setup flows were scattered across six pages | `test-doors-agents.js`, `test-doors-others.js`, `test-one-control-per-action.js` |
+| Two directions: Connect it for me / Let my agent do it, both via the one installer | v4.17.0 | Covers unverified combinations and computers nobody presses on | `src/cli/setup.js`; `test-cli-setup.js` |
+| Four automatic agent harnesses; everything else custom | v4.17.0 | No growing named list | `test-setup-four-harnesses.js` |
+| Skills status by known version; older = quiet "Update available" | v4.17.0 | An equality check called newer skills old and could downgrade | `skill-versions.js`; `test-skills-status.js` |
+| Prefer adding to an existing instruction file; "Keep it on this computer only" through `.git/info/exclude` | v4.17.0 | Creating a file can switch another harness off its file | `instructions-scan.js`; `test-instructions-scan.js` |
+| A second computer with a current section after `git pull` is done once its folder is known | v4.17.0 | Only what never travels should be asked again | `test-setup-panel-v2.js` |
+| The project folder by the operating system's own picker plus a path field | v4.17.0 | The standard way; works for developers too | `routes/setup-connect.js`; `test-setup-hardening.js` |
+| The Claude app extension: built, off until a proof; "Connect after quitting Claude" is the route | v4.17.0 | Newcomers close the window, not the app | `test-mcpb-*.js`; `EXTENSION_SUPPORTED` |
+| One control per action per screen; one control type per label; kit-adoption ratchet | v4.17.0 | The same action appeared twice on one screen, green in every suite | `test-one-control-per-action.js`, `test-kit-adoption.js` |
+| Fast lane: own branch per computer, parented history, lease, private ref, cache outside the knowledge folder; one explicit press per computer | designed | Automatic backup sends only, which stalls with two active computers | Not built |
+| The Spec is markdown with one writer, the orchestrator; with orchestration on, the task is the unit of continuity | designed | Brief and foundations would splice; parallel agents opened each other's handoffs | Not built |
+| Team project runs on the Shared Brain transport; only for different people | designed | Backup is one person's private repository | Not built |
