@@ -138,8 +138,8 @@ section('§9 v4.17.1 (A4, A7): Codex inside the ChatGPT / Codex app; OpenCode Wi
   ok(findBundledCli('codex', { platform: 'win32', home: WH, env: WENV, fs: fsW }) === `${WIN_CX}\\687af9035ca1144a\\codex.exe`, 'Windows Codex: the hash folder\'s codex.exe is found (no PATH needed)');
   const two = makeFs('win32', { [`${WIN_CX}\\aaaaaaaa\\codex.exe`]: 'file', [`${WIN_CX}\\bbbbbbbb\\codex.exe`]: 'file' });
   const l2 = two.lstat;
-  two.lstat = (p) => ({ ...l2(p), mtimeMs: p.includes('aaaaaaaa') ? 200 : 100 });
-  ok(findBundledCli('codex', { platform: 'win32', home: WH, env: WENV, fs: two }) === `${WIN_CX}\\aaaaaaaa\\codex.exe`, 'two hash folders (an update left the old one): the newest file wins');
+  two.lstat = (p) => ({ ...l2(p), mtimeMs: p.includes('bbbbbbbb') ? 200 : 100 });
+  ok(findBundledCli('codex', { platform: 'win32', home: WH, env: WENV, fs: two }) === `${WIN_CX}\\bbbbbbbb\\codex.exe`, 'two hash folders (an update left the old one): the newest file wins');
   ok(findBundledCli('codex', { platform: 'win32', home: WH, env: { LOCALAPPDATA: 'D:\\elsewhere' }, fs: fsW }) === `${WIN_CX}\\687af9035ca1144a\\codex.exe`, 'a %LOCALAPPDATA% outside home is ignored (the home-derived folder is used)');
   // macOS: inside the app bundle, /Applications or ~/Applications only.
   const MAC_CX = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex';
