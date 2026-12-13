@@ -704,7 +704,8 @@ async function openLine(key, o) {
     const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
     if (!S.page || S.page.key !== k || !j || j.ok === false) return;
     const dm = drillModel(j, { pro: isPro() });
-    S.facts = (dm.rows || []).filter((r) => r && r.title).slice(0, 6).map((r) => ({ kind: r.kind === 'needs-you' ? 'needs-you' : r.kind || 'ready', title: r.title, sub: r.sub || '', word: r.word || (r.kind === 'ready' ? 'Ready' : '') }));
+    S.facts = (dm.rows || []).filter((r) => r && r.title).slice(0, 6).map((r) => ({ kind: r.kind === 'needs-you' ? 'needs-you' : r.kind || 'ready', title: r.title, sub: r.sub || '', word: r.word === 'Done' ? 'Ready' : (r.word || (r.kind === 'ready' ? 'Ready' : '')) }));
+    // ^ one word per state (C5, picture 04b): a ready fact says "Ready" like every Setup line, never "Done" beside it.
     render();
   }
 }

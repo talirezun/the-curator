@@ -218,6 +218,11 @@ export function homeNeeds(o = {}) {
         short: row.title,
         title: row.title,
         needId: row.needId || null,
+        // v4.17.1 final gates (e2e-real-computer R1/C1): the class this row was judged by, kept, so
+        // Setup's ownership (ownedBySetup) reads the SAME class — "Antigravity: its skills are not
+        // installed yet" carries its class only in the source row, and stayed on Home as a second,
+        // dead row beside Setup's own "Antigravity" row.
+        cls: needClass(row),
         detail: [str(p.project), rowUse, r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
         live: rowLive,
         // v4.17.0 (A8, s05b): ONE "Fix in Setup", at the flow that fixes this need.
@@ -901,7 +906,7 @@ function ownedBySetup(it) {
   if (!it) return false;
   if (it.key === SETUP_ROW_KEY || it.brain === 'setup' || it.key === 'agents:folders') return true;
   if (it.brain !== 'agents' || it.fix && it.fix.kind === 'back-up-now') return false;
-  return SETUP_OWNED_CLASSES.includes(needClass({ needId: it.needId || '', title: it.title, reason: it.snoozeWord }));
+  return SETUP_OWNED_CLASSES.includes(typeof it.cls === 'string' && it.cls ? it.cls : needClass({ needId: it.needId || '', title: it.title, reason: it.snoozeWord }));
 }
 
 /** A Setup item → its Home row (one door: the item's own card in Setup). PURE. */

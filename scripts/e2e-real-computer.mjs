@@ -66,11 +66,7 @@ const PAIRS = [['Instructions old', 'Update available'], ['No instructions', 'ha
 let checker = null;
 
 const PENDING = {
-  R2: 'page load 266–338 git children, idle ~14 per minute (CPU-INVESTIGATION)',
-  C1: 'one Home row per harness per file (14 rows for 4 project problems)',
-  C5: '"Ready" and "Done" on one Setup screen',
-  R1: 'needs the app cannot resolve (block_edited, symlink, copy-a-prompt)',
-  D1: 'more than 3 presses from Home to done',
+  R2: 'page load 197 git children (145 from git-facts.js per-file reads, 7 repos), idle 2.3 per minute (the sync status read, 7 children every ~3 min) — measured 2026-12-13 at v4.17.1 T; was 266–338 and ~14 (CPU-INVESTIGATION)',
 };
 const R = ratchet(PENDING);
 const { check, section } = R;
@@ -213,11 +209,18 @@ try {
   console.log(`  Needs you: ${rows0.length} row(s)` + rows0.map((r) => '\n    · ' + r.title + (r.detail ? '  [' + r.detail + ']' : '')).join(''));
   const projectsKnown = await projectNames(server.origin);
   const perProject = {};
-  for (const r of rows0) for (const p of projectsKnown) if (new RegExp('(^|[^\\w-])' + esc(p) + '([^\\w-]|$)', 'i').test(r.title + ' ' + r.detail)) perProject[p] = (perProject[p] || 0) + 1;
+  // v4.17.1 (A31 rule 2, picture 01b): a row is TITLED by its project (or its agent); its detail is
+  // free text ("Curator skills not found" is not the project "curator"), so only the title counts.
+  for (const r of rows0) for (const p of projectsKnown) if (new RegExp('^' + esc(p) + '$').test(r.title.trim())) perProject[p] = (perProject[p] || 0) + 1;
   const twice = Object.entries(perProject).filter(([, n]) => n > 1);
   check('C1', twice.length === 0, 'one Needs you row per project', JSON.stringify(Object.fromEntries(twice)));
+  // v4.17.1 (A31, picture 01b, owner question 1): an AGENT's own need (connect, skills) is one row
+  // titled by the agent alone ("OpenCode", "Codex"); a harness-per-file row ("Antigravity: its skills
+  // are not installed yet", "Codex · Instructions old") is the C1 failure.
   const harnessRows = rows0.filter((r) => /^(Claude app|Claude Code|Codex|Antigravity|OpenCode)\b/.test(r.title));
-  check('C1', harnessRows.length === 0, 'no row titled by an agent harness (a row is titled by its project)', harnessRows.map((r) => r.title).join(' | '));
+  const perFile = harnessRows.filter((r) => !/^(Claude app( \(chat\))?|Claude Code|Codex|Antigravity|OpenCode)$/.test(r.title.trim()));
+  const agentTwice = harnessRows.map((r) => r.title.trim()).filter((t, i, a) => a.indexOf(t) !== i);
+  check('C1', perFile.length === 0 && agentTwice.length === 0, 'an agent\'s row is titled by the agent alone, once (never one row per harness per file)', harnessRows.map((r) => r.title).join(' | '));
   await wordChecks(page, 'Home');
 
   // ── R1 / D1: press every need to done ───────────────────────────────
@@ -298,19 +301,26 @@ async function homeRows(page) {
 }
 
 /** The visible text of the screen (Home, Setup's panel, an open drawer or dialog). */
-async function screenText(page) {
-  const t = await P.evalSafe(page, () => {
+async function screenText(page, o) {
+  const t = await P.evalSafe(page, (words) => {
     const parts = [];
     for (const el of [document.getElementById('main'), document.getElementById('setup-dock'), ...document.querySelectorAll('[role="dialog"], .kit-drawer')]) {
-      if (el && !el.hidden && el.getBoundingClientRect().width > 0 && el.innerText) parts.push(el.innerText);
+      if (!el || el.hidden || !(el.getBoundingClientRect().width > 0) || !el.innerText) continue;
+      if (!words) { parts.push(el.innerText); continue; }
+      // The app's OWN words only: a file's lines shown as they are (a diff, a path, code) are the
+      // file's text, not words the app chose (picture 03a draws the short section's own lines).
+      const c = el.cloneNode(true);
+      c.querySelectorAll('.kit-diff, code, pre').forEach((x) => x.remove());
+      document.body.appendChild(c); c.style.cssText = 'position:absolute;left:-99999px;top:0;width:' + el.getBoundingClientRect().width + 'px';
+      parts.push(c.innerText); c.remove();
     }
     return parts.join('\n');
-  });
+  }, !!(o && o.words));
   return typeof t === 'string' ? t : '';
 }
 
 async function wordChecks(page, where) {
-  const t = await screenText(page);
+  const t = await screenText(page, { words: true });
   const iso = t.match(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?Z?\b/g) || [];
   check('D4', iso.length === 0, `${where}: no ISO time in Simple`, iso.slice(0, 3).join(' '));
   const codes = (t.match(/\b[a-z]+(?:_[a-z]+)+\b/g) || []).filter((w) => CODE_WORDS.includes(w) || w.split('_').length >= 3);

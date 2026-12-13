@@ -29,7 +29,10 @@ if (LOG) {
         sub = base === 'git' ? a : '';
         break;
       }
-      appendFileSync(LOG, JSON.stringify({ t: Date.now(), file: base, sub }) + '\n');
+      // CURATOR_GATE_SPAWN_WHERE=1 (diagnosis only): the app's own frames that started it (file:line, no values).
+      const where = process.env.CURATOR_GATE_SPAWN_WHERE === '1'
+        ? String(new Error().stack || '').split('\n').map((l) => (/\/src\/[^:)]+:\d+/.exec(l) || [''])[0]).filter(Boolean).slice(0, 4).join(' < ') : undefined;
+      appendFileSync(LOG, JSON.stringify({ t: Date.now(), file: base, sub, ...(where ? { where } : {}) }) + '\n');
     } catch { /* never break the app */ }
   };
   const proto = cp.ChildProcess.prototype;

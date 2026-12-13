@@ -173,6 +173,19 @@ function folderWord(p) {
   return p.replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+/, '~');
 }
 
+/** v4.17.1 final gates (e2e-real-computer R1/C1): Setup's first reading, at most `ms`. Before it,
+ *  Home cannot know which project needs are Setup's (one row per project or agent), and drew the
+ *  per-harness rows ("Antigravity: its skills are not installed yet") for a moment, then swapped them. */
+export const SETUP_WAIT_MS = 4000;
+function setupReading(ms) {
+  if (setupOverview()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let off = () => {};
+    const t = setTimeout(() => { off(); resolve(false); }, ms);
+    off = onSetupOverview(() => { clearTimeout(t); off(); resolve(true); });
+  });
+}
+
 /** Read everything Home shows, in parallel. Never throws: a part that could
  *  not be read is named in `missing` and adds nothing. */
 export async function readHome() {
@@ -195,6 +208,7 @@ export async function readHome() {
     getJson('/api/memory/projects/needs-summary').catch(() => null),
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
+    setupReading(SETUP_WAIT_MS),
   ]);
   const list = memory && Array.isArray(memory.projects) ? memory.projects.slice() : [];
   list.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));

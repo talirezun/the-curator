@@ -213,6 +213,14 @@ const ca = proP.split('<tr').find((r) => />Claude app</.test(r)) || '';
 ok(/>—</.test(ca), 'the Claude app\'s Skills cell reads "—"');
 ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHereModel(null), {}).includes('aria-busy'), 'before Setup has read this computer: a quiet "Checking…", never a guessed list');
 
+// A project row whose class lives only in its source row (title "Antigravity: its skills are not
+// installed yet", no " · ", no reason word) is Setup's when Home kept its class (`cls`) — never a
+// second, dead row beside Setup's own agent row (found by e2e-real-computer on the owner's copy).
+{
+  const stale = { key: 'agents:p/talirezun:0', brain: 'agents', title: 'Antigravity: its skills are not installed yet', needId: null, cls: 'skills', fix: { kind: 'door' } };
+  const lv2 = HM.homeLevels([stale], m);
+  ok(![...lv2.red, ...lv2.amber, ...lv2.grey].some((r) => r.key === stale.key), 'a project\'s skills row (its class kept as `cls`) is Setup\'s: not a second Home row', [...lv2.amber, ...lv2.grey].map((r) => r.title));
+}
 // A counted section's card (a first run's Get started) says its own summary, never the
 // agent-instructions sentence (found by e2e-setup at v4.17.1's final gates).
 {
