@@ -21,7 +21,7 @@ import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { setupDoor } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
-import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW } from './model.js';
+import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES } from './model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -80,6 +80,41 @@ function needsList(items, snoozed) {
   return '<section class="hm-needs" data-state="needs-you" aria-label="Needs you">' +
     '<h2 class="hm-sec-head">Needs you ' + count(needsCount(items), { need: true }) + '</h2>' +
     '<ul class="hm-needs-list">' + rows + '</ul>' + snoozedLineHtml(snoozed) + '</section>';
+}
+
+
+/**
+ * v4.17.1 (package UI, A31; C1–C6): the needs in THREE levels — red "An
+ * agent can't work", amber "Needs you", grey "When you have time". One row
+ * per project or agent; every Fix in Setup is secondary (the level carries
+ * the urgency, DESIGN.md's verb map); a row's title is the project's or the
+ * agent's name. Each level's count is said once, in its head.
+ */
+const LEVEL_MARK = { red: 'error', amber: 'needs-you', grey: 'update' };
+function levelRowHtml(it, lv) {
+  const fix = it.fix && it.fix.kind === 'door' ? setupDoor(it.fix.door, { id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-') })
+    : fixButton({ ...it, primary: false });
+  const tile = it.brain === 'setup' || it.brain === 'backup'
+    ? '<span class="kit-brain-tile hm-backup-tile" aria-hidden="true">' + icon(it.brain === 'setup' ? 'key' : 'sync', { size: 15 }) + '</span>' : brainTile(it.brain);
+  return '<li class="hm-need" data-state="' + (lv === 'red' ? 'error' : lv === 'amber' ? 'needs-you' : 'update') + '" data-level="' + lv + '" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' +
+    (it.setup ? ' data-opens-setup="1"' : '') + (it.snoozable ? ' data-snoozable="1"' : '') + '>' + tile +
+    '<span class="hm-need-text"><span class="hm-need-title">' + esc(it.title) + '</span>' +
+      (it.detail ? '<span class="hm-need-detail">' + esc(it.detail) + '</span>' : '') + '</span>' +
+    '<span class="hm-need-fix">' + fix + notNowButton(it) + '</span></li>';
+}
+export function levelsHtml(levels, snoozed) {
+  const lv = levels || {};
+  const any = ['red', 'amber', 'grey'].some((k) => Array.isArray(lv[k]) && lv[k].length);
+  if (!any) return '';
+  return ['red', 'amber', 'grey'].map((k) => {
+    const rows = Array.isArray(lv[k]) ? lv[k] : [];
+    if (!rows.length) return '';
+    const n = k === 'grey' ? rows.length : needsCount(rows);
+    const cnt = '<span class="hm-lvl-count" data-level="' + k + '">' + markerShape(LEVEL_MARK[k], 10) + fmtCount(n) + '</span>';
+    return '<section class="hm-needs hm-lvl hm-lvl-' + k + '" data-level="' + k + '" data-state="' + (k === 'red' ? 'error' : k === 'amber' ? 'needs-you' : 'update') + '" aria-label="' + esc(LEVEL_TITLES[k]) + '">' +
+      '<h2 class="hm-sec-head">' + esc(LEVEL_TITLES[k]) + ' ' + cnt + '</h2>' +
+      '<ul class="hm-needs-list">' + rows.map((it) => levelRowHtml(it, k)).join('') + '</ul>' + (k === 'grey' || (k === 'amber' && !(lv.grey || []).length) ? snoozedLineHtml(snoozed) : '') + '</section>';
+  }).join('');
 }
 
 /** The snoozed drawer's body (Show): each snoozed need, its day, Show again. */
@@ -253,7 +288,7 @@ export function homePageHtml(m) {
   const statusMark = chip;
   const loadingNeeds = m.loading
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(1) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
-    : (needs.length ? needsList(needs, m.snoozed) : (() => {
+    : (m.levels && levelsHtml(m.levels, m.snoozed)) ? levelsHtml(m.levels, m.snoozed) : (needs.length && !m.levels ? needsList(needs, m.snoozed) : (() => {
       // Reaudit N1: never a ✓ over sources the app has not read.
       // Screen note C4 (v4.12.0): the empty list's line sits in the needs
       // place, under its own head — never a line floating between sections.

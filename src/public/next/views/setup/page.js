@@ -299,3 +299,19 @@ export function miniRingHtml(o) {
   const cls = o && typeof o.className === 'string' && /^[\w -]*$/.test(o.className) ? ' ' + o.className : '';
   return '<svg class="mini-ring' + cls + '" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" fill="none" stroke-width="3" stroke-linecap="butt" aria-hidden="true" focusable="false">' + segs + '</svg>';
 }
+
+/**
+ * v4.17.1 (package UI, D1): one of the other sections as a LEVEL-2 page —
+ * its own body (list, item drill-in or flow) under a real Back button. The
+ * same `ui` as panelHtml; `id` the section. '' when the section is not listed.
+ */
+export function sectionBodyHtml(ov, ui, id) {
+  const u = ui || {};
+  const pro = !!u.pro;
+  const m = panelModel(ov, { open: id, pro });
+  const sec = m.main.concat(m.more).find((s) => s.id === id);
+  if (!sec) return '';
+  const ctx = { pro, agentsOnly: u.agentsOnly === true || m.agentsOnly, messaging: u.messaging || null, keyWhere: u.keyWhere === true,
+    view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null };
+  return '<section class="su-sec is-open" data-su-sec="' + esc(sec.id) + '" data-state="' + sec.marker.kind + '"><div class="su-sec-b" id="su-sec-' + idOf(sec.id) + '-b">' + sectionBody(sec, ctx) + '</div></section>';
+}

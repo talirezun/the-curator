@@ -276,6 +276,8 @@ export const flow = {
       checklist: null, undo: null, label: null, canBack: false, fault: null, copied: null, changed: null, dir: 'me', extension: null, copyTexts: {} };
     if (t.flow === 'chat-app') { st.harness = 'claude-desktop'; st.role = 'knowledge'; }
     if (t.flow === 'harness' && !st.role) st.role = a.domain && a.project ? 'build' : null;
+    // v4.17.1 (A31, ≤3 presses): a card's "Connect…" knows the harness — straight to its preview.
+    if (a.auto === true && st.harness) { st.auto = true; st.role = st.role || 'knowledge'; }
     // A door at step 3 (the extension's "I pressed Install"): straight to the live checklist.
     if (t.step === 3 && st.harness) { st.step = 3; st.role = st.role || 'knowledge'; st.dir = 'agent'; st.since = new Date().toISOString(); st.sinceMs = Date.now(); }
     return st;
@@ -292,6 +294,7 @@ export const flow = {
       if (st.step === 3) pollChecklist(st, api, true);
     }
     if (st.role === 'build' && !st.projects) await loadProjects(st, api);
+    if (st.auto && st.step === 1 && !st.plan) { st.auto = false; await plan(st, api); }
   },
   html(st, ctx) {
     if (st.step === 2) return step2(st, ctx);

@@ -805,6 +805,13 @@ textarea {
   display: inline-flex; align-items: center; gap: 3px;
 }
 .rail-need-mark { width: 6px; height: 6px; background: currentColor; transform: rotate(45deg); border-radius: 1px; }
+/* v4.17.1 (A31): the figure in the text colour beside the amber mark — 4.45:1
+   amber-on-tint failed in light; the mark keeps the amber. Red (an agent
+   can't work): white on the solid danger face, a square mark. */
+.rail-badge.rail-need { color: var(--text); }
+.rail-badge.rail-need .rail-need-mark { background: var(--st-need); }
+.rail-badge.rail-need.rail-need-broken { color: var(--text-on-accent); background: var(--danger-fill); }
+.rail-badge.rail-need.rail-need-broken .rail-need-mark { background: currentColor; transform: none; border-radius: 1.5px; }
 /* v4.12.1 (owner F1): Backup's GREY "● N" while changes wait and nothing is
    wrong — the kit's V-1 waiting mark, never amber (amber is a need only). */
 .rail-badge.rail-wait {
@@ -976,7 +983,7 @@ textarea {
   outline: 1px solid transparent;
 }
 .rail-setup-cap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.rail-setup-sub { font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.rail-setup-sub { color: var(--text); font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 /* Open: the row-active plate (never the active view's accent tint). */
 .rail-btn.rail-setup[aria-expanded="true"] { background: var(--mat-row-active); border-color: var(--border); }
 

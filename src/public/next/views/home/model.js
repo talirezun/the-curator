@@ -169,6 +169,7 @@ export function homeNeeds(o = {}) {
       snoozeKey: 'you:' + d.slug + ':health-choices',
       snoozeCount: h.count,
       short: (str(d.displayName) || d.slug) + ' · ' + fmtCount(h.count) + (h.count === 1 ? ' choice' : ' choices'),
+      name: str(d.displayName) || d.slug, choices: h.count,
       title: fmtCount(h.count) + (h.count === 1 ? ' choice waits in ' : ' choices wait in ') + (str(d.displayName) || d.slug),
       detail: 'Health · checked ' + (fmtAge(h.at, now) || 'earlier') + (h.stale ? ', before the wiki last changed' : ''),
       fix: { kind: 'review', label: 'Review…', target: d.slug },
@@ -664,7 +665,12 @@ export function homeSentence(o = {}) {
   // h1 (v4.12.0): "2 things need you · backed up 12 min ago" — the count
   // leads when there is one; with none, the knowledge is yours.
   const n = num(o.needsCount);
-  bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
+  // v4.17.1 (A31, picture 01b): an agent that can't work is said by name first.
+  const red = Array.isArray(o.red) ? o.red : [];
+  if (red.length) {
+    const names = red.map((r) => r && r.title).filter(Boolean);
+    bits.push((names.length <= 2 ? names.join(' and ') : names.length + ' agents') + ' can’t work right now');
+  } else bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
   const s = o.sync;
   // v4.12.1 (F1): the pending count is the backup chip's beside this line
   // (backupChip) — said once, so the sentence keeps only the last backup.
@@ -865,3 +871,63 @@ export function activityModel(p, o = {}) {
  * Home never counts sections on its own.
  */
 
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.17.1 (package UI; owner approval A31, findings C1–C6, R5) — THREE LEVELS
+// ═══════════════════════════════════════════════════════════════════════════
+// Home shows ONE row per project or agent that Setup can fix, from the SAME
+// answer as Setup's head and the rail (views/setup/left.js), in three levels:
+// red "An agent can't work", amber "Needs you", grey "When you have time".
+// A project's setup rows that came from the needs-summary (one per harness
+// per file) are dropped here: their project's ONE row stands for them (C1).
+// What Setup does not do stays as it was (a Team send, a Backup need, newer
+// handoffs waiting, a save under another name), amber; Health reviews are
+// grey and never counted in Setup's figure (R5).
+
+/** The need classes Setup owns (their rows come from views/setup/left.js). */
+export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save']);
+export const LEVEL_TITLES = Object.freeze({ red: 'An agent can’t work', amber: 'Needs you', grey: 'When you have time' });
+
+function ownedBySetup(it) {
+  if (!it) return false;
+  if (it.key === SETUP_ROW_KEY || it.brain === 'setup' || it.key === 'agents:folders') return true;
+  if (it.brain !== 'agents' || it.fix && it.fix.kind === 'back-up-now') return false;
+  return SETUP_OWNED_CLASSES.includes(needClass({ needId: it.needId || '', title: it.title, reason: it.snoozeWord }));
+}
+
+/** A Setup item → its Home row (one door: the item's own card in Setup). PURE. */
+export function leftRow(item) {
+  const door = item.kind === 'section' ? { section: item.section }
+    : item.kind === 'commit' ? { section: 'agents-brain', left: 'commit' }
+      : { section: item.kind === 'agent' ? 'connect' : 'agents-brain', item: item.key };
+  return {
+    key: 'left:' + item.key, brain: item.kind === 'section' ? 'setup' : 'agents', level: item.level, setup: true,
+    title: item.title, detail: item.detail, short: item.title,
+    fix: { kind: 'door', label: FIX_IN_SETUP, door },
+  };
+}
+
+/**
+ * Home's rows in three levels. `active` = applySnooze(homeNeeds(…)).active;
+ * `left` = views/setup/left.js leftModel(…). → { red, amber, grey, badge, tone, setupRows }
+ * `badge` (the rail's Home figure) counts red + amber; `tone` is 'error' when
+ * an agent can't work. `setupRows` = the rows that open Setup (= left.count). PURE.
+ */
+export function homeLevels(active, left) {
+  const out = { red: [], amber: [], grey: [] };
+  const L = left && left.known ? left : null;
+  for (const it of Array.isArray(active) ? active : []) {
+    if (L && ownedBySetup(it)) continue;
+    if (it.brain === 'you' && it.fix && it.fix.kind === 'review') {
+      out.grey.push({ ...it, level: 'grey', title: 'Your brain · ' + (it.name || it.short || ''), detail: fmtCount(it.choices || 0) + ((it.choices || 0) === 1 ? ' choice waits' : ' choices wait') + ' in Health', primary: false });
+      continue;
+    }
+    out.amber.push({ ...it, level: 'amber', primary: false });
+  }
+  if (L) for (const item of L.items) out[item.level].push(leftRow(item));
+  // Setup's items lead each level in Setup's own order; the rest follow.
+  for (const k of ['amber', 'grey']) out[k].sort((a, b) => (a.setup === b.setup ? 0 : a.setup ? -1 : 1));
+  const badge = needsCount(out.red) + needsCount(out.amber);
+  return { ...out, badge, tone: out.red.length ? 'error' : badge ? 'needs-you' : null, setupRows: L ? L.count : 0 };
+}

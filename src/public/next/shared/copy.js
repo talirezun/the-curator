@@ -30,6 +30,7 @@ export const COPY_SAID = Object.freeze({ ok: 'Copied to the clipboard.', failed:
 
 const states = new Map();   // button id → { state: 'ok'|'failed', until }
 const timers = new WeakMap();
+const recent = new Map();   // a pressed button with no id → { state, until } (a patch keeps the node)
 
 /** Put text on the clipboard. Never rejects: no Clipboard API, an unfocused
  *  document or a refused permission resolve false (then the old
@@ -132,6 +133,7 @@ export function markCopied(btn, ok) {
   if (!btn || typeof btn.querySelector !== 'function') return;
   const st = ok ? 'ok' : 'failed';
   if (btn.id) states.set(btn.id, { state: st, until: Date.now() + COPY_FEEDBACK_MS });
+  else recent.set(btn, { state: st, until: Date.now() + COPY_FEEDBACK_MS });
   paintFace(btn, st);
   announce(ok);
   const prev = timers.get(btn);
@@ -140,6 +142,7 @@ export function markCopied(btn, ok) {
     // A repaint may have replaced the node: reset the one on screen with the same id.
     const live = btn.isConnected ? btn : (btn.id && typeof document !== 'undefined' ? document.getElementById(btn.id) : null);
     if (btn.id) states.delete(btn.id);
+    recent.delete(btn);
     if (live) paintFace(live, null);
   }, COPY_FEEDBACK_MS));
 }
@@ -153,3 +156,19 @@ export async function copyPress(btn, text) {
 
 /** TEST-ONLY: forget every kept face. */
 export function __resetCopy() { states.clear(); }
+
+/** After a view repainted from a string: draw the kept "Copied ✓" face again
+ *  on every button inside `root` whose id is still in its 2 s (no announcement). */
+export function repaintCopied(root) {
+  if (!root || typeof root.querySelector !== 'function') return;
+  for (const [id] of states) {
+    const st = copiedNow(id);
+    if (!st) continue;
+    const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+    if (el && root.contains(el)) paintFace(el, st);
+  }
+  for (const [el, v] of recent) {
+    if (v.until <= Date.now() || !el.isConnected) { recent.delete(el); continue; }
+    if (root.contains(el)) paintFace(el, v.state);
+  }
+}

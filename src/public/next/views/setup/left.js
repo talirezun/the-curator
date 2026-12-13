@@ -1,0 +1,249 @@
+// views/setup/left.js — WHAT IS LEFT on this computer (v4.17.1, package UI;
+// owner approval A31, pictures 01b–09, findings C1–C6, D1, B6).
+//
+// PURE and DOM-free: ONE answer that the Setup head ("Setup · N left"), the
+// card's "1 of N", the rail's Setup figure and Home's rows that open Setup
+// all read, so they can never disagree (scripts/test-setup-left.js).
+//
+// THE COUNT RULE. "Left" is what Setup can fix on THIS computer: an agent to
+// connect, a project's agent instructions, Curator skills, and changes to
+// commit. Health reviews never count. A project with no folder here is a
+// quiet line ("Folder not set"), never counted. An agent Setup cannot connect
+// by itself here (Antigravity on Windows) is a quiet line, never counted.
+//
+// ONE ROW PER PROJECT, ONE PER AGENT (C1): a project's needs from several
+// harnesses and files are ONE item; a harness's own needs (connect, skills)
+// are the agent's item, never a project's (C4).
+//
+// THREE LEVELS (C2, R5): red — an agent can't work (a connect that failed);
+// amber — needs you (a team repository waits for a choice; agent
+// instructions missing; skills missing); grey — when you have time (Update
+// available, Not connected, Not committed yet). One word per state (C5).
+//
+// Inputs:
+//   ov        GET /api/setup/connect/overview (v2) — projects carry `needs`
+//             (their counted classes) and `folderSet`; harnesses carry
+//             `failed`, `skills`, `manual` (routes/setup-overview.js).
+//   x.plan    POST /api/setup/instructions-all/plan's answer, or null —
+//             which instruction files are older and which sit in a team's
+//             repository (left by default until the person chooses).
+//   x.settled the "domain/project" keys whose team choice was made here
+//             ("Leave it as it is" settles a project for good, A31).
+//   x.commit  the last all-projects run's commit summary ({count, projects,
+//             prompt}) while its changes wait to be committed, or null.
+
+const str = (v) => (typeof v === 'string' && v ? v : '');
+const W = (w) => (w && typeof w === 'object' ? str(w.simple) : str(w));
+
+export const LEVELS = Object.freeze(['red', 'amber', 'grey']);
+export const LEVEL_WORDS = Object.freeze({ red: 'An agent can’t work', amber: 'Needs you', grey: 'When you have time' });
+export const LEFT_WORDS = Object.freeze({
+  team: 'Shared with your team · choose whether its agent instructions change',
+  teamLine: 'Shared with your team',
+  teamLeft: 'Left as it is · shared with your team',
+  update: 'Update available · agent instructions',
+  instructionsLine: 'Agent instructions',
+  noInstructions: 'No Curator section yet · agent instructions',
+  skills: 'Update available · Curator skills',
+  skillsMissing: 'Curator skills not found',
+  failed: 'Failed · the last connect did not finish',
+  notConnected: 'Not connected',
+  manual: 'Can’t be connected automatically yet',
+  commit: 'Not committed yet',
+});
+
+const LABELS = Object.freeze({ 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
+export const labelOfHarness = (id) => LABELS[id] || str(id);
+
+/** Every project item of the overview (in use first, then the idle fold). */
+export function projectItems(ov) {
+  const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'agents-brain') : null;
+  if (!sec) return [];
+  const all = (Array.isArray(sec.items) ? sec.items : []).concat(sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []);
+  return all.filter((i) => i && /^project:[^/]+\/[^/]+$/.test(String(i.id || '')));
+}
+/** Every harness item of the overview's Connect section. */
+export function harnessItems(ov) {
+  const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'connect') : null;
+  return sec && Array.isArray(sec.items) ? sec.items.filter((i) => i && /^harness:/.test(String(i.id || ''))) : [];
+}
+
+const splitId = (id) => { const m = /^project:([^/]+)\/([^/]+)$/.exec(String(id || '')); return m ? { domain: m[1], project: m[2] } : null; };
+
+/** A project's instruction files in the all-projects plan → {older, team, link}. Pure. */
+export function planFacts(plan, domain, project) {
+  const p = plan && Array.isArray(plan.projects) ? plan.projects.find((x) => x && x.domain === domain && x.project === project) : null;
+  if (!p) return null;
+  const files = Array.isArray(p.files) ? p.files : [];
+  return {
+    older: files.filter((f) => f && f.state === 'older' && !f.left).map((f) => f.name),
+    team: files.filter((f) => f && f.state === 'older' && f.left).map((f) => f.name),
+    link: files.filter((f) => f && f.state === 'link').map((f) => ({ name: f.name, to: f.linkTo })),
+    folder: str(p.folder),
+  };
+}
+
+function projectEntry(it, x) {
+  const ids = splitId(it.id);
+  const name = W(it.title) || (ids && ids.project) || '';
+  const key = ids.domain + '/' + ids.project;
+  const needs = Array.isArray(it.needs) ? it.needs : null;
+  const has = (c) => !!(needs && needs.some((n) => n && n.cls === c));
+  const pf = planFacts(x.plan, ids.domain, ids.project);
+  const settled = x.settled && typeof x.settled.has === 'function' && x.settled.has(key);
+  const committing = !!(x.commit && Array.isArray(x.commit.projects) && x.commit.projects.some((c) => c && c.domain === ids.domain && c.project === ids.project));
+  const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false };
+  const target = (flow) => ({ section: 'agents-brain', item: it.id, flow: flow || null, args: { domain: ids.domain, project: ids.project } });
+  // No folder on this computer: a quiet line, never a need (A31 rule 4).
+  if (it.folderSet === false && it.knowledgeOnly !== true) {
+    return { line: Object.assign(line, { word: 'Folder not set', markKind: 'off', dim: true }), item: null };
+  }
+  let item = null;
+  const teamWaiting = pf && pf.team.length && !settled;
+  if (teamWaiting) {
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.team, sub: LEFT_WORDS.teamLine, verb: 'Update', group: 'instructions', team: true };
+  } else if (has('instructions')) {
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true };
+  } else if ((pf && pf.older.length) || (!pf && has('instructions-old'))) {
+    item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.update, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions' };
+  }
+  if (item) {
+    Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true });
+    return { line, item: Object.assign(item, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target(item.adds ? 'instructions' : null) }) };
+  }
+  if (committing) return { line: Object.assign(line, { word: LEFT_WORDS.commit, markKind: 'info', sub: 'Agent instructions updated' }), item: null };
+  if (pf && pf.team.length && settled) return { line: Object.assign(line, { sub: LEFT_WORDS.teamLeft }), item: null };
+  if (needs === null) return { line: Object.assign(line, { word: 'Not checked here', markKind: 'unknown' }), item: null };
+  return { line, item: null };
+}
+
+function agentEntry(it) {
+  const id = String(it.id).slice(8);
+  const name = W(it.title) || labelOfHarness(id);
+  const line = { key: 'harness:' + id, kind: 'agent', harness: id, title: name, sub: '', word: 'Connected', markKind: 'ready', dim: false, counted: false };
+  const target = (flow) => ({ section: 'connect', item: 'harness:' + id, flow, args: { harness: id } });
+  let item = null;
+  if (it.failed === true) {
+    item = { level: 'red', word: 'Failed', markKind: 'error', detail: LEFT_WORDS.failed, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
+  } else if (it.state !== 'ready' && it.state !== 'waiting' && it.manual === true) {
+    return { line: Object.assign(line, { word: 'Not connected', markKind: 'off', sub: LEFT_WORDS.manual, dim: true, manual: true }), item: null };
+  } else if (it.state === 'needs-you' || it.state === 'off') {
+    item = { level: 'grey', word: 'Not connected', markKind: 'off', detail: LEFT_WORDS.notConnected, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
+  } else if (it.skills === 'missing') {
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.skillsMissing, sub: LEFT_WORDS.skillsMissing, verb: 'Update', group: 'skills', flow: 'skills' };
+  } else if (it.skills === 'older') {
+    item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.skills, sub: 'Curator skills', verb: 'Update', group: 'skills', flow: 'skills' };
+  }
+  if (!item) return { line, item: null };
+  Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true });
+  return { line, item: Object.assign(item, { key: line.key, kind: 'agent', harness: id, title: name, target: target(item.flow) }) };
+}
+
+/** "field-notes", "field-notes and lumina", "a, b and 2 more". */
+export function namesOf(list) {
+  const n = (Array.isArray(list) ? list : []).filter(Boolean);
+  if (n.length <= 2) return n.join(' and ');
+  return n.slice(0, 2).join(', ') + ' and ' + (n.length - 2) + ' more';
+}
+
+function commitEntry(c) {
+  if (!c || !Array.isArray(c.projects) || !c.projects.length) return null;
+  const names = c.projects.map((p) => p && (p.project || p.folder)).filter(Boolean);
+  const title = namesOf(names) + (names.length === 1 ? ' has changes to commit' : ' have changes to commit');
+  return { key: 'commit', kind: 'commit', level: 'grey', word: LEFT_WORDS.commit, markKind: 'info', title,
+    detail: 'Agent instructions updated · The Curator never commits', verb: 'Copy', group: 'commit', prompt: str(c.prompt), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
+}
+
+const RANK = { red: 0, amber: 1, grey: 2 };
+const KIND_RANK = { section: 0, project: 1, commit: 2, agent: 3 };
+const OWN_SECTIONS = Object.freeze(['connect', 'agents-brain']);
+
+/**
+ * THE ANSWER. → { known, items (ordered red > amber > grey; projects, then
+ * the commit, then agents), count, red, amber, grey, projects (lines), agents
+ * (lines), fixAll (the items one press can do without a choice) }.
+ */
+export function leftModel(ov, x) {
+  const xx = x || {};
+  if (!ov || ov.ok === false || ov.v !== 2 || !Array.isArray(ov.sections)) {
+    return { known: false, items: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], sections: [], fixAll: [] };
+  }
+  const projects = [];
+  const agents = [];
+  const items = [];
+  for (const it of projectItems(ov)) {
+    const e = projectEntry(it, xx);
+    projects.push(e.line);
+    if (e.item) items.push(e.item);
+  }
+  for (const it of harnessItems(ov)) {
+    const e = agentEntry(it);
+    agents.push(e.line);
+    if (e.item) items.push(e.item);
+  }
+  const c = commitEntry(xx.commit);
+  if (c) items.push(c);
+  // The other sections (an API key, a first domain, a chosen goal, a counted
+  // Backup): a counted section that is not ready is ONE amber item — what a
+  // new person sets up first — and every section is a quiet line under More.
+  const sections = [];
+  for (const sec of ov.sections) {
+    if (!sec || OWN_SECTIONS.includes(sec.id) || !str(sec.id)) continue;
+    const need = sec.place === 'main' && sec.counted === true && sec.state !== 'ready' && sec.state !== 'coming' && sec.state !== 'off';
+    const word = sec.state === 'ready' ? 'Ready' : need ? 'Needs you' : sec.state === 'coming' ? 'Coming next' : 'Not yet';
+    const kind = sec.state === 'ready' ? 'ready' : need ? 'needs-you' : 'off';
+    const line = { key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: W(sec.summary), word, markKind: kind, dim: !need && sec.state !== 'ready', counted: need };
+    sections.push(line);
+    if (need) items.push({ key: line.key, kind: 'section', section: sec.id, level: 'amber', word, markKind: kind, title: line.title, detail: W(sec.summary) || 'Not set up yet', verb: 'Set up', group: 'section', target: { section: sec.id, item: null, flow: null, args: {} } });
+  }
+  items.sort((a, b) => (RANK[a.level] - RANK[b.level]) || (KIND_RANK[a.kind] - KIND_RANK[b.kind]));
+  // Lines: what needs something first (in the items' order), then the rest as listed; quiet lines last.
+  const order = (lines) => {
+    const at = (l) => { const i = items.findIndex((x2) => x2.key === l.key); return i === -1 ? 1e6 : i; };
+    return lines.map((l, i) => ({ l, i })).sort((a, b) => (at(a.l) - at(b.l)) || ((a.l.dim ? 1 : 0) - (b.l.dim ? 1 : 0)) || (a.i - b.i)).map((y) => y.l);
+  };
+  const n = (lv) => items.filter((i) => i.level === lv).length;
+  return {
+    known: true, items, count: items.length, red: n('red'), amber: n('amber'), grey: n('grey'),
+    projects: order(projects), agents: order(agents), sections,
+    // One press, no choice: connects, instruction updates outside a team's repository, skills.
+    fixAll: items.filter((i) => (i.group === 'connect' || i.group === 'skills' || (i.group === 'instructions' && !i.team && !i.adds))),
+  };
+}
+
+/** The head: "Setup · 7 left" / "Setup · nothing left". */
+export function leftTitle(m) {
+  if (!m || !m.known) return 'Setup';
+  return 'Setup · ' + (m.count ? m.count + ' left' : 'nothing left');
+}
+/** The head's sentence: "1 stops an agent from working." / "Nothing stops an agent." */
+export function leftSentence(m) {
+  if (!m || !m.known) return 'Setup could not be read just now.';
+  if (!m.count) return 'Everything is set up on this computer.';
+  return m.red ? m.red + (m.red === 1 ? ' stops an agent from working.' : ' stop agents from working.') : 'Nothing stops an agent.';
+}
+
+/**
+ * The next card: the first item; when it is an instruction update and others
+ * wait too, ONE card covers every project's agent instructions (the team
+ * repositories ask on the same card). → {items, title, level, word, verb, index, of} | null
+ */
+export function nextCard(m) {
+  if (!m || !m.known || !m.items.length) return null;
+  const first = m.items[0];
+  let group = [first];
+  if (first.group === 'instructions' && !first.adds) {
+    group = m.items.filter((i) => i.group === 'instructions' && !i.adds);
+  }
+  const names = group.map((i) => i.title);
+  const title = group.length > 1 ? namesOf(names) + ' · agent instructions'
+    : first.kind === 'project' ? first.title + ' · agent instructions'
+      : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills' : first.title;
+  // A section's card opens its page (level 2): its verb is the section's own.
+  return { key: group.length > 1 ? 'instructions:all' : first.key, items: group, title, level: first.level, word: first.word, markKind: first.markKind, verb: first.verb, index: 1, of: m.count, first };
+}
+
+/** The rail's figure: {known, left, red}. */
+export function railLeft(m) {
+  return { known: !!(m && m.known), left: m && m.known ? m.count : 0, red: m && m.known ? m.red : 0 };
+}

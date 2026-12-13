@@ -33,7 +33,11 @@ import { navigate, afterViewMount, requestDomain, requestDomainFold, ADD_SOURCES
 import { requestProject } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
-import { panelHtml, liveLine } from './page.js';
+import { panelHtml, liveLine, sectionBodyHtml } from './page.js';
+import { patchInPlace } from '../../shared/morph.js';
+import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
+import { leftModel, railLeft } from './left.js';
+import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, crumbHtml, doneLinesHtml, cardHtml, LEVEL_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
@@ -56,7 +60,33 @@ const S = {
   flow: null,                 // { id, mod, st, target, parent }
   filter: {}, foldOpen: {}, keyWhere: false,
   returnFocusTo: null, scrollY: null,
+  // v4.17.1 (package UI, A31): the two levels.
+  page: null,                 // null = level 1 · {kind:'item', key} · {kind:'fixall'} · {kind:'recent'} · {kind:'section', section}
+  card: null,                 // the key of the card whose flow is open on the page
+  done: [],                   // this visit's outcome lines, newest first: {id, text, kind, runIds}
+  plan: null, planAt: 0,      // POST /api/setup/instructions-all/plan (what is older, what is a team's)
+  settled: new Set(), commit: null,
+  checking: false, runs: null, facts: null, backTo: null, lastPressed: null,
 };
+const SETTLED_KEY = 'curator-setup-team-settled-v1';
+const COMMIT_KEY = 'curator-setup-commit-v1';
+function store() { try { return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null; } catch { return null; } }
+function loadLocal() {
+  const ls = store();
+  if (!ls) return;
+  try { const a = JSON.parse(ls.getItem(SETTLED_KEY) || '[]'); if (Array.isArray(a)) S.settled = new Set(a.filter((x) => typeof x === 'string')); } catch { /* none */ }
+  try { const c = JSON.parse(ls.getItem(COMMIT_KEY) || 'null'); S.commit = c && Array.isArray(c.projects) ? c : null; } catch { S.commit = null; }
+}
+function saveLocal() {
+  const ls = store();
+  if (!ls) return;
+  try { ls.setItem(SETTLED_KEY, JSON.stringify([...S.settled])); } catch { /* */ }
+  try { if (S.commit) ls.setItem(COMMIT_KEY, JSON.stringify(S.commit)); else ls.removeItem(COMMIT_KEY); } catch { /* */ }
+}
+/** WHAT IS LEFT on this computer (views/setup/left.js) — the one answer the head, the rail and Home read. */
+export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled, commit: S.commit }); }
+/** The rail's figure: {known, left, red}. */
+export function setupLeftFigure() { return railLeft(setupLeftNow()); }
 const subs = new Set();
 let ovTimer = null;
 let bound = false;
@@ -99,23 +129,47 @@ export function onSetupOverview(cb) {
 }
 function notify() {
   const f = setupFigure(S.overview);
-  for (const cb of Array.from(subs)) { try { cb(S.overview, f); } catch (e) { try { console.error('[setup] listener failed', e); } catch { /* */ } } }
+  const left = setupLeftNow();
+  for (const cb of Array.from(subs)) { try { cb(S.overview, f, left); } catch (e) { try { console.error('[setup] listener failed', e); } catch { /* */ } } }
 }
 
 let readSeq = 0;
 /** Read the overview again and repaint every surface that shows it. */
-export async function refreshSetup() {
+export async function refreshSetup(o) {
   const my = ++readSeq;
   S.loading = !S.overview;
+  // D3: the kept state stays on screen; only "Checking…" appears at the end of the head's sentence.
+  if (S.overview && S.open && !S.checking) { S.checking = true; render(); }
   try {
     const j = await getJson(BASE + '/overview' + (S.ui.agentsOnly ? '?agentsOnly=1' : ''));
     if (my !== readSeq) return S.overview;
     if (j && j.ok !== false && Array.isArray(j.sections)) { S.overview = j; S.failed = false; } else if (!S.overview) S.failed = true;
   } catch { if (my === readSeq && !S.overview) S.failed = true; }
   S.loading = false;
+  await refreshPlan(!!(o && o.plan)).catch(() => {});
+  if (my === readSeq) S.checking = false;
   notify();
   if (S.open) render();
   return S.overview;
+}
+
+let planFlight = null;
+/** The all-projects instructions plan (which files are older, which are a team's). Kept 60 s; single flight. */
+async function refreshPlan(force) {
+  if (!force && S.plan && Date.now() - S.planAt < 60000) return S.plan;
+  if (planFlight) return planFlight;
+  const hasFolder = (S.overview && Array.isArray(S.overview.sections) ? S.overview.sections : []).some((sec) => sec && sec.id === 'agents-brain'
+    && (sec.items || []).concat(sec.fold && sec.fold.items ? sec.fold.items : []).some((i) => i && i.folderSet === true));
+  if (!hasFolder) { S.plan = null; S.planAt = Date.now(); return null; }
+  planFlight = (async () => {
+    try {
+      const j = await sendJson('POST', '/api/setup/instructions-all/plan', {});
+      if (j && j.ok !== false && Array.isArray(j.projects)) { S.plan = j; S.planAt = Date.now(); }
+    } catch { /* the overview's own needs stand */ }
+    finally { planFlight = null; }
+    return S.plan;
+  })();
+  return planFlight;
 }
 
 // ── The person's choices (ui-state, validated by the server's allow-list) ──
@@ -178,6 +232,8 @@ export function closeSetup(o) {
   const hadFocus = d.contains(document.activeElement);
   stopFlow();
   S.open = false; S.door = false; S.view = null;
+  // The outcome lines live while Setup is open; after that, Undo is in Recent changes.
+  S.page = null; S.card = null; S.done = []; S.facts = null;
   d.hidden = true;
   d.innerHTML = '';
   document.body.classList.remove(DOCK_CLASS);
@@ -215,6 +271,7 @@ export async function initSetup() {
   try {
     bindDoc();
     bindOnce();
+    loadLocal();
     await readSetupState();
     const [ov, legacy] = await Promise.all([refreshSetup(), legacyDismissed()]);
     if (!S.open && shouldAutoOpen({ dismissed: S.ui.dismissed, legacyDismissed: legacy, overview: ov })) openSetup({ focus: false });
@@ -238,6 +295,12 @@ function stopOverviewPoll() { if (ovTimer) { clearInterval(ovTimer); ovTimer = n
  * longer listed"; already done → the item with "Already done on this computer".
  */
 export async function openSetupAt(raw) {
+  // v4.17.1: Home's "changes to commit" row opens its own card (level 2).
+  if (raw && typeof raw === 'object' && raw.left === 'commit') {
+    openSetup({ focus: true, from: typeof raw.from === 'string' ? raw.from : undefined });
+    stopFlow(); S.page = { kind: 'item', key: 'commit' }; S.card = null; render(); focusId('su-commit-copy') || focusId('su-level-back');
+    return;
+  }
   const t = setupTarget(raw);
   const fromPage = !!(raw && typeof raw === 'object' && typeof raw.from === 'string');
   openSetup({ focus: true, from: t.from || undefined, door: fromPage ? true : undefined, section: t.section || undefined });
@@ -248,6 +311,18 @@ export async function openSetupAt(raw) {
 /** Inside the panel: a control's own target (the panel stays as it was opened). */
 async function go(t) {
   if (!t || !t.section) { render(); return; }
+  // v4.17.1 (A31 "one landing"): an agent or a project → ITS card at level 2.
+  if (t.valid && t.item && /^(project|harness):/.test(t.item) && !(t.flow && PAGE_DOOR_FLOWS.indexOf(t.flow) !== -1)) {
+    await openLine(t.item);
+    const m = setupLeftNow();
+    const isLeft = m.items.some((i) => i.key === t.item);
+    // A door that names a step the card does not offer by itself (a folder) opens it at once (D5).
+    if (t.flow && (!isLeft || t.flow === 'folder') && FLOWS[t.flow]) startCardFlow(Object.assign({}, t, { args: Object.assign({}, t.args || {}) }), t.item);
+    return;
+  }
+  if (t.valid && t.section === 'agents-brain' && !t.item && !t.flow) { toLevelOne(); return; }
+  if (t.valid && t.section === 'connect' && !t.item && !t.flow) { toLevelOne(); return; }
+  S.page = { kind: 'section', section: t.section }; S.card = null;
   S.sectionOpen = t.section;
   if (!t.valid) {
     stopFlow();
@@ -292,6 +367,7 @@ function startFlow(t, opts) {
   if (!parent) stopFlow(); else if (parent.mod.stop) parent.mod.stop(parent.st);
   const st = mod.init(t, ctxNow());
   S.flow = { id: t.flow, mod, st, target: t, parent };
+  if (!S.page || S.page.kind !== 'section' || S.page.section !== t.section) { S.page = { kind: 'section', section: t.section }; S.card = null; }
   S.sectionOpen = t.section;
   S.view = { section: t.section, kind: 'flow' };
   render();
@@ -309,6 +385,8 @@ function stopFlow() {
 function finish(o) {
   const x = o || {};
   const f = S.flow;
+  if (!f && S.justClosed) return;
+  if (f && f.card) { finishCard({ text: x.outcome && x.outcome.text ? x.outcome.text : 'Done', runIds: f.st && f.st.runId ? [f.st.runId] : [], kind: x.outcome && x.outcome.kind === 'error' ? 'error' : 'ready' }); return; }
   if (f && f.parent) {
     if (f.mod.stop) f.mod.stop(f.st);
     S.flow = f.parent;
@@ -327,8 +405,17 @@ function finish(o) {
 
 function changed(detail) {
   const d = Object.assign({ section: null, item: null, flow: null }, detail || {});
+  // v4.17.1: a card's flow that just wrote (a run id) becomes ONE outcome line with its Undo, and the card closes.
+  const f = S.flow;
+  if (f && f.card && f.st && f.st.runId && !f.st._recorded) {
+    f.st._recorded = true;
+    const o = cardOutcome(f);
+    try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: d })); } catch { /* */ }
+    finishCard(o);
+    return;
+  }
   try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: d })); } catch { /* not in a browser */ }
-  refreshSetup().catch(() => {});
+  refreshSetup({ plan: true }).catch(() => {});
 }
 
 /** Is focus already on a control inside the panel (a flow put it there)? */
@@ -345,16 +432,7 @@ function focusFirstField(keepScroll) {
   return false;
 }
 
-async function copyText(text) {
-  if (!text) return false;
-  try { await navigator.clipboard.writeText(text); return true; } catch {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
-    } catch { return false; }
-  }
-}
+const copyText = (text) => writeClipboard(text);
 
 function download(files) {
   for (const f of Array.isArray(files) ? files : []) {
@@ -377,7 +455,11 @@ const api = {
   focus: (id) => focusId(id),
   open: (raw, opts) => { const t = setupTarget(raw); if (t.valid && t.flow && FLOWS[t.flow]) startFlow(t, opts); else go(t); },
   page: (kind, args) => pageDoor(kind === 'backup' ? { page: 'backup' } : pageDoorOf(kind, args), null),
-  copy: (text) => copyText(text),
+  // D10: the copy answers ON the pressed control (shared/copy.js).
+  copy: async (text) => { const el = S.lastPressed; const ok = await writeClipboard(text); if (el) markCopied(el, ok); return ok; },
+  done: (o) => finishCard(o || {}),
+  commit: (c) => { if (c && Array.isArray(c.projects) && c.projects.length) { S.commit = { count: c.count, projects: c.projects, prompt: c.prompt || '' }; saveLocal(); } },
+  settle: (keys) => { for (const k of Array.isArray(keys) ? keys : []) if (typeof k === 'string' && /^[^/]+\/[^/]+$/.test(k)) S.settled.add(k); saveLocal(); },
   download,
   value: (id) => { const el = typeof document !== 'undefined' ? document.getElementById(id) : null; return el ? el.value : ''; },
   overview: () => S.overview,
@@ -522,6 +604,164 @@ function restoreTyped(d, typed) {
   });
 }
 
+
+// ── v4.17.1 (package UI, A31): the two levels ───────────────────────────
+
+/** Back to level 1 (the next card and the lines). */
+function toLevelOne(o) {
+  stopFlow();
+  S.page = null; S.card = null; S.view = null; S.facts = null;
+  render();
+  const back = o && o.focus === false ? null : (S.backTo && document.getElementById(S.backTo)) || null;
+  if (back) back.focus({ preventScroll: false }); else if (!(o && o.focus === false)) focusId('su-title');
+}
+
+/** Level 2 for one line (a project, an agent), a section, or Recent changes. */
+async function openLine(key, o) {
+  const k = String(key || '');
+  if (/^section:/.test(k)) { await go(setupTarget({ section: k.slice(8) })); return; }
+  stopFlow();
+  S.card = null; S.view = null; S.facts = null;
+  if (k === 'recent') {
+    S.page = { kind: 'recent' }; render(); focusId('su-level-back');
+    const j = await getJson(BASE + '/runs').catch(() => null);
+    S.runs = j && Array.isArray(j.runs) ? j.runs : [];
+    render();
+    return;
+  }
+  S.page = { kind: 'item', key: k };
+  render();
+  if (!(o && o.focus === false)) focusId('su-card-2-go') || focusId('su-level-back');
+  // A project's own facts on this computer (folder, agents, latest handoff), from the drill-in.
+  if (/^project:/.test(k)) {
+    const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
+    if (!S.page || S.page.key !== k || !j || j.ok === false) return;
+    const dm = drillModel(j, { pro: isPro() });
+    S.facts = (dm.rows || []).filter((r) => r && r.title).slice(0, 6).map((r) => ({ kind: r.kind === 'needs-you' ? 'needs-you' : r.kind || 'ready', title: r.title, sub: r.sub || '', word: r.word || (r.kind === 'ready' ? 'Ready' : '') }));
+    render();
+  }
+}
+
+/** The flow a card runs, from its item (or a calm line's own step). */
+function cardTarget(key) {
+  const m = setupLeftNow();
+  if (key === 'instructions:all') return { section: 'agents-brain', item: null, flow: 'instructions-all', step: 1, args: {} };
+  const it = m.items.find((i) => i.key === key);
+  if (it) {
+    if (it.kind === 'agent' && it.group === 'connect') return { section: 'connect', item: it.key, flow: 'harness', step: 1, args: { harness: it.harness, role: 'knowledge', auto: true } };
+    if (it.kind === 'agent' && it.group === 'skills') return { section: 'connect', item: it.key, flow: 'skills', step: 1, args: { harness: it.harness } };
+    if (it.kind === 'project' && it.adds) return { section: 'agents-brain', item: it.key, flow: 'instructions', step: 1, args: { domain: it.domain, project: it.project } };
+    if (it.kind === 'project') return { section: 'agents-brain', item: it.key, flow: 'instructions-all', step: 1, args: { domain: it.domain, project: it.project } };
+    if (it.kind === 'section') return null;
+  }
+  const line = m.projects.concat(m.agents).find((l) => l.key === key);
+  if (line && line.kind === 'agent') return { section: 'connect', item: line.key, flow: 'harness', step: 1, args: { harness: line.harness, role: 'knowledge', auto: !line.manual } };
+  if (line && line.kind === 'project') return { section: 'agents-brain', item: line.key, flow: 'folder', step: 1, args: { domain: line.domain, project: line.project } };
+  return null;
+}
+
+/** Open a card's flow INSIDE the card (level 1's next card, or level 2's own card). */
+function startCardFlow(t, key) {
+  const mod = FLOWS[t.flow];
+  if (!mod) return;
+  stopFlow();
+  const st = mod.init(t, ctxNow());
+  S.flow = { id: t.flow, mod, st, target: t, parent: null, card: key };
+  S.card = key;
+  S.justClosed = false;
+  render();
+  focusFirstField() || focusId('su-title');
+  if (typeof mod.load === 'function') Promise.resolve(mod.load(st, api)).then(() => { if (S.flow && S.flow.st === st) focusFirstField(true) || focusInDock() || focusId('su-title'); }).catch((e) => { try { console.error('[setup] card flow failed', e); } catch { /* */ } });
+}
+
+function openCard(key) {
+  const m = setupLeftNow();
+  const it = m.items.find((i) => i.key === key);
+  if (it && it.kind === 'section') { openLine(key); return; }
+  const t = cardTarget(key);
+  if (t) startCardFlow(t, key);
+}
+
+/** The outcome line a card's own flow earned (the older flows say it through their state). */
+function cardOutcome(f) {
+  const st = f.st || {};
+  const label = st.label || (f.target && f.target.args && (f.target.args.harness || f.target.args.project)) || 'Setup';
+  const runIds = st.runId ? [st.runId] : [];
+  if (f.id === 'harness' || f.id === 'connect') {
+    const c = st.outcome && st.outcome.connected ? st.outcome.connected[st.harness] : undefined;
+    return c === false ? { text: label + ' didn’t confirm the connection', runIds, kind: 'error' } : { text: label + ' connected', runIds };
+  }
+  if (f.id === 'skills') return { text: label + '’s skills updated', runIds };
+  if (f.id === 'instructions') return { text: (st.project || label) + ' updated', runIds };
+  return { text: 'Done', runIds };
+}
+
+let doneSeq = 0;
+/** A card's flow is done: ONE outcome line (with Undo), the card closes, back to level 1 and its next card. */
+function finishCard(o) {
+  const x = o || {};
+  stopFlow();
+  S.justClosed = true;
+  S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [] });
+  S.page = null; S.card = null; S.view = null; S.facts = null;
+  render();
+  focusId('su-card-go') || focusId('su-title');
+  try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: { section: null, item: null, flow: null } })); } catch { /* */ }
+  refreshSetup({ plan: true }).catch(() => {});
+}
+
+/** Undo runs, newest first (one line's Undo puts every run of that line back). → {ok, words} */
+async function undoRuns(runIds) {
+  const ids = (Array.isArray(runIds) ? runIds : []).slice().reverse();
+  for (const id of ids) {
+    const prev = await sendJson('POST', BASE + '/undo-plan', { runId: id }).catch(() => null);
+    if (!prev || prev.ok === false || !prev.token) return { ok: false, words: (prev && prev.words) || { simple: 'Undo cannot put this back here.' } };
+    const j = await sendJson('POST', BASE + '/undo', { token: prev.token }).catch(() => null);
+    if (!j || j.ok === false) return { ok: false, words: (j && j.words) || { simple: 'Undo did not finish.' } };
+  }
+  return { ok: true };
+}
+
+/** The whole panel's markup for this moment (one composition; render patches it in). */
+function composePanel() {
+  const pro = isPro();
+  const m = setupLeftNow();
+  const flowHtml = () => {
+    if (!S.flow) return undefined;
+    try { return S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } return liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
+  };
+  let body;
+  const pg = S.page;
+  if (!m.known) {
+    return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null });
+  }
+  if (!pg) {
+    body = levelOneHtml(m, { done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', sections: m.sections, recent: true });
+  } else if (pg.kind === 'item' && pg.key === 'commit') {
+    const it = m.items.find((i) => i.key === 'commit');
+    body = crumbHtml('Changes to commit') + doneLinesHtml(S.done) + (it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
+      : '<p class="su-card-s" role="status" data-never-pro>Nothing is waiting to be committed.</p>');
+  } else if (pg.kind === 'item') {
+    const line = m.projects.concat(m.agents).find((l) => l.key === pg.key);
+    const item = m.items.find((i) => i.key === pg.key) || null;
+    body = line ? itemPageHtml(line, item, { done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts })
+      : crumbHtml('Setup') + '<p class="su-card-s" role="status" data-never-pro>That is no longer listed on this computer.</p>';
+  } else if (pg.kind === 'fixall') {
+    body = crumbHtml(LEVEL_TEXT.fixAll) + doneLinesHtml(S.done) + (S.flow && S.card === 'fixall' ? '<div class="su-flow" data-su-flow="fix-all">' + flowHtml() + '</div>' : '');
+  } else if (pg.kind === 'recent') {
+    body = S.runs === null ? crumbHtml(LEVEL_TEXT.recent) + '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentPageHtml(S.runs, S.done);
+  } else {
+    const line = m.sections.find((l) => l.section === pg.section);
+    body = crumbHtml(line ? line.title : pg.section) + sectionBodyHtml(S.overview, {
+      pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
+      connectHead: S.flow && S.flow.mod === FLOWS.connect ? connectHead(S.flow.st, pro) : null, firstQuestion: !S.firstNo && !backupOn(),
+    }, pg.section);
+  }
+  return '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + (pg ? 2 : 1) + '">' +
+    '<div class="su-scroll">' + levelHead(m, { checking: S.checking }) + '<div class="su-body">' + body + '</div></div>' +
+    '<footer class="su-foot"><span class="su-foot-note">' + escL('Reopen it any time from Setup on the left.') + '</span></footer></div>';
+}
+
 /** A control that had focus but was disabled at the last paint (review m1). */
 let pendingFocus = null;
 
@@ -545,13 +785,21 @@ function render() {
   const typed = keepTyped(d);
   d.classList.toggle('is-pro', isPro());
   d.classList.toggle('is-door', S.door);
-  d.innerHTML = panelHtml(S.overview, {
-    pro: isPro(), loading: S.loading && !S.failed, open: S.sectionOpen, door: S.door, view: viewForRender(),
-    filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
-    connectHead: cflow ? connectHead(cflow, isPro()) : null,
-    firstQuestion: !S.firstNo && !backupOn(),
-  });
+  void cflow;
+  // D3 (no flicker): the panel is PATCHED in place (shared/morph.js) — every
+  // node that can be kept is kept, so nothing on screen is removed and drawn again.
+  const html = composePanel();
+  const live = d.firstElementChild;
+  let patched = false;
+  if (live && live.classList && live.classList.contains('su-panel') && typeof document.createElement === 'function') {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const next = tpl.content.firstElementChild;
+    try { patched = !!next && patchInPlace(live, next); } catch { patched = false; }
+    if (!patched && next) d.replaceChildren(next);
+  } else d.innerHTML = html;
   restoreTyped(d, typed);
+  repaintCopied(d);
   const sc = d.querySelector('.su-scroll');
   if (sc) sc.scrollTop = top;
   pendingFocus = null;
@@ -559,6 +807,8 @@ function render() {
     const el = keep ? document.getElementById(keep) : null;
     if (el && el.disabled) { pendingFocus = keep; const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
     else if (el) { el.focus({ preventScroll: true }); if (caret && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(caret[0], caret[1]); } catch { /* */ } } }
+    // A control with no id that the patch kept keeps its focus (the press rule).
+    else if (!keep && active && active.isConnected && d.contains(active)) { if (document.activeElement !== active) active.focus({ preventScroll: true }); }
     else if (!(S.flow && focusFirstField(true))) { const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
   }
 }
@@ -589,8 +839,46 @@ function onPress(e) {
   if (!el || !d.contains(el)) return;
   if (el.hasAttribute('disabled')) return;
   const act = el.getAttribute('data-su-act');
+  S.lastPressed = el;
+  const val = String(el.getAttribute('data-su-value') || '');
   switch (act) {
     case 'dismiss': closeSetup({ focus: true }); return;
+    case 'open-line': S.backTo = el.id || null; openLine(val); return;
+    case 'card-open': openCard(val); return;
+    case 'level-back': toLevelOne(); return;
+    case 'fixall': {
+      S.backTo = 'su-fixall';
+      const m = setupLeftNow();
+      stopFlow(); S.page = { kind: 'fixall' };
+      startCardFlow({ section: 'agents-brain', item: null, flow: 'fix-all', step: 1, args: { items: m.fixAll, team: m.items.filter((i) => i.team).map((i) => i.title) } }, 'fixall');
+      focusId('su-level-back');
+      return;
+    }
+    case 'undo-done': {
+      const line = S.done.find((x) => x.id === val);
+      if (!line || line.busy) return;
+      line.busy = true;
+      undoRuns(line.runIds).then((r) => {
+        line.busy = false;
+        if (r.ok) { line.kind = 'undone'; line.text += ' · put back'; } else { line.kind = 'error'; line.text += ' · ' + ((r.words && r.words.simple) || 'Undo did not finish.'); }
+        render(); focusId('su-title');
+        changed({});
+      });
+      return;
+    }
+    case 'undo-run': {
+      el.setAttribute('disabled', '');
+      undoRuns([val]).then(async (r) => {
+        S.done.unshift({ id: 'd' + (++doneSeq), text: r.ok ? 'Put back as it was' : ((r.words && r.words.simple) || 'Undo did not finish.'), kind: r.ok ? 'undone' : 'error', runIds: [] });
+        const j = await getJson(BASE + '/runs').catch(() => null);
+        S.runs = j && Array.isArray(j.runs) ? j.runs : S.runs;
+        render(); focusId('su-level-back');
+        changed({});
+      });
+      return;
+    }
+    case 'copy-commit': copyPress(el, S.commit && S.commit.prompt ? S.commit.prompt : ''); return;
+    case 'commit-done': S.commit = null; saveLocal(); notify(); render(); focusId('su-card-go') || focusId('su-title'); return;
     case 'retry': refreshSetup().catch(() => {}); return;
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
     case 'toggle': {
@@ -617,7 +905,7 @@ function onPress(e) {
       return;
     case 'copy-start': {
       const [dm, pj] = String(el.getAttribute('data-su-value') || '').split('/');
-      copyText(continuePrompt(dm, pj)).then((ok) => {
+      copyPress(el, continuePrompt(dm, pj)).then((ok) => {
         if (S.view) S.view.notice = ok ? 'Copied. Paste it into your agent harness: it reads the project and saves its first handoff.' : 'Could not copy here.';
         if (S.view && S.view.kind === 'item') S.view.outcome = { kind: ok ? 'ready' : 'waiting', text: S.view.notice };
         render();

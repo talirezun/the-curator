@@ -40,7 +40,7 @@ import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
-import { onSetupOverview, setupOverview, SETUP_CHANGED } from './setup/wire.js';
+import { onSetupOverview, setupOverview, setupLeftNow, SETUP_CHANGED } from './setup/wire.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
 
@@ -80,6 +80,19 @@ function splitNeeds(data) {
   return HM.applySnooze(HM.homeNeeds({ ...data, setup: setupOverview(), hereName }), { rule: snoozeRule, items: snoozeItems, now: Date.now() });
 }
 
+/** v4.17.1 (A31): Home's three levels — one answer with Setup's head and the rail. */
+function levelsOf(data) {
+  let left = null;
+  try { left = setupLeftNow(); } catch { left = null; }
+  return HM.homeLevels(splitNeeds(data).active, left);
+}
+/** The rail's Home badge: red + amber, in the worst level's colour. */
+function paintBadge(data) {
+  const lv = levelsOf(data);
+  setHomeNeedsCount(lv.badge, lv.tone);
+  return lv;
+}
+
 /** A need row that names a harness but not its reason word in the title (a
  *  first save not made yet) gets the harness's P7-4 word — the snooze key's
  *  reasonId — from the Projects page's own harnessState (ONE source). */
@@ -104,7 +117,7 @@ async function writeSnooze(method, body, token) {
   } catch { ok = false; }
   if (!ok) showToast({ key: 'hm-snooze', tone: 'attention', title: method === 'PUT' ? 'Could not snooze this' : 'Could not bring it back', lines: [(d && d.error) || 'Nothing was changed.'] });
   await readNeedsSnooze();
-  if (homeCache) setHomeNeedsCount(HM.needsCount(splitNeeds(homeCache).active));
+  if (homeCache) paintBadge(homeCache);
   if (isCurrentMount(token)) paint(token);
   return ok;
 }
@@ -229,8 +242,9 @@ function modelOf(data) {
   const split = splitNeeds(data);
   const needs = split.active;
   const s = data.sync;
+  const levels = levelsOf(data);
   return {
-    pro: isPro(), loading: false, needs, snoozed: HM.snoozedLine(split),
+    pro: isPro(), loading: false, needs, levels, snoozed: HM.snoozedLine(split),
     presence: HM.presenceModel(data.presence),
     activity: HM.activityModel(data.presence),
     // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
@@ -238,7 +252,7 @@ function modelOf(data) {
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: HM.needsCount(needs) }), flow: HM.homeFlow(data),
+    cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -249,7 +263,7 @@ function paint(token) {
   const html = homePageHtml(m);
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
   bind(token);
-  if (homeCache) setHomeNeedsCount(HM.needsCount(m.needs));
+  if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 
 let bgTimer = null;
@@ -266,7 +280,7 @@ function refresh(token) {
   return readHome().then((data0) => {
     const data = withNewestSync(data0);
     homeCache = data;
-    setHomeNeedsCount(HM.needsCount(splitNeeds(data).active));
+    paintBadge(data);
     paint(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
@@ -353,7 +367,7 @@ onSyncStatus(onHomeSyncStatus);
 
 // The Setup release: a new Setup reading repaints the chip (one source).
 // v4.17.0: a Setup section that becomes (not) ready is a Home row — and the rail's Home count — at once.
-onSetupOverview(() => { if (homeCache) setHomeNeedsCount(HM.needsCount(splitNeeds(homeCache).active)); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
+onSetupOverview(() => { if (homeCache) paintBadge(homeCache); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
 
 if (typeof onProChange === 'function') {
   onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });
@@ -369,5 +383,5 @@ export async function onSetupChanged() {
   if (myToken && isCurrentMount(myToken)) { needsPolls = 0; await refresh(myToken); return; }
   const data = withNewestSync(await readHome());
   homeCache = data;
-  setHomeNeedsCount(HM.needsCount(splitNeeds(data).active));
+  paintBadge(data);
 }

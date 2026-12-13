@@ -1,0 +1,203 @@
+// views/setup/level.js — THE SETUP PANEL's two levels (v4.17.1, package UI;
+// owner approval A31, pictures 02–09).
+//
+// DOM-FREE: strings only, so scripts/test-setup-left.js renders them in Node.
+//
+// LEVEL 1: the head ("Setup · N left", its sentence with "Checking…" at the
+// END of it, the × pinned right), this visit's outcome lines (each with
+// Undo), the ONE next card (the only control that does anything), "Fix
+// everything on this computer…" (only when it covers 2 or more), then the
+// Projects lines and the Agents lines — each line only OPENS its card
+// (chevron, no button) — and the quieter lines (More, Recent changes).
+// LEVEL 2: a real Back button and a title, then that line's own card (the
+// same card, the same verb), the Fix-everything preview, Recent changes, or
+// one of the other sections. Never deeper than 2 (D1).
+//
+// The card hosts a flow (views/setup/flows/*) inside `.su-flow`, so a press
+// inside it goes to the flow; its first press is "Connect…" / "Update…" (the
+// kit's `asks`) and the press that writes is "Connect" / "Update".
+
+import { button, iconButton } from '../../shared/button.js';
+import { marker, markerShape } from '../../shared/status.js';
+import { icon } from '../../shared/icons.js';
+import { ROW_CHEVRON } from '../../shared/row.js';
+import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
+import { LEVEL_WORDS, leftTitle, leftSentence, nextCard } from './left.js';
+
+export function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
+
+export const LEVEL_TEXT = Object.freeze({
+  close: 'Close Setup',
+  back: 'Back',
+  fixAll: 'Fix everything on this computer',
+  aside: 'You see every change before anything is written.',
+  projects: 'Projects',
+  agents: 'Agents',
+  more: 'More, when you need it',
+  recent: 'Recent changes',
+  recentSub: 'Undo anything Setup changed here, for 30 days',
+  checking: 'Checking…',
+  commitCopy: 'Copy the request for my agent',
+  commitWhere: 'Paste it into Claude Code, or any agent that can use git. This line clears once you mark them committed.',
+  commitDone: 'They’re committed',
+});
+
+/** A copy button that answers on itself (D10): both labels in one cell. */
+export function copyButton(o) {
+  const id = o.id;
+  const st = copiedNow(id);
+  const b = button({ kind: o.kind || 'secondary', size: o.size || 'md', label: 'X', id, attrs: o.attrs || {} });
+  return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }) }))
+    .replace('class="btn ', 'class="btn ' + (st === 'ok' ? 'kit-copied ' : st === 'failed' ? 'kit-copy-failed ' : ''));
+}
+
+/** The head (no ring): title, the sentence + "Checking…" at its end, the × pinned right. */
+export function levelHead(m, o) {
+  const opts = o || {};
+  const sentence = opts.sentence || leftSentence(m);
+  return '<header class="su-head su-head-left">' +
+    '<div class="su-head-text"><div class="su-title-row"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(leftTitle(m)) + '</h2></div>' +
+    '<p class="su-next su-next-line" data-never-pro><span>' + esc(sentence) + '</span>' +
+      '<span class="su-checking' + (opts.checking ? '' : ' is-off') + '" aria-hidden="' + (opts.checking ? 'false' : 'true') + '">' + marker('working', { word: LEVEL_TEXT.checking }) + '</span></p></div>' +
+    iconButton({ icon: 'x', label: LEVEL_TEXT.close, attrs: { 'data-su-act': 'dismiss', 'data-su-close': '1', id: 'su-close' } }) +
+  '</header>';
+}
+
+/** This visit's outcomes, newest first, each with its Undo (kept until Setup closes). */
+export function doneLinesHtml(done) {
+  const list = Array.isArray(done) ? done : [];
+  return list.map((d) => '<p class="su-done-line" data-su-done="' + esc(d.id) + '" role="status" data-never-pro>' +
+    markerShape(d.kind === 'error' ? 'error' : d.kind === 'undone' ? 'off' : 'ready', 14) + '<span>' + esc(d.text) + '</span>' +
+    (d.runIds && d.runIds.length && d.kind !== 'undone'
+      ? button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(d.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': d.id } }) : '') +
+  '</p>').join('');
+}
+
+/** What a card says under its title. */
+export function cardText(it) {
+  if (!it) return '';
+  if (it.kind === 'commit') return 'The Curator never commits. We copy one request for your agent: it commits only the agent instruction files in those folders, one commit each, and nothing else.';
+  if (it.kind === 'agent') {
+    if (it.level === 'red') return 'The last connect did not finish, so ' + it.title + ' can’t use your brain.';
+    if (it.group === 'skills' && it.word === 'Update available') return 'Its Curator skills are from an earlier version of The Curator. They still work.';
+    if (it.group === 'skills') return it.title + ' is connected, but its Curator skills were not found here.';
+    return it.title + ' is on this computer but can’t use your brain yet.';
+  }
+  if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
+  if (it.adds) return 'Its agents don’t know to read The Curator yet: its instruction file has no Curator section.';
+  return 'Its agents still work. The new section is short and never goes out of date: the full instructions come from The Curator at every session.';
+}
+
+/**
+ * THE CARD. `card` = nextCard(m) (level 1) or {items:[it], title, …} (level 2).
+ *   o.open      the flow on screen belongs to this card: `o.flowHtml` is drawn inside it
+ *   o.counter   "1 of N" (level 1 only)
+ *   o.id        the card's DOM id
+ */
+export function cardHtml(card, o) {
+  const opts = o || {};
+  if (!card) return '';
+  const it = card.first || card.items[0];
+  const tone = card.level === 'red' ? ' is-broken' : card.level === 'done' ? ' is-done' : '';
+  const k = '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) +
+    (opts.counter ? '<span class="su-card-k-end">' + esc(opts.counter) + '</span>' : '') + '</p>';
+  const text = card.items.length > 1
+    ? 'The same short section for each of them, in one press. ' + (card.items.some((i) => i.team) ? 'Projects shared with your team ask you on this card.' : '')
+    : cardText(it);
+  let acts;
+  if (opts.open && opts.flowHtml !== undefined) {
+    acts = '<div class="su-flow su-card-flow" data-su-flow="' + esc(opts.flow || '') + '">' + opts.flowHtml + '</div>';
+  } else if (it.kind === 'commit') {
+    acts = '<p class="su-card-ok">' + markerShape('info', 14) + '<span>' + esc(LEVEL_TEXT.commitWhere) + '</span></p>' +
+      '<div class="su-card-acts">' + copyButton({ id: 'su-commit-copy', label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit' } }) +
+      '<button type="button" class="kit-link" data-kit-link id="su-commit-done" data-su-act="commit-done">' + esc(LEVEL_TEXT.commitDone) + '</button></div>';
+  } else {
+    acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: true, id: opts.id ? opts.id + '-go' : 'su-card-go',
+      attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) +
+      '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>';
+  }
+  return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
+    '<p class="su-card-t">' + esc(card.title) + '</p>' +
+    (opts.open && it.kind !== 'commit' ? '' : '<p class="su-card-s">' + esc(text) + '</p>') +
+    acts + '</section>';
+}
+
+/** "Fix everything on this computer…" — only when one press covers 2 or more. */
+export function fixAllLineHtml(m) {
+  const n = m && Array.isArray(m.fixAll) ? m.fixAll.length : 0;
+  if (n < 2) return '';
+  return '<p class="su-fixall">' + button({ kind: 'secondary', size: 'sm', label: LEVEL_TEXT.fixAll, asks: true, id: 'su-fixall', attrs: { 'data-su-act': 'fixall' } }) +
+    '<span>' + n + ' of ' + m.count + ' · one Undo</span></p>';
+}
+
+/** One line: mark · title · quiet sub · one word · chevron; it only OPENS its card. */
+export function lineHtml(l) {
+  return '<li><button type="button" class="su-li' + (l.dim ? ' is-dim' : '') + '" id="su-li-' + idOf(l.key) + '" data-su-act="open-line" data-su-value="' + esc(l.key) + '">' +
+    markerShape(l.markKind || 'off', 16) +
+    '<span class="su-li-text"><span class="su-li-t">' + esc(l.title) + '</span>' + (l.sub ? '<span class="su-li-s">' + esc(l.sub) + '</span>' : '') + '</span>' +
+    '<span class="su-li-word">' + esc(l.word) + '</span>' + ROW_CHEVRON + '</button></li>';
+}
+export function linesHtml(label, lines) {
+  if (!lines || !lines.length) return '';
+  return '<section class="su-lines" aria-label="' + esc(label) + '"><h3 class="su-eyebrow">' + esc(label) + '</h3><ul class="su-list">' + lines.map(lineHtml).join('') + '</ul></section>';
+}
+
+/** Level 1, whole. `extra` = { done, open (the card key whose flow shows), flowHtml, flow, checking, sections (the other sections' lines) } */
+export function levelOneHtml(m, x) {
+  const e = x || {};
+  const card = nextCard(m);
+  const cardOpen = card && e.open === card.key;
+  const body = doneLinesHtml(e.done) +
+    (card ? cardHtml(card, { id: 'su-card', counter: card.index + ' of ' + card.of, open: cardOpen, flowHtml: cardOpen ? e.flowHtml : undefined, flow: e.flow }) : '') +
+    fixAllLineHtml(m) +
+    linesHtml(LEVEL_TEXT.projects, m.projects) + linesHtml(LEVEL_TEXT.agents, m.agents) +
+    linesHtml(LEVEL_TEXT.more, (e.sections || []).concat(e.recent ? [{ key: 'recent', title: LEVEL_TEXT.recent, sub: LEVEL_TEXT.recentSub, word: '', markKind: 'off', dim: true }] : []));
+  return body;
+}
+
+/** Level 2's crumb: a real Back button and the page's title. */
+export function crumbHtml(title) {
+  return '<div class="su-crumb">' + button({ kind: 'secondary', size: 'sm', label: LEVEL_TEXT.back, icon: 'chev', id: 'su-level-back', attrs: { 'data-su-act': 'level-back' } }) +
+    '<p class="su-crumb-t">' + esc(title) + '</p></div>';
+}
+
+/** Level 2 for one line: its own card (an item when something is left, else a calm card), then plain facts. */
+export function itemPageHtml(line, item, e) {
+  const x = e || {};
+  const card = item ? { key: item.key, items: [item], first: item, title: item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.title,
+    level: item.level, word: item.word, markKind: item.markKind, verb: item.verb }
+    : { key: line.key, items: [{ kind: line.kind, title: line.title }], title: line.title, level: 'done', word: line.word, markKind: line.markKind, verb: line.kind === 'agent' ? 'Connect' : 'Update' };
+  const open = x.open === card.key;
+  let calm = '';
+  if (!item) {
+    if (line.manual) calm = '<p class="su-card-s">' + esc(line.title + ' can’t be connected automatically on this computer yet: there is no way to check that it sees The Curator. It is not counted, and nothing here is wrong.') + '</p>';
+    else if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
+    else calm = '<p class="su-card-s">' + esc('Nothing is left for ' + line.title + ' on this computer.') + '</p>';
+  }
+  const calmCard = !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
+    '<p class="su-card-k">' + marker(line.markKind || 'ready', { word: line.word }) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
+    (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
+      : (line.manual || line.word === 'Folder not set') ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: line.manual ? 'Show the steps' : 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>' : '') +
+    '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
+  const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
+    '<li class="su-li su-li-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
+  return crumbHtml(line.title) + doneLinesHtml(x.done) + calmCard + facts;
+}
+
+/** Level 2: Recent changes (this computer's Setup runs, 30 days), each with Undo. */
+export function recentPageHtml(runs, done) {
+  const list = (Array.isArray(runs) ? runs : []).filter((r) => r && r.kind !== 'undo');
+  const rows = list.length ? '<ul class="su-list su-list-flat">' + list.map((r) => {
+    const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
+    const title = what[0] || 'Setup changed something here';
+    const sub = (what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (r.undone ? 'put back' : 'Undo works for 30 days');
+    return '<li class="su-li su-li-fact">' + markerShape(r.undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
+      (r.undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
+  }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
+  return crumbHtml(LEVEL_TEXT.recent) + doneLinesHtml(done) + rows;
+}
+
+export { LEVEL_WORDS };
