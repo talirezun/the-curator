@@ -88,6 +88,9 @@ section('§2 Cursor and every other harness are custom');
 
 section('§3 /harnesses');
 {
+  // The route reads the INSTALL platform (process.platform on a CI runner); these checks are macOS's.
+  const MI = await import('../src/brain/mcp-install.js');
+  MI.__setPlatformOverride('darwin');
   const R = await import('../src/routes/setup-connect.js');
   const express = (await import('express')).default;
   const app = express();
@@ -115,7 +118,7 @@ section('§3 /harnesses');
     const ext = by('claude-desktop').extension;
     eq('the Claude app: extension facts (switch off on every OS until the owner\'s tests pass)', [ext.supported, ext.active], [false, 'none']);
     ok('no other harness carries extension facts', r.harnesses.filter((h) => h.extension).length === 1);
-  } finally { R.__setSetupDeps(null); server.close(); }
+  } finally { R.__setSetupDeps(null); server.close(); MI.__setPlatformOverride(null); }
   const { isAutomatic } = await import('../src/routes/setup-connect.js');
   eq('the Claude app is not automatic on Linux (no official app)', [isAutomatic('claude-desktop', 'linux'), isAutomatic('claude-code', 'linux'), isAutomatic('cursor', 'darwin')], [false, true, false]);
 }

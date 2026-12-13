@@ -280,6 +280,9 @@ section('§4 F-4 — a timed-out probe is asked again');
 // ═══════════════════════════════════════════════════════════════════════
 section('§5 F-5 — the extension token is bound to what the preview showed; a capped inflate');
 {
+  // The route reads the INSTALL platform (process.platform on a CI runner); these checks are macOS's.
+  const MI = await import('../src/brain/mcp-install.js');
+  MI.__setPlatformOverride('darwin');
   const INSTALL = path.join(W.TMP, 'Curator Install');
   const SERVER = path.join(INSTALL, 'mcp', 'server.js');
   mkdirSync(path.dirname(SERVER), { recursive: true });
@@ -321,7 +324,7 @@ section('§5 F-5 — the extension token is bound to what the preview showed; a 
     eq('★ F-7: GET /prompt, a cross-site browser read → 403', await get('/prompt?harness=custom&role=knowledge', 'cross-site'), 403);
     eq('★ F-7: GET /checklist, a cross-site browser read → 403', await get('/checklist?harness=claude-code&role=knowledge', 'cross-site'), 403);
     ok('…the panel\'s own same-origin reads still answer', (await get('/prompt?harness=custom&role=knowledge', 'same-origin')) === 200 && (await get('/checklist?harness=claude-code&role=knowledge', 'same-origin')) === 200);
-  } finally { R.__setSetupDeps(null); server.close(); }
+  } finally { R.__setSetupDeps(null); server.close(); MI.__setPlatformOverride(null); }
 
   // The inflate cap: a small file that would inflate far past it.
   const big = deflateRawSync(Buffer.alloc(8 * 1024 * 1024));

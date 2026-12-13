@@ -116,6 +116,9 @@ section('§4 "installed" is read-only');
 
 section('§5 the switch and the routes');
 {
+  // The route reads the INSTALL platform (process.platform on a CI runner); these checks are macOS's.
+  const MI = await import('../src/brain/mcp-install.js');
+  MI.__setPlatformOverride('darwin');
   eq('THE SWITCH: off on every OS (a data value, until the owner\'s Mac mini tests pass)', L.EXTENSION_SUPPORTED, { darwin: false, win32: false, linux: false });
   eq('the owner\'s test switch turns it on for macOS / Windows only, never Linux', [L.extensionSupported('darwin', { CURATOR_SETUP_EXTENSION: '1' }), L.extensionSupported('win32', { CURATOR_SETUP_EXTENSION: '1' }), L.extensionSupported('linux', { CURATOR_SETUP_EXTENSION: '1' }), L.extensionSupported('darwin', {})], [true, true, false, false]);
   const R = await import('../src/routes/setup-connect.js');
@@ -161,7 +164,7 @@ section('§5 the switch and the routes');
     R.__setSetupDeps({ ...base, extensionEnv: {}, clis: { checked: true, byBin: {} }, detected: { 'claude-desktop': true }, running: { 'claude-desktop': { checked: true, running: true } }, env: {}, presence: { here: [] }, usage: { used: {}, started: {} } });
     h = (await (await fetch(`${ORIGIN}/api/setup/connect/harnesses`)).json()).harnesses.find((x) => x.id === 'claude-desktop');
     eq('…still "settings entry" while the Claude app runs (its plan is refused, the entry is read)', h.extension.active, 'settings');
-  } finally { R.__setSetupDeps(null); server.close(); }
+  } finally { R.__setSetupDeps(null); server.close(); MI.__setPlatformOverride(null); }
 }
 
 section('§6 the real home');

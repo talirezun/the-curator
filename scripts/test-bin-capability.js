@@ -114,6 +114,9 @@ section('§4 the planner follows the choice');
 
 section('§5 the route chooses the bundled OpenCode over the PATH one');
 {
+  // The route reads the INSTALL platform (process.platform on a CI runner); these checks are macOS's.
+  const MI = await import('../src/brain/mcp-install.js');
+  MI.__setPlatformOverride('darwin');
   const R = await import('../src/routes/setup-connect.js');
   const bundled = path.join(W.HOME, 'Library', 'Application Support', 'ai.opencode.desktop', 'cli', '2.4.2-arm64', 'opencode-cli');
   mkdirSync(path.dirname(bundled), { recursive: true });
@@ -129,6 +132,7 @@ section('§5 the route chooses the bundled OpenCode over the PATH one');
   const plan = planSetup(input);
   eq('the plan runs the bundled binary', [plan.items[0].method, plan.items[0]._bin], ['vendor-cli', bundled]);
   R.__setSetupDeps(null);
+  MI.__setPlatformOverride(null);
 }
 
 section('§6 the real home');
