@@ -395,7 +395,7 @@ const thisMachine = () => 'computer';
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
 import { needFix, classOfNeed, projectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
-import { projectMark } from '../shared/project-mark.js';
+import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
@@ -438,7 +438,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
-import { reasonId as snoozeReasonId, fmtBackDay } from './home/model.js';
+import { reasonId as snoozeReasonId, fmtBackDay, SETUP_OWNED_CLASSES } from './home/model.js';
 import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -3964,6 +3964,20 @@ function prjMarkOf(p) {
 /** The open project's ◆ figure: its projectMark count (0 unless it needs you). */
 function prjOpenNeedCount(needs) {
   const p = (state.projects || []).find((x) => x && x.domain === state.activeDomain && x.project === state.activeProject);
+  // v4.17.1 final gates (e2e-computers-agree): when Setup knows this project, the Handoffs ◆ says
+  // Setup's ONE answer — 1 when Setup counts it (one item per project, A31), plus the needs Setup
+  // does not own (a save under another name…); a project with no folder here is never a need (rule 4).
+  let sl = null;
+  try { sl = p ? prjSetupLine(p) : null; } catch { sl = null; }
+  // v4.17.0 (contract §3.3) first: a project never saved anywhere is Waiting, never a ◆.
+  let mk0 = null;
+  try { mk0 = p ? prjMarkOf(p) : null; } catch { mk0 = null; }
+  if (mk0 && mk0.kind === 'waiting') return 0;
+  if (sl) {
+    if (sl.word === 'Folder not set') return 0;
+    const other = (Array.isArray(needs) ? needs : []).filter((n) => n && !SETUP_OWNED_CLASSES.includes(needClass(n))).length;
+    return (sl.counted ? 1 : 0) + other;
+  }
   let mk = null;
   try { mk = p ? prjMarkOf(p) : null; } catch { mk = null; }
   if (!mk) return Array.isArray(needs) ? needs.length : 0;

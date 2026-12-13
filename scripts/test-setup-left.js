@@ -221,6 +221,18 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   const lv2 = HM.homeLevels([stale], m);
   ok(![...lv2.red, ...lv2.amber, ...lv2.grey].some((r) => r.key === stale.key), 'a project\'s skills row (its class kept as `cls`) is Setup\'s: not a second Home row', [...lv2.amber, ...lv2.grey].map((r) => r.title));
 }
+// A harness USED here whose settings entry is not where The Curator looks says the project page's
+// words ("Connected · entry not found"), never "Not connected" with a Connect (e2e-world-v412 A3).
+{
+  const ov2 = { ok: true, v: 2, sections: [{ id: 'connect', items: [
+    { id: 'harness:codex', state: 'needs-you', title: { simple: 'Codex' }, use: { simple: '2 hr ago' } },
+    { id: 'harness:opencode', state: 'needs-you', title: { simple: 'OpenCode' }, use: null }] }, { id: 'agents-brain', items: [] }] };
+  const m2 = L.leftModel(ov2, {});
+  const cx = m2.agents.find((l) => l.key === 'harness:codex');
+  const oc = m2.agents.find((l) => l.key === 'harness:opencode');
+  ok(cx && cx.word === 'Connected' && cx.sub === 'entry not found' && !m2.items.some((i) => i.key === 'harness:codex') && oc && oc.word === 'Not connected' && m2.items.some((i) => i.key === 'harness:opencode'),
+    'used here, entry not found → "Connected · entry not found", not counted; never used → "Not connected", counted', m2.agents);
+}
 // A counted section's card (a first run's Get started) says its own summary, never the
 // agent-instructions sentence (found by e2e-setup at v4.17.1's final gates).
 {

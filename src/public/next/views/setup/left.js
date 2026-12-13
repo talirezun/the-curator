@@ -136,6 +136,11 @@ function agentEntry(it) {
     item = { level: 'red', word: 'Failed', markKind: 'error', detail: LEFT_WORDS.failed, sub: '', verb: 'Connect', group: 'connect', flow: 'harness', how: f ? str(f.how) : '' };
   } else if (it.state !== 'ready' && it.state !== 'waiting' && it.manual === true) {
     return { line: Object.assign(line, { word: 'Not connected', markKind: 'off', sub: LEFT_WORDS.manual, dim: true, manual: true }), item: null };
+  } else if (it.state === 'needs-you' && it.use) {
+    // Used here (a session in the last 14 days) but its settings entry is not where The Curator
+    // looks: it works — the project page's own words, "Connected · entry not found" (audit A3).
+    // Never "Not connected" with a Connect that would write a second entry (e2e-world-v412 A3).
+    return { line: Object.assign(line, { word: 'Connected', sub: 'entry not found' }), item: null };
   } else if (it.state === 'needs-you' || it.state === 'off') {
     item = { level: 'grey', word: 'Not connected', markKind: 'off', detail: LEFT_WORDS.notConnected, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
   } else if (it.skills === 'missing') {

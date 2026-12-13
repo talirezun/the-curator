@@ -19,13 +19,14 @@
  *      · THE TRAVELLED FACT: engine-sim's latest handoff is A's save, naming
  *        A's agent harness (Antigravity) and A's computer — the same on all;
  *        Home's "Who is working where" names A on the others;
- *      · SETUP'S FIGURE: the rail's Setup figure = the server's ready/counted
- *        = the Setup panel's head;
- *      · HOME'S COUNT: the rail's Home badge = Home's "Needs you" figure;
- *      · PER PROJECT, one number: the ◆ count on the project's row in Agents'
- *        brain's sidebar = Setup's item for that project (its mark's count,
- *        0 unless it needs you) = the Needs you rows on Home that name the
- *        project = the ◆ figure on the project page's Handoffs tab;
+ *      · SETUP'S COUNT (v4.17.1, A31 rule 1): the rail's Setup figure =
+ *        Setup's "N left" (views/setup/left.js) = the panel head "Setup · N
+ *        left" = Home's rows that open Setup;
+ *      · HOME'S COUNT: the rail's Home badge = Home's red + amber rows;
+ *      · PER PROJECT, one answer: Setup counts it ⇔ ONE Home row titled by
+ *        it; the sidebar says Setup's word for it; the project page's
+ *        Handoffs ◆ shows iff Home lists a need for it (a project with no
+ *        folder here is never a need);
  *      · SETUP'S SECTION LINE: "N projects need you" in Setup's Agents' brain
  *        section = the projects Setup itself marks as needing you;
  *      · every project's Handoffs, Agent harnesses and What they read tabs
@@ -183,27 +184,32 @@ async function onComputer(page, W, s, A, label, isA) {
       needsFigure: head && head.querySelector('.kit-count') ? t(head.querySelector('.kit-count')) : '',
       railHome: homeBtn && homeBtn.querySelector('.rail-badge') ? t(homeBtn.querySelector('.rail-badge')) : '',
       railSetup: t(document.querySelector('#rail-setup .rail-setup-sub')),
-      // Each agents' need row and the projects its detail names ("Agents’ brain · a, b · …").
-      agentRows: [...document.querySelectorAll('.hm-needs .hm-need[data-brain="agents"]:not(.hm-need-snoozed)')].map((n) => {
-        const d = t(n.querySelector('.hm-need-detail'));
-        const m = d.match(/^Agents[’'] brain · ([^·]+)/);
-        return { title: t(n.querySelector('.hm-need-title')), projects: m ? m[1].split(',').map((x) => x.trim()).filter(Boolean) : [] };
-      }),
+      // v4.17.1 (A31): every row, with its key ("left:…" = a row that opens Setup), title and detail.
+      agentRows: [...document.querySelectorAll('.hm-needs .hm-need:not(.hm-need-snoozed)')].map((n) => ({
+        key: n.getAttribute('data-need') || '', title: t(n.querySelector('.hm-need-title')), detail: t(n.querySelector('.hm-need-detail')) })),
+      // red + amber: what "needs you" counts (the rail's Home badge); grey rows are listed, never counted.
+      urgent: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length,
     };
   });
+  // Setup's ONE answer on this computer (views/setup/left.js), read in the page.
+  const left = await evalSafe(page, async () => { const m = await import('/next/views/setup/wire.js'); const L = m.setupLeftNow();
+    return { known: L.known, count: L.count, items: L.items.map((i) => i.key), projects: L.projects.map((l) => ({ key: l.key, word: l.word })) }; });
   if (!isA) step(label, `${s.name}: Home's "Who is working where" names ${A.name}`, (home.titles || []).some((x) => x.startsWith(A.name)), json(home.titles));
-  step(label, `${s.name}: the rail's Home badge says Home's Needs you figure (${home.needsFigure || 'none'})`, num(home.railHome) === num(home.needsFigure), json({ rail: home.railHome, head: home.needsHead }));
+  // v4.17.1 (A31 rule 1): the rail's Home badge counts Home's red + amber rows.
+  step(label, `${s.name}: the rail's Home badge says Home's red + amber rows (${home.urgent})`, num(home.railHome) === home.urgent, json({ rail: home.railHome, head: home.needsHead, urgent: home.urgent }));
 
   const ov = await evalSafe(page, async () => (await fetch('/api/setup/connect/overview')).json());
-  const fig = ov && typeof ov.ready === 'number' ? `${ov.ready}/${ov.counted}` : null;
-  step(label, `${s.name}: the rail's Setup figure is the server's ready/counted (${fig})`, !!fig && home.railSetup === fig, json({ rail: home.railSetup, fig }));
+  // v4.17.1 (A31 rule 1): ONE count — Setup's "N left" = the rail's Setup figure = Home's rows that open Setup.
+  const setupRows = (home.agentRows || []).filter((r) => /^left:/.test(r.key)).length;
+  step(label, `${s.name}: the rail's Setup figure is Setup's "left" (${left && left.count}) and Home's rows that open Setup (${setupRows})`,
+    !!left && left.known && num(home.railSetup) === left.count && setupRows === left.count, json({ rail: home.railSetup, left: left && left.count, setupRows }));
   try {
     await pressSel(page, '#rail-setup');
     await delay(600);
     await settled(page, { quiet: 600, max: 15000 });
     const head = await evalSafe(page, () => { const e = document.getElementById('su-title'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    const want = ov.ready >= ov.counted ? /all|\b(\d+) of \1\b|ready/i : new RegExp('\\b' + ov.ready + ' of ' + ov.counted + '\\b');
-    step(label, `${s.name}: the Setup panel's head says the same figure (${fig})`, want.test(head), json({ head, fig }));
+    const want = left && left.count ? 'Setup · ' + left.count + ' left' : 'Setup · nothing left';
+    step(label, `${s.name}: the Setup panel's head says the same count ("${want}")`, head === want, json({ head, want }));
   } catch (e) { step(label, `${s.name}: the rail's Setup entry opens the panel`, false, e.message); }
 
   // Setup's Agents' brain section: its line and its items.
@@ -212,8 +218,6 @@ async function onComputer(page, W, s, A, label, isA) {
   const lineN = (() => { const m = String((sec.summary && sec.summary.simple) || '').match(/(\d+) projects? needs? you/); return m ? Number(m[1]) : 0; })();
   step(label, `${s.name}: Setup's Agents' brain line ("${sec.summary && sec.summary.simple}") counts the projects Setup marks as needing you (${needItems.length})`, lineN === needItems.length,
     json({ line: sec.summary, items: (sec.items || []).map((i) => i.id + ':' + i.state) }));
-  const setupCount = (p) => { const it = (sec.items || []).find((i) => i.id === 'project:' + p.domain + '/' + p.project); return it && it.state === 'needs-you' && it.mark ? Number(it.mark.count) || 0 : 0; };
-  const listedInSetup = (p) => (sec.items || []).some((i) => i.id === 'project:' + p.domain + '/' + p.project);
 
   // ── Agents' brain: the sidebar's ◆ per project, and each project page's Handoffs ◆.
   await load(page, s.origin, 'memory');
@@ -221,7 +225,8 @@ async function onComputer(page, W, s, A, label, isA) {
   await settled(page, { quiet: 700, max: 15000 });
   const rows = await evalSafe(page, () => [...document.querySelectorAll('#sidebar .cur-sb-row')].map((r) => {
     const cnt = r.querySelector('.kit-count-need');
-    return { name: ((r.querySelector('.cur-sb-name') || r).textContent || '').trim(), need: cnt ? Number((cnt.textContent.match(/\d+/) || ['0'])[0]) : 0 };
+    return { name: ((r.querySelector('.cur-sb-name') || r).textContent || '').trim(), need: cnt ? Number((cnt.textContent.match(/\d+/) || ['0'])[0]) : 0,
+      word: ((r.querySelector('.kit-mk-word') || {}).textContent || '').trim() };
   }));
   for (const p of PROJECTS) {
     const sb = (Array.isArray(rows) ? rows : []).find((r) => r.name === p.project);
@@ -232,11 +237,16 @@ async function onComputer(page, W, s, A, label, isA) {
       await settled(page, { quiet: 700, max: 15000 });
       tab = await evalSafe(page, () => { const t = [...document.querySelectorAll('#main [role="tab"]')].find((x) => /^\s*Handoffs/.test(x.textContent)); const n = t && t.querySelector('.kit-count-need'); return n ? Number((n.textContent.match(/\d+/) || ['0'])[0]) : 0; });
     } catch (e) { tab = 'unreachable: ' + e.message; }
-    const homeN = (home.agentRows || []).filter((r) => r.projects.includes(p.project)).length;
-    const setupN = setupCount(p);
-    const nums = { sidebar: sb.need, page: tab, setup: listedInSetup(p) ? setupN : '(not listed in Setup)', home: homeN };
-    const vals = [sb.need, tab, homeN, ...(listedInSetup(p) ? [setupN] : [])];
-    step(label, `${s.name}: ${p.project} — one number for "needs you" (sidebar ${nums.sidebar}, page ${nums.page}, Setup ${nums.setup}, Home ${nums.home})`, vals.every((v) => v === vals[0]), json({ ...nums, homeRows: home.agentRows }));
+    // v4.17.1 (A31 rules 1–4, C1/C3/C5): ONE answer per project. Setup counts it (an item left) ⇔ Home has
+    // ONE row titled by it; the sidebar says Setup's word for it; the page's ◆ shows iff Home lists a need for it.
+    const key = 'project:' + p.domain + '/' + p.project;
+    const counted = !!left && left.items.includes(key);
+    const line = left && left.projects.find((l) => l.key === key);
+    const titled = (home.agentRows || []).filter((r) => r.title === p.project).length;
+    const named = (home.agentRows || []).filter((r) => r.title === p.project || r.detail.split(' · ')[0] === p.project).length;
+    const nums = { setup: counted ? 1 : 0, setupWord: line ? line.word : '(not listed)', homeTitled: titled, homeNamed: named, sidebarWord: sb.word, page: tab };
+    step(label, `${s.name}: ${p.project} — one answer: Setup ${nums.setup ? 'counts it' : 'does not count it'} (${nums.setupWord}), Home rows titled by it ${titled}, sidebar "${sb.word}", page ◆ ${tab}`,
+      titled === (counted ? 1 : 0) && (!line || sb.word === line.word) && (typeof tab === 'number' && (tab > 0) === (named > 0)), json({ ...nums, homeRows: home.agentRows }));
   }
 
   // ── Every project's three tabs draw, in Simple and in Pro.
