@@ -297,6 +297,8 @@ function refresh(token) {
   });
 }
 
+/** How long a first boot waits for Home's reading before it draws the placeholder. */
+export const HOME_WAIT_MS = 600;
 /** v4.17.1 (E7): how often, and how many times, Home asks whether the needs check is done. */
 export const NEEDS_POLL_MS = 4000;
 export const NEEDS_POLL_MAX = 15;
@@ -363,8 +365,15 @@ registerView('home', {
     myToken = token;
     painted = false; needsPolls = 0;
     setSidebar('', token);
-    paint(token);
-    refresh(token).catch((err) => reportAsyncMountFailure(token, err));
+    // v4.17.1 final gates (e2e-home CLS 0.101): the placeholder cannot know the
+    // picture's height (two computers and the backup link draw ~470 px where it
+    // keeps 292), so on a first boot with nothing on screen yet Home waits a
+    // moment for its reading and paints it whole; the placeholder appears only
+    // when the reading is slow. A kept reading, or another view on screen, paints now.
+    const empty = typeof document !== 'undefined' && !!document.getElementById('view-root') && !document.getElementById('view-root').firstElementChild;
+    if (!homeCache && empty) setTimeout(() => { if (!painted && isCurrentMount(token)) paint(token); }, HOME_WAIT_MS);
+    else paint(token);
+    refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     return () => { painted = false; if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
   },
 });

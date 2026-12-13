@@ -80,6 +80,9 @@ export function doneLinesHtml(done) {
 /** What a card says under its title. */
 export function cardText(it) {
   if (!it) return '';
+  // A section Setup counts (a first run's API key or first domain): its own summary, never
+  // another kind's sentence (the e2e-setup gate found "Its agents still work…" on Get started).
+  if (it.kind === 'section') return (it.detail || 'Not set up yet').replace(/[.]?$/, '.');
   if (it.kind === 'commit') return 'The Curator never commits. We copy one request for your agent: it commits only the agent instruction files in those folders, one commit each, and nothing else.';
   if (it.kind === 'agent') {
     if (it.unconfirmed) return unconfirmedText(it);

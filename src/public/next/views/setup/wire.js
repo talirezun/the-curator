@@ -827,7 +827,9 @@ function composePanel() {
     body = S.runs === null ? crumbHtml(LEVEL_TEXT.recent) + '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentPageHtml(S.runs, S.done);
   } else {
     const line = m.sections.find((l) => l.section === pg.section);
-    body = crumbHtml(line ? line.title : pg.section) + sectionBodyHtml(S.overview, {
+    // Connect and Agents' brain are not "More" lines: their title comes from the overview, never the raw id (e2e-setup).
+    const sec = !line && S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === pg.section) : null;
+    body = crumbHtml(line ? line.title : sec && typeof sec.title === 'string' && sec.title ? sec.title : 'Setup') + sectionBodyHtml(S.overview, {
       pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
       connectHead: S.flow && S.flow.mod === FLOWS.connect ? connectHead(S.flow.st, pro) : null, firstQuestion: !S.firstNo && !backupOn(),
     }, pg.section);

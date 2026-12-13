@@ -975,22 +975,40 @@ try {
     await delay(300);
     const diff = await page.evaluate(() => { const r = document.getElementById('reader-root');
       const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
-      return { oldWords: /old Curator words/.test(r.textContent), yours: words.some((w) => w === 'yours'), runs: r.querySelectorAll('.kit-diff-l').length,
-        summary: /old Curator lines? to replace/.test(r.textContent) && /your \d+ lines? stays?/.test(r.textContent), ticks: /`/.test(r.textContent),
-        line: ((r.querySelector('.kit-drawer-line, .kit-drawer-head p') || {}).textContent || ''), text: r.textContent.replace(/\s+/g, ' ').slice(0, 300) }; });
-    // Fix round B (gate #3): Simple says it line by line, no word runs, no ticks; the header counts by state.
-    step('gate #3 live (Simple): What changed is one line summary ("N old Curator lines to replace · your N line stays"), no word-level runs, no backticks', put === 200 && diff.summary && diff.runs === 0 && !diff.ticks && !diff.yours, JSON.stringify({ put, ...diff }));
-    step('gate #3 live: the drawer counts files by state, never "0 of N current"', !/ of \d+ current/.test(diff.text) && /\d+ old/.test(diff.text), diff.text);
+      return { yours: words.some((w) => w === 'yours') || /\byours\b/.test(r.textContent), runs: r.querySelectorAll('.kit-diff-l').length, ticks: /`/.test(r.textContent),
+        agents: (r.textContent.match(/AGENTS\.md · update ready/g) || []).length, claude: /CLAUDE\.md · missing/.test(r.textContent), doors: r.querySelectorAll('[data-setup-door]').length,
+        text: r.textContent.replace(/\s+/g, ' ').slice(0, 400) }; });
+    // v4.17.1 (A30 short section, "pages show, Setup does"): the drawer SAYS each file's state and
+    // carries ONE "Fix in Setup"; what changes (the diff) is Setup's card (picture 03a), never the drawer's.
+    step('gate #3 live (Simple): the drawer says each file\'s state ("AGENTS.md · update ready", "CLAUDE.md · missing"), no diff runs, no backticks, never "yours", ONE "Fix in Setup"', put === 200 && diff.agents === 1 && diff.claude && diff.runs === 0 && !diff.ticks && !diff.yours && diff.doors === 1, JSON.stringify({ put, ...diff }));
+    step('gate #3 live: the drawer counts files by state ("1 missing · 1 update ready"), never "0 of N current"', !/ of \d+ current/.test(diff.text) && /\d+ missing · \d+ update ready/.test(diff.text), diff.text);
     await esc(); await closedReader();
     await setPro(true);
     await tab('agents');
     await pressAt('#prj-agents-instructions');
     await until('the instructions drawer (Pro)', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
     await delay(300);
-    const dp = await page.evaluate(() => { const r = document.getElementById('reader-root');
-      const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
-      return { oldWords: /old Curator words/.test(r.textContent), yours: words.some((w) => w === 'yours'), ticks: /`/.test(r.textContent) }; });
-    step('M3 live (Pro): the word-level runs label The Curator’s retired words “old Curator words”, never “yours”, and show no backticks', dp.oldWords && !dp.yours && !dp.ticks, JSON.stringify(dp));
+    // M3, re-pointed to where the diff lives now: the drawer's ONE door → Setup's card for this project (level 2) → "Update…".
+    const doorId = await page.evaluate(() => { const d = document.querySelector('#reader-root [data-setup-door]'); if (!d) return null; if (!d.id) d.id = 'e2e-r11-door'; return d.id; });
+    let dp = { card: false };
+    if (doorId) {
+      await pressAt('#' + doorId);
+      const go = await until('exhibit-site\'s card in Setup', () => { const c = document.getElementById('su-card-2'); return c && c.getAttribute('data-su-card') === 'project:early-computing/exhibit-site' && document.getElementById('su-card-2-go') ? document.getElementById('su-card-2-go').textContent.trim() : null; }, null, 15000).catch(() => null);
+      if (go) {
+        await pressAt('#su-card-2-go');
+        await until('what changes, in the card', () => !!document.querySelector('#su-card-2 .su-card-what li') && !!document.getElementById('su-card-do'), null, 20000).catch(() => null);
+      }
+      dp = await page.evaluate((g) => { const c = document.getElementById('su-card-2'); if (!c) return { card: false, go: g };
+        const words = [...c.querySelectorAll('.kit-diff-who')].map((x) => x.textContent.trim()).filter(Boolean);
+        return { card: true, go: g, reader: !!document.querySelector('#reader-root .reader-panel'), what: [...c.querySelectorAll('.su-card-what li')].map((l) => l.textContent.replace(/\s+/g, ' ').trim()), who: words, yours: words.includes('yours') || /\byours\b/.test(c.textContent), ticks: /`/.test(c.textContent),
+          counts: /\d+ (old )?(Curator )?lines?\b/.test(c.textContent), primaries: c.querySelectorAll('.btn-primary').length, verb: ((document.getElementById('su-card-do') || {}).textContent || '').trim() }; }, go);
+    }
+    step('M3 live (Pro): "Fix in Setup" in the drawer closes the drawer (Setup is never under it) → the project\'s card → "Update…" says what changes per file ("AGENTS.md in exhibit-repo: replace The Curator\'s section."), never "yours", no backticks, no line counts, ONE "Update"',
+      dp.card && !dp.reader && dp.go === 'Update…' && dp.what.some((w) => /^AGENTS\.md in exhibit-repo: replace The Curator's section\./.test(w)) && !dp.yours && !dp.ticks && !dp.counts && dp.primaries === 1 && dp.verb === 'Update', JSON.stringify(dp));
+    await shot('r11-setup-card-older-section');
+    await page.evaluate(() => { const b = document.querySelector('#setup-dock [data-su-close]'); if (b) b.focus(); });
+    await pressAt('#setup-dock [data-su-close]').catch(() => null);
+    await delay(300);
     await esc(); await closedReader();
     await setPro(false);
     await tab('agents');

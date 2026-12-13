@@ -213,5 +213,12 @@ const ca = proP.split('<tr').find((r) => />Claude app</.test(r)) || '';
 ok(/>—</.test(ca), 'the Claude app\'s Skills cell reads "—"');
 ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHereModel(null), {}).includes('aria-busy'), 'before Setup has read this computer: a quiet "Checking…", never a guessed list');
 
+// A counted section's card (a first run's Get started) says its own summary, never the
+// agent-instructions sentence (found by e2e-setup at v4.17.1's final gates).
+{
+  const sec = { kind: 'section', section: 'get-started', detail: '1 step needs you', title: 'Get started' };
+  ok(V.cardText(sec) === '1 step needs you.' && !/agent|instructions/i.test(V.cardText(sec)), 'a section card says its own summary ("1 step needs you."), never another kind\'s sentence', V.cardText(sec));
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-left: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

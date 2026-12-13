@@ -9,6 +9,7 @@
 // itself (bound at boot by initSetup), never here.
 
 import { openSetupAt as setupOpenAt } from '../setup/wire.js';
+import { closeReader } from '../../app.js';
 
 /** Open Setup at a target (the §3.8 door). Never throws. */
 export function openSetupAt(target) {
@@ -33,6 +34,14 @@ export function wireSetupDoors() {
     if (!t || typeof t !== 'object') return;
     e.preventDefault();
     if (!el.id) el.id = 'setup-door-' + Math.random().toString(36).slice(2, 8);
+    // v4.17.1 final gates (e2e-projects): a door inside the right-side reader (a drawer) would
+    // open Setup UNDER that drawer, its card covered and unpressable — the drawer closes first,
+    // and focus comes back to Setup's rail entry on close (the door itself is gone with the drawer).
+    if (typeof el.closest === 'function' && el.closest('#reader-root')) {
+      try { closeReader(); } catch { /* the shell refused: Setup still opens */ }
+      openSetupAt({ ...t, from: 'rail-setup' });
+      return;
+    }
     openSetupAt({ ...t, from: el.id });
   });
 }

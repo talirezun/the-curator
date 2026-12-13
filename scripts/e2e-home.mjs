@@ -245,13 +245,15 @@ try {
       await page.evaluate(() => (document.querySelector('.hm-needs') || {}).textContent));
     step('N-8: a Backup need never offers Not now', await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-brain="backup"]')].every((r) => !r.querySelector('[data-hm-act="snooze"]'))
       && document.querySelectorAll('.hm-need[data-brain="backup"]').length > 0));
-    const before = { rail: await railCount(), band: await bandCount() };
+    const before = { rail: await railCount(), band: await bandCount(), grey: await page.evaluate((x) => !!document.querySelector('.hm-lvl-grey ' + x), rowSel) };
     await shot('h1-v4130-needs-before-snooze');
     if (hasRow) {
       await pressAt(rowSel + ' [data-hm-act="snooze"]');
       await until('the row left the count', (s) => !document.querySelector(s) && !!document.querySelector('.hm-snoozed'), rowSel, 15000);
       const after = { rail: await railCount(), band: await bandCount() };
-      step('N-8: Not now (a real press) takes it out of the ◆ counts — band and rail both drop by one', after.band === before.band - 1 && after.rail === before.rail - 1, JSON.stringify({ before, after }));
+      // v4.17.1 (A31 rule 1, picture 01b): a Health choice is a GREY row ("When you have time"); the rail's
+      // Home badge counts red + amber only, so Not now takes it off Home's list and the badge stays.
+      step('N-8: Not now (a real press) takes the grey Health row off the list (one fewer); the rail\'s red + amber badge is unchanged', before.grey && after.band === before.band - 1 && after.rail === before.rail, JSON.stringify({ before, after }));
       const line = await page.evaluate(() => { const p = document.querySelector('.hm-snoozed'); const r = p.getBoundingClientRect(); return { t: p.textContent.replace(/\s+/g, ' '), visible: r.width > 0 && r.height > 0 && getComputedStyle(p).visibility !== 'hidden' }; });
       step('never-hide: the snoozed need stays visible — "1 snoozed · back ‹day›" with what it is', line.visible && /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ \w{3}/.test(line.t) && /Early Computing · 1 choice/.test(line.t), JSON.stringify(line));
       step('the Your brain card says it in grey ("1 choice · snoozed"), no ◆', await page.evaluate(() => { const r = [...document.querySelectorAll('.hm-card[data-brain="you"] .hm-row')].find((x) => /Early Computing/.test(x.textContent)); const m = r && r.querySelector('.hm-mk'); return !!m && m.getAttribute('data-state') === 'off' && /1 choice · snoozed/.test(m.textContent); }));

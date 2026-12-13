@@ -124,6 +124,25 @@ if (a[0] === 'mcp' && a[1] === 'add') {
   fs.writeFileSync(file, t);
   process.exit(0);
 }
+// v4.17.1 (A4): The Curator writes Codex's TOML itself; Codex's CLI only CHECKS
+// it — \`codex mcp get my-curator --json\` answers what Codex reads (exit 1, nothing, when absent).
+if (a[0] === 'mcp' && a[1] === 'get') {
+  const lines = (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').split('\\n');
+  const head = '[mcp_servers.' + a[2] + ']'; const envHead = '[mcp_servers.' + a[2] + '.env]';
+  let at = null; const tr = { type: 'stdio', command: null, args: [], env: {} };
+  for (const l of lines) {
+    const t = l.trim();
+    if (t.startsWith('[')) { at = t === head ? 'top' : t === envHead ? 'env' : null; continue; }
+    const eq = t.indexOf(' = '); if (!at || eq < 0) continue;
+    const k = t.slice(0, eq); const v = t.slice(eq + 3);
+    if (at === 'top' && k === 'command') tr.command = JSON.parse(v);
+    else if (at === 'top' && k === 'args') tr.args = JSON.parse(v);
+    else if (at === 'env') tr.env[k.replace(/^"|"$/g, '')] = JSON.parse(v);
+  }
+  if (tr.command === null) process.exit(1);
+  process.stdout.write(JSON.stringify({ name: a[2], enabled: true, transport: tr }) + '\\n');
+  process.exit(0);
+}
 if (a[0] === 'mcp' && a[1] === 'remove') {
   if (fs.existsSync(file)) {
     const t = fs.readFileSync(file, 'utf8');
@@ -189,7 +208,8 @@ try {
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
   await page.navigate(srvA.origin + '/');
   const opened = await until('Setup to open by itself', () => { const d = document.getElementById('setup-dock'); return d && !d.hidden && document.getElementById('su-title') ? document.getElementById('su-title').textContent : null; }, null, 20000).catch(() => null);
-  step('first run: Setup opens by itself ("Setup · 0 of N ready")', /^Setup · 0 of \d ready$/.test(opened || ''), opened);
+  // v4.17.1 (A31, picture 02): the head is "Setup · N left" (no ring); level 1 is the next card.
+  step('first run: Setup opens by itself ("Setup · N left")', /^Setup · \d+ left$/.test(opened || ''), opened);
   const a1 = await page.evaluate(() => {
     const d = document.getElementById('setup-dock');
     return {
@@ -200,16 +220,25 @@ try {
       docked: document.body.classList.contains('setup-docked'),
       railFigure: ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || ''),
       head: document.getElementById('su-title').textContent,
-      firstOpen: (document.querySelector('.su-sec.is-open .su-t .kit-row-title') || {}).textContent || '',
-      agentsOnly: /Only using agents\? You don’t need an API key\./.test(d.textContent),
+      level: (d.querySelector('.su-panel') || { getAttribute: () => null }).getAttribute('data-su-level'),
+      card: (document.getElementById('su-card') || { getAttribute: () => null }).getAttribute('data-su-card'),
+      counter: ((document.querySelector('#su-card .su-card-k-end') || {}).textContent || ''),
+      cardText: ((document.querySelector('#su-card .su-card-s') || {}).textContent || ''),
+      verb: ((document.getElementById('su-card-go') || {}).textContent || '').trim(),
     };
   });
   step('non-modal: a labelled region, no dialog role, no aria-modal, no scrim', a1.region && !a1.modal && !a1.scrim, JSON.stringify(a1));
   step('the automatic open never takes focus', !a1.focusInDock, JSON.stringify(a1));
   step('the shell reserves the dock\'s width (body.setup-docked)', a1.docked);
-  step('the rail\'s figure is the panel head\'s ("0/N" beside "0 of N")', a1.railFigure && a1.head.includes(a1.railFigure.replace('/', ' of ')), JSON.stringify([a1.railFigure, a1.head]));
-  step('Get started is open, with the agents-only door (O15)', a1.firstOpen === 'Get started' && a1.agentsOnly, a1.firstOpen);
+  step('the rail\'s figure is the panel head\'s ("N" beside "Setup · N left")', !!a1.railFigure && a1.head === 'Setup · ' + a1.railFigure + ' left', JSON.stringify([a1.railFigure, a1.head]));
+  step('level 1: the next card is Get started, "1 of N" with N the head\'s, one verb "Set up…"', a1.level === '1' && a1.card === 'section:get-started' && a1.counter === '1 of ' + a1.railFigure && a1.verb === 'Set up…', JSON.stringify(a1));
+  step('the Get started card says what it is about (never another card\'s sentence about agent instructions)', !!a1.cardText && !/agent|instructions|section/i.test(a1.cardText), a1.cardText);
   await shot('s1-first-run');
+  // Two levels: the card's verb opens Get started at level 2, with Back, and the agents-only door (O15).
+  if (await tryPress('the next card\'s "Set up…" is pressable', '#su-card-go')) {
+    const l2 = await until('Get started at level 2', () => { const d = document.getElementById('setup-dock'); const p = d.querySelector('.su-panel'); return p && p.getAttribute('data-su-level') === '2' && document.querySelector('[data-su-sec="get-started"].is-open') ? { back: !!document.getElementById('su-level-back'), crumb: (document.querySelector('.su-crumb-t') || {}).textContent, agentsOnly: /Only using agents\? You don’t need an API key\./.test(d.textContent) } : null; }, null, 8000).catch(() => null);
+    step('level 2: Back · Get started, with the agents-only door (O15)', !!l2 && l2.back && l2.crumb === 'Get started' && l2.agentsOnly, JSON.stringify(l2));
+  }
   // UX1-1: whose key, who bills, where to get one — a real press opens the list.
   const k0 = await page.evaluate(() => {
     const d = document.getElementById('setup-dock'); const t = d.textContent.replace(/\s+/g, ' ');
@@ -286,9 +315,13 @@ try {
   step('UX1-3: Home says "More detail in Pro view (free) · Turn on", never "More in Pro · Turn on Pro"', proWords.home === 'More detail in Pro view (free) Turn on', JSON.stringify(proWords.home));
   const ov = await page.evaluate(async () => (await fetch('/api/setup/connect/overview')).json());
   const fig = await until('the rail figure', () => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '') || null, null, 10000).catch(() => '');
-  step('the rail figure is the server\'s {ready}/{counted}', fig === ov.ready + '/' + ov.counted, JSON.stringify([fig, ov.ready, ov.counted]));
+  // v4.17.1 (A31 rule 1): ONE count — the rail's figure is the head's "N left" (a real press opens it).
+  await pressAt('#rail-setup');
+  const headN = await until('the head', () => { const t = document.getElementById('su-title'); const m = t && /^Setup · (\d+) left$/.exec(t.textContent); return m ? m[1] : null; }, null, 10000).catch(() => null);
+  step('the rail figure is the head\'s "Setup · N left"', !!fig && fig === headN, JSON.stringify([fig, headN]));
   const railName = await page.evaluate(() => document.getElementById('rail-setup').getAttribute('aria-label'));
-  step('S1: the rail entry\'s name says the computer and the exact figure', railName.startsWith('Setup on ' + ov.computer.name + ' — ' + (ov.ready >= ov.counted ? 'all' : ov.ready + ' of ' + ov.counted)), railName);
+  step('S1: the rail entry\'s name says the computer and the same count ("Setup on ‹computer› — N left")', railName === 'Setup on ' + ov.computer.name + ' — ' + headN + ' left', railName);
+  await pressAt('#setup-dock [data-su-close]'); await delay(300);
   // ── U1 (v4.15.1): the docked panel never starves the page ────────────
   // At 1000 and 1180 px, Simple and Pro: either the main column keeps its
   // minimum beside the reserved strip, or the panel overlays (no strip); the
@@ -339,19 +372,21 @@ try {
       });
       step(tag + 'the backup chip never overlaps "N things need you."', ov2.skip || !ov2.hit, JSON.stringify(ov2));
       if (vw === 1000 && wantPro) {
-        // The cold gate: at 1000 px in Pro, Continue was cut in half by the footer. Open the flow at step 1, scroll to the top.
-        if (!(await page.evaluate(() => document.querySelector('[data-su-sec="connect"]').classList.contains('is-open')))) await pressAt('[data-su-sec="connect"] .su-sec-h');
-        await delay(300);
-        if (await page.evaluate(() => !document.getElementById('su-continue'))) await pressAt(await page.evaluate(() => (document.getElementById('su-another') ? '#su-another' : '#su-act-connect-connect')));
-        await until('Continue', () => !!document.getElementById('su-continue'), null, 8000).catch(() => null);
+        // The cold gate: at 1000 px in Pro, the press that writes was cut in half by the footer.
+        // v4.17.1: open Codex's card from its line (level 2), its verb "Connect…", scroll to the top.
+        await pressAt('#su-li-harness-codex');
+        await until('Codex\'s card', () => !!document.getElementById('su-card-2-go'), null, 8000).catch(() => null);
+        await pressAt('#su-card-2-go');
+        await until('Connect', () => !!document.getElementById('su-card-do'), null, 8000).catch(() => null);
         const cont = await page.evaluate(() => {
           const sc = document.querySelector('#setup-dock .su-scroll'); sc.scrollTop = 0;
-          const b = document.getElementById('su-continue'); const f = document.querySelector('#setup-dock .su-foot');
+          const b = document.getElementById('su-card-do'); const f = document.querySelector('#setup-dock .su-foot');
           const r = b.getBoundingClientRect(); const fr = f.getBoundingClientRect();
           const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return { bottom: Math.round(r.bottom), footTop: Math.round(fr.top), whole: r.bottom <= fr.top + 0.5 && r.top >= 0, pressable: !!hit && (hit === b || b.contains(hit)) };
         });
-        step('1000×800 Pro: Continue sits whole above the footer and takes a press, with the panel scrolled to its top', cont.whole && cont.pressable, JSON.stringify(cont));
+        step('1000×800 Pro: the card\'s "Connect" sits whole above the footer and takes a press, with the panel scrolled to its top', cont.whole && cont.pressable, JSON.stringify(cont));
+        await pressAt('#su-level-back'); await delay(300);
         await shot('ux1-1000-pro-continue');
       }
       await pressAt('#setup-dock [data-su-close]'); await delay(300);
@@ -385,48 +420,47 @@ try {
     const off = !(await dockOpen()) && (await railExpanded()) === 'false' && (await active()) === 'rail-setup';
     step('the rail\'s Setup toggles the panel from ' + label + ' (open → title focused; again → closed, focus back)', on && off, JSON.stringify({ on, off }));
   }
-  // ── v4.17.0 (A1, s02–s06): every project is reachable INSIDE Setup —
-  // its drill-in and its folder flow open in the panel (never a drawer on the
-  // page); the door (`curator:open-setup`) opens the exact item.
+  // ── v4.17.0 (A1) → v4.17.1 (A31, pictures 02 and 04b): every project is
+  // a line at level 1 that OPENS its own card at level 2 (Back, never a third
+  // level); a project with no folder here offers "Set the folder…" on its
+  // card, and the folder step opens IN the card; the door
+  // (`curator:open-setup`) lands on the exact item's card ("one landing").
   {
     await page.setViewport(1440, 900, 1);
     if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) { await pressAt('#rail-pro-switch'); await delay(500); }
     if (!(await dockOpen())) { await pressAt('#rail-setup'); await delay(400); }
-    await until('the Agents’ brain section', () => !!document.getElementById('su-sec-agents-brain-h'), null, 15000);
-    if (await page.evaluate(() => document.getElementById('su-sec-agents-brain-h').getAttribute('aria-expanded') !== 'true')) { await pressAt('#su-sec-agents-brain-h'); await delay(300); }
-    const rowSel = '#setup-dock [data-kit-row-open="su-it:project:early-computing/exhibit-site"]';
-    const rows = await until('the project rows', () => { const r = [...document.querySelectorAll('#setup-dock [data-su-sec="agents-brain"] [data-kit-row-open^="su-it:project:"]')].map((b) => b.getAttribute('data-kit-row-open').slice(6)); return r.length ? r : null; }, null, 10000).catch(() => []);
-    const listed = await page.evaluate(async () => { const o = await (await fetch('/api/setup/connect/overview')).json(); const s = o.sections.find((x) => x.id === 'agents-brain'); return s.items.concat(s.fold ? s.fold.items : []).map((i) => i.id); });
-    step('A1 ★ Agents’ brain lists every project the server lists, each a pressable row', listed.length > 0 && listed.every((id) => rows.includes(id)), JSON.stringify({ rows, listed }));
-    await shot('v4170-s05-projects');
-    if (await tryPress('A1: a project row is pressable', rowSel)) {
-      const drill = await until('the drill-in', () => { const g = document.querySelector('#setup-dock [data-su-sec="agents-brain"] .kit-drawer-grp'); return g && !document.querySelector('#setup-dock [aria-busy="true"]') ? g.textContent.replace(/\s+/g, ' ') : null; }, null, 15000).catch(() => '');
-      step('A1 ★ the project opens INSIDE the panel: its folder, its agent harnesses, "‹ All projects"', /Project folder/.test(drill) && await page.evaluate(() => /‹ All projects/.test((document.getElementById('su-back-list') || {}).textContent || '')), drill.slice(0, 300));
-      await shot('v4170-s06-item');
-      const folderBtn = await page.evaluate(() => (document.getElementById('su-row-folder') ? '#su-row-folder' : null));
-      if (folderBtn) {
-        await pressAt(folderBtn);
+    const rowSel = '#su-li-project-early-computing-exhibit-site';
+    const rows = await until('the Projects lines', () => { const r = [...document.querySelectorAll('#setup-dock .su-lines[aria-label="Projects"] [data-su-act="open-line"]')].map((b) => b.getAttribute('data-su-value')); return r.length ? r : null; }, null, 15000).catch(() => []);
+    const listed = await page.evaluate(async () => { const o = await (await fetch('/api/setup/connect/overview')).json(); const s = o.sections.find((x) => x.id === 'agents-brain'); return s.items.concat(s.fold ? s.fold.items : []).map((i) => i.id).filter((id) => /^project:/.test(id)); });
+    step('A1 ★ level 1 lists every project the server lists, each a line that opens (Projects, before Agents)', listed.length > 0 && listed.every((id) => rows.includes(id))
+      && await page.evaluate(() => { const l = [...document.querySelectorAll('#setup-dock .su-lines')].map((x) => x.getAttribute('aria-label')); return l.indexOf('Projects') !== -1 && l.indexOf('Projects') < l.indexOf('Agents'); })
+      && await page.evaluate(() => [...document.querySelectorAll('#setup-dock .su-li')].every((li) => !li.querySelector('button, a'))), JSON.stringify({ rows, listed }));
+    await shot('v4171-02-level1');
+    if (await tryPress('A1: a project line is pressable', rowSel)) {
+      const lv2 = await until('the project\'s card at level 2', () => { const p = document.querySelector('#setup-dock .su-panel'); const c = document.getElementById('su-card-2'); return p && p.getAttribute('data-su-level') === '2' && c ? { crumb: (document.querySelector('.su-crumb-t') || {}).textContent, card: c.getAttribute('data-su-card'), word: (c.querySelector('.su-card-k') || {}).textContent, go: ((document.getElementById('su-card-2-go') || {}).textContent || '').trim(), back: !!document.getElementById('su-level-back') } : null; }, null, 15000).catch(() => null);
+      step('A31 ★ the project opens its own card at level 2: Back · exhibit-site, "Folder not set", "Set the folder…"', !!lv2 && lv2.back && lv2.crumb === 'exhibit-site' && lv2.card === 'project:early-computing/exhibit-site' && /Folder not set/.test(lv2.word) && lv2.go === 'Set the folder…', JSON.stringify(lv2));
+      await shot('v4171-04b-item');
+      if (lv2 && lv2.go) {
+        await pressAt('#su-card-2-go');
         const fl = await until('the folder flow', () => !!document.querySelector('#setup-dock .su-flow[data-su-flow="folder"]') && !document.querySelector('#setup-dock [aria-busy="true"]'), null, 10000).catch(() => false);
-        step('A12 ★ "Set the folder…" opens the folder step IN Setup (Choose… / paste), no drawer on the page', fl && !(await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) && await page.evaluate(() => /Choose (another|the) folder…/.test(document.getElementById('setup-dock').textContent) && /Paste a path instead/.test(document.getElementById('setup-dock').textContent)));
+        step('A12 ★ "Set the folder…" opens the folder step IN the card (Choose… / paste), no drawer on the page', fl && !(await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) && await page.evaluate(() => /Choose (another|the) folder…/.test(document.getElementById('setup-dock').textContent) && /Paste a path instead/.test(document.getElementById('setup-dock').textContent)));
         await shot('v4170-s02-folder');
         const dir = path.join(W.ws.home, 'code', 'exhibit-site'); mkdirSync(dir, { recursive: true });
         await pressAt('#setup-dock details[data-fold-key="su-folder-paste"] > summary');
         await pressAt('#su-folder-path');
         await page.send('Input.insertText', { text: dir });
         await pressAt('#su-folder-typed');
-        const out = await until('the outcome', () => (document.querySelector('#setup-dock [data-su-outcome] > span:last-child') || {}).textContent || null, null, 15000).catch(() => '');
-        step('s03 ★ the folder is set, said in place above the project\'s items ("Folder set: …")', /^Folder set: .*exhibit-site\.$/.test((out || '').trim()), out);
+        const out = await until('the outcome line', () => { const l = document.querySelector('#setup-dock [data-su-done]'); return l ? l.textContent.replace(/\s+/g, ' ').trim() : null; }, null, 15000).catch(() => '');
+        step('s03 ★ the folder is set, said as an outcome line at level 1 ("Folder set: …")', /^Folder set: .*exhibit-site\.$/.test((out || '').trim()) && await page.evaluate(() => document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') === '1'), out);
         await shot('v4170-s03-folder-set');
-      } else step('the project offers "Set the folder…" (the world\'s folder is not set)', false, 'no #su-row-folder');
-      await pressAt('#su-back-list');
-      step('"‹ All projects" goes back to the list', !!(await until('the list', (x) => !!document.querySelector(x), rowSel, 8000).catch(() => false)));
+      }
     }
     // THE DOOR: a page fires curator:open-setup with a target and the element to come back to.
     await pressAt('#setup-dock [data-su-close]'); await delay(300);
     await page.evaluate(() => { const b = document.getElementById('rail-setup'); b.focus(); document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain', item: 'project:early-computing/lecture-series', from: 'rail-setup' } })); });
-    const door = await until('the door to open Setup at the item', () => !!document.querySelector('#setup-dock [data-su-head="door"]') && !!document.getElementById('su-back-list'), null, 10000).catch(() => false);
+    const door = await until('the door to open Setup at the item', () => { const p = document.querySelector('#setup-dock .su-panel'); const c = document.getElementById('su-card-2'); return p && p.getAttribute('data-su-level') === '2' && c && c.getAttribute('data-su-card') === 'project:early-computing/lecture-series' && !!document.getElementById('su-level-back'); }, null, 10000).catch(() => false);
     const dw = await page.evaluate(() => document.getElementById('setup-dock').getBoundingClientRect().width);
-    step('§3.8 ★ the door opens Setup at the exact item, 420 px, with ONE sticky head line', door && Math.abs(dw - 420) < 1.5, JSON.stringify({ door, dw }));
+    step('§3.8 / A31 one landing ★ the door opens Setup at the exact item\'s card (level 2, Back), 420 px', door && Math.abs(dw - 420) < 1.5, JSON.stringify({ door, dw }));
     await shot('v4170-q3-door');
     await page.pressKey('Escape'); await delay(300);
     step('§3.8: closing returns focus to the door (`from`)', !(await dockOpen()) && (await active()) === 'rail-setup', await active());
@@ -449,9 +483,9 @@ try {
       const inRing = (el) => rings.some((r) => r === el || r.contains(el));
       const running = document.getAnimations().filter((a) => a.effect && a.effect.target && inRing(a.effect.target) && a.playState === 'running');
       const named = rings.flatMap((r) => [r, ...r.querySelectorAll('*')]).filter((e) => getComputedStyle(e).animationName !== 'none').map((e) => e.getAttribute('class'));
-      return { rings: rings.length, running: running.length, named, orbit: !!document.querySelector('#setup-dock .su-ring .pring-orbit') };
+      return { rings: rings.length, headRing: document.querySelectorAll('#setup-dock .su-ring, #setup-dock .pring').length, running: running.length, named, orbit: !!document.querySelector('#setup-dock .su-ring .pring-orbit') };
     });
-    step('v4.16.1 ★ the Setup rings (panel head + rail) have NO running animation at rest', anim.rings === 2 && anim.running === 0 && anim.named.length === 0 && !anim.orbit, JSON.stringify(anim));
+    step('v4.16.1 ★ the Setup ring (rail; the head has none since v4.17.1) has NO running animation at rest', anim.rings === 1 && anim.headRing === 0 && anim.running === 0 && anim.named.length === 0 && !anim.orbit, JSON.stringify(anim));
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     const rm = await page.evaluate(() => { const s = document.querySelector('#rail-setup .mini-ring-seg'); return s ? getComputedStyle(s).transitionDuration : null; });
     step('v4.16.1: under reduced motion the ring has no transition either', rm === '0s', rm);
@@ -470,22 +504,56 @@ try {
   const door = await page.evaluate(() => { const d = document.querySelector('#main [data-setup-door]'); if (!d) return null; if (!d.id) d.id = 'e2e-door-1'; return { id: d.id, label: d.textContent.trim(), target: JSON.parse(d.getAttribute('data-setup-door')) }; });
   if (step('Agents\' brain shows a Setup door on the project page', !!door, 'no [data-setup-door] in #main') && await tryPress('the door is pressable', '#' + door.id)) {
     await delay(500);
-    const st = await page.evaluate(() => { const d = document.getElementById('setup-dock'); const s = d && d.querySelector('.su-sec.is-open'); return { open: !!d && !d.hidden, section: s ? s.getAttribute('data-su-sec') : null, inPanel: !!d && d.contains(document.activeElement) }; });
-    step('"' + door.label + '" opens Setup at ' + door.target.section + ', focus inside the panel', st.open && st.section === door.target.section && st.inPanel, JSON.stringify({ st, target: door.target }));
+    const st = await page.evaluate(() => { const d = document.getElementById('setup-dock'); const s = d && d.querySelector('.su-sec.is-open'); const c = document.getElementById('su-card-2'); return { open: !!d && !d.hidden, section: s ? s.getAttribute('data-su-sec') : null, card: c ? c.getAttribute('data-su-card') : null, back: !!document.getElementById('su-level-back'), inPanel: !!d && d.contains(document.activeElement) }; });
+    // v4.17.1 (A31 "one landing"): a door that names a project or an agent lands on ITS card at level 2.
+    const landed = door.target.item && /^(project|harness):/.test(door.target.item) ? st.card === door.target.item && st.back : st.section === door.target.section;
+    step('"' + door.label + '" opens Setup at ' + (door.target.item || door.target.section) + ', focus inside the panel', st.open && landed && st.inPanel, JSON.stringify({ st, target: door.target }));
     await pressAt('#setup-dock [data-su-close]');
     await delay(200);
     step('…and closing Setup gives focus back to the door', (await active()) === door.id, await active());
   }
-  // ── Connect Codex ─────────────────────────────────────────────────────
+  // ── Connect Codex: the approved route (A31, pictures 07a → 03a → 03b) ──
+  // Home → Setup → Codex's line → its card "Connect…" → what changes IN the
+  // card, ONE verb "Connect" → the outcome line with Undo, back at level 1.
   await pressAt('#rail .rail-btn[data-view="home"]');
   await until('Home', () => !!document.querySelector('.hm-page'), null, 15000).catch(() => null);
   await pressAt('#rail-setup');
-  await until('the panel', () => !document.getElementById('setup-dock').hidden && document.querySelector('[data-su-sec="connect"]'), null, 8000);
-  const connOpen = await page.evaluate(() => document.querySelector('[data-su-sec="connect"]').classList.contains('is-open'));
-  if (!connOpen) await pressAt('[data-su-sec="connect"] .su-sec-h');
-  // A connected section shows its items first: start a new connection.
-  await delay(400);
-  if (await page.evaluate(() => !document.querySelector('[data-su-act="harness"]'))) await pressAt(await page.evaluate(() => (document.getElementById('su-another') ? '#su-another' : '#su-act-connect-connect')));
+  await until('Codex\'s line', () => !document.getElementById('setup-dock').hidden && !!document.getElementById('su-li-harness-codex'), null, 10000);
+  const nBefore = await page.evaluate(() => { const m = /(\d+) left/.exec(document.getElementById('su-title').textContent); return m ? +m[1] : 0; });
+  await pressAt('#su-li-harness-codex');
+  await until('Codex\'s card', () => !!document.getElementById('su-card-2-go'), null, 10000);
+  step('07a: Codex\'s line opens its card: "Not connected", one verb "Connect…"', await page.evaluate(() => /Not connected/.test(document.querySelector('#su-card-2 .su-card-k').textContent) && document.getElementById('su-card-2-go').textContent.trim() === 'Connect…'));
+  await pressAt('#su-card-2-go');
+  const label = await until('the preview', () => { const b = document.getElementById('su-card-do'); return b ? b.textContent.trim() : null; }, null, 15000).catch(() => null);
+  const pv = await page.evaluate(() => ({
+    text: document.getElementById('setup-dock').textContent.replace(/\s+/g, ' '),
+    primaries: document.querySelectorAll('#setup-dock .su-nextcard .btn-primary').length,
+    agentLinks: document.querySelectorAll('#setup-dock #su-card-agent').length,
+    rail: !!document.querySelector('#setup-dock .su-nextcard .kit-steps, #setup-dock .su-nextcard [data-kit-steps]'),
+  }));
+  step('03a: the card shows what changes IN it, ONE press that writes ("Connect")', label === 'Connect' && pv.primaries === 1 && !pv.rail, JSON.stringify({ label, primaries: pv.primaries }));
+  step('03a: the backup/undo line is said in Simple ("A copy of each file is kept first…")', /A copy of each file is kept first\. Undo puts them back, for 30 days\./.test(pv.text), pv.text.slice(0, 400));
+  step('A6 → UI2: "Let my agent do it" is ONE quiet link in the card', pv.agentLinks === 1 && /Let my agent do it/.test(pv.text));
+  await shot('s3-connect-preview');
+  await pressAt('#su-card-do');
+  const doneLine = await until('the outcome line', () => { const l = document.querySelector('#setup-dock [data-su-done]'); return l && document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') === '1' ? l.textContent.replace(/\s+/g, ' ').trim() : null; }, null, 25000).catch(() => null);
+  const ran = existsSync(fakeRan) ? readFileSync(fakeRan, 'utf8') : '';
+  // v4.17.1 (A4): Codex is written by The Curator's TOML append; its CLI only confirms (`codex mcp get`).
+  step('A4 ★ Connect wrote the TOML itself and asked the FAKE Codex to confirm (codex mcp get my-curator --json), never `mcp add`', /"mcp","get","my-curator","--json"/.test(ran) && !/"mcp","add","my-curator"/.test(ran), ran.slice(0, 300));
+  const toml = path.join(W.ws.home, '.codex', 'config.toml');
+  const tomlText = existsSync(toml) ? readFileSync(toml, 'utf8') : '';
+  step('the fake HOME\'s ~/.codex/config.toml now holds [mcp_servers.my-curator] (never the real home)', /\[mcp_servers\.my-curator\]/.test(tomlText) && toml.includes('curator-e2e-setup-b-'), toml);
+  step('03b: the outcome is ONE line at level 1, "Codex connected", with its Undo', /^Codex connected/.test(doneLine || '') && await page.evaluate(() => !!document.querySelector('#setup-dock [data-su-done] [data-su-act="undo-done"]')), doneLine);
+  const nAfter = await until('the count to drop', (n) => { const m = /(\d+) left|nothing left/.exec(document.getElementById('su-title').textContent); const v = m ? (m[1] ? +m[1] : 0) : null; return v !== null && v < n ? String(v) : null; }, nBefore, 15000).catch(() => null);
+  step('03b: the head counts one fewer ("Setup · N left"), and the rail says the same', nAfter !== null && +nAfter === nBefore - 1 && await page.evaluate((n) => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '0') === String(n), +nAfter), JSON.stringify([nBefore, nAfter]));
+  await shot('s4-outcome-line');
+  // Undo of a change the vendor's OWN command made: said in the line, never silently done.
+  if (await tryPress('the outcome line\'s Undo is pressable', '#setup-dock [data-su-done] [data-su-act="undo-done"]')) {
+    const ud = await until('the Undo answer', () => { const l = document.querySelector('#setup-dock [data-su-done]'); const t = l ? l.textContent.replace(/\s+/g, ' ') : ''; return / · /.test(t) ? t.trim() : null; }, null, 15000).catch(() => null);
+    step('Undo answers on the same line: put back, or honestly what it cannot put back', /· put back$/.test(ud || '') || /cannot be put back|did not finish/.test(ud || ''), ud);
+  }
+  // The other way in (Connect another / a custom harness): the connect flow, opened by its door.
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', flow: 'connect' } })));
   await until('the harness picker', () => document.querySelectorAll('[data-su-act="harness"]').length > 0, null, 10000);
   // A11 / UX1-8: every harness row wears a radio; four connect by themselves, the rest is ONE "Custom agent harness".
   const pk = await page.evaluate(() => {
@@ -543,63 +611,8 @@ try {
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', flow: 'connect' } })));
   await until('the harness picker again', () => document.querySelectorAll('[data-su-act="harness"]').length > 0, null, 10000).catch(() => null);
   await shot('ux1-connect-step1');
-  await until('Codex in the picker',() => !!document.getElementById('su-h-codex'), null, 5000);
-  await pressAt('#su-h-codex');
-  await pressAt('#su-role-knowledge');
-  const s2 = await page.evaluate(() => ({ codex: document.getElementById('su-h-codex').getAttribute('aria-checked'), role: document.getElementById('su-role-knowledge').getAttribute('aria-checked') }));
-  step('step 1: Codex and Knowledge chosen by real presses (role="radio", aria-checked)', s2.codex === 'true' && s2.role === 'true', JSON.stringify(s2));
-  await shot('s2-connect-questions');
-  await pressAt('#su-continue');
-  const label = await until('the preview', () => { const b = document.getElementById('su-connect'); return b ? b.textContent.trim() : null; }, null, 15000).catch(() => null);
-  const pv = await page.evaluate(() => ({
-    text: document.getElementById('setup-dock').textContent.replace(/\s+/g, ' '),
-    backup: !!document.querySelector('.su-backup-note[data-never-pro]'),
-    restart: (document.querySelector('.su-restart-note') || {}).textContent || '',
-  }));
-  step('step 2: the preview\'s one press reads "Connect Codex"', label === 'Connect Codex', label);
-  step('step 2: the backup/undo line is said in Simple ("A copy of each file is kept first…")', pv.backup && /A copy of each file is kept first\. Undo puts them back, for 30 days\./.test(pv.text), pv.text.slice(0, 400));
-  step('step 2: the restart line is said', /Then /.test(pv.restart), pv.restart);
-  step('A6 ★ step 2: Back, and the two directions side by side ("Connect it for me" / "Let my agent do it")', /Back/.test(pv.text) && /Connect it for me/.test(pv.text) && /Let my agent do it/.test(pv.text));
-  await shot('s3-connect-preview');
-  await pressAt('#su-connect');
-  await until('the checklist', () => !!document.querySelector('#setup-dock .su-outcome') && document.querySelectorAll('#setup-dock .kit-drawer-row').length >= 2, null, 20000).catch(() => null);
-  const ran = existsSync(fakeRan) ? readFileSync(fakeRan, 'utf8') : '';
-  step('Connect ran the FAKE vendor binary (codex mcp add my-curator … -- <cmd>)', /"mcp","add","my-curator"/.test(ran) && /"--"/.test(ran), ran.slice(0, 300));
-  const toml = path.join(W.ws.home, '.codex', 'config.toml');
-  const tomlText = existsSync(toml) ? readFileSync(toml, 'utf8') : '';
-  step('the fake HOME\'s ~/.codex/config.toml now holds [mcp_servers.my-curator] (never the real home)', /\[mcp_servers\.my-curator\]/.test(tomlText) && toml.startsWith(os.tmpdir().replace(/\/$/, '')) || /\[mcp_servers\.my-curator\]/.test(tomlText) && toml.includes('curator-e2e-setup-b-'), toml);
-  const s3 = await page.evaluate(() => ({
-    outcome: (document.querySelector('#setup-dock .su-outcome') || {}).textContent || '',
-    rows: [...document.querySelectorAll('#setup-dock .kit-drawer-grp .kit-drawer-row')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
-  }));
-  step('step 3: the outcome is said, naming the harness ("Codex: changed … on this computer")', /Codex: changed \d+ things? on this computer/.test(s3.outcome), s3.outcome || await page.evaluate(() => document.getElementById('setup-dock').textContent.replace(/\s+/g, ' ').slice(0, 900)));
-  step('step 3: the MCP row waits for Codex ("Waiting for Codex to start it")', s3.rows.some((r) => /MCP server connection/.test(r) && /Waiting for Codex to start it|quit and reopen Codex/.test(r)), JSON.stringify(s3.rows));
-  // A session from Codex, AFTER the write, in the usage log → the row turns green by itself (the 3 s poll).
-  appendFileSync(path.join(W.ws.userData, '.mcp-usage.jsonl'), JSON.stringify({ ts: new Date(Date.now() + 1500).toISOString(), ev: 'session', sid: '5e55200000e2', client: 'codex' }) + '\n'
-    + JSON.stringify({ ts: new Date(Date.now() + 2000).toISOString(), tool: 'list_domains', ok: true, refused: false, ms: 5, sid: '5e55200000e2' }) + '\n');
-  const green = await until('the MCP row to turn green', () => [...document.querySelectorAll('#setup-dock .kit-drawer-row.is-ready')].some((r) => /MCP server connection/.test(r.textContent)), null, 25000).catch(() => false);
-  step('a session line from Codex turns "MCP server connection" green by itself', !!green);
-  await shot('s4-checklist');
-  const tryIt = await page.evaluate(() => !!document.getElementById('su-copy-try'));
-  if (tryIt) {
-    await page.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: O }).catch(() => null);
-    await pressAt('#su-copy-try');
-    await until('Copy to answer', () => /Copied\.|Could not copy/.test(document.getElementById('setup-dock').textContent), null, 8000).catch(() => null);
-    step('Try it: Copy says it copied', await page.evaluate(() => /Copied\. Paste it into Codex\./.test(document.getElementById('setup-dock').textContent)), await page.evaluate(() => (document.getElementById('setup-dock').textContent.match(/(Copied|Could not copy)[^.]*\./) || ['none'])[0]));
-  } else {
-    step('Try it appears once rows 1–2 are green (skills found)', false, 'no Try it — skills may not be found in the fake HOME');
-  }
-  // Undo of a change the vendor's OWN command made: said in Simple, never silently done.
-  if (await tryPress('Undo is pressable', '#su-undo')) {
-    await until('the undo preview', () => !!document.getElementById('su-undo-keep'), null, 10000).catch(() => null);
-    const up = await page.evaluate(() => ({ go: !!document.getElementById('su-undo-go'), text: (document.querySelector('#setup-dock .su-undo') || {}).textContent || '' }));
-    step('Undo of a vendor-command change previews first and says honestly what it cannot put back', !up.go ? /cannot be put back here/.test(up.text) : /Undo puts back/.test(up.text), up.text.slice(0, 200));
-    await pressAt('#su-undo-keep');
-  }
   // A second connection through The Curator's OWN file writer (the Claude app,
   // json-merge into the fake HOME) — the one Undo restores exactly.
-  await pressAt('#su-another');
-  await until('the picker again', () => document.querySelectorAll('[data-su-act="harness"]').length > 0, null, 10000);
   await pressAt('#su-h-claude-desktop');
   await pressAt('#su-role-knowledge');
   await pressAt('#su-continue');
@@ -613,8 +626,9 @@ try {
   step('the fake HOME\'s Claude app settings now name my-curator', /"my-curator"/.test(mid), mid.slice(0, 200));
   // UX1-2: the head follows the rows — the Claude app has not started My Curator yet, so never a green "Connected".
   await until('the Claude app checklist', () => [...document.querySelectorAll('#setup-dock .kit-drawer-grp .kit-drawer-row')].some((r) => /Skills/.test(r.textContent)), null, 15000).catch(() => null);
-  const hd = await page.evaluate(() => { const h = document.querySelector('[data-su-sec="connect"] .su-sec-h'); return { text: h.textContent.replace(/\s+/g, ' ').trim(), ready: !!h.querySelector('.kit-mk-ready') }; });
-  step('UX1-2: the Connect head says "Claude app · N step(s) left", never a green "Connected", while a row is not done', /Claude app ·\s*\d+ steps? left/.test(hd.text) && !hd.ready && !/Connected/.test(hd.text), JSON.stringify(hd));
+  // v4.17.1: the connect flow is a level-2 page ("Back · Connect your AI agent"); while a row is not done nothing says "Connected".
+  const hd = await page.evaluate(() => { const d = document.getElementById('setup-dock'); return { crumb: (d.querySelector('.su-crumb-t') || {}).textContent || '', text: d.textContent.replace(/\s+/g, ' '), ready: [...d.querySelectorAll('.kit-mk-ready')].map((m) => m.textContent.trim()) }; });
+  step('UX1-2: level 2 "Back · Connect your AI agent" (never the raw id), the outcome says a part was not done, never a green "Connected"', hd.crumb === 'Connect your AI agent' && /1 part was not done/.test(hd.text) && !hd.ready.includes('Connected') && !/\bConnected\b/.test(hd.text), JSON.stringify({ crumb: hd.crumb, ready: hd.ready }));
   step('UX1-2: the outcome names the Claude app', await page.evaluate(() => /Claude app: changed 1 thing on this computer\./.test((document.querySelector('#setup-dock .su-outcome') || {}).textContent || '')), await page.evaluate(() => (document.querySelector('#setup-dock .su-outcome') || {}).textContent));
   // UX1-4: the skills row says where the zips go, with no code word, and its press saves them.
   const skRow = await page.evaluate(() => { const r = [...document.querySelectorAll('#setup-dock .kit-drawer-grp[aria-label="Claude app on this computer"] .kit-drawer-row')].find((x) => /Skills/.test(x.textContent)); return r ? { text: r.textContent.replace(/\s+/g, ' '), btn: !!r.querySelector('[data-su-act="download-skills"]') } : null; });
@@ -641,8 +655,9 @@ try {
     step('Undo put the Claude app\'s settings back exactly as they were', after === before, JSON.stringify([before && before.slice(0, 80), after && after.slice(0, 80)]));
     step('…and says so in the panel, naming the harness ("Claude app: undone. Put back 1 thing")', await page.evaluate(() => /Claude app: undone\. Put back 1 thing on this computer\./.test(document.getElementById('setup-dock').textContent)), await page.evaluate(() => (document.getElementById('setup-dock').textContent.match(/Claude app: [^.]*\.[^.]*\./) || ['none'])[0]));
     await delay(600);
-    const uh = await page.evaluate(() => { const h = document.querySelector('[data-su-sec="connect"] .su-sec-h'); return { text: h.textContent.replace(/\s+/g, ' ').trim(), ready: !!h.querySelector('.kit-mk-ready') }; });
-    step('UX1-2: after Undo the head says "Claude app · Not connected", never a green "Connected"', /Claude app ·\s*Not connected/.test(uh.text) && !uh.ready, JSON.stringify(uh));
+    await pressAt('#su-level-back');
+    const uh = await until('the Claude app line', () => { const l = document.getElementById('su-li-harness-claude-desktop'); return l ? { word: (l.querySelector('.su-li-word') || {}).textContent || '', ready: !!l.querySelector('.kit-mk-ready, [data-state="ready"]') } : null; }, null, 10000).catch(() => null);
+    step('UX1-2: after Undo, Back to level 1: the Claude app\'s line says "Not connected", never a green "Connected"', !!uh && uh.word === 'Not connected' && !uh.ready, JSON.stringify(uh));
     await shot('ux1-after-undo');
   }
   // ── Pro: the rail tile (Settings has no switch of its own since v4.17.0) ─
