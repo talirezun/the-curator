@@ -138,6 +138,7 @@
 import { escapeHtml, icon } from '../app.js';
 import { createLoadingGate, loaderHtml } from '../shared/loading-gate.js';
 import { isConfirmOpen } from '../shared/confirm.js';
+import { writeClipboard, markCopied } from '../shared/copy.js';
 // The ⓘ mark (v3.58.0). One affordance app-wide: shared/text.js owns the
 // markup AND the single delegated toggle listener, which it installs on
 // import, so a panel rendered here behaves exactly as one in Settings.
@@ -2419,20 +2420,9 @@ function bindCopyButton(btnId, getText) {
   copyBtn.addEventListener('click', async () => {
     const text = getText();
     if (!text) return;
-    const label = copyBtn.querySelector('span');
-    try {
-      await navigator.clipboard.writeText(text);
-      const original = label ? label.textContent : 'Copy';
-      copyBtn.classList.add('copied');
-      if (label) label.textContent = 'Copied';
-      setTimeout(() => { copyBtn.classList.remove('copied'); if (label) label.textContent = original; }, 1800);
-    } catch {
-      if (label) {
-        const original = label.textContent;
-        label.textContent = 'Copy blocked — select and copy manually';
-        setTimeout(() => { label.textContent = original; }, 4000);
-      }
-    }
+    // D10: the pressed button answers ("Copied ✓" / "Couldn’t copy") for ~2 s.
+    const ok = await writeClipboard(text);
+    markCopied(copyBtn, ok);
   });
 }
 

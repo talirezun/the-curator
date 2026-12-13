@@ -31,6 +31,7 @@ import { drawerContent } from '../shared/drawer.js';
 import { infoTip } from '../shared/button.js';
 import { wireRows } from '../shared/row.js';
 import { showToast } from '../shared/toast.js';
+import { writeClipboard, markCopied } from '../shared/copy.js';
 import { isPro } from '../shared/pro.js';
 import { CHAT_DOOR, CHAT_OTHER_ID, pickListHtml, pickCountWords } from '../shared/harness-pick.js';
 import { cachedCatalogue, cachedStatus, loadCatalogue } from './harness-catalogue.js';
@@ -148,16 +149,16 @@ function goAgentDoor() {
   if (typeof fn === 'function') fn();
 }
 
-async function copyText(text, okTitle) {
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'cc-copy', tone: 'success', title: okTitle, lines: [] });
-  } catch {
+async function copyText(text, btn) {
+  // D10: the pressed control answers ("Copied ✓"); only a refusal is a toast.
+  const ok = await writeClipboard(text);
+  if (btn) markCopied(btn, ok);
+  if (!ok) {
     showToast({ key: 'cc-copy', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
   }
 }
 
-async function act(a) {
+async function act(a, btn) {
   if (!door) return;
   const s = door.s;
   if (a === 'agent-door') { goAgentDoor(); return; }
@@ -166,18 +167,18 @@ async function act(a) {
     paint();
     return;
   }
-  if (a === 'copy-try') { await copyText(TRY_QUESTION, 'Question copied'); return; }
+  if (a === 'copy-try') { await copyText(TRY_QUESTION, btn); return; }
   if (a === 'copy-other') {
     const snippets = (cachedStatus() || {}).manualSnippets || {};
     const text = typeof snippets['claude-desktop'] === 'string' ? snippets['claude-desktop'] : '';
     if (!text) { showToast({ key: 'cc-copy', tone: 'danger', title: 'No setup text to copy', lines: ['Close this and open it again.'] }); return; }
-    await copyText(text, 'Setup text copied');
+    await copyText(text, btn);
     return;
   }
   if (a === 'copy-entry') {
     const plan = copyPlanFor(s.id, cachedStatus(), null);
     if (!plan) { showToast({ key: 'cc-copy', tone: 'danger', title: 'No setup text to copy', lines: ['Close this and open it again.'] }); return; }
-    await copyText(plan.text, 'Setup text copied');
+    await copyText(plan.text, btn);
     return;
   }
   if (a === 'plan') {
@@ -211,5 +212,5 @@ async function act(a) {
   }
   if (a === 'dismiss') { s.results = null; paint({ keepFocus: true }); return; }
   if (a === 'check-again') { s.results = null; await loadCatalogue({ fresh: true }); if (door && door.s === s) paint({ keepFocus: true }); return; }
-  if (a === 'copy' || a === 'copy-myself') { await act('copy-entry'); }
+  if (a === 'copy' || a === 'copy-myself') { await act('copy-entry', btn); }
 }

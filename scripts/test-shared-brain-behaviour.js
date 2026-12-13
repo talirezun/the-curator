@@ -503,9 +503,9 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   // The REAL copyInviteToken, over a stood-in clipboard.
   const copyBox = (clip) => {
     const toasts = [];
-    const fn = new Function('ensureCard', 'navigator', 'copiedToast', 'isCurrentMount', 'render', 'localStorage',
+    const fn = new Function('ensureCard', 'navigator', 'writeClipboard', 'answerCopy', 'copiedToast', 'isCurrentMount', 'render', 'localStorage',
       extract(SRC, 'SB_INVITED_KEY') + '\n' + extract(SRC, 'markInvited') + '\n' + extract(SRC, 'copyInviteToken') + '\nreturn copyInviteToken;');
-    const copy = fn(inv.box.ensureCard, { clipboard: clip }, (t, c, k, title) => { c.message = null; c.error = false; toasts.push(title); }, () => true, () => {},
+    const copy = fn(inv.box.ensureCard, { clipboard: clip }, async (t) => { try { await clip.writeText(t); return true; } catch { return false; } }, () => {}, (t, c, connId, action) => { c.message = null; c.error = false; toasts.push(action); }, () => true, () => {},
       { getItem: (k) => (inv.env.ls.has(k) ? inv.env.ls.get(k) : null), setItem: (k, v) => { inv.env.ls.set(k, String(v)); } });
     return { copy, toasts };
   };
@@ -522,7 +522,7 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   const took = copyBox({ writeText: () => Promise.resolve() });
   took.copy(7, 'c1');
   await new Promise((r) => setTimeout(r, 0));
-  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && took.toasts.join() === 'Invite code copied', 'Copy invite code that the clipboard took marks step 2 (this computer)');
+  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && took.toasts.join() === 'invite-copy', 'Copy invite code that the clipboard took marks step 2 (this computer)');
   ok(/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()), '…and the step ticks');
 }
 

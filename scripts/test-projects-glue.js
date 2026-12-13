@@ -221,12 +221,13 @@ section('§5 behaviour pins — S1, S7, A5, the step-down');
   let resolveCopy; let rejectCopy;
   const toasts = [];
   const env7 = { document: doc, navigator: { clipboard: { writeText: () => new Promise((res, rej) => { resolveCopy = res; rejectCopy = rej; }) } }, showToast: (t) => toasts.push(t.tone),
-    PRJ_FLASH_MS: 1500, setTimeout: () => 0, prjFlash: null };
+    PRJ_FLASH_MS: 1500, setTimeout: () => 0, prjFlash: null,
+    writeClipboard: async (t) => { try { await env7.navigator.clipboard.writeText(t); return true; } catch { return false; } }, markCopied: () => {} };
   const s7 = liftMem(['prjCopy', 'prjFlashOn', 'prjFlashApply'], env7);
   const pr = s7.prjCopy(btn, 'x', 'Copied');
   ok(attrs.get('data-prj-flash') === 'Copied ✓', 'S7: "Copied ✓" is on the pressed button before the clipboard promise resolves');
   resolveCopy(); await pr;
-  ok(toasts.join() === 'success', '…and the success toast follows');
+  ok(toasts.length === 0, '…and no success toast follows (D10: the pressed control answers)');
   const pr2 = s7.prjCopy(btn, 'x', 'Copied');
   rejectCopy(new Error('no')); await pr2;
   ok(!attrs.has('data-prj-flash') && toasts.includes('danger'), 'S7: a refused write rolls the face back, with a toast');

@@ -566,10 +566,10 @@ try {
     const domSrc = readFileSync(path.join(HERE, '..', 'src', 'public', 'next', 'views', 'domains.js'), 'utf8');
     const clip = [];
     const dstate = { activeSlug: 'projects', projects: { slug: 'projects', rows: [{ project: 'harbor-light', domainNeeded: true }, { project: 'solo' }] } };
-    const copyFor = new Function('state', 'navigator', 'myMountToken', 'isCurrentMount', 'render', 'showToast', 'composeAgentInstructionsFull',
+    const copyFor = new Function('state', 'navigator', 'writeClipboard', 'markCopied', 'myMountToken', 'isCurrentMount', 'render', 'showToast', 'composeAgentInstructionsFull',
       'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES', 'MARKER_COPY_SUCCESS_TITLE', 'MARKER_COPY_SUCCESS_LINES',
       functionSource(domSrc, 'copyForProject') + '\nreturn copyForProject;')(
-      dstate, { clipboard: { writeText: async (x) => { clip.push(x); } } }, 1, () => true, () => {}, () => {}, composeAgentInstructionsFull,
+      dstate, { clipboard: { writeText: async (x) => { clip.push(x); } } }, async (x) => { clip.push(x); return true; }, () => {}, 1, () => true, () => {}, () => {}, composeAgentInstructionsFull,
       AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES, '', []);
     await copyFor('harbor-light', 'agent').catch(() => {});
     await copyFor('solo', 'agent').catch(() => {});

@@ -332,8 +332,8 @@ section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs 
   ok(!/state\.projectRead/.test(mls), 'S1: the setup check no longer waits for the project read');
   // S7: Copy feedback first.
   const pc = src.slice(src.indexOf('async function prjCopy('), src.indexOf('async function prjCopy(') + 600);
-  ok(pc.indexOf('prjFlashOn(btn)') < pc.indexOf('await navigator.clipboard.writeText'), 'S7: "Copied ✓" is written BEFORE the clipboard promise resolves');
-  ok(/catch \{\s*prjFlash = null; prjFlashApply\(true\);/.test(pc), 'S7: a refused write rolls the face back');
+  ok(pc.indexOf('prjFlashOn(btn)') < pc.indexOf('await writeClipboard'), 'S7: "Copied ✓" is written BEFORE the clipboard promise resolves');
+  ok(/if \(!ok\) \{\s*prjFlash = null; prjFlashApply\(true\);/.test(pc), 'S7: a refused write rolls the face back');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

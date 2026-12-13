@@ -224,6 +224,8 @@ const navigator = { clipboard: { writeText: async (t) => {
   if (!clipboardOk) throw new Error('denied');
   calls.clipboard.push(t);
 } } };
+const writeClipboard = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
+const markCopied = () => {};
 `;
 
 // The REAL shared helper, injected rather than stubbed: this suite's marker

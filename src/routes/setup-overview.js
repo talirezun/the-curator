@@ -32,7 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile } from '../brain/setup-check.js';
+import { STATES, inspectInstructionFile, skillsStatus } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns } from '../brain/setup-install/runs.js';
@@ -40,10 +40,10 @@ import { projectUseOf, sessionsFromUsage, harnessOfSession } from '../brain/in-u
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
-import { projectMark } from '../public/next/shared/project-mark.js';
+import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
 import { sessionStampsById } from './mcp-install.js';
-import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic } from './setup-connect.js';
+import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
 /** This computer's platform (the seam `platform` in tests). */
 const platformNow = () => dep('platform') || process.platform;
@@ -141,6 +141,66 @@ const FLOW_ACT = Object.freeze({
   folder: 'Set the folder…', instructions: 'Update the instruction file…', skills: 'Add the skills…', connect: 'Connect…',
 });
 
+// ─────────────────────────────────────────────────────────────────────────
+// v4.17.1 (package UI, C1/C3/C4, A31): read-model shaping for "what is left"
+// (views/setup/left.js). Each project item carries its COUNTED needs as
+// classes (one row per project is drawn from them, never one per harness per
+// file); each harness item says whether its last connect FAILED, its skills'
+// standing and whether Setup can connect it here by itself. Pure helpers.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** A needs-summary entry's rows → the counted needs as {cls, tool, reason}. Pure. */
+export function countedNeedsOf(entry, { inUse = true, knowledgeOnly = false } = {}) {
+  const rows = entry && Array.isArray(entry.needs) ? entry.needs : null;
+  if (!rows) return null;
+  const out = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const cls = needClass(r);
+    if (!countsHere(cls, { inUse, knowledgeOnly })) continue;
+    out.push({ cls, tool: typeof r.tool === 'string' && SLUG_RE.test(r.tool) ? r.tool : null, reason: typeof r.reason === 'string' ? r.reason : null });
+  }
+  return out;
+}
+
+/** A project item with its counted needs (`needs`: null = not checked) and its folder fact. Pure. */
+export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet } = {}) {
+  item.needs = countedNeedsOf(entry, { inUse: inUse !== false, knowledgeOnly: knowledgeOnly === true });
+  item.folderSet = folderSet === true ? true : folderSet === false ? false : null;
+  item.knowledgeOnly = knowledgeOnly === true;
+  return item;
+}
+
+/**
+ * Did the LAST connect of this harness on this computer fail (A13; picture 08)?
+ * The newest apply run, not undone, with an MCP item for it: failed when that
+ * item was refused or the harness did not see My Curator (`not_seen`). Never throws.
+ */
+export function lastConnectFailed(harnessId, rows = null) {
+  let list = rows;
+  if (!list) { try { list = readRuns().rows; } catch { return false; } }
+  const undone = new Set(list.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
+  let last = null;
+  for (const r of list) {
+    if (r.kind !== 'apply' || undone.has(r.runId)) continue;
+    const it = (r.items || []).find((x) => x && x.part === 'mcp' && x.harness === harnessId && !/:stray$/.test(String(x.id || '')));
+    if (!it) continue;
+    const at = Date.parse(r.at);
+    if (!last || (Number.isFinite(at) && at >= last.at)) last = { at: Number.isFinite(at) ? at : 0, it };
+  }
+  return !!(last && (last.it.outcome === 'refused' || last.it.reason === 'not_seen' || last.it.seen === false));
+}
+
+/** A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null (the Claude app: account-held). Pure. */
+export function skillsWordOf(r, appVersion = null) {
+  if (!r || r.id === 'claude-desktop') return null;
+  const installed = r.skills && Array.isArray(r.skills.installed) ? r.skills.installed : [];
+  try {
+    const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need: ['my-curator'], appVersion });
+    return st.status === 'newer-or-changed' ? 'newer' : st.status;
+  } catch { return null; }
+}
+
 /**
  * The Agents' brain section from facts. Pure.
  *   projects  [{domain, project, inUse: true|false|null, savedAnywhere, knowledgeOnly,
@@ -189,11 +249,11 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
     return {
       sortNeed: state === 'needs-you' || state === 'waiting' || state === 'checking' ? 1 : 0,
       lastAt: Math.max(t(p.lastUsedAt), t(p.lastWriteAt)),
-      item: mkItem({
+      item: withNeeds(mkItem({
         id, kind: 'project', state,
         title: W(p.project, p.project + ' · ' + p.domain), summary, mark, route: null,
         use: p.use || null, act, group: inUse ? 'in-use' : 'idle',
-      }),
+      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet }),
     };
   });
   const inUse = rows.filter((r) => r.item.group === 'in-use').sort((a, b) => (b.sortNeed - a.sortNeed) || (b.lastAt - a.lastAt));
@@ -426,7 +486,7 @@ async function projectFacts({ now, entries }) {
     const u = useWordsOf(useByName, r.project, now);
     const entry = entries.find((e) => e && e.domain === r.domain && (e.slug === r.project || e.project === r.project)) || null;
     out.push({
-      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs,
+      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs, folderSet: folderSetOf(r.domain, r.project),
       lastUsedAt: u ? u.lastUsedAt : null, lastWriteAt: r.lastWriteAt || null, use: u ? u.words : null, entry,
     });
   }
@@ -456,7 +516,10 @@ async function connectFacts(rows, now) {
     const usedHere = !!(seenAt && now - seenAt <= 14 * 24 * 3600 * 1000);
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
-    if (!bridgeOk && !entryBroken && !usedHere && !isAutomatic(r.id, platformNow())) continue;
+    // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
+    // connect by itself is LISTED (quiet, never counted), so its card can say why.
+    const manual = !isAutomatic(r.id, platformNow());
+    if (!bridgeOk && !entryBroken && !usedHere && manual && !ownFileHere) continue;
     ids.add(r.id);
     const label = r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
@@ -481,8 +544,24 @@ async function connectFacts(rows, now) {
       use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
       act: state === 'ready' ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
+    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk });
   }
   return { items, proven, connected };
+}
+
+/** v4.17.1 (package UI): what "left" needs to know about one harness item. */
+function harnessExtras(item, r, { entryBroken = false, manual = false } = {}) {
+  let appVersion = null;
+  try { appVersion = appVersionNow(); } catch { appVersion = null; }
+  item.failed = entryBroken || lastConnectFailed(r.id);
+  item.skills = skillsWordOf(r, appVersion);
+  item.manual = manual === true;
+  return item;
+}
+
+/** Is this project's folder recorded on this computer? true/false; null unreadable. */
+function folderSetOf(domain, project) {
+  try { return !!getProjectRepo(domain, project); } catch { return null; }
 }
 
 // ─────────────────────────────────────────────────────────────────────────

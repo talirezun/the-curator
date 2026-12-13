@@ -460,6 +460,7 @@ import { machineDisplayName } from '../shared/machine-name.js';
 // before a bare code word in `error`) and its three small helpers live in
 // shared/foundations-init.js, shared with the documents panels.
 import { plainError, errorDetailHtml, userMessageFrom, renderErrorDetail } from '../shared/net.js';
+import { writeClipboard, markCopied } from '../shared/copy.js';
 import { failText, withDetailOf, supportOf, errorLines } from '../shared/foundations-init.js';
 
 // ── THE TWO PICKERS ARE GONE, AND SO IS THE HANDOFF THEY NEEDED ──────────
@@ -5328,11 +5329,11 @@ function prjFlashApply(clear) {
 }
 async function prjCopy(btn, text, title) {
   prjFlashOn(btn);
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'prj-copy', tone: 'success', title, lines: [String(text).split('\n')[0]] });
-  } catch {
+  // D10: the pressed control is the answer ("Copied ✓", kept above); no success toast.
+  const ok = await writeClipboard(text);
+  if (!ok) {
     prjFlash = null; prjFlashApply(true);
+    if (btn) markCopied(btn, false);
     showToast({ key: 'prj-copy', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
   }
 }
@@ -5564,11 +5565,7 @@ async function copyAgentInstructions(token) {
     || (Array.isArray(state.projects) ? state.projects : [])
       .some((r) => r && r.domain === domain && r.project === project && r.domainNeeded === true);
   const text = composeAgentInstructionsFull({ domain, project, domainNeeded });
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch { ok = false; }
+  const ok = await writeClipboard(text);
   if (!isCurrentMount(token)) return;
   // ── A SUCCESS IS A TOAST; ONLY A REFUSAL STAYS ON THE PAGE (v3.67.2) ───
   // The maintainer's finding: the in-flow "copied" card never went away. A
@@ -5626,11 +5623,7 @@ async function copyDraftingAsk(token) {
     // is a bug elsewhere — so nothing is copied and nothing is claimed.
     return;
   }
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch { ok = false; }
+  const ok = await writeClipboard(text);
   if (!isCurrentMount(token)) return;
   // Same split as copyAgentInstructions: success is a toast, a refusal stays.
   if (ok) {
@@ -9175,10 +9168,9 @@ function refreshSetupToolReader(toolId, token) {
 }
 
 async function setupCopy(text, title, line) {
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'setup-copy', tone: 'success', title, lines: [line] });
-  } catch {
+  // D10: the pressed control answers (the page's "Copied ✓" face); only a refusal is a toast.
+  const ok = await writeClipboard(text);
+  if (!ok) {
     if (typeof prjFlashApply === 'function') { prjFlash = null; prjFlashApply(true); }
     showToast({ key: 'setup-copy', tone: 'danger', title: 'Could not copy', lines: [text] });
   }
@@ -10439,10 +10431,8 @@ function openBriefReader(token) {
 /** Copy the "continue" prompt, with the toast every copy on this page uses. */
 async function copyContinuePrompt() {
   const text = continuePrompt(state.activeDomain, state.activeProject);
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'prj-continue', tone: 'success', title: 'Copied — paste it into your agent', lines: [text] });
-  } catch {
+  const ok = await writeClipboard(text);
+  if (!ok) {
     showToast({ key: 'prj-continue', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
   }
 }

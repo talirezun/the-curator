@@ -297,10 +297,10 @@ section('§7 — the copy confirmation says WHERE: the very top, and which file'
   let state = { activeDomain: 'acme', activeProject: 'lumina', copied: null };
   let renders = 0;
   // The REAL copyAgentInstructions, against the REAL toaster.
-  const copy = new Function('state', 'navigator', 'isCurrentMount', 'render', 'showToast',
+  const copy = new Function('state', 'navigator', 'writeClipboard', 'isCurrentMount', 'render', 'showToast',
     'composeAgentInstructionsFull', 'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES',
     functionSource(memSrc, 'copyAgentInstructions') + '\nreturn copyAgentInstructions;')(
-    state, { clipboard: { writeText: async (x) => { clip.push(x); } } }, () => true, () => { renders++; },
+    state, { clipboard: { writeText: async (x) => { clip.push(x); } } }, async (x) => { clip.push(x); return true; }, () => true, () => { renders++; },
     (o) => t.show(o), AI.composeAgentInstructionsFull, AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES);
   await copy(1);
   ok('SETUP: the block reached the clipboard', clip.length === 1 && /## Working state/.test(clip[0]));

@@ -1873,7 +1873,7 @@ section('§10 — "COPY THE DRAFTING REQUEST", DRIVEN (v3.61.0, P2-8)');
       extractFunction(viewSrc, 'copyDraftingAsk') + '\n' +
       'return { copyDraftingAsk };';
     // eslint-disable-next-line no-new-func
-    const api = new Function('state', 'render', 'isCurrentMount', 'navigator',
+    const api = new Function('state', 'render', 'isCurrentMount', 'navigator', 'writeClipboard',
       // `READ_FIRST_BUDGET_BYTES` travels with `foundationsFacts` (v3.62.0):
       // it is the fallback the facts use when the server sends no
       // `readFirstBudgetBytes`, and an undefined identifier there is a CRASH
@@ -1888,6 +1888,7 @@ section('§10 — "COPY THE DRAFTING REQUEST", DRIVEN (v3.61.0, P2-8)');
         if (!clipboardOk) throw new Error('denied');
         calls.clipboard.push(t);
       } } },
+      async (t) => { if (!clipboardOk) return false; calls.clipboard.push(t); return true; },
       composeDraftingAsk, FI.FOUNDATIONS_BUDGET_BYTES, READ_FIRST_BUDGET_SRC,
       (o) => { calls.toasts.push(o); return o && o.key; }, FSRC);
     return { api, st, calls };

@@ -311,6 +311,7 @@ import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
+import { writeClipboard, markCopied } from '../shared/copy.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 
@@ -6627,16 +6628,11 @@ async function copyForProject(project, kind) {
   const pressed = state.copyPressed;
   state.copyPressed = null;
   const btn = pressed && pressed.isConnected !== false && typeof pressed.setAttribute === 'function' ? pressed : null;
-  const label = btn ? btn.textContent : '';
-  if (btn) { btn.textContent = 'Copied'; btn.setAttribute('data-dm-copied', ''); }
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch { ok = false; }
+  // D10: the pressed control answers on itself ("Copied ✓" for ~2 s, or
+  // "Couldn’t copy"); the guidance toast below says what to do with the text.
+  const ok = await writeClipboard(text);
+  if (btn) markCopied(btn, ok);
   if (btn && !ok) {
-    btn.textContent = label;
-    btn.removeAttribute('data-dm-copied');
     showToast({ key: 'copy-refused', tone: 'attention', title: 'Could not copy',
       lines: ['Your browser refused clipboard access. The text is shown on the page to copy by hand.'] });
   }
@@ -6660,6 +6656,14 @@ async function copyForProject(project, kind) {
     state.copied = { kind, project, ok, text };
   }
   render(token);
+  // The paint may have replaced the pressed node: answer on the one now on screen.
+  if (btn && btn.isConnected === false && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+    try {
+      const sel = kind === 'agent' ? '[data-proj-agent="' : '[data-proj-marker="';
+      const again = document.querySelector(sel + String(project).replace(/["\\]/g, '') + '"]');
+      if (again) markCopied(again, ok);
+    } catch { /* nothing to answer on */ }
+  }
 }
 
 function bindProjectListeners() {

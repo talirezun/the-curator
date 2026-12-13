@@ -219,6 +219,7 @@ import * as SBM from './shared-brain/model.js';
 import * as SBP from './shared-brain/page.js';
 import { notice } from '../shared/notice.js';
 import { statusChip } from '../shared/status.js';
+import { writeClipboard, markCopied } from '../shared/copy.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
 
 function freshState() {
@@ -3455,11 +3456,19 @@ async function onRotateAdminToken(token, connId) {
 // instead of standing on the card until the next action. A FAILED copy still
 // writes `card.message` — it tells the user to select the token by hand, and
 // that instruction must stay beside the token for as long as they need it.
-function copiedToast(token, card, key, title, line) {
+function copiedToast(token, card, connId, action) {
   card.message = null;
   card.error = false;
-  showToast({ key, tone: 'success', title, lines: [line] });
   if (isCurrentMount(token)) render(token);
+  answerCopy(connId, action, true);
+}
+
+/** D10: the pressed copy control answers on itself (the card repaints first, so it is found again). */
+function answerCopy(connId, action, ok) {
+  try {
+    const b = document.querySelector('.sb-card[data-conn-id="' + String(connId).replace(/["\\]/g, '') + '"] [data-sb-action="' + action + '"]');
+    if (b) markCopied(b, ok);
+  } catch { /* nothing to answer on */ }
 }
 
 // Copy must never be able to lose the token: the value is read from card
@@ -3475,17 +3484,11 @@ function copyShownAdminToken(token, connId) {
     card.error = !!isError;
     if (isCurrentMount(token)) render(token);
   };
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(value).then(
-        () => copiedToast(token, card, 'copy-admin-token', 'Admin code copied',
-          'It is still shown below until you press Hide.'),
-        () => done('Could not copy automatically — select the code below and copy it by hand.', true)
-      );
-      return;
-    }
-  } catch { /* fall through to the manual message */ }
-  done('Could not copy automatically — select the code below and copy it by hand.', true);
+  writeClipboard(value).then((ok) => {
+    if (ok) { copiedToast(token, card, connId, 'token-copy'); return; }
+    done('Could not copy automatically — select the code below and copy it by hand.', true);
+    answerCopy(connId, 'token-copy', false);
+  });
 }
 
 // Deliberately does NOT take card.acting: this reads the collective's
@@ -3652,21 +3655,16 @@ function copyInviteToken(token, connId) {
     card.error = !!isError;
     if (isCurrentMount(token)) render(token);
   };
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(value).then(
-        () => {
-          // Step 2 ticks only on a copy that succeeded (final round, N5).
-          markInvited(connId);
-          copiedToast(token, card, 'copy-invite-token', 'Invite code copied',
-            'Send it to the person you are inviting.');
-        },
-        () => done('Could not copy automatically — select the invite code below and copy it by hand.', true)
-      );
+  writeClipboard(value).then((ok) => {
+    if (ok) {
+      // Step 2 ticks only on a copy that succeeded (final round, N5).
+      markInvited(connId);
+      copiedToast(token, card, connId, 'invite-copy');
       return;
     }
-  } catch { /* fall through to the manual message */ }
-  done('Could not copy automatically — select the invite code below and copy it by hand.', true);
+    done('Could not copy automatically — select the invite code below and copy it by hand.', true);
+    answerCopy(connId, 'invite-copy', false);
+  });
 }
 
 async function loadRevokeMembers(token, connId) {
@@ -5165,12 +5163,11 @@ function teamDrawerAct(token, act, el) {
       d.copied = true;
       refreshTeamDrawer(token);
       const value = card.inviteToken;
-      Promise.resolve().then(() => (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(value) : Promise.reject(new Error('no clipboard'))))
-        .then(() => { markInvited(connId); })
-        .catch(() => {
-          if (tb.drawer === d) { d.copied = false; refreshTeamDrawer(token); }
-          showToast({ tone: 'error', title: 'Could not copy the invite code', line: 'Your browser refused the clipboard. Try again.' });
-        });
+      writeClipboard(value).then((ok) => {
+        if (ok) { markInvited(connId); return; }
+        if (tb.drawer === d) { d.copied = false; refreshTeamDrawer(token); }
+        showToast({ tone: 'error', title: 'Could not copy the invite code', line: 'Your browser refused the clipboard. Try again.' });
+      });
       return;
     }
     case 'token-check':

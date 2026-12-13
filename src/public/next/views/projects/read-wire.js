@@ -44,6 +44,7 @@ import {
 import { pickFolder, failText, slugForFilename, roleForBasename, MAX_FOUNDATION_BYTES, FOUNDATION_SLUG_RE } from '../../shared/foundations-init.js';
 import { plainError } from '../../shared/net.js';
 import { notice } from '../../shared/notice.js';
+import { writeClipboard, markCopied } from '../../shared/copy.js';
 // v4.13.0 integration: each drawer carries its explainer ⓘ (shared/explainers.js),
 // as the old tab's sections did — the words come by key, never as free text.
 import { infoTip } from '../../shared/button.js';
@@ -610,13 +611,13 @@ export function mountWhatTheyRead(el, ctx) {
   async function copyDraft() {
     const t = S.drawer && S.drawer.text;
     if (!t) return;
-    try {
-      await win.navigator.clipboard.writeText(t);
-      said('ready', 'Copied. Paste it into your agent harness; The Curator sent nothing.');
-    } catch {
-      said('error', 'Could not copy. Select the request and copy it yourself.');
-    }
+    // D10: the helper answers on the pressed control; the page says what to do next.
+    const copied = await writeClipboard(t);
+    if (copied) said('ready', 'Copied. Paste it into your agent harness; The Curator sent nothing.');
+    else said('error', 'Could not copy. Select the request and copy it yourself.');
     openDraft();
+    // The drawer repainted: answer on the Copy button now on screen.
+    try { const b = doc.querySelector('[data-rd-dr="draft-copy"]'); if (b) markCopied(b, copied); } catch { /* nothing to answer on */ }
   }
 
   // Your brain and Team’s brain ────────────────────────────────────────────

@@ -73,3 +73,15 @@
   white-space: normal;
 }
 .kit-tip-more { display: flex; margin-top: var(--space-3); font-size: var(--text-sm); }
+
+/* v4.17.1 (D10, shared/copy.js): a copy control answers on itself. Both
+   labels share ONE grid cell, so the button keeps the width of the longer
+   label and nothing beside it moves; "Copied ✓" in the done tone, about 2 s. */
+.kit-copy { display: inline-grid; }
+.kit-copy > span { grid-area: 1 / 1; }
+.kit-copy > .is-off { visibility: hidden; }
+.kit-copy-a { display: inline-flex; align-items: center; gap: var(--space-3); }
+.kit-copy-b { justify-self: center; }
+.btn.kit-copied { color: var(--st-done); border-color: var(--status-ok); }
+.btn.kit-copy-failed { color: var(--st-fail); border-color: var(--status-err-border); }
+.kit-copy-ta { position: fixed; left: -9999px; opacity: 0; }
