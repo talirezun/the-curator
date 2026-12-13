@@ -265,7 +265,9 @@ function finish(report, { fullRun, title }) {
     tally.screens++;
     const where = r.computer + ' · ' + r.combo;
     if (r.timedOut) { tally.timeouts++; addF('timed-out', r.screen, '', r.timedOut, where); }
-    if (r.recipeError) addF('screen-unreachable', r.screen, '', r.recipeError, where);
+    // A tab that existed at discovery and is gone after this run's own presses changed the
+    // world (Back up now empties "Changes") is a warning, not a crash; any other miss fails.
+    if (r.recipeError) addF(/press refused for #main \[role="tab"\].*"missing":true/.test(r.recipeError) ? 'screen-gone' : 'screen-unreachable', r.screen, '', r.recipeError, where);
     for (const c of r.couldNotDraw || []) addF('could-not-draw', r.screen, '(on draw)', c, where);
     for (const e of r.errors || []) addF('error-on-draw', r.screen, '(on draw)', e, where);
     for (const v of r.vocab || []) { tally.vocab++; addF('vocab-fault', r.screen, '(on draw)', v, where); }
@@ -301,7 +303,7 @@ function finish(report, { fullRun, title }) {
   lines.push(`e2e-setup-world — ${title}, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   lines.push(`screens ${tally.screens} · presses ${tally.presses} · dead ${tally.dead} (+${tally.allowed} allow-listed) · doors ${tally.doors} (${tally.doorsBad} bad) · vocabulary faults ${tally.vocab} · timed out ${tally.timeouts} · blocked-by-harness ${tally.blocked} · covered ${tally.covered} · already-current ${tally.current} · skipped ${tally.skipped}`);
   lines.push(`findings: ${failing.length} failing (grouped), ${findings.length - failing.length} warnings`);
-  const order = ['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'vocab-fault', 'door-opens-nothing', 'dead-press', 'bad-link', 'skipped-for-time', 'stale-allow-entry', 'restore-error', 'covered'];
+  const order = ['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'vocab-fault', 'door-opens-nothing', 'dead-press', 'bad-link', 'skipped-for-time', 'stale-allow-entry', 'screen-gone', 'restore-error', 'covered'];
   for (const kind of order) {
     const fs = findings.filter((f) => f.kind === kind);
     if (!fs.length) continue;
