@@ -129,7 +129,7 @@
     "views/home/page.js": {"rawButton":5,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":5,"privateChip":3},
     "views/ingest.js": {"rawButton":26,"btnClass":19,"inlineStyle":7,"rawFold":0,"rawNotice":4,"privateRow":10,"privateChip":1},
     "views/mcp-install.js": {"rawButton":11,"btnClass":13,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":0,"privateChip":5},
-    "views/memory.js": {"rawButton":5,"btnClass":6,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":3,"privateChip":2},
+    "views/memory.js": {"rawButton":3,"btnClass":4,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":3,"privateChip":2},
     "views/projects/model.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/projects/page.js": {"rawButton":3,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/projects/read-model.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
