@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "relay": {
+      "command": "***",
+      "args": [
+        "***"
+      ]
+    },
+    "Context7": {
+      "command": "***",
+      "args": [
+        "***"
+      ]
+    },
+    "my-curator": {
+      "command": "<HOME>/Library/Application Support/The Curator/bin/my-curator-mcp",
+      "args": []
+    },
+    "travel": {
+      "command": "***",
+      "args": [
+        "***"
+      ],
+      "env": {
+        "TRAVEL_API_KEY": "***"
+      }
+    }
+  },
+  "preferences": {}
+}

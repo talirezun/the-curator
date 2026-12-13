@@ -1,0 +1,69 @@
+[marketplaces.openai-bundled]
+source_type = "local"
+source = "***"
+
+[marketplaces.openai-primary-runtime]
+source_type = "local"
+source = "***"
+
+[plugins."codex-app-tools@openai-bundled"]
+enabled = true
+
+[plugins."browser@openai-bundled"]
+enabled = true
+
+[plugins."unified-computer-use@openai-bundled"]
+enabled = true
+
+[plugins."visualize@openai-bundled"]
+enabled = true
+
+[plugins."computer-use@openai-bundled"]
+enabled = true
+
+[plugins."documents@openai-primary-runtime"]
+enabled = true
+
+[plugins."pdf@openai-primary-runtime"]
+enabled = true
+
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = true
+
+[plugins."presentations@openai-primary-runtime"]
+enabled = true
+
+[plugins."template-creator@openai-primary-runtime"]
+enabled = true
+
+[mcp_servers.node_repl]
+args = ["***"]
+command = "***"
+env_vars = ["***"]
+startup_timeout_sec = 120
+
+[mcp_servers.node_repl.env]
+NODE_REPL_ENV_00 = "***"
+NODE_REPL_ENV_01 = "***"
+NODE_REPL_ENV_02 = "***"
+NODE_REPL_ENV_03 = "***"
+NODE_REPL_ENV_04 = "***"
+NODE_REPL_ENV_05 = "***"
+NODE_REPL_ENV_06 = "***"
+NODE_REPL_ENV_07 = "***"
+NODE_REPL_ENV_08 = "***"
+NODE_REPL_ENV_09 = "***"
+NODE_REPL_ENV_10 = "***"
+NODE_REPL_ENV_11 = "***"
+NODE_REPL_ENV_12 = "***"
+NODE_REPL_ENV_13 = "***"
+NODE_REPL_ENV_14 = "***"
+NODE_REPL_ENV_15 = "***"
+NODE_REPL_ENV_16 = "***"
+NODE_REPL_ENV_17 = "***"
+
+[windows]
+sandbox = "***"
+
+[desktop]
+enabled = true

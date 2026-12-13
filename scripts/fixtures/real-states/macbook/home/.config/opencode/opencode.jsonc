@@ -1,0 +1,42 @@
+// OpenCode settings (JSON with comments). Secret values are scrubbed to ***.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "openrouter": {
+      "type": "remote",
+      "url": "https://mcp.openrouter.ai/mcp",
+      "enabled": true
+    },
+    "travel": {
+      "type": "local",
+      "command": [
+        "/usr/local/bin/node",
+        "<HOME>/.travel-mcp/travel-server"
+      ],
+      "enabled": true,
+      "environment": {
+        "TRAVEL_API_KEY": "***"
+      }
+    }
+  },
+  "provider": {
+    "lmstudio": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LM Studio (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:1234/v1"
+      },
+      "models": {
+        "qwen/qwen3.5-9b": {
+          "name": "Qwen 3.5 9B (local)"
+        },
+        "qwen/qwen3.5-35b-a3b": {
+          "name": "Qwen 3.5 35B A3B (local)"
+        },
+        "openai/gpt-oss-20b": {
+          "name": "GPT-OSS 20B (local)"
+        }
+      }
+    }
+  }
+}

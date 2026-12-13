@@ -1,0 +1,72 @@
+{
+  "_about": "v4.17.1 GATE (G1). The owner's REAL states, captured read-only on 2026-12-13 from his MacBook (and, for Windows, from the read-only diagnostic report of his Windows laptop), then scrubbed. Built into a sandbox computer by scripts/test-helpers/real-world.mjs. Nothing personal: the home folder is <HOME> (<WINHOME> on Windows), every secret, token, key and environment value is ***, project and organisation names are aliases (the table below), and every line of a project's CLAUDE.md / AGENTS.md that is not about The Curator is replaced by a neutral line, keeping its headings' places and the file's length. The Curator's sections are kept BYTE-EXACT apart from the alias swap (a section names its project, and the app renders every known section with the project's name, so the swap keeps a known section known).",
+  "placeholders": {
+    "<HOME>": "the sandbox home folder (macOS)",
+    "<WINHOME>": "the sandbox home folder (Windows shapes)",
+    "<KNOWLEDGE>": "the knowledge folder, in the one hand-written section that names it",
+    "<HOME-SLUG>": "the home folder as Claude Code writes it in a project-memory folder name",
+    "***": "a scrubbed value (secret, token, key, environment value, or another program's launch command)"
+  },
+  "aliases": {
+    "relay": "a TEAM repository on a release branch (owner's org is not the repo's org); CLAUDE.md imports AGENTS.md (@AGENTS.md), GEMINI.md imports AGENTS.md; the Curator text in AGENTS.md is the owner's own hand-written item inside 'Session start and end' (no app-written section)",
+    "civic-shield": "a TEAM repository (a partner organisation); a domain of the same name also exists, so the section says 'the name exists in two domains'; CLAUDE.md only, no AGENTS.md",
+    "lantern-app": "project 'lantern'; CLAUDE.md holds a HAND-WRITTEN Curator section (heading 'Working state (The Curator)'); AGENTS.md is a SYMLINK to CLAUDE.md (tracked)",
+    "notebook": "project 'notebook'; CLAUDE.md and AGENTS.md hold an EARLIER SHIPPED section (the app knows it as v3.76.1: 'if you are Claude Code', 'standing brief', 'read first'), from git HEAD before the v4.17.0 Setup run",
+    "pipeline-agent": "project 'pipeline'; CLAUDE.md is GIT-IGNORED ('local only, never committed') and AGENTS.md is tracked; both hold the SAME earlier shipped wording in OTHER LINE WRAPS (the app reads it as hand-edited), from the backup taken before the v4.17.0 Setup run",
+    "owner-site": "project 'owner-site'; CLAUDE.md and AGENTS.md as found",
+    "curator-app": "project 'curator' — this app's own public repository; its sections are taken from the release tag in computers.macbook.curatorRepoTag",
+    "travel / travel-mcp": "a third-party MCP server with a secret environment value (***)",
+    "this-macbook-0a1b2c": "the MacBook's machine segment; other-computer-N are the other computers that saved"
+  },
+  "computers": {
+    "macbook": {
+      "platform": "darwin",
+      "installId": "0a1b2c",
+      "machine": "this-macbook-0a1b2c",
+      "curatorRepoTag": "v4.17.0",
+      "skills": {
+        ".agents/skills": { "tag": "v4.17.0", "names": ["my-curator", "curator-continuity"], "note": "installed by v4.17.0's Setup at 14:00 for OpenCode/Codex; byte-equal to the tag's skills/ (checked at capture)" }
+      },
+      "otherSkills": { ".claude/skills": ["impeccable", "synced"], ".codex/skills": [".system"] },
+      "vendorClis": {
+        "opencode": "~/Library/Application Support/ai.opencode.desktop/cli/2.4.2-arm64/opencode-cli (OpenCode 2.4.2, bundled with the desktop app; not on PATH)",
+        "codex": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex (a shell wrapper that execs ../CodexCLI.app/Contents/MacOS/codex; codex-cli 0.177.4 inside the ChatGPT app; not on PATH)",
+        "claude": "Claude Code CLI; ~/.claude.json holds mcpServers (shape kept, values ***)"
+      },
+      "files": {
+        "home/.config/opencode/opencode.json": "AS FOUND after v4.17.0's OpenCode connect: the vendor's own `opencode mcp add --global` wrote `mcp.servers.my-curator` beside the old-shape `mcp.relay`. MEASURED 2026-12-13 with the real OpenCode 2.4.2 CLI (`debug config --standalone`): 2.4.2 reads BOTH shapes and normalises the old one to `mcp.servers.<name>` (enabled → disabled:false) — the 'stray' block IS OpenCode 2.4.2's own shape, not a broken one.",
+        "home/.config/opencode/opencode.jsonc": "the owner's older JSONC file (a comment line kept); holds two servers, one with a secret environment value (***). OpenCode 2.4.2 reads it as well as opencode.json.",
+        "home/.codex/config.toml": "AS FOUND (my-curator present). variants/codex-config.before-connect.toml is the same file cut before [mcp_servers.my-curator].",
+        "home/Library/Application Support/Claude/claude_desktop_config.json": "the Claude app's MCP section only (other servers' launch lines ***)",
+        "home/.claude.json": "Claude Code's mcpServers shape only (one third-party server, no my-curator on this MacBook)",
+        "home/.gemini/config/mcp_config.json": "Antigravity's MCP file (my-curator present)",
+        "home/.gemini/config/hooks.json": "Antigravity hooks naming The Curator's CLI (my-curator)"
+      }
+    },
+    "windows": {
+      "platform": "win32",
+      "source": "WINDOWS-REPORT-2026-12-13 (read-only diagnostic; values masked there)",
+      "env": { "USERPROFILE": "<WINHOME>", "APPDATA": "<WINHOME>\\AppData\\Roaming", "LOCALAPPDATA": "<WINHOME>\\AppData\\Local" },
+      "appx": [
+        { "name": "Claude", "version": "19.9903.1.0", "installLocation": "C:\\Program Files\\WindowsApps\\Claude_19.9903.1.0_x64__pzs8sxrjxfjjc", "exe": "app\\Claude.exe" },
+        { "name": "OpenAI.Codex", "version": "26.1209.5187.0", "installLocation": "C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1209.5187.0_x64__2p2nqsd0c76g0" }
+      ],
+      "onPath": [],
+      "files": {
+        "home/.gemini/config/mcp_config.json": "0 BYTES (Antigravity 2.40 created it empty) — must read as empty, never throw",
+        "home/AppData/Local/Programs/Antigravity/Antigravity.exe": "Antigravity 2.40 is installed; no `agy` on PATH, only resources/bin/agy-desktop-helper.exe",
+        "home/AppData/Roaming/ai.opencode.desktop/cli/2.2.5-x64/opencode-cli.exe": "OpenCode desktop's CLI (v2.2.5), not on PATH; no opencode.json exists yet",
+        "home/AppData/Local/OpenAI/Codex/bin/687af9035ca1144a/codex.exe": "Codex CLI 0.177.4 in a HASH-NAMED folder (changes on update)",
+        "home/.codex/config.toml": "before the v4.17.0 connect (the run's backup 01-config.toml shape: plugins, node_repl, [windows], [desktop]; LF line endings)",
+        "home/AppData/Roaming/Claude/claude_desktop_config.json": "my-curator present (launched by The Curator.exe with ELECTRON_RUN_AS_NODE)",
+        "home/AppData/Roaming/Claude/claude_desktop_config.json.curator-backup-*": "three old backups beside the user's file (2026-11-01 x2, 2026-11-21)",
+        "home/AppData/Roaming/Claude/claude-code/2.1.345/a93061786b48/claude.exe": "Claude Code bundled with the Claude app, in a version + hash folder; not on PATH",
+        "home/.claude.json": "Claude Code's user mcpServers: one third-party server, no my-curator",
+        "home/.config/opencode/service.json": "OpenCode's service file (password ***)",
+        "home/.codex/skills/.system": "Codex's own skills folder exists"
+      }
+    }
+  },
+  "knowledgeShape": "knowledge-shape.json: the 8 domains with their REAL page counts and the 11 projects (+1 stray file) with briefs, foundations, scopes, which computer saved each and how many days before capture. buildKnowledge() writes it through the store with a few pages per domain.",
+  "capture": "Captured by a script kept OUT of the repository (it names the owner's real folders). To recapture: read each file listed above, mask with the same rules, and keep every Curator section byte-exact."
+}

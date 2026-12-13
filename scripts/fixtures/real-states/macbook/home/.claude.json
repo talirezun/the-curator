@@ -1,0 +1,16 @@
+{
+  "numStartups": 1,
+  "mcpServers": {
+    "travel": {
+      "type": "stdio",
+      "command": "***",
+      "args": [
+        "***"
+      ],
+      "env": {
+        "TRAVEL_API_KEY": "***"
+      }
+    }
+  },
+  "projects": {}
+}
