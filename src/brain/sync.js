@@ -3072,7 +3072,7 @@ function pendingGroup(entries, { base, cap, held = () => false, unnamed = () => 
 
 const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
-export async function getPendingChanges({ cap = PENDING_LIST_CAP, up: upRead = null } = {}) {
+export async function getPendingChanges({ cap = PENDING_LIST_CAP, up: upRead = null, upOnly = false } = {}) {
   if (!isConfigured()) return { configured: false };
   const lim = Number.isInteger(cap) && cap >= 0 ? Math.min(cap, PENDING_LIST_CAP) : PENDING_LIST_CAP;
   const base = getDomainsDir();
@@ -3086,10 +3086,11 @@ export async function getPendingChanges({ cap = PENDING_LIST_CAP, up: upRead = n
   const head = u.head;
   const haveOrigin = u.haveOrigin;
 
-  // DOWN — HEAD..origin/main as last fetched. No fetch here.
+  // DOWN — HEAD..origin/main as last fetched. No fetch here. (`upOnly`:
+  // oldestPendingAt reads only UP, so it asks nothing about DOWN.)
   const down = [];
   let downCommits = null;
-  if (head && haveOrigin) {
+  if (head && haveOrigin && !upOnly) {
     const { stdout: cnt } = await gitRead(['rev-list', '--count', 'HEAD..origin/main']);
     downCommits = parseInt(cnt.trim(), 10) || 0;
     if (downCommits > 0) {
@@ -5804,7 +5805,7 @@ export async function oldestPendingAt({ lastSync = null, up = null } = {}) {
     } catch { /* none */ }
   }
   try {
-    const pend = await getPendingChanges({ cap: 200, up });
+    const pend = await getPendingChanges({ cap: 200, up, upOnly: true });
     const files = (pend && pend.up && Array.isArray(pend.up.files)) ? pend.up.files : [];
     const base = getDomainsDir();
     let existing = 0;

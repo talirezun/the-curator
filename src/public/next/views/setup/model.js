@@ -547,6 +547,14 @@ export function connectHead(c, pro) {
 }
 
 /** The checklist poll (contract §2 step 3): every 3 s, 15 s after 2 minutes. */
+/** v4.17.1 (E5): the overview poll — 20 s, 60 s after two readings in a row that changed nothing. */
+export const OVERVIEW_POLL_MS = 20000;
+export const OVERVIEW_POLL_SLOW_MS = 60000;
+/** The next tick's delay from how many readings in a row changed nothing. Pure. */
+export function overviewPollDelay(unchanged) { return unchanged >= 2 ? OVERVIEW_POLL_SLOW_MS : OVERVIEW_POLL_MS; }
+/** May a tick read now? Panel open, no flow, page shown, window focused, no read in flight. Pure. */
+export function overviewTickAllowed({ open, flow, hidden, focused, busy } = {}) { return !!open && !flow && !hidden && focused !== false && !busy; }
+
 /** v4.17.1 (E8): the checklist stops asking after 10 minutes; "Check again" starts it once more. */
 export const CHECKLIST_POLL_END_MS = 10 * 60 * 1000;
 /** Has the checklist poll run its course? Pure. */

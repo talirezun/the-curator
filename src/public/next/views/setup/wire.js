@@ -34,7 +34,7 @@ import { requestProject } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
 import { panelHtml, liveLine } from './page.js';
-import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems } from './model.js';
+import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewTickAllowed } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from './flows/index.js';
@@ -241,13 +241,7 @@ export async function initSetup() {
 // flow on screen; a tick is skipped while the page is hidden or the window is
 // not focused, and never starts while a read is in flight; after two readings
 // in a row that changed nothing it backs off to 60 s (a change brings it back
-// to 20 s). Pure timing in overviewPollDelay (model-free, tested).
-export const OVERVIEW_POLL_MS = 20000;
-export const OVERVIEW_POLL_SLOW_MS = 60000;
-/** The next tick's delay from how many readings in a row changed nothing. Pure. */
-export function overviewPollDelay(unchanged) { return unchanged >= 2 ? OVERVIEW_POLL_SLOW_MS : OVERVIEW_POLL_MS; }
-/** May a tick read now? Pure over the page's state. */
-export function overviewTickAllowed({ open, flow, hidden, focused, busy }) { return !!open && !flow && !hidden && focused !== false && !busy; }
+// to 20 s). Pure timing in model.js overviewPollDelay / overviewTickAllowed (tested).
 let ovUnchanged = 0;
 let ovLastSig = null;
 let ovGen = 0;

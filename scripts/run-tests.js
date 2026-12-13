@@ -579,6 +579,8 @@ const OFFLINE = [
   'test-travel-view.js',             // v4.17.0 K: the route mark (three routes, one neutral look, words always) and the how-it-travels view over the real fixtures — motion only from a real `moved`, the reserved lane ignored, the app-closed note always drawn, a broken lane's ◆ + words + one door; the §3.7 vocabulary additions and the `curator` glyph.
   // ── v4.17.0 D ──  (package Docs appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   // ── v4.17.0 T ──  (package Tests appends its suites ONLY inside this block; a disjoint region, no merge conflict)
+  // ── v4.17.1 CPU ──  (package CPU appends its suites ONLY inside this block)
+  'test-cpu-v4171.js',               // v4.17.1 CPU (owner R2): the one git limiter (≤ 3 at once, the slow-machine brake, the content-free counter by call site), ONE Sync status reading kept and shared (≤ 7 children, 0 warm, a change seen within one poll: commit/fetch at once, an app write at once, the watcher, the 15 s lifetime), git facts per repository (one reading, kept, equal to the old per-command one over six states), a slow git (1.1 s) never runs more than the limit, the needs run reads status once and waits out the page load, the polls end/yield, F1 a suite never writes the real app log, F4 only this app's own old backups pruned, /api/diagnostics/spawns
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
