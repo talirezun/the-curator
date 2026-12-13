@@ -29,8 +29,9 @@
  * "to fix" rows is the only aggregate, because it counts real rows.
  */
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { classifySkillFiles, knownSkillVersions, readSkillStamp } from './skill-versions.js';
+import { resolveLocation } from './harness-locations.js';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
 import { renderTemplate, KNOWN_BLOCKS, composeKnownBlock, stopsAntigravity } from '../public/next/shared/agent-instructions.js';
@@ -38,20 +39,20 @@ import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
 import { normaliseHarness, harnessRowLabel } from './harness-names.js';
-import { gitInvocation } from './subprocess-env.js';
+import { gitRead as gitFactsRead } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 
-// v3.87.0: the machine word in user-visible text — "this Mac" on macOS (every
-// string byte-identical to before), "this PC" on Windows, "this computer"
-// elsewhere. The same words as src/public/next/shared/platform.js.
+// The machine word in user-visible text (v3.87.0; v4.17.0, owner A26: "this
+// computer" on every OS). The same word as src/public/next/shared/platform.js.
 let _platformOverride = null;
 /** Test seam: pin the platform for the strings below; null clears. */
 export function __setSetupPlatform(p) { _platformOverride = p || null; }
-/** 'Mac' | 'PC' | 'computer'. */
-// CURATOR_TEST_SETUP_PLATFORM is the cross-process test seam (never set in
-// production); the in-process override beats it.
-export function machineWord(platform = _platformOverride || process.env.CURATOR_TEST_SETUP_PLATFORM || process.platform) {
-  return platform === 'win32' ? 'PC' : platform === 'darwin' ? 'Mac' : 'computer';
+/**
+ * The machine word: always 'computer' (v4.17.0, owner A26 — "this computer" on
+ * every OS, never "this Mac" / "this PC"). Callers may still pass a platform.
+ */
+export function machineWord() {
+  return 'computer';
 }
 const thisMachineText = () => `this ${machineWord()}`;
 
@@ -567,8 +568,40 @@ export function repoSkillHashes(skillsDir) {
   return out;
 }
 
-/** Every installed copy under the roots, compared file by file. */
-export function inspectSkills(roots, repo) {
+/** Every file of an installed skill folder: `{rel: sha256}` (OS files skipped, links never followed, capped). */
+function readSkillFolder(dir) {
+  const out = {};
+  let n = 0;
+  const walk = (abs, rel, depth) => {
+    let names;
+    try { names = readdirSync(abs).sort(); } catch { return; }
+    for (const name of names) {
+      if (OS_SKILL_FILES.includes(name)) continue;
+      if (++n > 500) return;
+      const a = path.join(abs, name);
+      let st;
+      try { st = lstatSync(a); } catch { continue; }
+      if (st.isSymbolicLink()) { out[rel + name] = 'link'; continue; }
+      if (st.isDirectory()) { if (depth < 4) walk(a, `${rel}${name}/`, depth + 1); continue; }
+      if (!st.isFile() || st.size > 4 * 1024 * 1024) { out[rel + name] = 'unread'; continue; }
+      try { out[rel + name] = sha256(readFileSync(a)); } catch { out[rel + name] = 'unread'; }
+    }
+  };
+  walk(dir, '', 0);
+  return out;
+}
+const OS_SKILL_FILES = Object.freeze(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
+
+/**
+ * Every installed copy under the roots. v4.17.0 (owner rule A9): each copy is
+ * CLASSIFIED by the shipped versions (`classifySkillFiles`: current · older ·
+ * partial · incomplete · unknown · empty), never by "equal or not" — an older
+ * shipped copy still works, and a copy that matches nothing known may be
+ * NEWER than this app. `match` stays `true` only for this app's own copy;
+ * `differs` / `missing` still compare against it (the evidence lines).
+ * `known` is known-skills.json's `{name: versions}` (a seam for tests).
+ */
+export function inspectSkills(roots, repo, known = knownSkillVersions()) {
   const found = [];
   const candidates = [];
   for (const root of roots) {
@@ -581,21 +614,121 @@ export function inspectSkills(roots, repo) {
     for (const name of SKILL_NAMES) {
       const at = path.join(dir, name);
       try { if (!statSync(at).isDirectory()) continue; } catch { continue; }
-      const rec = { skill: name, dir: at, match: null, differs: [], missing: [] };
+      const rec = { skill: name, dir: at, match: null, status: 'not-compared', differs: [], missing: [] };
+      const files = readSkillFolder(at);
       if (repo && repo[name]) {
         for (const [f, h] of Object.entries(repo[name])) {
-          let got = null;
-          try { got = sha256(readFileSync(path.join(at, f))); } catch { got = null; }
+          const got = files[f] === undefined || files[f] === 'unread' || files[f] === 'link' ? null : files[f];
           if (got === null) rec.missing.push(f);
           else if (got !== h) rec.differs.push(f);
         }
-        rec.match = rec.differs.length === 0 && rec.missing.length === 0;
-      }
+        const c = classifySkillFiles(files, repo[name], (known && known[name]) || []);
+        rec.status = c.status;
+        if (c.from) { rec.knownFrom = c.from; rec.knownTo = c.to; }
+        if (c.status === 'unknown') {
+          // v4.17.0: a stamped copy says its own version (newer vs changed).
+          try { const st = readSkillStamp(readFileSync(path.join(at, 'SKILL.md'), 'utf8')); if (st) rec.stamp = st; } catch { /* unstamped */ }
+        }
+        rec.match = c.status === 'current';
+      } else if (!files['SKILL.md']) rec.status = Object.keys(files).length ? 'incomplete' : 'empty';
       found.push(rec);
     }
   }
   return found;
 }
+
+/**
+ * v4.17.0 (A9): ONE skills verdict for a harness from its installed copies.
+ * Per skill name the best copy counts (current › unknown › older › partial);
+ * a copy that cannot load (no SKILL.md, empty) counts as absent.
+ *   → { missing: [names], older: [names], newer: [names], current: [names] }
+ */
+export function skillsVerdict(installed) {
+  const rank = { current: 4, unknown: 3, older: 2, partial: 1, 'not-compared': 0 };
+  const out = { missing: [], older: [], newer: [], current: [], notCompared: [] };
+  for (const name of SKILL_NAMES) {
+    const usable = (installed || []).filter((s) => s && s.skill === name && Object.prototype.hasOwnProperty.call(rank, skillStatusOf(s)));
+    if (!usable.length) { out.missing.push(name); continue; }
+    const best = usable.reduce((a, b) => (rank[skillStatusOf(b)] > rank[skillStatusOf(a)] ? b : a));
+    const st = skillStatusOf(best);
+    if (st === 'current') out.current.push(name);
+    else if (st === 'unknown') out.newer.push(name);
+    else if (st === 'older' || st === 'partial') out.older.push(name);
+    else out.notCompared.push(name);
+  }
+  return out;
+}
+
+/**
+ * An installed record's status. A record without one (an older caller's
+ * shape: `match` only) reads `match: true` as current and `match: false` as
+ * UNKNOWN — "differs" alone never proves a copy is older (A9). Pure.
+ */
+export function skillStatusOf(s) {
+  if (s && typeof s.status === 'string') return s.status;
+  return s && s.match === true ? 'current' : s && s.match === false ? 'unknown' : 'not-compared';
+}
+
+/** One installed copy in words (the Skills evidence line, Pro). v4.17.0 (A9). */
+export function skillCopyWords(sk) {
+  const diff = `${sk.differs && sk.differs.length ? ` (differs: ${sk.differs.join(', ')})` : ''}${sk.missing && sk.missing.length ? ` (missing: ${sk.missing.join(', ')})` : ''}`;
+  switch (sk.status) {
+    case 'current': return 'current';
+    case 'older': return `an earlier version${sk.knownFrom ? ` (shipped ${sk.knownFrom === sk.knownTo || !sk.knownTo ? sk.knownFrom : `${sk.knownFrom}–${sk.knownTo}`})` : ''} · update available, still works${diff}`;
+    case 'partial': return `an earlier or partial copy · update available, still works${diff}`;
+    case 'unknown': return `${SKILLS_NEWER_WORD}${diff}`;
+    case 'incomplete': return 'cannot be loaded (no SKILL.md)';
+    case 'empty': return 'an empty folder';
+    default: return 'not compared';
+  }
+}
+
+/** Can the Setup installer write `harnessId`'s skills folder on this computer? Never throws. */
+export function skillsWritable(harnessId, home, platform = setupPlatform(), env = process.env) {
+  if (!home || harnessId === 'claude-desktop') return false;
+  try { const r = resolveLocation(harnessId, 'skills', { platform, home, env, forWrite: true }); return !!(r && r.ok === true); } catch { return false; }
+}
+
+/**
+ * v4.17.0 (contract §3.5.2): the skills STATUS one harness's copies add up to,
+ * in the contract's shape — the one answer /checklist, /item and the Setup
+ * readings give. `installed` = inspectSkills records; `need` = the skill
+ * names this role needs (default both); `appVersion` = this app's version.
+ *   current           every needed skill equals this app's copy        → ready
+ *   older             one is an earlier shipped copy (still works)     → ready + quiet "Update available"
+ *   newer-or-changed  one matches nothing known (newer, or edited)     → ready, never replaced unasked
+ *   missing           a needed skill is absent or cannot load          → needs you ("No skills")
+ * `version`: this app's for current; the newest release that shipped the
+ * older copy; a newer copy's stamp when it has one; else null. Pure.
+ */
+export function skillsStatus(installed, { need = SKILL_NAMES, appVersion = null } = {}) {
+  const v = skillsVerdict(installed);
+  const names = Array.isArray(need) && need.length ? need : SKILL_NAMES;
+  const missing = v.missing.filter((n) => names.includes(n));
+  const older = v.older.filter((n) => names.includes(n));
+  const newer = v.newer.filter((n) => names.includes(n));
+  const strip = (x) => (typeof x === 'string' ? x.replace(/^v/, '') : null);
+  if (missing.length) {
+    return { status: 'missing', version: null, appVersion, missing, state: 'needs-you',
+      words: { simple: 'No skills', pro: `Missing: ${missing.join(', ')}` } };
+  }
+  if (newer.length) {
+    const stamp = (installed || []).map((s) => s && s.stamp).filter(Boolean).sort().pop() || null;
+    return { status: 'newer-or-changed', version: stamp, appVersion, state: 'ready',
+      words: { simple: `Ready · ${SKILLS_NEWER_WORD}`, pro: `${newer.join(', ')}: match no version this app shipped (${SKILLS_NEWER_WORD}); never replaced without a confirm` } };
+  }
+  if (older.length) {
+    const rec = (installed || []).find((s) => s && older.includes(s.skill) && skillStatusOf(s) === 'older' && s.knownTo);
+    const version = rec ? strip(rec.knownTo) : null;
+    return { status: 'older', version, appVersion, state: 'ready', chip: 'update',
+      words: { simple: SKILLS_UPDATE_WORD, pro: `${older.join(', ')}: an earlier shipped copy${version ? ` (${version}${appVersion ? ` → ${appVersion}` : ''})` : ''} · update available, still works` } };
+  }
+  return { status: 'current', version: appVersion, appVersion, state: 'ready', words: { simple: 'Ready', pro: `Current${appVersion ? ` (${appVersion})` : ''}` } };
+}
+
+/** The quiet words of an older copy, and of a copy that matches nothing known (A9). */
+export const SKILLS_UPDATE_WORD = 'Update available · still works';
+export const SKILLS_NEWER_WORD = 'newer than this app, or changed by you';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The instruction block, the marker, git
@@ -1064,19 +1197,15 @@ export function compareBlock(want, region, { domain = '', domainNeeded = false }
 }
 
 /** Run git read-only in `cwd`. Never throws; resolves `{ok, out}`. */
-export function gitRead(cwd, args, { timeoutMs = 3000 } = {}) {
-  return new Promise((resolve) => {
-    try {
-      // Never take index.lock while the user is committing. The SAME git Sync
-      // runs (gitInvocation, audit M4): in the Windows app the bundled one;
-      // elsewhere bare `git` with exactly the environment that was built here.
-      const g = gitInvocation(args, { extraEnv: { GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' } });
-      execFile(g.file, g.args, {
-        cwd, timeout: timeoutMs, maxBuffer: 256 * 1024,
-        env: g.env,
-      }, (err, stdout) => resolve(err ? { ok: false, out: '', code: err.code ?? null } : { ok: true, out: String(stdout) }));
-    } catch { resolve({ ok: false, out: '' }); }
-  });
+export async function gitRead(cwd, args, { timeoutMs = 3000 } = {}) {
+  // The SAME hardened read git-facts.js runs (audit I F-1/F-2, v4.17.0): the
+  // app's one git (gitInvocation, audit M4; the Windows app's bundled git by
+  // absolute path), never index.lock, no program the folder's config names,
+  // an allow-listed environment. A subcommand off its read-only list → not ok.
+  try {
+    const r = await gitFactsRead(cwd, args, { timeoutMs });
+    return r.code === 0 ? { ok: true, out: String(r.stdout) } : { ok: false, out: '', code: r.code === -1 ? 'ENOENT' : r.code };
+  } catch { return { ok: false, out: '' }; }
 }
 
 /**
@@ -1421,18 +1550,29 @@ export function collectMachineSetup(o = {}) {
     // Skills
     const roots = skillRootsFor(t.id, { home, project: repo });
     const accountHeld = a?.skillsTree?.accountHeld === true;
-    const installed = roots.length ? inspectSkills(roots, repoSkills) : [];
+    const installed = roots.length ? inspectSkills(roots, repoSkills, o.knownSkills || undefined) : [];
     let skills;
-    const haveBoth = SKILL_NAMES.every((n) => installed.some((s) => s.skill === n));
-    const stale = installed.filter((s) => s.match === false);
+    // v4.17.0 (owner rule A9): by KNOWN VERSIONS. An older shipped copy still
+    // works — an optional update, never a need (STATES.OPTIONAL, no to-fix
+    // line); a copy matching nothing known may be NEWER than this app, so it
+    // counts as working and nothing offers to replace it; only an absent skill
+    // (or one that cannot load) is a need.
+    const verdict = skillsVerdict(installed);
     if (installed.length && repoSkills === null) skills = { state: STATES.CANT, word: 'installed · this app carries no copy to compare' };
-    else if (stale.length) skills = { state: STATES.FIX, word: `${stale.map((s) => s.skill).join(', ')} outdated` };
-    else if (installed.length && haveBoth) skills = { state: STATES.OK, word: `${SKILL_NAMES.length} of ${SKILL_NAMES.length} current` };
-    else if (installed.length) skills = { state: STATES.FIX, word: `${SKILL_NAMES.filter((n) => !installed.some((s) => s.skill === n)).join(', ')} missing` };
+    else if (installed.length && verdict.missing.length) skills = { state: STATES.FIX, word: `${verdict.missing.join(', ')} missing` };
+    else if (installed.length && verdict.older.length) skills = { state: STATES.OPTIONAL, word: SKILLS_UPDATE_WORD, older: verdict.older.slice() };
+    else if (installed.length) {
+      skills = { state: STATES.OK, word: verdict.newer.length ? `${SKILL_NAMES.length} of ${SKILL_NAMES.length} working · ${SKILLS_NEWER_WORD}` : `${SKILL_NAMES.length} of ${SKILL_NAMES.length} current` };
+      if (verdict.newer.length) skills.newer = verdict.newer.slice();
+    }
     else if (accountHeld) skills = { state: STATES.CANT, word: 'can’t check here', note: 'held by your Claude account' };
     else if (!roots.length) skills = { state: STATES.CANT, word: 'can’t check here', note: 'no known skill folder for this agent harness' };
     else skills = { state: STATES.NONE, word: 'not installed' };
     skills.roots = roots;
+    // v4.17.0 (A9, the door): the Setup installer can write this harness's
+    // skills folder on this computer (a VERIFIED, writable location) — then an
+    // update is "Update the skills" (one press: preview, backup, Undo), never a .zip.
+    skills.canUpdate = skillsWritable(t.id, home, platform);
     // v4.2 (audit bug 11): a harness whose skills folder sits in the PROJECT
     // (OpenCode's `.agents/`) was reported as "Looked in: ~/.claude" while its
     // step said ".agents/skills/" — the project root is not looked in until the
@@ -1568,7 +1708,12 @@ export function collectProjectSetup(o) {
   // with /api/computers and the views); the raw machine id stays in `machine`.
   const computerFiles = Array.isArray(o.computerFiles) ? o.computerFiles : [];
   const hereName = typeof o.thisComputerName === 'string' && o.thisComputerName ? o.thisComputerName : null;
-  const resolved = resolveComputers({ machines: pairs.map((p) => p && p.machine), files: computerFiles, hereInstalls, isHere, hereName });
+  // v4.17.0 (SIMPLIFY #13, one computer, one name): the machines whose saves
+  // only WAIT in the backup are resolved too, so a computer known here only by
+  // its incoming handoffs is named by the same rule (its recorded name, else
+  // "Another computer") — never its raw machine id.
+  const incomingMachines = (Array.isArray(o.sync && o.sync.incoming) ? o.sync.incoming : []).map((f) => incomingMachine(f, o.domain, o.project)).filter(Boolean);
+  const resolved = resolveComputers({ machines: [...pairs.map((p) => p && p.machine), ...incomingMachines], files: computerFiles, hereInstalls, isHere, hereName });
   const machineRows = Array.isArray(o.machineRows) ? o.machineRows : [];
   const byId = new Map(machineRows.map((r) => [r.id, r]));
   // A folder that is set but NOT on this computer is not read (v3.79.0): its
@@ -1737,7 +1882,11 @@ export function collectProjectSetup(o) {
     }
 
     // Skills
-    row.skills = m ? { state: m.skills.state, word: m.skills.word, note: m.skills.note || null } : { state: STATES.CANT, word: 'can’t check here' };
+    row.skills = m ? { state: m.skills.state, word: m.skills.word, note: m.skills.note || null,
+      // v4.17.0 (A9): which skills are older (an optional update) or newer than this
+      // app, and whether the installer can write the folder (the door: Update the skills).
+      ...(m.skills.older ? { older: m.skills.older.slice() } : {}), ...(m.skills.newer ? { newer: m.skills.newer.slice() } : {}),
+      canUpdate: m.skills.canUpdate === true } : { state: STATES.CANT, word: 'can’t check here' };
     // v4.13.0 (§1.5): the Claude app's skills live in your Claude account —
     // never readable here. A marker and an ⓘ, never prose, never a fix.
     if (isClaudeApp) row.skills = { state: STATES.CANT, word: 'can’t check here', info: 'claude-app-skills' };
@@ -1749,7 +1898,7 @@ export function collectProjectSetup(o) {
       const lines = [row.skills.word + (row.skills.note ? ` — ${row.skills.note}` : '')];
       let reveal = null;
       for (const sk of m?.skills?.installed || []) {
-        lines.push(`${sk.skill} at ${tildeUnder(o.home || '', sk.dir)}: ${sk.match === true ? 'current' : sk.match === false ? `outdated${sk.differs.length ? ` (differs: ${sk.differs.join(', ')})` : ''}${sk.missing.length ? ` (missing: ${sk.missing.join(', ')})` : ''}` : 'not compared'}.`);
+        lines.push(`${sk.skill} at ${tildeUnder(o.home || '', sk.dir)}: ${skillCopyWords(sk)}.`);
         if (!reveal) reveal = sk.dir;
       }
       if (!m?.skills?.installed?.length && m?.skills?.roots?.length) lines.push(`Looked in: ${m.skills.roots.map((r) => tildeUnder(o.home || '', r)).join(', ')}.`);
@@ -2107,7 +2256,8 @@ export function collectProjectSetup(o) {
     if (!waiting) continue;
     const c = g.installs.find((x) => x.waiting) || g.installs[0];
     const newest = g.installs.map((x) => x.newestSaveAt).filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
-    const name = g.name || c.primary;
+    // SIMPLIFY #13: the computer's recorded name, else "Another computer" — never a raw machine id.
+    const name = g.name || 'Another computer';
     toFix.push(item({
       kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting,
       ...(newest ? { at: newest } : {}),
@@ -2330,7 +2480,7 @@ export function commitPushCommand(file, message) {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** "25 Sep" — this Mac's local date, for a sentence. Null for no date. */
+/** "25 Sep" — this computer's local date, for a sentence. Null for no date. */
 export function shortDate(iso) {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
@@ -2376,45 +2526,42 @@ function bridgeItem(id, label, m) {
   }, [FIX.settings()]);
 }
 
-/** The skills to-fix: which skill, where, and only the stale one's download. */
 /**
  * v4.11.2 (O4): where the app offers new skills, WHICH changed and which is
- * current, from the file-by-file comparison (`installed[].match`), any
- * harness: "my-curator changed in this update · curator-continuity is
- * current". '' when nothing differs. Pure.
+ * current: "my-curator changed in this update · curator-continuity is
+ * current". v4.17.0 (A9): "changed" is a copy of an OLDER shipped version
+ * (`status` older / partial); a copy that matches nothing known is never
+ * called changed-in-this-update (it may be newer). Records without `status`
+ * (an older caller) read `match`. '' when nothing is older. Pure.
  */
 export function skillsChangeLine(installed) {
   const list = Array.isArray(installed) ? installed.filter((s) => s && typeof s.skill === 'string') : [];
-  const changed = [...new Set(list.filter((s) => s.match === false).map((s) => s.skill))];
+  const isOlder = (s) => (typeof s.status === 'string' ? s.status === 'older' || s.status === 'partial' : s.match === false);
+  const changed = [...new Set(list.filter(isOlder).map((s) => s.skill))];
   if (!changed.length) return '';
   const current = [...new Set(list.filter((s) => s.match === true).map((s) => s.skill))].filter((n) => !changed.includes(n));
   const and = (xs) => xs.join(' and ');
   return `${and(changed)} changed in this update` + (current.length ? ` · ${and(current)} ${current.length === 1 ? 'is' : 'are'} current` : '');
 }
 
+/**
+ * The skills to-fix — v4.17.0 (owner rule A9): ONLY a skill that is absent
+ * (or cannot load) beside one that is there. An older shipped copy is never a
+ * to-fix line (it still works: the skills cell is STATES.OPTIONAL, "Update
+ * available · still works"), and a copy that matches nothing known is never
+ * offered a replacement (it may be newer than this app).
+ */
 function skillsItem(id, label, skills, home) {
   const installed = skills.installed || [];
-  const stale = installed.filter((s) => s.match === false);
-  if (stale.length) {
-    const folders = [...new Set(stale.map((s) => path.dirname(s.dir)))];
-    const names = stale.map((s) => s.skill);
-    return item({ tool: id, kind: 'skills', reason: 'outdated', skills: names, folder: folders[0], folderDisplay: tildeUnder(home, folders[0]),
-      changeLine: skillsChangeLine(installed),
-      text: `${label}’s ${names.join(' and ')} skill${names.length === 1 ? ' is' : 's are'} older than the copy this app carries (in ${folders.map((f) => tildeUnder(home, f)).join(' and ')}).`,
-      // O4 (v4.11.2): the detail beside the .zip says which changed and which is current.
-      detail: `${skillsChangeLine(installed)}. Download the current .zip, replace the folder with it, then start a new ${label} session.`,
-      simpleText: `${label}’s ${names.join(' and ')} skill${names.length === 1 ? ' is' : 's are'} older than the copy this app carries.`,
-      simpleDetail: `${skillsChangeLine(installed)}. Get the current skill, put it in place of the old folder, then start a new ${label} session.`,
-    }, [...[...new Set(names)].map((n) => FIX.downloadSkill(n)), FIX.reveal(stale[0].dir, 'Reveal the folder')]);
-  }
-  const have = [...new Set(installed.map((s) => s.skill))];
-  const missing = SKILL_NAMES.filter((n) => !have.includes(n));
+  const { missing } = skillsVerdict(installed);
+  const have = SKILL_NAMES.filter((n) => !missing.includes(n));
   if (!missing.length || !installed.length) return null;
   const folder = path.dirname(installed[0].dir);
+  const hasLine = have.length ? `${label} has the ${have.join(' and ')} skill but not ${missing.join(' or ')}` : `${label}’s ${missing.join(' and ')} skill folder${missing.length === 1 ? ' is' : 's are'} there but cannot be loaded (no SKILL.md)`;
   return item({ tool: id, kind: 'skills', reason: 'missing', skills: missing, folder, folderDisplay: tildeUnder(home, folder),
-    text: `${label} has the ${have.join(' and ')} skill but not ${missing.join(' or ')} (in ${tildeUnder(home, folder)}).`,
+    text: `${hasLine} (in ${tildeUnder(home, folder)}).`,
     detail: `Download it and unzip it beside the other one, then start a new ${label} session.`,
-    simpleText: `${label} has the ${have.join(' and ')} skill but not ${missing.join(' or ')}.`,
+    simpleText: `${hasLine}.`,
     simpleDetail: `Get it and unzip it beside the other one, then start a new ${label} session.`,
   }, [...missing.map((n) => FIX.downloadSkill(n)), FIX.reveal(folder, 'Reveal the folder')]);
 }
@@ -2426,7 +2573,8 @@ function skillsItem(id, label, skills, home) {
  * file-by-file comparison) that `skillsItem` reads, so the two never differ.
  *
  *   → [{ skill, apps: [{ id, label, kind: 'folder'|'account', state:
- *        'current'|'outdated'|'not-installed'|'unknown', dir }],
+ *        'current'|'update-available'|'newer'|'not-installed'|'unknown', dir,
+ *        canUpdate }],  (v4.17.0, A9: 'outdated' retired)
  *        checkable, upToDate }]
  *
  * `account`: Claude Desktop and Claude Code read skills uploaded to the
@@ -2447,15 +2595,22 @@ export function skillsByName(rows) {
       const roots = Array.isArray(s.roots) ? s.roots : [];
       if (held && !installed.length) { account = true; continue; }
       if (!roots.length && !installed.length) continue;
-      // The stale copy decides (it is the one to replace); else the first found.
-      const pick = installed.find((x) => x.match === false) || installed[0] || null;
-      const state = !pick ? 'not-installed' : pick.match === true ? 'current' : pick.match === false ? 'outdated' : 'unknown';
-      apps.push({ id: r.id, label: r.label || r.id, kind: 'folder', state, dir: pick ? pick.dir : null });
+      // v4.17.0 (A9): the BEST copy decides (skillsVerdict's order): an older
+      // shipped copy is 'update-available' (still works), one that matches
+      // nothing known is 'newer' (newer than this app, or changed by you).
+      const rank = { current: 4, unknown: 3, older: 2, partial: 1 };
+      const usable = installed.filter((x) => Object.prototype.hasOwnProperty.call(rank, skillStatusOf(x)));
+      const pick = usable.reduce((a, b) => (!a || rank[skillStatusOf(b)] > rank[skillStatusOf(a)] ? b : a), null) || installed[0] || null;
+      const st = pick ? skillStatusOf(pick) : null;
+      const state = !pick || st === 'incomplete' || st === 'empty' ? 'not-installed'
+        : st === 'current' ? 'current' : st === 'older' || st === 'partial' ? 'update-available' : st === 'unknown' ? 'newer' : 'unknown';
+      apps.push({ id: r.id, label: r.label || r.id, kind: 'folder', state, dir: pick ? pick.dir : null, canUpdate: s.canUpdate === true });
     }
     // Claude Desktop and Claude Code read ONE copy, held by the Claude account.
     if (account) apps.unshift({ id: 'claude', label: 'Claude', kind: 'account', state: 'unknown', dir: null });
     const checkable = apps.filter((a) => a.kind === 'folder');
-    return { skill, apps, checkable: checkable.length, upToDate: checkable.filter((a) => a.state === 'current').length };
+    // A copy newer than this app (or changed by you) counts as working, never as behind.
+    return { skill, apps, checkable: checkable.length, upToDate: checkable.filter((a) => a.state === 'current' || a.state === 'newer').length };
   });
 }
 
@@ -2533,7 +2688,7 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
   const where = s.thisMachine ? thisMachineText() : (s.machine || 'another computer');
   // Simple names the computer as the app does everywhere (travel-air, not
   // travel-air-9a8b7c) and never the agent's internal id (audit minor 4).
-  const whereSimple = s.thisMachine ? thisMachineText() : (machineShort || s.machine || 'another computer');
+  const whereSimple = s.thisMachine ? thisMachineText() : (machineShort || 'another computer');
   const simpleText = `${label}’s last save (${when ? `${when}, ` : ''}on ${whereSimple}) went under “${s.scope}”, not under its own name.`;
   const fields = { tool: id, at: s.at, machine: s.machine || null, thisMachine: !!s.thisMachine, scope: s.scope };
   if (blockItem) {

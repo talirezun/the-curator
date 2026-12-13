@@ -31,9 +31,13 @@
  *   codex           vendor `codex mcp add` — else append-only TOML
  *   antigravity     vendor `agy mcp add` — else JSON merge (documented file only)
  *   opencode        vendor `opencode mcp add --global` — else the prompt (O14)
- *   cursor          JSON merge
  *   claude-desktop  JSON merge (macOS, Linux; Windows through resolveWinClaude)
- *   anything else   the prompt (`no_writer`)
+ *                   (or, behind its switch, the per-computer extension: mcpb.js)
+ *   anything else   a CUSTOM agent harness (v4.17.0, A11 — Cursor included):
+ *                   the prompt (`no_writer`); skills into ~/.agents/skills
+ * The vendor binary is chosen by CAPABILITY (v4.17.0, bin-capability.js): the
+ * caller passes `capability[harness] = {chosen, version, why}`; `why: 'none'`
+ * → `cli_capability_missing` (the file writer, else the prompt).
  * Skills: a copy into the verified skills folder; the Claude app's are an
  * upload (`upload_only`). Instructions: CLAUDE.md for Claude Code, AGENTS.md
  * for the others (O12). Targets shared by several harnesses (one
@@ -54,6 +58,7 @@ import { planTomlAppend } from './toml-append.js';
 import { planVendor, vendorFor } from './vendor-cli.js';
 import { planSkillCopy } from './skills-copy.js';
 import { planMarker, planSection, vetRepo } from './section-write.js';
+import { EXCLUDE_NAMES, planExclude } from './exclude-write.js';
 import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, itemWords, osWord, reasonWords, restartFor as restartWords } from './words.js';
 
 // The location table (S0). Loaded once; absent → every location refuses
@@ -63,7 +68,17 @@ try { DEFAULT_LOCATIONS = await import('../harness-locations.js'); } catch { DEF
 export function defaultLocations() { return DEFAULT_LOCATIONS; }
 
 export const ROLES = Object.freeze(['knowledge', 'build', 'team']);
+/**
+ * v4.17.0 (owner A11): the harnesses Setup connects by itself. Every other id
+ * (Cursor, and any harness the person names) is a "Custom agent harness": the
+ * prompt connects it; its skills and instruction files are still a press.
+ */
+export const AUTOMATIC_HARNESSES = Object.freeze(['claude-desktop', 'claude-code', 'antigravity', 'codex', 'opencode']);
+/** A custom harness's skills go to the shared `~/.agents/skills` folder (documented by Codex, OpenCode and Cursor): Codex's cell of the table. */
+export const CUSTOM_SKILLS_FROM = 'codex';
 export const PARTS = Object.freeze(['mcp', 'skills', 'instructions']);
+/** The instruction files Setup may write (v4.17.0): GEMINI.md is never one of them. */
+export const INSTRUCTION_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md']);
 
 /** The skill folders a role needs (contract §2 "Needs by harness × role"). */
 export function skillsForRole(role, project) {
@@ -121,6 +136,20 @@ export function labelOf(harness) {
  *   appx, roots             Windows Claude app detection (resolveWinClaude)
  *   replaceEdited           {skillName: true} — the second confirm of "Replace my copy"
  *   io, locations, knownBlocks
+ *   knownSkills             {skillName: versions} — a test seam over known-skills.json (v4.17.0)
+ *   capability              {harnessId: {chosen, version, why}} — bin-capability.js's choice (v4.17.0)
+ *   instructionFiles        ['AGENTS.md', 'CLAUDE.md'] — the files the person chose after the scan
+ *                           (v4.17.0, instructions-scan.js); replaces the per-harness primary file
+ *   keepLocal               with instructionFiles: add the created, untracked names (+ .curator-project)
+ *                           to the repository's .git/info/exclude (exclude-write.js)
+ *   exclude                 the route's async git answer for keepLocal: {ok, file, prefix, tracked{name:bool}} | {ok:false, reason}
+ *   onRemote                the route's async git answer (v4.17.0, audit I F-3): the names among
+ *                           .curator-project / CLAUDE.md / AGENTS.md absent here and present at the
+ *                           remote-tracking branch. Such a file is NEVER created here (file_on_remote):
+ *                           a second copy would block the next `git pull`, or — kept local — be
+ *                           replaced by it silently.
+ *   unconfirmedWarn         {name: warnCode} — a file the door chose itself whose creation carries a
+ *                           precedence warning nobody confirmed (instruction_rule_conflict)
  * }
  */
 export function planSetup(input) {
@@ -154,6 +183,14 @@ export function planSetup(input) {
         harness: label, file: shown || '', skills: base.skillName,
         repoName: base.repoName, fileName: base.fileName,
       });
+      // v4.17.0 (contract §3.5.2): a replace over a copy that matches nothing
+      // known never reads like a plain update — no silent downgrade.
+      if (base.part === 'skills' && base.replacingEdited) {
+        const tail = base.replacingNewer
+          ? ` This puts back an older copy (yours is ${base.installedVersion}, this app's ${base.appVersion || 'older'}). Yours is kept for Undo.`
+          : ' Yours is kept for Undo. If yours is newer than this app\'s, this puts back an older copy.';
+        base.words = { simple: `Skills — replace your ${base.skillName} with this app's copy.${tail}`, pro: `${base.words.pro} — replaces a copy that matches no shipped version.${tail}` };
+      }
     }
     base.restart = base.part === 'mcp' && (base.action === 'add' || base.action === 'update');
     items.push(base);
@@ -185,7 +222,7 @@ export function planSetup(input) {
     const names = skillsForRole(role, project);
     const byFolder = new Map();
     for (const h of harnesses) {
-      const loc = h === 'custom' ? NO_LOC('no_location') : locate(locations, h, 'skills', { platform, home, env, forWrite: true });
+      const loc = locate(locations, h === 'custom' ? CUSTOM_SKILLS_FROM : h, 'skills', { platform, home, env, forWrite: true });
       if (!loc.ok) {
         const reason = h === 'claude-desktop' ? 'upload_only' : locReason(loc);
         for (const name of names) push({ id: `skills:${name}:${h}`, harness: h, part: 'skills', method: 'manual', action: 'refuse', reason, basis: null, skillName: name, display: loc.display || null });
@@ -195,12 +232,14 @@ export function planSetup(input) {
         const folder = PP.join(loc.abs, name);
         const key = platform === 'win32' ? folder.toLowerCase() : folder;
         if (byFolder.has(key)) { byFolder.get(key).harnesses.push(h); continue; }
-        const r = planSkillCopy({ name, root: loc.abs, home, skillsSource: input.skillsSource, io, platform, replaceEdited: !!(input.replaceEdited && input.replaceEdited[name]) });
+        const r = planSkillCopy({ name, root: loc.abs, home, skillsSource: input.skillsSource, io, platform, replaceEdited: !!(input.replaceEdited && input.replaceEdited[name]),
+          ...(input.knownSkills && Array.isArray(input.knownSkills[name]) ? { known: input.knownSkills[name] } : {}) });
         const it = {
           id: `skills:${name}:${loc.display || folder}`, harness: h, harnesses: [h], part: 'skills', method: 'dir-copy',
           action: r.action, reason: r.reason, basis: r.basis === undefined ? null : r.basis, file: folder,
           display: `${loc.display}${platform === 'win32' ? '\\' : '/'}${name}`, skillName: name,
-          replacingEdited: r.replacingEdited || false, _source: r._source,
+          replacingEdited: r.replacingEdited || false, replacingNewer: r.replacingNewer || false,
+          installedVersion: r.installedVersion || null, appVersion: r.appVersion || null, _source: r._source,
         };
         byFolder.set(key, it);
       }
@@ -226,7 +265,12 @@ export function planSetup(input) {
           const RP = P(platform, repo.repo);
           const repoName = RP.basename(repo.repo);
           const markerFile = RP.join(repo.repo, '.curator-project');
-          const mk = planMarker({ file: markerFile, domain, project, io, platform });
+          const onRemote = new Set(Array.isArray(input.onRemote) ? input.onRemote.filter((n) => typeof n === 'string') : []);
+          const unconfirmed = input.unconfirmedWarn && typeof input.unconfirmedWarn === 'object' ? input.unconfirmedWarn : {};
+          // Audit I F-3: a file this run would CREATE that the remote already has is refused.
+          const createsRemote = (name, r) => r.action === 'add' && r.basis === ABSENT && onRemote.has(name);
+          const mk0 = planMarker({ file: markerFile, domain, project, io, platform });
+          const mk = createsRemote('.curator-project', mk0) ? { action: 'refuse', reason: 'file_on_remote', basis: null } : mk0;
           push({
             id: 'marker', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'marker', method: 'section-write',
             action: mk.action, reason: mk.reason, basis: mk.basis === undefined ? null : mk.basis, file: markerFile,
@@ -235,7 +279,24 @@ export function planSetup(input) {
           const markerWrong = mk.action === 'refuse' && mk.reason === 'marker_wrong_project';
           // One file per name; the smallest cap of the harnesses that read it.
           const files = new Map();
-          for (const h of instrHarnesses) {
+          // v4.17.0 (A10): the files the person chose after the scan replace
+          // the per-harness primary file. Only CLAUDE.md / AGENTS.md — never GEMINI.md.
+          const chosen = Array.isArray(input.instructionFiles) ? [...new Set(input.instructionFiles)].filter((n) => INSTRUCTION_FILES.includes(n)) : null;
+          if (chosen) {
+            for (const name of chosen) {
+              const f = { name, harnesses: [], cap: null };
+              for (const h of instrHarnesses) {
+                const facts = h === 'custom' ? { names: ['AGENTS.md'], cap: null }
+                  : (locations && typeof locations.instructionNamesFor === 'function' ? locations.instructionNamesFor(h) : null);
+                if (!facts || !Array.isArray(facts.names) || !facts.names.includes(name)) continue;
+                f.harnesses.push(h);
+                if (Number.isInteger(facts.cap) && (f.cap === null || facts.cap < f.cap)) f.cap = facts.cap;
+              }
+              if (!f.harnesses.length) f.harnesses.push(instrHarnesses[0]);
+              files.set(name, f);
+            }
+          }
+          for (const h of chosen ? [] : instrHarnesses) {
             const facts = h === 'custom' ? { primary: 'AGENTS.md', cap: null }
               : (locations && typeof locations.instructionNamesFor === 'function' ? locations.instructionNamesFor(h) : null);
             if (!facts || !facts.primary) {
@@ -256,11 +317,35 @@ export function planSetup(input) {
             if (markerWrong) { push({ ...common, action: 'refuse', reason: 'marker_wrong_project', basis: null }); continue; }
             // The file must sit directly in the chosen folder (no link on the way).
             const s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, known: input.knownBlocks || null });
+            if (createsRemote(f.name, s)) { push({ ...common, action: 'refuse', reason: 'file_on_remote', basis: null }); continue; }
+            if (s.action === 'add' && s.basis === ABSENT && typeof unconfirmed[f.name] === 'string') {
+              push({ ...common, action: 'refuse', reason: 'instruction_rule_conflict', warn: unconfirmed[f.name], basis: null });
+              continue;
+            }
             push({
               ...common, action: s.action, reason: s.reason, basis: s.basis === undefined ? null : s.basis, diff: s.diff,
               blockDiff: s.blockDiff, copyText: s.copyText, replaces: s.replaces,
               _range: s._range, _insert: s._insert, _next: s._next,
             });
+          }
+          // v4.17.0 (owner decision 2026-12-12): "Keep it on this computer only" —
+          // the names this run CREATES (+ .curator-project) into .git/info/exclude.
+          if (chosen && input.keepLocal === true) {
+            const created = items.filter((it) => (it.part === 'instructions' || it.part === 'marker') && it.action === 'add' && it.basis === ABSENT).map((it) => it.fileName);
+            const ex = input.exclude || null;
+            const markerTracked = !!(ex && ex.tracked && ex.tracked['.curator-project'] === true);
+            const names = [...new Set([...created, ...(created.length && !markerTracked ? ['.curator-project'] : [])])].filter((n) => EXCLUDE_NAMES.includes(n));
+            // Nothing created in this run → nothing to keep out of the repository (no item).
+            if (names.length) {
+              const e = planExclude({ target: ex, names, io, platform });
+              push({
+                id: 'exclude', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'exclude', method: 'exclude-append',
+                action: e.action, reason: e.reason, basis: e.basis === undefined ? null : e.basis,
+                file: ex && ex.ok ? ex.file : undefined, display: `${repoName}/.git/info/exclude`, repoName, fileName: '.git/info/exclude',
+                names, patterns: e.patterns || null, diff: e.diff,
+                _next: e._next, _append: e._append, _oldLength: e._oldLength, _names: names, _repo: repo.repo,
+              });
+            }
           }
         }
       }
@@ -277,10 +362,19 @@ export function planSetup(input) {
     if (h === 'claude-code' && env && typeof env.CLAUDE_CONFIG_DIR === 'string' && env.CLAUDE_CONFIG_DIR.trim()) {
       return { ...base, method: 'manual', action: 'refuse', reason: 'config_relocated', basis: null };
     }
-    // The vendor command first (O3).
+    // v4.17.0 (owner A11): four harnesses are connected automatically; every
+    // other one (Cursor included) is a CUSTOM agent harness — its MCP entry is
+    // the prompt's part ("Let my agent do it"), never a file write here.
+    if (!AUTOMATIC_HARNESSES.includes(h)) {
+      return { ...base, method: 'manual', action: 'refuse', reason: 'no_writer', basis: null, custom: true };
+    }
+    // The vendor command first (O3) — the binary chosen by CAPABILITY (v4.17.0,
+    // bin-capability.js): the caller asked each candidate `mcp add --help`.
     const v = vendorFor(h);
     let vendorWhy = null;
-    if (v && locations && typeof locations.vendorAddArgv === 'function') {
+    const cap = input.capability && Object.hasOwn(input.capability, h) ? input.capability[h] : null;
+    if (v && cap && cap.why === 'none') vendorWhy = 'cli_capability_missing';
+    else if (v && locations && typeof locations.vendorAddArgv === 'function') {
       const read = locate(locations, h, 'mcp', { platform, home, env });
       let vendorFile = read.ok ? read.abs : null;
       if (h === 'opencode' && read.ok) {
@@ -299,8 +393,8 @@ export function planSetup(input) {
           const args = Array.isArray(launch.args) ? launch.args.map(String) : [];
           const add = locations.vendorAddArgv(h, { name: 'my-curator', command: launch.command, args, env: launch.env || null, platform });
           const remove = typeof locations.vendorRemoveArgv === 'function' ? locations.vendorRemoveArgv(h, { name: 'my-curator' }) : null;
-          const bin = input.clis && input.clis.byBin ? input.clis.byBin[v.bin] : null;
-          const r = planVendor({ harness: h, file, launch, io, platform, bin, add, remove, home, env });
+          const bin = cap && cap.chosen ? cap.chosen : (input.clis && input.clis.byBin ? input.clis.byBin[v.bin] : null);
+          const r = planVendor({ harness: h, file, launch, io, platform, bin, add, remove, home, env, noBundled: !!cap });
           if (r.applies) {
             return { ...base, method: 'vendor-cli', action: r.action, reason: r.reason, basis: r.basis, file, display: read.display, diff: r.diff, ...(r.dropped ? { dropped: r.dropped } : {}), _bin: r._bin, _argvs: r._argvs };
           }
@@ -309,7 +403,7 @@ export function planSetup(input) {
       } else vendorWhy = read.ok ? 'location_unverified' : locReason(read);
     }
     // Then a file writer.
-    if (h === 'codex' || h === 'cursor' || h === 'antigravity' || h === 'claude-desktop') {
+    if (h === 'codex' || h === 'antigravity' || h === 'claude-desktop') {
       const loc = locate(locations, h, 'mcp', { platform, home, env, forWrite: true });
       if (!loc.ok) return { ...base, method: 'manual', action: 'refuse', reason: locReason(loc), basis: null, display: loc.display || null, vendorReason: vendorWhy };
       let file = loc.abs;
@@ -322,6 +416,11 @@ export function planSetup(input) {
         createAllowed = w.decision.createAllowed;
         const run = input.running && input.running['claude-desktop'];
         if (run && run.checked === true && run.running === true) return { ...base, method: 'json-merge', action: 'refuse', reason: 'app_running', basis: null, file };
+      }
+      if (h === 'claude-desktop' && platform === 'darwin') {
+        // v4.17.0 (§4.4, §9.2): the settings-entry path waits for the Claude app to QUIT.
+        const run = input.running && input.running['claude-desktop'];
+        if (run && run.checked === true && run.running === true) return { ...base, method: 'json-merge', action: 'refuse', reason: 'claude_app_running', basis: null, file };
       }
       if (!isUnderHome(home, file, platform)) return { ...base, method: 'manual', action: 'refuse', reason: 'outside_home', basis: null, file };
       // Audit F4: never written through a linked (or junction) folder on the way from home.

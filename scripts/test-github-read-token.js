@@ -429,17 +429,20 @@ section('§8  The Knowledge folder block — rendered for real');
     extractFrom(setSrc, fnRe('renderGithubReadToken'), 'renderGithubReadToken'),
     'return renderGithubReadToken;',
   ].join('\n');
-  const mk = new Function('state', 'escapeHtml', 'icon', 'explainerMark', 'renderMonitor', code);
+  // v4.17.0: the block's chip and its buttons are the kit's (statusChip, button).
+  const { statusChip } = await import('../src/public/next/shared/status.js');
+  const { button: kitButton } = await import('../src/public/next/shared/button.js');
+  const mk = new Function('state', 'escapeHtml', 'icon', 'explainerMark', 'renderMonitor', 'statusChip', 'kitButton', code);
   const base = () => ({
     ghToken: { present: false, last4: null, kind: null }, ghTokenLoadError: null, ghTokenEditing: false,
     ghTokenValue: '', ghTokenBusy: null, ghTokenActionError: null, ghTokenRepo: '', ghTokenTestBusy: false, ghTokenTest: null,
   });
-  const render = (st) => mk(st, escapeHtml, () => '<svg class="i"></svg>', explainerMark, renderMonitor)();
+  const render = (st) => mk(st, escapeHtml, () => '<svg class="i"></svg>', explainerMark, renderMonitor, statusChip, kitButton)();
 
   let st = base();
   let h = render(st);
   ok(/No GitHub token saved/.test(h), 'without a GitHub token: "No GitHub token saved"');
-  ok(/id="gh-token-edit"[^>]*>Add GitHub token</.test(h), '…the one action is "Add token"');
+  ok(/id="gh-token-edit"[^>]*><span>Add GitHub token</.test(h), '…the one action is "Add token"');
   ok(!/gh-token-disconnect/.test(h) && !/gh-token-test"/.test(h), '…no Disconnect and no Test (nothing to act on)');
   ok(/settings-block-storage-github-token/.test(h) && /GitHub read-only token/.test(h), 'the block is a settingsBlock titled "GitHub read-only token"');
   // v3.71.1: the ⓘ is the `settings.github-token` explainer — byte-equal,

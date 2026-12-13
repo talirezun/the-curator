@@ -1,0 +1,173 @@
+/**
+ * views/setup/target.js — WHERE A DOOR OPENS SETUP (v4.17.0, package F;
+ * contract §3.8). PURE: no DOM, no fetch, never throws.
+ *
+ * `setupTarget(raw)` normalises where a door wants Setup to open — from a
+ * page's `openSetupAt({...})`, the tray's deep link, the `curator:open-setup`
+ * event or an item's own `act.target` in the overview — into ONE shape,
+ * validated against the allow-lists below. The frontend never builds a path
+ * from it: every arg is a slug or an id from a fixed grammar, or it is dropped.
+ *
+ * Flow ids (allow-list): goals · connect {harness?, role?, domain?, project?} · harness {harness} · custom ·
+ * extension · skills {harness} · folder {domain, project} · instructions {domain, project} · add-computer ·
+ * backup-connect · first-source {domain} · chat-app, and Tier 2: api-key · knowledge-folder · new-domain ·
+ * new-project {domain?} · sb-join · sb-start · sb-invite {id} · sb-token {id} · sb-rotate {id} · sb-leave {id} ·
+ * backup-token · backup-disconnect · read-token {domain, project}.
+ * Unknown flow → the section (`fallback: 'section'`); an item that is gone → the section and "That project
+ * is no longer listed" (`fallback: 'gone'`, decided by the wire against the overview, see `itemGone`).
+ *
+ * @typedef {Object} SetupTarget
+ * @property {string} section             'get-started'|'your-brain'|'team'|'connect'|'agents-brain'|'backup'|'messaging'|'orchestrate'
+ * @property {(string|null)} item         an item id (grammar in contract §3.1)
+ * @property {(string|null)} flow
+ * @property {number} step                1..3
+ * @property {Object} args
+ * @property {boolean} valid
+ * @property {('section'|'gone')} [fallback]
+ * @property {(string|null)} from         the id of the element to hand focus back to on close
+ */
+
+/** The sections, in the overview's fixed order (contract §3.1). */
+export const SECTION_IDS = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain', 'backup', 'messaging', 'orchestrate']);
+
+/** A slug / domain / project / harness id (contract §3.1 grammar). */
+export const SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
+/** A custom harness id: `custom:<name>` (contract §3.1). */
+const CUSTOM_RE = /^custom:[a-z0-9][a-z0-9._ -]{0,59}$/i;
+const ROLE_IDS = Object.freeze(['knowledge', 'build', 'team']);
+
+/** flow id → the args it takes ({name: kind}); `req` lists the required ones. */
+export const FLOW_ARGS = Object.freeze({
+  goals: { args: {}, req: [] },
+  connect: { args: { harness: 'harness', role: 'role', domain: 'slug', project: 'slug' }, req: [] },
+  harness: { args: { harness: 'harness', role: 'role', domain: 'slug', project: 'slug' }, req: ['harness'] },
+  custom: { args: { name: 'name' }, req: [] },
+  extension: { args: {}, req: [] },
+  skills: { args: { harness: 'harness', domain: 'slug', project: 'slug' }, req: ['harness'] },
+  folder: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  instructions: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  'add-computer': { args: {}, req: [] },
+  'backup-connect': { args: {}, req: [] },
+  'first-source': { args: { domain: 'slug' }, req: ['domain'] },
+  'chat-app': { args: {}, req: [] },
+  // Tier 2 (contract §1.1 S21–S24): until the orchestrator moves each one in,
+  // the door opens the page's own control (no half-moved flow, no dead door).
+  'api-key': { args: {}, req: [] },
+  'knowledge-folder': { args: {}, req: [] },
+  'new-domain': { args: {}, req: [] },
+  'new-project': { args: { domain: 'slug' }, req: [] },
+  'sb-join': { args: {}, req: [] },
+  'sb-start': { args: {}, req: [] },
+  'sb-invite': { args: { id: 'slug' }, req: ['id'] },
+  'sb-token': { args: { id: 'slug' }, req: ['id'] },
+  'sb-rotate': { args: { id: 'slug' }, req: ['id'] },
+  'sb-leave': { args: { id: 'slug' }, req: ['id'] },
+  'backup-token': { args: {}, req: [] },
+  'backup-disconnect': { args: {}, req: [] },
+  'read-token': { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  // v4.17.0 review M4: put back one of Setup's runs (the harness item's runs row).
+  undo: { args: { runId: 'run', harness: 'harness' }, req: ['runId'] },
+});
+export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
+/** Tier-2 flows: the door is the page's own control until they move in. */
+export const PAGE_FLOWS = Object.freeze(['api-key', 'knowledge-folder', 'new-domain', 'new-project', 'sb-join', 'sb-start',
+  'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token']);
+
+/** The section a flow lives in when the caller names none. */
+export const FLOW_SECTION = Object.freeze({
+  goals: 'get-started', connect: 'connect', harness: 'connect', custom: 'connect', extension: 'connect', skills: 'connect',
+  folder: 'agents-brain', instructions: 'agents-brain', 'add-computer': 'backup', 'backup-connect': 'backup',
+  'first-source': 'your-brain', 'chat-app': 'connect', 'api-key': 'get-started', 'knowledge-folder': 'get-started',
+  'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
+  'sb-token': 'team', 'sb-rotate': 'team', 'sb-leave': 'team', 'backup-token': 'backup', 'backup-disconnect': 'backup',
+  'read-token': 'agents-brain', undo: 'connect',
+});
+
+/** The section an item id belongs to (contract §3.1 grammar). null when the id is not of the grammar. */
+export function sectionOfItem(id) {
+  if (typeof id !== 'string') return null;
+  const m = /^(domain|sharedbrain|project|harness):(.+)$/.exec(id);
+  if (m) {
+    const rest = m[2];
+    if (m[1] === 'project') {
+      const p = rest.split('/');
+      return p.length === 2 && SLUG_RE.test(p[0]) && SLUG_RE.test(p[1]) ? 'agents-brain' : null;
+    }
+    if (m[1] === 'harness') return SLUG_RE.test(rest) || CUSTOM_RE.test(rest) ? 'connect' : null;
+    if (!SLUG_RE.test(rest)) return null;
+    return m[1] === 'domain' ? 'your-brain' : 'team';
+  }
+  const fixed = { backup: 'backup', 'api-key': 'get-started', 'knowledge-folder': 'get-started', goals: 'get-started',
+    'first-source': 'your-brain', ask: 'your-brain', messages: 'messaging', coming: 'orchestrate' };
+  return Object.prototype.hasOwnProperty.call(fixed, id) ? fixed[id] : null;
+}
+
+function cleanArg(kind, v) {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  if (!t) return null;
+  if (kind === 'slug') return SLUG_RE.test(t) ? t : null;
+  if (kind === 'harness') return SLUG_RE.test(t) || CUSTOM_RE.test(t) ? t : null;
+  if (kind === 'role') return ROLE_IDS.indexOf(t) !== -1 ? t : null;
+  if (kind === 'run') return /^\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(t) ? t : null;
+  if (kind === 'name') return t.length <= 60 && !/[\u0000-\u001f<>]/.test(t) ? t : null;
+  return null;
+}
+const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,80}$/;
+
+/**
+ * @param {*} raw  anything a caller passed; never throws on bad input
+ * @returns {SetupTarget}
+ */
+export function setupTarget(raw) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const from = typeof r.from === 'string' && ID_RE.test(r.from) ? r.from : null;
+  const item = typeof r.item === 'string' && sectionOfItem(r.item) ? r.item : null;
+  let section = typeof r.section === 'string' && SECTION_IDS.indexOf(r.section) !== -1 ? r.section : null;
+  const rawFlow = typeof r.flow === 'string' && r.flow ? r.flow : null;
+  const known = rawFlow && Object.prototype.hasOwnProperty.call(FLOW_ARGS, rawFlow);
+  if (!section) section = item ? sectionOfItem(item) : known ? FLOW_SECTION[rawFlow] : null;
+  const base = { section: section || null, item, flow: null, step: 1, args: {}, valid: false, from };
+  if (!section) return base;                         // nothing to open at all
+  if (!rawFlow) return Object.assign(base, { valid: true });
+  if (!known) return Object.assign(base, { valid: false, fallback: 'section' });
+  // The args: only the flow's own, each cleaned; a required one missing or
+  // malformed → the section (never a flow with a guessed project).
+  const spec = FLOW_ARGS[rawFlow];
+  const inArgs = r.args && typeof r.args === 'object' && !Array.isArray(r.args) ? r.args : {};
+  const args = {};
+  for (const k of Object.keys(spec.args)) {
+    const v = cleanArg(spec.args[k], inArgs[k]);
+    if (v !== null) args[k] = v;
+  }
+  if (spec.req.some((k) => !Object.prototype.hasOwnProperty.call(args, k))) return Object.assign(base, { valid: false, fallback: 'section' });
+  const n = Number(r.step);
+  const step = Number.isInteger(n) && n >= 1 && n <= 3 ? n : 1;
+  return Object.assign(base, { flow: rawFlow, step, args, valid: true });
+}
+
+/**
+ * Is the target's item gone from this overview? (an item the door named that
+ * the server no longer lists: "That project is no longer listed").
+ */
+export function itemGone(target, overview) {
+  if (!target || !target.item || !overview || !Array.isArray(overview.sections)) return false;
+  for (const s of overview.sections) {
+    const all = (Array.isArray(s.items) ? s.items : []).concat(s.fold && Array.isArray(s.fold.items) ? s.fold.items : []);
+    if (all.some((i) => i && i.id === target.item)) return false;
+  }
+  // A fixed id (backup, api-key, …) and a harness (connecting one that is not
+  // listed yet is the point) are never gone. A project beyond the in-use cap
+  // of 8 is not in the overview but still listed by the server: 'check' —
+  // the wire asks GET /item, whose `item_gone` decides.
+  if (/^project:/.test(target.item)) return 'check';
+  return /^(domain|sharedbrain):/.test(target.item);
+}
+
+/** The words for a fallback (both layouts). */
+export const FALLBACK_WORDS = Object.freeze({
+  gone: 'That project is no longer listed.',
+  goneItem: 'That is no longer listed here.',
+  section: 'That step is not in Setup; here is its section.',
+  done: 'Already done on this computer.',
+});

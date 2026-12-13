@@ -539,38 +539,18 @@ try {
   step('"···" no longer offers Connect a chat app (one entry point: the sidebar foot, B-10)', await page.evaluate(() => !document.querySelector('[role="option"][data-lb-value="connect-chat"]')));
   await key('Escape', 'Escape', 27);
   await delay(300);
+  // v4.17.0 (owner A8, "pages show, Setup does"): the foot's ONE control is a
+  // door into Setup › Connect your AI agent at the chat-app flow; no drawer here.
   await click('#dm-chat-app-door');
-  await until('the chat app drawer', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000);
-  step('…the sidebar foot opens it at once as a drawer with the question, the search field and Which app? · Connect · Add the skill · Try it (v4.11.1 B)', await page.evaluate(() => {
-    const r = document.getElementById('reader-root'); return !!r.querySelector('input#cc-pick-q[type="search"]') && /Which do you use\?/.test(r.textContent)
-      && /Which app\?/.test(r.textContent) && /Add the skill/.test(r.textContent) && !/Teach it/.test(r.textContent) && /Try it/.test(r.textContent) && !!r.querySelector('.kit-brain-tile[data-brain="you"]')
-      && /Your brain · chat app/.test((r.querySelector('.kit-drawer-kicker') || {}).textContent || ''); }));
-  await until('its list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
-  step('…the Claude app\'s chat is listed under Chat apps, with where it runs', await page.evaluate(() => {
-    const r = document.querySelector('#cc-pick-q-list [data-kit-row="pick:claude-desktop"]'); return !!r && /Runs in the Claude app’s chat/.test(r.textContent); }));
-  // Fix round A (gate #18): a drawer's bar shows no slug and no book icon —
-  // the drawer's own head names it; the ✕ stays.
-  step('…the bar above the drawer shows no internal slug, only its ✕', await page.evaluate(() => {
-    const h = document.querySelector('#reader-root .reader-header');
-    const path = h && h.querySelector('.reader-path');
-    const vis = (el) => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
-    return !!h && (!path || (path.textContent === '' && !vis(path))) && vis(h.querySelector('.reader-close')) && !vis(h.querySelector(':scope > svg'));
-  }));
-  // v4.11.2 (screen compare E1): no band that holds only the ✕ — the kicker
-  // is the drawer's first line and the ✕ sits on its row, clear of its text.
-  step('…E1: the kicker is the first line (≤ 32 px below the panel top), the ✕ is centred on its row (≤ 6 px) and clear of its text', await page.evaluate(() => {
-    const p = document.querySelector('#reader-root .reader-panel'); const k = document.querySelector('#reader-root .kit-drawer-kicker');
-    const x = document.querySelector('#reader-root .reader-close');
-    if (!p || !k || !x) return false;
-    const pb = p.getBoundingClientRect(); const kb = k.getBoundingClientRect(); const xb = x.getBoundingClientRect();
-    const span = k.lastElementChild ? k.lastElementChild.getBoundingClientRect() : kb;
-    return kb.top - pb.top <= 32 && Math.abs((kb.top + kb.bottom) / 2 - (xb.top + xb.bottom) / 2) <= 6 && span.right <= xb.left;
-  }));
+  await until('Setup at the chat-app flow', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!d.querySelector('[data-su-flow]'); }, null, 15000).catch(() => null);
+  step('…the sidebar foot\'s door opens Setup docked beside the page, at the chat-app flow (no drawer of its own)', await page.evaluate(() => {
+    const d = document.getElementById('setup-dock');
+    return !!d && !d.hidden && !!d.querySelector('[data-su-flow]') && !document.querySelector('#reader-root .reader-panel'); }));
   await shot('simple-connect-chat-1440');
   await key('Escape', 'Escape', 27);
-  await until('the drawer to close', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
+  await until('Setup to close', () => { const d = document.getElementById('setup-dock'); return !d || d.hidden; }, null, 6000).catch(() => null);
   await delay(300);
-  step('…Esc closes it and focus returns to the sidebar foot\'s row', await page.evaluate(() => (document.activeElement || {}).id === 'dm-chat-app-door'), JSON.stringify(await active()));
+  step('…Esc closes Setup and focus returns to the sidebar foot\'s door', await page.evaluate(() => (document.activeElement || {}).id === 'dm-chat-app-door'), JSON.stringify(await active()));
 
   // ── 7. tab memory across a reload ─────────────────────────────────────────
   await tab('pages');
@@ -828,8 +808,7 @@ try {
       }
     }
     await click('#dm-chat-app-door');
-    await until('the chat app drawer', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000).catch(() => null);
-    await until('its list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000).catch(() => null);
+    await until('Setup at the chat-app flow', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; }, null, 8000).catch(() => null);
     await delay(400); await shot('y6-running');
     await key('Escape', 'Escape', 27); await delay(400);
     await setPro(true);

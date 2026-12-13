@@ -1,0 +1,65 @@
+{
+  "ok": true,
+  "here": {
+    "name": "Mac mini",
+    "live": true
+  },
+  "others": [
+    {
+      "name": "MacBook Pro",
+      "asOf": "2026-12-12T08:40:00Z",
+      "via": "backup"
+    }
+  ],
+  "lanes": [
+    {
+      "route": "curator",
+      "through": "GitHub",
+      "carries": [
+        "brief",
+        "foundations",
+        "pages",
+        "handoffs"
+      ],
+      "state": "ok",
+      "moved": {
+        "at": "2026-12-12T08:58:00Z",
+        "what": {
+          "simple": "Your knowledge folder came in: 2 domains, 6 projects",
+          "pro": "Your knowledge folder came in: 2 domains, 6 projects"
+        }
+      }
+    },
+    {
+      "route": "git",
+      "through": "git pull",
+      "carries": [
+        "CLAUDE.md",
+        "AGENTS.md",
+        ".curator-project"
+      ],
+      "state": "ok",
+      "moved": null
+    },
+    {
+      "route": "here",
+      "carries": [
+        "connection",
+        "skills",
+        "folder",
+        "API key"
+      ],
+      "state": "ok",
+      "moved": null
+    }
+  ],
+  "header": {
+    "simple": "by Backup only",
+    "pro": "by Backup only · last backup 3 min ago"
+  },
+  "appClosedNote": {
+    "simple": "The Curator carries changes while it is open.",
+    "pro": "The Curator carries changes while it is open."
+  },
+  "lane": null
+}

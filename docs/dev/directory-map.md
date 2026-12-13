@@ -190,7 +190,7 @@ src/
     (wiki.js, phase 3: GET /:domain/list?include=stats — per-page size, clock, links in/out from the
                     reader's cached link index; GET /:domain/files and /:domain/file — the Domain
                     page's read-only Files tab, src/brain/domain-files.js)
-  public/         — vanilla JS frontend (no build step; Settings tab hosts the MCP bridge (status card, tools installer), System Check panel, Health tab, the first-run panel)
+  public/         — vanilla JS frontend (no build step; Settings = four preference tabs with the System Check panel; the Setup panel does all setup)
     next/views/projects/ — phase 2 (2026-11-27): THE PROJECTS PAGE (rail word "Projects"; view id
                     still `memory`). model.js — pure, DOM-free: what the page SAYS (the closed harness
                     status mapping from setup-step.js harnessRowModel, the one status sentence, every
@@ -230,7 +230,7 @@ src/
                     the lanes (Pro: one table), the quiet rows. health.css — their layout (yh-*).
                     sidebar-foot.js — THE
                     HOOK for the foot of Your brain's sidebar (setYourBrainSidebarFoot({ render,
-                    bind }); default: "Connect a chat app" → Settings › Agents).
+                    bind }); default: "Connect a chat app" → a door into Setup › Connect your AI agent).
                     domain.css — layout only (`dmp-*`). views/domains.js keeps the state, requests,
                     the column patch and the hosted Ingest / Shared Brain / Wiki health.
                     Guards: scripts/test-domain-page.js, scripts/test-your-brain-domain.js
@@ -303,7 +303,7 @@ src/
                     renderSectionTitle, renderCard, renderControlRow, renderFoldRows / renderFoldRow /
                     renderFoldItem, renderActionCard + actionChip, renderStatusLine — the Domain page's
                     section head, card, fold rows, Quick-maintenance card and the Shared Brain section's
-                    status card, moved UNCHANGED (pixel-compared) so Settings › MCP bridge draws the same
+                    status card, moved UNCHANGED (pixel-compared); Settings › MCP bridge is retired (v4.17.0)
                     objects; `cur-section/card/fold/action/status-line` carry every rule, `dm-*` /
                     `sb-sec-*` ride as opt-in aliases. Guarded by scripts/test-next-section-kit.js and,
                     for a page's rendered markup, scripts/test-helpers/page-contract.js
@@ -548,10 +548,36 @@ src/brain/setup-install/         — the ONE installer: plan.js (preview, no wri
                                    all-or-nothing, compare-and-swap) · json-merge.js · toml-append.js ·
                                    vendor-cli.js · skills-copy.js · section-write.js · runs.js (run log,
                                    backups) · lock.js · words.js · known-skills.json
+src/brain/skill-versions.js      — v4.17.0 (A9): which shipped version an installed skill folder is
+                                   (classifySkillFiles over known-skills.json); dependency-free, read by
+                                   setup-check.js and setup-install/skills-copy.js
 src/brain/harness-locations.js   — the verified per-harness location table (files, vendor commands)
 src/cli/setup.js                 — `my-curator setup`, the same installer from a terminal
 scripts/test-setup-*.js          — test-setup-connect-routes (routes + fixtures in scripts/fixtures/setup-api/),
                                    test-setup-install-{cli,json,section,skills,toml}, test-setup-runs,
                                    test-setup-panel-model, test-setup-routes, test-setup-check, test-setup-prompt;
                                    browser: scripts/e2e-setup.mjs (+ fixtures/setup-e2e-preload.mjs)
+```
+
+## v4.17.0 additions — one place to do, many places to see
+
+```
+src/routes/setup-overview.js     — GET /api/setup/connect/overview (v2: the computer, "What you came for",
+                                   sections with items, route facts; ONE count) · /item (drill-in) ·
+                                   PUT/DELETE /goals. src/routes/setup-connect.js gained the folder, travel,
+                                   instructions (scan/apply), skills and extension routes; the legacy
+                                   /api/mcp/install/plan|apply answer `retired` (410)
+src/public/next/views/setup/     — items.js (every item opens in the panel) · target.js (the door API:
+                                   section / item / flow / step) · flows/{connect,custom,folder,instructions,
+                                   skills,add-computer,backup-connect,goals,extension,page-door}.js
+src/public/next/shared/          — route.js (routeOf: the route mark's words) · travel.js ("How it travels") ·
+                                   project-mark.js (projectMark: the one need reading) · docs-links.js
+src/brain/setup-install/         — + instructions-scan.js (which file each harness reads; the five-row rule) ·
+                                   exclude-write.js (.git/info/exclude, "keep it on this computer only") ·
+                                   bin-capability.js (the vendor binary by capability, not PATH order) ·
+                                   mcpb.js + mcpb-shim.template.mjs (the Claude app extension: built, not on)
+src/brain/git-facts.js           — read-only git facts for a project folder (argv, never fetches)
+scripts/test-doors-{agents,others}.js, test-one-control-per-action.js (G1/G2/G7), test-kit-adoption.js (G3),
+test-setup-{four-harnesses,hardening}.js, test-bin-capability.js, test-skills-status.js, test-mcpb-*.js
+docs/multi-harness-architecture.md — the public technical model (channels, one writer per file, Setup)
 ```

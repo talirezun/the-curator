@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.16.2` | Two tabs of Agents' brain no longer die on a computer where a project is idle ('Folder not set', 'waiting'), a stray status word degrades instead of killing a tab (`safeKind`, strict in tests), and Setup's "Set the folder…" opens the folder picker. |
 | `v4.16.1` | Setup's Agents' brain section reports on the project you are looking at, the project-folder row follows the in-use rule and says what the folder is for, the Setup ring is still, and the red "did not survive the save" banner appears only for a real loss. |
 | `v4.16.0` | Setup: one right-side panel that says what is ready and connects any agent harness with one press on every OS (one installer, three doors); a redesigned rail with Setup always one press away; agent instructions in the glossary's words and safe for Antigravity. |
 | `v4.15.0` | The word pass: one name per thing across the app, the server and MCP sentences, both skills, the README, every doc and llm-docs, from the owner-approved glossary, with a new public docs/glossary.md; the Handoffs timeline names a Claude Code save "Claude Code". |

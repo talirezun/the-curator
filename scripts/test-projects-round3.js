@@ -96,7 +96,8 @@ section('§1 P7-4 — every to-fix kind has its reason word (the effect, from th
       .filter((f) => /wrong place/i.test(readFileSync(path.join(ROOT, f), 'utf8').replace(/was "Saves to the wrong\s*\n?\s*\*?\s*place"/g, '')));
     ok(src.length === 0, 'V-7: "wrong place" is said nowhere on screen or in the docs (rename notes aside)', src.join(', '));
   }
-  ok(M.reasonWordOfItem({ kind: 'skills', reason: 'missing' }) === 'No skills' &&M.reasonWordOfItem({ kind: 'skills', reason: 'outdated' }) === 'Skills old', 'skills: missing → No skills, outdated → Skills old');
+  // v4.17.0 (owner rule A9): "Skills old" retired — the server's only skills to-fix is a missing skill.
+  ok(M.reasonWordOfItem({ kind: 'skills', reason: 'missing' }) === 'No skills' && M.reasonWordOfItem({ kind: 'skills', reason: 'outdated' }) === 'No skills', 'skills: missing → No skills; no item ever reads "Skills old" (A9)');
   // Every HARNESS-level item in the real payloads has a word.
   let n = 0;
   for (const [name, d] of payloads) for (const f of d.toFix || []) {
@@ -151,7 +152,9 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   const sGrid = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, grid: g, files: [], notices: [] });
   ok(g.computers.length === 2 && text(sGrid).includes(g.computers[1].name) && /setup not known here/.test(text(sGrid)) && !/Other computers/.test(text(sGrid)),
     'Simple (a1): the other computer is a column of the grid, its saved cell says "setup not known here"');
-  ok(!/Other computers/.test(text(pHtml)) && text(pHtml).includes(simple.computers[0].name), 'Pro names it as a column, not a second row');
+  // v4.17.0 (SIMPLIFY #4): Pro draws the table INSTEAD of the grid, and the grid's other-computer column joins the table.
+  const pGrid = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, grid: M.harnessGrid(d, { ...MW, pro: true }), files: [], notices: [] });
+  ok(!/Other computers/.test(text(pGrid)) && !/data-harness="/.test(pGrid) && new RegExp('<th scope="col"[^>]*>' + g.computers[1].name).test(pGrid), 'Pro names it as a column of the table (no grid, not a second row)');
   const unseen = marker('unknown', { word: UNSEEN_WORD });
   ok(/kit-mk-unseen/.test(unseen) && !/stroke-dasharray/.test(unseen) && !/kit-mk-spin/.test(unseen), 'the can’t-be-seen glyph is static: no dashed ring, no turning arc');
   ok(/stroke-dasharray/.test(marker('unknown')), 'control: plain Unknown keeps its dashed ring');
@@ -192,7 +195,8 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
     ok(!/kit-band-glance|kit-band-needs"/.test(nowN), mode + ': no page-level glance or needs band');
     const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(nowN) || [''])[0];
     ok(home && nowN.indexOf('kit-home-needs') > nowN.indexOf('data-kit-tabs="prj"'), mode + ': the needs-you home sits UNDER the tab strip, in Next session');
-    ok(primaryCount(nowN) === 1 && primaryCount(home) === 1, mode + ' Next session (needs): ONE primary, and it is the first fix');
+    // v4.17.0 (A8): RETIRED BY NAME 'ONE primary, and it is the first fix' — every fix is a secondary door or run.
+    ok(primaryCount(nowN) === 0 && primaryCount(home) === 0, mode + ' Handoffs (needs): no primary — the fixes are secondary');
     ok(primaryCount(nowCalm) === 1 && /id="prj-copy-continue"[^>]*>|class="btn btn-primary[^"]*"[^>]*id="prj-copy-continue"/.test(nowCalm) && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(nowCalm), mode + ' Next session (nothing needs you): Copy “continue” prompt is the ONE primary');
     ok(!/btn-primary[^"]*"\s+id="prj-connect"/.test(nowN + nowCalm), mode + ': Connect an agent harness is never the primary');
     for (const tab of ['agents', 'kit']) {
@@ -204,8 +208,9 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
     const ag = page(pro, 'agents', true);
     // v4.12.0 (a1, C-14): Simple's tab is the grid and its link — the fix
     // lives once, in Next session; Pro keeps the files line and its primary.
-    if (pro) ok(primaryCount(ag) === 1 && /btn-primary[^"]*"\s+id="prj-copy-instructions"/.test(ag), mode + ' Agent harnesses: an old instruction file makes Copy the instructions the one primary');
-    else ok(primaryCount(ag) === 0 && /data-prj-act="needs-home"/.test(ag) && !/id="prj-copy-instructions"/.test(ag), mode + ' Agent harnesses: no primary; the ◆ sends you to Next session (Fix it in Next session ›)');
+    // v4.17.0 (A8): RETIRED BY NAME 'an old instruction file makes Copy the instructions the one primary' and
+    // 'the ◆ sends you to Next session' — the files line carries ONE door into Setup, never a copy press.
+    ok(primaryCount(ag) === 0 && !/id="prj-copy-instructions"|data-prj-act="needs-home"/.test(ag), mode + ' Agent harnesses: no primary, no copy press, no link to another tab');
   }
   // Never-hide: Pro draws nothing that Simple hides (warnings, refusals, outcomes).
   const tabsOf = (pro) => ({ now: page(pro, 'now', true), agents: page(pro, 'agents', true), kit: page(pro, 'kit', true) });
@@ -249,8 +254,8 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
   ok(/current \+ your edits/.test(text(sDr)) && !/CLAUDE\.md · old/.test(text(sDr)), 'an edited block reads "current + your edits", never "old"');
   ok(!/<details[^>]*\bopen\b/.test(sDr) && /<details[^>]*\bopen\b/.test(pDr), '"What changed" / "Your edits" folded in Simple, open in Pro');
   ok(/Your edits/.test(sDr) && /What changed/.test(sDr), 'the folds are named for whose words they hold');
-  ok(primaryCount(sDr) === 1 && /Copy the instructions/.test(text(sDr)) && /Copy a message for your agent harness/.test(text(sDr)), 'the to-do: Copy the instructions (the drawer’s one primary) and Copy a message for your agent harness');
-  ok(/data-viz="steps"/.test(sDr) && /Replace the old Curator section/.test(text(sDr)) && /keep your own lines/.test(text(sDr)) && /Save the change to the project/.test(text(sDr)), 'the to-do rail: Copy → Replace the old Curator section (keep your own lines) → Save the change to the project');
+  // v4.17.0 (A8): RETIRED BY NAME 'the to-do: Copy the instructions…' and 'the to-do rail…' — updating is Setup's (A6's two directions).
+  ok(primaryCount(sDr) === 0 && !/<button/.test(sDr.replace(/<button[^>]*data-prj-act="show-edits"[\s\S]*?<\/button>|<button[^>]*(cur-fold|data-tx-info)[^>]*>[\s\S]*?<\/button>/g, '')) && !/data-viz="steps"/.test(sDr), 'the instructions drawer is read-only: no press, no to-do rail');
   ok(!/Copy the block|commit and push/i.test(text(sDr)), 'one name ("Copy the instructions"), no developer words in the steps');
   // The HARNESS drawer's instructions line carries the same fold (M15 survivor pin).
   {
@@ -429,8 +434,8 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
     const railAt = dr.indexOf('data-viz="steps"');
     const primAt = dr.indexOf('btn-primary');
     const fileAt = dr.indexOf('Read by Codex');
-    ok(railAt !== -1 && primAt !== -1 && fileAt !== -1 && railAt < fileAt && primAt < fileAt, 'K: the rail and the one primary come before the per-file cards', [railAt, primAt, fileAt].join());
-    ok(primaryCount(dr) === 1 && /data-step-state="now"/.test(dr) && !/needs-you/.test(dr.slice(railAt, primAt)), 'K: one primary; the rail’s first step is the step now (a ring), never ◆');
+    // v4.17.0 (A8): RETIRED BY NAME 'K: the rail and the one primary come before the per-file cards' — the drawer is read-only.
+    ok(railAt === -1 && primAt === -1 && fileAt !== -1, 'K (v4.17.0): no rail and no primary — the per-file cards only', [railAt, primAt, fileAt].join());
     ok(/saved in the project/.test(text(dr)) && !/committed/.test(text(dr)), 'K: "saved in the project", never "committed"', text(dr));
     ok(M.savedPhrase({ committed: false }) === 'not saved in the project yet' && M.savedPhrase({ committed: true, pushed: false }) === 'saved in the project, not sent to GitHub yet' && M.savedPhrase(null) === '', 'K: the drawer’s git words, in the project’s words');
     const dcss = readFileSync(path.join(ROOT, 'src/public/next/shared/drawer.css'), 'utf8');
@@ -521,7 +526,8 @@ section('§11 the integration fixes (orchestrator screen comparison, 2026-12-02)
   // 2. the ◆ marker sits right after the sentence (before the reserved Checking… place).
   const page = P.renderProjectsPage({ pro: false, tab: 'now', title: 'exhibit-site', sentence: 'Claude Code saved 2 hours ago.', needs: 2, panelHtml: '<p>x</p>', checking: false });
   const st = page.slice(page.indexOf('kit-op-status'));
-  ok(st.indexOf('prj-needs-line') > -1 && st.indexOf('prj-needs-line') < st.indexOf('prj-checking'), 'the ◆ "N need a step" marker comes right after the sentence, before the reserved Checking… place', st.slice(0, 400));
+  // v4.17.0 (storyboard s01, SIMPLIFY #17): RETIRED BY NAME 'the ◆ "N need a step" marker comes right after the sentence' — the count is said once, on the tab.
+  ok(st.indexOf('prj-needs-line') === -1 && /data-kit-tab="now"[\s\S]*?kit-count-need/.test(page), 'the header carries no second ◆ count; the Handoffs tab says it', st.slice(0, 400));
   // 3. every drawer kicker carries its brain (P7-13).
   const kick = (o) => { const h = drawerContent({ title: 'T', body: '<p>b</p>', ...o }).drawer.headHtml; const m = /kit-drawer-kicker">[\s\S]*?<span>([^<]*)<\/span>/.exec(h); return m ? m[1] : ''; };
   ok(kick({ kicker: 'instructions', brain: 'agents' }) === 'Agents’ brain · instructions', 'Projects: “Agents’ brain · instructions”', kick({ kicker: 'instructions', brain: 'agents' }));

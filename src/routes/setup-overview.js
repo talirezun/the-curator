@@ -1,0 +1,976 @@
+/**
+ * Setup's read side — v4.17.0 package B (contract §3.1–§3.4, §3.6).
+ *
+ *   GET    /api/setup/connect/overview   v2: about THIS computer and what the
+ *                                        person came for (sections · items · fold)
+ *   PUT    /api/setup/connect/goals      "What you came for" (gate, allow-list)
+ *   DELETE /api/setup/connect/goals      back to the default
+ *   GET    /api/setup/connect/item       one item's drill-in rows
+ *   GET    /api/setup/connect/travel     "How it travels" facts
+ *
+ * Mounted in server.js at /api/setup/connect BEFORE the installer's router
+ * (Phase 0). Every GET here can reveal paths in Pro words, so each is
+ * `sameSiteOnly`; the two writes go through the installer's `gate` (Origin
+ * required). Content-free: no page text, no file contents, no secret.
+ *
+ * The test seams are setup-connect's (`__setSetupDeps`), read through `dep`:
+ *   usage, sessions, now, projects, projectUse, machineRows, presence (as v4.16)
+ *   computer {name, named, platform} · backup {configured, lastBackupAt,
+ *   autoBackup, repoUrl, tokenRefused, computers:[{name, here, lastBackupAt}]} ·
+ *   needs (a needs-summary read() answer) · snoozes (entries) · sharedBrains ·
+ *   gitFacts ((repo, files) → gitFacts answer) · syncJob (getSyncJob().last).
+ *
+ * `connectWrittenAt` stays importable from here (the installer's checklist
+ * route imports it).
+ */
+import express from 'express';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import {
+  getApiKeys, getProjectRepo, getDomainsDir, getAutoBackup, getSetupGoals, setSetupGoals, SETUP_GOAL_IDS,
+} from '../brain/config.js';
+import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
+import * as workingState from '../brain/working-state.js';
+import { listHarnesses } from '../brain/harness-adapters.js';
+import { STATES, inspectInstructionFile } from '../brain/setup-check.js';
+import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
+import { getSharedBrains } from '../brain/sharedbrain-config.js';
+import { readRuns } from '../brain/setup-install/runs.js';
+import { projectUseOf, sessionsFromUsage, harnessOfSession } from '../brain/in-use.js';
+import { sharedNeedsSummary } from '../brain/needs-summary.js';
+import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
+import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
+import { projectMark } from '../public/next/shared/project-mark.js';
+import { fmtAge, fmtCount } from '../public/next/shared/format.js';
+import { sessionStampsById } from './mcp-install.js';
+import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic } from './setup-connect.js';
+
+/** This computer's platform (the seam `platform` in tests). */
+const platformNow = () => dep('platform') || process.platform;
+
+const router = express.Router();
+
+// ─────────────────────────────────────────────────────────────────────────
+// The shapes (contract §3.1)
+// ─────────────────────────────────────────────────────────────────────────
+
+export const OVERVIEW_VERSION = 2;
+/** Main sections, fixed order (rail order). */
+export const SECTION_ORDER = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain']);
+/** "More, when you need it", after the unchosen goal sections. */
+export const MORE_ORDER = Object.freeze(['backup', 'messaging', 'orchestrate']);
+/** At most this many in-use project rows; the rest are one action. */
+export const AGENTS_ITEM_CAP = 8;
+/** The idle fold lists at most this many (the Pro table's cap). */
+export const IDLE_CAP = 20;
+/** Backup is counted once Backup has seen this many computers (A3). */
+export const BACKUP_COUNTED_AT = 2;
+
+const SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
+export const SLUG_PATTERN = SLUG_RE;
+const W = (simple, pro) => ({ simple, pro: pro === undefined ? simple : pro });
+const str = (v) => (typeof v === 'string' && v ? v : '');
+const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
+
+/** A SetupTarget (§3.8): the frontend never builds one. */
+export const tgt = (section, item = null, flow = null, args = {}) => ({ section, item, flow, step: 1, args });
+
+/** One Item (§3.1). Every field present; `group` only on projects. */
+export function mkItem({ id, kind, state, title, summary, mark = null, route = null, use = null, act = null, group }) {
+  const t = typeof title === 'string' ? W(title) : title;
+  const s = typeof summary === 'string' ? W(summary) : summary;
+  return { id, kind, state, title: t, summary: s, mark, route, use, act, ...(group ? { group } : {}) };
+}
+/** One Section (§3.1); `place`/`counted` are decided by placeSections. */
+export function mkSection(id, title, o = {}) {
+  return { id, title, place: 'more', counted: false, state: 'off', summary: W(''), items: [], actions: [], nowYouCan: null, ...o };
+}
+const action = (id, simple, target) => ({ id, words: W(simple), target });
+
+// ─────────────────────────────────────────────────────────────────────────
+// Pure rules (each mutation-tested in test-setup-overview-v2.js)
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Decide `place` and `counted` of every section and their order. Pure.
+ *   goals        the chosen goal ids
+ *   backupCount  computers Backup has seen (A3)
+ * get-started: always main + counted; a goal section: main + counted iff
+ * chosen, else More (never counted); backup: main + counted iff Backup has
+ * seen ≥ 2 computers, else More; messaging, orchestrate: More, never counted.
+ * An uncounted section that is not ready is `off` (never a To do nobody chose).
+ */
+export function placeSections(sections, { goals = [], backupCount = 0 } = {}) {
+  const chosen = new Set(goals);
+  const by = new Map(sections.map((s) => [s.id, s]));
+  const main = [];
+  const more = [];
+  for (const id of SECTION_ORDER) {
+    const s = by.get(id);
+    if (!s) continue;
+    const counted = id === 'get-started' || chosen.has(id);
+    (counted ? main : more).push({ ...s, place: counted ? 'main' : 'more', counted });
+  }
+  const backup = by.get('backup');
+  if (backup) {
+    const counted = backupCount >= BACKUP_COUNTED_AT;
+    (counted ? main : more).push({ ...backup, place: counted ? 'main' : 'more', counted });
+  }
+  for (const id of MORE_ORDER.filter((x) => x !== 'backup')) {
+    const s = by.get(id);
+    if (s) more.push({ ...s, place: 'more', counted: false });
+  }
+  return [...main, ...more].map((s) => (!s.counted && (s.state === 'needs-you' || s.state === 'checking') ? { ...s, state: 'off' } : s));
+}
+
+/** The head's numbers: ONLY main ∧ counted sections. Pure. */
+export function overviewCounts(sections) {
+  const counted = sections.filter((s) => s.place === 'main' && s.counted);
+  const ready = counted.filter((s) => s.state === 'ready');
+  const nextSec = counted.find((s) => s.state !== 'ready') || null;
+  let next = null;
+  if (nextSec) {
+    const all = [...(nextSec.items || [])];
+    const it = all.find((i) => i.state === 'needs-you') || all.find((i) => i.state === 'waiting' || i.state === 'checking') || null;
+    next = { section: nextSec.id, item: it ? it.id : null };
+  }
+  return { counted: counted.length, ready: ready.length, next };
+}
+
+const FLOW_ACT = Object.freeze({
+  folder: 'Set the folder…', instructions: 'Update the instruction file…', skills: 'Add the skills…', connect: 'Connect…',
+});
+
+/**
+ * The Agents' brain section from facts. Pure.
+ *   projects  [{domain, project, inUse: true|false|null, savedAnywhere, knowledgeOnly,
+ *              lastUsedAt, lastWriteAt, use: Words|null, entry: needs-summary entry|null}]
+ *   o         { now, hereName, snoozed, computing, chosen }
+ */
+export function agentsSection(projects, { now = Date.now(), hereName = '', snoozed = [], computing = false } = {}) {
+  const list = (Array.isArray(projects) ? projects : []).filter((p) => p && SLUG_RE.test(p.domain || '') && SLUG_RE.test(p.project || ''));
+  const t = (v) => { const n = Date.parse(v || ''); return Number.isFinite(n) ? n : -Infinity; };
+  const rows = list.map((p) => {
+    // A project never saved anywhere is listed in use (the first-run walk).
+    const inUse = p.savedAnywhere === false ? true : p.inUse === true;
+    const e = p.entry && typeof p.entry === 'object' ? p.entry : null;
+    const mark = projectMark({
+      domain: p.domain, project: p.project, needs: e && Array.isArray(e.needs) ? e.needs : null,
+      checkedAt: e ? e.checkedAt : null, inUse, savedAnywhere: p.savedAnywhere !== false, knowledgeOnly: p.knowledgeOnly === true,
+    }, { snoozed, now, hereName });
+    const id = `project:${p.domain}/${p.project}`;
+    const checking = inUse && (mark.kind === 'unknown' || mark.kind === 'open-to-check');
+    let state;
+    if (!inUse) state = 'off';
+    else if (mark.kind === 'needs') state = 'needs-you';
+    else if (mark.kind === 'waiting') state = 'waiting';
+    else if (checking) state = 'checking';
+    else state = 'ready';
+    let act = null;
+    if (inUse && mark.kind === 'needs') {
+      const f = mark.first;
+      if (f && f.flow) {
+        const args = { domain: p.domain, project: p.project };
+        act = { words: W(FLOW_ACT[f.flow] || 'Fix in Setup…'), target: tgt('agents-brain', id, f.flow, args) };
+      } else {
+        act = { words: W('Open the project'), target: tgt('agents-brain', id, null, {}), href: `#/agents/${p.domain}/${p.project}` };
+      }
+    } else if (inUse && mark.kind === 'waiting') {
+      act = { words: W('Copy the start prompt'), target: tgt('agents-brain', id, null, { domain: p.domain, project: p.project }), copy: 'start-prompt' };
+    } else if (!inUse) {
+      act = { words: W('Open the project'), target: tgt('agents-brain', id, null, {}), href: `#/agents/${p.domain}/${p.project}` };
+    }
+    let summary;
+    if (!inUse) summary = W('Not in use here · nothing needed');
+    else if (checking) summary = W(computing ? 'Checking…' : mark.word.simple, mark.word.pro);
+    else if (mark.kind === 'needs' && mark.first) summary = W(mark.word.simple + ' · first: ' + mark.first.words.simple, mark.word.pro + ' · first: ' + mark.first.words.pro);
+    else if (mark.kind === 'ready' && p.use) summary = W('Can continue · ' + p.use.simple, mark.word.pro + ' · ' + p.use.pro);
+    else summary = mark.word;
+    return {
+      sortNeed: state === 'needs-you' || state === 'waiting' || state === 'checking' ? 1 : 0,
+      lastAt: Math.max(t(p.lastUsedAt), t(p.lastWriteAt)),
+      item: mkItem({
+        id, kind: 'project', state,
+        title: W(p.project, p.project + ' · ' + p.domain), summary, mark, route: null,
+        use: p.use || null, act, group: inUse ? 'in-use' : 'idle',
+      }),
+    };
+  });
+  const inUse = rows.filter((r) => r.item.group === 'in-use').sort((a, b) => (b.sortNeed - a.sortNeed) || (b.lastAt - a.lastAt));
+  const idle = rows.filter((r) => r.item.group === 'idle').sort((a, b) => b.lastAt - a.lastAt);
+  const shown = inUse.slice(0, AGENTS_ITEM_CAP).map((r) => r.item);
+  const extra = inUse.length - shown.length;
+  // "Needs you" counts ONLY projects that need a step (projectMark kind
+  // `needs`). A project waiting for its first handoff is NOT needs-you
+  // (storyboard / A-rules): it keeps the section from ready (the one
+  // exception to "the first handoff does not gate"), said as Waiting.
+  const todo = inUse.filter((r) => r.item.state === 'needs-you').length;
+  const waiting = inUse.filter((r) => r.item.state === 'waiting').length;
+  const isChecking = inUse.some((r) => r.item.state === 'checking');
+  let state;
+  if (!rows.length) state = 'needs-you';
+  else if (todo > 0) state = 'needs-you';
+  else if (isChecking) state = 'checking';
+  else if (waiting > 0) state = 'waiting';
+  else state = 'ready';
+  let summary;
+  if (!rows.length) summary = W('No projects yet');
+  else if (!inUse.length) summary = W('No project in use here · ' + plural(rows.length, 'project', 'projects') + ' in your brain');
+  else {
+    const base = plural(inUse.length, 'project', 'projects') + ' in use here';
+    const tail = (todo ? ' · ' + plural(todo, 'project needs you', 'projects need you') : isChecking ? ' · checking…' : '') +
+      (waiting ? ' · ' + plural(waiting, 'project waits for its first handoff', 'projects wait for their first handoff') : '');
+    summary = W(base + tail, base + ' (' + inUse.slice(0, 4).map((r) => r.item.id.slice(8)).join(', ') + (inUse.length > 4 ? ', …' : '') + ')' + tail + ' · ' + fmtCount(rows.length) + ' listed');
+  }
+  const actions = [action('new-project', 'New project', tgt('agents-brain', null, 'new-project', {}))];
+  if (extra > 0) actions.push({ ...action('more-in-use', 'and ' + fmtCount(extra) + ' more in use · Open Agents’ brain', tgt('agents-brain', null, null, {})), href: '#/agents' });
+  const sec = mkSection('agents-brain', 'Agents\' brain', {
+    state, summary, items: shown, actions,
+    nowYouCan: state === 'ready' && inUse.length ? W('Now any of your agent harnesses can continue these projects.', 'Handoffs and briefs exist.') : null,
+  });
+  if (idle.length) {
+    const names = idle.slice(0, 4).map((r) => r.item.id.slice(8)).join(', ') + (idle.length > 4 ? ', …' : '');
+    const w = plural(idle.length, 'more project', 'more projects') + ', not in use here · nothing needed';
+    sec.fold = { count: idle.length, words: W(w, w.replace(', not in use here', ', not in use here (' + names + ')')), items: idle.slice(0, IDLE_CAP).map((r) => r.item) };
+  }
+  return sec;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Facts (each read once per request; never throws)
+// ─────────────────────────────────────────────────────────────────────────
+
+/** This computer's agent sessions from the usage log (the seam `sessions` in tests). Never throws. */
+export async function sessionsOfThisComputer() {
+  const seamed = dep('sessions');
+  if (seamed !== undefined) return Array.isArray(seamed) ? seamed : [];
+  try {
+    const { readUsageLinesUnion } = await import('../brain/mcp-usage.js');
+    return sessionsFromUsage(await readUsageLinesUnion());
+  } catch { return []; }
+}
+
+async function machineIdsHere() {
+  let ids = [];
+  try {
+    const { localInstallsHere, machineFacts } = await import('../brain/installs.js');
+    ids = machineFacts(await localInstallsHere()).ids || [];
+  } catch { ids = []; }
+  try { const own = workingState.machineId(); if (own && !ids.includes(own)) ids.push(own); } catch { /* none */ }
+  return ids;
+}
+
+async function pairsOf(domain, project) {
+  try {
+    const idx = await workingState.listWorkingScopes(domain, { project, withSaveTimes: true });
+    return idx && idx.ok && Array.isArray(idx.scopes) ? idx.scopes : [];
+  } catch { return []; }
+}
+
+/**
+ * Is this project in use on THIS computer, by its own evidence only (the
+ * v4.14.2 rule, routes/setup.js attachInUse — the SAME function Home and the
+ * project page use): a call that named it within 14 days, or a save of it
+ * from this computer within 30 days, credited to a listed harness.
+ * true / false; null when it could not be read. Never throws.
+ */
+export async function projectInUseHere(domain, project, { sessions, pairs, now, machineIds = null }) {
+  const seamed = dep('projectUse');
+  if (seamed !== undefined) return typeof seamed === 'function' ? seamed(domain, project) : !!(seamed && seamed[`${domain}/${project}`]);
+  try {
+    const ids = Array.isArray(machineIds) ? machineIds : await machineIdsHere();
+    const { attachInUse } = await import('./setup.js');
+    const result = { tools: [...new Set([...listHarnesses(), 'claude-desktop', 'claude-code'])].map((id) => ({ id })), toFix: [] };
+    await attachInUse({ project, pairs, machineIds: ids, result, facts: { sessions: sessions || [], open: [], connected: [] }, now });
+    return !!(result.projectUse && result.projectUse.inUse);
+  } catch { return null; }
+}
+
+/** Every listed project's in-use verdict (the needs-summary's order). Map `domain/project` → bool. */
+export async function projectsInUseHere(rows) {
+  const out = new Map();
+  const list = (Array.isArray(rows) ? rows : []).filter((r) => r && str(r.domain) && str(r.project));
+  if (!list.length) return out;
+  const sessions = await sessionsOfThisComputer();
+  const ids = await machineIdsHere();
+  const now = dep('now') ? dep('now') : Date.now();
+  for (const r of list) {
+    const v = await projectInUseHere(r.domain, r.project, { sessions, pairs: await pairsOf(r.domain, r.project), now, machineIds: ids });
+    out.set(`${r.domain}/${r.project}`, v === true);
+  }
+  return out;
+}
+
+/**
+ * When Setup last wrote this harness's my-curator entry on this computer (the
+ * newest apply run, not undone, that wrote an `mcp` item for it), as epoch ms,
+ * else null. "Connected" is the same fact in the overview and the checklist
+ * (contract §3.7): after a Connect run, only a session AFTER this time counts;
+ * a harness connected before Setup (no such run) counts on any session.
+ */
+export function connectWrittenAt(harnessId) {
+  let rows;
+  try { rows = readRuns().rows; } catch { return null; }
+  const undone = new Set(rows.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
+  let best = null;
+  for (const r of rows) {
+    if (r.kind !== 'apply' || undone.has(r.runId)) continue;
+    const wrote = (r.items || []).some((it) => it && it.part === 'mcp' && it.harness === harnessId && (it.outcome === 'written' || it.outcome === 'created'));
+    const at = Date.parse(r.at);
+    if (wrote && Number.isFinite(at) && (best === null || at > best)) best = at;
+  }
+  return best;
+}
+
+export async function agentLinkSeen(rows) {
+  let looked = false;
+  for (const r of rows) {
+    for (const f of r.files || []) {
+      if (!f || !f.present || !f.file) continue;
+      try {
+        const st = statSync(f.file);
+        if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
+        looked = true;
+        if (/agentlink/i.test(readFileSync(f.file, 'utf8'))) return true;
+      } catch { /* unreadable → not looked */ }
+    }
+  }
+  return looked ? false : null;
+}
+
+/** {name, named, platform} — the name the project page shows ("This computer: Mac mini"). */
+export async function computerFacts() {
+  const seamed = dep('computer');
+  if (seamed !== undefined) return { name: str(seamed && seamed.name) || 'This computer', named: !!(seamed && seamed.named), platform: (seamed && seamed.platform) || process.platform };
+  try {
+    const C = await import('../brain/computers.js');
+    const { getComputerName } = await import('../brain/config.js');
+    let setting = null;
+    try { setting = getComputerName(); } catch { setting = null; }
+    let osName = '';
+    try { osName = (await C.osComputerName()) || ''; } catch { osName = ''; }
+    const own = C.resolveOwnName({ setting, platform: process.platform, osName });
+    return { name: own.name || 'This computer', named: own.nameSource === 'user', platform: process.platform };
+  } catch { return { name: 'This computer', named: false, platform: process.platform }; }
+}
+
+/** Backup's facts (content-free; the repository URL is Pro words only). Never throws. */
+export async function backupFacts() {
+  const seamed = dep('backup');
+  if (seamed !== undefined) {
+    const b = seamed || {};
+    const computers = Array.isArray(b.computers) ? b.computers : [];
+    return { configured: b.configured === true, lastBackupAt: b.lastBackupAt || null, autoBackup: b.autoBackup === true, repoUrl: b.repoUrl || null, tokenRefused: b.tokenRefused === true, computers, count: computers.filter((c) => c && c.lastBackupAt).length };
+  }
+  try {
+    const sync = await import('../brain/sync.js');
+    if (!sync.isConfigured()) return { configured: false, lastBackupAt: null, autoBackup: false, repoUrl: null, tokenRefused: false, computers: [], count: 0 };
+    let st = null;
+    try { st = await sync.getStatus(); } catch { st = null; }
+    const { backupComputersSeen } = await import('./computers.js');
+    const seen = await backupComputersSeen();
+    const needs = st && Array.isArray(st.needs) ? st.needs : [];
+    return {
+      configured: true, lastBackupAt: st && typeof st.lastSync === 'string' ? st.lastSync : null,
+      autoBackup: getAutoBackup(), repoUrl: st && typeof st.repoUrl === 'string' ? st.repoUrl : null,
+      tokenRefused: needs.some((n) => n && n.id === 'token-refused'), computers: seen.computers, count: seen.count,
+    };
+  } catch { return { configured: false, lastBackupAt: null, autoBackup: false, repoUrl: null, tokenRefused: false, computers: [], count: 0 }; }
+}
+
+async function snoozeEntries(now) {
+  const seamed = dep('snoozes');
+  if (seamed !== undefined) return Array.isArray(seamed) ? seamed : [];
+  try { const { readSnoozes } = await import('./needs.js'); return await readSnoozes(now); } catch { return []; }
+}
+
+function needsReading() {
+  const seamed = dep('needs');
+  if (seamed !== undefined) return seamed && Array.isArray(seamed.projects) ? seamed : { ok: true, computing: false, projects: [] };
+  try { return sharedNeedsSummary().read(); } catch { return { ok: true, computing: false, projects: [] }; }
+}
+
+async function listProjectsRows() {
+  try {
+    const lp = dep('projects') !== undefined ? dep('projects') : await workingState.listAllProjects();
+    return lp && lp.ok !== false && Array.isArray(lp.projects) ? lp.projects.filter((p) => p && str(p.domain) && str(p.project)) : [];
+  } catch { return []; }
+}
+
+function labelOfHarness(id) {
+  const L = { 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
+  return L[id] || id;
+}
+
+function useWordsOf(useByName, project, now) {
+  const u = useByName && useByName.get(String(project).toLowerCase());
+  if (!u || !u.lastUsedAt) return null;
+  const h = Array.isArray(u.harnesses) && u.harnesses[0] ? u.harnesses[0].id : null;
+  const age = u.inUseNow ? 'now' : (fmtAge(u.lastUsedAt, now) || 'earlier');
+  return { words: W((h ? labelOfHarness(h) + ', ' : '') + age, (h || 'agent harness') + ' · ' + u.lastUsedAt), lastUsedAt: u.lastUsedAt };
+}
+
+/** The projects with every fact Agents' brain needs (also used by /item). */
+async function projectFacts({ now, entries }) {
+  const rows = await listProjectsRows();
+  if (!rows.length) return [];
+  const sessions = await sessionsOfThisComputer();
+  const ids = await machineIdsHere();
+  const useByName = projectUseOf(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s); } catch { return null; } } });
+  const out = [];
+  for (const r of rows) {
+    const pairs = await pairsOf(r.domain, r.project);
+    const savedAnywhere = !!(r.lastWriteAt || r.writtenAt) || pairs.some((p) => Date.parse(p && (p.writtenAt || p.lastWriteAt)));
+    const knowledgeOnly = (() => { try { return workingState.isDefaultProject(r.domain, r.project); } catch { return false; } })();
+    const inUse = savedAnywhere ? await projectInUseHere(r.domain, r.project, { sessions, pairs, now, machineIds: ids }) : true;
+    const u = useWordsOf(useByName, r.project, now);
+    const entry = entries.find((e) => e && e.domain === r.domain && (e.slug === r.project || e.project === r.project)) || null;
+    out.push({
+      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs,
+      lastUsedAt: u ? u.lastUsedAt : null, lastWriteAt: r.lastWriteAt || null, use: u ? u.words : null, entry,
+    });
+  }
+  return out;
+}
+
+/** Connect's rows: every harness with a my-curator entry here, or used here. */
+async function connectFacts(rows, now) {
+  const stamps = dep('usage') || await sessionStampsById();
+  const items = [];
+  let proven = null;
+  let connected = 0;
+  const ids = new Set();
+  for (const r of rows) {
+    const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
+    const seenAt = Math.max(stamps.started && stamps.started[r.id] ? Date.parse(stamps.started[r.id]) || 0 : 0, stamps.used && stamps.used[r.id] ? Date.parse(stamps.used[r.id]) || 0 : 0) || null;
+    // On this computer: connected, an entry that needs fixing, files or
+    // skills of its own here, or used here within 14 days. (The login-shell
+    // detection of /harnesses is NOT run on this polled read.)
+    // v4.17.0 review M5: PRESENCE IS THE HARNESS ITSELF — its own settings
+    // file, an entry (working or broken), or a session here. Never skills
+    // alone (~/.claude/skills is read by several harnesses) and never a file
+    // it only reads also. A harness Setup cannot connect by itself (custom
+    // group) is listed only when it is actually connected or used here.
+    const ownFileHere = (r.files || []).some((f) => f && f.present === true && f.via === 'own');
+    const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
+    const usedHere = !!(seenAt && now - seenAt <= 14 * 24 * 3600 * 1000);
+    if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
+    if (!SLUG_RE.test(r.id || '')) continue;
+    if (!bridgeOk && !entryBroken && !usedHere && !isAutomatic(r.id, platformNow())) continue;
+    ids.add(r.id);
+    const label = r.label || labelOfHarness(r.id);
+    const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
+    const wroteAt = connectWrittenAt(r.id);
+    const sessionSeen = !!seenAt && (wroteAt === null || seenAt > wroteAt);
+    const skillsOk = r.id === 'claude-desktop' ? true : names.has('my-curator');
+    const ready = bridgeOk && sessionSeen && skillsOk;
+    if (bridgeOk) connected++;
+    if (ready && !proven) proven = { id: r.id, label };
+    const id = `harness:${r.id}`;
+    let state; let summary;
+    // A harness found but never connected or used is "Not yet" (off), never
+    // ◆: nothing needs you for a harness you do not use (A-rules).
+    if (!bridgeOk && !entryBroken && !usedHere) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
+    else if (!bridgeOk) { state = 'needs-you'; summary = entryBroken ? W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`) : W('Found on this computer · not connected', `${r.id} · no my-curator entry`); }
+    else if (ready) { state = 'ready'; summary = W('Connected · settings entry', `${r.id} · settings entry · a session was seen · skills found`); }
+    else if (sessionSeen) { state = 'waiting'; summary = W('Connected · skills not found', `${r.id} · settings entry · skills missing`); }
+    else { state = 'waiting'; summary = W('Waiting for it to start My Curator', `${r.id} · settings entry · no session yet`); }
+    items.push(mkItem({
+      id, kind: 'harness', state, title: W(label, r.id), summary,
+      route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null),
+      use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
+      act: state === 'ready' ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
+    }));
+  }
+  return { items, proven, connected };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// GET /overview (v2)
+// ─────────────────────────────────────────────────────────────────────────
+
+export async function buildOverview({ agentsOnly = false } = {}) {
+  const now = dep('now') ? dep('now') : Date.now();
+  const { home } = target();
+  const computer = await computerFacts();
+  const goals = getSetupGoals();
+  const domains = (await listDomains().catch(() => [])).filter((d) => SLUG_RE.test(d));
+  const bk = await backupFacts();
+
+  // Get started
+  const keys = getApiKeys();
+  // M8 (owner, 2026-12-13): a key in `.env` (older installs) counts as set —
+  // the app uses it (config.js getProviderKey falls back to it). Seam `envKey`.
+  const envKey = dep('envKey') !== undefined ? dep('envKey') === true
+    : !!(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.OPENROUTER_API_KEY);
+  const hasKey = !!(keys.geminiApiKey || keys.anthropicApiKey || keys.openrouterApiKey) || envKey;
+  const keyOk = hasKey || agentsOnly;
+  let folderOk = false;
+  try { folderOk = existsSync(getDomainsDir()); } catch { folderOk = false; }
+  const gsTodo = (keyOk ? 0 : 1) + (folderOk ? 0 : 1);
+  const sGet = mkSection('get-started', 'Get started', {
+    state: gsTodo ? 'needs-you' : 'ready',
+    summary: gsTodo ? W(plural(gsTodo, 'step needs you', 'steps need you')) : W('Ready', (hasKey ? 'API key set' : 'Agents only: no API key') + ' · knowledge folder chosen'),
+    items: [
+      mkItem({ id: 'api-key', kind: 'api-key', state: hasKey ? 'ready' : agentsOnly ? 'off' : 'needs-you', title: 'API key',
+        summary: hasKey ? W('API key set', 'A key is stored on this computer') : agentsOnly ? W('Not needed for agents only', 'Agents only: no key needed') : W('Add an API key', 'No key stored'),
+        route: hasKey ? hereFact() : null, act: hasKey ? null : { words: W('Add an API key…'), target: tgt('get-started', 'api-key', 'api-key', {}) } }),
+      mkItem({ id: 'knowledge-folder', kind: 'knowledge-folder', state: folderOk ? 'ready' : 'needs-you', title: 'Knowledge folder',
+        summary: folderOk ? W('Chosen', 'Knowledge folder chosen on this computer') : W('Choose your knowledge folder'),
+        act: folderOk ? null : { words: W('Choose the folder…'), target: tgt('get-started', 'knowledge-folder', 'knowledge-folder', {}) } }),
+    ],
+    nowYouCan: !gsTodo ? W('Now you can add sources to your brain.', 'Add sources.') : null,
+  });
+
+  // Your brain: every domain on this computer.
+  let pages = 0;
+  let conversations = 0;
+  const domItems = [];
+  for (const d of domains) {
+    let n = null;
+    try { const st = await getDomainStats(d); n = Number(st && st.pageCount) || 0; pages += n; } catch { n = null; }
+    try { const c = await listConversations(d); conversations += Array.isArray(c) ? c.length : 0; } catch { /* unknown */ }
+    domItems.push(mkItem({
+      id: `domain:${d}`, kind: 'domain', state: n ? 'ready' : 'needs-you', title: d,
+      summary: n === null ? W('Pages not counted') : n ? W(plural(n, 'page', 'pages'), plural(n, 'page', 'pages') + (bk.configured ? ' · backed up' : ' · not backed up')) : W('No pages yet · add a source'),
+      route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null,
+      act: { words: W(n ? 'Open the domain' : 'Add a source…'), target: n ? tgt('your-brain', `domain:${d}`, null, {}) : tgt('your-brain', `domain:${d}`, 'first-source', { domain: d }) },
+    }));
+  }
+  // M8 (owner, 2026-12-13): pages make a working brain — people who ask
+  // through their agent harness never open an in-app conversation. Asking
+  // here is offered, never a need.
+  const brainReady = pages > 0;
+  const askItem = domains.length && pages > 0 && !conversations
+    ? [mkItem({ id: 'ask', kind: 'ask', state: 'off', title: 'Ask your brain', summary: W('Ask your brain a question', 'No conversation yet'), act: { words: W('Ask…'), target: tgt('your-brain', 'ask', null, {}) } })] : [];
+  const sBrain = mkSection('your-brain', 'Your brain', {
+    state: brainReady ? 'ready' : 'needs-you',
+    summary: !domains.length ? W('No domain yet') : W(plural(domains.length, 'domain', 'domains'), plural(domains.length, 'domain', 'domains') + ' · ' + domains.slice(0, 6).join(', ') + (domains.length > 6 ? ', …' : '')),
+    items: [...askItem, ...domItems],
+    actions: [action('new-domain', 'New domain', tgt('your-brain', null, 'new-domain', {}))],
+    nowYouCan: brainReady ? W('Now you can ask your brain and see the pages it read on the Map.', 'Ask, and open the Map.') : null,
+  });
+
+  // Team's brain: every Shared Brain this computer is in.
+  let conns = [];
+  try { conns = dep('sharedBrains') !== undefined ? (dep('sharedBrains') || []) : getSharedBrains(); } catch { conns = []; }
+  conns = conns.filter((c) => c && SLUG_RE.test(String(c.id || '')));
+  const sbItems = conns.map((c) => {
+    const refused = c.token_refused === true || c.tokenRefused === true;
+    const last = c.last_pull_at || c.last_push_at || null;
+    return mkItem({
+      id: `sharedbrain:${c.id}`, kind: 'sharedbrain', state: refused ? 'needs-you' : 'ready', title: str(c.label) || 'Shared Brain',
+      summary: refused ? W('GitHub token refused · Fix in Setup') : W(c.read_only === true ? 'Reads only' : 'Member', (c.read_only === true ? 'reads only' : c.has_admin_token === true || (typeof c.admin_token === 'string' && c.admin_token) ? 'admin' : 'member') + (last ? ' · last update ' + last : '')),
+      route: last ? { route: 'curator', via: 'backup', at: last, from: null, state: 'ok', detail: {} } : null,
+      act: refused ? { words: W('Replace the GitHub token…'), target: tgt('team', `sharedbrain:${c.id}`, 'sb-token', { id: c.id }) } : { words: W('Open'), target: tgt('team', `sharedbrain:${c.id}`, null, {}) },
+    });
+  });
+  const sTeam = mkSection('team', 'Team\'s brain', {
+    state: !conns.length ? 'needs-you' : sbItems.some((i) => i.state === 'needs-you') ? 'needs-you' : 'ready',
+    summary: !conns.length ? W('Not a member of a Shared Brain yet') : W(plural(conns.length, 'Shared Brain', 'Shared Brains')),
+    items: sbItems,
+    actions: [action('sb-join', 'Join a team', tgt('team', null, 'sb-join', {})), action('sb-start', 'Start a Shared Brain', tgt('team', null, 'sb-start', {}))],
+    nowYouCan: conns.length && !sbItems.some((i) => i.state === 'needs-you') ? W('Now you can send pages to your Shared Brain and get updates.', 'Send and get updates.') : null,
+  });
+
+  // Connect your AI agent
+  const rows = machineRowsFor(home, '');
+  const cf = await connectFacts(rows, now);
+  // M8 (owner, 2026-12-13): an agent that already talks to The Curator here
+  // (a session in this computer's usage log) means agents are connected —
+  // "no agent connected" alone is never ◆ for someone whose agents work.
+  const agentsWork = !cf.proven && (await sessionsOfThisComputer()).length > 0;
+  const sConnect = mkSection('connect', 'Connect your AI agent', {
+    state: cf.proven || agentsWork ? 'ready' : 'needs-you',
+    summary: agentsWork ? W('Your agents already use The Curator here', 'a session in this computer’s usage log; ' + (cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ') || 'no harness entry read'))
+      : !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')) : W('Not connected yet', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')),
+    items: cf.items,
+    actions: [action('connect', 'Connect an agent harness', tgt('connect', null, 'connect', {}))],
+    nowYouCan: cf.proven ? W(`Now you can ask ${cf.proven.label} what your brain knows.`, `${cf.proven.id} reads your brain.`) : null,
+  });
+
+  // Agents' brain: projects on this computer (ONE rule with Home / sidebar / page).
+  const reading = needsReading();
+  const entries = Array.isArray(reading.projects) ? reading.projects : [];
+  const projects = await projectFacts({ now, entries });
+  const snoozed = await snoozeEntries(now);
+  const sAgents = agentsSection(projects, { now, hereName: computer.name, snoozed, computing: reading.computing === true });
+
+  // Backup (A3)
+  const sBackup = mkSection('backup', 'Backup', {
+    state: !bk.configured ? 'off' : bk.tokenRefused ? 'needs-you' : bk.lastBackupAt ? 'ready' : 'needs-you',
+    summary: !bk.configured ? W('Not connected') : bk.tokenRefused ? W('GitHub token refused · Fix in Setup')
+      : bk.lastBackupAt ? W('Backed up · ' + (bk.count >= 2 ? plural(bk.count, 'computer', 'computers') : 'this computer'), (bk.repoUrl || 'Backup') + ' · ' + plural(Math.max(bk.count, 1), 'computer', 'computers')) : W('Not backed up yet'),
+    items: [mkItem({
+      id: 'backup', kind: 'backup', state: !bk.configured ? 'off' : bk.tokenRefused || !bk.lastBackupAt ? 'needs-you' : 'ready', title: 'Backup',
+      summary: !bk.configured ? W('Not connected', 'Backup is not connected on this computer')
+        : bk.lastBackupAt ? W('Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier'), 'last backup ' + bk.lastBackupAt + (bk.autoBackup ? ' · automatic' : ' · by hand')) : W('Not backed up yet'),
+      route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null,
+      act: !bk.configured ? { words: W('Connect Backup…'), target: tgt('backup', 'backup', 'backup-connect', {}) }
+        : bk.tokenRefused ? { words: W('Replace the GitHub token…'), target: tgt('backup', 'backup', 'backup-token', {}) }
+          : { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) },
+    })],
+  });
+
+  // Messaging (optional): never counted.
+  const al = await agentLinkSeen(rows);
+  const sMsg = mkSection('messaging', 'Messaging', {
+    state: al === true ? 'ready' : 'off',
+    summary: W(al === true ? 'Messages (AgentLink) connected' : 'Not set up'),
+    items: [mkItem({ id: 'messages', kind: 'messages', state: al === true ? 'ready' : 'off', title: 'Messages',
+      summary: al === true ? W('Messages (AgentLink) are connected', 'agentlink entry found') : al === false ? W('Not set up', 'agentlink entry not found') : W('Not checked', 'No agent harness file could be read') })],
+    nowYouCan: al === true ? W('Now your agents can message each other\'s agents.', 'AgentLink entry present.') : null,
+  });
+  const sOrch = mkSection('orchestrate', 'Orchestrate', {
+    state: 'coming', summary: W('Coming next'),
+    items: [mkItem({ id: 'coming', kind: 'coming', state: 'coming', title: 'Orchestrate', summary: W('Coming next', 'Orchestration is not built yet.') })],
+  });
+
+  const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, sMsg, sOrch], { goals: goals.chosen, backupCount: bk.count });
+  const head = overviewCounts(sections);
+  // B amendment (§3.1): `shown` is a v4.16 compatibility field (= place is
+  // "main"), kept for one release so v4.16 readers keep one count; v2
+  // readers use `place`.
+  for (const s of sections) s.shown = s.place === 'main';
+  return {
+    ok: true, v: OVERVIEW_VERSION, computer, goals,
+    counted: head.counted, ready: head.ready, next: head.next,
+    agentsOnly, keptAt: null, stale: false, sections,
+  };
+}
+
+router.get('/overview', sameSiteOnly, async (req, res) => {
+  // v4.17.0: `project` is REMOVED (Setup is about this computer, never "the
+  // project on screen") — refused, so an old caller learns it at once.
+  const extra = Object.keys(req.query).filter((k) => k !== 'agentsOnly');
+  if (extra.length) return badRequest(res, { error: extra.includes('project') ? 'project is no longer accepted: Setup reports on every project on this computer.' : `Unexpected field: ${extra[0]}.` });
+  const agentsOnly = req.query.agentsOnly === '1' || req.query.agentsOnly === 'true';
+  try {
+    res.json(await buildOverview({ agentsOnly }));
+  } catch (e) {
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// PUT / DELETE /goals (§3.2)
+// ─────────────────────────────────────────────────────────────────────────
+
+export const GOAL_WORDS = Object.freeze({
+  goals_invalid: W('Those choices could not be saved. Pick from the four sections.', 'goals must be a subset of ' + SETUP_GOAL_IDS.join(', ') + ' without repeats (goals_invalid).'),
+});
+
+router.put('/goals', gate, (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return badRequest(res, { error: 'The request must be an object.' });
+  const extra = Object.keys(body).filter((k) => k !== 'chosen');
+  if (extra.length || !Object.hasOwn(body, 'chosen')) return badRequest(res, { error: extra.length ? `Unexpected field: ${extra[0]}.` : 'chosen is required.' });
+  const c = body.chosen;
+  if (!Array.isArray(c) || c.length > SETUP_GOAL_IDS.length || !c.every((g) => typeof g === 'string' && SETUP_GOAL_IDS.includes(g)) || new Set(c).size !== c.length) {
+    return res.status(400).json({ ok: false, reason: 'goals_invalid', words: GOAL_WORDS.goals_invalid });
+  }
+  try {
+    res.json({ ok: true, goals: setSetupGoals(c) });
+  } catch (e) {
+    if (e && e.code === 'config_unreadable') return res.status(409).json({ ok: false, reason: 'config_unreadable', words: W('Your settings file could not be read, so nothing was saved.', e.message) });
+    if (e && e.code === 'goals_invalid') return res.status(400).json({ ok: false, reason: 'goals_invalid', words: GOAL_WORDS.goals_invalid });
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+router.delete('/goals', gate, (req, res) => {
+  if (req.body && typeof req.body === 'object' && Object.keys(req.body).length) return badRequest(res, { error: 'DELETE /goals takes no body.' });
+  try {
+    res.json({ ok: true, goals: setSetupGoals(null) });
+  } catch (e) {
+    if (e && e.code === 'config_unreadable') return res.status(409).json({ ok: false, reason: 'config_unreadable', words: W('Your settings file could not be read, so nothing was saved.', e.message) });
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// GET /item?id= (§3.4)
+// ─────────────────────────────────────────────────────────────────────────
+
+const FIXED_ITEMS = new Set(['backup', 'api-key', 'knowledge-folder', 'first-source', 'ask', 'goals', 'messages', 'coming']);
+
+/** Parse an item id by the §3.1 grammar → {kind, …} or null. Pure. */
+export function parseItemId(id) {
+  if (typeof id !== 'string' || !id || id.length > 220) return null;
+  if (FIXED_ITEMS.has(id)) return { kind: id === 'messages' ? 'messages' : id };
+  let m = /^domain:([^/:]+)$/.exec(id);
+  if (m) return SLUG_RE.test(m[1]) ? { kind: 'domain', slug: m[1] } : null;
+  m = /^sharedbrain:([^/:]+)$/.exec(id);
+  if (m) return SLUG_RE.test(m[1]) ? { kind: 'sharedbrain', connectionId: m[1] } : null;
+  m = /^project:([^/:]+)\/([^/:]+)$/.exec(id);
+  if (m) return SLUG_RE.test(m[1]) && SLUG_RE.test(m[2]) ? { kind: 'project', domain: m[1], project: m[2] } : null;
+  m = /^harness:(custom:)?([^/:]+)$/.exec(id);
+  if (m) return SLUG_RE.test(m[2]) ? { kind: 'harness', harnessId: m[2], custom: !!m[1] } : null;
+  return null;
+}
+
+/** One DetailRow (§3.4). */
+export function mkRow({ id, state, words, sub, route = null, act = null, facts, never_pro }) {
+  return { id, state, words, ...(sub ? { sub } : {}), route, act, ...(facts ? { facts } : {}), ...(never_pro ? { never_pro: true } : {}) };
+}
+
+const gone = (res, words) => res.json({ ok: false, reason: 'item_gone', words });
+const ITEM_GONE = Object.freeze({
+  project: W('That project is no longer listed.', 'No such project on this computer (item_gone).'),
+  domain: W('That domain is no longer on this computer.', 'No such domain (item_gone).'),
+  sharedbrain: W('That Shared Brain is no longer connected here.', 'No such connection (item_gone).'),
+  harness: W('That agent harness is no longer on this computer.', 'No such harness here (item_gone).'),
+  other: W('That item is no longer listed.', 'No such item (item_gone).'),
+});
+
+async function projectItem(p, now) {
+  const rows = await listProjectsRows();
+  const row = rows.find((r) => r.domain === p.domain && r.project === p.project);
+  if (!row) return null;
+  const computer = await computerFacts();
+  const reading = needsReading();
+  const entries = Array.isArray(reading.projects) ? reading.projects : [];
+  const [f] = await projectFacts({ now, entries: entries.filter((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)) }).then((all) => all.filter((x) => x.domain === p.domain && x.project === p.project));
+  const id = `project:${p.domain}/${p.project}`;
+  const repo = getProjectRepo(p.domain, p.project);
+  const out = [];
+  // folder (this computer only)
+  if (!f.knowledgeOnly) {
+    out.push(mkRow({
+      id: 'folder', state: repo ? 'ready' : f.inUse ? 'needs-you' : 'off',
+      words: repo ? W('Project folder set', 'Folder recorded on this computer') : f.inUse ? W('Choose the project’s folder', 'No folder recorded on this computer') : W('Set up later · the project’s folder', 'No folder recorded on this computer; this project is not in use here'),
+      sub: repo ? null : W('An agent harness here uses this project when it reads its instruction file there.'),
+      route: hereFact(),
+      act: repo ? null : { words: W('Set the folder…'), target: tgt('agents-brain', id, 'folder', { domain: p.domain, project: p.project }) },
+      facts: { knowledgeOnly: false, inUse: f.inUse === true },
+    }));
+  }
+  // instruction files (route = git with WHEN)
+  if (repo) {
+    const gf = dep('gitFacts') ? await dep('gitFacts')(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) : await realGitFacts(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
+    for (const name of ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) {
+      const ff = gf && gf.ok && gf.files ? gf.files[name] : null;
+      const present = ff ? ff.present : (() => { try { return statSync(path.join(repo, name)).isFile(); } catch { return false; } })();
+      if (!present) continue;
+      let block = 'none';
+      try {
+        const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE });
+        block = ins.hasBlock ? (ins.current ? 'current' : 'older') : 'none';
+      } catch { block = 'unreadable'; }
+      if (name === 'GEMINI.md') {
+        if (block === 'none' || block === 'unreadable') continue;
+        out.push(mkRow({ id: 'file:GEMINI.md', state: 'info', words: W('GEMINI.md has a Curator section', 'GEMINI.md · ' + (block === 'current' ? 'current' : 'older') + ' block (read-only)'),
+          sub: W('The Curator never edits this file. An old section can stop Antigravity answering.', 'Read-only; remove the block by hand'), route: fileRouteFact(gf, name) }));
+        continue;
+      }
+      out.push(mkRow({
+        // A13: a current block is Done; an older one is a quiet "Update available" (never ◆).
+        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : 'needs-you',
+        words: block === 'current' ? W(`${name} is up to date`, `${name} · block current`) : block === 'older' ? W(`${name} · Update available`, `${name} · older block`) : W(`${name} has no Curator section`, `${name} · no block`),
+        route: fileRouteFact(gf, name),
+        act: block === 'current' ? null : { words: W(block === 'older' ? 'Update…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
+      }));
+    }
+  }
+  // agent harnesses on this computer
+  const { home } = target();
+  const cf = await connectFacts(machineRowsFor(home, repo || ''), now);
+  for (const h of cf.items) {
+    out.push(mkRow({ id: h.id, state: h.state, words: W(h.title.simple + ' · ' + h.summary.simple, h.title.pro + ' · ' + h.summary.pro), route: h.route, act: h.act }));
+  }
+  // first handoff (route The Curator)
+  const lastSave = f.pairs.map((x) => x && (x.writtenAt || x.lastWriteAt)).filter((v) => Number.isFinite(Date.parse(v))).sort().pop() || f.lastWriteAt || null;
+  out.push(mkRow({
+    id: 'first-handoff', state: f.savedAnywhere ? 'ready' : 'waiting',
+    words: f.savedAnywhere ? W('First handoff saved', 'a save exists' + (lastSave ? ' · ' + lastSave : '')) : W('Waiting for its first handoff'),
+    route: f.savedAnywhere ? localFact(lastSave) : null,
+    act: f.savedAnywhere ? null : { words: W('Copy the start prompt'), target: tgt('agents-brain', id, null, { domain: p.domain, project: p.project }), copy: 'start-prompt' },
+  }));
+  // brief (info only, never a need)
+  let brief = false;
+  try { const b = await workingState.readProjectBrief(p.domain, p.project); brief = !!(b && b.ok && b.present && String(b.text || '').trim()); } catch { brief = false; }
+  out.push(mkRow({ id: 'brief', state: 'info', words: brief ? W('A brief is saved', 'brief present') : W('No brief yet (optional)', 'no brief') }));
+  out.push(mkRow({ id: 'read-token', state: 'off', words: W('GitHub token for foundations', 'GitHub read token for repository foundations'), act: { words: W('Set it…'), target: tgt('agents-brain', id, 'read-token', { domain: p.domain, project: p.project }) } }));
+  const mark = sAgentsMark(f, now, computer.name, await snoozeEntries(now));
+  return {
+    ok: true, id, kind: 'project', title: W(p.project, p.project + ' · ' + p.domain), mark,
+    rows: out, actions: [{ id: 'open-page', words: W('Open the page'), href: `#/agents/${p.domain}/${p.project}` }],
+    checkedAt: f.entry ? f.entry.checkedAt || null : null,
+  };
+}
+
+function sAgentsMark(f, now, hereName, snoozed) {
+  const e = f.entry;
+  return projectMark({ domain: f.domain, project: f.project, needs: e && Array.isArray(e.needs) ? e.needs : null, checkedAt: e ? e.checkedAt : null, inUse: f.savedAnywhere === false ? true : f.inUse === true, savedAnywhere: f.savedAnywhere !== false, knowledgeOnly: f.knowledgeOnly }, { snoozed, now, hereName });
+}
+
+async function harnessItem(p, now) {
+  const { home } = target();
+  const rows = machineRowsFor(home, '');
+  const r = rows.find((x) => x && x.id === p.harnessId);
+  const stamps = dep('usage') || await sessionStampsById();
+  const lastCall = Math.max(Date.parse((stamps.used || {})[p.harnessId] || '') || 0, Date.parse((stamps.started || {})[p.harnessId] || '') || 0) || null;
+  if (!r && !lastCall) return null;
+  const bridgeOk = !!(r && r.bridge && r.bridge.state === STATES.OK);
+  const names = new Set(((r && r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
+  const skillsOk = p.harnessId === 'claude-desktop' ? true : names.has('my-curator');
+  const label = (r && r.label) || labelOfHarness(p.harnessId);
+  const id = `harness:${p.custom ? 'custom:' : ''}${p.harnessId}`;
+  const wroteAt = connectWrittenAt(p.harnessId);
+  let runs = [];
+  try {
+    const all = readRuns().rows;
+    const undone = new Set(all.filter((x) => x.kind === 'undo' && x.complete === true).map((x) => x.undoes));
+    runs = all.filter((x) => x.kind === 'apply' && (x.items || []).some((it) => it && it.harness === p.harnessId))
+      .map((x) => ({ runId: x.runId, at: x.at, undoable: !undone.has(x.runId) && now - (Date.parse(x.at) || 0) <= 30 * 24 * 3600 * 1000 }));
+  } catch { runs = []; }
+  const where = bridgeOk ? 'settings' : 'none';
+  const rowsOut = [
+    mkRow({ id: 'mcp', state: bridgeOk ? 'ready' : 'needs-you', words: bridgeOk ? W('Connected · settings entry', `my-curator entry in ${p.harnessId}’s settings`) : W(`${label} is not connected`, `${p.harnessId} · no my-curator entry`),
+      route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null, r && r.bridge && r.bridge.display ? r.bridge.display : null),
+      act: bridgeOk ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: p.harnessId }) },
+      // `extension` is the installer's reading (package I); null here until it is wired.
+      facts: { where, settings: bridgeOk, extension: p.harnessId === 'claude-desktop' ? null : false } }),
+    mkRow({ id: 'skills', state: skillsOk ? 'ready' : 'needs-you', words: skillsOk ? W(p.harnessId === 'claude-desktop' ? 'Skills: a guided upload in the Claude app' : 'Skills installed', 'my-curator skill present') : W('No skills', 'my-curator skill not found'),
+      route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
+    mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W('Last call ' + (fmtAge(lastCall, now) || 'earlier'), new Date(lastCall).toISOString()) : W('No call from it yet') }),
+    mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
+    // v4.17.0 review M4: the newest change Undo can still put back gets ONE
+    // "Undo the last change…" (the undo flow: preview, then put back).
+    mkRow({ id: 'runs', state: runs.length ? 'ready' : 'off', words: runs.length ? W(plural(runs.length, 'change by Setup', 'changes by Setup'), runs.map((x) => x.runId).join(', ')) : W('No change by Setup'), facts: { runs },
+      act: (() => { const last = runs.filter((x) => x.undoable).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; return last ? { words: W('Undo the last change…'), target: tgt('connect', id, 'undo', { runId: last.runId, harness: p.harnessId }) } : null; })() }),
+  ];
+  const actions = bridgeOk ? [] : [{ id: 'connect', words: W('Connect ' + label), href: null, target: tgt('connect', id, 'harness', { harness: p.harnessId }) }];
+  return { ok: true, id, kind: 'harness', title: W(label, p.harnessId), rows: rowsOut, actions, checkedAt: new Date(now).toISOString() };
+}
+
+async function domainItem(p, now) {
+  const domains = await listDomains().catch(() => []);
+  if (!domains.includes(p.slug)) return null;
+  let pagesN = null;
+  try { const st = await getDomainStats(p.slug); pagesN = Number(st && st.pageCount) || 0; } catch { pagesN = null; }
+  const bk = await backupFacts();
+  const rows = await listProjectsRows();
+  const projects = rows.filter((r) => r.domain === p.slug).length;
+  let sources = null;
+  try { const { readdirSync } = await import('node:fs'); sources = readdirSync(path.join(getDomainsDir(), p.slug, 'raw')).filter((n) => !n.startsWith('.')).length; } catch { sources = null; }
+  return {
+    ok: true, id: `domain:${p.slug}`, kind: 'domain', title: W(p.slug),
+    rows: [
+      mkRow({ id: 'pages', state: pagesN ? 'ready' : 'needs-you', words: pagesN === null ? W('Pages not counted') : W(plural(pagesN, 'page', 'pages')) }),
+      mkRow({ id: 'folder', state: 'ready', words: W('In your knowledge folder', `${p.slug}/ in the knowledge folder`), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : hereFact() }),
+      mkRow({ id: 'backup', state: bk.configured ? 'ready' : 'off', words: bk.configured ? W('Backed up' + (bk.lastBackupAt ? ' ' + (fmtAge(bk.lastBackupAt, now) || '') : ''), 'Backup · ' + (bk.lastBackupAt || 'not yet')) : W('Not backed up · Backup is not connected'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
+      mkRow({ id: 'sources', state: sources ? 'ready' : 'needs-you', words: sources === null ? W('No source added yet') : W(plural(sources, 'source', 'sources')), act: sources ? null : { words: W('Add a source…'), target: tgt('your-brain', `domain:${p.slug}`, 'first-source', { domain: p.slug }) } }),
+      mkRow({ id: 'projects', state: projects ? 'ready' : 'off', words: W(projects ? plural(projects, 'project', 'projects') : 'No project in this domain') }),
+    ],
+    actions: [{ id: 'open-page', words: W('Open the page'), href: `#/domains/${p.slug}` }],
+    checkedAt: new Date(now).toISOString(),
+  };
+}
+
+async function sharedBrainItem(p) {
+  let conns = [];
+  try { conns = dep('sharedBrains') !== undefined ? (dep('sharedBrains') || []) : getSharedBrains(); } catch { conns = []; }
+  const c = conns.find((x) => x && String(x.id) === p.connectionId);
+  if (!c) return null;
+  const refused = c.token_refused === true || c.tokenRefused === true;
+  const last = c.last_pull_at || c.last_push_at || null;
+  const id = `sharedbrain:${c.id}`;
+  const shares = Array.isArray(c.local_domains) ? c.local_domains.filter((d) => SLUG_RE.test(d)) : [];
+  return {
+    ok: true, id, kind: 'sharedbrain', title: W(str(c.label) || 'Shared Brain'),
+    rows: [
+      mkRow({ id: 'members', state: 'ready', words: W(c.read_only === true ? 'You read this Shared Brain' : 'You are a member', c.has_admin_token === true ? 'admin' : c.read_only === true ? 'reads only' : 'member') }),
+      mkRow({ id: 'last-update', state: last ? 'ready' : 'off', words: last ? W('Last update ' + (fmtAge(last) || 'earlier'), last) : W('No update yet'), route: last ? { route: 'curator', via: 'backup', at: last, from: null, state: 'ok', detail: {} } : null }),
+      mkRow({ id: 'token', state: refused ? 'needs-you' : 'ready', words: refused ? W('GitHub refused the saved GitHub token for this Shared Brain') : W('GitHub token saved'), act: refused ? { words: W('Replace the GitHub token…'), target: tgt('team', id, 'sb-token', { id: c.id }) } : null, never_pro: refused }),
+      mkRow({ id: 'shares', state: shares.length ? 'ready' : 'off', words: shares.length ? W('Shares ' + shares.join(', ')) : W('Shares no domain') }),
+      mkRow({ id: 'send-get', state: 'off', words: W('Send and get updates on Team’s brain') }),
+    ],
+    actions: [{ id: 'open-page', words: W('Open the page'), href: `#/team/${c.id}` }],
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+async function backupItem(now) {
+  const bk = await backupFacts();
+  const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || 'A computer', here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
+  return {
+    ok: true, id: 'backup', kind: 'backup', title: W('Backup'),
+    rows: [
+      mkRow({ id: 'repository', state: bk.configured ? 'ready' : 'off', words: bk.configured ? W('Connected to a GitHub repository', bk.repoUrl || 'GitHub repository') : W('Not connected'), act: bk.configured ? null : { words: W('Connect Backup…'), target: tgt('backup', 'backup', 'backup-connect', {}) } }),
+      mkRow({ id: 'last-backup', state: !bk.configured ? 'off' : bk.lastBackupAt ? 'ready' : 'needs-you', words: bk.lastBackupAt ? W('Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier'), bk.lastBackupAt) : W('Not backed up yet'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
+      mkRow({ id: 'automatic', state: bk.autoBackup ? 'ready' : 'off', words: W(bk.autoBackup ? 'Automatic backup is on' : 'Automatic backup is off') }),
+      mkRow({ id: 'computers', state: computers.length ? 'ready' : 'off', words: computers.length ? W(plural(computers.length, 'computer', 'computers') + ' seen by Backup', computers.map((c) => c.name + (c.here ? ' (this one)' : ' · as of its backup ' + (c.lastBackupAt || 'not known'))).join(' · ')) : W('No computer has backed up yet'), facts: { computers } }),
+      mkRow({ id: 'add-computer', state: 'off', words: W('Using The Curator on another computer too?'), act: { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) } }),
+    ],
+    actions: [{ id: 'open-page', words: W('Open the page'), href: '#/sync' }],
+    checkedAt: new Date(now).toISOString(),
+  };
+}
+
+router.get('/item', sameSiteOnly, async (req, res) => {
+  const extra = Object.keys(req.query).filter((k) => k !== 'id');
+  if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
+  const p = parseItemId(req.query.id);
+  if (!p) return badRequest(res, { error: 'id is not an item id.' });
+  const now = dep('now') ? dep('now') : Date.now();
+  try {
+    let out = null;
+    if (p.kind === 'project') out = await projectItem(p, now);
+    else if (p.kind === 'harness') out = await harnessItem(p, now);
+    else if (p.kind === 'domain') out = await domainItem(p, now);
+    else if (p.kind === 'sharedbrain') out = await sharedBrainItem(p);
+    else if (p.kind === 'backup') out = await backupItem(now);
+    else {
+      // A fixed item (api-key, knowledge-folder, …): its row from the overview.
+      const ov = await buildOverview({});
+      for (const s of ov.sections) {
+        const it = (s.items || []).find((i) => i.id === req.query.id);
+        if (it) { out = { ok: true, id: it.id, kind: it.kind, title: it.title, rows: [mkRow({ id: it.id, state: it.state, words: it.summary, route: it.route, act: it.act })], actions: [], checkedAt: new Date(now).toISOString() }; break; }
+      }
+    }
+    if (!out) return gone(res, ITEM_GONE[p.kind] || ITEM_GONE.other);
+    res.json(out);
+  } catch (e) {
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// GET /travel?project=<domain>/<project> (§3.6)
+// ─────────────────────────────────────────────────────────────────────────
+
+router.get('/travel', sameSiteOnly, async (req, res) => {
+  const extra = Object.keys(req.query).filter((k) => k !== 'project');
+  if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
+  let proj = null;
+  if (req.query.project !== undefined) {
+    const m = typeof req.query.project === 'string' ? /^([^/]+)\/([^/]+)$/.exec(req.query.project) : null;
+    if (!m || !SLUG_RE.test(m[1]) || !SLUG_RE.test(m[2])) return badRequest(res, { error: 'project must be domain/project.' });
+    proj = { domain: m[1], project: m[2] };
+  }
+  const now = dep('now') ? dep('now') : Date.now();
+  try {
+    const computer = await computerFacts();
+    const bk = await backupFacts();
+    let last = null;
+    if (dep('syncJob') !== undefined) last = dep('syncJob');
+    else { try { const { getSyncJob } = await import('../brain/sync-job.js'); last = getSyncJob().last; } catch { last = null; } }
+    let git = null;
+    if (proj) {
+      const repo = getProjectRepo(proj.domain, proj.project);
+      if (repo) {
+        const gf = dep('gitFacts') ? await dep('gitFacts')(repo, ['CLAUDE.md', 'AGENTS.md']) : await realGitFacts(repo, ['CLAUDE.md', 'AGENTS.md']);
+        const order = ['behind', 'uncommitted', 'unpushed', 'untracked', 'ok', 'unknown'];
+        const present = ['CLAUDE.md', 'AGENTS.md'].filter((n) => gf && gf.ok && gf.files && gf.files[n] && gf.files[n].present).map((n) => fileRouteFact(gf, n).state);
+        git = { state: present.length ? order.find((x) => present.includes(x)) : 'ok' };
+      }
+    }
+    res.json(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, now }));
+  } catch (e) {
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+export { ROUTE_REASONS };
+export default router;

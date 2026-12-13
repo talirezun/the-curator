@@ -4,7 +4,7 @@
  * `routes/setup.js` keeps its header promise: no route there writes a harness
  * config, a skill folder or a repository file.
  *
- *   GET  /overview        Setup's sections, one count (READ-ONLY, content-free)
+ *   GET  /overview        (moved to routes/setup-overview.js in v4.17.0; same URL, mounted before this router)
  *   GET  /harnesses       the agent harnesses the picker offers, what this computer can connect
  *                         (kept 30 s; a declared cross-site read is refused — audit L7)
  *   POST /plan            {harness|harnesses, role, domain?, project?, parts?, replaceEdited?}
@@ -16,6 +16,15 @@
  *   POST /undo-plan       {runId} → the preview of putting a run back
  *   POST /undo            {token} → puts it back, all-or-nothing
  *   POST /invite          {invite} → parses an invite code (reads nothing, writes nothing)
+ *   v4.17.0 (package I, contract §3.5):
+ *   GET  /harnesses       + automatic, group, bin {chosen, version, why}, the Claude app's extension facts
+ *   POST /instructions/scan   {domain, project} → which harness reads which file, the rule, A13. READ-ONLY.
+ *   POST /instructions/plan   {domain, project, files, keepLocal?, confirmWarning?} → preview + token
+ *   POST /instructions/apply  {token} → writes (a run of kind "instructions"; keepLocal adds the
+ *                             .git/info/exclude block); the needs summary re-checks the project
+ *   POST /extension/plan      {} → the Claude app extension preview + token (refused while its switch is off)
+ *   POST /extension/apply     {token} → makes <user-data>/.setup-install/extension/my-curator.mcpb (a run)
+ *   POST /extension/open      {token} → opens THAT file with the Claude app (its own Install dialog)
  *
  * The planning and the writing are ONE installer, `src/brain/setup-install/`
  * (read plan.js's header). This file never plans a path, never writes a file
@@ -59,7 +68,7 @@ import * as workingState from '../brain/working-state.js';
 import { appPath } from '../brain/paths.js';
 import { adapterFor, listHarnesses } from '../brain/harness-adapters.js';
 import {
-  collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES,
+  collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES, skillsStatus,
 } from '../brain/setup-check.js';
 import {
   detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning, detectClis, cliBinFor,
@@ -72,8 +81,11 @@ import {
 } from '../brain/setup-install/index.js';
 import { vendorFor } from '../brain/setup-install/vendor-cli.js';
 import { findBundledCli } from '../brain/harness-bin-discovery.js';
+import { chooseCapableBin } from '../brain/setup-install/bin-capability.js';
 import { defaultIO } from '../brain/setup-install/common.js';
-import { labelOf } from '../brain/setup-install/plan.js';
+import { labelOf, AUTOMATIC_HARNESSES } from '../brain/setup-install/plan.js';
+import { extensionSupported } from '../brain/harness-locations.js';
+import { extensionInstalled } from '../brain/setup-install/mcpb.js';
 import { readRuns } from '../brain/setup-install/runs.js';
 import { launchNow, detectDeps, sessionStampsById } from './mcp-install.js';
 import { presencePayload } from './computers.js';
@@ -81,10 +93,27 @@ import {
   projectUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, USED_WINDOW_MS, SAVED_WINDOW_MS,
 } from '../brain/in-use.js';
 import { decodeInviteToken } from './sharedbrain.js';
+import { execFile } from 'node:child_process';
+import { getDesktopHook } from '../brain/desktop-host.js';
+import { vetRepo } from '../brain/setup-install/section-write.js';
+import { readExact } from '../brain/setup-install/common.js';
+import { scanInstructions, conflictsOf, ruleFor, remoteOnlyNames, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
+import { resolveExcludeTarget, EXCLUDE_NAMES } from '../brain/setup-install/exclude-write.js';
+import { planExtension, EXTENSION_UNDO_WORDS } from '../brain/setup-install/mcpb.js';
+import { applyExtension } from '../brain/setup-install/execute.js';
+import { REPO_SHARE_WORDS, REPO_KEEP_LOCAL_WORDS } from '../brain/setup-install/words.js';
 import { composeSetupPrompt } from '../public/next/shared/setup-prompt.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 
 const router = express.Router();
+
+/** This app's version (package.json), read once. */
+let _appVersion;
+export function appVersionNow() {
+  if (_appVersion !== undefined) return _appVersion;
+  try { _appVersion = JSON.parse(readFileSync(appPath('package.json'), 'utf8')).version || null; } catch { _appVersion = null; }
+  return _appVersion;
+}
 
 // ── Test seams (never set in production) ───────────────────────────────────
 let _deps = null;
@@ -97,7 +126,7 @@ let _deps = null;
 export function __setSetupDeps(d) { _deps = d || null; harnessesCache = null; }
 /** TEST-ONLY: the seams now set (to extend them in one case). */
 export function __getSetupDepsForTest() { return _deps ? { ..._deps } : {}; }
-const dep = (k) => (_deps && Object.hasOwn(_deps, k) ? _deps[k] : undefined);
+export const dep = (k) => (_deps && Object.hasOwn(_deps, k) ? _deps[k] : undefined);
 
 export const HARNESS_IDS = Object.freeze([...listHarnesses(), 'custom']);
 const PROJECT_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
@@ -127,7 +156,7 @@ function words(code, ctx) {
   return ROUTE_REASONS[code] || reasonWords(code, ctx);
 }
 
-function fail(res, status, code, extra = {}) {
+export function fail(res, status, code, extra = {}) {
   return res.status(status).json({ ok: false, reason: code, words: words(code), ...extra });
 }
 
@@ -193,7 +222,7 @@ export async function validateRequest(body, { forQuery = false } = {}) {
   return { request: { harnesses, role, domain, project, ...(parts ? { parts } : {}), ...(replaceEdited ? { replaceEdited } : {}) } };
 }
 
-function badRequest(res, v) {
+export function badRequest(res, v) {
   if (v.unknownDomain) return fail(res, 404, 'unknown_domain');
   return res.status(400).json({ ok: false, reason: 'bad_request', error: v.error, words: ROUTE_REASONS.bad_request });
 }
@@ -293,14 +322,53 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
   }
   let running = dep('running');
   let appx;
+  // v4.17.0 (contract §4.4, §9.2): on macOS too, the Claude app's settings
+  // entry is written only once the app has QUIT (it reads the file at launch
+  // and may rewrite it on quit); Setup never quits it for the person.
+  if (platform === 'darwin' && harnesses.includes('claude-desktop') && !running) {
+    const r = await detectRunning(deps).catch(() => ({ checked: false, byId: {} }));
+    running = { 'claude-desktop': { checked: r.checked === true, running: !!(r.byId && r.byId['claude-desktop']) } };
+  }
   if (platform === 'win32' && harnesses.includes('claude-desktop')) {
     if (!running) running = { 'claude-desktop': await detectWinClaudeRunning(deps).catch(() => ({ checked: false, running: false })) };
     const fams = adapterFor('claude-desktop')?.mcpConfig?.platforms?.win32?.appxFamilies;
     appx = dep('appx') !== undefined ? dep('appx') : (fams ? await detectWinAppx(fams, deps).catch(() => undefined) : undefined);
   }
+  // v4.17.0 (contract §3.5 / §4.5): the vendor binary by CAPABILITY — PATH's
+  // and the desktop app's bundled one are each asked `mcp add --help`.
+  const needMcp = !Array.isArray(request.parts) || request.parts.includes('mcp');
+  const capability = dep('capability') || (needMcp ? await capabilityFor(harnesses, clis, { platform, home, env, launch: launchInfo.launch }) : {});
   const repo = repoOverride || (request.domain && request.project ? getProjectRepo(request.domain, request.project) : null);
   const domainNeeded = request.project ? await ambiguousNeeded(request.project) : false;
   const skills = appPath('skills');
+  // v4.17.0 (A10): the instruction files follow the scan's rule — prefer an
+  // existing file over creating a second one — unless the person chose them.
+  let instructionFiles = request.instructionFiles || null;
+  const wantsInstr = !Array.isArray(request.parts) || request.parts.includes('instructions');
+  // Audit I F-3: what the remote already has is never created here (the
+  // planner refuses `file_on_remote`), on EVERY door — so it is read here.
+  let onRemote = [];
+  let unconfirmedWarn = null;
+  if (wantsInstr && repo && request.domain && request.project) {
+    const io = dep('io') || defaultIO();
+    onRemote = await remoteOnlyNames(repo, ['.curator-project', ...WRITABLE_FILES], { io, platform, ...(dep('gitRead') ? { git: dep('gitRead') } : {}) });
+    if (!instructionFiles) {
+      // The scan's answer: the harnesses on THIS computer (plus the ones asked
+      // for), so a file that changes what another harness here reads is
+      // seen — and, with no confirm on this door, not created.
+      const present = new Set(['CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md', '.claude/CLAUDE.md'].filter((n) => { try { return io.lstat(path.join(repo, ...n.split('/'))).isFile(); } catch { return false; } }));
+      const here = [...new Set([...(await harnessesHereNow().catch(() => [])), ...harnesses])];
+      const rule = ruleFor({ present, harnessesHere: here });
+      const files = [...new Set([...rule.write, ...rule.create])];
+      if (files.length) instructionFiles = files;
+      const warns = conflictsOf({ present, harnessesHere: here }, rule.create);
+      if (warns.length) unconfirmedWarn = Object.fromEntries(rule.create.map((n) => [n, warns[0]]));
+    }
+  }
+  let exclude;
+  if (request.keepLocal && repo) {
+    exclude = await resolveExcludeTarget(repo, { names: [...EXCLUDE_NAMES], io: dep('io') || defaultIO(), platform, ...(dep('gitRead') ? { git: dep('gitRead') } : {}) });
+  }
   return {
     harnesses,
     role: request.role,
@@ -314,13 +382,43 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
     launcherState: launchInfo.launcherState,
     skillsSource: existsSync(skills) ? skills : undefined,
     clis,
+    capability,
     detected,
     running,
     appx,
     replaceEdited: request.replaceEdited,
+    ...(instructionFiles ? { instructionFiles } : {}),
+    ...(onRemote.length ? { onRemote } : {}),
+    ...(unconfirmedWarn ? { unconfirmedWarn } : {}),
+    ...(request.keepLocal ? { keepLocal: true, exclude } : {}),
     ...(dep('io') ? { io: dep('io') } : {}),
     ...(dep('locations') ? { locations: dep('locations') } : {}),
   };
+}
+
+/**
+ * v4.17.0: `{harnessId: {chosen, version, why}}` for every harness in the
+ * request with a vendor command. Candidates: the binary PATH found, then the
+ * one the harness's desktop app bundles; each asked `mcp add --help`
+ * (bin-capability.js: vetted, argv only, 5 s, cached by realpath + mtime).
+ */
+export async function capabilityFor(harnesses, clis, { platform, home, env, launch }) {
+  const out = {};
+  const io = dep('io') || defaultIO();
+  const withEnv = !!(launch && launch.env && Object.keys(launch.env).length);
+  for (const h of harnesses) {
+    const v = vendorFor(h);
+    if (!v) continue;
+    const pathBin = clis && clis.byBin ? clis.byBin[v.bin] : null;
+    let bundled = null;
+    try { bundled = home ? findBundledCli(h, { platform, home, env, fs: io }) : null; } catch { bundled = null; }
+    // Under a test world the bundled lookup is the seam folder's business only.
+    if (testBinDir()) bundled = null;
+    try {
+      out[h] = await chooseCapableBin(h, { candidates: [pathBin, bundled], platform, io, home, withEnv, exec: dep('exec') || undefined });
+    } catch { out[h] = { chosen: null, version: null, why: 'none', tried: [] }; }
+  }
+  return out;
 }
 
 /** The ctx the installer's executor and undo take (seams only; defaults otherwise). */
@@ -340,7 +438,7 @@ export function fingerprintPlan(plan) {
 // Parts the agent prompt does for a refused item (never an upload; never a missing project).
 const PROMPT_REASONS = new Set(['location_unverified', 'no_writer', 'location_not_writable', 'toml_has_entry', 'toml_unreadable', 'toml_shape_conflict',
   'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_failed',
-  'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected', 'entry_has_own_keys']);
+  'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected', 'entry_has_own_keys', 'cli_capability_missing']);
 
 export function unverifiedPartsOf(plan) {
   const set = new Set();
@@ -492,6 +590,8 @@ router.post('/apply', gate, async (req, res) => {
   if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
   const results = out.results.map(publicResult);
   dropHarnessesCache();
+  // v4.17.0 (B amendment 6): the project's needs are re-checked in the ONE needs summary.
+  await refreshAfter(rec.request.domain, rec.request.project);
   // Audit F2: Undo is promised only when Undo can do it.
   const undo = await undoAnswer(out.runId);
   res.json({
@@ -585,6 +685,34 @@ let harnessDetections = 0;
 export function __harnessDetections() { return harnessDetections; }
 export function dropHarnessesCache() { harnessesCache = null; }
 
+/** v4.17.0 (A11): is `id` connected automatically on `platform`? (The Claude app has no Linux build.) */
+export function isAutomatic(id, platform) {
+  if (!AUTOMATIC_HARNESSES.includes(id)) return false;
+  if (id === 'claude-desktop' && platform === 'linux') return false;
+  return true;
+}
+
+/**
+ * v4.17.0 (A14, contract §3.5.1): which connection the Claude app's chat uses.
+ * `settings` = our entry in claude_desktop_config.json (the plan reads it:
+ * none/update = present); `installed` = a "my-curator" extension in the
+ * Claude app's extensions folder (read-only; null where unverified). The
+ * settings entry wins where both exist (the app merges config over extensions).
+ */
+export function extensionFacts({ platform, home, claudeMcp }) {
+  let settings = !!(claudeMcp && (claudeMcp.action === 'none' || claudeMcp.action === 'update' || claudeMcp.reason === 'entry_has_own_keys'));
+  // A refused plan (the app running, a file it cannot change) still says whether OUR entry is there: read it.
+  if (!settings && claudeMcp && typeof claudeMcp.file === 'string') {
+    const r = readExact(claudeMcp.file, dep('io') || defaultIO(), { platform, maxBytes: 4 * 1024 * 1024 });
+    if (r.state === 'ok') { try { const j = JSON.parse(r.bytes.toString('utf8').replace(/^\uFEFF/, '')); settings = !!(j && j.mcpServers && Object.hasOwn(j.mcpServers, 'my-curator')); } catch { /* unreadable: unknown */ } }
+  }
+  const supported = extensionSupported(platform);
+  let installed = null;
+  try { installed = extensionInstalled({ platform, home, io: dep('io') || defaultIO() }); } catch { installed = null; }
+  const active = settings ? 'settings' : installed === true ? 'extension' : 'none';
+  return { supported, installed, active, settings };
+}
+
 /** Refuse a cross-site browser read when the browser declares it. */
 export function sameSiteOnly(req, res, next) {
   const site = req.get('sec-fetch-site');
@@ -629,10 +757,15 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
     for (const id of HARNESS_IDS) {
       const a = adapterFor(id);
       const canConnect = { mcp: false, skills: false, instructions: false };
+      let binInfo = { chosen: null, version: null, why: 'none' };
+      let claudeMcp = null;
       if (PICK_FIRST.includes(id) || id === 'custom') {
         try {
           const input = await buildSetupInput({ harnesses: [id], role: 'build', domain: 'x', project: 'x' });
           const plan = planSetup({ ...input, domain: 'x', project: 'x', repo: undefined });
+          const c = input.capability && input.capability[id];
+          if (c) binInfo = { chosen: c.chosen, version: c.version, why: c.why };
+          if (id === 'claude-desktop') claudeMcp = plan.items.find((i) => i.part === 'mcp') || null;
           for (const part of ['mcp', 'skills']) {
             const its = plan.items.filter((i) => i.part === part);
             canConnect[part] = its.length > 0 && its.every((i) => i.action !== 'refuse');
@@ -646,9 +779,17 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
       // or asked within 10 min here (Home's "open now" / "in use now").
       const isRunning = (running && running.byId ? running.byId[id] === true : false) || liveHere.has(id);
       const found = tools && tools[id] && tools[id].detected;
+      // v4.17.0 (owner A11, contract §3.5.1): four harnesses (five ids) are
+      // automatic on an OS where they are verified; every other one is custom.
+      const automatic = isAutomatic(id, platform);
+      const group = automatic ? 'automatic' : 'custom';
       list.push({
         id,
-        label: id === 'custom' ? 'Another agent harness' : (a ? a.label : id),
+        label: id === 'custom' ? 'Custom agent harness' : (a ? (automatic || id === 'claude-desktop' ? a.label : `${a.label} (custom)`) : id),
+        automatic,
+        group,
+        bin: binInfo,
+        ...(id === 'claude-desktop' ? { extension: extensionFacts({ platform, home, claudeMcp }) } : {}),
         detected: isRunning ? 'running' : found ? 'installed' : id !== 'custom' && (usedHere(id) || inUseHere.has(id)) ? 'used' : null,
         canConnect,
         ...(liveBy.has(id) ? { live: liveBy.get(id) } : {}),
@@ -657,6 +798,8 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
       });
     }
     list.sort((x, y) => {
+      // The automatic ones first, then the custom ones; the synthetic Custom entry last.
+      if (x.group !== y.group) return x.group === 'automatic' ? -1 : 1;
       const ix = PICK_FIRST.indexOf(x.id); const iy = PICK_FIRST.indexOf(y.id);
       const rx = ix === -1 ? (x.id === 'custom' ? 99 : 50) : ix; const ry = iy === -1 ? (y.id === 'custom' ? 99 : 50) : iy;
       return rx - ry;
@@ -680,7 +823,7 @@ function queryBody(q) {
   return { body: o, extra };
 }
 
-router.get('/prompt', async (req, res) => {
+router.get('/prompt', sameSiteOnly, async (req, res) => {
   const { body, extra } = queryBody(req.query);
   if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
   const v = await validateRequest(body);
@@ -708,7 +851,7 @@ function agoWords(ms) {
   return `${Math.round(h / 24)} days ago`;
 }
 
-function machineRowsFor(home, repo) {
+export function machineRowsFor(home, repo) {
   const seam = dep('machineRows');
   if (typeof seam === 'function') return seam(home);
   if (Array.isArray(seam)) return seam;
@@ -731,7 +874,7 @@ async function topicFor(domain) {
   return domain;
 }
 
-router.get('/checklist', async (req, res) => {
+router.get('/checklist', sameSiteOnly, async (req, res) => {
   const q = req.query;
   const extra = Object.keys(q).filter((k) => !['harness', 'role', 'domain', 'project', 'since'].includes(k));
   if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
@@ -793,11 +936,13 @@ router.get('/checklist', async (req, res) => {
         }, ...(shipped ? { download: need.slice() } : {}) };
       } else {
         const installed = row && row.skills && Array.isArray(row.skills.installed) ? row.skills.installed : [];
-        const names = new Set(installed.map((s) => (s && (s.name || s.skill)) || s));
-        const have = need.filter((n) => names.has(n));
-        r = have.length === need.length
-          ? { id: 'skills', state: 'ready', words: { simple: `Found · ${have.length}`, pro: `Found: ${have.join(', ')}` } }
-          : { id: 'skills', state: 'waiting', words: { simple: 'Not found yet', pro: `Missing: ${need.filter((n) => !names.has(n)).join(', ')}` }, copyStep: { kind: 'command', text: cmd('skills') } };
+        // v4.17.0 (A9, contract §3.5.2): by known versions — an older copy is
+        // ready with a quiet "Update available", a newer or changed one is
+        // ready and never replaced unasked, only a missing one waits.
+        const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need, appVersion: appVersionNow() });
+        r = st.status !== 'missing'
+          ? { id: 'skills', state: 'ready', words: st.words, skills: st, ...(st.chip ? { chip: st.chip } : {}) }
+          : { id: 'skills', state: 'waiting', words: { simple: 'Not found yet', pro: st.words.pro }, skills: st, copyStep: { kind: 'command', text: cmd('skills') } };
       }
       rows.push(r);
     }
@@ -862,286 +1007,265 @@ router.get('/checklist', async (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// GET /overview — Setup's sections, the ONE count
+// v4.17.0 — instruction files (A10/A13) and the Claude app extension (A14)
 // ─────────────────────────────────────────────────────────────────────────
 
-const section = (id, title, o) => ({ id, title, shown: true, counted: false, state: 'off', items: [], nowYouCan: null, ...o });
-const item = (id, state, simple, pro, act = null) => ({ id, state, words: { simple, pro: pro || simple }, ...(act ? { act } : {}) });
-
-/**
- * v4.16.1 — WHICH PROJECT Setup's Agents' brain section reports on. Pure.
- *   rows       listAllProjects' rows ({domain, project, writtenAt?, lastWriteAt?})
- *   wanted     [domain, project] the person is looking at (Agents' brain ›
- *              project), or null
- *   useByName  projectUseOf's Map (lowercase name → {lastUsedAt}) for this computer
- * → {domain, project, source: 'viewing'|'recent'} | null. A wanted project
- * that is not listed falls back to the most recent; recency is the newer of
- * the project's newest save and the newest call on this computer that named
- * it; a tie keeps the store's order (newest write first).
- */
-export function pickSetupProject(rows, { wanted = null, useByName = null } = {}) {
-  const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.domain === 'string' && typeof r.project === 'string' && r.domain && r.project);
-  if (!list.length) return null;
-  if (Array.isArray(wanted) && wanted.length === 2) {
-    const hit = list.find((r) => r.domain === wanted[0] && r.project === wanted[1]);
-    if (hit) return { domain: hit.domain, project: hit.project, source: 'viewing' };
-  }
-  const t = (v) => { const n = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(n) ? n : -Infinity; };
-  let best = null;
-  let bestAt = -Infinity;
-  for (const r of list) {
-    const u = useByName && typeof useByName.get === 'function' ? useByName.get(String(r.project).toLowerCase()) : null;
-    const at = Math.max(t(r.writtenAt), t(r.lastWriteAt), u ? t(u.lastUsedAt) : -Infinity, t(r.briefUpdatedAt));
-    if (best === null || at > bestAt) { best = r; bestAt = at; }
-  }
-  return { domain: best.domain, project: best.project, source: 'recent' };
+/** After a write that may change a project's needs: re-check it in the ONE needs summary (≤ 3 s). */
+async function refreshAfter(domain, project) {
+  if (!domain || !project) return;
+  try { const { refreshNeedsOf } = await import('./setup.js'); await refreshNeedsOf(domain, project); } catch { /* next run */ }
 }
 
 /**
- * v4.16.1 — the folder item by the v4.14.2 rule. Pure. `inUse` is
- * true/false/null (null = not known). No item for a knowledge-only project.
+ * The agent harnesses on this computer that read a project's files: found by
+ * detection (app, command, settings file) or used here in the last 14 days.
+ * The Claude app's chat reads no project file, so it is never listed.
  */
-export function folderItem({ repo, knowledgeOnly, inUse }) {
-  if (knowledgeOnly) return null;
-  if (repo) return item('folder', 'ready', 'Project folder set', 'Folder recorded on this computer');
-  if (inUse === true) return item('folder', 'needs-you', 'Choose the project’s folder', 'No folder recorded on this computer, and an agent harness uses this project here', { kind: 'folder' });
-  return item('folder', 'off', 'Set up later · the project’s folder', 'No folder recorded on this computer; this project is not in use here', { kind: 'folder' });
+export async function harnessesHereNow() {
+  const seam = dep('harnessesHere');
+  if (Array.isArray(seam)) return seam.slice();
+  const { home } = target();
+  const deps = dep('deps') || detectDeps(home);
+  const nowMs = dep('now') || Date.now();
+  const [tools, stamps] = await Promise.all([
+    dep('detected')
+      ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }])))
+      : findClis(HARNESS_IDS.map(cliBinFor).filter(Boolean), deps).then((clis) => detectTools({ home, deps, clis })).catch(() => ({})),
+    Promise.resolve(dep('usage') || sessionStampsById()).catch(() => ({ used: {}, started: {} })),
+  ]);
+  const used = (id) => {
+    const t = Math.max(Date.parse((stamps && stamps.used && stamps.used[id]) || '') || 0, Date.parse((stamps && stamps.started && stamps.started[id]) || '') || 0);
+    return t > 0 && nowMs - t <= USED_HERE_MS;
+  };
+  return HARNESS_IDS.filter((id) => id !== 'custom' && id !== 'claude-desktop' && ((tools && tools[id] && tools[id].detected) || used(id)));
 }
 
-/** This computer's agent sessions from the usage log (the seam `sessions` in tests). Never throws. */
-async function sessionsOfThisComputer() {
-  const seamed = dep('sessions');
-  if (seamed !== undefined) return Array.isArray(seamed) ? seamed : [];
-  try {
-    const { readUsageLinesUnion } = await import('../brain/mcp-usage.js');
-    return sessionsFromUsage(await readUsageLinesUnion());
-  } catch { return []; }
+const INSTR_SCAN_KEYS = Object.freeze(['domain', 'project']);
+const INSTR_PLAN_KEYS = Object.freeze(['domain', 'project', 'files', 'keepLocal', 'confirmWarning']);
+
+/** `{domain, project}` checked, or `{error}`. */
+async function validateProjectBody(body, keys) {
+  if (!isPlainObject(body)) return { error: 'The request must be an object.' };
+  const extra = Object.keys(body).filter((k) => !keys.includes(k));
+  if (extra.length) return { error: `Unexpected field: ${extra[0]}.` };
+  if (typeof body.domain !== 'string' || !PROJECT_RE.test(body.domain)) return { error: 'domain is not a usable name.' };
+  if (typeof body.project !== 'string' || !PROJECT_RE.test(body.project) || !workingState.isSafeSegment(body.project)) return { error: 'project is not a usable name.' };
+  const domains = await listDomains();
+  if (!domains.includes(body.domain)) return { error: 'unknown_domain', unknownDomain: true };
+  return { domain: body.domain, project: body.project };
 }
+
+/** The scan for one project (read-only). Not a usable folder → `repo.known: false`. */
+export async function scanFor(domain, project) {
+  const { platform, home } = target();
+  const io = dep('io') || defaultIO();
+  let domainsDir = null;
+  try { domainsDir = getDomainsDir(); } catch { domainsDir = null; }
+  const raw = getProjectRepo(domain, project);
+  const v = vetRepo(raw, { io, platform, home, domainsDir });
+  const here = await harnessesHereNow();
+  if (!v.ok) {
+    return { repo: { known: false, reason: v.reason, words: reasonWords(v.reason) }, files: [], harnessesHere: here, recommendation: null, a13: null, _repo: null };
+  }
+  const domainNeeded = await ambiguousNeeded(project);
+  const scan = await scanInstructions({ repo: v.repo, domain, project, domainNeeded, harnessesHere: here, io, platform, ...(dep('gitFacts') ? { gitFacts: dep('gitFacts') } : {}), ...(dep('gitRead') ? { gitRead: dep('gitRead') } : {}) });
+  return { ...scan, _repo: v.repo };
+}
+
+function publicScan(scan) {
+  const { _repo, ...rest } = scan;
+  return rest;
+}
+
+router.post('/instructions/scan', gate, async (req, res) => {
+  const v = await validateProjectBody(req.body, INSTR_SCAN_KEYS);
+  if (v.error) return v.unknownDomain ? fail(res, 404, 'unknown_domain') : badRequest(res, v);
+  try { res.json({ ok: true, ...publicScan(await scanFor(v.domain, v.project)) }); } catch (e) { fail(res, 500, 'plan_failed', { error: e && e.message }); }
+});
+
+/** The installer's input for an instruction-file plan: the scan's harnesses, the chosen files, the exclude target. */
+async function instructionsInput(rec) {
+  const request = { harnesses: rec.harnesses, role: 'build', domain: rec.domain, project: rec.project, parts: ['instructions'], instructionFiles: rec.files, ...(rec.keepLocal ? { keepLocal: true } : {}) };
+  return buildSetupInput(request);
+}
+
+function repoWordsFor(plan, keepLocal) {
+  if (!plan.repoWords) return null;
+  return keepLocal ? REPO_KEEP_LOCAL_WORDS : REPO_SHARE_WORDS;
+}
+
+router.post('/instructions/plan', gate, async (req, res) => {
+  const v = await validateProjectBody(req.body, INSTR_PLAN_KEYS);
+  if (v.error) return v.unknownDomain ? fail(res, 404, 'unknown_domain') : badRequest(res, v);
+  const b = req.body;
+  if (!Array.isArray(b.files) || !b.files.length || b.files.length > 2 || !b.files.every((f) => typeof f === 'string' && WRITABLE_FILES.includes(f))) {
+    return badRequest(res, { error: 'files may only name CLAUDE.md and AGENTS.md (GEMINI.md is never written).' });
+  }
+  if (b.keepLocal !== undefined && typeof b.keepLocal !== 'boolean') return badRequest(res, { error: 'keepLocal must be true or false.' });
+  if (b.confirmWarning !== undefined && typeof b.confirmWarning !== 'boolean') return badRequest(res, { error: 'confirmWarning must be true or false.' });
+  const files = [...new Set(b.files)];
+  let scan;
+  try { scan = await scanFor(v.domain, v.project); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  if (!scan.repo.known) return res.status(409).json({ ok: false, reason: scan.repo.reason, words: scan.repo.words });
+  // The person chose a file the rule warns about: only with the warning confirmed.
+  const present = new Set(scan.files.filter((f) => f.present).map((f) => f.name));
+  const warns = conflictsOf({ present, harnessesHere: scan.harnessesHere }, files);
+  if (warns.length && b.confirmWarning !== true) {
+    return res.status(409).json({ ok: false, reason: 'instruction_rule_conflict', words: reasonWords('instruction_rule_conflict'), warn: warns.map((code) => ({ code, words: WARN_WORDS[code] })) });
+  }
+  const rec = { domain: v.domain, project: v.project, files, keepLocal: b.keepLocal === true, harnesses: scan.harnessesHere.length ? scan.harnessesHere : ['custom'] };
+  let input; let plan;
+  try { input = await instructionsInput(rec); plan = planSetup(input); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  const view = publicPlanView(plan, input);
+  const t = view.writes ? issue({ kind: 'instructions', rec, basis: plan.basis, fp: fingerprintPlan(plan) }) : { token: null, expiresAt: null };
+  res.json({ ok: true, ...t, ...view, repoWords: repoWordsFor(plan, rec.keepLocal), ...(warns.length ? { warn: warns.map((code) => ({ code, words: WARN_WORDS[code] })) } : {}) });
+});
+
+router.post('/instructions/apply', gate, async (req, res) => {
+  const t = take(req.body, 'instructions');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const rec = t.rec.rec;
+  let input; let fresh;
+  try { input = await instructionsInput(rec); fresh = planSetup(input); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  if (fingerprintPlan(fresh) !== t.rec.fp) return fail(res, 409, 'plan_changed');
+  let out;
+  try { out = await applySetup(input, installerCtx(), { expectBasis: t.rec.basis }); } catch (e) { return fail(res, 500, 'apply_failed', { error: e && e.message }); }
+  if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
+  const results = out.results.map(publicResult);
+  dropHarnessesCache();
+  await refreshAfter(rec.domain, rec.project);
+  const undo = await undoAnswer(out.runId);
+  res.json({
+    ok: true, runId: out.runId, results, writtenAt: out.writtenAt, recorded: out.recorded,
+    backupWords: results.some((r) => r.backedUp) ? (undo.ok ? BACKUP_WORDS : BACKUP_KEPT_WORDS) : null,
+    repoWords: results.some((r) => (r.part === 'instructions' || r.part === 'marker') && (r.outcome === 'written' || r.outcome === 'created')) ? repoWordsFor({ repoWords: true }, rec.keepLocal) : null,
+    undoWords: undo.ok ? { simple: 'Undo puts these back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
+    noUndoWords: undo.words,
+  });
+});
+
+// ── The Claude app extension (behind its switch) ─────────────────────────
+
+/** The environment the extension switch may read (the owner's test switch only). */
+function extensionEnv() {
+  const seam = dep('extensionEnv');
+  if (seam) return seam;
+  return { CURATOR_SETUP_EXTENSION: process.env.CURATOR_SETUP_EXTENSION };
+}
+
+function extensionInput() {
+  return { version: appVersionNow(), domainsPath: getDomainsDir(), ...(dep('extension') || {}) };
+}
+
+/** What an extension preview showed, as one comparable string. */
+function extensionShown(p) {
+  return JSON.stringify([p.serverPath, p.domainsPath, p.version, p.basis]);
+}
+
+function extensionPreviewWords(p) {
+  return {
+    simple: `The Curator makes a small Claude app extension for this computer, "My Curator". You then press Install in the Claude app; it needs no quit.${p.rebuild ? ' The one made before points at an older place, so it is made again.' : ''}`,
+    pro: `${p.file} (manifest name my-curator, display name My Curator, ${p.version}) → node ${p.serverPath} --domains-path ${p.domainsPath}. The settings entry, where present, keeps winning (same key).`,
+  };
+}
+
+router.post('/extension/plan', gate, async (req, res) => {
+  if (!isPlainObject(req.body) || Object.keys(req.body).length) return badRequest(res, { error: 'The request body must be {}.' });
+  const { platform } = target();
+  if (!extensionSupported(platform, extensionEnv())) return fail(res, 409, 'extension_unverified');
+  const p = planExtension({ ...extensionInput(), io: dep('io') || defaultIO() });
+  if (!p.ok) return fail(res, 409, p.reason === 'extension_build_failed' ? 'extension_build_failed' : p.reason);
+  // Audit I F-5: the token is bound to what the preview SHOWED — where the
+  // file points (server, knowledge folder), the version, and our previous file's bytes.
+  const t = issue({ kind: 'extension', basis: p.basis, shown: extensionShown(p) });
+  res.json({
+    ok: true, ...t,
+    preview: { file: p.file, manifestName: p.manifestName, displayName: p.displayName, serverPath: p.serverPath, domainsPath: p.domainsPath, version: p.version, rebuild: p.rebuild },
+    words: extensionPreviewWords(p), backupWords: BACKUP_WORDS,
+  });
+});
+
+router.post('/extension/apply', gate, async (req, res) => {
+  const t = take(req.body, 'extension');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const { platform } = target();
+  if (!extensionSupported(platform, extensionEnv())) return fail(res, 409, 'extension_unverified');
+  // The plan now must be the plan the person was shown: same server, same
+  // knowledge folder, same version, same previous bytes — else nothing is made.
+  const inp = extensionInput();
+  const now = planExtension({ ...inp, io: dep('io') || defaultIO() });
+  if (!now.ok || extensionShown(now) !== t.rec.shown) return fail(res, 409, 'plan_changed');
+  let out;
+  try { out = await applyExtension(inp, installerCtx(), { expectBasis: t.rec.basis }); } catch (e) { return fail(res, 500, 'extension_build_failed', { error: e && e.message }); }
+  if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : (out.reason || 'extension_build_failed'));
+  const r = out.results[0];
+  if (!r || r.outcome === 'refused') {
+    const code = r && r.reason === 'config_changed' ? 'plan_changed' : 'extension_build_failed';
+    return fail(res, 409, code, { results: out.results.map(publicResult) });
+  }
+  dropHarnessesCache();
+  // Opening is offered on macOS and Windows only, with a token bound to the exact bytes made.
+  const available = platform === 'darwin' || platform === 'win32';
+  let open = { available };
+  if (available) {
+    const o = issue({ kind: 'extension-open', file: out.file, sha: r.shaAfter });
+    open = { available, token: o.token, expiresAt: o.expiresAt };
+  }
+  const undo = await undoAnswer(out.runId);
+  res.json({
+    ok: true, runId: out.runId, file: out.file, open, results: out.results.map(publicResult),
+    words: { simple: 'The Claude app extension is ready on this computer.', pro: `Wrote ${out.file} (0600).` },
+    undoWords: undo.ok ? { ...EXTENSION_UNDO_WORDS } : null, noUndoWords: undo.words,
+  });
+});
 
 /**
- * Is this project in use on THIS computer, by its own evidence only (the
- * v4.14.2 rule, routes/setup.js attachInUse): a call that named it within
- * 14 days, or a save of it from this computer within 30 days. An open
- * connection or a harness added here proves nothing about one project.
- * true / false; null when it could not be read. Never throws.
+ * How the file is opened (`(file, platform) → Promise<{ok, via}>`; a test seam
+ * replaces it). `via` says who took the file: 'claude-app' only where the
+ * Claude app is named (macOS `open -b`), else 'default-program' — the program
+ * this computer has for .mcpb files, which nothing here checks (audit I F-6).
+ * Programs by ABSOLUTE path (never a name a folder could answer).
  */
-async function projectInUseHere(domain, project, { sessions, pairs, now }) {
-  const seamed = dep('projectUse');
-  if (seamed !== undefined) return typeof seamed === 'function' ? seamed(domain, project) : !!(seamed && seamed[`${domain}/${project}`]);
-  try {
-    let ids = [];
-    try {
-      const { localInstallsHere, machineFacts } = await import('../brain/installs.js');
-      ids = machineFacts(await localInstallsHere()).ids || [];
-    } catch { ids = []; }
-    try { const own = workingState.machineId(); if (own && !ids.includes(own)) ids.push(own); } catch { /* none */ }
-    // v4.16.1b: the SAME function Home and the project page use (setup.js
-    // attachInUse, ONE rule) — only a session or save credited to a LISTED
-    // harness counts. Every known harness plus the two Claude rows is listed.
-    const { attachInUse } = await import('./setup.js');
-    const result = { tools: [...new Set([...listHarnesses(), 'claude-desktop', 'claude-code'])].map((id) => ({ id })), toFix: [] };
-    await attachInUse({ project, pairs, machineIds: ids, result, facts: { sessions: sessions || [], open: [], connected: [] }, now });
-    return !!(result.projectUse && result.projectUse.inUse);
-  } catch { return null; }
+export function openerFor(file, platform, env = process.env) {
+  if (platform === 'darwin') return { file: '/usr/bin/open', args: ['-b', 'com.anthropic.claudefordesktop', file], via: 'claude-app' };
+  if (platform === 'win32') {
+    const root = (env && (env.SystemRoot || env.SYSTEMROOT || env.windir)) || 'C:\\Windows';
+    return { file: path.win32.join(root, 'explorer.exe'), args: [file], via: 'default-program' };
+  }
+  return null;
 }
 
-/**
- * When Setup last wrote this harness's my-curator entry on this computer (the
- * newest apply run, not undone, that wrote an `mcp` item for it), as epoch ms,
- * else null. "Connected" is the same fact in the overview and the checklist
- * (contract §3.7): after a Connect run, only a session AFTER this time counts;
- * a harness connected before Setup (no such run) counts on any session.
- */
-function connectWrittenAt(harnessId) {
-  let rows;
-  try { rows = readRuns().rows; } catch { return null; }
-  const undone = new Set(rows.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
-  let best = null;
-  for (const r of rows) {
-    if (r.kind !== 'apply' || undone.has(r.runId)) continue;
-    const wrote = (r.items || []).some((it) => it && it.part === 'mcp' && it.harness === harnessId && (it.outcome === 'written' || it.outcome === 'created'));
-    const at = Date.parse(r.at);
-    if (wrote && Number.isFinite(at) && (best === null || at > best)) best = at;
-  }
-  return best;
+export async function openExtensionFile(file, platform) {
+  const seam = dep('openFile');
+  if (typeof seam === 'function') return seam(file, platform);
+  const hook = getDesktopHook('openPath');
+  if (hook) { try { const r = await hook(file); return { ok: !r || r.ok !== false, via: 'default-program' }; } catch { return { ok: false }; } }
+  const o = openerFor(file, platform);
+  if (!o) return { ok: false };
+  return new Promise((resolve) => execFile(o.file, o.args, { shell: false, windowsHide: false, timeout: 10_000 }, (err) => {
+    // explorer.exe answers exit code 1 even when it opened the file: on Windows
+    // only a failure to START it (a string code such as ENOENT) or a timeout is a failure.
+    const failed = o.via === 'claude-app' ? !!err : !!(err && (typeof err.code === 'string' || err.killed));
+    resolve({ ok: !failed, via: o.via });
+  }));
 }
 
-async function agentLinkSeen(rows) {
-  let looked = false;
-  for (const r of rows) {
-    for (const f of r.files || []) {
-      if (!f || !f.present || !f.file) continue;
-      try {
-        const st = statSync(f.file);
-        if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
-        looked = true;
-        if (/agentlink/i.test(readFileSync(f.file, 'utf8'))) return true;
-      } catch { /* unreadable → not looked */ }
-    }
-  }
-  return looked ? false : null;
-}
-
-router.get('/overview', async (req, res) => {
-  const extra = Object.keys(req.query).filter((k) => !['agentsOnly', 'project'].includes(k));
-  if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
-  const agentsOnly = req.query.agentsOnly === '1' || req.query.agentsOnly === 'true';
-  try {
-    const { home } = target();
-    const domains = await listDomains().catch(() => []);
-    // Get started
-    const keys = getApiKeys();
-    const hasKey = !!(keys.geminiApiKey || keys.anthropicApiKey || keys.openrouterApiKey);
-    const keyOk = hasKey || agentsOnly;
-    const dom = domains.length > 0;
-    const s1 = section('get-started', 'Get started', {
-      counted: true,
-      state: dom && keyOk ? 'ready' : 'needs-you',
-      items: [
-        item('api-key', hasKey ? 'ready' : agentsOnly ? 'off' : 'needs-you', hasKey ? 'API key set' : agentsOnly ? 'Not needed for agents only' : 'Add an API key', hasKey ? 'A key is stored on this computer' : agentsOnly ? 'Agents only: no key needed' : 'No key stored', { kind: 'settings', to: 'models' }),
-        item('first-domain', dom ? 'ready' : 'needs-you', dom ? 'You have a domain' : 'Create your first domain', dom ? `${domains.length} domain${domains.length === 1 ? '' : 's'}` : 'No domain yet', { kind: 'domains' }),
-      ],
-      nowYouCan: dom && keyOk ? { simple: `Now you can add sources to ${domains[0]}.`, pro: `Add sources to ${domains[0]}.` } : null,
-    });
-
-    // Your brain
-    let pages = 0;
-    let conversations = 0;
-    for (const d of domains) {
-      try { const st = await getDomainStats(d); pages += Number(st && st.pageCount) || 0; } catch { /* unknown */ }
-      try { const c = await listConversations(d); conversations += Array.isArray(c) ? c.length : 0; } catch { /* unknown */ }
-    }
-    // Counted and shown always: a first run reads "0 of 3" (Get started · Your
-    // brain · Connect your AI agent), and a section not shown is never needs-you.
-    const s2 = section('your-brain', 'Your brain', {
-      shown: true, counted: true,
-      state: pages > 0 && conversations > 0 ? 'ready' : 'needs-you',
-      items: [
-        item('first-source', pages > 0 ? 'ready' : 'needs-you', pages > 0 ? 'Your brain has pages' : 'Add your first source', `${pages} page${pages === 1 ? '' : 's'}`, { kind: 'add' }),
-        item('ask-map', conversations > 0 ? 'ready' : 'needs-you', conversations > 0 ? 'You have asked your brain' : 'Ask your brain a question', `${conversations} conversation${conversations === 1 ? '' : 's'}`, { kind: 'ask' }),
-      ],
-      nowYouCan: pages > 0 && conversations > 0 ? { simple: 'Now you can ask your brain and see the pages it read on the Map.', pro: 'Ask, and open the Map.' } : null,
-    });
-
-    // Connect your AI agent
-    const rows = machineRowsFor(home, '');
-    const stamps = dep('usage') || await sessionStampsById();
-    const harnessItems = [];
-    let proven = null;
-    for (const r of rows) {
-      const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
-      if (!bridgeOk) continue;
-      const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
-      const seenAt = Math.max(stamps.started && stamps.started[r.id] ? Date.parse(stamps.started[r.id]) || 0 : 0, stamps.used && stamps.used[r.id] ? Date.parse(stamps.used[r.id]) || 0 : 0) || null;
-      const wroteAt = connectWrittenAt(r.id);
-      const sessionSeen = !!seenAt && (wroteAt === null || seenAt > wroteAt);
-      const skillsOk = r.id === 'claude-desktop' ? true : names.has('my-curator');
-      const ready = sessionSeen && skillsOk;
-      if (ready && !proven) proven = r;
-      harnessItems.push(item(`harness:${r.id}`, ready ? 'ready' : 'waiting', `${r.label}: ${ready ? 'connected' : sessionSeen ? 'skills not found' : 'waiting for it to start My Curator'}`, `${r.id}: entry ${bridgeOk ? 'present' : 'absent'}, ${sessionSeen ? 'a session was seen' : 'no session yet'}, skills ${skillsOk ? 'found' : 'missing'}`));
-    }
-    if (!harnessItems.length) harnessItems.push(item('harness', 'needs-you', 'Connect your AI agent', 'No agent harness has a my-curator entry on this computer', { kind: 'connect' }));
-    const s3 = section('connect', 'Connect your AI agent', {
-      counted: true, state: proven ? 'ready' : 'needs-you', items: harnessItems,
-      nowYouCan: proven ? { simple: `Now you can ask ${proven.label} what your brain knows.`, pro: `${proven.id} reads your brain.` } : null,
-    });
-
-    // Team's brain
-    let memberships = 0;
-    try { memberships = getSharedBrains().length; } catch { memberships = 0; }
-    const s4 = section('team', 'Team\'s brain', {
-      shown: memberships > 0, counted: memberships > 0, state: memberships > 0 ? 'ready' : 'off',
-      items: [item('membership', memberships > 0 ? 'ready' : 'off', memberships > 0 ? `${memberships} shared brain${memberships === 1 ? '' : 's'}` : 'Not a member of a Shared Brain yet', `${memberships} connection(s)`, { kind: 'team' })],
-      nowYouCan: memberships > 0 ? { simple: 'Now you can send pages to your Shared Brain and get updates.', pro: 'Send and get updates.' } : null,
-    });
-
-    // Agents' brain — v4.16.1: the project the person is LOOKING AT (the
-    // panel passes Agents' brain › project as ?project=domain/project), else
-    // the most recently active one (newest save, or a call that named it on
-    // this computer) — never "the first one found" (the owner's check: on
-    // Agents' brain › curator the section reported posts/posts).
-    const wanted = typeof req.query.project === 'string' && /^[^/]+\/[^/]+$/.test(req.query.project) ? req.query.project.split('/') : null;
-    let allRows = [];
-    try {
-      const lp = dep('projects') !== undefined ? dep('projects') : await workingState.listAllProjects();
-      allRows = lp && lp.ok !== false && Array.isArray(lp.projects) ? lp.projects.filter((p) => p && p.domain && p.project) : [];
-    } catch { allRows = []; }
-    const nowOv = dep('now') ? dep('now') : Date.now();
-    const sessionsHere = allRows.length ? await sessionsOfThisComputer() : [];
-    const pick = pickSetupProject(allRows, { wanted, useByName: projectUseOf(sessionsHere, { now: nowOv }) });
-    let s5;
-    if (!pick) {
-      s5 = section('agents-brain', 'Agents\' brain', { shown: false, counted: false, state: 'off' });
-    } else {
-      const pickDomain = pick.domain;
-      const pickProject = pick.project;
-      let brief = false;
-      let foundations = 0;
-      let handoff = false;
-      try { const b = await workingState.readProjectBrief(pickDomain, pickProject); brief = !!(b && b.ok && b.present && String(b.text || '').trim()); } catch { /* unknown */ }
-      try { const f = await workingState.listFoundations(pickDomain, pickProject); foundations = f && f.ok ? Number(f.count) || 0 : 0; } catch { /* unknown */ }
-      let pairs = [];
-      try { const idx = await workingState.listWorkingScopes(pickDomain, { project: pickProject, withSaveTimes: true }); pairs = idx && idx.ok && Array.isArray(idx.scopes) ? idx.scopes : []; } catch { /* unknown */ }
-      handoff = pairs.some((p) => Date.parse(p && (p.writtenAt || p.lastWriteAt)));
-      const repo = getProjectRepo(pickDomain, pickProject);
-      // The folder, by the v4.14.2 rule (C-3): a need only for a project in
-      // use on THIS computer; otherwise "Set up later" (never ◆ / To do); and
-      // never for a knowledge-only project (a domain's own project, which has
-      // no repository of its own).
-      const knowledgeOnly = workingState.isDefaultProject(pickDomain, pickProject);
-      const inUse = repo || knowledgeOnly ? null : await projectInUseHere(pickDomain, pickProject, { sessions: sessionsHere, pairs, now: nowOv });
-      const folder = folderItem({ repo, knowledgeOnly, inUse });
-      const which = pick.source === 'viewing' ? 'the project you are looking at' : 'the most recently active project';
-      // v4.16.1: the header follows its rows. A required row that is To do
-      // (the folder of a project in use here, the brief) keeps the section
-      // To do; "Set up later" and optional rows never block Done.
-      const folderBlocks = !!(folder && folder.state === 'needs-you');
-      const agentsDone = !!(brief && handoff && !folderBlocks);
-      s5 = section('agents-brain', 'Agents\' brain', {
-        counted: true, state: agentsDone ? 'ready' : 'needs-you',
-        items: [
-          item('project', 'ready', `Project ${pickProject}`, `${pickDomain}/${pickProject} · ${which}`),
-          ...(folder ? [folder] : []),
-          item('brief', brief ? 'ready' : 'needs-you', brief ? 'Brief saved' : 'Write the brief', brief ? 'Brief present' : 'No brief saved yet'),
-          item('foundations', foundations > 0 ? 'ready' : 'off', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'}` : 'Foundations (optional)', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'} listed` : 'No foundations listed'),
-          item('handoff', handoff ? 'ready' : 'waiting', handoff ? 'First handoff saved' : 'Not yet · it appears after your agent\'s first save', handoff ? 'A save exists' : 'No save'),
-        ],
-        nowYouCan: agentsDone ? { simple: 'Now any of your agent harnesses can continue this project.', pro: 'Handoff and brief exist.' } : null,
-      });
-      s5.project = { domain: pickDomain, project: pickProject, source: pick.source };
-    }
-
-    // Messaging (optional): counted only once started — an AgentLink entry seen
-    const al = await agentLinkSeen(rows);
-    const s6 = section('messaging', 'Messaging', {
-      shown: memberships > 0, counted: al === true, state: al === true ? 'ready' : 'off',
-      items: [item('messages', al === true ? 'ready' : al === false ? 'off' : 'unknown', al === true ? 'Messages (AgentLink) are connected' : al === false ? 'Messages (AgentLink) not set up' : 'Not checked', al === null ? 'No agent harness file could be read' : `agentlink entry ${al ? 'found' : 'not found'}`)],
-      nowYouCan: al === true ? { simple: 'Now your agents can message each other\'s agents.', pro: 'AgentLink entry present.' } : null,
-    });
-
-    // Orchestrate: never counted until it ships
-    const s7 = section('orchestrate', 'Orchestrate', {
-      shown: harnessItems.filter((i) => i.state === 'ready').length >= 2, counted: false, state: 'off',
-      items: [item('coming', 'off', 'Coming next', 'Orchestration is not built yet.')],
-    });
-
-    const sections = [s1, s2, s3, s4, s5, s6, s7];
-    const counted = sections.filter((s) => s.shown && s.counted);
-    const ready = counted.filter((s) => s.state === 'ready');
-    const next = counted.find((s) => s.state !== 'ready');
-    res.json({
-      ok: true,
-      counted: counted.length,
-      ready: ready.length,
-      next: next ? next.id : null,
-      sections,
-      keptAt: null,
-      stale: false,
-      agentsOnly,
-    });
-  } catch (e) {
-    fail(res, 500, 'plan_failed', { error: e && e.message });
-  }
+router.post('/extension/open', gate, async (req, res) => {
+  const t = take(req.body, 'extension-open');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const { platform } = target();
+  // The file must still be the bytes this app made (never open anything else).
+  const cur = readExact(t.rec.file, dep('io') || defaultIO(), { platform: process.platform, maxBytes: 4 * 1024 * 1024 });
+  if (cur.state !== 'ok' || cur.sha !== t.rec.sha) return fail(res, 409, 'plan_changed');
+  const r = await openExtensionFile(t.rec.file, platform);
+  if (!r.ok) return fail(res, 409, 'claude_app_missing');
+  const words = r.via === 'default-program'
+    ? { simple: 'The file was opened. If the Claude app shows a preview, press Install there.', pro: `Opened ${t.rec.file} with the program this computer has for .mcpb files (not checked to be the Claude app).` }
+    : { simple: 'The Claude app shows a preview. Press Install there.', pro: `Opened ${t.rec.file} with the Claude app (com.anthropic.claudefordesktop).` };
+  res.json({ ok: true, words });
 });
 
 // ─────────────────────────────────────────────────────────────────────────

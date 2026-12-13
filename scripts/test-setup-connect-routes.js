@@ -36,6 +36,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeWorld, snapshotReal, realHomeProblems, counter } from './test-helpers/setup-install-world.js';
 import { makeLocations, STUB_TABLE } from './test-helpers/setup-locations-stub.js';
+import { shFake, jsHelpPrelude } from './test-helpers/fake-vendor-help.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIX_DIR = path.join(ROOT, 'scripts', 'fixtures', 'setup-api');
@@ -55,6 +56,7 @@ cfg.__setDomainsDirOverride(DOM);
 const M = await import('../src/brain/mcp-install.js');
 M.__setPlatformOverride('darwin');
 const R = await import('../src/routes/setup-connect.js');
+const OV = await import('../src/routes/setup-overview.js');
 const I = await import('../src/brain/setup-install/index.js');
 const WS = await import('../src/brain/working-state.js');
 const { encodeInviteToken, decodeInviteToken } = await import('../src/routes/sharedbrain.js');
@@ -88,12 +90,14 @@ const seam = () => R.__setSetupDeps({
   usage,
   now: nowMs,
   env: {},
+  computer: { name: 'This Mac', named: false, platform: 'darwin' },
   ...(locations ? { locations } : {}),
 });
 seam();
 
 const CODEX_TOML = path.join(HOME, '.codex', 'config.toml');
-const CURSOR = path.join(HOME, '.cursor', 'mcp.json');
+// v4.17.0 (owner A11): Cursor is custom; Antigravity's JSON merge is the writer these cases use.
+const CURSOR = path.join(HOME, '.gemini', 'config', 'mcp_config.json');
 const put = (p, t) => { mkdirSync(path.dirname(p), { recursive: true }); writeFileSync(p, t); };
 const OTHER = { command: 'npx', args: ['-y', 'other'], env: { API_KEY: 'sk-PLANTED-CONNECT' } };
 
@@ -115,6 +119,7 @@ function tree(dir) {
 // ── The server ─────────────────────────────────────────────────────────────
 const app = express();
 app.use(express.json());
+app.use('/api/setup/connect', OV.default);   // v4.17.0: GET /overview, mounted before the installer's router (as server.js does)
 app.use('/api/setup/connect', R.default);
 app.use('/api/mcp/install', LEGACY.default);
 const server = app.listen(0, '127.0.0.1');
@@ -224,8 +229,8 @@ try {
     fixture('plan-codex-knowledge', p.body);
 
     // Cursor: another server's entry stays; its env value is never echoed.
-    const pc = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge' });
-    const cm = pc.body.items.find((i) => i.id === 'mcp:cursor');
+    const pc = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge' });
+    const cm = pc.body.items.find((i) => i.id === 'mcp:antigravity');
     ok('Cursor: json-merge update keeps the other server (named, value never echoed)', cm && cm.method === 'json-merge' && cm.action === 'add' && !JSON.stringify(pc.body).includes('sk-PLANTED'));
 
     const nothing = await call('POST', '/plan', { harness: 'claude-desktop', role: 'knowledge', parts: ['instructions'] });
@@ -265,7 +270,7 @@ try {
     fixture('apply-codex-knowledge', a.body);
 
     // expiry
-    const p2 = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge' });
+    const p2 = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge' });
     R.__expireAllTokens();
     const exp = await call('POST', '/apply', { token: p2.body.token });
     ok('an expired token → 409 token_expired, nothing written', exp.status === 409 && exp.body.reason === 'token_expired' && !readFileSync(CURSOR, 'utf8').includes('my-curator'));
@@ -281,7 +286,7 @@ try {
   section('§4b — the plan the person was shown is the plan that runs');
   {
     // The Cursor file is edited by another program AFTER the preview.
-    const p = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge' });
+    const p = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge' });
     const edited = JSON.stringify({ mcpServers: { other: OTHER, later: { command: 'x' } } }, null, 2) + '\n';
     writeFileSync(CURSOR, edited);
     const a = await call('POST', '/apply', { token: p.body.token });
@@ -291,13 +296,14 @@ try {
 
     // The harness stops being found between preview and confirm: the plan has changed.
     writeFileSync(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
-    rmSync(path.join(HOME, '.cursor'), { recursive: true, force: true });
-    const p2 = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['mcp'] });
-    ok('a missing settings file of a harness found here is created (add)', p2.body.items.find((i) => i.id === 'mcp:cursor').action === 'add');
-    detected = { ...detected, cursor: false }; seam();
+    rmSync(path.join(HOME, '.gemini', 'config', 'mcp_config.json'), { force: true });
+    detected = { ...detected, antigravity: true }; seam();
+    const p2 = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] });
+    ok('a missing settings file of a harness found here is created (add)', p2.body.items.find((i) => i.id === 'mcp:antigravity').action === 'add');
+    detected = { ...detected, antigravity: false }; seam();
     const a2 = await call('POST', '/apply', { token: p2.body.token });
     ok('the harness no longer found → 409 plan_changed, nothing created', a2.status === 409 && a2.body.reason === 'plan_changed' && !existsSync(CURSOR));
-    detected = { ...detected, cursor: true }; seam();
+    delete detected.antigravity; seam();
     put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
 
     // Audit F5: the project's folder changes between preview and confirm (another window,
@@ -315,34 +321,25 @@ try {
   }
 
   // ─────────────────────────────────────────────────────────────────────
-  section('§4c — Settings\' "Install for me" shares the installer\'s lock');
+  section('§4c — v4.17.0: Settings\' legacy installer is retired (410), nothing written');
   {
     const lcall = async (u, b) => { const r = await fetch(`${ORIGIN}${u}`, { method: 'POST', headers: { 'content-type': 'application/json', Origin: ORIGIN }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; };
+    const before = existsSync(CURSOR) ? readFileSync(CURSOR, 'utf8') : null;
     const lp = await lcall('/api/mcp/install/plan', { action: 'install', ids: ['cursor'] });
-    ok('the legacy plan still answers (its contract is unchanged)', lp.status === 200 && lp.body.ok && lp.body.items.length > 0);
-    const lock = I.acquireLock(path.join(UD, '.setup-install', 'setup-install.lock'));
-    const before = readFileSync(CURSOR, 'utf8');
-    const busy = await lcall('/api/mcp/install/apply', { token: lp.body.token });
-    ok('a Setup change in progress (the lock held) → 409 busy, nothing written', busy.status === 409 && busy.body.reason === 'busy' && readFileSync(CURSOR, 'utf8') === before);
-    lock.release();
-    const lp2 = await lcall('/api/mcp/install/plan', { action: 'install', ids: ['cursor'] });
-    const done2 = await lcall('/api/mcp/install/apply', { token: lp2.body.token });
-    ok('with the lock free it writes as before, and releases the lock', done2.status === 200 && done2.body.results[0].outcome === 'written' && (() => { const l = I.acquireLock(path.join(UD, '.setup-install', 'setup-install.lock')); if (l.ok) l.release(); return l.ok; })());
-    const lp3 = await lcall('/api/mcp/install/plan', { action: 'remove', ids: ['cursor'] });
-    const rm = await lcall('/api/mcp/install/apply', { token: lp3.body.token });
-    ok('Remove still works (the legacy engine) and leaves the other server', rm.status === 200 && !/my-curator/.test(readFileSync(CURSOR, 'utf8')) && /"other"/.test(readFileSync(CURSOR, 'utf8')));
-    for (const f of readdirSync(path.dirname(CURSOR))) if (f.includes('backup')) rmSync(path.join(path.dirname(CURSOR), f));
-    writeFileSync(CURSOR, before);
+    ok('the legacy plan answers 410 retired, with words', lp.status === 410 && lp.body.reason === 'retired' && /Setup › Connect your AI agent/.test(lp.body.words.simple), lp.body);
+    const la = await lcall('/api/mcp/install/apply', { token: 'a'.repeat(43) });
+    ok('the legacy apply answers 410 retired', la.status === 410 && la.body.reason === 'retired');
+    ok('nothing written', (existsSync(CURSOR) ? readFileSync(CURSOR, 'utf8') : null) === before);
   }
 
   // ─────────────────────────────────────────────────────────────────────
   section('§5 — an unverified location is never written through the route');
   {
-    locations = makeLocations({ overrides: { cursor: { ...STUB_TABLE.cursor, mcp: { ...STUB_TABLE.cursor.mcp, darwin: [{ base: 'home', segs: ['.cursor', 'mcp.json'], verified: false, write: false }] } } } });
+    locations = makeLocations({ overrides: { antigravity: { ...STUB_TABLE.antigravity, mcp: { ...STUB_TABLE.antigravity.mcp, darwin: [{ base: 'home', segs: ['.gemini', 'config', 'mcp_config.json'], verified: false, write: false }] } } } });
     seam();
     const before = readFileSync(CURSOR, 'utf8');
-    const p = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['mcp'] });
-    const it = p.body.items.find((i) => i.id === 'mcp:cursor');
+    const p = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] });
+    const it = p.body.items.find((i) => i.id === 'mcp:antigravity');
     ok('the unverified cell is a refused ITEM (200, not an HTTP error)', p.status === 200 && it.action === 'refuse' && it.reason === 'location_unverified' && !!it.words.simple && !!it.words.pro);
     ok('...no token is issued, writes is false', p.body.token === null && p.body.writes === false);
     ok('...and the prompt does that part (the setup text and the launch line)', /Step 1b/.test(p.body.otherWays.prompt) && p.body.otherWays.prompt.includes('mcp-launcher.sh'));
@@ -350,8 +347,8 @@ try {
     fixture('plan-unverified-location', p.body);
     // A token from a verified preview cannot be replayed against the unverified table.
     locations = undefined; seam();
-    const good = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['mcp'] });
-    locations = makeLocations({ overrides: { cursor: { ...STUB_TABLE.cursor, mcp: { ...STUB_TABLE.cursor.mcp, darwin: [{ base: 'home', segs: ['.cursor', 'mcp.json'], verified: false, write: false }] } } } });
+    const good = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] });
+    locations = makeLocations({ overrides: { antigravity: { ...STUB_TABLE.antigravity, mcp: { ...STUB_TABLE.antigravity.mcp, darwin: [{ base: 'home', segs: ['.gemini', 'config', 'mcp_config.json'], verified: false, write: false }] } } } });
     seam();
     const replay = await call('POST', '/apply', { token: good.body.token });
     ok('a verified token replayed after the cell became unverified writes nothing', replay.status === 409 && readFileSync(CURSOR, 'utf8') === before);
@@ -361,7 +358,7 @@ try {
     // untested at the route, so a writable-when-unverified skills cell stayed green).
     const SK = path.join(HOME, '.agents');
     const RUNS = path.join(UD, '.setup-install', 'runs.jsonl');
-    const unverifiedSkills = () => makeLocations({ overrides: { cursor: { ...STUB_TABLE.cursor, skills: { ...STUB_TABLE.cursor.skills, darwin: [{ base: 'home', segs: ['.agents', 'skills'], verified: false, write: false }] } } } });
+    const unverifiedSkills = () => makeLocations({ overrides: { antigravity: { ...STUB_TABLE.antigravity, skills: { ...STUB_TABLE.antigravity.skills, darwin: [{ base: 'home', segs: ['.gemini', 'config', 'skills'], verified: false, write: false }] } } } });
     // Earlier sections may have installed the skills: set that folder aside so the
     // control plan is an "add", and put it back at the end.
     const SKD = path.join(SK, 'skills'); const ASIDE = path.join(TMP, 'skills-aside');
@@ -370,13 +367,13 @@ try {
     const runsBefore = existsSync(RUNS) ? readFileSync(RUNS, 'utf8') : null;
     const runsSame = () => (existsSync(RUNS) ? readFileSync(RUNS, 'utf8') : null) === runsBefore;
     locations = unverifiedSkills(); seam();
-    const sp = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['skills'] });
+    const sp = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['skills'] });
     const sits = (sp.body.items || []).filter((i) => i.part === 'skills');
     ok('a skills plan on an unverified location refuses location_unverified, per skill (200)', sp.status === 200 && sits.length >= 1 && sits.every((i) => i.action === 'refuse' && i.reason === 'location_unverified'), JSON.stringify(sp.body).slice(0, 300));
     ok('...no token, writes is false', sp.body.token === null && sp.body.writes === false);
     ok('...nothing was written (no skills folder, no run row)', !existsSync(SKD) && runsSame() && HOME_BEFORE() === homeBefore);
     locations = undefined; seam();
-    const goodSk = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['skills'] });
+    const goodSk = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['skills'] });
     ok('(control) the verified skills plan can write', !!goodSk.body.token && goodSk.body.items.some((i) => i.part === 'skills' && i.action === 'add'), JSON.stringify(goodSk.body).slice(0, 300));
     locations = unverifiedSkills(); seam();
     const skReplay = await call('POST', '/apply', { token: goodSk.body.token });
@@ -389,7 +386,7 @@ try {
   section('§6 — runs and undo');
   let cursorRun;
   {
-    const p = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge' });
+    const p = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] });
     const a = await call('POST', '/apply', { token: p.body.token });
     cursorRun = a.body.runId;
     ok('Cursor connected: the other server kept, ours added', /"other"/.test(readFileSync(CURSOR, 'utf8')) && /my-curator/.test(readFileSync(CURSOR, 'utf8')));
@@ -416,7 +413,7 @@ try {
     ok('an unknown run → run_not_found, no token', missing.body.ok === false && missing.body.reason === 'run_not_found');
 
     // all-or-nothing: an edit after the run refuses the whole undo, naming why
-    const p3 = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge' });
+    const p3 = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge' });
     const a3 = await call('POST', '/apply', { token: p3.body.token });
     writeFileSync(CURSOR, readFileSync(CURSOR, 'utf8') + '\n');
     const up3 = await call('POST', '/undo-plan', { runId: a3.body.runId });
@@ -434,7 +431,7 @@ try {
   section('§6a — F7: an undo that stops part way is said in the app\'s result');
   {
     put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
-    const p = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['mcp'] });
+    const p = await call('POST', '/plan', { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] });
     const a = await call('POST', '/apply', { token: p.body.token });
     const up = await call('POST', '/undo-plan', { runId: a.body.runId });
     const { defaultIO } = await import('../src/brain/setup-install/common.js');
@@ -460,7 +457,7 @@ try {
     const CJ = path.join(HOME, '.claude.json');
     const fakeClaude = path.join(W.BIN, 'claude');
     writeFileSync(fakeClaude, `#!${process.execPath}
-const fs = require('fs'); const path = require('path'); const a = process.argv.slice(2);
+${jsHelpPrelude('claude')}const fs = require('fs'); const path = require('path'); const a = process.argv.slice(2);
 const f = path.join(process.env.HOME, '.claude.json'); const d = JSON.parse(fs.readFileSync(f, 'utf8')); d.mcpServers = d.mcpServers || {};
 if (a[1] === 'remove') { delete d.mcpServers[a[a.length - 1]]; } else { const k = a.indexOf('--'); const env = {}; let e0 = k; for (let i = 0; i < k; i++) if (a[i] === '--env') { if (e0 === k) e0 = i; const [x, ...y] = a[i + 1].split('='); env[x] = y.join('='); } d.mcpServers[a[e0 - 1]] = { type: 'stdio', command: a[k + 1], args: a.slice(k + 2), env }; }
 fs.writeFileSync(f, JSON.stringify(d));
@@ -508,7 +505,7 @@ fs.writeFileSync(f, JSON.stringify(d));
     const stale = await get(`/checklist?${q}`);
     ok('...the row keeps waiting', stale.body.rows[0].state === 'waiting');
     usage = { used: {}, started: { codex: new Date(wAt + 45 * 1000).toISOString() } }; seam();
-    ok('skills row ready (Found · 1) and Try it asks about a page title from the index', ready.body.rows[1].state === 'ready' && /Found · 1/.test(ready.body.rows[1].words.simple) && ready.body.tryIt && /Exhibit Machines/.test(ready.body.tryIt.ask));
+    ok('skills row ready (v4.17.0: by known versions, status in the contract shape) and Try it asks about a page title from the index', ready.body.rows[1].state === 'ready' && ready.body.rows[1].skills && ['current', 'older', 'newer-or-changed'].includes(ready.body.rows[1].skills.status) && ready.body.tryIt && /Exhibit Machines/.test(ready.body.tryIt.ask));
 
     // Build rows
     const bq = `harness=codex&role=build&domain=${D}&project=${PJ}`;
@@ -568,7 +565,7 @@ fs.writeFileSync(f, JSON.stringify(d));
       rmSync(WIND, { force: true });
       usage = keepUsage; seam();
     }
-    // The first run: an empty install reads "0 of 3" and a hidden section is never needs-you
+    // The first run: an empty install reads "0 of 4" and a hidden section is never needs-you
     {
       const EMPTY = path.join(TMP, 'domains-empty');
       mkdirSync(EMPTY, { recursive: true });
@@ -578,7 +575,7 @@ fs.writeFileSync(f, JSON.stringify(d));
       const fr = await get('/overview');
       cfg.__setDomainsDirOverride(DOM); usage = keepUsage; seam();
       const ids = fr.body.sections.filter((x) => x.shown && x.counted).map((x) => x.id);
-      eq('first run: Get started · Your brain · Connect, nothing ready', [fr.body.counted, fr.body.ready, ids.join()], [3, 0, 'get-started,your-brain,connect']);
+      eq('first run: Get started · Your brain · Connect · Agents\' brain, nothing ready', [fr.body.counted, fr.body.ready, ids.join()], [4, 0, 'get-started,your-brain,connect,agents-brain']);
       ok('a section that is not shown is never marked needs-you', fr.body.sections.every((x) => x.shown || x.state !== 'needs-you') && ov.body.sections.every((x) => x.shown || x.state !== 'needs-you'));
     }
     fixture('overview', ov.body);
@@ -610,12 +607,12 @@ fs.writeFileSync(f, JSON.stringify(d));
     // "Who is working where" listed it while the picker did not.
     {
       const keep = usage;
-      usage = { used: { 'claude-code': new Date(nowMs - 2 * 86400000).toISOString(), antigravity: new Date(nowMs - 20 * 86400000).toISOString() }, started: {} };
+      usage = { used: { 'claude-code': new Date(nowMs - 2 * 86400000).toISOString(), opencode: new Date(nowMs - 20 * 86400000).toISOString() }, started: {} };
       seam();
       const hu = await get('/harnesses');
       const by = (id) => hu.body.harnesses.find((h) => h.id === id) || {};
       eq('UX1-5: used here 2 days ago (not installed, not running) → detected "used"', by('claude-code').detected, 'used');
-      eq('UX1-5: used 20 days ago → not found (older than the 14-day window)', by('antigravity').detected, null);
+      eq('UX1-5: used 20 days ago → not found (older than the 14-day window)', by('opencode').detected, null);
       eq('UX1-5: running still wins over used', by('codex').detected, 'running');
       ok('UX1-5: "custom" is never "used"', by('custom').detected === null);
       usage = keep; seam();
@@ -717,7 +714,7 @@ fs.writeFileSync(f, JSON.stringify(d));
     const BIN = path.join(TMP, 'seam-bin');
     mkdirSync(BIN, { recursive: true });
     const fakeCodex = path.join(BIN, 'codex');
-    writeFileSync(fakeCodex, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    writeFileSync(fakeCodex, shFake('codex'), { mode: 0o755 });
     const keepInstallHome = process.env.CURATOR_TEST_INSTALL_HOME;
     ok('this suite runs under a test world', !!keepInstallHome);
     // No clis / detected seams: discovery must come from the folder alone.
@@ -771,7 +768,7 @@ fs.writeFileSync(f, JSON.stringify(d));
       'plan-codex-knowledge': { method: 'POST', path: '/api/setup/connect/plan', body: { harness: 'codex', role: 'knowledge' } },
       'plan-codex-build': { method: 'POST', path: '/api/setup/connect/plan', body: { harness: 'codex', role: 'build', domain: D, project: PJ } },
       'plan-nothing-to-do': { method: 'POST', path: '/api/setup/connect/plan', body: { harness: 'codex', role: 'knowledge' }, note: 'after apply-codex-knowledge' },
-      'plan-unverified-location': { method: 'POST', path: '/api/setup/connect/plan', body: { harness: 'cursor', role: 'knowledge', parts: ['mcp'] }, note: 'a location the table has not verified' },
+      'plan-unverified-location': { method: 'POST', path: '/api/setup/connect/plan', body: { harness: 'antigravity', role: 'knowledge', parts: ['mcp'] }, note: 'a location the table has not verified' },
       'apply-codex-knowledge': { method: 'POST', path: '/api/setup/connect/apply', body: { token: '<token>' } },
       'apply-codex-build': { method: 'POST', path: '/api/setup/connect/apply', body: { token: '<token>' } },
       'checklist-waiting': { method: 'GET', path: '/api/setup/connect/checklist?harness=codex&role=knowledge&since=<iso>' },

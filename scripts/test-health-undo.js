@@ -604,7 +604,7 @@ section('§8 A record applies only to the folder it was made in');
 // ── §10 The words, the row, and start-up ───────────────────────────────────
 section('§10 Words true for every change, the row always there, a refusal cleared, expiry at start');
 {
-  const { extractFunction } = await import(pathToFileURL(path.join(REPO, 'scripts/test-helpers/mcp-page-sandbox.js')).href);
+  const { extractFunction } = await import(pathToFileURL(path.join(REPO, 'scripts/test-helpers/source-lift.js')).href);
   const SRC = readFileSync(path.join(REPO, 'src/public/next/views/domains.js'), 'utf8');
   const lift = (names, deps, ret) => new Function('state', ...Object.keys(deps),
     names.map((n) => extractFunction(SRC, n)).join('\n') + '\nreturn ' + ret + ';');

@@ -691,7 +691,7 @@ function compileCheck(fnSrc, io) {
   const make = new Function(
     'getCapabilities', 'capabilityRefusal', 'defaultExec', 'defaultFetch',
     'readFileSync', 'path', 'PROJECT_ROOT', 'SUBPROCESS_ENV',
-    'decideUpdateAvailable', 'getReleaseRef', 'installerUpdateCheck',
+    'decideUpdateAvailable', 'getReleaseRef', 'installerUpdateCheck', 'classifyReleaseFailure',
     `${fnSrc}; return updateCheckHandler;`
   );
   return make(
@@ -704,6 +704,7 @@ function compileCheck(fnSrc, io) {
     configRoute.decideUpdateAvailable,
     () => ({ channel: 'stable', branch: 'main' }),
     async (res) => { io.installerCalls.push(1); return res.json({ INSTALLER_ARM: true }); },
+    configRoute.classifyReleaseFailure,
   );
 }
 const CHECK_INPUTS = [
@@ -747,15 +748,24 @@ async function runCheck(fnSrc, caps, input) {
   return { status: res.statusCode, body: res.body, calls, installer: installerCalls.length, threw };
 }
 
+// v4.17.0 gate: the two NO-NETWORK inputs changed ON PURPOSE — offline is not
+// a server error: 200 with the installer arm's sentence and reason (was 500).
+const OFFLINE_INPUTS = new Set(['raw.githubusercontent is down', 'network is entirely down']);
 let checkSame = true;
 const checkDiffs = [];
 for (const input of CHECK_INPUTS) {
   const a = await runCheck(headCheck, REPO_CAPS, input);
   const b = await runCheck(workCheck, REPO_CAPS, input);
+  if (OFFLINE_INPUTS.has(input.name)) {
+    const good = a.status === 500 && b.status === 200 && b.body && b.body.updateAvailable === false && /Could not reach GitHub|GitHub answered/.test(String(b.body.error))
+      && ['unreachable', 'http-error'].includes(b.body.reason) && b.body.current === input.localVersion && JSON.stringify(a.calls.exec) === JSON.stringify(b.calls.exec);
+    ok(good, `§6 offline (${input.name}): the baseline answered 500, the working tree answers 200 with a plain sentence and reason`, JSON.stringify({ a: [a.status, a.body], b: [b.status, b.body] }));
+    continue;
+  }
   if (JSON.stringify(a) !== JSON.stringify(b)) { checkSame = false; checkDiffs.push(input.name); }
 }
 ok(checkSame,
-  `§6 baseline (${BASELINE_REF}) and the working tree agree on ALL ${CHECK_INPUTS.length} inputs in repo mode — same status, same response body, ` +
+  `§6 baseline (${BASELINE_REF}) and the working tree agree on ALL ${CHECK_INPUTS.length - OFFLINE_INPUTS.size} other inputs in repo mode — same status, same response body, ` +
   `same git commands, same URLs, in order` + (checkSame ? '' : ` — differed on: ${checkDiffs.join('; ')}`));
 
 // THE CONTROL. Agreement in BOTH modes would mean the branch does nothing.

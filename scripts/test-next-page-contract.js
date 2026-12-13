@@ -19,17 +19,15 @@
  *       private class, a bare <details>, stray text, a second primary, a mono
  *       span in a sentence) turns it red, by name;
  *   §3  runs the PAGE REGISTRY: one entry per page, each with its own
- *       allow-list, every one ENFORCED: Settings › MCP bridge (v3.89.0 step
- *       2) in sixteen arms rendered from the real views/settings.js, and the
- *       Domain page's ⑤ Wiki health card from the real views/domains.js;
- *   §4  proves the MCP guard by MUTATING THE REAL CODE (PROPOSAL §5): a
- *       footnote floated between cards, the self-test button moved out of
- *       its card, a footnote no longer its card's last line, an inline
- *       margin, the monitor head back, a page-private class.
+ *       allow-list, every one ENFORCED: the Domain page's ⑤ Wiki health card
+ *       from the real views/domains.js. (Settings › MCP bridge, held here in
+ *       sixteen arms from v3.89.0, left with the Agents tab in v4.17.0 —
+ *       owner A8: connecting is Setup's. Its §4/§5 mutation proofs went with it.)
  *
  * OFFLINE. No network, no browser, no user data.
  */
 
+import './test-helpers/net-globals.js'; // the real net.js helpers, visible to lifted view functions (was via mcp-page-sandbox.js)
 import { YB_FNS, YB_CONSTS, YB_DEPS } from './test-helpers/health-yb.js';
 import { fmtSize, fmtCount } from '../src/public/next/shared/format.js';
 import { readFileSync } from 'node:fs';
@@ -46,7 +44,6 @@ import { explainerMark } from '../src/public/next/shared/explainer.js';
 import { formatUsdHonest, formatUsdTypical } from '../src/public/next/shared/format-usd.js';
 import { button as kitButton } from '../src/public/next/shared/button.js';
 import { renderRunsOn, renderSpent, aiActionDisabledAttrs } from '../src/public/next/shared/ai-run.js';
-import { renderMcpPage, baseState, SETTINGS_SRC } from './test-helpers/mcp-page-sandbox.js';
 import { deskFixture, pair as deskPair } from './test-helpers/review-desk-fixture.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -284,50 +281,10 @@ function renderDomainHealth(stateOver) {
 }
 
 
-/** Every arm of the MCP page a person can reach: [label, state, opts]. */
-function mcpArms() {
-  const b = baseState;
-  const mi = (over) => ({ ...b().mcpInstall, ...over });
-  const data = (over) => ({ ...b().mcpInstall.status.data, ...over });
-  const allOpen = { 'app-claude-desktop': true, 'app-antigravity': true, 'app-cursor': true, 'app-cline': true, 'mcpi-notfound': true,
-    'app-details-claude-desktop': true, 'app-details-antigravity': true, 'app-details-cursor': true,
-    'skill-my-curator': true, 'skill-curator-continuity': true, 'bridge-answers': true, 'default-domain': true, 'all-tools': true };
-  const plan = { action: 'install', token: 't', items: [{ id: 'cursor', label: 'Cursor', file: '~/.cursor/mcp.json', action: 'add', basis: 'absent',
-    entryText: '{\n  "command": "/x/launcher"\n}', preserved: [] }, { id: 'claude-desktop', label: 'Claude Desktop',
-    file: '~/Library/Application Support/Claude/claude_desktop_config.json', action: 'update', basis: 'abc', entryText: '{}', preserved: ['github'],
-    backupWillBe: '~/Library/Application Support/Claude/claude_desktop_config.json.curator-backup-<UTC time of apply>' }] };
-  const results = { action: 'install', planItems: plan.items, items: [{ id: 'cursor', label: 'Cursor', file: '~/.cursor/mcp.json', outcome: 'created', restart: 'Quit and reopen Cursor' },
-    { id: 'claude-desktop', label: 'Claude Desktop', file: '~/x.json', outcome: 'refused', message: 'It changed.' }] };
-  return [
-    ['connected + to fix, folds closed', b()],
-    ['every fold open', b({ setupMachineFolds: allOpen })],
-    ['the install preview', b({ mcpInstall: mi({ plan }) })],
-    ['the results', b({ mcpInstall: mi({ results }) })],
-    ['a copy confirmation and an install error', b({ mcpInstall: mi({ copied: 'Setup text copied. Save as ~/.cursor/mcp.json.', error: 'Could not reach The Curator.' }) })],
-    ['Check entry outcomes', b({ mcpChecks: { 'claude-desktop': { result: { results: [{ file: '~/a.json', ran: true, starts: true, toolCount: 24 }] } },
-      antigravity: { result: { results: [{ file: '~/b.json', ran: false, starts: false, code: 'not_allowed', message: 'No.' }] } } } })],
-    ['everything connected', b({ mcpInstall: mi({ status: { data: data({ counts: { connected: 1, toFix: 0, notConnected: 0 }, notFound: [],
-      tools: [b().mcpInstall.status.data.tools[0]] }) } }) })],
-    ['Windows', b({ mcpInstall: mi({ status: { data: data({ platform: 'win32' }) } }) })],
-    ['Linux, copy-only', b({ mcpInstall: mi({ status: { data: data({ platform: 'linux', writable: false,
-      tools: b().mcpInstall.status.data.tools.map((t) => ({ ...t, status: 'manual', checkEntry: false })) }) } }) })],
-    ['a self-test and a full test just ran', b({ selfTest: { ok: true, tool_count: 24 }, selfTestAt: new Date().toISOString(),
-      mcpExercise: { ranAt: new Date().toISOString(), durationMs: 900, results: [{ tool: 'get_node', ok: true }, { tool: 'save_foundation', refused: true, note: 'read-only' }] } })],
-    ['a failed self-test and a missing folder', b({ selfTest: { ok: false, error: 'spawn ENOENT', domains_status: 'missing_folder' }, selfTestAt: new Date().toISOString() })],
-    ['a fresh install (no calls, no projects)', b({ mcpUsage: { present: false, tools: b().mcpUsage.tools.map((t) => ({ ...t, lastUsedAt: null, lastAgentAt: null })), sessions: {} },
-      mcpProjects: { byProject: [], window: { windowDays: 30, logPresent: false }, savePulse: null } })],
-    ['readings still loading', b({ mcpUsage: null, mcpProjects: null, setupMachine: null, mcpInstall: mi({ status: null }) })],
-    ['the status failed', b({ mcpInstall: mi({ status: { data: null, error: 'HTTP 500' } }), mcpUsage: null, mcpUsageError: 'nope', mcpProjectsError: 'old server', mcpProjects: null })],
-    ['the section failed', b({ mcp: null, mcpError: 'Could not load' })],
-    ['first paint (gate visible)', b({ mcp: null })],
-  ];
-}
-
 const PAGES = [
-  // ── SETTINGS › MCP BRIDGE — ENFORCED (v3.89.0, step 2), rendered from the
-  // REAL views/settings.js renderMcp in every arm a person can reach.
-  ...mcpArms().map(([id, st, opts]) => ({ id: 'settings.mcp (' + id + ')', contract: MCP_CONTRACT, enforced: true,
-    render: () => renderMcpPage(st, opts).column })),
+  // v4.17.0 (owner A8): Settings › Agents (the MCP bridge page, held here in
+  // sixteen arms since v3.89.0) is gone — connecting is Setup › Connect your
+  // AI agent. Its contract stays the reference the rules in §1–§2 are proved on.
   { id: 'domains.health', contract: DOMAIN_HEALTH_CONTRACT, enforced: true, render: () => renderDomainHealth() },
   { id: 'domains.health (loading, with a reserve)', contract: DOMAIN_HEALTH_CONTRACT, enforced: true,
     render: () => renderDomainHealth({ healthLoading: true, health: null, reserve: { health: 452 } }) },
@@ -578,102 +535,6 @@ for (const p of PAGES) {
   ok(checkPageContract(html.replace(/<div class="yh-ring-card"[^>]*>/, '<div class="yh-ring-cardx">'), DOMAIN_HEALTH_CONTRACT).length > 0,
     'CONTROL — the same render with Check again moved out of its card goes red');
   void mutated;
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-section('§4  THE MCP PAGE\'S GUARD, PROVED BY MUTATING THE REAL CODE (PROPOSAL §5)');
-// ═════════════════════════════════════════════════════════════════════════
-{
-  const real = renderMcpPage(baseState({ setupMachineFolds: { 'bridge-answers': true } })).column;
-  ok(/class="cur-ov settings-ov-section"/.test(real) && (real.match(/class="cur-section-head"/g) || []).length === 4
-    && (real.match(/<div class="cur-card"/g) || []).length === 4 && /id="btn-mcp-self-test"/.test(real) && /class="cur-action"/.test(real)
-    && /class="cur-mon/.test(real) && /class="tx-desc/.test(real) && /class="cur-section-foot"/.test(real),
-  'CONTROL — the real page holds the overview, four heads, four cards, the self-test button, the action card, a monitor, a footnote and the closing line');
-  const mutant = (label, from, to, needle) => {
-    ok(SETTINGS_SRC.includes(from), label + ': the code being mutated exists (the mutation is not vacuous)');
-    const v = checkPageContract(renderMcpPage(baseState(), { source: SETTINGS_SRC.replace(from, to) }).column, MCP_CONTRACT);
-    ok(v.some((x) => x.includes(needle)), label + ' → red, by name ("' + needle + '")', v.join(' | ') || '(no violation)');
-  };
-  // (a) a floating footnote: the default-domain consequence printed BETWEEN
-  // sections ② and ③ instead of as its fold body's last line.
-  mutant('(a) a footnote floated between two cards',
-    "    + mcpSection(4, 'use',", "    + renderDescription('A floating foot.') + mcpSection(4, 'use',", 'unclassified block in the column');
-  // (b) the self-test button moved out of its card's control row, between sections.
-  mutant('(b) the self-test button moved out of its card',
-    "    + mcpSection(3, 'bridge',", "    + '<div><button type=\"button\" class=\"btn btn-secondary\" id=\"btn-mcp-self-test\">Test connection</button></div>' + mcpSection(3, 'bridge',",
-    'button outside every card');
-  // (b2) the footnote inside a card, but no longer its last line.
-  mutant('(b2) the Next step footnote moved above the fold rows',
-    "  return control + (line ? '<div class=\"cur-card-notes\">' + line + '</div>' : '') + folds;",
-    "  return control + renderDescription('A floating foot.') + folds;", 'not the last line');
-  // (c) an inline margin on a card.
-  mutant('(c) an inline margin', "'<div class=\"cur-card\" id=\"mcp-card-' + key + '\"'",
-    "'<div class=\"cur-card\" style=\"margin-top:8px\" id=\"mcp-card-' + key + '\"'", 'inline style');
-  // (d) the Bridge monitor given its old head word back.
-  mutant('(d) the Tool activity monitor given a head', "label: 'Tool activity', keys: 'identifier',", "label: 'Tool activity', head: { stateWord: 'Not tested yet', tone: 'quiet' }, keys: 'identifier',", 'a monitor with a head');
-  // (e) a page-private class back on a section.
-  mutant('(e) a page-private class', "renderCard(innerHtml)", "renderCard(innerHtml, { hostClass: 'mcp-busiest' })", 'forbidden class: .mcp-busiest');
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-section('§5  THE COPY DECK\'S PRINCIPLES, PROVED BY MUTATING THE REAL CODE (v3.90.0)');
-// ═════════════════════════════════════════════════════════════════════════
-// Each check is proved the way §4's are: the real page passes; the real code,
-// edited back toward v3.89.0's shapes, goes red by name. mcp-install.js is a
-// module, so its mutants are loaded from a temporary copy of the file.
-{
-  const { readFileSync: rf, writeFileSync: wf, mkdtempSync, copyFileSync, rmSync, mkdirSync } = await import('node:fs');
-  const os = await import('node:os');
-  const MI_PATH = join(ROOT, 'src/public/next/views/mcp-install.js');
-  const MI_SRC = rf(MI_PATH, 'utf8');
-  const open = { 'app-claude-desktop': true, 'app-antigravity': true, 'app-cursor': true, 'app-cline': true, 'mcpi-notfound': true,
-    'app-details-claude-desktop': true, 'app-details-antigravity': true, 'skill-my-curator': true, 'all-tools': true };
-  const st = () => baseState({ setupMachineFolds: open, mcpInstall: { ...baseState().mcpInstall, copied: 'Setup text copied. Paste into ~/.cursor/mcp.json inside "mcpServers".' } });
-  const real = renderMcpPage(st()).column;
-  ok(checkPageContract(real, MCP_CONTRACT).length === 0, 'CONTROL — the real page, every fold open, passes the deck checks',
-    checkPageContract(real, MCP_CONTRACT).join(' | '));
-  ok(/class="btn btn-danger btn-xs" data-mcpi-act="remove"/.test(real) && /<a class="btn btn-secondary btn-xs" href="\/api\/setup\/skills\/my-curator.zip"/.test(real)
-    && /Next step · 2 to do/.test(real) && /Test connection/.test(real),
-  'CONTROL — the real page holds Remove (danger), a Download link as a button, the sentence-case eyebrow and Test connection (the checks are not vacuous)');
-  const dir = mkdtempSync(join(os.tmpdir(), 'curator-contract-'));
-  // A copy of the views/shared tree the module imports, so its relative imports resolve.
-  const SHARED = join(ROOT, 'src/public/next/shared');
-  mkdirSync(join(dir, 'views'));
-  mkdirSync(join(dir, 'shared'));
-  for (const f of (await import('node:fs')).readdirSync(SHARED)) if (f.endsWith('.js')) copyFileSync(join(SHARED, f), join(dir, 'shared', f));
-  let n = 0;
-  const miMutant = async (label, from, to, needle) => {
-    ok(MI_SRC.includes(from), label + ': the code being mutated exists (the mutation is not vacuous)');
-    const file = join(dir, 'views', 'mcp-install-' + (++n) + '.js');
-    wf(file, MI_SRC.replace(from, to));
-    const M = await import(file);
-    const v = checkPageContract(renderMcpPage(st(), { deps: { renderAgentApps: M.renderAgentApps, renderSkills: M.renderSkills } }).column, MCP_CONTRACT);
-    ok(v.some((x) => x.includes(needle)), label + ' → red, by name ("' + needle + '")', v.join(' | ') || '(no violation)');
-  };
-  try {
-    // (f) every action is a real button: the shared secondary button back to v3.89.0's ghost.
-    await miMutant('(f) the per-app buttons drawn as ghosts again', "const btnS = (act, label, extra = '') => '<button type=\"button\" class=\"btn btn-secondary btn-xs\"",
-      "const btnS = (act, label, extra = '') => '<button type=\"button\" class=\"btn btn-ghost btn-xs\"", 'not a real button');
-    // (g) a Download that is a bare link.
-    await miMutant('(g) a skill download as a bare link', "return '<a class=\"btn btn-secondary btn-xs\" href=\"/api/setup/skills/' + s + '",
-      "return '<a href=\"/api/setup/skills/' + s + '", 'link that is not a real button');
-    // (h) a mechanism word back on screen: v3.89.0's "Copy entry".
-    await miMutant('(h) "Copy entry" back on the per-app button', "const copyBtn = m.copy ? btnS('copy', 'Copy the setup text', tid) : '';",
-      "const copyBtn = m.copy ? btnS('copy', 'Copy entry', tid) : '';", 'mechanism word on screen ("entry")');
-    // (i) ALL-CAPS outside the overview: v3.89.0's "NEXT STEP · N TO FIX".
-    await miMutant('(i) the Next step eyebrow in capitals again', "eyebrow: 'Next step · ' + items.length + ' to do',",
-      "eyebrow: 'NEXT STEP · ' + items.length + ' TO DO',", 'ALL-CAPS text outside the overview');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-  // (j) a mechanism word in settings.js: the v3.89.0 section title.
-  const mutantS = (label, from, to, needle) => {
-    ok(SETTINGS_SRC.includes(from), label + ': the code being mutated exists (the mutation is not vacuous)');
-    const v = checkPageContract(renderMcpPage(baseState(), { source: SETTINGS_SRC.replace(from, to) }).column, MCP_CONTRACT);
-    ok(v.some((x) => x.includes(needle)), label + ' → red, by name ("' + needle + '")', v.join(' | ') || '(no violation)');
-  };
-  mutantS('(j) section ③ called "Bridge" again', "mcpSection(3, 'bridge', 'Connection test',", "mcpSection(3, 'bridge', 'Bridge',", 'mechanism word on screen ("bridge")');
-  mutantS('(k) "Run self-test" said as "Start the launcher"', "(busy ? 'Testing…' : 'Test connection')", "(busy ? 'Testing…' : 'Start the launcher')", 'mechanism word on screen ("launcher")');
 }
 
 console.log('\n' + '─'.repeat(60));

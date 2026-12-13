@@ -66,12 +66,12 @@ const five = ['alpha', 'beta', 'gamma', 'delta', 'epsilon'].map((n) => proj(n, t
 const needs5 = HM.homeNeeds({ now: NOW, projects: five });
 ok(needs5.length === 1 && needs5[0].needId === 'folders' && needs5[0].count === 5, '★ five projects with no folder → ONE row counting 5', needs5.map((n) => n.title));
 ok(needs5[0].title === '5 projects have no folder on ' + HERE, 'it says what and where: "5 projects have no folder on ‹computer›"', needs5[0].title);
-ok(needs5[0].fix.kind === 'folders' && needs5[0].fix.target.length === 5 && /Set the folders/.test(needs5[0].fix.label), 'one action: Set the folders… (opens the list)');
+// v4.17.0 (package P1, A8): RETIRED BY NAME 'one action: Set the folders… (opens the list)' — the one action is a door into Setup › Agents' brain.
+ok(needs5[0].fix.kind === 'door' && needs5[0].fix.target.length === 5 && needs5[0].fix.label === 'Fix in Setup' && needs5[0].fix.door.section === 'agents-brain', 'one action: Fix in Setup (Setup › Agents’ brain lists each project)');
 const needs1 = HM.homeNeeds({ now: NOW, projects: [five[0]] });
-ok(needs1.length === 1 && needs1[0].needId === 'folder' && needs1[0].fix.kind === 'fix-next' && !needs1[0].count, 'one project keeps today’s row');
+ok(needs1.length === 1 && needs1[0].needId === 'folder' && needs1[0].fix.kind === 'door' && needs1[0].fix.door.flow === 'folder' && !needs1[0].count, 'one project keeps its own row, its door at that project’s folder');
 const html = PG.homePageHtml({ pro: false, needs: needs5, cards: HM.homeCards({ now: NOW, projects: five }), sentence: HM.homeSentence({ needsCount: HM.needsCount(needs5) }), snoozed: null, loading: false });
-ok(/data-hm-act="folders"/.test(html) && /Needs you[\s\S]{0,200}5/.test(html), 'the page draws the one row with the badge 5');
-ok(/Set the folder…/.test(PG.foldersDrawerBody(needs5[0].fix.target)) && (PG.foldersDrawerBody(needs5[0].fix.target).match(/data-hm-fold-project/g) || []).length === 5, 'the drawer lists each project with its own press');
+ok((html.match(/data-setup-door=/g) || []).length === 1 && /Needs you[\s\S]{0,200}5/.test(html), 'the page draws the one row with the badge 5 and ONE door');
 
 console.log('\n§3 ONE count: header, badge, rail, Agents’ brain card and sidebar ◆ marks from one world');
 {

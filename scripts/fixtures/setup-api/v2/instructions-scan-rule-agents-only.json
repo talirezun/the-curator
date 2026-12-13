@@ -1,0 +1,58 @@
+{
+  "ok": true,
+  "repo": {
+    "known": true,
+    "words": {
+      "simple": "The project’s folder on this computer",
+      "pro": "~/Projects/exhibit-site"
+    }
+  },
+  "files": [
+    {
+      "name": "AGENTS.md",
+      "present": true,
+      "block": "none",
+      "git": {
+        "tracked": true,
+        "uncommitted": false,
+        "unpushed": false,
+        "behind": false,
+        "lastCommitAt": "2026-12-12T07:00:00Z",
+        "fetchedAt": "2026-12-12T06:00:00Z"
+      },
+      "readBy": [
+        "codex",
+        "opencode",
+        "antigravity",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "CLAUDE.md",
+      "present": false,
+      "block": "none",
+      "git": null,
+      "readBy": [
+        "claude-code",
+        "opencode"
+      ]
+    }
+  ],
+  "harnessesHere": [
+    "claude-code",
+    "codex"
+  ],
+  "recommendation": {
+    "rule": "add-to-existing",
+    "write": [
+      "AGENTS.md"
+    ],
+    "create": [],
+    "why": {
+      "simple": "AGENTS.md exists; add the section there. CLAUDE.md is not created.",
+      "pro": "AGENTS.md exists; add the section there. CLAUDE.md is not created."
+    },
+    "warn": null
+  },
+  "a13": "missing-for-harness"
+}

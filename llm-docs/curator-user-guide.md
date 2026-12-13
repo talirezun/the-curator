@@ -118,7 +118,7 @@ It takes about 2 to 5 minutes and needs 64-bit Windows 10 (1809 or newer) or Win
 
 ## Can I have the Windows app and the browser install on the same PC?
 
-Yes. They keep separate settings and copy nothing from each other: the app's data is in `%LOCALAPPDATA%\TheCurator\App`, the browser install's in `%USERPROFILE%\the-curator`. To open your existing notes in the app: double-click **Stop The Curator**; in the app, **Settings → Knowledge folder → Choose folder** and pick `%USERPROFILE%\the-curator\domains` (nothing is copied or moved); paste your API key again in Settings; if you used Backup, connect Backup in the app to the same repository with a GitHub token, and the app carries on with the browser install's back up history instead of starting a second one; then press **Connect** in **Projects → Connect an agent harness** (or, with Pro on, **Install for me** in **Settings → Agents**) so Claude Desktop uses the app. Run only one of them at a time: two installs writing into one folder can get in each other's way, and the app warns "Another Curator is running over this same knowledge folder".
+Yes. They keep separate settings and copy nothing from each other: the app's data is in `%LOCALAPPDATA%\TheCurator\App`, the browser install's in `%USERPROFILE%\the-curator`. To open your existing notes in the app: double-click **Stop The Curator**; in the app, **Settings → Knowledge folder → Choose folder** and pick `%USERPROFILE%\the-curator\domains` (nothing is copied or moved); paste your API key again in Settings; if you used Backup, connect Backup in the app to the same repository with a GitHub token, and the app carries on with the browser install's back up history instead of starting a second one; then connect the Claude app again in **Setup › Connect your AI agent** so it uses the app. Run only one of them at a time: two installs writing into one folder can get in each other's way, and the app warns "Another Curator is running over this same knowledge folder".
 
 ## How do I install it on Linux?
 
@@ -165,13 +165,13 @@ Developers running the browser install can also put `GEMINI_API_KEY=...` in a `.
 
 ## What happens the first time I open it?
 
-A **Setup** panel opens on the right the first time, on a new install, and never blocks the app. Its head reads **"Setup · N of M ready"**. The sections are **Get started** (an API key and a first domain; "I only use agents" skips the key), **Your brain** (a first source, then Ask), **Connect your AI agent**, **Team's brain** and **Messaging** (optional), **Agents' brain** (a project, its brief, its agent instructions and a first handoff), and **Orchestrate** ("Coming next"). M counts only the sections that apply to you, so a first run reads "0 of 3 ready". Close it with **Close Setup** (or the ×); it does not open by itself again, and an existing install is never reopened by itself. Reopen it from the **Setup** entry at the bottom of the rail (on every page; its ring shows N/M, with a ◆ when a section needs you), from Home's **Setup · N of M ready** chip, or from **Show Setup** in Settings.
+A **Setup** panel opens on the right the first time, on a new install, and never blocks the app. Its head reads **"Setup · N of M ready"**. The sections are **Get started** (an API key and a first domain; "I only use agents" skips the key), **Your brain** (a first source, then Ask), **Connect your AI agent**, **Team's brain** and **Messaging** (optional), **Agents' brain** (a project, its brief, its agent instructions and a first handoff), and **Orchestrate** ("Coming next"). What you came for (four ticks) decides what counts, so a first run reads "0 of 4 ready" on every computer; a section that is not ready is a Needs you row on Home with **Fix in Setup**. Close it with **Close Setup** (or the ×); it does not open by itself again, and an existing install is never reopened by itself. Reopen it from the **Setup** entry at the bottom of the rail (on every page; its ring shows N/M, with a ◆ when a section needs you), or from any **Fix in Setup** door.
 
 ## How do I connect my AI agent?
 
-Setup's **Connect your AI agent** section has three steps. (1) Pick the agent harness (Claude Code, Claude app, Codex, Antigravity, OpenCode, Cursor, or another) and what for: **Knowledge**, **Build a project** (its folder on this computer) or **Join a team** (paste the invite). (2) Read the preview and press **Connect Codex** (the harness's name). A copy of each file is kept first, and **Undo** puts the files back for 30 days. (3) A live checklist turns green as the agent starts The Curator's MCP server, finds its skills and reads the instructions. Each harness gets the `my-curator` MCP entry through its own add command (`claude mcp add`, `codex mcp add`, `agy mcp add`, `opencode mcp add --global`) when that command is installed, otherwise through its settings file. Skills go to `~/.claude/skills`, `~/.agents/skills` or `~/.gemini/config/skills`. Instructions go to the project's `CLAUDE.md` or `AGENTS.md`. Setup never installs hooks, commits, edits text you wrote inside The Curator's section, or writes a location it has not checked for the computer's operating system; for those parts, **Copy the setup prompt** does the work (or `my-curator setup --harness <id>`, which previews unless `--yes` is given). The Claude app's skills are two ZIP files you upload yourself. Restart the harness when Setup says to, because it reads its MCP list only when it starts. On Windows the Claude app, Claude Code (MCP entry and skills) and Codex connect by press; Antigravity and Cursor files, and OpenCode and Codex skills, are done by the setup prompt until their locations are checked. A vendor command is found on PATH first, else in the CLI the harness's own desktop app carries (Claude app, OpenCode desktop).
+Setup's **Connect your AI agent** section: pick the agent harness and what it is for (**Knowledge**, **Build a project**, **Join a team**), then either **Connect it for me** (a preview, a kept copy of each file, Undo for 30 days, then a live checklist that turns green at the harness's first real call and save) or **Let my agent do it** (one prompt your agent runs as `my-curator setup`). Five harnesses are automatic (Claude app, Claude Code, Codex, Antigravity, OpenCode); every other one is Custom. Setup never installs hooks, commits, or edits text you wrote inside The Curator's section. The Claude app's skills are two ZIP files you upload yourself, and its settings are written only with the app fully quit. Restart the harness when Setup says to. What each press writes, per operating system: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do
 
-An older agent-instructions section in the project's `CLAUDE.md` or `AGENTS.md` shows **Update ready**: one optional **Update** button. It is never a need and is never counted in "N of M".
+An older agent-instructions section in the project's `CLAUDE.md` or `AGENTS.md` shows **Update available**: one optional **Update** button. It is never a need and is never counted in "N of M".
 
 ## How do I connect a provider?
 
@@ -342,7 +342,7 @@ Pick `articles` and The Curator looks inside it for domains, finds none, and sho
 
 **While Backup is connected the folder can't change** (version 4.1.2): the app says "Disconnect Backup before you change the folder" and changes nothing, because Backup backs up one folder and, before 4.1.2, the next Backup after a change removed every other domain from GitHub. Open Backup, choose Disconnect, change the folder, then connect again. If the folder changes another way (for example Start fresh on a damaged settings file), Backup stops before sending or receiving anything, names the folder it backs up, and says to set it back (Settings accepts that one folder while Backup is connected) or reconnect.
 
-Nothing is copied, moved or converted. Pointing the app at the folder is the whole migration. What you redo once: paste your API key again, reconnect Backup, and press **Connect** in Projects → Connect an agent harness if you use the MCP. What never happens: no file is deleted, rewritten or converted, and your browser install is not modified.
+Nothing is copied, moved or converted. Pointing the app at the folder is the whole migration. What you redo once: paste your API key again, reconnect Backup, and connect your agent harnesses again in Setup › Connect your AI agent if you use the MCP. What never happens: no file is deleted, rewritten or converted, and your browser install is not modified.
 
 The **Choose folder** button greys out while anything is writing to your wiki, because changing the folder mid-add would scatter the rest of that document's pages into the new location. There is no field to type a path into; on Linux and Windows use the `DOMAINS_PATH` environment variable instead.
 
@@ -815,14 +815,13 @@ Use **Connect your AI agent** in Setup (see the question above) and choose **Cla
 
 ## What is in Settings?
 
-**Settings** is the gear icon at the bottom of the rail. Since version 4.6.0 it is one page with five tabs and no sidebar. At the top, one sentence says how the install stands, for example "Up to date — v4.6.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash." (a clause the page cannot know is left out), and a **Show Setup** button. The tab you last used is remembered on this computer; a button elsewhere that sends you to Settings opens the tab it is about.
+**Settings** is the gear icon at the bottom of the rail. Since version 4.17.0 it is one page with four tabs and no sidebar; nothing is set up there. At the top, one sentence says how the install stands, for example "Up to date — v4.6.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash." (a clause the page cannot know is left out). The tab you last used is remembered on this computer; a button elsewhere that sends you to Settings opens the tab it is about.
 
 | Tab (old name) | Simple | Pro adds |
 |---|---|---|
-| **General** | **Software update** (a state line such as "You're up to date · running v4.6.0 · checked 2 min ago", **Check for updates**, every update box), Going back to an earlier version, one **Appearance** card (Dark / Light, Text size, Menu bar icon — Tray icon on Windows —, and **Pro**), **System check** (the summary and every check that failed or needs you; **Verify AI connection**), **Show Setup** | Every check in a table with its detail; a "This install" line (Mac app, Windows app or Source install, and how it updates) |
+| **General** | **Software update** (a state line such as "You're up to date · running v4.6.0 · checked 2 min ago", **Check for updates**, every update box), Going back to an earlier version, one **Appearance** card (Text size, Menu bar icon — Tray icon on Windows; the theme and Pro are on the rail), **System check** (the summary and every check that failed or needs you; **Verify AI connection**), **Default domain for agents** | Every check in a table with its detail; a "This install" line (Mac app, Windows app or Source install, and how it updates) |
 | **AI model & keys** (Providers & keys) | Every warning first (fallback model, model no longer offered, key errors); one row per provider; **Your AI model** with a typical-article price; one **Ask** row with "about $x–$y an answer"; the spending limits in a sentence | The full key rows, per-million rates, **Change…**, **Used by**, **All models** (catalogue, Model lists, Worth testing, **Test on my knowledge**), **Spending limits** fields (Health & scan limits before 4.6.0) |
 | **Knowledge folder** (Brain) | The folder, **Choose folder**, **Copy**, every refusal, "4 domains · 5,202 pages", and the **GitHub read-only token** (see the next question) | Each domain's pages in a table; the token's last four characters and kind |
-| **Agents** (MCP server) | The notice "Connect agents from a project." with **Connect an agent**; one row per agent app (Ready, Needs you, Not connected) with **Fix** or **Connect**, both opening the connect flow in Projects; **Test connection**; **Default domain for writes** | An overview, **Agent harnesses** (Check again, Next step, **Install for me**, **Remove**, **Restore**), **Skills**, **Test all 24 tools**, Details, **Tool activity** |
 | **Trash** | Everything: the list, **Restore**, **Delete forever** with its typed name | Each item's folder and where the trash is kept |
 
 In Simple each tab ends with one quiet line naming what Pro adds there, any Pro setting that is not the default ("Duplicate scans stop at 150,000 tokens — your setting."), and **Turn on Pro ›**. Every warning, cost, refusal and outcome is in both layouts. With Pro off, setup sentences about agents use plain words (the setup text, the instruction file, the notes folder); Pro keeps the technical ones (MCP entry, snippet, marker line, `state/`).
@@ -865,7 +864,7 @@ System check answers "is the app working?". A domain's **Health** panel answers 
 
 A project's page is headed "Agents' brain / Projects" and says **agent harness** everywhere, in Simple and Pro. An agent harness is the app an AI agent runs in: Claude Code, the Claude app's Code tab, Codex, Cursor, Antigravity, opencode. Since 4.13.0 the page is a header and three tabs, the same in both layouts: **Handoffs · Agent harnesses · What they read** (Next time until 4.12.x; Now · Agent harnesses · Project context before round 3). A **save** is one write; a **handoff** is what it leaves for the next agent ("note" until 4.13.0). The latest handoff of each harness on each computer is kept in full; an older save keeps only its headline. On disk nothing was renamed (`state/`, `current.md`, `scope`).
 
-The **header**: the project's name, one line of state ("Claude Code and Codex can continue from Claude Code's handoff, 8 min ago.", a "N need a step" count, "Checking…" while the setup check runs), **Connect an agent harness** (secondary) and ··· (**Copy the instructions**). "Can continue" means all four checks hold on this computer, or the only one left can't be checked (folder not set) and its own save from here in 7 days proves it. Everything that needs you is in ONE place, **Needs you**, at the top of Handoffs ("Before your next session" until 4.13.0); other places link there with **Fix it in Handoffs ›**. The instruction difference says in Simple, in one line, what changes and that your own lines stay; Pro adds word-level runs ("old Curator words" / "in your file", never "yours"); edits saying "not" or "never" are flagged outside the fold.
+The **header**: the project's name, one line of state ("Claude Code and Codex can continue from Claude Code's handoff, 8 min ago.", a "N need a step" count, "Checking…" while the setup check runs), **Setup for this project** (secondary). "Can continue" means all four checks hold on this computer, or the only one left can't be checked (folder not set) and its own save from here in 7 days proves it. Everything that needs you is in ONE place, **Needs you**, at the top of Handoffs ("Before your next session" until 4.13.0); other places link there with **Fix it in Handoffs ›**. The instruction difference says in Simple, in one line, what changes and that your own lines stay; Pro adds word-level runs ("old Curator words" / "in your file", never "yours"); edits saying "not" or "never" are flagged outside the fold.
 
 | Tab | Content |
 |---|---|
@@ -873,7 +872,7 @@ The **header**: the project's name, one line of state ("Claude Code and Codex ca
 | Agent harnesses | ONE grid, harness × computer (this computer first; another "as of its last backup"). A cell: Can continue, a ◆ reason with **Fix it in Handoffs ›**, or "Set up later · reason" (no ◆; **I use it** in its drawer), plus "in use now", "open now" or "used …"; another computer only "Saved … · setup not known here" or "No save there". The **Claude app** is one row (its Code tab; its chat never); a **Claude Code** row only when its own setup is found or it was used here. Pro adds the **steps table** (Connected · Knows The Curator · Knows this project · Saved from here; no "Another computer" or "Next time" column since 4.13.0; "can't check here" is a marker + ⓘ) and Skills on this Mac. **This project's instructions**: file chips, **Copy the instructions**, an instructions drawer (the app never writes the file) |
 | What they read | **What they read at the start**: the start to scale against the window, then enlarged in named parts, "measured just now", **Window size** chips (compare only), **Change window or budget…**. Three rows, each opening the drawer with the row kept selected: **Brief**, **Foundations** (**Add a document…**), **Your brain and Team's brain** (**Add a brain…**; was "Knowledge") |
 
-Reason words, a closed list: Not connected · No skills · Skills old · No instructions · Instructions old · Saves under another name · No save yet · Folder not set · Not connected here. Before the first save Handoffs shows three steps (connect, give it the instructions, let it save once; "No handoff yet"). Sidebar rows: name, harness and age, one mark from the last-known reading.
+Reason words, a closed list: Not connected · No skills · No instructions · Instructions old · Saves under another name · No save yet · Folder not set · Not connected here. Skills from an earlier release are never a need: "Update available · still works", with Update the skills. Before the first save Handoffs shows three steps (connect, give it the instructions, let it save once; "No handoff yet"). Sidebar rows: name, harness and age, one mark from the last-known reading.
 
 Rules: the next agent opens the **newest** handoff, on whichever computer. Another computer's save under another name is that computer's matter, a plain notice; its setup is "Can't be seen from here", never a failure. **The reading budget caps only the foundations set to Always read.**
 
@@ -883,133 +882,27 @@ Retired in 4.13.0: Next time, "Before your next session", Recent/Past sessions, 
 
 Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows
 
-## What does the Agent harnesses tab of a project check?
+## What does an agent harness need, per computer and per project?
 
-**Projects → a project → Agent harnesses** (the Agents tab from 4.3.0 until 6.1; step 5 "Setup" of the Context page from 3.77.0) checks whether each agent harness — the app your agent runs in: Claude Code, Claude Desktop, Codex, Cursor, Antigravity, opencode — can reach that project from this computer. The check is read-only: it reads files and runs read-only `git`, and never writes to a skills folder or your repository. Every fix is a button that copies, downloads, reveals a file in Finder (on a Mac only), or runs Back up now, and you paste. The exception is **Connect** in Connect an agent harness (**Install for me** in Settings → MCP server) for Claude Desktop, Cursor or Antigravity (Claude Desktop only on Windows), which writes only the `my-curator` entry, after a preview, keeping the original. On Windows it reads Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`.
+Four pieces. On each **computer**: (1) the connection, meaning the MCP server entry in the harness's settings and the two skills, which travel by nothing and are set up again on every computer. For each **harness and computer**: (2) its own handoffs folder, which travels by Backup. For each **copy of the code folder**: (3) The Curator's section of `CLAUDE.md` or `AGENTS.md` plus `.curator-project`, which travels by the project's own git (commit, push, `git pull`), never by Backup. For each **project**: (4) the brief and foundations, which travel by Backup. A harness is "Can continue" on a computer only after its first real save there.
 
-It checks, for this project on this computer: each harness's MCP entry; both skills (`my-curator` and `curator-continuity`); the Curator instructions in `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` (present, naming this project, current, not past what the harness reads); `.curator-project` (present, naming this project, committed and pushed); whether each harness has saved this project from this computer under its own name; and whether another computer's newer handoff is waiting on GitHub.
+Setup connects it. **Connect it for me** is one press with a preview, a kept copy of each file and Undo for 30 days. **Let my agent do it** copies one prompt that makes the agent run `my-curator setup` (preview first, then `--yes`). Automatic: the Claude app (quit it first; the button reads Connect after quitting Claude), Claude Code, Codex, Antigravity, OpenCode. Every other harness is Custom. Claude Code reads `CLAUDE.md`; Codex, OpenCode and Antigravity read `AGENTS.md`; the Claude app's chat reads none. Setup prefers adding to an existing file, and "Keep it on this computer only" keeps a new file out of a team repository. Skills older than the app's still work: Setup says Update available. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do
 
-**The tab**: every agent harness needs three things on a computer and one save from it. The grid sits on top, harness × computer (the steps table under it in Pro); then the row "This project's instructions" (the files in the project's folder, AGENTS.md, CLAUDE.md, GEMINI.md, carried by the project's git; **Copy the instructions**; its drawer lists each file's state with Change folder). A harness that needs you is a row in Needs you on the Handoffs tab, with its one fix there and not again on its row. Notices: "N files are only on this computer" with Back up now, one "What does not travel" notice, the optional folder notice, and "Another copy of ‹project› is on this Mac" (behind by N commits as of its last fetch; a linked git worktree of the same repository is not another copy).
+## What does a project's Agent harnesses tab show, and where do I fix a warning?
 
-**A harness's drawer** (its row's ›) holds the checklist, four lines — Connected to The Curator (this computer only), Knows how to use The Curator (skills, this computer only), Knows this project (the instruction file, project's git), Has saved from this computer (the proof, Back up now) — each with a reason and one action; the instructions line always offers Copy the instructions and Show the file (there is nothing to paste into the agent app itself). Then **Open this project in ‹harness› ›** (the folder, three steps, and a check prompt whose expected answer is the folder and the line its .curator-project really holds, or that it has none), **On your other computers** (what a save there proves), Pro's facts, and **Every step, in full** folded (the one step left first, then what is done, then the evidence). Footer: **Remove from this computer's list** for a harness you added.
-
-| Marker | Means | Example reason |
-|---|---|---|
-| Needs you | Something is wrong, or steps are left — including only the first save | "Has not saved from this Mac yet — it last saved 2 months ago on travel-air." |
-| Not connected | Not set up on this computer | "Not connected to The Curator on this Mac yet." (Connect…: preview, then Apply) |
-| Can continue | Connected, current instructions, saved from this computer; or the instructions can't be checked (the project's folder is not set) and it saved here under its own name (any name but another harness's or "main") in the last 7 days — the folder is then one needs-you item | where it saved |
-| Checking… | The check is running | — |
-
-The row, the drawer, the needs-you band and Pro's Reason column say one reason from one rule. A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"); a skills folder in the project's folder (for example `.agents/skills/`) is read only once the project's folder is set; until then it says "Its skills can't be checked here". A harness used on two computers counts its own save from this computer. Computers are shown by name, not by folder id; another computer's save under another name is that computer's matter. The folder a save came from is not recorded yet ("unknown").
-
-**With Pro on** (Pro): **Rows / Table**; the table has one row per harness per computer: Agent harness · Computer · Status · Reason · Connection · Skills · Instructions · Saved from it · Hooks (not wired / wired · seen ‹age› / not seen running; optional, never decides Ready) · Saves 7 d. Another computer's row says what a save proves ("worked 2 months ago (its last save)") and "unknown" for the rest.
-
-**Connect an agent harness** (the header's button) walks one harness through four steps in a drawer: **Which do you use?** (a search field: type an app, an editor or a command, such as "VS Code", "ChatGPT app", "claude" or "agy"; harnesses **Found on this Mac** come first, then **Others The Curator knows**), **Set it up here**, **Knows this project**, **First save**. Each row is one agent harness with a plain line saying where it runs ("Runs in Terminal · ChatGPT app · IDE extension").
-
-## Which places does each agent harness run in, and how do I connect a conversation app?
-
-The Curator lists **one entry per agent harness**: its terminal command, desktop app and editor extension read the **same setup** on a computer (one MCP entry, one skills folder, one instruction file), so one setup covers them all. In Simple the line names only the places the maker confirms; with Pro on it also names unconfirmed places, marked "not confirmed", and marks places found on this computer "found here" (names of apps, commands on the PATH and VS Code extension folders; never file contents). A cloud or web version cannot reach The Curator on your computer.
-
-| Agent harness | Runs in (one setup) | Skills folder | Instruction file |
-|---|---|---|---|
-| Claude Code | Terminal, VS Code, JetBrains | `~/.claude/skills` | `CLAUDE.md` |
-| Claude app (chat) | the Claude app's chat (Your brain only) | your Claude account | none |
-| Codex | Terminal, ChatGPT app, IDE extension | `~/.agents/skills` | `AGENTS.md` |
-| Antigravity | App, IDE, Terminal (`agy`) | `~/.gemini/config/skills` | `AGENTS.md`, `GEMINI.md` |
-| Gemini CLI | Terminal, VS Code (Gemini Code Assist) | `~/.gemini/skills` or `~/.agents/skills` | `GEMINI.md` |
-| GitHub Copilot | Terminal, VS Code | `~/.copilot/skills` or `~/.agents/skills` | `AGENTS.md` |
-| Cursor | Editor, Terminal (`grok`) | `~/.agents/skills` or `~/.cursor/skills` | `AGENTS.md`, `.cursor/rules` |
-| Cline | VS Code, JetBrains, Terminal | `~/.cline/skills` or `~/.agents/skills` | `AGENTS.md` |
-| Devin Desktop (Windsurf) | Devin Desktop, Devin CLI, the Windsurf plugin | `~/.config/devin/skills` or `~/.agents/skills` | `AGENTS.md` |
-| Kilo, goose, OpenCode, DeepSeek Harness, Zed | Terminal or editor (others not confirmed) | `~/.agents/skills` (OpenCode: `.agents/skills` in the project) | `AGENTS.md` |
-
-Two cases need two setups. The **Claude app** and **Claude Code** are two products: the Claude app's **chat** and its **Code** tab read the Claude app's settings file (one install covers both), while Claude Code in the Terminal, VS Code and JetBrains reads `~/.claude.json`. One is never counted as set up because of the other: Claude Code named only in the Claude app's file reads "Connected in the Claude app only". An entry that is there but cannot work (a settings file that is not valid JSON, a missing launch file, another knowledge folder) reads "Needs you" with the reason, never Ready. **Gemini Code Assist in JetBrains** keeps its own `mcp.json` in the IDE's configuration folder; The Curator lists it and cannot check it. Since 18 June 2026 Google serves free, Google AI Pro and Ultra individual accounts through the Antigravity CLI instead of Gemini CLI.
-
-**Connect a conversation app** (the foot of Your brain's sidebar, or the link in **Settings › Agents**) is Your brain's door: **Which app?**, **Connect** (the same one-press install with a preview and a kept copy; then quit and reopen the Claude app), **Add the skill** (download the `my-curator` skill and upload it in Claude under **Customize → Skills**; this can't be checked here) and **Try it** ("What domains are in my Curator?"; the answer should name your domains). No project, no instruction file, no first save. Any agent harness you already connected reads your brain too.
-
-Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#where-each-agent-harness-runs--one-setup-several-places
-
-Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-connecting-an-agent-harness-in-the-app
-
-## What do the Agent harnesses tab's words mean?
-
-The words in Pro's table cells (yes, needs a fix, can’t check here, not checked, not wired, not seen running, no, unknown) and inside a harness's steps:
-
-| Word | Means |
-|---|---|
-| ready | Checked, and it works. A harness is ready only once it has saved this project from this computer under its own name |
-| to fix | Shown at the top, with its fix |
-| no save from here | It has not saved this project from this computer yet |
-| can't check here | Nothing on this computer to read, for example skills held by your Claude account |
-| not checked | Needs the project's folder to be set first |
-| unmeasured | A fact nobody has measured, such as most harnesses' hooks or a custom harness's instruction file |
-
-## Does an agent harness have to be running for Setup to check it?
-
-No. Setup only reads files already on disk; it never asks a harness whether it is open. A closed harness with a correct config file reads the same as an open one.
-
-## When does The Curator check again?
-
-Press **Check again** on the Agent harnesses tab, beside "checked N ago" (it moved there from the sidebar in round 3; it was Re-check before 4.3.0). It also re-checks by itself when you come back to the window and the last reading is more than 10 seconds old, so a fix made in Finder or a terminal shows up without a click. Re-checking changes nothing.
-
-## Why does Setup ask for a repository folder, and how does it find it?
-
-The instruction files and `.curator-project` live in your project's code folder — not in your knowledge folder, and often at a different path on each computer — so Setup has to know where that folder is before it can check them. It offers folders it found on this computer, each with **Use**: a folder Claude Code opened whose `.curator-project` names this project, a folder this project's Foundations were read from, a folder a Curator hook started a session in, or a folder whose git remote matches the project's documents. Only folders under your home folder that name this project, or match its remote, are offered. Otherwise press **Choose another folder** (the question appears on the Agent harnesses tab while the folder is not set; the instructions drawer also offers Set the folder / Change folder). The choice is kept on this computer only and is never backed up.
-
-## Why does Setup show more computers, or installs, than I own?
-
-It doesn't any more. Since version 3.78.0 computers are grouped by physical computer: a Mac running both the downloaded app and a source checkout has two installs, each with its own name, and the Other computers row (Pro: a column per computer) on the Agent harnesses tab shows them as one computer, its installs named in the App column (Pro). Each computer's row shows which tools saved from it, its newest save, and the Curator version it saved with. Press a row to read it in the side panel.
-
-## What does Back up now on the Agent harnesses tab back up?
-
-Your whole knowledge folder, every domain — not only this project. The "files not on GitHub" count likewise adds up every domain.
+It shows state, read-only: one grid (Simple) or table (Pro) of harness by computer, each with its connection, skills, instruction file and whether it has saved from here, and a small mark for how each piece travels (via Backup, from the project's repository, this computer only). Another computer is always "as of its backup". A need says what is missing and offers one door, **Fix in Setup**, which opens Setup beside the page; the project header's **Setup for this project** does the same. The tab never installs anything. "Can continue" is green only after the harness's first real save from this computer.
 
 ## What does each Setup warning mean, and what do I do?
 
-Each warning is a row in the project page's needs-you band (one that asks for nothing stays a notice on the Agent harnesses tab), in Simple and Pro alike, with its one fix; the harness it names shows Needs you. Since 4.6.0 Simple words them plainly (the setup text, the instruction file, the notes folder) and its button reads **Copy the setup text**; Pro and the reader keep the technical words used below (MCP entry, snippet, marker line, `state/`, **Copy MCP entry**).
+Press **Fix in Setup** on the row. Common ones: *Waiting for the harness to start it* means quit and reopen the harness; *Not started yet* after five minutes means restart it and Check again; *not committed yet · your other computers won't get it* means commit and push the instruction file or keep it on this computer only; *older here · update it with git pull* means run `git pull` in the project folder; a section you edited by hand is never replaced, Setup offers Copy the new text; the project's folder missing means Choose… (or a found folder) in Setup. A refusal such as *location unverified* means use Let my agent do it for that part. Every refusal and its fix: https://github.com/talirezun/the-curator/blob/main/docs/errors.md#setup-refusals-when-connecting-an-agent-harness
 
-| Warning | What to do |
-|---|---|
-| A tool's config file is empty, not valid JSON, or can't be opened | Open the tool once (it may fill the file), fix the syntax, or check macOS Privacy and Security; then Check again. It only counts when no other file of that tool names The Curator |
-| A row says "has comments or trailing commas — check ‹app› loads it" | The entry works as far as The Curator can tell; that app's tolerance of comments is not verified. Open the app and check The Curator's tools appear; remove the comment or comma if not. The Claude app and Claude Code read strict JSON, so there it is a Needs you |
-| The MCP entry reads a different knowledge folder, launches a missing file, or has no launch command | **Copy MCP entry**, paste it over the old one, restart the tool |
-| The MCP entry is in one of Antigravity's three config files but not the others | Add the entry to the file named, restart Antigravity |
-| An instruction file has no Curator instructions | **Copy instructions**, paste at the very top (create the file if needed), commit and push |
-| An instruction file names another project, or is outdated (words of the current instructions are missing; the notice says which) | Replace it with this project's current instructions, commit and push |
-| An instruction file doesn't name the domain (the project's name is in more than one domain, so calls without the domain are refused) | **Copy instructions** (since 4.10.1 they name the domain), replace the block, commit and push |
-| The instructions run past what the tool reads | Move them to the top, commit and push |
-| A tool saved under another agent harness's name | If its instructions are current, nothing: it clears on its next save. Otherwise fix the instructions |
-| A skill is older than the app's copy, or one of the two is missing | Download the `.zip`, replace or add the folder, start a new session |
-| The project folder isn't on this computer | Clone it, then choose the folder |
-| `.curator-project` is missing, names another project, isn't committed, or isn't pushed | Use the git command the line offers (it creates or rewrites, commits and pushes); if another computer already saved this project, `git pull` first |
-| Another computer's newer handoff is waiting on GitHub | **Back up now** before you start the agent |
+## Why does Setup ask for the project's folder, and how does it find it?
 
-## I edited the Curator instructions in my CLAUDE.md. Will the app call them outdated?
-
-No, since 4.10.1. The check compares the first paragraph of the instructions (the one naming the project and the two calls). If every word of it is still there, in order, your additions (a domain on a call, a note, a sentence of your own) are fine: the file reads **current, with your edits**, counts as Ready, and the file's reader lists every addition, marking any that says not, never or skip, and says how many it left out if they are very long. Line breaks, spacing, `**bold**` and a comma stuck to a word don't count. Only a block missing words of that paragraph is outdated, and the app says which words. When a project's name is in more than one domain, **Copy agent instructions** names the domain at both calls, because a call without it is refused as ambiguous; that wording is not measured with agents yet, and the check is satisfied when the domain is named once anywhere in the first paragraph.
-
-## How do I add an agent harness to Setup, and what does its checklist ask?
-
-With Pro on, press **Connect an agent harness** on the Agent harnesses tab (called "+ Add an agent harness" until 4.11.0 and "+ Add a tool" before 4.2.0; with Pro off the header's **Connect an agent harness** opens the same choice); a pick opens the connect flow at that harness. The menu has two groups, **Known harnesses** and **Other**; each row gives the harness's name, then what it reads and where its MCP settings live, with "not measured" where that location hasn't been verified. Its foot line: "Adds it to this list so Setup can guide you through it on this computer." Nothing is written.
-
-Its drawer on the Agent harnesses tab has three things and a proof, the same in both views (Pro's table shows them as columns); **Every step, in full** in the drawer opens on the one step left, then what is done:
-
-| Line | What it asks | Route |
-|---|---|---|
-| Connected to The Curator | The connection in the harness's own settings: **Connect** (a preview, then Apply), or **Copy the setup text** | This computer only |
-| Knows how to use The Curator | The two skills. A skill is a short instruction pack a harness loads when a task calls for it: my-curator teaches it to read and write your wiki, curator-continuity when to save a handoff. A skill never updates itself, so an old copy can miss a rule added since. Skipped when the harness has no skills support | This computer only |
-| Knows this project | The agent instructions at the very top of the file it reads in the project's folder, committed and pushed; always **Copy the instructions** and **Show the file**; "not checked yet" until the project's folder is set | The project's git |
-| Has saved from this computer (the proof) | Open the project's folder in it and give it a task; Ready once it saves under its own name from this computer | Your notes, Back up now |
-
-A warning about the harness appears once, in the needs-you band. Closing the drawer returns focus to the row.
+The instruction files and `.curator-project` live in the project's code folder, not in your knowledge folder, often at a different path on each computer. **Choose…** opens the operating system's folder picker, a field takes a pasted path, and a folder whose `.curator-project` names this project is a one-press pick. Your user folder, the knowledge folder and folders reached through a link are refused.
 
 ## How do I add a harness that isn't in the list?
 
-Pick **Another harness…** (called "Custom tool…" before 4.2.0) at the bottom of **+ Add an agent harness** and type its name (up to 40 characters: letters, digits, spaces, dots, dashes, underscores). A name that matches a known harness joins that row instead. It gets a generic `mcpServers` entry to paste, the two skills' `.zip` files, and `AGENTS.md` assumed as its instruction file (marked unmeasured, never "to fix"). It turns ready once it saves this project from this computer under its own name. Kept per computer, never backed up, up to 12.
-
-## How do I remove a harness from Setup?
-
-Press **Remove from this computer's list** in the footer of its drawer. There is no confirmation, because nothing is uninstalled: it only stops Setup checking it on this computer, and **+ Add an agent harness** brings it back. Two kinds of row can't be removed, and the page says why: a harness that has saved this project (until those notes are deleted), and one whose MCP settings on this computer already name The Curator.
+It is a Custom agent harness: Setup's Connect your AI agent, "Another agent harness…", a name, and one prompt that makes your agent add the entry to its own settings. ChatGPT's web app cannot connect, because it cannot run a local server.
 
 ## Can I read my AGENTS.md or CLAUDE.md inside the app?
 

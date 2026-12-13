@@ -17,12 +17,12 @@
   padding: var(--space-6) var(--space-6) var(--space-5);
   text-align: left;
   vertical-align: bottom;
-  font: var(--weight-medium) var(--text-2xs)/1.35 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.35 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-3);
 }
-.kit-st-h small { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-2xs)/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text-faint); }
+.kit-st-h small { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-xs)/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text-faint); }
 .kit-st-h.kit-st-lead { padding-left: var(--space-8); }
 .kit-st-row > * { border-top: 1px solid var(--border-subtle); }
 .kit-st-row > th.kit-st-lead, .kit-st tbody th.kit-st-lead {
@@ -54,7 +54,7 @@
 .kit-st-cell.is-waiting .kit-st-mark { color: var(--st-wait); }
 .kit-st-cell.is-working .kit-st-mark { color: var(--st-work); }
 .kit-st-cell.is-error .kit-st-mark { color: var(--st-fail); }
-.kit-st-line { font: var(--weight-regular) var(--text-2xs)/1.35 var(--font-mono); color: var(--text-2); overflow-wrap: anywhere; }
+.kit-st-line { font: var(--weight-regular) var(--text-xs)/1.35 var(--font-mono); color: var(--text-2); overflow-wrap: anywhere; }
 .kit-st-cell.is-needs-you .kit-st-line { color: var(--st-need); }
 .kit-st-none { color: var(--text-faint); }
 .kit-st-end { padding: var(--space-6); vertical-align: middle; white-space: nowrap; }
@@ -95,7 +95,7 @@
     content: attr(data-label);
     display: block;
     margin-bottom: var(--space-2);
-    font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+    font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-3);
@@ -111,3 +111,6 @@
   .kit-files-ic { display: none; }
   .kit-files-act { grid-column: 1; }
 }
+
+/* v4.17.0 (A8): a row's ONE door into Setup sits under its outcome mark. */
+.kit-st-door { margin-top: var(--space-3); }

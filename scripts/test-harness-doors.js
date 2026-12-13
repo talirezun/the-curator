@@ -270,8 +270,8 @@ section('§7 D2 — the two doors');
   }
   const searched = HP.pickListHtml(HP.pickModel(w, { door: 'project', query: 'terminal' }), {});
   ok(!/<details/.test(searched), 'a search shows every match, unfolded');
-  ok(primaryCount(html) === 0 && primaryCount(P.connectFlowHtml({ step: 'pick', pickHtml: HP.pickStepHtml({ listHtml: html }) })) === 0, 'the pick step has no primary (nothing is done yet)');
-  const pickStep = P.connectFlowHtml({ step: 'pick', pickHtml: HP.pickStepHtml({ inputId: 'prj-pick-q', listHtml: html }), otherHtml: '<p>x</p>' });
+  ok(primaryCount(html) === 0 && primaryCount(HP.pickStepHtml({ listHtml: html })) === 0, 'the pick step has no primary (nothing is done yet)');
+  const pickStep = HP.pickStepHtml({ inputId: 'prj-pick-q', listHtml: html });
   const doc = parse(pickStep);
   const input = doc.querySelector('input[type="search"]');
   ok(input && input.getAttribute('aria-labelledby') === 'prj-pick-q-label' && /Which do you use\?/.test(text(pickStep)), 'the agent door asks "Which do you use?" with one labelled search field (m1)');
@@ -418,12 +418,15 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
   const before = SF.setYourBrainSidebarFoot(foot);
   const html = SF.yourBrainSidebarFootHtml({});
   ok(/id="dm-chat-app-door"/.test(html) && /Connect a chat app/.test(html), 'the foot draws the Connect a chat app row (focus returns to dm-chat-app-door)');
-  let handler = null; const opened = [];
+  let handler = null;
   const btn = { addEventListener: (t, f) => { if (t === 'click') handler = f; } };
   const el = { querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : null) };
-  foot.bind(el, { openChatApp: () => opened.push('chat'), openSettingsAgents: () => opened.push('settings') });
-  handler && handler();
-  ok(opened.join() === 'chat', 'pressing it opens the chat-app drawer, not Settings', opened.join());
+  foot.bind(el, {});
+  // v4.17.0 (owner A8): the press is a DOOR into Setup › Connect your AI agent
+  // (the chat-app flow) — the one document listener's, so the foot binds no click.
+  const door = /data-setup-door="([^"]*)"/.exec(html);
+  ok(!handler && door && JSON.parse(door[1].replace(/&quot;/g, '"')).flow === 'chat-app' && JSON.parse(door[1].replace(/&quot;/g, '"')).section === 'connect',
+    'pressing it opens Setup › Connect your AI agent at the chat-app flow (a door; no drawer, no Settings)', door && door[1]);
   {
     ok(/Use this brain from the Claude app/.test(foot.render()), 'E11: before any reading the foot says what it is for, no state (P11)');
     ok(loads === 1, 'E11: …and its bind starts ONE read of the install status', loads);
@@ -436,13 +439,13 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
     const f2 = make(); let line2 = null;
     f2.bind({ isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : q === '[data-yb-foot-line]' ? { set textContent(v) { line2 = v; } } : null) }, {});
     landed({ ok: true, catalogue: world([], []) });
-    ok(line2 === 'None yet on this Mac', 'E11: when the reading lands the line is patched in place to the state', line2);
+    ok(line2 === 'None yet on this computer', 'E11: when the reading lands the line is patched in place to the state (A26: "this computer")', line2);
     cat = world(['claude-desktop'], ['claude-desktop']);
     ok(/Claude app connected/.test(f2.render()) && /data-yb-foot-line/.test(f2.render()), 'E11: with the reading cached, the row draws "Claude app connected"');
     // L7 (v4.11.2 fix round): a connect or a disconnect in the chat drawer re-reads; the foot hears it.
     ok(typeof heard === 'function', 'L7: the foot listens for every new reading (onCatalogue)');
     heard && heard(world([], []));
-    ok(line2 === 'None yet on this Mac', 'L7: a disconnect in the drawer (a new reading) repaints the line without a navigation', line2);
+    ok(line2 === 'None yet on this computer', 'L7: a disconnect (a new reading) repaints the line without a navigation', line2);
     heard && heard(world(['claude-desktop'], ['claude-desktop']));
     ok(line2 === 'Claude app connected', 'L7: …and a connect repaints it back', line2);
     // L7: a FAILED first read is tried once more on the next paint, and only once.
@@ -467,14 +470,10 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
       ok(got.join() === 'g1,g2', 'L7: harness-catalogue tells its listeners each NEW answer (a cached answer is not news)', got.join());
     } finally { globalThis.fetch = fetchBefore; HC.__resetCatalogue(); }
   }
-  opened.length = 0; handler = null;
-  foot.bind(el, { openSettingsAgents: () => opened.push('settings') });
-  handler && handler();
-  ok(opened.join() === 'settings', 'control: without the drawer it falls back to Settings › Agents');
   SF.setYourBrainSidebarFoot(before === undefined ? null : before);
-  // Settings › Agents keeps a link to it (B-10).
+  // v4.17.0 (owner A8): Settings has no Agents tab; it links to no connect flow.
   const st = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-  ok(/'data-mcpi-act': 'to-chat-app'/.test(st) && /requestConnectChat\(\); navigate\('domains'\)/.test(st), 'Settings › Agents keeps a Connect a chat app link to Your brain');
+  ok(!/'data-mcpi-act': 'to-chat-app'/.test(st) && !/requestConnectChat/.test(st), 'Settings no longer carries a Connect a chat app link (the Agents tab is Setup\'s)');
 }
 
 
@@ -490,23 +489,20 @@ section('§11 B — one connect drawer: the order of parts, the rail, Next sessi
   const ids = (d0.tools || []).map((t) => t.id);
   const w = world(ids, ids);
   const o = { pro: false, machineWord: 'Mac' };
-  const sl = M.connectStateLine(d0, o);
-  const am = HP.pickModel(w, { door: 'project', onProject: new Set(ids), states: M.harnessStates(d0, o), needOrder: M.needOrderIds(d0, o) });
-  const agent = whole(drawerContent({ kicker: 'agent harness', brain: 'agents', title: P.CONNECT_LABEL, marker: sl.marker, line: sl.line,
-    body: P.connectFlowHtml({ step: 'pick', pickHtml: HP.pickStepHtml({ inputId: 'prj-pick-q', listHtml: HP.pickListHtml(am, { onProject: new Set(ids), machineWord: 'Mac' }) }), otherHtml: HP.crossLineHtml('project') }) }));
+  // v4.17.0 (A8): RETIRED BY NAME the agent door's own drawer (P.connectFlowHtml) — connecting an
+  // agent harness is Setup's connect flow; the chat door's drawer keeps the order of parts.
   const cw = world(['claude-desktop'], []);
   const csl = CC.chatStateLine(cw, { machineWord: 'Mac' });
   const chat = whole(drawerContent({ kicker: 'chat app', brain: 'you', title: HP.CHAT_DOOR, marker: csl.marker, line: csl.line,
     body: CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick' }, cw, null, { machineWord: 'Mac' })) }));
-  ok(inOrder(agent), 'Connect an agent harness: kicker → title → state line → preview rail → question → search → list → one line to the other door → Close', order(agent));
-  ok(inOrder(chat), 'Connect a chat app: the SAME order of parts', order(chat));
-  for (const [name, h] of [['agent', agent], ['chat', chat]]) {
+  ok(inOrder(chat), 'Connect a chat app: kicker → title → state line → preview rail → question → search → list → one line to the other door → Close', order(chat));
+  for (const [name, h] of [['chat', chat]]) {
     ok((h.match(/data-part="cross-door"/g) || []).length === 1, name + ' door: exactly ONE quiet line to the other door');
     ok(!/kit-steps-item is-now|aria-current="step"/.test(h), name + ' door: before a pick the rail is a preview — nothing marked, no ring');
     ok(!/Two things|No project, no instruction file|holds two different things|data-part="two-setups"/.test(h) && !h.includes(P.CONNECT_PROMISE),
       name + ' door: no "Two things", no negation line, no Claude-app paragraph, no promise paragraph in the body');
   }
-  ok(/Needs you/.test(text(agent)) && /2 need a step/.test(text(agent)), 'the agent door\'s state line counts what needs you', text(agent).slice(0, 200));
+  ok(/Needs you/.test(M.connectStateLine(d0, o).marker.word) && /2 need a step/.test(M.connectStateLine(d0, o).line), 'the agent state line counts what needs you', M.connectStateLine(d0, o));
   // v4.11.2 (gate F5): ONE empty-state word in the header and the rows — "Not set up" (was "Not yet" in the header).
   ok(!/Not yet/.test(text(chat)) && /Not set up/.test(text(chat).split('No chat app connected')[0]) && /No chat app connected on this Mac/.test(text(chat)), 'F5: the chat door\'s state line says "Not set up" (the rows\' word), never "Not yet"', text(chat).slice(0, 160));
   // v4.11.2 (E11): the sidebar foot's line is the same reading, said shortly — and nothing before the reading.
@@ -515,11 +511,6 @@ section('§11 B — one connect drawer: the order of parts, the rail, Next sessi
   ok(CC.chatFootLine(world(['claude-desktop'], ['claude-desktop']), { machineWord: 'Mac' }) === 'Claude app connected', 'E11: the Claude app connected → "Claude app connected"', CC.chatFootLine(world(['claude-desktop'], ['claude-desktop']), { machineWord: 'Mac' }));
   ok(CC.chatFootLine(world(['claude-code'], ['claude-code']), { machineWord: 'Mac' }) === 'None yet on this Mac', 'E11: an agent harness connected is not a chat app');
   // After a pick: step 1 ✓ with the name and Change; the ring on step 2.
-  const ap = P.connectFlowHtml({ step: 'computer', chosen: { id: 'codex', label: 'Codex' } });
-  const items = parse(ap).querySelectorAll('.kit-steps-item');
-  ok(items[0].getAttribute('data-step-state') === 'done' && /Codex/.test(items[0].textContent) && items[1].getAttribute('data-step-state') === 'now'
-    && /data-prj-connect="back"/.test(ap) && /Change/.test(text(ap)) && !/Pick another agent harness/.test(ap),
-  'agent door after a pick: step 1 ✓ "Codex", Change, and the ring moves to step 2 (retired: "Pick another agent harness")');
   const cp = CC.chatDoorHtml(CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, cw, null, { machineWord: 'Mac' }));
   const ci = parse(cp).querySelectorAll('.kit-steps-item');
   ok(ci[0].getAttribute('data-step-state') === 'done' && /Claude app/.test(ci[0].textContent) && ci[1].getAttribute('data-step-state') === 'now' && /data-cc-act="change"/.test(cp),

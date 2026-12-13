@@ -945,7 +945,7 @@ export function planTool(id, action, ctx) {
       // Windows: the resolver itself allows creation only on a confirmed legacy
       // install (`createAllowed`), which is detection enough.
       if (f.read.state === 'missing' && !(f.createAllowed && (ctx.detected || platform === 'win32'))) {
-        items.push(refusedItem(base, 'not_detected', `${label} was not found on this ${platform === 'win32' ? 'PC' : 'Mac'}, so The Curator will not create ${display}.`));
+        items.push(refusedItem(base, 'not_detected', `${label} was not found on this computer, so The Curator will not create ${display}.`));
         continue;
       }
       const { entry, kept } = entryToWrite(ours, planned);

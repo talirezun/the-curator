@@ -350,6 +350,8 @@ Options:
   --append            append to <path> rather than overwriting it
   --check <path>      re-derive and byte-compare against <path>; exit 1 if it has drifted
   --list              list skills and exit
+  --stamp X.Y.Z       (release step) end each SKILL.md with <!-- curator-skill X.Y.Z -->
+  --stamp-check X.Y.Z exit 1 when a SKILL.md lacks that stamp
   -h, --help          this message
 
 Nothing here is committed to the repository. The playbook itself lives in exactly one
@@ -359,8 +361,38 @@ so a generated file can always be checked against its source rather than trusted
 Where each host wants the output: see skills/README.md
 `;
 
+/**
+ * v4.17.0 (contract §4.3, §9.6) — the optional VERSION STAMP. `--stamp X.Y.Z`
+ * puts ONE line `<!-- curator-skill X.Y.Z -->` at the end of each skill's
+ * SKILL.md (replacing an earlier stamp; nothing else changes), so a Setup
+ * reading a copy that matches no known version can tell NEWER (a later
+ * stamp) from CHANGED BY YOU. It is an HTML comment: the body a model reads
+ * is unchanged in meaning. Run at release, BEFORE regenerating
+ * src/brain/setup-install/known-skills.json (the hashes include the stamp).
+ * `--stamp-check X.Y.Z` exits 1 when a SKILL.md lacks that stamp.
+ */
+const STAMP_LINE = (v) => `<!-- curator-skill ${v} -->`;
+const STAMP_ANY = /\n?<!--\s*curator-skill\s+\d+\.\d+\.\d+\s*-->\s*$/;
+function stampText(text, version) {
+  const body = String(text).replace(STAMP_ANY, '').replace(/\s*$/, '');
+  return `${body}\n\n${STAMP_LINE(version)}\n`;
+}
+function stampMain(version, check) {
+  if (!/^\d+\.\d+\.\d+$/.test(String(version || ''))) { console.error('--stamp needs a version X.Y.Z'); return 2; }
+  let bad = 0;
+  for (const s of SKILLS) {
+    const f = path.join(SKILLS_DIR, s, 'SKILL.md');
+    const have = readFileSync(f, 'utf8');
+    const want = stampText(have, version);
+    if (check) { if (have !== want) { console.error(`not stamped ${version}: ${f}`); bad++; } continue; }
+    if (have !== want) { writeFileSync(f, want, 'utf8'); console.error(`stamped ${s}/SKILL.md ${version}`); }
+  }
+  return bad ? 1 : 0;
+}
+
 function main(argv) {
   const args = argv.slice(2);
+  if (args[0] === '--stamp' || args[0] === '--stamp-check') return stampMain(args[1], args[0] === '--stamp-check');
   if (!args.length || args.includes('-h') || args.includes('--help')) { console.log(USAGE.trim()); return 0; }
   if (args.includes('--list')) { SKILLS.forEach(s => console.log(s)); return 0; }
 

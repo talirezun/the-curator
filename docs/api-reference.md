@@ -3510,8 +3510,8 @@ is `manual`. [The Windows additions](#windows-claude-desktop-v3860) are below. S
 | Route | What it does |
 |---|---|
 | `GET /api/mcp/install/status` | Read-only; no `Origin` needed; writes nothing. Called when the section loads and on **Check again**, never on a poll. |
-| `POST /api/mcp/install/plan` | Writes nothing. Returns the exact plan and a single-use token. |
-| `POST /api/mcp/install/apply` | Writes. Takes only the token from a plan. |
+| `POST /api/mcp/install/plan` | **Retired in v4.17.0:** answers **410** `{ ok: false, reason: "retired", words }`. Setup › Connect your AI agent (`POST /api/setup/connect/plan`, `/apply`) is the one installer. |
+| `POST /api/mcp/install/apply` | **Retired in v4.17.0:** answers **410** `retired`, as `/plan`. |
 | `POST /api/mcp/install/check-entry` | Writes nothing. Starts the `my-curator` command one app's own file names — only if it is The Curator's own bridge (v3.89.0). |
 
 **The gate on both POSTs.** An `Origin` header is **required** and must be the app's own loopback
@@ -3612,7 +3612,12 @@ reopen — "the Claude app" for the row labelled "Claude app (chat)".
 
 `manual` rows (a CLI or manual tool, or any platform where the app does not write) carry `files: []`.
 
-#### `POST /api/mcp/install/plan`
+#### `POST /api/mcp/install/plan` (retired in v4.17.0)
+
+> **Retired.** Since v4.17.0 this route and `/apply` answer **410** with
+> `{ "ok": false, "reason": "retired", "words": { "simple", "pro" }, "error" }` and write nothing.
+> Connecting a harness is Setup's (`POST /api/setup/connect/plan`, `/apply`, `/undo-plan`, `/undo`).
+> The shapes below are kept as the record of what v4.16 answered.
 
 Body, exactly: `{"action": "install" | "remove" | "restore", "ids": ["cursor", …]}`. Any other key,
 a path, an entry, an id outside the allow-list, or an empty `ids` → **400** `bad_request`.
@@ -3636,7 +3641,7 @@ A tool whose files all need nothing comes back as one item with `action: "none"`
 name is on the apply result; `backupWillBe` is a pattern, because apply re-plans from disk a moment
 later.
 
-#### `POST /api/mcp/install/apply`
+#### `POST /api/mcp/install/apply` (retired in v4.17.0 — answers 410, see above)
 
 Body, exactly: `{"token": "<from plan>"}`. The token is single-use (consumed whatever happens next),
 lives 10 minutes, is held in memory, and is bound to the file hashes that were planned. Apply

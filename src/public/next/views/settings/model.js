@@ -8,12 +8,17 @@
 //
 // ── THE PAGE (P5-D1) ────────────────────────────────────────────────────────
 // ONE object page: kicker "Settings", the title, ONE status sentence, the
-// header's secondary action Show setup guide, and a tab strip
-//   General · AI model & keys · Knowledge folder · Agents · Trash
+// tab strip
+//   General · AI model & keys · Knowledge folder · Trash
 // with NO sidebar: there is one object, so the tabs are the navigation.
+// v4.17.0 (owner A8, "pages show, Setup does"): Settings keeps PREFERENCES
+// only. The Agents tab left (connecting an agent harness or a chat app is
+// Setup › Connect your AI agent), and so did "Show Setup" (the rail's Setup
+// entry is always one press away). A door still asking for `mcp` / `agents`
+// lands on General and opens Setup › Connect (`setup` below).
 //
 // ── THE TAB IDS ARE THE OLD SECTION IDS ─────────────────────────────────────
-// `general`, `providers`, `storage`, `mcp`, `trash`. Fifty-odd suites, the
+// `general`, `providers`, `storage`, `trash` (`mcp` retired in v4.17.0). Fifty-odd suites, the
 // section loaders and every door in the app (Health's refusal link, Projects'
 // "Settings › …" links, ai-run's "Change model", onboarding) speak these ids,
 // so the tab keeps the id and only its LABEL changes. The one section that is
@@ -32,7 +37,6 @@ export const SETTINGS_TABS = Object.freeze([
   Object.freeze({ id: 'general', label: 'General', hint: 'Updates, appearance, Pro, system check' }),
   Object.freeze({ id: 'providers', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
   Object.freeze({ id: 'storage', label: 'Knowledge folder', hint: 'Where your domains live, GitHub token' }),
-  Object.freeze({ id: 'mcp', label: 'Agents', hint: 'Whether your agents reach your knowledge' }),
   Object.freeze({ id: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
 ]);
 export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
@@ -48,7 +52,7 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  *   health · limits                    → AI model & keys › Spending limits (P5-D2)
  *   storage · folder                   → Knowledge folder
  *   github-token                       → Knowledge folder › the GitHub read token row
- *   mcp · agents                       → Agents
+ *   mcp · agents                       → General, and Setup › Connect opens (v4.17.0)
  *   trash                              → Trash
  *
  * A null-prototype map, so an inherited name ('constructor') is never a door.
@@ -65,8 +69,9 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   storage: Object.freeze({ tab: 'storage', anchor: null }),
   folder: Object.freeze({ tab: 'storage', anchor: null }),
   'github-token': Object.freeze({ tab: 'storage', anchor: 'stg-gh-token' }),
-  mcp: Object.freeze({ tab: 'mcp', anchor: null }),
-  agents: Object.freeze({ tab: 'mcp', anchor: null }),
+  // v4.17.0: the Agents tab is Setup › Connect your AI agent now.
+  mcp: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
+  agents: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
   // Constellation (CN-10): the map's ⓘ "Open Settings" lands on its section.
   map: Object.freeze({ tab: 'general', anchor: 'stg-map' }),
   trash: Object.freeze({ tab: 'trash', anchor: null }),
@@ -84,7 +89,7 @@ export function resolveSettingsSection(id) {
  *  device remembers, then the first tab (SETTINGS_SECTIONS[0]). */
 export function landingTab(asked, remembered) {
   const a = resolveSettingsSection(asked);
-  if (a) return { tab: a.tab, anchor: a.anchor };
+  if (a) return a.setup ? { tab: a.tab, anchor: a.anchor, setup: a.setup } : { tab: a.tab, anchor: a.anchor };
   if (typeof remembered === 'string' && SETTINGS_TAB_IDS.includes(remembered)) return { tab: remembered, anchor: null };
   return { tab: SETTINGS_TAB_IDS[0], anchor: null };
 }
@@ -96,7 +101,6 @@ export function settingsTabItems(o) {
   return SETTINGS_TABS.map((t) => {
     const item = { id: t.id, label: t.label };
     if (t.id === 'trash' && Number.isInteger(opts.trashCount) && opts.trashCount > 0) item.count = opts.trashCount;
-    if (t.id === 'mcp' && Number.isInteger(opts.agentsNeedYou) && opts.agentsNeedYou > 0) item.count = opts.agentsNeedYou;
     return item;
   });
 }
@@ -106,14 +110,13 @@ export const TAB_LEDES = Object.freeze({
   general: 'How The Curator runs on this computer.',
   providers: 'The AI your knowledge is built with, and what it costs.',
   storage: 'Where every domain lives on this computer.',
-  mcp: 'Whether your agents can reach your knowledge from this computer.',
   trash: 'What you deleted, until you restore it or delete it forever.',
 });
 
 // ── THE STATUS SENTENCE ─────────────────────────────────────────────────────
 //
 // "Up to date — v4.5.0. Your wiki builds on Flash Lite 3.5 (Gemini).
-//  2 agents connected on this computer. 3 things in the trash."
+//  3 things in the trash." (v4.17.0: the agents clause left with the Agents tab.)
 //
 // Composed ONLY from what the page already read; a clause it cannot know is
 // left out, never guessed (P5-D1). The update clause reads the verdict the
@@ -158,17 +161,6 @@ export function modelClause(o) {
   return 'Your knowledge builds on ' + label + prov + '.';
 }
 
-/** The agents clause, from { connected, needYou } (null = not read yet). */
-export function agentsClause(o) {
-  const x = o || {};
-  if (!Number.isInteger(x.connected)) return '';
-  const n = x.connected;
-  const head = n === 0 ? 'No agent connected on this computer yet'
-    : (n === 1 ? '1 agent' : fmtCount(n) + ' agents') + ' connected on this computer';
-  const fix = Number.isInteger(x.needYou) && x.needYou > 0 ? ', ' + fmtCount(x.needYou) + ' ' + (x.needYou === 1 ? 'needs' : 'need') + ' you' : '';
-  return head + fix + '.';
-}
-
 /** The trash clause (nothing said when it is empty or unknown). */
 export function trashClause(n) {
   if (!Number.isInteger(n) || n <= 0) return '';
@@ -178,7 +170,7 @@ export function trashClause(n) {
 /** The ONE status sentence (it may be several short clauses; never a list). */
 export function settingsStatusSentence(o) {
   const x = o || {};
-  return [updateClause(x.update), modelClause(x.model), agentsClause(x.agents), trashClause(x.trashCount)]
+  return [updateClause(x.update), modelClause(x.model), trashClause(x.trashCount)]
     .filter(Boolean).join(' ');
 }
 
@@ -192,7 +184,6 @@ export const MORE_IN_PRO = Object.freeze({
   general: 'More in Pro: each System check line with its detail, and this install’s facts.',
   providers: 'More in Pro: every model from every provider with prices, Test on your pages, which jobs use your model, model lists, and the spending limits for duplicate scans.',
   storage: 'More in Pro: each domain’s pages in a table.',
-  mcp: 'More in Pro: each agent’s settings file with Install for me, Remove and Restore, the skills, Test all tools, and tool activity.',
   // Trash (audit M6): the line promised "a size and a deleted-on column",
   // which no form of trash-list.js draws (the size and the deletion time are
   // on every row in both modes). It now names what Pro does add.
@@ -290,82 +281,6 @@ export function installFactsLine(o) {
   if (x.updateStyle === 'download-installer') parts.push('updates from the releases page');
   else if (x.updateStyle === 'git-pull') parts.push('updates from the published repository');
   return parts.join(' · ');
-}
-
-// ── AGENTS ──────────────────────────────────────────────────────────────────
-
-/**
- * A warning's words in Simple (D4 / P5-D12): the same sentence without the
- * technical nouns. The install status's warnings (views/mcp-install.js) are
- * composed on the client from the server's reason codes, so they have no
- * server-written twin; this is the ONE place Settings › Agents words them for
- * Simple. scripts/test-settings-behaviour.js passes it to the parity check as
- * the Pro → Simple equivalence, so a Pro warning with no Simple twin is red.
- */
-export function simpleWarnWords(text) {
-  return String(text == null ? '' : text)
-    .replace(/\bMCP settings file\b/g, 'settings file')
-    .replace(/\bMCP entry\b/g, 'connection to The Curator')
-    .replace(/\bMCP\b/g, 'connection')
-    .replace(/\bJSON\b/g, 'settings')
-    .replace(/\bsnippet\b/g, 'setup text');
-}
-
-// ── AGENTS › AN INSTALL'S OUTCOME, AS A TOAST (audit M1) ────────────────────
-//
-// The install surface is Pro's; its outcome is mirrored as a toast so it is
-// still said after Pro is switched off (never-hide). The toast is that
-// outcome's ONLY form in Simple, so it must say what the server did, file by
-// file: POST /api/mcp/install/apply answers 200 with
-//   { ok: true, action, results: [{ id, label, file, action, outcome:
-//     'written'|'created'|'unchanged'|'refused', reason?, message, backup?, restart }] }
-// even when EVERY file was refused (config_changed, read_only, write_failed,
-// backup_failed, app_running…). A count of `results` is not an outcome.
-//
-// Returns { tone, title, lines } for shared/toast.js (at most two lines), or
-// null when there is nothing to say.
-
-function agentWord(n) { return n === 1 ? '1 agent' : fmtCount(n) + ' agents'; }
-
-export function installOutcomeWords(results, error) {
-  if (error) {
-    return { tone: 'attention', title: 'Nothing was changed', lines: [String(error).slice(0, 240)] };
-  }
-  const r = results && typeof results === 'object' ? results : null;
-  if (!r) return null;
-  const items = (Array.isArray(r.items) ? r.items : []).filter((x) => x && typeof x === 'object');
-  if (!items.length) return null;
-  const KNOWN = ['written', 'created', 'unchanged', 'refused'];
-  // An outcome the client does not know is counted as refused: never "done" on a guess.
-  const outcomeOf = (x) => (KNOWN.includes(x.outcome) ? x.outcome : 'refused');
-  const ids = (list) => new Set(list.map((x) => String(x.id || x.label || '')));
-  const changed = items.filter((x) => outcomeOf(x) === 'written' || outcomeOf(x) === 'created');
-  const refused = items.filter((x) => outcomeOf(x) === 'refused');
-  const nChanged = ids(changed).size;
-  const nRefused = ids(refused).size;
-  const verb = r.action === 'remove' ? 'Removed from ' : r.action === 'restore' ? 'Restored for ' : 'Set up for ';
-  const refusalLine = (x) => {
-    const label = String(x.label || x.id || 'An agent');
-    const why = typeof x.message === 'string' && x.message.trim() ? x.message.trim() : 'it was left as it is.';
-    return (label + ' was not changed: ' + why.charAt(0).toLowerCase() + why.slice(1)).slice(0, 240);
-  };
-  const restarts = [...new Set(changed.map((x) => (typeof x.restart === 'string' ? x.restart.trim() : '')).filter(Boolean))];
-  const restartLine = restarts.length === 1 ? restarts[0].replace(/\.?$/, '.')
-    : restarts.length > 1 ? 'Quit and reopen each agent app to use My Curator.' : '';
-  const backupLine = changed.some((x) => typeof x.backup === 'string' && x.backup) ? 'The Curator kept a backup of each file it changed.' : '';
-  if (!nChanged && nRefused) {
-    const lines = [refusalLine(refused[0])];
-    lines.push(refused.length > 1 ? (refused.length - 1 === 1 ? '1 more file was not changed either.' : fmtCount(refused.length - 1) + ' more files were not changed either.') : 'Preview again to continue.');
-    return { tone: 'attention', title: 'Nothing was changed', lines };
-  }
-  if (nChanged && nRefused) {
-    return { tone: 'attention', title: verb + agentWord(nChanged) + '; ' + agentWord(nRefused) + ' not changed',
-      lines: [refusalLine(refused[0]), restartLine || backupLine].filter(Boolean) };
-  }
-  if (nChanged) {
-    return { tone: 'success', title: verb + agentWord(nChanged), lines: [restartLine, backupLine].filter(Boolean) };
-  }
-  return { tone: 'neutral', title: 'Already as planned — nothing was written', lines: [] };
 }
 
 // ── GENERAL › SOFTWARE UPDATE'S STATE LINE (screen review item 3) ───────────

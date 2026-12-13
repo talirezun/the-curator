@@ -1,76 +1,85 @@
-// views/setup/wire.js — THE SETUP PANEL, live (package S4; contract §1–§2).
+// views/setup/wire.js — THE SETUP PANEL, live (v4.17.0, package F; contract
+// §3, §3.8; pictures s01–s08).
 //
 // SHELL-LEVEL, NOT VIEW-LEVEL: the panel survives navigate() — its job is to
 // point at other places — so it is mounted once from app.js's boot() into the
 // docked region `#setup-dock` (index.html) and is never closed by a view's
-// teardown. It REPLACES views/onboarding.js (deleted in this release).
+// teardown.
 //
-// NON-MODAL (contract §0, R7 kept): a labelled region, no scrim, no
-// role="dialog", no aria-modal, no focus trap. The page beside it stays live
-// (`body.setup-docked` reserves its width, shell.css). It never steals focus
+// NON-MODAL: a labelled region, no scrim, no role="dialog", no aria-modal, no
+// focus trap. The page beside it stays live (`body.setup-docked` reserves its
+// width, shell.css; under 640 px of page it overlays). It never steals focus
 // on the automatic path; a press that opens it moves focus to its title, and
-// closing it hands focus back to the control that opened it (the rail's
-// Setup entry by default) — never to <body>.
+// closing it hands focus back to the control that opened it — never to <body>
+// — and keeps the page's scroll.
 //
-// ONE SOURCE (contract §1.3): `GET /api/setup/connect/overview` is read here
-// and only here; the rail's Setup ring, the panel head and Home's chip are
-// all painted from that one reading through `onSetupOverview`.
+// ONE SOURCE: `GET /api/setup/connect/overview` (v2, per computer) is read
+// here and only here; the rail's Setup ring and the panel head are painted
+// from that one reading through `onSetupOverview`. An item's drill-in reads
+// `GET /api/setup/connect/item?id=…` (A1: every item reachable inside Setup).
 //
-// WRITES: only through `/api/setup/connect/*` (the S2 routes' gate: Origin,
-// body allow-list, single-use preview), and the person's own choices through
-// `POST /api/config/ui-state {setup}`. Never a domain (views/domains.js is the
-// one create path; Setup navigates there).
+// THE DOOR (contract §3.8): every page opens Setup through `openSetupAt({
+// section, item?, flow?, step?, args?, from? })` (re-exported by app.js; the
+// `curator:open-setup` event carries the same target). A door opens the
+// panel at 420 px in both layouts with ONE sticky head line. After every
+// completed step the panel fires `curator:setup-changed` ({section, item,
+// flow}); every page re-reads on it.
+//
+// WRITES: only through the flows (views/setup/flows/*), each through its
+// existing route's gate; and the person's own choices through
+// `POST /api/config/ui-state {setup}` and `PUT /api/setup/connect/goals`.
 
-import { navigate, afterViewMount, requestDomainFold, ADD_SOURCES_FOLD, requestSettingsSection, currentMountToken } from '../../app.js';
-import { requestProject, viewedProject } from '../memory.js';
+import { navigate, afterViewMount, requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestSettingsSection, currentMountToken } from '../../app.js';
+import { requestProject } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
-import { panelHtml } from './page.js';
-import {
-  setupFigure, shouldAutoOpen, overviewQuery, connectFault, planBody, harnessPick, pollDelay, checklistModel, planModel, outcomeModel,
-} from './model.js';
+import { panelHtml, liveLine } from './page.js';
+import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems } from './model.js';
+import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
+import { drillModel, findItem } from './items.js';
+import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from './flows/index.js';
+import { connectHead, listProjects } from './flows/connect.js';
+import { continuePrompt } from '../projects/model.js';
 
 const BASE = '/api/setup/connect';
 const LEGACY_DISMISS_KEY = 'curator-next-onboarding-dismissed-v1';
 const DOCK_ID = 'setup-dock';
 const DOCK_CLASS = 'setup-docked';
+export const SETUP_CHANGED = 'curator:setup-changed';
+export const OPEN_SETUP = 'curator:open-setup';
 
 const S = {
   open: false, overview: null, loading: false, failed: false,
   ui: { dismissed: false, agentsOnly: false, messaging: null },
-  sectionOpen: null, showReady: false,
-  keyWhere: false,           // Get started's "Where to get one" list, open (UX1 item 1)
-  connect: null,             // the Connect flow (see freshConnect)
-  returnFocusTo: null,
-  copyTexts: {},
+  sectionOpen: null, door: false,
+  view: null,                 // { section, kind: 'list'|'item'|'flow', item?, ans?, outcome?, notice?, idle? }
+  flow: null,                 // { id, mod, st, target, parent }
+  filter: {}, foldOpen: {}, keyWhere: false,
+  returnFocusTo: null, scrollY: null,
 };
 const subs = new Set();
-let pollTimer = null;
 let ovTimer = null;
 let bound = false;
-
-function freshConnect() {
-  return { step: 1, harnesses: null, showOthers: false, harness: null, role: null, domain: null, project: null,
-    projects: null, folder: null, invite: null, plan: null, planError: null, applyError: null, busy: false,
-    outcome: null, runId: null, since: null, sinceMs: 0, checklist: null, undo: null, label: null, canBack: false, fault: null, copied: null, changed: null };
-}
+let docBound = false;
 
 function dock() { return typeof document !== 'undefined' ? document.getElementById(DOCK_ID) : null; }
 
+async function readJson(res) {
+  const ct = String((res.headers && res.headers.get && res.headers.get('content-type')) || '').toLowerCase();
+  if (!ct.includes('application/json')) return null;
+  try { return await res.json(); } catch { return null; }
+}
 async function getJson(url) {
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  const ct = String(res.headers.get('content-type') || '').toLowerCase();
-  if (!ct.includes('application/json')) return null;
-  let j = null;
-  try { j = await res.json(); } catch { j = null; }
-  return j;
+  return readJson(res);
 }
-async function postJson(url, body) {
-  // The S2 gate requires the page's own Origin; a same-origin fetch sends it.
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body || {}) });
-  let j = null;
-  try { j = await res.json(); } catch { j = null; }
+async function sendJson(method, url, body) {
+  // The gate requires the page's own Origin; a same-origin fetch sends it.
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body || {}) });
+  const j = await readJson(res);
   if (j && typeof j === 'object') return j;
+  // A route that is not on this build (404 HTML) → null: the flow says so.
+  if (res.status === 404) return null;
   return { ok: false, words: { simple: 'The Curator did not answer. Nothing was changed.', pro: 'HTTP ' + res.status + ' with no JSON body.' } };
 }
 
@@ -80,6 +89,8 @@ async function postJson(url, body) {
 export function setupOverview() { return S.overview; }
 /** The figure every surface paints (one source). */
 export function setupFigureNow() { return setupFigure(S.overview); }
+/** What Home's Needs-you row needs (s05b; P1 draws it): {title, sub, section, target} | null. */
+export function setupNeedNow() { return setupNeed(S.overview); }
 /** Subscribe to every new reading: cb(overview, figure). Returns an unsubscribe. */
 export function onSetupOverview(cb) {
   if (typeof cb !== 'function') return () => {};
@@ -97,11 +108,7 @@ export async function refreshSetup() {
   const my = ++readSeq;
   S.loading = !S.overview;
   try {
-    // v4.16.1: Agents' brain reports on the project the person is looking at
-    // (Agents' brain › project); with none, the server takes the most recent.
-    let viewed = null;
-    try { viewed = viewedProject(); } catch { viewed = null; }
-    const j = await getJson(BASE + '/overview' + overviewQuery({ agentsOnly: S.ui.agentsOnly, viewed }));
+    const j = await getJson(BASE + '/overview' + (S.ui.agentsOnly ? '?agentsOnly=1' : ''));
     if (my !== readSeq) return S.overview;
     if (j && j.ok !== false && Array.isArray(j.sections)) { S.overview = j; S.failed = false; } else if (!S.overview) S.failed = true;
   } catch { if (my === readSeq && !S.overview) S.failed = true; }
@@ -135,7 +142,8 @@ export function isSetupOpen() { return S.open; }
 /**
  * Open the panel. `focus: true` (a press) moves focus to its title; the
  * automatic first-run open never does. `from` is the id of the control to
- * hand focus back to on close.
+ * hand focus back to on close; `door: true` = a page's door opened it (one
+ * sticky head line).
  */
 export function openSetup(o) {
   const opts = o || {};
@@ -143,16 +151,18 @@ export function openSetup(o) {
   if (!d) return;
   bindOnce();
   if (typeof opts.from === 'string' && opts.from) S.returnFocusTo = opts.from;
-  else if (!S.returnFocusTo) S.returnFocusTo = 'rail-setup';
+  else if (!S.open) S.returnFocusTo = 'rail-setup';
   if (typeof opts.section === 'string') S.sectionOpen = opts.section;
   if (!S.open) {
+    S.door = opts.door === true;
+    S.scrollY = typeof window !== 'undefined' ? window.scrollY : null;
     S.open = true;
     d.hidden = false;
     document.body.classList.add(DOCK_CLASS);
     paintToggles();
     refreshSetup().catch(() => {});
     startOverviewPoll();
-  }
+  } else if (opts.door === false) S.door = false;
   render();
   if (opts.focus === true) {
     const t = document.getElementById('su-title');
@@ -160,27 +170,28 @@ export function openSetup(o) {
   }
 }
 
-/** Close the panel; focus goes back to the control that opened it. */
+/** Close the panel; focus goes back to the control that opened it; the page keeps its scroll. */
 export function closeSetup(o) {
   const opts = o || {};
   const d = dock();
   if (!d || !S.open) return;
   const hadFocus = d.contains(document.activeElement);
-  S.open = false;
+  stopFlow();
+  S.open = false; S.door = false; S.view = null;
   d.hidden = true;
   d.innerHTML = '';
   document.body.classList.remove(DOCK_CLASS);
-  stopPoll();
   stopOverviewPoll();
   paintToggles();
   if (!S.ui.dismissed) saveSetupState({ dismissed: true });
   if (hadFocus || opts.focus === true) {
     const back = (S.returnFocusTo && document.getElementById(S.returnFocusTo)) || document.getElementById('rail-setup');
-    if (back && typeof back.focus === 'function') back.focus();
+    if (back && typeof back.focus === 'function') back.focus({ preventScroll: true });
   }
+  if (S.scrollY !== null && typeof window !== 'undefined' && typeof window.scrollTo === 'function') { try { window.scrollTo(window.scrollX, S.scrollY); } catch { /* */ } }
 }
 
-/** The rail's press: one press opens, a second closes (contract §C). */
+/** The rail's press: one press opens, a second closes. */
 export function toggleSetup(fromId) {
   if (S.open) closeSetup({ focus: true });
   else openSetup({ focus: true, from: fromId || 'rail-setup' });
@@ -197,12 +208,12 @@ function paintToggles() {
 export function paintSetupToggles() { paintToggles(); }
 
 /**
- * Boot (app.js): read the person's choices and the overview, paint the rail
- * and Home, and open BY ITSELF only for a new person (O8, model.shouldAutoOpen).
- * Never throws (the boot guard in index.html must see boot() return).
+ * Boot (app.js): read the person's choices and the overview, paint the rail,
+ * and open BY ITSELF only for a new person (model.shouldAutoOpen). Never throws.
  */
 export async function initSetup() {
   try {
+    bindDoc();
     bindOnce();
     await readSetupState();
     const [ov, legacy] = await Promise.all([refreshSetup(), legacyDismissed()]);
@@ -214,196 +225,343 @@ export async function initSetup() {
 
 function startOverviewPoll() {
   stopOverviewPoll();
-  ovTimer = setInterval(() => { if (S.open) refreshSetup().catch(() => {}); }, 20000);
+  ovTimer = setInterval(() => { if (S.open && !S.flow) refreshSetup().catch(() => {}); }, 20000);
 }
 function stopOverviewPoll() { if (ovTimer) { clearInterval(ovTimer); ovTimer = null; } }
 
+// ── THE DOOR (contract §3.8) ────────────────────────────────────────────
+
+/**
+ * Open Setup at a section, an item, a flow and its step. Every page calls
+ * only this (or fires `curator:open-setup` with the same target). Unknown flow
+ * → the section; an item that is gone → the section and "That project is no
+ * longer listed"; already done → the item with "Already done on this computer".
+ */
+export async function openSetupAt(raw) {
+  const t = setupTarget(raw);
+  const fromPage = !!(raw && typeof raw === 'object' && typeof raw.from === 'string');
+  openSetup({ focus: true, from: t.from || undefined, door: fromPage ? true : undefined, section: t.section || undefined });
+  if (!S.overview) await refreshSetup().catch(() => null);
+  await go(t);
+}
+
+/** Inside the panel: a control's own target (the panel stays as it was opened). */
+async function go(t) {
+  if (!t || !t.section) { render(); return; }
+  S.sectionOpen = t.section;
+  if (!t.valid) {
+    stopFlow();
+    S.view = { section: t.section, kind: 'list', notice: t.fallback === 'section' ? FALLBACK_WORDS.section : null };
+    render(); focusId('su-sec-' + t.section + '-h');
+    return;
+  }
+  // An item the door named that this computer no longer lists.
+  const gone = itemGone(t, S.overview);
+  if (gone === true) { stopFlow(); S.view = { section: t.section, kind: 'list', notice: /^project:/.test(t.item) ? FALLBACK_WORDS.gone : FALLBACK_WORDS.goneItem }; render(); return; }
+  if (t.flow && PAGE_DOOR_FLOWS.indexOf(t.flow) !== -1) {
+    S.view = { section: t.section, kind: 'list' };
+    render();
+    pageDoor(pageDoorOf(t.flow, t.args), t);
+    return;
+  }
+  if (t.flow && FLOWS[t.flow]) {
+    // Already done: the item is ready and the flow fixes it → the item, said.
+    const hit = t.item ? findItem(S.overview, t.item) : null;
+    if (hit && hit.item.state === 'ready' && ['skills', 'instructions'].indexOf(t.flow) !== -1) {
+      await openItem(t.item, { notice: FALLBACK_WORDS.done });
+      return;
+    }
+    startFlow(t);
+    return;
+  }
+  if (t.item) { await openItem(t.item); return; }
+  stopFlow();
+  S.view = { section: t.section, kind: 'list' };
+  render();
+  focusId('su-sec-' + t.section + '-h');
+}
+
+// ── Flows ──────────────────────────────────────────────────────────────
+
+function ctxNow() { return { pro: isPro(), overview: S.overview }; }
+
+function startFlow(t, opts) {
+  const mod = FLOWS[t.flow];
+  if (!mod) return;
+  const parent = opts && opts.returnTo && S.flow ? S.flow : null;
+  if (!parent) stopFlow(); else if (parent.mod.stop) parent.mod.stop(parent.st);
+  const st = mod.init(t, ctxNow());
+  S.flow = { id: t.flow, mod, st, target: t, parent };
+  S.sectionOpen = t.section;
+  S.view = { section: t.section, kind: 'flow' };
+  render();
+  focusFirstField() || focusId('su-title');
+  if (typeof mod.load === 'function') Promise.resolve(mod.load(st, api)).then(() => { if (S.flow && S.flow.st === st) focusFirstField() || focusInDock() || focusId('su-title'); }).catch((e) => { try { console.error('[setup] flow load failed', e); } catch { /* */ } });
+}
+
+function stopFlow() {
+  let f = S.flow;
+  while (f) { if (f.mod && typeof f.mod.stop === 'function') f.mod.stop(f.st); f = f.parent; }
+  S.flow = null;
+}
+
+/** A flow finished: back to its parent flow (Add this computer), else the item with the outcome said in place. */
+function finish(o) {
+  const x = o || {};
+  const f = S.flow;
+  if (f && f.parent) {
+    if (f.mod.stop) f.mod.stop(f.st);
+    S.flow = f.parent;
+    S.sectionOpen = S.flow.target.section;
+    S.view = { section: S.flow.target.section, kind: 'flow' };
+    refreshSetup().then(() => { if (S.flow && typeof S.flow.mod.load === 'function') S.flow.mod.load(S.flow.st, api); if (S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api); }).catch(() => {});
+    render(); focusId('su-title');
+    return;
+  }
+  stopFlow();
+  if (x.item) { openItem(x.item, { outcome: x.outcome || null }); return; }
+  const sec = x.section || (f && f.target.section) || S.sectionOpen;
+  S.view = { section: sec, kind: 'list', outcome: x.outcome || null };
+  render(); focusId('su-title');
+}
+
+function changed(detail) {
+  const d = Object.assign({ section: null, item: null, flow: null }, detail || {});
+  try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: d })); } catch { /* not in a browser */ }
+  refreshSetup().catch(() => {});
+}
+
+/** Is focus already on a control inside the panel (a flow put it there)? */
+function focusInDock() {
+  const d = dock();
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  return !!(d && a && a !== document.body && d.contains(a) && a.id !== 'su-title');
+}
+
+function focusFirstField(keepScroll) {
+  const d = dock();
+  const el = d ? d.querySelector('.su-flow input:not([type="hidden"]):not([disabled]), .su-flow .btn-primary:not([disabled])') : null;
+  if (el && typeof el.focus === 'function') { el.focus({ preventScroll: !!keepScroll }); return true; }
+  return false;
+}
+
+async function copyText(text) {
+  if (!text) return false;
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch { return false; }
+  }
+}
+
+function download(files) {
+  for (const f of Array.isArray(files) ? files : []) {
+    const a = document.createElement('a');
+    a.href = f.href; a.setAttribute('download', f.name); a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+
+/** What a flow may use (flows/common.js THE FLOW INTERFACE). */
+const api = {
+  get: (url) => getJson(url),
+  post: (url, body) => sendJson('POST', url, body),
+  put: (url, body) => sendJson('PUT', url, body),
+  del: (url) => sendJson('DELETE', url),
+  render: () => render(),
+  refresh: () => refreshSetup(),
+  changed,
+  finish,
+  focus: (id) => focusId(id),
+  open: (raw, opts) => { const t = setupTarget(raw); if (t.valid && t.flow && FLOWS[t.flow]) startFlow(t, opts); else go(t); },
+  page: (kind, args) => pageDoor(kind === 'backup' ? { page: 'backup' } : pageDoorOf(kind, args), null),
+  copy: (text) => copyText(text),
+  download,
+  value: (id) => { const el = typeof document !== 'undefined' ? document.getElementById(id) : null; return el ? el.value : ''; },
+  overview: () => S.overview,
+  pro: () => isPro(),
+  isCurrent: (st) => !!(S.open && S.flow && S.flow.st === st),
+  hidden: () => typeof document !== 'undefined' && document.hidden,
+};
+
+// ── Items (A1) ─────────────────────────────────────────────────────────
+
+async function openItem(id, o) {
+  const opts = o || {};
+  const hit = findItem(S.overview, id);
+  const section = hit ? hit.section.id : (setupTarget({ item: id }).section || S.sectionOpen);
+  stopFlow();
+  S.sectionOpen = section;
+  S.view = { section, kind: 'item', item: id, ans: null, outcome: opts.outcome || null, notice: opts.notice || null, idle: !!(hit && hit.item.group === 'idle') };
+  render();
+  focusId('su-back-list');
+  const j = await getJson(BASE + '/item?id=' + encodeURIComponent(id)).catch(() => null);
+  if (!S.view || S.view.item !== id) return;
+  S.view.ans = j || { ok: false, reason: 'unread', words: { simple: 'This could not be read just now.' } };
+  if (j && j.ok === false && j.reason === 'item_gone') { S.view = { section, kind: 'list', notice: /^project:/.test(id) ? FALLBACK_WORDS.gone : FALLBACK_WORDS.goneItem }; }
+  render();
+}
+
+// ── Page doors (Tier 2 and A24: Setup guides, the page does) ───────────
+
+function pageDoor(door) {
+  if (!door) return;
+  switch (door.page) {
+    case 'settings':
+      requestSettingsSection(door.section || 'providers');
+      navigate('settings');
+      if (door.section === 'providers') afterViewMount(() => { const t = document.getElementById('stt-tab-providers'); if (t) t.click(); });
+      return;
+    case 'domains':
+      if (door.domain) requestDomain(door.domain);
+      if (door.add) requestDomainFold(ADD_SOURCES_FOLD);
+      navigate('domains');
+      if (door.create) afterViewMount(() => { const b = document.getElementById('dm-new-domain-btn'); if (b) b.click(); });
+      return;
+    case 'new-project': newProject(door.domain); return;
+    // review M9: "Join a team" / "Start a Shared Brain" open Team's brain WITH
+    // its Start or join wizard on that door (one press, never a second hunt);
+    // an invite / token / leave door opens that Shared Brain's page.
+    case 'team': import('../shared.js').then((m) => {
+      if (door.door === 'join' || door.door === 'start') m.goToTeamBrain(null, { drawer: 'start-join', chosen: door.door });
+      else m.goToTeamBrain(door.id || null);
+    }).catch(() => navigate('shared')); return;
+    case 'backup': navigate('sync'); return;
+    case 'project': requestProject(door.domain, door.project); navigate('memory'); return;
+    default: return;
+  }
+}
+
+async function newProject(domain) {
+  try {
+    const { openNewProjectDrawer } = await import('../../shared/new-project.js');
+    const doms = await getJson('/api/domains').catch(() => null);
+    const list = Array.isArray(doms) ? doms : doms && Array.isArray(doms.domains) ? doms.domains : [];
+    const domains = list.map((x) => (typeof x === 'string' ? x : x && (x.slug || x.name))).filter(Boolean);
+    const projects = await listProjects(getJson);
+    openNewProjectDrawer({ token: currentMountToken(), domains, domain: domain || domains[0], projects, returnFocusTo: 'su-act-agents-brain-new-project',
+      // The new project's page is where you go next (the press lands on it, F2/F3),
+      // with its own item open in Setup beside it.
+      onCreated: (d, p) => { requestProject(d, p); navigate('memory'); changed({ section: 'agents-brain', item: 'project:' + d + '/' + p, flow: 'new-project' }); openItem('project:' + d + '/' + p); } });
+  } catch (err) { try { console.error('[setup] new project failed', err); } catch { /* */ } }
+}
+
+/** A symbolic page target (B amendment 2: the app has no hash router). */
+function goHref(href) {
+  const h = String(href || '');
+  let m;
+  if ((m = /^#\/agents\/([^/]+)\/([^/]+)$/.exec(h))) { requestProject(decodeURIComponent(m[1]), decodeURIComponent(m[2])); navigate('memory'); return; }
+  if (/^#\/agents\/?$/.test(h)) { navigate('memory'); return; }
+  if ((m = /^#\/domains?\/([^/]+)$/.exec(h))) { requestDomain(decodeURIComponent(m[1])); navigate('domains'); return; }
+  if (/^#\/(team|shared)/.test(h)) { navigate('shared'); return; }
+  if (/^#\/(sync|backup)/.test(h)) { navigate('sync'); return; }
+  if (/^#\/settings/.test(h)) { navigate('settings'); return; }
+  if (/^#\/home/.test(h)) navigate('home');
+}
+
 // ── Render ─────────────────────────────────────────────────────────────
+
+/** Backup already connected here (then the A2 question is answered). */
+function backupOn() {
+  const s = S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x.id === 'backup') : null;
+  const it = s && Array.isArray(s.items) ? s.items.find((i) => i && i.id === 'backup') : null;
+  return !!(it && it.state !== 'off');
+}
+
+function viewForRender() {
+  const v = S.view;
+  if (!v) return null;
+  const pro = isPro();
+  if (v.kind === 'flow' && S.flow) {
+    let html = '';
+    try { html = S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } html = liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
+    const parentWords = S.flow.parent ? 'Back to ' + (S.flow.parent.id === 'add-computer' ? 'Add this computer' : 'the last step') : null;
+    return { section: v.section, kind: 'flow', flow: S.flow.id, flowHtml: html, backWords: parentWords || (S.flow.target.item ? backItemWords(S.flow.target.item) : null) };
+  }
+  if (v.kind === 'item') return Object.assign({}, v, { drill: v.ans ? drillModel(v.ans, { pro }) : { loading: true, rows: [], actions: [] }, outcome: v.outcome || (v.notice ? { kind: 'ready', text: v.notice } : null) });
+  return v;
+}
+function backItemWords(id) {
+  const hit = findItem(S.overview, id);
+  const t = hit && hit.item && hit.item.title ? (hit.item.title.simple || '') : '';
+  return t ? 'Back to ' + t : null;
+}
+
+/**
+ * v4.17.0 review M6: what the person TYPED survives a paint — every text
+ * field's value (by id; a token included: it stays in the DOM only, never in
+ * a flow's state) and every fold's open state (by id, else by its summary's
+ * words). A field the new paint fills itself keeps the paint's value.
+ */
+function keepTyped(d) {
+  const out = { fields: new Map(), folds: new Map() };
+  d.querySelectorAll('input[id], textarea[id]').forEach((el) => {
+    const t = String(el.type || '').toLowerCase();
+    if (t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'file') return;
+    if (el.value) out.fields.set(el.id, el.value);
+  });
+  d.querySelectorAll('details').forEach((el) => {
+    const s = el.querySelector('summary');
+    const k = el.id ? '#' + el.id : s ? 'summary:' + s.textContent.replace(/\s+/g, ' ').trim() : null;
+    if (k) out.folds.set(k, el.open);
+  });
+  return out;
+}
+function restoreTyped(d, typed) {
+  if (!typed) return;
+  for (const [id, v] of typed.fields) {
+    const el = document.getElementById(id);
+    if (el && d.contains(el) && !el.value) el.value = v;
+  }
+  d.querySelectorAll('details').forEach((el) => {
+    const s = el.querySelector('summary');
+    const k = el.id ? '#' + el.id : s ? 'summary:' + s.textContent.replace(/\s+/g, ' ').trim() : null;
+    if (k && typed.folds.has(k) && typed.folds.get(k) === true && !el.open) el.open = true;
+  });
+}
+
+/** A control that had focus but was disabled at the last paint (review m1). */
+let pendingFocus = null;
 
 function render() {
   const d = dock();
   if (!d || !S.open) return;
   const active = document.activeElement;
-  const keep = active && d.contains(active) && active.id ? active.id : null;
+  // Focus inside the panel survives a paint (the press rule: focus never
+  // lands on <body>). An element with an id is found again; one without
+  // (a flow's checkbox, an unnamed primary) falls to the flow's first
+  // control, else the panel's title.
+  const hadFocus = !!(active && active !== document.body && d.contains(active));
+  // review m1: a control disabled while busy cannot hold focus; the title
+  // holds it meanwhile and the control gets it back once it is enabled again.
+  const pending = (active && active.id === 'su-title') || !active || active === document.body ? pendingFocus : null;
+  const keep = pending || (hadFocus && active.id ? active.id : null);
+  const caret = keep && active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
   const scroller = d.querySelector('.su-scroll');
   const top = scroller ? scroller.scrollTop : 0;
-  const domains = new Set(((S.connect && S.connect.projects) || []).map((p) => p.domain));
+  const cflow = S.flow && FLOWS[S.flow.id] && S.flow.mod === FLOWS.connect ? S.flow.st : null;
+  const typed = keepTyped(d);
   d.classList.toggle('is-pro', isPro());
+  d.classList.toggle('is-door', S.door);
   d.innerHTML = panelHtml(S.overview, {
-    pro: isPro(), loading: S.loading && !S.failed, open: S.sectionOpen, showReady: S.showReady, keyWhere: S.keyWhere,
-    agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging, connect: S.connect, manyDomains: domains.size > 1,
+    pro: isPro(), loading: S.loading && !S.failed, open: S.sectionOpen, door: S.door, view: viewForRender(),
+    filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
+    connectHead: cflow ? connectHead(cflow, isPro()) : null,
+    firstQuestion: !S.firstNo && !backupOn(),
   });
+  restoreTyped(d, typed);
   const sc = d.querySelector('.su-scroll');
   if (sc) sc.scrollTop = top;
-  if (keep) {
-    const el = document.getElementById(keep);
-    if (el) el.focus({ preventScroll: true });
-    else { const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
+  pendingFocus = null;
+  if (hadFocus || pending) {
+    const el = keep ? document.getElementById(keep) : null;
+    if (el && el.disabled) { pendingFocus = keep; const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
+    else if (el) { el.focus({ preventScroll: true }); if (caret && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(caret[0], caret[1]); } catch { /* */ } } }
+    else if (!(S.flow && focusFirstField(true))) { const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
   }
 }
-
-// ── The Connect flow ───────────────────────────────────────────────────
-
-async function ensureConnect() {
-  if (!S.connect) S.connect = freshConnect();
-  const c = S.connect;
-  if (!c.harnesses) {
-    const j = await getJson(BASE + '/harnesses').catch(() => null);
-    c.harnesses = j && Array.isArray(j.harnesses) ? j.harnesses : [];
-    if (!c.harness) c.harness = harnessPick(c.harnesses, null).chosen;
-    render();
-  }
-}
-
-async function loadProjects() {
-  const c = S.connect;
-  const j = await getJson('/api/memory/projects').catch(() => null);
-  c.projects = j && Array.isArray(j.projects) ? j.projects.filter((p) => p && p.domain && p.project).map((p) => ({ domain: p.domain, project: p.project })) : [];
-  if (!c.project) {
-    const ab = S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((s) => s.id === 'agents-brain') : null;
-    const pick = (ab && ab.project && c.projects.find((p) => p.domain === ab.project.domain && p.project === ab.project.project)) || c.projects[0];
-    if (pick) { c.domain = pick.domain; c.project = pick.project; }
-  }
-  render();
-  loadFolder();
-}
-
-async function loadFolder() {
-  const c = S.connect;
-  if (!c || !c.domain || !c.project) return;
-  const d0 = c.domain, p0 = c.project;
-  const j = await getJson('/api/setup/projects/' + encodeURIComponent(d0) + '/' + encodeURIComponent(p0)).catch(() => null);
-  if (!S.connect || S.connect.domain !== d0 || S.connect.project !== p0) return;
-  const r = j && j.repo && typeof j.repo.path === 'string' && j.repo.path && j.repo.exists !== false ? j.repo.path : '';
-  c.folder = { name: r ? r.split(/[\\/]/).filter(Boolean).pop() : '', set: !!r };
-  render();
-}
-
-async function newProject() {
-  const c = S.connect;
-  try {
-    const { openNewProjectDrawer } = await import('../../shared/new-project.js');
-    const doms = await getJson('/api/domains').catch(() => null);
-    const domains = Array.isArray(doms) ? doms.map((x) => (typeof x === 'string' ? x : x && (x.slug || x.name))).filter(Boolean)
-      : (doms && Array.isArray(doms.domains) ? doms.domains.map((x) => (typeof x === 'string' ? x : x && (x.slug || x.name))).filter(Boolean) : []);
-    openNewProjectDrawer({ token: currentMountToken(), domains, domain: c.domain || domains[0], projects: c.projects || [], returnFocusTo: 'su-p-new',
-      onCreated: (d, p) => { c.domain = d; c.project = p; c.folder = null; loadProjects(); refreshSetup().catch(() => {}); } });
-  } catch (err) { try { console.error('[setup] new project failed', err); } catch { /* */ } }
-}
-
-function labelOf(id) {
-  const h = (S.connect && S.connect.harnesses || []).find((x) => x.id === id);
-  return h ? String(h.label).replace(/ \(chat\)$/, '') : id;
-}
-
-async function plan() {
-  const c = S.connect;
-  c.fault = connectFault(c);
-  if (c.fault) { render(); return; }
-  if (c.role === 'team' && !(c.invite && c.invite.result && c.invite.result.ok !== false)) {
-    c.fault = 'Read the invite first, or choose Knowledge.';
-    render(); return;
-  }
-  c.busy = true; c.planError = null; c.applyError = null; render();
-  const j = await postJson(BASE + '/plan', planBody(c));
-  c.busy = false;
-  c.label = labelOf(c.harness);
-  if (j && j.ok !== false) { c.plan = j; c.step = 2; c.canBack = true; S.copyTexts.prompt = (j.otherWays && j.otherWays.prompt) || ''; S.copyTexts.command = (j.otherWays && j.otherWays.command) || ''; }
-  else { c.step = 2; c.plan = null; c.planError = (j && j.words && j.words.simple) ? j.words : { simple: 'The Curator could not work out what to change, so it changed nothing.' }; }
-  render();
-  focusId('su-connect') || focusId('su-check') || focusId('su-replan');
-}
-
-async function apply() {
-  const c = S.connect;
-  if (!c.plan || !c.plan.token || c.busy) return;
-  c.busy = true; c.applyError = null; render();
-  const j = await postJson(BASE + '/apply', { token: c.plan.token });
-  c.busy = false;
-  if (j && j.ok !== false) {
-    c.outcome = j; c.runId = j.runId || null;
-    // What THIS run changed, so Undo's outcome can say how its count compares (UX1 item 2).
-    c.changed = outcomeModel(j, false).changed;
-    c.since = j.writtenAt || new Date().toISOString(); c.sinceMs = Date.parse(c.since) || Date.now();
-    c.step = 3; c.checklist = null; c.undo = null;
-    render();
-    focusId('su-title');
-    pollChecklist(true);
-    refreshSetup().catch(() => {});
-  } else {
-    c.applyError = (j && j.words && j.words.simple) ? j.words : { simple: 'Nothing was changed.' };
-    render();
-  }
-}
-
-function checklistUrl() {
-  const c = S.connect;
-  const role = c.role === 'team' ? 'knowledge' : c.role;
-  let q = 'harness=' + encodeURIComponent(c.harness) + '&role=' + encodeURIComponent(role);
-  if (role === 'build' && c.domain && c.project) q += '&domain=' + encodeURIComponent(c.domain) + '&project=' + encodeURIComponent(c.project);
-  if (c.since) q += '&since=' + encodeURIComponent(c.since);
-  return BASE + '/checklist?' + q;
-}
-
-async function pollChecklist(now) {
-  stopPoll();
-  const c = S.connect;
-  if (!S.open || !c || c.step !== 3) return;
-  const run = async () => {
-    pollTimer = null;
-    if (!S.open || !S.connect || S.connect.step !== 3) return;
-    const j = await getJson(checklistUrl()).catch(() => null);
-    if (!S.open || S.connect !== c || c.step !== 3) return;
-    if (j && j.ok !== false) {
-      const was = c.checklist ? checklistModel(c.checklist, c.label).proven : false;
-      c.checklist = j;
-      S.copyTexts.try = j.tryIt && j.tryIt.ask ? j.tryIt.ask : '';
-      for (const r of j.rows || []) if (r && r.copyStep && r.copyStep.text) S.copyTexts['row:' + r.id] = r.copyStep.text;
-      const m = checklistModel(j, c.label);
-      if (m.proven && !was) refreshSetup().catch(() => {});
-      render();
-      if (m.allReady) return;
-    }
-    // Stop when the page is hidden; the visibility handler starts it again.
-    if (typeof document !== 'undefined' && document.hidden) return;
-    pollTimer = setTimeout(run, pollDelay(c.sinceMs || Date.now(), Date.now()));
-  };
-  if (now) run(); else pollTimer = setTimeout(run, pollDelay(c.sinceMs || Date.now(), Date.now()));
-}
-function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
-
-async function undoPlan() {
-  const c = S.connect;
-  if (!c || !c.runId) return;
-  const j = await postJson(BASE + '/undo-plan', { runId: c.runId });
-  c.undo = { preview: j };
-  render();
-  focusId('su-undo-go') || focusId('su-undo-keep');
-}
-async function undoGo() {
-  const c = S.connect;
-  const p = c && c.undo && c.undo.preview;
-  if (!p || !p.token) return;
-  const j = await postJson(BASE + '/undo', { token: p.token });
-  c.undo = { result: j };
-  if (j && j.ok !== false) { c.runId = null; c.outcome = null; }
-  render();
-  focusId('su-title');
-  refreshSetup().catch(() => {});
-  pollChecklist(true);
-}
-
-async function readInvite() {
-  const c = S.connect;
-  const input = document.getElementById('su-invite');
-  const text = input ? input.value.trim() : '';
-  c.invite = { text, result: null };
-  if (!text) { c.invite.result = { ok: false, words: { simple: 'Paste the invite first.', pro: 'Empty invite.' } }; render(); return; }
-  c.invite.result = await postJson(BASE + '/invite', { invite: text });
-  render();
-}
-
-// ── Presses ────────────────────────────────────────────────────────────
 
 function focusId(id) {
   const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
@@ -411,183 +569,139 @@ function focusId(id) {
   return false;
 }
 
-async function copyText(key) {
-  const text = S.copyTexts[key] || '';
-  const c = S.connect;
-  let ok = false;
-  if (text) {
-    try { await navigator.clipboard.writeText(text); ok = true; } catch {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove();
-      } catch { ok = false; }
-    }
-  }
-  if (c) c.copied = ok ? 'Copied. Paste it into ' + (c.label || 'your agent harness') + '.' : 'Could not copy here. Select the text in Other ways and copy it yourself.';
-  render();
-}
+// ── Presses ────────────────────────────────────────────────────────────
 
-/**
- * The Claude app's skills (UX1 item 4): save each zip this install ships
- * (GET /api/setup/skills/:name.zip — the one download route, every platform),
- * then say where they go. A real link press per file, so the browser's own
- * download (and the Mac app's save) handles it.
- */
-function downloadSkills(el) {
-  const names = String(el.getAttribute('data-su-skills') || '').split(',').filter((n) => /^[a-z-]+$/.test(n));
-  if (!names.length) return;
-  for (const n of names) {
-    const a = document.createElement('a');
-    a.href = '/api/setup/skills/' + encodeURIComponent(n) + '.zip';
-    a.setAttribute('download', n + '.zip');
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
-  const c = S.connect;
-  const files = names.map((n) => n + '.zip').join(' and ');
-  if (c) c.copied = 'Downloading ' + files + '. Then upload ' + (names.length === 1 ? 'it' : 'each one') + ' in the Claude app: Customize › Skills › Upload a skill.';
-  render();
-}
-
-function go(kind, el) {
-  const dm = el.getAttribute('data-su-domain') || '';
-  const pj = el.getAttribute('data-su-project') || '';
-  switch (kind) {
-    case 'settings':
-      requestSettingsSection('providers');
-      navigate('settings');
-      afterViewMount(() => { const t = document.getElementById('stt-tab-providers'); if (t) t.click(); });
-      return;
-    case 'domains':
-      navigate('domains');
-      afterViewMount(() => { const b = document.getElementById('dm-new-domain-btn'); if (b) b.click(); });
-      return;
-    case 'add':
-      requestDomainFold(ADD_SOURCES_FOLD);
-      navigate('domains');
-      return;
-    case 'ask': navigate('chat'); return;
-    case 'team': navigate('shared'); return;
-    case 'folder': requestProject(dm, pj, { needs: true, folder: true }); navigate('memory'); return;
-    case 'project': requestProject(dm, pj); navigate('memory'); return;
-    case 'connect': openConnect(); return;
-    default: return;
-  }
-}
-
-function openConnect() {
-  S.sectionOpen = 'connect';
-  if (!S.connect || S.connect.step === 0) S.connect = freshConnect();
-  render();
-  ensureConnect().catch(() => {});
+function parseTarget(el) {
+  try { return JSON.parse(el.getAttribute('data-su-target') || 'null'); } catch { return null; }
 }
 
 function onPress(e) {
+  const d = dock();
+  if (!d) return;
+  // A pressable row (A1): open the item inside the panel.
+  const rowOpen = e.target && e.target.closest ? e.target.closest('[data-kit-row-open]') : null;
+  if (rowOpen && d.contains(rowOpen)) {
+    const id = String(rowOpen.getAttribute('data-kit-row-open') || '');
+    if (id.indexOf('su-it:') === 0) { e.preventDefault(); openItem(id.slice(6)); }
+    return;
+  }
   const el = e.target && e.target.closest ? e.target.closest('[data-su-act]') : null;
-  if (!el || !dock() || !dock().contains(el)) return;
+  if (!el || !d.contains(el)) return;
   if (el.hasAttribute('disabled')) return;
   const act = el.getAttribute('data-su-act');
-  const v = el.getAttribute('data-su-value');
-  const c = S.connect;
-  // A press inside the Connect flow pins that section open: when the
-  // connection lands, the section moves into the "ready" line, and the
-  // checklist the person is watching must not fold away under them.
-  if (el.closest('[data-su-sec="connect"]') && act !== 'toggle') S.sectionOpen = 'connect';
   switch (act) {
     case 'dismiss': closeSetup({ focus: true }); return;
     case 'retry': refreshSetup().catch(() => {}); return;
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
-    case 'download-skills': downloadSkills(el); return;
-    case 'ready-line': S.showReady = !S.showReady; render(); return;
     case 'toggle': {
       const id = el.getAttribute('data-su-id');
-      S.sectionOpen = S.sectionOpen === id || (S.sectionOpen === null && panelOpenId() === id) ? false : id;
-      if (S.sectionOpen === 'connect') { if (!S.connect) S.connect = freshConnect(); const sec = connectSection(); if (sec && sec.state === 'ready' && S.connect.step === 1 && !S.connect.harness) S.connect.step = 0; ensureConnect().catch(() => {}); }
+      const openNow = S.sectionOpen === id || (S.sectionOpen === null && currentOpen() === id);
+      S.sectionOpen = openNow ? false : id;
+      if (S.view && S.view.section !== id) { stopFlow(); S.view = null; }
       render();
       return;
     }
-    case 'go': go(el.getAttribute('data-su-go'), el); return;
+    case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); go(setupTarget(t)); } return; }
+    case 'href': goHref(el.getAttribute('data-su-href')); return;
+    case 'back-to-list': { const sec = S.view ? S.view.section : S.sectionOpen; stopFlow(); S.view = { section: sec, kind: 'list' }; render(); focusId('su-sec-' + sec + '-h'); return; }
+    case 'flow-close': {
+      const f = S.flow;
+      if (f && f.parent) { finish({}); return; }
+      stopFlow();
+      if (f && f.target.item) { openItem(f.target.item); return; }
+      S.view = { section: f ? f.target.section : S.sectionOpen, kind: 'list' }; render(); return;
+    }
     case 'agents-only':
       saveSetupState({ agentsOnly: !S.ui.agentsOnly }).then(() => refreshSetup());
       render();
       return;
-    case 'messaging': saveSetupState({ messaging: v }); render(); return;
-    case 'harness': if (c) { c.harness = v; c.fault = null; render(); } return;
-    case 'others': if (c) { c.showOthers = true; render(); focusId('su-h-' + String((harnessPick(c.harnesses, c.harness).others[0] || {}).id || '').replace(/[^A-Za-z0-9_-]/g, '-')); } return;
-    case 'role':
-      if (c) {
-        c.role = v; c.fault = null; render();
-        if (v === 'build' && !c.projects) loadProjects().catch(() => {});
-      }
-      return;
-    case 'project-pick': {
-      if (!c) return;
-      const [dm, pj] = String(v || '').split('/');
-      if (!dm || !pj) return;
-      c.domain = dm; c.project = pj; c.fault = null; c.folder = null;
-      render(); loadFolder();
+    case 'copy-start': {
+      const [dm, pj] = String(el.getAttribute('data-su-value') || '').split('/');
+      copyText(continuePrompt(dm, pj)).then((ok) => {
+        if (S.view) S.view.notice = ok ? 'Copied. Paste it into your agent harness: it reads the project and saves its first handoff.' : 'Could not copy here.';
+        if (S.view && S.view.kind === 'item') S.view.outcome = { kind: ok ? 'ready' : 'waiting', text: S.view.notice };
+        render();
+      });
       return;
     }
-    case 'new-project': newProject(); return;
-    case 'invite': readInvite().catch(() => {}); return;
-    case 'continue': plan().catch(() => {}); return;
-    case 'back': if (c && c.mode === 'update') { S.connect = null; render(); focusId('su-title'); return; }
-      if (c) { c.step = 1; c.plan = null; c.planError = null; c.applyError = null; render(); focusId('su-continue'); } return;
-    case 'apply': apply().catch(() => {}); return;
-    case 'check': if (c) { c.step = 3; c.since = null; c.sinceMs = Date.now(); c.outcome = null; render(); pollChecklist(true); } return;
-    case 'copy': copyText(el.getAttribute('data-su-copy') || ''); return;
-    case 'another': S.connect = freshConnect(); render(); ensureConnect().catch(() => {}); focusId('su-title'); return;
-    case 'undo-plan': undoPlan().catch(() => {}); return;
-    case 'undo-go': undoGo().catch(() => {}); return;
-    case 'undo-keep': if (c) { c.undo = null; render(); focusId('su-undo'); } return;
-    default: return;
+    case 'first-no': S.firstNo = true; render(); focusId('su-sec-get-started-h'); return;
+    case 'messaging': saveSetupState({ messaging: el.getAttribute('data-su-value') }); render(); return;
+    default: break;
+  }
+  // Everything else belongs to the flow on screen.
+  if (S.flow && el.closest('.su-flow')) {
+    Promise.resolve(S.flow.mod.press(act, el, S.flow.st, api)).catch((err) => { try { console.error('[setup] press failed', err); } catch { /* */ } });
   }
 }
 
-function connectSection() {
-  return S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((s) => s.id === 'connect') : null;
+function currentOpen() {
+  const nx = S.overview && S.overview.next && typeof S.overview.next === 'object' ? S.overview.next.section : null;
+  return nx;
 }
-function panelOpenId() {
-  return S.overview && typeof S.overview.next === 'string' ? S.overview.next : null;
+
+function onInput(e) {
+  const el = e.target;
+  if (!el || !el.getAttribute) return;
+  const sec = el.getAttribute('data-su-filter');
+  if (sec) { S.filter[sec] = el.value; render(); }
+}
+function onToggle(e) {
+  const det = e.target;
+  if (!det || !det.getAttribute) return;
+  const key = det.getAttribute('data-fold-key') || '';
+  if (key.indexOf('su-fold-') === 0) S.foldOpen[key.slice(8)] = det.open;
 }
 
 function onKey(e) {
-  if (e.key !== 'Escape' || !S.open) return;
+  if (!S.open) return;
   const d = dock();
   if (!d || !d.contains(document.activeElement)) return;
-  // A listbox menu inside the panel owns its own Escape.
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'search') {
+    // Enter in a flow's field presses that flow's primary.
+    const p = d.querySelector('.su-flow .su-acts-main .btn-primary:not([disabled]), .su-flow .cn-field ~ .su-acts [data-kit-btn]:not([disabled])');
+    if (p) { e.preventDefault(); p.click(); }
+    return;
+  }
+  if (e.key !== 'Escape') return;
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.lb-menu')) return;
   e.preventDefault();
   closeSetup({ focus: true });
 }
 
 /**
- * The one-press instructions update (§5.4, picture s5), from Agents' brain's
- * "Update ready" row: opens Setup on the update's preview (instructions only,
- * the project's harnesses), then the same Connect/Undo path.
+ * v4.16 doors kept for one release (pages that carry `data-su-open`): they
+ * now open the v4.17 flows through the one door.
  */
 export function openInstructionsUpdate(o) {
   const x = o || {};
   if (!x.domain || !x.project) return;
-  S.connect = freshConnect();
-  Object.assign(S.connect, { mode: 'update', role: 'build', domain: x.domain, project: x.project,
-    updateHarnesses: Array.isArray(x.harnesses) ? x.harnesses.filter(Boolean) : [], canBack: false });
-  S.connect.harness = S.connect.updateHarnesses[0] || null;
-  S.sectionOpen = 'connect';
-  openSetup({ focus: true, from: x.from || null });
-  ensureConnect().then(() => plan()).catch(() => {});
+  openSetupAt({ section: 'agents-brain', item: 'project:' + x.domain + '/' + x.project, flow: 'instructions', args: { domain: x.domain, project: x.project }, from: x.from || undefined });
+}
+export function openSkillsUpdate(o) {
+  const x = o || {};
+  if (!x.harness) return;
+  openSetupAt({ section: 'connect', item: 'harness:' + x.harness, flow: 'skills', args: { harness: x.harness }, from: x.from || undefined });
 }
 
 function onDocPress(e) {
   const el = e.target && e.target.closest ? e.target.closest('[data-su-open]') : null;
-  if (!el || el.getAttribute('data-su-open') !== 'update') return;
-  e.preventDefault();
-  if (!el.id) el.id = 'su-update-from';
-  openInstructionsUpdate({ domain: el.getAttribute('data-su-domain') || '', project: el.getAttribute('data-su-project') || '',
-    harnesses: String(el.getAttribute('data-su-harnesses') || '').split(',').filter(Boolean), from: el.id });
+  if (!el) return;
+  const kind = el.getAttribute('data-su-open');
+  if (!el.id) el.id = 'su-open-from-' + Math.random().toString(36).slice(2, 8);
+  if (kind === 'skills-update') { e.preventDefault(); openSkillsUpdate({ harness: el.getAttribute('data-su-harness') || '', from: el.id }); return; }
+  if (kind === 'update') { e.preventDefault(); openInstructionsUpdate({ domain: el.getAttribute('data-su-domain') || '', project: el.getAttribute('data-su-project') || '', from: el.id }); return; }
+  if (kind === 'target') { e.preventDefault(); let t = null; try { t = JSON.parse(el.getAttribute('data-su-target') || 'null'); } catch { t = null; } if (t) openSetupAt(Object.assign({}, t, { from: el.id })); }
+}
+
+function bindDoc() {
+  if (docBound || typeof document === 'undefined') return;
+  docBound = true;
+  document.addEventListener('click', onDocPress);
+  // The tray's deep link and any page: `curator:open-setup` (detail = a SetupTarget).
+  document.addEventListener(OPEN_SETUP, (e) => { openSetupAt(e && e.detail ? e.detail : {}); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && S.open && S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api);
+  });
 }
 
 function bindOnce() {
@@ -595,37 +709,20 @@ function bindOnce() {
   const d = dock();
   if (!d) return;
   bound = true;
-  document.addEventListener('click', onDocPress);
+  bindDoc();
   d.addEventListener('click', onPress);
   d.addEventListener('keydown', onKey);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && S.open && S.connect && S.connect.step === 3 && !pollTimer) pollChecklist(true);
-  });
+  d.addEventListener('input', onInput);
+  d.addEventListener('toggle', onToggle, true);
   onProChange(() => { if (S.open) render(); });
-  // v4.16.1: a project chosen on Agents' brain (or leaving it) re-reads the
-  // overview, so the section, the head and the rail speak for that project.
-  let viewedTimer = null;
-  document.addEventListener('curator:viewed-project', () => {
-    if (viewedTimer) clearTimeout(viewedTimer);
-    viewedTimer = setTimeout(() => { viewedTimer = null; refreshSetup().catch(() => {}); }, 250);
-  });
-  // When the Connect section opens by default (first not-ready section), load its harnesses.
-  onSetupOverview(() => {
-    if (!S.open) return;
-    const openId = S.sectionOpen === null ? panelOpenId() : S.sectionOpen;
-    if (openId === 'connect') {
-      if (!S.connect) { const sec = connectSection(); S.connect = freshConnect(); if (sec && sec.state === 'ready') S.connect.step = 0; }
-      if (!S.connect.harnesses) ensureConnect().catch(() => {});
-    }
-  });
 }
 
 /** Tests: forget every state, as a fresh page would. */
 export function __resetSetup() {
-  stopPoll(); stopOverviewPoll();
+  stopFlow(); stopOverviewPoll();
   S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false, messaging: null };
-  S.sectionOpen = null; S.showReady = false; S.keyWhere = false; S.connect = null; S.returnFocusTo = null; S.copyTexts = {};
+  S.sectionOpen = null; S.door = false; S.view = null; S.filter = {}; S.foldOpen = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;
   subs.clear(); bound = false;
 }
-// planModel is re-exported for the e2e's own read of what the panel said.
-export { planModel };
+// planModel is re-exported for the e2e's own read of what the panel said; allItems for P1.
+export { planModel, allItems };

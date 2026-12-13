@@ -43,7 +43,7 @@
 .tb-th {
   padding: var(--space-6) var(--space-8) var(--space-5);
   text-align: left; vertical-align: bottom;
-  font: var(--weight-medium) var(--text-2xs)/1.35 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.35 var(--font-mono);
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -106,7 +106,7 @@
 .tb-sec { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .tb-sec-head {
   display: flex; align-items: center; gap: var(--space-3); margin: 0;
-  font: var(--weight-medium) var(--text-2xs)/1.35 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1.35 var(--font-mono);
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
 }
 
@@ -115,7 +115,7 @@
   width: 30px; height: 30px; border-radius: 50%; flex: none;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--mat-row-hover); color: var(--text-2);
-  font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono);
+  font: var(--weight-medium) var(--text-xs)/1 var(--font-mono);
 }
 .tb-person-share { display: flex; flex-direction: column; gap: 4px; width: 220px; flex: none; }
 .tb-share-words { color: var(--text-3); font: var(--type-body-sm); }

@@ -36,7 +36,7 @@ import { appendFileSync, cpSync, utimesSync, existsSync, mkdirSync, mkdtempSync,
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
@@ -336,6 +336,21 @@ try {
     return out.every(Boolean);
   };
 
+  /**
+   * v4.17.0 (owner A8): ONE press on a door (real pointer) opens Setup docked
+   * beside the page; its × closes it and focus comes back to the door.
+   */
+  const setupDoorRound = async (sel, label) => {
+    await pressAt(sel);
+    const opened = await until(label + ' opens Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && d.textContent.trim().length > 20 && !!document.querySelector('.prj-page'); }, null, 8000).then(() => true, () => false);
+    step(label + ': a real press opens Setup docked beside the page (the page stays)', opened);
+    if (!opened) return;
+    await pressAt('#setup-dock [data-su-act="dismiss"][data-su-close]');
+    const back = await until('Setup closed', () => { const d = document.getElementById('setup-dock'); return !d || d.hidden; }, null, 6000).then(() => true, () => false);
+    const a = await active();
+    step(label + ': closing Setup hands focus back to the door', back && a.id === String(sel).replace(/^#/, ''), JSON.stringify(a));
+  };
+
   await until('Projects › exhibit-site', () => !!document.querySelector('.prj-page [role="tablist"]') && !!document.querySelector('.kit-op-status'), null, 40000);
   await until('the setup check', () => !!document.querySelector('.kit-ho-pick .kit-mk') && !document.querySelector('.kit-ho-pick .kit-mk-working'), null, 30000);
   await delay(800);
@@ -351,10 +366,10 @@ try {
   // below on the round-3 page.
   const r3primaries = () => page.evaluate(() => {
     const ps = [...document.querySelectorAll('#sidebar .btn-primary, #view-root .btn-primary')].filter((b) => b.offsetParent !== null);
-    const c = document.getElementById('prj-connect');
+    const c = document.getElementById('prj-setup');
     const home = document.querySelector('.prj-page .kit-home-needs');
-    return { n: ps.length, ids: ps.map((b) => b.id || b.textContent.trim()), inHome: ps.length === 1 && !!home && home.contains(ps[0]), home: !!home,
-      connectPrimary: !!c && c.classList.contains('btn-primary') };
+    return { n: ps.length, ids: ps.map((b) => b.id || b.textContent.trim()), inHome: ps.length >= 1 && !!home && home.contains(ps[0]), home: !!home,
+      connectPrimary: !!c && c.classList.contains('btn-primary'), noConnect: !document.getElementById('prj-connect') && !document.getElementById('prj-more') };
   });
 
   // ── R1. Simple, 1440, dark: Next session ─────────────────────────────────
@@ -366,12 +381,37 @@ try {
     return [at('.kit-op-title'), at('[data-kit-tabs="prj"]'), at('.prj-panel'), at('.kit-band-quiet')]; });
   step('header → tabs → the tab’s content → quiet line', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), JSON.stringify(order));
   const p1 = await r3primaries();
-  step('ONE primary on the view; Connect an agent harness is secondary (P7-10)', p1.n === 1 && !p1.connectPrimary, JSON.stringify(p1));
-  step(p1.home ? 'something needs you: the primary is the first fix in "Before your next session" (P7-3)' : 'nothing needs you: the primary is Copy “continue” prompt',
-    p1.home ? p1.inHome : p1.ids[0] === 'prj-copy-continue', JSON.stringify(p1));
+  // v4.17.0 (owner A8, storyboard s01): the header's ONE action is "Setup for this project"; a need's fix is a secondary door.
+  step('at most ONE primary on the view; "Setup for this project" is secondary; no Connect, no ··· menu', p1.n <= 1 && !p1.connectPrimary && p1.noConnect && await exists('#prj-setup[data-setup-door]'), JSON.stringify(p1));
+  step(p1.home ? 'something needs you: no fix is the primary (each is "Fix in Setup" or a run that stays)' : 'nothing needs you: the primary is Copy “continue” prompt',
+    p1.home ? !p1.inHome : p1.ids[0] === 'prj-copy-continue', JSON.stringify(p1));
   step('the latest note is a compact card that opens its drawer (P7-1)', await exists('.kit-ho-note[data-kit-row-open="note:latest"]'));
   step('who can continue from it on this Mac: one pick per agent harness, each with its state word', await page.evaluate(() =>
     document.querySelectorAll('.kit-ho-pick').length >= 1 && [...document.querySelectorAll('.kit-ho-pick')].every((p) => (p.querySelector('.kit-mk-word') || {}).textContent)));
+  // v4.17.0 review M7 + M3: Setup docked at 1440 — the latest-handoff card
+  // stacks by its OWN width (never 98 px wide, one word a line), and Pro docks
+  // beside the page exactly like Simple (one dock width, one threshold).
+  {
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain' } })));
+    await until('Setup docked', () => document.body.classList.contains('setup-docked') && !document.getElementById('setup-dock').hidden, null, 10000).catch(() => null);
+    await delay(500);
+    const dk = await page.evaluate(() => {
+      const note = document.querySelector('.kit-ho-note');
+      const main = document.querySelector('.main');
+      const pad = (m) => parseFloat(getComputedStyle(m).paddingRight) || 0;
+      const simplePad = pad(main);
+      const was = document.documentElement.getAttribute('data-pro');
+      document.documentElement.setAttribute('data-pro', 'on');
+      const proPad = pad(main);
+      const dockW = document.getElementById('setup-dock').getBoundingClientRect().width;
+      if (was === null) document.documentElement.removeAttribute('data-pro'); else document.documentElement.setAttribute('data-pro', was);
+      return { noteW: note ? Math.round(note.getBoundingClientRect().width) : null, simplePad, proPad, dockW: Math.round(dockW) };
+    });
+    step('M7 ★ docked at 1440: the latest-handoff card keeps a readable width (it stacks by its own width)', dk.noteW !== null && dk.noteW >= 280, JSON.stringify(dk));
+    step('M3 ★ docked at 1440: Pro reserves the dock\'s width exactly as Simple does (420 px), so nothing sits under the panel', dk.simplePad === 420 && dk.proPad === 420, JSON.stringify(dk));
+    await pressAt('#setup-dock [data-su-close]').catch(() => {});
+    await delay(300);
+  }
   step('an Every save row (no Record band) opens the Every save drawer (v4.13.0; was History, P7-6)', await exists('[data-kit-row-open="history"]'));
   step('the sidebar rows are TWO lines (no headline line) with a mark (P7-11)', await page.evaluate(() => {
     const r = document.querySelector('#sidebar .mem-row.active'); return !!r && !r.querySelector('.cur-sb-event') && !document.getElementById('mem-refresh'); }));
@@ -472,8 +512,11 @@ try {
       && /Saved from here/.test(document.querySelector('table[data-part="steps-table"] thead').textContent)));
   step('Check again is on this tab (P7-11)', await exists('#prj-check-again'));
   step('the needs-you rows are not repeated here; the count stays on the tab (P7-3)', await page.evaluate(() => !document.querySelector('.kit-home-needs')));
-  step('this project’s instructions: file chips + Copy the instructions + ›', await page.evaluate(() =>
-    !!document.querySelector('.kit-files .kit-file') && !!document.querySelector('#prj-copy-instructions') && !!document.querySelector('#prj-agents-instructions')));
+  // v4.17.0 (owner A8): RETIRED BY NAME 'file chips + Copy the instructions + ›' — copying is Setup's (A6).
+  step('this project’s instructions: file chips + › (no Copy the instructions on the page)', await page.evaluate(() =>
+    !!document.querySelector('.kit-files .kit-file') && !document.querySelector('#prj-copy-instructions') && !!document.querySelector('#prj-agents-instructions')));
+  step('Pro draws the table INSTEAD of the grid, with ONE Check again (SIMPLIFY #4)', await page.evaluate(() =>
+    !document.querySelector('.prj-grid [data-harness]') && document.querySelectorAll('[data-prj-panel="agents"] [data-setup-act="check"]').length === 1));
   const p5 = await r3primaries();
   step('at most one primary on this view', p5.n <= 1, JSON.stringify(p5));
   await shot('r3-agent-harnesses-1440');
@@ -518,41 +561,11 @@ try {
     step('v4.11: each harness row on the steps table says where it runs, in a plain line ("Runs in …", never pills)', await page.evaluate(() => {
       const t = document.querySelector('table[data-part="steps-table"]'); return !!t && /Runs in /.test(t.textContent) && !t.querySelector('.kit-tag'); }));
     await tab('now');
-    await pressAt('#prj-connect');
-    const t0 = Date.now();
-    await until('the Connect drawer', () => /Connect an agent harness/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000);
-    const openMs = Date.now() - t0;
-    await footCheck('Connect an agent harness');
-    step('Connect an agent harness opens at once as a drawer (' + openMs + ' ms), with its search field and the four steps', await page.evaluate(() =>
-      !!document.querySelector('#reader-root input#prj-pick-q[type="search"]') && /Which do you use\?/.test(document.querySelector('#reader-root').textContent)
-        && /First save/.test(document.querySelector('#reader-root [data-viz="steps"]').textContent)), String(openMs));
-    await until('the pick list (the catalogue)', () => !!document.querySelector('#prj-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
-    step('…focus is in the search field', (await active()).id === 'prj-pick-q', JSON.stringify(await active()));
-    step('…harnesses found on this Mac come first, each with where it runs', await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('#prj-pick-q-list [data-kit-row^="pick:"]')];
-      return rows.length >= 5 && rows.some((r) => /Runs in /.test(r.textContent)); }));
-    // The answer time is measured IN the page: from the first input event to
-    // the list's first change (the CDP round trip is not the app's time).
-    await page.evaluate(() => { const l = document.getElementById('prj-pick-q-list'); const i = document.getElementById('prj-pick-q'); window.__pickT = null; window.__pickT0 = null;
-      i.addEventListener('input', () => { if (window.__pickT0 === null) window.__pickT0 = performance.now(); }, { capture: true });
-      new MutationObserver(() => { if (window.__pickT === null && window.__pickT0 !== null) window.__pickT = performance.now() - window.__pickT0; }).observe(l, { childList: true, subtree: true }); });
-    await page.send('Input.insertText', { text: 'agy' });
-    await until('the list to narrow', () => document.querySelectorAll('#prj-pick-q-list [data-kit-row^="pick:"]').length === 1, null, 4000);
-    const ans = await page.evaluate(() => ({ ms: window.__pickT, ids: [...document.querySelectorAll('#prj-pick-q-list [data-kit-row^="pick:"]')].map((r) => r.getAttribute('data-kit-row')),
-      focus: (document.activeElement || {}).id, live: (document.getElementById('prj-pick-q-count') || {}).textContent }));
-    step('typing "agy" finds Antigravity alone, in ' + (ans.ms === null ? '?' : ans.ms.toFixed(1)) + ' ms (< 100 ms), the field keeps focus, the live region counts',
-      ans.ids.join() === 'pick:antigravity' && ans.ms !== null && ans.ms < 100 && ans.focus === 'prj-pick-q' && /1 match/.test(ans.live || ''), JSON.stringify(ans));
-    await page.evaluate(() => { const i = document.getElementById('prj-pick-q'); i.select(); });
-    await page.send('Input.insertText', { text: 'Claude app' });
-    await until('the Claude rows', () => !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-desktop"]'), null, 4000);
-    // v4.11.1 B: the why is the rows' ⓘ, never a paragraph in the body.
-    step('"Claude app" finds Claude Code and the Claude app; the difference is an ⓘ on their rows, no paragraph (B)', await page.evaluate(() =>
-      !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-code"]') && !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-desktop"]')
-        && !document.querySelector('#prj-pick-q-list [data-part="two-setups"]') && !!document.querySelector('#prj-pick-q-list [data-explainer="connect.claude-app"]')));
-    await shot('drawer-v411-connect-pick');
-    step('the pick step has no primary (nothing is done yet)', await page.evaluate(() => !document.querySelector('#reader-root .btn-primary, #reader-root .kit-btn-primary')));
-    await esc(); await closedReader();
-    step('Esc returns focus to Connect an agent harness', (await active()).id === 'prj-connect', JSON.stringify(await active()));
+    // v4.17.0 (owner A8): RETIRED BY NAME the Connect drawer steps ("opens at once as a drawer", the
+    // search, "agy", "Claude app", the pick step's primary, "Esc returns focus to Connect") — connecting
+    // is Setup's; the page's door opens Setup docked beside it (real pointer press), and closing Setup
+    // hands focus back to the door (contract §3.8).
+    await setupDoorRound('#prj-setup', 'the header’s “Setup for this project”');
     await setPro(false);
   }
 
@@ -610,11 +623,11 @@ try {
   const c1 = await clip();
   step('Copy “continue” prompt puts the continue prompt for THIS project on the clipboard', /get_project_context/.test(c1) && /exhibit-site/.test(c1), c1.slice(0, 160));
   await tab('agents');
-  await pressAt('#prj-copy-instructions'); await delay(400);
-  const c2 = await clip();
-  step('Copy the instructions puts the composed block on the clipboard', /working state lives in The Curator/.test(c2) && /exhibit-site/.test(c2), c2.slice(0, 160));
+  // v4.17.0 (A8): RETIRED BY NAME 'Copy the instructions puts the composed block on the clipboard' (Setup's now).
   await pressAt('#prj-agents-instructions');
   await until('the instructions drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
+  step('the instructions drawer is read-only: no copy, no folder press (A8)', await page.evaluate(() =>
+    !document.querySelector('#reader-root [data-setup-act="copy-block"], #reader-root [data-setup-act="choose-repo"], #reader-root [data-setup-act="change-repo"], #reader-root [data-prj-act="copy-update-message"]')));
   // (Copy a message for your agent harness is pressed in R11, where the drawer has an old block to update.)
   await esc(); await closedReader();
   await setPro(false);
@@ -644,13 +657,8 @@ try {
   await esc(); await closedReader();
   await delay(300);
 
-  // ── R7f. the Connect drawer ──
-  await pressAt('#prj-connect');
-  // v4.11 (harness setup): the drawer opens on the searchable pick list.
-  await until('the connect drawer', () => !!document.querySelector('#reader-root #prj-pick-q, #reader-root #prj-connect-h'), null, 8000);
-  step('Connect an agent harness opens its drawer (pick the agent harness)', /Which do you use\?|Which agent harness/.test(await page.evaluate(() => document.querySelector('#reader-root').textContent)));
-  await esc(); await closedReader();
-  step('…and Esc returns focus to Connect', (await active()).id === 'prj-connect', JSON.stringify(await active()));
+  // ── R7f. the door into Setup (v4.17.0, A8: was the Connect drawer) ──
+  await setupDoorRound('#prj-setup', '“Setup for this project” from What they read');
 
   // ── R7g. the delete flow: the note drawer's Delete opens the confirm under the note ──
   await tab('now');
@@ -751,7 +759,7 @@ try {
   await setPro(true);
   await until('Projects in Pro', () => !!document.querySelector('.prj-page[data-prj-mode="pro"]'), null, 30000);
   const p8 = await r3primaries();
-  step('Pro: the same tabbed page, ONE primary, Connect secondary', p8.n === 1 && !p8.connectPrimary && await page.evaluate(() => !document.querySelector('.kit-band-glance, .kit-band-needs')), JSON.stringify(p8));
+  step('Pro: the same tabbed page, at most ONE primary, no Connect (A8)', p8.n <= 1 && p8.noConnect && !p8.connectPrimary && await page.evaluate(() => !document.querySelector('.kit-band-glance, .kit-band-needs')), JSON.stringify(p8));
   step('Pro: the saves timeline on Handoffs (as in Simple), with its legend in the ⓘ and the range chips', await page.evaluate(() =>
     !!document.querySelector('[data-prj-panel="now"] [data-viz="relay"]') && !document.querySelector('[data-prj-panel="now"] .prj-relay-legend')
       && !!document.querySelector('[data-prj-panel="now"] [data-kit-filter="range-30"]')));
@@ -767,15 +775,16 @@ try {
     const t = document.querySelector('table[data-part="steps-table"]'); const w = t.closest('.kit-st-wrap');
     const heads = [...t.querySelectorAll('thead th')].map((x) => x.textContent.trim());
     return !heads.some((x) => /its last save there|^Next session$/.test(x)) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
-  step('R-a (grid, live): in the other computer’s column, Antigravity’s save under "main" is NEUTRAL and Claude Code’s own-name save is ✓; the column is a friendly name (H5)', await page.evaluate(() => {
-    const names = [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim());
-    const row = (re) => [...document.querySelectorAll('.prj-grid-tr')].find((tr) => re.test(tr.textContent));
-    const cell = (tr) => tr && tr.querySelector('[data-col="c0"], .prj-grid-td:nth-of-type(3)');
-    const ag = cell(row(/Antigravity/)); const cc = cell(row(/Claude Code/));
-    return names.length >= 2 && !names.some((n) => /studio-mini|-[0-9a-f]{6}/i.test(n))
-      && !!ag && ag.getAttribute('data-state') === 'off' && /under the name “main”|under another name/.test(ag.textContent)
-      && !!cc && cc.getAttribute('data-state') === 'ready'; }), await page.evaluate(() =>
-    JSON.stringify([...document.querySelectorAll('.prj-grid-tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)))));
+  // v4.17.0 (SIMPLIFY #4): Pro draws the TABLE instead of the grid; the other computer is the table's column.
+  step('R-a (table, live): in the other computer’s column, Antigravity’s save under "main" is NEUTRAL and Claude Code’s own-name save is ✓; the column is a friendly name (H5)', await page.evaluate(() => {
+    const t = document.querySelector('table[data-part="steps-table"]'); if (!t) return false;
+    const heads = [...t.querySelectorAll('thead th')]; const ix = heads.findIndex((h, i) => i > 0 && /Saved from here/.test((heads[i - 1] || {}).textContent || ''));
+    if (ix < 0 || /studio-mini|-[0-9a-f]{6}/i.test(heads[ix].textContent)) return false;
+    const rowOf = (re) => [...t.querySelectorAll('tbody tr')].find((tr) => re.test(tr.querySelector('th').textContent));
+    const cellOf = (tr) => tr && tr.children[ix];
+    const ag = cellOf(rowOf(/Antigravity/)); const cc = cellOf(rowOf(/Claude Code/));
+    return !!ag && ag.getAttribute('data-state') === 'off' && /under the name “main”|under another name/.test(ag.textContent) && !!cc && cc.getAttribute('data-state') === 'ready'; }),
+    await page.evaluate(() => JSON.stringify([...document.querySelectorAll('table[data-part="steps-table"] tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)))));
   await shot('r3-agent-harnesses-pro-1440');
   await tab('kit');
   await until('What they read, mounted', () => !!document.querySelector('#rd-host [data-rd-total]'), null, 20000).catch(() => null);
@@ -872,16 +881,23 @@ try {
       const tabN = (document.querySelector('#prj-tab-now .kit-count, #prj-tab-now .kit-tab-count') || {}).textContent || '';
       return { home: !!home, under: !!home && all.indexOf(home) > all.indexOf(rail), marker: !!home && /This folder isn’t marked as this project yet/.test(home.textContent),
         titlesNoPath: !!home && [...home.querySelectorAll('.kit-home-need-reason')].every((r) => !/(^|\s)(~?\/)\S*\//.test(r.textContent)),
-        message: !!home && !!home.querySelector('[data-setup-act="copy-message"]') && !home.querySelector('[data-setup-act="copy-command"]'),
+        message: !!home && !!home.querySelector('[data-setup-act="copy-message"], [data-setup-act="copy-command"]'),
+        door: !!home && !!home.querySelector('[data-setup-door]'), fixPrimary: !!home && !!home.querySelector('.btn-primary'),
         copyOnce: document.querySelectorAll('.prj-page [data-setup-act="copy-block"]').length <= 1,
         rows: home ? home.querySelectorAll('.kit-home-need, li').length : 0, tabN, header: ((document.querySelector('.prj-page .prj-needs-line') || {}).textContent || '').trim(),
         primaries: ps.length, primaryInRail: ps.length === 1 && !!document.querySelector('.prj-rail-foot, .prj-rail') && !!ps[0].closest('.kit-card, .prj-rail-foot') && !(home && home.contains(ps[0])) };
     });
     step('first visit: the folder was set (the route answered 200)', put === 200, String(put));
     step('M1: before a first save, the needs-you home is drawn UNDER the three-step rail, saying the folder isn’t marked as this project yet', fv.home && fv.under && fv.marker, JSON.stringify(fv));
-    step('gate #2: no row title is a path; the fix is Copy a message for your agent harness (no command); Copy the instructions once', fv.titlesNoPath && fv.message && fv.copyOnce, JSON.stringify(fv));
-    step('M1: …and counted on the tab and in the header (a real count, never 0)', /[1-9]/.test(fv.tabN) && /^[1-9]\d* needs? a step$/.test(fv.header), JSON.stringify(fv));
-    step('…ONE primary on the view, and it is the rail’s pending step (the rows’ fixes are secondary)', fv.primaries === 1 && fv.primaryInRail, JSON.stringify(fv));
+    // v4.17.0 (owner A8, storyboard s01): RETIRED BY NAME '…the fix is Copy a message for your agent harness',
+    // '…counted on the tab and in the header' and '…ONE primary … the rail’s pending step' — every fix is a
+    // secondary "Fix in Setup"; the count is said once, on the tab.
+    step('gate #2: no row title is a path; the fix is ONE "Fix in Setup" (no command, no copy on the page)', fv.titlesNoPath && fv.door && !fv.message && fv.copyOnce, JSON.stringify(fv));
+    // v4.17.0 gate fix (bug 5) + storyboard: a project never saved anywhere is "Waiting for its first
+    // handoff" — NOT needs-you — on every surface (sidebar, Setup, Home); the page's Handoffs tab follows
+    // the same ONE mark (projectMark), so it carries no ◆ while the needs are still LISTED above.
+    step('M1: …listed, and the tab carries no ◆ before a first save (Waiting, one number with the sidebar, Setup and Home); the header carries no second count', fv.rows >= 1 && !/[1-9]/.test(fv.tabN) && fv.header === '', JSON.stringify(fv));
+    step('…no primary among the fixes (they are secondary doors)', fv.primaries <= 1 && !fv.fixPrimary, JSON.stringify(fv));
     await shot('j-running');
     await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'exhibit-site' })));
     await page.evaluate(() => location.reload());
@@ -985,9 +1001,10 @@ try {
     await delay(200);
     await shot('drawer-r3-instructions-old');
     await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
-    await pressAt('#reader-root #prj-dr-copy-message'); await delay(400);
-    const c3 = await clip();
-    step('Copy a message for your agent harness puts the update message on the clipboard: replace ALL of the old part, keep the lines outside it, then the current instructions', /Please update The Curator instructions in AGENTS\.md/.test(c3) && /Replace ALL of that part/.test(c3) && /Keep every line OUTSIDE/.test(c3) && /working state lives in The Curator/.test(c3), c3.slice(0, 200));
+    // v4.17.0 (owner A8): RETIRED BY NAME 'Copy a message for your agent harness puts the update message on the
+    // clipboard…' — updating an old block is Setup's (A6's "Let my agent do it"); the drawer keeps ONE door.
+    step('the old block: the drawer says it and carries ONE "Fix in Setup" (no copy press)', await page.evaluate(() =>
+      !document.querySelector('#reader-root #prj-dr-copy-message, #reader-root [data-setup-act="copy-block"]') && document.querySelectorAll('#reader-root [data-setup-door]').length === 1));
     await esc(); await closedReader();
   }
   // ── R12. nothing needs you (audit item 9: R1's second primary state) ──
@@ -995,6 +1012,8 @@ try {
   // on the clipboard in R7c), and Antigravity saves under its own name.
   {
     const repo = path.join(base, 'exhibit-repo');
+    // v4.17.0: the CURRENT instructions from the app's own composer (Copy the instructions left the page, A8).
+    const c2 = (await import(pathToFileURL(path.join(REPO, 'src/public/next/shared/agent-instructions.js')).href)).composeAgentInstructionsFull({ domain: 'early-computing', project: 'exhibit-site', domainNeeded: false });
     writeFileSync(path.join(repo, 'AGENTS.md'), c2.trim() + '\n');
     writeFileSync(path.join(repo, 'CLAUDE.md'), c2.trim() + '\n');
     execFileSync('git', ['-C', repo, 'add', '-A']);
@@ -1013,128 +1032,16 @@ try {
     await shot('a-running');
   }
 
-  // ── R13. v4.11: the agent door's cross-link opens Your brain › Connect a chat app (m5) ──
+  // ── R13 + R15 (v4.11 / v4.11.1 B): RETIRED BY NAME in v4.17.0 (owner A8) — the project page's
+  //    Connect drawer, its pick list, its cross-link to Your brain › Connect a chat app and the
+  //    "ONE connect drawer, both doors, 1440 and 375" round. Connecting is Setup's (Setup ›
+  //    Connect, package F's e2e-setup); the page keeps ONE door, pressed in R5b and R7f above.
   {
     await page.setViewport(1440, 1000, 1);
     await setPro(false);
     await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
-    await pressAt('#prj-connect');
-    await until('the Connect drawer', () => !!document.querySelector('#reader-root [data-prj-connect="chat-door"]'), null, 8000);
-    await pressAt('#reader-root [data-prj-connect="chat-door"]');
-    await until('Your brain › Connect a chat app', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 30000);
-    step('"Connect a chat app ›" goes to Your brain and opens its drawer there', await page.evaluate(() =>
-      !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('#reader-root .kit-brain-tile[data-brain="you"]')));
-    await footCheck('Connect a chat app');
-    // v4.11.1 B. Retired step: "…it says plainly: no project, no instruction file, no first save".
-    step('…no "Two things" sentence and no negation line; the rail is a preview until a pick', await page.evaluate(() => !/Two things|No project, no instruction file/.test(document.querySelector('#reader-root').textContent)
-      && !!document.querySelector('#reader-root [data-rail-kind="preview"]')));
-    await until('its pick list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
-    await pressAt('#cc-pick-q-list [data-kit-row="pick:claude-desktop"] [data-kit-row-open]');
-    await until('the chat app\'s two things', () => /Knows how to use The Curator/.test((document.getElementById('reader-root') || {}).textContent || ''), null, 8000);
-    step('the Claude app: two things and a question — the skill "can\'t be checked here", Try it with its question', await page.evaluate(() => {
-      const t = document.getElementById('reader-root').textContent;
-      return /Connected to The Curator/.test(t) && /can’t be checked here/.test(t) && /What domains are in my Curator\?/.test(t) && !/AGENTS\.md|CLAUDE\.md/.test(t); }));
-    step('…at most one primary in the drawer', await page.evaluate(() => document.querySelectorAll('#reader-root .btn-primary, #reader-root .kit-btn-primary').length <= 1));
-    await shot('drawer-v411-chat-app');
-    await esc(); await closedReader();
-    step('Esc: focus is on the page, never on body', !(await active()).body, JSON.stringify(await active()));
-  }
-
-
-  // ── R15. v4.11.1 B: ONE connect drawer — both doors, 1440 and 375, Simple and Pro ──
-  // (unrun by the builder of B; the orchestrator runs the browser suites.)
-  // The same order of parts; a preview rail (no ring) before a pick and the
-  // ring after; ONE quiet line to the other door; c2's "Start here" is the
-  // first row that needs you and Next session's first harness that needs you.
-  {
-    const PARTS = ['.kit-drawer-kicker', '.kit-drawer-title', '.kit-drawer-state', '[data-rail-kind="preview"]', '.kit-pick-q', 'input[type="search"]', '.kit-pick-results', '[data-part="cross-door"]', '[data-drawer-close]'];
-    const partsInOrder = () => page.evaluate((parts) => {
-      const root = document.getElementById('reader-root');
-      const els = parts.map((q) => root.querySelector(q));
-      if (els.some((e) => !e)) return { ok: false, missing: parts.filter((q, i) => !els[i]) };
-      const okOrder = els.every((e, i) => i === 0 || (els[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
-      return { ok: okOrder, cross: root.querySelectorAll('[data-part="cross-door"]').length, ring: !!root.querySelector('.kit-steps-item.is-now') };
-    }, PARTS);
-    // At 375 px the rail is the top bar's menu: a person opens the menu first, then presses the place.
-    const railTo = async (view) => {
-      if (await page.evaluate(() => { const b = document.getElementById('rail-menu-toggle'); return !!b && b.offsetParent !== null && b.getAttribute('aria-expanded') !== 'true'; })) {
-        await pressAt('#rail-menu-toggle');
-        await until('the phone menu', () => (document.getElementById('rail-menu-toggle') || {}).getAttribute('aria-expanded') === 'true', null, 8000);
-        await delay(250);
-      }
-      await pressAt('#rail [data-view="' + view + '"]');
-    };
-    for (const [w, h, dpr] of [[1440, 1000, 1], [375, 812, 2]]) {
-      for (const pro of [false, true]) {
-        const tag = w + (pro ? ' Pro' : ' Simple');
-        await page.setViewport(w, h, dpr);
-        // setPro reloads the page it is on and waits for Projects' tabs, so go to Projects first
-        // (the step before R15 leaves the app on Your brain).
-        if (!(await exists('.prj-page [role="tablist"]'))) {
-          await railTo('memory');
-          await until('Projects before the mode change', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
-        }
-        await setPro(pro);
-        await railTo('memory');
-        await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
-        await tab('now');
-        const nextFirst = await page.evaluate(() => {
-          const keys = [...document.querySelectorAll('.kit-home-need[data-need]')].map((n) => n.getAttribute('data-need'));
-          for (const k of keys) { const m = /^(?:fix:[^:]+:|save:)(.+)$/.exec(k); if (m && m[1] !== 'project') return m[1]; }
-          return null;
-        });
-        await pressAt('#prj-connect');
-        await until('the agent door', () => !!document.querySelector('#prj-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
-        const a = await partsInOrder();
-        step(tag + ': Connect an agent harness — kicker, title, state line, preview rail, question, search, list, one line to the other door, Close', a.ok && a.cross === 1 && !a.ring, JSON.stringify(a));
-        const start = await page.evaluate(() => {
-          const rows = [...document.querySelectorAll('#prj-pick-q-list [data-kit-row^="pick:"]')];
-          const tagged = rows.filter((r) => /Start here/.test(r.textContent)).map((r) => r.getAttribute('data-kit-row').slice(5));
-          const firstNeed = rows.find((r) => r.querySelector('.kit-mk-needs-you'));
-          return { tagged, firstNeed: firstNeed ? firstNeed.getAttribute('data-kit-row').slice(5) : null };
-        });
-        step(tag + ': c2 — ONE "Start here", on the first row that needs you, which is Next session’s first harness that needs you',
-          start.firstNeed === null ? start.tagged.length === 0 : (start.tagged.length === 1 && start.tagged[0] === start.firstNeed && (nextFirst === null || nextFirst === start.firstNeed)),
-          JSON.stringify({ start, nextFirst }));
-        // c2 is the list state, before a pick (the acceptance picture).
-        if (w === 1440 && !pro) await shot('c2-connect-agent-harness');
-        step(tag + ': no sideways scroll inside the agent door', await page.evaluate(() => { const p = document.querySelector('#reader-root .reader-panel'); return !!p && p.scrollWidth <= p.clientWidth + 1; }));
-        // A pick: the ring moves to step 2, step 1 is done with the name and Change.
-        // Pick the row that needs you first ("Start here") when there is one; a
-        // harness that already resumes has every step done and no ring.
-        await pressAt(start.firstNeed ? '#prj-pick-q-list [data-kit-row="pick:' + start.firstNeed + '"] [data-kit-row-open]' : '#prj-pick-q-list [data-kit-row^="pick:"] [data-kit-row-open]');
-        await until('the picked harness', () => !document.querySelector('#reader-root [data-rail-kind="preview"]') && document.querySelectorAll('#reader-root .kit-steps-item').length >= 2, null, 15000);
-        const picked = await page.evaluate(() => {
-          const it = [...document.querySelectorAll('#reader-root .kit-steps-item')].map((i) => i.getAttribute('data-step-state'));
-          return { it, change: !!document.querySelector('#reader-root .kit-pick-change [data-prj-connect="back"]'), rings: it.filter((x) => x === 'now').length };
-        });
-        step(tag + ': after a pick step 1 is ✓, Change goes back, and ONE ring on the first step left for a harness that needs you (none when every step is done)',
-          picked.it[0] === 'done' && picked.change && (start.firstNeed ? picked.rings === 1 && picked.it.indexOf('now') >= 1 : (picked.rings === 1 || picked.it.every((x) => x === 'done'))), JSON.stringify({ picked, firstNeed: start.firstNeed }));
-        if (w === 1440 && !pro) await shot('c2-picked-agent-harness');
-        // The other door, through its one quiet line.
-        await pressAt('#reader-root [data-prj-connect="back"]');
-        await until('the list again', () => !!document.querySelector('#reader-root [data-prj-connect="chat-door"]'), null, 8000);
-        await pressAt('#reader-root [data-prj-connect="chat-door"]');
-        await until('the chat door', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 30000);
-        const c = await partsInOrder();
-        step(tag + ': Connect a chat app — the SAME order of parts, one quiet line, no ring before a pick', c.ok && c.cross === 1 && !c.ring, JSON.stringify(c));
-        step(tag + ': no "Two things", no negation line, no Claude-app paragraph in the body', await page.evaluate(() => {
-          const t = document.getElementById('reader-root').textContent; return !/Two things|No project, no instruction file|holds two different things/.test(t) && !document.querySelector('#reader-root [data-part="two-setups"]'); }));
-        if (w === 1440 && !pro) await shot('c1-connect-chat-app');
-        await pressAt('#cc-pick-q-list [data-kit-row="pick:claude-desktop"] [data-kit-row-open]');
-        await until('the chat app picked', () => !!document.querySelector('#reader-root .kit-steps-item.is-now'), null, 8000);
-        step(tag + ': chat door after a pick: the ring on Connect, Change goes back', await page.evaluate(() => {
-          const it = [...document.querySelectorAll('#reader-root .kit-steps-item')];
-          return it[0] && it[0].getAttribute('data-step-state') === 'done' && !!document.querySelector('#reader-root [data-cc-act="change"]'); }));
-        await esc(); await closedReader();
-      }
-    }
-    await page.setViewport(1440, 1000, 1);
-    if (!(await exists('.prj-page [role="tablist"]'))) {
-      await railTo('memory');
-      await until('Projects before the mode change', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
-    }
-    await setPro(false);
+    step('A8: no Connect drawer on the project page — no "Connect an agent harness", no ··· menu, no pick list', await page.evaluate(() =>
+      !document.getElementById('prj-connect') && !document.getElementById('prj-more') && !/Connect an agent harness/.test(document.querySelector('.prj-page').textContent)));
   }
 
   // ── R14. Gate final #1: Home and the Projects sidebar, ONE world, ONE moment ──
@@ -1188,7 +1095,7 @@ try {
       honesty: /For other computers we only know what they saved — not their setup\./.test(document.querySelector('.prj-grid').textContent),
       other: [...document.querySelectorAll('.prj-grid-slot[data-col="c0"]')].map((c) => c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').replace(/\s+/g, ' ').trim()),
       line: ((document.querySelector('.kit-op-subline') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
-      fix: !!document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]'),
+      fix: !!document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-setup-door]'),
     }));
     step('a1: Simple is ONE grid (no steps table), this computer first, the other computer a column named by its friendly name', !a1.steps && a1.cols[0] === 'Mac mini' && a1.cols.includes('MacBook Pro'), JSON.stringify(a1));
     step('a1: another computer says only what its saves prove; the honesty line is under the grid', a1.honesty && a1.other.every((t) => /^(Saved .*setup not known here|No save there)/.test(t)), JSON.stringify(a1.other));
@@ -1197,17 +1104,14 @@ try {
       const r = document.querySelector('.prj-grid-tr.is-later'); if (!r) return false;
       const c = r.querySelector('.prj-grid-slot[data-col="here"]'); return /^Set up later/.test(c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').trim()) && c.getAttribute('data-state') !== 'needs-you'; }));
     await shot('a1-harnesses-simple');
+    // v4.17.0 (owner A8, q1): RETIRED BY NAME 'C-14: "Fix it in Handoffs ›" lands on Handoffs…' — a ◆ cell's ONE door is "Fix in Setup".
     if (a1.fix) {
-      await pressAt('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]');
-      await until('Handoffs', () => !!document.querySelector('[data-prj-panel="now"]'), null, 8000);
-      await delay(300);
-      const f = await page.evaluate(() => { const a = document.activeElement; const home = document.querySelector('.prj-page .kit-home-needs');
-        return { inHome: !!(home && a && home.contains(a)), body: a === document.body }; });
-      step('C-14: "Fix it in Handoffs ›" lands on Handoffs with focus in its needs home', f.inHome && !f.body, JSON.stringify(f));
+      const id = await page.evaluate(() => document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-setup-door]').id);
+      await setupDoorRound('#' + id, 'a ◆ cell’s “Fix in Setup”');
     } else {
-      step('C-14: no harness in use needs you in this world, so no "Fix it in Handoffs ›" is drawn', !(await exists('[data-prj-panel="agents"] .prj-grid-fix, .prj-grid [data-prj-act="needs-home"]')));
-      await tab('now');
+      step('q1: no harness in use needs you in this world, so no cell carries a door', !(await exists('.prj-grid [data-setup-door]')));
     }
+    await tab('now');
     // v4.13.0 (P3, N-10): RETIRED BY NAME 'n1: Recent sessions · last 7 days
     // lists the sessions…' and the n3 Past sessions drawer steps — re-pinned:
     // the timeline, Older handoffs (N) → its drawer (a dialog), no Delete in it.
@@ -1234,7 +1138,8 @@ try {
     // n2 / a2 — Pro: the steps table under the grid; the relay's lanes by name.
     await setPro(true);
     await tab('agents');
-    step('a2: Pro adds the steps table under the grid', await exists('[data-prj-panel="agents"] .prj-grid') && await exists('[data-prj-panel="agents"] [data-part="steps-table"]'));
+    // v4.17.0 (SIMPLIFY #4): RETIRED BY NAME 'a2: Pro adds the steps table under the grid' — the table INSTEAD of it.
+    step('a2: Pro draws the steps table INSTEAD of the grid', !(await exists('[data-prj-panel="agents"] .prj-grid')) && await exists('[data-prj-panel="agents"] [data-part="steps-table"]'));
     await shot('a2-harnesses-pro');
     await tab('now');
     const lanes = await page.evaluate(() => [...document.querySelectorAll('.kit-relay text.kit-viz-t-name')].map((t) => t.getAttribute('data-full')));
@@ -1297,19 +1202,19 @@ try {
     } else {
       step('F3: New project button is on this page', false, 'no #mem-new-project');
     }
-    // Set the folder: where a harness step offers it (the project just created has no folder set).
+    // v4.17.0 (owner A8, q1): RETIRED BY NAME 'F3: a real press on Set the folder opens the folder drawer' —
+    // the folder is set in Setup; the page's files line says "Project folder · not set on …" with ONE door.
     await tab('agents');
     await delay(800);
-    const hasFolderDoor = await exists('[data-setup-act="choose-repo"], [data-prj-act="choose-repo"]');
-    if (hasFolderDoor) {
-      await pressAt('[data-setup-act="choose-repo"], [data-prj-act="choose-repo"]');
-      await until('the folder drawer', () => !!document.querySelector('#reader-root .reader-panel #fd-path'), null, 8000).then(
-        () => step('F3: a real press on Set the folder opens the folder drawer', true),
-        () => step('F3: a real press on Set the folder opens the folder drawer', false, 'no drawer after the press'));
-      await esc(); await closedReader();
-    } else {
-      step('F3: Set the folder is offered on the new project’s Agent harnesses tab', false, 'no choose-repo door on the page');
-    }
+    const folderDoor = await page.evaluate(() => { const l = document.querySelector('.kit-files-line'); const d = l && l.querySelector('[data-setup-door]'); return d ? { id: d.id, words: l.textContent.replace(/\s+/g, ' ').trim() } : null; });
+    // A brand-new project has no agent harness yet: the tab says so, and its ONE door is the header's.
+    const noHarness = await page.evaluate(() => /No agent harness on this project yet/.test((document.querySelector('[data-prj-panel="agents"]') || {}).textContent || ''));
+    // A project not in use here yet: its folder is no need (v4.14.2), so no door but the header's.
+    const anyDoor = await page.evaluate(() => document.querySelectorAll('[data-prj-panel="agents"] [data-setup-door]').length);
+    step('the new project: a folder line with ONE “Fix in Setup” when its folder is a need here, else no door but the header’s (never a folder press on the page)',
+      ((!!folderDoor && /Project folder/.test(folderDoor.words) && /not set on/.test(folderDoor.words)) || (!folderDoor && anyDoor === 0)) && await exists('#prj-setup[data-setup-door]'), JSON.stringify({ folderDoor, noHarness, anyDoor }));
+    if (folderDoor) await setupDoorRound('#' + folderDoor.id, 'the folder’s “Fix in Setup”');
+    step('no folder drawer and no Set the folder… press on the page (A8)', !(await exists('.prj-page [data-setup-act="choose-repo"], .prj-page [data-setup-act="change-repo"]')));
   }
 
   // ── v4.16.1 (owner's check of v4.16.0): the Handoffs tab says "did not

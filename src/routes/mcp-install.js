@@ -4,10 +4,9 @@
  *
  *   GET  /api/mcp/install/status  → every MCP-capable tool on this Mac and whether
  *                                   it is connected. READ-ONLY.
- *   POST /api/mcp/install/plan    → {action: 'install'|'remove'|'restore', ids: [...]}
- *                                   → a preview and a single-use token. READS ONLY.
- *   POST /api/mcp/install/apply   → {token} → re-plans from disk, verifies every
- *                                   basis, writes, reports one line per file.
+ *   POST /api/mcp/install/plan    → 410 `retired` since v4.17.0 (Setup › Connect
+ *   POST /api/mcp/install/apply     your AI agent is the one installer). Before:
+ *                                   {action, ids} → preview + token; {token} → write.
  *   POST /api/mcp/install/check-entry → {id} → starts the my-curator command
  *                                   that app's own file names — ONLY if it is
  *                                   this app's launcher or node + this
@@ -585,7 +584,7 @@ router.get('/status', async (_req, res) => {
   try {
     res.json(await buildStatus());
   } catch (err) {
-    res.status(500).json({ error: `Could not read the agent harnesses on this ${installPlatform() === 'win32' ? 'PC' : 'Mac'}: ${err && err.message}` });
+    res.status(500).json({ error: `Could not read the agent harnesses on this computer: ${err && err.message}` });
   }
 });
 
@@ -868,8 +867,34 @@ export async function checkEntryHandler(req, res) {
   }
 }
 
-router.post('/plan', gate, planHandler);
-router.post('/apply', gate, applyHandler);
+/**
+ * v4.17.0 (contract §3.9, §4.1): Settings › Agents' installer is RETIRED —
+ * Setup › Connect your AI agent is the one place that connects a harness
+ * (owner A8: "pages show, Setup does"). `/plan` and `/apply` answer 410
+ * `retired` with words in both layouts, whatever the body; nothing is read
+ * or written. `/status` and `/check-entry` (the install gate) are unchanged.
+ */
+export const RETIRED_WORDS = Object.freeze({
+  simple: 'This moved to Setup › Connect your AI agent.',
+  pro: 'POST /api/mcp/install/plan and /apply are retired (410 retired); Setup › Connect your AI agent (POST /api/setup/connect/plan, /apply) is the one installer.',
+});
+export function retiredHandler(_req, res) {
+  res.status(410).json({ ok: false, reason: 'retired', words: { ...RETIRED_WORDS }, error: RETIRED_WORDS.simple });
+}
+router.post('/plan', retiredHandler);
+router.post('/apply', retiredHandler);
 router.post('/check-entry', gate, checkEntryHandler);
+
+/**
+ * TEST-ONLY: the retired engine's two handlers behind the same gate, so the
+ * suites that pin its write rules (test-mcp-install-routes, -safety, -windows)
+ * keep running against the code that still exists. Never mounted by the server.
+ */
+export function __legacyEngineRouterForTest() {
+  const r = express.Router();
+  r.post('/plan', gate, planHandler);
+  r.post('/apply', gate, applyHandler);
+  return r;
+}
 
 export default router;

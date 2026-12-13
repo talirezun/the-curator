@@ -266,7 +266,7 @@ section('§8 the drawers (b4 · b5)');
   ok(!/data-state="off"/.test(GB.garbledSectionHtml({ phase: 'idle', count: 9 })) && /data-icon="source"/.test(GB.garbledSectionHtml({ phase: 'idle', count: 9 })), 'G10: the garbled-names line is a row with its own button and an icon, no ○');
   ok(d.line === '97 files · 412 MB · in 6 domains', 'b4 line: "97 files · 412 MB · in 6 domains"', d.line);
   ok((body.match(/<span>Show in Finder<\/span>/g) || []).length === 6, 'Show in Finder on every revealable domain');
-  ok(/Time Machine: no backup disk is set up on this Mac/.test(text(body)), 'the Time Machine line when the reading has one');
+  ok(/Time Machine: no backup disk is set up on this computer/.test(text(body)), 'the Time Machine line when the reading has one');
   const nul = clone(FX.originals); nul.timeMachine = null;
   ok(!/Time Machine:|Time Machine includes|Time Machine leaves/.test(text(SP.originalsDrawerBody(SM.originalsDrawerModel(nul), ''))), 'timeMachine null → no Time Machine line at all (C-9: say nothing)');
   const hid = clone(FX.originals); hid.domains = hid.domains.map((x) => ({ ...x, revealable: false }));

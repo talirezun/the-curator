@@ -86,7 +86,7 @@ for (const pro of [false, true]) {
   ok('the share and what is left: "1.5% of a 200k window · ≈197k left for the work"', p.shareLine === '1.5% of a 200k window' && p.leftLine === '≈197k left for the work', [p.shareLine, p.leftLine]);
   ok('"measured just now" from the client’s receive time', s.measured === 'measured just now');
   ok('…and its age later ("measured 5 min ago")', M.pictureModel({ ss: SS, receivedAt: NOW - 300000, now: NOW }).measured === 'measured 5 min ago');
-  ok('the parts, in m6’s words (Latest handoff, never "note")', JSON.stringify(p.parts.map((x) => x.label)) === JSON.stringify(['The Curator’s guide', 'Brief', 'Latest handoff', 'Recent saves (headlines)', 'List of the other documents', '1 foundational document, always read']), p.parts.map((x) => x.label));
+  ok('the parts, in m6’s words (Latest handoff, never "note")', JSON.stringify(p.parts.map((x) => x.label)) === JSON.stringify(['The Curator’s guide', 'Brief', 'Latest handoff', 'Recent saves (headlines)', 'List of the other documents', 'Foundations · 1, always read']), p.parts.map((x) => x.label));
   ok('chips 200k · 400k · 1M, the one in use on', JSON.stringify(p.chips.map((c) => c.label + (c.on ? '*' : ''))) === JSON.stringify(['200k*', '400k', '1M']));
   ok('the window drawn: a chip, else this computer’s setting, else the measurement’s', M.windowNow({ chosen: 400000, settings: { contextWindowTokens: 1000000 } }) === 400000
     && M.windowNow({ settings: { contextWindowTokens: 1000000 }, ss: SS }) === 1000000 && M.windowNow({ ss: SS }) === 200000);
@@ -114,7 +114,9 @@ console.log('§2 three rows');
   const s = M.rowsModel({ read: READ, ss: SS, pro: false, stats: STATS });
   // Cold gate 7: the row says the brief's words exactly as the editor's meter does (one count, never ≈ tokens × 0.75).
   const ED = await import(path.join(NEXT, 'shared/md-editor.js'));
-  ok('gate 7: the window size says its unit (tokens)', /Context window size, tokens/.test(P.pictureHtml(M.pictureModel({ ss: SS, pro: false }))), '');
+  // v4.17.0 (SIMPLIFY #20): Simple SAYS the window (one control: Change window or budget…); Pro adds the chips.
+  ok('gate 7: the window size says its unit (tokens), in both layouts; the chips are Pro’s', /Context window size: 200k tokens/.test(P.pictureHtml(M.pictureModel({ ss: SS, pro: false }))) && !/rdwin-/.test(P.pictureHtml(M.pictureModel({ ss: SS, pro: false })))
+    && /Context window size, tokens/.test(P.pictureHtml(M.pictureModel({ ss: SS, pro: true }))), '');
   const edWords = ED.meterWords(ED.sizeOf(READ.brief.text, M.BRIEF_LIMIT_BYTES), { pro: false }).size.split(' · ')[0];
   ok('Brief meta: what it is, the editor’s word count, always read', s[0].meta === 'your standing instructions for every agent harness · ' + edWords + ' · always read' && /^about \d/.test(edWords), s[0].meta);
   ok('Foundations meta: count · always read (counted above) · when needed (read only if asked)', s[1].meta === '2 documents · 1 always read (≈60 words, counted above) · 1 when needed — read only if an agent asks (≈30 words more)', s[1].meta);

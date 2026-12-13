@@ -1,24 +1,28 @@
-// views/setup/model.js — THE SETUP PANEL's model (the Setup release, package
-// S4; contract §1–§2, pictures s1–s6).
+// views/setup/model.js — THE SETUP PANEL's model (v4.17.0, package F;
+// contract §3, pictures s01–s08, p0–p4, q3, r1, r3).
 //
-// PURE and DOM-free: every decision the panel, the rail's Setup entry and
-// Home's chip make is a function of the server's answers here, so
-// scripts/test-setup-panel-model.js drives it in plain Node.
+// PURE and DOM-free: every decision the panel and the rail's Setup entry make
+// is a function of the server's answers here, so scripts/test-setup-panel-v2.js
+// and scripts/test-setup-panel-model.js drive it in plain Node.
 //
-// ONE COUNT (the v4.14.2 lesson, contract §1.3): "N of M" is the server's
-// `GET /api/setup/connect/overview` → {counted, ready}. The panel head, the
-// rail's ring and Home's chip read the SAME two fields through `setupFigure`;
-// nothing here counts sections on its own.
+// SETUP IS ABOUT THIS COMPUTER (S1): `GET /api/setup/connect/overview` (v2)
+// answers for the computer it runs on — its name, what the person came for
+// (goals), and every section with its items. ONE COUNT: "N of M" is the
+// server's {counted, ready}; the panel head and the rail's ring read the SAME
+// two fields through `setupFigure`; nothing here counts sections on its own.
+//
+// ONE WORD PER STATE (owner, storyboard 2026-12-12): ◆ is "Needs you"
+// everywhere ("To do" is dropped); a section nothing was started in yet reads
+// "Not yet", and the head says "Next: …".
 //
 // Words are the glossary's (docs/glossary.md "Agents' brain, MCP and Setup").
 
 import { GLOSS_DOMAIN, GLOSS_AGENT_HARNESS, GLOSS_HANDOFF, GLOSS_MCP_SERVER, GLOSS_SKILLS } from '../../shared/words.js';
+import { SECTION_IDS } from './target.js';
 
 export const SETUP_WORDS = Object.freeze({
   title: 'Setup',
-  // v4.15.1 (cold gate, UX1 item 8): ONE meaning for the × and the footer —
-  // both close Setup (it then never opens by itself again); the footer says
-  // where it comes back from. "Dismiss" read as "lose it for good".
+  // v4.15.1 (cold gate, UX1 item 8): ONE meaning for the × and the footer.
   dismiss: 'Close Setup',
   reopen: 'Reopen it any time from Setup on the left.',
   show: 'Show Setup',
@@ -29,134 +33,129 @@ export const SETUP_WORDS = Object.freeze({
   agentsOnlyOn: 'Agents only: no API key needed.',
   agentsOnlyPress: 'I only use agents',
   agentsOnlyUndo: 'I want to add sources too',
-  // v4.15.1 (UX1 item 7): never "Everything here is ready" beside Home's
-  // "3 things need you" — Setup's own steps are done; Home lists the rest.
-  nothingNeeds: 'Every Setup section is done. Home lists anything else that needs you.',
+  // s04b / s05: every counted section ready.
+  allReady: 'Everything is set up on this computer.',
   unread: 'Setup could not be read just now.',
   checkAgain: 'Check again',
-  notNow: 'Not now · back in 3 days',
+  counting: 'counting what you came for',
+  change: 'Change',
+  openPage: 'Open the page',
+  filter: 'Filter',
+  noMatch: 'Nothing here matches.',
+  checking: 'Checking…',
 });
 
-/** Contract §1.2: the seven sections, in this order. */
-export const SECTION_ORDER = Object.freeze(['get-started', 'your-brain', 'connect', 'team', 'agents-brain', 'messaging', 'orchestrate']);
-/** Sections that are optional (said "· optional"); Orchestrate is never counted (M14). */
+/** The sections, in the server's fixed order (contract §3.1 = the rail's order). */
+export const SECTION_ORDER = SECTION_IDS;
+/** Sections that are optional when not chosen (said "· optional" under More). */
 export const OPTIONAL_SECTIONS = Object.freeze(['team', 'messaging', 'orchestrate']);
 /** The brain tile a section wears (chrome only). */
 export const SECTION_BRAIN = Object.freeze({ 'your-brain': 'you', connect: 'agents', team: 'team', 'agents-brain': 'agents' });
-/** v4.15.1 (UX1 item 8, "number all sections or none"): the sections with no
- *  brain wear a neutral glyph from the closed icon set — no section is numbered. */
-export const SECTION_ICON = Object.freeze({ 'get-started': 'key', messaging: 'send', orchestrate: 'choice' });
+/** The sections with no brain wear a neutral glyph from the closed icon set — no section is numbered. */
+export const SECTION_ICON = Object.freeze({ 'get-started': 'key', backup: 'sync', messaging: 'send', orchestrate: 'choice' });
 
-/** v4.15.1 (UX1 item 6): a word's gloss on its first use in Setup, one line,
- *  in both layouts (shared/words.js, from docs/glossary.md). */
+/** A word's gloss on its first use in Setup, one line, in both layouts. */
 export const SECTION_GLOSS = Object.freeze({ 'get-started': GLOSS_DOMAIN, connect: GLOSS_AGENT_HARNESS, 'agents-brain': GLOSS_HANDOFF });
 export const PLAN_GLOSS = Object.freeze({ mcp: GLOSS_MCP_SERVER, skills: GLOSS_SKILLS });
-
-/** The sections every first run counts; any other counted section was added
- *  by something the person did, and the head says what (UX1 item 7). */
-export const BASE_COUNTED = Object.freeze(['get-started', 'your-brain', 'connect']);
-const ADDED_WHY = Object.freeze({ 'agents-brain': 'since you made a project', team: 'since you joined a Shared Brain', messaging: 'since you set up Messaging' });
 
 /** What a section is for, said while it is not ready (one line, Simple and Pro). */
 export const SECTION_LEADS = Object.freeze({
   'get-started': 'An API key lets The Curator read your sources and answer your questions.',
   'your-brain': 'Add your first source, then Ask it and see the pages on the Map.',
-  connect: 'Claude Code, Codex, Cursor and other agent harnesses can use your brain.',
+  connect: 'Claude Code, Codex, Antigravity, OpenCode and the Claude app can use your brain. Any other agent harness connects as a custom one.',
   team: 'Join a Shared Brain with the invite you were sent, or start one for your team.',
   'agents-brain': 'Keep a project’s brief, foundations and handoffs, so any agent harness can continue it.',
+  backup: 'Backup keeps your knowledge folder on GitHub, so your other computers get it.',
   messaging: 'Your agents can message the agents of the people you work with.',
   orchestrate: 'Orchestration is not built yet. When it ships, this is where you choose who plans and who builds.',
 });
 
-/** An item's press (the server's `act.kind`) → its button words. */
-export const ACT_WORDS = Object.freeze({
-  settings: 'Add an API key',
-  domains: 'Create a domain',
-  add: 'Add a source',
-  ask: 'Ask your brain',
-  team: 'Open Team’s brain',
-  folder: 'Set the folder…',
-  connect: 'Connect an agent harness',
-});
+/** v4.16.1: what a project's folder is for, in one line, in both layouts. */
+export const FOLDER_WHY = 'The project’s folder is where The Curator writes its section of CLAUDE.md or AGENTS.md and checks the project’s files.';
 
-const KINDS = Object.freeze(['ready', 'needs-you', 'working', 'off', 'unknown', 'error', 'waiting']);
-const kindOf = (s) => (KINDS.indexOf(s) === -1 ? 'unknown' : s);
+/** "What you came for" (S2): the four ticks, in the rail's order; Get started always counts. */
+export const GOALS = Object.freeze([
+  Object.freeze({ id: 'your-brain', title: 'Your brain', line: 'Build a brain from your own sources, then Ask it.' }),
+  Object.freeze({ id: 'team', title: 'Team’s brain', line: 'Build or join a Shared Brain with other people.' }),
+  Object.freeze({ id: 'connect', title: 'Connect your AI agent', line: 'Let Claude Code, Codex and other agent harnesses use your brain.' }),
+  Object.freeze({ id: 'agents-brain', title: 'Agents’ brain', line: 'Keep projects that any agent harness can continue.' }),
+]);
+export const GOAL_IDS = Object.freeze(GOALS.map((g) => g.id));
 
-/** A section's marker: {kind, word} — the closed words of shared/status.js. */
-export function sectionMarker(sec) {
-  const id = sec && sec.id;
-  const st = kindOf(sec && sec.state);
-  if (st === 'ready') return { kind: 'ready', word: id === 'connect' ? 'Connected' : 'Done' };
-  // Setup's own word (UX1 item 7): "To do" — Home keeps "Needs you".
-  if (st === 'needs-you') return { kind: 'needs-you', word: 'To do' };
-  if (st === 'waiting') return { kind: 'waiting', word: 'Waiting' };
-  if (st === 'working') return { kind: 'working', word: 'Checking…' };
-  if (st === 'error') return { kind: 'error', word: 'Failed' };
-  if (st === 'unknown') return { kind: 'unknown', word: 'Unknown' };
-  return { kind: 'off', word: id === 'orchestrate' ? 'Coming next' : 'Not yet' };
+// ── States and markers ───────────────────────────────────────────────────
+
+/** A server state → the marker kind of the closed vocabulary. */
+export function kindOfState(s) {
+  switch (s) {
+    case 'ready': return 'ready';
+    case 'needs-you': return 'needs-you';
+    case 'waiting': return 'waiting';
+    case 'update': return 'update';
+    case 'checking': case 'working': return 'working';
+    case 'error': return 'error';
+    case 'unknown': return 'unknown';
+    case 'off': case 'coming': case 'info': return 'off';
+    default: return 'unknown';
+  }
 }
 
-/** A checklist row's kind for drawerChecks/drawerGroup (no `waiting` there:
- *  a waiting row is drawn `off`, its words say it — contract §1.2). */
+/** Kept for v4.16 callers: a checklist row's kind (no `waiting` there). */
 export function rowKind(state) {
-  const k = kindOf(state);
+  const k = kindOfState(state);
   return k === 'waiting' ? 'off' : k;
 }
 
-/** v4.16.1: what a project's folder is for, in one line, in both layouts
- *  (said under Agents' brain while the folder is not set). */
-export const FOLDER_WHY = 'The project’s folder is where The Curator writes its section of CLAUDE.md or AGENTS.md and checks the project’s files.';
-
-/**
- * v4.16.1 — the overview's query: agents-only, and the project the person is
- * looking at on Agents' brain (`viewed` = {domain, project} | null), so the
- * Agents' brain section reports on THAT project. '' when there is nothing to say.
- */
-export function overviewQuery(o) {
-  const x = o || {};
-  const parts = [];
-  if (x.agentsOnly === true) parts.push('agentsOnly=1');
-  const v = x.viewed;
-  const seg = (t) => typeof t === 'string' && t && t.indexOf('/') === -1;
-  if (v && seg(v.domain) && seg(v.project)) parts.push('project=' + encodeURIComponent(v.domain + '/' + v.project));
-  return parts.length ? '?' + parts.join('&') : '';
+/** Was anything started in this section (so a not-ready section is "Needs you", not "Not yet")? */
+export function sectionStarted(sec) {
+  const items = (sec && Array.isArray(sec.items) ? sec.items : []).concat(sec && sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []);
+  // M8: an item that is only FOUND (a harness never connected, state off) does not start a section.
+  return items.some((i) => i && (i.state === 'ready' || (/^(project|domain|sharedbrain|harness):/.test(String(i.id || '')) && i.state !== 'off')
+    || (i.kind === 'backup' && i.state !== 'off')));
 }
 
-/** The ONE figure: {ready, counted, need, known}. `need` = a counted, shown
- *  section needs the person (the ◆ on the rail). Unknown overview → known false. */
+/** A section's marker: {kind, word} — the closed words of shared/status.js (+ §3.7). */
+export function sectionMarker(sec) {
+  const id = sec && sec.id;
+  const st = sec && sec.state;
+  if (st === 'ready') return { kind: 'ready', word: 'Done' };
+  if (st === 'needs-you') return sectionStarted(sec) ? { kind: 'needs-you', word: 'Needs you' } : { kind: 'off', word: 'Not yet' };
+  if (st === 'waiting') return { kind: 'waiting', word: 'Waiting' };
+  if (st === 'checking' || st === 'working') return { kind: 'working', word: 'Checking…' };
+  if (st === 'coming' || id === 'orchestrate') return { kind: 'off', word: 'Coming next' };
+  if (st === 'error') return { kind: 'error', word: 'Failed' };
+  return { kind: 'off', word: 'Not yet' };
+}
+
+const wordsOf = (w, pro) => (w && typeof w === 'object' ? String((pro ? w.pro : w.simple) || w.simple || '') : typeof w === 'string' ? w : '');
+export { wordsOf };
+
+// ── The one figure ───────────────────────────────────────────────────────
+
+const isMain = (s) => (s && typeof s.place === 'string' ? s.place === 'main' : !!(s && s.shown));
+
+/** The ONE figure: {known, ready, counted, need, done, computer}. `need` = a
+ *  counted main section is not ready (the ◆ on the rail). */
 export function setupFigure(ov) {
   if (!ov || ov.ok === false || !Number.isInteger(ov.counted) || !Number.isInteger(ov.ready)) {
-    return { known: false, ready: 0, counted: 0, need: false, done: false };
+    return { known: false, ready: 0, counted: 0, need: false, done: false, computer: '' };
   }
   const secs = Array.isArray(ov.sections) ? ov.sections : [];
-  const need = secs.some((s) => s && s.shown && s.counted && s.state === 'needs-you');
-  return { known: true, ready: ov.ready, counted: ov.counted, need, done: ov.counted > 0 && ov.ready >= ov.counted };
+  const need = secs.some((s) => s && isMain(s) && s.counted && s.state === 'needs-you');
+  const computer = computerName(ov);
+  return { known: true, ready: ov.ready, counted: ov.counted, need, done: ov.counted > 0 && ov.ready >= ov.counted, computer };
 }
 
-/**
- * The head's count note: a counted section that is not one of the first
- * run's three joined the count because of something the person did — said,
- * so "of 3" never becomes "of 4" without a reason (UX1 item 7). '' when none.
- */
-export function countNote(ov) {
-  const secs = ov && Array.isArray(ov.sections) ? ov.sections : [];
-  const added = SECTION_ORDER.map((id) => secs.find((s) => s && s.id === id))
-    .filter((s) => s && s.shown && s.counted && BASE_COUNTED.indexOf(s.id) === -1);
-  if (!added.length) return '';
-  const parts = added.map((s) => (s.title || s.id) + ' counts ' + (ADDED_WHY[s.id] || 'since you started it'));
-  return parts.join('; ') + '.';
-}
-
-/** "Setup · 2 of 4 ready" (the panel head and Home's chip — one sentence). */
+/** "Setup · 2 of 4 ready" (the panel head — one sentence). */
 export function headTitle(fig) {
   if (!fig || !fig.known) return SETUP_WORDS.title;
   return SETUP_WORDS.title + ' · ' + fig.ready + ' of ' + fig.counted + ' ready';
 }
 
-/** The rail entry's accessible name and tooltip: the exact figure in words. */
-export function railName(fig, open) {
+/** The rail entry's accessible name: "Setup on Mac mini — 3 of 4 ready" (S1). */
+export function railName(fig) {
   if (!fig || !fig.known) return SETUP_WORDS.title;
-  const base = 'Setup — ' + (fig.done ? 'all ' + fig.counted + ' ready' : fig.ready + ' of ' + fig.counted + ' ready');
+  const where = fig.computer ? ' on ' + fig.computer : '';
+  const base = 'Setup' + where + ' — ' + (fig.done ? 'all ' + fig.counted + ' ready' : fig.ready + ' of ' + fig.counted + ' ready');
   return base + (fig.need ? ', something needs you' : '');
 }
 
@@ -165,72 +164,137 @@ export function railCaption(fig) {
   return fig && fig.known ? fig.ready + '/' + fig.counted : '';
 }
 
-/** Home's chip: shown until every counted section is ready (contract §1). */
-export function homeChip(ov) {
-  const f = setupFigure(ov);
-  if (!f.known || f.done) return null;
-  return { title: headTitle(f), ready: f.ready, counted: f.counted, need: f.need };
-}
-
-/** The rail's badge figure (Backup, Home): "99+" above 99 (REVIEW S5). */
+/** The rail's badge figure (Backup, Home): "99+" above 99. */
 export function puckFigure(n) {
   if (!Number.isInteger(n) || n <= 0) return '';
   return n > 99 ? '99+' : String(n);
 }
 
+/** Every item of a section (its list and its fold). */
+export function allItems(sec) {
+  return (sec && Array.isArray(sec.items) ? sec.items : []).concat(sec && sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []);
+}
+const itemTitle = (it) => wordsOf(it && it.title, false) || (it && it.id) || '';
+
+/**
+ * The head's "Next: …" (S1, s02): the server's `next` = {section, item}.
+ * "Next: exhibit-site needs you" when the item needs the person; else
+ * "Next: ‹section› · ‹item›", or "Next: ‹section›". Every counted section
+ * ready → "Everything is set up on this computer."
+ */
+export function nextLine(ov) {
+  const fig = setupFigure(ov);
+  if (!fig.known) return SETUP_WORDS.unread;
+  if (fig.done) return SETUP_WORDS.allReady;
+  const nx = ov && ov.next && typeof ov.next === 'object' ? ov.next : (typeof (ov && ov.next) === 'string' ? { section: ov.next, item: null } : null);
+  const secs = Array.isArray(ov.sections) ? ov.sections : [];
+  const sec = nx ? secs.find((s) => s && s.id === nx.section) : null;
+  if (!sec) return SETUP_WORDS.allReady;
+  const it = nx.item ? allItems(sec).find((i) => i && i.id === nx.item) : null;
+  if (it && it.state === 'needs-you' && /^(project|domain|sharedbrain|harness):/.test(it.id)) return 'Next: ' + itemTitle(it) + ' needs you';
+  if (it) return 'Next: ' + sec.title + ' · ' + itemTitle(it);
+  return 'Next: ' + sec.title;
+}
+
+/** The computer's name as the person named it; '' when it was never named
+ *  (owner A26: an unnamed machine is "this computer", never "This Mac"). */
+export function computerName(ov) {
+  const c = ov && ov.computer;
+  if (!c || c.named === false || typeof c.name !== 'string' || !c.name.trim()) return '';
+  return c.name.trim();
+}
+
+/** The computer line (S1): "On Mac mini · counting what you came for". */
+export function hereLine(ov) {
+  const name = computerName(ov) || 'this computer';
+  return { on: 'On ' + name, counting: SETUP_WORDS.counting, name };
+}
+
+/** The goal ids the overview says are chosen (S2). */
+export function chosenGoals(ov) {
+  const g = ov && ov.goals && Array.isArray(ov.goals.chosen) ? ov.goals.chosen : null;
+  return g ? g.filter((x) => GOAL_IDS.indexOf(x) !== -1) : GOAL_IDS.filter((x) => x !== 'team');
+}
+
 /** Sections by id, in contract order, with their marker and lead. */
-export function sectionsOf(ov) {
+export function sectionsOf(ov, pro) {
   const by = {};
   for (const s of (ov && Array.isArray(ov.sections) ? ov.sections : [])) if (s && typeof s.id === 'string') by[s.id] = s;
-  return SECTION_ORDER.filter((id) => by[id]).map((id, i) => {
+  return SECTION_ORDER.filter((id) => by[id]).map((id) => {
     const s = by[id];
-    // A section the server does not show (it does not apply yet) is listed
-    // under "More, when you need it" as "Not yet" — never ◆: a need is only
-    // what is counted and shown.
-    const st = s.shown !== true && kindOf(s.state) === 'needs-you' ? 'off' : kindOf(s.state);
+    const main = isMain(s);
+    // An UNCOUNTED section that is not ready is "off" (B amendment 1): never ◆.
+    const state = !s.counted && s.state === 'needs-you' ? 'off' : s.state;
+    const view = Object.assign({}, s, { state });
     return {
-      id, n: SECTION_ORDER.indexOf(id) + 1, title: s.title || id, icon: SECTION_ICON[id] || null, gloss: SECTION_GLOSS[id] || '',
-      shown: s.shown === true, counted: s.counted === true, state: st,
-      marker: sectionMarker({ id, state: st }), optional: OPTIONAL_SECTIONS.indexOf(id) !== -1,
+      id, title: s.title || id, icon: SECTION_ICON[id] || null, gloss: SECTION_GLOSS[id] || '',
+      main, counted: s.counted === true, state, marker: sectionMarker(view),
+      optional: !main && OPTIONAL_SECTIONS.indexOf(id) !== -1,
       brain: SECTION_BRAIN[id] || null, lead: SECTION_LEADS[id] || '',
-      items: Array.isArray(s.items) ? s.items : [], nowYouCan: s.nowYouCan || null,
-      project: s.project || null,
+      summary: wordsOf(s.summary, pro),
+      items: Array.isArray(s.items) ? s.items : [], fold: s.fold && typeof s.fold === 'object' ? s.fold : null,
+      actions: Array.isArray(s.actions) ? s.actions : [], nowYouCan: s.nowYouCan || null,
     };
   });
 }
 
 /**
- * The panel's shape: head, dots, the folded ready line, the sections by need,
- * "More, when you need it", and which section is open.
- *   st = { open: sectionId|null (the person's choice), showReady: bool }
+ * The panel's shape: head, dots, the main sections (EVERY one a full row, in
+ * order — S3), "More, when you need it", and which section is open.
+ *   st = { open: sectionId | false | null (the person's choice; false = all closed), pro }
  */
 export function panelModel(ov, st) {
   const s = st || {};
   const fig = setupFigure(ov);
-  const all = sectionsOf(ov);
-  const shown = all.filter((x) => x.shown);
-  const ready = shown.filter((x) => x.state === 'ready');
-  const main = shown.filter((x) => x.state !== 'ready');
-  const more = all.filter((x) => !x.shown);
-  const counted = shown.filter((x) => x.counted);
-  const next = ov && typeof ov.next === 'string' ? all.find((x) => x.id === ov.next) : null;
-  // Exactly one open section: the person's, else the first not-ready counted one (contract §1.2).
+  const all = sectionsOf(ov, !!s.pro);
+  const main = all.filter((x) => x.main);
+  const more = all.filter((x) => !x.main);
+  const counted = main.filter((x) => x.counted);
+  const nx = ov && ov.next && typeof ov.next === 'object' ? ov.next.section : null;
+  // Exactly one open section: the person's, else the first counted section
+  // that is not ready (the server's `next`), else none (S3).
   let open = typeof s.open === 'string' && all.some((x) => x.id === s.open) ? s.open : null;
-  if (open === null && s.open !== false) open = next ? next.id : (main[0] ? main[0].id : null);
+  if (open === null && s.open !== false) {
+    const first = counted.find((x) => x.state !== 'ready');
+    open = nx && all.some((x) => x.id === nx) ? nx : first ? first.id : null;
+  }
   return {
     known: fig.known, fig,
     title: headTitle(fig),
-    next: !fig.known ? SETUP_WORDS.unread : next ? 'Next: ' + next.title : SETUP_WORDS.nothingNeeds,
-    countNote: fig.known ? countNote(ov) : '',
+    next: nextLine(ov),
+    here: hereLine(ov),
+    goals: chosenGoals(ov),
     // One dot per counted section, in order (identity-free: status shapes).
-    dots: counted.map((x) => (x.state === 'ready' ? 'ready' : x.state === 'needs-you' ? 'needs-you' : 'off')),
-    ready, readyLine: ready.length ? { count: ready.length, names: ready.map((x) => x.title) } : null,
-    showReady: s.showReady === true,
+    dots: counted.map((x) => (x.state === 'ready' ? 'ready' : x.marker.kind === 'needs-you' ? 'needs-you' : 'off')),
     main, more, open,
     agentsOnly: !!(ov && ov.agentsOnly === true),
   };
 }
 
+/**
+ * The Home Needs-you row P1 draws when a counted section is not ready (s05b;
+ * NO Home Setup chip): the first counted main section that is not ready, its
+ * words and the door's target. null when every counted section is ready or
+ * the overview is unknown. `{title, sub, target}` — target is a SetupTarget.
+ */
+export function setupNeed(ov) {
+  const fig = setupFigure(ov);
+  if (!fig.known || fig.done) return null;
+  const secs = sectionsOf(ov, false).filter((x) => x.main && x.counted && x.state !== 'ready');
+  if (!secs.length) return null;
+  const nx = ov && ov.next && typeof ov.next === 'object' ? ov.next.section : null;
+  const first = secs.find((x) => x.id === nx) || secs[0];
+  const where = fig.computer ? ' on ' + fig.computer : ' on this computer';
+  if (fig.ready === 0) {
+    return { title: 'The Curator is not set up yet' + where, sub: first.id === 'get-started' ? 'Start with an API key.' : 'Start with ' + first.title + '.',
+      section: first.id, target: { section: first.id, item: null, flow: null } };
+  }
+  return { title: first.title + ' needs you' + where, sub: first.summary || '', section: first.id, target: { section: first.id, item: null, flow: null } };
+}
+
+/** v4.16 compatibility (home/model.js re-exports it until P1 removes the chip):
+ *  the storyboard removes Home's Setup chip, so it never draws. */
+export function homeChip() { return null; }
 // ── Connect your AI agent (contract §2) ──────────────────────────────────
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
@@ -288,6 +352,7 @@ export function harnessPick(list, chosen) {
 export function connectFault(c) {
   const s = c || {};
   if (s.mode === 'update') return s.domain && s.project ? null : 'Choose the project first.';
+  if (s.mode === 'skills') return s.harness ? null : 'Choose an agent harness first.';
   if (!s.harness) return 'Choose an agent harness first.';
   if (!s.role) return 'Choose what it is for first.';
   if (s.role === 'build' && !(s.domain && s.project)) return 'Choose the project first.';
@@ -302,6 +367,11 @@ export function planBody(c) {
     const hs = Array.isArray(c.updateHarnesses) && c.updateHarnesses.length ? c.updateHarnesses.slice(0, 8) : [c.harness];
     return { harnesses: hs, role: 'build', domain: c.domain, project: c.project, parts: ['instructions'] };
   }
+  // v4.17.0 (owner rule A9, the door): "Update the skills" — this harness's
+  // two skill folders only, through the same preview → backup → Undo. The
+  // installer replaces only this app's copy or an EARLIER shipped one; a copy
+  // newer than this app (or changed by the person) is left as it is.
+  if (c.mode === 'skills') return { harnesses: [c.harness], role: 'build', parts: ['skills'] };
   const b = { harness: c.harness, role: c.role === 'team' ? 'knowledge' : c.role };
   if (c.role === 'build' && c.domain && c.project) { b.domain = c.domain; b.project = c.project; }
   return b;
@@ -319,7 +389,9 @@ export function splitWords(w) {
 
 const PART_ICON = Object.freeze({ mcp: 'harness', skills: 'spark', marker: 'project', instructions: 'page' });
 /** Refusals that are not the person's to fix: the static can't-be-seen glyph. */
-const NOT_YOURS = Object.freeze(['location_unverified', 'location_not_writable', 'cli_not_found', 'cli_script_shim', 'platform_unsupported']);
+const NOT_YOURS = Object.freeze(['location_unverified', 'location_not_writable', 'cli_not_found', 'cli_script_shim', 'platform_unsupported', 'cli_capability_missing', 'extension_unverified']);
+/** A skill copy left as it is (newer than this app, or changed by the person): a ✓, never ◆ (A9; v4.17.0 code + the v4.16 one). */
+const KEPT_SKILLS = Object.freeze(['skills_newer_or_changed', 'skills_changed']);
 
 /**
  * One plan item → a drawer line: a change is a THING (its icon); "already
@@ -332,13 +404,19 @@ export function planRow(item, pro) {
   const simple = splitWords(w.simple);
   const sub = pro ? String(w.pro || simple.sub || '') : simple.sub;
   const base = { title: simple.title || 'Change', sub, id: it.id || '', display: it.display || (it.target && it.target.display) || '' };
+  // v4.17.0 (owner rule A9): a skill copy that matches nothing this app
+  // shipped (newer than this app, or changed by the person) is LEFT AS IT IS
+  // and works — a ✓ with its sentence, never ◆, never a to do.
+  if (it.action === 'refuse' && KEPT_SKILLS.indexOf(it.reason) !== -1) {
+    return Object.assign(base, { kind: 'ready', already: true, kept: true, title: partTitle(it), sub: pro ? String(w.pro || w.simple || '') : String(w.simple || '') });
+  }
   if (it.action === 'refuse') {
     const unseen = NOT_YOURS.indexOf(it.reason) !== -1;
     const split = String(w.simple || '').indexOf(' — ') !== -1;
     // The Claude app's skills are an upload (UX1 item 4): its press downloads
     // the zips, never "Copy the setup prompt" (an agent cannot upload them either).
     const upload = it.reason === 'upload_only';
-    return Object.assign(base, { kind: unseen ? 'unknown' : 'needs-you', unseen, refused: true, upload, word: unseen ? undefined : 'To do',
+    return Object.assign(base, { kind: unseen ? 'unknown' : 'needs-you', unseen, refused: true, upload, word: unseen ? undefined : 'Needs you',
       title: split ? simple.title : partTitle(it), sub: pro ? String(w.pro || w.simple || '') : (split ? simple.sub : String(w.simple || '')) });
   }
   if (it.action === 'none') return Object.assign(base, { kind: 'ready', already: true });
@@ -368,7 +446,7 @@ export function planModel(plan, label, pro) {
   const items = Array.isArray(p.items) ? p.items : [];
   const rows = items.map((it) => planRow(it, pro));
   const writes = items.filter((it) => it.action === 'add' || it.action === 'update').length;
-  const refused = items.filter((it) => it.action === 'refuse').length;
+  const refused = items.filter((it) => it.action === 'refuse' && KEPT_SKILLS.indexOf(it.reason) === -1).length;
   const uploads = items.filter((it) => it.action === 'refuse' && it.reason === 'upload_only').length;
   const parts = new Set(items.map((it) => it.part));
   const repo = items.some((it) => (it.part === 'instructions' || it.part === 'marker') && (it.action === 'add' || it.action === 'update'));
@@ -413,7 +491,7 @@ export function outcomeModel(res, pro, label) {
   return {
     kind: refused.length ? 'needs-you' : 'ready', line, changed,
     // A sentence with no "title — sub" split is the sub; the part names the line (never the sentence twice).
-    rows: refused.map((x) => ({ kind: 'needs-you', word: 'To do', upload: x.reason === 'upload_only',
+    rows: refused.map((x) => ({ kind: 'needs-you', word: 'Needs you', upload: x.reason === 'upload_only',
       title: String((x.words || {}).simple || '').indexOf(' — ') !== -1 ? splitWords((x.words || {}).simple).title : partTitle(x), sub: String(((x.words || {})[pro ? 'pro' : 'simple']) || '') })),
   };
 }
@@ -432,7 +510,7 @@ export function checklistModel(cl, label, pro) {
     // The Claude app's skills (UX1 item 4): where they come from — a press that saves the zips.
     const download = Array.isArray(r.download) ? r.download.filter((n) => typeof n === 'string' && /^[a-z-]+$/.test(n)) : [];
     return { id: r.id, kind: rowKind(r.state), state: r.state, title: CHECK_TITLES[r.id], sub: String((pro ? w.pro : w.simple) || w.simple || ''), copy,
-      download: download.length ? download : null, word: rowKind(r.state) === 'needs-you' ? 'To do' : undefined };
+      download: download.length ? download : null, word: rowKind(r.state) === 'needs-you' ? 'Needs you' : undefined };
   });
   // A row this computer cannot see (the Claude app's account-held skills) never
   // blocks the proof and is not "a step left": it is said, with its press.
@@ -458,7 +536,7 @@ export function checklistModel(cl, label, pro) {
  */
 export function connectHead(c, pro) {
   const x = c || {};
-  if (x.mode === 'update' || x.step !== 3) return null;
+  if (x.mode === 'update' || x.mode === 'skills' || x.step !== 3) return null;
   const who = typeof x.label === 'string' && x.label ? x.label : '';
   if (x.undo && x.undo.result && x.undo.result.ok !== false) return { who, kind: 'off', word: 'Not connected' };
   if (!x.checklist) return { who, kind: 'working', word: 'Checking…' };
@@ -521,9 +599,12 @@ export function shouldAutoOpen(o) {
   if (x.dismissed === true || x.legacyDismissed === true) return false;
   const ov = x.overview;
   if (!ov || ov.ok === false || !Array.isArray(ov.sections)) return false;
+  // v2: Your brain lists every domain (`domain:<slug>`); v1 had Get started's `first-domain`.
   const gs = ov.sections.find((s) => s && s.id === 'get-started');
+  const yb = ov.sections.find((s) => s && s.id === 'your-brain');
   const conn = ov.sections.find((s) => s && s.id === 'connect');
-  const hasDomain = !!(gs && Array.isArray(gs.items) && gs.items.some((i) => i && i.id === 'first-domain' && i.state === 'ready'));
+  const hasDomain = !!(yb && Array.isArray(yb.items) && yb.items.some((i) => i && /^domain:/.test(String(i.id || ''))))
+    || !!(gs && Array.isArray(gs.items) && gs.items.some((i) => i && i.id === 'first-domain' && i.state === 'ready'));
   const connected = !!(conn && conn.state === 'ready');
   return !hasDomain && !connected;
 }

@@ -36,11 +36,13 @@ import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLi
 import { fmtAgeSkew as fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes, harnessState } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
-import { snoozedDrawerBody, foldersDrawerBody } from './home/page.js';
+import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
-import { openSetup, onSetupOverview, setupOverview } from './setup/wire.js';
+import { onSetupOverview, setupOverview, SETUP_CHANGED } from './setup/wire.js';
+// v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
+import { wireSetupDoors } from './projects/door-wire.js';
 
 // ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
 // The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
@@ -73,7 +75,9 @@ export function needsSnoozeItems() { return snoozeItems; }
 
 /** Home's needs as counted: the snoozed ones out of the ◆ counts, still shown. */
 function splitNeeds(data) {
-  return HM.applySnooze(HM.homeNeeds(data), { rule: snoozeRule, items: snoozeItems, now: Date.now() });
+  // v4.17.0 (s05b): the Setup overview's not-ready required sections are Home rows too (one source: wire.js).
+  const hereName = data && data.computers && data.computers.thisComputer ? data.computers.thisComputer.name : '';
+  return HM.applySnooze(HM.homeNeeds({ ...data, setup: setupOverview(), hereName }), { rule: snoozeRule, items: snoozeItems, now: Date.now() });
 }
 
 /** A need row that names a harness but not its reason word in the title (a
@@ -136,28 +140,6 @@ function openSnoozedDrawer(token) {
   root.querySelectorAll('[data-hm-unsnooze]').forEach((b) => b.addEventListener('click', async () => {
     await writeSnooze('DELETE', { key: b.getAttribute('data-hm-unsnooze') }, token);
     openSnoozedDrawer(token);
-  }));
-}
-
-/** Set the folders…: the grouped row's drawer — each project, its own press. */
-function openFoldersDrawer(token, key) {
-  if (!homeCache) return;
-  const it = splitNeeds(homeCache).active.find((x) => x.key === key);
-  if (!it || !it.fix || !Array.isArray(it.fix.target)) return;
-  const epoch = openReader(drawerContent({
-    kicker: 'Home · Agents’ brain',
-    title: it.title,
-    line: 'Set each project’s folder on this computer',
-    body: foldersDrawerBody(it.fix.target),
-    returnFocusTo: 'hm-fix-' + String(key).replace(/[^A-Za-z0-9_-]/g, '-'),
-  }), token);
-  if (epoch === -1) return;
-  const root = document.getElementById('reader-root');
-  if (!root) return;
-  root.querySelectorAll('[data-hm-fold-project]').forEach((b) => b.addEventListener('click', () => {
-    closeReader();
-    requestProject(b.getAttribute('data-hm-fold-domain') || '', b.getAttribute('data-hm-fold-project') || '', { needs: true });
-    navigate('memory');
   }));
 }
 
@@ -225,7 +207,10 @@ export async function readHome() {
       needRows = k.state === 'none' ? null : k.rows.map((r) => withReason(r, reading));
       try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }
     }
-    return HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt },
+    const inUse = reading && reading.projectUse && typeof reading.projectUse.inUse === 'boolean' ? reading.projectUse.inUse : undefined;
+    // v4.17.0 (contract §3.3): a project never saved anywhere is "waiting for its first handoff", never a ◆ (the sidebar's rule too).
+    const savedAnywhere = typeof p.scopeCount === 'number' ? p.scopeCount > 0 : undefined;
+    return HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt, inUse, savedAnywhere },
       summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)));
   }));
   return {
@@ -253,7 +238,6 @@ function modelOf(data) {
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    setupChip: HM.setupChip(setupOverview()),
     cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: HM.needsCount(needs) }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
@@ -315,8 +299,6 @@ function onAct(token, el) {
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
-    case 'fix-next': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true }); navigate('memory'); return;
-    case 'folders': openFoldersDrawer(token, el.getAttribute('data-hm-key') || ''); return;
     case 'backup': navigate('sync'); return;
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.
     case 'snooze': snoozeRow(token, el.getAttribute('data-hm-key') || '').catch(() => {}); return;
@@ -336,7 +318,6 @@ function onAct(token, el) {
       return;
     }
     case 'ask': navigate('chat'); return;
-    case 'setup': openSetup({ focus: true, from: 'hm-setup-chip' }); return;
     case 'add': navigate('ingest'); return;
     case 'pro-on': setPro(true); return;
     case 'retry': refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
@@ -344,6 +325,7 @@ function onAct(token, el) {
   }
 }
 
+wireSetupDoors();
 registerView('home', {
   // Home lists the three brains itself: no sidebar.
   noSidebar: true,
@@ -370,8 +352,22 @@ function onHomeSyncStatus(r) {
 onSyncStatus(onHomeSyncStatus);
 
 // The Setup release: a new Setup reading repaints the chip (one source).
-onSetupOverview(() => { if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
+// v4.17.0: a Setup section that becomes (not) ready is a Home row — and the rail's Home count — at once.
+onSetupOverview(() => { if (homeCache) setHomeNeedsCount(HM.needsCount(splitNeeds(homeCache).active)); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
 
 if (typeof onProChange === 'function') {
   onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });
+}
+
+// v4.17.0 review M2: a completed Setup step (`curator:setup-changed`, contract
+// §3.8 "every page re-reads on it") re-reads Home — its rows and the rail's
+// Home count — whether Home is on screen or not. ONE listener, the same read.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener(SETUP_CHANGED, () => { onSetupChanged().catch(() => {}); });
+}
+export async function onSetupChanged() {
+  if (myToken && isCurrentMount(myToken)) { needsPolls = 0; await refresh(myToken); return; }
+  const data = withNewestSync(await readHome());
+  homeCache = data;
+  setHomeNeedsCount(HM.needsCount(splitNeeds(data).active));
 }

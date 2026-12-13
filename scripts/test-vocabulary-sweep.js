@@ -18,9 +18,12 @@
  *      project idle on this computer with no folder and a harness connected;
  *      an instruction file with an older shipped block (updateReady); saves
  *      only from another computer; no folder at all; a knowledge-only project;
+ *      v4.17.0 (A9): skills from an earlier release (with and without the
+ *      installer's door) and skills newer than this app — never ◆;
  *      and every one of the 17 real setup payloads;
  *   §2 the Setup panel, over the Agents' brain section in every item state
- *      the server can send, in Simple and in Pro;
+ *      the server can send, in Simple and in Pro; and (A9) the "Update the
+ *      skills" preview with a kept newer copy;
  *   §3 STRICT is the test default and still throws; LENIENT (the running app)
  *      never throws, logs console.error and draws the neutral 'unknown' marker
  *      carrying the word — ONE place (status.js vocabFault) decides.
@@ -42,6 +45,9 @@ const RM = await import('../src/public/next/views/projects/read-model.js');
 const RP = await import('../src/public/next/views/projects/read-page.js');
 const SM = await import('../src/public/next/views/setup/model.js');
 const SP = await import('../src/public/next/views/setup/page.js');
+const ITEMS = await import('../src/public/next/views/setup/items.js');
+const TGT = await import('../src/public/next/views/setup/target.js');
+const SKILLS = await import('../src/public/next/views/setup/flows/skills.js');
 const ST = await import('../src/public/next/shared/status.js');
 const { stepsTable, fileChips } = await import('../src/public/next/shared/steps-table.js');
 
@@ -60,6 +66,8 @@ function renders(label, fn) {
 
 ok(ST.isStrictVocab() === true, 'control: the vocabulary is STRICT under test (a word outside it throws)');
 
+const DRS = await import('../src/public/next/views/projects/doors.js');
+const RO = await import('../src/public/next/shared/route.js');
 const FX = path.join(ROOT, 'scripts/fixtures/agents-setup');
 const load = (n) => JSON.parse(readFileSync(path.join(FX, n + '.json'), 'utf8'));
 const real = readdirSync(FX).filter((f) => f.endsWith('.json')).map((f) => [f.replace(/\.json$/, ''), load(f.replace(/\.json$/, ''))]);
@@ -89,8 +97,29 @@ function olderBlock() {
   }
   return d;
 }
+/**
+ * v4.17.0 (owner rule A9): every harness's skills in one of the new states —
+ * an EARLIER shipped copy (optional "Update available · still works", with or
+ * without the installer's door) or a copy NEWER than this app (ok).
+ */
+function skillsState(kind, canUpdate) {
+  const d = clone(load('ready'));
+  for (const t of d.tools || []) {
+    if (t.id === 'claude-desktop') continue;
+    const cell = kind === 'older'
+      ? { state: 'optional', word: 'Update available · still works', older: ['my-curator'], canUpdate }
+      : { state: 'ok', word: '2 of 2 working · newer than this app, or changed by you', newer: ['my-curator'], canUpdate };
+    t.skills = { ...(t.skills || {}), ...cell };
+    t.parts = { ...(t.parts || {}), skills: { ...((t.parts && t.parts.skills) || {}), state: cell.state, word: cell.word } };
+  }
+  d.toFix = (d.toFix || []).filter((f) => f.kind !== 'skills');
+  return d;
+}
 const MATRIX = [
   ['idle on this computer · folder not set · harness connected', idleNoFolder()],
+  ['skills from an earlier release, the installer can write (A9)', skillsState('older', true)],
+  ['skills from an earlier release, no writable folder (A9)', skillsState('older', false)],
+  ['skills newer than this app, or changed by you (A9)', skillsState('newer', true)],
   ['instruction file with an older block (updateReady)', olderBlock()],
   ['saves only from another computer', load('saved-only-elsewhere')],
   ['no folder at all', load('folder-not-set')],
@@ -110,10 +139,11 @@ for (const [name, d] of MATRIX) {
     const o = { ...MW, pro };
     // Handoffs
     renders(tag + ' · Handoffs', () => {
-      const needs = M.needsItems(d, o);
+      // v4.17.0 (P1, s01/q2): every fix as the page draws it — a door into Setup, or a run that stays.
+      const needs = M.needsItems(d, o).map((it) => ({ ...it, fix: DRS.needFix(it, 'work', 'p', DRS.classOfNeed(it, null)) }));
       const panel = P.nowPanel({ pro, hasSave: true, notices: [], needs, primary: M.primaryByState({ hasSave: true, needs: needs.length }),
         note: NOTE, picks: M.harnessPicks(d, o), picksLabel: 'Picks it up on this Mac' });
-      return P.renderProjectsPage({ pro, tab: 'now', title: 'p', sentence: 's', needs: needs.length, counts: { harnesses: (d.tools || []).length }, panelHtml: panel });
+      return P.renderProjectsPage({ pro, tab: 'now', title: 'p', domain: 'work', project: 'p', sentence: 's', needs: needs.length, counts: { harnesses: (d.tools || []).length }, panelHtml: panel });
     });
     // Agent harnesses: the table, the grid, the files, the update notice, the drawers
     renders(tag + ' · Agent harnesses', () => {
@@ -121,8 +151,11 @@ for (const [name, d] of MATRIX) {
       M.needsItems(d, { ...o, rest });
       const files = M.instructionFiles(d);
       return P.renderProjectsPage({ pro, tab: 'agents', title: 'p', sentence: 's', needs: 0, panelHtml: P.agentsPanel({
-        pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), grid: M.harnessGrid(d, o),
-        files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
+        // v4.17.0 (P1, q1/r1): the grid's ◆ cells carry their door, the files their route mark (Pro), the line ONE door.
+        pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), routes: true,
+        grid: (() => { const g = M.harnessGrid(d, o); return g ? { ...g, rows: g.rows.map((r) => ({ ...r, door: DRS.projectTarget('work', 'p', 'skills', { harness: r.id }) })) } : g; })(),
+        files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, route: RO.routeOf(f, { route: 'git', state: 'uncommitted', at: new Date().toISOString() }) })), filesNeed: files.some((f) => f.kind === 'needs-you'),
+        filesDoor: files.some((f) => f.kind === 'needs-you') ? DRS.projectTarget('work', 'p', 'instructions') : null,
         update: M.updateReadyOf(d), skills: pro ? M.skillsFolders(d) : [], travel: M.NOT_TRAVEL_NOTICE,
         notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' }) });
     });
@@ -149,6 +182,13 @@ for (const [name, d] of MATRIX) {
   }
   for (const k of [...seen]) ok(ST.MARKER_KINDS.includes(k), 'the model says kind "' + k + '", which is in the marker vocabulary');
   ok(seen.has('waiting'), 'control: the matrix reaches the file chip kind "waiting" (an older block)');
+  // A9: an older or newer skill never draws ◆ — and the Pro folder rows draw only closed words.
+  for (const [name, d] of MATRIX.filter(([n]) => /\(A9\)$/.test(n))) {
+    const cells = (d.tools || []).map((t) => M.stepsRow(t, d, MW).cells.curator.kind);
+    ok(cells.every((k) => k !== 'needs-you'), 'A9: ' + name + ' — no skills cell is ◆', cells);
+    const rows = M.skillsFolders(d);
+    ok(rows.every((r) => (ST.MARKER_WORDS[r.kind] || []).includes(r.word) && r.kind !== 'needs-you'), 'A9: ' + name + ' — every skills folder row is a closed, non-◆ word', rows.map((r) => r.kind + ':' + r.word));
+  }
   const idle = (() => { const d = MATRIX[0][1]; return d.tools.map((t) => M.harnessState(t, d, MW)).filter((s) => s.word === 'Folder not set'); })();
   ok(idle.length > 0 && idle.every((s) => s.kind === 'off'), 'control: the matrix reaches the idle "Folder not set" off marker', idle);
 }
@@ -156,29 +196,49 @@ for (const [name, d] of MATRIX) {
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 the Setup panel, over the Agents\' brain section in every item state');
 {
-  const OV = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/setup-api/overview.json'), 'utf8'));
-  const ITEM_STATES = ['ready', 'needs-you', 'waiting', 'off', 'later', 'unknown'];
-  const known = (st) => ['ready', 'needs-you', 'waiting', 'off'].includes(st);
-  for (const folder of ITEM_STATES.filter(known)) {
-    for (const handoff of ITEM_STATES.filter(known)) {
-      for (const pro of [false, true]) {
-        const ov = clone(OV);
-        const sec = ov.sections.find((s) => s.id === 'agents-brain');
-        sec.items.find((i) => i.id === 'folder').state = folder;
-        sec.items.find((i) => i.id === 'handoff').state = handoff;
-        sec.state = folder === 'needs-you' || handoff === 'needs-you' ? 'needs-you' : folder === 'ready' && handoff === 'ready' ? 'ready' : 'off';
-        renders('Setup · folder ' + folder + ' · handoff ' + handoff + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(ov, { open: 'agents-brain', pro }));
-      }
+  // v4.17.0 (package F): the v2 overview (per computer). Every item state of
+  // every list, every section open in turn, the project drill-in and each
+  // flow on screen — in both layouts, strict vocabulary.
+  const FX2 = (n) => JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/setup-api/v2/' + n + '.json'), 'utf8'));
+  const OV = FX2('overview-macmini');
+  const ITEM_STATES = ['ready', 'needs-you', 'waiting', 'checking', 'off', 'coming', 'later'];
+  for (const st of ITEM_STATES) {
+    for (const pro of [false, true]) {
+      const ov = clone(OV);
+      for (const s of ov.sections) for (const i of (s.items || [])) i.state = st;
+      for (const s of ov.sections) renders('Setup v2 · every item ' + st + ' · ' + s.id + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(ov, { open: s.id, pro }));
     }
   }
-  for (const key of ['first-run', 'no project', 'no projects']) {
-    const ov = clone(OV);
-    const sec = ov.sections.find((s) => s.id === 'agents-brain');
-    if (key !== 'first-run') { sec.items = []; delete sec.project; }
-    renders('Setup · ' + key + ' (Agents\' brain without a project)', () => SP.panelHtml(ov, { open: 'agents-brain', pro: false }));
+  for (const f of ['overview-first-run', 'overview-macbook', 'overview-pro', 'overview-team']) {
+    const ov = FX2(f);
+    for (const pro of [false, true]) renders('Setup v2 · ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => ov.sections.map((s) => SP.panelHtml(ov, { open: s.id, pro })).join(''));
+  }
+  for (const f of ['item-project-exhibit', 'item-harness-antigravity', 'item-harness-claude-app-extension', 'item-domain', 'item-sharedbrain', 'item-backup']) {
+    const ans = FX2(f);
+    for (const pro of [false, true]) {
+      const view = { section: TGT.sectionOfItem(ans.id), kind: 'item', item: ans.id, drill: ITEMS.drillModel(ans, { pro }) };
+      renders('Setup v2 · drill-in ' + f + ' · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(OV, { open: view.section, pro, view }));
+    }
   }
   renders('Setup · the whole overview, every section open in turn', () => OV.sections.map((s) => SP.panelHtml(OV, { open: s.id, pro: true })).join(''));
   renders('Setup · unread (null overview)', () => SP.panelHtml(null, { pro: false }));
+  // v4.17.0 (A9): the skills update's preview — one folder replaced, one newer copy kept (✓, never ◆).
+  const plan = { ok: true, platform: 'darwin', token: 't', words: { simple: 'Antigravity’s skills', pro: 'p' },
+    items: [
+      { id: 'skills:my-curator:x', part: 'skills', action: 'update', words: { simple: 'my-curator skill — replace the older copy', pro: 'p' }, display: '~/.gemini/config/skills/my-curator' },
+      { id: 'skills:curator-continuity:x', part: 'skills', action: 'refuse', reason: 'skills_changed', words: { simple: 'Your copy of this skill is newer than this app, or has your own changes, so The Curator leaves it as it is.', pro: '~/x matches no version this app shipped: newer than this app, or edited (skills_changed).' } },
+    ] };
+  for (const pro of [false, true]) {
+    const st = SKILLS.flow.init({ args: { harness: 'antigravity' } });
+    Object.assign(st, { loading: false, label: 'Antigravity', plan });
+    const html = renders('Setup · Update the skills preview · ' + (pro ? 'Pro' : 'Simple'), () => SP.panelHtml(OV, { open: 'connect', pro,
+      view: { section: 'connect', kind: 'flow', flow: 'skills', flowHtml: SKILLS.flow.html(st, { pro }) } }));
+    const at = html.indexOf('data-su-sec="connect"');
+    const end = html.indexOf('<section class="su-sec', at + 1);
+    const sec = at === -1 ? '' : html.slice(at, end === -1 ? undefined : end);
+    ok(/Antigravity’s skills/.test(sec) && /Get the skills</.test(sec) && !/To do/.test(textOf(parseHtml(sec))) && /newer than this app/.test(sec),
+      'A9: the skills preview says Get the skills, and a kept newer copy is said, never "To do" (' + (pro ? 'Pro' : 'Simple') + ')', sec.slice(0, 600));
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

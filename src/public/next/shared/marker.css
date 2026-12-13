@@ -26,6 +26,9 @@
 .kit-mk-off, .kit-mk-unknown { color: var(--st-off); }
 .kit-mk-error { color: var(--st-fail); }
 .kit-mk-waiting { color: var(--st-wait); }
+/* v4.17.0: an optional update and a plain fact — both quiet, never amber. */
+.kit-mk-update { color: var(--text-2); }
+.kit-mk-info { color: var(--st-off); }
 .kit-mk-spin {
   transform-box: fill-box;
   transform-origin: center;

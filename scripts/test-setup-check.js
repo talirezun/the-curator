@@ -256,7 +256,21 @@ section('§3b  Antigravity: a workspace .agents/mcp_config.json (v3.84.1) is the
 section('§4  skills');
 {
   const ag = row(machine, 'antigravity');
-  ok(ag.skills.state === 'fix' && /my-curator outdated/.test(ag.skills.word), 'a stale my-curator is outdated, by hash', ag.skills);
+  // v4.17.0 (owner rule A9): by KNOWN VERSIONS, never "equal or not". A copy
+  // that matches nothing this app shipped may be NEWER: it works, never a fix.
+  ok(ag.skills.state === 'ok' && /2 of 2 working · newer than this app, or changed by you/.test(ag.skills.word) && (ag.skills.newer || []).join() === 'my-curator',
+    'A9: a my-curator matching no known version reads as working, newer than this app or changed by you — never "outdated"', ag.skills);
+  ok(ag.skills.installed.find((x) => x.skill === 'my-curator').status === 'unknown' && ag.skills.installed.find((x) => x.skill === 'curator-continuity').status === 'current',
+    'A9: …each copy carries its status (unknown, current)', ag.skills.installed);
+  // The same folder, listed as an EARLIER shipped version → an optional update, never a fix.
+  const staleHashes = Object.fromEntries(readdirSync(path.join(pluginSkills, 'my-curator')).map((f) => [f, createHash('sha256').update(readFileSync(path.join(pluginSkills, 'my-curator', f))).digest('hex')]));
+  const knownOld = { 'my-curator': [{ from: 'v1.0.0', to: 'v1.2.0', files: staleHashes }], 'curator-continuity': [] };
+  const agOld = row(S.collectMachineSetup({ home: HOME, repo: REPO, skillsDir, domainsDir: DOMAINS, knownSkills: knownOld }), 'antigravity');
+  ok(agOld.skills.state === 'optional' && agOld.skills.word === 'Update available · still works' && (agOld.skills.older || []).join() === 'my-curator',
+    'A9: a copy equal to an EARLIER shipped version is "Update available · still works" (optional, never fix)', agOld.skills);
+  ok(agOld.skills.installed.find((x) => x.skill === 'my-curator').status === 'older' && agOld.skills.installed.find((x) => x.skill === 'my-curator').knownFrom === 'v1.0.0',
+    'A9: …the copy is "older", with the release it shipped in', agOld.skills.installed);
+  ok(typeof agOld.skills.canUpdate === 'boolean', 'A9: …and the cell says whether the installer can write the folder (the door)', agOld.skills);
   const cc = row(machine, 'claude-code');
   ok(cc.skills.state === 'cant-check' && /Claude account/.test(cc.skills.note || ''), 'Claude Code with no local skills: can\'t check here (account-held), never "missing"', cc.skills);
   const noCopy = S.collectMachineSetup({ home: HOME, repo: REPO, skillsDir: path.join(ROOT, 'nope'), domainsDir: DOMAINS });
@@ -486,7 +500,7 @@ section('§11 config file states (v3.78.0): empty, invalid, unopenable');
   const pb = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: [], machine: { ids: [] }, machineRows: [b], repo: null, template: TEMPLATE, addedTools: ['antigravity'] });
   const fb = pb.toFix.find((f) => f.tool === 'antigravity' && f.kind === 'bridge-file');
   const emptyFile = path.join(HB, '.gemini', 'antigravity', 'mcp_config.json');
-  ok(fb && fb.text === 'Antigravity’s MCP settings file (~/.gemini/antigravity/mcp_config.json) is empty, so Antigravity can’t reach The Curator on this Mac.', 'the to-fix text names the file (v3.79.0 wording)', fb);
+  ok(fb && fb.text === 'Antigravity’s MCP settings file (~/.gemini/antigravity/mcp_config.json) is empty, so Antigravity can’t reach The Curator on this computer.', 'the to-fix text names the file (v3.79.0 wording; A26 "this computer")', fb);
   ok(fb && /^Open Antigravity once \(it fills the file\), then Check again\./.test(fb.detail) && /reveal it and fix or delete it/.test(fb.detail), '…the detail says what to do', fb?.detail);
   ok(fb && fb.fix.kind === 'reveal' && fb.fix.path === emptyFile && fb.fix.label === 'Reveal mcp_config.json', '…and the fix reveals that exact file', fb?.fix);
   ok(fb && fb.fixes.map((x) => x.kind).join() === 'reveal,recheck,settings' && fb.fixes.every((x) => x.label), '…then Check again and Tools on this Mac, each labelled', fb?.fixes);
@@ -725,7 +739,7 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     ok(wu && /not yet committed and pushed/.test(wu.detail) && wu.fixes.length === 1 && /git push$/.test(wu.fixes[0].command), 'current here but NOT committed: say so, and offer the commit-and-push command (that computer cannot pull it yet)', wu);
     const here = run({ pairs: agSave('mac-a-111111', '2026-09-23T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' } });
     const wh = here.toFix.find((f) => f.kind === 'wrong-scope');
-    ok(wh && /on this Mac\)/.test(wh.text) && wh.detail === 'Your instructions here are already current, so this clears the next time Antigravity saves.' && !wh.savedAfterInstructions, 'this Mac, saved BEFORE the file last changed: "clears the next time"', wh);
+    ok(wh && /on this computer\)/.test(wh.text) && wh.detail === 'Your instructions here are already current, so this clears the next time Antigravity saves.' && !wh.savedAfterInstructions, 'this computer, saved BEFORE the file last changed: "clears the next time"', wh);
     const after = run({ pairs: agSave('mac-a-111111', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' } });
     const wa = after.toFix.find((f) => f.kind === 'wrong-scope');
     ok(wa && wa.savedAfterInstructions === true && /ask it to save under “antigravity”/.test(wa.detail) && /If that session started before the change/.test(wa.detail) && wa.fixes.length === 0,
@@ -812,20 +826,20 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const mw = wr.toFix.find((f) => f.kind === 'marker-wrong');
     ok(mw && mw.text === `${S.tildeUnder(ROOT, gRepo)}/.curator-project says projects/zzz, so every agent here opens projects/zzz.` && mw.detail === 'Change it to projects/ott, then commit and push.', 'marker wrong: says what it names and what to change it to', mw);
     const gone = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: path.join(ROOT, 'nope-repo'), source: 'set', exists: false } });
-    ok(gone.toFix.find((f) => f.kind === 'repo-missing')?.text === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this Mac.` && !gone.toFix.some((f) => /^block-/.test(f.kind)),
-      'a folder not on this Mac: one line, and its files are not reported missing beside it', gone.toFix.map((f) => f.kind));
-    // v3.87.0: the machine word follows the platform; macOS stays "this Mac".
-    for (const [plat, word] of [['win32', 'PC'], ['linux', 'computer'], ['darwin', 'Mac']]) {
+    ok(gone.toFix.find((f) => f.kind === 'repo-missing')?.text === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this computer.` && !gone.toFix.some((f) => /^block-/.test(f.kind)),
+      'a folder not on this computer: one line, and its files are not reported missing beside it', gone.toFix.map((f) => f.kind));
+    // v4.17.0 (owner A26): ONE machine word on every platform — "this computer".
+    for (const [plat, word] of [['win32', 'computer'], ['linux', 'computer'], ['darwin', 'computer']]) {
       S.__setSetupPlatform(plat);
       try {
         const g = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: path.join(ROOT, 'nope-repo'), source: 'set', exists: false } });
         const t = g.toFix.find((f) => f.kind === 'repo-missing')?.text;
         ok(t === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this ${word}.`, `${plat}: the folder line says "this ${word}"`, t);
         ok(S.FIX.settings().label === "Open Settings › Agents", `${plat}: the settings fix reads "Open Settings › Agents" (v3.88.0: Tools on this Mac merged into it)`, S.FIX.settings());
-        if (plat !== 'darwin') ok(!/this Mac/.test(JSON.stringify(g)), `${plat}: no "this Mac" anywhere in the result`, g);
+        ok(!/this (Mac|PC)\b/.test(JSON.stringify(g)), `${plat}: no "this Mac" / "this PC" anywhere in the result`, g);
       } finally { S.__setSetupPlatform('darwin'); }
     }
-    ok(S.machineWord('win32') === 'PC' && S.machineWord('darwin') === 'Mac' && S.machineWord('') === 'computer', 'machineWord: PC / Mac / computer');
+    ok(S.machineWord('win32') === 'computer' && S.machineWord('darwin') === 'computer' && S.machineWord('') === 'computer', 'A26: machineWord is "computer" on every platform');
   }
 
   // (g) sync-incoming names the computer; (i)(j) travels and saves
@@ -856,6 +870,8 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
   {
     // Add the bridge and skills kinds to what this section produced.
     const HB = path.join(ROOT, 'st-b');
+    // v4.17.0 (A9): the only skills to-fix is a MISSING skill — this home has curator-continuity only.
+    cpSync(path.join(REPO_ROOT, 'skills', 'curator-continuity'), path.join(HB, '.gemini', 'config', 'plugins', 'the-curator', 'skills', 'curator-continuity'), { recursive: true });
     const b = row(S.collectMachineSetup({ home: HB, repo: '', skillsDir, domainsDir: DOMAINS }), 'antigravity');
     run({ pairs: [], machine: { ids: [] }, machineRows: [b], repo: null, addedTools: ['antigravity'] });
     run({ pairs: [], machine: { ids: [] }, machineRows: machine, repo: { path: REPO, source: 'set' }, addedTools: ['antigravity', 'claude-code'] });
@@ -870,8 +886,9 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     ok(labelled.every((f) => typeof f.text === 'string' && f.text && typeof f.detail === 'string' && f.detail), 'every item has both lines: text and detail');
     ok(!labelled.some((f) => /\bscope\b/i.test(`${f.text} ${f.detail}`)), 'no to-fix line says "scope"', labelled.filter((f) => /\bscope\b/i.test(`${f.text} ${f.detail}`)).map((f) => f.text));
     const sk = labelled.find((f) => f.kind === 'skills' && f.tool === 'antigravity');
-    ok(sk && sk.fixes.filter((x) => x.kind === 'download-skill').map((x) => x.skill).join() === 'my-curator' && /my-curator skill is older/.test(sk.text) && /\(in ~\/home\/\.gemini\/config\/plugins\/the-curator\/skills\)\.$/.test(sk.text),
-      'skills: names the stale skill and its folder, and downloads ONLY that skill', sk);
+    ok(sk && sk.reason === 'missing' && sk.fixes.filter((x) => x.kind === 'download-skill').map((x) => x.skill).join() === 'my-curator' && /has the curator-continuity skill but not my-curator/.test(sk.text) && /\(in ~\/st-b\/\.gemini\/config\/plugins\/the-curator\/skills\)\.$/.test(sk.text),
+      'skills: names the MISSING skill and its folder, and downloads ONLY that skill', sk);
+    ok(!labelled.some((f) => f.kind === 'skills' && f.reason !== 'missing'), 'A9: no skills to-fix is ever anything but a missing skill (an older or newer copy is never a need)', labelled.filter((f) => f.kind === 'skills').map((f) => f.reason));
     const br = labelled.find((f) => f.kind === 'bridge' && f.tool === 'antigravity');
     ok(br && /~\/\.gemini\/antigravity\/mcp_config\.json/.test(br.text) && br.fixes.map((x) => x.kind).join() === 'copy-snippet,reveal', 'bridge "not in every file": names the file; Copy MCP entry · Reveal', br);
   }
@@ -1005,7 +1022,10 @@ section('§D12 every to-fix line has a Simple twin, in the Simple words (v4.6.0,
 rmSync(ROOT, { recursive: true, force: true });
 section('§O4 (v4.11.2) — where new skills are offered, which skill changed and which is current');
 {
-  const mk = (a, b) => [{ skill: 'my-curator', dir: '/x/my-curator', match: a }, { skill: 'curator-continuity', dir: '/x/curator-continuity', match: b }];
+  // v4.17.0 (A9): "changed in this update" is an EARLIER shipped copy (status older).
+  const st = (m) => (m === true ? 'current' : 'older');
+  const mk = (a, b) => [{ skill: 'my-curator', dir: '/x/my-curator', match: a, status: st(a) }, { skill: 'curator-continuity', dir: '/x/curator-continuity', match: b, status: st(b) }];
+  ok(S.skillsChangeLine([{ skill: 'my-curator', dir: '/x/my-curator', match: false, status: 'unknown' }]) === '', 'A9: a copy that matches nothing known is never "changed in this update" (it may be newer)');
   ok(S.skillsChangeLine(mk(false, true)) === 'my-curator changed in this update · curator-continuity is current', 'one differs, one identical: "my-curator changed in this update · curator-continuity is current"', S.skillsChangeLine(mk(false, true)));
   ok(S.skillsChangeLine(mk(true, false)) === 'curator-continuity changed in this update · my-curator is current', '…the other way round, by the comparison', S.skillsChangeLine(mk(true, false)));
   ok(S.skillsChangeLine(mk(false, false)) === 'my-curator and curator-continuity changed in this update', 'both differ: both named as changed, none as current', S.skillsChangeLine(mk(false, false)));
@@ -1013,10 +1033,9 @@ section('§O4 (v4.11.2) — where new skills are offered, which skill changed an
   // Through the real check: a harness's two installed skills, one edited.
   const H5 = path.join(ROOT, 'home-o4');
   const ag = row(S.collectMachineSetup({ home: H5, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'antigravity');
-  const fixture = { ...ag, skills: { state: S.STATES.FIX, roots: ['/x'], installed: mk(false, true) } };
+  const fixture = { ...ag, skills: { state: S.STATES.OPTIONAL, roots: ['/x'], installed: mk(false, true) } };
   const v = S.machineRowVerdicts(fixture, H5);
-  ok(v.skill && /^my-curator changed in this update · curator-continuity is current\. /.test(v.skill.detail) && /^my-curator changed in this update · curator-continuity is current\. /.test(v.skill.simpleDetail),
-    'the to-fix item beside the .zip says it, in Pro and in Simple (any harness: the line is the comparison’s)', v.skill && v.skill.simpleDetail);
+  ok(v.skill === null, 'A9: an older shipped skill gives NO to-fix verdict (it still works; the update is optional)', v.skill);
 }
 
 section('v4.12.0 re-audit A-5 — a number command, a double BOM');
@@ -1132,6 +1151,23 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   const rc = S.resolveComputers({ machines: ['desk', 'sams-mac-mini-acb035', 'sams-macbook-pro-aa11bb'], hereInstalls: ['acb035'], isHere: (m) => m === 'desk' || m === 'sams-mac-mini-acb035', hereName: 'Desk Mac' });
   ok(rc.groups.filter((g) => g.here).length === 1 && rc.nameOf('desk') === 'Desk Mac' && rc.nameOf('sams-macbook-pro-aa11bb') === 'MacBook Pro',
     'resolveComputers: this computer is ONE group (a bare hostname of it included), named by its setting; another by its tidied host part', rc.groups);
+
+  // (g) v4.17.0 (SIMPLIFY #13, one computer, one name): a computer known here ONLY
+  // by its handoffs waiting in the backup (no save of it on this computer yet) is
+  // named by its RECORDED name when its computer file has one, else "Another
+  // computer" — never its raw machine id (the owner saw "travel-macbook-7b2e20").
+  const onlyIncoming = (computerFiles, machineId) => S.collectProjectSetup({ domain: 'projects', project: 'ott',
+    pairs: [{ scope: 'claude-code', machine: 'sams-mac-mini-acb035', harness: 'Claude Code', writtenAt: iso(5) }],
+    machine, machineRows: [], repo: null, template: TEMPLATE, computerFiles,
+    sync: { configured: true, incoming: ['projects/state/ott/claude-code/' + machineId + '/current.md'] } })
+    .toFix.filter((f) => f.kind === 'sync-incoming');
+  const rec = onlyIncoming([file('7b2e20', 'Travel MacBook')], 'qz-7b2e20');
+  ok(rec.length === 1 && rec[0].computerName === 'Travel MacBook' && /^Travel MacBook saved newer handoffs;/.test(rec[0].simpleText) && rec[0].machine === 'qz-7b2e20',
+    '#13: an incoming-only computer is named by its recorded name ("Travel MacBook"); machine keeps the raw id', rec);
+  const anon = onlyIncoming([], 'qz-7b2e20');
+  ok(anon.length === 1 && anon[0].computerName === 'Another computer' && /^Another computer saved newer handoffs;/.test(anon[0].simpleText),
+    '#13: with no recorded name it is "Another computer"', anon.map((f) => f.simpleText));
+  ok(![...rec, ...anon].some((f) => /qz|7b2e20/.test(f.text + ' ' + f.simpleText + ' ' + f.computerName)), '#13: never the raw machine id in its words', [...rec, ...anon].map((f) => f.simpleText));
 }
 
 section('§20 v4.13.0 (N-6, N-7, §1.5): the Claude app row, the Claude Code row only when found or used, no prose in a cell');

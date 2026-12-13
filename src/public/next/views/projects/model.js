@@ -37,6 +37,7 @@ import {
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason,
+  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -303,7 +304,14 @@ export function toFixNotices(data, pro, o = {}) {
     // draws it): never run it through plainText, which would eat a harness
     // label such as "<my agent>" (audit minor).
     const flat = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-    const text0 = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
+    let text0 = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
+    // v4.17.0 (SIMPLIFY #13): one computer, ONE name — its recorded name, never
+    // the raw machine id the server's sentence may carry ("travel-macbook-7b2e20").
+    if (f.kind === 'sync-incoming' && isStr(f.computerName) && text0.indexOf(f.computerName) === 0) {
+      const known = computerLabel(f.machine, o.names || null, null);
+      const said = known || (simple ? 'Another computer' : f.computerName);
+      text0 = said + text0.slice(f.computerName.length);
+    }
     // Fix round B (gate #2): a row's TITLE is never a file path. When the
     // technical first sentence names one (Pro), the title is the plain twin's
     // first sentence and the technical sentence leads the line (nothing hidden).
@@ -1206,8 +1214,15 @@ export function agentChecklist(t, data, o = {}) {
     const tree = t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null;
     const ev = (Array.isArray(t.evidence) ? t.evidence : []).find((e) => e && e.heading === 'Skills' && isStr(e.reveal));
     let reason; let action = null;
-    if (x.state === 'done') {
-      reason = 'Both skills are installed and current.';
+    const up = skillsUpdateOf(t);
+    if (x.state === 'done' && up.optional) {
+      // v4.17.0 (owner rule A9): an older shipped copy works — done, never ◆;
+      // the update is quiet, and ONE press where the installer can write.
+      reason = 'Both skills are installed and work. ' + SKILLS_UPDATE_LINE;
+      action = up.canUpdate ? { label: 'Update the skills', attrs: skillsUpdateAttrs(t) }
+        : { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
+    } else if (x.state === 'done') {
+      reason = skillsNewerOf(t).length ? 'Both skills are installed. ' + SKILLS_NEWER_LINE : 'Both skills are installed and current.';
       if (ev) action = { label: 'Show the folder', attrs: { 'data-setup-act': 'reveal', 'data-path': ev.reveal } };
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
@@ -1736,7 +1751,9 @@ export function harnessListRows(data, o = {}) {
       kind: st.kind === 'unknown' ? 'unknown' : h.kind,
       word: st.kind === 'unknown' ? st.word : kindWord(h.kind, h.connected),
       reason,
-      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
+      // own; its row opens the harness's drawer, whose ONE door is Setup.
+      action: null,
       targetId: 'mem-setup-tool-' + t.id,
       removable: h.removable,
     };
@@ -1842,7 +1859,7 @@ function allNeedsItems(data, o = {}) {
     for (const id of it.tools || []) named.add(id);
   };
   if (data) {
-    const ns = toFixNotices(data, pro, { lines: false, machineWord: word });
+    const ns = toFixNotices(data, pro, { lines: false, machineWord: word, names: o.names || null });
     ns.forEach((n, i) => {
       if (n.elsewhere) { rest.push(n); return; }
       const t = n.tool ? tools.find((x) => x.id === n.tool) : null;
@@ -2100,7 +2117,9 @@ export function noteSections(markdown) {
 export const REASON_OF_KIND = Object.freeze({
   bridge: 'Not connected',
   'bridge-file': 'Not connected',
-  skills: 'Skills old', // by reason: missing → No skills (reasonWordOfItem)
+  // v4.17.0 (owner rule A9): the server's only skills to-fix is a MISSING
+  // skill; an older shipped copy is an optional update, never ◆ ("Skills old" retired).
+  skills: 'No skills',
   'block-missing': 'No instructions',
   'block-wrong': 'Wrong project',
   'block-cap': 'Instructions cut off',
@@ -2118,7 +2137,7 @@ export const REASON_OF_KIND = Object.freeze({
 });
 export function reasonWordOfItem(f) {
   const k = String((f && f.kind) || '');
-  if (k === 'skills') return f && f.reason === 'missing' ? 'No skills' : 'Skills old';
+  if (k === 'skills') return 'No skills';
   return Object.prototype.hasOwnProperty.call(REASON_OF_KIND, k) ? REASON_OF_KIND[k] : null;
 }
 
@@ -2199,7 +2218,9 @@ export function harnessPicks(data, o = {}) {
       // ONE live word (one meaning per word): "in use now" only from the
       // server's inUseNow — a tool call within 10 minutes on this computer.
       live: !!(use && use.inUseNow === true),
-      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
+      // own; its row opens the harness's drawer, whose ONE door is Setup.
+      action: null,
       openId: 'harness:' + t.id,
       targetId: 'prj-pick-' + t.id.replace(/[^A-Za-z0-9_-]/g, '-'),
     };
@@ -2269,7 +2290,8 @@ export function stepsRow(t, data, o = {}) {
     curator: by.skills && by.skills.state === 'cant'
       ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
         text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it saved from here.' : ''].filter(Boolean).join(' ') } })
-      : cellOf(by.skills, itemOf('skills'), {}, {}, 'curator'),
+      // v4.17.0 (A9): an older shipped copy is a ✓ with the quiet line, in both layouts.
+      : cellOf(by.skills, itemOf('skills'), skillsUpdateOf(t).optional ? { line: SKILLS_UPDATE_WORD.toLowerCase() } : {}, {}, 'curator'),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
       : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }, 'project'),
@@ -2289,6 +2311,13 @@ export function stepsRow(t, data, o = {}) {
     const nx = nextGuideStep(steps);
     const col = nx ? { mcp: 'connected', skills: 'curator', block: 'project', save: 'saved' }[nx.key] : null;
     if (col) cells[col] = { ...cells[col], kind: 'needs-you', unseen: false, text: String(st.word || 'needs you').toLowerCase() };
+  }
+  // v4.17.0 (Pro's table INSTEAD of the grid): a harness not in use here is
+  // never ◆ in Pro either — the grid's C-3 rule ("Set up later", grey).
+  if (toolInUse(t) === false) {
+    for (const k of Object.keys(cells)) if (cells[k] && cells[k].kind === 'needs-you') cells[k] = { ...cells[k], kind: 'off' };
+    const end = st.kind === 'needs-you' ? { kind: 'off', word: st.word === 'Folder not set' ? 'Folder not set' : 'Not set up' } : st;
+    return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
   }
   return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
 }
@@ -2368,7 +2397,8 @@ export function instructionFiles(data) {
 
 /**
  * THE SKILLS FOLDERS ON THIS COMPUTER (Pro, mockup d2): one row per folder,
- * the harnesses that read it, its state ("Up to date", "Skills old", …). One
+ * the harnesses that read it, its state ("Up to date", "Works · update
+ * available · still works", "No skills", …; v4.17.0: "Skills old" retired). One
  * folder can serve several agent harnesses.
  */
 export function skillsFolders(data) {
@@ -2379,7 +2409,11 @@ export function skillsFolders(data) {
     if (!isStr(folder)) continue;
     const p = toolParts(t).skills;
     const mine = itemsHere(t, data).find((f) => f.kind === 'skills') || null;
-    const st = p.state === 'ok' ? { kind: 'ready', word: 'Up to date' }
+    // v4.17.0 (A9): an older shipped copy WORKS (✓, the quiet update said in
+    // the row's meta); a copy newer than this app works too.
+    const up = skillsUpdateOf(t);
+    const st = p.state === 'ok' ? { kind: 'ready', word: skillsNewerOf(t).length ? 'Works' : 'Up to date', ...(skillsNewerOf(t).length ? { note: 'newer than this app, or changed by you' } : {}) }
+      : up.optional ? { kind: 'ready', word: 'Works', note: SKILLS_UPDATE_WORD.toLowerCase() }
       : mine ? { kind: 'needs-you', word: reasonWordOfItem(mine) }
         : p.state === 'cant-check' ? { kind: 'unknown', word: 'Unknown' } : { kind: 'off', word: 'Not set up' };
     if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st });
@@ -2388,7 +2422,7 @@ export function skillsFolders(data) {
     // The folder's state is its worst reader's (needs-you wins).
     if (st.kind === 'needs-you' || (rec.st.kind === 'ready' && st.kind !== 'ready')) rec.st = st;
   }
-  return [...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', '), kind: r.st.kind, word: r.st.word, tool: null }));
+  return [...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', ') + (r.st.note ? ' · ' + r.st.note : ''), kind: r.st.kind, word: r.st.word, tool: null }));
 }
 
 /** A checklist line's state → the marker kind its drawer line draws. */
@@ -2546,7 +2580,7 @@ export function needTitle(kind, label, f) {
   const n = isStr(label) ? label : 'An agent harness';
   switch (kind) {
     case 'bridge': case 'bridge-file': return n + ' isn’t connected to The Curator';
-    case 'skills': return f && f.reason === 'missing' ? n + ' has no Curator skills' : n + '’s Curator skills are old';
+    case 'skills': return n + ' has no Curator skills';
     case 'block-missing': return n + ' doesn’t know this project';
     case 'block-wrong': return n + ' opens another project';
     case 'block-outdated': return f && f.reason === 'blocks-antigravity' ? n + ' can’t reach its models until you update its instructions' : f && f.reason === 'domain-missing' ? n + ' can’t tell which domain this project is in' : n + ' reads old instructions';
@@ -2710,6 +2744,10 @@ export function computerLabel(machineId, names, fallback, o = {}) {
 export function friendlyGroupName(g, names) {
   const c = computerOfGroup(g, names);
   if (c && isStr(c.name)) return c.name;
+  // v4.17.0 (SIMPLIFY #13, one computer, one name): the setup reading's own
+  // name for the group (setup-check.js resolveComputers — the same rule and
+  // computer files as GET /api/computers) when that list has not named it yet.
+  if (g && isStr(g.name) && g.name.trim()) return g.name;
   return g && g.thisComputer ? 'This computer' : 'Another computer';
 }
 
@@ -2755,7 +2793,9 @@ export function harnessGrid(data, o = {}) {
   others.forEach((g, i) => {
     const c = computerOfGroup(g, names);
     const sub = c && c.lastBackupKnown && c.lastBackupAt ? WORDS.asOfBackup(fmtAge(c.lastBackupAt, now) || 'earlier') : c ? WORDS.backupNotKnown : '';
-    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub });
+    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub,
+      // v4.17.0 (r1): when its facts came in (its last backup), for the column's route mark.
+      asOf: c && c.lastBackupKnown && c.lastBackupAt ? c.lastBackupAt : null });
   });
   const rows = tools.map((t) => {
     const inUse = toolInUse(t);

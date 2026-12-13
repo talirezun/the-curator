@@ -1,0 +1,52 @@
+{
+  "ok": true,
+  "repo": {
+    "known": true,
+    "words": {
+      "simple": "The project’s folder on this computer",
+      "pro": "~/Projects/exhibit-site"
+    }
+  },
+  "files": [
+    {
+      "name": "AGENTS.md",
+      "present": false,
+      "block": "none",
+      "git": null,
+      "readBy": [
+        "codex",
+        "opencode",
+        "antigravity",
+        "claude-code"
+      ]
+    },
+    {
+      "name": "CLAUDE.md",
+      "present": false,
+      "block": "none",
+      "git": null,
+      "readBy": [
+        "claude-code",
+        "opencode"
+      ]
+    }
+  ],
+  "harnessesHere": [
+    "claude-code"
+  ],
+  "recommendation": {
+    "rule": "neither",
+    "write": [
+      "CLAUDE.md"
+    ],
+    "create": [
+      "CLAUDE.md"
+    ],
+    "why": {
+      "simple": "No instruction file and only Claude Code is here; create CLAUDE.md.",
+      "pro": "No instruction file and only Claude Code is here; create CLAUDE.md."
+    },
+    "warn": null
+  },
+  "a13": "none-anywhere"
+}

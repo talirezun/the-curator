@@ -147,6 +147,8 @@ export function statusChip(kind, o) {
 //   off         ring                          --st-off       Off · Not set up · Not yet · Not connected
 //   unknown     dashed ring                   --st-off       Unknown
 //   error       ✕ rounded square              --st-fail      Failed · Refused
+//   update      ring + up arrow               --st-update    Update available   (v4.17.0; quiet, never ◆)
+//   info        ring + i                      --st-off       Not committed yet · Older here   (v4.17.0)
 //   waiting     ● filled dot (no tick)        --st-wait      Waiting · ‹n› person / people sent since
 //               (MARKER ONLY, v4.11.1 V-1: work is there and nothing is wrong;
 //               neutral grey, never amber; not a v1 chip kind)
@@ -172,7 +174,9 @@ export function statusChip(kind, o) {
  * and the amber still mean "needs you"; the word is from this closed list.
  * The full sentence is on the row or in the drawer.
  */
-export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'Skills old', 'No instructions',
+// v4.17.0 (owner rule A9): 'Skills old' RETIRED — an older shipped skill still
+// works, so it is never a need (Setup says "Update available · still works").
+export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'No instructions',
   'Instructions old', 'Saves under another name', 'No save yet', 'Folder not set', 'Not connected here',
   // Audit m5: two kinds whose truth no word above said.
   'Wrong project', 'Instructions cut off']);
@@ -199,10 +203,13 @@ export const MARKER_WORDS = Object.freeze({
   // The Setup release (S4, contract §1.2): 'Connected' (Setup's Connect
   // section), 'Update ready' (an earlier known block: optional, never ◆),
   // 'Coming next' (a section that is not built yet: Orchestrate).
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected']),
-  // v4.15.1 (cold gate, UX1): Setup's OWN states say 'To do' (Home keeps
-  // 'Needs you'), so the panel never contradicts Home's "Nothing needs you".
-  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS, ['To do'])),
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected',
+    // v4.17.0 (§3.7): HOW a harness is connected — through its settings entry or
+    // through the Claude app's extension (the .mcpb). One word each, never ◆.
+    'Connected · settings entry', 'Connected · extension']),
+  // v4.17.0 (storyboard, one word per state): 'To do' (v4.15.1's Setup-only
+  // word) is retired — Setup says 'Needs you', as Home and every page do.
+  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
@@ -214,7 +221,10 @@ export const MARKER_WORDS = Object.freeze({
   // connected on this computer (it called within the in-use window, or its
   // connection is open now) whose settings entry The Curator did not find.
   // Neutral grey, never ◆, never the ✓: the other steps can't be checked here.
-  'unknown': Object.freeze(['Unknown', UNSEEN_WORD, 'GitHub token not checked yet', 'Last backup not known here', 'Changes not counted', 'Connected · entry not found']),
+  'unknown': Object.freeze(['Unknown', UNSEEN_WORD, 'GitHub token not checked yet', 'Last backup not known here', 'Changes not counted', 'Connected · entry not found',
+    // v4.17.0 (§3.7): another computer's thing this one has not looked at, and
+    // the one-word 'Checking…' for a read in flight (the neutral dashed ring).
+    'Not checked here', 'Checking…']),
   'error': Object.freeze(['Failed', 'Refused', 'GitHub token refused']),
   // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is
   // wrong. The caller's count form says it with countFirst: "1 person sent since".
@@ -223,7 +233,15 @@ export const MARKER_WORDS = Object.freeze({
   // inUseNowMark() below: the neutral ●, never a brain accent, never amber.
   // v4.15.1 (UX1): 'step left' / 'steps left' — Setup's Connect head in the
   // count form ("1 step left"), so it follows its checklist rows.
-  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'Update ready', 'step left', 'steps left']),
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'Update ready', 'step left', 'steps left',
+    // v4.17.0 (§3.7): a harness connected here that has not saved yet.
+    'Waiting for its first handoff']),
+  // v4.17.0 (§3.7, owner A9): an OPTIONAL update — quiet, never ◆, never red:
+  // the older version still works.
+  'update': Object.freeze(['Update available']),
+  // v4.17.0 (§3.7): a fact about where a thing is, not a need — the project's
+  // repository has it and this computer is behind or has not committed it.
+  'info': Object.freeze(['Not committed yet', 'Older here']),
 });
 
 /** The marker's kinds: the chip's six (STATUS_KINDS) plus the marker-only
@@ -241,6 +259,10 @@ export const MARKER_SHAPES = Object.freeze({
   'error': '<rect x="1.5" y="1.5" width="13" height="13" rx="3.6" fill="currentColor"/><path class="kit-mk-cut" d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke-width="1.9" stroke-linecap="round"/>',
   // A filled dot, smaller than the ✓ disc and with no cut: "there, nothing wrong".
   'waiting': '<circle cx="8" cy="8" r="4.5" fill="currentColor"/>',
+  // v4.17.0: an UPDATE — a ring with an up arrow (quiet; nothing is wrong).
+  'update': '<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 11V5.4M5.7 7.6L8 5.3l2.3 2.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  // v4.17.0: INFO — a ring with an "i" (a fact, not a need).
+  'info': '<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.4v3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="5.2" r=".95" fill="currentColor"/>',
 });
 
 /** The "can't be seen from here" glyph: a STATIC ring with a question mark

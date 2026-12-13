@@ -436,7 +436,7 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
  * else the default — never the raw OS name, which stays on /api/computers).
  * Never throws: with nothing readable the check names computers by host part.
  */
-async function computerNamingFacts() {
+export async function computerNamingFacts() {
   let computerFiles = [];
   let thisComputerName = null;
   try {
@@ -812,6 +812,18 @@ export function folderPlaceRefusal(p) {
 }
 
 // ── PUT /projects/:domain/:project/repo ───────────────────────────────────
+/**
+ * v4.17.0 — re-check one project in the ONE needs-summary instance, waiting
+ * at most 3 s (the answer is kept either way; the route never fails on it).
+ */
+export async function refreshNeedsOf(domain, project) {
+  try {
+    const { sharedNeedsSummary } = await import('../brain/needs-summary.js');
+    const p = sharedNeedsSummary().refresh(domain, project).catch(() => null);
+    await Promise.race([p, new Promise((r) => { const t = setTimeout(r, 3000); if (t.unref) t.unref(); })]);
+  } catch { /* the next run checks it */ }
+}
+
 router.put('/projects/:domain/:project/repo', async (req, res) => {
   try {
     const ctx = await checkProject(req, res);
@@ -819,6 +831,7 @@ router.put('/projects/:domain/:project/repo', async (req, res) => {
     const raw = req.body && Object.hasOwn(req.body, 'path') ? req.body.path : undefined;
     if (raw === null || raw === '') {
       setProjectRepo(ctx.domain, ctx.project, null);
+      await refreshNeedsOf(ctx.domain, ctx.project);
       return res.json({ ok: true, path: null });
     }
     if (typeof raw !== 'string' || !raw.trim()) {
@@ -844,6 +857,9 @@ router.put('/projects/:domain/:project/repo', async (req, res) => {
       return res.status(409).json({ ok: false, reason: place, error: w.simple, words: w });
     }
     const saved = setProjectRepo(ctx.domain, ctx.project, p);
+    // v4.17.0: Setup's row and Home's count update at once, not after up to
+    // 5 minutes (the ONE needs-summary instance re-checks this project).
+    await refreshNeedsOf(ctx.domain, ctx.project);
     res.json({ ok: true, path: saved, display: tilde(saved) });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

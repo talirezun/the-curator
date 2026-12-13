@@ -75,7 +75,15 @@ function collect(root) {
 
 /** The ZIP bytes of folder `root`, its own name at the top. Throws on a read error. */
 export function zipFolder(root) {
-  const entries = collect(root);
+  return zipEntries(collect(root));
+}
+
+/**
+ * The ZIP bytes of in-memory entries `[{name, dir?, data?, mtime}]`, in the
+ * order given (v4.17.0: the Claude app extension, whose manifest sits at the
+ * zip's top, is packed with this — `zipFolder`'s bytes are unchanged).
+ */
+export function zipEntries(entries) {
   const locals = [];
   const centrals = [];
   let offset = 0;

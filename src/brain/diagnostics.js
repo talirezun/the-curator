@@ -283,7 +283,7 @@ async function checkGitWindows(caps, deps) {
     const version = (stdout || '').trim() || 'Available.';
     if (isBundle && !plan.bundledPresent) {
       return check('git', 'Git', 'warn',
-        `${version}, found on this PC's PATH. The copy of git that comes with The Curator is missing, ` +
+        `${version}, found on this computer's PATH. The copy of git that comes with The Curator is missing, ` +
         'so Backup uses this one. Running the latest Windows installer again puts it back; your knowledge folder and settings are kept.');
     }
     return check('git', 'Git', 'ok', version);

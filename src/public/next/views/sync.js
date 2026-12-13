@@ -127,7 +127,7 @@ import * as SP from './sync/page.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
 import { wireTabs, wireSegmented, activeTab, tabs } from '../shared/tabs.js';
 import { wireTable, nextSort } from '../shared/table.js';
-import { renderListboxHtml, mountListbox, isListboxOpen } from '../shared/listbox.js';
+import { isListboxOpen } from '../shared/listbox.js';
 import { domainIdentityClass } from '../shared/sidebar.js';
 // v3.89.2: a push/pull/sync run belongs to the SHELL, not to this mount —
 // leaving the page used to drop it (see shared/sync-run.js for the measured
@@ -144,7 +144,6 @@ import { deletionCardHtml, deletionListHtml } from '../shared/sync-deletion-card
 // rebuild (phase 5): the object page's ONE sentence says the repository and
 // the last sync, Pro's Connection tab the rest.
 import { backupReportHtml, backupWarningsHtml, connectNeedsReview, connectReviewHtml, reviewFolders } from './sync-backup.js';
-import { machineWord as thisMachine } from '../shared/platform.js';
 // v4.12.0: the Backup page's parts — the this-computer line and name drawer
 // (shared/computer-name.js), the garbled-names flow (views/sync/garbled.js),
 // the drawer kit and the toast.
@@ -161,6 +160,10 @@ import { isCatalogueCode } from '../shared/user-errors.js';
 // server-unreachable, or a JSON parse failure on an HTML page) as {error,
 // detail, code}: raw parser text never becomes the sentence.
 import { userMessageFrom } from '../shared/net.js';
+// v4.17.0 (P2, A8): the not-connected page's ONE door into Setup › Backup ›
+// Connect — the press goes through the one document listener (idempotent).
+import { wireSetupDoors } from './projects/door-wire.js';
+wireSetupDoors();
 
 function freshState() {
   return {
@@ -238,6 +241,10 @@ function freshState() {
       // here, said on the adopt card and put back by its Cancel (audit 9 —
       // the typed address is never overwritten silently).
       typedRepoUrl: null,
+      // v4.17.0 (P2, A8): the form is drawn only once the person chose to
+      // connect HERE (the page's link) — otherwise the page's ONE connect
+      // control is the door into Setup › Backup.
+      manual: false,
     },
   };
 }
@@ -619,6 +626,16 @@ registerView('sync', {
   },
 });
 
+// v4.17.0 (P2, contract §3.8): a Setup step finished (Backup connected,
+// token replaced, …): re-read, so the page shows what Setup changed.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('curator:setup-changed', () => {
+    const t = myMountToken;
+    if (!isCurrentMount(t)) return;
+    loadAll(t).then(() => { if (isCurrentMount(t)) render(t); }).catch(() => {});
+  });
+}
+
 // The shell-level run started, or settled. Re-read the counts after a
 // settle: the pending count, "last synced" and the domain list all changed.
 // The render() AFTER the re-read is load-bearing (HIGH-1, third re-audit
@@ -876,7 +893,7 @@ async function retryStatus(token) {
   // The Try again button goes with a good read: focus to the page's first control.
   const a = safeActive();
   if (!a || a === document.body) {
-    if (!focusFirst(['btn-sync-now', 'setup-repo-url'])) {
+    if (!focusFirst(['btn-sync-now', 'setup-repo-url', 'syn-connect-door'])) {
       try { const b = document.querySelector('.syn-page [data-syn-act="status-retry"]'); if (b) b.focus(); } catch { /* not focusable */ }
     }
   }
@@ -1184,8 +1201,16 @@ function errorHtml(message, detail, code, id) {
   return SP.errorNotice(message, detail, code && isCatalogueCode(code) ? code : '', id);
 }
 
+/** v4.17.0 (P2, A8): the connect form is on screen only when the person chose
+ *  to connect here, or a connect is under way / answered here (a decision, an
+ *  error, a set-aside outcome — each must stay visible). */
+function connectFormOpen(f) {
+  return !!(f && (f.manual || f.decision || f.error || f.asideOutcome || f.submitting || f.checking));
+}
+
 function renderUnconfigured() {
   const f = state.setupForm;
+  if (!connectFormOpen(f)) return SP.notConnectedHtml();
   return (
     '<div class="sync-setup-card">' +
       '<div class="sync-setup-title">Connect a GitHub repository</div>' +
@@ -1227,9 +1252,7 @@ function renderUnconfigured() {
       asideOutcomeHtml(f.asideOutcome) +
       renderSetupDecision(f) +
       (f.decision ? '' :
-        '<button type="button" class="btn btn-primary" id="btn-sync-connect"' + (f.submitting || f.checking ? ' disabled' : '') + '>' +
-          (f.checking ? 'Checking…' : f.submitting ? 'Connecting…' : 'Connect') +
-        '</button>') +
+        SP.kitButton({ kind: 'primary', id: 'btn-sync-connect', disabled: !!(f.submitting || f.checking), label: f.checking ? 'Checking…' : f.submitting ? 'Connecting…' : 'Connect' })) +
     '</div>'
   );
 }
@@ -1258,13 +1281,12 @@ function renderSetupDecision(f) {
   const d = f.decision;
   if (!d) return '';
   const busy = f.submitting;
-  const dis = busy ? ' disabled' : '';
 
   if (d.kind === 'adopt') {
     return (
       '<div class="sync-decision sync-decision-info">' +
         '<div class="sync-decision-title">This folder is already backed up</div>' +
-        '<p class="sync-decision-body">Another copy of The Curator on this ' + thisMachine() + ' already backs up this knowledge folder ' +
+        '<p class="sync-decision-body">Another copy of The Curator on this computer already backs up this knowledge folder ' +
         'to the same repository. This copy will use that same backup history instead of starting a second ' +
         'one \u2014 nothing in your folder is changed.</p>' +
         // Reached by "Use that repository instead": what was typed is said and
@@ -1274,9 +1296,8 @@ function renderSetupDecision(f) {
             escapeHtml(d.repoUrl || state.setupForm.repoUrl || '') + '</code> instead; Cancel puts your address back.</p>'
           : '') +
         '<div class="sync-decision-actions">' +
-          '<button type="button" class="btn btn-primary" id="btn-decide-go"' + dis + '>' +
-            (busy ? 'Connecting\u2026' : 'Connect') + '</button>' +
-          '<button type="button" class="btn btn-ghost" id="btn-decide-cancel">Cancel</button>' +
+          SP.kitButton({ kind: 'primary', id: 'btn-decide-go', disabled: !!busy, label: busy ? 'Connecting\u2026' : 'Connect' }) +
+          SP.kitButton({ kind: 'quiet', id: 'btn-decide-cancel', label: 'Cancel' }) +
         '</div>' +
       '</div>'
     );
@@ -1299,11 +1320,9 @@ function renderSetupDecision(f) {
             '</ul>'
           : '') +
         '<div class="sync-decision-actions">' +
-          '<button type="button" class="btn btn-primary" id="btn-decide-merge"' + dis + '>' +
-            (busy && f.mode === 'merge' ? 'Merging\u2026' : 'Merge \u2014 keep both') + '</button>' +
-          '<button type="button" class="btn btn-danger" id="btn-decide-overwrite"' + dis + '>' +
-            (busy && f.mode === 'pull' ? 'Overwriting\u2026' : 'Overwrite my local files') + '</button>' +
-          '<button type="button" class="btn btn-ghost" id="btn-decide-cancel">Cancel</button>' +
+          SP.kitButton({ kind: 'primary', id: 'btn-decide-merge', disabled: !!busy, label: busy && f.mode === 'merge' ? 'Merging\u2026' : 'Merge \u2014 keep both' }) +
+          SP.kitButton({ kind: 'destructive', id: 'btn-decide-overwrite', disabled: !!busy, label: busy && f.mode === 'pull' ? 'Overwriting\u2026' : 'Overwrite my local files' }) +
+          SP.kitButton({ kind: 'quiet', id: 'btn-decide-cancel', label: 'Cancel' }) +
         '</div>' +
       '</div>'
     );
@@ -1318,7 +1337,7 @@ function renderSetupDecision(f) {
       '<div class="sync-decision-title">Cannot connect that way</div>' +
       '<p class="sync-decision-body">' + escapeHtml(d.message || '') + '</p>' +
       '<div class="sync-decision-actions">' +
-        '<button type="button" class="btn btn-secondary" id="btn-decide-cancel">OK</button>' +
+        SP.kitButton({ kind: 'secondary', id: 'btn-decide-cancel', label: 'OK' }) +
       '</div>' +
     '</div>'
   );
@@ -1341,7 +1360,6 @@ function foreignDecisionHtml(d) {
   const repo = repoText ? '<code class="sync-decision-repo">' + escapeHtml(repoText) + '</code>' : 'a repository The Curator could not read';
   const aside = d.aside || {};
   const busy = !!aside.busy;
-  const dis = busy ? ' disabled' : '';
   const err = aside.error ? syncErrorHtml(aside.error, aside.detail || '', '', aside.code || '') : '';
   if (aside.confirm) {
     const toName = escapeHtml(d.asideName || '.knowledge-git-set-aside-‹date›');
@@ -1353,8 +1371,8 @@ function foreignDecisionHtml(d) {
         'Then this computer can connect to the repository you typed.</p>' +
         err +
         '<div class="sync-decision-actions">' +
-          '<button type="button" class="btn btn-primary" id="btn-aside-go"' + dis + '>' + (busy ? 'Setting it aside…' : 'Set it aside') + '</button>' +
-          '<button type="button" class="btn btn-ghost" id="btn-aside-keep"' + dis + '>Keep it</button>' +
+          SP.kitButton({ kind: 'primary', id: 'btn-aside-go', disabled: !!busy, label: busy ? 'Setting it aside…' : 'Set it aside' }) +
+          SP.kitButton({ kind: 'quiet', id: 'btn-aside-keep', disabled: !!busy, label: 'Keep it' }) +
         '</div>' +
       '</div>'
     );
@@ -1371,9 +1389,9 @@ function foreignDecisionHtml(d) {
       'Or set that connection aside: its folder is renamed, never deleted, and you can rename it back.</p>' +
       err +
       '<div class="sync-decision-actions">' +
-        (d.repoUrl ? '<button type="button" class="btn btn-primary" id="btn-foreign-use">Use that repository instead</button>' : '') +
-        '<button type="button" class="btn btn-secondary" id="btn-foreign-aside">Set that connection aside…</button>' +
-        '<button type="button" class="btn btn-ghost" id="btn-decide-cancel">Cancel</button>' +
+        (d.repoUrl ? SP.kitButton({ kind: 'primary', id: 'btn-foreign-use', label: 'Use that repository instead' }) : '') +
+        SP.kitButton({ kind: 'secondary', id: 'btn-foreign-aside', label: 'Set that connection aside…' }) +
+        SP.kitButton({ kind: 'quiet', id: 'btn-decide-cancel', label: 'Cancel' }) +
       '</div>' +
     '</div>'
   );
@@ -1392,13 +1410,13 @@ function asideOutcomeHtml(o) {
   '</div>';
 }
 
-// The words of the split install (v3.32.0), kept: Disconnect is in "···" now.
+// The words of the split install (v3.32.0), kept: Disconnect is in Connection (the drawer; Pro's tab).
 const SPLIT_TITLE = 'Two backup histories over one folder';
 function splitDetail() {
-  return 'Another copy of The Curator on this ' + thisMachine() + ' also backs up this knowledge folder, through its own ' +
+  return 'Another copy of The Curator on this computer also backs up this knowledge folder, through its own ' +
     'separate backup history. Both send to the same repository, so each one’s changes ' +
     'arrive at the other as a merge — which can silently replace edited pages. ' +
-    'To fix it: choose Disconnect in “···”, then Connect again with the same repository. The ' +
+    'To fix it: open Connection and choose Disconnect, then Connect again with the same repository. The ' +
     'reconnect will join the existing history instead of starting a second one, and ' +
     'nothing in your folder is changed.';
 }
@@ -1418,22 +1436,11 @@ const SM_BACK_UP_NOW = 'Back up now';
 
 /** Send only / Get only — Pro's (Changes; proposal (c)1: Back up now does both, and the deletion guard still asks). */
 function runButtonsHtml(acting, disabled) {
-  return '<button type="button" class="btn btn-secondary" id="btn-sync-push"' + (disabled ? ' disabled' : '') + '>' + (acting === 'push' ? 'Sending…' : 'Send only') + '</button>' +
-    '<button type="button" class="btn btn-secondary" id="btn-sync-pull"' + (disabled ? ' disabled' : '') + '>' + (acting === 'pull' ? 'Getting…' : 'Get only') + '</button>';
+  return SP.kitButton({ kind: 'secondary', id: 'btn-sync-push', disabled: !!disabled, label: acting === 'push' ? 'Sending…' : 'Send only' }) +
+    SP.kitButton({ kind: 'secondary', id: 'btn-sync-pull', disabled: !!disabled, label: acting === 'pull' ? 'Getting…' : 'Get only' });
 }
 
 /** The "···" menu's config (shared/listbox.js). */
-function syncMenuCfg(busy) {
-  const options = SP.syncMenuOptions({ busy });
-  return {
-    id: 'sync-more',
-    triggerText: '···',
-    ariaLabel: 'More actions for Backup',
-    triggerClass: 'btn btn-secondary',
-    actionValues: options.map((o) => o.value),
-    options,
-  };
-}
 
 /**
  * The connected page (v4.12.0, the Backup page): the header, the alerts
@@ -1789,9 +1796,8 @@ function renderTokenPanel(s, disabled) {
       '</div>' +
       (f.error ? syncErrorHtml(f.error, f.detail, '', f.code) : '') +
       '<div class="sync-decision-actions">' +
-        '<button type="button" class="btn btn-primary" id="btn-token-save"' + (busy || disabled ? ' disabled' : '') + '>' +
-          (busy ? 'Checking with GitHub…' : 'Check and save') + '</button>' +
-        '<button type="button" class="btn btn-ghost" id="btn-token-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
+        SP.kitButton({ kind: 'primary', id: 'btn-token-save', disabled: !!(busy || disabled), label: busy ? 'Checking with GitHub…' : 'Check and save' }) +
+        SP.kitButton({ kind: 'quiet', id: 'btn-token-cancel', disabled: !!busy, label: 'Cancel' }) +
       '</div>' +
     '</div>'
   );
@@ -1840,11 +1846,10 @@ function renderDisconnect() {
         '<span>Disconnect this repository? Your local wiki files stay exactly as they are — only the Backup ' +
         'connection is removed. You can reconnect any time.</span>' +
         '<div class="sync-disconnect-actions">' +
-          '<button type="button" class="btn btn-secondary btn-xs" id="btn-disconnect-confirm"' + (disabled ? ' disabled' : '') + '>' +
-            (acting === 'disconnect' ? 'Disconnecting…' : 'Disconnect') +
-          '</button>' +
+          // SIMPLIFY #24: the confirm's answer is the kit's solid destructive face.
+          SP.kitButton({ kind: 'destructive', size: 'sm', solid: true, inConfirm: true, id: 'btn-disconnect-confirm', disabled: !!disabled, label: acting === 'disconnect' ? 'Disconnecting…' : 'Disconnect' }) +
           // Cancel never hits the network — always enabled, even mid cross-write, so there is always a way out of the confirm panel.
-          '<button type="button" class="btn btn-ghost btn-xs" id="btn-disconnect-cancel">Cancel</button>' +
+          SP.kitButton({ kind: 'quiet', size: 'sm', id: 'btn-disconnect-cancel', label: 'Cancel' }) +
         '</div>' +
       '</div>'
     );
@@ -1980,7 +1985,7 @@ function wireListeners() {
     // the way that puts them back (measured: Disconnect, then Merge).
     state.actionMessage = 'Cancelled. Nothing was changed: no file was deleted here or on GitHub.' +
       (ask.details && ask.details.direction === 'in'
-        ? ' To put these pages back on GitHub, choose Disconnect in \u201c\u00b7\u00b7\u00b7\u201d, then connect to the same repository again and choose Merge \u2014 keep both, then press Back up now.'
+        ? ' To put these pages back on GitHub, open Connection and choose Disconnect, then connect to the same repository again and choose Merge \u2014 keep both, then press Back up now.'
         : '');
     render(myMountToken);
     const now = document.getElementById('btn-sync-now');
@@ -2096,6 +2101,11 @@ function wirePage(token) {
     const act = t.getAttribute('data-syn-act');
     if (t.getAttribute('aria-disabled') === 'true') return;
     if (act === 'open-shared') navigate('shared');
+    else if (act === 'connect-here') {
+      state.setupForm.manual = true;
+      render(token);
+      focusFirst(['setup-repo-url']);
+    }
     // v4.12.0: a need's fix (the Back up now one carries #btn-sync-now and is
     // wired by id in wireListeners), a row's link, the report.
     else if (act === 'need-replace-token') openTokenPanel(token);
@@ -2118,17 +2128,6 @@ function wirePage(token) {
       }).catch(() => {});
     }
   });
-  // v4.12.0: the "···" menu is gone from the connected page (Replace token…
-  // and Disconnect… live in the Connection drawer, b5, and Pro's Connection
-  // tab). It is mounted only where it is still drawn.
-  if (document.getElementById('sync-more')) {
-    const cfg = syncMenuCfg(!!(state.acting || crossWriteBusy()));
-    cfg.onChange = (v) => {
-      if (v === 'token') openTokenPanel(token);
-      else if (v === 'disconnect') openDisconnect(token);
-    };
-    mountListbox(cfg);
-  }
   // v4.12.0: each row opens its drawer; "This computer: … · Rename" opens the
   // name drawer (shared/computer-name.js), and a saved name is re-read here.
   const rows = root.querySelector('[data-syn-list]');
@@ -2722,7 +2721,7 @@ async function onDisconnect(token) {
     loadAll(token).then(() => {
       if (!isCurrentMount(token)) return;
       const a = safeActive();
-      if (!a || a === document.body) focusFirst(['setup-repo-url']);
+      if (!a || a === document.body) focusFirst(['setup-repo-url', 'syn-connect-door']);
     }).catch(reportAsyncActionFailure);
   } catch (err) {
     if (!isCurrentMount(token)) return;

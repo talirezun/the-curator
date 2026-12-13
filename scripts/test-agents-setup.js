@@ -195,7 +195,8 @@ for (const name of Object.keys(CAUSES)) {
   // RETIRED BY NAME (release 6.1): '…the instructions card in both modes'
   // ("This project’s agent instructions" on the tab). The card is the
   // instructions DRAWER now; the tab carries its row in both modes:
-  ok(words(simple).includes('This project’s instructions') && words(pro).includes('This project’s instructions') && /data-kit-row-open="instructions"/.test(simple), "…the instructions line in both modes (its card is the drawer; round 3: file chips + Copy the instructions + ›)");
+  // v4.17.0 (q1): the line is file chips + ONE door (when a file needs you) + ›, the same in both modes; no eyebrow, no Copy.
+  ok(/data-kit-row-open="instructions"/.test(simple) && /data-kit-row-open="instructions"/.test(pro) && ![simple, pro].some((h) => /data-setup-act="copy-block"/.test(h.slice(h.indexOf('data-prj-panel="agents"')))), "…the instructions line in both modes (chips + › to its drawer; its doing is Setup's)");
   if (CAUSES[name].copy) {
     ok(/Another copy of harbor-api is on this Mac\./.test(words(simple)) && /Another copy of harbor-api is on this Mac\./.test(words(pro))
       && /3 commits behind its remote, as of its last fetch/.test(words(simple)), '…the second-copy item in both modes, "behind" as of its last fetch');
@@ -432,7 +433,9 @@ section('§F a fix appears ONCE (owner decision, 2026-11-30): in the needs-you b
       const spec = line.key === 'instructions' ? (line.state === 'wait' || line.noFolder ? null : line.actions[0]) : line.action;
       if (spec) {
         const sig = sigOf(spec);
-        ok(presses(html).filter((p) => p === sig).length === 1, name + ': in the drawer, the line\'s fix (' + spec.label + ') is on its line, once', sig);
+        // v4.17.0 (owner A8, package P1): RETIRED BY NAME '…in the drawer, the line's fix is on its line, once' —
+        // the drawer is read-only detail; the fix is Setup's, through the page's ONE door.
+        ok(presses(html).filter((p) => p === sig).length === 0, name + ': in the drawer, the line\'s setup press (' + spec.label + ') is NOT on the page (A8: Setup does it)', sig);
       }
     }
   }
@@ -646,11 +649,13 @@ section('§M minors on synthetic data: two stale skills, the Then marks, Connect
   // RETIRED BY NAME (round 3): 'minor 8: Pro\'s table offers Set it up for
   // me…' — Pro\'s table is gone; the pick in Next session carries Connect…
   const pk = M.harnessPicks(t2, { machineWord: 'Mac' })[0];
-  ok(pk.kind === 'off' && pk.word === 'Not connected here' && pk.action && pk.action.attrs['data-prj-act'] === 'connect-tool', 'minor 8 (round 3): a harness not connected here: its pick says "Not connected here" and offers Connect…', JSON.stringify(pk));
+  // v4.17.0 (owner A8, package P1): RETIRED BY NAME '…and offers Connect…' (the pick) and '…offers "Connect…" on its row' —
+  // connecting is Setup's; the pick and the row SAY the state, and the harness drawer's ONE door is Setup.
+  ok(pk.kind === 'off' && pk.word === 'Not connected here' && !pk.action, 'minor 8 (round 3): a harness not connected here: its pick says "Not connected here" (no Connect… on the page, A8)', JSON.stringify(pk));
   ok(!M.harnessPicks(base(), { machineWord: 'Mac' })[0].action, 'CONTROL minor 8: not where it is connected');
   // Release 6.1: Simple's row offers the same "Connect…" (its one button).
   const r8 = M.harnessListRows(t2, { machineWord: 'Mac' })[0];
-  ok(r8.kind === 'off' && r8.action && r8.action.label === 'Connect…' && r8.action.attrs['data-prj-act'] === 'connect-tool', 'minor 8 (6.1): a harness not connected here offers "Connect…" on its row — its ONE button', JSON.stringify(r8.action));
+  ok(r8.kind === 'off' && !r8.action, 'minor 8 (6.1): a harness not connected here carries no Connect… on its row (A8)', JSON.stringify(r8.action));
   ok(M.harnessListRows(base(), { machineWord: 'Mac' })[0].action === null, 'CONTROL: a connected harness\'s row carries no button');
   // M6: the routes are under the column names, not in them (round 3: the steps table's own sub line).
   const st = P.agentsPanel(agentsModel(t2, true));

@@ -207,21 +207,21 @@ section('§2  the tile: ready / N to fix / repository not set — never a score'
 section('§3  repository not set: a quiet note naming what was not checked, and one click to set it');
 {
   const html = S.renderSetupBody({ data: maint() }, {});
-  const rn = notes(html).find((n) => /mem-setup-repo-note/.test(html) && /code on this Mac/.test(n)) || '';
+  const rn = notes(html).find((n) => /mem-setup-repo-note/.test(html) && /code on this computer/.test(n)) || '';
   // v3.79.0 (contract §A): a question, on two lines — where the code is, and
   // what setting it checks; then what was found here.
-  ok(/<span class="mem-setup-note-l1">Where is curator’s code on this Mac\? Set its folder so The Curator can check CLAUDE\.md, AGENTS\.md and \.curator-project\.<\/span>/.test(rn),
+  ok(/<span class="mem-setup-note-l1">Where is curator’s code on this computer\? Set its folder so The Curator can check CLAUDE\.md, AGENTS\.md and \.curator-project\.<\/span>/.test(rn),
     'the note asks where the code is and names what setting it checks', textOf(rn));
-  ok(/<span class="mem-setup-note-l2">Found on this Mac: <span class="mem-setup-inline-path">~\/second-brain<\/span><\/span>/.test(rn), '…line 2: what was found here', rn);
+  ok(/<span class="mem-setup-note-l2">Found on this computer: <span class="mem-setup-inline-path">~\/second-brain<\/span><\/span>/.test(rn), '…line 2: what was found here', rn);
   ok(/data-setup-act="use-repo" data-path="\/Users\/t\/second-brain">Use ~\/second-brain</.test(rn), 'exactly one folder found → "Use ~/second-brain", one click', rn);
   ok(!/mem-setup-fix-note/.test(rn) && !/cur-setup-st-fix/.test(html), 'it is not a to-fix, and nothing on the page is inked to fix');
   const two = { ...maint(), repoCandidates: [...maint().repoCandidates, { path: '/Users/t/code/curator', display: '~/code/curator', why: 'foundations' }] };
-  const rn2 = notes(S.renderSetupBody({ data: two }, {})).find((n) => /code on this Mac/.test(n)) || '';
-  ok(/data-setup-act="choose-repo">Choose a folder</.test(rn2) && !/use-repo/.test(rn2) && /2 folders on this Mac look like it — choose one\./.test(textOf(rn2)),
+  const rn2 = notes(S.renderSetupBody({ data: two }, {})).find((n) => /code on this computer/.test(n)) || '';
+  ok(/data-setup-act="choose-repo">Choose a folder</.test(rn2) && !/use-repo/.test(rn2) && /2 folders on this computer look like it — choose one\./.test(textOf(rn2)),
     'several found → "Choose a folder", pointing at the Repository fold', textOf(rn2));
   const none = { ...maint(), repoCandidates: [] };
   ok(/data-setup-act="choose-repo">Set the folder</.test(S.renderSetupBody({ data: none }, {})), 'none found → "Set the folder"');
-  ok(/<span class="mem-setup-note-l2">Not on this Mac yet\? Clone it first\.<\/span>/.test(S.renderSetupBody({ data: none }, {})), '…with "Not on this Mac yet? Clone it first."');
+  ok(/<span class="mem-setup-note-l2">Not on this computer yet\? Clone it first\.<\/span>/.test(S.renderSetupBody({ data: none }, {})), '…with "Not on this computer yet? Clone it first."');
   const fold = foldNamed(html, 'setup-repo');
   ok(!!fold && metaOf(html, 'setup-repo') === 'not set · 1 folder found', 'fold meta: "not set · 1 folder found"', metaOf(html, 'setup-repo'));
   ok(/Found on this computer<\/th><th scope="col">Why<\/th>/.test(fold.body) && /Claude Code has opened it/.test(fold.body)
@@ -489,10 +489,10 @@ section('§13 the explainer');
   // the files again; the agent harnesses need not be running' — the explainer
   // no longer explains the button (its words are on the button, CHECK_AGAIN).
   ok(/code checkout, not your knowledge folder; set per computer/.test(all), 'the repository: a code checkout, separate from the knowledge folder, per computer');
-  ok(/two copies on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
+  ok(/two copies on one computer count once/.test(all), 'Computers: installs on one computer are grouped');
   ok(/Back up now\*\* backs up, brings in others’ changes/.test(all), 'Back up now backs up and brings in the other computers’ changes');
   // Re-pointed (release 6.1): the connect flow's own word for a custom harness.
-  ok(/\*\*Another agent…\*\*/.test(all) && /'Another agent…'/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'custom agent harnesses: the ⓘ names the connect flow\'s own "Another agent…"');
+  ok(/\*\*Fix in Setup\*\*/.test(all), 'the ⓘ names the one door, Fix in Setup (v4.17.0: Setup does the connecting, a harness not listed is a Custom agent harness)');
   // v3.79.0 (contract §B): the marks table became HOW EACH PART TRAVELS; what
   // each mark means moved to the user guide.
   ok(JSON.stringify(e.visual.rows.map((r) => r[0])) === JSON.stringify(['Computers', 'Repository on this computer', 'Agent harnesses']),
@@ -737,7 +737,7 @@ section('§18 a computer, in the reader (contract §C)');
   const saves = /Each harness’s newest save<\/h3><ul class="mem-setup-ev-lines">([\s\S]*?)<\/ul>/.exec(here.bodyHtml);
   ok(!!saves && (saves[1].match(/<li>/g) || []).length === 1 && /Claude Code<\/span> · /.test(saves[1]) && /saved under “claude-code”/.test(saves[1]) && /Curator 3\.79\.0/.test(saves[1]) && !/3\.78\.0/.test(saves[1]),
     'each tool\'s NEWEST save only — with its date, the name it saved under and its Curator version', saves && saves[1]);
-  ok(/Last backed up/.test(here.bodyHtml) && /1 file here not on GitHub yet, across all domains\./.test(here.bodyHtml) && /1 file waiting on GitHub for this Mac\./.test(here.bodyHtml)
+  ok(/Last backed up/.test(here.bodyHtml) && /1 file here not on GitHub yet, across all domains\./.test(here.bodyHtml) && /1 file waiting on GitHub for this computer\./.test(here.bodyHtml)
     && /Back up now sends and brings in your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
   const there = S.computerReaderContent(d, 1);
   ok(/saved under “main”/.test(there.bodyHtml) && /cur-setup-st-fix">not its own name “antigravity”/.test(there.bodyHtml), 'another computer\'s tool that saved under another name: flagged, "not its own name"', there.bodyHtml);

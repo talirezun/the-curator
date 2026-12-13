@@ -566,3 +566,38 @@ export function vendorRemoveArgv(harness, { name } = {}) {
 export function restartFor(harness) {
   return LOCATIONS[harness]?.restart || null;
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// The Claude app's per-computer Desktop Extension (.mcpb) — v4.17.0, A14
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * THE SWITCH (contract §4.4, §9.1): the extension path is built and tested,
+ * but OFF on every OS until the owner's Mac mini tests 1 and 2 pass. Turning
+ * it on for an OS is a DATA change here (one value), never a code change.
+ * While off, the Claude app's chat is connected with its settings entry and
+ * "Quit Claude and connect"; `/extension/*` answer `extension_unverified`.
+ */
+export const EXTENSION_SUPPORTED = Object.freeze({ darwin: false, win32: false, linux: false });
+
+/**
+ * The owner's own test switch: `CURATOR_SETUP_EXTENSION=1` in the app's
+ * environment (the caller INJECTS env; this file reads no process global)
+ * turns the path on for macOS / Windows on THIS computer only (never Linux:
+ * there is no official Claude app).
+ */
+export function extensionSupported(platform, env = null) {
+  if (platform !== 'darwin' && platform !== 'win32') return false;
+  if (EXTENSION_SUPPORTED[platform] === true) return true;
+  return !!(env && env.CURATOR_SETUP_EXTENSION === '1');
+}
+
+/**
+ * Where the Claude app keeps installed extensions (read-only, for "installed").
+ * macOS: observed (Claude.app 19.9903.1, the 2026-12-12 proof). Windows:
+ * UNVERIFIED → null (installed then reads null, never a guess).
+ */
+export function claudeExtensionsDir(platform, home) {
+  if (platform === 'darwin' && typeof home === 'string' && home.startsWith('/')) return `${home.replace(/\/+$/, '')}/Library/Application Support/Claude/Claude Extensions`;
+  return null;
+}

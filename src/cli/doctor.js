@@ -40,7 +40,7 @@ import { STALE_REMEDY } from '../brain/mcp-bridge-status.js';
 import { EXIT_OK, out, note, flagStr, flagBool, findMarker, resolveProjectForCli } from './resolve.js';
 import {
   harnessTargets as setupHarnessTargets, inspectMcpFile, inspectHookFile, inspectSkills,
-  repoSkillHashes as setupRepoSkillHashes,
+  repoSkillHashes as setupRepoSkillHashes, skillCopyWords,
 } from '../brain/setup-check.js';
 import { markerDir } from './hook.js';
 
@@ -595,12 +595,10 @@ function renderDoctor(r) {
           let verdict;
           if (s.match === null) verdict = 'installed — not compared (this install carries no skills/ folder to compare with)';
           else if (s.match) verdict = 'matches this version';
-          else {
-            const bits = [];
-            if (s.differs.length) bits.push(`differs: ${s.differs.join(', ')}`);
-            if (s.missing.length) bits.push(`missing: ${s.missing.join(', ')}`);
-            verdict = `STALE — ${bits.join(' · ')}`;
-          }
+          // v4.17.0 (owner rule A9): by known versions — an older shipped copy
+          // still works (update available); one that matches nothing known
+          // may be newer than this app. Never "stale" for either.
+          else verdict = skillCopyWords(s);
           L.push(`    skill ${s.skill}: ${verdict} (${s.dir})`);
         }
       }

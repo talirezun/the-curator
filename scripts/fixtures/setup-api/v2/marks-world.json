@@ -1,0 +1,320 @@
+{
+  "_about": "ONE world, four surfaces: Home's Needs-you/Agents' brain card, the sidebar ◆, the project header and Setup must show the SAME kind, count and word for every project (test-project-mark.js, test-in-use-count.js). \"skills-old\" is never counted (A9). A snoozed need leaves the count and is reported in snoozed. Singular and plural are correct (\"1 needs a step\", \"3 need a step\"; ruling §11.7).",
+  "now": "2026-12-12T09:00:00Z",
+  "computer": "Mac mini",
+  "snoozed": [
+    "agents:atlas/atlas-maps:claude-code:instructions-old"
+  ],
+  "surfaces": [
+    "home",
+    "sidebar",
+    "header",
+    "setup"
+  ],
+  "projects": [
+    {
+      "input": {
+        "domain": "exhibit",
+        "project": "exhibit-site",
+        "needRows": [
+          {
+            "needId": "folder",
+            "reason": "Folder not set"
+          },
+          {
+            "needId": "instructions",
+            "reason": "No instructions"
+          },
+          {
+            "needId": "connect",
+            "reason": "Not connected here"
+          }
+        ],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "needs",
+        "count": 3,
+        "snoozed": 0,
+        "word": {
+          "simple": "3 need a step",
+          "pro": "3 need a step"
+        },
+        "setupWord": {
+          "simple": "Needs you",
+          "pro": "Needs you"
+        },
+        "first": {
+          "needId": "folder",
+          "words": {
+            "simple": "its folder on Mac mini",
+            "pro": "its folder on Mac mini"
+          },
+          "flow": "folder"
+        }
+      }
+    },
+    {
+      "input": {
+        "domain": "harbor",
+        "project": "harbor",
+        "needRows": [],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "ready",
+        "count": 0,
+        "snoozed": 0,
+        "word": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "setupWord": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "first": null
+      }
+    },
+    {
+      "input": {
+        "domain": "atlas",
+        "project": "atlas",
+        "needRows": [],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": false,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "ready",
+        "count": 0,
+        "snoozed": 0,
+        "word": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "setupWord": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "first": null
+      }
+    },
+    {
+      "input": {
+        "domain": "ledger",
+        "project": "ledger",
+        "needRows": [],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": false,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "waiting",
+        "count": 0,
+        "snoozed": 0,
+        "word": {
+          "simple": "Waiting for its first handoff",
+          "pro": "Waiting for its first handoff"
+        },
+        "setupWord": {
+          "simple": "Waiting for its first handoff",
+          "pro": "Waiting for its first handoff"
+        },
+        "first": null
+      }
+    },
+    {
+      "input": {
+        "domain": "notes",
+        "project": "notes-site",
+        "needRows": [],
+        "checkedAt": null,
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "unknown",
+        "count": 0,
+        "snoozed": 0,
+        "word": {
+          "simple": "Not checked here",
+          "pro": "Not checked here"
+        },
+        "setupWord": {
+          "simple": "Not checked here",
+          "pro": "Not checked here"
+        },
+        "first": null
+      }
+    },
+    {
+      "input": {
+        "domain": "harbor",
+        "project": "harbor-docs",
+        "needRows": [],
+        "checkedAt": "2026-12-10T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "open-to-check",
+        "count": 0,
+        "snoozed": 0,
+        "word": {
+          "simple": "Open to check",
+          "pro": "Open to check"
+        },
+        "setupWord": {
+          "simple": "Open to check",
+          "pro": "Open to check"
+        },
+        "first": null
+      }
+    },
+    {
+      "input": {
+        "domain": "exhibit",
+        "project": "exhibit-guide",
+        "needRows": [
+          {
+            "needId": "skills-old",
+            "reason": "Skills old"
+          }
+        ],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "ready",
+        "count": 0,
+        "snoozed": 0,
+        "word": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "setupWord": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "first": null
+      }
+    },
+    {
+      "input": {
+        "domain": "atlas",
+        "project": "atlas-maps",
+        "needRows": [
+          {
+            "needId": "instructions-old",
+            "reason": "Instructions old",
+            "tool": "claude-code"
+          },
+          {
+            "needId": "folder",
+            "reason": "Folder not set"
+          }
+        ],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "needs",
+        "count": 1,
+        "snoozed": 1,
+        "word": {
+          "simple": "1 needs a step",
+          "pro": "1 needs a step · 1 snoozed"
+        },
+        "setupWord": {
+          "simple": "Needs you",
+          "pro": "Needs you"
+        },
+        "first": {
+          "needId": "folder",
+          "words": {
+            "simple": "its folder on Mac mini",
+            "pro": "its folder on Mac mini"
+          },
+          "flow": "folder"
+        }
+      }
+    },
+    {
+      "input": {
+        "domain": "ledger",
+        "project": "ledger-reports",
+        "needRows": [
+          {
+            "needId": "sync-incoming",
+            "reason": "Not connected here"
+          }
+        ],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": false
+      },
+      "expected": {
+        "kind": "needs",
+        "count": 1,
+        "snoozed": 0,
+        "word": {
+          "simple": "1 needs a step",
+          "pro": "1 needs a step"
+        },
+        "setupWord": {
+          "simple": "Needs you",
+          "pro": "Needs you"
+        },
+        "first": {
+          "needId": "sync-incoming",
+          "words": {
+            "simple": "changes waiting from another computer",
+            "pro": "changes waiting from another computer"
+          },
+          "flow": null
+        }
+      }
+    },
+    {
+      "input": {
+        "domain": "notes",
+        "project": "notes-wiki",
+        "needRows": [],
+        "checkedAt": "2026-12-12T08:30:00Z",
+        "inUse": true,
+        "savedAnywhere": true,
+        "knowledgeOnly": true
+      },
+      "expected": {
+        "kind": "ready",
+        "count": 0,
+        "snoozed": 0,
+        "word": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "setupWord": {
+          "simple": "Can continue",
+          "pro": "Can continue"
+        },
+        "first": null
+      }
+    }
+  ]
+}

@@ -92,12 +92,12 @@ section('§3 an edited folder is refused (M7); Replace my copy after a second co
   writeFileSync(path.join(f, 'SKILL.md'), `${readFileSync(path.join(SRC, 'my-curator', 'SKILL.md'), 'utf8')}\nMy own rule.\n`);
   const before = sig(f);
   const { preview, res } = await apply(input({ role: 'knowledge' }));
-  eq('M7: edited → skills_changed', [preview.items[0].action, preview.items[0].reason], ['refuse', 'skills_changed']);
+  eq('M7: edited → skills_newer_or_changed', [preview.items[0].action, preview.items[0].reason], ['refuse', 'skills_newer_or_changed']);
   eq('M7: nothing executed', res.results[0].outcome, 'refused');
   eq('M7: byte-identical', sig(f), before);
   writeFileSync(path.join(f, 'extra-notes.md'), 'mine');
   const before2 = sig(f);
-  eq('an extra file of the person\'s → skills_changed', planSetup(input({ role: 'knowledge' })).items[0].reason, 'skills_changed');
+  eq('an extra file of the person\'s → skills_newer_or_changed', planSetup(input({ role: 'knowledge' })).items[0].reason, 'skills_newer_or_changed');
   const r = await apply(input({ role: 'knowledge', replaceEdited: { 'my-curator': true } }));
   eq('second confirm → update, replacingEdited', [r.preview.items[0].action, r.preview.items[0].replacingEdited], ['update', true]);
   eq('replaced', sig(f), sig(path.join(SRC, 'my-curator')));

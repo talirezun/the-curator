@@ -73,7 +73,7 @@ section('§1 words and ticks');
   ok(/data-mcpi-tick="cursor" checked/.test(html) && /data-mcpi-tick="antigravity" checked/.test(html) && !/data-mcpi-tick="claude-desktop"/.test(html) && !/data-mcpi-tick="cline"/.test(html),
     'the ticks live in the Next step card, one per installable app');
   const next = (html.match(/<div class="cur-action" id="mcpi-next-step"[\s\S]*?<\/div><\/div><div class="cur-folds"/) || [''])[0];
-  ok(/data-mcpi-item="out-of-date" data-tool="cursor"><p class="cur-fold-line-text"><strong>Cursor’s connection is out of date — it points at \/old\/mcp\/server\.js, which is no longer on this Mac\.<\/strong>/.test(next),
+  ok(/data-mcpi-item="out-of-date" data-tool="cursor"><p class="cur-fold-line-text"><strong>Cursor’s connection is out of date — it points at \/old\/mcp\/server\.js, which is no longer on this computer\.<\/strong>/.test(next),
     'v3.88.1’s launch_file_missing reason, in the deck’s words, UNFOLDED in Next step');
   ok(/<strong>Antigravity isn’t connected yet\.<\/strong>/.test(next), 'an app that can be added: "{App} isn’t connected yet."');
   ok(/Next step · 2 to do/.test(next) && /<button type="button" class="btn btn-primary btn-xs cur-action-chip" id="mcpi-install-btn" data-mcpi-act="install"><span class="cur-action-label">Install for me<\/span><\/button>/.test(next)
@@ -90,7 +90,7 @@ section('§1 words and ticks');
   ok(M.tickedIds(win.data.tools, {}, 'win32').join(',') === 'claude-desktop', 'Windows: only Claude Desktop can be ticked');
   const wh = M.renderAgentApps({ status: win, ticks: {} });
   ok(/data-mcpi-new-windows>New on Windows — tell us if it works/.test(wh), 'Windows: the "New on Windows" label, in the card');
-  ok(/data-mcpi-tool="antigravity" data-mcpi-status="manual"/.test(wh) && /on this PC/.test(M.notFoundFoldRow(win.data)), 'other apps are copy-only on Windows; "this PC"');
+  ok(/data-mcpi-tool="antigravity" data-mcpi-status="manual"/.test(wh) && /on this computer/.test(M.notFoundFoldRow(win.data)), 'other apps are copy-only on Windows; "this computer" (A26)');
   const running = status([tool({ id: 'claude-desktop', label: 'Claude Desktop', running: { checked: true, running: true } })], { platform: 'win32' });
   ok(new RegExp('data-mcpi-app-running>' + M.APP_RUNNING_WORDS.replace(/[().]/g, '\\$&')).test(M.renderAgentApps({ status: running })), 'Windows: Claude Desktop running is said before anyone clicks');
   const linux = status(SAMPLE.map((t) => ({ ...t, status: 'manual' })), { platform: 'linux', writable: false });
@@ -150,8 +150,8 @@ section('§4 copy lines');
   const cline = row(M.renderAgentApps({ status: status([tool({ id: 'cline', label: 'Cline', status: 'manual', installer: 'cli', files: [{ display: '~/.cline/x.json', state: 'no-entry' }], reason: { code: 'installer_cli', message: 'x' } })]) }), 'cline');
   ok(/Cline can’t be set up automatically yet\. Copy the setup text and paste it into ~\/\.cline\/x\.json, inside &quot;mcpServers&quot;\.[^]*data-mcpi-act="copy" data-tool="cline">Copy the setup text/.test(cline),
     'a copy-only app: the deck’s sentence with its file and key, and one button');
-  ok(/<span class="cur-fold-label">Not on this Mac \(1\)<\/span>/.test(M.notFoundFoldRow(st.data)) && /Goose\. If you install one of these, press Check again\./.test(M.notFoundFoldRow(st.data)),
-    '"Not on this Mac (n)": the names on one line');
+  ok(/<span class="cur-fold-label">Not on this computer \(1\)<\/span>/.test(M.notFoundFoldRow(st.data)) && /Goose\. If you install one of these, press Check again\./.test(M.notFoundFoldRow(st.data)),
+    '"Not on this computer (n)": the names on one line');
 }
 
 section('§5 the default view and Test connection');
@@ -172,7 +172,7 @@ section('§5 the default view and Test connection');
   ok(r({ result: { results: [{ ran: false, starts: false, code: 'not_allowed', message: 'x' }] } }).text
     === 'The Curator only tests its own setup line; this one points at something else, so it was not run.', 'a refused test: the deck’s refusal sentence');
   ok(r({ result: { results: [{ ran: false, starts: false, code: 'launch_file_missing', path: '/old/launch' }] } }).text
-    === 'Doesn’t start: it points at /old/launch, which is no longer on this Mac.', 'a missing file: named');
+    === 'Doesn’t start: it points at /old/launch, which is no longer on this computer.', 'a missing file: named');
   const tested = M.renderAgentApps({ status: st, checks: { 'claude-desktop': { result: { results: [{ ran: true, starts: true, toolCount: 24 }] } } } });
   ok(/Connected\. Works — My Curator starts the way the Claude app starts it/.test(row(tested, 'claude-desktop')), 'the result replaces the sentence’s second half');
 }

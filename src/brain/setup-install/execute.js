@@ -29,6 +29,9 @@ import { execTomlAppend } from './toml-append.js';
 import { execVendor, commandLine, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor, withPathDirs, appNodeDir } from './vendor-cli.js';
 import { execSkillCopy, listTree, removeTree, replaceTree, treeHash } from './skills-copy.js';
 import { execMarker, execSection } from './section-write.js';
+import { execExclude } from './exclude-write.js';
+import { remoteOnlyNames, WRITABLE_FILES } from './instructions-scan.js';
+import { execExtension, planExtension, EXTENSION_UNDO_WORDS } from './mcpb.js';
 import { reasonWords, osWord, partialUndoWords } from './words.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -52,7 +55,7 @@ const WRITES = new Set(['add', 'update']);
 async function runItem(item, c, slot) {
   if (item.action === 'refuse') return { outcome: 'refused', reason: item.reason };
   if (!WRITES.has(item.action)) return { outcome: 'unchanged' };
-  const x = { io: c.io, platform: c.platform, home: c.home, runDir: c.runDir, slot, launch: c.launch, exec: c.exec, vendorEnv: c.vendorEnv, vendorTimeoutMs: c.vendorTimeoutMs };
+  const x = { io: c.io, platform: c.platform, home: c.home, runDir: c.runDir, slot, launch: c.launch, exec: c.exec, vendorEnv: c.vendorEnv, vendorTimeoutMs: c.vendorTimeoutMs, git: c.git, createdInRun: c.createdInRun, now: c.now, version: c.version };
   // Every home-level target must still sit under home (rule 1), checked again here.
   if (item.part === 'mcp' || item.part === 'skills') {
     if (!isUnderHome(c.home, item.file, c.platform)) return { outcome: 'refused', reason: 'outside_home' };
@@ -66,6 +69,9 @@ async function runItem(item, c, slot) {
       case 'vendor-cli': return await execVendor(item, x);
       case 'dir-copy': return execSkillCopy(item, x);
       case 'section-write': return item.part === 'marker' ? execMarker(item, x) : execSection(item, x);
+      // v4.17.0: "Keep it on this computer only" (exclude-write.js) and the Claude app extension (mcpb.js).
+      case 'exclude-append': return await execExclude(item, x);
+      case 'mcpb-build': return execExtension(item._plan, { io: c.io, runDir: c.runDir, slot, now: c.now, version: c.version });
       default: return { outcome: 'refused', reason: 'no_writer' };
     }
   } catch {
@@ -129,7 +135,8 @@ function pendingRow(item) {
 async function runItems(items, c, meta) {
   const runId = newRunId(c.now());
   const runDir = runDirFor(runId, c.backupsDir);
-  const cc = { ...c, runDir };
+  // v4.17.0: the instruction files this run CREATES (exclude-write.js lists only those).
+  const cc = { ...c, runDir, createdInRun: new Set() };
   const results = items.map(pendingRow);
   const startedAt = c.now().toISOString();
   const row = (state, at) => ({ v: 1, runId, at, ...meta, platform: c.platform, state, items: results });
@@ -150,6 +157,7 @@ async function runItems(items, c, meta) {
       log('in-progress');
     }
     const r = await runItem(item, cc, slot);
+    if (r && r.outcome === 'created' && (item.part === 'instructions' || item.part === 'marker') && item.fileName) cc.createdInRun.add(item.fileName);
     results[k] = resultRow(item, r, c);
     // (Its outcome reaches the log with the next item's 'started', or the end's 'done'.)
   }
@@ -157,7 +165,7 @@ async function runItems(items, c, meta) {
   const writtenAt = c.now().toISOString();
   let recorded = false;
   if (wrote) recorded = log('done', writtenAt);
-  else if (anyWrite) { try { removeRun(runId, 'apply', c.runsFile); } catch { /* an empty in-progress row reads as nothing to undo */ } }
+  else if (anyWrite) { try { removeRun(runId, meta.kind || 'apply', c.runsFile); } catch { /* an empty in-progress row reads as nothing to undo */ } }
   pruneOld(c);
   return { runId: wrote ? runId : null, results, writtenAt, recorded };
 }
@@ -165,6 +173,15 @@ async function runItems(items, c, meta) {
 /** Audit F3: copies older than 30 days (+1) go, after every run and undo. Never throws. */
 function pruneOld(c) {
   try { pruneSetupBackups({ backupsDir: c.backupsDir, now: c.now().getTime() }); } catch { /* next time */ }
+}
+
+/** The input's own `onRemote` plus git's answer now (never throws; no repository → as given). */
+async function remoteFactsFor(input, c) {
+  const given = Array.isArray(input.onRemote) ? input.onRemote : [];
+  const wants = !Array.isArray(input.parts) || input.parts.includes('instructions');
+  if (!wants || typeof input.repo !== 'string' || !input.domain || !input.project) return given;
+  const now = await remoteOnlyNames(input.repo, ['.curator-project', ...WRITABLE_FILES], { io: input.io || c.io, platform: c.platform, ...(c.git ? { git: c.git } : {}) }).catch(() => []);
+  return [...new Set([...given, ...now])];
 }
 
 /**
@@ -177,7 +194,10 @@ export async function applySetup(input, ctx = {}, { expectBasis = null } = {}) {
   const lock = acquireLock(c.lockFile);
   if (!lock.ok) return { ok: false, reason: 'busy', holder: lock.holder || null };
   try {
-    const plan = planSetup({ ...input, io: input.io || c.io });
+    // Audit I F-3: re-read, under the lock, which of the repository files the
+    // remote already has, so no door can create a second copy here.
+    const onRemote = await remoteFactsFor(input, c);
+    const plan = planSetup({ ...input, io: input.io || c.io, ...(onRemote.length ? { onRemote } : {}) });
     const items = plan.items.map((it) => {
       if (expectBasis && Object.hasOwn(expectBasis, it.id) && expectBasis[it.id] !== it.basis && WRITES.has(it.action)) {
         return { ...it, action: 'refuse', reason: 'config_changed' };
@@ -188,8 +208,36 @@ export async function applySetup(input, ctx = {}, { expectBasis = null } = {}) {
       }
       return it;
     });
-    const out = await runItems(items, c, { kind: 'apply', harnesses: plan.harnesses, role: plan.role, domain: plan.domain, project: plan.project });
+    // v4.17.0: a plan of the project's instruction files alone is its own run kind.
+    const kind = Array.isArray(input.parts) && input.parts.length === 1 && input.parts[0] === 'instructions' ? 'instructions' : 'apply';
+    const out = await runItems(items, c, { kind, harnesses: plan.harnesses, role: plan.role, domain: plan.domain, project: plan.project });
     return { ok: true, ...out, restart: plan.restart };
+  } finally { lock.release(); }
+}
+
+/**
+ * v4.17.0 (contract §3.5.5): make the Claude app extension file, as ONE run
+ * (`kind: 'extension'`) under the lock, re-planned from disk; `expectBasis`
+ * is the preview's basis of our own previous file (compare-and-swap).
+ * input: {version, domainsPath, serverPath?, dir?}
+ */
+export async function applyExtension(input, ctx = {}, { expectBasis } = {}) {
+  const c = ctxDefaults({ ...ctx, platform: process.platform, version: input.version });
+  const lock = acquireLock(c.lockFile);
+  if (!lock.ok) return { ok: false, reason: 'busy', holder: lock.holder || null };
+  try {
+    const p = planExtension({ ...input, io: c.io });
+    if (!p.ok) return { ok: false, reason: p.reason };
+    const moved = expectBasis !== undefined && expectBasis !== p.basis;
+    const item = {
+      id: 'extension', part: 'extension', method: 'mcpb-build', harness: 'claude-desktop', harnesses: ['claude-desktop'],
+      action: moved ? 'refuse' : (p.exists ? 'update' : 'add'), reason: moved ? 'config_changed' : undefined,
+      basis: p.basis, file: p.file, display: 'my-curator.mcpb',
+      words: { simple: 'Make the Claude app extension for this computer (My Curator)', pro: `${p.file} — my-curator.mcpb → ${p.serverPath} --domains-path ${p.domainsPath}` },
+      _plan: p,
+    };
+    const out = await runItems([item], c, { kind: 'extension', harnesses: ['claude-desktop'], role: 'knowledge', domain: null, project: null });
+    return { ok: true, ...out, file: p.file, plan: p };
   } finally { lock.release(); }
 }
 
@@ -326,7 +374,7 @@ export function planUndo(runId, ctx = {}) {
     if (cur.state === 'cant-read') { no(cur.reason || 'unopenable'); continue; }
     if (cur.sha !== it.shaAfter) { no('changed_since'); continue; }
     if (it.shaBefore === ABSENT || it.shaBefore === null) {
-      items.push({ ...u, action: 'remove', basis: it.shaAfter, words: { simple: `Remove ${it.display}, which The Curator created`, pro: `${it.display}: remove (created by run ${runId})` } });
+      items.push({ ...u, action: 'remove', basis: it.shaAfter, words: it.part === 'extension' ? { ...EXTENSION_UNDO_WORDS } : { simple: `Remove ${it.display}, which The Curator created`, pro: `${it.display}: remove (created by run ${runId})` } });
       continue;
     }
     const b = it.backup ? readExact(it.backup, c.io, { maxBytes: 64 * 1024 * 1024 }) : { state: 'missing' };

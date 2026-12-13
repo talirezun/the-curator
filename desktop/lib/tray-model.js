@@ -1684,6 +1684,10 @@ function collisionNotice(domain, project, name, scope, harnesses) {
     scope,
     // A notice that names a project can OPEN it: the same route a row carries.
     route: domain ? domain + '/' + project : project,
+    // v4.17.0 review M1: NO "Fix in Setup" — Setup has no step for this (the
+    // cure is a message to the harness: save under your own name). The notice
+    // itself opens the project, whose need carries "Copy the fix message".
+    setupTarget: null,
     text: collisionLine(name, scope),
     full,
   };

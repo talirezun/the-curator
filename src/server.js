@@ -4,7 +4,7 @@ import path from 'path';
 import { readFileSync, chmodSync, existsSync, openSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { execFile, spawn } from 'child_process';
-import { planBrowserOpen } from './brain/subprocess-env.js';
+import { planBrowserOpen, closeCwdExeLookup } from './brain/subprocess-env.js';
 import { startHealthUndo } from './brain/health-undo.js';
 import domainsRouter from './routes/domains.js';
 import ingestRouter from './routes/ingest.js';
@@ -30,6 +30,7 @@ import readingPlanRouter from './routes/reading-plan.js';
 import writeStatusRouter from './routes/write-status.js';
 import trashRouter from './routes/trash.js';
 import setupRouter from './routes/setup.js';
+import setupOverviewRouter from './routes/setup-overview.js';
 import setupConnectRouter from './routes/setup-connect.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
@@ -49,6 +50,10 @@ import { recordDomainIdentities } from './brain/domain-identity.js';
 import { userErrorBodies, apiNotFound, apiErrorHandler } from './brain/user-errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Audit I F-1 (v4.17.0): on Windows, never let a bare program name (git, npm,
+// explorer) be found in a spawn's cwd — a project folder could hold git.exe.
+closeCwdExeLookup();
 // APP_ROOT is the CODE root (read-only in a packaged .app). Used for the
 // restart spawn and as its cwd. User-data paths come from paths.js instead.
 const PROJECT_ROOT = APP_ROOT;
@@ -257,6 +262,9 @@ app.use('/api/memory', memoryRouter);
 app.use('/api/reading-plan', readingPlanRouter);
 // Settings › Trash (v3.76.0): list / restore / delete-forever one entry.
 app.use('/api/trash', trashRouter);
+// v4.17.0: GET /overview lives in its own router, mounted BEFORE the installer's
+// (same URL; the order is the contract).
+app.use('/api/setup/connect', setupOverviewRouter);
 app.use('/api/setup/connect', setupConnectRouter);
 app.use('/api/setup', setupRouter);
 // READ route. Deliberately not registered as a write and not behind

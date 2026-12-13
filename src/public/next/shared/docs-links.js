@@ -63,8 +63,7 @@ export const DOCS_LINKS = {
   // Text size and the setup guide are two bullets of one section — the
   // section IS "Appearance and the setup guide", and splitting them across
   // two anchors would mean inventing a heading the docs do not have.
-  'settings.text-size': { file: 'user-guide.md', anchor: 'appearance-and-setup' },
-  'settings.setup-guide': { file: 'user-guide.md', anchor: 'appearance-and-setup' },
+  'settings.text-size': { file: 'user-guide.md', anchor: 'appearance' },
   // §6b rather than the General section's own bullet: the bullet says what
   // the control does, §6b is where the three ways a new menu bar icon can
   // silently fail to appear are written down, and that is what someone
@@ -86,7 +85,6 @@ export const DOCS_LINKS = {
   // privacy paragraph; this key lands on the part that explains how to READ
   // the map — the two session readings and what "not used since this log
   // began" means, which is the one phrase on that block nobody can guess.
-  'settings.mcp-tool-map': { file: 'user-guide.md', anchor: 'the-tool-map--what-your-agents-used' },
 
   // ── Domains ────────────────────────────────────────────────────────────
   // v3.62.0. THE THREE-LAYER LEGEND, and there is exactly one of it.
@@ -159,9 +157,9 @@ export const DOCS_LINKS = {
   'context.knowledge': { file: 'user-guide.md', anchor: 'the-three-layers-and-the-one-rule-that-separates-them' },
   'context.session-start': { file: 'user-guide.md', anchor: 'start-of-a-session-and-the-context-window' },
   // v3.77.0 — Context step 5 "Setup" and MCP bridge "Tools on this Mac".
-  'context.setup': { file: 'user-guide.md', anchor: '13e-connecting-an-agent-harness-in-the-app' },
+  'context.setup': { file: 'user-guide.md', anchor: '5b-connect-an-agent-harness-what-it-needs-and-what-you-do' },
   // v4.11 (harness setup, owner D1 · D2): the two Connect doors' ⓘ cards.
-  'connect.one-setup': { file: 'user-guide.md', anchor: 'where-each-agent-harness-runs--one-setup-several-places' },
+  'connect.one-setup': { file: 'user-guide.md', anchor: '5b-connect-an-agent-harness-what-it-needs-and-what-you-do' },
   'connect.chat-app': { file: 'user-guide.md', anchor: 'connect-a-chat-app-your-brain' },
   'settings.github-token': { file: 'user-guide.md', anchor: 'github-read-only-token' },
   'app.what-is-this': { file: 'user-guide.md', anchor: '1-what-is-this-app' },
@@ -193,7 +191,6 @@ export const DOCS_LINKS = {
   'settings.fetched-models': { file: 'user-guide.md', anchor: 'test-a-model-on-your-own-wiki' },
   // v3.71.1 docs retitles: the three sections the report named now have
   // clean headings, so their cards point at them directly.
-  'settings.mcp-connect': { file: 'user-guide.md', anchor: 'agents--whether-your-agents-reach-your-knowledge' },
   'chat.project': { file: 'user-guide.md', anchor: 'pin-a-project-and-the-answer-reads-its-context-too' },
   // A repo (git) install's way back: the user guide's new section.
   'settings.update-recovery': { file: 'user-guide.md', anchor: 'going-back-to-an-earlier-version' },
@@ -213,9 +210,9 @@ export const DOCS_LINKS = {
   'backup.originals': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
   'backup.time-machine': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
   'computers.name': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
-  'home.presence': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist' },
-  'home.other-computer': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist' },
-  'projects.set-up-later': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist' },
+  'home.presence': { file: 'user-guide.md', anchor: 'what-travels-between-your-computers-and-how' },
+  'home.other-computer': { file: 'user-guide.md', anchor: 'what-travels-between-your-computers-and-how' },
+  'projects.set-up-later': { file: 'user-guide.md', anchor: '5b-connect-an-agent-harness-what-it-needs-and-what-you-do' },
 };
 for (const v of Object.values(DOCS_LINKS)) Object.freeze(v);
 Object.freeze(DOCS_LINKS);

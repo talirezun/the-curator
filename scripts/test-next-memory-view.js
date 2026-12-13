@@ -3866,7 +3866,10 @@ ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and t
     // v4.12.0 (C-1): the computers' friendly names, a local read named here.
     '/api/computers',
     // v4.13.0 fix round (audit F4): this computer's snoozes, a local read named here.
-    '/api/needs/snooze'];
+    '/api/needs/snooze',
+    // v4.17.0 (package P1): Setup's read-only facts for the project page — the item drill-in's
+    // route facts (r1) and "How it travels" (r2), both GETs, both sameSiteOnly on the server.
+    '/api/setup/connect/item?id=', '/api/setup/connect/travel?project='];
   return urls.every((u) => u.startsWith('/api/memory') || u === '/api/domains/' || u === '/api/domains'
     || u === '/api/reading-plan/' || TOKEN_FACTS.includes(u) || SETUP_FACTS.includes(u))
     && built && stats && list && plan;
@@ -12763,7 +12766,7 @@ const NOT_EXECUTED = {
   openSetupToolReader: 'openReader + bindSetup on #reader-root; the payload is setup-step.js toolReaderContent, executed in test-next-setup-step.js',
   refreshSetupToolReader: 'DOM-only (the reader\'s fold, scroll and focus across a re-check); driven in a real browser by scripts/e2e-projects.mjs (§2b, Check again with a reader open)',
   refreshOpenSheet: 'DOM-only (the folder sheet\'s scroll and focus across a new reading); driven in a real browser by scripts/e2e-projects.mjs (Agents setup fix round, M5: Use the other one)',
-  openRepoPrompt: 'DOM-only (opens the folder prompt and puts the caret in its field); driven in a real browser by scripts/e2e-projects.mjs (fix round M3: Show the file with no folder)',
+  openRepoPrompt: 'v4.17.0 (A8): the ONE door into Setup\'s folder flow — EXECUTED (lifted, with a recorded openSetupAt) in test-projects-page.js',
   setupRepoSet: 'a one-line read of state.setup through setupFor(); its press path is driven by scripts/e2e-projects.mjs (fix round M3)',
   addSetupTool: 'orchestration: putSetupToolIds with the current list plus the pick, then reloadSetupThenOpen; the listbox cfg it is picked from is executed in test-next-setup-step.js',
   putSetupToolIds: 'the tools PUT named in this file\u2019s fetch census ({ids}) \u2014 the ONE call site for add (v3.78.0) and remove (v3.80.0)',
@@ -12858,9 +12861,17 @@ ok('PHASE 2: every name retired as gone is really gone from memory.js', GONE_WIT
 // the DOM, and are driven in a real browser by scripts/e2e-projects.mjs.
 const PROJECTS_GLUE = 'phase 2 glue: gathers state into views/projects/model.js / page.js (EXECUTED in test-projects-page.js) or wires the DOM; driven in a real browser by e2e-projects.mjs';
 for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds', 'prjMachineName', 'prjHarnessRows', 'prjNewestDetail',
-  'prjSentence', 'prjMoreCfg', 'prjNowModel', 'prjAgentsModel', 'prjKitModel',
+  'prjSentence', 'prjNowModel', 'prjAgentsModel', 'prjKitModel',
   'prjBudgetNotices', 'prjBudgetModel', 'prjPanelHtml', 'renderProjectsPage', 'prjFocus', 'openBriefReader',
   'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest', 'prjNewestReadSinceWrite', 'seedKeptReadings']) NOT_EXECUTED[n] = PROJECTS_GLUE;
+// v4.17.0 (package P1): prjMoreCfg is GONE (the "···" left the header, A8). The new glue: the
+// sidebar's mark (prjMarkOf, prjNeedRow, prjReasonWord — LIFTED and EXECUTED in test-home.js §16b and
+// test-projects-glue.js §2/§9 over the 17 payloads) and the two Setup reads (prjTravel, prjRouteFacts:
+// a fetch after the paint, driven in a real browser by e2e-projects.mjs).
+for (const n of ['prjMarkOf', 'prjNeedRow', 'prjReasonWord']) NOT_EXECUTED[n] = 'v4.17.0: LIFTED and EXECUTED in scripts/test-projects-glue.js (§2, §9) and test-home.js (§16b) — the sidebar mark is shared/project-mark.js';
+NOT_EXECUTED.prjOpenNeedCount = 'v4.17.0 gate fix: LIFTED and EXECUTED in scripts/test-needs-agree-backup.js §4 (the Handoffs ◆ is the project\'s mark)';
+NOT_EXECUTED.seedNeedsSummary = 'v4.17.0 gate fix: one fetch of the needs-summary for the sidebar, DOM and fetch only; its answer is counted by prjMarkOf in test-needs-agree-backup.js §3, driven by e2e-computers-agree.mjs';
+for (const n of ['prjTravel', 'prjRouteFacts']) NOT_EXECUTED[n] = 'v4.17.0: one GET after the paint (Setup\'s travel / item drill-in), DOM and fetch only; driven by e2e-projects.mjs';
 // RELEASE 6.1 (kit v2): prjTiles and prjComputersModel are GONE (the tile
 // strip and the Computers tab were retired; the figures are the glance's,
 // the computers table the Agent harnesses Record band). The new glue:
@@ -12878,10 +12889,9 @@ for (const n of ['prjSidebarMark', 'prjNowSplit', 'prjFirstRail', 'firstTaskProm
 // Fix round p7: the one monogram (m8) and the quiet re-check (G4 / m6) are
 // EXECUTED, lifted from this file with the real glue, in test-projects-glue.js §4 and §6.
 for (const n of ['prjMonoOf', 'prjCheckingShown']) NOT_EXECUTED[n] = 'fix round p7: EXECUTED in test-projects-glue.js (§4 prjCheckingShown and the kept reading; §6 m8 one monogram), which lifts this file\'s glue over the 17 real payloads';
-const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
-for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
-const CONNECT_PICK = 'v4.11 (harness setup, D1/D2): the agent door\'s "Which do you use?" glue — it feeds the catalogue into shared/harness-pick.js (pickModel, pickListHtml, chosenHeadHtml: EXECUTED in test-harness-doors.js over the real catalogue) and repaints only the list on a keystroke; driven in a real browser by e2e-projects.mjs';
-for (const n of ['connectPickModel', 'catalogueFromSetup', 'connectPickListHtml', 'repaintConnectList', 'connectPick', 'goChatDoor']) NOT_EXECUTED[n] = CONNECT_PICK;
+// v4.17.0 (A8): the page's own connect drawer (openConnectFlow … goChatDoor) is RETIRED BY NAME;
+// its ONE door into Setup's connect flow is EXECUTED in test-projects-page.js.
+NOT_EXECUTED.connectInSetup = 'v4.17.0 (A8): the ONE door into Setup\'s connect flow — EXECUTED (lifted, with a recorded openSetupAt) in test-projects-page.js';
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
 // with the real loadIndex, initialPick and a recorded selectProject, in
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.

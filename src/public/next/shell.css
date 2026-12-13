@@ -970,7 +970,6 @@ textarea {
 .rail-setup-ring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
 .rail-setup-mini .mini-ring-seg { stroke: color-mix(in srgb, var(--text-3) 40%, transparent); }
 .rail-setup-mini .mini-ring-seg.is-done { stroke: var(--text); }
-.rail-setup-blank { width: 20px; height: 20px; border-radius: var(--radius-full); border: 2px dashed color-mix(in srgb, var(--text-3) 60%, transparent); box-sizing: border-box; }
 .rail-setup-need {
   position: absolute; left: 8.5px; top: 8.5px; width: 7px; height: 7px;
   background: var(--st-need); transform: rotate(45deg); border-radius: 1px;
@@ -1061,35 +1060,27 @@ html[data-pro="on"] .rail-pro-tile[data-pro-switch][aria-checked="true"]:focus-v
    broke letter by letter. A media query cannot read a variable, so the
    thresholds are written out; test-next-sidebar-drawer.js recomputes them from
    the tokens (rail + sidebar + dock + min) and goes red if any drifts:
-     with the sidebar column (272 px at >= 1100):  Simple 72+272+420+640 = 1404
-                                                   Pro    72+272+560+640 = 1544
-     without it (Settings, data-no-sidebar):       Simple 72+420+640     = 1132
-                                                   Pro    72+560+640     = 1272
+     with the sidebar column (272 px at >= 1100):  72+272+420+640 = 1404
+     without it (Settings, data-no-sidebar):       72+420+640     = 1132
+   v4.17.0 (review M3; storyboard §6 rule 5, A16): ONE dock width and ONE set
+   of thresholds for Simple AND Pro — Pro adds words, not width — so Pro at
+   1440 docks beside the page (s08) instead of covering it.
    (800–1099 the sidebar is 240 px, so those widths always overlay; under 900
    the dock is also capped to the viewport.) */
 :root {
   --setup-dock-w: 420px;
-  --setup-dock-w-pro: 560px;
   --setup-main-min: 640px;
 }
 body.setup-docked .main { padding-right: var(--setup-dock-w); }
-html[data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-pro); }
 @media (max-width: 1403px) {
   body.setup-docked .main { padding-right: 0; }
 }
-@media (max-width: 1543px) {
-  html[data-pro="on"] body.setup-docked .main { padding-right: 0; }
-}
 @media (min-width: 1132px) and (max-width: 1403px) {
-  :root[data-no-sidebar]:not([data-pro="on"]) body.setup-docked .main { padding-right: var(--setup-dock-w); }
-}
-@media (min-width: 1272px) and (max-width: 1543px) {
-  :root[data-no-sidebar][data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-pro); }
+  :root[data-no-sidebar] body.setup-docked .main { padding-right: var(--setup-dock-w); }
 }
 @media (max-width: 899px) {
-  :root { --setup-dock-w: min(420px, 100vw); --setup-dock-w-pro: min(420px, 100vw); }
+  :root { --setup-dock-w: min(420px, 100vw); }
   body.setup-docked .main { padding-right: 0; }
-  html[data-pro="on"] body.setup-docked .main { padding-right: 0; }
 }
 
 /* v4.2: `.rail-avatar` (a decorative gradient circle at the foot of the
@@ -1938,6 +1929,25 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
    `.settings-hint-text`. One declaration, in the shell, is the only version
    of this rule that can be true. */
 .btn-xs { height: var(--control-sm); padding: 0 var(--space-4); font-size: var(--text-xs); }
+
+/* ── LABEL CENTRING (owner A4, v4.17.0; one place, every `.btn`) ──────────
+   `.btn` set `line-height: 1` (13 px md, 11 px sm): an ODD line box inside a
+   32 / 28 px button, so the line landed on a half pixel; and the system sans
+   sits LOW in its own line box. MEASURED on the running app (zero-size
+   baseline probe + the font's x-height and cap-height, light and dark, same
+   numbers): the lowercase centre was +1.55 px below the button centre at md
+   and +1.08 px at sm; capitals +0.42 / +0.12.
+   Two corrections, here and nowhere else (no page re-tunes a label):
+   1. an EVEN line height — 14 px md, 12 px sm (was 13 / 11, odd) — so the line
+      box is a whole number of pixels either side of the baseline;
+   2. an OPTICAL lift, `--btn-optical`: the mean of the lowercase and capital
+      offsets (1 px md, 0.5 px sm), taken from the bottom padding. A leading
+      icon is pushed back down by the same amount, so a glyph stays on the
+      button's centre. Measured after: every size within 0.5 px, both themes
+      (scripts/e2e-button-centring.mjs; scripts/test-button-centring.js). */
+.btn { --btn-optical: 1px; line-height: 14px; padding-bottom: calc(var(--btn-optical) * 2); }
+.btn-xs { --btn-optical: 0.5px; line-height: 12px; }
+.btn svg { position: relative; top: var(--btn-optical); }
 
 /* ── THE FACE GRADIENT IS A ::before, NOT A background-image ──────────────
    So the FACE and the button's own background-COLOR stay independent: a

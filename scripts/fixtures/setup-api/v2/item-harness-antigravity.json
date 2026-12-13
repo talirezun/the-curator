@@ -1,0 +1,100 @@
+{
+  "ok": true,
+  "id": "harness:antigravity",
+  "kind": "harness",
+  "title": {
+    "simple": "Antigravity",
+    "pro": "antigravity"
+  },
+  "rows": [
+    {
+      "id": "mcp",
+      "state": "needs-you",
+      "words": {
+        "simple": "Not connected",
+        "pro": "no my-curator entry"
+      },
+      "route": null,
+      "act": null,
+      "sub": {
+        "simple": "Found on this computer",
+        "pro": "bin ~/.local/bin/agy · version 1.2.0"
+      },
+      "facts": {
+        "where": "none",
+        "settings": false,
+        "extension": false
+      }
+    },
+    {
+      "id": "skills",
+      "state": "needs-you",
+      "words": {
+        "simple": "No skills",
+        "pro": "skills missing in ~/.gemini/antigravity/skills"
+      },
+      "route": null,
+      "act": null,
+      "facts": {
+        "skills": {
+          "status": "missing",
+          "version": null,
+          "appVersion": "4.17.0"
+        }
+      }
+    },
+    {
+      "id": "last-call",
+      "state": "off",
+      "words": {
+        "simple": "Never called here",
+        "pro": "no session seen"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "last-save",
+      "state": "off",
+      "words": {
+        "simple": "Never saved here",
+        "pro": "no save credited to antigravity"
+      },
+      "route": null,
+      "act": null
+    },
+    {
+      "id": "runs",
+      "state": "off",
+      "words": {
+        "simple": "No runs yet",
+        "pro": "0 runs"
+      },
+      "route": null,
+      "act": null,
+      "facts": {
+        "runs": []
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "connect",
+      "words": {
+        "simple": "Connect Antigravity",
+        "pro": "Connect Antigravity"
+      },
+      "href": null,
+      "target": {
+        "section": "connect",
+        "item": "harness:antigravity",
+        "flow": "harness",
+        "step": 1,
+        "args": {
+          "harness": "antigravity"
+        }
+      }
+    }
+  ],
+  "checkedAt": "2026-12-12T08:00:00Z"
+}

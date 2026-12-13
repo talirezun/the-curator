@@ -28,7 +28,7 @@
 import {
   registerView, setSidebar, setMain as shellSetMain, eyebrow, emptyCard, icon, escapeHtml, navigate, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure, isCurrentReader, openReader,
-  beginDomainWrite, consumeDomainRequest, NEW_PROJECT_REASON, requestSettingsSection,
+  beginDomainWrite, consumeDomainRequest, requestSettingsSection,
   onKeptDataDrop,
 } from '../app.js';
 // ── THE RUN LINE (v3.67.0) ───────────────────────────────────────────────
@@ -106,8 +106,13 @@ import { showToast } from '../shared/toast.js';
 // is called from a click handler, long after both have finished evaluating.
 import { requestProject } from './memory.js';
 // v4.11: Your brain › Connect a chat app (owner D2).
-import { openConnectChat, takeConnectChatRequest } from './connect-chat.js';
-import { prefetchCatalogue, cachedCatalogue, loadCatalogue, onCatalogue } from './harness-catalogue.js';
+import { takeConnectChatRequest } from './connect-chat.js';
+import { cachedCatalogue, loadCatalogue, onCatalogue } from './harness-catalogue.js';
+// v4.17.0 (owner A8, contract §3.8): the doors into Setup. A door is a kit
+// button carrying `data-setup-door` (views/projects/doors.js); ONE document
+// listener hands its press to openSetupAt (views/projects/door-wire.js).
+import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
+wireSetupDoors();
 import { chatFootLine } from './connect-chat-model.js';
 
 // ── THE TWO PANELS THIS PAGE HOSTS (v3.64.0) ─────────────────────────────
@@ -284,7 +289,6 @@ import {
   // four and send three.
   pickedFiles,
 } from '../shared/foundations-init.js';
-import { machineWord as thisMachine } from '../shared/platform.js';
 // ── THE DOMAIN PAGE ON THE KIT (phase 3, 2026-11-28) ────────────────────────
 // The page's words are decided in views/domain/model.js and drawn from the
 // shared kit in views/domain/page.js; this view gathers its state into them.
@@ -298,10 +302,11 @@ import {
 import {
   renderDomainHeader, domainMenuOptions, moreInProLine, pagesPanel, projectsPanel, asPanel, panelAttrs, detailAttrs, detailBackRow,
   lede as tabLede,
+  newProjectTarget,
 } from './domain/page.js';
 // "Your brain" (B-10, 2026-12-02): the sidebar's foot — the "Connect a chat
 // app" door. Another build owns the drawer; this hook is its slot.
-import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, sidebarFootRowHtml } from './domain/sidebar-foot.js';
+import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, sidebarFootRowHtml, CHAT_APP_TARGET, CHAT_APP_DOOR_ID } from './domain/sidebar-foot.js';
 import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
@@ -1838,27 +1843,9 @@ async function loadDomainsList(token) {
       } else if (want && want.reason === 'new-domain') {
         // e2e M2: Projects' "+ New project" with no domain at all.
         state.pendingCreateFocus = 'domain';
-      } else if (want && want.reason === NEW_PROJECT_REASON) {
-        state.pendingCreateFocus = 'project';
-        // THE POINTER'S SECOND HALF. `requestDomain(slug, {reason})` is a
-        // NAVIGATION, not a write: this opens the create FORM on the domain
-        // the caller named, and the POST still only ever happens from
-        // `runProjectAction`. One create path — the property
-        // docs/roadmap-context-engine.md asks a pointer to preserve.
-        //
-        // The form is built here rather than through `openProjectLifecycle`
-        // because this closure runs inside the single settled paint below and
-        // that function renders on its own, which would paint the card once
-        // without the form and again with it.
-        state.projectLc = freshProjectLifecycle('create');
-        // The form lives on the Projects tab (v4.4.0's tabs), so the arrival
-        // opens that tab, as the "···" menu's New project does
-        // (onDomainMenu): with another tab shown the form sat in a hidden
-        // panel and focus stayed on <body> (v4.5.0 final round; the v4.4.0
-        // e2e-projects "+ New project" step).
-        // "Your brain" (B-3): Projects is a DETAIL panel now, opened in place.
-        state.detail = { slug: state.activeSlug, id: 'projects' };
       }
+      // v4.17.0 (owner A8): the NEW_PROJECT_REASON pointer (a project create
+      // FORM opened here) is gone — New project is Setup's one flow.
       state.loaded = true;
       // Measured: the domain card painted at ~15 ms and the health panel's
       // loading state at ~18 ms, from TWO renders ~2 ms apart — a 113 px
@@ -3659,32 +3646,21 @@ function toWirePair(p) {
 /**
  * The durable route to an existing knowledge base.
  *
- * IT LIVES IN THE SIDEBAR, ON EVERY STATE, and that placement is the load-
- * bearing half of this fix rather than a nicety. If this affordance existed
- * ONLY on the empty-domains card, then the single most likely wrong click —
- * an existing user pressing "New domain" — would create one junk domain in
- * the wrong folder, which makes the domain list non-empty, which DESTROYS THE
- * EMPTY CARD, which takes the only route to their real wiki with it. They
- * would end up worse off than before, with no way back and no error to
- * search for. Here, the route survives every state the view can reach —
- * including the load-error state, where "your configured folder cannot be
- * read" is exactly the condition repointing fixes.
+ * Until v4.17.0 it lived in the sidebar on every state, so an existing user
+ * who first pressed "New domain" (which destroys the empty card) still had a
+ * route to their real folder. v4.17.0 (owner A8, "pages show, Setup does"):
+ * that durable route is Setup › Get started › Knowledge folder — the rail's
+ * Setup entry, on every page and every state — and this page keeps ONE
+ * route of its own, on the card that needs it: the first-run card and the
+ * load-error card ("your configured folder cannot be read").
  */
-function knowledgeFolderBtn() {
-  // ── A DESCRIPTOR SINCE v3.65.0, RENDERED BY THE KIT ────────────────────
-  // The values are unchanged: same id, same `dm-kb-btn` class, same two
-  // labels, same disabled rule, same 13px folder icon. What changed is WHO
-  // writes the `<button>` — shared/sidebar.js's head, so this slot means the
-  // same thing on all three sidebars ("the one alternative route": Use
-  // existing folder here, Refresh on Context, Updates on Settings) rather
-  // than being three hand-written buttons that happen to look alike.
-  return {
-    label: state.kbBusy ? 'Waiting for the folder picker…' : 'Use existing folder',
-    id: 'dm-kb-choose-btn',
-    className: 'dm-kb-btn',
-    disabled: state.kbBusy,
-    iconHtml: icon('folder', 13),
-  };
+function knowledgeFolderBtn(id, kind) {
+  // v4.17.0: drawn by the kit, in the card that needs it (the first-run card's
+  // primary, the load-error card's secondary). Until v4.17.0 this returned the
+  // sidebar head's DESCRIPTOR, which the load-error card printed as
+  // "[object Object]"; the sidebar no longer draws it (owner A8).
+  return kitButton({ kind: kind || 'secondary', id: id || 'dm-kb-choose-btn', disabled: !!state.kbBusy,
+    label: state.kbBusy ? 'Waiting for the folder picker…' : 'Use existing folder' });
 }
 
 /**
@@ -3762,10 +3738,14 @@ function bindKnowledgeListeners() {
   // live in DIFFERENT branches of renderMain (the knowledge notice, and the
   // empty card's own action row) and a single section selector would be right
   // in one branch and absent in the other.
-  const kb = document.getElementById('dm-empty-kb-btn');
-  if (kb && !kb.__dmBound) {
-    kb.__dmBound = true;
-    kb.addEventListener('click', () => onChooseKnowledgeFolder(myMountToken).catch(reportAsyncActionFailure));
+  // The first-run card's and the load-error card's ONE route to a folder
+  // elsewhere (v4.17.0: the sidebar no longer draws a second one).
+  for (const id of ['dm-empty-kb-btn', 'dm-kb-choose-btn']) {
+    const kb = document.getElementById(id);
+    if (kb && !kb.__dmBound) {
+      kb.__dmBound = true;
+      kb.addEventListener('click', () => onChooseKnowledgeFolder(myMountToken).catch(reportAsyncActionFailure));
+    }
   }
   const undo = document.getElementById('dm-kb-undo-btn');
   if (undo && !undo.__dmBound && state.kbNotice && state.kbNotice.undoPath) {
@@ -3810,7 +3790,10 @@ function renderSidebar(token) {
       label: 'New domain', id: 'dm-new-domain-btn', kind: 'secondary',
       className: 'dm-new-btn', iconHtml: icon('grid', 13),
     },
-    secondary: knowledgeFolderBtn(),
+    // v4.17.0 (owner A8, SIMPLIFY #10): no "Use existing folder" here. The
+    // knowledge folder is set up in Setup › Get started (and Settings ›
+    // Knowledge folder); the first-run card below keeps its one route for the
+    // person who opens a fresh install with a folder elsewhere.
   });
 
   // THE GROUP HEAD WITH NO GROUP UNDER IT. renderSidebarGroup refuses to
@@ -3978,23 +3961,16 @@ function renderSidebar(token) {
 // Both sidebar actions, in one place, because both are emitted by all four
 // of renderSidebar's branches and a binder that covered only one of them
 // would leave a live-looking button dead in three of them.
-/** The sidebar foot's context (views/domain/sidebar-foot.js): today's door,
- *  Settings › Agents, where the Claude app install lives. */
+/** The sidebar foot's context (views/domain/sidebar-foot.js): none since
+ *  v4.17.0 — the foot's one control is a Setup door (data-setup-door). */
 function sidebarFootCtx() {
-  return {
-    openSettingsAgents() {
-      requestSettingsSection('mcp');
-      navigate('settings');
-    },
-    // B-10 (integration, 2026-12-02): the foot's press opens the drawer.
-    openChatApp() { openChatDoor('dm-chat-app-door'); },
-  };
+  return {};
 }
 
-// B-10 (integration, 2026-12-02): the foot of Your brain's sidebar is THE
-// door to Connect a chat app (views/connect-chat.js), the one entry point on
-// this page; Settings › Agents keeps a link to it. Same row, its press opens
-// the drawer (focus returns to the row).
+// B-10 (integration, 2026-12-02): the foot of Your brain's sidebar shows
+// whether a chat app reaches this brain; v4.17.0 (owner A8): its one control
+// is a door into Setup › Connect your AI agent (the chat-app flow), handled
+// by the one document listener (views/projects/door-wire.js).
 // v4.11.2 (screen compare E11): the row's line is the state once the install
 // status has been read (the same reading and rule as the drawer's state
 // line); before it, the default line. ONE read per session (the catalogue is
@@ -4004,14 +3980,14 @@ function sidebarFootCtx() {
 // painted last; a FAILED first read is tried once more on the next paint.
 const footState = { el: null, reads: 0, pending: false, failed: false, subscribed: false };
 setYourBrainSidebarFoot({
-  render: () => sidebarFootRowHtml(chatFootLine(cachedCatalogue(), { machineWord: thisMachine() })),
-  bind(el, ctx) {
+  render: () => sidebarFootRowHtml(chatFootLine(cachedCatalogue(), { machineWord: 'computer' })),
+  bind(el) {
     const b = el && el.querySelector ? el.querySelector('[data-yb-foot-open]') : null;
     if (!b) return;
     footState.el = el;
     const patch = (catalogue) => {
       const e = footState.el;
-      const line = catalogue ? chatFootLine(catalogue, { machineWord: thisMachine() }) : null;
+      const line = catalogue ? chatFootLine(catalogue, { machineWord: 'computer' }) : null;
       const l = line && e && e.isConnected && e.querySelector ? e.querySelector('[data-yb-foot-line]') : null;
       if (l) l.textContent = line;
     };
@@ -4023,10 +3999,6 @@ setYourBrainSidebarFoot({
         if (r && r.ok) patch(r.catalogue); else footState.failed = true;
       }).catch(() => { footState.pending = false; footState.failed = true; });
     }
-    b.addEventListener('click', () => {
-      if (ctx && typeof ctx.openChatApp === 'function') ctx.openChatApp();
-      else if (ctx && typeof ctx.openSettingsAgents === 'function') ctx.openSettingsAgents();
-    });
   },
 });
 function bindSidebarFoot() {
@@ -4037,8 +4009,6 @@ function bindSidebarFoot() {
 function bindSidebarButtons() {
   const btn = document.getElementById('dm-new-domain-btn');
   if (btn) btn.addEventListener('click', () => openLifecycle('create'));
-  const kb = document.getElementById('dm-kb-choose-btn');
-  if (kb) kb.addEventListener('click', () => onChooseKnowledgeFolder(myMountToken).catch(reportAsyncActionFailure));
 }
 
 // Entered synchronously by a click handler — reading myMountToken here is
@@ -4825,6 +4795,7 @@ function projectsPanelHtml(readonly, active) {
   const open = rows.find((r) => r.title === state.projManage);
   const raw = open && p ? p.rows[open.index] : null;
   return projectsPanel({
+    slug: state.activeSlug,
     state: !p || p.loading ? 'loading' : (p.error ? 'error' : 'ready'),
     error: p && p.error,
     rows,
@@ -4937,10 +4908,10 @@ function onDomainMenu(value, domain) {
   if (value === 'delete') { openLifecycle('delete', domain); return; }
   if (value === 'projects') { openDomainDetail('projects'); return; }
   if (value === 'shared') { goToTeamBrain(sharedBrainOfDomain(domain)); return; }
+  // v4.17.0 (owner A8: one flow, two doors): New project opens Setup's New
+  // project flow with this domain chosen — the one New project flow.
   if (value === 'project-new') {
-    openDomainDetail('projects', { focus: false });
-    openProjectLifecycle('create');
-    if (!focusId('dm-proj-name')) focusOffBody(['[data-dm-backline="projects"] [data-dm-act="detail-back"]']);
+    openSetupAt({ ...newProjectTarget(domain && domain.slug), from: 'dm-more' });
     return;
   }
   // Join / Start (integration, 2026-12-02): Team's brain's Start or join
@@ -4952,20 +4923,6 @@ function onDomainMenu(value, domain) {
   }
 }
 
-/**
- * v4.11 (harness setup, owner D2): Your brain › Connect a chat app — the
- * right-side drawer (views/connect-chat.js). Its cross-link to the agent
- * door goes to Projects and opens Connect an agent harness there.
- */
-function openChatDoor(returnFocusTo) {
-  openConnectChat({
-    token: myMountToken,
-    returnFocusTo: returnFocusTo || 'dm-chat-app-door',
-    machineWord: thisMachine(),
-    domainCount: Array.isArray(state.domains) ? state.domains.filter((d) => d && !state.readonlySet.has(d.slug)).length : null,
-    onAgentDoor: () => { requestProject(null, null, { connect: true }); shell.navigate('memory'); },
-  });
-}
 
 /** The one Shared Brain a domain goes to (or comes from), else null — the
  *  "···" › Shared Brain… item opens it, or the list when there are 0 or 2+. */
@@ -5208,28 +5165,19 @@ function renderMain(token) {
         // stops being the only thing the eye lands on.
         body:
           '<div class="dm-empty-lines">' +
-            '<div>Already have a knowledge folder? If you have used The Curator before — on this ' + thisMachine() + ', ' +
+            '<div>Already have a knowledge folder? If you have used The Curator before — on this computer, ' +
             'another computer, or a backed-up folder — point it at that folder and every domain, page and ' +
             'link comes back exactly as it was. Nothing is copied, moved or converted.</div>' +
-            '<div>Starting fresh? Create a domain: name it, pick a starting schema, and it is ready to ' +
-            'add them into. Nothing is written until you confirm.</div>' +
+            '<div>Starting fresh? Press New domain: name it, pick a starting schema, and it is ready to ' +
+            'add sources into. Nothing is written until you confirm.</div>' +
           '</div>' + renderLookedInLine(),
         actionHtml:
           '<div class="dm-empty-actions">' +
-            '<button class="btn btn-primary" id="dm-empty-kb-btn"' + (state.kbBusy ? ' disabled' : '') + '>' +
-              icon('folder', 13) + ' ' +
-              (state.kbBusy ? 'Waiting for the folder picker…' : 'Use existing folder') +
-            '</button>' +
-            '<button class="btn btn-secondary" id="dm-empty-new-btn">' + icon('grid', 13) + ' New domain</button>' +
+            knowledgeFolderBtn('dm-empty-kb-btn', 'primary') +
           '</div>',
       }),
       token
     );
-    const emptyNew = document.getElementById('dm-empty-new-btn');
-    if (emptyNew && !emptyNew.__dmBound) {
-      emptyNew.__dmBound = true;
-      emptyNew.addEventListener('click', () => openLifecycle('create'));
-    }
     bindKnowledgeListeners();
     bindLifecycleListeners();
     return;
@@ -6752,8 +6700,8 @@ function bindProjectListeners() {
     if (boundScope.__dmBound) return;
     boundScope.__dmBound = true;
   }
-  document.getElementById('dm-proj-new-btn')
-    ?.addEventListener('click', () => openProjectLifecycle('create'));
+  // v4.17.0: #dm-proj-new-btn is a Setup door (data-setup-door); the one
+  // document listener (views/projects/door-wire.js) opens Setup's flow.
 
   document.querySelectorAll('[data-proj-rename]').forEach((btn) => {
     btn.addEventListener('click', () => openProjectLifecycle('rename', btn.dataset.projRename));
@@ -11473,13 +11421,13 @@ registerView('domains', {
       ? shell.onWriteGateChange(() => onWriteGateEdge(mountToken)) : null;
     // v4.11: the agent door's cross-link asked for Your brain's chat door.
     // Consumed here, synchronously (it clears on read, as the domain request
-    // does); opened once the list is in, so the drawer knows the domains.
+    // does). v4.17.0 (owner A8): it opens Setup's chat-app flow, the one
+    // place that connects a chat app, once the list is in.
     const wantChatDoor = takeConnectChatRequest();
-    if (wantChatDoor) prefetchCatalogue();
     if (typeof loadDomainSnoozes === 'function') loadDomainSnoozes(mountToken);
     loadDomainsList(mountToken)
       .then(() => onWriteGateEdge(mountToken))
-      .then(() => { if (wantChatDoor && isCurrentMount(mountToken)) openChatDoor('dm-chat-app-door'); })
+      .then(() => { if (wantChatDoor && isCurrentMount(mountToken)) openSetupAt({ ...CHAT_APP_TARGET, from: CHAT_APP_DOOR_ID }); })
       .catch((err) => reportAsyncMountFailure(mountToken, err));
     // F12 (v3.72.1): the relative ages on this page ("scanned 4 min ago",
     // "last save …") tick, through the ONE app clock (shared/age-ticker.js),

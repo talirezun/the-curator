@@ -175,6 +175,8 @@ export const RETIRED_WORDS = Object.freeze([
   // v4.15.0 audit 1: the lower-case / singular / compound forms and the phrases the exact list let through
   'chat-only', 'Deleted domains, projects, notes', 'projects and notes', 'set of notes', 'working notes', 'read-only domain', 'read-only domains', 'Set it up for me', 'saved as “', 'About ready to resume',
   'Resuming', 'Build your wiki', 'your wiki', 'Your wiki',
+  // v4.17.0 (owner A26): one word for the machine — "this computer" on every OS
+  'this Mac', 'this PC',
 ]);
 
 /**

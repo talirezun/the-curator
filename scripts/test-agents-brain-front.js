@@ -79,21 +79,14 @@ section('§2 M7 — New project drawer');
   ok('ONE primary, "Create project"', (full.match(/btn-primary/g) || []).length === 1 && /Create project/.test(full));
   const none = NP.newProjectDrawerContent({ name: '', domains: [] });
   ok('no writable domain: one sentence, no form, no primary', /no domain you can write to/.test(JSON.stringify(none)) && !/np-name/.test(JSON.stringify(none)) && !/btn-primary/.test(JSON.stringify(none)));
-  ok('"+ New project" opens the drawer in Agents’ brain, not Your brain’s form', /openNewProjectDrawer\(\{/.test(memSrc) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(memSrc));
+  // v4.17.0 (A8): RETIRED BY NAME '"+ New project" opens the drawer in Agents’ brain' — it opens Setup's New project flow.
+  ok('"+ New project" opens Setup’s New project flow, never a drawer of its own nor Your brain’s form', /flow: 'new-project'/.test(memSrc) && !/openNewProjectDrawer/.test(memSrc) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(memSrc));
 }
 
-section('§3 m5 — Set the folder… drawer');
+section('§3 m5 — Set the folder… (v4.17.0: shared/folder-drawer.js RETIRED BY NAME, no caller; Setup › folder flow)');
 {
-  const FD = await import(path.join(NEXT, 'shared/folder-drawer.js'));
-  const c = FD.folderDrawerContent({ project: 'exhibit-site', word: 'Mac', checked: 'CLAUDE.md', candidates: [{ path: '~/code/exhibit-site', display: '~/code/exhibit-site', why: 'a git checkout' }] });
-  const j = JSON.stringify(c);
-  ok('it has a real label (not only a placeholder) and says what the folder is for', /<label class=\\"cn-label\\" for=\\"fd-path\\">Folder on this Mac/.test(j) && /Where exhibit-site is checked out/.test(j));
-  ok('the folders found here are offered, one press each', /data-fd-act=\\"use-found\\"/.test(j) && /Found on this Mac/.test(j));
-  ok('Choose… is there, and ONE primary Use this folder', /data-fd-act=\\"pick\\"/.test(j) && (j.match(/btn-primary/g) || []).length === 1);
-  const np = JSON.stringify(FD.folderDrawerContent({ project: 'p', pickable: false, pickUnavailable: 'There is no folder picker here.' }));
-  ok('without a picker: no Choose…, and it says so', !/data-fd-act=\\"pick\\"/.test(np) && /no folder picker/.test(np));
-  ok('an error is said under the field', /role=\\"alert\\"/.test(JSON.stringify(FD.folderDrawerContent({ project: 'p', error: 'There is no folder at /x.' }))));
-  ok('"Set the folder…" opens the drawer and never moves the page to another tab', /openReader\(folderDrawerContent\(ui\), token\)/.test(lift(memSrc, 'openRepoPrompt')) && !/state\.tab = /.test(lift(memSrc, 'openRepoPrompt')));
+  // v4.17.0 (A8): RETIRED BY NAME the page's folder drawer — "Set the folder…" opens Setup's folder flow.
+  ok('"Set the folder…" opens Setup’s folder flow and never moves the page to another tab', /flow: 'folder'/.test(lift(memSrc, 'openRepoPrompt')) && /openSetupAt\(/.test(lift(memSrc, 'openRepoPrompt')) && !/state\.tab = /.test(lift(memSrc, 'openRepoPrompt')));
 }
 
 section('§4 m2 — the timeline’s words count saves');
@@ -123,24 +116,25 @@ section('§5 m6 — a grid cell names its computer');
 }
 
 section('§6 M5/M6 — Home’s needs from the server’s summary, in use from the project’s own use');
+// v4.17.0 (A9): the fixture's need is "Instructions old" — "Skills old" is never a need (projectMark), so it could not be a row.
 {
   const HM = await import(path.join(NEXT, 'views/home/model.js'));
   const now = Date.parse('2026-12-10T12:00:00Z');
   const entry = { slug: 'exhibit-site', domain: 'projects', checkedAt: new Date(now - 60e3).toISOString(),
-    needs: [{ key: 'agents:projects/exhibit-site:0', snoozeKey: 'agents:projects/exhibit-site:antigravity:skills-old', title: 'Antigravity · Skills old', tool: 'antigravity', reason: 'Skills old', kind: null, computerName: null, live: false, use: '' }] };
+    needs: [{ key: 'agents:projects/exhibit-site:0', snoozeKey: 'agents:projects/exhibit-site:antigravity:instructions-old', title: 'Antigravity · Instructions old', tool: 'antigravity', reason: 'Instructions old', kind: null, computerName: null, live: false, use: '' }] };
   const base = { domain: 'projects', project: 'exhibit-site', needs: null, needRows: null, resumes: false, keptAt: null, lastWriteAt: new Date(now - 6e4).toISOString() };
   const m = HM.mergeNeedsSummary(base, entry);
-  ok('a project never opened takes the summary’s needs (it was "Not checked here")', JSON.stringify(m.needs) === JSON.stringify(['Antigravity · Skills old']) && m.keptAt === entry.checkedAt && m.resumes === null, JSON.stringify(m));
+  ok('a project never opened takes the summary’s needs (it was "Not checked here")', JSON.stringify(m.needs) === JSON.stringify(['Antigravity · Instructions old']) && m.keptAt === entry.checkedAt && m.resumes === null, JSON.stringify(m));
   const kept = { ...base, needs: [], needRows: [], keptAt: new Date(now).toISOString() };
   ok('a kept reading NEWER than the summary wins', HM.mergeNeedsSummary(kept, entry) === kept);
   const old = { ...base, needs: ['x'], needRows: [{ title: 'x' }], keptAt: new Date(now - 30 * 36e5).toISOString() };
-  ok('a kept reading OLDER than the summary is replaced (a need no longer silently leaves)', HM.mergeNeedsSummary(old, entry).needs[0] === 'Antigravity · Skills old');
+  ok('a kept reading OLDER than the summary is replaced (a need no longer silently leaves)', HM.mergeNeedsSummary(old, entry).needs[0] === 'Antigravity · Instructions old');
   const sameCheck = { ...base, needs: [], needRows: [], keptAt: new Date(Date.parse(entry.checkedAt) - 1).toISOString() };
   ok('★ a kept reading 1 ms OLDER than the summary is the same check: the kept reading (which knows `resumes`) still wins (audit F5)', HM.mergeNeedsSummary(sameCheck, entry) === sameCheck);
   ok('no entry → unchanged', HM.mergeNeedsSummary(base, null) === base);
   const needs = HM.homeNeeds({ projects: [m], now, presence: null, domains: [], team: null, sync: null });
   const row = needs.find((n) => n.brain === 'agents');
-  ok('Home draws it as a Needs you row with the server’s snooze key', row && /Skills old/.test(row.title) && row.snoozeKey === 'agents:projects/exhibit-site:antigravity:skills-old', JSON.stringify(row));
+  ok('Home draws it as a Needs you row with the server’s snooze key', row && /Instructions old/.test(row.title) && row.snoozeKey === 'agents:projects/exhibit-site:antigravity:instructions-old', JSON.stringify(row));
   ok('the project card says "Nothing needs you" never a false "No harness resumes" when it has none', (() => {
     const cards = HM.homeCards({ projects: [HM.mergeNeedsSummary(base, { ...entry, needs: [] })], now, domains: [], team: null, sync: null });
     return cards.agents.rows[0] && /Nothing needs you/.test(cards.agents.rows[0].word);
@@ -183,7 +177,8 @@ section('§8 polish — said once');
   ok('CONTROL: with a folder the files are named', /AGENTS\.md/.test(some) && /CLAUDE\.md/.test(some));
   const pageSrc = readFileSync(path.join(NEXT, 'views/projects/page.js'), 'utf8');
   ok('the project page’s needs home carries no count (its header says it)', /needsHome\(\{ label: NEEDS_HOME_LABEL, noCount: true/.test(pageSrc));
-  ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · not set"', /Project folder', kind: 'off', word: 'not set'/.test(pageSrc));
+  // v4.17.0 (q1): the one chip names the computer — "Project folder · not set on ‹computer›" (rendered, not read from source).
+  ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · not set on …"', (none.match(/Project folder/g) || []).length === 1 && /not set on /.test(none), none.slice(0, 300));
   ok('the timeline draws no legend list under it', !/prj-relay-legend/.test(pageSrc.replace(/\/\/.*$/gm, '').replace(/export const RELAY_LEGEND[\s\S]*?\]\);/, '')));
   const EX = await import(path.join(NEXT, 'shared/explainers.js'));
   const e = (EX.EXPLAINERS || EX.default || {})['context.overview'];

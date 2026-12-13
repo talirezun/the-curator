@@ -289,7 +289,10 @@ export function sourcesLine(buckets, lastAdded, now = Date.now()) {
   return plural(total, 'source', 'sources') + ' in ' + plural(b.length, 'week', 'weeks') + (age ? ' · newest ' + age : '');
 }
 
-const KIND_WORD = { entities: 'Person or thing', concepts: 'Idea', summaries: 'Source' };
+// v4.17.0 (SIMPLIFY #18): ONE word per kind of page — the glossary's
+// (docs/glossary.md: Entities · Concepts · Summaries), the same as the
+// filters and the legend above the list. Singular on a row.
+const KIND_WORD = { entities: 'Entity', concepts: 'Concept', summaries: 'Summary' };
 
 /** Filter the wiki entries by text and kind. */
 export function filterPages(entries, filter, type) {
@@ -321,7 +324,7 @@ export function sortPagesForList(entries) {
 
 /**
  * ONE ROW of the Pages list (both modes' data; Simple draws it as a row):
- *   kind    the neutral tag word (Source / Person or thing / Idea) — no hue
+ *   kind    the neutral tag word (Summary / Entity / Concept) — no hue
  *   source  a Source's ORIGINAL file (its `source:` frontmatter), or null
  *   fact    ONE figure the data carries, with its unit, or null (never made up):
  *           a Source → "links to N pages"; a page → "from N sources" when
@@ -367,7 +370,7 @@ export const PAGE_COLUMNS = Object.freeze([
 ]);
 export const DEFAULT_HIDDEN_COLUMNS = Object.freeze([]);
 
-const TYPE_WORD = { entities: 'Person or thing', concepts: 'Idea', summaries: 'Source' };
+const TYPE_WORD = KIND_WORD;
 const MEMORY_TYPE_WORD = { brief: 'brief', handoff: 'handoff', foundation: 'document' };
 
 /** Pro's table row for a wiki page. Figures are numbers (the table sorts them)

@@ -46,10 +46,10 @@ const LOC = makeLocations();
 const HOME = W.HOME;
 const REPO = path.join(W.TMP, 'repo');
 mkdirSync(REPO);
-const CUR = path.join(HOME, '.cursor', 'mcp.json');
+const CUR = path.join(HOME, '.gemini', 'config', 'mcp_config.json');
 mkdirSync(path.dirname(CUR), { recursive: true });
 const LAUNCH = { command: '/app/node', args: ['/app/mcp/server.js'] };
-const input = (o = {}) => ({ harnesses: ['cursor'], role: 'build', domain: 'd', project: 'p', repo: REPO, platform: 'darwin', home: HOME, env: {}, launch: LAUNCH, locations: LOC, skillsSource: SRC, detected: { cursor: true }, ...o });
+const input = (o = {}) => ({ harnesses: ['antigravity'], role: 'build', domain: 'd', project: 'p', repo: REPO, platform: 'darwin', home: HOME, env: {}, launch: LAUNCH, locations: LOC, skillsSource: SRC, detected: { antigravity: true }, ...o });
 async function apply(inp) { const p = planSetup(inp); return applySetup(inp, {}, { expectBasis: p.basis }); }
 const DAY = 86_400_000;
 
@@ -57,8 +57,8 @@ section('§1 backups in user data only');
 {
   writeFileSync(CUR, '{"mcpServers":{}}\n');
   writeFileSync(path.join(REPO, 'AGENTS.md'), '# Repo\n');
-  mkdirSync(path.join(HOME, '.agents', 'skills', 'my-curator'), { recursive: true });
-  writeFileSync(path.join(HOME, '.agents', 'skills', 'my-curator', 'SKILL.md'), readFileSync(path.join(SRC, 'my-curator', 'SKILL.md')));
+  mkdirSync(path.join(HOME, '.gemini', 'config', 'skills', 'my-curator'), { recursive: true });
+  writeFileSync(path.join(HOME, '.gemini', 'config', 'skills', 'my-curator', 'SKILL.md'), readFileSync(path.join(SRC, 'my-curator', 'SKILL.md')));
   const res = await apply(input());
   const backups = res.results.map((r) => r.backup).filter(Boolean);
   eq('three backups (settings file, AGENTS.md, the old skill folder)', backups.length, 3);
@@ -158,7 +158,7 @@ section('§3b F6: the run is on the list before its first change; a quit mid-run
       const { makeLocations } = await import(${JSON.stringify(new URL('./test-helpers/setup-locations-stub.js', import.meta.url).href)});
       const base = defaultIO(); let n = 0;
       const io = { ...base, writeAtomic: (p, b, m) => { n++; if (n === 2) { if (${JSON.stringify(mode)} === 'after') base.writeAtomic(p, b, m); process.kill(process.pid, 'SIGKILL'); } return base.writeAtomic(p, b, m); } };
-      const inp = { harnesses: ['cursor'], role: 'build', domain: 'd', project: 'p', repo: ${JSON.stringify(REPO)}, platform: 'darwin', home: ${JSON.stringify(HOME)}, env: {}, launch: ${JSON.stringify(LAUNCH)}, locations: makeLocations(), skillsSource: ${JSON.stringify(SRC)}, detected: { cursor: true }, parts: ['mcp', 'instructions'] };
+      const inp = { harnesses: ['antigravity'], role: 'build', domain: 'd', project: 'p', repo: ${JSON.stringify(REPO)}, platform: 'darwin', home: ${JSON.stringify(HOME)}, env: {}, launch: ${JSON.stringify(LAUNCH)}, locations: makeLocations(), skillsSource: ${JSON.stringify(SRC)}, detected: { antigravity: true }, parts: ['mcp', 'instructions'] };
       const pv = planSetup(inp);
       await applySetup({ ...inp, io }, { io }, { expectBasis: pv.basis });
     `;
@@ -176,7 +176,7 @@ section('§3b F6: the run is on the list before its first change; a quit mid-run
     ok(`(${mode}) listRuns shows it as in progress`, listRuns().find((r) => r.runId === row.runId).state === 'in-progress');
     const u = planUndo(row.runId, { home: HOME, platform: 'darwin' });
     if (mode === 'before') {
-      eq('(before) the in-flight item never changed its file: Undo puts back the one that did', [u.ok, u.items.map((x) => [x.id, x.action])], [true, [['mcp:cursor', 'restore']]]);
+      eq('(before) the in-flight item never changed its file: Undo puts back the one that did', [u.ok, u.items.map((x) => [x.id, x.action])], [true, [['mcp:antigravity', 'restore']]]);
       const x = await executeUndo(row.runId, { home: HOME, platform: 'darwin' }, { expectBasis: u.basis });
       eq('(before) undone: Cursor\'s file as it was', [x.ok, readFileSync(CUR, 'utf8')], [true, cur0]);
     } else {
@@ -200,14 +200,14 @@ section('§3c F7: an undo that stops part way says so, is recorded, and can fini
   const io = { ...defaultIO(), writeAtomic: () => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); } };
   const x = await executeUndo(res.runId, { home: HOME, platform: 'darwin', io });
   eq('stopped part way: two put back, the third refused', [x.ok, x.complete, x.results.map((r) => r.outcome)], [false, false, ['removed', 'removed', 'refused']]);
-  ok('the result says it in Simple: what is back, what is not, why, what to do', x.words && /Undo stopped part way/.test(x.words.simple) && /Put back: .*AGENTS\.md/.test(x.words.simple) && /Not put back: .*mcp\.json/.test(x.words.simple) && /again/.test(x.words.simple), x.words && x.words.simple);
+  ok('the result says it in Simple: what is back, what is not, why, what to do', x.words && /Undo stopped part way/.test(x.words.simple) && /Put back: .*AGENTS\.md/.test(x.words.simple) && /Not put back: .*mcp_config\.json/.test(x.words.simple) && /again/.test(x.words.simple), x.words && x.words.simple);
   ok('…and in Pro', x.words && /write_failed/.test(x.words.pro));
   const undoRow = R.readRuns().rows.find((r) => r.runId === x.runId);
   eq('the undo is recorded: done running, not complete, its items', [undoRow.state, undoRow.complete, undoRow.items.length], ['done', false, 3]);
   ok('listRuns: the run reads partly undone, not undone', listRuns().find((r) => r.runId === res.runId).partlyUndone === true && listRuns().find((r) => r.runId === res.runId).undone === false);
   // A second undo is no longer refused forever: the two already back are skipped.
   const u2 = planUndo(res.runId, { home: HOME, platform: 'darwin' });
-  eq('a second undo offers only what is left', [u2.ok, u2.items.map((i) => i.id)], [true, ['mcp:cursor']]);
+  eq('a second undo offers only what is left', [u2.ok, u2.items.map((i) => i.id)], [true, ['mcp:antigravity']]);
   const x2 = await executeUndo(res.runId, { home: HOME, platform: 'darwin' }, { expectBasis: u2.basis });
   eq('…and finishes: Cursor\'s file as it was', [x2.ok, readFileSync(CUR, 'utf8'), existsSync(path.join(REPO, 'AGENTS.md'))], [true, cur0, false]);
   eq('then already_undone', planUndo(res.runId, { home: HOME, platform: 'darwin' }).reason, 'already_undone');
@@ -219,7 +219,7 @@ section('§3c F7: an undo that stops part way says so, is recorded, and can fini
   const mine = '# the person wrote this after\n';
   writeFileSync(path.join(REPO, 'AGENTS.md'), mine);
   const u4 = planUndo(res2.runId, { home: HOME, platform: 'darwin' });
-  eq('(2) the edited put-back file is skipped, only the rest is offered', [u4.ok, u4.items.map((i) => i.id), u4.skipped.map((i) => i.id)], [true, ['mcp:cursor'], u4.skipped.map((i) => i.id)]);
+  eq('(2) the edited put-back file is skipped, only the rest is offered', [u4.ok, u4.items.map((i) => i.id), u4.skipped.map((i) => i.id)], [true, ['mcp:antigravity'], u4.skipped.map((i) => i.id)]);
   ok('(2) …and at least AGENTS.md is among the skipped', u4.skipped.some((i) => /AGENTS/.test(i.display)));
   const x4 = await executeUndo(res2.runId, { home: HOME, platform: 'darwin' }, { expectBasis: u4.basis });
   eq('(2) the rest is put back; the person\'s edit is untouched', [x4.ok, readFileSync(CUR, 'utf8'), readFileSync(path.join(REPO, 'AGENTS.md'), 'utf8')], [true, cur0, mine]);

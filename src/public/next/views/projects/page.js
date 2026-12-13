@@ -65,9 +65,11 @@ import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
 import { handoff } from '../../shared/handoff.js';
 import { icon } from '../../shared/icons.js';
 import { stepsTable, filesLine } from '../../shared/steps-table.js';
-import { changeLineHtml } from '../../shared/harness-pick.js';
 import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
+import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT, FIX_IN_SETUP } from './doors.js';
+import { routeMarkHtml, routeLegendHtml } from '../../shared/route-mark.js';
+import { travelHtml } from '../../shared/travel.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -90,17 +92,15 @@ export const PRO_ONLY_TABS = Object.freeze([]);
 export const RETIRED_TABS = Object.freeze({ history: 'now', budget: 'kit', computers: 'agents' });
 
 /** The embedded flows (today's code, reused), by the model key that carries each. */
+/** The one connect action's words (P6-D0 wording): the door into Setup's connect flow. */
+export const CONNECT_LABEL = 'Connect an agent harness';
+
 export const EMBEDDED_FLOWS = Object.freeze([
   'briefEditorHtml', 'documentsHtml', 'knowledgeHtml', 'plannerHtml', 'meterHtml',
   'sessionNoticesHtml', 'repoHtml', 'customHtml', 'pickerHtml', 'deleteHtml', 'budgetPickersHtml',
   'receivesHtml', 'reachHtml', 'copyOutcomeHtml', 'mirrorsHtml', 'snoozedHtml',
 ]);
 
-/** The one header action (P6-D0 wording). ALWAYS secondary (P7-10). */
-export const CONNECT_LABEL = 'Connect an agent harness';
-
-/** What the connect flow does, said where it starts. */
-export const CONNECT_PROMISE = 'The Curator sets it up for you where it can; otherwise it shows exactly what to paste.';
 
 /** The quiet line's door to Pro, in Simple. */
 export const MORE_IN_PRO_LINE = 'More in Pro';
@@ -171,7 +171,9 @@ export function renderProjectsPage(m) {
   // need a step" marker sits RIGHT AFTER the sentence; the reserved Checking…
   // place (invisible while off, so it kept a gap before the marker) and the
   // reading's age come after it.
-  const mark = needsLine(needs, m.tab) + (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
+  // v4.17.0 (storyboard s01, SIMPLIFY #17): the count is said ONCE on the
+  // page — the Handoffs tab's ◆ and its list; the header carries no second ◆.
+  const mark = (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
     : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')
       // Audit M3 (2026-12-02): the hidden place keeps the SVG for its width
       // but never its spin class — an infinite animation under
@@ -186,8 +188,10 @@ export function renderProjectsPage(m) {
     info: infoTip({ id: 'prj-page-info', key: 'context.page' }),
     sentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : ''),
     statusMark: mark,
-    actions: button({ kind: 'secondary', label: CONNECT_LABEL, icon: 'plus', id: 'prj-connect', attrs: { 'data-prj-act': 'connect' } }),
-    more: m.menuHtml || '',
+    // v4.17.0 (owner A8, s01): the header's ONE action, always — the door to
+    // this project in Setup. "Connect an agent harness" and the ··· menu
+    // (Copy the instructions) moved into Setup.
+    actions: setupDoor(projectSetupTarget(m.domain, m.project), { label: SETUP_FOR_PROJECT, icon: 'gear', size: 'md', id: 'prj-setup' }),
     subline: typeof m.subline === 'string' ? m.subline : '',
     tabs: strip,
     content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + String(m.panelHtml || '') + '</div>',
@@ -217,6 +221,8 @@ export function stepDownPrimaries(html, keep = 0) {
 export function fixKey(a) {
   const at = a && a.attrs;
   if (!at) return '';
+  // v4.17.0: a door is the same press as another door to the same target.
+  if (at['data-setup-door']) return 'door|' + at['data-setup-door'];
   const act = at['data-setup-act'] || at['data-prj-act'] || '';
   if (!act) return '';
   // A copy of composed text is the same press only for the same text.
@@ -255,7 +261,9 @@ export function needsHtml(items, o = {}) {
     reason: it.reason,
     detail: it.detail,
     icon: it.icon || 'choice',
-    fix: button({ kind: i === 0 && o.primary !== false ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
+    // v4.17.0 (A8, s01): a need's fix is ONE "Fix in Setup" door (or a run
+    // that stays: Back up now) — a secondary sm button, never the primary.
+    fix: button({ kind: 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
     // Audit m2: the › carries a stable id, so a drawer it opens hands focus back to it.
     opens: it.opens ? { ...it.opens, elId: needsFixId(it, i) + '-open' } : undefined,
   })) });
@@ -323,7 +331,7 @@ export function nowPanel(m) {
     // Before the first save (j, j2): three steps, then the slot of the note.
     const r = m.rail || { steps: [], actions: [] };
     out.push(eyebrow('Three steps, then your agent harness remembers', { id: 'prj-check-h', info: infoTip({ id: 'prj-steps-info', key: 'context.setup' }) }));
-    const acts = (r.actions || []).map((a, i) => btn(a.label, a.attrs, i === 0 ? 'primary' : 'secondary', a.id)).join('');
+    const acts = (r.actions || []).map((a, i) => btn(a.label, a.attrs, i === 0 && !(a.attrs && a.attrs['data-setup-door']) ? 'primary' : 'secondary', a.id)).join('');
     // V-1 (a): the rail draws its own box, so it is not wrapped in a card.
     out.push('<section class="prj-rail" aria-label="Three steps">' + stepsRail({ label: 'Three steps, then your agent harness remembers', steps: r.steps.length ? r.steps : [{ label: 'Connect an agent harness', state: 'todo' }] })
       + (acts || r.note ? '<div class="prj-rail-foot">' + acts + (r.note ? '<span class="prj-sub">' + esc(r.note) + '</span>' : '') + '</div>' : '') + '</section>');
@@ -372,6 +380,9 @@ export function nowPanel(m) {
     out.push(skeletonBlock(skeletonHandoff({ picks: (m.picks || []).length || 2 }), m.noteWait));
   }
   out.push(flow(m.deleteHtml, 'deleteHtml'));
+  // v4.17.0 (r2, DESIGN-ROUTES): HOW IT TRAVELS — this computer, the others
+  // (each "as of …"), the three lanes; motion only from a real event (K's kit part).
+  if (m.travel) out.push(travelHtml(m.travel, { pro: !!m.pro }));
   out.push(timelineHtml(m.timeline || {}, m.pro));
   out.push(handoffRowsHtml(m));
   return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
@@ -503,7 +514,7 @@ export function recordBody(m) {
 /** One cell: a marker shape + ONE word, then a quiet "open now" / "used …"
  *  or the neutral "in use now"; the ◆ cell carries "Fix it in Handoffs ›"
  *  (the fix lives once, in the Handoffs tab's needs home — P7-3). */
-function gridCell(c, rowId, colId, colName) {
+function gridCell(c, rowId, colId, colName, door) {
   const k = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting'].includes(c.kind) ? c.kind : 'off';
   return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + (c.waiting ? ' data-waiting="1"' : '') + '>'
     // Audit m6: at phone width the column headers are gone, so each cell names its computer.
@@ -512,7 +523,8 @@ function gridCell(c, rowId, colId, colName) {
     + (c.later ? infoTip({ id: 'prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.set-up-later' }) : '')
     // v4.13.0 (owner T1): "Connected · entry not found" carries its ⓘ.
     + (!c.later && c.tip === 'projects.entry-not-found' ? infoTip({ id: 'prj-grid-tip-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-') + '-' + String(colId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.entry-not-found' }) : '')
-    + (c.fix ? linkButton({ label: CW.fixInNext.replace(/\s*›$/, ''), attrs: { 'data-prj-act': 'needs-home', 'data-tool': rowId } }) : '')
+    // v4.17.0 (A8, q1): a ◆ cell carries its ONE door into Setup.
+    + (c.fix && door ? setupDoor(door, { id: 'prj-grid-door-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-') }) : '')
     + '</span>'
     + '<span class="prj-grid-quiet">' + (c.live ? inUseNowMark() : esc(c.quiet || '')) + '</span></div>';
 }
@@ -526,12 +538,12 @@ export function harnessGridHtml(g) {
   const head = '<div class="prj-grid-tr prj-grid-head" role="row"><span role="columnheader" class="prj-grid-rh"><span class="visually-hidden">Agent harness</span></span>'
     + cols.map((c) => '<span role="columnheader" class="prj-grid-col" data-col="' + esc(c.id) + '">' + icon('computer', { size: 14 })
       + '<strong class="prj-grid-col-name" title="' + esc(c.name) + '">' + esc(c.name) + '</strong>'
-      + (c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
+      + (c.routeHtml ? c.routeHtml : c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
   const rows = g.rows.map((r) => '<div class="prj-grid-tr' + (r.later ? ' is-later' : '') + '" role="row" data-harness="' + esc(r.id) + '">'
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
     + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'
     + (r.sub ? '<span class="prj-grid-rsub">' + esc(r.sub) + '</span>' : '') + '</span></span>'
-    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name)).join('') + '</div>').join('');
+    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name, r.door)).join('') + '</div>').join('');
   // The legend names the states the grid draws — never an amber key on a
   // grid where nothing needs you (amber is needs-you only).
   const kinds = new Set(g.rows.flatMap((r) => cols.map((c) => (r.cells && r.cells[c.id] && r.cells[c.id].kind) || 'off')));
@@ -563,74 +575,95 @@ export function harnessGridHtml(g) {
 export function agentsPanel(m) {
   const out = [];
   const word = m.machineWord || 'computer';
+  // SIMPLIFY #4 (P0): ONE Check again, in the section head — the grid (Simple)
+  // and the table (Pro) are the same records, so they never share a screen.
   const tools = (m.checkedWords ? '<span class="prj-sub">' + esc(m.checkedWords) + '</span>' : '')
     + btn(m.checking ? 'Checking…' : CHECK_AGAIN, { 'data-setup-act': 'check' }, 'secondary', 'prj-check-again');
-  // v4.12.0 (a1, C-14): the tab's ONE picture is the grid agent harness ×
-  // computer; Simple is that grid and its link. Pro adds the steps table.
-  const gridHtml = harnessGridHtml(m.grid);
-  out.push(eyebrow('Which agent harness can pick this project up', { info: infoTip({ id: 'prj-harness-info', key: 'projects.harness' }), aside: gridHtml ? tools : '' }));
-  out.push(flow(m.customHtml, 'customHtml'));
-  if (m.recheckError) out.push(notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }));
   const rows = m.table && Array.isArray(m.table.rows) ? m.table.rows : [];
-  if (m.state === 'loading' && !rows.length && !gridHtml) {
+  // Simple = the grid; Pro = the table INSTEAD of it (owner A16/A17: Pro adds
+  // the per-check facts, never a second picture of the same thing).
+  const grid0 = harnessGridHtml(m.grid);
+  // A model with no grid (an older reading) draws the table in both layouts.
+  const useTable = rows.length > 0 && (!!m.pro || !grid0);
+  const gridHtml = useTable ? '' : grid0;
+  const has = !!gridHtml || useTable;
+  out.push(eyebrow('Which agent harness can pick this project up', { info: infoTip({ id: 'prj-harness-info', key: 'projects.harness' }), aside: has ? tools : '' }));
+  // Route marks (r1): where each fact comes from, said once as a legend.
+  if (has && m.routes === true) out.push(routeLegendHtml());
+  if (m.recheckError) out.push(notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }));
+  if (m.state === 'loading' && !has) {
     out.push(skeletonBlock(skeletonTable(5, 3), 'Checking this ' + word + '…'));
-  } else if (m.state === 'error' && !rows.length && !gridHtml) {
+  } else if (m.state === 'error' && !has) {
     out.push(notice({ tone: 'error', title: 'Could not check this ' + word + '.', line: m.error || '' }));
-  } else if (!rows.length && !gridHtml) {
-    out.push(card('<div class="prj-empty"><p>No agent harness on this project yet. An agent harness is the app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity.</p></div>', 'Agent harnesses'));
+  } else if (!has) {
+    // A8: an empty project says where it is set up — Setup — through the header's door.
+    out.push(card('<div class="prj-empty"><p>No agent harness on this project yet. An agent harness is the app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity. Setup for this project connects one.</p></div>', 'Agent harnesses'));
+  } else if (useTable) {
+    // The grid's other-computer columns join the table (the same facts, one picture).
+    const t = tableWithComputers(m.table, m.grid);
+    out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', the four things it needs, and what other computers saved',
+      lead: { label: 'Agent harness' }, end: { label: 'Can continue here' }, columns: t.columns, rows: t.rows }));
   } else {
     out.push(gridHtml);
-    if (rows.length && (m.pro || !gridHtml)) {
-      out.push(eyebrow('Agent harnesses × computers', { info: infoTip({ id: 'prj-steps-info2', key: 'context.setup' }), aside: tools.replace('id="prj-check-again"', 'id="prj-check-again-2"') }));
-      out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
-        lead: { label: 'Agent harness' },
-        // v4.12.1 (N-7): beside the grid, no Next session column — the grid says who resumes, per computer.
-        end: gridHtml ? false : { label: 'Can continue here' }, columns: m.table.columns, rows }));
-    }
   }
-  // C-3: a harness not in use here reads "Set up later · ‹reason›" in its
-  // cell (a1: each fact once); "I use it" is in its drawer (the name opens it).
-
-  if (m.pro) out.push(flow(m.pickerHtml, 'pickerHtml'));
-  // This project's instructions: the file chips, Copy the instructions (the
-  // view's primary when a file needs you), › the instructions drawer.
-  // a1: Simple is the grid and its link — the files are Pro's (their fix
-  // is Next session's, once).
-  // a1: in Simple, ONE quiet line under the grid — the files, and › to their
-  // drawer (no button: the fix is Next session's, once). Pro keeps the full
-  // line with Copy the instructions.
-  if (!m.pro && gridHtml && Array.isArray(m.files) && m.files.length) {
-    // Audit polish 2: "folder not set" is said ONCE. With no folder every file would
-    // say it, so Simple shows one chip (the file names are Pro's).
+  // This project's instruction files: ONE line, its chips (with their route
+  // in Pro, r1), ONE door when something here needs you, › to the read-only
+  // drawer. With no folder every file would say "not set", so it says the
+  // folder once: "◆ Project folder · not set on ‹computer›" (q1).
+  if (has && Array.isArray(m.files) && m.files.length) {
     const noFolder = m.files.every((f) => f && f.word === 'folder not set');
-    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: noFolder ? [{ name: 'Project folder', kind: 'off', word: 'not set' }] : m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions', action: '' }));
+    const files = noFolder
+      ? [{ name: 'Project folder', kind: m.folderNeed ? 'needs-you' : 'off', word: 'not set on ' + (m.hereName || 'this ' + word) }]
+      : m.files.map((f) => ({ ...f, routeHtml: m.pro && f.route ? routeMarkHtml(f.route, { pro: true }) : '' }));
+    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
+      action: m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '' }));
   }
-  if ((m.pro || !gridHtml) && Array.isArray(m.files) && m.files.length) {
-    out.push(eyebrow('This project’s instructions', { info: infoTip({ id: 'prj-instr-info', key: 'context.setup' }), aside: '<span class="prj-sub">carried by the project’s git</span>' }));
-    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
-      action: button({ kind: m.filesNeed ? 'primary' : 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) }));
-  }
-  // Another computer is a COLUMN of the grid (a1), in both modes. Without
-  // the grid (a model from before v4.12.0) it is a row in Simple, as it was.
+  // A model with no grid (an older reading): another computer is a ROW in
+  // Simple, as before the grid (Pro's table has no column for it then).
   const comps = m.table && Array.isArray(m.table.computers) ? m.table.computers : [];
-  if (comps.length && !m.pro && !gridHtml) {
+  if (comps.length && !m.pro && !grid0) {
     out.push(eyebrow('Other computers', { info: infoTip({ id: 'prj-computers-info', key: 'context.setup' }) }));
     out.push(card('<div class="prj-list">' + comps.map((c, i) => row({ id: 'comp:' + (c.index === undefined ? i : c.index), icon: 'computer', title: c.name, meta: c.line,
       status: marker('unknown', { word: UNSEEN_WORD }), opens: true })).join('') + '</div>', 'Other computers'));
   }
   if (m.pro && Array.isArray(m.skills) && m.skills.length) {
     out.push(eyebrow('Skills on this ' + word, { count: m.skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }), aside: '<span class="prj-sub">one folder can serve several agent harnesses</span>' }));
+    // A skills folder is a FACT (a path), like the project folder in the
+    // instructions drawer: plain text, never a control (v4.17.0 gate: as an
+    // opening row it was a press that did nothing). Its fix is the harness's.
     out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
-      status: marker(s.kind, s.word ? { word: s.word } : undefined), opens: true })).join('') + '</div>', 'Skills on this ' + word));
+      status: marker(s.kind, s.word ? { word: s.word } : undefined) })).join('') + '</div>', 'Skills on this ' + word));
   }
-  // The Setup release (§5.4, picture s5): an optional "Update ready" row —
-  // never ◆; its press opens the update preview in Setup (Undo after).
+  // The Setup release (§5.4): an optional "Update ready" row — never ◆; its
+  // press opens the update in Setup (Update…, A8 refinement 3).
   if (m.update && Array.isArray(m.update.files) && m.update.files.length) out.push(updateReadyHtml(m.update));
   out.push(notices(m.notices));
-  // v4.12.0 (screen note C3): no Backup fact on Projects — files waiting for
-  // a backup are said once, on Backup (and as Backup's need on Home, C-10).
-  out.push(flow(m.repoHtml, 'repoHtml'));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
+}
+
+/**
+ * v4.17.0 (SIMPLIFY #4): Pro's table carries the grid's other-computer
+ * columns — "‹computer› · as of its backup", each cell what a save there
+ * proves — so Pro loses no fact when it draws the table INSTEAD of the grid.
+ */
+export function tableWithComputers(table, grid) {
+  const cols = grid && Array.isArray(grid.computers) ? grid.computers.filter((c) => c && !c.here) : [];
+  if (!table || !cols.length) return table;
+  const KINDS = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting', 'off'];
+  const byHarness = new Map((grid.rows || []).map((r) => [r.id, r]));
+  return {
+    ...table,
+    columns: table.columns.concat(cols.map((c) => ({ id: 'pc-' + c.id, label: c.name, sub: c.sub || 'as of its backup' }))),
+    rows: table.rows.map((r) => {
+      const g = byHarness.get(r.tool);
+      const cells = { ...(r.cells || {}) };
+      for (const c of cols) {
+        const x = g && g.cells ? g.cells[c.id] : null;
+        cells['pc-' + c.id] = x ? { kind: KINDS.includes(x.kind) ? x.kind : 'off', text: x.text || '', line: x.quiet || '' } : null;
+      }
+      return { ...r, cells };
+    }),
+  };
 }
 
 /** The "Update ready" row (§5.4): an info notice with ONE press, "Update…". */
@@ -655,7 +688,7 @@ export function harnessDrawerBody(m) {
   if (m.ready) out.push(drawerChecks(m.checks || []));
   else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
   for (const g of m.groups || []) {
-    out.push(drawerGroup({ ...g, rows: (g.rows || []).map((r) => (r.diff
+    out.push(drawerGroup({ ...g, rows: (g.rows || []).map(readOnlyLine).map((r) => (r.diff
       ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true, m.domain) } : r)) }));
   }
   if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
@@ -665,6 +698,19 @@ export function harnessDrawerBody(m) {
     + drawerNote('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') }));
   if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
   return out.join('');
+}
+
+/**
+ * v4.17.0 (owner A8): a drawer on a page is READ-ONLY detail. A line keeps an
+ * action only when it only reads (Show the file, Reveal, Check again); every
+ * setup press moved into Setup, and the drawer's ONE door (its footer's
+ * "Fix in Setup") is where the doing starts.
+ */
+const READ_ONLY_ACTS = new Set(['file-open', 'reveal', 'check']);
+export function readOnlyLine(r) {
+  if (!r || !r.action) return r;
+  const a = r.action.attrs || {};
+  return READ_ONLY_ACTS.has(a['data-setup-act']) ? r : { ...r, action: undefined };
 }
 
 /**
@@ -730,49 +776,29 @@ export function negationLine(foldKey) {
 }
 
 /**
- * THE INSTRUCTIONS DRAWER'S BODY (P7-8 / P7-14, mockup e2): one group per
- * file ("READ BY CODEX · THE PROJECT'S GIT"), its word, the difference
- * folded; then, when a file is old, the to-do rail — Copy the instructions →
- * Replace the old Curator part (keep your own lines) → Save the change to
- * the project — with Copy the instructions (the drawer's primary) and Copy a
- * message for your agent harness (it does steps 2 and 3). Never a write (D6).
- *   m = { pro, files: [{name, kind, word, readers, diff, edited, git}], old:
- *         {name}|null, folder: {display}|null }
+ * THE INSTRUCTIONS DRAWER'S BODY (P7-8 / P7-14, mockup e2) — v4.17.0 (A8):
+ * READ-ONLY. One group per file ("READ BY CODEX · THE PROJECT'S GIT"), its
+ * word, the difference folded; then the project's folder. Updating a file,
+ * copying the instructions and choosing the folder moved into Setup (A6's two
+ * directions); the drawer's footer carries the ONE door when something needs you.
+ *   m = { pro, files: [{name, kind, word, readers, diff, edited, git, route}], folder: {display}|null }
  */
 export function instructionsDrawerBody(m) {
   const out = [];
-  // Gate #15: the update's rail and its ONE primary come FIRST, above the
-  // per-file evidence (the drawer's footer is pinned — shared/drawer.css).
-  if (m.old) {
-    out.push(drawerSection({ label: 'Update ' + m.old.name + ' · 3 steps', id: 'prj-update-steps', body:
-      stepsRail({ label: 'Update ' + m.old.name, steps: [
-        { label: COPY_INSTRUCTIONS, state: 'now' },
-        { label: 'Replace the old Curator section', state: 'todo', sub: 'keep your own lines' },
-        { label: 'Save the change to the project', state: 'todo' },
-      ] })
-      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-dr-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>'
-      + drawerNote('or let your agent harness do steps 2 and 3:')
-      + '<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_MESSAGE, icon: 'copy', id: 'prj-dr-copy-message', attrs: { 'data-prj-act': 'copy-update-message', 'data-file': m.old.name } }) + '</div>' }));
-  }
   for (const f of m.files || []) {
     const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready', m.domain) : '';
     out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
       kind: f.kind, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
-      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — replacing it keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
-      extraHtml: fold,
+      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — Setup replaces it and keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
+      extraHtml: fold + (f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : ''),
     }] }));
   }
   if (m.folder) {
     // Gate #3: Simple names the folder by its last name; Pro keeps the full path.
     const last = String(m.folder.display || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || m.folder.display;
-    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.pro ? m.folder.display : last, sub: 'Where The Curator reads the instruction files',
-      action: { label: 'Change folder', attrs: { 'data-setup-act': 'change-repo' } } }] }));
+    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.pro ? m.folder.display : last, sub: 'Where The Curator reads the instruction files' }] }));
   } else {
-    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'needs-you', title: 'Not set on this computer', sub: 'Set it, so The Curator can check the instruction files',
-      action: { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } } }] }));
-  }
-  if (!m.old) {
-    out.push('<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>');
+    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: m.folderNeed === false ? 'off' : 'needs-you', title: 'Not set on ' + (m.hereName || 'this computer'), sub: 'Set it in Setup, so The Curator can check the instruction files' }] }));
   }
   return out.join('');
 }
@@ -822,68 +848,6 @@ export function historyPanel(m) {
   if (!(m.rows || []).length) out.push('<p class="prj-sub">No handoff matches.</p>');
   out.push(flow(m.deleteHtml, 'deleteHtml'));
   return '<div class="prj-stack">' + out.join('') + '</div>';
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// THE CONNECT FLOW — the "Connect an agent harness" drawer's body
-// ═══════════════════════════════════════════════════════════════════════════
-
-const KIND_TEXT = { ready: 'Can continue', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
-
-/**
- * m = { step: 'pick'|'computer'|'project', harnesses: [{id, label, meta, kind}],
- *       pickHtml (TRUSTED: shared/harness-pick.js's question, search and list
- *       — v4.11), chosen: {id, label}|null, chosenHeadHtml (TRUSTED: where it
- *       runs and "one setup covers …" — v4.11), computerHtml (trusted),
- *       projectHtml (trusted), noteHtml (TRUSTED: what this setup does not
- *       cover — v4.11), outcome, computerDone, blockDone, complete, otherHtml }
- *
- * v4.11 (harness setup, owner D2; mockups m1, m2): the rail is the four
- * things — Which do you use? · Set it up here · Knows this project · First
- * save — and the picked harness's name rides under the first step.
- */
-export function connectFlowHtml(m) {
-  const steps = [
-    { key: 'pick', title: 'Which do you use?' },
-    { key: 'computer', title: 'Set it up here' },
-    { key: 'project', title: 'Knows this project' },
-    { key: 'save', title: 'First save' },
-  ];
-  const at = m.step === 'pick' ? 0 : m.complete ? steps.length : m.computerDone ? (m.blockDone ? 3 : 2) : 1;
-  // V-1 (a): one horizontal rail. Before a pick it is a PREVIEW (numbers
-  // only, nothing marked); after it, a to-do rail with the step now ringed.
-  const head = m.step === 'pick'
-    ? stepsRail({ label: 'Connect an agent harness', kind: 'preview', steps: steps.map((s) => ({ label: s.title, state: 'todo' })) })
-    : stepsRail({ label: 'Connect an agent harness',
-      steps: steps.map((s, i) => ({ label: s.title, state: i < at ? 'done' : i === at ? 'now' : 'todo',
-        sub: i === 0 && at > 0 && m.chosen && isStr(m.chosen.label) ? m.chosen.label : undefined })) });
-  // v4.11.1 (B, picture c2): after a pick, step 1 is ✓ with the name, and
-  // "Change" goes back to the list — the one way back (was a footer button).
-  const change = m.step === 'pick' ? '' : changeLineHtml('project');
-  let body = '';
-  if (m.step === 'pick') {
-    // ONE layout with the chat door (B): rail → the question, search and
-    // list → one quiet line to the other door. No promise paragraph.
-    body = isStr(m.pickHtml)
-      ? m.pickHtml
-      : '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">Which agent harness do you use?</h3>'
-      + '<p class="prj-sub">' + esc(CONNECT_PROMISE) + '</p>'
-      + '<div class="prj-list prj-card">' + (m.harnesses || []).map((h) => row({
-        id: 'connect:' + h.id, icon: 'harness', title: h.label, meta: h.meta, status: h.kind ? marker(h.kind in KIND_TEXT ? h.kind : 'unknown') : '', opens: true,
-      })).join('') + '</div>';
-    body += (m.otherHtml ? flow(m.otherHtml, 'pickerHtml') : '');
-  } else {
-    const name = (m.chosen && m.chosen.label) || 'Your agent harness';
-    body = '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">' + esc(name) + '</h3>'
-      + (isStr(m.chosenHeadHtml) ? m.chosenHeadHtml : '')
-      + (m.outcome ? notice(m.outcome) : '')
-      + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the handoff appears on the Handoffs tab.' }) : '')
-      + (m.computerHtml ? drawerSection({ label: 'On this computer', body: m.computerHtml }) : '')
-      + (m.projectHtml ? drawerSection({ label: 'For this project', body: m.projectHtml }) : '')
-      + (isStr(m.noteHtml) ? m.noteHtml : '')
-      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: 'Done', attrs: { 'data-prj-connect': 'done' } }) + '</div>';
-  }
-  return '<div class="prj-connect">' + head + change + body + '</div>';
 }
 
 /** Is the view's one primary somewhere in this markup? (P7-10's guard, for the view.) */

@@ -444,7 +444,7 @@ try {
     w(path.join(HOME, '.cursor', 'mcp.json'), '');
     const r = await call('GET', `/api/setup/projects/${D}/fleet`);
     const f = (r.body.toFix || []).find((x) => x.tool === 'cursor' && x.kind === 'bridge-file');
-    ok(f && f.text === 'Cursor’s MCP settings file (~/.cursor/mcp.json) is empty, so Cursor can’t reach The Curator on this Mac.' && f.fix.kind === 'reveal' && f.fix.path === path.join(HOME, '.cursor', 'mcp.json'), 'an empty ~/.cursor/mcp.json alone is a to-fix line naming it, with a reveal', f);
+    ok(f && f.text === 'Cursor’s MCP settings file (~/.cursor/mcp.json) is empty, so Cursor can’t reach The Curator on this computer.' && f.fix.kind === 'reveal' && f.fix.path === path.join(HOME, '.cursor', 'mcp.json'), 'an empty ~/.cursor/mcp.json alone is a to-fix line naming it, with a reveal', f);
     const rv = await call('POST', '/api/setup/reveal', { path: f?.fix?.path });
     ok(rv.status === 200 && revealed.at(-1) === path.join(HOME, '.cursor', 'mcp.json'), '…and that path is on the reveal allow-list', rv.body);
     w(path.join(HOME, '.gemini', 'antigravity', 'mcp_config.json'), '');

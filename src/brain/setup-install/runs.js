@@ -79,9 +79,16 @@ export function removeRun(runId, kind, file = getSetupRunsPath()) {
   writeFileAtomicSync(file, lines.length ? `${lines.join('\n')}\n` : '', { mode: 0o600 });
 }
 
+/**
+ * The run kinds Undo can put back (v4.17.0 appended `instructions` and
+ * `extension`; an `undo` row is never one of them). Rows written by 4.16
+ * carry `apply` only, and keep their 30-day Undo unchanged.
+ */
+export const APPLY_KINDS = Object.freeze(['apply', 'instructions', 'extension']);
+
 export function findRun(runId, file = getSetupRunsPath()) {
   const { rows } = readRuns(file);
-  return rows.find((r) => r.runId === runId && r.kind === 'apply') || null;
+  return rows.find((r) => r.runId === runId && APPLY_KINDS.includes(r.kind)) || null;
 }
 
 /** The run that undid `runId`, if any. */
@@ -108,8 +115,8 @@ export function listRuns({ now = Date.now(), file = getSetupRunsPath() } = {}) {
       complete: r.kind === 'undo' ? r.complete === true : undefined,
       undoes: r.undoes || null,
       harnesses: r.harnesses || [],
-      undone: r.kind === 'apply' && undone.has(r.runId),
-      partlyUndone: r.kind === 'apply' && !undone.has(r.runId) && partly.has(r.runId),
+      undone: APPLY_KINDS.includes(r.kind) && undone.has(r.runId),
+      partlyUndone: APPLY_KINDS.includes(r.kind) && !undone.has(r.runId) && partly.has(r.runId),
       items: (r.items || []).map((it) => ({
         id: it.id, part: it.part, method: it.method, action: it.action, outcome: it.outcome,
         reason: it.reason || null, display: it.display, words: it.words || null,

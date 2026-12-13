@@ -2633,6 +2633,9 @@ async function recordSyncSuccess(gitDir) {
     await git(['config', LAST_SYNC_KEY, String(at)], gitDir ? { gitDir } : {});
     await chmod(path.join(gitDir || currentGitDir(), 'config'), 0o600).catch(() => {});
   } catch { /* a stamp that cannot be written must never fail a sync that succeeded */ }
+  // v4.17.0 gate (bug 5): what this backup brought in is no longer "waiting";
+  // the ONE needs-summary re-checks every project at its next read.
+  try { (await import('./needs-summary.js')).noteBackupSucceeded(at); } catch { /* never fails a sync */ }
   return at;
 }
 

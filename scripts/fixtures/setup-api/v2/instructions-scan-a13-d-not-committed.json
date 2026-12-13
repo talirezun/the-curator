@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "repo": {
+    "known": true,
+    "words": {
+      "simple": "The project’s folder on this computer",
+      "pro": "~/Projects/exhibit-site"
+    }
+  },
+  "files": [
+    {
+      "name": "AGENTS.md",
+      "present": true,
+      "block": "current",
+      "git": {
+        "tracked": true,
+        "uncommitted": true,
+        "unpushed": false,
+        "behind": false,
+        "lastCommitAt": "2026-12-12T07:00:00Z",
+        "fetchedAt": "2026-12-12T06:00:00Z"
+      },
+      "readBy": [
+        "codex",
+        "opencode",
+        "antigravity",
+        "claude-code"
+      ]
+    }
+  ],
+  "harnessesHere": [
+    "claude-code",
+    "antigravity"
+  ],
+  "recommendation": {
+    "rule": "add-to-existing",
+    "write": [],
+    "create": [],
+    "why": {
+      "simple": "The section is written here but not committed; your other computers will not get it.",
+      "pro": "AGENTS.md changed in the working tree, not committed"
+    },
+    "warn": null
+  },
+  "a13": "not-committed"
+}

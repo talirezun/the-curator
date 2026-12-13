@@ -35,6 +35,7 @@ import { table } from '../../shared/table.js';
 import { statusChip } from '../../shared/status.js';
 import { renderOverview } from '../../shared/overview.js';
 import { explainerWordMark, explainerHtml, explainerLabel } from '../../shared/explainer.js';
+import { linkButton } from '../../shared/button.js';
 import { SETTINGS_TABS_ID, TAB_LEDES, checkChipKind } from './model.js';
 
 function esc(s) {
@@ -49,14 +50,13 @@ const TAB_EXPLAINERS = Object.freeze({
   general: 'settings.general',
   providers: 'settings.providers',
   storage: 'settings.storage',
-  mcp: 'settings.mcp',
   trash: 'settings.trash',
 });
 
 /**
- * The header: kicker "Settings", the title, ONE status sentence, Show setup
- * guide (the header's secondary action), Pro's figure strip when the tab has
- * one, the tab strip.
+ * The header: kicker "Settings", the title, ONE status sentence, Pro's figure
+ * strip when the tab has one, the tab strip. No header action (v4.17.0, owner
+ * A8: "Show Setup" left — the rail's Setup entry is always one press away).
  *   m = { pro, sentence, items, tab, strip }
  */
 export function renderSettingsHeader(m) {
@@ -65,7 +65,6 @@ export function renderSettingsHeader(m) {
     kicker: 'Settings',
     title: 'Settings',
     statusSentence: x.sentence || '',
-    primaryAction: '<button type="button" class="btn btn-secondary" id="stg-guide-btn">Show Setup</button>',
     strip: x.pro && typeof x.strip === 'string' ? x.strip : '',
     tabs: tabs({ id: SETTINGS_TABS_ID, label: 'Settings', items: x.items || [], active: x.tab, pro: !!x.pro }),
   }) + '</div>';
@@ -87,11 +86,13 @@ export function renderTabPanel(tab, bodyHtml) {
 }
 
 /** The quiet line in Simple: what Pro adds, the non-default settings, and
- *  "Turn on Pro ›". '' in Pro. */
-export function renderQuietLine(text, pro) {
+ *  "Turn on Pro ›" (the kit's linkButton: it only switches the view). '' in Pro. */
+export function renderQuietLine(text, pro, o) {
   if (pro || !text) return '';
+  // `{link: false}` where the tab already draws its own "Turn on Pro ›" (one per screen, G1).
+  const link = !(o && o.link === false);
   return '<p class="stg-quiet">' + esc(text)
-    + ' <button type="button" class="stg-link" data-stg-act="pro-on">Turn on Pro ›</button></p>';
+    + (link ? ' ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-stg-act': 'pro-on' } }) : '') + '</p>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -184,26 +185,4 @@ export function ghTokenFailNotice(failed, repo) {
   return notice({ tone: 'attention', title: 'Your saved GitHub token did not read that repository.',
     line: (repo ? 'The test of ' + repo + ' failed, so a project mirroring it cannot update. ' : '')
       + 'Replace the GitHub token, or check that it can read the repository.' });
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// AGENTS
-// ═══════════════════════════════════════════════════════════════════════════
-
-/**
- * One kit Row per agent on this computer (Simple): status chip and ONE
- * action — Fix / Connect, which opens the Projects connect flow (owner D8).
- *   a = { id, label, state: 'ready'|'needs-you'|'off'|'unknown', meta }
- */
-export function agentRowHtml(a) {
-  const x = a || {};
-  const kind = ['ready', 'needs-you', 'off', 'unknown'].includes(x.state) ? x.state : 'unknown';
-  const action = kind === 'ready' ? null
-    : { label: kind === 'needs-you' ? 'Fix' : 'Connect', attrs: { 'data-mcpi-act': 'to-projects', 'data-stg-agent': x.id || '' } };
-  return row({ title: x.label || x.id || '', meta: x.meta || '', status: statusChip(kind), action });
-}
-
-/** The agents card in Simple. */
-export function agentsCardHtml(rowsHtml, emptyWords) {
-  return '<div class="stg-card" data-stg-agents>' + (rowsHtml || ('<p class="stg-empty">' + esc(emptyWords || 'No agent found on this computer yet.') + '</p>')) + '</div>';
 }
