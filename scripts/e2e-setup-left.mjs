@@ -134,6 +134,7 @@ try {
 
   // ── §3 no flicker ──────────────────────────────────────────────────────
   console.log('\n§3 no flicker');
+  await until('a quiet head (no read in flight)', () => { const c = document.querySelector('#setup-dock .su-checking'); return !!c && c.classList.contains('is-off'); }, null, 20000).catch(() => null);
   const xBefore = await page.evaluate(() => document.querySelector('#setup-dock [data-su-close]').getBoundingClientRect().x);
   await page.evaluate(() => {
     window.__removed = 0; window.__sawChecking = false;
