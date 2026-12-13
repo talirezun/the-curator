@@ -103,8 +103,22 @@ function notify() {
 }
 
 let readSeq = 0;
+// v4.17.1 (E5): SINGLE FLIGHT. A read asked while one is in flight is not a
+// second request: it is ONE more read after the current one lands (so a
+// caller that asks after a write still gets a reading made after it), and
+// every caller in between shares that one.
+let inFlight = null;
+let again = null;
 /** Read the overview again and repaint every surface that shows it. */
-export async function refreshSetup() {
+export function refreshSetup() {
+  if (inFlight) {
+    if (!again) again = inFlight.then(() => { again = null; return refreshSetup(); }, () => { again = null; return refreshSetup(); });
+    return again;
+  }
+  inFlight = readOverviewOnce().finally(() => { inFlight = null; });
+  return inFlight;
+}
+async function readOverviewOnce() {
   const my = ++readSeq;
   S.loading = !S.overview;
   try {
@@ -223,11 +237,46 @@ export async function initSetup() {
   }
 }
 
+// v4.17.1 (E5): the poll YIELDS. Every 20 s while the panel is open with no
+// flow on screen; a tick is skipped while the page is hidden or the window is
+// not focused, and never starts while a read is in flight; after two readings
+// in a row that changed nothing it backs off to 60 s (a change brings it back
+// to 20 s). Pure timing in overviewPollDelay (model-free, tested).
+export const OVERVIEW_POLL_MS = 20000;
+export const OVERVIEW_POLL_SLOW_MS = 60000;
+/** The next tick's delay from how many readings in a row changed nothing. Pure. */
+export function overviewPollDelay(unchanged) { return unchanged >= 2 ? OVERVIEW_POLL_SLOW_MS : OVERVIEW_POLL_MS; }
+/** May a tick read now? Pure over the page's state. */
+export function overviewTickAllowed({ open, flow, hidden, focused, busy }) { return !!open && !flow && !hidden && focused !== false && !busy; }
+let ovUnchanged = 0;
+let ovLastSig = null;
+let ovGen = 0;
+function overviewSig(ov) {
+  try { return JSON.stringify(ov, (k, v) => (k === 'keptAt' || k === 'checkedAt' || k === 'now' ? undefined : v)); } catch { return null; }
+}
 function startOverviewPoll() {
   stopOverviewPoll();
-  ovTimer = setInterval(() => { if (S.open && !S.flow) refreshSetup().catch(() => {}); }, 20000);
+  ovUnchanged = 0; ovLastSig = overviewSig(S.overview);
+  const gen = ++ovGen;
+  const tick = async () => {
+    if (gen !== ovGen) return;
+    ovTimer = null;
+    const doc = typeof document !== 'undefined' ? document : null;
+    const allowed = overviewTickAllowed({
+      open: S.open, flow: S.flow, hidden: !!(doc && doc.hidden),
+      focused: doc && typeof doc.hasFocus === 'function' ? doc.hasFocus() : true, busy: !!inFlight,
+    });
+    if (allowed) {
+      await refreshSetup().catch(() => {});
+      const sig = overviewSig(S.overview);
+      ovUnchanged = sig !== null && sig === ovLastSig ? ovUnchanged + 1 : 0;
+      ovLastSig = sig;
+    }
+    if (S.open && gen === ovGen) ovTimer = setTimeout(tick, overviewPollDelay(ovUnchanged));
+  };
+  ovTimer = setTimeout(tick, OVERVIEW_POLL_MS);
 }
-function stopOverviewPoll() { if (ovTimer) { clearInterval(ovTimer); ovTimer = null; } }
+function stopOverviewPoll() { ovGen++; if (ovTimer) { clearTimeout(ovTimer); ovTimer = null; } }
 
 // ── THE DOOR (contract §3.8) ────────────────────────────────────────────
 

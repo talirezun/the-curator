@@ -547,6 +547,12 @@ export function connectHead(c, pro) {
 }
 
 /** The checklist poll (contract §2 step 3): every 3 s, 15 s after 2 minutes. */
+/** v4.17.1 (E8): the checklist stops asking after 10 minutes; "Check again" starts it once more. */
+export const CHECKLIST_POLL_END_MS = 10 * 60 * 1000;
+/** Has the checklist poll run its course? Pure. */
+export function pollEnded(sinceMs, nowMs) {
+  return Math.max(0, (Number(nowMs) || 0) - (Number(sinceMs) || 0)) >= CHECKLIST_POLL_END_MS;
+}
 export function pollDelay(sinceMs, nowMs) {
   const waited = Math.max(0, (Number(nowMs) || 0) - (Number(sinceMs) || 0));
   return waited > 120000 ? 15000 : 3000;

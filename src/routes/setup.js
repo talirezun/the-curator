@@ -458,9 +458,9 @@ export async function computerNamingFacts() {
  * Also keeps the reading (setup-readings), so the page opens on it. Never
  * throws: `null` when the check could not run.
  */
-export async function projectNeedsFor(domain, project) {
+export async function projectNeedsFor(domain, project, ctx = {}) {
   try {
-    const payload = await projectPayload(domain, project);
+    const payload = await projectPayload(domain, project, ctx);
     keepSetupReading(domain, project, payload).catch(() => {});
     const { thisComputerName } = await computerNamingFacts();
     const nowMs = Date.now();
@@ -488,7 +488,7 @@ export async function projectNeedsFor(domain, project) {
   }
 }
 
-async function projectPayload(domain, project) {
+async function projectPayload(domain, project, { syncStatus = null } = {}) {
   {
     const repoPath = getProjectRepo(domain, project);
     let repo = null;
@@ -510,8 +510,8 @@ async function projectPayload(domain, project) {
     } catch { pairs = []; }
     let sync = { configured: false };
     try {
-      const { getStatus } = await import('../brain/sync.js');
-      const st = await getStatus();
+      // v4.17.1 (E2): a needs run hands in the ONE reading it made for all projects.
+      const st = syncStatus && typeof syncStatus === 'object' ? syncStatus : await (await import('../brain/sync.js')).getStatus();
       // `pending` counts EVERY domain's changes, and Back up now pushes and
       // pulls the whole knowledge folder — `scope` says so (v3.78.0), so a
       // view never words it as this project's count.

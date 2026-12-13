@@ -2,7 +2,7 @@ import { execFile, execFileSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename, copyFile } from 'fs/promises';
-import { existsSync, readFileSync, realpathSync, lstatSync } from 'fs';
+import { existsSync, readFileSync, realpathSync, lstatSync, statSync, watch as fsWatch } from 'fs';
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
@@ -11,6 +11,7 @@ import { clearStaleLock, isFileLocked } from './write-registry.js';
 import { runSyncJob, SyncBusyError, getSyncJob } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
 import { planGit } from './subprocess-env.js';
+import { runLimited, subcommandOf, callSite, memo, noteWrite } from './git-limit.js';
 import { scrubSecrets } from './logger.js';
 import { scrubPaths } from './scrub-paths.js';
 import { toUserError } from './user-errors.js';
@@ -263,13 +264,18 @@ async function git(args, opts = {}) {
     `--work-tree=${getDomainsDir()}`,
     ...args.map(String),
   ];
+  // v4.17.1 (E6/E10): every child through the ONE limiter (≤ 3 at once, the
+  // slow-machine brake, the spawn counter by call site). A write subcommand
+  // bumps the write epoch, so no kept status reading outlives it.
+  const sub = subcommandOf(args);
+  const site = callSite();
   try {
-    const { stdout, stderr } = await execFileAsync('git', argv, {
+    const { stdout, stderr } = await runLimited(() => execFileAsync('git', argv, {
       timeout: opts.timeout || 30000,
       cwd: ROOT,              // Explicit cwd prevents "getcwd: Operation not permitted" on macOS
       env: opts.env ? { ...GIT_ENV, ...opts.env } : GIT_ENV,
       windowsHide: true,
-    });
+    }), { site, sub }).finally(() => { if (isWriteSubcommand(args)) noteWrite(); });
     return { stdout: stdout.trim(), stderr: stderr.trim() };
   } catch (err) {
     // exec's err.message includes stderr but NOT stdout. Git writes benign
@@ -322,6 +328,115 @@ async function gitReadWorktreeDiff(args) {
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+// ── v4.17.1 (E1 · E4, package CPU): one Sync status reading, shared ─────────
+//
+// THE COST THIS REMOVES (CPU-INVESTIGATION.md W1–W3, measured on the owner's
+// real knowledge folder): getStatus() was asked once per PROJECT by the
+// needs run (154 of 281 git children), twice per Setup overview, and by every
+// page-load reader at once, and inside it the same five questions were asked
+// twice (countNotOnGitHub, then getPendingChanges via oldestPendingAt).
+//
+// NOW: `readUp()` asks each question ONCE (one work-tree diff, one index
+// copy) and both counts derive from it; getStatus() is kept by `memo()`
+// (single flight: concurrent callers share one reading) and is NEVER served
+// stale for anything that changed:
+//   · the fingerprint — stat-only (no child): the sync git dir's HEAD, index,
+//     refs, packed-refs, config (where lastSyncAt lives), FETCH_HEAD,
+//     MERGE_HEAD, the settings file and the folder — a commit, a fetch, a
+//     merge, a recorded sync, a connect or disconnect is a new key at once;
+//   · the write epoch — every mutating /api request (server.js), every git
+//     WRITE subcommand run here (isWriteSubcommand), and every change the
+//     knowledge-folder watcher sees (an agent's save over the MCP, an
+//     Obsidian edit) drop it at once;
+//   · a lifetime: STATUS_TTL_WATCHED_MS while the folder is watched (macOS,
+//     Windows), STATUS_TTL_MS where it cannot be — so a change nothing
+//     signalled is still seen within one 20 s poll. × 4 while the computer is
+//     slow (git-limit.js), when the kept answer is also served at once.
+export const STATUS_TTL_MS = 15 * 1000;
+export const STATUS_TTL_WATCHED_MS = 120 * 1000;
+
+const READ_SUBCOMMANDS = new Set(['rev-parse', 'rev-list', 'ls-files', 'diff', 'log', 'status', 'show', 'cat-file',
+  'merge-base', 'symbolic-ref', 'check-ignore', 'ls-tree', 'for-each-ref', 'diff-tree', 'diff-index', 'name-rev',
+  'describe', 'grep', 'count-objects', 'version', 'var', 'show-ref', 'ls-remote', 'check-ref-format']);
+const CONFIG_READ_FLAGS = new Set(['--get', '--get-all', '--get-regexp', '--list', '-l', '--get-urlmatch']);
+/** Can this git command change what a status reading says? (Anything not a known read.) Pure. */
+export function isWriteSubcommand(args) {
+  const sub = subcommandOf(args);
+  if (!sub) return false;
+  if (sub === 'config') return !(Array.isArray(args) && args.some((a) => CONFIG_READ_FLAGS.has(String(a))));
+  return !READ_SUBCOMMANDS.has(sub);
+}
+
+function statKey(p) {
+  try { const st = statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; }
+}
+/** Stat-only fingerprint of a sync git dir (no child process). */
+export function syncGitFingerprint(gitDir = currentGitDir()) {
+  const g = gitDir || '';
+  const parts = [g];
+  for (const f of ['HEAD', 'index', 'packed-refs', 'config', 'FETCH_HEAD', 'MERGE_HEAD', 'ORIG_HEAD',
+    'refs/heads', 'refs/heads/main', 'refs/remotes/origin', 'refs/remotes/origin/main']) parts.push(statKey(path.join(g, f)));
+  return parts.join('|');
+}
+function statusFingerprint() {
+  let dir = '';
+  try { dir = getDomainsDir(); } catch { dir = ''; }
+  return [syncGitFingerprint(), statKey(currentConfigFile()), dir, statKey(dir)].join('#');
+}
+
+// The knowledge-folder watcher: any change in the folder bumps the epoch.
+let _watch = { dir: null, watcher: null, ok: false };
+function ensureFolderWatch() {
+  let dir = '';
+  try { dir = getDomainsDir(); } catch { return false; }
+  if (_watch.dir === dir) return _watch.ok;
+  try { if (_watch.watcher) _watch.watcher.close(); } catch { /* gone */ }
+  _watch = { dir, watcher: null, ok: false };
+  if (process.env.CURATOR_NO_FOLDER_WATCH === '1') return false;
+  // Recursive watching is native (FSEvents, ReadDirectoryChangesW) on macOS
+  // and Windows only; elsewhere the short lifetime does the job.
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return false;
+  try {
+    const w = fsWatch(dir, { recursive: true, persistent: false }, () => { noteWrite(); });
+    w.on('error', () => { try { w.close(); } catch { /* */ } if (_watch.watcher === w) _watch.ok = false; noteWrite(); });
+    if (typeof w.unref === 'function') w.unref();
+    _watch = { dir, watcher: w, ok: true };
+  } catch { _watch.ok = false; }
+  return _watch.ok;
+}
+/** Is the knowledge folder watched (so the long lifetime applies)? */
+export function folderWatched() { return _watch.ok === true; }
+
+const statusMemo = memo({
+  ttlMs: STATUS_TTL_MS,
+  compute: () => computeStatus(),
+  // A reading that failed (git did not answer) is never kept.
+  keep: (v) => !!v && !v.error && !v.code,
+});
+const statusMemoWatched = memo({
+  ttlMs: STATUS_TTL_WATCHED_MS,
+  compute: () => computeStatus(),
+  keep: (v) => !!v && !v.error && !v.code,
+});
+// The kept reading is turned on by the app's server (server.js, at start):
+// the only process whose writes all pass the epoch (mutating requests) and
+// that runs the watcher. A library caller (a suite, the CLI, the MCP) reads
+// fresh every time unless it turns it on itself.
+let _statusCacheOn = process.env.CURATOR_STATUS_CACHE === '1';
+/** Keep status readings (see above). `false` turns it off and forgets them. */
+export function enableStatusCache(on = true) {
+  _statusCacheOn = on === true;
+  if (!_statusCacheOn) { statusMemo.clear(); statusMemoWatched.clear(); }
+}
+
+/** TEST-ONLY: forget every kept status reading and the watcher. */
+export function __resetStatusCache() {
+  statusMemo.clear(); statusMemoWatched.clear();
+  _trailerFp = { key: null, value: null }; _incomingFp = { key: null, value: null };
+  try { if (_watch.watcher) _watch.watcher.close(); } catch { /* */ }
+  _watch = { dir: null, watcher: null, ok: false };
 }
 
 // What Connect accepts, checked before anything is written (v4.1.2, audit
@@ -1871,6 +1986,11 @@ export async function preflightSetup(repoUrl, token) {
 
 /** Git without a shell, for anything carrying a name from the user's folder. */
 function gitArgv(args, opts = {}) {
+  const sub = subcommandOf(args);
+  return runLimited(() => gitArgvRun(args, opts), { site: callSite(), sub })
+    .finally(() => { if (isWriteSubcommand(args)) noteWrite(); });
+}
+function gitArgvRun(args, opts = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn('git', [
       ...GIT_CONFIG_ARGS, `--git-dir=${opts.gitDir || currentGitDir()}`, `--work-tree=${getDomainsDir()}`, ...args,
@@ -2035,6 +2155,16 @@ let _trailerCache = { key: null, value: null };
  * @returns {Promise<{ sha: string|null, lastBackupAt: Object<string,string>, commits: number }>}
  */
 export async function readBackupTrailers({ range = 'origin/main', gitDir } = {}) {
+  // v4.17.1 (E1): the answer depends only on the refs — kept by the git dir's
+  // stat fingerprint, so a repeat read with nothing changed starts no child.
+  const fpKey = `${syncGitFingerprint(gitDir || currentGitDir())}|${range}`;
+  if (_trailerFp.key === fpKey) return _trailerFp.value;
+  const value = await readBackupTrailersUncached({ range, gitDir });
+  _trailerFp = { key: fpKey, value };
+  return value;
+}
+let _trailerFp = { key: null, value: null };
+async function readBackupTrailersUncached({ range = 'origin/main', gitDir } = {}) {
   let sha = null;
   try {
     const { stdout } = await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] });
@@ -2119,6 +2249,15 @@ let _incomingSavesCache = { key: null, value: null };
  * `<domain>/state/`.
  */
 export async function incomingStatePaths({ gitDir } = {}) {
+  // v4.17.1 (E1): refs only — kept by the git dir's stat fingerprint.
+  const fpKey = syncGitFingerprint(gitDir || currentGitDir());
+  if (_incomingFp.key === fpKey) return _incomingFp.value;
+  const value = await incomingStatePathsUncached({ gitDir });
+  _incomingFp = { key: fpKey, value };
+  return value;
+}
+let _incomingFp = { key: null, value: null };
+async function incomingStatePathsUncached({ gitDir } = {}) {
   let origin = null;
   let head = null;
   try {
@@ -2682,54 +2821,72 @@ function makeHeldUp(base) {
  * and a file Sync never sends is not counted but said (`heldBack`) — the one
  * rule getPendingChanges() keeps too, so its `up.total` is this `files`.
  */
-async function countNotOnGitHub() {
-  const held = makeHeldUp(getDomainsDir());
-  const uncommitted = new Set();
-  let headExists = true;
-  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { headExists = false; }
-  if (headExists) {
-    const { stdout } = await gitReadWorktreeDiff(['diff', '--name-only', '-z', 'HEAD']);
-    for (const p of zList(stdout)) uncommitted.add(p);
+async function readUp() {
+  // v4.17.1 (E4): the five questions countNotOnGitHub() and getPendingChanges()
+  // both asked, asked ONCE — one work-tree diff (one index copy) whose
+  // --name-status answers both the count and the list.
+  let head = true;
+  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
+  const work = new Map();        // uncommitted: path → change
+  if (head) {
+    const { stdout } = await gitReadWorktreeDiff(['diff', '--name-status', '-z', 'HEAD']);
+    for (const [p, change] of parseNameStatusZ(stdout)) work.set(p, change);
   } else {
     const { stdout } = await gitRead(['ls-files', '-z']);
-    for (const p of zList(stdout)) uncommitted.add(p);
+    for (const p of zList(stdout)) work.set(p, 'new');
   }
   const { stdout: untracked } = await gitRead(['ls-files', '-z', '--others', '--exclude-standard']);
-  for (const p of zList(untracked)) uncommitted.add(p);
-
-  const all = new Set(uncommitted);
+  for (const p of zList(untracked)) work.set(p, 'new');
+  const committed = new Map();   // in commits GitHub does not have: path → change
+  let haveOrigin = false;
   let unpushedCommits = null;
-  if (headExists) {
-    let haveOrigin = true;
-    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); } catch { haveOrigin = false; }
+  if (head) {
+    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; }
     if (haveOrigin) {
       const { stdout: ahead } = await gitRead(['rev-list', '--count', 'origin/main..HEAD']);
       unpushedCommits = parseInt(ahead.trim(), 10) || 0;
       if (unpushedCommits > 0) {
         const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
         const base = baseOut.trim();
-        const { stdout: names } = await gitRead(['diff', '--name-only', '-z', base ? `${base}..HEAD` : 'origin/main..HEAD']);
-        for (const p of zList(names)) all.add(p);
+        const { stdout: names } = await gitRead(['diff', '--name-status', '-z', base ? `${base}..HEAD` : 'origin/main..HEAD']);
+        for (const [p, change] of parseNameStatusZ(names)) committed.set(p, change);
       }
     } else {
       // Never pushed: push() would send every tracked file — count them.
       const { stdout: tracked } = await gitRead(['ls-files', '-z']);
-      for (const p of zList(tracked)) all.add(p);
+      for (const p of zList(tracked)) committed.set(p, 'new');
     }
   }
+  return { head, haveOrigin, unpushedCommits, work, committed };
+}
+
+async function countNotOnGitHub(up = null) {
+  const u = up || await readUp();
+  const held = makeHeldUp(getDomainsDir());
+  const uncommitted = new Set(u.work.keys());
+  const all = new Set(uncommitted);
+  for (const p of u.committed.keys()) all.add(p);
   let heldBack = 0;
   for (const p of all) if (held(p)) heldBack++;
   let heldUncommitted = 0;
   for (const p of uncommitted) if (held(p)) heldUncommitted++;
-  return { files: all.size - heldBack, uncommitted: uncommitted.size - heldUncommitted, unpushedCommits, heldBack };
+  return { files: all.size - heldBack, uncommitted: uncommitted.size - heldUncommitted, unpushedCommits: u.unpushedCommits, heldBack };
 }
 
 export async function getStatus() {
   if (!isConfigured()) return { configured: false };
+  if (!_statusCacheOn) return computeStatus();
+  const watched = ensureFolderWatch();
+  // A copy per caller: a caller that adds a field never changes the kept reading.
+  return (watched ? statusMemoWatched : statusMemo).get('', statusFingerprint()).then((v) => structuredClone(v));
+}
 
+async function computeStatus() {
+  if (!isConfigured()) return { configured: false };
   const config = await loadConfig();
   try {
-    const pending = await countNotOnGitHub();
+    const up = await readUp();
+    const pending = await countNotOnGitHub(up);
     const lastSync = await readLastSyncStamp();
     // The folder this backup is bound to (the Sync page's Connection tab,
     // phase 5): the recorded curator.workTree, as recorded, plus a `~/...`
@@ -2797,7 +2954,7 @@ export async function getStatus() {
       heldBack: pending.heldBack,
       // v4.12.0 (C-10), additive: the needs (◆), computed WITHOUT walking the
       // folder (the report rules read the last report built in this process).
-      ...(await statusNeeds({ pending: pending.files, lastSync })),
+      ...(await statusNeeds({ pending: pending.files, lastSync, up })),
     };
   } catch (err) {
     // The same shape as every route: a sentence, the detail for support, a code.
@@ -2915,42 +3072,19 @@ function pendingGroup(entries, { base, cap, held = () => false, unnamed = () => 
 
 const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
-export async function getPendingChanges({ cap = PENDING_LIST_CAP } = {}) {
+export async function getPendingChanges({ cap = PENDING_LIST_CAP, up: upRead = null } = {}) {
   if (!isConfigured()) return { configured: false };
   const lim = Number.isInteger(cap) && cap >= 0 ? Math.min(cap, PENDING_LIST_CAP) : PENDING_LIST_CAP;
   const base = getDomainsDir();
 
-  // UP — countNotOnGitHub()'s three sets, each file with its kind of change.
+  // UP — countNotOnGitHub()'s sets (readUp, v4.17.1: one reading for both),
+  // each file with its kind of change.
+  const u = upRead || await readUp();
   const up = new Map();
-  let head = true;
-  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
-  if (head) {
-    const { stdout } = await gitReadWorktreeDiff(['diff', '--name-status', '-z', 'HEAD']);
-    for (const [p, change] of parseNameStatusZ(stdout)) up.set(p, { path: p, change, committed: false });
-  } else {
-    const { stdout } = await gitRead(['ls-files', '-z']);
-    for (const p of zList(stdout)) up.set(p, { path: p, change: 'new', committed: false });
-  }
-  const { stdout: untracked } = await gitRead(['ls-files', '-z', '--others', '--exclude-standard']);
-  for (const p of zList(untracked)) up.set(p, { path: p, change: 'new', committed: false });
-
-  let haveOrigin = false;
-  if (head) {
-    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; }
-    if (haveOrigin) {
-      const { stdout: ahead } = await gitRead(['rev-list', '--count', 'origin/main..HEAD']);
-      if ((parseInt(ahead.trim(), 10) || 0) > 0) {
-        const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
-        const mb = baseOut.trim();
-        const { stdout: names } = await gitRead(['diff', '--name-status', '-z', mb ? `${mb}..HEAD` : 'origin/main..HEAD']);
-        for (const [p, change] of parseNameStatusZ(names)) if (!up.has(p)) up.set(p, { path: p, change, committed: true });
-      }
-    } else {
-      // Never pushed: push() would send every tracked file.
-      const { stdout: tracked } = await gitRead(['ls-files', '-z']);
-      for (const p of zList(tracked)) if (!up.has(p)) up.set(p, { path: p, change: 'new', committed: true });
-    }
-  }
+  for (const [p, change] of u.work) up.set(p, { path: p, change, committed: false });
+  for (const [p, change] of u.committed) if (!up.has(p)) up.set(p, { path: p, change, committed: true });
+  const head = u.head;
+  const haveOrigin = u.haveOrigin;
 
   // DOWN — HEAD..origin/main as last fetched. No fetch here.
   const down = [];
@@ -5659,15 +5793,18 @@ export async function personNeededSentence() {
  * origin/main..HEAD and the oldest mtime of an uncommitted path that exists
  * (≤ 200). Deletions alone ⇒ the last backup. Unknown ⇒ null (no stale need).
  */
-export async function oldestPendingAt({ lastSync = null } = {}) {
+export async function oldestPendingAt({ lastSync = null, up = null } = {}) {
   let oldest = Infinity;
   let deletionsOnly = false;
+  // v4.17.1 (E4): with the status's own reading, no commit GitHub lacks → no log to read.
+  if (!up || (up.haveOrigin && up.unpushedCommits > 0)) {
+    try {
+      const { stdout } = await gitArgv(['log', '--format=%cI', 'origin/main..HEAD'], { okCodes: [128] });
+      for (const line of stdout.split('\n')) { const t = Date.parse(line.trim()); if (Number.isFinite(t) && t < oldest) oldest = t; }
+    } catch { /* none */ }
+  }
   try {
-    const { stdout } = await gitArgv(['log', '--format=%cI', 'origin/main..HEAD'], { okCodes: [128] });
-    for (const line of stdout.split('\n')) { const t = Date.parse(line.trim()); if (Number.isFinite(t) && t < oldest) oldest = t; }
-  } catch { /* none */ }
-  try {
-    const pend = await getPendingChanges({ cap: 200 });
+    const pend = await getPendingChanges({ cap: 200, up });
     const files = (pend && pend.up && Array.isArray(pend.up.files)) ? pend.up.files : [];
     const base = getDomainsDir();
     let existing = 0;
@@ -5708,20 +5845,20 @@ async function readRemoteIncomingCached() {
   try { const { readRemoteIncoming } = await import('./tray-summary.js'); return readRemoteIncoming(); } catch { return null; }
 }
 
-async function needsState({ pending, lastSync }) {
+async function needsState({ pending, lastSync, up = null }) {
   const lastRun = lastRunOf();
   const token = tokenStateOf(lastRun, await readRemoteIncomingCached());
-  const oldest = pending > 0 ? await oldestPendingAt({ lastSync }) : null;
+  const oldest = pending > 0 ? await oldestPendingAt({ lastSync, up }) : null;
   return {
     configured: true, lastBackupAt: lastSync || null, lastRun, token: token.state, tokenCheckedAt: token.checkedAt,
     mergeInProgress: mergeInProgress(), pending, oldestPendingAt: oldest, now: Date.now(), report: lastBackupReportSummary(),
   };
 }
 
-async function statusNeeds({ pending, lastSync }) {
+async function statusNeeds({ pending, lastSync, up = null }) {
   try {
     const { backupNeeds } = await import('./backup-needs.js');
-    const st = await needsState({ pending, lastSync });
+    const st = await needsState({ pending, lastSync, up });
     const needs = backupNeeds(st);
     return { needs, needsCount: needs.length };
   // R6 (fix round 2): FAIL CLOSED — a read error is "can't check now"

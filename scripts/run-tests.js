@@ -23,7 +23,8 @@
  */
 
 import { spawn } from 'child_process';
-import { readdirSync, readFileSync, existsSync } from 'fs';
+import { readdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { hasTransientMarker, hasModelVarianceMarker, classifyLiveOutcome } from './ci-flake.js';
@@ -980,6 +981,13 @@ if (process.env.RUN_TESTS_LIVE_ONLY) {
 }
 
 // ── Runner ────────────────────────────────────────────────────────────────
+let _runLogDir = null;
+function runLogDir() {
+  if (!_runLogDir) _runLogDir = mkdtempSync(path.join(tmpdir(), 'curator-test-logs-'));
+  return _runLogDir;
+}
+process.on('exit', () => { if (_runLogDir) { try { rmSync(_runLogDir, { recursive: true, force: true }); } catch { /* gone */ } } });
+
 function runSuite(file, { stripCreds, timeoutMs }) {
   return new Promise((resolve) => {
     // CURATOR_NO_OPEN: src/server.js opens the default browser on start unless this
@@ -988,6 +996,12 @@ function runSuite(file, { stripCreds, timeoutMs }) {
     // gets it here; test-suites-never-open-a-browser.js holds each spawner to it too.
     const env = { ...process.env, CURATOR_NO_OPEN: '1' };
     if (stripCreds) for (const k of CREDENTIAL_ENV) delete env[k];
+    // v4.17.1 (F1): a suite that logs and names no log folder of its own writes
+    // HERE, never into the person's real app log. (test-user-errors' synthetic
+    // "prompt is too long: 250000 tokens" line had been landing in the real
+    // ~/Library/Logs/The Curator/curator.log on every run since v3.99.2 and
+    // read there as a paid job failing every ~15 minutes.)
+    if (!env.CURATOR_TEST_LOG_FALLBACK_DIR) env.CURATOR_TEST_LOG_FALLBACK_DIR = runLogDir();
 
     const started = Date.now();
     const child = spawn(process.execPath, [path.join(__dirname, file)], {
