@@ -182,7 +182,7 @@ try {
     const inUseIds = a.items.map((i) => i.id);
     ok(inUseIds[0] === 'project:exhibit/exhibit-site' && a.items[0].state === 'needs-you' && a.items[0].mark.kind === 'needs', '★ a project in use with a need is first, To do', inUseIds);
     ok(a.items[0].act && a.items[0].act.target.flow === 'folder' && a.items[0].act.target.args.project === 'exhibit-site' && a.items[0].act.words.simple === 'Set the folder…', 'its ONE action is the first need that has a Setup flow (the folder)', a.items[0].act);
-    ok(/^1 needs a step · first: its folder on Mac mini$/.test(a.items[0].summary.simple), 'its summary: "1 needs a step · first: its folder on Mac mini"', a.items[0].summary);
+    ok(/^Needs you · first: its folder on Mac mini$/.test(a.items[0].summary.simple), 'its summary: "Needs you · first: its folder on Mac mini" (one word per state, v4.17.1)', a.items[0].summary);
     const fresh = item(a, 'project:harbor/fresh');
     ok(fresh && fresh.group === 'in-use' && fresh.state === 'waiting' && fresh.mark.kind === 'waiting' && fresh.act && fresh.act.copy === 'start-prompt', '★ a project never saved anywhere: in use, "Waiting for its first handoff", Copy the start prompt', fresh);
     ok(a.fold && a.fold.count === 1 && a.fold.items[0].id === 'project:atlas/atlas-maps' && a.fold.items[0].state === 'off', 'an idle project is in the fold, "not in use here"', a.fold);

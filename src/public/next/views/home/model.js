@@ -555,10 +555,10 @@ export function homeCards(o = {}) {
     // never a ◆ and never "Resumes" from an old check (audit M6).
     const old = r.state === 'old';
     return {
-      key: p.domain + '/' + p.project, title: str(p.project),
+      key: p.domain + '/' + p.project, title: str(p.project), count: needs,
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
       kind: waiting ? 'off' : needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
-      word: waiting ? 'Waiting for its first handoff' : needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
+      word: waiting ? 'Waiting for its first handoff' : needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? 'Needs you' : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
       target: { domain: p.domain, project: p.project },
     };
   }).map((row) => {

@@ -67,21 +67,26 @@ const S = {
   plan: null, planAt: 0,      // POST /api/setup/instructions-all/plan (what is older, what is a team's)
   settled: new Set(), commit: null,
   checking: false, runs: null, facts: null, backTo: null, lastPressed: null,
+  seen: '', entry: null,
 };
 const SETTLED_KEY = 'curator-setup-team-settled-v1';
 const COMMIT_KEY = 'curator-setup-commit-v1';
+/** v4.17.1 (UI2, 03a → 03b): the project whose agent instructions were updated first here — after it, ONE card covers the rest. */
+const SEEN_KEY = 'curator-setup-instructions-seen-v1';
 function store() { try { return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null; } catch { return null; } }
 function loadLocal() {
   const ls = store();
   if (!ls) return;
   try { const a = JSON.parse(ls.getItem(SETTLED_KEY) || '[]'); if (Array.isArray(a)) S.settled = new Set(a.filter((x) => typeof x === 'string')); } catch { /* none */ }
   try { const c = JSON.parse(ls.getItem(COMMIT_KEY) || 'null'); S.commit = c && Array.isArray(c.projects) ? c : null; } catch { S.commit = null; }
+  try { const v = ls.getItem(SEEN_KEY); S.seen = typeof v === 'string' ? v.slice(0, 120) : ''; } catch { S.seen = ''; }
 }
 function saveLocal() {
   const ls = store();
   if (!ls) return;
   try { ls.setItem(SETTLED_KEY, JSON.stringify([...S.settled])); } catch { /* */ }
   try { if (S.commit) ls.setItem(COMMIT_KEY, JSON.stringify(S.commit)); else ls.removeItem(COMMIT_KEY); } catch { /* */ }
+  try { if (S.seen) ls.setItem(SEEN_KEY, S.seen); } catch { /* */ }
 }
 /** WHAT IS LEFT on this computer (views/setup/left.js) — the one answer the head, the rail and Home read. */
 export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled, commit: S.commit }); }
@@ -454,6 +459,15 @@ function changed(detail) {
     f.st._recorded = true;
     const o = cardOutcome(f);
     try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: d })); } catch { /* */ }
+    // Picture 08: the agent did not confirm the connection — the card takes its change back out at
+    // once (the same undo routes as every Undo), so nothing is left behind; then says so, truly.
+    if (o.unconfirmed && o.runIds.length) {
+      const label = o.label;
+      undoRuns(o.runIds).then((r) => finishCard(r.ok
+        ? { text: label + ' didn’t confirm the connection · nothing was left behind', kind: 'error', runIds: [] }
+        : { text: label + ' didn’t confirm the connection · Undo puts its settings back', kind: 'error', runIds: o.runIds }));
+      return;
+    }
     finishCard(o);
     return;
   }
@@ -500,7 +514,7 @@ const api = {
   page: (kind, args) => pageDoor(kind === 'backup' ? { page: 'backup' } : pageDoorOf(kind, args), null),
   // D10: the copy answers ON the pressed control (shared/copy.js).
   copy: async (text) => { const el = S.lastPressed; const ok = await writeClipboard(text); if (el) markCopied(el, ok); return ok; },
-  done: (o) => finishCard(o || {}),
+  done: (o) => { if (o && typeof o.seen === 'string' && o.seen) { S.seen = o.seen.slice(0, 120); saveLocal(); } finishCard(o || {}); },
   commit: (c) => { if (c && Array.isArray(c.projects) && c.projects.length) { S.commit = { count: c.count, projects: c.projects, prompt: c.prompt || '' }; saveLocal(); } },
   settle: (keys) => { for (const k of Array.isArray(keys) ? keys : []) if (typeof k === 'string' && /^[^/]+\/[^/]+$/.test(k)) S.settled.add(k); saveLocal(); },
   download,
@@ -650,6 +664,12 @@ function restoreTyped(d, typed) {
 
 // ── v4.17.1 (package UI, A31): the two levels ───────────────────────────
 
+/** "Windows" / "macOS" / "Linux" from the overview's computer facts (picture 09's why). */
+function osWordOf(ov) {
+  const p = ov && ov.computer ? String(ov.computer.platform || '') : '';
+  return p === 'win32' ? 'Windows' : p === 'darwin' ? 'macOS' : p === 'linux' ? 'Linux' : 'this computer';
+}
+
 /** Back to level 1 (the next card and the lines). */
 function toLevelOne(o) {
   stopFlow();
@@ -673,6 +693,10 @@ async function openLine(key, o) {
     return;
   }
   S.page = { kind: 'item', key: k };
+  // Picture 09: an agent Setup cannot connect by itself — its entry is read now, so the copy press writes at once.
+  if (/^harness:/.test(k) && !S.entry) {
+    getJson('/api/mcp/claude-config').then((j) => { if (j && j.mcpServers && typeof j.mcpServers === 'object') S.entry = JSON.stringify({ mcpServers: j.mcpServers }, null, 2); }).catch(() => {});
+  }
   render();
   if (!(o && o.focus === false)) focusId('su-card-2-go') || focusId('su-level-back');
   // A project's own facts on this computer (folder, agents, latest handoff), from the drill-in.
@@ -691,14 +715,16 @@ function cardTarget(key) {
   if (key === 'instructions:all') return { section: 'agents-brain', item: null, flow: 'instructions-all', step: 1, args: {} };
   const it = m.items.find((i) => i.key === key);
   if (it) {
-    if (it.kind === 'agent' && it.group === 'connect') return { section: 'connect', item: it.key, flow: 'harness', step: 1, args: { harness: it.harness, role: 'knowledge', auto: true } };
-    if (it.kind === 'agent' && it.group === 'skills') return { section: 'connect', item: it.key, flow: 'skills', step: 1, args: { harness: it.harness } };
-    if (it.kind === 'project' && it.adds) return { section: 'agents-brain', item: it.key, flow: 'instructions', step: 1, args: { domain: it.domain, project: it.project } };
+    // v4.17.1 (UI2): `card: true` — the flow draws the simple card (what changes, one verb), never its steps.
+    if (it.kind === 'agent' && it.group === 'connect') return { section: 'connect', item: it.key, flow: 'harness', step: 1, args: { harness: it.harness, role: 'knowledge', auto: true, card: true } };
+    if (it.kind === 'agent' && it.group === 'skills') return { section: 'connect', item: it.key, flow: 'skills', step: 1, args: { harness: it.harness, card: true } };
+    if (it.kind === 'agent' && it.group === 'report') return null;
+    if (it.kind === 'project' && it.adds) return { section: 'agents-brain', item: it.key, flow: 'instructions', step: 1, args: { domain: it.domain, project: it.project, card: true } };
     if (it.kind === 'project') return { section: 'agents-brain', item: it.key, flow: 'instructions-all', step: 1, args: { domain: it.domain, project: it.project } };
     if (it.kind === 'section') return null;
   }
   const line = m.projects.concat(m.agents).find((l) => l.key === key);
-  if (line && line.kind === 'agent') return { section: 'connect', item: line.key, flow: 'harness', step: 1, args: { harness: line.harness, role: 'knowledge', auto: !line.manual } };
+  if (line && line.kind === 'agent') return { section: 'connect', item: line.key, flow: 'harness', step: 1, args: { harness: line.harness, role: 'knowledge', auto: !line.manual, card: !line.manual } };
   if (line && line.kind === 'project') return { section: 'agents-brain', item: line.key, flow: 'folder', step: 1, args: { domain: line.domain, project: line.project } };
   return null;
 }
@@ -732,10 +758,16 @@ function cardOutcome(f) {
   const runIds = st.runId ? [st.runId] : [];
   if (f.id === 'harness' || f.id === 'connect') {
     const c = st.outcome && st.outcome.connected ? st.outcome.connected[st.harness] : undefined;
-    return c === false ? { text: label + ' didn’t confirm the connection', runIds, kind: 'error' } : { text: label + ' connected', runIds };
+    const results = st.outcome && Array.isArray(st.outcome.results) ? st.outcome.results : [];
+    const unseen = results.some((x) => x && x.part === 'mcp' && x.harness === st.harness && (x.reason === 'not_seen' || x.seen === false));
+    if (c === false) return { text: label + ' didn’t confirm the connection', runIds, kind: 'error', unconfirmed: unseen && results.every((x) => !x || x.outcome !== 'refused'), label };
+    return { text: label + ' connected', runIds };
   }
-  if (f.id === 'skills') return { text: label + '’s skills updated', runIds };
-  if (f.id === 'instructions') return { text: (st.project || label) + ' updated', runIds };
+  if (f.id === 'skills') return st.outcome && st.outcome.kind === 'needs-you' ? { text: st.outcome.text, runIds, kind: 'error' } : { text: label + '’s skills updated', runIds };
+  if (f.id === 'instructions') {
+    if (st.project) { S.seen = st.project; saveLocal(); }
+    return st.outcome && st.outcome.kind === 'needs-you' ? { text: st.outcome.text, runIds, kind: 'error' } : { text: (st.project || label) + ' updated', runIds };
+  }
   return { text: 'Done', runIds };
 }
 
@@ -779,7 +811,7 @@ function composePanel() {
     return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null });
   }
   if (!pg) {
-    body = levelOneHtml(m, { done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', sections: m.sections, recent: true });
+    body = levelOneHtml(m, { seen: S.seen ? [S.seen] : [], done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', sections: m.sections, recent: true });
   } else if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
     body = crumbHtml('Changes to commit') + doneLinesHtml(S.done) + (it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
@@ -787,7 +819,7 @@ function composePanel() {
   } else if (pg.kind === 'item') {
     const line = m.projects.concat(m.agents).find((l) => l.key === pg.key);
     const item = m.items.find((i) => i.key === pg.key) || null;
-    body = line ? itemPageHtml(line, item, { done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts })
+    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts })
       : crumbHtml('Setup') + liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
   } else if (pg.kind === 'fixall') {
     body = crumbHtml(LEVEL_TEXT.fixAll) + doneLinesHtml(S.done) + (S.flow && S.card === 'fixall' ? '<div class="su-flow" data-su-flow="fix-all">' + flowHtml() + '</div>' : '');
@@ -921,6 +953,10 @@ function onPress(e) {
       return;
     }
     case 'copy-commit': copyPress(el, S.commit && S.commit.prompt ? S.commit.prompt : ''); return;
+    // Picture 08: what happened, for us (content-free; composed by the server's overview).
+    case 'copy-report': { const it = setupLeftNow().items.find((i) => i.key === val); copyPress(el, it && it.report ? it.report : ''); return; }
+    // Picture 09: the entry to paste into the agent's own MCP settings (read when its card opened).
+    case 'copy-entry': copyPress(el, S.entry || ''); return;
     case 'commit-done': S.commit = null; saveLocal(); notify(); render(); focusId('su-card-go') || focusId('su-title'); return;
     case 'retry': refreshSetup().catch(() => {}); return;
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;

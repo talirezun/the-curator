@@ -485,16 +485,16 @@
             "pro": "exhibit-site · exhibit"
           },
           "summary": {
-            "simple": "3 need a step · first: its folder on Mac mini",
-            "pro": "3 need a step (folder, instructions, connect) · first: its folder on Mac mini"
+            "simple": "Needs you · first: its folder on Mac mini",
+            "pro": "Needs you · first: its folder on Mac mini"
           },
           "mark": {
             "kind": "needs",
             "count": 3,
             "snoozed": 0,
             "word": {
-              "simple": "3 need a step",
-              "pro": "3 need a step"
+              "simple": "Needs you",
+              "pro": "Needs you"
             },
             "setupWord": {
               "simple": "Needs you",

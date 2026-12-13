@@ -23,7 +23,7 @@ import { GLOSS_AGENT_HARNESS } from '../../../shared/words.js';
 import {
   ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, pollEnded, SETUP_WORDS,
 } from '../model.js';
-import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress } from './common.js';
+import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from './common.js';
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
 /** A11: the harnesses Setup connects by itself (the server's `automatic` wins once I's /harnesses carries it). */
@@ -180,6 +180,30 @@ function step3(st, ctx) {
       undoButton(st) + '</p>';
 }
 
+/**
+ * v4.17.1 (UI2, A31 03a): the card's own body — what changes (one sentence per
+ * part, Pro adds where), the copy/Undo/restart line, ONE "Connect", and "Let
+ * my agent do it" as one quiet link. The same plan and apply as step 2.
+ */
+export function cardBody(st, ctx) {
+  const pro = !!(ctx && ctx.pro);
+  const label = st.label || 'it';
+  if (st.planError) return cardChangesHtml({ error: st.planError, pro });
+  if (!st.plan) return cardChangesHtml({ loading: true });
+  const pm = planModel(st.plan, label, pro);
+  const running = Array.isArray(st.plan.items) && st.plan.items.some((it) => it && it.action === 'refuse' && it.reason === 'claude_app_running');
+  return cardChangesHtml({
+    pro, lines: changeLines(st.plan, pro),
+    note: [pm.canConnect ? pm.backup : '', pm.canConnect ? pm.restart : '', running ? 'Quit the Claude app first (⌘Q, not just the window); The Curator never quits it.' : ''].filter(Boolean).join(' '),
+    nothing: pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : '',
+    verb: running ? { label: 'Connect after quitting Claude', id: 'su-card-do', act: 'continue' }
+      : pm.canConnect ? { label: 'Connect', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Connecting…' } : null,
+    download: pm.uploads ? { label: 'Download the skills', act: 'download-skills', attrs: { 'data-su-skills': skillNames(st.role).join(',') } } : null,
+    agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
+    applyError: st.applyError, said: st.copied,
+  });
+}
+
 /** The Connect head while step 3 is open (UX1 item 2): it follows the rows, never the server alone. */
 export function connectHead(st, pro) {
   if (!st || st.step !== 3) return null;
@@ -263,6 +287,7 @@ async function apply(st, api) {
     st.since = j.writtenAt || new Date().toISOString(); st.sinceMs = Date.parse(st.since) || Date.now();
     st.step = 3; st.checklist = null; st.undo = null;
     api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: st.flowId || 'connect' });
+    if (st.card) return;   // the wire turned it into the outcome line (with Undo) and the next card
     api.render(); api.focus('su-title');
     pollChecklist(st, api, true);
   } else {
@@ -283,6 +308,8 @@ export const flow = {
     if (t.flow === 'harness' && !st.role) st.role = a.domain && a.project ? 'build' : null;
     // v4.17.1 (A31, ≤3 presses): a card's "Connect…" knows the harness — straight to its preview.
     if (a.auto === true && st.harness) { st.auto = true; st.role = st.role || 'knowledge'; }
+    // v4.17.1 (UI2): inside a card, the simple body (cardBody), never the steps.
+    if (a.card === true && st.harness) { st.card = true; st.auto = true; st.role = st.role || 'knowledge'; }
     // A door at step 3 (the extension's "I pressed Install"): straight to the live checklist.
     if (t.step === 3 && st.harness) { st.step = 3; st.role = st.role || 'knowledge'; st.dir = 'agent'; st.since = new Date().toISOString(); st.sinceMs = Date.now(); }
     return st;
@@ -302,6 +329,7 @@ export const flow = {
     if (st.auto && st.step === 1 && !st.plan) { st.auto = false; await plan(st, api); }
   },
   html(st, ctx) {
+    if (st.card) return cardBody(st, ctx);
     if (st.step === 2) return step2(st, ctx);
     if (st.step === 3) return step3(st, ctx);
     return step1(st, ctx);
@@ -329,6 +357,7 @@ export const flow = {
       case 'agent-go': {
         const ok = await api.copy(st.copyTexts.prompt || '');
         st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the prompt and copy it yourself.';
+        if (st.card) { api.render(); return; }
         // D10: the button says "Copied ✓" on itself first; then the checklist takes its place.
         const at = st.step;
         if (ok) await new Promise((r) => setTimeout(r, 2000));

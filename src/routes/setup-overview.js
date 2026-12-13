@@ -173,22 +173,53 @@ export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet } = {})
 
 /**
  * Did the LAST connect of this harness on this computer fail (A13; picture 08)?
- * The newest apply run, not undone, with an MCP item for it: failed when that
- * item was refused or the harness did not see My Curator (`not_seen`). Never throws.
+ * The newest apply run with an MCP item for it: failed when that item was
+ * refused or the harness did not see My Curator (`not_seen`). A refused run
+ * that was undone is not counted (nothing was tried that stands); an UNSEEN
+ * one stays the last connect even after its change was put back — that is
+ * what picture 08 says ("we took our change back out"). Never throws.
+ * → {failed, how: 'unconfirmed'|'refused'|null, undone, at, reason, pro}
  */
-export function lastConnectFailed(harnessId, rows = null) {
+export function lastConnect(harnessId, rows = null) {
+  const none = { failed: false, how: null, undone: false, at: null, reason: null, pro: '' };
   let list = rows;
-  if (!list) { try { list = readRuns().rows; } catch { return false; } }
+  if (!list) { try { list = readRuns().rows; } catch { return none; } }
   const undone = new Set(list.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
   let last = null;
   for (const r of list) {
-    if (r.kind !== 'apply' || undone.has(r.runId)) continue;
+    if (r.kind !== 'apply') continue;
     const it = (r.items || []).find((x) => x && x.part === 'mcp' && x.harness === harnessId && !/:stray$/.test(String(x.id || '')));
     if (!it) continue;
+    const unseen = it.reason === 'not_seen' || it.seen === false;
+    if (undone.has(r.runId) && !unseen) continue;
     const at = Date.parse(r.at);
-    if (!last || (Number.isFinite(at) && at >= last.at)) last = { at: Number.isFinite(at) ? at : 0, it };
+    if (!last || (Number.isFinite(at) && at >= last.at)) last = { at: Number.isFinite(at) ? at : 0, it, runId: r.runId, unseen };
   }
-  return !!(last && (last.it.outcome === 'refused' || last.it.reason === 'not_seen' || last.it.seen === false));
+  if (!last) return none;
+  const refused = last.it.outcome === 'refused';
+  if (!refused && !last.unseen) return none;
+  const pro = String((last.it.words && last.it.words.pro) || '');
+  return { failed: true, how: last.unseen && !refused ? 'unconfirmed' : 'refused', undone: undone.has(last.runId), at: last.at ? new Date(last.at).toISOString() : null, reason: last.it.reason || null, pro };
+}
+export function lastConnectFailed(harnessId, rows = null) { return lastConnect(harnessId, rows).failed; }
+
+/**
+ * "Copy what happened" (picture 08): what The Curator tried and saw, for the
+ * person to send us. Content-free: no file content, no knowledge, no key —
+ * the app version, the OS, the agent, when, the reason code and the
+ * installer's own technical line (its paths are shown under ~). Pure.
+ */
+export function failureReport({ label, harness, platform, version, f }) {
+  const x = f || {};
+  return [
+    'The Curator ' + (version || '?') + ' · ' + (platform || '?'),
+    'Agent: ' + (label || harness) + ' (' + harness + ')',
+    'Connect at: ' + (x.at || 'unknown'),
+    'What The Curator did: added its entry to the agent\'s settings, then asked the agent to show the settings it reads.',
+    'What it saw: ' + (x.how === 'unconfirmed' ? 'the entry was not in them' : 'the change was refused') + (x.reason ? ' (' + x.reason + ')' : ''),
+    x.pro ? 'Detail: ' + x.pro : '',
+    'Change put back: ' + (x.undone ? 'yes, nothing was left behind' : 'no, the entry is still there (Undo in Setup › Recent changes)'),
+  ].filter(Boolean).join('\n');
 }
 
 /** A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null (the Claude app: account-held). Pure. */
@@ -545,7 +576,7 @@ async function connectFacts(rows, now) {
       use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
       act: state === 'ready' || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
-    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk });
+    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && sessionSeen });
   }
   return { items, proven, connected };
 }
@@ -554,12 +585,25 @@ async function connectFacts(rows, now) {
 const MANUAL_LISTED = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);
 
 /** v4.17.1 (package UI): what "left" needs to know about one harness item. */
-function harnessExtras(item, r, { entryBroken = false, manual = false } = {}) {
+function harnessExtras(item, r, { entryBroken = false, manual = false, working = false } = {}) {
   let appVersion = null;
   try { appVersion = appVersionNow(); } catch { appVersion = null; }
-  item.failed = entryBroken || lastConnectFailed(r.id);
+  // v4.17.1 (picture 08): a connect the agent did not confirm, and what happened, for "Copy what happened".
+  // A harness that works now (its entry read and a session seen) is never "Failed".
+  const lc = working ? { failed: false } : lastConnect(r.id);
+  item.failed = entryBroken || lc.failed === true;
+  if (item.failed) {
+    item.failure = entryBroken ? { how: 'entry', undone: false, report: '' }
+      : { how: lc.how, undone: lc.undone === true, report: failureReport({ label: r.label || labelOfHarness(r.id), harness: r.id, platform: platformNow(), version: appVersion, f: lc }) };
+  }
   item.skills = skillsWordOf(r, appVersion);
   item.manual = manual === true;
+  // v4.17.1 (picture 07b, Pro): where its settings live, which instruction file it reads.
+  const files = Array.isArray(r.files) ? r.files : [];
+  const own = files.filter((f) => f && f.via === 'own');
+  const pick = own.find((f) => f.named) || own.find((f) => f.present) || own[0] || null;
+  item.settingsFile = pick && typeof pick.display === 'string' ? pick.display : null;
+  item.reads = r.id === 'claude-desktop' ? null : r.id === 'claude-code' ? 'CLAUDE.md' : 'AGENTS.md';
   return item;
 }
 

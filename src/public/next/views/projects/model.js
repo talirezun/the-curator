@@ -2026,7 +2026,7 @@ export function connectStateLine(data, o = {}) {
   const ready = st.filter((x) => x.kind === 'ready').length;
   if (!st.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No agent harness on this project yet' };
   const res = ready ? ready + ' can continue' : '';
-  if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs a step' : ' need a step'), res].filter(Boolean).join(' · ') };
+  if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs you' : ' need you'), res].filter(Boolean).join(' · ') };
   // v4.11.2 (gate F5): the line says it ("2 resume"); the word is for a screen reader.
   if (ready) return { marker: { kind: 'ready', word: 'Can continue', solo: true }, line: res };
   // v4.15.0 (v4.14.2 re-audit LOW 1): a harness that is connected here but waits only

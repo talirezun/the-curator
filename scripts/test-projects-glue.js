@@ -353,7 +353,7 @@ section('§9 gate final #1 — a project that is not open: the sidebar counts it
       const got = Number((/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1] || 0);
       const k = PM.keptReadingNeeds(d, at);
       const home = HM.homeCards({ projects: [{ domain: 'early-computing', project: 'other', needs: k.state === 'none' ? null : k.reasons, resumes: false, keptAt: at }] }).agents.rows[0];
-      const homeN = home.kind === 'needs-you' ? Number(/^(\d+)/.exec(home.word)[1]) : 0;
+      const homeN = home.kind === 'needs-you' ? Number(home.count) : 0;
       if (label === 'old' && (got !== 0 || /Can continue/.test(mark))) bad.push(name + ' old: the sidebar still marks ' + mark.slice(0, 80));
       if (label === 'fresh' && got !== homeN) bad.push(name + ' fresh: sidebar ' + got + ' vs Home ' + homeN);
     }

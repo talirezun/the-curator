@@ -17,6 +17,7 @@
 
 import { button } from '../../../shared/button.js';
 import { markerShape } from '../../../shared/status.js';
+import { icon } from '../../../shared/icons.js';
 import { esc, words, refusalHtml, optionButton } from './common.js';
 
 const PLAN = '/api/setup/instructions-all/plan';
@@ -98,10 +99,13 @@ export const flow = {
     if (st.loading && !st.plan) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
     if (st.error) return refusalHtml(st.error, pro);
     const pv = previewOf(st);
-    const head = pv.diff ? '<div class="su-group"><p class="su-group-h">The Curator’s section <small>only this part of each file changes</small></p>' +
+    // 03a: one project → its file named once ("CLAUDE.md · The Curator’s section only"), no list under it;
+    // 06a: several → the diff, then one line per project.
+    const solo = pv.writes.length === 1 && !pv.team.length && !pv.writes[0].note;
+    const head = pv.diff ? '<div class="su-group"><p class="su-card-file">' + icon('page', { size: 14 }) + (solo ? '<code>' + esc(pv.writes[0].files.join(' and ')) + '</code> · ' : '') + 'The Curator’s section only</p>' +
       '<div class="kit-diff su-diff"><div class="kit-diff-l is-gap"><span class="kit-diff-who">now</span><span class="kit-diff-text">The Curator’s older section</span></div>' +
       pv.diff.split('\n').filter((l) => l.trim()).slice(0, 6).map((l, i) => '<div class="kit-diff-l"><span class="kit-diff-who">' + (i === 0 ? 'after' : '') + '</span><span class="kit-diff-text">' + esc(l) + '</span></div>').join('') + '</div></div>' : '';
-    const list = pv.writes.length ? '<ul class="su-steps">' + pv.writes.map((w) => '<li>' + markerShape('update', 14) + '<span><b>' + esc(w.project) + '</b> · ' + esc(w.files.join(' and ')) + (w.note ? ' · ' + esc(w.note) : '') + '</span></li>').join('') + '</ul>' : '';
+    const list = pv.writes.length && !solo ? '<ul class="su-steps">' + pv.writes.map((w) => '<li>' + markerShape('update', 14) + '<span><b>' + esc(w.project) + '</b> · ' + esc(w.files.join(' and ')) + (w.note ? ' · ' + esc(w.note) : '') + '</span></li>').join('') + '</ul>' : '';
     const picks = pv.team.map((t) => teamPick(t, st.team[t.key] === 'update' ? 'update' : 'keep')).join('');
     const n = pv.writes.length;
     const label = n > 1 ? 'Update ' + n + ' projects' : 'Update';
@@ -145,7 +149,7 @@ export const flow = {
       const names = pv.writes.map((w) => w.project);
       const text = (names.length > 2 ? names.length + ' projects' : names.join(' and ')) + ' updated' +
         (kept.length ? ' · ' + kept.map((k) => k.split('/')[1]).join(' and ') + ' left as ' + (kept.length === 1 ? 'it is' : 'they are') : '');
-      api.done({ text, runIds: st.runId ? [st.runId] : [] });
+      api.done({ text, runIds: st.runId ? [st.runId] : [], seen: names[0] || '' });
     }
   },
 };

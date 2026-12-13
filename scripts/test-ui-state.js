@@ -193,6 +193,8 @@ const MOVED = new Set(Object.keys(client.UI_STATE_KEYS));
 const STAYS = {
   'curator-setup-team-settled-v1':
     'v4.17.1 (package UI, owner A31): the team repositories whose agent-instructions choice was made on THIS computer ("Leave it as it is" settles a project so Setup stops asking). Per computer by design: Setup is about this computer, and the folder (and its repository) is this computer\'s own. Validated on read (only "domain/project" strings); its loss costs one press (the card asks again, default unchanged), never a write.',
+  'curator-setup-instructions-seen-v1':
+    'v4.17.1 (package UI2, pictures 03a → 03b): the name of the first project whose agent instructions were updated on THIS computer, so the next instructions card covers the rest together ("The same update as field-notes…"). Per computer: the updates were made in this computer\'s folders. A plain string, cut to 120 characters on read; its loss only shows one more single-project card.',
   'curator-setup-commit-v1':
     'v4.17.1 (package UI, B6): the last all-projects instructions run\'s "changes to commit" summary (project names, files, the prompt for an agent) on THIS computer, so the one grey row survives a reload until the person says they are committed. Per computer: the changed files are this computer\'s. Validated on read (an object with a projects array); its loss only hides a reminder.',
   'curator-continuity':

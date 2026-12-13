@@ -283,7 +283,7 @@ section('§7 gate final #1 — Home and the Projects sidebar count a kept readin
     const proj = { domain: 'd', project: 'p', needs: k.reasons, needRows: k.rows, resumes: false, keptAt: fresh };
     const row = HM.homeCards({ now, projects: [proj] }).agents.rows[0];
     const listed = HM.homeNeeds({ now, projects: [proj] });
-    if (simple > 0 && !(row.kind === 'needs-you' && listed.length === simple && row.word.startsWith(String(simple)))) bad.push(f + ' home row/list disagree');
+    if (simple > 0 && !(row.kind === 'needs-you' && listed.length === simple && row.word === 'Needs you' && row.count === simple)) bad.push(f + ' home row/list disagree');
     if (simple === 0 && (row.kind === 'needs-you' || listed.length)) bad.push(f + ' home raised a need from a clear reading');
     if (PM.keptReadingNeeds(reading, stale, now).state !== 'old') bad.push(f + ' a 3-day-old reading is not old');
     checked++;
@@ -366,9 +366,9 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
     const S = { configured: true, lastSync: ago(0.5), changesCount: 0, needs: [], needsCount: 0 };
     const rows = HM.homeNeeds({ projects: [P], sync: S, now: NOW });
     const card = HM.homeCards({ projects: [P], sync: S, now: NOW }).agents.rows[0];
-    ok(rows.length === 2 && card && card.word === '2 need a step', 'R1: after a later backup, Needs you has 2 rows and the card says "2 need a step"', JSON.stringify({ rows: rows.length, card: card && card.word }));
+    ok(rows.length === 2 && card && card.word === 'Needs you' && card.count === 2, 'R1: after a later backup, Needs you has 2 rows and the card counts 2 (its word: "Needs you", one word per state)', JSON.stringify({ rows: rows.length, card: card && card.word }));
     const card0 = HM.homeCards({ projects: [{ ...P, keptAt: ago(0.1) }], sync: S, now: NOW }).agents.rows[0];
-    ok(card0 && card0.word === '3 need a step', 'R1 control: a backup EARLIER than the reading — the card counts all 3', card0 && card0.word);
+    ok(card0 && card0.word === 'Needs you' && card0.count === 3, 'R1 control: a backup EARLIER than the reading — the card counts all 3', card0 && card0.word);
   }
   const tok = HM.homeNeeds({ sync: { configured: true, lastSync: ago(1), needs: [{ id: 'token-refused' }], needsCount: 1 }, now: NOW });
   ok(tok[0].fix.kind === 'backup' && tok[0].fix.label === 'Open Backup', 'a need Back up now cannot answer (a refused token) opens Backup');
@@ -454,7 +454,7 @@ for (const RULE of RULES) {
   const cs = HM.homeCards({ ...base, snoozed: s1.snoozed });
   const ec = cs.you.rows.find((r) => r.key === 'early-computing');
   const pc = cs.agents.rows.find((r) => r.key === 'projects/exhibit-site');
-  ok(ec.kind === 'off' && ec.word === '3 choices · snoozed' && pc.kind === 'needs-you' && pc.word === '1 needs a step', 'the cards: Early Computing "3 choices · snoozed" (grey), exhibit-site counts only its unsnoozed step', { ec, pc });
+  ok(ec.kind === 'off' && ec.word === '3 choices · snoozed' && pc.kind === 'needs-you' && pc.word === 'Needs you' && pc.count === 1, 'the cards: Early Computing "3 choices · snoozed" (grey), exhibit-site counts only its unsnoozed step', { ec, pc });
   // A change brings it back early (its fingerprint differs).
   const more = HM.homeNeeds({ ...base, domains: [{ ...DOMAINS[0], health: { ...DOMAINS[0].health, choices: 5 } }] });
   const s2 = HM.applySnooze(more, { rule: RULE, items, now: NOW });

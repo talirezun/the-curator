@@ -19,6 +19,12 @@
  *      button on a line), the × once, "Checking…" in the head's sentence,
  *      no raw ids / codes / ISO timestamps in Simple (D4)
  *   §6 the team choice settles (A31), the commit row (B6)
+ *   §7 one order inside a level (01b): projects, agents, then the commit row
+ *   §8 picture 08: an agent that did not confirm the connection (lastConnect,
+ *      failureReport, the card's ONE "Copy what happened", said truly)
+ *   §9 picture 09: an agent Setup cannot connect by itself (numbered steps, Copy the entry)
+ *   §10 the simple card (03a): what changes, one verb, the agent link
+ *   §11 Agents' brain › Agent harnesses (07a Simple lines, 07b Pro table)
  */
 import './test-helpers/format-globals.js';
 
@@ -73,7 +79,12 @@ const card = L.nextCard(m);
 ok(card && card.key === 'harness:opencode' && card.index === 1 && card.of === 7, 'the next card is OpenCode, "1 of 7"');
 const m2 = L.leftModel({ ...ov, sections: ov.sections.map((s) => (s.id === 'connect' ? { ...s, items: s.items.filter((i) => i.id !== 'harness:opencode') } : s)) }, { plan: macPlan() });
 const c2 = L.nextCard(m2);
-ok(c2.key === 'instructions:all' && c2.items.length === 5 && /agent instructions$/.test(c2.title), 'with OpenCode done, ONE card covers every project\'s agent instructions (the team repositories ask on it)', c2 && c2.title);
+ok(c2.key === 'project:projects/field-notes' && c2.items.length === 1 && c2.title === 'field-notes · agent instructions' && c2.word === 'Update available',
+  'with OpenCode done, the FIRST instructions card is one project of yours alone (picture 03a: field-notes, never a team repository)', c2 && c2.title);
+const c3 = L.nextCard(m2, { seen: ['field-notes'] });
+ok(c3.key === 'instructions:all' && c3.items.length === 5 && /agent instructions$/.test(c3.title), 'once one was updated, ONE card covers the rest together (03b/06a; the team repositories ask on it)', c3 && c3.title);
+const c3h = V.cardHtml(c3, { id: 'c' });
+ok(/The same update as field-notes/.test(c3h) && /agentlink and emerald-shield are shared with your team: the same card asks you about them/.test(c3h), '…and says so: "The same update as field-notes…", the team repositories asked on the same card');
 ok(m.fixAll.length === 5 && m.fixAll.every((i) => !i.team), 'Fix everything covers 5 of the 7: OpenCode, 3 sections, Codex — never a team repository', m.fixAll.map((i) => i.key));
 ok(/5 of 7/.test(V.fixAllLineHtml(m)), '"5 of 7 · one Undo"');
 ok(V.fixAllLineHtml({ fixAll: [m.fixAll[0]], count: 1 }) === '' && V.fixAllLineHtml({ fixAll: [], count: 0 }) === '', 'Fix everything is hidden when it would cover 0 or 1 (round 3)');
@@ -130,6 +141,77 @@ const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, 
 ok(/Copy the request for my agent/.test(ch) && !/btn-primary/.test(ch), 'its card\'s press is "Copy the request for my agent" (secondary + copy, per the verb map)');
 ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skills old', tool: 'codex' }, { title: 'Codex · Instructions old', tool: 'codex' }] }, { inUse: false })) === JSON.stringify([{ cls: 'instructions-old', tool: 'codex', reason: null }]),
   'the overview\'s counted needs: no this-computer class for an idle project, never "Skills old" (A9)');
+
+section('§7 one order inside a level (01b): projects, then agents, then the commit row');
+const withC = L.leftModel(ov, { plan: macPlan(), settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'curator', folder: 'curator', files: ['CLAUDE.md'] }], prompt: 'x' } });
+const greyKinds = withC.items.filter((i) => i.level === 'grey').map((i) => i.kind);
+ok(greyKinds.join(',') === 'project,project,project,agent,commit', 'grey: field-notes, lumina, conduit, Codex, then the commit row', greyKinds);
+const lvC = HM.homeLevels([], withC);
+ok(lvC.grey.map((r) => r.key.split(':')[1]).join(',') === 'project,project,project,harness,commit', 'Home\'s grey rows follow the same order', lvC.grey.map((r) => r.key));
+
+section('§8 picture 08: an agent that did not confirm the connection');
+const ov8 = macOverview();
+ov8.sections.find((x) => x.id === 'connect').items = [harness('opencode', 'OpenCode', { state: 'needs-you', failed: true })];
+ov8.sections.find((x) => x.id === 'connect').items[0].failure = { how: 'unconfirmed', undone: true, report: 'The Curator <app-version> · win32\nAgent: OpenCode (opencode)' };
+const m8 = L.leftModel(ov8, { plan: macPlan() });
+const i8 = m8.items.find((i) => i.key === 'harness:opencode');
+ok(i8 && i8.level === 'red' && i8.word === 'Failed' && i8.detail === 'Failed · it didn’t confirm the connection' && i8.group === 'report', 'it is red "Failed · it didn’t confirm the connection" (Home\'s detail), counted', i8);
+ok(!m8.fixAll.some((i) => i.key === 'harness:opencode'), 'Fix everything never retries it (it would fail the same way)');
+const c8 = L.nextCard(m8);
+ok(c8.title === 'OpenCode didn’t confirm the connection', 'the card\'s title: "OpenCode didn’t confirm the connection"', c8.title);
+const h8 = V.cardHtml(c8, { id: 'su-card' });
+ok(/asked OpenCode to show the settings it reads/.test(h8) && /so we took our change back out. Nothing was left behind./.test(h8) && /This is rare/.test(h8), 'what was tried, what was seen, nothing left behind, "This is rare…"');
+ok(/Copy what happened/.test(h8) && !/btn-primary/.test(h8) && !/Try again|Connect…/.test(h8) && (h8.match(/<button/g) || []).length === 1, 'ONE button, "Copy what happened" (no Connect, no Try again, no by-hand steps)');
+ov8.sections.find((x) => x.id === 'connect').items[0].failure.undone = false;
+const h8b = V.cardHtml(L.nextCard(L.leftModel(ov8, { plan: macPlan() })), { id: 'su-card' });
+ok(!/Nothing was left behind/.test(h8b) && /Our change is still there/.test(h8b), 'a change that was NOT put back is never called "nothing left behind" (said truly)');
+const { failureReport, lastConnect } = await import('../src/routes/setup-overview.js');
+const rep = failureReport({ label: 'OpenCode', harness: 'opencode', platform: 'win32', version: '<app-version>', f: { how: 'unconfirmed', undone: true, at: '2026-12-13T10:00:00.000Z', reason: 'not_seen', pro: '~/.config/opencode/opencode.json: written, but…' } });
+ok(/OpenCode \(opencode\)/.test(rep) && /not_seen/.test(rep) && /nothing was left behind/.test(rep) && !/\/Users\/|C:\\\\Users/.test(rep), '"Copy what happened" is content-free: agent, when, reason, put back — no home path');
+const run = (id, at, items, extra) => ({ kind: 'apply', runId: id, at, items, ...(extra || {}) });
+const mcp = (o) => ({ part: 'mcp', harness: 'opencode', id: 'mcp:opencode', outcome: 'written', ...o });
+ok(lastConnect('opencode', [run('r1', '2026-12-13T10:00:00Z', [mcp({ reason: 'not_seen', seen: false })]), { kind: 'undo', undoes: 'r1', complete: true }]).how === 'unconfirmed'
+  && lastConnect('opencode', [run('r1', '2026-12-13T10:00:00Z', [mcp({ reason: 'not_seen', seen: false })]), { kind: 'undo', undoes: 'r1', complete: true }]).undone === true,
+'an unconfirmed connect stays the last connect after its change was put back (undone: true)');
+ok(lastConnect('opencode', [run('r1', '2026-12-13T10:00:00Z', [mcp({ reason: 'not_seen', seen: false })]), run('r2', '2026-12-13T11:00:00Z', [mcp({ seen: true })])]).failed === false, 'a later connect that worked clears it');
+ok(lastConnect('opencode', [run('r1', '2026-12-13T10:00:00Z', [mcp({ outcome: 'refused', reason: 'x' })]), { kind: 'undo', undoes: 'r1', complete: true }]).failed === false, 'a refused connect that was undone is not counted (as before)');
+
+section('§9 picture 09: an agent Setup cannot connect by itself here');
+const line9 = { key: 'harness:antigravity', kind: 'agent', harness: 'antigravity', title: 'Antigravity', word: 'Not connected', markKind: 'off', manual: true, dim: true };
+const p9 = V.itemPageHtml(line9, null, { os: 'Windows' });
+ok(/Antigravity can’t be connected automatically yet/.test(p9) && /on Windows it has no command we can ask/.test(p9) && /We won’t say it is connected until it can be checked/.test(p9), 'its card says why, in one word for the state (Not connected)');
+ok((p9.match(/<li>/g) || []).length === 3 && /<ol class="su-num">/.test(p9) && /This card turns ✓ by itself/.test(p9), 'three NUMBERED steps, the last "This card turns ✓ by itself…"');
+ok(/Copy the entry/.test(p9) && /data-su-act="copy-entry"/.test(p9) && !/btn-primary/.test(p9) && !/Show the steps/.test(p9), 'ONE press: "Copy the entry" (secondary + copy), no "Show the steps"');
+
+section('§10 the simple card (03a): what changes, one verb, the agent link');
+const C = await import('../src/public/next/views/setup/flows/common.js');
+const planX = { token: 't', items: [
+  { part: 'mcp', action: 'update', display: '~/.config/opencode/opencode.jsonc', words: { simple: 'OpenCode\'s settings — update My Curator, The Curator\'s MCP server', pro: 'x' } },
+  { part: 'skills', action: 'none', display: '~/.agents/skills', words: { simple: 'Skills — my-curator already there' } },
+  { part: 'skills', action: 'refuse', reason: 'upload_only', words: { simple: 'Skills — the Claude app takes skills only as an upload' } }] };
+const ls = C.changeLines(planX, false);
+ok(ls.length === 2 && ls[0].text === 'OpenCode\'s settings: update My Curator, The Curator\'s MCP server.' && ls[1].kind === 'needs-you', 'one sentence per part that changes, and what is not done here (never hidden); nothing already in place in Simple', ls);
+ok(C.changeLines(planX, true).length === 3, '…Pro also lists what is already in place');
+const body = C.cardChangesHtml({ lines: ls, note: 'A copy is kept.', verb: { label: 'Connect', id: 'su-card-do', act: 'apply' }, agent: { id: 'su-card-agent' } });
+ok((body.match(/btn-primary/g) || []).length === 1 && /Let my agent do it/.test(body) && /kit-copy/.test(body) && !/su-rail|su-dirs|Connect it for me/.test(body), 'ONE verb, "Let my agent do it" as one quiet copy link; no steps rail, no two directions');
+ok(!/opencode\.jsonc/.test(body) && /opencode\.jsonc/.test(C.cardChangesHtml({ lines: ls, pro: true })), 'Simple says no path; Pro adds where each part is');
+
+section('§11 Agents\' brain › Agent harnesses (07a Simple, 07b Pro) from the SAME answer');
+const AH = await import('../src/public/next/views/projects/agents-here.js');
+const { macWorld } = await import('./fixtures/setup-left/stubs.mjs');
+const mw = L.leftModel(macWorld().answer('GET', 'http://x/api/setup/connect/overview'), { plan: macPlan() });
+const am = AH.agentsHereModel(mw);
+ok(am.lines.length === 5 && am.lines.map((l) => l.word).join(',') === mw.agents.map((l) => l.word).join(','), 'the page\'s lines ARE Setup\'s agent lines (one word each, one order)', am.lines.map((l) => l.title + ':' + l.word));
+ok(am.sentence === '4 of 5 connected on this computer. OpenCode failed to connect.', 'its sentence: "4 of 5 connected on this computer. OpenCode failed to connect."', am.sentence);
+const simpleP = AH.agentsHerePage(am, { pro: false });
+ok((simpleP.match(/data-kit-row-open="here:/g) || []).length === 5 && !/<table/.test(simpleP) && !/data-setup-door/.test(simpleP), 'Simple: one line per agent that opens its card (no button, no table, no door)');
+const proP = AH.agentsHerePage(am, { pro: true });
+const cxRow = proP.split('<tr').find((r) => />Codex</.test(r)) || '';
+ok(/<table/.test(proP) && (proP.match(/data-setup-door/g) || []).length === 1 && /Settings file/.test(proP) && /Last asked/.test(proP), 'Pro: the table and ONE Fix in Setup');
+ok(/Connected · settings entry/.test(cxRow) && /Update available/.test(cxRow) && /~\/\.codex\/config\.toml/.test(cxRow), 'Codex: Connection "Connected · settings entry", Skills "Update available" (an optional update is never the connection\'s word)', cxRow.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+const ca = proP.split('<tr').find((r) => />Claude app</.test(r)) || '';
+ok(/>—</.test(ca), 'the Claude app\'s Skills cell reads "—"');
+ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHereModel(null), {}).includes('aria-busy'), 'before Setup has read this computer: a quiet "Checking…", never a guessed list');
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-left: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

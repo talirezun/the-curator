@@ -12,7 +12,7 @@
 import { drawerGroup } from '../../../shared/drawer.js';
 import { button } from '../../../shared/button.js';
 import { planModel } from '../model.js';
-import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine, undoHtml, undoButton, undoPress } from './common.js';
+import { esc, refusalHtml, directionsHtml, mainActs, outcomeHtml, saidLine, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from './common.js';
 
 /** A refused part's quiet second line (its reason code's own words, else nothing). */
 function pro2(x) { return String((x && x.words && x.words.pro) || (x && x.reason) || ''); }
@@ -27,7 +27,7 @@ export const flow = {
   steps: null,
   init(t) {
     return { harness: t.args.harness, domain: t.args.domain || null, project: t.args.project || null, label: t.args.harness, plan: null, planError: null,
-      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null };
+      busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null, card: t.args.card === true };
   },
   async load(st, api) {
     const h = await api.get('/api/setup/connect/harnesses').catch(() => null);
@@ -40,6 +40,21 @@ export const flow = {
   },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
+    // v4.17.1 (UI2, A31): inside a card, the simple body — what changes, ONE "Update", the agent link.
+    if (st.card && !st.outcome) {
+      if (st.loading) return cardChangesHtml({ loading: true });
+      if (st.planError) return cardChangesHtml({ error: st.planError, pro });
+      const pm = planModel(st.plan, st.label, pro);
+      return cardChangesHtml({
+        pro, lines: changeLines(st.plan, pro),
+        note: pm.writes ? 'Only a copy this app shipped is replaced; one that is newer, or that you changed, is left as it is. ' + pm.backup : '',
+        nothing: pm.nothing ? st.label + '’s skills are already in place. Nothing would change.' : '',
+        verb: pm.canConnect ? { label: 'Update', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Updating…' } : null,
+        download: pm.uploads ? { label: 'Download the skills', act: 'download-skills' } : null,
+        agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
+        applyError: st.applyError, said: st.copied,
+      });
+    }
     const head = '<p class="su-lead">' + esc(st.label) + '’s skills: the two short guides that teach it how to use The Curator.</p>';
     // v4.17.0 review M4: the outcome carries the Undo it promised (30 days).
     if (st.outcome) {
@@ -99,6 +114,7 @@ export const flow = {
         : { kind: 'ready', text: st.label + '’s skills are installed. It can continue from its next session.' };
       if (refused) { st.plan = null; st.loading = false; }
       api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: 'skills' });
+      if (st.card) return;
       // review m4: a door from a project (s04 → s04b) comes back to that project.
       if (st.domain && st.project && !refused) api.finish({ item: 'project:' + st.domain + '/' + st.project, outcome: st.outcome });
       else { api.render(); api.focus('su-undo') || api.focus('su-title'); }

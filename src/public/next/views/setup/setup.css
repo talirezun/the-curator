@@ -309,3 +309,13 @@
 .su-num li { text-wrap: pretty; }
 /* Inside a card the flow is one step of the card: no steps rail of its own. */
 .su-card-flow .su-rail { display: none; }
+
+/* v4.17.1 (UI2, A31 03a/06a/09): the simple card — what changes, its paths in Pro, the agent link, numbered hand steps. */
+.su-card-what { margin-top: var(--space-6); }
+.su-card-path { font: var(--text-xs)/1.4 var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
+.su-card-alt { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; margin: var(--space-5) 0 0; font: var(--type-body-sm); color: var(--text-3); }
+.su-num { margin: var(--space-6) 0 0; padding-left: 1.4em; font: var(--type-body-sm); color: var(--text-2); text-wrap: pretty; }
+.su-num li + li { margin-top: var(--space-3); }
+.su-num b { color: var(--text); font-weight: var(--weight-medium); }
+.su-card-file { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-6) 0 var(--space-3); font: var(--type-body-sm); color: var(--text-3); }
+.su-card-file code { font: var(--text-xs)/1.4 var(--font-mono); color: var(--text); }

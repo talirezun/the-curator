@@ -396,6 +396,9 @@ const thisMachine = () => 'computer';
 import { needFix, classOfNeed, projectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { projectMark } from '../shared/project-mark.js';
+// v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
+import { setupLeftNow, onSetupOverview } from './setup/wire.js';
+import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
 import { routeOf } from '../shared/route.js';
 import { routeMarkHtml } from '../shared/route-mark.js';
 import { travelHtml, wireTravel } from '../shared/travel.js';
@@ -690,6 +693,8 @@ const AGE_TICK_MS = 1000;
 function freshState() {
   return {
     loading: true,
+    // v4.17.1 (UI2, 07a/07b): the computer-level page "Agent harnesses" is on screen instead of a project.
+    agentsHere: false,
     projects: [],          // GET /api/memory -> projects[]
     indexError: null,
     // ── THE INSTALL'S DOMAINS, IN listDomains() ORDER (v3.65.0) ──────────
@@ -1235,6 +1240,8 @@ let sidebarBandSig = null;
 let wakeHandler = null;
 // v4.2: the Pro switch subscription, held for the life of the mount.
 let offPro = null;
+let offLeft = null;
+let leftSig = '';
 let proDoorListener = null;
 let proDoorPressed = null;
 // The signature of what render() last painted. Compared against a freshly
@@ -1504,6 +1511,16 @@ registerView('memory', {
     // tile strip — so a switch repaints the page. A Pro-only tab that goes
     // away falls back to Now, and focus that was on the page goes to the
     // selected tab (never body).
+    // v4.17.1 (UI2): Setup's one answer changed — the sidebar's words and the agents page follow it.
+    leftSig = '';
+    offLeft = typeof onSetupOverview !== 'function' ? null : onSetupOverview(() => {
+      if (!isCurrentMount(mountToken)) return;
+      let sig = '';
+      try { const L = setupLeftNow(); sig = L && L.known ? JSON.stringify([L.projects.map((l) => [l.key, l.word]), L.agents.map((l) => [l.key, l.word, l.facts])]) : ''; } catch { sig = ''; }
+      if (sig === leftSig) return;
+      leftSig = sig;
+      render(mountToken);
+    });
     offPro = onProChange(() => {
       if (!isCurrentMount(mountToken)) return;
       closeAllListboxes();
@@ -1535,6 +1552,7 @@ registerView('memory', {
       // v3.67.0: the helper's cost gate is a view-owned overlay too.
       closeConfirmIfOpen();
       if (offPro) { offPro(); offPro = null; }
+      if (offLeft) { offLeft(); offLeft = null; }
       prjUnmountWhatTheyRead();
       if (proDoorListener) { if (typeof document !== 'undefined') document.removeEventListener('click', proDoorListener, true); proDoorListener = null; }
       if (wakeHandler) {
@@ -2824,6 +2842,7 @@ export function initialPick(projects, remembered) {
  * ordinary case — it never paints a half-resolved project at all.
  */
 async function selectProject(domain, project, token, opts = {}) {
+  state.agentsHere = false;
   const key = keyOf(domain, project);
   const changed = state.activeDomain !== domain || state.activeProject !== project;
   state.activeDomain = domain;
@@ -3882,6 +3901,10 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
  */
 function prjSidebarMark(p) {
   if (!p) return '';
+  // v4.17.1 (C3/C5): when Setup's answer knows this project, the row says Setup's ONE word for it
+  // (Needs you / Update available / Ready / Folder not set / Not committed yet) — never a ◆ count.
+  const sl = typeof prjSetupLine === 'function' ? prjSetupLine(p) : null;
+  if (sl) return sl.markKind === 'ready' ? kitMarker('ready', { word: sl.word, solo: true }) : kitMarker(sl.markKind || 'off', { word: sl.word });
   const mk = prjMarkOf(p);
   if (!mk) return '';
   // v4.17.0 (contract §3.3): ONE answer per project — shared/project-mark.js,
@@ -3891,6 +3914,14 @@ function prjSidebarMark(p) {
   if (mk.kind === 'waiting') return kitMarker('off', { word: 'Not yet', solo: true });
   if (mk.kind === 'ready' && mk.inUse !== false) return kitMarker('ready', { word: 'Can continue', solo: true });
   return '';
+}
+
+/** Setup's line for a project (views/setup/left.js), or null while Setup has not read this computer. */
+function prjSetupLine(p) {
+  let L = null;
+  try { L = typeof setupLeftNow === 'function' ? setupLeftNow() : null; } catch { L = null; }
+  if (!L || !L.known || !p) return null;
+  return (L.projects || []).find((l) => l && l.domain === p.domain && l.project === p.project) || null;
 }
 
 /**
@@ -3978,6 +4009,20 @@ function prjReasonWord(it, data) {
   try { return t ? harnessState(t, data).word || null : null; } catch { return null; }
 }
 
+/** v4.17.1 (UI2): the sidebar's one computer-level row — the agents on this computer (07a/07b). */
+function agentsHereRow() {
+  let m = null;
+  try { m = agentsHereModel(typeof setupLeftNow === 'function' ? setupLeftNow() : null); } catch { m = null; }
+  if (!m || !m.known || !m.lines.length) return '';
+  const worst = m.lines.find((l) => l.kind === 'error') || m.lines.find((l) => l.kind === 'needs-you') || null;
+  return renderSidebarRow({
+    alias: 'mem', name: AGENTS_HERE_TITLE, figure: 'this computer', clock: false,
+    badgesHtml: worst ? kitMarker(worst.kind, { word: worst.word }) : '',
+    active: state.agentsHere === true, ariaCurrent: state.agentsHere === true,
+    data: { 'mem-agents-here': '1' },
+  });
+}
+
 function renderSidebar(token) {
   // ── THE KIT'S HEAD: A TITLE, A PRIMARY, A SECONDARY (v3.65.0, R2/R7) ────
   //
@@ -4054,8 +4099,8 @@ function renderSidebar(token) {
   const filter = isPro()
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Filter projects…"'
       + ' aria-label="Filter projects" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
-  const rows = filter + renderProjectGroups(
-    listed, state.activeDomain, state.activeProject, state.domainIdentity, isPro(), prjSidebarMark);
+  const rows = filter + agentsHereRow() + renderProjectGroups(
+    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark);
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -5414,6 +5459,14 @@ const prjLedger = (() => {
 
 function renderMain(token) {
   let body;
+  if (state.agentsHere && !state.loading) {
+    // v4.17.1 (UI2, 07a/07b): Agent harnesses on this computer — Setup's answer, Simple lines or the Pro table.
+    let m;
+    try { m = agentsHereModel(typeof setupLeftNow === 'function' ? setupLeftNow() : null); } catch { m = agentsHereModel(null); }
+    if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = null;
+    setMain(agentsHerePage(m, { pro: isPro() }), token);
+    return;
+  }
   if (state.loading) {
     body = gatedLoader(loadGate, 'Loading your projects…');
   } else if (state.indexError) {
@@ -10448,6 +10501,7 @@ function wireProjects(token) {
   // audit B1: the newest pair's read, when the paint asked for one.
   maybeLoadNewest(token);
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  if (state.agentsHere) { if (typeof wireAgentsHere === 'function') wireAgentsHere(); return; }
   maybeLoadComputers(token);
   maybeLoadSaves(token);
   prjMarkPressedDot();
@@ -10635,9 +10689,28 @@ function connectInSetup(toolId = '', from) {
   openSetupAt({ section: 'connect', flow: id === CUSTOM_TOOL_VALUE ? 'custom' : 'connect', args, ...(from ? { from } : {}) });
 }
 
+/** v4.17.1 (UI2, 07a/07b): the agents page — a line opens THAT agent's card in Setup (level 2); the Pro door opens the first one left. */
+function wireAgentsHere() {
+  const agentsPage = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#view-root .prj-agents-page') : null;
+  if (!agentsPage || !state.agentsHere) return;
+  wireRows(agentsPage, (id, el) => {
+    const s = String(id || '');
+    if (s.startsWith('here:')) openSetupAt({ section: 'connect', item: 'harness:' + s.slice(5), from: el && el.id ? el.id : undefined });
+  });
+  wireSetupDoors(agentsPage);
+}
+
 function wire(token) {
+  document.querySelectorAll('[data-mem-agents-here]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.agentsHere) return;
+      state.agentsHere = true;
+      render(token);
+    });
+  });
   document.querySelectorAll('.mem-row[data-mem-project]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.agentsHere) { state.agentsHere = false; selectProject(btn.dataset.memDomain, btn.dataset.memProject, token, { revalidateIndex: true }).catch((err) => reportAsyncMountFailure(token, err)); return; }
       const domain = btn.dataset.memDomain;
       const project = btn.dataset.memProject;
       // Compared on the PAIR. Two domains can each hold a project called

@@ -217,7 +217,9 @@
           "act": null,
           "failed": false,
           "skills": "current",
-          "manual": false
+          "manual": false,
+          "settingsFile": "~/.codex/config.toml",
+          "reads": "AGENTS.md"
         },
         {
           "id": "harness:antigravity",
@@ -258,7 +260,9 @@
           },
           "failed": false,
           "skills": "current",
-          "manual": false
+          "manual": false,
+          "settingsFile": "~/.gemini/config/mcp_config.json",
+          "reads": "AGENTS.md"
         }
       ],
       "actions": [

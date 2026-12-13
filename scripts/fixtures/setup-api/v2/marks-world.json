@@ -1,5 +1,5 @@
 {
-  "_about": "ONE world, four surfaces: Home's Needs-you/Agents' brain card, the sidebar ◆, the project header and Setup must show the SAME kind, count and word for every project (test-project-mark.js, test-in-use-count.js). \"skills-old\" is never counted (A9). A snoozed need leaves the count and is reported in snoozed. Singular and plural are correct (\"1 needs a step\", \"3 need a step\"; ruling §11.7).",
+  "_about": "ONE world, four surfaces: Home's Needs-you/Agents' brain card, the sidebar ◆, the project header and Setup must show the SAME kind, count and word for every project (test-project-mark.js, test-in-use-count.js). \"skills-old\" is never counted (A9). A snoozed need leaves the count and is reported in snoozed. Singular and plural are correct (\"Needs you\", \"Needs you\"; ruling §11.7).",
   "now": "2026-12-12T09:00:00Z",
   "computer": "Mac mini",
   "snoozed": [
@@ -40,8 +40,8 @@
         "count": 3,
         "snoozed": 0,
         "word": {
-          "simple": "3 need a step",
-          "pro": "3 need a step"
+          "simple": "Needs you",
+          "pro": "Needs you"
         },
         "setupWord": {
           "simple": "Needs you",
@@ -237,8 +237,8 @@
         "count": 1,
         "snoozed": 1,
         "word": {
-          "simple": "1 needs a step",
-          "pro": "1 needs a step · 1 snoozed"
+          "simple": "Needs you",
+          "pro": "Needs you · 1 snoozed"
         },
         "setupWord": {
           "simple": "Needs you",
@@ -274,8 +274,8 @@
         "count": 1,
         "snoozed": 0,
         "word": {
-          "simple": "1 needs a step",
-          "pro": "1 needs a step"
+          "simple": "Needs you",
+          "pro": "Needs you"
         },
         "setupWord": {
           "simple": "Needs you",

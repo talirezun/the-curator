@@ -20,7 +20,7 @@ import { button } from '../../../shared/button.js';
 import { drawerGroup } from '../../../shared/drawer.js';
 import { planModel } from '../model.js';
 import { esc, words, railHtml, refusalHtml, directionsHtml, mainActs, outcomeHtml, missing, saidLine } from './common.js';
-import { undoHtml, undoButton, undoPress } from './common.js';
+import { undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from './common.js';
 
 export const STEPS = Object.freeze(['What it needs', 'What changes', 'Done']);
 const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'up to date, with your own words', custom: 'your own working-state section · left as it is', 'wrong-project': 'names another project', unreadable: 'could not be read' };
@@ -76,7 +76,8 @@ export const flow = {
   steps: STEPS,
   init(t) {
     return { domain: t.args.domain, project: t.args.project, step: 1, scan: null, legacy: false, loading: true, files: [], keepLocal: false,
-      plan: null, planError: null, applyError: null, busy: false, dir: 'me', outcome: null, copied: null, copyTexts: {}, harnesses: [], runId: null, undo: null };
+      plan: null, planError: null, applyError: null, busy: false, dir: 'me', outcome: null, copied: null, copyTexts: {}, harnesses: [], runId: null, undo: null,
+      card: !!(t.args && t.args.card === true) };
   },
   async load(st, api) {
     const j = await api.post('/api/setup/connect/instructions/scan', { domain: st.domain, project: st.project }).catch(() => null);
@@ -94,13 +95,16 @@ export const flow = {
       st.scan = j;
       const rec = j.recommendation || {};
       st.files = Array.isArray(rec.write) ? rec.write.slice() : [];
+      // v4.17.1 (UI2): inside a card, the recommendation is planned at once (what changes shows in place);
+      // a warning, or nothing recommended, keeps the choice on screen.
+      if (st.card && st.files.length && !rec.warn) { await flow.press('continue', null, st, api); return; }
     }
     api.render();
   },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     const rail = railHtml('Agent instructions', STEPS, st.step, !!st.outcome);
-    if (st.loading) return rail + '<p class="su-lead" aria-busy="true">Reading the project’s folder…</p>';
+    if (st.loading) return st.card ? '<p class="su-card-s" aria-busy="true">Reading what changes…</p>' : rail + '<p class="su-lead" aria-busy="true">Reading the project’s folder…</p>';
     if (st.step === 3) {
       const undone = !!(st.undo && st.undo.result);
       return rail + (st.outcome && !undone ? outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro) : '') +
@@ -108,6 +112,19 @@ export const flow = {
         saidLine(st.copied) + undoHtml(st, pro, st.project) +
         '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Check again', id: 'su-instr-again', attrs: { 'data-su-act': 'rescan' } }) + undoButton(st) + '</p>';
     }
+    if (st.step === 2 && st.card) {
+      if (st.planError) return cardChangesHtml({ error: st.planError, pro });
+      const pm = planModel(st.plan, st.project, pro);
+      return cardChangesHtml({
+        pro, lines: changeLines(st.plan, pro),
+        note: pm.canConnect ? [pm.backup, st.keepLocal ? 'Kept on this computer only.' : 'The Curator changes the file; it does not commit it.'].filter(Boolean).join(' ') : '',
+        nothing: pm.nothing ? 'Nothing would change: the section is already there.' : '',
+        verb: pm.canConnect ? { label: 'Update', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Updating…' } : null,
+        agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
+        applyError: st.applyError, said: st.copied,
+      });
+    }
+    if (st.card && st.step === 1 && st.busy) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
     if (st.step === 2) {
       if (st.planError) return rail + refusalHtml(st.planError, pro) + mainActs(null, { act: 'back' });
       const pm = planModel(st.plan, st.project, pro);
@@ -179,6 +196,7 @@ export const flow = {
       case 'agent-go': {
         const ok = await api.copy(st.copyTexts.prompt || '');
         st.copied = ok ? 'Copied. Paste it into your agent harness; it shows you the preview first.' : 'Could not copy here. Turn on Pro view to see the prompt.';
+        if (st.card) { api.render(); return; }
         if (ok) { st.step = 3; st.outcome = { kind: 'waiting', text: 'Your agent harness adds the section. Check again when it is done.' }; }
         api.render(); return;
       }
@@ -192,6 +210,7 @@ export const flow = {
         st.outcome = instructionsOutcome(j.results, st.keepLocal);
         st.step = 3;
         api.changed({ section: 'agents-brain', item: 'project:' + st.domain + '/' + st.project, flow: 'instructions' });
+        if (st.card) return;
         api.render(); return;
       }
       case 'undo-plan': case 'undo-go': case 'undo-keep':

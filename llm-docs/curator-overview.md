@@ -193,7 +193,7 @@ Since version 4.3.0 the rail place is **Projects** (it was Context, the Project 
 
 ## How do I connect my agents, and what is Setup?
 
-**Setup** is the one panel that shows what is set up for your agents and brains, headed "Setup · N of M ready". It opens by itself once, on a new install, and never blocks the app; the rail's **Setup** entry reopens it from any page. Its **Connect your AI agent** section connects an agent harness with **Connect it for me** (a preview, a kept copy of each file, Undo for 30 days) or **Let my agent do it** (one prompt your agent runs as `my-curator setup`); it never installs hooks or commits. What a harness needs, per computer and per project: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do
+**Setup** is the one panel that shows what is set up for your agents and brains, headed "Setup · N left" (what Setup can still fix on this computer). It opens by itself once, on a new install, and never blocks the app; the rail's **Setup** entry reopens it from any page. Its **Connect your AI agent** section connects an agent harness from one card: what changes, one **Connect** button (a kept copy of each file, Undo for 30 days), or **Let my agent do it** (one prompt your agent runs as `my-curator setup`); it never installs hooks or commits. What a harness needs, per computer and per project: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do
 
 ## Do my agents actually save, and how would I know?
 

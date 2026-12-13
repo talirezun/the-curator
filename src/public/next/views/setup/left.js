@@ -47,6 +47,7 @@ export const LEFT_WORDS = Object.freeze({
   skills: 'Update available · Curator skills',
   skillsMissing: 'Curator skills not found',
   failed: 'Failed · the last connect did not finish',
+  unconfirmed: 'Failed · it didn’t confirm the connection',
   notConnected: 'Not connected',
   manual: 'Can’t be connected automatically yet',
   commit: 'Not committed yet',
@@ -120,11 +121,19 @@ function projectEntry(it, x) {
 function agentEntry(it) {
   const id = String(it.id).slice(8);
   const name = W(it.title) || labelOfHarness(id);
-  const line = { key: 'harness:' + id, kind: 'agent', harness: id, title: name, sub: '', word: 'Connected', markKind: 'ready', dim: false, counted: false };
+  const line = { key: 'harness:' + id, kind: 'agent', harness: id, title: name, sub: '', word: 'Connected', markKind: 'ready', dim: false, counted: false,
+    // The Pro table's facts (picture 07b) — read, never decided here.
+    facts: { settingsFile: str(it.settingsFile), reads: str(it.reads), skills: str(it.skills), lastAsked: W(it.use), summary: it.summary && typeof it.summary === 'object' ? str(it.summary.pro) : '' } };
   const target = (flow) => ({ section: 'connect', item: 'harness:' + id, flow, args: { harness: id } });
   let item = null;
-  if (it.failed === true) {
-    item = { level: 'red', word: 'Failed', markKind: 'error', detail: LEFT_WORDS.failed, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
+  const f = it.failure && typeof it.failure === 'object' ? it.failure : null;
+  if (it.failed === true && f && f.how === 'unconfirmed') {
+    // Picture 08: tried, not confirmed by the agent itself — the rare case. No by-hand steps, no
+    // "Try again": the card copies what happened for us (never a second Connect that would fail the same way).
+    item = { level: 'red', word: 'Failed', markKind: 'error', detail: LEFT_WORDS.unconfirmed, sub: '', verb: 'Copy', group: 'report', flow: null,
+      unconfirmed: true, undone: f.undone === true, report: str(f.report) };
+  } else if (it.failed === true) {
+    item = { level: 'red', word: 'Failed', markKind: 'error', detail: LEFT_WORDS.failed, sub: '', verb: 'Connect', group: 'connect', flow: 'harness', how: f ? str(f.how) : '' };
   } else if (it.state !== 'ready' && it.state !== 'waiting' && it.manual === true) {
     return { line: Object.assign(line, { word: 'Not connected', markKind: 'off', sub: LEFT_WORDS.manual, dim: true, manual: true }), item: null };
   } else if (it.state === 'needs-you' || it.state === 'off') {
@@ -155,12 +164,13 @@ function commitEntry(c) {
 }
 
 const RANK = { red: 0, amber: 1, grey: 2 };
-const KIND_RANK = { section: 0, project: 1, commit: 2, agent: 3 };
+// One order inside a level (picture 01b): projects, then agents, then the commit row.
+const KIND_RANK = { section: 0, project: 1, agent: 2, commit: 3 };
 const OWN_SECTIONS = Object.freeze(['connect', 'agents-brain']);
 
 /**
  * THE ANSWER. → { known, items (ordered red > amber > grey; projects, then
- * the commit, then agents), count, red, amber, grey, projects (lines), agents
+ * agents, then the commit), count, red, amber, grey, projects (lines), agents
  * (lines), fixAll (the items one press can do without a choice) }.
  */
 export function leftModel(ov, x) {
@@ -224,23 +234,35 @@ export function leftSentence(m) {
 }
 
 /**
- * The next card: the first item; when it is an instruction update and others
- * wait too, ONE card covers every project's agent instructions (the team
- * repositories ask on the same card). → {items, title, level, word, verb, index, of} | null
+ * The next card: the first item. An instruction update is asked ONE project
+ * first (picture 03a: the first project that is yours alone, so the person
+ * sees the new section once); once one was updated on this visit
+ * (`o.seen` = the project names updated, newest first), ONE card covers the
+ * rest together (picture 03b/06a) and the team repositories ask on it.
+ * → {items, title, level, word, verb, index, of, seen} | null
  */
-export function nextCard(m) {
+export function nextCard(m, o) {
   if (!m || !m.known || !m.items.length) return null;
-  const first = m.items[0];
+  const seen = o && Array.isArray(o.seen) ? o.seen.filter((x) => typeof x === 'string' && x) : [];
+  let first = m.items[0];
   let group = [first];
   if (first.group === 'instructions' && !first.adds) {
-    group = m.items.filter((i) => i.group === 'instructions' && !i.adds);
+    const all = m.items.filter((i) => i.group === 'instructions' && !i.adds);
+    const solo = all.find((i) => !i.team);
+    if (seen.length || !solo) group = all;
+    else { group = [solo]; first = solo; }
   }
-  const names = group.map((i) => i.title);
+  // The title names the projects that are yours; the team repositories are asked on the card (03b, 06a).
+  const own = group.filter((i) => !i.team);
+  const names = (own.length ? own : group).map((i) => i.title);
   const title = group.length > 1 ? namesOf(names) + ' · agent instructions'
     : first.kind === 'project' ? first.title + ' · agent instructions'
-      : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills' : first.title;
+      : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills'
+        : first.unconfirmed ? first.title + ' didn’t confirm the connection' : first.title;
   // A section's card opens its page (level 2): its verb is the section's own.
-  return { key: group.length > 1 ? 'instructions:all' : first.key, items: group, title, level: first.level, word: first.word, markKind: first.markKind, verb: first.verb, index: 1, of: m.count, first };
+  // The card's word is its own projects' (03b: "Update available"), never the team repositories' amber.
+  const face = own[0] || first;
+  return { key: group.length > 1 ? 'instructions:all' : first.key, items: group, title, level: face.level, word: face.word, markKind: face.markKind, verb: first.verb, index: 1, of: m.count, first, seen: seen[0] || '' };
 }
 
 /** The rail's figure: {known, left, red}. */

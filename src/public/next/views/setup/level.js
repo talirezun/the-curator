@@ -22,7 +22,7 @@ import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
-import { LEVEL_WORDS, leftTitle, leftSentence, nextCard } from './left.js';
+import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf } from './left.js';
 import { liveLine, optionButton } from './page.js';
 
 export function esc(s) {
@@ -82,6 +82,8 @@ export function cardText(it) {
   if (!it) return '';
   if (it.kind === 'commit') return 'The Curator never commits. We copy one request for your agent: it commits only the agent instruction files in those folders, one commit each, and nothing else.';
   if (it.kind === 'agent') {
+    if (it.unconfirmed) return unconfirmedText(it);
+    if (it.level === 'red' && it.how === 'entry') return 'Its entry in ' + it.title + '’s settings is incomplete, so ' + it.title + ' can’t use your brain.';
     if (it.level === 'red') return 'The last connect did not finish, so ' + it.title + ' can’t use your brain.';
     if (it.group === 'skills' && it.word === 'Update available') return 'Its Curator skills are from an earlier version of The Curator. They still work.';
     if (it.group === 'skills') return it.title + ' is connected, but its Curator skills were not found here.';
@@ -90,6 +92,33 @@ export function cardText(it) {
   if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
   if (it.adds) return 'Its agents don’t know to read The Curator yet: its instruction file has no Curator section.';
   return 'Its agents still work. The new section is short and never goes out of date: the full instructions come from The Curator at every session.';
+}
+
+/** Picture 08: what was tried, what was seen, what is left behind (said truly: `undone`). */
+export function unconfirmedText(it) {
+  const n = it.title;
+  return 'We added The Curator to ' + n + '’s settings, then asked ' + n + ' to show the settings it reads. The Curator wasn’t in them, ' +
+    (it.undone ? 'so we took our change back out. Nothing was left behind.' : 'so ' + n + ' can’t use your brain. Our change is still there: Undo in Recent changes takes it back out.');
+}
+export const REPORT_WORDS = Object.freeze({
+  rare: 'This is rare. What happened is written down: copy it and send it to us, so we can find out why.',
+  copy: 'Copy what happened',
+});
+
+/** Picture 09: an agent Setup cannot connect by itself here — why, the numbered steps, Copy the entry. */
+export function manualCardHtml(line, o) {
+  const x = o || {};
+  const n = line.title;
+  const os = x.os || 'this computer';
+  const steps = ['Press <b>Copy the entry</b>', 'In ' + esc(n) + ', open its <b>MCP servers</b> settings, paste it in, save',
+    'Use it once in a project. This card turns ✓ by itself when ' + esc(n) + ' first asks The Curator something.'];
+  return '<section class="su-nextcard" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(n) + '">' +
+    '<p class="su-card-k">' + marker('off', { word: 'Not connected' }) + '</p>' +
+    '<p class="su-card-t">' + esc(n + ' can’t be connected automatically yet') + '</p>' +
+    '<p class="su-card-s">' + esc(n + ' is on this computer, but on ' + os + ' it has no command we can ask “do you see The Curator?”. We won’t say it is connected until it can be checked.') + '</p>' +
+    '<ol class="su-num">' + steps.map((t) => '<li>' + t + '</li>').join('') + '</ol>' +
+    '<div class="su-card-acts">' + copyButton({ id: 'su-entry-copy', label: 'Copy the entry', attrs: { 'data-su-act': 'copy-entry', 'data-su-value': line.harness || '' } }) + '</div>' +
+  '</section>';
 }
 
 /**
@@ -105,12 +134,18 @@ export function cardHtml(card, o) {
   const tone = card.level === 'red' ? ' is-broken' : card.level === 'done' ? ' is-done' : '';
   const k = '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) +
     (opts.counter ? '<span class="su-card-k-end">' + esc(opts.counter) + '</span>' : '') + '</p>';
+  const own = card.items.filter((i) => !i.team).map((i) => i.title);
+  const team = card.items.filter((i) => i.team).map((i) => i.title);
   const text = card.items.length > 1
-    ? 'The same short section for each of them, in one press. ' + (card.items.some((i) => i.team) ? 'Projects shared with your team ask you on this card.' : '')
+    ? (card.seen ? 'The same update as ' + card.seen + ', for ' + (own.length === 2 ? 'both' : own.length > 2 ? 'all ' + own.length : 'it') + ' at once. ' : 'The same short section for each of them, in one press. ') +
+      (team.length ? namesOf(team) + (team.length === 1 ? ' is' : ' are') + ' shared with your team: the same card asks you about ' + (team.length === 1 ? 'it.' : 'them.') : '')
     : cardText(it);
   let acts;
   if (opts.open && opts.flowHtml !== undefined) {
     acts = '<div class="su-flow su-card-flow" data-su-flow="' + esc(opts.flow || '') + '">' + opts.flowHtml + '</div>';
+  } else if (it.unconfirmed) {
+    acts = '<p class="su-card-s">' + esc(REPORT_WORDS.rare) + '</p><div class="su-card-acts">' +
+      copyButton({ id: (opts.id || 'su-card') + '-report', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) + '</div>';
   } else if (it.kind === 'commit') {
     acts = '<p class="su-card-ok">' + markerShape('info', 14) + '<span>' + esc(LEVEL_TEXT.commitWhere) + '</span></p>' +
       '<div class="su-card-acts">' + copyButton({ id: 'su-commit-copy', label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit' } }) +
@@ -122,7 +157,8 @@ export function cardHtml(card, o) {
   }
   return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
     '<p class="su-card-t">' + esc(card.title) + '</p>' +
-    (opts.open && it.kind !== 'commit' ? '' : '<p class="su-card-s">' + esc(text) + '</p>') +
+    // Open, a card keeps its sentence only for one project's instructions (03a); an agent's card shows what changes instead.
+    (opts.open && it.kind !== 'commit' && !(it.kind === 'project' && card.items.length === 1) ? '' : '<p class="su-card-s">' + esc(text) + '</p>') +
     acts + '</section>';
 }
 
@@ -149,7 +185,7 @@ export function linesHtml(label, lines) {
 /** Level 1, whole. `extra` = { done, open (the card key whose flow shows), flowHtml, flow, checking, sections (the other sections' lines) } */
 export function levelOneHtml(m, x) {
   const e = x || {};
-  const card = nextCard(m);
+  const card = nextCard(m, { seen: e.seen });
   const cardOpen = card && e.open === card.key;
   const body = doneLinesHtml(e.done) +
     (card ? cardHtml(card, { id: 'su-card', counter: card.index + ' of ' + card.of, open: cardOpen, flowHtml: cardOpen ? e.flowHtml : undefined, flow: e.flow }) : '') +
@@ -168,20 +204,19 @@ export function crumbHtml(title) {
 /** Level 2 for one line: its own card (an item when something is left, else a calm card), then plain facts. */
 export function itemPageHtml(line, item, e) {
   const x = e || {};
-  const card = item ? { key: item.key, items: [item], first: item, title: item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.title,
+  const card = item ? { key: item.key, items: [item], first: item, title: item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.unconfirmed ? item.title + ' didn’t confirm the connection' : item.title,
     level: item.level, word: item.word, markKind: item.markKind, verb: item.verb }
     : { key: line.key, items: [{ kind: line.kind, title: line.title }], title: line.title, level: 'done', word: line.word, markKind: line.markKind, verb: line.kind === 'agent' ? 'Connect' : 'Update' };
   const open = x.open === card.key;
   let calm = '';
   if (!item) {
-    if (line.manual) calm = '<p class="su-card-s">' + esc(line.title + ' can’t be connected automatically on this computer yet: there is no way to check that it sees The Curator. It is not counted, and nothing here is wrong.') + '</p>';
-    else if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
+    if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
     else calm = '<p class="su-card-s">' + esc('Nothing is left for ' + line.title + ' on this computer.') + '</p>';
   }
-  const calmCard = !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
+  const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
     '<p class="su-card-k">' + marker(line.markKind || 'ready', { word: line.word }) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
     (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
-      : (line.manual || line.word === 'Folder not set') ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: line.manual ? 'Show the steps' : 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>' : '') +
+      : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>' : '') +
     '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
   const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
     '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';

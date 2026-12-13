@@ -222,7 +222,8 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   }
   const tail = nSnoozed ? ' · ' + fmtCount(nSnoozed) + ' snoozed' : '';
   if (count > 0) {
-    const w = fmtCount(count) + (count === 1 ? ' needs a step' : ' need a step');
+    // v4.17.1 (C3/C5): ONE word per state — "Needs you"; the count is `count`, never "N need a step".
+    const w = 'Needs you';
     return mark('needs', W(w, w + tail), { count, snoozed: nSnoozed, first: firstFlow || firstAny });
   }
   return mark('ready', W('Can continue', 'Can continue' + tail), { snoozed: nSnoozed });
