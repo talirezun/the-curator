@@ -38,6 +38,7 @@ import {
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason,
   skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
+  firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -163,7 +164,10 @@ export function harnessRow(t, data, o = {}) {
   // the pick, the grid and the state line ask (folderOnlyOnIdleProject).
   const rawKind = agentKindOf(m.status, connected);
   const idleFolder = rawKind === 'needs-you' && folderOnlyOnIdleProject(t, data);
-  const kind = idleFolder ? 'off' : rawKind;
+  // v4.17.1 (B7): a harness whose only step left is a first save of a project it
+  // has never saved anywhere is not used on this project — not a need.
+  const notUsedHere = rawKind === 'needs-you' && !idleFolder && firstSaveOnlyNeverUsed(t, data);
+  const kind = idleFolder || notUsedHere ? 'off' : rawKind;
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
   const lines = (m.lines || []).slice(fixLines).map(plainText).filter(Boolean);
   // REVIEW item 1 (v4.3.0 fix round): a row whose to-fix lines are said IN
@@ -207,6 +211,7 @@ export function harnessRow(t, data, o = {}) {
     label: labelOf(t),
     kind,
     idleFolder,
+    notUsedHere,
     status: m.status,
     word: m.word,
     meta,
@@ -1643,6 +1648,9 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * same rule itemInUse applies to the folder item. harnessState, hereCell and
  * with them the Connect drawer's line and the grid all ask this ONE function.
  */
+// v4.17.1 (B7): the rule lives in setup-step.js (agentKind asks it too, so every view agrees).
+export { firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD };
+
 export function folderOnlyOnIdleProject(t, data) {
   if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;
   const { steps } = toolGuideSteps(t, data);
@@ -1661,7 +1669,7 @@ export function hereCell(t, data) {
     if (k) cell[k] = PIP_OF[st.state] || 'unknown';
   }
   let kind = agentKindOf(harnessRowModel(t, data).status, !!(steps[0] && steps[0].state === 'done'));
-  if (kind === 'needs-you' && folderOnlyOnIdleProject(t, data)) kind = 'off';
+  if (kind === 'needs-you' && (folderOnlyOnIdleProject(t, data) || firstSaveOnlyNeverUsed(t, data))) kind = 'off';
   if (kind === 'needs-you' && !Object.values(cell).includes('needs-you')) {
     const nx = nextGuideStep(steps);
     const k = nx ? STEP_PIP[nx.key] : null;
@@ -2159,6 +2167,7 @@ export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
   if (h.kind === 'ready') return { kind: 'ready', word: 'Can continue' };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
+  if (h.notUsedHere) return { kind: 'off', word: NOT_USED_HERE_WORD };
   if (h.kind === 'off') {
     // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
     // the Claude app's connection, never this harness's (setup-check appOnly).

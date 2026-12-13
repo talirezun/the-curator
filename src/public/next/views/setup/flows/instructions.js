@@ -23,7 +23,7 @@ import { esc, words, railHtml, refusalHtml, directionsHtml, mainActs, outcomeHtm
 import { undoHtml, undoButton, undoPress } from './common.js';
 
 export const STEPS = Object.freeze(['What it needs', 'What changes', 'Done']);
-const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'changed by hand', unreadable: 'could not be read' };
+const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'up to date, with your own words', custom: 'your own working-state section · left as it is', 'wrong-project': 'names another project', unreadable: 'could not be read' };
 const HARNESS_NAME = { 'claude-code': 'Claude Code', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
 const hname = (id) => HARNESS_NAME[id] || id;
 const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
@@ -34,9 +34,11 @@ export function scanRows(scan, pro) {
   return (Array.isArray(scan && scan.files) ? scan.files : []).filter((f) => f && f.name).map((f) => {
     const readers = (Array.isArray(f.readBy) ? f.readBy : []).filter((h) => here.indexOf(h) !== -1).map(hname);
     const g = f.git || null;
-    const gitWord = !g ? '' : g.uncommitted ? 'not committed yet · your other computers won’t get it' : g.unpushed ? 'not pushed yet' : g.behind ? 'older here · update it with git pull' : g.tracked ? '' : 'not in the project’s repository yet';
-    const state = !f.present ? 'off' : f.block === 'current' ? (g && (g.uncommitted || g.unpushed) ? 'waiting' : 'ready') : f.block === 'older' ? 'waiting' : f.name === 'GEMINI.md' ? 'off' : 'needs-you';
-    const sub = [f.present ? BLOCK_WORD[f.block] || '' : 'not in this folder', readers.length ? 'read here by ' + list(readers) : '', gitWord].filter(Boolean).join(' · ');
+    const gitWord = !g ? '' : g.ignored ? 'kept on this computer (git-ignored)' : g.uncommitted ? 'not committed yet · your other computers won’t get it' : g.unpushed ? 'not pushed yet' : g.behind ? 'older here · update it with git pull' : g.tracked ? '' : 'not in the project’s repository yet';
+    const state = !f.present ? 'off' : (f.block === 'current' || f.block === 'edited') ? (g && (g.uncommitted || g.unpushed) ? 'waiting' : 'ready') : (f.block === 'older' || f.block === 'custom') ? 'waiting' : f.name === 'GEMINI.md' ? 'off' : 'needs-you';
+    // B2: a link to another instruction file is said as that file.
+    const blockWord = f.linkTo ? 'a link to ' + f.linkTo + ' · gets the same section' : (BLOCK_WORD[f.block] || '');
+    const sub = [f.present ? blockWord : 'not in this folder', readers.length ? 'read here by ' + list(readers) : '', gitWord].filter(Boolean).join(' · ');
     return { kind: f.name === 'GEMINI.md' ? undefined : state, icon: f.name === 'GEMINI.md' ? 'page' : undefined, title: f.name, sub: sub + (pro && f.name === 'GEMINI.md' ? ' · The Curator never writes this file' : ''),
       word: state === 'needs-you' ? 'Needs you' : undefined, name: f.name, present: !!f.present, tracked: !!(g && g.tracked) };
   });

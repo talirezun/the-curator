@@ -1190,7 +1190,25 @@ export function agentKindOf(status, connected) {
 export function agentKind(t, data) {
   const m = harnessRowModel(t, data);
   const { steps } = toolGuideSteps(t, data);
-  return agentKindOf(m.status, !!(steps[0] && steps[0].state === 'done'));
+  const k = agentKindOf(m.status, !!(steps[0] && steps[0].state === 'done'));
+  return k === 'needs-you' && firstSaveOnlyNeverUsed(t, data) ? 'off' : k;
+}
+
+/**
+ * v4.17.1 (B7, the owner's live test): "Antigravity · No save yet ◆" on a
+ * project Antigravity was never used on. A harness whose ONLY step left is its
+ * first save, that has never saved THIS project on any computer and has no
+ * to-fix line of its own here, is not used on this project: not a need, no ◆,
+ * not on Home. It becomes ready by its first save, as before. agentKind,
+ * projects/model.js harnessRow / harnessState / hereCell ask this ONE function.
+ */
+export const NOT_USED_HERE_WORD = 'Not on this project'; // shared/status.js MARKER_WORDS.off — one word per state
+export function firstSaveOnlyNeverUsed(t, data) {
+  if (!t || (t.saved && t.saved.at)) return false;
+  const { steps } = toolGuideSteps(t, data);
+  const nx = nextGuideStep(steps);
+  if (!(nx && nx.key === 'save' && nx.state === 'todo')) return false;
+  return itemsHere(t, data).length === 0;
 }
 /** The kind's words (shared/status.js STATUS_WORDS' first word) and the reader's ink. */
 export const KIND_WORDS = Object.freeze({ ready: ['ok', 'Ready'], 'needs-you': ['fix', 'Needs you'], off: ['none', 'Not connected'] });

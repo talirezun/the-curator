@@ -77,10 +77,17 @@ section('§2  every composition the app can produce');
     'TEMPLATE_SEED': AI.TEMPLATE_SEED,
     'TEMPLATE_READ_FIRST': AI.TEMPLATE_READ_FIRST,
     'TEMPLATE_DRAFT_ASK': AI.TEMPLATE_DRAFT_ASK,
+    // v4.17.1 (R4/A30): the short section every project's file now carries, and
+    // the full instructions get_project_context delivers.
+    'SECTION_TEMPLATE (raw)': AI.SECTION_TEMPLATE,
+    'short section, one domain': AI.composeProjectSection(D),
+    'short section, two domains': AI.composeProjectSection({ ...D, domainNeeded: true }),
+    'agent_instructions (get_project_context)': AI.agentInstructionsFor(D),
   };
   for (const [k, v] of Object.entries(variants)) ok(typeof v === 'string' && v.length > 0 && !hits(v), `${k}: free of it`);
   const carrying = AI.KNOWN_BLOCKS.filter((e) => hits(AI.composeKnownBlock(e))).map((e) => e.id);
-  ok(carrying.join('|') === 'v3.76.0 W1|v3.76.0|v3.76.1', 'only the three earlier per-tool-scope texts (kept for Setup) still carry it', carrying);
+  // v4.17.1: the v4.16.0 S3 intermediate text (found in git history, never in a release) carries it too.
+  ok(carrying.join('|') === 'v3.76.0 W1|v3.76.0|v3.76.1|v4.16.0 S3', 'only the four earlier per-tool-scope texts (kept for Setup) still carry it', carrying);
   ok(/"claude-code" for Claude Code,\n"antigravity" for Antigravity, "opencode" for opencode, otherwise your\n/.test(AI.TEMPLATE), 'the current block names the three scopes with "for", the wording verified live');
 }
 

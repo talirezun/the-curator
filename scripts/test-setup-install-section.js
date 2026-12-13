@@ -5,13 +5,13 @@
  * (src/brain/setup-install/section-write.js), on a real disk.
  *
  * What it proves:
- *   §1 create (the file holds exactly composeAgentInstructionsFull's text) and the marker line;
+ *   §1 create (the file holds exactly composeProjectSection's text, v4.17.1) and the marker line;
  *      CLAUDE.md for Claude Code, AGENTS.md for the others, both when both are picked (O12)
  *   §2 append after one blank line — whatever the file's ending — with the person's bytes an
  *      exact prefix; CRLF and a BOM kept; the current section → none
  *   §3 every KNOWN earlier composition (with or without its heading, CRLF too) is replaced by
  *      the current one in the same form, the person's text before AND after byte-identical
- *   §4 refusals, file byte-identical: block_edited (a word changed, a negation added),
+ *   §4 refusals, file byte-identical: block_custom (a word changed; v4.17.1 — words ADDED to the current section are current, with your edits),
  *      block_twice, block_wrong_project, block_cap (Codex 32 KiB, Antigravity 24,000 — the
  *      smaller wins for a shared AGENTS.md), marker_wrong_project (instructions refused too),
  *      repo_not_set, repo_missing, symlink
@@ -44,7 +44,8 @@ const REPO = path.join(W.TMP, 'exhibit-site');
 mkdirSync(REPO, { recursive: true });
 const D = 'early-computing';
 const PJ = 'exhibit-site';
-const CUR = AI.composeAgentInstructionsFull({ domain: D, project: PJ });
+// v4.17.1 (R4/A30): the section the installer writes is the short, stable one.
+const CUR = AI.composeProjectSection({ domain: D, project: PJ });
 const HEAD = `${AI.HEADING}\n\n`;
 const AG = path.join(REPO, 'AGENTS.md');
 const CL = path.join(REPO, 'CLAUDE.md');
@@ -53,10 +54,10 @@ const LAUNCH = { command: '/app/node', args: [] };
 
 // Known earlier compositions: the real KNOWN_BLOCKS when this tree has them,
 // plus every paragraph-1 version in the history fixture with today's other paragraphs.
-const KNOWN = [
-  ...(Array.isArray(AI.KNOWN_BLOCKS) ? AI.KNOWN_BLOCKS : []),
-  ...HISTORY.map((v) => ({ id: v.commit, paragraphs: [v.template, AI.TEMPLATE_FOUNDATIONS, AI.TEMPLATE_SEED, AI.TEMPLATE_READ_FIRST] })),
-];
+// v4.17.1: ONLY texts the app shipped (KNOWN_BLOCKS — every composition in git
+// history); a paragraph 1 from history.json beside TODAY's other paragraphs never
+// shipped, and the one classifier now reads it as the person's own text.
+const KNOWN = [...AI.KNOWN_BLOCKS];
 const render = (e) => AI.renderTemplate(`${HEAD}${e.paragraphs.join('\n')}`, { domain: D, project: PJ });
 const OLD = KNOWN.map(render).filter((t) => t !== CUR);
 
@@ -126,7 +127,7 @@ section('§3 every known earlier composition is replaced, in the same form');
       const { preview, res } = await apply(input());
       const it = item(preview, 'instructions:AGENTS.md');
       const good = it.action === 'update' && res.results.find((r) => r.id === it.id).outcome === 'written' && read(AG) === before + want + after;
-      if (!good) { all = false; ok(`known (${form}) replaced`, false, `${it.action} ${it.reason}`); }
+      if (!good) { all = false; ok(`known (${form}) replaced`, false, `${it.action} ${it.reason} ${JSON.stringify(read(AG).slice(0, 400))}`); }
     }
   }
   ok(`all ${OLD.length} known compositions × 2 forms: replaced, the text before and after byte-identical`, all);
@@ -141,8 +142,8 @@ section('§3 every known earlier composition is replaced, in the same form');
 section('§4 refusals leave the file byte-identical');
 {
   const cases = [
-    ['a word changed', CUR.replace('every ten tool calls', 'every twenty tool calls'), 'block_edited'],
-    ['a negation added', CUR.replace('ALWAYS before you stop', 'ALWAYS before you stop (never on Fridays)'), 'block_edited'],
+    // v4.17.1: a word of the section changed is the person's own text (block_custom).
+    ['a word changed', CUR.replace('first action', 'second action'), 'block_custom'],
     ['the section twice', CUR + '\n' + CUR, 'block_twice'],
     ['another project', AI.composeAgentInstructionsFull({ domain: D, project: 'other-site' }), 'block_wrong_project'],
   ];
@@ -158,16 +159,22 @@ section('§4 refusals leave the file byte-identical');
   }
   reset();
   writeFileSync(MK, `${D}/${PJ}\n`);
-  writeFileSync(AG, `# Mine\n\n${CUR.replace('every ten tool calls', 'every twenty tool calls')}`);
+  writeFileSync(AG, `# Mine\n\n${CUR.replace('first action', 'second action')}`);
   const e = item(planSetup(input()), 'instructions:AGENTS.md');
-  eq('block_edited: Copy the new text', e.copyText, CUR);
+  eq('block_custom: Copy the new text', e.copyText, CUR);
+  // The current section with the person's words ADDED (a negation included) is current, with their edits: nothing to do.
+  writeFileSync(AG, `# Mine\n\n${CUR.replace('before you read code', 'before you read code (never on Fridays)')}`);
+  const ed0 = sha(AG);
+  eq('the current section with words added → none (current, with your edits)', item(planSetup(input()), 'instructions:AGENTS.md').action, 'none');
+  await apply(input());
+  eq('…byte-identical', sha(AG), ed0);
   // A known composition that is only the START of a longer, edited block.
   reset();
   writeFileSync(MK, `${D}/${PJ}\n`);
   const shortOld = render({ paragraphs: [HISTORY[0].template] });
   writeFileSync(AG, `# Mine\n\n${shortOld}\nAnd call save_working_state on Fridays too.\n\n## Mine again\n`);
   const b0 = sha(AG);
-  eq('a known composition followed by more block text (the person\'s edit) → block_edited', item(planSetup(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] })), 'instructions:AGENTS.md').reason, 'block_edited');
+  eq('a known composition followed by more block text (the person\'s edit) → block_custom', item(planSetup(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] })), 'instructions:AGENTS.md').reason, 'block_custom');
   await apply(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] }));
   eq('…byte-identical', sha(AG), b0);
   writeFileSync(AG, `# Mine\n\n${shortOld}\n## Mine again\nWe use save_working_state in CI notes.\n`);
@@ -179,8 +186,8 @@ section('§4 refusals leave the file byte-identical');
   const before = sha(AG);
   eq('Codex 32 KiB: the section would end past the cap → block_cap', item(planSetup(input()), 'instructions:AGENTS.md').reason, 'block_cap');
   eq('block_cap: byte-identical after apply', (await apply(input()), sha(AG)), before);
-  writeFileSync(AG, 'x'.repeat(23000) + '\n');
-  eq('Codex alone: 23,000 bytes + the section fit 32 KiB', item(planSetup(input()), 'instructions:AGENTS.md').action, 'add');
+  writeFileSync(AG, 'x'.repeat(23700) + '\n');
+  eq('Codex alone: 23,700 bytes + the section fit 32 KiB', item(planSetup(input()), 'instructions:AGENTS.md').action, 'add');
   eq('Codex + Antigravity share AGENTS.md: the smaller cap (24,000) → block_cap', item(planSetup(input({ harnesses: ['codex', 'antigravity'] })), 'instructions:AGENTS.md').reason, 'block_cap');
   // Marker.
   reset();

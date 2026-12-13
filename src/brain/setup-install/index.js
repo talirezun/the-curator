@@ -3,7 +3,7 @@
  * See S1-INTERFACE.md in the release's handoff folder and plan.js's header.
  */
 export { planSetup, publicPlan, publicItem, partsForRole, skillsForRole, ROLES, PARTS, defaultLocations } from './plan.js';
-export { applySetup, applyExtension, executeSetup, planUndo, executeUndo, listRuns, pruneSetupBackups } from './execute.js';
+export { applySetup, applyExtension, applyItems, executeSetup, planUndo, executeUndo, listRuns, pruneSetupBackups } from './execute.js';
 export { acquireLock, withSetupLock, LOCK_STALE_MS } from './lock.js';
 export { REASONS, reasonWords, BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, RESTART } from './words.js';
 export { readRuns, APPLY_KINDS } from './runs.js';

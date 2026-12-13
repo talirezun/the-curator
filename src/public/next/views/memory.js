@@ -295,7 +295,7 @@ import { goToChatScoped } from '../shared/chat-scope.js';
 // up when they are wondering why a project has no state: the answer is often
 // that the agent's harness never activated the skill, and this is the fix.
 import {
-  composeAgentInstructions, composeAgentInstructionsFull,
+  composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection,
   COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
 } from '../shared/agent-instructions.js';
 // v3.67.2: the ONE "message that results from an action". A successful copy
@@ -5229,7 +5229,7 @@ function showPrjDrawer(which, token) {
       const k = b.getAttribute('data-fold') || '';
       const d = [...root.querySelectorAll('details[data-fold-key]')].find((x) => x.getAttribute('data-fold-key') === k);
       if (d) { d.open = true; const s = d.querySelector('summary'); if (s) { s.focus(); if (typeof s.scrollIntoView === 'function') s.scrollIntoView({ block: 'nearest' }); } }
-    } else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
+    } else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeProjectSection({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
   }));
   // The note's Delete: the confirm card is the page's (under the latest
   // note); the drawer closes and the card opens there, focus on it.
@@ -5563,7 +5563,7 @@ async function copyAgentInstructions(token) {
   const domainNeeded = !!(su && su.domain === domain && su.project === project && su.data && su.data.domainNeeded === true)
     || (Array.isArray(state.projects) ? state.projects : [])
       .some((r) => r && r.domain === domain && r.project === project && r.domainNeeded === true);
-  const text = composeAgentInstructionsFull({ domain, project, domainNeeded });
+  const text = composeProjectSection({ domain, project, domainNeeded });
   let ok = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -9573,7 +9573,7 @@ function bindSetup(root, token) {
         const su = state.setup;
         const domainNeeded = !!(su && su.domain === state.activeDomain && su.project === state.activeProject && su.data && su.data.domainNeeded === true);
         const text = wrongPlaceMessage({ id: el.dataset.tool || '', label: el.dataset.label || '', scope: el.dataset.scope || '', file: el.dataset.file || '',
-          current: el.dataset.current === '1', instructions: composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded }) });
+          current: el.dataset.current === '1', instructions: composeProjectSection({ domain: state.activeDomain, project: state.activeProject, domainNeeded }) });
         await setupCopy(text, 'Fix message copied', 'Paste it into ' + (el.dataset.label || 'the agent harness') + ' in this project’s folder.');
         return;
       }
