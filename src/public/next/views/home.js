@@ -252,7 +252,7 @@ function modelOf(data) {
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
+    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }

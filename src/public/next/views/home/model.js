@@ -561,6 +561,14 @@ export function homeCards(o = {}) {
       word: waiting ? 'Waiting for its first handoff' : needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
       target: { domain: p.domain, project: p.project },
     };
+  }).map((row) => {
+    // v4.17.1 (C3, C5): when Setup's answer knows the project, the card says Setup's ONE word
+    // for it (Ready / Update available / Needs you / Folder not set / Not committed yet), never "N need a step".
+    const L = o.left && o.left.known ? o.left : null;
+    const line = L ? L.projects.find((l) => l.key === 'project:' + row.key) : null;
+    if (!line || row.word === 'Waiting for its first handoff') return row;
+    const kind = line.markKind === 'error' || line.markKind === 'needs-you' ? 'needs-you' : line.markKind === 'ready' ? 'ready' : line.markKind === 'update' ? 'update' : line.markKind === 'info' ? 'info' : line.markKind === 'unknown' ? 'unknown' : 'off';
+    return { ...row, kind, word: line.word };
   });
   const cap = (rows) => ({ rows: rows.slice(0, 3), more: Math.max(0, rows.length - 3) });
   // Reaudit N1: how many of each card's sources (ALL of them, not only the
