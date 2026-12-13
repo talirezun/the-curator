@@ -287,12 +287,28 @@ function refresh(token) {
     if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
     const bg = data.background;
     // M5: the server is still checking the projects' setup; look again shortly.
-    if (data.needsComputing === true && (needsPolls += 1) <= 6 && isCurrentMount(token)) {
-      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 4000);
+    // v4.17.1 (E7): ask ONLY the needs answer while it computes (no git, no
+    // other read); the whole of Home is read again once, when it is done.
+    if (data.needsComputing === true && needsPolls < NEEDS_POLL_MAX && isCurrentMount(token)) {
+      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
     } else if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
       bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 20000);
     }
   });
+}
+
+/** v4.17.1 (E7): how often, and how many times, Home asks whether the needs check is done. */
+export const NEEDS_POLL_MS = 4000;
+export const NEEDS_POLL_MAX = 15;
+async function waitNeeds(token) {
+  needsPolls += 1;
+  const j = await getJson('/api/memory/projects/needs-summary').catch(() => null);
+  if (!isCurrentMount(token)) return;
+  if (j && j.computing === true && needsPolls < NEEDS_POLL_MAX) {
+    bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
+    return;
+  }
+  await refresh(token);
 }
 
 function bind(token) {

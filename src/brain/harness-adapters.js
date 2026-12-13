@@ -217,7 +217,12 @@ export function resolveTemplate(tpl, { home = '', project = '' } = {}) {
   if (!tpl || typeof tpl !== 'object' || !Array.isArray(tpl.segments)) return null;
   const base = tpl.base === 'home' ? home : project;
   if (!base) return null;
-  return `${String(base).replace(/\/+$/, '')}/${tpl.segments.join('/')}`;
+  // v4.17.1 (F3): ONE separator per path. A Windows base (a drive letter or a
+  // UNC name, spelt with backslashes) is joined with backslashes, so a reading
+  // never shows "C:\Users\x/.codex/config.toml"; every other base keeps '/'.
+  const b = String(base);
+  const sep = /^(?:[A-Za-z]:\\|\\\\)/.test(b) ? '\\' : '/';
+  return `${b.replace(sep === '\\' ? /[\\/]+$/ : /\/+$/, '')}${sep}${tpl.segments.join(sep)}`;
 }
 
 /** Every path template in a list → absolute paths, dropping what cannot resolve. */

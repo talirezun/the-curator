@@ -43,7 +43,7 @@
 import { gitFacts as defaultGitFacts, gitRead as defaultGitRead } from '../git-facts.js';
 import { analyseInstructionText } from '../setup-check.js';
 import { P, decodeUtf8, defaultIO, hasBom, readExact } from './common.js';
-import { planSection } from './section-write.js';
+import { linkTargetIn, planSection } from './section-write.js';
 
 /** The files the scan reports, in order; only the first two are ever written. */
 export const SCAN_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
@@ -164,10 +164,10 @@ function blockOf(name, file, ctx, depth = 0) {
     return { present: true, block, ready: a.current === true, writable: false };
   }
   const s = planSection({ file, domain, project, domainNeeded: domainNeeded === true, io, platform });
+  if (s.reason === 'block_custom') return { present: true, block: 'custom', ready: false, writable: false, replaceable: s.replaceable === true };
   if (s.action === 'none') return { present: true, block: s.edited ? 'edited' : 'current', ready: true, writable: false };
   if (s.action === 'update') return { present: true, block: 'older', ready: false, writable: true, ...(s.additions ? { additions: s.additions } : {}) };
   if (s.action === 'add') return { present: true, block: 'none', ready: false, writable: true };
-  if (s.reason === 'block_custom') return { present: true, block: 'custom', ready: false, writable: false, replaceable: s.replaceable === true };
   if (s.reason === 'block_wrong_project') return { present: true, block: 'wrong-project', ready: false, writable: false };
   return { present: true, block: 'unreadable', reason: s.reason, ready: false, writable: false };
 }
@@ -178,21 +178,9 @@ const BLOCK_OF_SECTION = Object.freeze({
   custom: 'custom', 'wrong-project': 'wrong-project', twice: 'unreadable',
 });
 
-/**
- * Where a link in the project's folder points (B2), read-only:
- * {inside, name, path} — `inside` when its real target sits directly in the
- * folder's real path, `name` when that target is one of SCAN_FILES.
- */
-export function linkTargetIn(file, { io, platform, repo }) {
-  try {
-    const PP = P(platform, file);
-    const real = (typeof io.realpath === 'function' ? io.realpath : (x) => x)(file);
-    const root = repo ? (typeof io.realpath === 'function' ? io.realpath(repo) : repo) : PP.dirname(file);
-    if (PP.dirname(real) !== root) return { inside: false, name: null, path: real };
-    const base = PP.basename(real);
-    return { inside: true, name: SCAN_FILES.includes(base) ? base : null, path: real };
-  } catch { return { inside: false, name: null, path: null }; }
-}
+// Where a link in the project's folder points (B2): moved to section-write.js
+// (v4.17.1), so the installer's planSection and this scan ask ONE function.
+export { linkTargetIn };
 
 /**
  * The names (of `names`, bare top-level files) that are ABSENT in `repo` and

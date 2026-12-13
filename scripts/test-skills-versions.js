@@ -135,7 +135,8 @@ eq('partial (examples.md gone, SKILL.md current) → optional update', [cell.par
 eq('incomplete (no SKILL.md) → fix, counted as missing', [cell.incomplete.state, cell.incomplete.word], ['fix', 'my-curator missing']);
 eq('the door: Antigravity\'s skills folder on macOS is verified → canUpdate', cell.older.canUpdate, true);
 eq('the Claude app (an upload) never has the door', S.skillsWritable('claude-desktop', HOME, 'darwin'), false);
-eq('Antigravity on Windows (unverified location) has no door', S.skillsWritable('antigravity', 'C:\\Users\\x', 'win32', {}), false);
+eq('Antigravity on Windows (verified v4.17.1 from the owner\'s Windows report) has the door', S.skillsWritable('antigravity', 'C:\\Users\\x', 'win32', { USERPROFILE: 'C:\\Users\\x' }), true);
+eq('an agent harness with no skills folder of its own (the Claude app, an upload) still has no door on Windows', S.skillsWritable('claude-desktop', 'C:\\Users\\x', 'win32', { USERPROFILE: 'C:\\Users\\x' }), false);
 eq('Claude Code on Windows (verified 2026) has the door', S.skillsWritable('claude-code', 'C:\\Users\\x', 'win32', { USERPROFILE: 'C:\\Users\\x' }), true);
 eq('skillCopyWords: older → "an earlier version (shipped v1.0.0–v1.2.0) · update available, still works…"',
   /^an earlier version \(shipped v1\.0\.0–v1\.2\.0\) · update available, still works/.test(S.skillCopyWords(cell.older.installed.find((x) => x.skill === 'my-curator'))), true);

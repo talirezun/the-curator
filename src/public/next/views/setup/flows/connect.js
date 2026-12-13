@@ -21,7 +21,7 @@ import { drawerGroup, drawerSection } from '../../../shared/drawer.js';
 import { renderFoldRow } from '../../../shared/section.js';
 import { GLOSS_AGENT_HARNESS } from '../../../shared/words.js';
 import {
-  ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, SETUP_WORDS,
+  ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, pollEnded, SETUP_WORDS,
 } from '../model.js';
 import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress } from './common.js';
 
@@ -167,11 +167,13 @@ function step3(st, ctx) {
   const agentLine = st.dir === 'agent' && !st.outcome ? '<p class="su-line" data-never-pro>Paste the prompt into ' + esc(label) + '. This list turns green when ' + esc(label) + ' first calls The Curator.</p>' : '';
   const rows = cm.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, unseen: r.state === 'unknown', word: r.word,
     action: r.download ? downloadAction(r.download) : r.copy ? { kind: 'secondary', label: r.copy.label, id: 'su-copy-row-' + String(r.id).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
-  const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead" aria-busy="true">' + SETUP_WORDS.checking + '</p>';
+  const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead"' + (st.pollEnded ? '' : ' aria-busy="true"') + '>' + (st.pollEnded ? 'Not seen yet.' : SETUP_WORDS.checking) + '</p>';
+  const ended = st.pollEnded && !cm.allReady ? '<p class="su-line su-poll-ended" data-never-pro>Stopped checking after 10 minutes.</p><p class="su-acts">' +
+    button({ kind: 'secondary', size: 'sm', label: SETUP_WORDS.checkAgain, id: 'su-poll-again', attrs: { 'data-su-act': 'poll-again' } }) + '</p>' : '';
   const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
     button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'su-copy-try', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'try' } }) + '</div>' : '';
   const undo = undoHtml(st, pro, label);
-  return railHtml('Connect your AI agent', CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + tryIt +
+  return railHtml('Connect your AI agent', CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + ended + tryIt +
     (cm.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(cm.nowYouCan) + '</p>' : '') +
     saidLine(st.copied) + undo +
     '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
@@ -221,8 +223,11 @@ export function pollChecklist(st, api, now) {
       if (m.allReady) return;
     }
     if (api.hidden()) return;
+    // E8: the poll ends after 10 minutes; the step says so and offers Check again.
+    if (pollEnded(Math.max(st.pollFrom || 0, st.sinceMs || 0) || Date.now(), Date.now())) { st.pollEnded = true; api.render(); return; }
     timers.set(st, setTimeout(run, pollDelay(st.sinceMs || Date.now(), Date.now())));
   };
+  st.pollEnded = false;
   if (now) run(); else timers.set(st, setTimeout(run, pollDelay(st.sinceMs || Date.now(), Date.now())));
 }
 
@@ -330,7 +335,8 @@ export const flow = {
         if (ok) { st.step = 3; st.dir = 'agent'; st.since = new Date().toISOString(); st.sinceMs = Date.now(); st.checklist = null; api.render(); pollChecklist(st, api, true); return; }
         api.render(); return;
       }
-      case 'check': st.step = 3; st.since = null; st.sinceMs = Date.now(); st.outcome = null; api.render(); pollChecklist(st, api, true); return;
+      case 'check': st.step = 3; st.since = null; st.sinceMs = Date.now(); st.pollFrom = 0; st.outcome = null; api.render(); pollChecklist(st, api, true); return;
+      case 'poll-again': st.pollFrom = Date.now(); st.pollEnded = false; api.render(); pollChecklist(st, api, true); return;
       case 'extension': api.open({ section: 'connect', item: 'harness:claude-desktop', flow: 'extension', args: {} }); return;
       case 'copy': {
         const key = el.getAttribute('data-su-copy') || '';

@@ -27,6 +27,7 @@ import { existsSync } from 'fs';
 import path from 'path';
 import { runQuickDiagnostics, runLiveApiCheck, describeLiveCheck } from '../brain/diagnostics.js';
 import { getLogFilePath } from '../brain/logger.js';
+import { spawnStats } from '../brain/git-limit.js';
 
 const router = express.Router();
 
@@ -34,6 +35,13 @@ const router = express.Router();
 // line, so the Settings panel stops carrying a hardcoded "$0.0001". Every
 // field runQuickDiagnostics returns is unchanged. Still free: describeRun
 // makes no network call.
+// v4.17.1 (E10): the git children this app started since it started, by call
+// site (`file.js:function subcommand`), how many run now, the limit and the
+// slow-machine brake. Content-free: no path, argument or output. Read-only.
+router.get('/spawns', (_req, res) => {
+  res.json({ ok: true, ...spawnStats() });
+});
+
 router.get('/quick', async (_req, res) => {
   try {
     const result = await runQuickDiagnostics();

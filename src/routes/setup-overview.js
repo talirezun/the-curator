@@ -722,6 +722,19 @@ export async function buildOverview({ agentsOnly = false } = {}) {
   };
 }
 
+// v4.17.1 (E5, package CPU): SINGLE FLIGHT — requests that arrive while an
+// overview is being built share that build (the shell, Home and the panel all
+// read it at page load). Never a kept answer: a request that arrives after a
+// build finished gets a new one (its parts keep their own correct caches).
+const _overviewFlying = new Map();
+function overviewSingleFlight(agentsOnly) {
+  const k = agentsOnly ? 'a' : 'all';
+  if (_overviewFlying.has(k)) return _overviewFlying.get(k).then((v) => structuredClone(v));
+  const p = buildOverview({ agentsOnly }).finally(() => { _overviewFlying.delete(k); });
+  _overviewFlying.set(k, p);
+  return p;
+}
+
 router.get('/overview', sameSiteOnly, async (req, res) => {
   // v4.17.0: `project` is REMOVED (Setup is about this computer, never "the
   // project on screen") — refused, so an old caller learns it at once.
@@ -729,7 +742,7 @@ router.get('/overview', sameSiteOnly, async (req, res) => {
   if (extra.length) return badRequest(res, { error: extra.includes('project') ? 'project is no longer accepted: Setup reports on every project on this computer.' : `Unexpected field: ${extra[0]}.` });
   const agentsOnly = req.query.agentsOnly === '1' || req.query.agentsOnly === 'true';
   try {
-    res.json(await buildOverview({ agentsOnly }));
+    res.json(await overviewSingleFlight(agentsOnly));
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }

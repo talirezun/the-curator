@@ -185,7 +185,7 @@ export function planSetup(input) {
     } else {
       base.words = itemWords(base.part, base.action, {
         harness: label, file: shown || '', skills: base.skillName,
-        repoName: base.repoName, fileName: base.fileName,
+        repoName: base.repoName, fileName: base.fileName, reason: base.reason, linkTo: base.linkTo,
       });
       // v4.17.0 (contract §3.5.2): a replace over a copy that matches nothing
       // known never reads like a plain update — no silent downgrade.
@@ -331,7 +331,10 @@ export function planSetup(input) {
             };
             if (markerWrong) { push({ ...common, action: 'refuse', reason: 'marker_wrong_project', basis: null }); continue; }
             // The file must sit directly in the chosen folder (no link on the way).
-            const s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, known: input.knownBlocks || null });
+            const s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, repo: repo.real || repo.repo });
+            // B2: a link to another instruction file gets the section through
+            // that file, so that file is planned too (the link is never touched).
+            if (s.reason === 'via_link' && !files.has(s.linkTo)) files.set(s.linkTo, { name: s.linkTo, harnesses: f.harnesses.slice(), cap: f.cap });
             if (createsRemote(f.name, s)) { push({ ...common, action: 'refuse', reason: 'file_on_remote', basis: null }); continue; }
             if (s.action === 'add' && s.basis === ABSENT && typeof unconfirmed[f.name] === 'string') {
               push({ ...common, action: 'refuse', reason: 'instruction_rule_conflict', warn: unconfirmed[f.name], basis: null });
@@ -340,6 +343,7 @@ export function planSetup(input) {
             push({
               ...common, action: s.action, reason: s.reason, basis: s.basis === undefined ? null : s.basis, diff: s.diff,
               blockDiff: s.blockDiff, copyText: s.copyText, replaces: s.replaces,
+              ...(s.linkTo ? { linkTo: s.linkTo } : {}), ...(s.custom ? { custom: true } : {}),
               _range: s._range, _insert: s._insert, _next: s._next,
             });
           }

@@ -502,6 +502,10 @@ export function getLogsDir({
   if (process.env.CURATOR_TEST_USER_DATA_DIR) {
     return path.join(path.resolve(process.env.CURATOR_TEST_USER_DATA_DIR), 'logs');
   }
+  // v4.17.1 (F1): the test runner's own folder for a suite that named none —
+  // only where the real OS folder would otherwise be used, so no test run ever
+  // writes the person's real app log (scripts/run-tests.js sets it).
+  if (process.env.CURATOR_TEST_LOG_FALLBACK_DIR) return path.resolve(process.env.CURATOR_TEST_LOG_FALLBACK_DIR);
   // v3.87.0: on Windows, %LOCALAPPDATA%\TheCurator\logs — the contract's log
   // folder, beside the one-line install's server.log. Never ~\Library there.
   if (platform === 'win32') return path.win32.join(getAppSupportDir({ platform, env, homedir }), 'logs');

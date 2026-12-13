@@ -39,7 +39,7 @@ import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
 import { normaliseHarness, harnessRowLabel } from './harness-names.js';
-import { gitRead as gitFactsRead } from './git-facts.js';
+import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 
 // The machine word in user-visible text (v3.87.0; v4.17.0, owner A26: "this
@@ -1369,9 +1369,39 @@ export function readMarkerLine(dir, { domain, project } = {}) {
   return rec;
 }
 
+/**
+ * v4.17.1 (E3): one file's standing from the repository's ONE kept reading
+ * (git-facts.js repoFileFacts) — the same record the per-file commands below
+ * build. null when that reading could not be made (the commands then run).
+ */
+async function standingFromFacts(repo, name, present) {
+  const f = await repoFileFacts(repo, [name]);
+  if (!f || f.ok !== true) return null;
+  if (!f.repo) return { repo: false };
+  const rec = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null };
+  if (!present) return rec;
+  const x = f.files && f.files[name];
+  if (!x) return null;
+  rec.tracked = x.tracked === true;
+  rec.uncommitted = x.status === null ? null : x.status.length > 0;
+  if (f.upstream) { rec.upstream = f.upstream; rec.unpushed = x.unpushed === null ? null : x.unpushed === true; }
+  return rec;
+}
+
 export async function inspectMarker(repo, { domain, project, git = gitRead } = {}) {
   const file = path.join(repo, '.curator-project');
   const rec = { file, ...readMarkerLine(repo, { domain, project }), git: null };
+  if (git === gitRead) {
+    const g = await standingFromFacts(repo, '.curator-project', rec.present);
+    if (g) {
+      rec.git = g.repo ? { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, ...g } : { repo: false };
+      if (g.repo && rec.present) {
+        rec.git.committed = rec.git.tracked === true && rec.git.uncommitted === false;
+        rec.git.pushed = rec.git.committed && rec.git.upstream ? rec.git.unpushed === false : null;
+      }
+      return rec;
+    }
+  }
   const inside = await git(repo, ['rev-parse', '--is-inside-work-tree']);
   if (!inside.ok || inside.out.trim() !== 'true') { rec.git = { repo: false }; return rec; }
   rec.git = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null };
@@ -1401,6 +1431,17 @@ export async function inspectMarker(repo, { domain, project, git = gitRead } = {
  * caller already allow-listed; it is passed after `--`, never as an option.
  */
 export async function inspectGitFile(repo, name, { git = gitRead, present = true } = {}) {
+  if (git === gitRead) {
+    const g = await standingFromFacts(repo, name, present);
+    if (g && !g.repo) return { repo: false, committed: null, pushed: null };
+    if (g) {
+      const rec = { ...g, committed: null, pushed: null };
+      if (!present) return rec;
+      rec.committed = rec.tracked === true && rec.uncommitted === false;
+      rec.pushed = rec.committed && rec.upstream ? rec.unpushed === false : null;
+      return rec;
+    }
+  }
   const inside = await git(repo, ['rev-parse', '--is-inside-work-tree']);
   if (!inside.ok || inside.out.trim() !== 'true') return { repo: false, committed: null, pushed: null };
   const rec = { repo: true, tracked: null, uncommitted: null, unpushed: null, upstream: null, committed: null, pushed: null };
