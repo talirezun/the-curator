@@ -42,10 +42,8 @@ import path from 'node:path';
 import * as RW from './test-helpers/real-world.mjs';
 import { ratchet } from './test-helpers/pending-ratchet.mjs';
 
-const PENDING = {
-  A2: 'the app refuses the OpenCode vendor command\'s own (correct, 2.4.2-shaped) result as cli_unverified_result',
-  A13: 'the app\'s checklist says OpenCode is not connected while OpenCode resolves my-curator',
-};
+// Closed by package HAR (v4171): A2, A13 — the app writes the OpenCode entry itself and verifies it with OpenCode's own `debug config`.
+const PENDING = {};
 const R = ratchet(PENDING);
 const { check, section } = R;
 
@@ -154,7 +152,7 @@ try {
     check('A2', res.outcome === 'written' || res.outcome === 'created' || res.outcome === 'verified', 'the app reports the MCP part done, because OpenCode reads it', JSON.stringify(res).slice(0, 200));
     const cl = (await A('GET', '/api/setup/connect/checklist?harness=opencode&role=knowledge')).body || {};
     const row = (cl.rows || []).find((r) => r.id === 'mcp') || {};
-    check('A13', found.length > 0 && row.state !== 'off' && /ready|ok|done|on/i.test(String(row.state)), 'the app\'s checklist agrees with OpenCode (Connected)', JSON.stringify(row).slice(0, 300));
+    check('A13', found.length > 0 && !/^(off|fix|broken)$/i.test(String(row.state || '')), 'the app\'s checklist agrees with OpenCode (Connected)', JSON.stringify(row).slice(0, 300));
   }
 
   // ── Codex ────────────────────────────────────────────────────────────

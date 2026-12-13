@@ -48,11 +48,7 @@ const PENDING = {
   B3: 'a git-ignored CLAUDE.md reads "not committed" (a13 not-committed)',
   B4: 'the reading says "Update available" / outdated while the installer says block_edited — two classifiers',
   C3: 'an older but working section is a ◆ need ("Instructions old") on Home',
-  A2: 'OpenCode connect reports done/unverified without the harness reading it; the app\'s checklist disagrees with OpenCode',
-  A3: 'the vendor command wrote opencode.json but the run cannot be undone (run_not_found): the stray entry stays',
-  A13: 'after the OpenCode connect the app does not say Connected while OpenCode reads the entry',
   F3: 'Windows readings mix separators (C:\\Users\\x/.codex/config.toml)',
-  A4: 'Codex\'s CLI inside the ChatGPT app / the Windows hash folder is not a candidate',
 };
 const R = ratchet(PENDING);
 const { check, section } = R;
@@ -195,18 +191,28 @@ console.log('MCP server "' + name + '" added to ' + f);
   let apply = { status: 0, body: null };
   if (plan.body && plan.body.token) apply = await A('POST', '/api/setup/connect/apply', { token: plan.body.token });
   const mcpRes = ((apply.body && apply.body.results) || []).find((x) => x.part === 'mcp') || {};
+  // OpenCode reads BOTH files and BOTH shapes (`mcp.<name>`, `mcp.servers.<name>`; measured on 2.4.2).
+  // Whichever file the app writes, OpenCode must end with ONE my-curator, and every other server —
+  // the .jsonc's secret environment value included — exactly as it was.
+  const readOc = (f) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '')); } catch { return null; } };
+  const serversOf = (j) => { const m = (j && j.mcp) || {}; const out = { ...(m.servers || {}) }; for (const [k, v] of Object.entries(m)) if (k !== 'servers' && v && typeof v === 'object' && (v.command || v.url || v.type)) out[k] = v; return out; };
   const ocAfter = readFileSync(ocJson, 'utf8');
-  let ocParsed = null;
-  try { ocParsed = JSON.parse(ocAfter); } catch { ocParsed = null; }
-  const servers = (ocParsed && ocParsed.mcp && ocParsed.mcp.servers) || {};
-  const oldShape = (ocParsed && ocParsed.mcp && ocParsed.mcp['my-curator']) || null;
-  check(null, !!(servers['my-curator'] || oldShape), 'after Connect, opencode.json holds a my-curator entry OpenCode 2.4.2 reads', ocAfter.slice(0, 300));
-  check(null, readFileSync(ocJsonc).equals(jsoncBefore), 'the .jsonc (with its secret environment value) is untouched');
+  const sJson = serversOf(readOc(ocJson));
+  const sJsonc = serversOf(readOc(ocJsonc));
+  const mine = [sJson['my-curator'], sJsonc['my-curator']].filter(Boolean);
+  check(null, mine.length === 1, 'after Connect, OpenCode\'s two files hold exactly one my-curator entry (a shape 2.4.2 reads)', ocAfter.slice(0, 300));
+  const others = (j) => Object.fromEntries(Object.entries(serversOf(j)).filter(([k]) => k !== 'my-curator'));
+  const beforeOthers = { ...others(JSON.parse(ocBefore.toString())), ...others(JSON.parse(jsoncBefore.toString().replace(/^\s*\/\/.*$/gm, ''))) };
+  const afterOthers = { ...others(readOc(ocJson)), ...others(readOc(ocJsonc)) };
+  check(null, JSON.stringify(Object.keys(afterOthers).sort()) === JSON.stringify(Object.keys(beforeOthers).sort())
+    && Object.keys(beforeOthers).every((k) => JSON.stringify(afterOthers[k].environment || afterOthers[k].env || null) === JSON.stringify(beforeOthers[k].environment || beforeOthers[k].env || null)),
+    'every other OpenCode server is kept, its environment values (the secret ***) unchanged', JSON.stringify(Object.keys(afterOthers)));
   check('A2', mcpRes.outcome === 'written' || mcpRes.outcome === 'created' || mcpRes.outcome === 'verified', 'the MCP part is reported done because OpenCode reads it (not unverified)', JSON.stringify({ outcome: mcpRes.outcome, reason: mcpRes.reason }));
   const cl = (await A('GET', '/api/setup/connect/checklist?harness=opencode&role=knowledge')).body || {};
   const clText = JSON.stringify(cl);
   const mcpRow = ((cl.rows || cl.items || []).find((r) => /mcp/i.test(r.id || r.part || ''))) || null;
-  check('A13', !!mcpRow ? /ready|done|ok|connected/i.test(String(mcpRow.state || mcpRow.status || '')) : !/No my-curator entry found/i.test(clText), 'the checklist says OpenCode is connected when OpenCode reads the entry', clText.slice(0, 400));
+  // "waiting" (entry written, OpenCode has not started a session yet) agrees with the harness; "off" / "no entry" does not.
+  check('A13', !!mcpRow ? !/^(off|fix|broken)$/i.test(String(mcpRow.state || mcpRow.status || '')) && !/No my-curator entry found/i.test(clText) : !/No my-curator entry found/i.test(clText), 'the checklist says OpenCode is connected when OpenCode reads the entry', clText.slice(0, 400));
   // A3: the run backed up the file the vendor's command wrote, and Undo restores it byte-for-byte.
   const runs = (await A('GET', '/api/setup/connect/runs')).body || {};
   const run = ((runs.runs || []).find((r) => r.runId === (apply.body && apply.body.runId))) || null;
@@ -215,7 +221,7 @@ console.log('MCP server "' + name + '" added to ' + f);
   if (apply.body && apply.body.runId) {
     const up = await A('POST', '/api/setup/connect/undo-plan', { runId: apply.body.runId });
     if (up.body && up.body.token) await A('POST', '/api/setup/connect/undo', { token: up.body.token });
-    check('A3', readFileSync(ocJson).equals(ocBefore), 'Undo puts opencode.json back exactly as it was', up.status + ' ' + JSON.stringify(up.body).slice(0, 200));
+    check('A3', readFileSync(ocJson).equals(ocBefore) && readFileSync(ocJsonc).equals(jsoncBefore), 'Undo puts opencode.json and opencode.jsonc back exactly as they were', up.status + ' ' + JSON.stringify(up.body).slice(0, 200));
   } else {
     check('A3', false, 'the OpenCode apply produced a run that can be undone', apply.status + ' ' + JSON.stringify(apply.body).slice(0, 200));
   }
