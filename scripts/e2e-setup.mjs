@@ -94,6 +94,21 @@ for (const d of Object.values(A)) mkdirSync(d, { recursive: true });
 // ── World B: an existing person, a fake `codex` on PATH ───────────────────
 const baseB = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-setup-b-'));
 const W = buildWorld(baseB);
+// v4.17.1: an agent USED here whose entry is not found is "Connected · entry not found" everywhere
+// (Setup agrees with the project page, e2e-world-v412 A3). This suite connects Codex, so in ITS copy
+// of the world Codex and the Claude app are installed (their own settings files, no my-curator entry)
+// and were never used here.
+{
+  const log = path.join(W.ws.userData, '.mcp-usage.jsonl');
+  // …and the Claude app likewise (this suite connects it too, then Undo must leave it "Not connected").
+  const kept = readFileSync(log, 'utf8').split('\n').filter((l) => l && !/"client":"(codex|claude-desktop)"|"sid":"5e552000000[13]"/.test(l));
+  writeFileSync(log, kept.join('\n') + '\n');
+  mkdirSync(path.join(W.ws.home, '.codex'), { recursive: true });
+  writeFileSync(path.join(W.ws.home, '.codex', 'config.toml'), '# Codex settings (the e2e world)\nmodel = "gpt-5"\n');
+  const claudeDir = path.join(W.ws.home, 'Library', 'Application Support', 'Claude');
+  mkdirSync(claudeDir, { recursive: true });
+  writeFileSync(path.join(claudeDir, 'claude_desktop_config.json'), JSON.stringify({ mcpServers: {} }, null, 2) + '\n');
+}
 const fakeBin = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-setup-bin-'));
 const fakeRan = path.join(fakeBin, 'ran.log');
 // The fake vendor: `codex mcp add my-curator [--env K=V]… -- <cmd> [args…]`
