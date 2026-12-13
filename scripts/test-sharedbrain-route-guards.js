@@ -62,6 +62,7 @@ mkdirSync(TMP_DOMAINS, { recursive: true });
 process.env.CURATOR_TEST_USER_DATA_DIR = TMP_USER;
 delete process.env.DOMAINS_PATH;
 delete process.env.CURATOR_TEST_LOG_DIR;
+delete process.env.CURATOR_TEST_LOG_FALLBACK_DIR; // v4.17.1: the runner's fallback (this suite asserts the real default path; its logs go to its own seams)
 delete process.env.GEMINI_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.LLM_MODEL;

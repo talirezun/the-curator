@@ -308,8 +308,8 @@ section('§5b  App folders on Windows: %LOCALAPPDATA%\\TheCurator, never ~\\Libr
 {
   const paths = await import(pathToFileURL(path.join(ROOT, 'src/brain/paths.js')).href);
   // The seams this suite set would win; clear them for the resolver arm and restore.
-  const saved = { L: process.env.CURATOR_TEST_LOG_DIR, U: process.env.CURATOR_TEST_USER_DATA_DIR };
-  delete process.env.CURATOR_TEST_LOG_DIR; delete process.env.CURATOR_TEST_USER_DATA_DIR;
+  const saved = { L: process.env.CURATOR_TEST_LOG_DIR, U: process.env.CURATOR_TEST_USER_DATA_DIR, F: process.env.CURATOR_TEST_LOG_FALLBACK_DIR };
+  delete process.env.CURATOR_TEST_LOG_DIR; delete process.env.CURATOR_TEST_USER_DATA_DIR; delete process.env.CURATOR_TEST_LOG_FALLBACK_DIR;
   try {
     const home = 'C:\\Users\\Ana Žagar';
     const env = { LOCALAPPDATA: 'C:\\Users\\Ana Žagar\\AppData\\Local' };
@@ -343,6 +343,7 @@ section('§5b  App folders on Windows: %LOCALAPPDATA%\\TheCurator, never ~\\Libr
     }
   } finally {
     process.env.CURATOR_TEST_LOG_DIR = saved.L; process.env.CURATOR_TEST_USER_DATA_DIR = saved.U;
+    if (saved.F !== undefined) process.env.CURATOR_TEST_LOG_FALLBACK_DIR = saved.F;
   }
   eq(paths.getLogsDir({ platform: 'win32', env: {}, homedir: 'C:\\h' }), path.resolve(saved.L),
     'win32: the test seam still wins over the Windows folder');
