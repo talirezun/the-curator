@@ -10,6 +10,8 @@ This skill is the canonical playbook for working with the user's **My Curator** 
 
 **Read the tool list you were actually given, not this paragraph.** Older Curator builds register fewer tools — `get_raw_source` needs v3.5.0+, the two working-state tools need v3.17.0+ (below which the count is 18), `list_projects` / `save_project_brief` need v3.48.0+ (below which it is 20, and every project is simply the domain it lives in), and `get_project_context` / `save_foundation` need v3.59.0+ (below which the count is 22 and there is no foundations tier at all). A tool that is absent is simply unavailable; everything else here still applies.
 
+**If the my-curator tools are missing**, this computer's connection is not set up: tell the user to open Setup › Connect your AI agent, or to run `my-curator setup --harness <your harness> --yes` after reading its preview (without `--yes` it only previews).
+
 **On-demand companions** — do not read them up front; open one when its case arises:
 
 | File | Open it when |
@@ -365,3 +367,5 @@ Is a shared-* domain involved?
 ```
 
 For sample dialogues that show end-to-end flows for each scenario, see [examples.md](examples.md).
+
+<!-- curator-skill 4.17.0 -->
