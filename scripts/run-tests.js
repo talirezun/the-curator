@@ -558,6 +558,7 @@ const OFFLINE = [
   'test-bin-capability.js',          // v4.17.0 I: the vendor binary chosen by CAPABILITY (`mcp add --help`), never first-on-PATH — OpenCode 1.19.2 on PATH vs the bundled 2.4.2; vetted, argv only, no key, 5 s, cached
   'test-setup-four-harnesses.js',    // v4.17.0 I: four automatic harnesses × OS × vendor present/absent; Cursor and every other one custom; /harnesses automatic/group/bin/extension; a v4.16.1 run row still undoes
   'test-skills-status.js',           // v4.17.0 I: skills status current/older/newer-or-changed/missing (older = ready + quiet update), the version stamp, never a silent downgrade
+  'test-instructions-short-section.js', // v4.17.1 INS (R4/A30, B1–B7): the short stable section, every earlier text recognised, one classifier, links, git-ignored, never-used harness, the one-press update over every project (one run, one Undo), agent_instructions in get_project_context
   'test-instructions-scan.js',       // v4.17.0 I: instruction-file precedence and THE RULE (prefer an existing file), A13 a–e over real repos, GEMINI.md never written, the /instructions routes
   'test-exclude-write.js',           // v4.17.0 I: Keep it on this computer only — one marked block in .git/info/exclude (git's own path, worktrees, tracked refused, backup, CAS, exact Undo)
   'test-mcpb-build.js',              // v4.17.0 I: the Claude app extension file — manifest keys, target.json real paths, 0600, run + Undo, read-only "installed", the switch OFF, the routes, settings entry wins

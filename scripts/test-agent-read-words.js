@@ -145,8 +145,10 @@ section('§3  matchKnownBlock: an EXACT earlier text, nothing else');
   ok(S.matchKnownBlock(render(last), { ...D, domainNeeded: true }) === null, 'a project whose name needs the domain: an older text that cannot name it is NOT "update ready" (the store refuses its calls)');
   ok(S.matchKnownBlock(render(last, undefined, { domainNeeded: true }), { ...D, domainNeeded: true }) === last.id, '…but the earlier text with the domain at both calls is');
   ok(S.matchKnownBlock('', D) === null && S.matchKnownBlock(render(last), {}) === null, 'empty text, or no project: null');
-  const cur = AI.composeAgentInstructionsFull(D).slice((AI.HEADING + '\n\n').length);
-  ok(S.matchKnownBlock(cur, D) === null, 'the CURRENT text is not an earlier text');
+  // v4.17.1 (R4/A30): the current text in a file is the short section; the four paragraphs are now an earlier text.
+  const cur = AI.composeProjectSection(D).slice((AI.HEADING + '\n\n').length);
+  ok(S.matchKnownBlock(cur, D) === null, 'the CURRENT text (the short section) is not an earlier text');
+  ok(S.matchKnownBlock(AI.composeAgentInstructionsFull(D).slice((AI.HEADING + '\n\n').length), D) === 'v4.16.0', '…and the four paragraphs v4.16.0 – v4.17.0 pasted ARE one now');
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -163,7 +165,7 @@ section('§4  "Update ready": optional, never a need');
   };
   const earlier = (id) => AI.KNOWN_BLOCKS.find((e) => e.id === id);
   const placed = (e) => AI.renderTemplate(AI.composeKnownBlock(e), { domain: 'projects', project: 'harbor' });
-  const cur = view(AI.composeAgentInstructionsFull({ domain: 'projects', project: 'harbor' }));
+  const cur = view(AI.composeProjectSection({ domain: 'projects', project: 'harbor' }));
   ok(cur.t.block.state === S.STATES.OK && cur.r.updates.length === 0 && cur.r.counts.updateReady === 0, 'the current block: OK, nothing offered');
   for (const id of ['v3.76.1', 'v3.76.0', 'v3.76.0 W1', 'v3.62.0', 'v3.61.x', 'v3.61.0', 'v3.59.0', 'v3.52.0']) {
     const v = view('Intro line.\n\n' + placed(earlier(id)) + '\n# Notes\n\nmine\n');
@@ -175,9 +177,14 @@ section('§4  "Update ready": optional, never a need');
     ok(v.file.updateReady === true && v.file.blockState === 'update-ready', `${id}: the file record says so`);
   }
   const edited = view(placed(earlier('v3.76.1')).replace('save under another tool', 'save under yet another tool'));
-  ok(edited.t.block.state === S.STATES.FIX && edited.r.toFix.some((f) => f.kind === 'block-outdated') && edited.r.updates.length === 0, 'an earlier text with ONE word changed is still a to-fix line ("older"), not an update');
+  // v4.17.1 (B1): a word INSERTED into an earlier text (every word still there): an earlier text with additions —
+  // "Update ready", the addition listed for the preview, never a need.
+  ok(edited.t.block.state === S.STATES.OPTIONAL && edited.r.updates.length === 1 && edited.file.diff && edited.file.diff.added.some((x) => x.text === 'yet'), 'an earlier text with a word inserted: "Update ready", the added word listed', edited.t.block);
   const noted = view(placed(earlier('v3.76.1')).replace('a save overwrites', 'a save overwrites. Team note: keep it short'));
-  ok(noted.t.block.state === S.STATES.FIX && noted.r.updates.length === 0, 'an earlier text with the owner\'s sentence inside is still older, never "update ready"');
+  // v4.17.1 (R1): a word of the earlier text CHANGED or removed is the person's — never a need the app could not resolve without overwriting it.
+  ok(noted.t.block.state === S.STATES.OK && noted.t.block.word === 'changed by you' && !noted.r.toFix.some((f) => /^block-/.test(f.kind || '')) && noted.r.updates.length === 0, 'an earlier text with a word changed (",” → ".") and a sentence added: "changed by you", never a need', noted.t.block);
+  const swapped = view(placed(earlier('v3.76.1')).replace('ALWAYS before you stop', 'usually before you stop'));
+  ok(swapped.t.block.state === S.STATES.OK && swapped.t.block.word === 'changed by you' && swapped.r.updates.length === 0 && !swapped.r.toFix.some((f) => /^block-/.test(f.kind || '')), 'an earlier text with one word replaced: "changed by you", never a need');
   const wrong = view(placed(earlier('v3.76.1')).replace('projects/harbor', 'projects/elsewhere'));
   ok(wrong.r.toFix.some((f) => f.kind === 'block-wrong') && wrong.r.updates.length === 0, 'an earlier text naming ANOTHER project stays "wrong project"');
   const amb = (() => { writeFileSync(path.join(REPO, 'CLAUDE.md'), placed(earlier('v3.76.1'))); const r = S.collectProjectSetup({ ...base, domainNeeded: true, nameInDomains: ['harbor', 'projects'] }); return r; })();
@@ -203,7 +210,7 @@ section('§4b  an older block that holds the sentence Antigravity refuses: an up
   };
   const risky = AI.KNOWN_BLOCKS.filter((e) => AI.stopsAntigravity(AI.composeKnownBlock(e))).map((e) => e.id);
   const safe = AI.KNOWN_BLOCKS.filter((e) => !AI.stopsAntigravity(AI.composeKnownBlock(e))).map((e) => e.id);
-  ok(risky.join('|') === 'v3.76.0 W1|v3.76.0|v3.76.1' && safe.length === 5, 'exactly the three per-tool-scope texts say it', risky);
+  ok(risky.join('|') === 'v3.76.0 W1|v3.76.0|v3.76.1|v4.16.0 S3' && safe.length === 6, 'exactly the four per-tool-scope texts say it', risky);
   for (const id of risky) {
     const e = AI.KNOWN_BLOCKS.find((x) => x.id === id);
     const c = run('CLAUDE.md', placed(e));
@@ -225,7 +232,7 @@ section('§4b  an older block that holds the sentence Antigravity refuses: an up
     const v = run('AGENTS.md', placed(e));
     ok(!v.r.toFix.some((f) => f.reason === 'blocks-antigravity'), `${id} in AGENTS.md: an older text without the sentence is not that need`);
   }
-  const cur = run('AGENTS.md', AI.composeAgentInstructionsFull({ domain: 'projects', project: 'harbor' }));
+  const cur = run('AGENTS.md', AI.composeProjectSection({ domain: 'projects', project: 'harbor' }));
   ok(!cur.r.toFix.some((f) => f.reason === 'blocks-antigravity') && cur.r.updates.length === 0, 'the current text in AGENTS.md: nothing');
 }
 

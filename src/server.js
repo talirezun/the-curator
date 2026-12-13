@@ -32,6 +32,7 @@ import trashRouter from './routes/trash.js';
 import setupRouter from './routes/setup.js';
 import setupOverviewRouter from './routes/setup-overview.js';
 import setupConnectRouter from './routes/setup-connect.js';
+import setupInstructionsAllRouter from './routes/setup-instructions-all.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
 import { startConstellationJobs } from './brain/constellation-jobs.js';
@@ -266,6 +267,7 @@ app.use('/api/trash', trashRouter);
 // (same URL; the order is the contract).
 app.use('/api/setup/connect', setupOverviewRouter);
 app.use('/api/setup/connect', setupConnectRouter);
+app.use('/api/setup/instructions-all', setupInstructionsAllRouter);
 app.use('/api/setup', setupRouter);
 // READ route. Deliberately not registered as a write and not behind
 // guardConcurrent — see the docblock in src/routes/write-status.js.

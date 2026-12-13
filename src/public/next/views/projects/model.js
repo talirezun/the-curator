@@ -163,7 +163,10 @@ export function harnessRow(t, data, o = {}) {
   // the pick, the grid and the state line ask (folderOnlyOnIdleProject).
   const rawKind = agentKindOf(m.status, connected);
   const idleFolder = rawKind === 'needs-you' && folderOnlyOnIdleProject(t, data);
-  const kind = idleFolder ? 'off' : rawKind;
+  // v4.17.1 (B7): a harness whose only step left is a first save of a project it
+  // has never saved anywhere is not used on this project — not a need.
+  const notUsedHere = rawKind === 'needs-you' && !idleFolder && firstSaveOnlyNeverUsed(t, data);
+  const kind = idleFolder || notUsedHere ? 'off' : rawKind;
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
   const lines = (m.lines || []).slice(fixLines).map(plainText).filter(Boolean);
   // REVIEW item 1 (v4.3.0 fix round): a row whose to-fix lines are said IN
@@ -207,6 +210,7 @@ export function harnessRow(t, data, o = {}) {
     label: labelOf(t),
     kind,
     idleFolder,
+    notUsedHere,
     status: m.status,
     word: m.word,
     meta,
@@ -1643,6 +1647,23 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * same rule itemInUse applies to the folder item. harnessState, hereCell and
  * with them the Connect drawer's line and the grid all ask this ONE function.
  */
+/**
+ * v4.17.1 (B7, the owner's live test): "Antigravity · No save yet ◆" on a
+ * project Antigravity was never used on. A harness whose ONLY step left is its
+ * first save, that has never saved THIS project on any computer and has no
+ * to-fix line of its own here, is not used on this project: not a need, no ◆,
+ * not on Home. It becomes ready by its first save, as before. harnessRow,
+ * harnessState and hereCell ask this ONE function.
+ */
+export const NOT_USED_HERE_WORD = 'Not on this project'; // shared/status.js MARKER_WORDS.off — one word per state
+export function firstSaveOnlyNeverUsed(t, data) {
+  if (!t || (t.saved && t.saved.at)) return false;
+  const { steps } = toolGuideSteps(t, data);
+  const nx = nextGuideStep(steps);
+  if (!(nx && nx.key === 'save' && nx.state === 'todo')) return false;
+  return itemsHere(t, data).length === 0;
+}
+
 export function folderOnlyOnIdleProject(t, data) {
   if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;
   const { steps } = toolGuideSteps(t, data);
@@ -1661,7 +1682,7 @@ export function hereCell(t, data) {
     if (k) cell[k] = PIP_OF[st.state] || 'unknown';
   }
   let kind = agentKindOf(harnessRowModel(t, data).status, !!(steps[0] && steps[0].state === 'done'));
-  if (kind === 'needs-you' && folderOnlyOnIdleProject(t, data)) kind = 'off';
+  if (kind === 'needs-you' && (folderOnlyOnIdleProject(t, data) || firstSaveOnlyNeverUsed(t, data))) kind = 'off';
   if (kind === 'needs-you' && !Object.values(cell).includes('needs-you')) {
     const nx = nextGuideStep(steps);
     const k = nx ? STEP_PIP[nx.key] : null;
@@ -2159,6 +2180,7 @@ export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
   if (h.kind === 'ready') return { kind: 'ready', word: 'Can continue' };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
+  if (h.notUsedHere) return { kind: 'off', word: NOT_USED_HERE_WORD };
   if (h.kind === 'off') {
     // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
     // the Claude app's connection, never this harness's (setup-check appOnly).

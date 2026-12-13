@@ -34,7 +34,7 @@ import { classifySkillFiles, knownSkillVersions, readSkillStamp } from './skill-
 import { resolveLocation } from './harness-locations.js';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
-import { renderTemplate, KNOWN_BLOCKS, composeKnownBlock, stopsAntigravity } from '../public/next/shared/agent-instructions.js';
+import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
@@ -780,9 +780,6 @@ export const TRAVELS = Object.freeze({
   THIS_COMPUTER: 'this-computer',
 });
 
-/** The heading Copy agent instructions puts above the block (agent-instructions.js HEADING). */
-const BLOCK_HEADING_RE = /^##[ \t]+Working state[ \t]*$/;
-
 /**
  * Whitespace-collapsed copy of `s` with a map back into `s`: `out[i]` came
  * from `s[map[i]]`. Leading and trailing whitespace go and every run becomes
@@ -803,46 +800,6 @@ function collapseWithMap(s) {
 }
 
 /**
- * Where the Curator block sits in `norm` (LF text), as JS string offsets.
- *
- * START: the `## Working state` heading when it is the nearest non-blank line
- * above the lead sentence (how Copy agent instructions composes it), else the
- * lead sentence itself.
- * END: the next Markdown heading at that heading's level or higher (any
- * heading when there is none above the lead), outside a code fence, or the end
- * of the file — and never before the end of the matched current text. The
- * block's paragraphs carry no heading, so the next heading is where the
- * owner's own text resumes. Prose pasted straight after the block with NO
- * heading reads as part of it: an over-estimate of the block, never a cut.
- */
-function locateBlock(norm, leadIndex, bodyEnd) {
-  const lines = [];
-  { let i = 0; for (const l of norm.split('\n')) { lines.push({ at: i, text: l }); i += l.length + 1; } }
-  let leadLine = 0;
-  for (let k = 0; k < lines.length; k++) if (lines[k].at <= leadIndex) leadLine = k;
-  let start = leadIndex;
-  let level = 6;
-  for (let k = leadLine - 1; k >= 0; k--) {
-    const t = lines[k].text;
-    if (!t.trim()) continue;
-    if (BLOCK_HEADING_RE.test(t)) { start = lines[k].at; level = 2; }
-    break;
-  }
-  let end = norm.length;
-  let fence = false;
-  for (let k = leadLine + 1; k < lines.length; k++) {
-    const t = lines[k].text;
-    if (/^\s*(```|~~~)/.test(t)) { fence = !fence; continue; }
-    if (fence) continue;
-    const m = /^(#{1,6})[ \t]/.exec(t);
-    if (m && m[1].length <= level) { end = lines[k].at; break; }
-  }
-  while (end > start && /\s/.test(norm[end - 1])) end--;
-  if (Number.isInteger(bodyEnd) && bodyEnd > end) end = bodyEnd;
-  return { start, end };
-}
-
-/**
  * v4.16.0 — is `regionText` (the file's block, from its lead sentence to the
  * next heading) EXACTLY an earlier shipped composition for this project?
  * Returns that composition's id, or null.
@@ -857,20 +814,257 @@ function locateBlock(norm, leadIndex, bodyEnd) {
  * without it is refused by the store, so it is broken, not merely older.
  */
 export function matchKnownBlock(regionText, { domain, project, domainNeeded = false } = {}) {
+  // v4.17.1: ONE classifier (classifySection below) — this asks it whether the
+  // WHOLE region is exactly one earlier composition, nothing more.
   if (!domain || !project) return null;
   const ws = (t) => String(t).replace(/\s+/g, ' ').trim();
-  const got = ws(regionText);
-  if (!got) return null;
-  const fill = (ps) => ws(renderTemplate(ps.join('\n'), { domain, project, domainNeeded: domainNeeded === true }));
-  // A whole composition first (so a one-paragraph v3.52.0 block is named
-  // v3.52.0, not the v3.62.0 whose first paragraph it also is); then, newest
-  // first, the first k paragraphs of any entry.
-  for (const e of KNOWN_BLOCKS) if (fill(e.paragraphs) === got) return e.id;
-  for (let i = KNOWN_BLOCKS.length - 1; i >= 0; i--) {
-    const ps = KNOWN_BLOCKS[i].paragraphs;
-    for (let k = ps.length - 1; k >= 1; k--) if (fill(ps.slice(0, k)) === got) return KNOWN_BLOCKS[i].id;
+  const norm = String(regionText ?? '').replace(/\r\n/g, '\n');
+  if (!ws(norm)) return null;
+  const k = classifySection(norm, { domain, project, domainNeeded });
+  if (k.state !== 'known' || k.domainMissing) return null;
+  return ws(norm.slice(k.start, k.end)) === ws(norm) ? k.id : null;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.17.1 (B1/B4) — THE ONE SECTION CLASSIFIER
+// ─────────────────────────────────────────────────────────────────────────
+//
+// The overview, the instructions scan, the file reader and the installer
+// (section-write.js planSection) all classify a file's Curator section HERE,
+// so "Update available" on one screen can never be "changed by hand" on the
+// next (the owner's B4). States:
+//
+//   none           no Curator section
+//   current        the short section (SECTION_TEMPLATE) for this project
+//   current-edited the short section with the person's own words added
+//   known          an EARLIER composition this app wrote (KNOWN_BLOCKS, the
+//                  v4.16.0 four paragraphs included), any whitespace and line
+//                  breaks — the installer replaces it with one press
+//   known-edited   an earlier composition with words added inside it (every
+//                  word of it still there, in order); replaced the same way,
+//                  the added words listed in the preview (never silently)
+//   custom         working-state instructions the app never wrote (its words
+//                  are the person's): never a need, never changed unless the
+//                  person chooses to replace a section that has its own heading
+//   wrong-project  a section naming another project
+//   twice          two sections
+//
+// Offsets are into the LF-normalised text.
+
+const SECTION_WORDS_RE = /get_project_context|save_working_state|get_working_state|save_foundation|foundations_read|curator-project/;
+const LEAD_ANY_RE = /This\s+repository's\s+working\s+state\s+lives\s+in\s+The\s+Curator/g;
+const wsCollapse = (t) => String(t).replace(/\s+/g, ' ').trim();
+
+/**
+ * Every text the app ever wrote for this project, rendered, newest first:
+ * the short section (current), then each KNOWN_BLOCKS entry and each of its
+ * first-k-paragraph prefixes, each in the one-domain and the named-domain
+ * rendering. Body only (no heading).
+ */
+export function sectionCandidates({ domain, project, domainNeeded = false } = {}) {
+  const out = [];
+  const seen = new Set();
+  const push = (c) => { const k = wsCollapse(c.text); if (!k || seen.has(k)) return; seen.add(k); out.push({ ...c, key: k }); };
+  const dn = domainNeeded === true;
+  // Current: the rendering that names the domain is always usable; the
+  // one-domain rendering only while the name is in one domain.
+  push({ id: 'current', current: true, text: renderTemplate(SECTION_TEMPLATE, { domain, project, domainNeeded: true }) });
+  push({ id: dn ? 'current-no-domain' : 'current', current: !dn, domainMissing: dn, text: renderTemplate(SECTION_TEMPLATE, { domain, project }) });
+  // Whole compositions first, newest first (so a one-paragraph v3.52.0 text is
+  // named v3.52.0, not the later entry it is the first paragraph of); then each
+  // entry's first-k-paragraph prefixes (an older Copy that pasted fewer).
+  const add = (e, k) => {
+    const raw = e.paragraphs.slice(0, k).join('\n');
+    for (const named of [true, false]) {
+      const text = renderTemplate(raw, { domain, project, domainNeeded: named });
+      push({ id: e.id, current: false, whole: k === e.paragraphs.length, domainMissing: dn && !named, antigravity: stopsAntigravity(text), text });
+    }
+  };
+  for (let i = KNOWN_BLOCKS.length - 1; i >= 0; i--) add(KNOWN_BLOCKS[i], KNOWN_BLOCKS[i].paragraphs.length);
+  for (let i = KNOWN_BLOCKS.length - 1; i >= 0; i--) for (let k = KNOWN_BLOCKS[i].paragraphs.length - 1; k >= 1; k--) add(KNOWN_BLOCKS[i], k);
+  return out;
+}
+
+/** Lines of `norm` with their start offsets. */
+function linesOf(norm) {
+  const lines = [];
+  let i = 0;
+  for (const l of norm.split('\n')) { lines.push({ at: i, text: l }); i += l.length + 1; }
+  return lines;
+}
+
+/**
+ * The heading line above `at` (nearest non-blank line), when it is a Markdown
+ * heading: {at, level, text} or null.
+ */
+function headingAbove(norm, at) {
+  const lines = linesOf(norm);
+  let k = lines.length - 1;
+  while (k >= 0 && lines[k].at > at) k--;
+  // The line holding `at` is the section's first line; look above it.
+  for (let j = k - (lines[k] && lines[k].at === at ? 1 : 0); j >= 0; j--) {
+    const t = lines[j].text;
+    if (!t.trim()) continue;
+    const m = /^(#{1,6})[ \t]+(.*)$/.exec(t);
+    return m ? { at: lines[j].at, level: m[1].length, text: m[2].trim() } : null;
   }
   return null;
+}
+
+/** The nearest heading at or above `at` (any distance): {at, level, text} or null. */
+function sectionHeadingOf(norm, at) {
+  let best = null;
+  let fence = false;
+  for (const l of linesOf(norm)) {
+    if (l.at > at) break;
+    if (/^\s*(```|~~~)/.test(l.text)) { fence = !fence; continue; }
+    if (fence) continue;
+    const m = /^(#{1,6})[ \t]+(.*)$/.exec(l.text);
+    if (m) best = { at: l.at, level: m[1].length, text: m[2].trim() };
+  }
+  return best;
+}
+
+/** Where the section that starts with a heading of `level` at `from` ends: the next heading of that level or higher, outside a fence. */
+function sectionEnd(norm, from, level) {
+  let fence = false;
+  let first = true;
+  for (const l of linesOf(norm)) {
+    if (l.at < from) continue;
+    if (first) { first = false; continue; }
+    if (/^\s*(```|~~~)/.test(l.text)) { fence = !fence; continue; }
+    if (fence) continue;
+    const m = /^(#{1,6})[ \t]/.exec(l.text);
+    if (m && m[1].length <= level) return l.at;
+  }
+  return norm.length;
+}
+
+const trimEnd = (norm, end, start) => { let e = end; while (e > start && /\s/.test(norm[e - 1])) e--; return e; };
+
+/**
+ * Classify the Curator section of an instruction file's text. Pure.
+ * → {state, id, start, end, heading, additions, antigravity, domainMissing,
+ *    namesProject, replaceable, diff}
+ *   start/end   the section's range in the LF text (heading included when the
+ *               `## Working state` heading sits right above it); null for none
+ *   heading     true when the range starts with that heading
+ *   replaceable (custom) the range of a section under its own heading that
+ *               names working state or The Curator — the only custom text the
+ *               person may choose to replace
+ */
+// R2 (never overload the computer): the same file is classified for every
+// harness that reads it and on every overview poll, and a custom section costs
+// ~30–80 ms of word alignment. Answers are kept by the text's hash and the
+// project (a pure function: same input, same answer), at most CLASSIFY_KEEP.
+const CLASSIFY_KEEP = 128;
+const classified = new Map();
+export function classifySection(text, opts = {}) {
+  const norm0 = String(text ?? '').replace(/\r\n/g, '\n');
+  const key = createHash('sha256').update(norm0).digest('hex') + '\u0000' + String(opts.domain || '') + '\u0000' + String(opts.project || '') + '\u0000' + (opts.domainNeeded === true ? 1 : 0);
+  const hit = classified.get(key);
+  if (hit) { classified.delete(key); classified.set(key, hit); return { ...hit, additions: hit.additions.slice() }; }
+  const out = classifySectionUncached(norm0, opts);
+  classified.set(key, out);
+  while (classified.size > CLASSIFY_KEEP) classified.delete(classified.keys().next().value);
+  return { ...out, additions: out.additions.slice() };
+}
+
+function classifySectionUncached(text, { domain, project, domainNeeded = false } = {}) {
+  const norm = String(text ?? '').replace(/\r\n/g, '\n');
+  const rec = { state: 'none', id: null, start: null, end: null, heading: false, additions: [], antigravity: false, domainMissing: false, namesProject: null, replaceable: false, diff: null };
+  const leads = norm.match(LEAD_ANY_RE) || [];
+  const anyWords = norm.includes('save_working_state') && (norm.includes('get_project_context') || norm.includes('get_working_state'));
+  if (!leads.length && !anyWords) return rec;
+  const m = /The Curator \(project `([^`]{1,200})`/.exec(norm);
+  rec.namesProject = m ? m[1] : null;
+  if (rec.namesProject && domain && project && rec.namesProject !== `${domain}/${project}`) return { ...rec, state: 'wrong-project' };
+  if (leads.length > 1) return { ...rec, state: 'twice' };
+  if (!domain || !project) return { ...rec, state: 'custom' };
+
+  // The section's own extent: from its heading (or its first line) to the next
+  // heading at that level or higher.
+  const leadRe = new RegExp(LEAD_ANY_RE.source);
+  const lm = leadRe.exec(norm);
+  let lead = lm ? lm.index : -1;
+  if (lead === -1) {
+    const k = [norm.indexOf('The Curator (project `'), norm.indexOf('save_working_state')].filter((x) => x !== -1);
+    const at = Math.min(...k);
+    const para = norm.lastIndexOf('\n\n', at);
+    lead = para === -1 ? 0 : para + 2;
+  }
+  const own = headingAbove(norm, lead);
+  const secHead = sectionHeadingOf(norm, lead);
+  const secStart = own ? own.at : lead;
+  const secLevel = own ? own.level : (secHead ? secHead.level : 6);
+  const secEnd = trimEnd(norm, sectionEnd(norm, own ? own.at : lead, own ? own.level : 6), lead);
+  const withHeading = (start) => {
+    const h = headingAbove(norm, start);
+    return h && /^Working state$/.test(h.text) && h.level === 2 ? { start: h.at, heading: true } : { start, heading: false };
+  };
+  const wordsOutside = (start, end) => {
+    const before = norm.slice(secStart, start).replace(/^#{1,6}[ \t].*$/m, '');
+    return SECTION_WORDS_RE.test(before) || SECTION_WORDS_RE.test(norm.slice(end, secEnd));
+  };
+
+  // 1. A composition, word for word (any whitespace): the longest one found.
+  const cands = sectionCandidates({ domain, project, domainNeeded });
+  const c = collapseWithMap(norm);
+  let best = null;
+  for (const cand of cands) {
+    const at = c.out.indexOf(cand.key);
+    if (at === -1) continue;
+    if (!best || cand.key.length > best.cand.key.length) best = { cand, at };
+  }
+  if (best) {
+    const start0 = c.map[best.at];
+    const end = c.map[best.at + best.cand.key.length - 1] + 1;
+    if (!wordsOutside(start0, end)) {
+      const h = withHeading(start0);
+      const cur = best.cand.current === true;
+      return {
+        ...rec, state: cur ? 'current' : 'known', id: cur ? 'current' : best.cand.id, start: h.start, end, heading: h.heading,
+        antigravity: best.cand.antigravity === true, domainMissing: best.cand.domainMissing === true,
+      };
+    }
+  }
+
+  // 2. A composition with words ADDED inside it: every word still there, in order.
+  const region = norm.slice(lead, secEnd);
+  let pick = null;
+  let nearest = null;   // for the person's own text: what differs from the closest text the app wrote
+  for (const cand of cands) {
+    const cmp = compareBlock(cand.text, region, {});
+    if (!cmp.complete) {
+      if (!nearest || cmp.diff.missingWords < nearest.diff.missingWords) nearest = cmp;
+      continue;
+    }
+    const end = lead + cmp.endOffset;
+    if (wordsOutside(lead, end)) continue;
+    const score = cmp.diff.addedWords;
+    if (!pick || score < pick.score || (score === pick.score && cand.key.length > pick.cand.key.length)) pick = { cand, cmp, end, score };
+  }
+  if (pick) {
+    const h = withHeading(lead);
+    const cur = pick.cand.current === true;
+    return {
+      ...rec, state: cur ? 'current-edited' : 'known-edited', id: cur ? 'current' : pick.cand.id, start: h.start, end: pick.end, heading: h.heading,
+      additions: pick.cmp.diff.added.slice(), diff: pick.cmp.diff,
+      antigravity: stopsAntigravity(norm.slice(lead, pick.end)),
+      // The person may have named the domain in their own words (inside the span).
+      domainMissing: pick.cand.domainMissing === true && compareBlock(pick.cand.text, region, { domain, domainNeeded: true }).diff.domainMissing === true,
+    };
+  }
+
+  // 3. The person's own working-state instructions.
+  const named = own && /working state|curator/i.test(own.text);
+  return {
+    ...rec, state: 'custom', start: named ? own.at : secStart, end: secEnd, heading: !!own,
+    replaceable: !!named && secLevel >= 1,
+    antigravity: stopsAntigravity(norm.slice(secStart, secEnd)),
+    // Only when it is close (most of a text the app wrote): the reader shows what differs.
+    ...(nearest && rec.namesProject && nearest.diff.missingWords <= 40 ? { diff: nearest.diff } : {}),
+  };
 }
 
 /**
@@ -879,124 +1073,59 @@ export function matchKnownBlock(regionText, { domain, project, domainNeeded = fa
  * into the LF-normalised text, returned as `norm`.
  */
 export function analyseInstructionText(text, { domain, project, template, cap = null, domainNeeded = false } = {}) {
+  // v4.17.1 (B4): ONE classifier (classifySection) decides every state here,
+  // and the installer's planSection asks the same function — so the overview
+  // and the flow can never disagree. `template` is accepted for the callers
+  // that still pass it and is no longer read: the current text is the short
+  // section (SECTION_TEMPLATE), whatever a caller hands in.
+  void template;
   const raw = String(text ?? '');
   const norm = raw.replace(/\r\n/g, '\n');
   const rec = {
     bytes: Buffer.byteLength(raw), hasBlock: false, current: false, namesProject: null, wrongProject: false,
     edited: false, blockState: null, blockDiff: null, updateReady: false, knownBlock: null,
+    section: 'none', additions: [], antigravity: false, domainMissing: false, replaceable: false,
     atTop: false, overCap: false, blockPastCap: false, blockStartsPastCap: false,
     blockStart: null, blockEnd: null, blockStartBytes: null, blockEndBytes: null, norm,
   };
   if (cap && rec.bytes > cap) rec.overCap = true;
-  // A Curator block of ANY era: the lead sentence every version has carried,
-  // or the save tool beside a read tool. The v3.72-v3.74 blocks call
-  // `get_working_state`, not `get_project_context` — requiring the newer
-  // name read an OLD block as "no block" instead of "outdated".
-  rec.hasBlock = norm.replace(/\s+/g, ' ').includes(BLOCK_LEAD)
-    || (norm.includes('save_working_state') && (norm.includes('get_project_context') || norm.includes('get_working_state')));
-  if (!rec.hasBlock) return rec;
-  // The lead may itself be re-wrapped: find it with any whitespace between words.
-  const leadRe = new RegExp(BLOCK_LEAD.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'));
-  const lm = leadRe.exec(norm);
-  let lead = lm ? lm.index : -1;
-  // Fix round minor 3: an insertion INSIDE the lead sentence hid the lead,
-  // so nothing was compared and the reader had no diff. Fall back to the
-  // start of the paragraph that names the project or the save tool.
-  if (lead === -1) {
-    const k = [norm.indexOf('The Curator (project `'), norm.indexOf('save_working_state')].filter((x) => x !== -1);
-    if (k.length) {
-      const at = Math.min(...k);
-      const para = norm.lastIndexOf('\n\n', at);
-      lead = para === -1 ? 0 : para + 2;
-      while (lead < at && /\s/.test(norm[lead])) lead++;
-      // A heading line is not the paragraph.
-      const eol = norm.indexOf('\n', lead);
-      if (/^#{1,6}[ \t]/.test(norm.slice(lead, eol === -1 ? norm.length : eol))) lead = eol === -1 ? at : eol + 1;
-    }
-  }
-  const m = /The Curator \(project `([^`]{1,200})`/.exec(norm);
-  rec.namesProject = m ? m[1] : null;
-  rec.wrongProject = !!(rec.namesProject && domain && project && rec.namesProject !== `${domain}/${project}`);
-  let bodyEnd = null;
-  let plainBody = null;
-  let domainBody = null;
-  if (typeof template === 'string' && domain && project) {
-    // The SAME composition Copy agent instructions hands out (renderTemplate,
-    // agent-instructions.js) — with the domain at both calls when the
-    // project's name is found in more than one domain (v4.10.1).
-    const body = renderTemplate(template, { domain, project, domainNeeded: domainNeeded === true });
-    plainBody = renderTemplate(template, { domain, project });
-    if (domainNeeded === true) domainBody = body;
-    // WHITESPACE-INSENSITIVE, WORD-EXACT (v3.77.0 screen review): an owner's
-    // paste or editor re-wraps the block's lines, and a block identical in
-    // every word but wrapped differently IS the current text. Runs of
-    // whitespace (newlines included) collapse to one space on both sides;
-    // every other character must match exactly, so a block that differs in
-    // a single word is still "not current".
-    const ws = (s) => s.replace(/\s+/g, ' ').trim();
-    const want = ws(body);
-    const c = collapseWithMap(norm);
-    const at = want ? c.out.indexOf(want) : -1;
-    rec.current = at !== -1;
-    if (rec.current) { bodyEnd = c.map[at + want.length - 1] + 1; rec.blockState = 'current'; }
-  }
-  // v4.10.1 — CURRENT, WITH YOUR EDITS. Not byte-equal is not "older": an
-  // owner adds `domain "projects"` to a call, a note inside the paragraph, a
-  // sentence of their own. compareBlock lines the block up word by word
-  // against the current paragraph; when every word of it is still there, in
-  // order, the block is current with additions (Ready, and the additions are
-  // listed). A word of the current paragraph that is NOT there is what makes
-  // it older — every released earlier paragraph misses some
-  // (scripts/fixtures/agent-instructions/history.json).
-  if (!rec.current && !rec.wrongProject && plainBody !== null && lead !== -1) {
-    const region = locateBlock(norm, lead, null);
-    const text = norm.slice(lead, region.end);
-    // M2 (fix round): for a name in more than one domain, line the block up
-    // with the DOMAIN rendering first, so the app's own `and domain "…"` is
-    // never listed as the owner's addition. Only when that is incomplete
-    // (the owner named the domain their own way, or not at all) is it lined
-    // up with the one-domain paragraph, where the domain rule decides.
-    let cmp = domainBody !== null ? compareBlock(domainBody, text, {}) : null;
-    if (!cmp || !cmp.complete) {
-      cmp = compareBlock(plainBody, text, { domain, project, domainNeeded: domainNeeded === true });
-    }
-    rec.blockDiff = cmp.diff;
-    if (cmp.complete) {
-      rec.current = true;
-      rec.edited = true;
-      rec.blockState = 'edited';
-      bodyEnd = lead + cmp.endOffset;
-    } else {
-      rec.blockState = 'older';
-      // v4.16.0: an exact EARLIER shipped text is "Update ready", not old.
-      const known = matchKnownBlock(text, { domain, project, domainNeeded: domainNeeded === true });
-      if (known) { rec.blockState = 'update-ready'; rec.updateReady = true; rec.knownBlock = known; }
-    }
-  } else if (rec.wrongProject) rec.blockState = 'wrong-project';
-  else if (!rec.current && plainBody !== null) rec.blockState = 'older';
-  if (lead !== -1) {
-    const { start, end } = locateBlock(norm, lead, bodyEnd);
+  const k = classifySection(norm, { domain, project, domainNeeded: domainNeeded === true });
+  rec.section = k.state;
+  rec.namesProject = k.namesProject;
+  if (k.state === 'none') return rec;
+  rec.hasBlock = true;
+  rec.wrongProject = k.state === 'wrong-project';
+  rec.current = k.state === 'current' || k.state === 'current-edited';
+  rec.edited = k.state === 'current-edited';
+  rec.additions = k.additions || [];
+  rec.antigravity = k.antigravity === true;
+  rec.domainMissing = k.domainMissing === true;
+  rec.replaceable = k.replaceable === true;
+  if (k.diff) rec.blockDiff = k.diff;
+  rec.blockState = {
+    current: 'current', 'current-edited': 'edited', known: 'update-ready', 'known-edited': 'update-ready',
+    custom: 'custom', 'wrong-project': 'wrong-project', twice: 'twice',
+  }[k.state] || 'older';
+  if (k.state === 'known' || k.state === 'known-edited') { rec.updateReady = true; rec.knownBlock = k.id; }
+  if (Number.isInteger(k.start) && Number.isInteger(k.end)) {
+    const start = k.start;
+    const end = k.end;
     rec.blockStart = start;
     rec.blockEnd = end;
     // Byte offsets are ON DISK (a CRLF file's `\r`s counted), since a tool's
     // cap is bytes of the file it reads.
-    const rawAt = (k) => {
-      if (raw === norm) return k;
-      let n = 0;
+    const rawAt = (n) => {
+      if (raw === norm) return n;
+      let c = 0;
       let i = 0;
-      for (; i < raw.length && n < k; i++) if (!(raw[i] === '\r' && raw[i + 1] === '\n')) n++;
+      for (; i < raw.length && c < n; i++) if (!(raw[i] === '\r' && raw[i + 1] === '\n')) c++;
       return i;
     };
     rec.blockStartBytes = Buffer.byteLength(raw.slice(0, rawAt(start)));
     rec.blockEndBytes = Buffer.byteLength(raw.slice(0, rawAt(end)));
     rec.atTop = rec.blockStartBytes <= AT_TOP_BYTES;
     if (cap) {
-      // v3.79.0 — the block is past the cap when its END is: the tool reads
-      // the first `cap` bytes and cuts the rest, so a block that starts inside
-      // the cap but runs past it is cut too. Before, this was `start + 1200 >
-      // cap`, computed and never read: the to-fix fired on `overCap` (ANY
-      // file longer than the cap, block at the top or not) and on "not in the
-      // first 2 KB".
+      // v3.79.0 — the block is past the cap when its END is.
       rec.blockPastCap = rec.blockEndBytes > cap;
       rec.blockStartsPastCap = rec.blockStartBytes >= cap;
     }
@@ -1967,8 +2096,25 @@ export function collectProjectSetup(o) {
           detail: 'Replace them with this project’s instructions at the very top, then commit and push.',
           simpleText: `The instruction file ${best.name} in ${repoDisplay} names another project (${best.namesProject}), so ${label} opens that one instead of ${domain}/${project}.`,
         }, blockFixes(best.name, 'Use this project’s Curator instructions'));
+      } else if (best.section === 'custom' || best.section === 'twice') {
+        // v4.17.1 (B1/R1): working-state instructions the app never wrote are
+        // the person's (lumina's own section, a team's AGENTS.md): the agent
+        // still knows the project. Never a need — the app could not resolve it
+        // without changing the person's words; Setup offers the replacement.
+        // A section that still names this project in The Curator's lead sentence
+        // is an earlier one the person changed: said as theirs, never as "old".
+        Object.assign(row.block, { state: STATES.OK, word: best.section === 'twice' ? 'two working-state sections' : best.namesProject ? 'changed by you' : 'your own instructions', note: best.name, custom: true });
+      } else if (best.updateReady && !best.current && !(cap && best.blockPastCap) && best.domainMissing) {
+        // An earlier text without the domain, for a name found in two domains: every call is refused.
+        Object.assign(row.block, { state: STATES.FIX, word: 'doesn’t name the domain', note: best.name, updateReady: true, knownBlock: best.knownBlock });
+        const domainsWord = Array.isArray(o.nameInDomains) && o.nameInDomains.length > 1 ? o.nameInDomains.join(' and ') : 'more than one domain';
+        blockItem = item({ ...at, kind: 'block-outdated', reason: 'domain-missing', file: best.name, knownBlock: best.knownBlock,
+          text: `${best.name} in ${repoDisplay} doesn’t name the domain ${domain}, and the project name ${project} is in ${domainsWord}, so ${label}’s Curator calls are refused as ambiguous.`,
+          simpleText: `The instruction file ${best.name} in ${repoDisplay} doesn’t say which domain ${project} is in, and that name is in ${domainsWord}, so ${label} can’t open it. Update it with one press.`,
+          detail: 'Replace The Curator’s section with the current text (it names the domain), then commit and push.',
+        }, blockFixes(best.name, 'Update The Curator instructions'));
       } else if (best.updateReady && !best.current && !(cap && best.blockPastCap) && best.name !== 'CLAUDE.md'
-        && stopsAntigravity(composeKnownBlock(KNOWN_BLOCKS.find((e) => e.id === best.knownBlock)))) {
+        && best.antigravity) {
         // v4.16.0 rev 2 — an earlier shipped text that holds the sentence Google
         // Antigravity's backend refuses ("if you are Claude Code"). In CLAUDE.md
         // that is only an update; in AGENTS.md / GEMINI.md Antigravity puts the
@@ -2043,7 +2189,7 @@ export function collectProjectSetup(o) {
       const lines = [row.block.word + (row.block.note ? ` — ${row.block.note}` : '')];
       if (names.length) lines.push(`${label} reads ${names.join(' and ')}${a?.instructionFile?.firstMatch ? ' (the first one found wins)' : ''}.`);
       for (const f of row.block.files || []) {
-        lines.push(`${f.name}: ${!f.present ? 'not in the repository' : !f.hasBlock ? 'no Curator block' : f.wrongProject ? `block names ${f.namesProject}` : f.current ? `current${f.edited ? ', with your edits' : ''}${f.atTop ? ', at the top' : ''}` : 'an older block'}.`);
+        lines.push(`${f.name}: ${!f.present ? 'not in the repository' : !f.hasBlock ? 'no Curator block' : f.wrongProject ? `block names ${f.namesProject}` : f.current ? `current${f.edited ? ', with your edits' : ''}${f.atTop ? ', at the top' : ''}` : f.blockState === 'custom' ? 'your own working-state instructions' : 'an earlier Curator section'}.`);
         if (f.hasBlock && f.diff) {
           // M2: never a silent cut — a negation is always listed, and what
           // is not listed here is counted ("…and N more"); the file reader

@@ -634,7 +634,7 @@ section('§13 fix round B — gate #4: the wrong-place row offers Copy the fix m
   const elsF = (els.toFix || []).find((f) => f.kind === 'wrong-scope');
   ok(elsF && M.wrongPlaceAction(elsF, (els.tools || []).find((x) => x.id === elsF.tool)) === null, 'another computer\'s save under another name is that computer\'s matter: no fix message here');
   const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeAgentInstructionsFull\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
+  ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeProjectSection\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
 }
 
 section('§14 fix round B — gate #6: no raw "BODY" label in the note card; a line that repeats the title is not drawn');

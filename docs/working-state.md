@@ -2443,6 +2443,8 @@ one task; headless only.
 
 #### The block
 
+**Since v4.17.1 (owner decision R4/A30) the file carries a short, stable section, and the block below arrives with the context instead.** Copy agent instructions, `my-curator install-hooks --print-instructions` and Setup now give six lines that say which project it is, to call `get_project_context` first (and again on "continue"), to follow the agent instructions it returns, and where to go when the my-curator tools are missing. `get_project_context` returns the four paragraphs below, current, as `agent_instructions` on every first page, so a change to them reaches every project on its next session. The short section is pinned and meant never to change (`scripts/test-agent-instructions.js` §S14). Every text an earlier release wrote is recognised as an earlier section, in any whitespace, with the person's added words listed, and The Curator replaces them in every project on this computer in one press after a preview (one run, one Undo for 30 days; a team's repository is left unless chosen; nothing is committed). The short section's effect on real agents is measured by `scripts/measure-short-section.mjs`; until that run is recorded here, treat it as **unmeasured**.
+
 Paste it into your harness's entry file, with your own domain and project substituted. **Domains →
 Projects → Copy agent instructions** (and the same button on the Project-context screen) puts exactly
 this on your clipboard with the names already filled in, which is the intended way to get it —

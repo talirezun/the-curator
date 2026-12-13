@@ -216,6 +216,26 @@ export async function applySetup(input, ctx = {}, { expectBasis = null } = {}) {
 }
 
 /**
+ * v4.17.1 (owner decision R4/A30) — ONE run over items planned elsewhere (the
+ * one-press instruction-file update over every project, routes/
+ * setup-instructions-all.js): under the lock, `planFn()` re-plans FROM DISK
+ * and returns the items; then the same executor, backups and run row as any
+ * apply — ONE run id, ONE Undo (`planUndo`). `meta.kind` defaults to
+ * 'instructions'.
+ */
+export async function applyItems(planFn, ctx = {}, meta = {}) {
+  const c = ctxDefaults(ctx);
+  const lock = acquireLock(c.lockFile);
+  if (!lock.ok) return { ok: false, reason: 'busy', holder: lock.holder || null };
+  try {
+    const items = await planFn();
+    if (!Array.isArray(items)) return { ok: false, reason: 'plan_changed' };
+    const out = await runItems(items, c, { kind: 'instructions', harnesses: [], role: 'build', domain: null, project: null, ...meta });
+    return { ok: true, ...out };
+  } finally { lock.release(); }
+}
+
+/**
  * v4.17.0 (contract §3.5.5): make the Claude app extension file, as ONE run
  * (`kind: 'extension'`) under the lock, re-planned from disk; `expectBasis`
  * is the preview's basis of our own previous file (compare-and-swap).

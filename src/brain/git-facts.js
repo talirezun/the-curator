@@ -93,7 +93,7 @@ function iso(v) {
  * upstream, ahead, behind, fetchedAt, files: {name: FileFacts}} or
  * {ok: false, reason: 'not_a_git_repo'|'git_missing'|'not_a_folder'}.
  *
- * FileFacts = { present, tracked, uncommitted, untracked, unpushed, behind, lastCommitAt }
+ * FileFacts = { present, tracked, uncommitted, untracked, ignored, unpushed, behind, lastCommitAt }
  */
 export async function gitFacts(repo, files = []) {
   try {
@@ -124,9 +124,13 @@ export async function gitFacts(repo, files = []) {
       let present = false;
       try { present = statSync(path.join(repo, name)).isFile(); } catch { present = false; }
       const tracked = (await gitRead(repo, ['ls-files', '--error-unmatch', '--', name])).code === 0;
-      const st = line(await gitRead(repo, ['status', '--porcelain=v1', '--untracked-files=all', '--', name]));
+      // v4.17.1 (B3): `--ignored=matching` in the SAME call (no extra spawn):
+      // "!! name" is a file the repository's own rules keep off git — kept on
+      // this computer by the person's choice, never "not in the repository yet".
+      const st = line(await gitRead(repo, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored=matching', '--', name]));
+      const ignored = /^!!/.test(st);
       const untracked = /^\?\?/.test(st);
-      const uncommitted = !!st && !untracked;
+      const uncommitted = !!st && !untracked && !ignored;
       const lastCommitAt = tracked ? iso(line(await gitRead(repo, ['log', '-1', '--format=%cI', '--', name]))) : null;
       let unpushed = false;
       let fileBehind = false;
@@ -134,7 +138,7 @@ export async function gitFacts(repo, files = []) {
         if (ahead > 0) unpushed = (await gitRead(repo, ['diff', '--quiet', base, 'HEAD', '--', name])).code === 1;
         if (behind > 0) fileBehind = (await gitRead(repo, ['diff', '--quiet', base, '@{u}', '--', name])).code === 1;
       }
-      out[name] = { present, tracked, uncommitted, untracked, unpushed, behind: fileBehind, lastCommitAt };
+      out[name] = { present, tracked, uncommitted, untracked, ignored, unpushed, behind: fileBehind, lastCommitAt };
     }
     return { ok: true, branch, commit, upstream, ahead, behind, fetchedAt, files: out };
   } catch {
@@ -155,7 +159,8 @@ export function fileRouteFact(g, name) {
   if (g.fetchedAt) detail.fetchedAt = g.fetchedAt;
   let state = 'unknown';
   if (f) {
-    if (f.untracked || (f.present && !f.tracked)) state = 'untracked';
+    if (f.ignored && !f.tracked) state = 'ignored';
+    else if (f.untracked || (f.present && !f.tracked)) state = 'untracked';
     else if (f.uncommitted) state = 'uncommitted';
     else if (f.behind) state = 'behind';
     else if (f.unpushed) state = 'unpushed';

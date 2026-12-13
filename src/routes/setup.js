@@ -769,9 +769,12 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
     const okWord = a.edited ? 'edited' : 'current';
     const diffOf = a.blockDiff && (a.edited || !a.current) && !a.wrongProject ? { diff: a.blockDiff } : {};
     if (a.hasBlock && Number.isInteger(a.blockStart)) {
-      const state = a.wrongProject ? 'wrong-project' : (!a.current && a.updateReady) ? 'update-ready' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : okWord;
+      // v4.17.1: `custom` = working-state words the app never wrote (the person's own): never a fix.
+      const state = a.wrongProject ? 'wrong-project' : a.section === 'custom' ? 'custom' : a.domainMissing ? 'outdated' : (!a.current && a.updateReady) ? 'update-ready' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : okWord;
       out.block = {
-        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' || state === 'edited' ? 'ok' : state === 'update-ready' ? 'optional' : 'fix',
+        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' || state === 'edited' || state === 'custom' ? 'ok' : state === 'update-ready' ? 'optional' : 'fix',
+        ...(a.additions && a.additions.length && !a.current ? { additions: a.additions } : {}),
+        ...(a.domainMissing ? { domainMissing: true } : {}),
         ...(a.updateReady ? { updateReady: true, knownBlock: a.knownBlock } : {}),
         namesProject: a.namesProject, startBytes: a.blockStartBytes, endBytes: a.blockEndBytes, ...diffOf,
       };
