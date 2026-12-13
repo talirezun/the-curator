@@ -118,10 +118,10 @@ function step2(st, ctx) {
       mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } }, { act: 'back' });
   }
   const pm = planModel(st.plan, label, pro);
-  const rows = pm.rows.map((r) => {
+  const rows = pm.rows.map((r, i) => {
     const sub = pro && r.display && !r.refused ? (r.sub ? r.sub : r.display) : r.sub;
     const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen, word: r.word };
-    if (r.refused) row.action = r.upload ? downloadAction(skillNames(st.role)) : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
+    if (r.refused) row.action = r.upload ? downloadAction(skillNames(st.role)) : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
     return row;
   });
   // macOS, the Claude app's settings entry (I): refused while the app runs. Setup never quits it
@@ -162,11 +162,11 @@ function step3(st, ctx) {
   const out = st.outcome ? outcomeModel(st.outcome, pro, label) : null;
   const cm = checklistModel(st.checklist, label, pro);
   const outcome = out ? outcomeHtml(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', out.line) +
-    (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
-      action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
+    (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r, i) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
+      action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-out-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
   const agentLine = st.dir === 'agent' && !st.outcome ? '<p class="su-line" data-never-pro>Paste the prompt into ' + esc(label) + '. This list turns green when ' + esc(label) + ' first calls The Curator.</p>' : '';
   const rows = cm.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, unseen: r.state === 'unknown', word: r.word,
-    action: r.download ? downloadAction(r.download) : r.copy ? { kind: 'secondary', label: r.copy.label, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
+    action: r.download ? downloadAction(r.download) : r.copy ? { kind: 'secondary', label: r.copy.label, id: 'su-copy-row-' + String(r.id).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
   const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead" aria-busy="true">' + SETUP_WORDS.checking + '</p>';
   const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
     button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'su-copy-try', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'try' } }) + '</div>' : '';
@@ -324,6 +324,9 @@ export const flow = {
       case 'agent-go': {
         const ok = await api.copy(st.copyTexts.prompt || '');
         st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the prompt and copy it yourself.';
+        // D10: the button says "Copied ✓" on itself first; then the checklist takes its place.
+        if (ok) await new Promise((r) => setTimeout(r, 2000));
+        if (ok && !api.isCurrent(st)) return;
         if (ok) { st.step = 3; st.dir = 'agent'; st.since = new Date().toISOString(); st.sinceMs = Date.now(); st.checklist = null; api.render(); pollChecklist(st, api, true); return; }
         api.render(); return;
       }
