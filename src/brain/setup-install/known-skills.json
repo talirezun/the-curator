@@ -219,6 +219,16 @@
      "maintenance.md": "d91eba8e750cc9db28bab60a5405982e59a951d0babe40dc18d8d90479470089",
      "shared-brain.md": "4aa4c42e332c62691207bfd20c03f16baf013032e3b5873eec09f4ac9cc7d20b"
     }
+   },
+   {
+    "from": "v4.17.0",
+    "to": "v4.17.0",
+    "files": {
+     "SKILL.md": "645d34a0324ac6ea2e5a06d78a3b91d2e09a31af41f037afe4b336af8260bfc1",
+     "examples.md": "a6d84f66b2fe06216d8b54f9e93ba8c38b8fc341f967c541179f644be01c370e",
+     "maintenance.md": "d91eba8e750cc9db28bab60a5405982e59a951d0babe40dc18d8d90479470089",
+     "shared-brain.md": "4aa4c42e332c62691207bfd20c03f16baf013032e3b5873eec09f4ac9cc7d20b"
+    }
    }
   ],
   "curator-continuity": [
@@ -401,6 +411,15 @@
     "to": "v4.16.2",
     "files": {
      "SKILL.md": "34b622968701c490bf612431cdec49ef866d4c6baec754ff372504e1cf2a3866",
+     "brief-authority.md": "60139de4f72260451615ed3485008e5e2cd9cf6dfb4afb709b2d95a6d5d15c0e",
+     "examples.md": "580ed24e331feff50c3046d95a7323be1e0d38f69f5102a3107ff15010e2d841"
+    }
+   },
+   {
+    "from": "v4.17.0",
+    "to": "v4.17.0",
+    "files": {
+     "SKILL.md": "ddea93e3a11b8cd7b71bf4dec51e9485dc9c05d3d88f833ffd2898e1ff037921",
      "brief-authority.md": "60139de4f72260451615ed3485008e5e2cd9cf6dfb4afb709b2d95a6d5d15c0e",
      "examples.md": "580ed24e331feff50c3046d95a7323be1e0d38f69f5102a3107ff15010e2d841"
     }
