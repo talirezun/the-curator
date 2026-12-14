@@ -14,6 +14,7 @@
 import { button } from '../../../shared/button.js';
 import { markerShape } from '../../../shared/status.js';
 import { esc, refusalHtml } from './common.js';
+import { keptWordsOf, keptWordsLine } from './instructions-all.js';
 
 const step = (k, html) => '<li>' + markerShape(k, 14) + '<span>' + html + '</span></li>';
 
@@ -53,7 +54,12 @@ export const flow = {
         if (!ws.length) return '';
         n += st.items.filter((i) => i.group === 'instructions').length;
         return '<div class="su-group"><p class="su-group-h">Agent instructions <small>Update</small></p><ul class="su-steps">' +
-          ws.map((x) => step('update', '<b>' + esc(x.project) + '</b> · ' + esc((x.files || []).filter((f) => f.writes).map((f) => f.name).join(' and ')))).join('') + '</ul></div>';
+          ws.map((x) => {
+            const files = (x.files || []).filter((f) => f.writes);
+            // M1: the person's own words each update keeps, shown here too (never only on the card).
+            const kept = keptWordsOf(files).map((k) => ' · ' + esc(keptWordsLine(k))).join('');
+            return step('update', '<b>' + esc(x.project) + '</b> · ' + esc(files.map((f) => f.name).join(' and ')) + kept);
+          }).join('') + '</ul></div>';
       }
       if (!ok) return '<div class="su-group"><p class="su-group-h">' + esc(p.label) + ' <small>' + (p.kind === 'connect' ? 'Connect' : 'Update') + '</small></p>' +
         '<ul class="su-steps">' + step('needs-you', esc((p.j && p.j.words && p.j.words.simple) || 'Not in this run: open its own card.')) + '</ul></div>';

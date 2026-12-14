@@ -45,7 +45,25 @@ export function choicesFor(st, plan) {
   return out;
 }
 
-/** What the preview shows, in scope: {writes:[{project, files, note}], team:[{key, project}], diff, nothing}. Pure. */
+/**
+ * The person's own words an update keeps (review M1): every writing file's
+ * `additions`, said as "<file> keeps your words: “…”". Pure.
+ */
+export function keptWordsOf(files) {
+  const out = [];
+  for (const f of Array.isArray(files) ? files : []) {
+    const a = f && Array.isArray(f.additions) ? f.additions.filter((x) => x && typeof x.text === 'string' && x.text) : [];
+    if (a.length) out.push({ file: f.name, texts: a.map((x) => x.text), negation: a.some((x) => x.negation === true) });
+  }
+  return out;
+}
+/** "CLAUDE.md keeps your words, after the short section: “…”, “…”." (+ the not/never check). Pure. */
+export function keptWordsLine(k) {
+  return k.file + ' keeps your words, after the short section: ' + k.texts.map((t) => '“' + t + '”').join(', ') + '.' +
+    (k.negation ? ' One of them says not or never: check it is still true.' : '');
+}
+
+/** What the preview shows, in scope: {writes:[{project, files, note, kept}], team:[{key, project}], diff, nothing, keeps}. Pure. */
 export function previewOf(st) {
   const plan = st.plan;
   const ps = plan && Array.isArray(plan.projects) ? plan.projects.filter((p) => inScope(st, p)) : [];
@@ -56,12 +74,12 @@ export function previewOf(st) {
     const files = (p.files || []).filter((f) => f && f.writes);
     const links = (p.files || []).filter((f) => f && f.state === 'link');
     if (files.length) {
-      writes.push({ project: p.project, files: files.map((f) => f.name), note: links.length ? links.map((l) => l.name + ' follows, it is a link to ' + l.linkTo).join(' · ') : '' });
+      writes.push({ project: p.project, files: files.map((f) => f.name), note: links.length ? links.map((l) => l.name + ' follows, it is a link to ' + l.linkTo).join(' · ') : '', kept: keptWordsOf(files) });
       if (!diff) { const f = files.find((x) => x.diff && typeof x.diff.after === 'string'); if (f) diff = f.diff.after; }
     }
     if ((p.files || []).some((f) => f && f.state === 'older' && f.left)) team.push({ key: p.domain + '/' + p.project, project: p.project });
   }
-  return { writes, team, diff, nothing: !writes.length };
+  return { writes, team, diff, nothing: !writes.length, keeps: writes.some((w) => w.kept.length) };
 }
 
 async function planNow(st, api) {
@@ -106,15 +124,18 @@ export const flow = {
       '<div class="kit-diff su-diff"><div class="kit-diff-l is-gap"><span class="kit-diff-who">now</span><span class="kit-diff-text">The Curator’s older section</span></div>' +
       pv.diff.split('\n').filter((l) => l.trim()).slice(0, 6).map((l, i) => '<div class="kit-diff-l"><span class="kit-diff-who">' + (i === 0 ? 'after' : '') + '</span><span class="kit-diff-text">' + esc(l) + '</span></div>').join('') + '</div></div>' : '';
     const list = pv.writes.length && !solo ? '<ul class="su-steps">' + pv.writes.map((w) => '<li>' + markerShape('update', 14) + '<span><b>' + esc(w.project) + '</b> · ' + esc(w.files.join(' and ')) + (w.note ? ' · ' + esc(w.note) : '') + '</span></li>').join('') + '</ul>' : '';
+    // M1: the person's own words are SHOWN (Simple and Pro), with where they go.
+    const kept = pv.writes.filter((w) => w.kept.length).map((w) => w.kept.map((k) => '<p class="su-card-s" data-never-pro data-su-kept>' +
+      (pv.writes.length > 1 ? '<b>' + esc(w.project) + '</b> · ' : '') + esc(keptWordsLine(k)) + '</p>').join('')).join('');
     const picks = pv.team.map((t) => teamPick(t, st.team[t.key] === 'update' ? 'update' : 'keep')).join('');
     const n = pv.writes.length;
     const label = n > 1 ? 'Update ' + n + ' projects' : 'Update';
     const settleOnly = !n && pv.team.length;
     const go = n || settleOnly
       ? button({ kind: 'primary', label: st.busy ? 'Updating…' : settleOnly ? 'Leave it as it is' : label, id: 'su-ia-go', disabled: st.busy || (!n && !settleOnly), attrs: { 'data-su-act': settleOnly ? 'ia-settle' : 'ia-apply' } }) : '';
-    const total = n ? 'Nothing else in the file changes. A copy of each file is kept: one Undo for all, for 30 days. The Curator never commits.'
+    const total = n ? (pv.keeps ? 'Your own words stay in the file; nothing else changes. ' : 'Nothing else in the file changes. ') + 'A copy of each file is kept: one Undo for all, for 30 days. The Curator never commits.'
       : settleOnly ? 'Nothing is written. The Curator stops asking about it on this computer.' : 'Nothing needs updating here.';
-    return head + list + picks + (st.applyError ? refusalHtml(st.applyError, pro) : '') +
+    return head + list + kept + picks + (st.applyError ? refusalHtml(st.applyError, pro) : '') +
       '<div class="su-total"><p data-never-pro>' + esc(total) + '</p>' + go + '</div>';
   },
   async press(act, el, st, api) {

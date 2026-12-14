@@ -19,6 +19,9 @@
  *     whitespace or line breaks), alone
  *     or with the person's words added   → update: replace exactly that range;
  *                                          added words are listed (`additions`)
+ *                                          and KEPT, whole, each as a paragraph
+ *                                          after the short section (v4.17.1,
+ *                                          review M1: never removed)
  *   working-state text the app never
  *     wrote (the person's own)           → none `block_custom` (v4.17.1, B1:
  *                                          never a need, never a dead end — the
@@ -266,11 +269,15 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
     if (cap && byteAt(rawAt(k.end)) > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
     return { action: 'none', basis: cur.sha, ...(k.state === 'current-edited' ? { edited: true } : {}) };
   }
-  const replace = (why, extra = {}) => {
+  const replace = (why, extra = {}, keep = []) => {
     const start = byteAt(rawAt(k.start));
     const end = byteAt(rawAt(k.end));
     const withHeading = k.heading || why === 'custom';
-    const want = conv((withHeading ? current : current.slice(AI.HEADING.length + 2)).replace(/\n$/, ''));
+    // v4.17.1 (review M1): words the person added inside an older section are
+    // KEPT, whole and as written, each as its own paragraph after the short
+    // section — an update never removes the person's text.
+    const kept = keep.filter((t) => typeof t === 'string' && t.trim()).map((t) => t.trim());
+    const want = conv([(withHeading ? current : current.slice(AI.HEADING.length + 2)).replace(/\n$/, ''), ...kept].join('\n\n'));
     const f = finish(bytes, start, end, want);
     if (cap && f.endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
     return {
@@ -282,9 +289,9 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
   };
   if (k.state === 'known' || k.state === 'known-edited') {
     return replace('known', {
-      ...(k.additions && k.additions.length ? { additions: k.additions.map((x) => ({ text: x.text, ...(x.negation ? { negation: true } : {}) })) } : {}),
+      ...(k.additions && k.additions.length ? { additions: k.additions.map((x) => ({ text: x.text, ...(x.negation ? { negation: true } : {}) })), keepsWords: true } : {}),
       ...(k.antigravity ? { antigravity: true } : {}),
-    });
+    }, k.state === 'known-edited' && Array.isArray(k.addedRaw) ? k.addedRaw : []);
   }
   if (k.state === 'custom') {
     if (replaceCustom === true && k.replaceable) return replace('custom', { replacesCustom: true });

@@ -17,8 +17,10 @@
  *        prompt for an agent to commit them (B6). The app never commits.
  *
  * WHAT IS CHANGED, AND WHAT IS LEFT (by default):
- *   an earlier Curator section          → updated (the person's added words, if
- *                                          any, are listed in the preview)
+ *   an earlier Curator section          → updated; words the person added
+ *                                          inside it are KEPT, after the short
+ *                                          section, and shown in the preview
+ *                                          (v4.17.1, review M1)
  *   the person's own working-state text → left; "Replace" is a choice only for
  *                                          a section under its own heading
  *   a team's repository (its origin's
@@ -26,7 +28,10 @@
  *     Backup repository), tracked file  → left: a tracked file reaches the
  *                                          whole team and cannot be kept on this
  *                                          computer only — said, and a choice
- *   owner unknown (no Backup), tracked  → left, and asked the same way
+ *   no origin, or no Backup to compare
+ *     with (owner unknown)              → yours: updated (review M2: only an
+ *                                          origin owner that clearly differs
+ *                                          from your Backup's owner is a team)
  *   a link to another instruction file  → said as that file (B2), written once
  *   no Curator section at all           → not part of this press (Setup's
  *                                          per-project flow adds one)
@@ -99,21 +104,24 @@ export function originUrlOf(repo) {
 async function backupOwner() {
   if (_deps.backupOwner !== undefined) return _deps.backupOwner;
   try {
-    const { getStatus } = await import('../brain/sync.js');
-    const st = await getStatus();
-    return st && st.configured ? ownerOfUrl(st.repoUrl || '') : null;
+    // The settings file only: never a status reading (git children), so a
+    // plan or an apply right after a write never waits on one (review M4).
+    const { backupRepoUrl } = await import('../brain/sync.js');
+    const url = await backupRepoUrl();
+    return url ? ownerOfUrl(url) : null;
   } catch { return null; }
 }
 
 /**
- * Whose repository: 'yours' (origin owner = your Backup's owner), 'team'
- * (another owner), 'unknown' (no origin, or no Backup to compare with), 'none'
- * (not a git repository). Pure.
+ * Whose repository: 'team' ONLY when its origin's owner clearly differs from
+ * the owner of your Backup repository; 'yours' otherwise — the same owner, no
+ * origin at all (it cannot reach a team), or no Backup to compare with
+ * (v4.17.1, review M2: an owner the app cannot place is never said to be a
+ * team's); 'none' (not a git repository). Pure.
  */
 export function repoOwnership({ originOwner, yourOwner, isRepo }) {
   if (!isRepo) return 'none';
-  if (!originOwner || !yourOwner) return 'unknown';
-  return originOwner === yourOwner ? 'yours' : 'team';
+  return originOwner && yourOwner && originOwner !== yourOwner ? 'team' : 'yours';
 }
 
 // ── The plan ────────────────────────────────────────────────────────────────
@@ -126,7 +134,6 @@ const W = Object.freeze({
   custom: { simple: 'Your own working-state section, not written by The Curator. It stays as it is.', pro: 'Custom working-state text (block_custom): left unless replaced.' },
   customReplaceable: { simple: 'Your own working-state section, not written by The Curator. It stays as it is, unless you choose to replace it with The Curator’s short section.', pro: 'Custom section under its own heading (block_custom, replaceable).' },
   team: { simple: 'This file is in your team’s repository. Changing it changes it for everyone once it is committed, and a file already in the repository cannot be kept on this computer only. The Curator leaves it unless you choose Update.', pro: 'Tracked in a repository whose origin owner (‹o›) is not your Backup owner: left by default (team_tracked).' },
-  unknownOwner: { simple: 'The Curator can’t tell whether this repository is yours or your team’s, and a file already in the repository cannot be kept on this computer only. It is left unless you choose Update.', pro: 'Tracked; owner unknown (no Backup or no origin): left by default (owner_unknown).' },
   noSection: { simple: 'No Curator section. Add one from this project in Setup.', pro: 'No section: not part of the update (add it in the per-project flow).' },
   refused: { simple: 'Can’t be changed here: ‹r›.', pro: 'Refused: ‹r›.' },
 });
@@ -143,12 +150,16 @@ const REFUSAL_WORDS = Object.freeze({
   not_regular: 'it is not a file',
 });
 
-/** An update that drops words the person added inside the old section says so, in both layouts (never Pro-only). */
+/**
+ * Words the person added inside the old section are KEPT by the update (after
+ * the short section, section-write.js) and named here, in both layouts (never
+ * Pro-only; review M1).
+ */
 function withAdditions(w, additions) {
   if (!Array.isArray(additions) || !additions.length) return w;
   const list = additions.slice(0, 3).map((a) => `“${a.text}”`).join(', ') + (additions.length > 3 ? ` and ${additions.length - 3} more` : '');
   const neg = additions.some((a) => a.negation) ? ' One of them says not or never: check it is still true.' : '';
-  return { simple: `${w.simple} Words added to the old section go with it: ${list}.${neg}`, pro: `${w.pro} Added words dropped: ${list}.${neg}` };
+  return { simple: `${w.simple} Words you added to the old section stay in the file, after the short section: ${list}.${neg}`, pro: `${w.pro} Added words kept after the section: ${list}.${neg}` };
 }
 
 function keyOf(domain, project, file) { return `${domain}/${project}/${file}`; }
@@ -211,7 +222,7 @@ export async function planAll(choices = {}) {
         Object.assign(f, { state: 'refused', reason: s.reason, choice: null, words: fillW(W.refused, { '‹r›': REFUSAL_WORDS[s.reason] || s.reason }) });
       } else {
         // An update (or a chosen replacement).
-        const teamLeft = git && git.tracked && (row.ownership === 'team' || row.ownership === 'unknown');
+        const teamLeft = git && git.tracked && row.ownership === 'team';
         const replaced = s.replacesCustom === true;
         const def = replaced ? 'replace' : (teamLeft ? 'keep' : 'update');
         const choice = choices[k] && ['update', 'keep', 'replace'].includes(choices[k]) ? choices[k] : def;
@@ -221,8 +232,8 @@ export async function planAll(choices = {}) {
           choices: replaced ? ['keep', 'replace'] : ['update', 'keep'],
           default: def, choice,
           ...(s.additions ? { additions: s.additions } : {}),
-          ...(teamLeft ? { left: row.ownership === 'team' ? 'team_tracked' : 'owner_unknown' } : {}),
-          words: withAdditions(replaced ? W.customReplaceable : teamLeft ? (row.ownership === 'team' ? fillW(W.team, { '‹o›': originOwner || '' }) : W.unknownOwner) : fillW(W.update, { '‹id›': s.replaces || '' }), s.additions),
+          ...(teamLeft ? { left: 'team_tracked' } : {}),
+          words: withAdditions(replaced ? W.customReplaceable : teamLeft ? fillW(W.team, { '‹o›': originOwner || '' }) : fillW(W.update, { '‹id›': s.replaces || '' }), s.additions),
           diff: s.diff ? { before: s.diff.before, after: s.diff.after } : null,
         });
         const real = (() => { try { return io.realpath(file); } catch { return file; } })();
@@ -264,15 +275,16 @@ export function planSummary(projects) {
 
 /**
  * B6 — after an apply: ONE line for the whole computer, never one per file.
- * A changed file that is tracked or new (not git-ignored) in a git repository
- * is a change to commit; a git-ignored one stays on this computer by the
- * person's own choice. Pure.
+ * Only a changed file git already TRACKS is a change to commit (v4.17.1,
+ * review M3): this route never creates a file, so an untracked one is a file
+ * the person had and chose not to commit — never listed, in any repository;
+ * a git-ignored one stays on this computer by the person's own choice. Pure.
  */
 export function commitSummary(projects, results) {
   const changed = new Set((results || []).filter((r) => r && (r.outcome === 'written' || r.outcome === 'created')).map((r) => r.id));
   const toCommit = [];
   for (const p of projects) {
-    const files = p.files.filter((f) => changed.has(`instructions:${p.domain}/${p.project}:${f.name}`) && f.git && !f.git.ignored);
+    const files = p.files.filter((f) => changed.has(`instructions:${p.domain}/${p.project}:${f.name}`) && f.git && f.git.tracked === true && !f.git.ignored);
     if (files.length) toCommit.push({ project: p.project, domain: p.domain, folder: p.folder, files: files.map((f) => f.name) });
   }
   const n = toCommit.length;

@@ -344,6 +344,8 @@ export function planSetup(input) {
               ...common, action: s.action, reason: s.reason, basis: s.basis === undefined ? null : s.basis, diff: s.diff,
               blockDiff: s.blockDiff, copyText: s.copyText, replaces: s.replaces,
               ...(s.linkTo ? { linkTo: s.linkTo } : {}), ...(s.custom ? { custom: true } : {}),
+              // v4.17.1 (review M1): the person's words the update keeps, for the preview.
+              ...(s.additions ? { additions: s.additions } : {}),
               _range: s._range, _insert: s._insert, _next: s._next,
             });
           }

@@ -177,37 +177,48 @@ const _memos = new Set();
  *                   a miss at once. null = not fingerprinted (ttl + epoch only).
  *   keep(answer)  → false to never keep this answer (e.g. a git timeout).
  * get(key, fp) → the answer. While the machine is slow a kept answer is served
- * even when stale (and refreshed once in the background).
+ * when it is merely past its lifetime (and refreshed once in the background) —
+ * NEVER across a write: a kept answer from an older write epoch or with
+ * another fingerprint always waits for a new reading, slow or not, and a
+ * reading already in flight that started before the current epoch (or with
+ * another fingerprint) is never handed to a caller asking after the write
+ * (v4.17.1, review M4 + m1).
  */
 export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64, growTo = 0 }) {
   const kept = new Map();      // key → { at, fp, epoch, value, ttl }
-  const flying = new Map();    // key → Promise
+  const flying = new Map();    // key → { p, epoch, fp }
   // (R2, v4.17.1) `growTo`: a lifetime that DOUBLES (up to growTo ms) each time
   // a refresh finds the same answer, and returns to ttlMs on any different one.
   // Only the lifetime grows: a new fingerprint or write epoch is a miss at once.
   const same = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; } };
   function start(key, fp) {
-    if (flying.has(key)) return flying.get(key);
+    const f = flying.get(key);
+    // m1: join a flight only when it began in THIS write epoch with this fingerprint.
+    if (f && f.epoch === _epoch && f.fp === fp) return f.p;
     const epoch = _epoch;
     const prev = kept.get(key);
-    const p = Promise.resolve().then(() => compute(key)).then((value) => {
-      if (keep(value)) {
+    const entry = { epoch, fp, p: null };
+    entry.p = Promise.resolve().then(() => compute(key)).then((value) => {
+      // A reading never replaces one kept from a newer epoch.
+      const cur = kept.get(key);
+      if (keep(value) && !(cur && cur.epoch > epoch)) {
         const ttl = growTo > ttlMs && prev && same(prev.value, value) ? Math.min(growTo, (prev.ttl || ttlMs) * 2) : ttlMs;
         kept.set(key, { at: _now(), fp, epoch, value, ttl });
         if (kept.size > maxKeys) kept.delete(kept.keys().next().value);
       }
       return value;
-    }).finally(() => { flying.delete(key); });
-    flying.set(key, p);
-    return p;
+    }).finally(() => { if (flying.get(key) === entry) flying.delete(key); });
+    flying.set(key, entry);
+    return entry.p;
   }
   const api = {
     get(key = '', fp = null) {
       const k = kept.get(key);
       if (k) {
-        const fresh = (_now() - k.at) < (k.ttl || ttlMs) * ttlFactor() && k.fp === fp && k.epoch === _epoch;
-        if (fresh) return Promise.resolve(k.value);
-        if (isSlow()) { start(key, fp).catch(() => {}); return Promise.resolve(k.value); }
+        const current = k.fp === fp && k.epoch === _epoch;
+        if (current && (_now() - k.at) < (k.ttl || ttlMs) * ttlFactor()) return Promise.resolve(k.value);
+        // M4: the slow brake serves a reading only past its lifetime, never across a write.
+        if (current && isSlow()) { start(key, fp).catch(() => {}); return Promise.resolve(k.value); }
       }
       return start(key, fp);
     },

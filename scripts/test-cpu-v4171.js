@@ -128,14 +128,36 @@ try {
     now += 1001;
     await m.get('k', 'fp2');
     ok(calls === 4, 'past its lifetime: computed again');
-    // Slow: a stale kept answer is served at once, refreshed once behind.
+    // Slow: a kept answer merely past its lifetime is served at once, refreshed once behind.
     L.__markSlowForTest(1500);
     now += 1000 * L.SLOW_TTL_FACTOR + 1;
     const before = calls;
-    const v = await m.get('k', 'fp3');
-    ok(v.n === 4, 'while slow, a stale (even differently fingerprinted) kept answer is served at once');
+    const v = await m.get('k', 'fp2');
+    ok(v.n === 4, 'while slow, a kept answer only past its lifetime (same fingerprint, no write since) is served at once');
     await delay(20);
     ok(calls === before + 1, '…and refreshed ONCE in the background');
+    // v4.17.1 review M4: never across a write or a changed fingerprint, slow or not.
+    L.__markSlowForTest(1500);
+    L.noteWrite();
+    const afterWrite = await m.get('k', 'fp2');
+    ok(L.isSlow() && afterWrite.n === calls && afterWrite.n === before + 2, 'M4: while slow, after the app\'s own write the reading taken BEFORE it is never served (the caller waits for a new one)', [afterWrite.n, calls]);
+    const otherFp = await m.get('k', 'fp3');
+    ok(otherFp.n === calls && otherFp.n === before + 3, 'M4: while slow, a changed fingerprint waits for a new reading too', [otherFp.n, calls]);
+    // m1: a reading in flight that began before a write is not handed to a caller asking after it.
+    L.__markSlowForTest(1500);
+    let gate = null;
+    const slowM = L.memo({ ttlMs: 1000, compute: async () => { calls++; const n = calls; await new Promise((r) => { gate = r; }); return { n }; } });
+    const early = slowM.get('x', 'f');
+    await delay(1);
+    const g1 = gate;
+    L.noteWrite();
+    const late = slowM.get('x', 'f');
+    await delay(1);
+    g1(); gate();
+    const [e1, l1] = await Promise.all([early, late]);
+    ok(e1.n !== l1.n && l1.n > e1.n, 'm1: a caller asking after a write never joins the reading already in flight from before it', [e1.n, l1.n]);
+    const again2 = await slowM.get('x', 'f');
+    ok(again2.n === l1.n, '…and the newer reading is the one kept (the older flight never replaces it)', [again2.n, l1.n]);
     const keepNo = L.memo({ ttlMs: 1000, compute: async () => { calls++; return { error: true }; }, keep: (x) => !x.error });
     const c0 = calls; await keepNo.get(); await keepNo.get();
     ok(calls === c0 + 2, 'an answer keep() refuses (a failure) is never kept');
@@ -477,11 +499,16 @@ try {
     await Promise.all(repos.map((d) => GF.repoFileFacts(d, ['CLAUDE.md'])));
     ok(maxLive <= 3 && maxLive >= 2, `four repositories read at once under a 1.1 s git: at most ${maxLive} children ran together (limit 3)`);
     ok(L.isSlow(), 'the brake tripped (a local read took > 1 s)');
-    // Change a file: normally a miss — while slow, the kept answer is served at once.
+    // Unchanged: the kept answer is served at once.
+    const t2 = Date.now();
+    const same1 = await GF.repoFileFacts(repos[1], ['CLAUDE.md']);
+    ok(Date.now() - t2 < 300 && same1.ok, `while slow, an unchanged repository's kept answer is served at once (${Date.now() - t2} ms)`);
+    // v4.17.1 review M4: a changed file (a new fingerprint) is never answered from before the change, slow or not.
+    const prior = await GF.repoFileFacts(repos[0], ['CLAUDE.md']);
     await writeFile(path.join(repos[0], 'CLAUDE.md'), 'x\n');
     const t1 = Date.now();
-    const kept = await GF.repoFileFacts(repos[0], ['CLAUDE.md']);
-    ok(Date.now() - t1 < 300 && kept.ok, `while slow, the kept answer is served at once (${Date.now() - t1} ms), refreshed behind`);
+    const fresh = await GF.repoFileFacts(repos[0], ['CLAUDE.md']);
+    ok(Date.now() - t1 >= 1000 && fresh.ok && JSON.stringify(fresh.files) !== JSON.stringify(prior.files), `while slow, a changed file waits for a new reading (${Date.now() - t1} ms) and gets the new truth`, [prior.files, fresh.files]);
     ok(Date.now() - t0 > 1000, 'CONTROL: the runner really was slow');
     GF.__setGitRunnerForTest(null);
     await delay(50);
@@ -507,7 +534,10 @@ try {
     ok(r.computing === true && computed === 0, 'the first read says "computing" and starts no check yet');
     await delay(60);
     ok(computed === 0, 'still nothing at 60 ms (the page-load burst)');
+    // The first-run timer is unref'd (it never holds the app open): hold this suite open while it fires.
+    const hold = setTimeout(() => {}, 5000);
     await delayed.whenIdle();
+    clearTimeout(hold);
     ok(computed === 1 && delayed.read().projects.length === 1, 'then the run happens once, and the answer is kept');
     ok(NS.FIRST_RUN_DELAY_MS >= 5000 && NS.FIRST_RUN_DELAY_MS <= 15000, `the app's first run waits ${NS.FIRST_RUN_DELAY_MS / 1000} s`);
     // Real projectPayload honours a handed-in status (no second getStatus).

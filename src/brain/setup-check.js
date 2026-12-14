@@ -1057,7 +1057,7 @@ function classifySectionUncached(text, { domain, project, domainNeeded = false }
     const cur = pick.cand.current === true;
     return {
       ...rec, state: cur ? 'current-edited' : 'known-edited', id: cur ? 'current' : pick.cand.id, start: h.start, end: pick.end, heading: h.heading,
-      additions: pick.cmp.diff.added.slice(), diff: pick.cmp.diff,
+      additions: pick.cmp.diff.added.slice(), diff: pick.cmp.diff, addedRaw: pick.cmp.addedRaw.slice(),
       antigravity: stopsAntigravity(norm.slice(lead, pick.end)),
       // The person may have named the domain in their own words (inside the span).
       domainMissing: pick.cand.domainMissing === true && compareBlock(pick.cand.text, region, { domain, domainNeeded: true }).diff.domainMissing === true,
@@ -1330,6 +1330,9 @@ export function compareBlock(want, region, { domain = '', domainNeeded = false }
     complete: n > 0 && missingWords === 0 && !domainMissing,
     endOffset: lastB === -1 ? 0 : b[lastB].end,
     diff,
+    // v4.17.1 (review M1): every added run WHOLE, as written (never cut, never
+    // budgeted) — what the installer keeps when it replaces an older section.
+    addedRaw: allAdded.map((r) => r.raw),
   };
 }
 

@@ -22,6 +22,9 @@ import path from 'node:path';
 import { getSetupBackupsDir, getSetupLockPath, getSetupRunsPath } from '../paths.js';
 import { ABSENT, P, RUN_ID_RE, UNDO_DAYS, defaultIO, isUnderHome, newRunId, readExact, removeCreatedFile, replaceFile, symlinkOnPath } from './common.js';
 import { acquireLock } from './lock.js';
+// v4.17.1 (review M4): every run and Undo ends a write epoch, so no kept git
+// reading from before it is served after it (git-limit.js memo()).
+import { noteWrite } from '../git-limit.js';
 import { PUT_BACK, findRun, pruneSetupBackups, readRuns, removeRun, runDirFor, writeRun } from './runs.js';
 import { planSetup, defaultLocations, labelOf } from './plan.js';
 import { execJsonMerge } from './json-merge.js';
@@ -260,7 +263,7 @@ export async function applySetup(input, ctx = {}, { expectBasis = null } = {}) {
     const kind = Array.isArray(input.parts) && input.parts.length === 1 && input.parts[0] === 'instructions' ? 'instructions' : 'apply';
     const out = await runItems(items, c, { kind, harnesses: plan.harnesses, role: plan.role, domain: plan.domain, project: plan.project });
     return { ok: true, ...out, restart: plan.restart };
-  } finally { lock.release(); }
+  } finally { lock.release(); noteWrite(); }
 }
 
 /**
@@ -280,7 +283,7 @@ export async function applyItems(planFn, ctx = {}, meta = {}) {
     if (!Array.isArray(items)) return { ok: false, reason: 'plan_changed' };
     const out = await runItems(items, c, { kind: 'instructions', harnesses: [], role: 'build', domain: null, project: null, ...meta });
     return { ok: true, ...out };
-  } finally { lock.release(); }
+  } finally { lock.release(); noteWrite(); }
 }
 
 /**
@@ -306,7 +309,7 @@ export async function applyExtension(input, ctx = {}, { expectBasis } = {}) {
     };
     const out = await runItems([item], c, { kind: 'extension', harnesses: ['claude-desktop'], role: 'knowledge', domain: null, project: null });
     return { ok: true, ...out, file: p.file, plan: p };
-  } finally { lock.release(); }
+  } finally { lock.release(); noteWrite(); }
 }
 
 /** Execute a plan in hand (the lock is taken here). */
@@ -317,7 +320,7 @@ export async function executeSetup(plan, ctx = {}) {
   try {
     const out = await runItems(plan.items, c, { kind: 'apply', harnesses: plan.harnesses, role: plan.role, domain: plan.domain, project: plan.project });
     return { ok: true, ...out, restart: plan.restart };
-  } finally { lock.release(); }
+  } finally { lock.release(); noteWrite(); }
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -549,7 +552,7 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
       ? { simple: `Left as it is: ${plan.skipped.map((x) => x.display).join(', ')}. An earlier undo already put ${plan.skipped.length === 1 ? 'it' : 'them'} back, so ${plan.skipped.length === 1 ? 'it is' : 'they are'} yours now.`, pro: `Skipped (put back by an earlier undo of run ${runId}): ${plan.skipped.map((x) => x.id).join(', ')}.` }
       : null;
     return { ok: complete, runId: undoId, undoes: runId, complete, results, recorded, ...(words ? { words } : {}), ...(skippedWords ? { skippedWords } : {}) };
-  } finally { lock.release(); }
+  } finally { lock.release(); noteWrite(); }
 }
 
 export { listRuns, pruneSetupBackups } from './runs.js';

@@ -2492,6 +2492,18 @@ export function isConfigured() {
   return existsSync(currentGitDir()) && existsSync(currentConfigFile());
 }
 
+/**
+ * The Backup repository's address as getStatus() says it (`github.com/owner/repo`),
+ * read from the settings file alone — no git child, no status reading (v4.17.1,
+ * review M4: Setup's one-press update needs only the owner, and must never wait
+ * on a full status reading after its own write). null when not connected.
+ */
+export async function backupRepoUrl() {
+  if (!isConfigured()) return null;
+  const config = await loadConfig();
+  return config && typeof config.repoUrl === 'string' && config.repoUrl ? displayUrl(config.repoUrl) : null;
+}
+
 // ── "Last synced": a recorded fact, not a commit date (v3.72.1) ─────────────
 //
 // Stored in the sync repo's OWN git config (`curator.lastSyncAt`), not in

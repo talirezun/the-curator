@@ -237,7 +237,8 @@ The Claude app's desktop extension is Built, not on.**
 
 ### One place to do, many places to see
 
-Setup is a right-side panel, "Setup · N of M ready", about **this computer**. Since v4.17.0
+Setup is a right-side panel, "Setup · N left" (since v4.17.1: what Setup can fix on this computer;
+"N of M ready" before), about **this computer**. Since v4.17.0
 it is the **only** place where anything is set up, connected or fixed. Every other page shows state,
 read-only, and where something needs you offers one door, **Fix in Setup**, that opens Setup docked
 beside the page at that section, item and step. Create buttons ("New domain", "+ New project", "Start or

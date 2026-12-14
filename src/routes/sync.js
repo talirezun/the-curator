@@ -12,6 +12,7 @@ import { recordDomainIdentities } from '../brain/domain-identity.js';
 // v3.89.2: one sync at a time, and a record of it that outlives the request
 // that started it — see src/brain/sync-job.js for the measured report.
 import { runSyncJob, getSyncJob, SyncBusyError } from '../brain/sync-job.js';
+import { noteWrite } from '../brain/git-limit.js';
 // v4.2.1: the deletion guard's refusals and the confirmations that answer them.
 import { isDeletionCode, confirmedTokens } from '../brain/sync-deletions.js';
 // v4.13.0: the opt-in automatic backup (push only, off by default).
@@ -476,6 +477,8 @@ router.post('/setup', guardConcurrent('set up Backup'), async (req, res) => {
     // `success` is about the backup, not the connection: a folder that was left
     // out because it has its own git history was NOT backed up. Connected, and
     // said so, but never a plain success.
+    // v4.17.1 (review M4): the reply's status is read AFTER the job's writes, never a reading kept from before them.
+    noteWrite();
     res.json({ success: !result.partial, ...result, ...(await getStatus()) });
   } catch (err) {
     if (err instanceof SyncBusyError) return busyResponse(res, err);
@@ -567,6 +570,7 @@ router.post('/token', guardConcurrent('replace the GitHub token for Backup'), as
       });
     }
     const result = await runSyncJob('token', () => replaceToken(token), JOB_OPTS);
+    noteWrite();   // review M4: a status from after the token was replaced, never one kept from before
     res.json({ success: true, ...result, ...(await getStatus()) });
   } catch (err) {
     if (err instanceof SyncBusyError) return busyResponse(res, err);
