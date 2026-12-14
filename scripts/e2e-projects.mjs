@@ -988,11 +988,11 @@ try {
       const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
       return { yours: words.some((w) => w === 'yours') || /\byours\b/.test(r.textContent), runs: r.querySelectorAll('.kit-diff-l').length, ticks: /`/.test(r.textContent),
         // v4.18.0 (1df2cd41: one word, "Update available"; RETIRED BY NAME "update ready").
-        agents: (r.textContent.match(/AGENTS\.md · Update available/g) || []).length, claude: /CLAUDE\.md · missing/.test(r.textContent), doors: r.querySelectorAll('[data-setup-door]').length,
+        agents: (r.textContent.match(/AGENTS\.md · Update available/g) || []).length, wordsOnce: (r.textContent.match(/AGENTS\.md · Update available · still works(?!: )/g) || []).length === 1 && !/still works: Update available/.test(r.textContent) && (r.textContent.match(/still works/g) || []).length === 1, claude: /CLAUDE\.md · missing/.test(r.textContent), doors: r.querySelectorAll('[data-setup-door]').length,
         text: r.textContent.replace(/\s+/g, ' ').slice(0, 400) }; });
     // v4.17.1 (A30 short section, "pages show, Setup does"): the drawer SAYS each file's state and
     // carries ONE "Fix in Setup"; what changes (the diff) is Setup's card (picture 03a), never the drawer's.
-    step('gate #3 live (Simple): the drawer says each file\'s state ("AGENTS.md · Update available", "CLAUDE.md · missing"), no diff runs, no backticks, never "yours", ONE "Fix in Setup"', put === 200 && diff.agents === 1 && diff.claude && diff.runs === 0 && !diff.ticks && !diff.yours && diff.doors === 1, JSON.stringify({ put, ...diff }));
+    step('gate #3 live (Simple): the drawer says each file\'s state ("AGENTS.md · Update available", "CLAUDE.md · missing"), no diff runs, no backticks, never "yours", ONE "Fix in Setup"', put === 200 && diff.agents === 1 && diff.wordsOnce && diff.claude && diff.runs === 0 && !diff.ticks && !diff.yours && diff.doors === 1, JSON.stringify({ put, ...diff }));
     step('gate #3 live: the drawer counts files by state ("1 missing · 1 Update available"), never "0 of N current"', !/ of \d+ current/.test(diff.text) && /\d+ missing · \d+ Update available/.test(diff.text), diff.text);
     await esc(); await closedReader();
     await setPro(true);

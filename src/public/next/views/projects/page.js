@@ -822,8 +822,9 @@ export function instructionsDrawerBody(m) {
   for (const f of m.files || []) {
     const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready', m.domain) : '';
     out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
-      kind: f.kind, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
-      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — Setup replaces it and keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
+      // v4.18.0: the title SAYS the state once; the marker's hidden word is not said a second time.
+      kind: f.kind, stateInTitle: true, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
+      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'update' ? 'The Curator’s part is older — Setup replaces it and keeps your lines outside it' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — Setup replaces it and keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
       extraHtml: fold + (f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : ''),
     }] }));
   }
