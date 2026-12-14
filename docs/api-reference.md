@@ -4086,6 +4086,14 @@ One person, one or several computers. The owner turns orchestration on for a pro
 
 **`GET /api/setup/connect/overview`**: the `orchestrate` section lists one item per project with 2 or more agents, `orchestrate:<domain>/<project>`, state `off`|`ready`, summary "4 agents use this project" or "Claude Code plans · 3 agents build". Optional: never counted, never a Home row.
 
+### Remove from this computer (v4.18.0)
+
+Connect's reverse, through the same installer (Setup › Agents › the harness › **Remove from this computer…**). It takes out only The Curator's `my-curator` entry from that harness's own settings, and The Curator's two skill folders when no other connected harness on this computer reads them and every file is a known shipped version. It never touches other servers, the rest of the file, instruction files, the brain or working state, and it changes this computer only. Both routes sit under `/api/setup/connect`, take a same-site `Origin` (`403 origin_required` / `origin_refused` otherwise), and work as `/plan` and `/apply` do: a preview with a token, then the write with the token.
+
+**`POST /api/setup/connect/remove-plan`** — body exactly `{harness}`, one of `claude-desktop`, `claude-code`, `antigravity`, `codex`, `opencode` (a custom harness has no writer: 400). Writes nothing. → `{ ok: true, token, expiresAt, platform, harness, label, items: [...], refusals: [item ids], writes: boolean, note }`. `token` is `null` when nothing would be written. Anything else in the body, or an unlisted harness: 400.
+
+**`POST /api/setup/connect/remove`** — body exactly `{token}`. Re-plans from disk under the installer's lock and refuses a changed plan. → `{ ok: true, runId, results, writtenAt, recorded, removed, done, undoWords, noUndoWords }`. The run is a Setup run of the new kind `remove`: every file is copied first, compare-and-swap, read back; **Undo** (`POST /api/setup/connect/undo-plan`, `/undo`, unchanged) puts the entry and the skill folders back for 30 days on this computer. Refusals: 409 `token_invalid`, `token_expired`, `plan_changed`, `busy`, `apply_failed`; 500 `plan_failed`. Afterwards `GET /api/setup/connect/overview` reads that harness as quiet "Not connected here · removed from this computer" (not counted, no notices) until Undo or a new Connect.
+
 ## Working state — Project context (`/api/memory`)
 
 Working state (`domains/<domain>/state/`, v3.17.0; **projects inside a domain since v3.48.0**) is

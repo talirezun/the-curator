@@ -56,6 +56,7 @@ Nothing has been renumbered; only grouped.
 13d. [Working with several agent harnesses and several computers](#13d-working-with-several-agent-harnesses-and-several-computers)
     — start with **[What travels between your computers, and how](#what-travels-between-your-computers-and-how)**
 13e. [Connecting an agent harness in the app](#13e-connecting-an-agent-harness-in-the-app) — the **Agent harnesses** tab
+13f. [Orchestrate a project: several agents, one plan](#13f-orchestrate-a-project-several-agents-one-plan) — Tasks, the orchestrator and the fast lane
 15. [Backup across computers (Backup)](#15-backup-across-computers)
 15b. [Shared Brain](#15b-shared-brain)
 
@@ -790,7 +791,7 @@ This chapter is the **Setup** chapter. The heading keeps its old name because th
 
 - **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically.
 - **You can reopen it at any time** from the **Setup** entry at the bottom of the rail (on every page), and from any **Fix in Setup** door. There is no Setup chip on Home and no Show Setup button in Settings: the rail entry is always one press away.
-- **Which sections count** (a required section that is not ready is one thing left in "N left"). Under **What you came for**, four ticks decide what counts: **Your brain**, **Team's brain**, **Connect your AI agent** and **Agents' brain**. Get started always counts. The default ticks Your brain, Connect your AI agent and Agents' brain, so **a first run reads "Setup · 0 of 4 ready"** on every computer. **Change** them any time; a section you did not tick sits under **More, when you need it** and never counts. **Backup** is counted once Backup has seen a second computer. Orchestrate never counts until it ships. The same number appears in the panel, on the rail's ring and nowhere else.
+- **Which sections count** (a required section that is not ready is one thing left in "N left"). Under **What you came for**, four ticks decide what counts: **Your brain**, **Team's brain**, **Connect your AI agent** and **Agents' brain**. Get started always counts. The default ticks Your brain, Connect your AI agent and Agents' brain, so **a first run reads "Setup · 0 of 4 ready"** on every computer. **Change** them any time; a section you did not tick sits under **More, when you need it** and never counts. **Backup** is counted once Backup has seen a second computer. Orchestrate never counts. The same number appears in the panel, on the rail's ring and nowhere else.
 - **Setup is one quiet row on Home.** While a required section is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup** that opens Setup at the next section. On a fresh install it reads **Not yet** and never ◆. It becomes a ◆ need, counted once in the rail's Home count, only when a section you started is not ready. An install that already works gets no new ◆ from Setup: a key in `.env` counts as set, pages make a working brain without an in-app conversation, and an agent that already talks to The Curator here counts as connected.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
 - **Wide panel.** Beside the × at the top right, **Wide panel** (arrows pointing out) widens Setup to about half the window. The page's own sidebar steps aside to make the room, the page keeps at least 640 px with its main button in view, and the move takes 0.2 seconds (none if your system asks for reduced motion). Press it again (arrows pointing in) for the normal width. This computer remembers your choice. In a window narrower than 1,132 px the button is not shown and Setup keeps its normal width.
@@ -812,7 +813,7 @@ Each section shows one line of why when it is not ready, and one **"Now you can�
 | **Agents' brain** | ticked (default) | no project in use here needs a step (its folder here, its instruction file, its harnesses' skills and connection); a project never saved anywhere waits for its first handoff. The brief never gates it |
 | **Backup** | a second computer has backed up | Backup is connected on this computer and has backed up at least once |
 | **Messaging** | never (optional) | you chose AgentLink, or **Copy messages yourself** |
-| **Orchestrate** | never | **Coming next**: orchestration is not built yet |
+| **Orchestrate** | never (optional) | Off until you turn it on for a project that two or more agents have saved on; see [§13f](#13f-orchestrate-a-project-several-agents-one-plan). Ready when any project is on |
 
 **One word per state.** A section says **Done**, **Needs you**, **Not yet**, **Checking…**, **Update available** or **Coming next**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike ("To do" is retired). A section you have not started reads **Not yet** and a line, **Next: …**, never **Needs you**; an item that is ready reads **Done**, in the list and in its own page alike. When every counted section is done, the head says *"Everything is set up on this computer."* While you connect an agent harness, the head names it and follows its checklist (*"Claude app · 1 step left"*), **Connected** then, and **Not connected** after an Undo.
 
@@ -858,7 +859,7 @@ Developers on the browser install can also put `GEMINI_API_KEY=…` in a `.env` 
 
 ### Which harnesses count on a project (v4.18.0)
 
-- **Not on this project.** A harness that has never saved a project, on any computer, is *Not on this project* there: no ◆, no count on Home, the sidebar, Setup or the project page, and no notices about its connection, skills or instruction file for that project. It joins with its first save. With orchestration on, a harness the orchestrator gave a task to is on the project already. Its row stays, quiet, and opens its reader, where Setup's door sets it up for this project.
+- **Not on this project.** A harness that has never saved a project, on any computer, is *Not on this project* there: no ◆, no count on Home, the sidebar, Setup or the project page, and no notices about its connection, skills or instruction file for that project. It joins with its first save. With orchestration on, a harness the orchestrator gave a task to is on the project already. Orchestration itself is [§13f](#13f-orchestrate-a-project-several-agents-one-plan). Its row stays, quiet, and opens its reader, where Setup's door sets it up for this project.
 - **Not here yet.** A harness that saved the project on another computer but never on this one says *Not here yet* on this computer. Its line says where it was used (*"it last saved 1 day ago on MacBook Pro"*). It has no ◆, no count and no **Fix in Setup**.
 - **Instruction files.** One check decides what a file's Curator section is, and every screen uses it. An earlier section The Curator wrote is a grey **Update available · still works**, never ◆. Your own working-state section has nothing to do. An `AGENTS.md` that is a link to `CLAUDE.md` counts as one file. When a file is the need, the line names it and says why, for example *"AGENTS.md is missing: Codex reads only AGENTS.md"*.
 - **Claude Code (terminal)** is the command-line Claude Code. It has its own settings in `~/.claude.json` and is named apart from the Claude app's **Code tab**, which is part of the Claude app's row. A terminal that has never been used on this computer and is not connected is not listed as something to set up.
@@ -884,11 +885,11 @@ flowchart LR
 | Piece | What it is | How many | Travels by | What you do |
 |---|---|---|---|---|
 | **① The connection** | The MCP server entry in the harness's own settings (it starts My Curator, The Curator's MCP server) and the two skills (`my-curator`, `curator-continuity`) | One per harness, **per computer** | **This computer only.** Nothing carries it. | Connect the harness on each computer (below) |
-| **② Handoffs** | The notes the next agent continues from, kept in `state/<project>/<scope>/<computer>/` | One folder per **harness × computer**, so two computers never write the same file | **Backup** (your private GitHub repository) | Nothing to set up; **Back up now** on the computer that saved and again on the one that continues |
+| **② Handoffs** | The notes the next agent continues from, kept in `state/<project>/<scope>/<computer>/` | One folder per **harness × computer**, so two computers never write the same file | **Backup** (your private GitHub repository), and the **fast lane** beside it if you turned it on | Nothing to set up; **Back up now** on the computer that saved and again on the one that continues, or, kept in step, wait about 2 minutes ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)) |
 | **③ The instruction file** | The Curator's short section in `CLAUDE.md` or `AGENTS.md`, plus the one-line `.curator-project` marker | One per **copy of the code folder** (each computer's clone has its own) | **The project's own git**, never Backup | Commit and push it on one computer; `git pull` on the other. Or keep it on this computer only (below) |
 | **④ Brief and foundations** | The project's standing instructions and reference documents | One per project, the same for every harness and every computer | **Backup** | Nothing; they arrive with **Back up now** |
 
-Three routes, then, and they never mix: **Backup** (②, ④), **the project's own git** (③) and **this computer only** (①, plus API keys, GitHub tokens and the project folder setting). Most multi-computer mistakes are one route expected to carry what another carries, for example expecting **Back up now** to bring a `CLAUDE.md`. The app shows the route on each row with a small mark and, where a computer is behind, says when: *via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*. **How it travels** (on Agents' brain › Handoffs, and in Setup's *Add this computer*) draws the same three routes for your own project.
+Three routes, then, and they never mix: **Backup** (②, ④), **the project's own git** (③) and **this computer only** (①, plus API keys, GitHub tokens and the project folder setting). The **fast lane** is not a fourth route for your files: it is a quicker second carrier for handoffs (②) and, with orchestration, Tasks, and it never carries anything else ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)). Most multi-computer mistakes are one route expected to carry what another carries, for example expecting **Back up now** to bring a `CLAUDE.md`. The app shows the route on each row with a small mark and, where a computer is behind, says when: *via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*, and, once the fast lane brought it, *kept in step · 2 min ago*. **How it travels** (on Agents' brain › Handoffs, and in Setup's *Add this computer*) draws the same three routes for your own project.
 
 ### Connect a harness: two directions
 
@@ -984,7 +985,8 @@ flowchart LR
 
 - After `git pull` on the second computer, a `CLAUDE.md` or `AGENTS.md` with a current section counts as **done** once the project folder is known there; Setup finds it from `.curator-project` and offers it as a one-press pick. Setup then asks only for what never travels.
 - A harness here that reads a file the repository lacks gets the guided flow above, then you commit and push so the first computer gets the file too. If the first computer created the file and never committed it, Setup says *not committed yet · your other computers won't get it*.
-- A **handoff** appears on the second computer after **Back up now** on both. A harness is **Can continue** there only after its first real save there.
+- Step 1 also asks once, after Backup is connected, **Keep your computers in step automatically?** (the fast lane, [§15](#the-fast-lane-keep-your-computers-in-step-v4180)); it is the only place that switches it on.
+- A **handoff** appears on the second computer after **Back up now** on both, or within about 2 minutes if the computers are kept in step. A harness is **Can continue** there only after its first real save there.
 - The project folder, the API key, the GitHub token for Backup and the connections are per computer. The knowledge folder, projects, briefs, foundations and handoffs come with Backup.
 
 ### What a session looks like
@@ -7051,7 +7053,7 @@ truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-g
 
 ### What travels between your computers, and how
 
-Everything a project needs reaches another computer by **one of three routes**, and the routes never mix: **Backup** (your private GitHub repository), **the project's own git**, and **this computer only**. Most mistakes are one route expected to carry what another carries; for example, expecting **Back up now** to bring a `CLAUDE.md`.
+Everything a project needs reaches another computer by **one of three routes**, and the routes never mix: **Backup** (your private GitHub repository), **the project's own git**, and **this computer only**. Most mistakes are one route expected to carry what another carries; for example, expecting **Back up now** to bring a `CLAUDE.md`. The optional **fast lane** (v4.18.0) brings handoffs and Tasks to your other computer within about 2 minutes, without a full backup; it is described once, in [§15](#the-fast-lane-keep-your-computers-in-step-v4180).
 
 ```mermaid
 flowchart LR
@@ -7078,14 +7080,14 @@ flowchart LR
 
 | What | Where it lives | Route | What you do |
 |---|---|---|---|
-| A project's **brief, handoffs, save history and foundations** | Knowledge folder (`domains/<domain>/state/<project>/`) | ① Backup | **Back up now** after the last save, and before you start on the other computer |
+| A project's **brief, handoffs, save history and foundations** | Knowledge folder (`domains/<domain>/state/<project>/`) | ① Backup (handoffs and save history also by the fast lane, if on) | **Back up now** after the last save, and before you start on the other computer |
 | **Wiki pages, conversations, domain schemas, Health dismissals** | Knowledge folder | ① Backup | The same **Back up now** |
 | **Your computer's name** and **which computer backed up, and when** | A small file per computer in the knowledge folder; the backup's own record | ① Backup | Rename once; nothing else |
 | Your **source files** (`raw/`) | Knowledge folder | **Never backed up** | Copy them yourself if you need them elsewhere |
 | **The code, `CLAUDE.md` / `AGENTS.md`, `.curator-project`** | The project folder (a git clone) | ② The project's own git | Commit and push here; `git pull` there |
 | **Where the project folder is**, **each harness's connection and skills**, **hooks**, **harnesses you added**, **API keys, GitHub tokens, app settings** | This computer | ③ Nothing travels | Set up once per computer, in [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) |
 
-On screen, each of these carries a small mark and the word for its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*), and **How it travels** on Agents' brain › Handoffs draws the three routes for your own project. Another computer's facts are always "as of" its last backup.
+On screen, each of these carries a small mark and the word for its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*), and **How it travels** on Agents' brain › Handoffs draws the three routes for your own project. Another computer's facts are "as of" its last backup, or of its last arrival by the fast lane.
 
 #### A day with two computers
 
@@ -7146,6 +7148,74 @@ The project's folder is where The Curator puts its section of `CLAUDE.md` or `AG
 ### A harness that isn't listed
 
 Any harness that runs local MCP servers can connect as a **Custom agent harness**; ChatGPT's web app cannot, because it cannot run a local server.
+
+---
+
+## 13f. Orchestrate a project: several agents, one plan
+
+*For one person running several agent harnesses on one project, on one computer or on several. It is optional and off until you turn it on. Other people and Team projects are not part of it (planned for v4.19.0).*
+
+When two or more agent harnesses work on the same project, each one only knows its own session. **Orchestration** gives them one shared plan. You choose **one agent to plan** (the **orchestrator**); it writes the plan, as **Tasks**, and assigns each one. Every other agent is a worker: it reads the plan when a session starts, does its tasks, and reports on them when it saves. **Home** and the project's **Tasks** tab show where everything stands.
+
+```mermaid
+flowchart LR
+    O["Orchestrator<br/>one agent you choose<br/>plans, assigns, reviews"] -->|"save_spec<br/>writes the plan"| T[("Tasks<br/>in SPEC.md")]
+    T -->|"get_project_context<br/>each agent reads its own tasks"| W["Workers<br/>every other agent<br/>on any computer"]
+    W -->|"save_working_state<br/>reports in-progress · in-review · blocked"| R["Reports<br/>one per agent,<br/>in its own folder"]
+    R -->|"the orchestrator reads them"| O
+    T --> H["Home and the Tasks tab<br/>who is working where,<br/>what needs you"]
+    R --> H
+```
+
+Nothing can wake an agent that is running. Each one reads the plan when its session starts, after a step, and when you tell it to check. The plan is a file with **one writer**: only the orchestrator writes it (`SPEC.md`, written through the MCP tool `save_spec`), and each worker writes only its own reports, so no two agents ever write the same file.
+
+### Turn it on: two steps in Setup
+
+Orchestration is turned on in **Setup**, nowhere else ([§5](#5-first-run--the-setup-panel): pages show, Setup does). It is offered for a project that two or more agents have saved on. Open **Setup › Orchestrate**, or press **Orchestrate this project** on the project's own Setup line.
+
+| Step | You choose | Notes |
+|---|---|---|
+| **1 · Who plans** | One agent, with its harness, computer, AI company and when it last saved | The role is handed over here, and the merge rule is said once: *it merges ordinary pull requests after an agent from another lab reviews them; anything that touches money, security or your data waits for you* |
+| **2 · Who builds** | Every other agent is already ticked; untick one to leave it out | Where an agent works on another computer, the step says how its tasks reach it: kept in step, or Back up now |
+
+Then press **Orchestrate ‹project›**. The app writes one setting for the project and nothing else. It never writes the plan itself: the orchestrator does that the first time it is asked to continue, so the done card gives you one next thing, **Copy "continue" prompt**, to paste into the orchestrator. **Undo** (30 days, on this computer) puts the setting back, and the same item turns orchestration off. Turning it off keeps every file. **Change who plans** is on the same item. A project the setting says is on reads the same on every computer, because the setting travels with Backup like the brief.
+
+### The six task states
+
+| State | Marker | What it means |
+|---|---|---|
+| **To do** | ring | Nothing started. A task that waits on another says *after T-004*; that is still To do |
+| **In progress** | turning arc (still when your system asks for reduced motion) | The agent it is assigned to is on it |
+| **In review** | grey dot | Work is there and nothing is wrong; another agent reviews it. If **you** must merge it, it shows **Needs you** and says why, for example *You merge this one: it touches security* |
+| **Merged** | green tick | Done. Only the plan says so |
+| **Blocked** | amber ◆ | It waits on **you**. A worker's own "blocked" report shows at once, so you see it; the orchestrator then resolves what it can |
+| **Canceled** | ring | Stopped on purpose. Only the plan says so |
+
+A report from an agent a task is not assigned to never moves it (Pro shows it as a note on the task). States come from what the agents report. They are not read from GitHub: a pull request is a label and a link on the task, never a state of its own.
+
+### Where you see it
+
+- **The Tasks tab.** While orchestration is on, the project's first tab is called **Tasks** instead of Handoffs. Simple is one list: the goal, a bar of the six states, **Needs you** first, then every task with who has it and its state. Merged and canceled tasks fold away. A task's drawer holds its facts and its latest handoff; earlier handoffs sit under **Earlier work**. **Pro** adds the plan's file name and version (`SPEC.md · version 14`) and a **Board** of columns (To do, In progress, In review, Merged). A plan line the app could not read, or an orchestrator the plan and the setting disagree on, is shown in both layouts.
+- **Home › Who is working where.** Each agent's row shows its task, the orchestrator wears one neutral tag, and a task or handoff that arrives from another computer moves along the line between the computers. Home re-reads it every 30 seconds while it is the view you are looking at, and never in the background. Anything that needs your review or is blocked also appears under **Needs you**, with **Review…**.
+- **Continuity follows the task.** With it on, an agent that opens the project gets, for each of its open tasks, the newest handoff tagged with that task, whoever saved it. When the orchestrator moves T-004 from Codex to OpenCode, OpenCode starts from Codex's T-004 handoff. The orchestrator opens its own latest handoff and every agent's newest headline. With it off, nothing changes: the newest handoff of any agent.
+
+### What stays on this computer, what Backup carries, what the fast lane carries
+
+| Piece | Travels by | What you do |
+|---|---|---|
+| Whether it is on, who plans, who is left out | **Backup** | Nothing; **Back up now** brings it |
+| The plan (`SPEC.md`), each agent's reports and handoffs | **The fast lane**, if you turned it on, else **Backup** | Nothing |
+| Each harness's connection and skills, API keys, the project folder | **This computer only** | Set up once per computer in Setup |
+| `CLAUDE.md` or `AGENTS.md` and `.curator-project` | The project's own git | Commit, push, `git pull` |
+
+**The fast lane** is covered in [§15](#the-fast-lane-keep-your-computers-in-step-v4180); on screen it is the route mark *kept in step · 2 min ago*. Without it, the plan and the reports reach another computer when both have run **Back up now**.
+
+### What is not built yet
+
+- Pull request states are not read from GitHub. States come from the agents' reports and the plan.
+- Other people and **Team projects** are planned for v4.19.0. Orchestration is for one person.
+- The app never edits the plan; tasks are changed by asking the orchestrator.
+- The fast lane has not been verified on Windows or Linux.
 
 ---
 
@@ -7411,6 +7481,21 @@ On any additional computer:
 The Curator downloads all your wiki pages and conversations from GitHub. Done — you don't need to create a domain first; they arrive with the pull.
 
 **If you pressed Connect with Send this computer’s folder by mistake** (it is the default), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work (v4.1.2: before, after a refused push Merge failed every time and Pull claimed it "would overwrite 0 files", leaving only Overwrite).
+
+### The fast lane: keep your computers in step *(v4.18.0)*
+
+**Back up now** is a decision, so two computers that are both in use wait for each other: a handoff reaches the other one only after **Back up now** on both. The **fast lane** removes that wait for the small things an agent needs.
+
+| | |
+|---|---|
+| **What it carries** | Only your agents' own working files for each project: handoffs and save history, and, with [orchestration](#13f-orchestrate-a-project-several-agents-one-plan), the plan (`SPEC.md`) and the task reports |
+| **When it runs** | While The Curator is open, about every 90 seconds, so a save reaches your other computer within about 2 minutes. It never runs while a backup is running |
+| **The one consent** | In **Setup › Add this computer**, step 1, once Backup is connected, the card **Keep your computers in step automatically?** with **Keep them in step** and **Not now**. It is per computer and off until you press it. **Undo** on the card turns it off; **Disconnect** on the Backup page also turns it off and clears what it received. This release has no other switch on a page |
+| **What it never touches** | Your wiki, the brief and foundations, your conversations, your files and your project's code. It does not change `main`, your working copy or what Back up now does. It only reads and writes the lane's own branches in your **private** backup repository, one per computer, and a read-only copy kept outside your knowledge folder. Files that look like secrets, and anything over 16 MB, are never sent |
+| **How it shows** | The route mark *kept in step · 2 min ago* on a handoff or task that arrived this way; Pro calls it the fast lane. The Backup page's own status stays as it is |
+| **When it stops** | It pauses with a plain reason: GitHub refused the token (until a Back up now works), you are offline, this disk was copied from another computer (the lane never sends under another computer's name), or git is older than 2.29. A pause never changes Backup |
+
+The fast lane is a second carrier beside Backup, not a replacement: **Backup** still carries wiki pages, the brief and foundations. It has been verified against local test repositories and has not been verified on Windows or Linux.
 
 ### What happens if you forget to back up
 

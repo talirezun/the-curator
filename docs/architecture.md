@@ -473,7 +473,7 @@ the-curator/
 │   ├── graph.js                Wiki parser: frontmatter, [[wikilinks]], backlinks, tag inventory (cached)
 │   ├── util.js                 Slug + domain validators, resolveDomainArg shared helper
 │   ├── storage/local.js        Filesystem adapter (resolveInsideBase chokepoint, audit-log writer)
-│   └── tools/                  Tool modules (14 read + 10 write = 24 tools as of v3.59.0)
+│   └── tools/                  Tool modules (14 read + 11 health/authoring = 25 tools as of v4.18.0)
 │       ├── index.js            Registration hub + response-size guard (400 KB)
 │       ├── domains.js, index-tool.js, search.js, nodes.js, connected.js,
 │       │   summary.js, cross.js, overview.js, tags.js, backlinks.js, raw-source.js
@@ -2250,7 +2250,7 @@ mcp/server.js
       ├─ registerTools(server, storage)          tools/index.js
       └─ StdioServerTransport.connect()
 
-Tool call (any of 24 tools):
+Tool call (any of 25 tools):
       │
       ▼
 tools/index.js — CallToolRequestSchema handler
