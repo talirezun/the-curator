@@ -100,7 +100,8 @@ import { readExact } from '../brain/setup-install/common.js';
 import { scanInstructions, conflictsOf, ruleFor, remoteOnlyNames, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
 import { resolveExcludeTarget, EXCLUDE_NAMES } from '../brain/setup-install/exclude-write.js';
 import { planExtension, EXTENSION_UNDO_WORDS } from '../brain/setup-install/mcpb.js';
-import { applyExtension } from '../brain/setup-install/execute.js';
+import { applyExtension, applyRemove } from '../brain/setup-install/execute.js';
+import { planRemove, REMOVABLE_HARNESSES } from '../brain/setup-install/plan.js';
 import { harnessSees, claudeCodeTruth } from '../brain/setup-install/seen.js';
 import { REPO_SHARE_WORDS, REPO_KEEP_LOCAL_WORDS } from '../brain/setup-install/words.js';
 import { composeSetupPrompt, cliWords } from '../public/next/shared/setup-prompt.js';
@@ -721,6 +722,103 @@ router.post('/undo', gate, async (req, res) => {
     // Audit F7: an undo that stopped part way says so in Simple — what is back, what is not, why.
     words: out.complete === true ? null : (out.words || null),
     results: (out.results || []).map((r) => ({ id: r.id, part: r.part, method: r.method, action: r.action, outcome: r.outcome, reason: r.reason || null, display: r.display || null, words: r.words })),
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.18.0 (P8b): POST /remove-plan and /remove — Remove from this computer
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Connect's exact reverse, through the same installer (plan.js planRemove →
+// execute.js applyRemove): the preview first, token-bound like /plan and
+// /apply (single use, 10 minutes, the plan's fingerprint re-checked from
+// disk), body `{harness}` / `{token}` ONLY, one `remove` run with ONE Undo
+// (/undo-plan and /undo, unchanged). Never another server, never another
+// computer.
+
+/** The harnesses connected on THIS computer (their entry is present, working or not). */
+export function connectedHere(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.bridge && (r.bridge.state === STATES.OK || r.bridge.state === STATES.FIX)).map((r) => r.id);
+}
+
+/** The installer's input for a Remove of `harness` on this computer. */
+export async function buildRemoveInput(harness) {
+  const { platform, home, env } = target();
+  const deps = dep('deps') || detectDeps(home);
+  const v = vendorFor(harness);
+  const clis = dep('clis') || (v ? await findClis([v.bin], deps) : { checked: true, byBin: {} });
+  let running = dep('running');
+  let appx;
+  if (harness === 'claude-desktop' && !running) {
+    if (platform === 'darwin') {
+      const r = await detectRunning(deps).catch(() => ({ checked: false, byId: {} }));
+      running = { 'claude-desktop': { checked: r.checked === true, running: !!(r.byId && r.byId['claude-desktop']) } };
+    } else if (platform === 'win32') running = { 'claude-desktop': await detectWinClaudeRunning(deps).catch(() => ({ checked: false, running: false })) };
+  }
+  if (platform === 'win32' && harness === 'claude-desktop') {
+    const fams = adapterFor('claude-desktop')?.mcpConfig?.platforms?.win32?.appxFamilies;
+    appx = dep('appx') !== undefined ? dep('appx') : (fams ? await detectWinAppx(fams, deps).catch(() => undefined) : undefined);
+  }
+  const skills = appPath('skills');
+  return {
+    harness, platform, home, env, clis, running, appx,
+    connected: connectedHere(machineRowsFor(home, '')).filter((id) => id !== harness),
+    skillsSource: existsSync(skills) ? skills : undefined,
+    ...(dep('io') ? { io: dep('io') } : {}),
+    ...(dep('locations') ? { locations: dep('locations') } : {}),
+  };
+}
+
+/** A Remove plan as a page may see it (no bytes, no absolute paths, no env values). */
+export function publicRemoveView(plan) {
+  return {
+    platform: plan.platform,
+    harness: plan.harness,
+    items: plan.items.map(publicItem),
+    refusals: plan.refusals.map((r) => r.id),
+    writes: plan.writes,
+    note: plan.note,
+    label: labelOf(plan.harness),
+  };
+}
+
+function removeBody(b) {
+  return isPlainObject(b) && Object.keys(b).length === 1 && typeof b.harness === 'string' && REMOVABLE_HARNESSES.includes(b.harness) ? b.harness : null;
+}
+
+router.post('/remove-plan', gate, async (req, res) => {
+  const harness = removeBody(req.body);
+  if (!harness) return badRequest(res, { error: 'The request body must be {harness}, an agent harness Setup can connect.' });
+  let plan;
+  try { plan = planRemove(await buildRemoveInput(harness)); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  const t = plan.writes ? issue({ kind: 'remove', harness, basis: plan.basis, fp: fingerprintPlan(plan) }) : { token: null, expiresAt: null };
+  res.json({ ok: true, ...t, ...publicRemoveView(plan) });
+});
+
+router.post('/remove', gate, async (req, res) => {
+  const t = take(req.body, 'remove');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const { rec } = t;
+  let input;
+  let fresh;
+  try {
+    input = await buildRemoveInput(rec.harness);
+    fresh = planRemove(input);
+  } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  if (fingerprintPlan(fresh) !== rec.fp) return fail(res, 409, 'plan_changed');
+  let out;
+  try { out = await applyRemove(input, installerCtx(), { expectBasis: rec.basis }); } catch (e) { return fail(res, 500, 'apply_failed', { error: e && e.message }); }
+  if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
+  dropHarnessesCache();
+  const results = out.results.map(publicResult);
+  const undo = await undoAnswer(out.runId);
+  const removed = results.some((r) => r.part === 'mcp' && (r.outcome === 'removed' || r.outcome === 'written'));
+  res.json({
+    ok: true, runId: out.runId, results, writtenAt: out.writtenAt, recorded: out.recorded,
+    removed, done: results.every((r) => r.outcome !== 'refused'),
+    undoWords: undo.ok ? { simple: 'Undo puts it back, for 30 days.', pro: `Run ${out.runId}: Undo puts back the entry and the skill folders, for 30 days, on this computer.` } : null,
+    noUndoWords: undo.words,
   });
 });
 

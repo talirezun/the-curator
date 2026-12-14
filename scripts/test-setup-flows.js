@@ -74,12 +74,14 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     if (id === 'fix-all') st.plans = [{ kind: 'connect', label: 'Codex', harness: 'codex', j: { ok: true, token: 't', items: [{ action: 'add', words: { simple: 'Add My Curator to Codex’s settings' } }] } }];
     // v4.18.0: Orchestrate this project, after its read (contract §6's off answer).
     if (id === 'orchestrate') { st.data = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-off.json'), 'utf8')); st.planner = st.data.agents[0].agent; }
+    // v4.18.0 (P8b): Remove from this computer, after its read (one entry out, the skills shared).
+    if (id === 'remove') st.plan = { ok: true, token: 't', writes: true, harness: 'claude-code', items: [{ part: 'mcp', action: 'remove', display: '~/.claude.json', others: ['github'], removedText: '"my-curator": {\n"command": "/x/node"\n}', words: { simple: 'Claude Code’s settings: The Curator’s entry comes out', pro: '~/.claude.json — remove the my-curator entry' } }] };
     if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
     for (const pro of [false, true]) {
       let html = '', threw = null;
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
       ok(!threw && html.length > 40, id + ' (' + (pro ? 'Pro' : 'Simple') + '): renders', threw);
-      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
+      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
       ok(((html.match(/btn-primary/g) || []).length) <= 1, id + ' (' + (pro ? 'Pro' : 'Simple') + '): at most one primary');
     }
   }

@@ -22,7 +22,7 @@ import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
-import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence } from './left.js';
+import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
 import { liveLine, optionButton, headTools } from './page.js';
 
 export function esc(s) {
@@ -45,7 +45,25 @@ export const LEVEL_TEXT = Object.freeze({
   commitWhere: 'Paste it into Claude Code, or any agent that can use git. This line clears once you mark them committed.',
   commitDone: 'They’re committed',
   optional: 'Optional',
+  // v4.18.0 (P8b): Remove from this computer (the destructive outline; its confirm is the flow).
+  remove: 'Remove from this computer',
 });
+
+/** v4.18.0 (P8b): the harnesses Setup can take The Curator out of by itself. */
+export const REMOVABLE = Object.freeze(['claude-desktop', 'claude-code', 'antigravity', 'codex', 'opencode']);
+const shortName = (t) => String(t || '').replace(/\s*\([^)]*\)\s*$/, '');
+/** v4.18.0 (P8b): the Remove card's question, its calm words afterwards, and the custom harness's one line. */
+export const REMOVE_TEXT = Object.freeze({
+  title: (n) => 'Remove The Curator from ' + n + ' on this computer?',
+  after: (n) => 'Nothing on this computer asks about it again. A ' + shortName(n) + ' session that is open now keeps it until you start a new one. Your other computers are not changed.',
+  custom: (n) => 'To remove The Curator from ' + n + ', delete the my-curator entry in ' + n + '’s own MCP settings.',
+});
+
+/** v4.18.0 (P8b): the ONE Remove control of an agent's item (level 2 only), or ''. */
+export function removeButtonHtml(line) {
+  if (!line || line.kind !== 'agent' || line.removable !== true || line.removed === true || REMOVABLE.indexOf(line.harness) === -1) return '';
+  return button({ kind: 'destructive', size: 'sm', label: LEVEL_TEXT.remove, asks: true, id: 'su-card-2-remove', attrs: { 'data-su-act': 'card-open', 'data-su-value': 'remove:' + line.harness } });
+}
 
 /** A copy button that answers on itself (D10): both labels in one cell. */
 export function copyButton(o) {
@@ -162,7 +180,7 @@ export function cardHtml(card, o) {
       optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', extra: ' data-kit-link', inner: esc(LEVEL_TEXT.commitDone) }) + '</div>';
   } else {
     acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: true, id: opts.id ? opts.id + '-go' : 'su-card-go',
-      attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) +
+      attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) + (opts.remove || '') +
       '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>';
   }
   return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
@@ -218,16 +236,28 @@ export function itemPageHtml(line, item, e) {
     level: item.level, word: item.word, markKind: item.markKind, verb: item.verb }
     : { key: line.key, items: [{ kind: line.kind, title: line.title }], title: line.title, level: 'done', word: line.word, markKind: line.markKind, verb: line.kind === 'agent' ? 'Connect' : 'Update' };
   const open = x.open === card.key;
+  // v4.18.0 (P8b): Remove from this computer — once, on the agent's own item; its preview opens in the same card.
+  const rmBtn = removeButtonHtml(line);
+  const rmOpen = line.kind === 'agent' && x.open === 'remove:' + line.harness && x.flowHtml !== undefined;
+  if (rmOpen) {
+    return crumbHtml(line.title) + doneLinesHtml(x.done) +
+      '<section class="su-nextcard" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
+      '<p class="su-card-k">' + marker(line.markKind || 'ready', { word: line.word }) + '</p><p class="su-card-t">' + esc(REMOVE_TEXT.title(line.title)) + '</p>' +
+      '<div class="su-flow su-card-flow" data-su-flow="remove">' + x.flowHtml + '</div></section>';
+  }
   let calm = '';
   if (!item) {
     if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
-    else calm = '<p class="su-card-s">' + esc('Nothing is left for ' + line.title + ' on this computer.') + '</p>';
+    else if (line.removed) calm = '<p class="su-card-s">' + esc(REMOVE_TEXT.after(line.title)) + '</p>';
+    else calm = '<p class="su-card-s">' + esc('Nothing is left for ' + line.title + ' on this computer.') + '</p>' +
+      (line.kind === 'agent' && !rmBtn && line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? '<p class="su-card-s">' + esc(REMOVE_TEXT.custom(line.title)) + '</p>' : '');
   }
   const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
     '<p class="su-card-k">' + marker(line.markKind || 'ready', { word: line.word }) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
     (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
-      : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>' : '') +
-    '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
+      : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>'
+        : rmBtn ? '<div class="su-card-acts">' + rmBtn + '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>' : '') +
+    '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn });
   const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
     '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
   // v4.18.0 (picture 02a): the project's optional lines ("Orchestrate this project · Off ›"), each only OPENS its flow.
@@ -240,8 +270,10 @@ export function recentPageHtml(runs, done) {
   const list = (Array.isArray(runs) ? runs : []).filter((r) => r && r.kind !== 'undo');
   const rows = list.length ? '<ul class="su-list su-list-flat">' + list.map((r) => {
     const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
-    const title = what[0] || 'Setup changed something here';
-    const sub = (what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (r.undone ? 'put back' : 'Undo works for 30 days');
+    // v4.18.0 (P8b): a Remove is ONE change to the person ("Removed The Curator from Claude Code’s settings").
+    const rm = r.kind === 'remove' && Array.isArray(r.harnesses) && r.harnesses[0] ? 'Removed The Curator from ' + labelOfHarness(r.harnesses[0]).replace(/\s*\([^)]*\)\s*$/, '') + '’s settings' : '';
+    const title = rm || what[0] || 'Setup changed something here';
+    const sub = (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (r.undone ? 'put back' : 'Undo works for 30 days');
     return '<li class="su-fact">' + markerShape(r.undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
       (r.undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
   }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';

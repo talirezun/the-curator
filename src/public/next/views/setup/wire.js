@@ -585,6 +585,8 @@ const api = {
   refresh: () => refreshSetup(),
   changed,
   finish,
+  // v4.18.0 (P8b): "Keep it" — the card's flow closes, nothing written, focus back on the control that opened it.
+  close: () => { stopFlow(); S.card = null; S.justClosed = false; render(); focusId('su-card-2-remove') || focusId('su-level-back'); },
   focus: (id) => focusId(id),
   open: (raw, opts) => { const t = setupTarget(raw); if (t.valid && t.flow && FLOWS[t.flow]) startFlow(t, opts); else go(t); },
   page: (kind, args) => pageDoor(kind === 'backup' ? { page: 'backup' } : pageDoorOf(kind, args), null),
@@ -807,6 +809,11 @@ async function openLine(key, o) {
 function cardTarget(key) {
   const m = setupLeftNow();
   if (key === 'instructions:all') return { section: 'agents-brain', item: null, flow: 'instructions-all', step: 1, args: {} };
+  // v4.18.0 (P8b): "Remove from this computer…" on an agent's item opens its preview in the same card.
+  if (/^remove:/.test(key)) {
+    const line = m.agents.find((l) => l.key === 'harness:' + key.slice(7));
+    return line && line.removable ? { section: 'connect', item: line.key, flow: 'remove', step: 1, args: { harness: line.harness, label: line.title } } : null;
+  }
   const it = m.items.find((i) => i.key === key);
   if (it) {
     // v4.17.1 (UI2): `card: true` — the flow draws the simple card (what changes, one verb), never its steps.
@@ -857,6 +864,8 @@ function cardOutcome(f) {
     if (c === false) return { text: label + ' didn’t confirm the connection', runIds, kind: 'error', unconfirmed: unseen && results.every((x) => !x || x.outcome !== 'refused'), label };
     return { text: label + ' connected', runIds };
   }
+  // v4.18.0 (P8b, picture 03): the outcome line stays on the agent's own page, with its Undo.
+  if (f.id === 'remove') return st.result && st.result.removed === false ? { text: label + ': nothing was removed', runIds, kind: 'error', stay: true } : { text: label + ' removed from this computer', runIds, stay: true };
   if (f.id === 'skills') return st.outcome && st.outcome.kind === 'needs-you' ? { text: st.outcome.text, runIds, kind: 'error' } : { text: label + '’s skills updated', runIds };
   if (f.id === 'instructions') {
     if (st.project) { S.seen = st.project; saveLocal(); }
@@ -872,9 +881,11 @@ function finishCard(o) {
   stopFlow();
   S.justClosed = true;
   S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [] });
-  S.page = null; S.card = null; S.view = null; S.facts = null;
+  // v4.18.0 (P8b): a Remove's outcome stays on the agent's page (picture 03); every other card goes back to level 1.
+  if (x.stay && S.page && S.page.kind === 'item') { S.card = null; S.view = null; }
+  else { S.page = null; S.card = null; S.view = null; S.facts = null; }
   render();
-  focusId('su-card-go') || focusId('su-title');
+  if (x.stay) focusId('su-undo-d' + doneSeq) || focusId('su-level-back'); else focusId('su-card-go') || focusId('su-title');
   try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: { section: null, item: null, flow: null } })); } catch { /* */ }
   refreshSetup({ plan: true }).catch(() => {});
 }

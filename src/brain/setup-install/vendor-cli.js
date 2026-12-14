@@ -381,3 +381,92 @@ export function commandLine(bin, argv, platform = process.platform) {
 export function adapterAddLine(harness) {
   return adapterFor(harness)?.mcpConfig?.cli?.add || null;
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.18.0 (P8b): Remove from this computer — the vendor's own remove
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * The keys of an entry that Undo's re-add (`<bin> mcp add` with the removed
+ * entry's command, args and env) could NOT put back exactly: any top-level key
+ * but type/command/args/env, a type other than stdio, a non-string command, an
+ * args or env that is not strings. Names only. `['*']` for an unreadable entry.
+ */
+export function removeUndoGaps(harness, entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return ['*'];
+  const gaps = vendorDroppedKeys(harness, entry, { command: entry.command, args: entry.args, env: entry.env && typeof entry.env === 'object' ? entry.env : null });
+  if (entry.type !== undefined && entry.type !== 'stdio') gaps.push('type');
+  if (typeof entry.command !== 'string' || !entry.command) gaps.push('command');
+  if (entry.args !== undefined && !(Array.isArray(entry.args) && entry.args.every((a) => typeof a === 'string'))) gaps.push('args');
+  if (entry.env !== undefined && !(entry.env && typeof entry.env === 'object' && !Array.isArray(entry.env) && Object.values(entry.env).every((v) => typeof v === 'string'))) gaps.push('env');
+  return [...new Set(gaps)];
+}
+
+/**
+ * Plan the vendor's remove (`claude mcp remove --scope user my-curator`,
+ * `agy mcp remove my-curator`). `remove` is the location table's
+ * `vendorRemoveArgv` answer. `{applies: false, reason}` when this method
+ * cannot be used here; else a partial item with `_entry` (kept for Undo, in
+ * the run's backup folder — never in the run row).
+ */
+export function planVendorRemove({ harness, file, io, platform, bin: pathBin, remove, home, env, noBundled = false }) {
+  const v = vendorFor(harness);
+  if (!v) return { applies: false, reason: 'no_writer' };
+  if (!remove || !remove.ok) return { applies: false, reason: (remove && remove.refusal) || 'no_writer' };
+  if (remove.bin !== v.bin) return { applies: false, reason: 'no_writer' };
+  const bin = resolveVendorBin({ harness, bin: pathBin, io, platform, home, env, noBundled });
+  const vet = vetBinary(bin, { platform, io });
+  if (!vet.ok) return { applies: false, reason: vet.reason };
+  const cur = readVendorEntry(harness, file, { io, platform });
+  if (cur.state === 'cant-read') return { applies: true, action: 'refuse', reason: cur.reason || 'unopenable', basis: cur.sha };
+  if (cur.entry === undefined) return { applies: true, action: 'none', basis: ABSENT };
+  const gaps = removeUndoGaps(harness, cur.entry);
+  if (gaps.length) return { applies: true, action: 'refuse', reason: 'remove_own_keys', basis: entryFingerprint(cur.entry), dropped: gaps };
+  return {
+    applies: true,
+    action: 'remove',
+    basis: entryFingerprint(cur.entry),
+    _bin: vet.bin,
+    _argvs: [[...remove.argv]],
+    _entry: cur.entry,
+  };
+}
+
+/**
+ * Execute the vendor's remove. Order: re-read + entry CAS → backup of the
+ * vendor's file AND of the removed entry (0600, this run's folder: Undo's
+ * re-add reads it) → run the argv → re-read: our entry must be gone.
+ */
+export async function execVendorRemove(item, ctx) {
+  const { io, platform, runDir, slot } = ctx;
+  const vet = vetBinary(item._bin, { platform, io });
+  if (!vet.ok) return { outcome: 'refused', reason: vet.reason };
+  const cur = readVendorEntry(item.harness, item.file, { io, platform });
+  if (cur.state === 'cant-read') return { outcome: 'refused', reason: cur.reason || 'unopenable' };
+  if (cur.entry === undefined || entryFingerprint(cur.entry) !== item.basis) return { outcome: 'refused', reason: 'config_changed' };
+  let backup = null;
+  let entryCopy = null;
+  try {
+    backup = backupBytes(runDir, slot, item.file, cur.bytes, io);
+    entryCopy = backupBytes(runDir, slot, 'removed-entry.json', Buffer.from(JSON.stringify(cur.entry), 'utf8'), io);
+  } catch { return { outcome: 'refused', reason: 'backup_failed', backup }; }
+  const env = withPathDirs(ctx.vendorEnv || vendorEnv(ctx.home, platform), [appNodeDir(), path.dirname(vet.bin)], platform);
+  const argvs = [];
+  let r = { code: 0 };
+  for (const argv of item._argvs) {
+    argvs.push(argv);
+    r = await runVendor(vet.bin, argv, { env, timeoutMs: ctx.vendorTimeoutMs || VENDOR_TIMEOUT_MS, exec: ctx.exec });
+    if (r.timedOut || r.code !== 0) break;
+  }
+  const after = readVendorEntry(item.harness, item.file, { io, platform });
+  // The read-back is the proof: our entry is gone.
+  if (after.state !== 'cant-read' && after.entry === undefined) {
+    return { outcome: 'removed', backup, entryCopy, argvs, shaBefore: cur.sha, shaAfter: after.sha, entryAfter: ABSENT };
+  }
+  const same = after.state !== 'cant-read' && entryFingerprint(after.entry) === item.basis;
+  return {
+    outcome: 'refused', backup, entryCopy, argvs, shaBefore: cur.sha,
+    reason: same ? (r.timedOut ? 'cli_timeout' : r.code !== 0 ? 'cli_failed' : 'cli_unverified_result') : 'cli_unverified_result',
+    detail: r.timedOut ? null : (r.stderrFirst || r.error || null),
+  };
+}
