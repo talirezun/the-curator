@@ -419,6 +419,50 @@ try {
     }
   }
 
+  // ── §2c v4.18.0 (P10): the harness table's › opens its reader (Pro) ──────
+  console.log('\n§2c P10 the Agent harnesses table: every › is a live press');
+  {
+    await page.setViewport(1440, 900, 1);
+    await load('dark', 'memory', { 'curator-next-setup-dock': 'normal' });
+    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
+    await page.evaluate(() => location.reload());
+    await until('Pro', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#prj-tab-agents'), null, 30000).catch(() => null);
+    await delay(600);
+    await pressAt('#prj-tab-agents');
+    await until('the harness table', () => !!document.querySelector('[data-prj-panel="agents"] .kit-st-row'), null, 20000).catch(() => null);
+    await delay(400);
+    const { deadChevrons } = await import('./test-helpers/press.mjs');
+    const dead = await deadChevrons(page);
+    step('P10: no › on the project page that is not a press (the gate\'s dead-chevron check)', dead.length === 0, JSON.stringify(dead));
+    const chev = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')].filter((r) => r.querySelector('.kit-st-chev'));
+      return rows.map((r) => { const c = r.querySelector('.kit-st-chev').getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + c.height / 2, name: (r.querySelector('.kit-st-open') || {}).textContent || '' }; });
+    });
+    step('P10: the Pro table draws rows with a ›', chev.length >= 1, JSON.stringify(chev));
+    let opened = 0;
+    const missed = [];
+    for (let i = 0; i < chev.length; i++) {
+      // In view first, then the glyph's centre where it now is (a row below the fold is pressed where a person would see it).
+      const c = await page.evaluate((k) => {
+        const r = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')].filter((x) => x.querySelector('.kit-st-chev'))[k];
+        r.scrollIntoView({ block: 'center' });
+        const b = r.querySelector('.kit-st-chev').getBoundingClientRect();
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2, name: (r.querySelector('.kit-st-open') || {}).textContent || '' };
+      }, i);
+      await delay(150);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y });
+      await page.click(c.x, c.y);
+      const ok1 = await until('the reader', () => !!document.querySelector('#reader-root .reader-panel'), null, 6000).then(() => true, () => false);
+      if (ok1) opened++; else missed.push(c.name);
+      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await until('the reader closed', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
+      await delay(200);
+    }
+    step('P10: a real press on each row\'s › opens its reader', chev.length >= 1 && opened === chev.length, JSON.stringify({ rows: chev.map((c) => c.name), opened, missed }));
+    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
+  }
+
   // ── §3 the gate and the motion ────────────────────────────────────────────
   console.log('\n§3 under 1132 px; the motion');
   await page.setViewport(1100, 900, 1);
