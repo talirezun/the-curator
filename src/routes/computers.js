@@ -15,6 +15,7 @@
  * validated on read (computers.js) and escaped by the views.
  */
 import { Router } from 'express';
+import { newestArrival } from '../public/next/shared/as-of.js';
 import { getDomainsDir, getComputerName, setComputerName, getSetupTools } from '../brain/config.js';
 import {
   readComputerFiles, readOwnComputerFile, resolveOwnName, defaultComputerName, osComputerName,
@@ -135,10 +136,21 @@ async function computersPayload({ machinesSeen = [] } = {}) {
   // Fix round 2 (H1): what GitHub holds that is not here yet, by computer.
   let incoming = [];
   if (sf.configured) { try { incoming = await sf.sync.incomingStatePaths(); } catch { incoming = []; } }
+  // v4.18.0 (P14): how each other computer's facts arrive — the fast lane
+  // (its copy's newest arrival here) or Backup — for the project page's
+  // column header. Read-only; never throws (orchestration-view.js).
+  let lane = null;
+  let laneOf = () => ({ route: 'backup', laneAt: null });
+  try {
+    const ov = await import('../brain/orchestration-view.js');
+    lane = await ov.laneFacts();
+    laneOf = ov.laneFactForComputer;
+  } catch { lane = null; }
   const others = [];
   for (const g of groups.filter((x) => !x.here)) {
     const n = names.get(g.key) || { name: 'A computer', named: false };
     const last = lastOf(g);
+    const lf = laneOf(g.machineIds, lane);
     const platform = (g.files.find((f) => f.platform) || {}).platform || null;
     const isTheirs = (seg) => g.machineIds.includes(seg) || g.installIds.includes(installIdOfMachine(seg));
     // H2: the changes sent to GitHub since this computer's last backup commit (null: not known).
@@ -148,6 +160,7 @@ async function computersPayload({ machinesSeen = [] } = {}) {
       key: g.key, name: n.name, nameSource: (g.files.find((f) => f.nameSource === 'user') ? 'user' : (g.files.length ? 'default' : null)),
       platform, installIds: g.installIds, machineIds: g.machineIds, named: n.named,
       lastBackupAt: last.at, lastBackupKnown: !!last.at,
+      route: lf.route, laneAt: lf.laneAt,
       waitingForIt,
       savesWaiting: sf.sync && typeof sf.sync.savesWaitingFrom === 'function' ? sf.sync.savesWaitingFrom(incoming, isTheirs) : [],
     });
@@ -345,7 +358,8 @@ export async function presencePayload(now = Date.now()) {
   // v4.13.0: open connections (§1.2), and each save from here credited to ONE
   // row (§6-2: a Claude Code save → the Claude app or Claude Code).
   const openList = await openHere();
-  const credited = attributeSaves(savesHere, { sessions, connected: await connectedClaudeRows() });
+  const connectedRows = await connectedClaudeRows();
+  const credited = attributeSaves(savesHere, { sessions, connected: connectedRows });
   const ids = new Set(addedTools);
   for (const s of sessions) { const h = harnessOfSession(s, savesHere); if (h) ids.add(h); }
   for (const s of credited) if (s.rowId) ids.add(s.rowId);
@@ -420,9 +434,12 @@ export async function presencePayload(now = Date.now()) {
   const others = [];
   for (const g of comp._groups.filter((x) => !x.here)) {
     const n = comp._names.get(g.key) || { name: 'A computer' };
-    const theirs = saves.filter((s) => g.machineIds.includes(s.machine)).sort((a, b) => b.at - a.at);
+    // v4.18.0 (P14): each save credited to ONE row by the project page's rule
+    // (setup-check.js creditedRowOf ← in-use.js rowOfSave; another computer's
+    // save has no session here, so `connected` decides) — one answer on every screen.
+    const theirs = attributeSaves(saves.filter((s) => g.machineIds.includes(s.machine)), { sessions: [], connected: connectedRows }).sort((a, b) => b.at - a.at);
     const newestPer = [];
-    for (const s of theirs) { if (!newestPer.some((x) => x.harnessId === s.harnessId)) newestPer.push(s); if (newestPer.length >= 5) break; }
+    for (const s of theirs) { if (!newestPer.some((x) => x.rowId === s.rowId)) newestPer.push(s); if (newestPer.length >= 5) break; }
     const other = comp.others.find((o) => o.key === g.key);
     // v4.13.0 (§1.4): what that computer's OWN file said at its last backup
     // (seenAt, open, autoBackup — validated on read; never "live").
@@ -432,10 +449,13 @@ export async function presencePayload(now = Date.now()) {
     const backupAt = [other && other.lastBackupAt, newestFile && newestFile.seenAt]
       .filter((t) => typeof t === 'string' && Number.isFinite(Date.parse(t)))
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
-    const asOf = backupAt || (theirs[0] ? new Date(theirs[0].at).toISOString() : null);
     const lane = laneFactForComputer(g.machineIds, orchFacts.lane);
+    // v4.18.0 (P14): "as of" is the NEWEST arrival (shared/as-of.js — the
+    // project page's column rule): lane, newest save, backup.
+    const arrival = newestArrival({ laneAt: lane.route === 'lane' ? lane.laneAt : null, saveAt: theirs[0] ? new Date(theirs[0].at).toISOString() : null, backupAt });
+    const asOf = arrival ? arrival.at : null;
     others.push({
-      key: g.key, name: n.name, asOf, asOfKind: backupAt ? 'backup' : 'saves',
+      key: g.key, name: n.name, asOf, asOfKind: !arrival ? 'backup' : arrival.kind === 'save' ? 'saves' : arrival.kind,
       // v4.18.0 (§6): how this computer's facts arrive — Backup, or the fast lane.
       route: lane.route, laneAt: lane.laneAt,
       open: newestFile && Array.isArray(newestFile.open) ? newestFile.open.map((h) => ({ harnessId: h, label: labelOf(h) })) : [],
@@ -446,7 +466,8 @@ export async function presencePayload(now = Date.now()) {
         const agentId = s.scope ? `${s.scope}/${s.machine}` : null;
         const own = agentId && orchFacts.agents.get(agentId);
         const f = own ? { agent: agentId, ...own } : presenceOrchHook ? presenceOrchHook(s.harnessId, [s.machine], s.project) : null;
-        return { harnessId: s.harnessId, label: labelOf(s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project,
+        // harnessId is the credited ROW (the chip Home draws); wroteAs the journal's harness.
+        return { harnessId: s.rowId || s.harnessId, wroteAs: s.harnessId, label: labelOf(s.rowId || s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project,
           agent: agentId,
           role: f && f.role ? f.role : null, task: f && f.task ? f.task : null };
       }),

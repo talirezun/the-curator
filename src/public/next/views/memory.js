@@ -431,6 +431,7 @@ import {
   saveLoss, savedNotedLine,
 } from './projects/model.js';
 import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
+import { asOfWords } from '../shared/as-of.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
 // view hands it the kit panel's slot and the shell's primitives; it owns its
 // fetches, drawers, re-read and selection (views/projects/read-wire.js).
@@ -4703,9 +4704,11 @@ function prjAgentsModel() {
   const grid = data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null;
   if (grid && Array.isArray(grid.rows)) {
     grid.rows = grid.rows.map((r) => ({ ...r, door: doorOf(r.id) }));
-    // r1: another computer's column says how its facts came — via Backup, as of when.
+    // r1: another computer's column says how its facts came — via Backup, or
+    // kept in step by the fast lane — as of the newest arrival (v4.18.0 P14, model.js otherAsOf).
+    const via = (c) => (c.asOfKind === 'lane' ? asOfWords('lane', fmtAge(c.asOf)) : 'via Backup · as of ' + (fmtAge(c.asOf) || 'earlier'));
     grid.computers = (grid.computers || []).map((c) => (c.here || !c.asOf ? c
-      : { ...c, routeHtml: routeMarkHtml({ route: 'curator', words: { simple: 'via Backup · as of ' + (fmtAge(c.asOf) || 'earlier'), pro: 'via Backup · as of ' + (fmtAge(c.asOf) || 'earlier') + ' (' + c.asOf + ')' } }, { pro }) }));
+      : { ...c, routeHtml: routeMarkHtml({ route: 'curator', words: { simple: via(c), pro: via(c) + ' (' + c.asOf + ')' } }, { pro }) }));
   }
   if (tbl && pro) tbl.rows = tbl.rows.map((r) => { const d = doorOf(r.tool); return d ? { ...r, doorHtml: setupDoor(d, { id: 'prj-row-door-' + String(r.tool).replace(/[^A-Za-z0-9_-]/g, '-') }) } : r; });
   const filesNeed = files.some((f) => f.kind === 'needs-you');

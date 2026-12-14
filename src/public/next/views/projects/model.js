@@ -25,6 +25,7 @@
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
 import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP } from '../../shared/words.js';
+import { newestArrival, asOfWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
 import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
@@ -38,7 +39,7 @@ import {
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
-  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
+  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, claudeAppSkillsSentence, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
   firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, NOT_HERE_YET_WORD,
 } from '../setup-step.js';
 
@@ -1247,11 +1248,11 @@ export function agentChecklist(t, data, o = {}) {
     if (x.state === 'done' && up.optional) {
       // v4.17.0 (owner rule A9): an older shipped copy works — done, never ◆;
       // the update is quiet, and ONE press where the installer can write.
-      reason = 'Both skills are installed and work. ' + SKILLS_UPDATE_LINE;
+      reason = claudeAppSkillsSentence(t) || 'Both skills are installed and work. ' + skillsUpdateLineOf(t);
       action = up.canUpdate ? { label: 'Update the skills', attrs: skillsUpdateAttrs(t) }
         : { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
     } else if (x.state === 'done') {
-      reason = skillsNewerOf(t).length ? 'Both skills are installed. ' + SKILLS_NEWER_LINE : 'Both skills are installed and current.';
+      reason = claudeAppSkillsSentence(t) || (skillsNewerOf(t).length ? 'Both skills are installed. ' + SKILLS_NEWER_LINE : 'Both skills are installed and current.');
       if (ev) action = { label: 'Show the folder', attrs: { 'data-setup-act': 'reveal', 'data-path': ev.reveal } };
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
@@ -1275,7 +1276,9 @@ export function agentChecklist(t, data, o = {}) {
     }
     const held = !!(t.skillsTarget && t.skillsTarget.accountHeld);
     items.push({ key: 'skills', title: itemTitle('skills', simple, word),
-      where: held ? (simple ? '2 skills, in your Claude account or ' + label + '’s skills folder' : 'Claude account · ' + (skillsFolderOf(t) || tree || 'skills'))
+      // v4.18.0 (P15): the Claude app's skills are its Claude account's (a local copy here), never ~/.claude/skills (Claude Code's).
+      where: t.id === 'claude-desktop' ? (simple ? '2 skills, in your Claude account' : 'Claude account · ' + CLAUDE_APP_SKILLS_FROM.replace(/^from your Claude account, /, ''))
+        : held ? (simple ? '2 skills, in your Claude account or ' + label + '’s skills folder' : 'Claude account · ' + (skillsFolderOf(t) || tree || 'skills'))
         : simple ? '2 skills, in ' + label + '’s skills folder' : (skillsFolderOf(t) || tree || 'skills'),
       route: route('this-computer'), state: x.state, reason, action });
   }
@@ -2465,7 +2468,13 @@ export function instructionFiles(data) {
 export function skillsFolders(data) {
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
   const by = new Map();
+  // v4.18.0 (P15): the Claude app's skills are ITS OWN row — the skills of your
+  // Claude account (a local copy), never "~/.claude/skills · read by Claude app"
+  // (that folder is Claude Code (terminal)'s). Never the same thing twice.
+  const app = tools.find((t) => t.id === 'claude-desktop') || null;
+  const appRow = app ? claudeAppSkillsRow(app) : null;
   for (const t of tools) {
+    if (t === app) continue;
     const folder = skillsFolderOf(t) || (t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null);
     if (!isStr(folder)) continue;
     const p = toolParts(t).skills;
@@ -2485,7 +2494,28 @@ export function skillsFolders(data) {
     // The folder's state is its worst reader's (needs-you wins).
     if (st.kind === 'needs-you' || (rec.st.kind === 'ready' && st.kind !== 'ready')) rec.st = st;
   }
-  return [...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', ') + (r.st.note ? ' · ' + r.st.note : ''), kind: r.st.kind, word: r.st.word, tool: null }));
+  return (appRow ? [appRow] : []).concat([...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', ') + (r.st.note ? ' · ' + r.st.note : ''), kind: r.st.kind, word: r.st.word, tool: null })));
+}
+
+/**
+ * v4.18.0 (P15) — THE CLAUDE APP'S OWN SKILLS ROW (Pro), from the server's
+ * judgement of its local copy of your Claude account's skills (setup-check.js
+ * claudeAccountSkillsCopy, by content): "Up to date" · "Update available"
+ * (still works, with the one-line re-upload hint) · "Changed" (never
+ * downgraded) · with no local copy, "Unknown" (can't check here, as before).
+ * Never a folder path: the copy's folder name holds account ids. Pure.
+ */
+export const CLAUDE_APP_SKILLS_TITLE = 'Claude app’s own skills';
+export const CLAUDE_APP_SKILLS_FROM = 'from your Claude account, a local copy';
+export function claudeAppSkillsRow(t) {
+  const sk = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  const base = { id: 'claude-app-skills', folder: CLAUDE_APP_SKILLS_TITLE, tool: null };
+  if (sk.source === 'claude-account') {
+    if (sk.state === 'optional') return { ...base, kind: 'update', word: 'Update available', meta: CLAUDE_APP_SKILLS_FROM + ' · still works' + (isStr(sk.hint) ? ' · ' + sk.hint : '') };
+    if (sk.word === 'Changed') return { ...base, kind: 'ready', word: 'Changed', meta: CLAUDE_APP_SKILLS_FROM + ' · changed, or newer than this app — left as it is' };
+    return { ...base, kind: 'ready', word: 'Up to date', meta: CLAUDE_APP_SKILLS_FROM };
+  }
+  return { ...base, kind: 'unknown', word: 'Unknown', meta: 'in your Claude account · can’t check here' + (sk.unverified ? ' (its local copy’s place on this system is unverified)' : '') };
 }
 
 /** A checklist line's state → the marker kind its drawer line draws. */
@@ -2778,7 +2808,9 @@ export function computerNameMap(resp) {
   const put = (c, here) => {
     if (!c || !isStr(c.name)) return null;
     const v = { key: isStr(c.key) ? c.key : '', name: c.name, here, lastBackupAt: isStr(c.lastBackupAt) ? c.lastBackupAt : null,
-      lastBackupKnown: here ? true : c.lastBackupKnown === true };
+      lastBackupKnown: here ? true : c.lastBackupKnown === true,
+      // v4.18.0 (P14): its copy's newest arrival by the fast lane, when the lane is on here.
+      laneAt: !here && c.route === 'lane' && isStr(c.laneAt) && Number.isFinite(Date.parse(c.laneAt)) ? c.laneAt : null };
     for (const m of Array.isArray(c.machineIds) ? c.machineIds : []) if (isStr(m)) byMachine.set(m, v);
     for (const i of Array.isArray(c.installIds) ? c.installIds : []) if (isStr(i)) byInstall.set(i, v);
     return v;
@@ -2838,6 +2870,23 @@ export function useWords(use, now = Date.now()) {
 }
 
 /**
+ * v4.18.0 (P14) — WHEN ANOTHER COMPUTER'S FACTS CAME IN, for its column's
+ * header: the NEWEST thing that arrived from it — the fast lane's arrival
+ * when the lane is on here, its newest save here (it arrived with a backup),
+ * its computers-file backup time — never an older backup time while a newer
+ * save is here (the Mac mini said "as of its backup 23 hr ago" over a save
+ * from 2 min ago). `g` a physicalOf group, `c` its computer (names map).
+ * → `{at, kind: 'lane'|'save'|'backup'}` or null. Pure.
+ */
+export function otherAsOf(g, c) {
+  return newestArrival({
+    laneAt: c && isStr(c.laneAt) ? c.laneAt : null,
+    saveAt: g && isStr(g.at) ? g.at : null,
+    backupAt: c && c.lastBackupKnown && isStr(c.lastBackupAt) ? c.lastBackupAt : null,
+  });
+}
+
+/**
  * a1 / a2 — THE GRID: agent harness × computer (C-14). This computer first,
  * then each other computer "as of its last backup, ‹age›". A cell is ONE
  * marker + one word + a quiet "used …" / "in use now":
@@ -2858,10 +2907,12 @@ export function harnessGrid(data, o = {}) {
   const computers = [{ id: 'here', name: names && names.here ? names.here.name : 'This ' + word, here: true, sub: 'this computer' }];
   others.forEach((g, i) => {
     const c = computerOfGroup(g, names);
-    const sub = c && c.lastBackupKnown && c.lastBackupAt ? WORDS.asOfBackup(fmtAge(c.lastBackupAt, now) || 'earlier') : c ? WORDS.backupNotKnown : '';
+    const a = otherAsOf(g, c);
+    const age = a ? fmtAge(a.at, now) || 'earlier' : '';
+    const sub = !a ? (c ? WORDS.backupNotKnown : '') : asOfWords(a.kind, age);
     computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub,
-      // v4.17.0 (r1): when its facts came in (its last backup), for the column's route mark.
-      asOf: c && c.lastBackupKnown && c.lastBackupAt ? c.lastBackupAt : null });
+      // v4.17.0 (r1): when its facts came in, for the column's route mark (v4.18.0 P14: the newest arrival).
+      asOf: a ? a.at : null, asOfKind: a ? a.kind : null });
   });
   const rows = tools.map((t) => {
     const inUse = toolInUse(t);

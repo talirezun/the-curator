@@ -15,6 +15,8 @@ import { flow as instructionsAll } from './instructions-all.js';
 import { flow as fixAll } from './fix-all.js';
 import { flow as orchestrate } from './orchestrate.js';
 import { flow as remove } from './remove.js';
+import { flow as lane } from './lane.js';
+export { LANE_CARD } from './add-computer.js';
 import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
 
 /** flow id → its module (connect hosts `connect`, `harness` and `chat-app`). */
@@ -27,5 +29,7 @@ export const FLOWS = Object.freeze({
   orchestrate,
   // v4.18.0 (P8b): Remove from this computer (the agent's item, level 2).
   remove,
+  // v4.18.0: "Keep your computers in step" turned on again from Backup (the consent card).
+  lane,
 });
 export { pageDoorOf, PAGE_DOOR_FLOWS };
