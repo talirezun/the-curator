@@ -117,6 +117,10 @@ and conventions, copied byte-for-byte from its repository or written by an agent
 they travel with the project instead of staying locked inside a code checkout that only one
 computer has ([working-state.md](docs/working-state.md#the-foundations-tier--foundations-that-travel)).
 
+- **Orchestrate a project** *(v4.18.0)*: with two or more agents on one project, pick one to plan and the rest build. It writes **Tasks**, the others report, and Home and the project's Tasks tab show who is doing what ([user guide](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan)).
+- **Keep your computers in step** *(v4.18.0, optional)*: handoffs and Tasks reach your other computer in about 2 minutes, beside Backup ([how](docs/sync.md#the-fast-lane-handoffs-and-tasks-in-about-two-minutes-v4180)).
+- **Remove from this computer** *(v4.18.0)*: undo a connection from Setup, previewed and undoable for 30 days.
+
 > Your job is to curate sources, ask the right questions, and think about what it all means.
 > The Curator's job is everything else — summarizing, cross-referencing, filing, and bookkeeping.
 

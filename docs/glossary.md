@@ -11,7 +11,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 - **Plain words.** Say the thing you see, in the word this page gives it.
 - **One name per thing.** Once a term is here, every screen and page uses it. Words in the "Never say" column are retired.
 - **"Agent harness"** is the app an AI agent runs in (Claude Code, Codex, Cursor and so on). The first time it appears on a screen it has an ⓘ that explains it.
-- **"Tools"** means only the 24 tools of the MCP server. Anything else is not a tool.
+- **"Tools"** means only the 25 tools of the MCP server. Anything else is not a tool.
 - **"Session"** means only one run of an agent in a harness. It is never a handoff, a list or a name for saved work.
 - **Simple** shows no token counts, IDs, scopes or file paths. **Pro** may show them, under the same name.
 - **Controls** say what they do, in the button's own words.
