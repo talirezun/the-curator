@@ -433,3 +433,47 @@
   .prj-grid-cn { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-2); font: var(--text-xs)/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
   .prj-grid-quiet { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* ═══ v4.18.0 — TASKS (contract §7, pictures 03 / 03b / 04) ══════════════
+   Layout only: rows, markers, the fold, the needs list and the drawer are the
+   kit's. The state bar is shared/viz.js stackBar (status tones only). */
+.prj-tasks { container-type: inline-size; }
+.prj-tasks-head { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.prj-tasks-goal { margin: 0; max-width: 72ch; color: var(--text); font: var(--type-body); }
+.prj-tasks-goal > span:first-child { color: var(--text-3); margin-right: var(--space-3); }
+.prj-tasks-bar { max-width: 560px; }
+.prj-tasks-legend, .prj-tasks-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: 0; color: var(--text-3); font-size: var(--text-xs); }
+.prj-tasks-key { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-2); }
+.prj-tasks-spec code { font: var(--text-xs)/1 var(--font-mono); color: var(--text-2); }
+.prj-tasks-sec { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.prj-tasks-sec > .prj-eyebrow { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
+
+/* One task: its id, then the kit row (title · who · marker · ›). */
+.prj-tasklist { display: flex; flex-direction: column; min-width: 0; }
+.prj-task { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; padding-left: var(--space-8); border-top: 1px solid var(--border-subtle); min-width: 0; }
+.prj-task:first-child { border-top: 0; }
+.prj-task > * { min-width: 0; }
+.prj-task-id { font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono); color: var(--text-2); }
+.prj-task-mono { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; margin-right: var(--space-2);
+  background: var(--surface-inset); color: var(--text-2); font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono); }
+.prj-task-marks { display: inline-flex; align-items: center; gap: var(--space-6); }
+.prj-task-pr { font: var(--text-xs)/1 var(--font-mono); color: var(--text-2); }
+.prj-task-handoff { padding: var(--space-6) var(--space-8); display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* Pro: the Board — four lanes (a head with a rule, then the cards), no box in a box. */
+.prj-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); align-items: start; }
+.prj-board-col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; min-height: 160px; }
+.prj-board-h { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-2); padding: 0 var(--space-2) var(--space-4); border-bottom: 1px solid var(--border);
+  color: var(--text-2); font: var(--weight-medium) var(--text-xs)/1.35 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.prj-board-h > span:last-child { margin-left: auto; color: var(--text-3); letter-spacing: 0; }
+.prj-tcard { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5) var(--space-6); border: 1px solid var(--border);
+  border-radius: var(--radius-md); background: var(--surface-raised); min-width: 0; position: relative; }
+.prj-tcard.is-need { border-color: var(--status-attn-border); background: var(--status-attn-tint); }
+.prj-tcard.is-merged { background: var(--surface); }
+.prj-tcard-top { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
+.prj-tcard-top .prj-task-id { margin-right: auto; }
+.prj-tcard > div { padding: 0; min-height: 0; }
+.prj-tcard-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; color: var(--text-3); font-size: var(--text-xs); }
+.prj-board-more { margin: 0; padding: var(--space-2) var(--space-2) 0; color: var(--text-3); font-size: var(--text-xs); }
+@container (max-width: 760px) { .prj-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .prj-board { grid-template-columns: minmax(0, 1fr); } .prj-task { padding-left: var(--space-6); grid-template-columns: 48px minmax(0, 1fr); } }

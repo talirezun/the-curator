@@ -2630,5 +2630,93 @@ section('§BF3 (v4.17.0 gate) — a skills folder in Pro is a fact, not a press 
   ok(!/data-kit-row-open="skills:/.test(html), 'no skills folder row is an open target (nothing handles it)', (html.match(/data-kit-row-open="skills:[^"]*"/g) || []).join());
 }
 
+section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7, pictures 03/03b/04), G1/G2/G7, status colours, the Review… arrival');
+{
+  const T = await import('../src/public/next/views/projects/tasks.js');
+  const SC = await import('./test-helpers/screen-controls.js');
+  const ON = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-on.json'), 'utf8'));
+  const OFF = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-off.json'), 'utf8'));
+  const NOW = Date.parse('2026-12-14T09:40:00Z');
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const model = (r, pro) => T.tasksModel(clone(r), { pro, now: NOW, domain: 'work', project: 'ticket-search' });
+  const PROJECT_NEED = [{ id: 'n1', reason: 'Codex · instructions old', detail: 'its AGENTS.md is from an earlier version', fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': 'x' } } }];
+  const page = (pro, r = ON, extra = {}) => P.renderProjectsPage({ pro, tab: 'now', tasksOn: true, title: 'ticket-search', sentence: T.tasksSentence(r), needs: 2,
+    panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs: extra.needs || [], every: { line: '23 saves in the last 7 days' }, tasks: model(r, pro) }) });
+  const simple = page(false);
+  const pro = page(true);
+  // ONE model: the same words in both, the layouts differ only in density.
+  const mS = model(ON, false); const mP = model(ON, true);
+  ok(JSON.stringify(mS) === JSON.stringify(mP), 'ONE model: tasksModel is the same for Simple and Pro');
+  ok(/data-prj-tasks="list"/.test(simple) && /data-prj-tasks="board"/.test(pro) && !/data-prj-board/.test(simple), 'Simple draws the list, Pro draws the Board (four lanes)');
+  ok(/>Tasks</.test(simple) && /id="prj-tab-now"[^>]*>[\s\S]*?Tasks/.test(simple), 'the first tab (id now) reads "Tasks" while on (Q3)');
+  ok(!/>Tasks</.test(P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 0, panelHtml: '' }).split('kit-op-body')[0]), 'CONTROL: off, the tab still reads Handoffs');
+  ok(T.tasksSentence(ON) === 'Claude Code plans on MacBook Pro · Codex, Antigravity and OpenCode build.', 'the header sentence names who plans and who builds', T.tasksSentence(ON));
+  for (const [mode, html] of [['Simple', simple], ['Pro', pro]]) {
+    const w = words(html);
+    ok(/T-007 Signed search links · pull request #418/.test(w) && /You merge this one: it touches security\. Codex · MacBook Pro reviewed it\./.test(w), mode + ': the merge that waits on you is said with its why');
+    ok(/T-005 Rate limit for search · Blocked/.test(w) && /asks: 30 or 60 searches a minute per person\?/.test(w), mode + ': Blocked is ◆ at once with its question (Q5)');
+    ok(/Search 40,000 tickets/.test(w), mode + ': the Goal');
+    const prim = (html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) || []);
+    ok(prim.length === 1 && /Open #418/.test(html.slice(html.indexOf('btn-primary'), html.indexOf('btn-primary') + 600)), mode + ': ONE primary on the screen — Open #418 (G7)', prim.length);
+    const faults = SC.screenFaults(html, { pro: mode === 'Pro' });
+    ok(faults.length === 0, mode + ': one control per action (G1, ' + SC.controlsOf(html, { pro: mode === 'Pro' }).length + ' controls)', faults.map((f) => f.key + ' :: ' + f.detail).join('\n      '));
+  }
+  // G2: one label is one TYPE of control across Simple and Pro.
+  {
+    const typeOf = (k) => (/\bkit-link\b/.test(k) ? 'link' : /\bbtn\b/.test(k) ? 'button' : k.split('.')[0]);
+    const types = new Map();
+    for (const [h, p0] of [[simple, false], [pro, true]]) for (const c of SC.controlsOf(h, { pro: p0 })) {
+      if (!c.label || /data-kit-row-open=/.test(c.action)) continue;
+      if (!types.has(c.label)) types.set(c.label, new Set());
+      types.get(c.label).add(typeOf(c.kind));
+    }
+    const two = [...types].filter(([, v]) => v.size > 1).map(([k, v]) => k + ': ' + [...v].join('/'));
+    ok(two.length === 0, 'G2: one label, one type of control, Simple and Pro alike', two.join('; '));
+  }
+  // Never-hide: every warning Pro draws is in Simple too (one Spec line it could not read).
+  {
+    const W = clone(ON); W.spec.warnings = [{ line: 23, text: '- [ ] T-013 Export | status: maybe' }];
+    const faults = pageParityFaults({ simpleTabs: { now: page(false, W) }, proTabs: { now: page(true, W) }, proOnly: [] });
+    ok(faults.length === 0 && /Line 23: - \[ \] T-013 Export/.test(words(page(false, W))), 'an unreadable Spec line is said verbatim in Simple and Pro (rule 4, never-hide)', faults.join(' | '));
+    ok(/Codex · instructions old/.test(words(page(false, ON, { needs: PROJECT_NEED }))), 'the project\'s own needs stay on the Tasks tab (never hidden while on)');
+  }
+  // The bar: STATUS colours only — no domain/brain tone on a task.
+  {
+    const bar = T.stateBarHtml(mS);
+    const tones = [...bar.matchAll(/kit-stack-([a-z-]+)/g)].map((x) => x[1]).filter((x) => x !== 'track' && x !== 'fluid');
+    ok(tones.length && tones.every((t) => ['done', 'need', 'neutral', 'off'].includes(t)), 'the state bar uses status tones only (green, amber, greys)', tones.join());
+    ok(!/kit-stack-(brain|entity|concept|summary)/.test(bar), 'no domain or brain colour paints a task');
+    ok(/kit-stack-done/.test(bar) && /kit-stack-need/.test(bar), 'Merged is green (done), Blocked is amber (need)');
+  }
+  // Each state's marker is the closed vocabulary's (§1.1).
+  ok(T.taskMark({ state: 'in-review', needsYou: 'merge' }).kind === 'needs-you' && T.taskMark({ state: 'blocked' }).word === 'Blocked'
+    && T.taskMark({ state: 'canceled' }).kind === 'off' && T.taskMark({ state: 'merged' }).kind === 'ready', 'the six states → the closed marker words (In review you merge → ◆ Needs you)');
+  ok(/4 merged · 1 canceled/.test(words(simple)) && /cur-fold/.test(simple), 'Simple: merged and canceled are folded ("4 merged · 1 canceled")');
+  ok(/Each task opens with its latest handoff/.test(words(simple)), 'the handoffs moved under the list (one row to Every save)');
+  // The task drawer (03b).
+  {
+    const d = T.taskDrawerParts(mS, 'T-006', { resp: ON, handoff: { headline: 'Filter chips done; PR #415 ready for review', who: 'OpenCode · Mac mini', when: '2026-12-14T09:39:00Z' }, now: NOW });
+    ok(d && d.title === 'T-006 Filter chips' && d.line === 'Claude Code · MacBook Pro reviews pull request #415.' && /Filter chips done; PR #415 ready for review/.test(words(d.body))
+      && /that agent starts from this handoff/.test(words(d.body)), 'the task drawer: its title, who reviews, its latest handoff (task-based continuity)');
+  }
+  // Off and absent: nothing changes.
+  ok(model(OFF, false).on === false && T.tasksSentence(OFF) === '', 'off: no Tasks model, no sentence (the page stays Handoffs)');
+  // Mutation-shaped control: a second control for one action is caught by the same check.
+  {
+    const dup = simple.replace('</section>', T.needFixHtml(mS.needs[0], false) + '</section>');
+    ok(SC.screenFaults(dup, { pro: false }).some((f) => /task-open-pr/.test(f.key)), 'CONTROL: a second "Open #418" for the same pull request is a G1 fault');
+  }
+  // The Review… arrival (Home): requestProject(d, p, {needs, tab, task}) keeps the task for the page.
+  {
+    const src = liftSrc(MV, 'requestProject');
+    const env = { pendingProject: null, pendingNeedsFocus: null };
+    const fn = new Function('env', 'let pendingProject = null; let pendingNeedsFocus = null;' + src.replace(/^export\s+/, '') + '; return (d,p,o) => { requestProject(d,p,o); return { pendingProject, pendingNeedsFocus }; };')(env);
+    const r = fn('work', 'ticket-search', { needs: true, tab: 'now', task: 'T-007' });
+    ok(r.pendingNeedsFocus && r.pendingNeedsFocus.task === 'T-007' && r.pendingProject.project === 'ticket-search', 'Review… → the page remembers the task to open', JSON.stringify(r));
+    ok(!fn('work', 'ticket-search', { needs: true, task: '<x>' }).pendingNeedsFocus.task, 'CONTROL: a task id outside the grammar is dropped');
+    ok(/want\.task[\s\S]{0,700}showPrjDrawer\(\{ kind: 'task', key: want\.task/.test(MV), 'the arrival opens that task\'s drawer (its title takes focus)');
+  }
+}
+
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

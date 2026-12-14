@@ -67,7 +67,8 @@ export const SECTION_LEADS = Object.freeze({
   'agents-brain': 'Keep a project’s brief, foundations and handoffs, so any agent harness can continue it.',
   backup: 'Backup keeps your knowledge folder on GitHub, so your other computers get it.',
   messaging: 'Your agents can message the agents of the people you work with.',
-  orchestrate: 'Orchestration is not built yet. When it ships, this is where you choose who plans and who builds.',
+  // v4.18.0 (contract §7): built — one line per project that 2 or more agents use.
+  orchestrate: 'One agent plans a project’s tasks and reviews the work; the others build. Choose who plans for each project that 2 or more agents use.',
 });
 
 /** v4.16.1: what a project's folder is for, in one line, in both layouts. */
@@ -121,7 +122,9 @@ export function sectionMarker(sec) {
   if (st === 'needs-you') return sectionStarted(sec) ? { kind: 'needs-you', word: 'Needs you' } : { kind: 'off', word: 'Not yet' };
   if (st === 'waiting') return { kind: 'waiting', word: 'Waiting' };
   if (st === 'checking' || st === 'working') return { kind: 'working', word: 'Checking…' };
-  if (st === 'coming' || id === 'orchestrate') return { kind: 'off', word: 'Coming next' };
+  // v4.18.0: Orchestrate is built — "Coming next" only when the server still says so (an older server).
+  if (st === 'coming') return { kind: 'off', word: 'Coming next' };
+  void id;
   if (st === 'error') return { kind: 'error', word: 'Failed' };
   return { kind: 'off', word: 'Not yet' };
 }
@@ -626,3 +629,33 @@ export function shouldAutoOpen(o) {
 /** The ui-state the panel stores (validated again by the server's allow-list). */
 export const SETUP_STATE_KEYS = Object.freeze(['dismissed', 'agentsOnly', 'messaging']);
 export const MESSAGING_CHOICES = Object.freeze(['agentlink', 'copy']);
+
+
+// ── v4.18.0 — ORCHESTRATE THIS PROJECT (contract §6/§7, pictures 02a–02d) ──
+
+/** The flow's title and the Setup line's words (shared/words.js). */
+export { ORCHESTRATE_THIS_PROJECT } from '../../shared/words.js';
+
+/** The overview's orchestrate item for one project, or null (contract §6: `orchestrate:<domain>/<project>`). */
+export function orchestrateItem(ov, domain, project) {
+  const s = ov && Array.isArray(ov.sections) ? ov.sections.find((x) => x && x.id === 'orchestrate') : null;
+  const id = 'orchestrate:' + domain + '/' + project;
+  return allItems(s).find((i) => i && i.id === id) || null;
+}
+
+/**
+ * The project's Setup page line under "Optional" (picture 02a): "Orchestrate
+ * this project · Off ›" / "· On ›". From the overview's item when it lists
+ * one, else from the Tasks answer (`GET …/tasks`: on, or eligible = 2 or more
+ * agents). null when the project is not eligible (one agent: nothing to orchestrate).
+ */
+export function orchestrateLine(domain, project, o) {
+  const x = o || {};
+  const it = orchestrateItem(x.overview, domain, project);
+  const tasks = x.tasks && typeof x.tasks === 'object' ? x.tasks : null;
+  const on = it ? it.state === 'ready' : !!(tasks && tasks.on === true);
+  if (!it && !(tasks && (tasks.on === true || tasks.eligible === true))) return null;
+  const n = tasks && Array.isArray(tasks.agents) ? tasks.agents.length : 0;
+  const sub = it ? wordsOf(it.summary, false) : on ? '' : n >= 2 ? n + ' agents use it: one could plan, the others build' : '';
+  return { key: 'orchestrate:' + domain + '/' + project, kind: 'orchestrate', title: 'Orchestrate this project', sub, word: on ? 'On' : 'Off', markKind: on ? 'ready' : 'off', domain, project };
+}

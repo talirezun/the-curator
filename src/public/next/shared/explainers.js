@@ -1162,6 +1162,19 @@ const E = {
     guide: { key: 'projects.set-up-later', heading: 'Connect an agent harness: what it needs, and what you do' },
   },
 
+  // v4.18.0 (contract §1/§7): the Tasks tab and a task's drawer.
+  'projects.tasks': {
+    label: 'About Tasks',
+    title: 'Tasks',
+    lead: 'The units of work the orchestrator plans for this project, one line each. It plans; the other agents build.',
+    points: [
+      { icon: 'agent', text: 'Each task opens with its latest handoff, for whoever gets it next.' },
+      { icon: 'check', text: 'A blocked task, and a risky merge, wait for you.' },
+      { icon: 'pencil', text: 'Choose who plans in Setup › Orchestrate this project.' },
+    ],
+    guide: { key: 'context.memory', heading: 'Project context — the brief, Handoffs and Save history' },
+  },
+
   // ── Chat (views/chat.js) ─────────────────────────────────────────────────
   // `chat.project` (the PROJECT pin's ⓘ) is RETIRED in v3.72.0: the pin moved
   // onto the composer and its points folded into `chat.page`.

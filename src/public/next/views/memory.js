@@ -435,6 +435,11 @@ import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, AS_OF_BACKU
 // view hands it the kit panel's slot and the shell's primitives; it owns its
 // fetches, drawers, re-read and selection (views/projects/read-wire.js).
 import { mountWhatTheyRead } from './projects/read-wire.js';
+// v4.18.0 (contract §6/§7): THE TASKS TAB — while orchestration is on, the
+// first tab (id `now`) reads "Tasks" and draws views/projects/tasks.js from
+// GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
+import { tasksModel, tasksSentence, taskDrawerParts, replyPrompt } from './projects/tasks.js';
+import { createTasksStore, createBoardFlip, openTaskPr } from './projects/tasks-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
@@ -1229,6 +1234,20 @@ const FOCUS_FALLBACK = {
 // through, never re-derived afterwards. A boolean cannot distinguish "still
 // mounted" from "REmounted", which is the case that actually bites.
 let myMountToken = 0;
+/** v4.18.0: the Tasks reads (one per project) and the Board's one motion. */
+const tasksStore = createTasksStore({
+  onChange: (d, p) => { if (typeof render === 'function' && isCurrentMount(myMountToken) && state.activeDomain === d && state.activeProject === p) { render(myMountToken, 'idle'); if (typeof refreshPrjDrawer === 'function') refreshPrjDrawer(myMountToken); } },
+  wanted: () => (state.activeDomain && state.activeProject && !state.agentsHere && typeof document !== 'undefined' && document.querySelector && document.querySelector('.prj-page') ? { domain: state.activeDomain, project: state.activeProject } : null),
+});
+const boardFlip = createBoardFlip();
+/** The Tasks answer of the open project when orchestration is ON, else null (the tab stays Handoffs). */
+function prjTasksResp() {
+  const e = tasksStore.get(state.activeDomain, state.activeProject);
+  return e && e.data && e.data.on === true ? e.data : null;
+}
+function prjTasksModel(tr) {
+  return tasksModel(tr, { pro: isPro(), domain: state.activeDomain, project: state.activeProject });
+}
 let loadGate = null;
 let pollTimer = null;
 // The 1-second age clock (see AGE_TICK_MS). Held here, beside pollTimer, so
@@ -2593,7 +2612,10 @@ export function requestProject(domain, project, opts) {
   pendingProject = connect ? { domain: d, project: p, connect: true } : { domain: d, project: p };
   // v4.12.0 (C-14): Home's "Fix it in Next session ›" lands on that
   // project's Next session with its needs home in view and focused.
-  pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p } : null;
+  // v4.18.0 (contract §6 needs fix target): Home's "Review…" names a TASK — the
+  // arrival opens the Tasks tab and that task's drawer, focus in the drawer.
+  const task = opts && typeof opts.task === 'string' && /^T-\d{3,}$/.test(opts.task) ? opts.task : null;
+  pendingNeedsFocus = opts && opts.needs === true ? (task ? { domain: d, project: p, task } : { domain: d, project: p }) : null;
 }
 
 /** C-14: a project to open on Next session's needs home, once. */
@@ -4900,6 +4922,12 @@ function prjPanelHtmlOf(tab, read) {
   // v4.13.0: What they read is the mounted tab's slot (it reads for itself).
   if (tab === 'kit') return prjKitSlotHtml(read);
   if (!read) return loadingPanel('Reading this project…', 'now');
+  // v4.18.0 (§7): orchestration on → Tasks (Simple) / the Board (Pro), one model.
+  const tr = prjTasksResp();
+  if (tr) {
+    const e = tasksStore.get(state.activeDomain, state.activeProject);
+    return nowPanel({ ...prjNowModel(read), tasks: prjTasksModel(tr), tasksError: e && e.error ? e.error : null, tasksDoneOpen: state.tasksDoneOpen === true });
+  }
   return nowPanel(prjNowModel(read));
 }
 
@@ -5007,11 +5035,17 @@ function renderProjectsPage() {
   // first fix, else Copy "continue" prompt, else the pending step; an open
   // flow's own primary (Save brief) keeps it only where nothing else holds one.
   panel = stepDownPrimaries(panel, 1);
+  // v4.18.0 (Q3): while orchestration is on, the first tab reads "Tasks" and
+  // the header says who plans and who builds; its ◆ counts the tasks' needs too.
+  const tr = prjTasksResp();
+  let taskNeedN = 0;
+  if (tr) { try { taskNeedN = prjTasksModel(tr).needs.length; } catch { taskNeedN = 0; } }
   return renderProjectsPageHtml({
     pro,
     tab,
+    tasksOn: !!tr,
     title: project,
-    sentence: read ? prjSentence(read) : '',
+    sentence: tr ? (tasksSentence(tr) || (read ? prjSentence(read) : '')) : read ? prjSentence(read) : '',
     checking: prjCheckingShown(s),
     asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',
     machineWord: thisMachine(),
@@ -5019,7 +5053,7 @@ function renderProjectsPage() {
     // (shared/project-mark.js, the sidebar's own answer for the open project):
     // a project waiting for its first handoff carries no ◆, a need of another
     // class rule (Skills old, idle) is not counted — the list below still says each.
-    needs: prjOpenNeedCount(needs),
+    needs: prjOpenNeedCount(needs) + taskNeedN,
     // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
     subline: thisComputerLineHtml(computersRead, 'prj', true),
     domain, project,
@@ -5149,6 +5183,46 @@ function noteDrawer() {
   });
 }
 
+/**
+ * v4.18.0 (picture 03b) — ONE TASK: its facts, then the latest handoff tagged
+ * with it (task-based continuity: whoever gets the task next starts here).
+ */
+function taskDrawer(id) {
+  const tr = prjTasksResp();
+  if (!tr) return null;
+  const m = prjTasksModel(tr);
+  const t = (tr.tasks || []).find((x) => x && x.id === id);
+  if (!t) return null;
+  const h = t.handoff && typeof t.handoff === 'object' ? t.handoff : null;
+  let handoff = null;
+  if (h) {
+    const got = h.agent ? tasksStore.handoff(state.activeDomain, state.activeProject, h.agent, h.saved) : null;
+    const split = got && got.text ? splitHandoffPreamble(got.text) : null;
+    handoff = { headline: h.headline || (split && split.headline) || '', when: h.saved || null, who: h.name || '',
+      route: h.route && typeof h.route === 'object' ? routeOf(null, h.route) : null,
+      textHtml: split ? renderMarkdown(split.body) : '', waiting: !!(got && got.waiting) };
+  }
+  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff });
+  if (!parts) return null;
+  return drawerContent({ kicker: parts.kicker, brain: 'agents', title: parts.title, marker: parts.marker, line: parts.line,
+    infoHtml: kitInfoTip({ id: 'prj-task-drawer-info', key: 'projects.tasks' }),
+    body: parts.body, footer: parts.footer, returnFocusTo: 'prj-task-' + String(id).replace(/[^A-Za-z0-9_-]/g, '-') });
+}
+
+/** v4.18.0: a task press — open its pull request, copy a reply for the orchestrator. → true when handled. */
+function taskPress(act, b) {
+  const id = b.getAttribute('data-task') || '';
+  if (act === 'task-open-pr') { openTaskPr(b.getAttribute('data-href') || ''); return true; }
+  if (act === 'task-copy-reply') {
+    const tr = prjTasksResp();
+    const t = tr && (tr.tasks || []).find((x) => x && x.id === id);
+    const orch = tr && tr.orchestration && tr.orchestration.orchestrator ? String(tr.orchestration.orchestrator.name || '').split(' · ')[0] : '';
+    if (t) prjCopy(b, replyPrompt(t, { domain: state.activeDomain, project: state.activeProject }), 'Copied — paste it into ' + (orch || 'the orchestrator') + ' and add your answer');
+    return true;
+  }
+  return false;
+}
+
 /** The press that deletes a handoff and its journal (the v3.75.0 act, typed confirm). */
 const DELETE_HANDOFF = 'Delete this handoff and its Save history…';
 
@@ -5242,7 +5316,8 @@ function prjDrawerContent(w) {
         : w.kind === 'note' ? noteDrawer()
           : w.kind === 'history' ? historyDrawer()
             : w.kind === 'save' ? saveDrawer(w)
-              : w.kind === 'older' ? olderDrawer() : null;
+              : w.kind === 'older' ? olderDrawer()
+                : w.kind === 'task' ? taskDrawer(w.key) : null;
 }
 
 
@@ -5284,6 +5359,7 @@ function showPrjDrawer(which, token) {
     else if (act === 'receives-full') openSessionFullReader(token);
     else if (act === 'i-use-it') useSetupTool(b.getAttribute('data-tool') || '', token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
+    else if (taskPress(act, b)) { /* v4.18.0: the task drawer's footer */ }
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'save-latest' && state.timelineLatestKey) showPrjDrawer({ kind: 'save', key: state.timelineLatestKey, pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'show-edits') {
@@ -10520,6 +10596,10 @@ function wireProjects(token) {
   if (state.agentsHere) { if (typeof wireAgentsHere === 'function') wireAgentsHere(); return; }
   maybeLoadComputers(token);
   maybeLoadSaves(token);
+  // v4.18.0: the Tasks read (orchestration on → the first tab is Tasks), and
+  // the Board's one slide when a card changed column since the last paint.
+  tasksStore.ensure(state.activeDomain, state.activeProject);
+  boardFlip.after(document.querySelector('.prj-page'));
   prjMarkPressedDot();
   // v4.13.0: What they read, mounted in its slot (or unmounted when it went).
   prjMountWhatTheyRead(token);
@@ -10533,6 +10613,21 @@ function wireProjects(token) {
     setTimeout(() => {
       if (pendingNeedsFocus !== want || !isCurrentMount(token)) return;
       if (state.tab !== 'now') { state.tab = 'now'; rememberTab('now'); render(token); }
+      // v4.18.0: an arrival for ONE task opens its drawer once the Tasks are read
+      // (the drawer puts focus on its title; Esc hands it to the task's row).
+      if (want.task) {
+        const tr = prjTasksResp();
+        const e = tasksStore.get(state.activeDomain, state.activeProject);
+        if (!tr) { if (e && !e.inflight && (e.status === 'off' || e.status === 'error')) pendingNeedsFocus = { domain: want.domain, project: want.project }; return; }
+        pendingNeedsFocus = null;
+        if ((tr.tasks || []).some((x) => x && x.id === want.task)) {
+          const sid = String(want.task).replace(/[^A-Za-z0-9_-]/g, '-');
+          const back = ['prj-task-' + sid, 'prj-tcard-' + sid, 'prj-task-fix-' + sid].find((x) => document.getElementById(x)) || null;
+          showPrjDrawer({ kind: 'task', key: want.task, back }, token);
+        }
+        else { const home = document.querySelector('.prj-page .kit-home-needs button'); if (home) home.focus(); }
+        return;
+      }
       const home = document.querySelector('.prj-page .kit-home-needs');
       if (!home) { const s0 = setupFor(); if (s0 && s0.data && !s0.loading) pendingNeedsFocus = null; return; }
       pendingNeedsFocus = null;
@@ -10551,6 +10646,11 @@ function wireProjects(token) {
   const page = document.querySelector('.prj-page');
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
+  // v4.18.0: the Tasks' "N merged · N canceled" fold keeps its open state across a paint.
+  page.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (d && d.getAttribute && d.getAttribute('data-fold-key') === 'prj-tasks-done') state.tasksDoneOpen = !!d.open;
+  }, true);
   // v4.17.0 (r2): a broken lane's ONE door ("Fix in Setup") opens Setup at its target.
   wireTravel(page, (t) => openSetupAt({ ...t, from: 'prj-travel' }));
 
@@ -10589,6 +10689,7 @@ function wireProjects(token) {
     if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
     if (s === 'older') { showPrjDrawer({ kind: 'older', back: pressed }, token); return; }
     if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }
+    if (s.startsWith('task:')) { showPrjDrawer({ kind: 'task', key: s.slice(5), back: pressed }, token); return; }
     if (s.startsWith('note:')) {
       const p = prjPairOf(s);
       openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err));
@@ -10678,6 +10779,7 @@ function wireProjects(token) {
     }
 
     if (act === 'pro-on') { setPro(true); return; }
+    if (taskPress(act, b)) return;
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'copy-continue') { prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness'); return; }
     if (act === 'history-open') { showPrjDrawer({ kind: 'history' }, token); return; }
