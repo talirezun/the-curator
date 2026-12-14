@@ -239,7 +239,7 @@ try {
     ok(e1.blockDiff && e1.blockDiff.missing.length === 0 && e1.blockDiff.missingWords === 0, '… nothing is missing', e1.blockDiff);
     const add0 = e1.blockDiff && e1.blockDiff.added[0];
     ok(e1.blockDiff && e1.additions.length >= 1 && e1.blockDiff.added.some((x) => /the name exists in/.test(x.text) && x.text.endsWith('saves included)')), '… the diff names the addition, exactly the words typed (the update lists it)', e1.blockDiff);
-    ok(add0 && /with project "harbor-light"/.test(add0.after), '… and where it sits (the words just before it)', add0);
+    ok(add0 && /project "harbor-light"/.test(add0.after), '… and where it sits (the words just before it)', add0);
     ok(!JSON.stringify(e1.blockDiff).includes('on hold'), 'a note ABOVE the section is not part of it (not listed as an addition)');
     ok(!JSON.stringify(e1.blockDiff).includes('Model tiers'), 'nor the headings after it');
     ok(e1.blockStart !== null && EDITED_MD.slice(e1.blockStart).startsWith('## Working state') && e1.blockEnd <= EDITED_MD.indexOf('## Model tiers'),
@@ -301,7 +301,7 @@ try {
     const sece = view(AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true }).replace('before you read code', 'before you read code (and our README)'), { domainNeeded: true, nameInDomains: ['harbor-light', 'projects'] });
     ok(sece.t.block.state === S.STATES.OK && /^current, with your edits/.test(sece.t.block.word) && sece.fix.length === 0, 'the short section with the person\'s words: OK, "current, with your edits"', sece.t.block);
     const ev = (e.t.evidence || []).find((x) => x.heading === 'Instruction block');
-    ok(ev && ev.lines.some((l) => l.startsWith('CLAUDE.md: added “and domain "projects"')), 'the harness\'s evidence names the addition', ev && ev.lines);
+    ok(ev && ev.lines.some((l) => l.startsWith('CLAUDE.md: added “(our team: the name exists')), 'the harness\'s evidence names the addition', ev && ev.lines);
 
     const v3760 = HISTORY.versions.find((v) => v.commit === 'cbe524a');
     const oldBlock = '## Working state\n\n' + v3760.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');

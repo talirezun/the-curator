@@ -12,7 +12,7 @@ The wiki domain is **harbor-light** (separate from the working state below).
 
 This repository's working state lives in The Curator (project `projects/harbor-light`, see
 `.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "harbor-light" and domain "projects" (the name exists in
+`get_project_context` with project "harbor-light" and domain "projects" (our team: the name exists in
 two domains, so always pass `domain` on every call, saves included) and read the brief and latest
 handoff before acting. When the user says continue or resume, or you come back after a
 pause, call `get_project_context` again before acting — another agent harness or computer may have

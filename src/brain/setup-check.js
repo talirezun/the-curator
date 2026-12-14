@@ -865,6 +865,43 @@ const LEAD_ANY_RE = /This\s+repository's\s+working\s+state\s+lives\s+in\s+The\s+
 const wsCollapse = (t) => String(t).replace(/\s+/g, ' ').trim();
 
 /**
+ * v4.18.0 (P11) — the domain note the owner's earlier sections carried when a
+ * project's name was in two domains (v4.10.1 era): the domain named at the
+ * FIRST call only, with or without this note after it. These words were
+ * written by Copy-and-edit across the owner's projects, never by the person
+ * as their own instruction, so an older section carrying them is an EARLIER
+ * composition (known), not "known with words added": the update replaces it
+ * whole and never leaves the note dangling after the short section.
+ */
+export const DOMAIN_NOTE = ' (the name exists in two domains, so always pass `domain` on every call, saves included)';
+const CALL = 'project "{{PROJECT}}"';
+const NAMED = 'project "{{PROJECT}}" and domain "{{DOMAIN}}"';
+
+/**
+ * Every domain rendering of one earlier composition's raw text: both calls
+ * named (renderTemplate's domainNeeded), neither, the first only, and the
+ * first (or both) with DOMAIN_NOTE after the first. `missing` is true when a
+ * call stays without the domain and nothing says to pass it.
+ */
+export function domainRenderings(raw, { domain, project }) {
+  const fill = (t) => renderTemplate(t, { domain, project });
+  const out = [
+    { text: renderTemplate(raw, { domain, project, domainNeeded: true }), missing: false },
+    { text: fill(raw), missing: true },
+  ];
+  const at = raw.indexOf(CALL);
+  if (at !== -1) {
+    const head = raw.slice(0, at);
+    const tail = raw.slice(at + CALL.length);
+    const tailBoth = tail.split(CALL).join(NAMED);
+    if (tail.includes(CALL)) out.push({ text: fill(head + NAMED + tail), missing: false });   // named once is enough (v4.10.1 minor 4)
+    out.push({ text: fill(head + NAMED + DOMAIN_NOTE + tail), missing: false });
+    if (tail.includes(CALL)) out.push({ text: fill(head + NAMED + DOMAIN_NOTE + tailBoth), missing: false });
+  }
+  return out;
+}
+
+/**
  * Every text the app ever wrote for this project, rendered, newest first:
  * the short section (current), then each KNOWN_BLOCKS entry and each of its
  * first-k-paragraph prefixes, each in the one-domain and the named-domain
@@ -884,9 +921,8 @@ export function sectionCandidates({ domain, project, domainNeeded = false } = {}
   // entry's first-k-paragraph prefixes (an older Copy that pasted fewer).
   const add = (e, k) => {
     const raw = e.paragraphs.slice(0, k).join('\n');
-    for (const named of [true, false]) {
-      const text = renderTemplate(raw, { domain, project, domainNeeded: named });
-      push({ id: e.id, current: false, whole: k === e.paragraphs.length, domainMissing: dn && !named, antigravity: stopsAntigravity(text), text });
+    for (const r of domainRenderings(raw, { domain, project })) {
+      push({ id: e.id, current: false, whole: k === e.paragraphs.length, domainMissing: dn && r.missing, antigravity: stopsAntigravity(r.text), text: r.text });
     }
   };
   for (let i = KNOWN_BLOCKS.length - 1; i >= 0; i--) add(KNOWN_BLOCKS[i], KNOWN_BLOCKS[i].paragraphs.length);
