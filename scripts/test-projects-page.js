@@ -2735,5 +2735,12 @@ section('v4.18.0 the instruction update is said once (Agent harnesses tab)');
   }
 }
 
+// v4.18.0: a file line says its state ONCE (never "AGENTS.md · Update available · still works: Update available").
+{
+  const html = P.instructionsDrawerBody({ pro: false, files: [{ name: 'AGENTS.md', kind: 'update', word: 'Update available · still works', readers: ['Codex'] }, { name: 'CLAUDE.md', kind: 'needs-you', word: 'old', readers: ['Claude'] }], folder: { display: 'f' } });
+  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  ok((text.match(/Update available/g) || []).length === 1 && (text.match(/still works/g) || []).length === 1, 'the instructions drawer says "Update available · still works" once: ' + text.slice(0, 200));
+  ok(!/\bold instructions\b[^.]*\bold instructions\b/.test(text) && !/: (Update available|Needs you)/.test(text), 'no file line repeats its state word');
+}
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
