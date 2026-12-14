@@ -189,9 +189,14 @@ export async function vocabFaults(page) {
  * table). Hit-tested at the glyph's centre, as a person's click lands: the
  * element there must be (inside) a control.
  */
-export async function deadChevrons(page) {
-  const r = await evalSafe(page, () => {
-    const out = [];
+export async function deadChevrons(page, opts = {}) {
+  const r = await evalSafe(page, (wantSkipped) => {
+    const out = []; const skipped = [];
+    const label = (svg, why) => {
+      const host = svg.closest('#setup-dock') ? 'setup' : svg.closest('#sidebar') ? 'sidebar' : svg.closest('#main') ? 'main' : svg.closest('#reader-root') ? 'reader' : 'other';
+      const row = svg.closest('tr, li, .kit-row, [data-kit-row]');
+      return host + ': › ' + why + (row ? ' in "' + (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) + '"' : '');
+    };
     const CTRL = 'button, a[href], [role="button"], [role="tab"], [role="link"], [data-kit-row-open], [data-setup-door], summary, label, input, select';
     for (const svg of document.querySelectorAll('svg')) {
       const p = svg.querySelector('path');
@@ -210,19 +215,18 @@ export async function deadChevrons(page) {
         const r = a.getBoundingClientRect();
         if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) { clipped = true; break; }
       }
-      if (clipped) continue;
+      if (clipped) { skipped.push(label(svg, 'clipped by its scroll box')); continue; }
       const hit = document.elementFromPoint(cx, cy);
       if (!hit || hit.closest(CTRL)) continue;
       const row = svg.closest('tr, li, .kit-row, [data-kit-row]');
       // (2) COVERED: the point lands outside the glyph's own row (Setup over the page
       // at 900 px). Reaching a covered control is the press's job: it scrolls and
       // hit-tests it, and reports "covered". A dead › is one whose own row is under the pointer.
-      if (!(row || svg.parentElement).contains(hit)) continue;
-      const host = svg.closest('#setup-dock') ? 'setup' : svg.closest('#sidebar') ? 'sidebar' : svg.closest('#main') ? 'main' : svg.closest('#reader-root') ? 'reader' : 'other';
-      out.push(host + ': › not a press' + (row ? ' in "' + (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) + '"' : ''));
+      if (!(row || svg.parentElement).contains(hit)) { skipped.push(label(svg, 'covered by ' + (hit.closest('#setup-dock') ? 'Setup' : hit.id ? '#' + hit.id : hit.tagName.toLowerCase()))); continue; }
+      out.push(label(svg, 'not a press'));
     }
-    return out;
-  });
+    return wantSkipped ? skipped : out;
+  }, !!opts.skipped);
   return Array.isArray(r) ? r : [];
 }
 
@@ -240,6 +244,8 @@ export async function drawScreen(page, ctx, screen) {
     recipeError, couldNotDraw: cnd.filter((c) => c.visible).map((c) => c.text), errors: errorsOf(evs).map(fmtErr),
     vocab: await vocabFaults(page),
     chevrons: await deadChevrons(page),
+    // The ›s the check did not judge (clipped / covered), reported as warnings so a person can review them.
+    chevronsSkipped: await deadChevrons(page, { skipped: true }),
     blocked: evs.filter((e) => e.kind === 'blocked').map((e) => e.method + ' ' + e.url.replace(/^https?:\/\/[^/]+/, '') + ' (' + e.reason + ')'),
   };
 }
