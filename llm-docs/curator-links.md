@@ -38,6 +38,7 @@ Each row links straight to that section.
 
 | Section | What you find there | Link |
 |---|---|---|
+| Start here: The Curator in five minutes | One picture, the three brains, the routes things travel by, and three paths to pick | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#start-here-the-curator-in-five-minutes |
 | 1. What is this app? | Plain-language description of the product | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#1-what-is-this-app |
 | 1b. Who this is for | Reader profiles the guide serves | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#1b-who-this-is-for |
 | 1c. Nothing here is locked to one AI, one tool, or one company | Portability across models and tools | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#1c-nothing-here-is-locked-to-one-ai-one-tool-or-one-company |
@@ -54,6 +55,7 @@ Each row links straight to that section.
 | 8. Add a source | Adding a PDF or article | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#8-add-a-source |
 | 8. What add keeps from a document full of numbers or technical detail | Key Facts, the one-time re-reading, model choice, limits, domain or Foundations | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail |
 | 9. Ask your brain | Asking questions of your wiki | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#9-ask-your-brain |
+| 9. The Map beside Ask (Constellation) | The 3D map that lights the pages an answer read and quoted | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-map-beside-ask-map |
 | 10. Manage your domains | Creating, editing and removing domains | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#10-manage-your-domains |
 | 11. Read a wiki page | Browsing pages inside the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#11-read-a-wiki-page |
 | 12. See your knowledge graph in Obsidian | Opening the vault in Obsidian | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#12-see-your-knowledge-graph-in-obsidian |
@@ -66,6 +68,9 @@ Each row links straight to that section.
 | 13d. Several agent harnesses and several computers | Routes, a day with two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist |
 | 13d. What travels between your computers | Backup versus the project's git versus per-computer setup, a day on two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how |
 | 13e. Connecting an agent harness in the app | What a project's Agent harnesses tab shows (state only; Fix in Setup does the rest) | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-connecting-an-agent-harness-in-the-app |
+| 13f. Orchestrate a project | One agent plans Tasks, the others build; the six task states; the Tasks tab | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan |
+| 5b. Remove from this computer | Connect in reverse, with a preview and Undo for 30 days | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#remove-from-this-computer-v4180 |
+| 15. The fast lane | Handoffs and Tasks to your other computer in about 2 minutes, beside Backup | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180 |
 | 14. Daily workflow | A suggested routine for regulars | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#14-daily-workflow |
 | 15. Backup across computers | GitHub backup across your own computers | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15-backup-across-computers |
 | 15b. Shared Brain | Building a wiki with others | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15b-shared-brain |
@@ -150,9 +155,9 @@ Go here for the licensing summary in plain words: https://github.com/talirezun/t
 
 ## Where is the changelog?
 
-Go here for every release older than the newest six, kept in full: https://github.com/talirezun/the-curator/blob/main/CHANGELOG-ARCHIVE.md
+Go here for every earlier release, kept in full: https://github.com/talirezun/the-curator/blob/main/CHANGELOG-ARCHIVE.md
 
-The newest releases are at the top of the development guide: https://github.com/talirezun/the-curator/blob/main/CLAUDE.md
+The newest release is at the top of the development guide: https://github.com/talirezun/the-curator/blob/main/CLAUDE.md
 
 Published builds and their notes are on the releases page: https://github.com/talirezun/the-curator/releases
 
@@ -205,18 +210,12 @@ Everything below is in the repository and is public.
 | Contributing | Developer setup, tests, cutting releases | https://github.com/talirezun/the-curator/blob/main/CONTRIBUTING.md |
 | Changelog archive | Every release row kept verbatim | https://github.com/talirezun/the-curator/blob/main/CHANGELOG-ARCHIVE.md |
 | Roadmap, Ask modes | Two Ask modes designed but unbuilt | https://github.com/talirezun/the-curator/blob/main/docs/roadmap-chat-modes.md |
-| Roadmap, menu bar widget | The design behind the menu bar | https://github.com/talirezun/the-curator/blob/main/docs/roadmap-menubar-widget.md |
-| Roadmap, automatic back up | Why back up stays a button | https://github.com/talirezun/the-curator/blob/main/docs/roadmap-automatic-sync.md |
 | add-a-source pipeline | Every stage of the adding | https://github.com/talirezun/the-curator/blob/main/docs/ingestion-pipeline.md |
 | Architecture | System design, data flow, modules | https://github.com/talirezun/the-curator/blob/main/docs/architecture.md |
 | Desktop app decisions | Packaging decisions and their reasoning | https://github.com/talirezun/the-curator/blob/main/docs/desktop-app-decisions.md |
 | Ask streaming | How a conversation answer streams | https://github.com/talirezun/the-curator/blob/main/docs/chat-streaming.md |
 | API reference | The REST endpoints an integrator uses | https://github.com/talirezun/the-curator/blob/main/docs/api-reference.md |
 | Model lifecycle | Fallbacks when a model retires | https://github.com/talirezun/the-curator/blob/main/docs/model-lifecycle.md |
-| Design system, text ramp patch | Where the text tokens intentionally differ | https://github.com/talirezun/the-curator/blob/main/docs/design-system-text-ramp-patch.md |
-| Design system, source | Where the design system master lives | https://github.com/talirezun/the-curator/blob/main/docs/design-system-source.md |
-| Audit of record | Six-area code review at v3.39.0 | https://github.com/talirezun/the-curator/blob/main/docs/audits/2026-09-02-six-area-review.md |
-| All audits | One report per audited release | https://github.com/talirezun/the-curator/tree/main/docs/audits |
 
 ## Where do I read the reasoning behind the project?
 
