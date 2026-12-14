@@ -41,6 +41,7 @@ import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
 import { onSetupOverview, setupOverview, setupLeftNow, SETUP_CHANGED } from './setup/wire.js';
+import { retirementChecked } from '../shared/model-retirement.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
 
@@ -209,6 +210,9 @@ export async function readHome() {
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
     setupReading(SETUP_WAIT_MS),
+    // v4.17.1 (item 5): the model-update banner sits ABOVE the view; drawn after Home it pushed
+    // Home down ~115 px a moment after boot. Home's first paint waits for boot's check (≤ 1.5 s).
+    retirementChecked(1500),
   ]);
   const list = memory && Array.isArray(memory.projects) ? memory.projects.slice() : [];
   list.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));
@@ -385,7 +389,8 @@ registerView('home', {
     // moment for its reading and paints it whole; the placeholder appears only
     // when the reading is slow. A kept reading, or another view on screen, paints now.
     const empty = typeof document !== 'undefined' && !!document.getElementById('view-root') && !document.getElementById('view-root').firstElementChild;
-    if (!homeCache && empty) setTimeout(() => { if (!painted && isCurrentMount(token)) paint(token); }, HOME_WAIT_MS);
+    // v4.17.1 (item 5): nor before boot's model-update banner is decided (it sits above the view).
+    if (!homeCache && empty) setTimeout(() => { retirementChecked(1500).then(() => { if (!painted && isCurrentMount(token)) paint(token); }); }, HOME_WAIT_MS);
     else paint(token);
     refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     return () => { painted = false; if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };

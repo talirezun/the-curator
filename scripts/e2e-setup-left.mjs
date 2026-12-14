@@ -401,6 +401,36 @@ try {
     await delay(1500);
     await shot('02-setup-next-light-1440');
   }
+  console.log('\n§8 "Leave it as it is" is kept by The Curator on this computer (a fresh browser profile is not asked again)');
+  {
+    world = macWorld();
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/setup/*', requestStage: 'Request' }] });
+    // An older build kept it in this browser only: the list is moved to the server on the next load, once.
+    await page.evaluate(() => { localStorage.setItem('curator-setup-team-settled-v1', JSON.stringify(['projects/agentlink'])); localStorage.setItem('curator-next-view', 'home'); });
+    await page.navigate(O + '/');
+    await until('Home', () => !!document.querySelector('.hm-lvl'), null, 40000);
+    const moved = await until('the old list moved to the server', async () => {
+      const j = await (await fetch('/api/setup/instructions-all/team-left')).json();
+      return j.left.includes('projects/agentlink') && localStorage.getItem('curator-setup-team-settled-v1') === null ? j.left : null;
+    }, null, 15000).catch(() => null);
+    step('the browser\'s older list is moved to The Curator once, then leaves the browser', !!moved, JSON.stringify(moved));
+    // A FRESH browser profile: nothing in this browser at all.
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-view', 'home'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); });
+    await page.navigate(O + '/');
+    await until('Home', () => !!document.querySelector('.hm-lvl'), null, 40000);
+    await delay(1200);
+    await pressAt('#rail-setup');
+    const ids = await until('the Projects lines', () => { const l = [...document.querySelectorAll('#setup-dock .su-li')].map((x) => x.id); return l.length ? l : null; }, null, 20000).catch(() => []);
+    step('Setup lists the projects', ids.includes('su-li-project-projects-agentlink'), JSON.stringify(ids));
+    const al = await page.evaluate(() => (document.querySelector('#setup-dock #su-li-project-projects-agentlink') || {}).textContent || '');
+    step('a fresh browser profile: agentlink reads "Left as it is" (never asked again)', /Left as it is/.test(al), al);
+    const card = await cardNow();
+    step('…and the team card asks only about emerald-shield', !!card && !/agentlink/.test(card.text), JSON.stringify(card));
+    await closeSetup();
+    world = null;
+    await page.send('Fetch.disable');
+  }
+
   const errs = srv.log().split('\n').filter((l) => /Unhandled|TypeError|ReferenceError/.test(l));
   step('the server logged no TypeError/ReferenceError', errs.length === 0, errs.slice(0, 3).join(' | '));
 } catch (err) {

@@ -827,6 +827,16 @@ export function getNeedsSnoozePath() {
 }
 
 /**
+ * v4.17.1: the team projects this computer's person settled with "Leave it as
+ * it is" (`src/brain/team-choices.js`, its only writer). OUTSIDE `domains/` and
+ * never synced, for the snooze's reason: a choice made on this computer. Lost,
+ * Setup asks once more. Pure resolver — never creates the file.
+ */
+export function getTeamChoicesPath() {
+  return userDataPath('setup-team-choices.json');
+}
+
+/**
  * What "Find duplicate pages" remembers, one JSON file per domain, written by
  * `src/brain/duplicate-checks.js`.
  *

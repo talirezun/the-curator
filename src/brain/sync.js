@@ -350,12 +350,19 @@ async function gitReadWorktreeDiff(args) {
 //     WRITE subcommand run here (isWriteSubcommand), and every change the
 //     knowledge-folder watcher sees (an agent's save over the MCP, an
 //     Obsidian edit) drop it at once;
-//   · a lifetime: STATUS_TTL_WATCHED_MS while the folder is watched (macOS,
+//   · a lifetime: STATUS_TTL_WATCHED_MS (growing to STATUS_TTL_WATCHED_MAX_MS
+//     while nothing changes) while the folder is watched (macOS,
 //     Windows), STATUS_TTL_MS where it cannot be — so a change nothing
 //     signalled is still seen within one 20 s poll. × 4 while the computer is
 //     slow (git-limit.js), when the kept answer is also served at once.
 export const STATUS_TTL_MS = 15 * 1000;
-export const STATUS_TTL_WATCHED_MS = 120 * 1000;
+// (R2, v4.17.1) Watched, the folder's own changes, the git dir's fingerprint and
+// the write epoch already drop a kept reading at once; the lifetime only bounds
+// what none of them sees. It was 120 s — one reading (7 children) every two
+// minutes on an idle Home, 2.3 a minute. Now 5 min, doubling while a refresh
+// finds nothing changed, to at most 20 min (memo growTo); any change → 5 min.
+export const STATUS_TTL_WATCHED_MS = 5 * 60 * 1000;
+export const STATUS_TTL_WATCHED_MAX_MS = 20 * 60 * 1000;
 
 const READ_SUBCOMMANDS = new Set(['rev-parse', 'rev-list', 'ls-files', 'diff', 'log', 'status', 'show', 'cat-file',
   'merge-base', 'symbolic-ref', 'check-ignore', 'ls-tree', 'for-each-ref', 'diff-tree', 'diff-index', 'name-rev',
@@ -417,6 +424,7 @@ const statusMemo = memo({
 });
 const statusMemoWatched = memo({
   ttlMs: STATUS_TTL_WATCHED_MS,
+  growTo: STATUS_TTL_WATCHED_MAX_MS,
   compute: () => computeStatus(),
   keep: (v) => !!v && !v.error && !v.code,
 });
@@ -434,7 +442,7 @@ export function enableStatusCache(on = true) {
 /** TEST-ONLY: forget every kept status reading and the watcher. */
 export function __resetStatusCache() {
   statusMemo.clear(); statusMemoWatched.clear();
-  _trailerFp = { key: null, value: null }; _incomingFp = { key: null, value: null };
+  _trailerFp = { key: null, value: null }; _incomingFp = { key: null, value: null }; _originFp = { key: null, value: null };
   try { if (_watch.watcher) _watch.watcher.close(); } catch { /* */ }
   _watch = { dir: null, watcher: null, ok: false };
 }
@@ -2157,19 +2165,17 @@ let _trailerCache = { key: null, value: null };
 export async function readBackupTrailers({ range = 'origin/main', gitDir } = {}) {
   // v4.17.1 (E1): the answer depends only on the refs — kept by the git dir's
   // stat fingerprint, so a repeat read with nothing changed starts no child.
+  // (R2) Single flight: the page's readers ask at once, and share ONE reading.
   const fpKey = `${syncGitFingerprint(gitDir || currentGitDir())}|${range}`;
   if (_trailerFp.key === fpKey) return _trailerFp.value;
-  const value = await readBackupTrailersUncached({ range, gitDir });
+  const value = readBackupTrailersUncached({ range, gitDir });
   _trailerFp = { key: fpKey, value };
+  value.catch(() => { if (_trailerFp.value === value) _trailerFp = { key: null, value: null }; });
   return value;
 }
 let _trailerFp = { key: null, value: null };
 async function readBackupTrailersUncached({ range = 'origin/main', gitDir } = {}) {
-  let sha = null;
-  try {
-    const { stdout } = await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] });
-    sha = stdout.trim() || null;
-  } catch { sha = null; }
+  const sha = await originMainSha(gitDir);
   if (!sha) return { sha: null, lastBackupAt: {}, lastBackupSha: {}, commits: 0 };
   let head = '';
   if (range !== 'origin/main') {
@@ -2223,8 +2229,8 @@ let _waitingForCache = new Map();
  */
 export async function changesWaitingFor(sha, { gitDir } = {}) {
   if (typeof sha !== 'string' || !/^[0-9a-f]{40,64}$/.test(sha)) return null;
-  let origin = null;
-  try { origin = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] })).stdout.trim() || null; } catch { origin = null; }
+  // (R2) origin/main's id, kept by the git dir's stat fingerprint (one child per change of refs, shared).
+  const origin = await originMainSha(gitDir);
   if (!origin) return null;
   if (origin === sha) return 0;
   const key = `${gitDir || ''}|${sha}|${origin}`;
@@ -2239,6 +2245,17 @@ export async function changesWaitingFor(sha, { gitDir } = {}) {
   return value;
 }
 
+let _originFp = { key: null, value: null };
+/** origin/main's id or null — kept by syncGitFingerprint (a fetch or push is a new key), single flight. */
+function originMainSha(gitDir) {
+  const fpKey = syncGitFingerprint(gitDir || currentGitDir());
+  if (_originFp.key === fpKey) return _originFp.value;
+  const value = gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] })
+    .then((r) => r.stdout.trim() || null, () => null);
+  _originFp = { key: fpKey, value };
+  return value;
+}
+
 let _incomingSavesCache = { key: null, value: null };
 /**
  * v4.12.0 fix round 2 (H1) — the working-state files on GitHub that are not
@@ -2250,10 +2267,12 @@ let _incomingSavesCache = { key: null, value: null };
  */
 export async function incomingStatePaths({ gitDir } = {}) {
   // v4.17.1 (E1): refs only — kept by the git dir's stat fingerprint.
+  // (R2) Single flight, as readBackupTrailers.
   const fpKey = syncGitFingerprint(gitDir || currentGitDir());
   if (_incomingFp.key === fpKey) return _incomingFp.value;
-  const value = await incomingStatePathsUncached({ gitDir });
+  const value = incomingStatePathsUncached({ gitDir });
   _incomingFp = { key: fpKey, value };
+  value.catch(() => { if (_incomingFp.value === value) _incomingFp = { key: null, value: null }; });
   return value;
 }
 let _incomingFp = { key: null, value: null };
@@ -2261,8 +2280,8 @@ async function incomingStatePathsUncached({ gitDir } = {}) {
   let origin = null;
   let head = null;
   try {
-    origin = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] })).stdout.trim() || null;
-    head = (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { gitDir, okCodes: [1] })).stdout.trim() || null;
+    origin = await originMainSha(gitDir);
+    head = origin ? (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { gitDir, okCodes: [1] })).stdout.trim() || null : null;
   } catch { origin = null; }
   if (!origin || !head || origin === head) return [];
   const key = `${gitDir || ''}|${head}|${origin}`;

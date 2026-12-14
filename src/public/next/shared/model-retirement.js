@@ -147,7 +147,24 @@ export function renderModelRetirementBanner(notes = pendingRetirementNotes()) {
  * whatever is pending. Fire-and-forget; NEVER throws or rejects (boot() calls
  * it without awaiting, like checkOtherInstances).
  */
-export async function checkModelRetirement() {
+// v4.17.1 (item 5): settles once boot's check has drawn (or not drawn) the
+// banner. Created at load, because boot() paints the first view BEFORE it
+// starts the check: a view that asks first still waits for it.
+let _markChecked = () => {};
+const _checked = new Promise((r) => { _markChecked = r; });
+/**
+ * Resolves true once boot's check is done, false after `ms`. A view that waits
+ * for it before its first paint is never pushed down ~115 px by the banner
+ * arriving a moment later. Never rejects.
+ */
+export function retirementChecked(ms = 1500) {
+  return Promise.race([_checked, new Promise((r) => setTimeout(() => r(false), ms))]);
+}
+
+export function checkModelRetirement() {
+  return checkModelRetirementNow().finally(() => _markChecked(true));
+}
+async function checkModelRetirementNow() {
   try {
     const res = await fetch('/api/config/model-retirement');
     if (!res.ok) return;

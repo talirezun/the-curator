@@ -179,15 +179,21 @@ const _memos = new Set();
  * get(key, fp) → the answer. While the machine is slow a kept answer is served
  * even when stale (and refreshed once in the background).
  */
-export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64 }) {
-  const kept = new Map();      // key → { at, fp, epoch, value }
+export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64, growTo = 0 }) {
+  const kept = new Map();      // key → { at, fp, epoch, value, ttl }
   const flying = new Map();    // key → Promise
+  // (R2, v4.17.1) `growTo`: a lifetime that DOUBLES (up to growTo ms) each time
+  // a refresh finds the same answer, and returns to ttlMs on any different one.
+  // Only the lifetime grows: a new fingerprint or write epoch is a miss at once.
+  const same = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; } };
   function start(key, fp) {
     if (flying.has(key)) return flying.get(key);
     const epoch = _epoch;
+    const prev = kept.get(key);
     const p = Promise.resolve().then(() => compute(key)).then((value) => {
       if (keep(value)) {
-        kept.set(key, { at: _now(), fp, epoch, value });
+        const ttl = growTo > ttlMs && prev && same(prev.value, value) ? Math.min(growTo, (prev.ttl || ttlMs) * 2) : ttlMs;
+        kept.set(key, { at: _now(), fp, epoch, value, ttl });
         if (kept.size > maxKeys) kept.delete(kept.keys().next().value);
       }
       return value;
@@ -199,13 +205,15 @@ export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64 }) {
     get(key = '', fp = null) {
       const k = kept.get(key);
       if (k) {
-        const fresh = (_now() - k.at) < ttlMs * ttlFactor() && k.fp === fp && k.epoch === _epoch;
+        const fresh = (_now() - k.at) < (k.ttl || ttlMs) * ttlFactor() && k.fp === fp && k.epoch === _epoch;
         if (fresh) return Promise.resolve(k.value);
         if (isSlow()) { start(key, fp).catch(() => {}); return Promise.resolve(k.value); }
       }
       return start(key, fp);
     },
     peek(key = '') { const k = kept.get(key); return k ? k.value : undefined; },
+    /** The kept answer's current lifetime in ms (tests, diagnostics), or null. */
+    lifetime(key = '') { const k = kept.get(key); return k ? (k.ttl || ttlMs) : null; },
     clear() { kept.clear(); },
     size() { return kept.size; },
   };

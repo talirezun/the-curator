@@ -81,6 +81,8 @@ export function planFacts(plan, domain, project) {
     team: files.filter((f) => f && f.state === 'older' && f.left).map((f) => f.name),
     link: files.filter((f) => f && f.state === 'link').map((f) => ({ name: f.name, to: f.linkTo })),
     folder: str(p.folder),
+    // v4.17.1: every instruction file's own state, for a sentence true per file.
+    states: files.filter((f) => f && str(f.name)).map((f) => ({ name: f.name, state: str(f.state), ...(f.linkTo ? { linkTo: str(f.linkTo) } : {}) })),
   };
 }
 
@@ -104,7 +106,7 @@ function projectEntry(it, x) {
   if (teamWaiting) {
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.team, sub: LEFT_WORDS.teamLine, verb: 'Update', group: 'instructions', team: true };
   } else if (has('instructions')) {
-    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true };
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true, files: pf ? pf.states : null };
   } else if ((pf && pf.older.length) || (!pf && has('instructions-old'))) {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.update, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions' };
   }
@@ -151,6 +153,26 @@ function agentEntry(it) {
   if (!item) return { line, item: null };
   Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true });
   return { line, item: Object.assign(item, { key: line.key, kind: 'agent', harness: id, title: name, target: target(item.flow) }) };
+}
+
+/**
+ * v4.17.1: what each instruction file of a project holds, said per file and
+ * true for each ("CLAUDE.md has no Curator section · AGENTS.md has an earlier
+ * one"). `files` = planFacts(…).states. '' when nothing is known. Pure.
+ */
+export function filesSentence(files) {
+  const list = (Array.isArray(files) ? files : []).filter((f) => f && str(f.name));
+  const parts = [];
+  let saidSection = false;
+  for (const f of list) {
+    const n = f.name;
+    if (f.state === 'no-section') { parts.push(n + ' has no Curator section'); saidSection = true; }
+    else if (f.state === 'older') { parts.push(n + (saidSection ? ' has an earlier one' : ' has an earlier Curator section')); saidSection = true; }
+    else if (f.state === 'current') parts.push(n + ' is up to date');
+    else if (f.state === 'custom') parts.push(n + ' has your own section');
+    else if (f.state === 'link' && f.linkTo) parts.push(n + ' follows ' + f.linkTo);
+  }
+  return parts.join(' · ');
 }
 
 /** "field-notes", "field-notes and lumina", "a, b and 2 more". */
@@ -207,7 +229,9 @@ export function leftModel(ov, x) {
     const need = sec.place === 'main' && sec.counted === true && sec.state !== 'ready' && sec.state !== 'coming' && sec.state !== 'off';
     const word = sec.state === 'ready' ? 'Ready' : need ? 'Needs you' : sec.state === 'coming' ? 'Coming next' : 'Not yet';
     const kind = sec.state === 'ready' ? 'ready' : need ? 'needs-you' : 'off';
-    const line = { key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: W(sec.summary), word, markKind: kind, dim: !need && sec.state !== 'ready', counted: need };
+    // One word per state, once (v4.17.1): a summary that only repeats the line's word ("Ready") is not said twice.
+    const sum = W(sec.summary);
+    const line = { key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: sum.trim().toLowerCase() === word.toLowerCase() ? '' : sum, word, markKind: kind, dim: !need && sec.state !== 'ready', counted: need };
     sections.push(line);
     if (need) items.push({ key: line.key, kind: 'section', section: sec.id, level: 'amber', word, markKind: kind, title: line.title, detail: W(sec.summary) || 'Not set up yet', verb: 'Set up', group: 'section', target: { section: sec.id, item: null, flow: null, args: {} } });
   }

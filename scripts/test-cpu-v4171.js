@@ -18,6 +18,7 @@
  *      for every file (≤ 6 children cold, 0 warm), every change seen at once,
  *      and the kept answer EQUAL to the old per-command one (a dumb cross-
  *      check over six repository states).
+ *   §3b gitFacts' one reading equals the old per-command gitFacts (eight states).
  *   §4 under a slow git (every child 1.1 s): never more than the limit at
  *      once, the brake trips, and a kept answer is served at once.
  *   §5 the needs run: reads the Sync status once per run and hands it to every
@@ -138,6 +139,27 @@ try {
     const keepNo = L.memo({ ttlMs: 1000, compute: async () => { calls++; return { error: true }; }, keep: (x) => !x.error });
     const c0 = calls; await keepNo.get(); await keepNo.get();
     ok(calls === c0 + 2, 'an answer keep() refuses (a failure) is never kept');
+    // (R2) growTo: an idle reading that finds nothing changed lives longer, up to growTo;
+    // a different answer, a new fingerprint or a write still count at once.
+    L.__resetGitLimit({ now: () => now });
+    let val = 'same'; let gc = 0;
+    const g = L.memo({ ttlMs: 1000, growTo: 4000, compute: async () => { gc++; return { v: val }; } });
+    await g.get('', 'f');
+    ok(g.lifetime('') === 1000, 'growTo: the first reading lives ttlMs');
+    now += 1001; await g.get('', 'f');
+    ok(gc === 2 && g.lifetime('') === 2000, 'growTo: a refresh that found the same answer doubles the lifetime', g.lifetime(''));
+    now += 1500; await g.get('', 'f');
+    ok(gc === 2, 'growTo: the longer lifetime is served (no computation at 1.5 s)');
+    now += 501; await g.get('', 'f'); now += 2001; await g.get('', 'f'); now += 4001; await g.get('', 'f');
+    ok(g.lifetime('') === 4000, 'growTo: never past growTo', g.lifetime(''));
+    await g.get('', 'f2');
+    ok(gc === 5, 'growTo: a new fingerprint is still a miss at once', gc);
+    L.noteWrite(); await g.get('', 'f2');
+    ok(gc === 6, 'growTo: a write (the epoch) is still a miss at once', gc);
+    val = 'changed'; now += 4001; await g.get('', 'f2');
+    ok(g.lifetime('') === 1000, 'growTo: a refresh that found a different answer goes back to ttlMs', g.lifetime(''));
+    ok(sync.STATUS_TTL_WATCHED_MS >= 4 * 60 * 1000 && sync.STATUS_TTL_WATCHED_MAX_MS > sync.STATUS_TTL_WATCHED_MS,
+      'the watched Sync status reading lives ≥ 4 min, growing while nothing changes (an idle Home: ≤ 1 git child a minute)');
     L.__resetGitLimit();
   }
 
@@ -294,6 +316,9 @@ try {
     const pu = await GF.repoFileFacts(proj, ['CLAUDE.md']);
     ok(pu.files['CLAUDE.md'].unpushed === false, 'a push is seen at once', pu.files['CLAUDE.md']);
     await compare('pushed');
+    await writeFile(path.join(proj, '.git', 'info', 'exclude'), 'GEMINI.md\n');
+    await writeFile(path.join(proj, 'GEMINI.md'), '# g\n');
+    await compare('a git-ignored file');
     sh(proj, ['rm', '-q', '--cached', 'AGENTS.md']);
     await compare('removed from the index (staged delete, file kept)');
     // Not a repository.
@@ -301,18 +326,136 @@ try {
     const np = await SC.inspectGitFile(plain, 'CLAUDE.md');
     ok(np.repo === false, 'a folder that is not a repository: {repo:false}');
     // gitFacts kept and correct.
+    // (R2) gitFacts and repoFileFacts share ONE reading of the repository: asked
+    // right after the reading above, gitFacts costs nothing; cold, at most 6.
     const g0 = spawned();
+    const logsAt = () => (L.spawnStats().bySite.find((x) => x.site === 'dateMemo:compute log' || /git-facts\.js:.*compute log$/.test(x.site)) || { n: 0 }).n;
+    const d0 = logsAt();
     const ga = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
-    const gcold = spawned() - g0;
+    const trackedAsked = ['CLAUDE.md', 'AGENTS.md'].filter((n) => ga.files[n].tracked).length;
+    ok(spawned() - g0 === trackedAsked && logsAt() - d0 === trackedAsked, `gitFacts right after repoFileFacts of the same repository: only each tracked file's date (${spawned() - g0} children, ${trackedAsked} tracked; the reading is shared)`, L.spawnStats().bySite);
+    GF.__setGitRunnerForTest(null);   // forgets the kept readings
+    const gx0 = spawned();
+    const gx = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
+    const gcold = spawned() - gx0;
+    ok(gx.ok && gcold > 0 && gcold <= 6, `gitFacts cold: ${gcold} children for the repository and three files (≤ 6; was ~20)`, L.spawnStats().bySite);
     const g1 = spawned();
     const gb = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
-    ok(spawned() === g1 && JSON.stringify(ga) === JSON.stringify(gb) && gcold > 0, `gitFacts: kept (0 children warm; ${gcold} cold)`);
+    ok(spawned() === g1 && JSON.stringify(ga) === JSON.stringify(gb), 'gitFacts: kept (0 children warm)');
     await writeFile(path.join(proj, 'CLAUDE.md'), '# claude edited again\n');
     const gc = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
     ok(gc.files['CLAUDE.md'].uncommitted === true && ga.files['CLAUDE.md'].uncommitted === false, 'gitFacts: an edit is seen at once', gc.files['CLAUDE.md']);
     gc.files['CLAUDE.md'].uncommitted = 'mutated';
     const gd = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
     ok(gd.files['CLAUDE.md'].uncommitted === true, 'gitFacts: a caller that changes its copy never changes the kept one');
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  section('§3b gitFacts from one reading == the old per-command gitFacts (dumb cross-check)');
+  // ═══════════════════════════════════════════════════════════════════════
+  {
+    // THE OLD READING, verbatim in shape: one git command per question, per file
+    // (git-facts.js before v4.17.1 R2), run here with plain git.
+    const run = (cwd, args) => spawnSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8' });
+    const ln = (r) => (r.status === 0 ? String(r.stdout).trim() : '');
+    const isoOf = (v) => { const t = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z') : null; };
+    const oldFacts = (repo, files) => {
+      const inside = run(repo, ['rev-parse', '--is-inside-work-tree']);
+      if (ln(inside) !== 'true') return { ok: false, reason: 'not_a_git_repo' };
+      const branch = ln(run(repo, ['symbolic-ref', '--short', '-q', 'HEAD'])) || null;
+      const commit = ln(run(repo, ['rev-parse', '--short', 'HEAD'])) || null;
+      const upstream = ln(run(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])) || null;
+      let ahead = null; let behind = null; let base = null;
+      if (upstream && commit) {
+        const m = /^(\d+)\s+(\d+)$/.exec(ln(run(repo, ['rev-list', '--left-right', '--count', 'HEAD...@{u}'])));
+        if (m) { ahead = Number(m[1]); behind = Number(m[2]); }
+        base = ln(run(repo, ['merge-base', 'HEAD', '@{u}'])) || null;
+      }
+      let fetchedAt = null;
+      const fh = ln(run(repo, ['rev-parse', '--git-path', 'FETCH_HEAD']));
+      if (fh) { try { fetchedAt = isoOf(fs.statSync(path.resolve(repo, fh)).mtimeMs); } catch { fetchedAt = null; } }
+      const out = {};
+      for (const name of files) {
+        let present = false;
+        try { present = fs.statSync(path.join(repo, name)).isFile(); } catch { present = false; }
+        const tracked = run(repo, ['ls-files', '--error-unmatch', '--', name]).status === 0;
+        const st = ln(run(repo, ['status', '--porcelain=v1', '--untracked-files=all', '--ignored=matching', '--', name]));
+        const ignored = /^!!/.test(st); const untracked = /^\?\?/.test(st);
+        const uncommitted = !!st && !untracked && !ignored;
+        const lastCommitAt = tracked ? isoOf(ln(run(repo, ['log', '-1', '--format=%cI', '--', name]))) : null;
+        let unpushed = false; let fb = false;
+        if (base && tracked) {
+          if (ahead > 0) unpushed = run(repo, ['diff', '--quiet', base, 'HEAD', '--', name]).status === 1;
+          if (behind > 0) fb = run(repo, ['diff', '--quiet', base, '@{u}', '--', name]).status === 1;
+        }
+        out[name] = { present, tracked, uncommitted, untracked, ignored, unpushed, behind: fb, lastCommitAt };
+      }
+      return { ok: true, branch, commit, upstream, ahead, behind, fetchedAt, files: out };
+    };
+    const FILES = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
+    const same = async (repo, label, files = FILES) => {
+      GF.__setGitRunnerForTest(null);
+      const a = await GF.gitFacts(repo, files);
+      const b = oldFacts(repo, files);
+      ok(JSON.stringify(a) === JSON.stringify(b), `${label}: the one reading equals the old per-command reading`, Object.keys(a.files || {}).flatMap((n) => Object.keys(a.files[n]).filter((k) => JSON.stringify(a.files[n][k]) !== JSON.stringify(b.files && b.files[n] && b.files[n][k])).map((k) => n + "." + k + " now=" + JSON.stringify(a.files[n][k]) + " old=" + JSON.stringify(b.files && b.files[n] && b.files[n][k]))).concat(Object.keys(a).filter((k) => k !== "files" && JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => k + " now=" + JSON.stringify(a[k]) + " old=" + JSON.stringify(b[k]))));
+      return a;
+    };
+    const remote = await tmp('cpu-xr-remote-');
+    sh(remote, ['init', '-q', '--bare', '-b', 'main']);
+    const r = await tmp('cpu-xr-');
+    sh(r, ['init', '-q', '-b', 'main']);
+    for (const [k, v] of [['user.email', 't@t'], ['user.name', 't'], ['commit.gpgsign', 'false']]) sh(r, ['config', k, v]);
+    // 1. unborn: no commit yet, one untracked file
+    await writeFile(path.join(r, 'CLAUDE.md'), '# c\n');
+    await same(r, 'no commit yet, an untracked file');
+    // 2. clean and pushed; GEMINI.md git-ignored
+    await writeFile(path.join(r, '.gitignore'), 'GEMINI.md\n');
+    await writeFile(path.join(r, 'AGENTS.md'), '# a\n');
+    sh(r, ['add', '-A']); sh(r, ['commit', '-q', '-m', 'one', '--date', '2026-01-02T03:04:05Z']);
+    sh(r, ['remote', 'add', 'origin', remote]); sh(r, ['push', '-q', '-u', 'origin', 'main']);
+    await writeFile(path.join(r, 'GEMINI.md'), '# g\n');
+    const p2 = await same(r, 'clean, pushed, one file git-ignored');
+    ok(p2.files['GEMINI.md'].ignored === true && p2.files['GEMINI.md'].tracked === false, 'CONTROL: the ignored file reads ignored, not untracked', p2.files['GEMINI.md']);
+    // 3. edited, and committed-not-pushed
+    await writeFile(path.join(r, 'CLAUDE.md'), '# c2\n');
+    await same(r, 'edited, not committed');
+    sh(r, ['commit', '-q', '-am', 'two']);
+    const p3 = await same(r, 'committed, not pushed (ahead 1)');
+    ok(p3.ahead === 1 && p3.files['CLAUDE.md'].unpushed === true && p3.files['AGENTS.md'].unpushed === false, 'CONTROL: ahead 1, only CLAUDE.md is not pushed', p3);
+    // 4. behind: another clone pushes AGENTS.md; this one fetches
+    const other = await tmp('cpu-xr-other-');
+    sh(other, ['clone', '-q', remote, '.']);
+    for (const [k, v] of [['user.email', 'o@o'], ['user.name', 'o'], ['commit.gpgsign', 'false']]) sh(other, ['config', k, v]);
+    await writeFile(path.join(other, 'AGENTS.md'), '# a from the team\n');
+    sh(other, ['commit', '-q', '-am', 'team']); sh(other, ['push', '-q']);
+    sh(r, ['fetch', '-q']);
+    const p4 = await same(r, 'ahead 1 and behind 1 after a fetch');
+    ok(p4.behind === 1 && p4.files['AGENTS.md'].behind === true && p4.files['CLAUDE.md'].behind === false, 'CONTROL: behind 1, only AGENTS.md is older here', p4);
+    // 4b. a change made and taken back in two commits not pushed: touched, but no different (unpushed false)
+    await writeFile(path.join(r, 'GEMINI.md'), '# g\n');
+    await writeFile(path.join(r, 'AGENTS.md'), '# a temp\n');
+    sh(r, ['commit', '-q', '-am', 'temp']);
+    await writeFile(path.join(r, 'AGENTS.md'), '# a\n');
+    sh(r, ['commit', '-q', '-am', 'back']);
+    const p4b = await same(r, 'a change made and taken back, not pushed');
+    ok(p4b.files['AGENTS.md'].unpushed === false, 'CONTROL: a file changed and changed back is not "not pushed" (no difference from the merge base)', p4b.files['AGENTS.md']);
+    // 5. a merge, then a staged delete of a tracked file kept on disk
+    sh(r, ['merge', '-q', '--no-edit', '@{u}']);
+    await same(r, 'after a merge commit');
+    sh(r, ['rm', '-q', '--cached', 'AGENTS.md']);
+    await same(r, 'removed from the index (file kept)');
+    // 6. a folder inside the repository (a prefix), and the upstream gone
+    const sub = path.join(r, 'pkg');
+    await mkdir(sub);
+    await writeFile(path.join(sub, 'CLAUDE.md'), '# sub\n');
+    sh(r, ['add', 'pkg/CLAUDE.md']); sh(r, ['commit', '-q', '-m', 'sub']);
+    await same(sub, 'a project folder inside the repository');
+    sh(r, ['update-ref', '-d', 'refs/remotes/origin/main']);
+    await same(r, 'the upstream ref is gone (configured, not fetched)');
+    // not a repository
+    const plain = await tmp('cpu-xr-plain-');
+    await same(plain, 'not a repository');
+    GF.__setGitRunnerForTest(null);
   }
 
   // ═══════════════════════════════════════════════════════════════════════

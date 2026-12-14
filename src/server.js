@@ -35,7 +35,7 @@ import trashRouter from './routes/trash.js';
 import setupRouter from './routes/setup.js';
 import setupOverviewRouter from './routes/setup-overview.js';
 import setupConnectRouter from './routes/setup-connect.js';
-import setupInstructionsAllRouter from './routes/setup-instructions-all.js';
+import setupInstructionsAllRouter, { isReadOnlyPlanRequest } from './routes/setup-instructions-all.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
 import { startConstellationJobs } from './brain/constellation-jobs.js';
@@ -234,9 +234,13 @@ app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   if (isChatPlanRequest(req.method, req.path)) return next(); // CN-24.5: the free, read-only plan of a selection ask (exact route)
   noteMutatingRequestStart();
-  noteWrite(); // v4.17.1 (E1): a kept status reading never outlives a write the app makes
+  // v4.17.1 (E1): a kept status reading never outlives a write the app makes.
+  // (R2) Except Setup's instruction PREVIEW, a POST that writes nothing and runs
+  // at every page load: it dropped every kept reading twice per load.
+  const writes = !isReadOnlyPlanRequest(req.method, req.path);
+  if (writes) noteWrite();
   let done = false;
-  const end = () => { if (!done) { done = true; noteMutatingRequestEnd(); noteWrite(); } };
+  const end = () => { if (!done) { done = true; noteMutatingRequestEnd(); if (writes) noteWrite(); } };
   res.on('finish', end);
   res.on('close', end);
   next();

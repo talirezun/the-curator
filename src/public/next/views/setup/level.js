@@ -22,7 +22,7 @@ import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
-import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf } from './left.js';
+import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence } from './left.js';
 import { liveLine, optionButton } from './page.js';
 
 export function esc(s) {
@@ -93,7 +93,13 @@ export function cardText(it) {
     return it.title + ' is on this computer but can’t use your brain yet.';
   }
   if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
-  if (it.adds) return 'Its agents don’t know to read The Curator yet: its instruction file has no Curator section.';
+  if (it.adds) {
+    // True per file (v4.17.1): only the files that lack a section are said to lack one.
+    const per = filesSentence(it.files);
+    const all = Array.isArray(it.files) && it.files.length && it.files.every((f) => f && f.state === 'no-section');
+    if (!per) return 'Its agents don’t know to read The Curator yet: its instruction file has no Curator section.';
+    return (all ? 'Its agents don’t know to read The Curator yet: ' : '') + per + '.';
+  }
   return 'Its agents still work. The new section is short and never goes out of date: the full instructions come from The Curator at every session.';
 }
 

@@ -77,17 +77,42 @@ function store() { try { return typeof window !== 'undefined' && window.localSto
 function loadLocal() {
   const ls = store();
   if (!ls) return;
-  try { const a = JSON.parse(ls.getItem(SETTLED_KEY) || '[]'); if (Array.isArray(a)) S.settled = new Set(a.filter((x) => typeof x === 'string')); } catch { /* none */ }
+  // The team choices live on the SERVER now (readTeamLeft below); an older
+  // browser list is only read here to be sent there once (the migration).
+  try { const a = JSON.parse(ls.getItem(SETTLED_KEY) || '[]'); if (Array.isArray(a)) for (const k of a) if (typeof k === 'string' && TEAM_KEY_RE.test(k)) S.settled.add(k); } catch { /* none */ }
   try { const c = JSON.parse(ls.getItem(COMMIT_KEY) || 'null'); S.commit = c && Array.isArray(c.projects) ? c : null; } catch { S.commit = null; }
   try { const v = ls.getItem(SEEN_KEY); S.seen = typeof v === 'string' ? v.slice(0, 120) : ''; } catch { S.seen = ''; }
 }
 function saveLocal() {
   const ls = store();
   if (!ls) return;
-  try { ls.setItem(SETTLED_KEY, JSON.stringify([...S.settled])); } catch { /* */ }
   try { if (S.commit) ls.setItem(COMMIT_KEY, JSON.stringify(S.commit)); else ls.removeItem(COMMIT_KEY); } catch { /* */ }
   try { if (S.seen) ls.setItem(SEEN_KEY, S.seen); } catch { /* */ }
 }
+// v4.17.1: "Leave it as it is" settles a team project for good ON THIS COMPUTER —
+// kept by the server (POST /api/setup/instructions-all/team-left, user data,
+// never synced), so a fresh browser profile never asks again.
+const TEAM_LEFT = '/api/setup/instructions-all/team-left';
+const TEAM_KEY_RE = /^[a-z0-9][a-z0-9._-]{0,99}\/[a-z0-9][a-z0-9._-]{0,99}$/i;
+async function readTeamLeft() {
+  let local = [];
+  try { const ls = store(); const a = ls ? JSON.parse(ls.getItem(SETTLED_KEY) || '[]') : []; local = Array.isArray(a) ? a.filter((k) => typeof k === 'string' && TEAM_KEY_RE.test(k)) : []; } catch { local = []; }
+  try {
+    const j = await getJson(TEAM_LEFT);
+    const server = j && j.ok !== false && Array.isArray(j.left) ? j.left : null;
+    if (!server) return;
+    for (const k of server) if (typeof k === 'string') S.settled.add(k);
+    // The migration: what only this browser knew goes to the server once, then leaves the browser.
+    const missing = local.filter((k) => !server.includes(k));
+    const r = missing.length ? await sendJson('POST', TEAM_LEFT, { keys: missing }) : { ok: true };
+    if (r && r.ok !== false) { try { const ls = store(); if (ls) ls.removeItem(SETTLED_KEY); } catch { /* */ } }
+  } catch { /* the browser's own list stands until the server answers */ }
+}
+function saveTeamLeft(keys) {
+  if (!keys.length) return Promise.resolve(null);
+  return sendJson('POST', TEAM_LEFT, { keys }).catch(() => null);
+}
+
 /** WHAT IS LEFT on this computer (views/setup/left.js) — the one answer the head, the rail and Home read. */
 export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled, commit: S.commit }); }
 /** The rail's figure: {known, left, red}. */
@@ -291,7 +316,7 @@ export async function initSetup() {
     bindDoc();
     bindOnce();
     loadLocal();
-    await readSetupState();
+    await Promise.all([readSetupState(), readTeamLeft()]);
     const [ov, legacy] = await Promise.all([refreshSetup(), legacyDismissed()]);
     if (!S.open && shouldAutoOpen({ dismissed: S.ui.dismissed, legacyDismissed: legacy, overview: ov })) openSetup({ focus: false });
   } catch (err) {
@@ -516,7 +541,7 @@ const api = {
   copy: async (text) => { const el = S.lastPressed; const ok = await writeClipboard(text); if (el) markCopied(el, ok); return ok; },
   done: (o) => { if (o && typeof o.seen === 'string' && o.seen) { S.seen = o.seen.slice(0, 120); saveLocal(); } finishCard(o || {}); },
   commit: (c) => { if (c && Array.isArray(c.projects) && c.projects.length) { S.commit = { count: c.count, projects: c.projects, prompt: c.prompt || '' }; saveLocal(); } },
-  settle: (keys) => { for (const k of Array.isArray(keys) ? keys : []) if (typeof k === 'string' && /^[^/]+\/[^/]+$/.test(k)) S.settled.add(k); saveLocal(); },
+  settle: (keys) => { const add = (Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && TEAM_KEY_RE.test(k)); for (const k of add) S.settled.add(k); saveTeamLeft(add); },
   download,
   value: (id) => { const el = typeof document !== 'undefined' ? document.getElementById(id) : null; return el ? el.value : ''; },
   overview: () => S.overview,

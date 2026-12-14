@@ -65,9 +65,10 @@ const CODE_WORDS = ['cli_unverified_result', 'location_unverified', 'repo_not_se
 const PAIRS = [['Instructions old', 'Update available'], ['No instructions', 'has no Curator section'], ['need a step', 'Needs you'], ['Ready', 'Done'], ['To do', 'Needs you']];
 let checker = null;
 
-const PENDING = {
-  R2: 'page load 197 git children (145 from git-facts.js per-file reads, 7 repos), idle 2.3 per minute (the sync status read, 7 children every ~3 min) — measured 2026-12-13 at v4.17.1 T; was 266–338 and ~14 (CPU-INVESTIGATION)',
-};
+// R2 closed 2026-12-14 (v4.17.1 P): page load 195 → 58–63 git children (one reading per project
+// repository, the instruction preview no longer a write, the Sync ref readers single flight),
+// idle 2.3 → 0 a minute (the watched Sync status lives 5 min, growing to 20 while unchanged).
+const PENDING = {};
 const R = ratchet(PENDING);
 const { check, section } = R;
 
@@ -192,6 +193,7 @@ try {
   report.spawns.pageLoad = { git: load.length, bySub: tally(load.map((s) => s.sub)) };
   console.log(`  page load (until settled + 10 s): ${load.length} git children ${JSON.stringify(report.spawns.pageLoad.bySub)}`);
   check('R2', load.length <= 80, 'page load: at most 80 git children', load.length);
+  if (process.env.CURATOR_GATE_SPAWN_WHERE === '1') await printSites(server.origin, 'page load');
   doing = `idling on Home for ${IDLE_MIN} min`;
   const tIdle = Date.now();
   await delay(IDLE_MIN * 60_000);
@@ -200,6 +202,7 @@ try {
   report.spawns.idle = { minutes: IDLE_MIN, git: idle.length, perMinute: perMin, bySub: tally(idle.map((s) => s.sub)) };
   console.log(`  idle on Home, Setup closed, ${IDLE_MIN} min: ${idle.length} git children (${perMin.toFixed(1)}/min) ${JSON.stringify(report.spawns.idle.bySub)}`);
   check('R2', perMin <= 1, 'idle: at most 1 git child per minute', perMin.toFixed(1) + '/min');
+  if (process.env.CURATOR_GATE_SPAWN_WHERE === '1') await printSites(server.origin, 'after idle');
 
   // ── C1, C5, D4 on Home ──────────────────────────────────────────────
   section('Home in Simple — one row per project, one word per state, plain words');
@@ -269,6 +272,14 @@ try {
 P.hardExit(code, SCRIPT);
 
 // ── helpers ─────────────────────────────────────────────────────────────
+/** Diagnosis only (CURATOR_GATE_SPAWN_WHERE=1): the app's own content-free count by call site, cumulative. */
+async function printSites(origin, when) {
+  try {
+    const j = await (await fetch(origin + '/api/diagnostics/spawns')).json();
+    const list = (j.bySite || (j.spawns && j.spawns.bySite) || []).slice(0, 30);
+    console.log(`  call sites (${when}, cumulative):` + list.map((x) => `\n    ${String(x.n).padStart(4)}  ${x.site}`).join(''));
+  } catch (e) { console.log('  (call sites unavailable: ' + String(e.message || e).slice(0, 80) + ')'); }
+}
 function tally(list) { const o = {}; for (const x of list) o[x || '?'] = (o[x || '?'] || 0) + 1; return o; }
 function esc(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 

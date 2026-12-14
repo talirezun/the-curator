@@ -46,6 +46,7 @@ import { defaultIO, readExact } from '../brain/setup-install/common.js';
 import { applyItems } from '../brain/setup-install/execute.js';
 import { installHome, installPlatform, newToken, TOKEN_RE, TOKEN_TTL_MS } from '../brain/mcp-install.js';
 import { gate, fail, installerCtx, undoAnswer } from './setup-connect.js';
+import { readTeamLeft, addTeamLeft } from '../brain/team-choices.js';
 
 const router = express.Router();
 
@@ -324,6 +325,16 @@ function validateChoices(body) {
 
 const publicProjects = (projects) => projects.map((p) => ({ ...p, files: p.files.map((f) => { const { writes, ...rest } = f; return { ...rest, ...(writes ? { writes: true } : {}) }; }) }));
 
+/**
+ * (R2, v4.17.1) Is this request the PREVIEW (POST …/plan)? It reads the
+ * folders and writes nothing (no file, no git write, no setting; only a token
+ * in this process's memory), so server.js does not count it as a write that
+ * drops the kept git readings. Exact path only. Pure.
+ */
+export function isReadOnlyPlanRequest(method, pathUnderApi) {
+  return method === 'POST' && pathUnderApi === '/setup/instructions-all/plan';
+}
+
 router.post('/plan', gate, async (req, res) => {
   const v = validateChoices(req.body && Object.keys(req.body).length ? req.body : null);
   if (v.error) return res.status(400).json({ ok: false, reason: 'bad_request', error: v.error });
@@ -370,6 +381,27 @@ router.post('/apply', gate, async (req, res) => {
     undoWords: undo.ok ? { simple: 'One Undo puts every file back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
     noUndoWords: undo.words || null,
   });
+});
+
+// ── The team choice, kept on this computer (v4.17.1) ───────────────────────
+//   GET  /api/setup/instructions-all/team-left          → {ok, left: ["domain/project", …]}
+//   POST /api/setup/instructions-all/team-left {keys}   → {ok, left, refused}
+// "Leave it as it is" settles a team project for good ON THIS COMPUTER: kept
+// in the user-data folder (brain/team-choices.js, its one writer, atomic, only
+// added to), never in domains/, never synced. The browser's older
+// localStorage list is sent here once (views/setup/wire.js) — the migration.
+router.get('/team-left', (_req, res) => {
+  res.json({ ok: true, left: readTeamLeft() });
+});
+router.post('/team-left', gate, async (req, res) => {
+  const b = req.body;
+  if (!isPlainObject(b) || Object.keys(b).length !== 1 || !Array.isArray(b.keys) || b.keys.length > 500) {
+    return res.status(400).json({ ok: false, reason: 'bad_request', error: 'The request body must be {keys: ["domain/project", …]}.' });
+  }
+  try {
+    const r = await addTeamLeft(b.keys);
+    res.json({ ok: true, left: r.left, refused: r.refused });
+  } catch (e) { fail(res, 500, 'save_failed', { error: e && e.message }); }
 });
 
 export default router;
