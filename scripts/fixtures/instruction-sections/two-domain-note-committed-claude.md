@@ -1,6 +1,6 @@
 # Tidal Shield
 
-A synthetic, scrubbed fixture of a committed CLAUDE.md (v4.18.0, P11): a
+A synthetic, scrubbed fixture of a committed CLAUDE.md (P11): a
 project whose name is in two domains, the domain note typed into the section.
 
 ## Build
