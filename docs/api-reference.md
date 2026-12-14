@@ -8632,6 +8632,14 @@ codes and times only, never a URL, token or path. POST body `{ on: boolean }` on
 409 `config_unreadable`. Off by default (config `laneOn`); this computer only;
 Disconnect turns it off. See docs/multi-harness-architecture.md §7.
 
+### GET · POST /api/sync/lane/restart (v4.18.0 audit M5)
+Only while the lane is stopped as `identity-conflict`. GET previews `{ ok, tip, safe }`
+(`safe`: GitHub's copy of this computer's branch holds nothing this computer lacks;
+else `code: 'lane-identity-conflict'` with a sentence). POST `{ confirm: <tip|null> }`
+adopts that tip as the lane's new start under the lane's lock and answers GET
+/api/sync/lane's body; 409 `lane-restart-moved` (the tip changed), `lane-identity-conflict`
+(a real second writer; nothing changed), `lane-not-in-conflict`, `lane-busy`; 400 `invalid-body`.
+
 ### GET · PUT · DELETE /api/needs/snooze
 This computer only (`<user data>/needs-snooze.json`). GET `{ ok, now, items:
 [{ key, until, fingerprint, snoozedAt }] }` (expired entries pruned on read; a

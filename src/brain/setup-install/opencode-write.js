@@ -212,6 +212,22 @@ function removeProp(text, obj, prop) {
   return out;
 }
 
+/**
+ * v4.18.0 audit m4: the text of a strict-JSON file with ONE property taken out
+ * by its span — `text[outer][name]` — every other byte kept (another server's
+ * hand-formatted line, tabs, CRLF, escapes). Null when the path is not there
+ * or the text cannot be scanned; the caller then checks the parsed result.
+ */
+export function removePropText(text, outer, name) {
+  let root;
+  try { root = scanJsonc(text); } catch { return null; }
+  const o = propOf(root, outer);
+  if (!o || o.value.type !== 'object') return null;
+  const p = propOf(o.value, name);
+  if (!p) return null;
+  return removeProp(text, o.value, p);
+}
+
 /** Replace a node's text with `value` serialised at the node's indent. */
 function replaceNode(text, node, value) {
   const unit = unitOf(text);

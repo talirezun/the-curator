@@ -227,7 +227,7 @@ export function tasksModel(resp, o = {}) {
     spec: { present: spec.present === true, version: Number.isInteger(spec.version) ? spec.version : null, by: str(spec.by), saved: str(spec.saved) },
     goal: str(spec.goal),
     warnings: arr(spec.warnings).filter((w) => w && (str(w.text) || Number.isInteger(w.line))),
-    disagreement: str(r.disagreement) || '',
+    disagreement: str(r.orchestration && r.orchestration.disagreement) || '',
     route,
     counts,
     total: tasks.length,

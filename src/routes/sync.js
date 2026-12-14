@@ -161,6 +161,46 @@ router.post('/lane', guardConcurrent('change the fast lane'), async (req, res) =
   }
 });
 
+// v4.18.0 audit M5: the way out of an identity conflict with ONE writer
+// (user data restored from an older copy). GET previews: { ok, tip, safe } —
+// `safe` only when GitHub's copy of this computer's branch holds nothing this
+// computer lacks. POST { confirm: <the previewed tip or null> } adopts it as
+// the lane's new start, re-checked under the lane's lock; a real second
+// writer is refused `lane-identity-conflict` and nothing changes.
+const RESTART_WORDS = Object.freeze({
+  'lane-not-in-conflict': 'The fast lane is not stopped, so there is nothing to restart.',
+  'lane-not-connected': 'Connect your backup on GitHub first.',
+  'lane-identity-unavailable': 'This computer has no identity of its own yet.',
+  'lane-identity-conflict': 'Another computer really is sending as this one: GitHub holds handoffs this computer does not have. Nothing was changed.',
+  'lane-restart-moved': 'GitHub’s copy changed since the check. Check again.',
+  'lane-busy': 'The fast lane is busy. Try again in a moment.',
+});
+router.get('/lane/restart', async (req, res) => {
+  try {
+    const { laneRestartPreview } = await import('../brain/lane.js');
+    const r = await laneRestartPreview();
+    if (!r.ok) return res.status(409).json({ ok: false, code: r.code, error: RESTART_WORDS[r.code] || 'It could not be checked just now.' });
+    return res.json({ ok: true, tip: r.tip, safe: r.safe, ...(r.safe ? {} : { code: r.code, error: RESTART_WORDS[r.code] }) });
+  } catch {
+    return res.status(500).json({ ok: false, code: 'lane-failed', error: 'It could not be checked just now.' });
+  }
+});
+router.post('/lane/restart', guardConcurrent('restart the fast lane'), async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || !('confirm' in body)
+    || !(body.confirm === null || (typeof body.confirm === 'string' && /^[0-9a-f]{40,64}$/.test(body.confirm)))) {
+    return res.status(400).json({ ok: false, code: 'invalid-body', error: 'Send { "confirm": <the checked snapshot> }.' });
+  }
+  try {
+    const { laneRestart, laneContractStatus } = await import('../brain/lane.js');
+    const r = await laneRestart({ confirm: body.confirm });
+    if (!r.ok) return res.status(409).json({ ok: false, code: r.code, error: RESTART_WORDS[r.code] || 'It could not be restarted just now.' });
+    return res.json({ ok: true, ...(await laneContractStatus()) });
+  } catch {
+    return res.status(500).json({ ok: false, code: 'lane-failed', error: 'It could not be restarted just now.' });
+  }
+});
+
 // ── v4.12.0 (C-9 · C-10 · C-11): the Backup page ─────────────────────────────
 // The page's ONE read. Local: the remote check's cached result, never a fetch.
 router.get('/overview', async (req, res) => {

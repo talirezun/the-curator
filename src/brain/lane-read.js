@@ -13,9 +13,15 @@
  *
  * THE READER RULE (docs/multi-harness-architecture.md §7):
  *   · this computer's own pairs: local files only;
- *   · another computer's pair: the lane copy is authoritative, UNLESS the local
- *     `journal.jsonl` STRICTLY EXTENDS it (longer, and its first bytes are the
- *     lane copy's journal byte for byte — the writer appended after it sent);
+ *   · another computer's pair: the lane copy wins ONLY when it is NEWER than
+ *     the local copy (its newest save is later than the local journal's newest
+ *     record — the same writer's clock on both sides) AND the local journal is
+ *     a prefix of it (line endings normalised, so a Backup repository that
+ *     converts them changes nothing). A local copy that is newer, equal or
+ *     diverged — the sender's lane was turned off or paused and Backup carried
+ *     newer saves, or the work stream was deleted and started again — wins:
+ *     when the lane's copy is not newer, Backup's copy wins (v4.18.0 audit M1).
+ *     A local copy that an explicit deletion record covers counts as absent;
  *   · a pair is hidden ONLY by an explicit deletion record (a scope or project
  *     deleted on some computer at a time no earlier than the pair's newest save,
  *     and not restored since). Absence from a snapshot never hides anything.
@@ -25,7 +31,6 @@
  * Writes never resolve into the cache: only reads call this module.
  */
 import path from 'path';
-import { createHash } from 'crypto';
 import { readFile, stat, rm, open, appendFile, mkdir, lstat } from 'fs/promises';
 import { statSync, realpathSync } from 'fs';
 import { getStateLaneDir, getStateCacheDir } from './paths.js';
@@ -156,7 +161,7 @@ export async function readOwnDeletions() {
 
 let _view = null; // { key, view }
 /** TEST-ONLY: forget the memoised view. */
-export function __resetLaneViewForTest() { _view = null; _ownDel = null; _extends.clear(); }
+export function __resetLaneViewForTest() { _view = null; _ownDel = null; _prefix.clear(); }
 
 function validIndex(idx) {
   return idx && typeof idx === 'object' && idx.v === LANE_INDEX_VERSION && typeof idx.domainsReal === 'string'
@@ -225,32 +230,31 @@ export function laneChildNames(view, domain, relDir) {
   return s ? [...s] : [];
 }
 
-// ── Strict extension: does the local journal continue the lane copy? ──────
-const _extends = new Map();
-const EXTENDS_MEMO_MAX = 4000;
-async function localStrictlyExtends(localJournalAbs, info) {
-  let st;
-  try { st = await stat(localJournalAbs); } catch { return false; }
-  if (!st.isFile() || st.size <= info.journalSize) return false;
-  if (info.journalSize === 0) return true;
-  if (!info.journalSha) return false;
-  const key = `${localJournalAbs}|${st.size}|${st.mtimeMs}|${st.ino}|${info.journalSize}|${info.journalSha}`;
-  if (_extends.has(key)) return _extends.get(key);
+// ── Prefix: is the local journal the start of the lane copy's journal? ───────
+// Journals are append-only, so a lane copy that CONTINUES the local one has the
+// local text as its first lines. Line endings are normalised on both sides: a
+// Backup repository with core.autocrlf converts the local copy's, never the
+// lane's (v4.18.0 audit M1, the Windows trigger).
+const _prefix = new Map();
+const PREFIX_MEMO_MAX = 4000;
+const lf = (b) => b.toString('utf8').replace(/\r\n/g, '\n');
+async function localIsPrefixOfLane(localJournalAbs, laneJournalAbs) {
+  let ls = null;
+  try { ls = await stat(localJournalAbs); } catch { return true; }          // no local journal: nothing to diverge from
+  if (!ls.isFile()) return false;
+  let rs;
+  try { rs = await stat(laneJournalAbs); } catch { return false; }
+  if (!rs.isFile()) return false;
+  const key = `${localJournalAbs}|${ls.size}|${ls.mtimeMs}|${ls.ino}|${laneJournalAbs}|${rs.size}|${rs.mtimeMs}|${rs.ino}`;
+  if (_prefix.has(key)) return _prefix.get(key);
   let ok = false;
-  let fh = null;
   try {
-    fh = await open(localJournalAbs, 'r');
-    const buf = Buffer.alloc(info.journalSize);
-    let off = 0;
-    while (off < buf.length) {
-      const { bytesRead } = await fh.read(buf, off, buf.length - off, off);
-      if (!bytesRead) break;
-      off += bytesRead;
-    }
-    ok = off === buf.length && createHash('sha256').update(buf).digest('hex') === info.journalSha;
-  } catch { ok = false; } finally { if (fh) await fh.close().catch(() => {}); }
-  if (_extends.size > EXTENDS_MEMO_MAX) _extends.clear();
-  _extends.set(key, ok);
+    const [a, b] = await Promise.all([readFile(localJournalAbs), readFile(laneJournalAbs)]);
+    const la = lf(a); const lb = lf(b);
+    ok = la.length <= lb.length && lb.startsWith(la);
+  } catch { ok = false; }
+  if (_prefix.size > PREFIX_MEMO_MAX) _prefix.clear();
+  _prefix.set(key, ok);
   return ok;
 }
 
@@ -314,11 +318,20 @@ export async function laneResolveRead(domain, rel, localAbs, own, { view = undef
   const dir = `${domain}/state/${p.prefix}${p.scope}/${p.machine}`;
   const info = p.machine === own ? null : v.pairs.get(dir);
   const localDir = path.dirname(localAbs);
-  let pick = 'local';
-  if (info) pick = (await localStrictlyExtends(path.join(localDir, 'journal.jsonl'), info)) ? 'local' : 'lane';
+  const localJournal = path.join(localDir, 'journal.jsonl');
+  const localAt = await lastAtOfJournal(localJournal);
   const delAt = deletionCovering(v.deletions, domain, p.prefix, p.scope);
+  // A local copy no newer than a deletion record that covers it counts as absent.
+  const localGone = !!delAt && (!localAt || localAt <= delAt);
+  let pick = 'local';
+  if (info) {
+    const laneJournal = path.resolve(v.cacheRoot, ...`${p.machine}/${dir}/journal.jsonl`.split('/'));
+    if (!isInside(v.cacheRoot, laneJournal)) pick = 'local';
+    else if (localGone || !localAt) pick = 'lane';                                   // nothing local to keep
+    else if (info.lastAt && info.lastAt > localAt && await localIsPrefixOfLane(localJournal, laneJournal)) pick = 'lane';
+  }
   if (delAt) {
-    const at = pick === 'lane' ? info.lastAt : await lastAtOfJournal(path.join(localDir, 'journal.jsonl'));
+    const at = pick === 'lane' ? info.lastAt : localAt;
     if (!at || at <= delAt) return { abs: null, hidden: true, via: pick === 'lane' ? 'lane' : 'folder' };
   }
   if (pick === 'local') return plain;
@@ -349,7 +362,7 @@ export async function readLaneStatusFile() {
  * the other computers' cached state folders of `<domain>` / `<project>`, each
  * with its source computer, when it was sent and received, its files (absolute
  * paths inside the cache, read-only), and what the reader rule decides:
- *   authoritative  the lane copy wins (the local journal does not strictly extend it)
+ *   authoritative  the lane copy wins (it is newer than the local copy and continues it)
  *   hidden         an explicit deletion record covers it
  * `project` === domain (or ''/null) is the domain's own project. Never throws;
  * { on: false, pairs: [] } when there is no cache for this knowledge folder.

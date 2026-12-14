@@ -30,6 +30,12 @@
  *   §10 the MCP side: a separate process reads the lane copy; the
  *       get_project_context handler says via 'lane' and when the lane checked.
  *   §11 Disconnect turns the lane off and clears the cache; connect clears it.
+ *   §12 (audit M1) a frozen lane branch never outranks a newer or diverged
+ *       local copy: the sender turns the lane off, deletes and restarts a work
+ *       stream; and a Backup repository that converts line endings (autocrlf).
+ *   §13 (audit M5) one writer whose send record was restored from an older
+ *       copy: stopped as an identity conflict, turning it off and on does not
+ *       help, the previewed restart does; the lane sends and B reads the newest.
  *
  * Isolated: CURATOR_TEST_USER_DATA_DIR / CURATOR_TEST_DOMAINS_DIR per computer,
  * HOME in a temp folder, GIT_CONFIG_GLOBAL=/dev/null.
@@ -258,6 +264,94 @@ try {
     await W.connect(B11, 'pull');
     ok(!W.existsSync(W.path.join(B11.userData, '.state-lane', 'cache')), 'connect starts from an empty cache');
     void r11;
+  }
+
+  // ── §12 ──────────────────────────────────────────────────────────────────
+  section('§12 a frozen lane branch never outranks a newer or diverged local copy (audit M1)');
+  {
+    // (i) the sender turns the lane off, keeps saving, deletes and restarts a work stream; Backup carries it.
+    const { A: A12, B: B12 } = await pair('a12', 'b12', 'aaaa0d', 'bbbb0d');
+    await W.save(A12, 'curator', 'research', 'A12', 1);
+    await W.save(A12, 'curator', 'research', 'A12', 2);
+    await W.tick(A12); await W.tick(B12);
+    let r = await W.read(B12, 'curator', 'research', { machine: A12.machine });
+    ok(/A12 #2/.test(headOf(r) || '') && r.current.via === 'lane', 'B reads #2 from the lane while it runs', [headOf(r), r.current.via]);
+    W.activate(A12); await lane.setFastLaneEnabled(false);
+    await W.save(A12, 'curator', 'research', 'A12', 3);
+    W.activate(A12); await W.sync.sync(); W.activate(B12); await W.sync.sync(); await W.tick(B12);
+    r = await W.read(B12, 'curator', 'research', { machine: A12.machine });
+    ok(/A12 #3/.test(headOf(r) || '') && r.current.via === undefined, 'the lane stopped, Backup carried #3: B reads #3 from its folder', [headOf(r), r.current.via]);
+    W.activate(A12);
+    const del = await W.ws.deleteWorkStream('curator', 'curator', 'research', { confirm: 'research' });
+    ok(del.ok, 'A deletes the work stream');
+    await W.save(A12, 'curator', 'research', 'A12', 4);
+    W.activate(A12); await W.sync.sync(); W.activate(B12); await W.sync.sync(); await W.tick(B12);
+    r = await W.read(B12, 'curator', 'research', { machine: A12.machine });
+    ok(/A12 #4/.test(headOf(r) || '') && r.current.via === undefined, 'deleted and started again (a diverged, newer local journal): B reads #4, never the frozen #2', [headOf(r), r.current.via]);
+    W.activate(B12);
+    const lsf = await laneRead.laneStateFor('curator', 'curator');
+    const pr = lsf.pairs.find((x) => x.scope === 'research');
+    ok(pr && pr.authoritative === false, 'the store is told the frozen lane copy is not authoritative', pr);
+  }
+  {
+    // (ii) B's Backup repository converts line endings; A's lane stops; Backup carries #2 and #3.
+    const { A: A13, B: B13 } = await pair('a13', 'b13', 'aaaa0e', 'bbbb0e');
+    W.git(['config', 'core.autocrlf', 'true'], { gitDir: B13.gitDir });
+    await W.save(A13, 'curator', 'research', 'A13', 1);
+    W.activate(A13); await W.sync.sync(); W.activate(B13); await W.sync.sync();
+    await W.tick(A13); await W.tick(B13);
+    const jb = W.readFileSync(W.path.join(B13.domainsDir, 'curator', 'state', 'research', A13.machine, 'journal.jsonl'));
+    ok(jb.includes('\r\n'), 'B\'s folder copy of A\'s journal has CRLF line endings (the trigger)');
+    await W.save(A13, 'curator', 'research', 'A13', 2);
+    await W.tick(A13); await W.tick(B13);
+    let r = await W.read(B13, 'curator', 'research', { machine: A13.machine });
+    ok(/A13 #2/.test(headOf(r) || '') && r.current.via === 'lane', 'with converted line endings a NEWER lane copy that continues the folder still wins (#2 via the lane)', [headOf(r), r.current.via]);
+    W.activate(A13); await lane.setFastLaneEnabled(false);
+    for (const i of [3, 4]) { await W.save(A13, 'curator', 'research', 'A13', i); W.activate(A13); await W.sync.sync(); W.activate(B13); await W.sync.sync(); await W.tick(B13); }
+    r = await W.read(B13, 'curator', 'research', { machine: A13.machine });
+    ok(/A13 #4/.test(headOf(r) || '') && r.current.via === undefined, 'the lane stopped and Backup carried #3 and #4: B reads #4 from its folder', [headOf(r), r.current.via]);
+  }
+
+  // ── §13 ──────────────────────────────────────────────────────────────────
+  section('§13 one writer restored from an older copy: the previewed restart (audit M5)');
+  {
+    const { A: A14, B: B14 } = await pair('a14', 'b14', 'aaaa0f', 'bbbb0f');
+    await W.save(A14, 'curator', 'research', 'A14', 1);
+    await W.tick(A14);
+    W.activate(A14);
+    const ld = W.paths.getStateLaneDir();
+    const rec = (await import('fs')).readdirSync(ld).find((n) => /^sent-.*\.json$/.test(n));
+    const older = W.readFileSync(W.path.join(ld, rec));
+    await W.save(A14, 'curator', 'research', 'A14', 2);
+    await W.tick(A14);
+    W.writeFileSync(W.path.join(ld, rec), older);                      // user data restored from the older copy
+    await W.save(A14, 'curator', 'research', 'A14', 3);
+    let t = await W.tick(A14);
+    ok(t.outcome === 'paused' && t.code === 'lane-identity-conflict', 'the restored send record stops the lane as an identity conflict', t);
+    W.activate(A14); await lane.setFastLaneEnabled(false); await lane.setFastLaneEnabled(true);
+    t = await W.tick(A14);
+    ok(t.outcome === 'paused' && t.code === 'lane-identity-conflict', 'turning it off and on does not clear it (the stale lease remains)', t);
+    W.activate(A14);
+    const pv = await lane.laneRestartPreview();
+    ok(pv.ok && pv.safe === true && /^[0-9a-f]{40}$/.test(pv.tip || ''), 'the preview: GitHub holds nothing this computer lacks, so a restart is safe', pv);
+    const tipBefore = W.git(['rev-parse', `refs/heads/curator-state/${A14.machine}`], { gitDir: A14.remote }).trim();
+    ok(pv.tip === tipBefore, 'the preview names GitHub\'s current tip');
+    const bad = await lane.laneRestart({ confirm: '0'.repeat(40) });
+    ok(!bad.ok && bad.code === 'lane-restart-moved', 'a press with a tip other than the one checked changes nothing', bad);
+    const rs = await lane.laneRestart({ confirm: pv.tip });
+    ok(rs.ok === true, 'the press adopts GitHub\'s copy as the lane\'s new start', rs);
+    W.activate(A14);
+    ok((await lane.laneContractStatus()).state === 'ok', 'the lane reads ok again');
+    t = await W.tick(A14);
+    ok(t.outcome === 'sent', 'the next tick sends', t);
+    const tipAfter = W.git(['rev-parse', `refs/heads/curator-state/${A14.machine}`], { gitDir: A14.remote }).trim();
+    ok(tipAfter !== tipBefore && W.git(['rev-list', tipAfter], { gitDir: A14.remote }).split('\n').includes(tipBefore), 'the new send continues the adopted tip (nothing on GitHub was cut away)');
+    await W.tick(B14);
+    const r = await W.read(B14, 'curator', 'research', { machine: A14.machine });
+    ok(/A14 #3/.test(headOf(r) || '') && r.current.via === 'lane', 'B reads #3 from the lane', [headOf(r), r.current.via]);
+    W.activate(A14);
+    const again = await lane.laneRestartPreview();
+    ok(!again.ok && again.code === 'lane-not-in-conflict', 'with no conflict there is nothing to restart', again);
   }
 } catch (err) {
   failed++;

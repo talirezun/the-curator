@@ -381,8 +381,17 @@ work tree, the index, `HEAD` or `main`:
   gated, with no fallback;
 - a read-only cache outside the knowledge folder and outside the git folder (whose config holds the GitHub
   token), refused if inside the knowledge folder, cleared at connect and disconnect;
-- **reader rule**: this computer reads local files only; another computer's lane copy is authoritative unless
-  the local `journal.jsonl` strictly extends it; a pair is hidden only on an explicit deletion record;
+- **reader rule**: this computer reads local files only; another computer's lane copy wins only when it is
+  newer than the local copy (its newest save is later than the local journal's newest record) and the local
+  `journal.jsonl` is a prefix of it (line endings normalised); a local copy that is newer, equal or diverged
+  wins, so a frozen branch (the sender turned the lane off or paused, a work stream deleted and restarted,
+  Backup converting line endings) never outranks Backup (v4.18.0 audit M1); a local copy an explicit
+  deletion record covers counts as absent; a pair is hidden only on an explicit deletion record;
+- **one writer restored from an older copy**: the lease fails and the lane stops as an identity conflict;
+  Setup's **Check and restart…** (`GET`/`POST /api/sync/lane/restart`, the POST bound to the previewed
+  tip) adopts GitHub's tip as the new lease base only when every journal there is a prefix of this
+  computer's, every file there exists here and every deletion record there is ours, so nothing another
+  computer sent is lost; a real second writer is refused and nothing changes (audit M5);
 - the receiver accepts only computers known from `.curator/computers/*.json`, with size and count caps, and
   refuses reserved and Windows device names; everything goes through `sync.js`'s chokepoints (argv-only git,
   no GitHub token or path in any error text).
@@ -433,7 +442,12 @@ project from the same facts. Words follow [the glossary](glossary.md).
   starts, after each step, and when a person says "check". With it on, the task becomes the unit of continuity
   instead of the person. Built as designed (v4.18.0): turned on in Setup › Orchestrate this project (`POST
   /api/memory/:domain/:project/orchestration`, a compare-and-swap record in the project's `project.json`,
-  undoable for 30 days); the Spec is written only by `save_spec`; workers report with `tasks` on
+  undoable for 30 days); orchestration is on ONLY by that record — a Spec alone never turns it on, so Undo
+  turns it off, a Spec with it off is shown nowhere and `save_spec` is refused `orchestration-off`; a
+  computer reads it off until Backup brings the record (audit M3); after Change who plans the newest
+  genuine Spec of the project (the previous orchestrator's) is the plan, read-only, and the new
+  orchestrator's first `save_spec` builds on its version and task ids in its own folder (audit M2);
+  the Spec is written only by `save_spec`; workers report with `tasks` on
   `save_working_state`; `get_project_context` returns each agent its own open tasks with their latest handoffs;
   the screens are the Tasks tab (Simple list, Pro Board) and Home's "Who is working where". Limits: a task's
   state comes from reports and the Spec, never from GitHub (a pull request is a label and a link, with no
