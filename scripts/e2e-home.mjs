@@ -346,9 +346,9 @@ try {
           j.events = s0 && hs[0] ? [{ kind: 'task-moved', at, from: s0.harnessId + '/there-m', to: hs[0].id + '/here-m', id: 'T-006' }] : [];
           return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
-        if (/\\/api\\/memory\\/projects\\/needs-summary/.test(url)) {
+        if (/\\/api\\/needs(\\?|$)/.test(url)) {
           const j = await r.clone().json();
-          j.tasks = [{ kind: 'tasks', level: 'amber', domain: '${DOMAIN}', project: 'exhibit-site', title: 'exhibit-site', tasks: [{ id: 'T-007', why: 'merge' }, { id: 'T-005', why: 'blocked' }],
+          j.rows = [{ kind: 'tasks', level: 'amber', domain: '${DOMAIN}', project: 'exhibit-site', title: 'exhibit-site', tasks: [{ id: 'T-007', why: 'merge' }, { id: 'T-005', why: 'blocked' }],
             fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task: 'T-007', domain: '${DOMAIN}', project: 'exhibit-site' } } }];
           return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }

@@ -313,7 +313,7 @@ export const TASK_NEED_WORDS = Object.freeze({
 });
 export const REVIEW = 'Review…';
 /**
- * v4.18.0 (contract §6 `kind: "tasks"`): the needs-summary's task rows → Home
+ * v4.18.0 (contract §6 `kind: "tasks"`, A1): GET /api/needs `rows` → Home
  * rows, ONE per project, never per task; its press opens the project's Tasks
  * tab (id `now`) at the first task named. A row that names no project, or a
  * project twice, is dropped (the first wins). PURE.
@@ -964,19 +964,13 @@ export function presenceEvents(p, now = Date.now()) {
 /** Where an agent is drawn: 'here' or another computer's key, and its row, or null. PURE. */
 export function agentPlace(m, agent) {
   if (!m || !str(agent)) return null;
-  const scope = agent.split('/')[0];
   const exact = m.chips.find((c) => c.agent && c.agent === agent);
   if (exact) return { where: 'here', agent, row: exact };
   for (const c of m.others) {
     const r = c.saves.find((s) => s.agent && s.agent === agent);
     if (r) return { where: c.key, agent, row: r };
   }
-  // A server that did not send `agent` on a row: the harness id is the scope (one per computer).
-  const machine = agent.split('/')[1] || '';
-  const hereByScope = m.chips.find((c) => !c.agent && c.id === scope);
-  const there = m.others.find((c) => machine && String(c.key || '').endsWith(machine));
-  if (there) { const r = there.saves.find((s) => !s.agent && s.id === scope); if (r) return { where: there.key, agent, row: r }; }
-  return hereByScope ? { where: 'here', agent, row: hereByScope } : null;
+  return null;
 }
 
 /** The most tokens one reading may send along the lane; the rest land as text. */

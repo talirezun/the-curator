@@ -115,8 +115,9 @@ export const flow = {
     st.data = d && typeof d === 'object' && d.ok !== false ? d : { ok: false };
     st.lane = lane && typeof lane === 'object' && lane.ok !== false ? lane : null;
     if (!st.planner) st.planner = defaultPlanner(st.data);
-    const ex = st.data.on === true && st.data.orchestration ? arr(st.data.orchestration.excluded) : [];
-    st.out = new Set(ex.map((x) => (typeof x === 'string' ? x : x && x.scope && x.machine ? x.scope + '/' + x.machine : '')).filter(Boolean));
+    // A1: the Tasks answer names who is left out by each agent's `role: 'excluded'` (no `excluded` list).
+    const ex = st.data.on === true && st.data.orchestration ? arr(st.data.orchestration.agents).filter((a) => a && a.role === 'excluded').map((a) => a.agent) : [];
+    st.out = new Set(ex.filter((x) => typeof x === 'string' && x));
     st.now = Date.now();
     api.render();
   },

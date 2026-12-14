@@ -196,7 +196,7 @@ export async function readHome() {
   // v4.12.0: who is working where (GET /api/presence), the computers' names
   // (GET /api/computers) and the background Health scan (C-7) — each local,
   // each optional: a server without them draws Home as before.
-  const [stats, team, memory, sync, config, presence, background, computers, needsSummary] = await Promise.all([
+  const [stats, team, memory, sync, config, presence, background, computers, needsSummary, taskNeeds] = await Promise.all([
     getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; }),
     getJson('/api/sharedbrain/list').then((d) => ({ enabled: true, connections: Array.isArray(d.connections) ? d.connections : [] }))
       .catch((e) => (e && e.status === 404 ? { enabled: false, connections: [] } : (missing.push('team'), null))),
@@ -209,6 +209,8 @@ export async function readHome() {
     loadComputers().catch(() => null),
     // M5: the server's background setup check per project (optional: a server without it → null).
     getJson('/api/memory/projects/needs-summary').catch(() => null),
+    // v4.18.0 (contract §6, A1): the ONE needs route — orchestrated projects' ◆ task rows.
+    getJson('/api/needs').catch(() => null),
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
     setupReading(SETUP_WAIT_MS),
@@ -247,8 +249,8 @@ export async function readHome() {
       summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)));
   }));
   return {
-    // v4.18.0 (contract §6): the needs-summary's `kind: "tasks"` rows (one per orchestrated project).
-    taskNeeds: taskRowsOf(needsSummary),
+    // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
+    taskNeeds: taskRowsOf(taskNeeds),
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -260,12 +262,10 @@ export async function readHome() {
   };
 }
 
-/** The §6 task rows, wherever the needs answer carries them (`tasks`, or `rows` of kind "tasks"). */
-function taskRowsOf(ns) {
-  if (!ns || ns.ok === false) return [];
-  const a = Array.isArray(ns.tasks) ? ns.tasks : [];
-  const b = Array.isArray(ns.rows) ? ns.rows : [];
-  return a.concat(b).filter((r) => r && r.kind === 'tasks');
+/** GET /api/needs → its `rows` of kind "tasks" (A1: `{ok, rows}`); none when it cannot be read. */
+function taskRowsOf(j) {
+  if (!j || j.ok !== true || !Array.isArray(j.rows)) return [];
+  return j.rows.filter((r) => r && r.kind === 'tasks');
 }
 
 function modelOf(data) {

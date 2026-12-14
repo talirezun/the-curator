@@ -6,8 +6,8 @@
 //                         flow just turned it on or off), when the window comes
 //                         back, and every 30 s while the page is VISIBLE and
 //                         the tab is on screen — never in the background.
-//                         A route that is not there (an older server: 404, not
-//                         JSON) reads as "off": the tab stays Handoffs.
+//                         A project the route does not know (404) reads as
+//                         "off": the tab stays Handoffs.
 //   createBoardFlip()     the Board's ONE authored motion (picture 04): a card
 //                         whose column changed slides from where it was (FLIP,
 //                         500 ms, compositor only). No motion under
@@ -28,9 +28,13 @@ export function tasksPath(domain, project) {
 }
 const keyOf = (d, p) => String(d || '') + '\n' + String(p || '');
 
-/** A read that answers anything but this route's JSON is "off" (an older server), never an error card. */
+/**
+ * The route's answer → on / off / error. A project the route does not know
+ * (404) is "off" (the tab stays Handoffs); an answer that is not the route's
+ * JSON is an error, never a silent "off".
+ */
 export function readTasksAnswer(status, json) {
-  if (!json || typeof json !== 'object') return { kind: 'off', data: { ok: true, on: false } };
+  if (!json || typeof json !== 'object') return { kind: 'error', error: 'This project’s Tasks could not be read.' };
   if (json.ok === false) return status === 404 ? { kind: 'off', data: { ok: true, on: false } } : { kind: 'error', error: String(json.error || json.message || 'This project’s Tasks could not be read.') };
   return { kind: json.on === true ? 'on' : 'off', data: json };
 }
@@ -89,22 +93,25 @@ export function createTasksStore(o = {}) {
     },
     forget(d, p) { cache.delete(keyOf(d, p)); },
     /**
-     * The full text of a task's latest handoff (`<scope>/<machine>`), read
-     * through the page's existing route; `saved` keys the cache, so a newer
-     * save is read again. → { text?, error?, waiting? }
+     * The full text of a task's latest handoff — THAT save (`<scope>/<machine>`
+     * at `saved`), read through A1's route
+     * GET …/handoff?stream=<scope>&computer=<machine>&at=<saved>; `saved` keys
+     * the cache, so a newer save is read again. A save whose text is no longer
+     * kept answers its headline only (no text). → { text?, error?, waiting? }
      */
     handoff(d, p, agent, saved) {
       const m = /^([^/\s]+)\/([^/\s]+)$/.exec(String(agent || ''));
-      if (!m || !fetchImpl) return null;
+      if (!m || !fetchImpl || !saved) return null;
       const k = keyOf(d, p) + '\n' + agent + '\n' + String(saved || '');
       const hit = texts.get(k);
       if (hit) return hit;
       const e = { waiting: true };
       texts.set(k, e);
-      const url = '/api/memory/' + encodeURIComponent(d) + '/' + encodeURIComponent(p) + '?scope=' + encodeURIComponent(m[1]) + '&machine=' + encodeURIComponent(m[2]);
-      fetchImpl(url).then((r) => r.json()).then((j) => {
+      const url = '/api/memory/' + encodeURIComponent(d) + '/' + encodeURIComponent(p) + '/handoff?stream=' + encodeURIComponent(m[1])
+        + '&computer=' + encodeURIComponent(m[2]) + '&at=' + encodeURIComponent(String(saved));
+      fetchImpl(url, { headers: { Accept: 'application/json' } }).then((r) => r.json()).then((j) => {
         e.waiting = false;
-        if (j && j.ok !== false && j.current && j.current.present) e.text = String(j.current.text || '');
+        if (j && j.ok === true) { if (typeof j.text === 'string') e.text = j.text; }
         else e.error = 'This handoff could not be read.';
       }).catch(() => { e.waiting = false; e.error = 'This handoff could not be read.'; }).then(() => changed(d, p));
       return e;

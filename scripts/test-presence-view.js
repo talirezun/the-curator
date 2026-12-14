@@ -361,14 +361,14 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   ok(HM.aliveSentence(HM.presenceModel(PRES, { now: NOW })) === null, 'no orchestration → no such sentence (Home keeps today\'s)');
 
   // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
-  const rows = HM.taskNeedRows(N8.tasks);
+  const rows = HM.taskNeedRows(N8.rows);
   ok(rows.length === 2 && rows[0].title === 'ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
   ok(rows[1].detail === '1 blocked' && rows[1].fix.target.task === 'T-002', 'a row without task ids keeps the server\'s detail', rows[1]);
-  const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.tasks }), { known: true, items: [], count: 0, projects: [] });
+  const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.rows }), { known: true, items: [], count: 0, projects: [] });
   ok(lv.amber.length === 2 && lv.amber.every((x) => x.cls === 'tasks') && lv.badge === 2, 'they sit in the amber level (Needs you) and count once each on the rail', lv);
   const lh = HP.levelsHtml(lv, null);
   ok(/Review…/.test(text(lh)) && /data-hm-act="tasks"/.test(lh) && /data-hm-task="T-007"/.test(lh) && /data-hm-project="ticket-search"/.test(lh), 'its ONE button is Review…, a door into the project\'s Tasks tab at T-007', lh.slice(0, 300));
-  const cards = HM.homeCards({ projects: [{ domain: 'work', project: 'ticket-search', needs: [], needRows: [], keptAt: new Date(NOW8).toISOString(), resumes: true }], taskNeeds: N8.tasks, now: NOW8 });
+  const cards = HM.homeCards({ projects: [{ domain: 'work', project: 'ticket-search', needs: [], needRows: [], keptAt: new Date(NOW8).toISOString(), resumes: true }], taskNeeds: N8.rows, now: NOW8 });
   ok(cards.agents.rows[0].kind === 'needs-you', 'the Agents\' brain card says Needs you for that project too (one answer)', cards.agents.rows[0]);
 
   // The ONE motion: only from a real event, once.
