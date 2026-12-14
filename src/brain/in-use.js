@@ -63,6 +63,20 @@ export function stillCallsHere(lastCallMs, nowMs) {
 }
 
 /**
+ * A32: with its entry not found, has this harness LOST its connection here —
+ * the Setup need "<Agent> lost its connection" · Reconnect? It called here
+ * before, no longer within ENTRY_QUIET_MS, Setup can connect it by itself
+ * (`automatic`, R1: a need is resolved by its button), and it is still
+ * present here (its own settings file, or a call within USED_WINDOW_MS).
+ * ONE predicate for Setup's overview and the project page. Pure.
+ */
+export function lostConnectionHere({ lastCallMs, nowMs, automatic, ownFileHere = false } = {}) {
+  if (!Number.isFinite(lastCallMs) || lastCallMs <= 0 || automatic !== true) return false;
+  if (stillCallsHere(lastCallMs, nowMs)) return false;
+  return ownFileHere === true || nowMs - lastCallMs <= USED_WINDOW_MS;
+}
+
+/**
  * Every canonical id mcp-clients.js can write → an adapter id
  * (harness-adapters.js), or { chatApp: true }. Cross-checked against the
  * module by test-in-use.js (a dumb control: every CLIENT_IDS entry is a key).

@@ -56,6 +56,10 @@ const SETUP = await import('../src/routes/setup.js');
 const L = await import('../src/public/next/views/setup/left.js');
 const HM = await import('../src/public/next/views/home/model.js');
 const STEP = await import('../src/public/next/views/setup-step.js');
+const PM = await import('../src/public/next/views/projects/model.js');
+const DOORS = await import('../src/public/next/views/projects/doors.js');
+const SC = await import('../src/brain/setup-check.js');
+const { TEMPLATE } = await import('../src/public/next/shared/agent-instructions.js');
 const express = (await import('express')).default;
 
 let passed = 0, failed = 0;
@@ -177,6 +181,73 @@ try {
     ok(t.use && t.use.callsHere === want && STEP.connectionProvenHere(t) === want, `last call ${what} ago → the project page ${want ? 'says "Connected · entry not found"' : 'no longer proves the connection'}`, t.use);
   }
   ok(STEP.connectionProvenHere({ use: { inUse: true, why: 'used', inUseNow: false, lastUsedAt: iso(10 * DAY) } }) === false, 'the old 14-day "used" reading alone no longer proves it (only the server\'s callsHere)');
+
+  section('§5 the project page and Setup give ONE answer at 1, 3 and 4 days');
+  {
+    // The project page's world: Antigravity on this project, its entry NOT found here.
+    const world = (use) => ({ ok: true, domain: 'software', project: 'harbor-api', checkedAt: iso(30_000),
+      repo: { path: '/u/code/harbor-api', display: '~/code/harbor-api', exists: true },
+      tools: [{ id: 'antigravity', label: 'Antigravity', status: 'steps', use,
+        saved: { state: 'none', at: null },
+        parts: { mcp: { state: 'none', word: 'not found' }, skills: { state: 'ok', word: '2 of 2 current' }, block: { state: 'ok', word: 'current · at the top' }, hooks: { state: 'none', word: 'not wired, optional' } },
+        reads: ['AGENTS.md'], block: { files: [{ name: 'AGENTS.md', present: true, hasBlock: true, current: true, atTop: true }] } }],
+      physical: [], computers: [], toFix: [], addable: [] });
+    const agRow = { id: 'antigravity', label: 'Antigravity', bridge: { state: 'none' }, files: [{ file: path.join(TMP, 'home', '.gemini', 'x.json'), present: true, via: 'own' }], skills: { installed: [{ name: 'my-curator' }] } };
+    const DOOR = DOORS.harnessConnectTarget('antigravity');
+    for (const [ago, what] of [[1 * DAY, '1 day'], [3 * DAY, 'exactly 3 days'], [4 * DAY, '4 days']]) {
+      const stamps = { used: { antigravity: iso(ago) }, started: {} };
+      // Setup (the live overview route) …
+      seam({ usage: stamps, machineRows: [agRow] });
+      const ov = await overview();
+      const left = L.leftModel(ov, {});
+      const line = left.agents.find((l) => l.key === 'harness:antigravity');
+      const need = left.items.find((i) => i.key === 'harness:antigravity') || null;
+      // … and the project page, from the server's own attachInUse over the SAME stamps.
+      const result = { tools: [{ id: 'antigravity' }], toFix: [] };
+      await SETUP.attachInUse({ project: 'harbor-api', pairs: [], machineIds: [], result, facts: { sessions: [], open: [], connected: [], stamps, ownFile: ['antigravity'] }, now: NOW });
+      const d = world(result.tools[0].use);
+      const t = d.tools[0];
+      const st = PM.harnessState(t, d, { machineWord: 'computer' });
+      const pick = PM.harnessPicks(d, { machineWord: 'computer' })[0];
+      const lr = PM.harnessListRows(d, { machineWord: 'computer' })[0];
+      const card = PM.agentChecklist(t, d, { machineWord: 'computer', simple: true });
+      const ci = card.items.find((x) => x.key === 'connect');
+      const all = JSON.stringify({ st, pick, lr, ci, reason: card.reason });
+      if (ago <= 3 * DAY) {
+        ok(line && line.word === 'Connected' && line.sub === 'entry not found' && !need && st.word === 'Connected · entry not found' && st.kind === 'unknown',
+          `${what}: Setup and the project page both say "Connected · entry not found", neither counts it`, { line, need, st });
+      } else {
+        ok(need && need.verb === 'Reconnect' && line.sub === 'Lost its connection' && st.kind === 'needs-you' && st.word === 'Lost its connection' && st.lost === true,
+          `${what}: Setup's need and the project page both say "Lost its connection"`, { line, need, st });
+        ok(!/Not connected here|Not connected to The Curator/.test(all), `${what}: the project page never says "Not connected here"`, all.slice(0, 600));
+        ok(ci && ci.action && ci.action.door === true && JSON.stringify(JSON.parse(ci.action.attrs['data-setup-door'])) === JSON.stringify(DOOR)
+          && JSON.stringify(need.target) === JSON.stringify(DOOR) && /lost its connection/.test(ci.reason),
+          `${what}: the project page's door is Setup's own — Setup › Connect › Antigravity's Connect flow`, { ci, target: need && need.target });
+        ok(DOORS.validTarget(DOOR), '…a well-formed Setup target');
+      }
+    }
+  }
+
+  section('§6 a save proves the bridge only while it still calls (setup-check)');
+  {
+    const SAVED = 5 * DAY;
+    const pairs = [{ scope: 'claude-code', machine: 'mac-a-111111', harness: 'Claude Code', writtenAt: iso(SAVED) }];
+    // A real machine reading of an empty home: Claude Code has NO entry here.
+    const emptyHome = path.join(TMP, 'emptyhome');
+    mkdirSync(emptyHome, { recursive: true });
+    const rows = SC.collectMachineSetup({ home: emptyHome, repo: '', skillsDir: null, domainsDir: DOM });
+    ok(rows.find((r) => r.id === 'claude-code').bridge.state === 'none', 'fixture: Claude Code has no entry in this home');
+    const at = (stamps) => SC.collectProjectSetup({ domain: 'projects', project: 'ott', pairs, machine: { ids: ['mac-a-111111'] }, machineRows: rows,
+      repo: null, template: TEMPLATE, usedHere: ['claude-code'], callStamps: stamps, now: NOW }).tools.find((x) => x.id === 'claude-code');
+    const old = at({ used: { 'claude-code': iso(SAVED) }, started: {} });
+    ok(old && old.bridge.state !== 'ok' && old.bridge.word !== 'working', 'an old save (5 days) with no call since does NOT read "working"', old && old.bridge);
+    const none = at(undefined);
+    ok(none && none.bridge.state !== 'ok', '…nor with no usage log at all', none && none.bridge);
+    const fresh = at({ used: { 'claude-code': iso(1 * DAY) }, started: {} });
+    ok(fresh && fresh.bridge.state === 'ok' && fresh.bridge.word === 'working', 'the same save with a call 1 day ago reads "working" (the save proves it)', fresh && fresh.bridge);
+    const edge = at({ used: { 'claude-code': iso(3 * DAY) }, started: {} });
+    ok(edge && edge.bridge.state === 'ok', '…and exactly 3 days still does (the boundary)', edge && edge.bridge);
+  }
 } finally {
   server.close();
   R.__setSetupDeps({});

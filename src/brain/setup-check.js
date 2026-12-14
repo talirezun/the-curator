@@ -41,6 +41,7 @@ import {
 import { normaliseHarness, harnessRowLabel } from './harness-names.js';
 import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
+import { lastCallMsOf, stillCallsHere } from './in-use.js';
 
 // The machine word in user-visible text (v3.87.0; v4.17.0, owner A26: "this
 // computer" on every OS). The same word as src/public/next/shared/platform.js.
@@ -2020,7 +2021,11 @@ export function collectProjectSetup(o) {
 
     // Bridge (this machine), with evidence overriding an absent entry
     if (!m) row.bridge = { state: STATES.CANT, word: a ? 'this agent harness has no config file The Curator knows' : 'config location not known — copy the entry by hand' };
-    else if (m.bridge.state === STATES.NONE && s && s.thisMachine) {
+    // v4.17.1 (owner A32): a save is itself a usage-log call, so it proves the
+    // bridge only while the harness STILL calls here (in-use.js stillCallsHere,
+    // 3 days, over `o.callStamps` — the stamps Setup's overview reads). An old
+    // save with no recent call proves nothing: the harness lost its connection.
+    else if (m.bridge.state === STATES.NONE && s && s.thisMachine && stillCallsHere(lastCallMsOf(o.callStamps, id), Number.isFinite(o.now) ? o.now : Date.now())) {
       row.bridge = { state: STATES.OK, word: 'working', note: 'entry not found in the files read — a save from this computer proves it works' };
     } else row.bridge = { ...m.bridge };
     if (a && a.mcpConfig && a.mcpConfig.verified !== true && row.bridge.state !== STATES.OK) {

@@ -63,7 +63,7 @@ import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
   inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
-  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere,
 } from '../brain/in-use.js';
 
 const router = express.Router();
@@ -384,7 +384,10 @@ async function useFactsHere(machineRows = null) {
     const { sessionStampsById } = await import('./mcp-install.js');
     stamps = await sessionStampsById();
   } catch { stamps = null; }
-  return { sessions, open, connected, stamps };
+  // A32: the harnesses with their OWN settings file here (Setup's presence rule).
+  const ownFile = (Array.isArray(machineRows) ? machineRows : [])
+    .filter((r) => r && (r.files || []).some((x) => x && x.present === true && x.via === 'own')).map((r) => r.id);
+  return { sessions, open, connected, stamps, ownFile };
 }
 
 /**
@@ -416,6 +419,14 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
   const credited = attributeSaves(savesHere, { sessions, connected: f.connected || [] });
   const addedTools = getSetupTools();
   const now = Number.isFinite(nowArg) ? nowArg : Date.now();
+  let isAutomaticHere = () => false;
+  if (f.stamps) {
+    try {
+      const SC = await import('./setup-connect.js');
+      const platform = SC.dep('platform') || process.platform;
+      isAutomaticHere = (id) => SC.isAutomatic(id, platform);
+    } catch { isAutomaticHere = () => false; }
+  }
   const byTool = new Map();
   for (const t of result.tools || []) {
     const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open });
@@ -429,6 +440,9 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
       const last = lastCallMsOf(f.stamps, t.id);
       t.use.lastCallAt = last ? new Date(last).toISOString() : null;
       t.use.callsHere = stillCallsHere(last, now);
+      // …and has it LOST its connection (Setup's need, the same predicate as
+      // setup-overview connectFacts)? The page says so only where no entry is found.
+      t.use.lost = lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
     }
     byTool.set(t.id, t.use.inUse);
   }
@@ -586,6 +600,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
       computerFiles, thisComputerName, rowOfPair, usedHere: [...usedHere], usedElsewhere,
+      callStamps: facts.stamps, now: Date.now(),
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function

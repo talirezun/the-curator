@@ -418,9 +418,11 @@ section('§9  the project view');
     domain: 'projects', project: 'ott', pairs, machine: { ids: ['mac-a-111111'] },
     machineRows: bare, repo: { path: REPO, source: 'set' }, marker, template: TEMPLATE,
     sync: { incoming: ['projects/state/ott/antigravity/mac-b-222222/current.md', 'projects/wiki/x.md', 'other/state/ott/x/mac-c/current.md'] },
+    // v4.17.1 (owner A32): the save is a usage-log call; the stamps say so.
+    callStamps: { used: { 'claude-code': iso(40 * 60e3) }, started: {} }, now,
   });
   const cc = r.tools.find((t) => t.id === 'claude-code');
-  ok(cc && cc.bridge.state === 'ok' && cc.bridge.word === 'working', 'Claude Code with no entry found but a save from THIS machine reads "working" — evidence first', cc?.bridge);
+  ok(cc && cc.bridge.state === 'ok' && cc.bridge.word === 'working', 'Claude Code with no entry found but a save from THIS machine (a call 40 min ago) reads "working" — evidence first', cc?.bridge);
   const ag = r.tools.find((t) => t.id === 'antigravity');
   ok(ag && ag.saved.state === 'fix' && ag.saved.wrongScope, 'Antigravity\'s newest save under "main" is flagged', ag?.saved);
   // v3.79.0: its block is MISSING, so the wrong save joins the block line
@@ -655,6 +657,7 @@ section('§15 per-tool status, parts and evidence; custom tools (v3.78.0)');
   const r = S.collectProjectSetup({
     domain: 'projects', project: 'ott', pairs, machine: { ids: ['mac-a-111111'] }, machineRows: bare,
     repo: { path: REPO, source: 'set' }, marker, template: TEMPLATE, customTools: [{ id: 'fancy bot', label: 'Fancy Bot' }],
+    callStamps: { used: { 'claude-code': iso(5) }, started: {} }, now,
   });
   const cc = r.tools.find((t) => t.id === 'claude-code');
   ok(cc.status === 'ready', 'Claude Code: saved here under its own scope, bridge proven, block current → ready', cc);

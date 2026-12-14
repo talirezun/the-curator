@@ -1552,6 +1552,24 @@ export function connectionProvenHere(t) {
   if (!u || typeof u !== 'object') return false;
   return u.callsHere === true;
 }
+/**
+ * v4.17.1 (owner A32): has this harness LOST its connection here — no entry
+ * found, and the server's `use.lost` (in-use.js lostConnectionHere: no call
+ * for 3 days; the SAME predicate Setup's overview uses)? Setup's need
+ * "<Agent> lost its connection" · Reconnect; every place on the project page
+ * says it with these words (never "Not connected here"). Pure.
+ */
+export function connectionLostHere(t) {
+  const u = t && t.use;
+  if (!u || typeof u !== 'object' || u.lost !== true || u.callsHere === true) return false;
+  return toolParts(t).mcp.state === 'none' && !appOnlyHere(t);
+}
+/** A32: the word for it, everywhere (Setup's line says the same). */
+export const LOST_WORD = 'Lost its connection';
+/** A32: the ONE sentence for it (no final stop). */
+export function lostReason(word) {
+  return 'It lost its connection: its settings entry was not found and it has made no call from this ' + (isStr(word) ? word : 'computer') + ' for 3 days';
+}
 /** Named only in the Claude app's file (setup-check `appOnly`): that state has its own words. */
 function appOnlyHere(t) {
   const b = t && ((t.parts && t.parts.mcp) || t.bridge);
@@ -1585,6 +1603,7 @@ export function guideStepReason(step, t, o = {}) {
     : '');
   // Audit A3 (T1 truth): a connection PROVEN here is never "Not connected".
   if (step.key === 'mcp' && !fix && connectionProvenHere(t) && !appOnlyHere(t)) return entryNotFoundReason(o.word);
+  if (step.key === 'mcp' && !fix && connectionLostHere(t)) return lostReason(o.word);
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
   if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
@@ -1799,6 +1818,10 @@ export function toolGuideSteps(t, data) {
       // says so and offers no set-up as if it were not connected.
       state = 'todo';
       html = p(entryNotFoundReason(thisMachine()) + '.');
+    } else if (!got.length && connectionLostHere(t)) {
+      // A32: it lost its connection — said in the same words as Setup; Reconnect is Setup's.
+      state = 'todo';
+      html = p(lostReason(thisMachine()) + '. Reconnect it in Setup.');
     } else {
       state = got.length ? 'fix' : parts.mcp.state === 'cant-check' ? 'cant' : 'todo';
       const fmt = FORMAT_WORDS[(snip && snip.format) || (target && target.format)] || null;
