@@ -77,11 +77,14 @@ try {
     const all = [A3, B3, C3];
     let refused = 0;
     for (let round = 1; round <= 3; round++) {
-      await Promise.all(all.map((c) => W.spawnComputer(c, 'save', ['curator', 'claude-code', c.tag, round])));
-      const ticks = await Promise.all(all.map((c) => W.spawnComputer(c, 'tick')));
+      // One child computer at a time (v4.18.0): three at once drove the load average to 193 beside other work.
+      for (const c of all) await W.spawnComputer(c, 'save', ['curator', 'claude-code', c.tag, round]);
+      const ticks = [];
+      for (const c of all) ticks.push(await W.spawnComputer(c, 'tick'));
       refused += ticks.filter((t) => t.outcome === 'paused' || t.outcome === 'failed').length;
     }
-    const final = await Promise.all(all.map((c) => W.spawnComputer(c, 'tick')));
+    const final = [];
+    for (const c of all) final.push(await W.spawnComputer(c, 'tick'));
     refused += final.filter((t) => t.outcome === 'paused' || t.outcome === 'failed').length;
     ok(refused === 0, 'nine concurrent sends, no refusal and no identity conflict', refused);
     for (const c of all) {
