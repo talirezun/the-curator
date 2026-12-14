@@ -935,7 +935,7 @@ flowchart TB
 | What runs | The same installer in both cases: the harness's own add command where it is installed, else a file change at a location verified for your operating system | `my-curator setup --harness <id> [--project <domain>/<project>] [--repo <folder>]`, preview first, then `--yes`. The agent never hand-edits a settings file |
 | What you see first | A preview, one row per change, and who does each part | The agent shows you the preview and applies it only after you say yes |
 
-**Four harnesses are connected automatically; every other one is Custom.**
+**Five harnesses are connected automatically (four on Linux, where the Claude app has no build); every other one is Custom.**
 
 | Harness | Connected for you by | Skills | Instruction file | Restart it |
 |---|---|---|---|---|

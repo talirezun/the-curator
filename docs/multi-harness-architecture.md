@@ -293,10 +293,10 @@ Backups, the run log and the lock live in `<user-data>/.setup-install/` (`backup
 `setup-install.lock`), 0700/0600, pruned after 30 days, never in the knowledge folder. A run row is
 written before the first write; Undo is all-or-nothing for 30 days and refuses if a file changed since.
 
-### Four automatic agent harnesses, everything else custom (since v4.17.0)
+### Automatic agent harnesses, everything else custom (since v4.17.0)
 
-Automatic Connect for **the Claude app (with its Code tab and Claude Code), Antigravity, Codex and
-OpenCode**, on macOS and Windows, and on Linux where the harness exists. Every other agent harness is one
+Automatic Connect for **the Claude app (chat and its Code tab), Claude Code (terminal; named apart since
+v4.18.0), Antigravity, Codex and OpenCode** (`AUTOMATIC_HARNESSES` in `setup-install/plan.js`), on macOS and Windows, and on Linux where the harness exists. Every other agent harness is one
 **Custom agent harness** path (manual, with a prompt). Cursor, automatic in v4.16, is custom since v4.17.0. Two
 bugs found by research were fixed in the same release: an older OpenCode on PATH without `--global` would
 win over the newer CLI the OpenCode desktop app carries, so the binary is chosen by capability, not PATH
