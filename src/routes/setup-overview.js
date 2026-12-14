@@ -35,7 +35,7 @@ import { listHarnesses } from '../brain/harness-adapters.js';
 import { STATES, inspectInstructionFile, skillsStatus } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
-import { readRuns } from '../brain/setup-install/runs.js';
+import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
 import { projectUseOf, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere } from '../brain/in-use.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
@@ -531,6 +531,9 @@ async function connectFacts(rows, now) {
   let proven = null;
   let connected = 0;
   const ids = new Set();
+  // v4.18.0 (P8b): the harnesses removed from THIS computer (Setup › Remove; the runs log, never synced).
+  let removedSet = new Set();
+  try { removedSet = dep('removed') instanceof Set ? dep('removed') : removedHarnesses(); } catch { removedSet = new Set(); }
   for (const r of rows) {
     const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
     const seenAt = lastCallMsOf(stamps, r.id);
@@ -549,16 +552,18 @@ async function connectFacts(rows, now) {
     // still calls The Curator (in-use.js stillCallsHere, 3 days); after that
     // it LOST its connection: a need whose Reconnect opens its Connect flow.
     const noEntry = !bridgeOk && !entryBroken;
-    const entryQuiet = noEntry && stillCallsHere(seenAt, now);
-    if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
+    // v4.18.0 (P8b): removed here and still no entry — the quiet not-connected line, never a need.
+    const removedHere = noEntry && removedSet.has(r.id);
+    const entryQuiet = noEntry && !removedHere && stillCallsHere(seenAt, now);
+    if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere && !removedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
     const manual = !isAutomatic(r.id, platformNow());
     // A32 + R1: a need only where Setup can reconnect it by itself (a manual one stays a quiet line).
-    const lost = noEntry && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
+    const lost = noEntry && !removedHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
-    if (!bridgeOk && !entryBroken && !usedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
+    if (!bridgeOk && !entryBroken && !usedHere && !removedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
     const label = r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
@@ -572,7 +577,8 @@ async function connectFacts(rows, now) {
     let state; let summary;
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
-    if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `${r.id} · no my-curator entry found · last call ${new Date(seenAt).toISOString()}`); }
+    if (removedHere) { state = 'off'; summary = W('Not connected here', `${r.id} · removed from this computer (Setup › Remove); no my-curator entry`); }
+    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `${r.id} · no my-curator entry found · last call ${new Date(seenAt).toISOString()}`); }
     else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `${r.id} · no my-curator entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
     else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
     else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`); }
@@ -583,12 +589,15 @@ async function connectFacts(rows, now) {
       id, kind: 'harness', state, title: W(label, r.id), summary,
       route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null),
       use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
-      act: state === 'ready' || entryQuiet || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
+      act: state === 'ready' || entryQuiet || removedHere || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
     harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && sessionSeen });
     // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
     if (entryQuiet) items[items.length - 1].entry = 'not-found';
     if (lost) items[items.length - 1].lost = true;
+    // v4.18.0 (P8b): removed here → quiet (views/setup/left.js reads `removed`); otherwise, can Setup take it out?
+    if (removedHere) Object.assign(items[items.length - 1], { removed: true, failed: false, failure: undefined, skills: null });
+    else items[items.length - 1].removable = !manual && (bridgeOk || entryBroken);
   }
   return { items, proven, connected };
 }

@@ -98,3 +98,76 @@ export function readJsonEntry(file, key, io, platform) {
   if (r.state !== 'ok') return { state: r.state, reason: r.reason ? jsonReason(r.reason) : undefined, sha: r.sha };
   return { state: 'ok', sha: r.sha, entry: ourEntryIn(r.doc, key) };
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.18.0 (P8b): Remove from this computer — Connect's reverse, the same writer
+// ─────────────────────────────────────────────────────────────────────────
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Our entry for a preview, an env VALUE never echoed (a secret may sit there; its NAME is shown). */
+export function maskedEntry(entry) {
+  if (!isObj(entry)) return entry;
+  const out = { ...entry };
+  for (const k of ['env', 'environment']) {
+    if (isObj(out[k])) out[k] = Object.fromEntries(Object.keys(out[k]).map((n) => [n, '…']));
+  }
+  return out;
+}
+
+/** Our entry as the preview's lines: one key per line, each value compact (`"args": ["…"]`). */
+export function entryLines(entry, name = 'my-curator') {
+  if (!isObj(entry)) return `${JSON.stringify(name)}: ${JSON.stringify(entry)}`;
+  const keys = Object.keys(entry);
+  return [`${JSON.stringify(name)}: {`, ...keys.map((k, i) => `${JSON.stringify(k)}: ${JSON.stringify(entry[k])}${i < keys.length - 1 ? ',' : ''}`), '}'].join('\n');
+}
+
+/** The other server names in a JSON servers map (names only). */
+export function otherServerNames(doc, key) {
+  const s = isObj(doc) ? doc[key] : undefined;
+  return isObj(s) ? Object.keys(s).filter((n) => n !== 'my-curator') : [];
+}
+
+/**
+ * Plan taking our entry OUT of a JSON MCP file (the Claude app, Antigravity's
+ * file when no vetted `agy` is here). Only `doc[key]["my-curator"]` is
+ * deleted; the map itself is KEPT even when it is left empty (only our key
+ * changes). The structural check is the same one Connect uses (`structureOk`
+ * with entry null). → partial item `{action: 'remove'|'none'|'refuse', …}`.
+ */
+export function planJsonRemove({ harness, file, io, platform }) {
+  const m = adapterFor(harness)?.mcpConfig;
+  if (!m || m.format !== 'json' || m.shape !== 'mcpServers' || m.jsonc === true || !JSON_MERGE_IDS.includes(harness)) {
+    return { action: 'refuse', reason: 'no_writer' };
+  }
+  const key = m.key;
+  const read = readJson(file, key, io, platform);
+  if (read.state === 'cant-read') return { action: 'refuse', reason: jsonReason(read.reason), basis: read.sha };
+  if (read.state === 'missing') return { action: 'none', basis: ABSENT };
+  const ours = ourEntryIn(read.doc, key);
+  if (ours === undefined) return { action: 'none', basis: read.sha };
+  const next = nextDocument(read.doc, key, null);
+  if (!structureOk(read.doc, next, key, null)) return { action: 'refuse', reason: 'structure_changed', basis: read.sha };
+  return {
+    action: 'remove',
+    basis: read.sha,
+    others: otherServerNames(read.doc, key),
+    removedText: entryLines(maskedEntry(ours)),
+    _next: Buffer.from(serialise(next, read.fmt || detectFormat('')), 'utf8'),
+    _key: key,
+  };
+}
+
+/** Execute a planned JSON remove through the shared write (backup → CAS → replace → read back). */
+export function execJsonRemove(item, ctx) {
+  const key = item._key;
+  return replaceFile(item, item._next, (cur) => {
+    const read = readJson(item.file, key, ctx.io, ctx.platform);
+    if (read.state !== 'ok') return { reason: read.state === 'missing' ? 'config_changed' : jsonReason(read.reason) };
+    if (read.sha !== cur.sha) return { reason: 'config_changed' };
+    let next;
+    try { next = JSON.parse(item._next.toString('utf8').replace(/^﻿/, '')); } catch { next = null; }
+    if (!next || !structureOk(read.doc, next, key, null)) return { reason: 'structure_changed' };
+    return null;
+  }, { ...ctx, newMode: 0o600 });
+}

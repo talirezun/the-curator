@@ -14,6 +14,7 @@ import { flow as undo } from './undo.js';
 import { flow as instructionsAll } from './instructions-all.js';
 import { flow as fixAll } from './fix-all.js';
 import { flow as orchestrate } from './orchestrate.js';
+import { flow as remove } from './remove.js';
 import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
 
 /** flow id → its module (connect hosts `connect`, `harness` and `chat-app`). */
@@ -24,5 +25,7 @@ export const FLOWS = Object.freeze({
   'instructions-all': instructionsAll, 'fix-all': fixAll,
   // v4.18.0 (contract §7): Orchestrate this project (who plans, who builds).
   orchestrate,
+  // v4.18.0 (P8b): Remove from this computer (the agent's item, level 2).
+  remove,
 });
 export { pageDoorOf, PAGE_DOOR_FLOWS };

@@ -54,6 +54,9 @@ export const LEFT_WORDS = Object.freeze({
   lostLine: 'Lost its connection',
   manual: 'Can’t be connected automatically yet',
   commit: 'Not committed yet',
+  // v4.18.0 (P8b): an agent removed from this computer (Setup › Remove): quiet, never counted.
+  notConnectedHere: 'Not connected here',
+  removed: 'removed from this computer',
 });
 
 const LABELS = Object.freeze({ 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
@@ -132,6 +135,10 @@ function agentEntry(it) {
   const target = (flow) => ({ section: 'connect', item: 'harness:' + id, flow, args: { harness: id } });
   let item = null;
   const f = it.failure && typeof it.failure === 'object' ? it.failure : null;
+  // v4.18.0 (P8b): can Setup take The Curator out of it here (the server's `removable`)?
+  if (it.removable === true) line.removable = true;
+  // v4.18.0 (P8b): removed from this computer — the not-connected state, quiet and never counted.
+  if (it.removed === true) return { line: Object.assign(line, { word: LEFT_WORDS.notConnectedHere, markKind: 'off', sub: LEFT_WORDS.removed, dim: true, removed: true }), item: null };
   if (it.failed === true && f && f.how === 'unconfirmed') {
     // Picture 08: tried, not confirmed by the agent itself — the rare case. No by-hand steps, no
     // "Try again": the card copies what happened for us (never a second Connect that would fail the same way).

@@ -244,3 +244,31 @@ export function removeTree(item, expect, { io, platform, home, runDir, slot }) {
 export function execSkillCopy(item, ctx) {
   return replaceTree(item, item._source, ctx);
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.18.0 (P8b): Remove from this computer — a skill folder comes out only
+// when every file in it is a version The Curator SHIPPED (this app's copy or
+// any release in known-skills.json; `matchesKnownVersion`). An edited copy is
+// the person's and stays. Whether another connected harness reads the folder
+// is the planner's question (plan.js planRemove), asked before this one.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** → `{action: 'remove'|'none'|'keep'|'refuse', reason?, basis, folder}`. */
+export function planSkillRemove({ name, root, home, skillsSource, io, platform, known: knownIn = undefined }) {
+  const PP = P(platform, home);
+  if (!SKILL_NAMES.includes(name)) return { action: 'refuse', reason: 'no_writer' };
+  const folder = PP.join(root, name);
+  if (!isUnderHome(home, folder, platform)) return { action: 'refuse', reason: 'outside_home', folder };
+  if (symlinkOnPath(home, folder, io, platform)) return { action: 'refuse', reason: 'symlink', folder };
+  const cur = listTree(folder, io, PP);
+  if (cur.state === 'missing') return { action: 'none', basis: ABSENT, folder };
+  if (cur.state === 'cant-read') return { action: 'refuse', reason: cur.reason, basis: null, folder };
+  const basis = treeHash(cur);
+  const src = skillsSource ? listTree(path.join(skillsSource, name), io) : { state: 'missing' };
+  const versions = [];
+  if (src.state === 'ok') versions.push(Object.fromEntries(Object.entries(src.files).map(([r, f]) => [r, f.sha])));
+  const known = (Array.isArray(knownIn) ? knownIn : knownSkillVersions()[name]) || [];
+  for (const v of known) if (v && v.files) versions.push(v.files);
+  if (!versions.length || !matchesKnownVersion(cur.files, versions)) return { action: 'keep', reason: 'skills_edited', basis, folder };
+  return { action: 'remove', basis, folder };
+}

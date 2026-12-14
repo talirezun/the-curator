@@ -28,7 +28,8 @@ section('§1 the allow-list (contract §3.8)');
   const want = ['goals', 'connect', 'harness', 'custom', 'extension', 'skills', 'folder', 'instructions', 'add-computer', 'backup-connect', 'first-source', 'chat-app',
     'api-key', 'knowledge-folder', 'new-domain', 'new-project', 'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token',
     'undo',  // v4.17.0 review M4: the harness item's "Undo the last change…"
-    'orchestrate'];  // v4.18.0 (CONTRACT-v4180 §7): Orchestrate this project {domain, project}
+    'orchestrate',   // v4.18.0 (CONTRACT-v4180 §7): Orchestrate this project {domain, project}
+    'remove'];       // v4.18.0 (P8b): Remove from this computer {harness} — opened only by the agent's own Setup item
   ok(want.every((f) => FLOW_IDS.includes(f)) && FLOW_IDS.length === want.length, 'exactly the contract\'s flow ids', FLOW_IDS.join());
   const sample = { harness: 'codex', domain: 'exhibit', project: 'exhibit-site', id: 'harbor-team', role: 'build', name: 'Cursor', runId: '20261213T101500Z-a1b2c3' };
   for (const f of FLOW_IDS) {

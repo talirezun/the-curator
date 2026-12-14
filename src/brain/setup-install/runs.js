@@ -84,7 +84,8 @@ export function removeRun(runId, kind, file = getSetupRunsPath()) {
  * `extension`; an `undo` row is never one of them). Rows written by 4.16
  * carry `apply` only, and keep their 30-day Undo unchanged.
  */
-export const APPLY_KINDS = Object.freeze(['apply', 'instructions', 'extension']);
+// v4.18.0 (P8b): + `remove` (Remove from this computer; its Undo puts it back).
+export const APPLY_KINDS = Object.freeze(['apply', 'instructions', 'extension', 'remove']);
 
 export function findRun(runId, file = getSetupRunsPath()) {
   const { rows } = readRuns(file);
@@ -138,4 +139,32 @@ export function pruneSetupBackups({ now = Date.now(), backupsDir = getSetupBacku
     }
   }
   return n;
+}
+
+/**
+ * v4.18.0 (P8b): the harnesses REMOVED from this computer — the newest
+ * `remove` run for each that is not undone and that removed its entry, with
+ * no newer Connect of it (an `apply` run with an MCP item for it that wrote or
+ * found its entry). The caller also checks that the entry is still absent.
+ * The runs log is user data: this never syncs (this computer only). Never throws.
+ * → Set of harness ids.
+ */
+export function removedHarnesses({ file = getSetupRunsPath(), rows = null } = {}) {
+  let list = rows;
+  if (!list) { try { list = readRuns(file).rows; } catch { return new Set(); } }
+  const undone = new Set(list.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
+  const at = (r) => { const t = Date.parse(r.at); return Number.isFinite(t) ? t : 0; };
+  const lastRemove = new Map();
+  const lastConnect = new Map();
+  for (const r of list) {
+    if (undone.has(r.runId)) continue;
+    for (const it of r.items || []) {
+      if (!it || it.part !== 'mcp' || typeof it.harness !== 'string') continue;
+      if (r.kind === 'remove' && (it.outcome === 'removed' || it.outcome === 'written') && (lastRemove.get(it.harness) || -1) <= at(r)) lastRemove.set(it.harness, at(r));
+      if (r.kind === 'apply' && ['written', 'created', 'unchanged'].includes(it.outcome) && !/:stray$/.test(String(it.id || '')) && (lastConnect.get(it.harness) || -1) <= at(r)) lastConnect.set(it.harness, at(r));
+    }
+  }
+  const out = new Set();
+  for (const [h, t] of lastRemove) if (!lastConnect.has(h) || lastConnect.get(h) < t) out.add(h);
+  return out;
 }

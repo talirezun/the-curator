@@ -69,6 +69,8 @@ export const FLOW_ARGS = Object.freeze({
   undo: { args: { runId: 'run', harness: 'harness' }, req: ['runId'] },
   // v4.18.0 (contract §7): "Orchestrate this project" — who plans, who builds.
   orchestrate: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  // v4.18.0 (P8b): Remove from this computer — opened only by the agent's own Setup item.
+  remove: { args: { harness: 'harness' }, req: ['harness'] },
 });
 export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
 /** Tier-2 flows: the door is the page's own control until they move in. */
@@ -82,7 +84,7 @@ export const FLOW_SECTION = Object.freeze({
   'first-source': 'your-brain', 'chat-app': 'connect', 'api-key': 'get-started', 'knowledge-folder': 'get-started',
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
   'sb-token': 'team', 'sb-rotate': 'team', 'sb-leave': 'team', 'backup-token': 'backup', 'backup-disconnect': 'backup',
-  'read-token': 'agents-brain', undo: 'connect', orchestrate: 'orchestrate',
+  'read-token': 'agents-brain', undo: 'connect', orchestrate: 'orchestrate', remove: 'connect',
 });
 
 /** The section an item id belongs to (contract §3.1 grammar). null when the id is not of the grammar. */
