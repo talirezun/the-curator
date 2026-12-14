@@ -726,7 +726,8 @@ fs.writeFileSync(f, JSON.stringify(d));
     process.env.CURATOR_TEST_SETUP_BIN_DIR = BIN;
     eq('honoured under a test world: the fake bin is what is found', R.testBinDir(), BIN);
     const sp = await call('POST', '/plan', { harness: 'codex', role: 'knowledge', parts: ['mcp'] });
-    eq('a fake codex in the folder → the planner takes the vendor command', [sp.status, sp.body.items[0].method], [200, 'vendor-cli']);
+    // v4.17.1 (A4): the command found is Codex's own CHECK; the write is always the TOML append.
+    eq('a fake codex in the folder → found (the TOML append writes; the command checks)', [sp.status, sp.body.items[0].method], [200, 'toml-append']);
     process.env.CURATOR_TEST_SETUP_BIN_DIR = path.join(TMP, 'seam-empty');
     mkdirSync(path.join(TMP, 'seam-empty'), { recursive: true });
     const none = await call('POST', '/plan', { harness: 'codex', role: 'knowledge', parts: ['mcp'] });

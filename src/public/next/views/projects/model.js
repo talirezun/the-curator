@@ -31,13 +31,15 @@ import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 import { runsInWords } from '../../shared/harness-pick.js';
 import { fixKey } from './page.js';
+import { doorFix, harnessConnectTarget } from './doors.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
-  connectionProvenHere, entryNotFoundReason,
+  connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
   skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
+  firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -163,7 +165,10 @@ export function harnessRow(t, data, o = {}) {
   // the pick, the grid and the state line ask (folderOnlyOnIdleProject).
   const rawKind = agentKindOf(m.status, connected);
   const idleFolder = rawKind === 'needs-you' && folderOnlyOnIdleProject(t, data);
-  const kind = idleFolder ? 'off' : rawKind;
+  // v4.17.1 (B7): a harness whose only step left is a first save of a project it
+  // has never saved anywhere is not used on this project — not a need.
+  const notUsedHere = rawKind === 'needs-you' && !idleFolder && firstSaveOnlyNeverUsed(t, data);
+  const kind = idleFolder || notUsedHere ? 'off' : rawKind;
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
   const lines = (m.lines || []).slice(fixLines).map(plainText).filter(Boolean);
   // REVIEW item 1 (v4.3.0 fix round): a row whose to-fix lines are said IN
@@ -207,6 +212,7 @@ export function harnessRow(t, data, o = {}) {
     label: labelOf(t),
     kind,
     idleFolder,
+    notUsedHere,
     status: m.status,
     word: m.word,
     meta,
@@ -1196,6 +1202,10 @@ export function agentChecklist(t, data, o = {}) {
       // Audit A3 (T1): proven connected here — say so, offer no set-up as if it were not.
       reason = entryNotFoundReason(word) + '.';
       provenUnknown = true;
+    } else if (connectionLostHere(t)) {
+      // A32: it lost its connection — Setup's words and its ONE door (Setup › Connect › this harness).
+      reason = lostReason(word) + '.';
+      action = doorFix(harnessConnectTarget(t.id));
     } else {
       reason = label + '’s settings on this ' + word + ' don’t name The Curator yet. Connect shows the change first — or the text to paste.';
       action = { label: 'Connect', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id }, primary: next === x };
@@ -1643,6 +1653,9 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * same rule itemInUse applies to the folder item. harnessState, hereCell and
  * with them the Connect drawer's line and the grid all ask this ONE function.
  */
+// v4.17.1 (B7): the rule lives in setup-step.js (agentKind asks it too, so every view agrees).
+export { firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD };
+
 export function folderOnlyOnIdleProject(t, data) {
   if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;
   const { steps } = toolGuideSteps(t, data);
@@ -1661,7 +1674,7 @@ export function hereCell(t, data) {
     if (k) cell[k] = PIP_OF[st.state] || 'unknown';
   }
   let kind = agentKindOf(harnessRowModel(t, data).status, !!(steps[0] && steps[0].state === 'done'));
-  if (kind === 'needs-you' && folderOnlyOnIdleProject(t, data)) kind = 'off';
+  if (kind === 'needs-you' && (folderOnlyOnIdleProject(t, data) || firstSaveOnlyNeverUsed(t, data))) kind = 'off';
   if (kind === 'needs-you' && !Object.values(cell).includes('needs-you')) {
     const nx = nextGuideStep(steps);
     const k = nx ? STEP_PIP[nx.key] : null;
@@ -2018,7 +2031,7 @@ export function connectStateLine(data, o = {}) {
   const ready = st.filter((x) => x.kind === 'ready').length;
   if (!st.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No agent harness on this project yet' };
   const res = ready ? ready + ' can continue' : '';
-  if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs a step' : ' need a step'), res].filter(Boolean).join(' · ') };
+  if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs you' : ' need you'), res].filter(Boolean).join(' · ') };
   // v4.11.2 (gate F5): the line says it ("2 resume"); the word is for a screen reader.
   if (ready) return { marker: { kind: 'ready', word: 'Can continue', solo: true }, line: res };
   // v4.15.0 (v4.14.2 re-audit LOW 1): a harness that is connected here but waits only
@@ -2158,7 +2171,12 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
 export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
   if (h.kind === 'ready') return { kind: 'ready', word: 'Can continue' };
+  // v4.17.1 (owner A32): no entry found and no call for 3 days — it LOST its
+  // connection: the need Setup shows, in its words, with its door (Setup ›
+  // Connect › this harness). On every project, like Setup (per computer).
+  if (connectionLostHere(t)) return { kind: 'needs-you', word: LOST_WORD, lost: true };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
+  if (h.notUsedHere) return { kind: 'off', word: NOT_USED_HERE_WORD };
   if (h.kind === 'off') {
     // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
     // the Claude app's connection, never this harness's (setup-check appOnly).
@@ -2415,6 +2433,8 @@ export function skillsFolders(data) {
     const st = p.state === 'ok' ? { kind: 'ready', word: skillsNewerOf(t).length ? 'Works' : 'Up to date', ...(skillsNewerOf(t).length ? { note: 'newer than this app, or changed by you' } : {}) }
       : up.optional ? { kind: 'ready', word: 'Works', note: SKILLS_UPDATE_WORD.toLowerCase() }
       : mine ? { kind: 'needs-you', word: reasonWordOfItem(mine) }
+        // v4.17.1 (A14): Claude Code on macOS gets its skills from its plugin — say WHERE, never a bare "Unknown".
+        : p.state === 'cant-check' && t.id === 'claude-code' ? { kind: 'unknown', word: 'Can’t be seen from here', note: 'Claude Code gets its skills from its plugin' }
         : p.state === 'cant-check' ? { kind: 'unknown', word: 'Unknown' } : { kind: 'off', word: 'Not set up' };
     if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st });
     const rec = by.get(folder);

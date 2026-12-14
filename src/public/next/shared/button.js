@@ -195,7 +195,9 @@ export function iconButton(o) {
   const label = str(opts.label);
   if (!label) throw new Error('iconButton: a label (its accessible name) is required');
   const size = opts.size === 'sm' ? 'sm' : 'md';
-  return '<button type="button" class="btn btn-ghost kit-btn kit-btn-icon' + (size === 'sm' ? ' btn-xs' : '') + '" data-kit-btn="icon" data-kit-size="' + size + '"' +
+  // An id, as button() takes one (A33: a toggle that repaints keeps its focus by id).
+  const id = typeof opts.id === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.id) ? ' id="' + opts.id + '"' : '';
+  return '<button type="button" class="btn btn-ghost kit-btn kit-btn-icon' + (size === 'sm' ? ' btn-xs' : '') + '"' + id + ' data-kit-btn="icon" data-kit-size="' + size + '"' +
     ' aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '"' + attrsHtml(opts.attrs) + '>' +
     icon(opts.icon, { size: 16 }) + '</button>';
 }

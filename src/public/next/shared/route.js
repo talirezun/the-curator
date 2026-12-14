@@ -30,7 +30,7 @@ import { fmtAge, withAge } from './format.js';
 
 export const ROUTES = Object.freeze(['curator', 'git', 'here']);
 export const ICON_OF_ROUTE = Object.freeze({ curator: 'curator', git: 'git', here: 'computer' });
-export const GIT_STATES = Object.freeze(['ok', 'uncommitted', 'unpushed', 'behind', 'untracked', 'unknown']);
+export const GIT_STATES = Object.freeze(['ok', 'uncommitted', 'unpushed', 'behind', 'untracked', 'ignored', 'unknown']);
 const NOT_THERE = 'your other computers won’t get it';
 
 const str = (v) => (typeof v === 'string' && v ? v : '');
@@ -67,6 +67,8 @@ export function routeOf(thing, facts, { now = Date.now() } = {}) { // eslint-dis
     const state = GIT_STATES.includes(facts.state) ? facts.state : 'unknown';
     if (state === 'uncommitted') simple = 'not committed yet · ' + NOT_THERE;
     else if (state === 'untracked') simple = 'not in the project’s repository yet · ' + NOT_THERE;
+    // v4.17.1 (B3): the repository's own rules keep it off git — the person's choice.
+    else if (state === 'ignored') simple = 'kept on this computer (git-ignored)';
     else if (state === 'unpushed') simple = 'not pushed yet · ' + NOT_THERE;
     else if (state === 'behind') simple = 'older here · update it with git pull';   // B: the glossary retires a bare "pull" (Backup); "git pull" is allowed
     else simple = age ? 'from the project’s repository · ' + withAge('changed', age) : 'from the project’s repository';

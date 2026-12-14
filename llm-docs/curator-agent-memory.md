@@ -600,11 +600,22 @@ Yes. Through v3.68.0 the Add from GitHub door, pressed on a project that copied 
 
 It is a button in two places: on every project's row under Domains, beside **Copy marker line**; and in the **···** menu of a project on **Projects**. It puts a short block on your clipboard with your domain and project already filled in. **Since version 3.67.2**, a confirmation appears briefly in the bottom-right corner and closes on its own after 30 seconds (it waits while your pointer is over it; press Copy again to see it once more), and it says exactly where to paste the block: at the very top of the file your agent reads every session — `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex and others, `GEMINI.md` for Gemini CLI, or a rule file in `.cursor/rules` for Cursor. Position matters because Codex silently truncates `AGENTS.md` at 32,768 bytes, so a block appended at the bottom can be cut off unread.
 
-This is the composed block. `<domain>` and `<project>` stand where your own names appear; the project name is substituted at two points and the `domain/project` pair at one.
+Since version 4.17.1 it is a short section of six lines that stays the same from version to version. `<domain>` and `<project>` stand where your own names appear.
 
 ```markdown
 ## Working state
 
+This repository's working state lives in The Curator (project `<domain>/<project>`, see
+`.curator-project`). Make your first action of every session, before you read code or run
+anything, a call to the my-curator MCP tool `get_project_context` with project "<project>",
+and call it again when the user says continue or resume. Follow the agent instructions it
+returns: they say how to read the brief and handoff and how to save. If the my-curator
+tools are missing, tell the user to open The Curator: Setup › Connect your AI agent.
+```
+
+The full agent instructions are no longer pasted into the file: `get_project_context` returns them, current, as `agent_instructions` every session, so a later change reaches every project without touching its files. The Curator replaces the longer section earlier versions wrote, in every project on this computer, in one press after a preview (a copy of each file first, one Undo for 30 days; a team's repository is left unless you choose it; The Curator never commits). What `agent_instructions` says:
+
+```markdown
 This repository's working state lives in The Curator (project `<domain>/<project>`, see
 `.curator-project`). At the START of every session call the my-curator MCP tool
 `get_project_context` with project "<project>" and read the brief and latest
@@ -724,7 +735,7 @@ The brief is the one file two computers can genuinely conflict on, because it ha
 
 ## Where do I see this inside the app?
 
-Since version 4.3.0 the rail item is **Projects** (it was **Context**). One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* The page ("Agents' brain / Projects") says **agent harness** everywhere, in Simple and Pro. It is a **tabbed page**: a **header** (the name, one line of state with a "N need a step" count, **Connect an agent harness**, always secondary, and ··· with **Copy the instructions**) and three tabs, since version 4.13.0 **Handoffs · Agent harnesses · What they read** (Next time until 4.13.0), the same in both layouts. There is no page-wide glance band and no page-wide needs-you band: each tab has its own picture, and everything that needs you is in one place, **Needs you**, at the top of the Handoffs tab ("Before your next session" until 4.13.0). Words: a **save** is one write; a **handoff** is what it leaves for the next agent (the page said "note" until 4.13.0); on disk the names are unchanged (`state/`, `current.md`, `scope`).
+Since version 4.3.0 the rail item is **Projects** (it was **Context**). One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* The page ("Agents' brain / Projects") says **agent harness** everywhere, in Simple and Pro. It is a **tabbed page**: a **header** (the name, one line of state with a "Needs you" mark, **Connect an agent harness**, always secondary, and ··· with **Copy the instructions**) and three tabs, since version 4.13.0 **Handoffs · Agent harnesses · What they read** (Next time until 4.13.0), the same in both layouts. There is no page-wide glance band and no page-wide needs-you band: each tab has its own picture, and everything that needs you is in one place, **Needs you**, at the top of the Handoffs tab ("Before your next session" until 4.13.0). Words: a **save** is one write; a **handoff** is what it leaves for the next agent (the page said "note" until 4.13.0); on disk the names are unchanged (`state/`, `current.md`, `scope`).
 
 | Tab | Content |
 |---|---|

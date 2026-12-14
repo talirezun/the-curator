@@ -4,6 +4,13 @@
    counts, brain tiles and the flow are the kit's. */
 
 .hm-page { min-width: 0; }
+/* A33 (v4.17.1): Home follows its COLUMN, not only the window — Setup docked
+   beside it (420 px, or wide) leaves the page as little as 640 px at a window
+   where the media queries below still draw three columns (measured: 592 px of
+   content drew the presence map one letter per line). The container rules at
+   the end of this file collapse the cards and the map when the column is
+   narrow; at every width without Setup they draw exactly what they drew. */
+.hm-page { container-type: inline-size; }
 .hm-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
 /* G12 (p1): on a narrow screen the ONE list of what needs you comes first,
    above Who is working where (the picture keeps its first place on wide
@@ -192,4 +199,25 @@
    growing) made a wrapped chip overlap the headline at 375 px. */
 @media (max-width: 600px) {
   .hm-backup-chip { display: flex; margin: var(--space-3) 0 0; border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
+}
+
+/* v4.17.1 (package UI, A31): the needs in THREE levels, told apart by the
+   head's word, the count's mark and the list's border + tint — no side stripe. */
+.hm-lvl { margin-bottom: var(--space-10); }
+.hm-lvl-count { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); height: 18px; border-radius: var(--radius-full); font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); letter-spacing: 0; vertical-align: middle; }
+.hm-lvl-red .hm-lvl-count { background: var(--status-err-tint); color: var(--st-fail); }
+.hm-lvl-amber .hm-lvl-count { background: var(--status-attn-tint); color: var(--text); }
+.hm-lvl-amber .hm-lvl-count > svg { color: var(--st-need); }
+.hm-lvl-grey .hm-lvl-count { background: var(--surface-raised); color: var(--text-2); }
+.hm-lvl-red .hm-needs-list { border-color: var(--status-err-border); background: linear-gradient(90deg, var(--status-err-tint), transparent 60%), var(--surface); }
+.hm-lvl-grey .hm-needs-list { border-color: var(--border); background: var(--surface); }
+.hm-lvl .hm-needs-list::before { display: none; }
+.hm-lvl .hm-needs-list { box-shadow: none; }
+
+/* A33 (v4.17.1): the column rules (see .hm-page above). 760 px of content is
+   where three cards stop fitting a harness row and its state word. */
+@container (max-width: 760px) {
+  .hm-cards { grid-template-columns: minmax(0, 1fr); }
+  .hm-pc-map { grid-template-columns: minmax(0, 1fr); }
+  .hm-pc-link { justify-content: flex-start; }
 }

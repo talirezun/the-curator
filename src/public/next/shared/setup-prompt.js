@@ -36,12 +36,14 @@ export const PARAGRAPHS = Object.freeze({
     + 'Work through the steps below in order, tell the person in one line what you did after each step, '
     + 'and stop and ask whenever a step says to ask. Never invent a path, a setting or a command that is not written here.',
   connect:
-    'Step 1 — Connect. Run `‹command›` in a terminal. It changes nothing: it prints a preview of what The Curator would change '
+    'Step 1 — Connect. Run `‹command›` in ‹shell›. It changes nothing: it prints a preview of what The Curator would change '
     + 'on this computer. Show the person that preview in plain words. Run the same command again with `--yes` added '
     + 'only after the person says yes. If it refuses a part, say which part and why; do not work around it.',
+  // v4.17.1 (A8): the command is this install's own, by absolute path (nothing is on PATH on
+  // Windows); never "open the app once".
   connectMissing:
-    'If `my-curator` is not found, tell the person that The Curator\'s app must be installed and have been opened once on this computer, '
-    + 'and stop there.',
+    'If that command cannot be run because its file is not found, The Curator was moved or updated after this text was made: '
+    + 'ask the person to copy a fresh setup prompt from The Curator\'s Setup, and stop there.',
   unverified:
     'Step 1b — The installer cannot do ‹parts› on this computer yet. Do ‹that› yourself, in your own settings, '
     + 'after the person agrees: add a server named `my-curator` that starts ‹launch›. Change nothing else in the file, '
@@ -99,6 +101,25 @@ function quoteArg(a) {
   return /^[A-Za-z0-9_@%+=:,./\\-]+$/.test(s) ? s : `"${s.replace(/(["\\])/g, '\\$1')}"`;
 }
 
+/**
+ * v4.17.1 (A8): this install's own `my-curator` command, by ABSOLUTE path, as
+ * the person's shell types it. `cli` = {command, args, env?} (the route's
+ * `cliLaunch()`): the runtime that runs this install's `bin/curator.js`; the
+ * one env key the packaged app needs (ELECTRON_RUN_AS_NODE=1) is printed the
+ * way that shell sets it (PowerShell on Windows). No cli → the bare
+ * `my-curator` (a repository install that linked it).
+ */
+export function cliWords(cli, os) {
+  if (!cli || typeof cli.command !== 'string' || !cli.command) return null;
+  const win = os === 'Windows';
+  const parts = [cli.command, ...(Array.isArray(cli.args) ? cli.args.map(String) : [])].map((x) => clean(x, 400));
+  if (parts.some((x) => !x)) return null;
+  const q = win ? (a) => `'${a.replace(/'/g, "''")}'` : (a) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`);
+  const env = cli.env && typeof cli.env === 'object' ? PRINTABLE_ENV.filter((k) => Object.hasOwn(cli.env, k) && /^[A-Za-z0-9_-]{1,20}$/.test(String(cli.env[k]))) : [];
+  if (win) return `${env.map((k) => `$env:${k}='${cli.env[k]}'; `).join('')}& ${parts.map(q).join(' ')}`;
+  return `${env.map((k) => `${k}=${cli.env[k]} `).join('')}${parts.map(q).join(' ')}`;
+}
+
 /** The launch line as plain words: `command args…` (+ the one printable env key). */
 export function launchWords(launch) {
   if (!launch) return null;
@@ -131,7 +152,7 @@ export const VARIANTS = Object.freeze(['connect', 'custom', 'instructions', 'add
 /** A custom harness's name as the person typed it: a short plain label, else none. */
 const LABEL = /^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,39}$/;
 
-export function composeSetupPrompt({ harness, role, domain, project, os, launchCommand, unverifiedParts, variant, keepLocal, name } = {}) {
+export function composeSetupPrompt({ harness, role, domain, project, os, launchCommand, unverifiedParts, variant, keepLocal, name, cli } = {}) {
   const v = VARIANTS.includes(variant) ? variant : 'connect';
   const h = v === 'custom' ? 'custom' : (typeof harness === 'string' && SAFE.test(harness) ? harness : 'custom');
   const r = v === 'instructions' ? 'build' : (ROLES.includes(role) ? role : 'knowledge');
@@ -139,7 +160,9 @@ export function composeSetupPrompt({ harness, role, domain, project, os, launchC
   const p = typeof project === 'string' && SAFE.test(project) ? project : null;
   const withProject = (r === 'build' || r === 'team') && d && p;
   const label = typeof name === 'string' && LABEL.test(name.trim()) ? name.trim() : null;
-  const cmd = ['my-curator', 'setup', '--harness', h];
+  const osWord = typeof os === 'string' ? clean(os, 20) : null;
+  const head = cliWords(cli, osWord);
+  const cmd = [head || 'my-curator', 'setup', '--harness', h];
   if (h === 'custom' && label) cmd.push('--name', /\s/.test(label) ? `"${label}"` : label);
   cmd.push('--role', r);
   if (withProject) cmd.push('--project', `${d}/${p}`);
@@ -150,7 +173,7 @@ export function composeSetupPrompt({ harness, role, domain, project, os, launchC
   lines.push(PARAGRAPHS.intro + (os ? ` This computer runs ${clean(os, 20)}.` : ''));
   if (v === 'add-computer') lines.push(PARAGRAPHS.addComputer);
   if (v === 'instructions') lines.push(PARAGRAPHS.instructions);
-  lines.push(PARAGRAPHS.connect.replace('‹command›', cmd.join(' ')));
+  lines.push(PARAGRAPHS.connect.replace('‹command›', cmd.join(' ')).replace('‹shell›', osWord === 'Windows' && head ? 'PowerShell' : 'a terminal'));
   lines.push(PARAGRAPHS.connectMissing);
   if (withProject) lines.push(PARAGRAPHS.repo);
   if (v === 'custom') {

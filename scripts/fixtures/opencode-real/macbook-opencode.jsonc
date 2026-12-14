@@ -1,0 +1,41 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "openrouter": {
+      "type": "remote",
+      "url": "https://example.invalid/mcp",
+      "enabled": true
+    },
+    "mv-travel": {
+      "type": "local",
+      "command": [
+        "/usr/local/bin/node",
+        "/Users/owner/.mv-travel-mcp/mountvacation-mcp-server.js"
+      ],
+      "enabled": true,
+      "environment": {
+        "MOUNTVACATION_API_KEY": "SCRUBBED-SECRET-VALUE"
+      }
+    }
+  },
+  "provider": {
+    "lmstudio": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LM Studio (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:1234/v1"
+      },
+      "models": {
+        "qwen/qwen3.5-9b": {
+          "name": "Qwen 3.5 9B (local)"
+        },
+        "qwen/qwen3.5-35b-a3b": {
+          "name": "Qwen 3.5 35B A3B (local)"
+        },
+        "openai/gpt-oss-20b": {
+          "name": "GPT-OSS 20B (local)"
+        }
+      }
+    }
+  }
+}

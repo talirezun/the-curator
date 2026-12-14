@@ -295,7 +295,7 @@ import { goToChatScoped } from '../shared/chat-scope.js';
 // up when they are wondering why a project has no state: the answer is often
 // that the agent's harness never activated the skill, and this is the fix.
 import {
-  composeAgentInstructions, composeAgentInstructionsFull,
+  composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection,
   COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
 } from '../shared/agent-instructions.js';
 // v3.67.2: the ONE "message that results from an action". A successful copy
@@ -393,9 +393,12 @@ const thisMachine = () => 'computer';
 // v4.17.0 (owner A8, storyboard s01–s08): "pages show, Setup does" — every
 // setup press on this page is ONE door into Setup (views/projects/doors.js),
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
-import { needFix, classOfNeed, projectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
+import { needFix, classOfNeed, projectTarget, harnessConnectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
-import { projectMark } from '../shared/project-mark.js';
+import { projectMark, needClass } from '../shared/project-mark.js';
+// v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
+import { setupLeftNow, onSetupOverview } from './setup/wire.js';
+import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
 import { routeOf } from '../shared/route.js';
 import { routeMarkHtml } from '../shared/route-mark.js';
 import { travelHtml, wireTravel } from '../shared/travel.js';
@@ -435,7 +438,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
-import { reasonId as snoozeReasonId, fmtBackDay } from './home/model.js';
+import { reasonId as snoozeReasonId, fmtBackDay, SETUP_OWNED_CLASSES } from './home/model.js';
 import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -460,6 +463,7 @@ import { machineDisplayName } from '../shared/machine-name.js';
 // before a bare code word in `error`) and its three small helpers live in
 // shared/foundations-init.js, shared with the documents panels.
 import { plainError, errorDetailHtml, userMessageFrom, renderErrorDetail } from '../shared/net.js';
+import { writeClipboard, markCopied } from '../shared/copy.js';
 import { failText, withDetailOf, supportOf, errorLines } from '../shared/foundations-init.js';
 
 // ── THE TWO PICKERS ARE GONE, AND SO IS THE HANDOFF THEY NEEDED ──────────
@@ -689,6 +693,8 @@ const AGE_TICK_MS = 1000;
 function freshState() {
   return {
     loading: true,
+    // v4.17.1 (UI2, 07a/07b): the computer-level page "Agent harnesses" is on screen instead of a project.
+    agentsHere: false,
     projects: [],          // GET /api/memory -> projects[]
     indexError: null,
     // ── THE INSTALL'S DOMAINS, IN listDomains() ORDER (v3.65.0) ──────────
@@ -1234,6 +1240,8 @@ let sidebarBandSig = null;
 let wakeHandler = null;
 // v4.2: the Pro switch subscription, held for the life of the mount.
 let offPro = null;
+let offLeft = null;
+let leftSig = '';
 let proDoorListener = null;
 let proDoorPressed = null;
 // The signature of what render() last painted. Compared against a freshly
@@ -1503,6 +1511,16 @@ registerView('memory', {
     // tile strip — so a switch repaints the page. A Pro-only tab that goes
     // away falls back to Now, and focus that was on the page goes to the
     // selected tab (never body).
+    // v4.17.1 (UI2): Setup's one answer changed — the sidebar's words and the agents page follow it.
+    leftSig = '';
+    offLeft = typeof onSetupOverview !== 'function' ? null : onSetupOverview(() => {
+      if (!isCurrentMount(mountToken)) return;
+      let sig = '';
+      try { const L = setupLeftNow(); sig = L && L.known ? JSON.stringify([L.projects.map((l) => [l.key, l.word]), L.agents.map((l) => [l.key, l.word, l.facts])]) : ''; } catch { sig = ''; }
+      if (sig === leftSig) return;
+      leftSig = sig;
+      render(mountToken);
+    });
     offPro = onProChange(() => {
       if (!isCurrentMount(mountToken)) return;
       closeAllListboxes();
@@ -1534,6 +1552,7 @@ registerView('memory', {
       // v3.67.0: the helper's cost gate is a view-owned overlay too.
       closeConfirmIfOpen();
       if (offPro) { offPro(); offPro = null; }
+      if (offLeft) { offLeft(); offLeft = null; }
       prjUnmountWhatTheyRead();
       if (proDoorListener) { if (typeof document !== 'undefined') document.removeEventListener('click', proDoorListener, true); proDoorListener = null; }
       if (wakeHandler) {
@@ -2823,6 +2842,7 @@ export function initialPick(projects, remembered) {
  * ordinary case — it never paints a half-resolved project at all.
  */
 async function selectProject(domain, project, token, opts = {}) {
+  state.agentsHere = false;
   const key = keyOf(domain, project);
   const changed = state.activeDomain !== domain || state.activeProject !== project;
   state.activeDomain = domain;
@@ -3881,6 +3901,10 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
  */
 function prjSidebarMark(p) {
   if (!p) return '';
+  // v4.17.1 (C3/C5): when Setup's answer knows this project, the row says Setup's ONE word for it
+  // (Needs you / Update available / Ready / Folder not set / Not committed yet) — never a ◆ count.
+  const sl = typeof prjSetupLine === 'function' ? prjSetupLine(p) : null;
+  if (sl) return sl.markKind === 'ready' ? kitMarker('ready', { word: sl.word, solo: true }) : kitMarker(sl.markKind || 'off', { word: sl.word });
   const mk = prjMarkOf(p);
   if (!mk) return '';
   // v4.17.0 (contract §3.3): ONE answer per project — shared/project-mark.js,
@@ -3890,6 +3914,14 @@ function prjSidebarMark(p) {
   if (mk.kind === 'waiting') return kitMarker('off', { word: 'Not yet', solo: true });
   if (mk.kind === 'ready' && mk.inUse !== false) return kitMarker('ready', { word: 'Can continue', solo: true });
   return '';
+}
+
+/** Setup's line for a project (views/setup/left.js), or null while Setup has not read this computer. */
+function prjSetupLine(p) {
+  let L = null;
+  try { L = typeof setupLeftNow === 'function' ? setupLeftNow() : null; } catch { L = null; }
+  if (!L || !L.known || !p) return null;
+  return (L.projects || []).find((l) => l && l.domain === p.domain && l.project === p.project) || null;
 }
 
 /**
@@ -3932,6 +3964,20 @@ function prjMarkOf(p) {
 /** The open project's ◆ figure: its projectMark count (0 unless it needs you). */
 function prjOpenNeedCount(needs) {
   const p = (state.projects || []).find((x) => x && x.domain === state.activeDomain && x.project === state.activeProject);
+  // v4.17.1 final gates (e2e-computers-agree): when Setup knows this project, the Handoffs ◆ says
+  // Setup's ONE answer — 1 when Setup counts it (one item per project, A31), plus the needs Setup
+  // does not own (a save under another name…); a project with no folder here is never a need (rule 4).
+  let sl = null;
+  try { sl = p ? prjSetupLine(p) : null; } catch { sl = null; }
+  // v4.17.0 (contract §3.3) first: a project never saved anywhere is Waiting, never a ◆.
+  let mk0 = null;
+  try { mk0 = p ? prjMarkOf(p) : null; } catch { mk0 = null; }
+  if (mk0 && mk0.kind === 'waiting') return 0;
+  if (sl) {
+    if (sl.word === 'Folder not set') return 0;
+    const other = (Array.isArray(needs) ? needs : []).filter((n) => n && !SETUP_OWNED_CLASSES.includes(needClass(n))).length;
+    return (sl.counted ? 1 : 0) + other;
+  }
   let mk = null;
   try { mk = p ? prjMarkOf(p) : null; } catch { mk = null; }
   if (!mk) return Array.isArray(needs) ? needs.length : 0;
@@ -3975,6 +4021,20 @@ function prjReasonWord(it, data) {
   if (f) return reasonWordOfItem(f);
   const t = it.tool ? (data.tools || []).find((x) => x && x.id === it.tool) : null;
   try { return t ? harnessState(t, data).word || null : null; } catch { return null; }
+}
+
+/** v4.17.1 (UI2): the sidebar's one computer-level row — the agents on this computer (07a/07b). */
+function agentsHereRow() {
+  let m = null;
+  try { m = agentsHereModel(typeof setupLeftNow === 'function' ? setupLeftNow() : null); } catch { m = null; }
+  if (!m || !m.known || !m.lines.length) return '';
+  const worst = m.lines.find((l) => l.kind === 'error') || m.lines.find((l) => l.kind === 'needs-you') || null;
+  return renderSidebarRow({
+    alias: 'mem', name: AGENTS_HERE_TITLE, figure: 'this computer', clock: false,
+    badgesHtml: worst ? kitMarker(worst.kind, { word: worst.word }) : '',
+    active: state.agentsHere === true, ariaCurrent: state.agentsHere === true,
+    data: { 'mem-agents-here': '1' },
+  });
 }
 
 function renderSidebar(token) {
@@ -4053,8 +4113,8 @@ function renderSidebar(token) {
   const filter = isPro()
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Filter projects…"'
       + ' aria-label="Filter projects" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
-  const rows = filter + renderProjectGroups(
-    listed, state.activeDomain, state.activeProject, state.domainIdentity, isPro(), prjSidebarMark);
+  const rows = filter + agentsHereRow() + renderProjectGroups(
+    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark);
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -4611,6 +4671,8 @@ function prjAgentsModel() {
     const t = data && (data.tools || []).find((x) => x && x.id === toolId);
     if (!t) return null;
     const st = harnessState(t, data, { machineWord: word });
+    // v4.17.1 (A32): lost its connection — the door is Setup › Connect › this harness (per computer).
+    if (st.lost) return harnessConnectTarget(toolId);
     if (st.kind !== 'needs-you' || toolInUse(t) === false) return null;
     const cls = classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word);
     // The folder is the PROJECT's one need: its door is the files line's, never a second one per harness.
@@ -5005,7 +5067,7 @@ function harnessDrawer(toolId) {
   const body = harnessDrawerBody({ ...dm, facts, word });
   const repo = data.repo && (data.repo.display || data.repo.path);
   const st = harnessState(t, data, { machineWord: word });
-  const door = st.kind === 'needs-you'
+  const door = st.lost ? harnessConnectTarget(toolId) : st.kind === 'needs-you'
     ? projectTarget(state.activeDomain, state.activeProject, classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word), { harness: toolId }) : null;
   return drawerContent({
     kicker: 'agent harness', brain: 'agents', title: dm.label,
@@ -5229,7 +5291,7 @@ function showPrjDrawer(which, token) {
       const k = b.getAttribute('data-fold') || '';
       const d = [...root.querySelectorAll('details[data-fold-key]')].find((x) => x.getAttribute('data-fold-key') === k);
       if (d) { d.open = true; const s = d.querySelector('summary'); if (s) { s.focus(); if (typeof s.scrollIntoView === 'function') s.scrollIntoView({ block: 'nearest' }); } }
-    } else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
+    } else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeProjectSection({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
   }));
   // The note's Delete: the confirm card is the page's (under the latest
   // note); the drawer closes and the card opens there, focus on it.
@@ -5328,11 +5390,11 @@ function prjFlashApply(clear) {
 }
 async function prjCopy(btn, text, title) {
   prjFlashOn(btn);
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'prj-copy', tone: 'success', title, lines: [String(text).split('\n')[0]] });
-  } catch {
+  // D10: the pressed control is the answer ("Copied ✓", kept above); no success toast.
+  const ok = await writeClipboard(text);
+  if (!ok) {
     prjFlash = null; prjFlashApply(true);
+    if (btn) markCopied(btn, false);
     showToast({ key: 'prj-copy', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
   }
 }
@@ -5413,6 +5475,14 @@ const prjLedger = (() => {
 
 function renderMain(token) {
   let body;
+  if (state.agentsHere && !state.loading) {
+    // v4.17.1 (UI2, 07a/07b): Agent harnesses on this computer — Setup's answer, Simple lines or the Pro table.
+    let m;
+    try { m = agentsHereModel(typeof setupLeftNow === 'function' ? setupLeftNow() : null); } catch { m = agentsHereModel(null); }
+    if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = null;
+    setMain(agentsHerePage(m, { pro: isPro() }), token);
+    return;
+  }
   if (state.loading) {
     body = gatedLoader(loadGate, 'Loading your projects…');
   } else if (state.indexError) {
@@ -5563,12 +5633,8 @@ async function copyAgentInstructions(token) {
   const domainNeeded = !!(su && su.domain === domain && su.project === project && su.data && su.data.domainNeeded === true)
     || (Array.isArray(state.projects) ? state.projects : [])
       .some((r) => r && r.domain === domain && r.project === project && r.domainNeeded === true);
-  const text = composeAgentInstructionsFull({ domain, project, domainNeeded });
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch { ok = false; }
+  const text = composeProjectSection({ domain, project, domainNeeded });
+  const ok = await writeClipboard(text);
   if (!isCurrentMount(token)) return;
   // ── A SUCCESS IS A TOAST; ONLY A REFUSAL STAYS ON THE PAGE (v3.67.2) ───
   // The maintainer's finding: the in-flow "copied" card never went away. A
@@ -5626,11 +5692,7 @@ async function copyDraftingAsk(token) {
     // is a bug elsewhere — so nothing is copied and nothing is claimed.
     return;
   }
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch { ok = false; }
+  const ok = await writeClipboard(text);
   if (!isCurrentMount(token)) return;
   // Same split as copyAgentInstructions: success is a toast, a refusal stays.
   if (ok) {
@@ -9175,10 +9237,9 @@ function refreshSetupToolReader(toolId, token) {
 }
 
 async function setupCopy(text, title, line) {
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'setup-copy', tone: 'success', title, lines: [line] });
-  } catch {
+  // D10: the pressed control answers (the page's "Copied ✓" face); only a refusal is a toast.
+  const ok = await writeClipboard(text);
+  if (!ok) {
     if (typeof prjFlashApply === 'function') { prjFlash = null; prjFlashApply(true); }
     showToast({ key: 'setup-copy', tone: 'danger', title: 'Could not copy', lines: [text] });
   }
@@ -9573,7 +9634,7 @@ function bindSetup(root, token) {
         const su = state.setup;
         const domainNeeded = !!(su && su.domain === state.activeDomain && su.project === state.activeProject && su.data && su.data.domainNeeded === true);
         const text = wrongPlaceMessage({ id: el.dataset.tool || '', label: el.dataset.label || '', scope: el.dataset.scope || '', file: el.dataset.file || '',
-          current: el.dataset.current === '1', instructions: composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded }) });
+          current: el.dataset.current === '1', instructions: composeProjectSection({ domain: state.activeDomain, project: state.activeProject, domainNeeded }) });
         await setupCopy(text, 'Fix message copied', 'Paste it into ' + (el.dataset.label || 'the agent harness') + ' in this project’s folder.');
         return;
       }
@@ -10439,10 +10500,8 @@ function openBriefReader(token) {
 /** Copy the "continue" prompt, with the toast every copy on this page uses. */
 async function copyContinuePrompt() {
   const text = continuePrompt(state.activeDomain, state.activeProject);
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'prj-continue', tone: 'success', title: 'Copied — paste it into your agent', lines: [text] });
-  } catch {
+  const ok = await writeClipboard(text);
+  if (!ok) {
     showToast({ key: 'prj-continue', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
   }
 }
@@ -10458,6 +10517,7 @@ function wireProjects(token) {
   // audit B1: the newest pair's read, when the paint asked for one.
   maybeLoadNewest(token);
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  if (state.agentsHere) { if (typeof wireAgentsHere === 'function') wireAgentsHere(); return; }
   maybeLoadComputers(token);
   maybeLoadSaves(token);
   prjMarkPressedDot();
@@ -10645,9 +10705,28 @@ function connectInSetup(toolId = '', from) {
   openSetupAt({ section: 'connect', flow: id === CUSTOM_TOOL_VALUE ? 'custom' : 'connect', args, ...(from ? { from } : {}) });
 }
 
+/** v4.17.1 (UI2, 07a/07b): the agents page — a line opens THAT agent's card in Setup (level 2); the Pro door opens the first one left. */
+function wireAgentsHere() {
+  const agentsPage = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#view-root .prj-agents-page') : null;
+  if (!agentsPage || !state.agentsHere) return;
+  wireRows(agentsPage, (id, el) => {
+    const s = String(id || '');
+    if (s.startsWith('here:')) openSetupAt({ section: 'connect', item: 'harness:' + s.slice(5), from: el && el.id ? el.id : undefined });
+  });
+  wireSetupDoors(agentsPage);
+}
+
 function wire(token) {
+  document.querySelectorAll('[data-mem-agents-here]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.agentsHere) return;
+      state.agentsHere = true;
+      render(token);
+    });
+  });
   document.querySelectorAll('.mem-row[data-mem-project]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.agentsHere) { state.agentsHere = false; selectProject(btn.dataset.memDomain, btn.dataset.memProject, token, { revalidateIndex: true }).catch((err) => reportAsyncMountFailure(token, err)); return; }
       const domain = btn.dataset.memDomain;
       const project = btn.dataset.memProject;
       // Compared on the PAIR. Two domains can each hold a project called

@@ -104,12 +104,15 @@ section('§4 the planner follows the choice');
   const LAUNCH = { command: '/app/node', args: ['/app/mcp/server.js'] };
   const base = { role: 'knowledge', parts: ['mcp'], platform: 'darwin', home: W.HOME, env: {}, launch: LAUNCH, locations: makeLocations(), detected: { opencode: true, codex: true } };
   const oc = planSetup({ ...base, harness: 'opencode', clis: { byBin: { opencode: OLD } }, capability: { opencode: { chosen: null, version: null, why: 'none' } } });
-  eq('none → OpenCode refused cli_capability_missing (Let my agent do it), never the PATH binary', [oc.items[0].action, oc.items[0].reason], ['refuse', 'cli_capability_missing']);
-  ok('…with words in both layouts', !!(oc.items[0].words.simple && oc.items[0].words.pro && /Let my agent do it/.test(oc.items[0].words.simple)));
+  // v4.17.1 (A1): OpenCode is written directly — the command is never run to connect it.
+  eq('none → OpenCode is still connected by the app (opencode-merge), never by the PATH binary', [oc.items[0].method, oc.items[0].action, oc.items[0]._bin], ['opencode-merge', 'add', undefined]);
+  const { seenFrom } = await import('../src/brain/setup-install/execute.js');
+  eq('…and the check after the write asks no binary that cannot be trusted to read it (the PATH one, version unknown)', seenFrom({ clis: { byBin: { opencode: OLD } }, capability: { opencode: { chosen: null, why: 'none', tried: [{ bin: OLD, version: '1.19.2' }] } } }).seenVersions.opencode, '1.19.2');
   const cx = planSetup({ ...base, harness: 'codex', capability: { codex: { chosen: null, version: null, why: 'none' } } });
   eq('none → Codex falls back to its own TOML writer', cx.items[0].method, 'toml-append');
   const ok2 = planSetup({ ...base, harness: 'opencode', clis: { byBin: { opencode: OLD } }, capability: { opencode: { chosen: NEW, version: '2.4.2', why: 'capability' } } });
-  eq('chosen → the vendor command runs THAT binary, not the PATH one', [ok2.items[0].method, ok2.items[0]._bin], ['vendor-cli', NEW]);
+  eq('chosen → the plan is the same direct write (no binary runs to connect it)', [ok2.items[0].method, ok2.items[0]._bin], ['opencode-merge', undefined]);
+  eq('chosen → that binary (not the PATH one) is the one that CHECKS the result', seenFrom({ clis: { byBin: { opencode: OLD } }, capability: { opencode: { chosen: NEW, version: '2.4.2', why: 'capability' } } }).seenBins.opencode, NEW);
 }
 
 section('§5 the route chooses the bundled OpenCode over the PATH one');
@@ -130,7 +133,7 @@ section('§5 the route chooses the bundled OpenCode over the PATH one');
   const input = await R.buildSetupInput({ harnesses: ['opencode'], role: 'knowledge', parts: ['mcp'] });
   eq('capability: the bundled CLI, by capability', [input.capability.opencode.chosen, input.capability.opencode.why], [bundled, 'capability']);
   const plan = planSetup(input);
-  eq('the plan runs the bundled binary', [plan.items[0].method, plan.items[0]._bin], ['vendor-cli', bundled]);
+  eq('the plan writes directly; the bundled binary is the one that checks', [plan.items[0].method, (await import('../src/brain/setup-install/execute.js')).seenFrom(input).seenBins.opencode], ['opencode-merge', bundled]);
   R.__setSetupDeps(null);
   MI.__setPlatformOverride(null);
 }

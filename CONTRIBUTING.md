@@ -103,8 +103,8 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (570 suites total — 520 OFFLINE
-+ 15 LIVE_CI + 35 LIVE_LOCAL — thousands of assertions). One command runs them
+The Curator has an extensive battle-test suite (586 suites total — 532 OFFLINE
++ 15 LIVE_CI + 39 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
 `OFFLINE`/`LIVE_CI`/`LIVE_LOCAL` arrays at the top of
@@ -466,6 +466,25 @@ a time, under `nice -n 10`.
   `--computer`, `--only`. Writes `gate-report.json` and `gate-summary.txt`. Both
   gates exit through a watchdog: a measured Node exit once hung for hours joining
   a libuv worker thread after the verdict was printed.
+- **The REAL-STATE gates (v4.17.1).** v4.17.0 passed every simulated world and
+  failed on the owner's machines, so these test the states real computers are
+  in. `scripts/fixtures/real-states/` holds the owner's actual harness settings
+  and instruction sections, SCRUBBED (home folder `<HOME>`, every secret and
+  env value `***`, project and organisation names aliased, every non-Curator
+  line of a CLAUDE.md / AGENTS.md neutral; `manifest.json` says where each file
+  came from); `scripts/test-helpers/real-world.mjs` builds a sandbox computer
+  from them (git states, symlink, team remotes, the 11-project knowledge
+  folder written through the store). `test-real-states-fixtures.js` keeps the
+  tree public-safe; `test-real-states-readings.js` (OFFLINE) asks the real
+  server; `test-real-states-vendor-cli.js` (LIVE_LOCAL) asks the REAL vendor
+  CLIs after a Connect; `e2e-real-computer.mjs` (LIVE_LOCAL) runs on a COPY of
+  this computer (R1 every need resolved by the app in ≤ 3 presses, R2 git
+  children on page load and idle, one row per project, one word per state, no
+  codes in Simple). The last three carry an ACCEPTANCE RATCHET
+  (`scripts/test-helpers/pending-ratchet.mjs`): a known failure prints
+  `PENDING <finding id>` and stays green, a pending id whose assertions all pass
+  is red until it is removed from the suite's `PENDING`, and
+  `REAL_STATES_STRICT=1` (the release run) makes every pending failure red.
 
 ---
 

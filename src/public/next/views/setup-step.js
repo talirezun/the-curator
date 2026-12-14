@@ -1190,7 +1190,30 @@ export function agentKindOf(status, connected) {
 export function agentKind(t, data) {
   const m = harnessRowModel(t, data);
   const { steps } = toolGuideSteps(t, data);
-  return agentKindOf(m.status, !!(steps[0] && steps[0].state === 'done'));
+  const k = agentKindOf(m.status, !!(steps[0] && steps[0].state === 'done'));
+  return k === 'needs-you' && firstSaveOnlyNeverUsed(t, data) ? 'off' : k;
+}
+
+/**
+ * v4.17.1 (B7, the owner's live test): "Antigravity · No save yet ◆" on a
+ * project Antigravity was never used on. A harness whose ONLY steps left are
+ * the project's instructions and its first save, that has never saved THIS project on any computer and has no
+ * to-fix line of its own here, is not used on this project: not a need, no ◆,
+ * not on Home. It becomes ready by its first save, as before. agentKind,
+ * projects/model.js harnessRow / harnessState / hereCell ask this ONE function.
+ */
+export const NOT_USED_HERE_WORD = 'Not on this project'; // shared/status.js MARKER_WORDS.off — one word per state
+export function firstSaveOnlyNeverUsed(t, data) {
+  if (!t || (t.saved && t.saved.at)) return false;
+  const { steps } = toolGuideSteps(t, data);
+  const nx = nextGuideStep(steps);
+  // The same rule for its instructions (v4.17.1, B7 on the owner's real
+  // folder): "Claude app: its instructions don't mention this project yet" on
+  // a project the Claude app never saved is not a need either — the first
+  // steps left being the instructions, then the first save, of a harness
+  // never used on this project.
+  if (!(nx && (nx.key === 'save' || nx.key === 'block') && nx.state === 'todo')) return false;
+  return itemsHere(t, data).length === 0;
 }
 /** The kind's words (shared/status.js STATUS_WORDS' first word) and the reader's ink. */
 export const KIND_WORDS = Object.freeze({ ready: ['ok', 'Ready'], 'needs-you': ['fix', 'Needs you'], off: ['none', 'Not connected'] });
@@ -1515,18 +1538,37 @@ export function stepKeyOfItem(f) {
  * toolGuideSteps' steps (key + state). '' when there is nothing to say. Pure.
  */
 /**
- * v4.13.0 (owner T1): is this harness's connection to The Curator PROVEN on
- * this computer? Only by the server's C-3 reading (src/brain/in-use.js
- * inUseOf): a call from this computer within the in-use window (`inUseNow`,
- * or `why` 'used' — this computer's usage log), or its connection open now
- * (`openNow`, `why` 'open'). A save from here or "added here" proves no
+ * v4.13.0 (owner T1), v4.17.1 (owner A32): is this harness's connection to
+ * The Curator PROVEN on this computer while its entry is not found? Only by
+ * the server's decision (routes/setup.js attachInUse → `use.callsHere`, from
+ * src/brain/in-use.js stillCallsHere): its last call in this computer's usage
+ * log is within 3 days (ENTRY_QUIET_MS). After that it lost its connection
+ * (Setup's need, "Reconnect"). A save from here or "added here" proves no
  * connection by itself and never counts. ONE test for every place that says
  * a harness's connection (harnessState, the reasons, the rows, the drawer).
  */
 export function connectionProvenHere(t) {
   const u = t && t.use;
   if (!u || typeof u !== 'object') return false;
-  return u.inUseNow === true || u.openNow === true || u.why === 'open' || u.why === 'used';
+  return u.callsHere === true;
+}
+/**
+ * v4.17.1 (owner A32): has this harness LOST its connection here — no entry
+ * found, and the server's `use.lost` (in-use.js lostConnectionHere: no call
+ * for 3 days; the SAME predicate Setup's overview uses)? Setup's need
+ * "<Agent> lost its connection" · Reconnect; every place on the project page
+ * says it with these words (never "Not connected here"). Pure.
+ */
+export function connectionLostHere(t) {
+  const u = t && t.use;
+  if (!u || typeof u !== 'object' || u.lost !== true || u.callsHere === true) return false;
+  return toolParts(t).mcp.state === 'none' && !appOnlyHere(t);
+}
+/** A32: the word for it, everywhere (Setup's line says the same). */
+export const LOST_WORD = 'Lost its connection';
+/** A32: the ONE sentence for it (no final stop). */
+export function lostReason(word) {
+  return 'It lost its connection: its settings entry was not found and it has made no call from this ' + (isStr(word) ? word : 'computer') + ' for 3 days';
 }
 /** Named only in the Claude app's file (setup-check `appOnly`): that state has its own words. */
 function appOnlyHere(t) {
@@ -1561,6 +1603,7 @@ export function guideStepReason(step, t, o = {}) {
     : '');
   // Audit A3 (T1 truth): a connection PROVEN here is never "Not connected".
   if (step.key === 'mcp' && !fix && connectionProvenHere(t) && !appOnlyHere(t)) return entryNotFoundReason(o.word);
+  if (step.key === 'mcp' && !fix && connectionLostHere(t)) return lostReason(o.word);
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
   if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
@@ -1775,6 +1818,10 @@ export function toolGuideSteps(t, data) {
       // says so and offers no set-up as if it were not connected.
       state = 'todo';
       html = p(entryNotFoundReason(thisMachine()) + '.');
+    } else if (!got.length && connectionLostHere(t)) {
+      // A32: it lost its connection — said in the same words as Setup; Reconnect is Setup's.
+      state = 'todo';
+      html = p(lostReason(thisMachine()) + '. Reconnect it in Setup.');
     } else {
       state = got.length ? 'fix' : parts.mcp.state === 'cant-check' ? 'cant' : 'todo';
       const fmt = FORMAT_WORDS[(snip && snip.format) || (target && target.format)] || null;
@@ -1906,6 +1953,14 @@ export function toolGuideSteps(t, data) {
       // folder is Pro's (and the folder sheet's).
       doors = btn2('copy-block', 'Copy the instructions') + btn2('file-open', 'Show the file', ' data-name="' + escapeHtml(cur ? cur.name : file) + '"')
         + (repo && !setupWordsSimple() ? btnG('change-repo', 'Change folder') : '');
+    } else if (parts.block.state === 'optional' && t.block && t.block.updateReady === true) {
+      // v4.17.1 (C3/B7 on the owner's real folder): an EARLIER section The
+      // Curator wrote still works — "Update available", never a need, and
+      // never "its instructions don't mention this project yet".
+      state = 'done';
+      const old = isStr(t.block.note) ? t.block.note : file;
+      html = p('The agent instructions in ' + old + ' are an earlier version that still works. An update is available; nothing is wrong without it.');
+      doors = btn2('file-open', 'Show the file', ' data-name="' + escapeHtml(old) + '"');
     } else if (!names.length) {
       state = 'optional';
       html = p(label + ' reads no instruction file The Curator knows — it keeps its own rules. Paste the agent instructions into them, or skip this step.');

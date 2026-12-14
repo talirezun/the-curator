@@ -1,0 +1,172 @@
+[
+  {
+    "folder": "relay",
+    "project": "projects/relay",
+    "team": true,
+    "files": {
+      "CLAUDE.md": {
+        "kind": "file",
+        "git": "tracked",
+        "curatorSection": null
+      },
+      "AGENTS.md": {
+        "kind": "file",
+        "git": "tracked",
+        "curatorSection": null
+      },
+      "GEMINI.md": {
+        "kind": "file",
+        "git": "tracked",
+        "curatorSection": null
+      },
+      ".curator-project": {
+        "kind": "file",
+        "git": "tracked"
+      }
+    },
+    "branch": "release/next",
+    "remote": "https://github.com/team-org/relay.git"
+  },
+  {
+    "folder": "civic-shield",
+    "project": "projects/civic-shield",
+    "team": true,
+    "files": {
+      "CLAUDE.md": {
+        "kind": "file",
+        "git": "tracked",
+        "curatorSection": {
+          "startLine": 86,
+          "endLine": 120
+        }
+      },
+      "AGENTS.md": {
+        "kind": "absent",
+        "git": "absent"
+      },
+      ".curator-project": {
+        "kind": "file",
+        "git": "tracked"
+      }
+    },
+    "branch": "owner/runbooks-pointer",
+    "remote": "https://github.com/partner-org/civic-shield.git"
+  },
+  {
+    "folder": "lantern-app",
+    "project": "projects/lantern",
+    "team": false,
+    "files": {
+      "CLAUDE.md": {
+        "kind": "file",
+        "git": "tracked",
+        "curatorSection": {
+          "startLine": 8,
+          "endLine": 31
+        }
+      },
+      "AGENTS.md": {
+        "kind": "symlink",
+        "target": "CLAUDE.md",
+        "git": "tracked"
+      },
+      ".curator-project": {
+        "kind": "file",
+        "git": "tracked"
+      }
+    },
+    "branch": "main",
+    "remote": "https://github.com/<owner>/lantern-app.git"
+  },
+  {
+    "folder": "notebook",
+    "project": "projects/notebook",
+    "team": false,
+    "files": {
+      "CLAUDE.md": {
+        "kind": "file",
+        "git": "tracked",
+        "source": "git HEAD, before the v4.17.0 Setup run",
+        "curatorSection": {
+          "startLine": 10,
+          "endLine": 43
+        }
+      },
+      "AGENTS.md": {
+        "kind": "file",
+        "git": "tracked",
+        "source": "git HEAD, before the v4.17.0 Setup run",
+        "curatorSection": {
+          "startLine": 5,
+          "endLine": 38
+        }
+      },
+      ".curator-project": {
+        "kind": "file",
+        "git": "tracked"
+      }
+    },
+    "branch": "main",
+    "remote": "https://github.com/<owner>/notebook.git"
+  },
+  {
+    "folder": "pipeline-agent",
+    "project": "projects/pipeline",
+    "team": false,
+    "files": {
+      "CLAUDE.md": {
+        "kind": "file",
+        "git": "ignored",
+        "source": "backup before the v4.17.0 Setup run",
+        "curatorSection": {
+          "startLine": 1,
+          "endLine": 35
+        }
+      },
+      "AGENTS.md": {
+        "kind": "file",
+        "git": "tracked",
+        "source": "backup before the v4.17.0 Setup run",
+        "curatorSection": {
+          "startLine": 5,
+          "endLine": 39
+        }
+      },
+      ".curator-project": {
+        "kind": "file",
+        "git": "tracked"
+      }
+    },
+    "branch": "main",
+    "remote": "https://github.com/<owner>/pipeline-agent.git"
+  },
+  {
+    "folder": "owner-site",
+    "project": "projects/owner-site",
+    "team": false,
+    "files": {
+      "CLAUDE.md": {
+        "kind": "file",
+        "git": "tracked",
+        "curatorSection": {
+          "startLine": 5,
+          "endLine": 38
+        }
+      },
+      "AGENTS.md": {
+        "kind": "file",
+        "git": "tracked",
+        "curatorSection": {
+          "startLine": 3,
+          "endLine": 36
+        }
+      },
+      ".curator-project": {
+        "kind": "file",
+        "git": "tracked"
+      }
+    },
+    "branch": "main",
+    "remote": "https://github.com/<owner>/owner-site.git"
+  }
+]

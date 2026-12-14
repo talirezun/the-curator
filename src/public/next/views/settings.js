@@ -259,6 +259,7 @@ import {
 import { wireTabs } from '../shared/tabs.js';
 import { statusChip } from '../shared/status.js';
 import { showToast } from '../shared/toast.js';
+import { copyPress } from '../shared/copy.js';
 import { fmtCount, fmtTokenFigure } from '../shared/format.js';
 // P5-D10: the typical-article price is Domain › Add's own words and constant,
 // and Chat's range is Chat's own function over the same pricer formula.
@@ -10155,7 +10156,7 @@ function renderStorage(domainsMonitorHtml) {
         label: state.pickingFolder ? (browserPlatform() === 'darwin' ? 'Waiting for Finder…' : 'Waiting for the folder picker…') : 'Choose folder' }) +
       // "Copy" is a clipboard-only read — deliberately not gated (see file-header comment).
       kitButton({ kind: 'secondary', size: 'sm', icon: 'copy', id: 'btn-copy-path',
-        label: 'Copy' + (state.pathCopyFeedback ? ' — ' + state.pathCopyFeedback : '') }) +
+        label: 'Copy' }) +
     '</div>' +
     '<div class="settings-note-row">' +
       icon('folder', 15) +
@@ -10758,7 +10759,7 @@ function wireStorageListeners() {
   const chooseBtn = document.getElementById('btn-choose-folder');
   if (chooseBtn) chooseBtn.addEventListener('click', () => onChooseFolder(myMountToken));
   const copyBtn = document.getElementById('btn-copy-path');
-  if (copyBtn) copyBtn.addEventListener('click', () => onCopyPath(myMountToken));
+  if (copyBtn) copyBtn.addEventListener('click', () => onCopyPath(myMountToken, copyBtn));
   // v3.87.1: the typed-path fallback (rendered only after a picker failure).
   const typedInput = document.getElementById('typed-folder-input');
   const typedUse = document.getElementById('typed-folder-use');
@@ -12692,31 +12693,10 @@ async function onUseTypedFolder(typed, token) {
   }
 }
 
-async function onCopyPath(token) {
+async function onCopyPath(token, btn) {
   if (!state.config) return;
-  try {
-    await copyToClipboard(state.config.domainsPath);
-    if (isCurrentMount(token)) state.pathCopyFeedback = 'copied';
-  } catch {
-    if (isCurrentMount(token)) state.pathCopyFeedback = 'copy failed';
-  }
-  if (!isCurrentMount(token)) return;
-  render(token);
-  setTimeout(() => { if (isCurrentMount(token)) { state.pathCopyFeedback = null; render(token); } }, 2000);
-}
-
-async function copyToClipboard(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    return navigator.clipboard.writeText(text);
-  }
-  // Fallback for contexts without the async clipboard API.
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
+  // D10: the pressed button answers ("Copied ✓" / "Couldn’t copy"), no repaint.
+  await copyPress(btn, state.config.domainsPath);
 }
 
 // ── TEST SEAM (v4.6.0) ─────────────────────────────────────────────────────

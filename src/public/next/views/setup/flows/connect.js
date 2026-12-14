@@ -21,9 +21,9 @@ import { drawerGroup, drawerSection } from '../../../shared/drawer.js';
 import { renderFoldRow } from '../../../shared/section.js';
 import { GLOSS_AGENT_HARNESS } from '../../../shared/words.js';
 import {
-  ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, SETUP_WORDS,
+  ROLES, connectFault, planBody, planModel, checklistModel, outcomeModel, pollDelay, pollEnded, SETUP_WORDS,
 } from '../model.js';
-import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress } from './common.js';
+import { esc, railHtml, refusalHtml, choiceCard, directionsHtml, mainActs, saidLine, outcomeHtml, optionButton, undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from './common.js';
 
 export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
 /** A11: the harnesses Setup connects by itself (the server's `automatic` wins once I's /harnesses carries it). */
@@ -118,10 +118,10 @@ function step2(st, ctx) {
       mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } }, { act: 'back' });
   }
   const pm = planModel(st.plan, label, pro);
-  const rows = pm.rows.map((r) => {
+  const rows = pm.rows.map((r, i) => {
     const sub = pro && r.display && !r.refused ? (r.sub ? r.sub : r.display) : r.sub;
     const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen, word: r.word };
-    if (r.refused) row.action = r.upload ? downloadAction(skillNames(st.role)) : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
+    if (r.refused) row.action = r.upload ? downloadAction(skillNames(st.role)) : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
     return row;
   });
   // macOS, the Claude app's settings entry (I): refused while the app runs. Setup never quits it
@@ -162,20 +162,46 @@ function step3(st, ctx) {
   const out = st.outcome ? outcomeModel(st.outcome, pro, label) : null;
   const cm = checklistModel(st.checklist, label, pro);
   const outcome = out ? outcomeHtml(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', out.line) +
-    (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
-      action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
+    (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r, i) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
+      action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-out-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
   const agentLine = st.dir === 'agent' && !st.outcome ? '<p class="su-line" data-never-pro>Paste the prompt into ' + esc(label) + '. This list turns green when ' + esc(label) + ' first calls The Curator.</p>' : '';
   const rows = cm.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, unseen: r.state === 'unknown', word: r.word,
-    action: r.download ? downloadAction(r.download) : r.copy ? { kind: 'secondary', label: r.copy.label, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
-  const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead" aria-busy="true">' + SETUP_WORDS.checking + '</p>';
+    action: r.download ? downloadAction(r.download) : r.copy ? { kind: 'secondary', label: r.copy.label, id: 'su-copy-row-' + String(r.id).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
+  const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows }) : '<p class="su-lead"' + (st.pollEnded ? '' : ' aria-busy="true"') + '>' + (st.pollEnded ? 'Not seen yet.' : SETUP_WORDS.checking) + '</p>';
+  const ended = st.pollEnded && !cm.allReady ? '<p class="su-line su-poll-ended" data-never-pro>Stopped checking after 10 minutes.</p><p class="su-acts">' +
+    button({ kind: 'secondary', size: 'sm', label: SETUP_WORDS.checkAgain, id: 'su-poll-again', attrs: { 'data-su-act': 'poll-again' } }) + '</p>' : '';
   const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
     button({ kind: 'secondary', size: 'sm', label: 'Copy', icon: 'copy', id: 'su-copy-try', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'try' } }) + '</div>' : '';
   const undo = undoHtml(st, pro, label);
-  return railHtml('Connect your AI agent', CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + tryIt +
+  return railHtml('Connect your AI agent', CONNECT_STEPS, 3, cm.allReady) + outcome + agentLine + grp + ended + tryIt +
     (cm.nowYouCan ? '<p class="su-now" data-never-pro>' + esc(cm.nowYouCan) + '</p>' : '') +
     saidLine(st.copied) + undo +
     '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
       undoButton(st) + '</p>';
+}
+
+/**
+ * v4.17.1 (UI2, A31 03a): the card's own body — what changes (one sentence per
+ * part, Pro adds where), the copy/Undo/restart line, ONE "Connect", and "Let
+ * my agent do it" as one quiet link. The same plan and apply as step 2.
+ */
+export function cardBody(st, ctx) {
+  const pro = !!(ctx && ctx.pro);
+  const label = st.label || 'it';
+  if (st.planError) return cardChangesHtml({ error: st.planError, pro });
+  if (!st.plan) return cardChangesHtml({ loading: true });
+  const pm = planModel(st.plan, label, pro);
+  const running = Array.isArray(st.plan.items) && st.plan.items.some((it) => it && it.action === 'refuse' && it.reason === 'claude_app_running');
+  return cardChangesHtml({
+    pro, lines: changeLines(st.plan, pro),
+    note: [pm.canConnect ? pm.backup : '', pm.canConnect ? pm.restart : '', running ? 'Quit the Claude app first (⌘Q, not just the window); The Curator never quits it.' : ''].filter(Boolean).join(' '),
+    nothing: pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : '',
+    verb: running ? { label: 'Connect after quitting Claude', id: 'su-card-do', act: 'continue' }
+      : pm.canConnect ? { label: 'Connect', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Connecting…' } : null,
+    download: pm.uploads ? { label: 'Download the skills', act: 'download-skills', attrs: { 'data-su-skills': skillNames(st.role).join(',') } } : null,
+    agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
+    applyError: st.applyError, said: st.copied,
+  });
 }
 
 /** The Connect head while step 3 is open (UX1 item 2): it follows the rows, never the server alone. */
@@ -221,8 +247,11 @@ export function pollChecklist(st, api, now) {
       if (m.allReady) return;
     }
     if (api.hidden()) return;
+    // E8: the poll ends after 10 minutes; the step says so and offers Check again.
+    if (pollEnded(Math.max(st.pollFrom || 0, st.sinceMs || 0) || Date.now(), Date.now())) { st.pollEnded = true; api.render(); return; }
     timers.set(st, setTimeout(run, pollDelay(st.sinceMs || Date.now(), Date.now())));
   };
+  st.pollEnded = false;
   if (now) run(); else timers.set(st, setTimeout(run, pollDelay(st.sinceMs || Date.now(), Date.now())));
 }
 
@@ -258,6 +287,7 @@ async function apply(st, api) {
     st.since = j.writtenAt || new Date().toISOString(); st.sinceMs = Date.parse(st.since) || Date.now();
     st.step = 3; st.checklist = null; st.undo = null;
     api.changed({ section: 'connect', item: 'harness:' + st.harness, flow: st.flowId || 'connect' });
+    if (st.card) return;   // the wire turned it into the outcome line (with Undo) and the next card
     api.render(); api.focus('su-title');
     pollChecklist(st, api, true);
   } else {
@@ -276,6 +306,10 @@ export const flow = {
       checklist: null, undo: null, label: null, canBack: false, fault: null, copied: null, changed: null, dir: 'me', extension: null, copyTexts: {} };
     if (t.flow === 'chat-app') { st.harness = 'claude-desktop'; st.role = 'knowledge'; }
     if (t.flow === 'harness' && !st.role) st.role = a.domain && a.project ? 'build' : null;
+    // v4.17.1 (A31, ≤3 presses): a card's "Connect…" knows the harness — straight to its preview.
+    if (a.auto === true && st.harness) { st.auto = true; st.role = st.role || 'knowledge'; }
+    // v4.17.1 (UI2): inside a card, the simple body (cardBody), never the steps.
+    if (a.card === true && st.harness) { st.card = true; st.auto = true; st.role = st.role || 'knowledge'; }
     // A door at step 3 (the extension's "I pressed Install"): straight to the live checklist.
     if (t.step === 3 && st.harness) { st.step = 3; st.role = st.role || 'knowledge'; st.dir = 'agent'; st.since = new Date().toISOString(); st.sinceMs = Date.now(); }
     return st;
@@ -292,8 +326,10 @@ export const flow = {
       if (st.step === 3) pollChecklist(st, api, true);
     }
     if (st.role === 'build' && !st.projects) await loadProjects(st, api);
+    if (st.auto && st.step === 1 && !st.plan) { st.auto = false; await plan(st, api); }
   },
   html(st, ctx) {
+    if (st.card) return cardBody(st, ctx);
     if (st.step === 2) return step2(st, ctx);
     if (st.step === 3) return step3(st, ctx);
     return step1(st, ctx);
@@ -321,10 +357,16 @@ export const flow = {
       case 'agent-go': {
         const ok = await api.copy(st.copyTexts.prompt || '');
         st.copied = ok ? 'Copied. Paste it into ' + (st.label || 'your agent harness') + '.' : 'Could not copy here. Turn on Pro view to see the prompt and copy it yourself.';
+        if (st.card) { api.render(); return; }
+        // D10: the button says "Copied ✓" on itself first; then the checklist takes its place.
+        const at = st.step;
+        if (ok) await new Promise((r) => setTimeout(r, 2000));
+        if (st.step !== at) return;   // the person moved on meanwhile
         if (ok) { st.step = 3; st.dir = 'agent'; st.since = new Date().toISOString(); st.sinceMs = Date.now(); st.checklist = null; api.render(); pollChecklist(st, api, true); return; }
         api.render(); return;
       }
-      case 'check': st.step = 3; st.since = null; st.sinceMs = Date.now(); st.outcome = null; api.render(); pollChecklist(st, api, true); return;
+      case 'check': st.step = 3; st.since = null; st.sinceMs = Date.now(); st.pollFrom = 0; st.outcome = null; api.render(); pollChecklist(st, api, true); return;
+      case 'poll-again': st.pollFrom = Date.now(); st.pollEnded = false; api.render(); pollChecklist(st, api, true); return;
       case 'extension': api.open({ section: 'connect', item: 'harness:claude-desktop', flow: 'extension', args: {} }); return;
       case 'copy': {
         const key = el.getAttribute('data-su-copy') || '';

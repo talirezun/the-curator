@@ -117,7 +117,8 @@
   align-items: center;
   gap: var(--space-4);
   margin: 0 var(--space-1) var(--space-5);
-  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  /* v4.17.1 (A31): the eleven-pixel floor — the eyebrow was 10 px (--text-2xs). */
+  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-3);

@@ -68,7 +68,7 @@ section('§0  THE TABLE IS WHOLE — the six harnesses, three parts, three platf
     for (const c of (Array.isArray(sec.project) ? sec.project : [])) allCells.push(c);
   }
   ok(allCells.every((c) => L.SOURCES[c.sourceRef] && /^https:\/\//.test(L.SOURCES[c.sourceRef])), 'every cell names a source id that has a URL', allCells.filter((c) => !L.SOURCES[c.sourceRef]).map((c) => c.sourceRef));
-  ok(allCells.every((c) => c.verifiedOn === '2026-12-10' || (c.verifiedOn === '2026-12-11' && c.source === 'observed')), 'every cell carries the date it was read (2026-12-11 only for the cells the owner\'s Windows check observed)');
+  ok(allCells.every((c) => c.verifiedOn === '2026-12-10' || (c.verifiedOn === '2026-12-11' && c.source === 'observed') || (c.verifiedOn === '2026-12-13' && L.VERIFIED_SOURCES.includes(c.source) && /owner report, 2026-12-13/.test(c.note || ''))), 'every cell carries the date it was read (2026-12-11 / 2026-12-13 only for cells the owner\'s Windows checks observed, and they say so)');
   ok(allCells.every((c) => c.source !== 'unverified' || c.write === false), 'no unverified cell is writable');
   ok(allCells.every((c) => c.segments.every((s) => s && !/[\\/]/.test(s) && s !== '..')), 'no segment holds a separator or ..');
   ok(L.PARTS.join() === 'mcp,skills,instructions' && L.PLATFORMS.join() === 'darwin,win32,linux', 'parts and platforms');
@@ -98,14 +98,17 @@ const counts = { darwin: { v: 0, u: 0, n: 0 }, win32: { v: 0, u: 0, n: 0 }, linu
   }
   ok(wrong.length === 0, 'every user-level primary cell agrees with the fixture on verified / unverified / none, source id and URL', wrong);
   ok(counts.darwin.u === 0 && counts.linux.u === 0, 'macOS and Linux: every cell the research covers is verified', counts);
-  ok(counts.win32.v === 7 && counts.win32.u === 8,
-    'Windows: the Claude app config (S4), Codex config + instructions (S9/S11), and the four the owner\'s Windows check observed (Claude Code mcp + skills, OpenCode mcp + instructions) are verified; the other 8 are not', counts.win32);
+  ok(counts.win32.v === 11 && counts.win32.u === 4,
+    'Windows: the Claude app config (S4), Codex config + instructions (S9/S11), the four the owner\'s first Windows check observed (Claude Code mcp + skills, OpenCode mcp + instructions) and the four of his 2026-12-13 report (Codex + OpenCode skills, Antigravity mcp + skills) are verified; the other 4 are not', counts.win32);
   const wo = (h, part) => L.resolveLocation(h, part, base('win32'));
   ok(wo('claude-code', 'skills').abs === 'C:\\Users\\dana\\.claude\\skills' && wo('claude-code', 'skills').verified && wo('claude-code', 'skills').write && wo('claude-code', 'skills').source === 'observed', 'Windows Claude Code skills: %USERPROFILE%\\.claude\\skills, observed, writable');
   ok(wo('claude-code', 'mcp').abs === 'C:\\Users\\dana\\.claude.json' && wo('claude-code', 'mcp').verified && wo('claude-code', 'mcp').write === false, 'Windows Claude Code ~\\.claude.json: verified, never written by file');
   ok(wo('opencode', 'mcp').abs === 'C:\\Users\\dana\\.config\\opencode\\opencode.json' && wo('opencode', 'mcp').verified, 'Windows OpenCode global config: ~\\.config\\opencode\\opencode.json, verified');
   ok(wo('opencode', 'instructions').abs === 'C:\\Users\\dana\\.config\\opencode\\AGENTS.md' && wo('opencode', 'instructions').verified, 'Windows OpenCode AGENTS.md: ~\\.config\\opencode\\AGENTS.md, verified');
-  ok(['antigravity', 'cursor'].every((h) => L.PARTS.every((p) => { const r = wo(h, p); return r.ok === false || !r.verified; })), 'Antigravity and Cursor stay unverified on Windows (not installed; docs not Windows-specific)');
+  ok(L.PARTS.every((p) => { const r = wo('cursor', p); return r.ok === false || !r.verified; }) && !wo('antigravity', 'instructions').verified, 'Cursor, and Antigravity\'s instruction file, stay unverified on Windows (docs not Windows-specific, not observed)');
+  // v4.17.1 (A5, A6): from the owner's 2026-12-13 Windows report.
+  ok(wo('antigravity', 'mcp').abs === 'C:\\Users\\dana\\.gemini\\config\\mcp_config.json' && wo('antigravity', 'mcp').verified && wo('antigravity', 'mcp').source === 'observed', 'Windows Antigravity: %USERPROFILE%\\.gemini\\config\\mcp_config.json, observed');
+  ok(['codex', 'opencode'].every((h) => wo(h, 'skills').abs === 'C:\\Users\\dana\\.agents\\skills' && wo(h, 'skills').verified && wo(h, 'skills').write), 'Windows Codex and OpenCode skills: %USERPROFILE%\\.agents\\skills, verified, writable (one folder for both)');
 
   const projWrong = [];
   for (const row of FIX.projectPrimary) {
@@ -139,7 +142,8 @@ const counts = { darwin: { v: 0, u: 0, n: 0 }, win32: { v: 0, u: 0, n: 0 }, linu
   const cx = L.resolveLocation('codex', 'mcp', base('win32'));
   ok(cx.abs === 'C:\\Users\\dana\\.codex\\config.toml' && cx.source === 'source' && cx.sourceRef === 'S9' && cx.write, 'Codex on Windows: %USERPROFILE%\\.codex\\config.toml, source-verified (S9)', cx);
   const cxs = L.resolveLocation('codex', 'skills', base('win32'));
-  ok(cxs.verified === false && cxs.write === false && cxs.abs === 'C:\\Users\\dana\\.agents\\skills', 'Codex skills on Windows stay unverified (the doc says $HOME)', cxs);
+  // v4.17.1 (A5): settled — $HOME/.agents/skills (S10) with $HOME = %USERPROFILE% (S9), the owner's 2026-12-13 report.
+  ok(cxs.verified === true && cxs.write === true && cxs.abs === 'C:\\Users\\dana\\.agents\\skills', 'Codex skills on Windows: %USERPROFILE%\\.agents\\skills, verified (S10 + S9; owner report 2026-12-13)', cxs);
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -156,7 +160,7 @@ section('§2  WRITE GUARDS — an unverified cell is never written');
       if (r.ok !== false || r.refusal !== 'location_unverified') bad.push(`${row.harness}.${row.part}.${row.os} wrote-through: ${JSON.stringify(r)}`);
     } else if (r.ok === false && r.refusal === 'location_unverified') bad.push(`${row.harness}.${row.part}.${row.os}: verified cell refused as unverified`);
   }
-  ok(refused === 8 && bad.length === 0, 'forWrite: all 8 unverified cells are `location_unverified`; no verified cell is', bad);
+  ok(refused === 4 && bad.length === 0, 'forWrite: all 4 unverified cells are `location_unverified`; no verified cell is', bad);
   // Without forWrite the path is still shown (read, detect, "not yet checked on Windows").
   const shown = L.resolveLocation('cursor', 'skills', base('win32'));
   ok(shown.ok === true && shown.verified === false && shown.write === false && shown.abs === 'C:\\Users\\dana\\.agents\\skills', 'without forWrite an unverified cell is still shown, flagged not verified', shown);
@@ -201,7 +205,7 @@ section('§3  EVERY CELL, EVERY OS — against Node\'s own path.win32 / path.pos
         if (cells) {
           // Independent join: some cell's segments, on the platform's own path module, give exactly this path.
           const expected = cells.map((c) => {
-            const baseDir = c.base === 'appdata' ? ENVS.win32.APPDATA : c.base === 'localappdata' ? ENVS.win32.LOCALAPPDATA : c.base === 'codexHome' ? Pn.join(HOMES[o], '.codex') : c.base === 'project' ? PROJECTS[o] : HOMES[o];
+            const baseDir = c.base === 'appdata' ? ENVS.win32.APPDATA : c.base === 'localappdata' ? ENVS.win32.LOCALAPPDATA : c.base === 'codexHome' ? Pn.join(HOMES[o], '.codex') : c.base === 'xdgConfig' ? Pn.join(HOMES[o], '.config') : c.base === 'project' ? PROJECTS[o] : HOMES[o];
             return Pn.join(baseDir, ...c.segments);
           });
           if (!expected.includes(r.abs)) bad.push(`${h}.${part}.${o}.${scope}: ${r.abs} is none of ${expected.join(' | ')}`);

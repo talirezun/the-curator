@@ -23,9 +23,10 @@
  *     timeout → `{ok: false, reason}`; an unreadable fact → null.
  */
 import { execFile } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { statSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { gitReadInvocation, filterNeutralizerArgs } from './subprocess-env.js';
+import { runLimited, callSite, memo } from './git-limit.js';
 
 /** The only subcommands this module may run (all read-only, all local). */
 export const READ_ONLY_SUBCOMMANDS = Object.freeze(['rev-parse', 'symbolic-ref', 'rev-list', 'ls-files', 'status', 'log', 'diff', 'merge-base']);
@@ -33,7 +34,7 @@ const TIMEOUT_MS = 5000;
 
 let _exec = null;
 /** TEST-ONLY: observe or replace the runner `(file, args, opts) → Promise<{code, stdout}>`. null → the real one. */
-export function __setGitRunnerForTest(fn) { _exec = typeof fn === 'function' ? fn : null; }
+export function __setGitRunnerForTest(fn) { _exec = typeof fn === 'function' ? fn : null; repoMemo.clear(); dateMemo.clear(); }
 
 function realRun(file, args, opts) {
   return new Promise((resolve) => {
@@ -51,11 +52,12 @@ const HARDENING = Object.freeze({
   status: ['--ignore-submodules=all'],
 });
 
-function spawnRead(cwd, args, extra, timeoutMs) {
+function spawnRead(cwd, args, extra, timeoutMs, site = null) {
   const [sub, ...rest] = args;
   const inv = gitReadInvocation([sub, ...(HARDENING[sub] || []), ...rest], { configArgs: extra });
   const opts = { cwd, timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 1024, env: inv.env };
-  return (_exec || realRun)(inv.file, inv.args, opts);
+  // v4.17.1 (E6/E10): through the ONE limiter, counted by call site.
+  return runLimited(() => (_exec || realRun)(inv.file, inv.args, opts), { site: site || callSite(), sub });
 }
 
 /**
@@ -68,15 +70,16 @@ export async function gitRead(cwd, args, { timeoutMs = TIMEOUT_MS } = {}) {
   if (!READ_ONLY_SUBCOMMANDS.includes(args[0])) throw new Error('git-facts: ' + args[0] + ' is not a read-only subcommand');
   if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) throw new TypeError('git-facts: cwd must be absolute');
   let extra = [];
+  const site = callSite();
   if (args[0] === 'status') {
     // `status` may re-hash a file through a filter driver's clean command:
     // empty every driver git knows of here first (a read of config only).
-    const cfg = await spawnRead(cwd, ['config', '-z', '--get-regexp', '^filter\\.'], [], timeoutMs);
+    const cfg = await spawnRead(cwd, ['config', '-z', '--get-regexp', '^filter\\.'], [], timeoutMs, site);
     if (cfg.code === -1) return cfg;
     extra = filterNeutralizerArgs(cfg.code === 0 ? cfg.stdout : '');
     if (extra === null) return { code: 128, stdout: '' };
   }
-  return spawnRead(cwd, args, extra, timeoutMs);
+  return spawnRead(cwd, args, extra, timeoutMs, site);
 }
 
 const line = (r) => (r && r.code === 0 ? r.stdout.trim() : '');
@@ -87,56 +90,287 @@ function iso(v) {
   return Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z') : null;
 }
 
+// ── v4.17.1 (E3, package CPU): facts kept per repository ────────────────────
+//
+// THE COST THIS REMOVES (CPU-INVESTIGATION.md: 127 of a needs run's 281 git
+// children were the project repositories — 6 per `.curator-project` and 6 per
+// instruction file, each repeating "inside a work tree?" and "which upstream?").
+//
+//   · repoFileFacts(repo, names) asks ONCE per repository for every named file:
+//     inside + prefix, upstream, ls-files, status, unpushed (≤ 6 children
+//     cold, whatever the number of files) — setup-check's inspectMarker and
+//     inspectGitFile answer from it.
+//   · Both it and gitFacts() are KEPT, keyed by repoFingerprint(): a stat-only
+//     key (no child) over the git dir's HEAD, the ref HEAD names, index,
+//     packed-refs, config, FETCH_HEAD, info/exclude, the remote-tracking ref
+//     folders, the top folder and .gitignore, and each named file. A commit,
+//     a checkout, an add, a fetch, a push, an edit, a new or deleted file is a
+//     new key at once — never a stale answer for what it covers. A lifetime
+//     (FACTS_TTL_MS, × 4 while the computer is slow) bounds anything it does
+//     not cover; while slow, the kept answer is served at once (git-limit.js).
+export const FACTS_TTL_MS = 60 * 1000;
+const DEFAULT_FILE_NAMES = Object.freeze(['.curator-project', 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
+
+function statKey(p) {
+  try { const st = statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; }
+}
+function commonDirOf(gitdir) {
+  try { const c = readFileSync(path.join(gitdir, 'commondir'), 'utf8').slice(0, 4096).trim(); return c ? path.resolve(gitdir, c) : gitdir; } catch { return gitdir; }
+}
+/** The folder's git dir, its common dir and its top, from the files (no child), or null. */
+export function findGitDirs(repo) {
+  let d = repo;
+  for (let i = 0; i < 64; i++) {
+    const g = path.join(d, '.git');
+    try {
+      const st = statSync(g);
+      if (st.isDirectory()) return { gitdir: g, common: commonDirOf(g), top: d };
+      if (st.isFile()) {
+        const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(g, 'utf8').slice(0, 4096));
+        if (!m) return null;
+        const gd = path.resolve(d, m[1]);
+        return { gitdir: gd, common: commonDirOf(gd), top: d };
+      }
+    } catch { /* not here */ }
+    const up = path.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+  return null;
+}
+function dirTreeKeys(dir, depth, out) {
+  out.push(statKey(dir));
+  if (depth <= 0) return;
+  let ents = [];
+  try { ents = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of ents) if (e.isDirectory()) dirTreeKeys(path.join(dir, e.name), depth - 1, out);
+}
+/** A stat-only key for what a reading of `repo` (and `names`) depends on. Never throws. */
+export function repoFingerprint(repo, names = []) {
+  try {
+    const parts = [repo, statKey(repo)];
+    for (const n of names) parts.push(n + '=' + statKey(path.join(repo, n)));
+    const g = findGitDirs(repo);
+    if (!g) return parts.join('|') + '|nogit';
+    let head = '';
+    try { head = readFileSync(path.join(g.gitdir, 'HEAD'), 'utf8').slice(0, 512).trim(); } catch { head = ''; }
+    parts.push(head, statKey(path.join(g.gitdir, 'HEAD')), statKey(path.join(g.gitdir, 'index')));
+    const ref = /^ref:\s*(\S+)/.exec(head);
+    if (ref) parts.push(statKey(path.join(g.common, ref[1])), statKey(path.join(g.gitdir, ref[1])));
+    for (const f of ['packed-refs', 'config', 'FETCH_HEAD', 'info/exclude']) parts.push(statKey(path.join(g.common, f)));
+    if (g.gitdir !== g.common) parts.push(statKey(path.join(g.gitdir, 'FETCH_HEAD')), statKey(path.join(g.gitdir, 'config.worktree')));
+    dirTreeKeys(path.join(g.common, 'refs', 'remotes'), 3, parts);
+    parts.push(statKey(g.top), statKey(path.join(g.top, '.gitignore')));
+    return parts.join('|');
+  } catch { return null; }
+}
+
+const literal = (n) => ':(literal)' + n;
+// ── v4.17.1 (R2): ONE reading per repository for both answers ──────────────
+//
+// v4.17.1 T measured 145 of a page load's 197 git children here: gitFacts()
+// asked ~20 questions per repository (four or five per FILE) and
+// repoFileFacts() six more of the same repository. Both now derive from
+// readRepo(): one reading for the union of the default names and the asked
+// ones, kept by repoFingerprint() as before —
+//   1. rev-parse --is-inside-work-tree --show-prefix --git-path FETCH_HEAD --short HEAD
+//      (an unborn HEAD fails only the last answer: the first three still print)
+//   2. status --porcelain=v2 --branch -z --untracked-files=all --ignored=matching -- names
+//      (+ the filter-driver config read before every status): branch, commit
+//      id, upstream, ahead/behind, and each name's XY / untracked / ignored
+//   3. ls-files -z -- names                                         tracked
+//   (gitFacts only, per tracked file) log -1 --format=%cI -- name: its last
+//      commit time, exactly as before, kept by the same fingerprint (dateMemo)
+//   only when ahead > 0:  log --name-only @{u}..HEAD   (repoFileFacts: a commit not pushed touched it)
+//                         diff --name-only @{u}...HEAD (gitFacts: differs from the merge base)
+//   only when behind > 0: diff --name-only HEAD...@{u}
+// → 4 children cold for a repository level with its upstream, + 1 per tracked file gitFacts
+// dates (was ~26 for gitFacts and 6 more for repoFileFacts), 0 warm.
+// The old per-command answers are the suite's cross-check (test-cpu-v4171 §3b).
+
+/** `status --porcelain=v2 --branch -z` → {head, oid, upstream, ab, entries: Map path → {kind, xy}}. Pure. */
+export function parsePorcelainV2(out) {
+  const f = String(out || '').split('\0');
+  const r = { head: null, oid: null, upstream: null, ab: null, entries: new Map() };
+  // A path can have two records (a staged delete AND the file back as untracked):
+  // the FIRST one (git lists changes before untracked and ignored) is its standing,
+  // as porcelain v1's first line was.
+  const put = (p, v) => { if (!r.entries.has(p)) r.entries.set(p, v); };
+  for (let i = 0; i < f.length; i++) {
+    const rec = f[i];
+    if (!rec) continue;
+    if (rec.startsWith('# ')) {
+      const [k, ...v] = rec.slice(2).split(' ');
+      const val = v.join(' ');
+      if (k === 'branch.head') r.head = val;
+      else if (k === 'branch.oid') r.oid = val;
+      else if (k === 'branch.upstream') r.upstream = val;
+      else if (k === 'branch.ab') { const m = /^\+(\d+) -(\d+)$/.exec(val); if (m) r.ab = { ahead: Number(m[1]), behind: Number(m[2]) }; }
+      continue;
+    }
+    const t = rec[0];
+    if (t === '?' || t === '!') { put(rec.slice(2), { kind: t, xy: t + t }); continue; }
+    if (t === '1') { const p = rec.split(' '); put(p.slice(8).join(' '), { kind: '1', xy: p[1] }); continue; }
+    if (t === '2') {
+      const p = rec.split(' ');
+      const xy = p[1];
+      put(p.slice(9).join(' '), { kind: '2', xy });
+      const orig = f[i + 1];
+      if (orig) { put(orig, { kind: '2src', xy }); i++; }
+      continue;
+    }
+    if (t === 'u') { const p = rec.split(' '); put(p.slice(10).join(' '), { kind: 'u', xy: p[1] }); continue; }
+  }
+  return r;
+}
+
+const zset = (r) => new Set(r && r.code === 0 ? r.stdout.split('\0').map((x) => x.replace(/^\n+/, '').trim()).filter(Boolean) : []);
+
+async function readRepoUncached(repo, names) {
+  try { if (!statSync(repo).isDirectory()) return { ok: false, reason: 'not_a_folder' }; } catch { return { ok: false, reason: 'not_a_folder' }; }
+  const rp = await gitRead(repo, ['rev-parse', '--is-inside-work-tree', '--show-prefix', '--git-path', 'FETCH_HEAD', '--short', 'HEAD']);
+  if (rp.code === -1) return { ok: false, reason: 'git_missing' };
+  const lines = String(rp.stdout || '').split('\n');
+  if ((lines[0] || '').trim() !== 'true') return { ok: true, repo: false };
+  const prefix = (lines[1] || '').trim();
+  const fetchHead = (lines[2] || '').trim();
+  const commit = rp.code === 0 ? ((lines[3] || '').trim() || null) : null;
+  const specs = names.map(literal);
+  const st = await gitRead(repo, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--ignored=matching', '--', ...specs]);
+  if (st.code === -1) return { ok: false, reason: 'timeout' };
+  const s = st.code === 0 ? parsePorcelainV2(st.stdout) : null;
+  const ls = await gitRead(repo, ['ls-files', '-z', '--', ...specs]);
+  if (ls.code === -1) return { ok: false, reason: 'timeout' };
+  const tracked = ls.code === 0 ? new Set(ls.stdout.split('\0').filter(Boolean)) : null;
+  const branch = s && s.head && s.head !== '(detached)' ? s.head : null;
+  const upstream = s && s.ab && s.upstream ? s.upstream.slice(0, 200) : null;
+  const ahead = upstream && commit ? s.ab.ahead : null;
+  const behind = upstream && commit ? s.ab.behind : null;
+  let fetchedAt = null;
+  if (fetchHead) { try { fetchedAt = iso(statSync(path.resolve(repo, fetchHead)).mtimeMs); } catch { fetchedAt = null; } }
+  let unpushedLog = null; let unpushedDiff = null; let behindDiff = null;
+  if (upstream && ahead > 0) {
+    const a = await gitRead(repo, ['log', '--format=', '--name-only', '-z', '@{u}..HEAD', '--', ...specs]);
+    const b = await gitRead(repo, ['diff', '--name-only', '-z', '@{u}...HEAD', '--', ...specs]);
+    if (a.code === -1 || b.code === -1) return { ok: false, reason: 'timeout' };
+    unpushedLog = a.code === 0 ? zset(a) : null;
+    unpushedDiff = zset(b);
+  }
+  if (upstream && behind > 0) {
+    const c = await gitRead(repo, ['diff', '--name-only', '-z', 'HEAD...@{u}', '--', ...specs]);
+    if (c.code === -1) return { ok: false, reason: 'timeout' };
+    behindDiff = zset(c);
+  }
+  const files = {};
+  for (const n of names) {
+    const e = s ? s.entries.get(prefix + n) || null : undefined;
+    files[n] = {
+      tracked: tracked ? tracked.has(n) : null,
+      entry: e === undefined ? undefined : e,
+      unpushedLog: unpushedLog ? unpushedLog.has(prefix + n) : (upstream && ahead > 0 ? null : false),
+      unpushedDiff: unpushedDiff ? unpushedDiff.has(prefix + n) : false,
+      behind: behindDiff ? behindDiff.has(prefix + n) : false,
+    };
+  }
+  return { ok: true, repo: true, branch, commit, upstream, ahead, behind, fetchedAt, files };
+}
+
+// Each file's last commit time, asked ONLY by gitFacts (the route marks' "when"), per file,
+// exactly as before (`log -1 -- name`: one walk for several names follows a merge's other
+// parent and can name a different commit — test-cpu-v4171 §3b found it). Kept by the same
+// fingerprint, so a page load asks it once per tracked instruction file and never again.
+const dateMemo = memo({
+  ttlMs: FACTS_TTL_MS,
+  compute: async (key) => {
+    const [repo, name] = key.split('\0');
+    const r = await gitRead(repo, ['log', '-1', '--format=%cI', '--', literal(name)]);
+    return r.code === -1 ? { ok: false } : { ok: true, at: iso(line(r)) };
+  },
+  keep: (v) => !!v && v.ok === true,
+  maxKeys: 512,
+});
+
+const repoMemo = memo({
+  ttlMs: FACTS_TTL_MS,
+  compute: (key) => { const [repo, ...names] = key.split('\0'); return readRepoUncached(repo, names); },
+  keep: (v) => !!v && (v.ok === true || v.reason === 'not_a_folder'),
+  maxKeys: 256,
+});
+
+const usableName = (n) => typeof n === 'string' && n && !n.includes('\0') && !path.isAbsolute(n) && !n.split(/[\\/]/).includes('..');
+/** The one kept reading of `repo` for the default names and `extra`. */
+async function readRepo(repo, extra) {
+  const list = [...new Set([...DEFAULT_FILE_NAMES, ...(Array.isArray(extra) ? extra : []).filter(usableName)])].sort();
+  return { list, r: await repoMemo.get([repo, ...list].join('\0'), repoFingerprint(repo, list)) };
+}
+
+/**
+ * Every named file's git standing in ONE reading of `repo` (v4.17.1), kept.
+ * → {ok: true, repo: false} | {ok: true, repo: true, upstream, files: {name:
+ * {tracked, status ('' clean, 'XY', null unknown), unpushed (null unknown)}}}
+ * | {ok: false, reason}. Never throws. Names are paths relative to `repo`.
+ * The same answer the per-command reading gave: `status` is porcelain v1's XY
+ * (an ignored file is clean here: v1 without --ignored never listed it).
+ */
+export async function repoFileFacts(repo, names = []) {
+  try {
+    if (typeof repo !== 'string' || !path.isAbsolute(repo)) return { ok: false, reason: 'not_a_folder' };
+    const { list, r } = await readRepo(repo, names);
+    if (!r || r.ok !== true) return r && r.reason === 'not_a_folder' ? { ok: false, reason: 'not_a_git_repo' } : r;
+    if (!r.repo) return { ok: true, repo: false };
+    const out = { ok: true, repo: true, upstream: r.upstream, files: {} };
+    for (const n of list) {
+      const f = r.files[n];
+      const e = f.entry;
+      out.files[n] = {
+        tracked: f.tracked === true,
+        status: e === undefined ? null : !e || e.kind === '!' ? '' : e.kind === '2src' ? 'D ' : e.xy.replace(/\./g, ' '),
+        unpushed: r.upstream ? f.unpushedLog : false,
+      };
+    }
+    return out;
+  } catch { return { ok: false, reason: 'not_a_git_repo' }; }
+}
+
 /**
  * The repository's facts and, for each named file (a bare name in the
  * folder's top, e.g. "AGENTS.md"), its own. → {ok: true, branch, commit,
  * upstream, ahead, behind, fetchedAt, files: {name: FileFacts}} or
  * {ok: false, reason: 'not_a_git_repo'|'git_missing'|'not_a_folder'}.
  *
- * FileFacts = { present, tracked, uncommitted, untracked, unpushed, behind, lastCommitAt }
+ * FileFacts = { present, tracked, uncommitted, untracked, ignored, unpushed, behind, lastCommitAt }
+ * A copy per caller: a caller that changes it never changes the kept one.
  */
 export async function gitFacts(repo, files = []) {
   try {
     if (typeof repo !== 'string' || !path.isAbsolute(repo)) return { ok: false, reason: 'not_a_folder' };
-    try { if (!statSync(repo).isDirectory()) return { ok: false, reason: 'not_a_folder' }; } catch { return { ok: false, reason: 'not_a_folder' }; }
-    const inside = await gitRead(repo, ['rev-parse', '--is-inside-work-tree']);
-    if (inside.code === -1) return { ok: false, reason: 'git_missing' };
-    if (line(inside) !== 'true') return { ok: false, reason: 'not_a_git_repo' };
-    const branch = line(await gitRead(repo, ['symbolic-ref', '--short', '-q', 'HEAD'])) || null;
-    const commit = line(await gitRead(repo, ['rev-parse', '--short', 'HEAD'])) || null;
-    const upstream = line(await gitRead(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])) || null;
-    let ahead = null;
-    let behind = null;
-    let base = null;
-    if (upstream && commit) {
-      const lr = line(await gitRead(repo, ['rev-list', '--left-right', '--count', 'HEAD...@{u}']));
-      const m = /^(\d+)\s+(\d+)$/.exec(lr);
-      if (m) { ahead = Number(m[1]); behind = Number(m[2]); }
-      base = line(await gitRead(repo, ['merge-base', 'HEAD', '@{u}'])) || null;
-    }
-    // When this clone last fetched: FETCH_HEAD's time (never a "pull" time).
-    let fetchedAt = null;
-    const fh = line(await gitRead(repo, ['rev-parse', '--git-path', 'FETCH_HEAD']));
-    if (fh) { try { fetchedAt = iso(statSync(path.resolve(repo, fh)).mtimeMs); } catch { fetchedAt = null; } }
+    const names = (Array.isArray(files) ? files : []).filter((n) => typeof n === 'string' && n && !n.includes('/') && !n.includes('\\') && n !== '.' && n !== '..' && !n.includes('\0'));
+    const { r } = await readRepo(repo, names);
+    if (!r || r.ok !== true) return r && r.reason ? { ok: false, reason: r.reason === 'timeout' ? 'not_a_git_repo' : r.reason } : { ok: false, reason: 'not_a_git_repo' };
+    if (!r.repo) return { ok: false, reason: 'not_a_git_repo' };
     const out = {};
-    for (const name of Array.isArray(files) ? files : []) {
-      if (typeof name !== 'string' || !name || name.includes('/') || name.includes('\\') || name === '.' || name === '..') continue;
+    for (const name of names) {
+      const f = r.files[name];
       let present = false;
       try { present = statSync(path.join(repo, name)).isFile(); } catch { present = false; }
-      const tracked = (await gitRead(repo, ['ls-files', '--error-unmatch', '--', name])).code === 0;
-      const st = line(await gitRead(repo, ['status', '--porcelain=v1', '--untracked-files=all', '--', name]));
-      const untracked = /^\?\?/.test(st);
-      const uncommitted = !!st && !untracked;
-      const lastCommitAt = tracked ? iso(line(await gitRead(repo, ['log', '-1', '--format=%cI', '--', name]))) : null;
-      let unpushed = false;
-      let fileBehind = false;
-      if (base && tracked) {
-        if (ahead > 0) unpushed = (await gitRead(repo, ['diff', '--quiet', base, 'HEAD', '--', name])).code === 1;
-        if (behind > 0) fileBehind = (await gitRead(repo, ['diff', '--quiet', base, '@{u}', '--', name])).code === 1;
+      const e = f.entry || null;
+      const tracked = f.tracked === true;
+      let lastCommitAt = null;
+      if (tracked && r.commit) {
+        const d = await dateMemo.get([repo, name].join('\0'), repoFingerprint(repo, [name]));
+        lastCommitAt = d && d.ok ? d.at : null;
       }
-      out[name] = { present, tracked, uncommitted, untracked, unpushed, behind: fileBehind, lastCommitAt };
+      const ignored = !!e && e.kind === '!';
+      const untracked = !!e && e.kind === '?';
+      const uncommitted = !!e && !untracked && !ignored;
+      out[name] = {
+        present, tracked, uncommitted, untracked, ignored,
+        unpushed: tracked && r.ahead > 0 ? f.unpushedDiff : false,
+        behind: tracked && r.behind > 0 ? f.behind : false,
+        lastCommitAt,
+      };
     }
-    return { ok: true, branch, commit, upstream, ahead, behind, fetchedAt, files: out };
+    return { ok: true, branch: r.branch, commit: r.commit, upstream: r.upstream, ahead: r.ahead, behind: r.behind, fetchedAt: r.fetchedAt, files: out };
   } catch {
     return { ok: false, reason: 'not_a_git_repo' };
   }
@@ -155,7 +389,8 @@ export function fileRouteFact(g, name) {
   if (g.fetchedAt) detail.fetchedAt = g.fetchedAt;
   let state = 'unknown';
   if (f) {
-    if (f.untracked || (f.present && !f.tracked)) state = 'untracked';
+    if (f.ignored && !f.tracked) state = 'ignored';
+    else if (f.untracked || (f.present && !f.tracked)) state = 'untracked';
     else if (f.uncommitted) state = 'uncommitted';
     else if (f.behind) state = 'behind';
     else if (f.unpushed) state = 'unpushed';

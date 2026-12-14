@@ -155,12 +155,16 @@ export async function discoverScreens(page, ctx, { only = null, groups = null } 
   await tabsOf([{ view: 'sync' }], 'Backup', 'sync', 'sync');
   await tabsOf([{ view: 'settings' }], 'Settings', 'settings', 'settings');
   if (want('setup')) {
+    // v4.17.1 (A31): Setup has TWO levels. Level 1 (the next card, Projects, Agents, More) is one
+    // screen; every line on it opens its own level-2 screen (a card with Back, or a section page).
     await runRecipe(page, ctx, [{ view: 'home' }, { setup: true }]);
-    const secs = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-sec-h[data-su-id]')].map((b) => [b.getAttribute('data-su-id'), b.querySelector('.su-t') ? b.querySelector('.su-t').textContent.trim() : b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)]));
-    // Named by the section's id: its head also carries a live summary ("5 projects need you").
-    for (const [id] of Array.isArray(secs) ? secs : []) add('Setup (over Home) › ' + id, [{ view: 'home' }, { setup: true }, { section: id }], 'setup', 'setup');
+    add('Setup (over Home) › level 1', [{ view: 'home' }, { setup: true }], 'setup', 'setup');
+    const lines = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-li[data-su-act="open-line"]')].map((b) => b.getAttribute('data-su-value')).filter(Boolean));
+    for (const k of Array.isArray(lines) ? [...new Set(lines)] : []) {
+      add('Setup (over Home) › ' + k, [{ view: 'home' }, { setup: true }, { press: '#setup-dock .su-li[data-su-value="' + k.replace(/"/g, '\\"') + '"]' }], 'setup', 'setup');
+    }
     for (const p of projectList) {
-      add("Setup (over Agents' brain › " + p + ") › Agents' brain", [{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }, { setup: true }, { section: 'agents-brain' }], 'setup', 'setup:' + p);
+      add("Setup (over Agents' brain › " + p + ') › level 1', [{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }, { setup: true }], 'setup', 'setup:' + p);
     }
   }
   return screens;
@@ -226,8 +230,15 @@ export async function setupState(page) {
     const open = !!d && !d.hidden;
     const sec = open ? d.querySelector('.su-sec.is-open') : null;
     const ae = document.activeElement;
+    // v4.17.1 (A31): Setup's two levels — level 1 (the next card and the lines), level 2 (a line's
+    // own card, `#su-card-2`, with Back; or a section page, `.su-sec.is-open`).
+    const panel = open ? d.querySelector('.su-panel') : null;
+    const card2 = open ? d.querySelector('#su-card-2') : null;
     return {
       open,
+      level: panel ? panel.getAttribute('data-su-level') : null,
+      card: card2 ? card2.getAttribute('data-su-card') : (open && d.querySelector('#su-commit-copy') ? 'commit' : null),
+      back: !!(open && d.querySelector('#su-level-back')),
       section: sec ? sec.getAttribute('data-su-sec') : null,
       flow: sec && sec.querySelector('.su-flow[data-su-flow]') ? sec.querySelector('.su-flow[data-su-flow]').getAttribute('data-su-flow') : null,
       drill: !!(sec && sec.querySelector('#su-back-list')) && !(sec && sec.querySelector('.su-flow')),
@@ -262,6 +273,28 @@ export function judgeDoor(target, before, after) {
     return { ok: false, why: 'page door ' + target.flow + ': nothing moved' };
   }
   if (!after.open) return { ok: false, why: 'Setup did not open' };
+  // v4.17.1 (A31 rule 6, "one landing"): a door that names a project or an agent opens THAT
+  // line's own card at level 2, with Back; the commit row opens its card; Setup's own two
+  // sections without an item open level 1 (the next card and the lines).
+  const focusWhy = () => (after.focusOnBody ? 'focus fell to <body>' : !after.focusInPanel ? 'focus is not in Setup (' + (after.focusId || '?') + ')' : null);
+  if (target.left === 'commit' || (target.item && /^(project|harness):/.test(target.item))) {
+    const want = target.left === 'commit' ? 'commit' : target.item;
+    if (after.card !== want || after.level !== '2' || !after.back) return { ok: false, why: `Setup shows ${after.card ? 'the card ' + after.card : after.section ? 'the section ' + after.section : 'level ' + (after.level || '?')}, the door names ${want} (its card at level 2, with Back)` };
+    const fw = focusWhy();
+    return fw ? { ok: false, why: fw } : { ok: true, why: 'opens ' + want + '’s card at level 2' };
+  }
+  // A page's door that names only Setup's section and a card's flow (the project page's legacy
+  // `data-su-open` "Update…") lands on THIS project's card at level 2 — the one landing.
+  if ((target.section === 'agents-brain' || target.section === 'connect') && !target.item && target.flow && after.level === '2' && after.back
+    && after.card && after.card.startsWith(target.section === 'connect' ? 'harness:' : 'project:')) {
+    const fw = focusWhy();
+    return fw ? { ok: false, why: fw } : { ok: true, why: 'opens ' + after.card + '’s card at level 2 (' + target.flow + ')' };
+  }
+  if ((target.section === 'agents-brain' || target.section === 'connect') && !target.item && !target.flow) {
+    if (after.level !== '1') return { ok: false, why: `Setup shows ${after.section || after.card || 'level ' + after.level}, the door names Setup's ${target.section} (level 1)` };
+    const fw = focusWhy();
+    return fw ? { ok: false, why: fw } : { ok: true, why: 'opens Setup at level 1' };
+  }
   if (after.section !== target.section) return { ok: false, why: `Setup opened at ${after.section || 'no section'}, the door names ${target.section}` };
   if (after.notice) return { ok: false, why: 'Setup fell back: ' + after.notice };
   if (after.refusal) return { ok: false, why: 'Setup refused: ' + after.refusal };

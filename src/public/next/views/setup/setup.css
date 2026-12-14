@@ -20,6 +20,8 @@
   flex-direction: column;
 }
 .su-dock[hidden] { display: none; }
+/* A33: the width moves only while the Wide panel press moves it (shell.css). */
+body.setup-moving .su-dock { transition: width var(--t-dock); }
 /* v4.17.0 (storyboard §6 rule 5, review M3): ONE dock width in Simple and
    Pro (shell.css --setup-dock-w) — Pro adds words, not width. */
 
@@ -36,7 +38,7 @@
 }
 
 /* The head: the ring, the title, the next step; the × at the top right. */
-.su-head { display: flex; align-items: center; gap: var(--space-6); margin: 0 0 var(--space-4); position: relative; padding-right: var(--space-12); }
+.su-head { display: flex; align-items: center; gap: var(--space-6); margin: 0 0 var(--space-4); position: relative; padding-right: calc(2 * var(--control-md) + var(--space-2)); }
 .su-head-text { min-width: 0; }
 /* The ring never shrinks under a two-line "next" sentence (UX1: the done line is longer). */
 .su-head > .su-ring { flex: none; }
@@ -44,7 +46,9 @@
 .su-title:focus { outline: none; }
 .su-title:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
 .su-next { margin: var(--space-1) 0 0; color: var(--text-2); font: var(--type-body-sm); }
-.su-head > [data-su-close] { position: absolute; top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-3)); }
+/* A33 (v4.17.1): the head's two kit icon buttons — [Wide panel] [×] — pinned top right as ONE group. */
+.su-head-tools { position: absolute; display: flex; gap: var(--space-2); }
+.su-head > .su-head-tools { top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-3)); }
 .su-ring-empty { display: inline-block; width: 52px; height: 52px; border-radius: var(--radius-full); border: 4px solid var(--border); flex: none; }
 .su-dots { display: flex; gap: var(--space-3); margin: 0 0 var(--space-7); }
 /* v4.15.1 (UX1): the dots then the count note ("Agents' brain counts since you made a project."). */
@@ -228,12 +232,12 @@
   position: sticky; top: calc(-1 * var(--space-8)); z-index: 2;
   display: flex; align-items: center; gap: var(--space-3);
   margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) var(--space-5);
-  padding: var(--space-5) var(--space-12) var(--space-4) var(--space-8);
+  padding: var(--space-5) calc(2 * var(--control-md) + var(--space-2) + var(--space-5)) var(--space-4) var(--space-8);
   background: var(--surface-overlay); border-bottom: 1px solid var(--border-subtle);
 }
 .su-head-line .su-title { white-space: nowrap; }
 .su-head-line .su-next { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.su-head-line > [data-su-close] { top: var(--space-2); right: var(--space-3); }
+.su-head-line > .su-head-tools { top: var(--space-2); right: var(--space-3); }
 /* The computer line (S1) carries its glyph in the line's own colour. */
 .su-count-note svg { vertical-align: -2px; }
 /* A6: the two directions side by side. */
@@ -244,3 +248,78 @@
 .su-pick label.su-opt .cur-check { flex: none; }
 /* Pro's path on a project row: a quiet fact after the row's words (s08). */
 .su-pro-path { color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── v4.17.1 (package UI; owner approval A31, pictures 02–09) ───────────────
+   The head without a ring (× pinned right), the outcome lines, the ONE next
+   card, the Fix-everything line, the list lines that only open their card,
+   the Back crumb, the combined preview, the option list with a consequence,
+   numbered steps. Existing tokens only. */
+.su-head-left { position: relative; padding-right: calc(2 * var(--control-md) + var(--space-2) + var(--space-3)); min-height: 44px; display: block; }
+.su-head-left > .su-head-tools { top: 0; right: 0; }
+.su-next-line { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.su-checking.is-off { visibility: hidden; }
+.su-done-line { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); font: var(--type-body-sm); color: var(--text-2); }
+.su-done-line > span { flex: 1; min-width: 0; }
+.su-done-line + .su-nextcard, .su-done-line + .su-crumb { margin-top: var(--space-8); }
+.su-nextcard { margin: 0 0 var(--space-10); padding: var(--space-8); border: 1px solid var(--accent-border); border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--accent-tint), transparent 70%), var(--surface); }
+.su-nextcard.is-broken { border-color: var(--status-err-border); background: linear-gradient(180deg, var(--status-err-tint), transparent 70%), var(--surface); }
+.su-nextcard.is-done { border-color: var(--border); background: var(--surface); }
+.su-card-k { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-5); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.su-card-k > :first-child { letter-spacing: 0; text-transform: none; font-family: var(--font-sans); }
+.su-card-k-end { margin-left: auto; letter-spacing: 0.04em; }
+.su-card-t { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.su-card-s { margin: var(--space-2) 0 0; font: var(--type-body-sm); color: var(--text-2); max-width: 60ch; text-wrap: pretty; }
+.su-card-acts { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-7); flex-wrap: wrap; }
+.su-card-aside { color: var(--text-3); font: var(--type-body-sm); }
+.su-card-ok { display: flex; align-items: flex-start; gap: var(--space-4); margin: var(--space-6) 0 0; font: var(--type-body-sm); color: var(--text-2); }
+.su-card-ok > svg { flex: none; margin-top: 2px; }
+.su-card-flow { margin-top: var(--space-6); }
+.su-nextcard .su-diff { border: 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent; }
+.su-fixall { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-10); color: var(--text-3); font: var(--type-body-sm); }
+.su-eyebrow { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.su-lines { margin: 0 0 var(--space-10); }
+.su-list { list-style: none; margin: 0 0 var(--space-10); padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.su-lines .su-list { margin-bottom: 0; }
+.su-list > li + li { border-top: 1px solid var(--border-subtle); }
+.su-li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 14px; align-items: center; gap: var(--space-5); width: 100%; min-height: 48px; padding: var(--space-4) var(--space-6); border: 0; background: transparent; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.su-li:hover { background: var(--mat-row-hover); }
+.su-li:active { background: var(--mat-row-active); }
+.su-li:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
+.su-fact { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); min-height: 48px; padding: var(--space-4) var(--space-6); }
+.su-li-text { min-width: 0; }
+.su-li-t { display: block; font: var(--weight-medium) var(--text-base)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.su-li-s { display: block; margin-top: 1px; font: var(--type-body-sm); color: var(--text-3); }
+.su-li-word { font: var(--type-body-sm); color: var(--text-2); white-space: nowrap; }
+.su-li.is-dim .su-li-t { color: var(--text-2); font-weight: var(--weight-regular); }
+.su-li > svg:last-child { color: var(--text-faint); }
+.su-crumb { display: flex; align-items: center; gap: var(--space-5); margin: 0 0 var(--space-8); }
+.su-crumb button svg { transform: rotate(180deg); }
+.su-crumb-t { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.25 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.su-group { margin: var(--space-6) 0 var(--space-8); }
+.su-group-h { display: flex; align-items: baseline; gap: var(--space-4); margin: 0 0 var(--space-3); font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); }
+.su-group-h small { font: var(--type-body-sm); color: var(--text-3); }
+.su-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+.su-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4) 0; font: var(--type-body-sm); color: var(--text-2); text-wrap: pretty; }
+.su-steps li + li { border-top: 1px solid var(--border-subtle); }
+.su-steps li b { color: var(--text); font-weight: var(--weight-medium); }
+.su-steps li > svg { margin-top: 2px; }
+.su-total { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-6) 0 0; margin-top: var(--space-4); flex-wrap: wrap; }
+.su-total p { flex: 1; min-width: 12em; margin: 0; font: var(--type-body-sm); color: var(--text-2); }
+.su-opt-why { align-items: flex-start; }
+.su-opt-why .su-radio { margin-top: 3px; }
+.su-opt-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+.su-opt-text b { color: var(--text); }
+.su-num { margin: var(--space-6) 0 0; padding-left: 1.4em; font: var(--type-body-sm); color: var(--text-2); display: flex; flex-direction: column; gap: var(--space-3); }
+.su-num li { text-wrap: pretty; }
+/* Inside a card the flow is one step of the card: no steps rail of its own. */
+.su-card-flow .su-rail { display: none; }
+
+/* v4.17.1 (UI2, A31 03a/06a/09): the simple card — what changes, its paths in Pro, the agent link, numbered hand steps. */
+.su-card-what { margin-top: var(--space-6); }
+.su-card-path { font: var(--text-xs)/1.4 var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
+.su-card-alt { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; margin: var(--space-5) 0 0; font: var(--type-body-sm); color: var(--text-3); }
+.su-num { margin: var(--space-6) 0 0; padding-left: 1.4em; font: var(--type-body-sm); color: var(--text-2); text-wrap: pretty; }
+.su-num li + li { margin-top: var(--space-3); }
+.su-num b { color: var(--text); font-weight: var(--weight-medium); }
+.su-card-file { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-6) 0 var(--space-3); font: var(--type-body-sm); color: var(--text-3); }
+.su-card-file code { font: var(--text-xs)/1.4 var(--font-mono); color: var(--text); }

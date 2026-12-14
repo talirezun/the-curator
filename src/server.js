@@ -15,6 +15,9 @@ import syncRouter from './routes/sync.js';
 import configRouter, { maybeAutoSyncOpenRouter } from './routes/config.js';
 import healthRouter from './routes/health.js';
 import { startHealthBackground, noteMutatingRequestStart, noteMutatingRequestEnd } from './brain/health-background.js';
+import { noteWrite } from './brain/git-limit.js';
+import { startConfigBackupPrune } from './brain/config-backup-prune.js';
+import { enableStatusCache as enableSyncStatusCache } from './brain/sync.js';
 import rawNamesRouter from './routes/raw-names.js';
 import publishedDatesRouter from './routes/published-dates.js';
 import computersRouter, { presenceRouter } from './routes/computers.js';
@@ -32,6 +35,7 @@ import trashRouter from './routes/trash.js';
 import setupRouter from './routes/setup.js';
 import setupOverviewRouter from './routes/setup-overview.js';
 import setupConnectRouter from './routes/setup-connect.js';
+import setupInstructionsAllRouter, { isReadOnlyPlanRequest } from './routes/setup-instructions-all.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
 import { startConstellationJobs } from './brain/constellation-jobs.js';
@@ -230,8 +234,13 @@ app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   if (isChatPlanRequest(req.method, req.path)) return next(); // CN-24.5: the free, read-only plan of a selection ask (exact route)
   noteMutatingRequestStart();
+  // v4.17.1 (E1): a kept status reading never outlives a write the app makes.
+  // (R2) Except Setup's instruction PREVIEW, a POST that writes nothing and runs
+  // at every page load: it dropped every kept reading twice per load.
+  const writes = !isReadOnlyPlanRequest(req.method, req.path);
+  if (writes) noteWrite();
   let done = false;
-  const end = () => { if (!done) { done = true; noteMutatingRequestEnd(); } };
+  const end = () => { if (!done) { done = true; noteMutatingRequestEnd(); if (writes) noteWrite(); } };
   res.on('finish', end);
   res.on('close', end);
   next();
@@ -266,6 +275,7 @@ app.use('/api/trash', trashRouter);
 // (same URL; the order is the contract).
 app.use('/api/setup/connect', setupOverviewRouter);
 app.use('/api/setup/connect', setupConnectRouter);
+app.use('/api/setup/instructions-all', setupInstructionsAllRouter);
 app.use('/api/setup', setupRouter);
 // READ route. Deliberately not registered as a write and not behind
 // guardConcurrent — see the docblock in src/routes/write-status.js.
@@ -518,6 +528,11 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     // checked" domains (idle-gated; never in tests unless CURATOR_BG_HEALTH=1,
     // never with CURATOR_NO_BG_HEALTH=1). Its timer is unref'd.
     try { startHealthBackground(); } catch { /* never surfaces */ }
+    // v4.17.1 (F4): settings backups the retired installer left beside an agent harness's file, older than 30 days.
+    try { startConfigBackupPrune(); } catch { /* never surfaces */ }
+    // v4.17.1 (E1): keep Sync status readings (single flight, invalidated by
+    // writes, git state and the folder watcher). CURATOR_STATUS_CACHE=0 turns it off.
+    if (process.env.CURATOR_STATUS_CACHE !== '0') { try { enableSyncStatusCache(true); } catch { /* never surfaces */ } }
     // Constellation (2026-12-05): the map beside Ask's layout job — idle-gated,
     // one domain at a time in a worker thread; never in tests unless
     // CURATOR_BG_CONSTELLATION=1. Its timer is unref'd.

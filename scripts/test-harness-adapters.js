@@ -21,7 +21,7 @@
  *      is composed anywhere — then compares against the REAL
  *      `buildCuratorEntry` by execution. v3.6.1's recorded defect was a second
  *      launch line.
- *   §3 THE INSTRUCTION SNIPPET. BYTE-EQUAL to `composeAgentInstructionsFull`,
+ *   §3 THE INSTRUCTION SNIPPET. BYTE-EQUAL to `composeProjectSection` (v4.17.1: the short section),
  *      compared by running both. Decision J: no adapter hand-writes prose a
  *      model reads.
  *   §4 THE PATHS, AGAINST `doctor.js`. Two hand-maintained tables of one thing
@@ -154,7 +154,7 @@ const A = await import('../src/brain/harness-adapters.js');
 const IH = await import('../src/cli/install-hooks.js');
 const { HARNESS_HOOKS } = await import('../src/cli/hook.js');
 const { harnessTargets } = await import('../src/cli/doctor.js');
-const { composeAgentInstructionsFull } = await import('../src/public/next/shared/agent-instructions.js');
+const { composeProjectSection } = await import('../src/public/next/shared/agent-instructions.js');
 const { buildCuratorEntry } = await import('../src/routes/mcp.js');
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -547,14 +547,14 @@ section('§3  THE INSTRUCTION SNIPPET — derived, byte-equal, never authored');
 // ─────────────────────────────────────────────────────────────────────────
 {
   const args = { domain: 'zzh-alpha', project: 'lumina' };
-  const expected = composeAgentInstructionsFull(args);
+  const expected = composeProjectSection(args);
   let drift = [];
   for (const id of A.listHarnesses()) {
     const s = await A.instructionSnippetFor(id, args);
     if (!s.ok || s.text !== expected) drift.push(id);
   }
   ok(drift.length === 0,
-    `every harness's snippet is BYTE-IDENTICAL to composeAgentInstructionsFull${drift.length ? ` — ${drift.join(', ')}` : ''}`);
+    `every harness's snippet is BYTE-IDENTICAL to composeProjectSection${drift.length ? ` — ${drift.join(', ')}` : ''}`);
   ok(expected.length > 400, `…and the composer returned real text (${expected.length} chars — the control)`);
 
   const codex = await A.instructionSnippetFor('codex', args);
@@ -937,7 +937,7 @@ section('§7  INSTALL-HOOKS — as a process');
   // ── --print-instructions prints and never writes ─────────────────────────
   const beforePrint = treeFingerprint(ROOT);
   const p1 = run(['codex', '--print-instructions', '--project', 'zzh-alpha/lumina']);
-  ok(p1.code === 0 && p1.out === composeAgentInstructionsFull({ domain: 'zzh-alpha', project: 'lumina' }),
+  ok(p1.code === 0 && p1.out === composeProjectSection({ domain: 'zzh-alpha', project: 'lumina' }),
     '--print-instructions puts the composed block, byte for byte, on stdout');
   ok(/AGENTS\.md/.test(p1.err) && /32,768/.test(p1.err), '…and names the file and the cap on stderr');
   ok(treeFingerprint(ROOT) === beforePrint, '…and writes nothing at all');

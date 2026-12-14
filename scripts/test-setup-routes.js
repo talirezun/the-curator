@@ -480,7 +480,8 @@ try {
 
   section('§14 GET …/file — the repository-file reader and its own allow-list (v3.79.0)');
   {
-    const { TEMPLATE } = await import('../src/public/next/shared/agent-instructions.js');
+    // v4.17.1 (R4/A30): the current text in a file is the short section.
+    const { SECTION_TEMPLATE: TEMPLATE } = await import('../src/public/next/shared/agent-instructions.js');
     const blk = TEMPLATE.split('{{DOMAIN_PROJECT}}').join(`${D}/ott`).split('{{PROJECT}}').join('ott');
     const file = (project, name) => call('GET', `/api/setup/projects/${D}/${project}/file?name=${encodeURIComponent(name)}`);
     await call('GET', `/api/setup/projects/${D}/ott`);   // the tool list, as the view has it

@@ -22,6 +22,12 @@ import { isStaleIncoming } from '../public/next/shared/project-mark.js';
 
 export const MIN_INTERVAL_MS = 5 * 60 * 1000;
 export const MAX_PROJECTS = 12;
+/**
+ * v4.17.1 (E9): the app's FIRST run waits this long after the first read, so
+ * it never adds its git reads to the page-load burst (every view's first
+ * reads land in the same 3–5 s). Home and Setup say "checking" meanwhile.
+ */
+export const FIRST_RUN_DELAY_MS = 8 * 1000;
 
 /** How many projects one run checks: max(12, the number in use here). Pure. */
 export function capFor(inUseCount, maxProjects = MAX_PROJECTS) {
@@ -41,10 +47,12 @@ export function orderForRun(rows, inUse) {
     .map((x) => x.r);
 }
 
-export function createNeedsSummary({ listProjects, compute, inUseOf = null, knowledgeOnlyOf = null, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS } = {}) {
+export function createNeedsSummary({ listProjects, compute, inUseOf = null, knowledgeOnlyOf = null, prepare = null, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS, firstDelayMs = 0 } = {}) {
   let kept = new Map();      // `${domain}/${project}` → { slug, domain, needs, checkedAt }
   let lastRunAt = -Infinity;
   let running = null;
+  let waiting = null;        // the first run's delay timer (E9)
+  let firstDone = false;
   let syncedAt = null;       // this computer's last backup (ms), from noteSynced
 
   // v4.17.0 gate (bug 5): a "newer handoffs" row read before the last backup
@@ -69,10 +77,14 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
       if (map instanceof Map) for (const [k, v] of map) if (v === true) inUse.add(k);
     }
     const ordered = orderForRun(rows, inUse).slice(0, capFor(inUse.size, maxProjects));
+    // v4.17.1 (E2): what every project's check shares (the knowledge folder's
+    // Sync status) is read ONCE per run and handed to each check.
+    let ctx = {};
+    if (typeof prepare === 'function') { try { ctx = (await prepare()) || {}; } catch { ctx = {}; } }
     const next = new Map();
     for (const r of ordered) {
       const key = `${r.domain}/${r.project}`;
-      const entry = await checkOne(r.domain, r.project, inUse.has(key));
+      const entry = await checkOne(r.domain, r.project, inUse.has(key), ctx);
       if (entry) next.set(key, entry);
       else if (kept.has(key)) next.set(key, { ...kept.get(key), inUse: inUse.has(key) });   // a failed check keeps the last answer
     }
@@ -81,9 +93,9 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     kept = next;
   }
 
-  async function checkOne(domain, project, inUse) {
+  async function checkOne(domain, project, inUse, ctx = {}) {
     let needs = null;
-    try { needs = await compute(domain, project); } catch { needs = null; }
+    try { needs = await compute(domain, project, ctx); } catch { needs = null; }
     if (needs === null) return null;
     // `knowledgeOnly` (the domain's own project, which never needs a folder):
     // carried so every reader of this answer passes projectMark the same facts.
@@ -113,9 +125,23 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   }
 
   /** Start a run when due; never awaited by a request. */
-  function poke() {
-    if (running || now() - lastRunAt < minIntervalMs) return running !== null;
+  function startRun() {
+    firstDone = true;
     running = run().catch(() => {}).finally(() => { running = null; });
+    return running;
+  }
+  function poke() {
+    if (running || waiting) return true;
+    if (now() - lastRunAt < minIntervalMs) return false;
+    if (!firstDone && firstDelayMs > 0) {
+      let fire;
+      const p = new Promise((resolve) => { fire = resolve; });
+      const t = setTimeout(() => { waiting = null; startRun().finally(fire); }, firstDelayMs);
+      if (t && typeof t.unref === 'function') t.unref();
+      waiting = p;
+      return true;
+    }
+    startRun();
     return true;
   }
 
@@ -146,7 +172,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     lastRunAt = -Infinity;
   }
 
-  return { read, poke, refresh, entryOf, noteSynced, whenIdle: () => running || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
+  return { read, poke, refresh, entryOf, noteSynced, whenIdle: () => running || waiting || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
 }
 
 // ── The ONE instance ──────────────────────────────────────────────────────
@@ -163,8 +189,16 @@ async function defaultListProjects() {
   const r = await ws.listAllProjects();
   return r && r.ok !== false && Array.isArray(r.projects) ? r.projects : [];
 }
-async function defaultCompute(domain, project) {
-  return (await import('../routes/setup.js')).projectNeedsFor(domain, project);
+async function defaultCompute(domain, project, ctx = {}) {
+  return (await import('../routes/setup.js')).projectNeedsFor(domain, project, ctx);
+}
+async function defaultPrepare() {
+  // E2: the knowledge folder's Sync status, read once per run (null: each check reads its own).
+  try { return { syncStatus: await (await import('./sync.js')).getStatus() }; } catch { return {}; }
+}
+function firstDelayFromEnv() {
+  const n = Number(process.env.CURATOR_NEEDS_FIRST_DELAY_MS);
+  return Number.isFinite(n) && n >= 0 ? n : FIRST_RUN_DELAY_MS;
 }
 async function defaultKnowledgeOnlyOf(domain, project) {
   return (await import('./working-state.js')).isDefaultProject(domain, project) === true;
@@ -181,6 +215,9 @@ export function sharedNeedsSummary() {
       compute: d.compute || defaultCompute,
       inUseOf: Object.hasOwn(d, 'inUseOf') ? d.inUseOf : defaultInUseOf,
       knowledgeOnlyOf: Object.hasOwn(d, 'knowledgeOnlyOf') ? d.knowledgeOnlyOf : defaultKnowledgeOnlyOf,
+      prepare: Object.hasOwn(d, 'prepare') ? d.prepare : (d.compute ? null : defaultPrepare),
+      // Tests that plant their own functions run at once; the app waits (E9).
+      firstDelayMs: Number.isFinite(d.firstDelayMs) ? d.firstDelayMs : (_sharedDeps ? 0 : firstDelayFromEnv()),
       ...(d.now ? { now: d.now } : {}),
       ...(Number.isFinite(d.minIntervalMs) ? { minIntervalMs: d.minIntervalMs } : {}),
     });

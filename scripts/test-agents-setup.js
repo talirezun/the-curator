@@ -62,9 +62,10 @@ const CAUSES = {
   'first save missing (saved on another computer)': {
     f: (d) => { d.tools[0].saved = { state: 'ok', at: iso(60 * 86400e3), scope: 'antigravity', machine: 'travel-air', thisMachine: false }; },
     reason: /^Has not saved from this Mac yet — it last saved .+ on travel-air\.$/, next: 'save', kind: 'needs-you' },
-  'first save missing (never saved)': {
+  'first save missing (never saved: not on this project, B7)': {
+    // v4.17.1 (B7): never saved this project anywhere, only the first save left → not on this project: off, not a need.
     f: (d) => { d.tools[0].saved = { state: 'none', at: null }; },
-    reason: /^Has not saved this project yet\.$/, next: 'save', kind: 'needs-you' },
+    reason: /^Has not saved this project yet\.$/, next: 'save', kind: 'off' },
   'saved under another name': {
     f: (d) => { d.tools[0].saved.wrongScope = true; d.toFix = [{ tool: 'antigravity', kind: 'wrong-scope', text: 'Antigravity saved under “main”, not under its own name.', fixes: [{ kind: 'copy-block' }] }]; },
     reason: /^It saved under another name\.$/, next: 'save', kind: 'needs-you' },
@@ -679,10 +680,12 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
     if (use) d.tools[0].use = use;
     return d;
   };
+  // v4.17.1 (owner A32): the proof is the server's `callsHere` (its last usage-log line here within
+  // 3 days, routes/setup.js attachInUse); each world below is what the server answers for it.
   const PROVEN = {
-    'in use now (a call within 10 min)': { inUse: true, why: 'used', inUseNow: true, openNow: false, lastUsedAt: iso(now - 60e3), lastSavedAt: null },
-    'used 3 days ago (this computer\'s usage log)': { inUse: true, why: 'used', inUseNow: false, openNow: false, lastUsedAt: iso(now - 3 * 864e5), lastSavedAt: null },
-    'open now (N-4)': { inUse: true, why: 'open', inUseNow: false, openNow: true, openSince: iso(now - 600e3), lastUsedAt: null, lastSavedAt: null },
+    'in use now (a call within 10 min)': { inUse: true, why: 'used', inUseNow: true, openNow: false, lastUsedAt: iso(now - 60e3), lastSavedAt: null, callsHere: true },
+    'used 3 days ago (this computer\'s usage log)': { inUse: true, why: 'used', inUseNow: false, openNow: false, lastUsedAt: iso(now - 3 * 864e5), lastSavedAt: null, callsHere: true },
+    'open now (N-4; its session line within 3 days)': { inUse: true, why: 'open', inUseNow: false, openNow: true, openSince: iso(now - 600e3), lastUsedAt: null, lastSavedAt: null, callsHere: true },
   };
   ok(ST.MARKER_WORDS.unknown.includes(WORD) && !ST.MARKER_WORDS['needs-you'].includes(WORD) && !ST.MARKER_WORDS.ready.includes(WORD), 'the word is in the closed vocabulary, grey (unknown), never ◆ and never ✓');
   for (const [name, use] of Object.entries(PROVEN)) {
@@ -744,6 +747,8 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
     'saved from here only': { inUse: true, why: 'saved', inUseNow: false, openNow: false, lastUsedAt: null, lastSavedAt: iso(now - 864e5) },
     'added here only': { inUse: true, why: 'added', inUseNow: false, openNow: false, lastUsedAt: null, lastSavedAt: null },
     'used a month ago (outside the window)': { inUse: false, why: null, inUseNow: false, openNow: false, lastUsedAt: iso(now - 30 * 864e5), lastSavedAt: null },
+    // v4.17.1 (owner A32): still "used here" (14 days) but no call for 3 days — it lost its connection (Setup's need).
+    'used 4 days ago, no call since (A32)': { inUse: true, why: 'used', inUseNow: false, openNow: false, lastUsedAt: iso(now - 4 * 864e5), lastSavedAt: null, callsHere: false },
   })) {
     const d = world(use);
     const st = M.harnessState(d.tools[0], d, { machineWord: 'Mac' });
@@ -760,7 +765,7 @@ section('§M3/M4 the drawer of a proven connection with no settings file (audit 
     d.tools[0].parts.skills = { state: 'none', word: 'missing' };
     d.tools[0].saved = { state: 'none', at: null };
     d.tools[0].parts.mcp = { state: 'none', word: 'not found' };
-    d.tools[0].use = { inUse: true, why: 'used', inUseNow: true, openNow: false, lastUsedAt: new Date(now - 60e3).toISOString(), lastSavedAt: null };
+    d.tools[0].use = { inUse: true, why: 'used', inUseNow: true, openNow: false, lastUsedAt: new Date(now - 60e3).toISOString(), lastSavedAt: null, callsHere: true };
     return d;
   };
   const d = world();

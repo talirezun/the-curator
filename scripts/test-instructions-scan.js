@@ -36,7 +36,7 @@ const { planSetup } = await import('../src/brain/setup-install/plan.js');
 const io = defaultIO();
 const D = 'proj';
 const PJ = 'site';
-const CURRENT = AI.composeAgentInstructionsFull({ domain: D, project: PJ });
+const CURRENT = AI.composeProjectSection({ domain: D, project: PJ }); // v4.17.1 (R4/A30): the short section
 const OLDER = SW.knownCompositions({ domain: D, project: PJ }).find((c) => !c.current).text;
 const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env: ENV, stdio: ['ignore', 'pipe', 'pipe'] }).trim();

@@ -224,12 +224,14 @@ const navigator = { clipboard: { writeText: async (t) => {
   if (!clipboardOk) throw new Error('denied');
   calls.clipboard.push(t);
 } } };
+const writeClipboard = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
+const markCopied = () => {};
 `;
 
 // The REAL shared helper, injected rather than stubbed: this suite's marker
 // assertions must keep passing against the same function the browser runs, and
 // a stub here would let a broken import in the view pass unnoticed.
-const { composeAgentInstructions, composeAgentInstructionsFull, COPY_SUCCESS_BANNER, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES } =
+const { composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection, COPY_SUCCESS_BANNER, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES } =
   await import('../src/public/next/shared/agent-instructions.js');
 // v3.67.2: a successful copy raises a TOAST (shared/toast.js) rather than
 // recording an in-flow outcome. A spy stands in for `showToast` so S7 can
@@ -273,7 +275,7 @@ const navigations = [];
 let sandbox;
 try {
   sandbox = new Function(
-    'composeAgentInstructions', 'composeAgentInstructionsFull', 'COPY_SUCCESS_BANNER', 'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES',
+    'composeAgentInstructions', 'composeAgentInstructionsFull', 'composeProjectSection', 'COPY_SUCCESS_BANNER', 'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES',
     'showToast',
     'freshChooser', 'chooserBody', 'chooserOutcomeWords', 'renderFoundationsChooser',
     'bindFoundationsChooser', 'renderRefusedList', 'SKELETON_SLUGS', 'pickedFiles',
@@ -314,7 +316,7 @@ try {
        __setRenderImpl: (fn) => { renderImpl = fn; },
        __setClipboard: (v) => { clipboardOk = v; },
        __setMounted: (v) => { mounted = v; } };`
-  )(composeAgentInstructions, composeAgentInstructionsFull, COPY_SUCCESS_BANNER, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
+  )(composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection, COPY_SUCCESS_BANNER, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
     (o) => { toasts.push(o); return o && o.key; },
     freshChooser, chooserBody, chooserOutcomeWords, renderFoundationsChooser,
     bindFoundationsChooser, renderRefusedList, SKELETON_SLUGS, pickedFiles,

@@ -22,7 +22,9 @@ import { marker } from '../../../shared/status.js';
 import { stepsRail } from '../../../shared/viz.js';
 import { liveLine, optionButton, choiceCard as pageChoiceCard } from '../page.js';
 import { drawerGroup } from '../../../shared/drawer.js';
-import { undoModel, undoOutcomeLine } from '../model.js';
+import { undoModel, undoOutcomeLine, splitWords } from '../model.js';
+import { markerShape } from '../../../shared/status.js';
+import { copyLabelHtml, copiedNow } from '../../../shared/copy.js';
 export { liveLine, optionButton };
 
 export function esc(s) {
@@ -154,3 +156,70 @@ export async function undoPress(act, st, api, changedDetail) {
   if (act === 'undo-keep') { st.undo = null; api.render(); api.focus('su-undo'); return true; }
   return false;
 }
+
+// ── THE SIMPLE CARD (v4.17.1, package UI2; A31 pictures 03a, 03b, 06a) ─────
+// A card's verb ("Connect…", "Update…") opens THIS, in place: what changes —
+// one sentence per file or part (Pro adds where it is) — one line saying the
+// copy / Undo / commit facts, the ONE verb button, and "Let my agent do it"
+// as one quiet link that copies the prompt. Never the steps rail, never the
+// two directions, never a second screen. The flows keep their own calls
+// underneath (plan → apply → the wire's outcome line with its Undo).
+
+/** "OpenCode's settings — add My Curator" → "OpenCode's settings: add My Curator." Pure. */
+export function sentenceOf(w) {
+  const s = splitWords(w);
+  const t = s.sub ? s.title + ': ' + s.sub : s.title;
+  const u = t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  return u && !/[.!?…]$/.test(u) ? u + '.' : u;
+}
+
+/**
+ * The installer plan's items as the card's lines. Pure.
+ * → [{kind: 'update'|'needs-you'|'unknown'|'ready', text, path}]
+ * Simple: what is written and what is not done here (never hidden); Pro also the parts already in place.
+ */
+export function changeLines(plan, pro) {
+  const items = plan && Array.isArray(plan.items) ? plan.items : [];
+  const kept = ['skills_newer_or_changed', 'skills_changed'];
+  const unseen = ['location_unverified', 'location_not_writable', 'cli_not_found', 'cli_script_shim', 'platform_unsupported', 'cli_capability_missing', 'extension_unverified'];
+  const out = [];
+  for (const it of items) {
+    if (!it) continue;
+    const w = it.words || {};
+    const path = String(it.display || (it.target && it.target.display) || it.fileName || '');
+    if (it.action === 'add' || it.action === 'update') out.push({ kind: 'update', text: sentenceOf(w.simple), path });
+    else if (it.action === 'refuse' && kept.indexOf(it.reason) === -1) out.push({ kind: unseen.indexOf(it.reason) !== -1 ? 'unknown' : 'needs-you', text: sentenceOf(w.simple) || 'Not done here.', path, refused: true, upload: it.reason === 'upload_only' });
+    else if (pro) out.push({ kind: 'ready', text: sentenceOf(w.simple), path });
+  }
+  return out.filter((l) => l.text);
+}
+
+/**
+ * The card's body. o = {
+ *   loading, error (Words), lines, note, pro,
+ *   verb {label, id, act, busy, busyLabel}  the ONE press that writes (primary), or null
+ *   agent {id, act}                         "Let my agent do it" (a quiet copy link), or null
+ *   download {label, act}                   the Claude app's skills (a secondary), or null
+ *   nothing                                  the sentence when nothing would change
+ *   said, applyError
+ * }
+ */
+export function cardChangesHtml(o) {
+  const x = o || {};
+  if (x.loading) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
+  if (x.error) return refusalHtml(x.error, !!x.pro);
+  const lines = Array.isArray(x.lines) ? x.lines : [];
+  const list = lines.length ? '<ul class="su-steps su-card-what">' + lines.map((l) => '<li>' + markerShape(l.kind || 'update', 14) + '<span>' + esc(l.text) +
+    (x.pro && l.path ? ' <code class="su-card-path">' + esc(l.path) + '</code>' : '') + '</span></li>').join('') + '</ul>' : '';
+  const nothing = !lines.some((l) => l.kind === 'update' || l.refused) && x.nothing ? '<p class="su-card-s" data-never-pro>' + esc(x.nothing) + '</p>' : '';
+  const v = x.verb;
+  const verb = v ? button({ kind: 'primary', label: v.busy ? (v.busyLabel || 'Working…') : v.label, id: v.id, disabled: !!v.busy, attrs: { 'data-su-act': v.act } }) : '';
+  const dl = x.download ? button({ kind: 'secondary', label: x.download.label, id: x.download.id || 'su-card-download', attrs: Object.assign({ 'data-su-act': x.download.act }, x.download.attrs || {}) }) : '';
+  const total = x.note || verb || dl ? '<div class="su-total">' + (x.note ? '<p data-never-pro>' + esc(x.note) + '</p>' : '') + dl + verb + '</div>' : '';
+  const a = x.agent;
+  const agent = a ? '<p class="su-card-alt">' + optionButton({ cls: 'kit-link', id: a.id, act: a.act || 'agent-go', extra: ' data-kit-link',
+    inner: copyLabelHtml(AGENT_LINK, { state: copiedNow(a.id) }) }) + '<span>' + esc(AGENT_LINE) + '</span></p>' : '';
+  return list + nothing + (x.applyError ? refusalHtml(x.applyError, !!x.pro) : '') + total + saidLine(x.said) + agent;
+}
+export const AGENT_LINK = 'Let my agent do it';
+export const AGENT_LINE = 'copies one prompt for your agent harness; it shows you the preview first';

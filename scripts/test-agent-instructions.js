@@ -60,9 +60,9 @@ import { functionSource } from './test-helpers/source-scan.js';
 import {
   composeAgentInstructions, COPY_SUCCESS_BANNER, HEADING, TEMPLATE,
   COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
-  composeAgentInstructionsFull, TEMPLATE_FOUNDATIONS, TEMPLATE_SEED,
+  composeAgentInstructionsFull, TEMPLATE_FOUNDATIONS, TEMPLATE_SEED, composeProjectSection, agentInstructionsFor, SECTION_TEMPLATE,
   TEMPLATE_DRAFT_ASK, composeDraftingAsk, TEMPLATE_READ_FIRST,
-  KNOWN_BLOCKS, composeKnownBlock,
+  KNOWN_BLOCKS, composeKnownBlock, stopsAntigravity,
 } from '../src/public/next/shared/agent-instructions.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -353,9 +353,11 @@ const navigator = { clipboard: { writeText: async (t) => {
   if (!clipboardOk) throw new Error('denied');
   calls.clipboard.push(t);
 } } };
+const writeClipboard = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
+const markCopied = () => {};
 `;
   return new Function(
-    'composeAgentInstructions', 'composeAgentInstructionsFull', 'COPY_SUCCESS_BANNER',
+    'composeAgentInstructions', 'composeAgentInstructionsFull', 'composeProjectSection', 'COPY_SUCCESS_BANNER',
     'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES', 'showToast', 'explainerMark',
     PREAMBLE +
     DOM_FNS.map((n) => {
@@ -370,7 +372,7 @@ const navigator = { clipboard: { writeText: async (t) => {
        __setDocument: (d) => { document = d; },
        __setClipboard: (v) => { clipboardOk = v; },
        __setMounted: (v) => { mounted = v; } };`
-  )(composeAgentInstructions, composeAgentInstructionsFull, COPY_SUCCESS_BANNER,
+  )(composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection, COPY_SUCCESS_BANNER,
     COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES, (o) => { toasts.push(o); return o && o.key; },
     explainerMark);
 })();
@@ -444,16 +446,12 @@ function btn(datasetKey, value) {
 
   agentBtn.click();
   await new Promise((r) => setTimeout(r, 0));
-  eq('clicking it puts EXACTLY the helper\'s FULL text on the clipboard',
+  // v4.17.1 (R4/A30): Copy gives the SHORT section; the four paragraphs arrive from get_project_context.
+  eq('clicking it puts EXACTLY the short section on the clipboard',
     domBox.__calls().clipboard[0],
-    composeAgentInstructionsFull({ domain: 'alpha', project: 'lumina' }));
-  // v3.59.0: the pinned block must still be what a user pastes FIRST -- the
-  // foundations paragraph is an addendum, never a replacement.
-  ok('...starting with the pinned block, byte for byte',
-    domBox.__calls().clipboard[0].startsWith(
-      composeAgentInstructions({ domain: 'alpha', project: 'lumina' })));
-  ok('...and carrying the foundations paragraph too',
-    domBox.__calls().clipboard[0].includes(TEMPLATE_FOUNDATIONS));
+    composeProjectSection({ domain: 'alpha', project: 'lumina' }));
+  ok('...which is NOT the four-paragraph text any more (that arrives as agent_instructions)',
+    !domBox.__calls().clipboard[0].includes(TEMPLATE_FOUNDATIONS) && !domBox.__calls().clipboard[0].includes('save_working_state'));
   // v3.67.2: a success is a TOAST that goes away on its own; nothing is
   // recorded for the page to keep painting.
   eq('...a success records NO in-flow outcome', domBox.__state().copied, null);
@@ -482,14 +480,11 @@ function btn(datasetKey, value) {
   domBox.__setClipboard(false);
   await domBox.copyProjectAgentInstructions('lumina');
   eq('a refusal is recorded as a failure', domBox.__state().copied.ok, false);
-  eq('...and keeps the whole FULL block', domBox.__state().copied.text,
-    composeAgentInstructionsFull({ domain: 'alpha', project: 'lumina' }));
-  ok('...still starting with the pinned block, byte for byte',
-    domBox.__state().copied.text.startsWith(
-      composeAgentInstructions({ domain: 'alpha', project: 'lumina' })));
+  eq('...and keeps the whole short section', domBox.__state().copied.text,
+    composeProjectSection({ domain: 'alpha', project: 'lumina' }));
   const painted = domBox.renderCopyOutcome();
   ok('...which is printed for the user to select', painted.includes('dm-proj-copy-fallback'));
-  ok('...containing the real text', painted.includes('save_working_state'));
+  ok('...containing the real text', painted.includes('get_project_context'));
   ok('...and says why the button appeared to do nothing',
     painted.includes('refused clipboard access'));
   domBox.__setClipboard(true);
@@ -656,8 +651,11 @@ const RM = read('README.md');
       !LLM.includes('Never leave `scope` out (it defaults to the\n'));
     ok('...and the control row',
       LLM.includes('| Old block (every tool under `main`), same day | 7 of 8 | 7 of 8 | 0 of 7 | 0 of 7 |'));
-    ok('...and reproduces the whole composed block for <domain>/<project>, byte for byte',
-      LLM.includes('```markdown\n' + composeAgentInstructionsFull({ domain: '<domain>', project: '<project>' }) + '```'));
+    // v4.17.1 (R4/A30): the Copy output is the short section; the four paragraphs are what get_project_context returns.
+    ok('...and reproduces the short section Copy gives for <domain>/<project>, byte for byte',
+      LLM.includes('```markdown\n' + composeProjectSection({ domain: '<domain>', project: '<project>' }) + '```'));
+    ok('...and the full agent instructions get_project_context returns, byte for byte',
+      LLM.includes('```markdown\n' + agentInstructionsFor({ domain: '<domain>', project: '<project>' }) + '```'));
     ok('...and no longer says the copy saves under `main`',
       !/As copied, it reads with scope `latest` and saves under `main`/.test(LLM)
       && !LLM.includes('tells every tool to save under `main`, which is exactly this collision'));
@@ -1198,9 +1196,13 @@ section('S11 -- v4.16.0: every earlier shipped composition is KNOWN, so "old" is
     'v3.76.0 W1': '3b9b4725024900166aa9b4bd1243d1c0e9d494f3f07db07849d975ca7896bf83',
     'v3.76.0': '2245a91b8c903634550f0f5e2aba3ef9d960ecdb99e330eaf942c8f5d6bc2ed0',
     'v3.76.1': '5ba4b2ef6b8628a04ee3fd7aab00714c99a12e6afec9af7ea52947c26695e53a',
+    // v4.17.1 (R4/A30): an intermediate v4.16.0 commit found in git history, and the
+    // four paragraphs as pasted from v4.16.0 to v4.17.0 (now delivered by get_project_context).
+    'v4.16.0 S3': 'f5fd1298f8ac4319e049d03eea3f6e366d80490d5884e212e7fd2d62f8804782',
+    'v4.16.0': '984da0a9a10a772b89bc4dfcafd890a6bf992d25a5e6b5fc10a017167cbc86dd',
   };
   const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
-  eq('eight distinct compositions have shipped', KNOWN_BLOCKS.length, 8);
+  eq('ten distinct compositions have shipped (every one in git history: scratch run of each commit, 2026-12-13)', KNOWN_BLOCKS.length, 10);
   eq('...in release order', KNOWN_BLOCKS.map((e) => e.id).join(' | '), Object.keys(KNOWN_SHA256).join(' | '));
   for (const e of KNOWN_BLOCKS) {
     eq('known composition ' + e.id + ' hashes to its pin', sha(composeKnownBlock(e)), KNOWN_SHA256[e.id]);
@@ -1213,14 +1215,18 @@ section('S11 -- v4.16.0: every earlier shipped composition is KNOWN, so "old" is
     KNOWN_BLOCKS.every((e) => composeKnownBlock(e).startsWith(HEADING + '\n\nThis repository\'s working state lives in The Curator')));
   // NONE of them is the current text, in whole or in paragraph 1.
   const curFull = HEADING + '\n\n' + TEMPLATE + '\n' + TEMPLATE_FOUNDATIONS + '\n' + TEMPLATE_SEED + '\n' + TEMPLATE_READ_FIRST;
-  ok('no known composition equals the current one (the current text is not "old")',
-    KNOWN_BLOCKS.every((e) => composeKnownBlock(e) !== curFull && e.paragraphs[0] !== TEMPLATE));
+  // v4.17.1: the current text in a file is the SHORT section; the four paragraphs are the last known one.
+  const curSection = HEADING + '\n\n' + SECTION_TEMPLATE;
+  ok('no known composition equals the current section (the current text is not "old")',
+    KNOWN_BLOCKS.every((e) => composeKnownBlock(e) !== curSection));
+  ok('...and the last known composition IS the four paragraphs get_project_context now delivers',
+    composeKnownBlock(KNOWN_BLOCKS[KNOWN_BLOCKS.length - 1]) === curFull);
   // The v4.15.0 text, rendered for exp/widget, IS the artefact 2026-09-26 measured.
-  const lastWidget = composeKnownBlock(KNOWN_BLOCKS[KNOWN_BLOCKS.length - 1]).split('{{DOMAIN_PROJECT}}').join('exp/widget').split('{{PROJECT}}').join('widget');
-  eq('the last known composition, for exp/widget, is the file the 2026-09-26 runs read (sha 9110ec0f…)',
+  const lastWidget = composeKnownBlock(KNOWN_BLOCKS.find((e) => e.id === 'v3.76.1')).split('{{DOMAIN_PROJECT}}').join('exp/widget').split('{{PROJECT}}').join('widget');
+  eq('the v3.76.1 composition, for exp/widget, is the file the 2026-09-26 runs read (sha 9110ec0f…)',
     sha(lastWidget), '9110ec0fc0d162445829992e304e9e2b04b377264cc76d3ad57b64faac5d5a81');
   eq('...and its paragraph 1 is the 1141-byte a19c9f24… block',
-    sha(composeKnownBlock({ paragraphs: [KNOWN_BLOCKS[KNOWN_BLOCKS.length - 1].paragraphs[0]] }).split('{{DOMAIN_PROJECT}}').join('exp/widget').split('{{PROJECT}}').join('widget')),
+    sha(composeKnownBlock({ paragraphs: [KNOWN_BLOCKS.find((e) => e.id === 'v3.76.1').paragraphs[0]] }).split('{{DOMAIN_PROJECT}}').join('exp/widget').split('{{PROJECT}}').join('widget')),
     'a19c9f244b48f7ad51cfb26d424a6df548a61fb29744d30583600367c3e622cd');
   // Cross-check against the git-history fixture (a second, independent copy).
   const HIST = JSON.parse(read('scripts/fixtures/agent-instructions/history.json'));
@@ -1249,6 +1255,53 @@ section('S11 -- v4.16.0: every earlier shipped composition is KNOWN, so "old" is
     && !/## (Standing brief|Journal)/.test(md));
   ok('...and marks a foundation the way paragraph 4 says: ALWAYS READ (its text arrives), "when needed" otherwise',
     md.includes('ALWAYS READ') && !/READ FIRST|on request/.test(md));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('S14 -- v4.17.1 (owner decision R4/A30): the SHORT, STABLE section, pinned');
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// The file now carries six lines; get_project_context delivers the four
+// paragraphs. The section must NOT change from version to version (a change
+// leaves every project's file one version behind again), so it is pinned by a
+// hand-written literal AND a sha256. Changing it needs the owner's decision,
+// a re-measurement (scripts/measure-short-section.mjs) and the old text moved
+// into KNOWN_BLOCKS in the same commit.
+{
+  const LITERAL = [
+    "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+    '`.curator-project`). Make your first action of every session, before you read code or run',
+    'anything, a call to the my-curator MCP tool `get_project_context` with project "{{PROJECT}}",',
+    'and call it again when the user says continue or resume. Follow the agent instructions it',
+    'returns: they say how to read the brief and handoff and how to save. If the my-curator',
+    'tools are missing, tell the user to open The Curator: Setup › Connect your AI agent.',
+  ].join('\n') + '\n';
+  const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
+  eq('SECTION_TEMPLATE is the hand-written literal, byte for byte', SECTION_TEMPLATE, LITERAL);
+  eq('...and hashes to fbd08649… (536 bytes)', sha(SECTION_TEMPLATE), 'fbd08649999c27f7d185829d7edd3d4ad8dce7038aad0aa614d6afab9247eb61');
+  ok('CONTROL -- a one-word change fails the literal', SECTION_TEMPLATE.replace('first action', 'second action') !== LITERAL);
+  ok('it is short: at most eight lines', SECTION_TEMPLATE.trim().split('\n').length <= 8);
+  const sec = composeProjectSection({ domain: 'exp', project: 'widget' });
+  eq('composeProjectSection for exp/widget hashes to 8affc278…', sha(sec), '8affc2789765c86d1395d8fd2ea00d1905b60eb095284f52528d3ed6a0c95806');
+  ok('...keeps the lead sentence and the marker every reader finds a section by',
+    sec.startsWith(HEADING + "\n\nThis repository's working state lives in The Curator (project `exp/widget`, see\n`.curator-project`)."));
+  ok('...keeps the measured imperative (first action, before code) and the re-read on continue',
+    sec.includes('Make your first action of every session, before you read code or run\nanything') && sec.includes('call it again when the user says continue or resume'));
+  ok('...says where to go when the tools are missing', sec.includes('Setup › Connect your AI agent'));
+  ok('...names no agent harness (nothing Antigravity could refuse) and no save rule (those arrive with the context)',
+    !/Claude Code|Antigravity|opencode|save_working_state/.test(sec) && !stopsAntigravity(sec));
+  ok('a name in two domains names the domain at the call',
+    composeProjectSection({ domain: 'exp', project: 'widget', domainNeeded: true }).includes('project "widget" and domain "exp",'));
+  let threw = 0;
+  for (const bad of [{}, { domain: 'exp' }, { project: 'widget' }, { domain: '', project: 'x' }, null]) { try { composeProjectSection(bad); } catch { threw++; } }
+  eq('composeProjectSection refuses a missing domain or project', threw, 5);
+  // THE FULL TEXT ARRIVES WITH THE CONTEXT, byte for byte the measured composition minus its heading.
+  eq('agentInstructionsFor is the four measured paragraphs without the heading',
+    agentInstructionsFor({ domain: 'exp', project: 'widget' }),
+    composeAgentInstructionsFull({ domain: 'exp', project: 'widget' }).slice(HEADING.length + 2));
+  const MCP = await import('../mcp/tools/working-state.js');
+  ok('get_project_context carries it under a note that says to follow it (not recorded data)',
+    typeof MCP.AGENT_INSTRUCTIONS_NOTE === 'string' && /Follow them/.test(MCP.AGENT_INSTRUCTIONS_NOTE) && /not recorded data/.test(MCP.AGENT_INSTRUCTIONS_NOTE));
 }
 
 console.log('\n' + '─'.repeat(60));

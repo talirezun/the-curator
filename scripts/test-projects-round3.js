@@ -332,8 +332,8 @@ section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs 
   ok(!/state\.projectRead/.test(mls), 'S1: the setup check no longer waits for the project read');
   // S7: Copy feedback first.
   const pc = src.slice(src.indexOf('async function prjCopy('), src.indexOf('async function prjCopy(') + 600);
-  ok(pc.indexOf('prjFlashOn(btn)') < pc.indexOf('await navigator.clipboard.writeText'), 'S7: "Copied ✓" is written BEFORE the clipboard promise resolves');
-  ok(/catch \{\s*prjFlash = null; prjFlashApply\(true\);/.test(pc), 'S7: a refused write rolls the face back');
+  ok(pc.indexOf('prjFlashOn(btn)') < pc.indexOf('await writeClipboard'), 'S7: "Copied ✓" is written BEFORE the clipboard promise resolves');
+  ok(/if \(!ok\) \{\s*prjFlash = null; prjFlashApply\(true\);/.test(pc), 'S7: a refused write rolls the face back');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -634,7 +634,7 @@ section('§13 fix round B — gate #4: the wrong-place row offers Copy the fix m
   const elsF = (els.toFix || []).find((f) => f.kind === 'wrong-scope');
   ok(elsF && M.wrongPlaceAction(elsF, (els.tools || []).find((x) => x.id === elsF.tool)) === null, 'another computer\'s save under another name is that computer\'s matter: no fix message here');
   const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeAgentInstructionsFull\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
+  ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeProjectSection\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
 }
 
 section('§14 fix round B — gate #6: no raw "BODY" label in the note card; a line that repeats the title is not drawn');
@@ -684,7 +684,7 @@ section('§15 fix round B — gate #3: What changed is a LINE summary in Simple;
   const off = parse(P.needsLine(2, 'agents'));
   const on = parse(P.needsLine(2, 'now'));
   const b = off.querySelector('button[data-prj-act="needs-home"]');
-  ok(!!b && /2 need a step/.test(b.textContent) && !on.querySelector('button') && /2 need a step/.test(on.textContent || P.needsLine(2, 'now')),
+  ok(!!b && /Needs you/.test(b.textContent) && !/need a step/.test(b.textContent) && !on.querySelector('button') && /Needs you/.test(on.textContent || P.needsLine(2, 'now')),
     'F2: on Agent harnesses the needs marker is a button to Next session’s needs home; on Next session it is plain text');
   ok(P.needsLine(0, 'agents') === '', '…and nothing at all when nothing needs you');
 }

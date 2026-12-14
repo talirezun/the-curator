@@ -56,7 +56,7 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 // A child must never inherit a seam that would short-circuit the resolution
 // under test, nor a DOMAINS_PATH.
 const CLEAN_ENV = { ...process.env };
-for (const k of ['CURATOR_TEST_USER_DATA_DIR', 'CURATOR_TEST_DOMAINS_DIR', 'CURATOR_TEST_LOG_DIR',
+for (const k of ['CURATOR_TEST_USER_DATA_DIR', 'CURATOR_TEST_DOMAINS_DIR', 'CURATOR_TEST_LOG_DIR', 'CURATOR_TEST_LOG_FALLBACK_DIR',
   'CURATOR_TEST_MCP_LAUNCHER_DIR', 'CURATOR_TEST_INSTANCE_DIR', 'DOMAINS_PATH', 'LOCALAPPDATA']) delete CLEAN_ENV[k];
 
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'curator-paths-win32-')));

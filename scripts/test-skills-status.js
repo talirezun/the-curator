@@ -71,7 +71,10 @@ section('§2 the version stamp');
   const once = readFileSync(path.join(copy, 'my-curator', 'SKILL.md'), 'utf8');
   execFileSync(process.execPath, [path.join(copy, 'build.mjs'), '--stamp', '4.17.0'], { stdio: 'pipe' });
   eq('--stamp is idempotent', readFileSync(path.join(copy, 'my-curator', 'SKILL.md'), 'utf8'), once);
-  ok('--stamp adds exactly one line at the end; the body before it is unchanged', once.startsWith(before.replace(/\s*$/, '')) && once.endsWith('\n\n<!-- curator-skill 4.17.0 -->\n') && once.match(/curator-skill/g).length === 1);
+  // The repo's own SKILL.md already carries the current release's stamp (any
+  // version): the body is what comes before it, so this never pins a version.
+  const body = before.replace(/\n?<!--\s*curator-skill\s+\d+\.\d+\.\d+\s*-->\s*$/, '').replace(/\s*$/, '');
+  ok('--stamp adds exactly one line at the end; the body before it is unchanged', once.startsWith(body) && once.endsWith('\n\n<!-- curator-skill 4.17.0 -->\n') && once.match(/curator-skill/g).length === 1);
   execFileSync(process.execPath, [path.join(copy, 'build.mjs'), '--stamp', '4.18.1'], { stdio: 'pipe' });
   const again = readFileSync(path.join(copy, 'my-curator', 'SKILL.md'), 'utf8');
   ok('a new version replaces the stamp (never two)', again.match(/curator-skill/g).length === 1 && SV.readSkillStamp(again) === '4.18.1');

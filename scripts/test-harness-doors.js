@@ -502,7 +502,8 @@ section('§11 B — one connect drawer: the order of parts, the rail, Next sessi
     ok(!/Two things|No project, no instruction file|holds two different things|data-part="two-setups"/.test(h) && !h.includes(P.CONNECT_PROMISE),
       name + ' door: no "Two things", no negation line, no Claude-app paragraph, no promise paragraph in the body');
   }
-  ok(/Needs you/.test(M.connectStateLine(d0, o).marker.word) && /2 need a step/.test(M.connectStateLine(d0, o).line), 'the agent state line counts what needs you', M.connectStateLine(d0, o));
+  // v4.17.1 (B7): this payload's Antigravity never saved the project (only its first save left) — not on this project, so 1, not 2.
+  ok(/Needs you/.test(M.connectStateLine(d0, o).marker.word) && /^1 needs you/.test(M.connectStateLine(d0, o).line), 'the agent state line counts what needs you', M.connectStateLine(d0, o));
   // v4.11.2 (gate F5): ONE empty-state word in the header and the rows — "Not set up" (was "Not yet" in the header).
   ok(!/Not yet/.test(text(chat)) && /Not set up/.test(text(chat).split('No chat app connected')[0]) && /No chat app connected on this Mac/.test(text(chat)), 'F5: the chat door\'s state line says "Not set up" (the rows\' word), never "Not yet"', text(chat).slice(0, 160));
   // v4.11.2 (E11): the sidebar foot's line is the same reading, said shortly — and nothing before the reading.

@@ -66,6 +66,7 @@ const P = await import('../src/public/next/views/projects/page.js');
 const RM = await import('../src/public/next/views/projects/read-model.js');
 const RP = await import('../src/public/next/views/projects/read-page.js');
 const SP = await import('../src/public/next/views/setup/page.js');
+const LVL = await import('../src/public/next/views/setup/level.js');
 const SS = await import('../src/public/next/views/setup-step.js');
 const { renderListboxHtml } = await import('../src/public/next/shared/listbox.js');
 const HM = await import('../src/public/next/views/home/model.js');
@@ -220,10 +221,11 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
   for (const f of files) {
     const OV = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
     for (const pro of [false, true]) {
-      for (const s of [{ id: null }, ...(OV.sections || [])]) {
+      // v4.17.1 (A31): a section is a LEVEL-2 page (Back + its body), as the panel draws it now.
+      for (const s of (OV.sections || []).filter((x) => x && x.id !== 'connect' && x.id !== 'agents-brain')) {
         let html = '';
-        try { html = SP.panelHtml(clone(OV), { open: s.id, pro }); } catch (e) { ok(false, 'Setup · ' + f + ' · ' + (s.id || 'closed') + ' rendered', e && e.message); continue; }
-        screen('Setup · ' + f + ' · ' + (s.id || 'all closed') + ' · ' + (pro ? 'Pro' : 'Simple'), html, pro);
+        try { html = '<div class="su-panel">' + LVL.crumbHtml(s.title || s.id) + SP.sectionBodyHtml(clone(OV), { pro }, s.id) + '</div>'; } catch (e) { ok(false, 'Setup · ' + f + ' · ' + s.id + ' rendered', e && e.message); continue; }
+        screen('Setup · ' + f + ' · ' + s.id + ' · ' + (pro ? 'Pro' : 'Simple'), html, pro);
       }
     }
   }
@@ -232,7 +234,30 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
   const OV2 = JSON.parse(readFileSync(path.join(dir, 'v2/overview-macmini.json'), 'utf8'));
   for (const pro of [false, true]) {
     const st = Object.assign(CF.flow.init({ args: {}, flow: 'connect' }), { harnesses: JSON.parse(readFileSync(path.join(dir, 'harnesses.json'), 'utf8')).harnesses });
-    screen('Setup · Connect step 1 · ' + (pro ? 'Pro' : 'Simple'), SP.panelHtml(clone(OV2), { open: 'connect', pro, view: { section: 'connect', kind: 'flow', flow: 'connect', flowHtml: CF.flow.html(st, { pro }) } }), pro);
+    screen('Setup · Connect step 1 · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LVL.crumbHtml('Connect your AI agent') + SP.sectionBodyHtml(clone(OV2), { pro, view: { section: 'connect', kind: 'flow', flow: 'connect', flowHtml: CF.flow.html(st, { pro }) } }, 'connect') + '</div>', pro);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every line\'s card, Simple and Pro');
+{
+  const LF = await import('../src/public/next/views/setup/left.js');
+  const LV = await import('../src/public/next/views/setup/level.js');
+  const MB = await import('./fixtures/setup-left/macbook.mjs');
+  const dir = path.join(ROOT, 'scripts/fixtures/setup-api');
+  const states = readdirSync(path.join(dir, 'v2')).filter((f) => /^overview-.*\.json$/.test(f)).sort()
+    .map((f) => [f, JSON.parse(readFileSync(path.join(dir, 'v2', f), 'utf8')), null]);
+  states.push(['MacBook (pictures 01b–07a)', MB.macOverview(), MB.macPlan()]);
+  for (const [name, OV, plan] of states) {
+    const m = LF.leftModel(clone(OV), { plan, settled: new Set(), commit: null });
+    if (!m.known) continue;
+    for (const pro of [false, true]) {
+      screen('Setup L1 · ' + name + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.levelOneHtml(m, { done: [{ id: 'd1', text: 'OpenCode connected', kind: 'ready', runIds: ['20261213T101010Z-abcdef'] }], sections: m.sections, recent: true }) + '</div>', pro);
+      for (const line of m.projects.concat(m.agents)) {
+        const item = m.items.find((i) => i.key === line.key) || null;
+        screen('Setup L2 · ' + name + ' · ' + line.key + ' · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LV.levelHead(m, {}) + LV.itemPageHtml(line, item, { done: [], facts: [{ kind: 'ready', title: 'Folder', word: 'Ready' }] }) + '</div>', pro);
+      }
+    }
   }
 }
 
@@ -266,6 +291,19 @@ section('§3 Home and Backup (Simple and Pro)');
         backupLink: HM.backupLinkModel(s), backupLine: s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet',
         chip: HM.backupChip(s), setupChip: HM.setupChip ? HM.setupChip({ sections: [] }) : null,
         cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
+    }
+  }
+  // v4.17.1 (A31): Home in three levels, from Setup's answer (the MacBook of the pictures).
+  {
+    const LF = await import('../src/public/next/views/setup/left.js');
+    const MB = await import('./fixtures/setup-left/macbook.mjs');
+    const left = LF.leftModel(MB.macOverview(), { plan: MB.macPlan() });
+    const DATA = worlds.needs;
+    for (const pro of [false, true]) {
+      const levels = HM.homeLevels(HM.homeNeeds(DATA), left);
+      screen('Home · three levels · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA), levels,
+        presence: HM.presenceModel(null), activity: HM.activityModel(null), backupLink: HM.backupLinkModel(DATA.sync), backupLine: '', chip: HM.backupChip(DATA.sync),
+        cards: HM.homeCards(DATA), sentence: HM.homeSentence({ ...DATA, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
     }
   }
   // Backup, composed as views/sync.js renderConfigured composes it (test-backup-page.js render()).

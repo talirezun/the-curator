@@ -214,7 +214,12 @@
             "simple": "just now",
             "pro": "<iso>"
           },
-          "act": null
+          "act": null,
+          "failed": false,
+          "skills": "current",
+          "manual": false,
+          "settingsFile": "~/.codex/config.toml",
+          "reads": "AGENTS.md"
         },
         {
           "id": "harness:antigravity",
@@ -252,7 +257,12 @@
                 "harness": "antigravity"
               }
             }
-          }
+          },
+          "failed": false,
+          "skills": "current",
+          "manual": false,
+          "settingsFile": "~/.gemini/config/mcp_config.json",
+          "reads": "AGENTS.md"
         }
       ],
       "actions": [
@@ -333,7 +343,10 @@
             },
             "copy": "start-prompt"
           },
-          "group": "in-use"
+          "group": "in-use",
+          "needs": [],
+          "folderSet": true,
+          "knowledgeOnly": false
         }
       ],
       "actions": [

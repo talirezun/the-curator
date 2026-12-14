@@ -23,8 +23,12 @@
 // mounts once per view.
 
 import { button, costText } from '../../shared/button.js';
+import { writeClipboard, markCopied } from '../../shared/copy.js';
 import * as KM from './keep-model.js';
 import { pinnedOfQuestion } from './selection-model.js';
+
+/** The on-button answer is cosmetic: it can never break the menu's own flow. */
+function answerCopy(btn, ok) { try { markCopied(btn, ok); } catch { /* not a real control */ } }
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -306,11 +310,12 @@ export function createSaveMenu(deps) {
     }
     const rv = t.closest('[data-keep-restore]');
     if (rv) { m.open = false; paint(); call('restoreView', rv.getAttribute('data-keep-restore')); landFocus(); return true; }
-    if (t.closest('#chat-keep-copy')) {
+    const keepCopyBtn = t.closest('#chat-keep-copy');
+    if (keepCopyBtn) {
       const text = call('copyText') || '';
       const write = typeof d.writeClipboard === 'function' ? d.writeClipboard
-        : (s) => (globalThis.navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard.writeText(s) : Promise.reject(new Error('no clipboard')));
-      Promise.resolve().then(() => write(text)).then(() => say(KM.KEEP_WORDS.copied)).catch(() => say(KM.KEEP_WORDS.copyFailed));
+        : (s) => writeClipboard(s).then((ok) => { if (!ok) throw new Error('no clipboard'); });
+      Promise.resolve().then(() => write(text)).then(() => { answerCopy(keepCopyBtn, true); say(KM.KEEP_WORDS.copied); }).catch(() => { answerCopy(keepCopyBtn, false); say(KM.KEEP_WORDS.copyFailed); });
       return true;
     }
     return true;

@@ -126,10 +126,11 @@ const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-
 // THE PAGE
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** The header's needs marker: "◆ 2 need a step" (a count, said in words). */
+/** The header's needs marker: "◆ Needs you" (one word per state). */
 export function needsLine(n, tab) {
   if (!Number.isInteger(n) || n <= 0) return '';
-  const words = '<span>' + esc(fmtCount(n) + (n === 1 ? ' needs a step' : ' need a step')) + '</span>';
+  // v4.17.1 (C3/C5): one word per state — "Needs you", never "N need a step".
+  const words = '<span>' + esc('Needs you') + '</span>';
   // v4.11.2 (gate F2): off Handoffs it is a link to the Handoffs tab's
   // needs-you home, where the fixes are (P7-3) — never a second list.
   if (tab && tab !== 'now') {

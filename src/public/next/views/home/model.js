@@ -169,6 +169,7 @@ export function homeNeeds(o = {}) {
       snoozeKey: 'you:' + d.slug + ':health-choices',
       snoozeCount: h.count,
       short: (str(d.displayName) || d.slug) + ' · ' + fmtCount(h.count) + (h.count === 1 ? ' choice' : ' choices'),
+      name: str(d.displayName) || d.slug, choices: h.count,
       title: fmtCount(h.count) + (h.count === 1 ? ' choice waits in ' : ' choices wait in ') + (str(d.displayName) || d.slug),
       detail: 'Health · checked ' + (fmtAge(h.at, now) || 'earlier') + (h.stale ? ', before the wiki last changed' : ''),
       fix: { kind: 'review', label: 'Review…', target: d.slug },
@@ -217,6 +218,11 @@ export function homeNeeds(o = {}) {
         short: row.title,
         title: row.title,
         needId: row.needId || null,
+        // v4.17.1 final gates (e2e-real-computer R1/C1): the class this row was judged by, kept, so
+        // Setup's ownership (ownedBySetup) reads the SAME class — "Antigravity: its skills are not
+        // installed yet" carries its class only in the source row, and stayed on Home as a second,
+        // dead row beside Setup's own "Antigravity" row.
+        cls: needClass(row),
         detail: [str(p.project), rowUse, r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
         live: rowLive,
         // v4.17.0 (A8, s05b): ONE "Fix in Setup", at the flow that fixes this need.
@@ -554,12 +560,20 @@ export function homeCards(o = {}) {
     // never a ◆ and never "Resumes" from an old check (audit M6).
     const old = r.state === 'old';
     return {
-      key: p.domain + '/' + p.project, title: str(p.project),
+      key: p.domain + '/' + p.project, title: str(p.project), count: needs,
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
       kind: waiting ? 'off' : needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
-      word: waiting ? 'Waiting for its first handoff' : needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
+      word: waiting ? 'Waiting for its first handoff' : needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? 'Needs you' : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
       target: { domain: p.domain, project: p.project },
     };
+  }).map((row) => {
+    // v4.17.1 (C3, C5): when Setup's answer knows the project, the card says Setup's ONE word
+    // for it (Ready / Update available / Needs you / Folder not set / Not committed yet), never "N need a step".
+    const L = o.left && o.left.known ? o.left : null;
+    const line = L ? L.projects.find((l) => l.key === 'project:' + row.key) : null;
+    if (!line || row.word === 'Waiting for its first handoff') return row;
+    const kind = line.markKind === 'error' || line.markKind === 'needs-you' ? 'needs-you' : line.markKind === 'ready' ? 'ready' : line.markKind === 'update' ? 'update' : line.markKind === 'info' ? 'info' : line.markKind === 'unknown' ? 'unknown' : 'off';
+    return { ...row, kind, word: line.word };
   });
   const cap = (rows) => ({ rows: rows.slice(0, 3), more: Math.max(0, rows.length - 3) });
   // Reaudit N1: how many of each card's sources (ALL of them, not only the
@@ -664,7 +678,12 @@ export function homeSentence(o = {}) {
   // h1 (v4.12.0): "2 things need you · backed up 12 min ago" — the count
   // leads when there is one; with none, the knowledge is yours.
   const n = num(o.needsCount);
-  bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
+  // v4.17.1 (A31, picture 01b): an agent that can't work is said by name first.
+  const red = Array.isArray(o.red) ? o.red : [];
+  if (red.length) {
+    const names = red.map((r) => r && r.title).filter(Boolean);
+    bits.push((names.length <= 2 ? names.join(' and ') : names.length + ' agents') + ' can’t work right now');
+  } else bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
   const s = o.sync;
   // v4.12.1 (F1): the pending count is the backup chip's beside this line
   // (backupChip) — said once, so the sentence keeps only the last backup.
@@ -865,3 +884,63 @@ export function activityModel(p, o = {}) {
  * Home never counts sections on its own.
  */
 
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.17.1 (package UI; owner approval A31, findings C1–C6, R5) — THREE LEVELS
+// ═══════════════════════════════════════════════════════════════════════════
+// Home shows ONE row per project or agent that Setup can fix, from the SAME
+// answer as Setup's head and the rail (views/setup/left.js), in three levels:
+// red "An agent can't work", amber "Needs you", grey "When you have time".
+// A project's setup rows that came from the needs-summary (one per harness
+// per file) are dropped here: their project's ONE row stands for them (C1).
+// What Setup does not do stays as it was (a Team send, a Backup need, newer
+// handoffs waiting, a save under another name), amber; Health reviews are
+// grey and never counted in Setup's figure (R5).
+
+/** The need classes Setup owns (their rows come from views/setup/left.js). */
+export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save']);
+export const LEVEL_TITLES = Object.freeze({ red: 'An agent can’t work', amber: 'Needs you', grey: 'When you have time' });
+
+function ownedBySetup(it) {
+  if (!it) return false;
+  if (it.key === SETUP_ROW_KEY || it.brain === 'setup' || it.key === 'agents:folders') return true;
+  if (it.brain !== 'agents' || it.fix && it.fix.kind === 'back-up-now') return false;
+  return SETUP_OWNED_CLASSES.includes(typeof it.cls === 'string' && it.cls ? it.cls : needClass({ needId: it.needId || '', title: it.title, reason: it.snoozeWord }));
+}
+
+/** A Setup item → its Home row (one door: the item's own card in Setup). PURE. */
+export function leftRow(item) {
+  const door = item.kind === 'section' ? { section: item.section }
+    : item.kind === 'commit' ? { section: 'agents-brain', left: 'commit' }
+      : { section: item.kind === 'agent' ? 'connect' : 'agents-brain', item: item.key };
+  return {
+    key: 'left:' + item.key, brain: item.kind === 'section' ? 'setup' : 'agents', level: item.level, setup: true,
+    title: item.title, detail: item.detail, short: item.title,
+    fix: { kind: 'door', label: FIX_IN_SETUP, door },
+  };
+}
+
+/**
+ * Home's rows in three levels. `active` = applySnooze(homeNeeds(…)).active;
+ * `left` = views/setup/left.js leftModel(…). → { red, amber, grey, badge, tone, setupRows }
+ * `badge` (the rail's Home figure) counts red + amber; `tone` is 'error' when
+ * an agent can't work. `setupRows` = the rows that open Setup (= left.count). PURE.
+ */
+export function homeLevels(active, left) {
+  const out = { red: [], amber: [], grey: [] };
+  const L = left && left.known ? left : null;
+  for (const it of Array.isArray(active) ? active : []) {
+    if (L && ownedBySetup(it)) continue;
+    if (it.brain === 'you' && it.fix && it.fix.kind === 'review') {
+      out.grey.push({ ...it, level: 'grey', title: 'Your brain · ' + (it.name || it.short || ''), detail: fmtCount(it.choices || 0) + ((it.choices || 0) === 1 ? ' choice waits' : ' choices wait') + ' in Health', primary: false });
+      continue;
+    }
+    out.amber.push({ ...it, level: 'amber', primary: false });
+  }
+  if (L) for (const item of L.items) out[item.level].push(leftRow(item));
+  // Setup's items lead each level in Setup's own order; the rest follow.
+  for (const k of ['amber', 'grey']) out[k].sort((a, b) => (a.setup === b.setup ? 0 : a.setup ? -1 : 1));
+  const badge = needsCount(out.red) + needsCount(out.amber);
+  return { ...out, badge, tone: out.red.length ? 'error' : badge ? 'needs-you' : null, setupRows: L ? L.count : 0 };
+}

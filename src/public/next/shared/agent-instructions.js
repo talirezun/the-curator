@@ -408,6 +408,72 @@ export function composeAgentInstructionsFull(args) {
     + '\n' + TEMPLATE_READ_FIRST;
 }
 
+// ── v4.17.1 (owner decision R4/A30): THE SHORT, STABLE SECTION ─────────────
+//
+// What a project's CLAUDE.md / AGENTS.md carries from v4.17.1 on. The four
+// measured paragraphs above are no longer pasted into the file: every release
+// that changed a word of them left every project's file one version behind,
+// and the owner's live test (2026-12-13) found eleven projects in four
+// different states. The file now says only WHICH project and WHAT TO CALL
+// FIRST; `get_project_context` returns the full, current paragraphs every
+// session (`agentInstructionsFor`, delivered as `agent_instructions` by
+// mcp/tools/working-state.js), so a change to them reaches every project on
+// its next session with nothing to migrate.
+//
+// What it keeps from the measured text, deliberately:
+//   · the lead sentence and `.curator-project`, byte for byte — every reader
+//     of a section (Setup's checker, the installer, `block_wrong_project`)
+//     finds a section by it and reads the project from it;
+//   · the imperative "first action … before you read code or run anything",
+//     which the 2026-09-25 runs showed is load-bearing (2/8 saved without it);
+//   · the re-read on "continue" (v3.76.1, 0/8 → 8/8 on Sonnet 5);
+//   · `project "{{PROJECT}}"` in the form renderTemplate names the domain in.
+// It names no agent harness at all, so it can hold no sentence Google
+// Antigravity refuses (scripts/test-no-antigravity-refusal.js).
+//
+// STABLE BY RULE: this text is meant never to change again. A change would
+// put every project's file one version behind once more — the very thing this
+// section exists to end. scripts/test-agent-instructions.js §S14 pins it by a
+// hand-written literal and a sha256; a change needs the owner's decision, a
+// re-measurement (scripts/measure-short-section.mjs) and the old text moved
+// into KNOWN_BLOCKS in the same commit.
+export const SECTION_TEMPLATE = [
+  "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+  '`.curator-project`). Make your first action of every session, before you read code or run',
+  'anything, a call to the my-curator MCP tool `get_project_context` with project "{{PROJECT}}",',
+  'and call it again when the user says continue or resume. Follow the agent instructions it',
+  'returns: they say how to read the brief and handoff and how to save. If the my-curator',
+  'tools are missing, tell the user to open The Curator: Setup › Connect your AI agent.',
+].join('\n') + '\n';
+
+/**
+ * The section for one project, as Copy agent instructions, the CLI and the
+ * Setup installer give it: heading, blank line, the short section. Pure; the
+ * same refusal of an empty domain or project as composeAgentInstructions.
+ *
+ * @param {{domain: string, project: string, domainNeeded?: boolean}} args
+ */
+export function composeProjectSection(args) {
+  const a = args && typeof args === 'object' ? args : {};
+  const domain = typeof a.domain === 'string' ? a.domain : '';
+  const project = typeof a.project === 'string' ? a.project : '';
+  if (!domain || !project) throw new Error('composeProjectSection needs both a domain and a project');
+  return HEADING + '\n\n' + renderTemplate(SECTION_TEMPLATE, { domain, project, domainNeeded: a.domainNeeded === true });
+}
+
+/**
+ * The FULL current agent instructions for one project, as get_project_context
+ * delivers them every session (v4.17.1, R4/A30): the four measured paragraphs,
+ * byte for byte what composeAgentInstructionsFull composes, without the
+ * heading (they arrive in a tool reply, not under a file's heading). Pure.
+ *
+ * @param {{domain: string, project: string, domainNeeded?: boolean}} args
+ * @returns {string}
+ */
+export function agentInstructionsFor(args) {
+  return composeAgentInstructionsFull(args).slice(HEADING.length + 2);
+}
+
 // ── v4.16.0 rev 2: THE SENTENCE GOOGLE ANTIGRAVITY REFUSES ──────────────────
 //
 // Antigravity (v2.39.0) injects a workspace AGENTS.md / GEMINI.md into the
@@ -702,6 +768,42 @@ export const KNOWN_BLOCKS = Object.freeze([
         "text is a document waiting to be asked for, not one that is missing.",
       ].join('\n') + '\n',
     ]),
+  }),
+  Object.freeze({
+    id: "v4.16.0 S3",
+    release: "v4.16.0 S3 (an intermediate commit on main)",
+    what: "the glossary words, before the Antigravity-safe \"for Claude Code\"",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_project_context` with project \"{{PROJECT}}\" and read the brief and latest",
+        "handoff before acting. When the user says continue or resume, or you come back after a",
+        "pause, call `get_project_context` again before acting — another agent harness or computer may have",
+        "saved since. SAVE with `save_working_state` under project \"{{PROJECT}}\" with the",
+        "`scope` argument set to your agent harness's name — \"claude-code\" if you are Claude Code,",
+        "\"antigravity\" if you are Antigravity, \"opencode\" if you are opencode, otherwise your",
+        "agent harness's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never",
+        "save under another agent harness's scope. Save after every material",
+        "decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,",
+        "so send the complete state each time. Pass `harness` as that same name and `model` as",
+        "your exact model id if you know it (omit it otherwise — never search files for it), and",
+        "record the `seen` map as `foundations_read`.",
+      ].join('\n') + '\n',
+      TEMPLATE_FOUNDATIONS,
+      TEMPLATE_SEED,
+      TEMPLATE_READ_FIRST,
+    ]),
+  }),
+  // v4.17.1 (owner decision R4/A30): the four measured paragraphs are no
+  // longer pasted into a project's file — get_project_context delivers them
+  // (agentInstructionsFor below) — so the text the files carried from v4.16.0
+  // to v4.17.0 is now an EARLIER composition too.
+  Object.freeze({
+    id: "v4.16.0",
+    release: "v4.16.0 – v4.17.0",
+    what: "the four paragraphs in glossary words; the last text pasted whole into a project's file",
+    paragraphs: Object.freeze([TEMPLATE, TEMPLATE_FOUNDATIONS, TEMPLATE_SEED, TEMPLATE_READ_FIRST]),
   }),
 ]);
 

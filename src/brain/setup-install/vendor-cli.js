@@ -161,6 +161,9 @@ export function readVendorEntry(harness, file, { io, platform }) {
   if (cur.state !== 'ok' && cur.reason !== 'read_only') return { state: 'cant-read', reason: cur.reason, sha: cur.sha };
   const text = decodeUtf8(hasBom(cur.bytes) ? cur.bytes.subarray(3) : cur.bytes);
   if (text === null) return { state: 'cant-read', reason: 'unreadable_text', sha: cur.sha };
+  // v4.17.1 (A6): a 0-byte (or whitespace-only) file holds no entry — Antigravity on
+  // Windows creates its mcp_config.json empty. Empty, never an error.
+  if (!text.trim()) return { state: 'ok', sha: cur.sha, bytes: cur.bytes, mode: cur.mode, entry: undefined };
   if (v.file.format === 'toml') {
     const r = readTomlServer(text);
     return { state: 'ok', sha: cur.sha, bytes: cur.bytes, mode: cur.mode, entry: r.found ? r.entry : undefined };

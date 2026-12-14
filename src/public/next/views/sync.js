@@ -123,6 +123,7 @@ import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-ga
 // (scripts/test-sync-page.js); they are used through these two namespaces so a
 // suite that lifts a function below hands them in by name.
 import * as SM from './sync/model.js';
+import { writeClipboard, markCopied } from '../shared/copy.js';
 import * as SP from './sync/page.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
 import { wireTabs, wireSegmented, activeTab, tabs } from '../shared/tabs.js';
@@ -1683,7 +1684,7 @@ function wireBackupDrawer(kind, token, back) {
   if (kind === 'originals' && state.garbled) wireGarbled(root, state.garbled);
   root.querySelectorAll('[data-syn-act="reveal"]').forEach((b) => b.addEventListener('click', () => revealDomain(b.getAttribute('data-domain'), b)));
   root.querySelectorAll('[data-syn-act="reveal-folder"]').forEach((b) => b.addEventListener('click', () => revealFolder(b)));
-  root.querySelectorAll('[data-syn-dr="copy-list"]').forEach((b) => b.addEventListener('click', () => copyOriginalsList()));
+  root.querySelectorAll('[data-syn-dr="copy-list"]').forEach((b) => b.addEventListener('click', () => copyOriginalsList(b)));
   root.querySelectorAll('[data-syn-act="token-open"]').forEach((b) => b.addEventListener('click', () => {
     if (b.getAttribute('aria-disabled') === 'true') return;
     state.drawer = null; closeReader(); openTokenPanel(token);
@@ -1731,13 +1732,12 @@ async function revealDomain(domain, btn) {
   if (btn && typeof btn.focus === 'function') btn.focus();
 }
 
-async function copyOriginalsList() {
+async function copyOriginalsList(btn) {
   const d = SM.originalsDrawerModel(state.originals);
   const text = d ? d.list : '';
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ key: 'syn-copy', tone: 'success', title: 'The list is copied', lines: [d && d.listTruncated ? 'The first 2,000 files; the rest are in the domains’ folders.' : 'Every original file, one per line.'] });
-  } catch {
+  const ok = await writeClipboard(text);
+  if (btn) markCopied(btn, ok);
+  if (!ok) {
     showToast({ key: 'syn-copy', tone: 'attention', title: 'Could not copy', lines: ['Show in Finder opens each domain’s folder instead.'] });
   }
 }

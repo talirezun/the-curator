@@ -28,9 +28,10 @@
  *   claude-code     vendor `claude mcp add --scope user` (a real executable,
  *                   and ~/.claude.json readable at a verified location for
  *                   the backup and the post-check) — else the prompt
- *   codex           vendor `codex mcp add` — else append-only TOML
+ *   codex           append-only TOML (v4.17.1: never its vendor command; its CLI checks)
  *   antigravity     vendor `agy mcp add` — else JSON merge (documented file only)
- *   opencode        vendor `opencode mcp add --global` — else the prompt (O14)
+ *   opencode        opencode-write.js (v4.17.1): the entry written directly into the
+ *                   file OpenCode merges last, every other my-curator entry taken out
  *   claude-desktop  JSON merge (macOS, Linux; Windows through resolveWinClaude)
  *                   (or, behind its switch, the per-computer extension: mcpb.js)
  *   anything else   a CUSTOM agent harness (v4.17.0, A11 — Cursor included):
@@ -57,6 +58,7 @@ import { planJsonMerge } from './json-merge.js';
 import { planTomlAppend } from './toml-append.js';
 import { planVendor, vendorFor } from './vendor-cli.js';
 import { planSkillCopy } from './skills-copy.js';
+import { planOpenCode } from './opencode-write.js';
 import { planMarker, planSection, vetRepo } from './section-write.js';
 import { EXCLUDE_NAMES, planExclude } from './exclude-write.js';
 import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, itemWords, osWord, reasonWords, restartFor as restartWords } from './words.js';
@@ -79,6 +81,8 @@ export const CUSTOM_SKILLS_FROM = 'codex';
 export const PARTS = Object.freeze(['mcp', 'skills', 'instructions']);
 /** The instruction files Setup may write (v4.17.0): GEMINI.md is never one of them. */
 export const INSTRUCTION_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md']);
+/** v4.17.1 (A11): the folder refusals that mean "this computer has no folder for the project yet". */
+export const FOLDER_NEEDED = new Set(['repo_not_set', 'repo_missing']);
 
 /** The skill folders a role needs (contract §2 "Needs by harness × role"). */
 export function skillsForRole(role, project) {
@@ -176,12 +180,12 @@ export function planSetup(input) {
     // Audit F5: a repository file is shown by its folder's whole path (~ under
     // home) in Pro — two folders with the same last name never look alike.
     const shown = target && (it.part === 'marker' || it.part === 'instructions') ? disp(it.file) : (target ? target.display : null);
-    if (base.action === 'refuse') {
+    if (base.action === 'refuse' || base.action === 'wait') {
       base.words = reasonWords(base.reason, { harness: label, file: shown || label, os, keys: base.dropped || null });
     } else {
       base.words = itemWords(base.part, base.action, {
         harness: label, file: shown || '', skills: base.skillName,
-        repoName: base.repoName, fileName: base.fileName,
+        repoName: base.repoName, fileName: base.fileName, reason: base.reason, linkTo: base.linkTo,
       });
       // v4.17.0 (contract §3.5.2): a replace over a copy that matches nothing
       // known never reads like a plain update — no silent downgrade.
@@ -192,7 +196,12 @@ export function planSetup(input) {
         base.words = { simple: `Skills — replace your ${base.skillName} with this app's copy.${tail}`, pro: `${base.words.pro} — replaces a copy that matches no shipped version.${tail}` };
       }
     }
-    base.restart = base.part === 'mcp' && (base.action === 'add' || base.action === 'update');
+    if (base.stray && base.action !== 'refuse') {
+      base.words = base.action === 'none'
+        ? { simple: `${label}'s other settings file — no old My Curator entry`, pro: `${shown || ''} — no other my-curator entry` }
+        : { simple: `${label}'s other settings file — take out an old My Curator entry, so ${label} reads only one`, pro: `${shown || ''} — remove the my-curator entry here (OpenCode merges both files; one entry stays)` };
+    }
+    base.restart = base.part === 'mcp' && !base.stray && (base.action === 'add' || base.action === 'update');
     items.push(base);
   };
 
@@ -213,6 +222,7 @@ export function planSetup(input) {
         push({ id, harness: h, part: 'mcp', method: 'manual', action: 'refuse', reason: 'launcher_missing', basis: null });
         continue;
       }
+      if (h === 'opencode') { for (const it of planOpenCodeMcp(id)) push(it); continue; }
       push(planMcp(h, id));
     }
   }
@@ -259,7 +269,12 @@ export function planSetup(input) {
         let domainsDir = input.domainsDir;
         if (domainsDir === undefined) { try { domainsDir = getDomainsDir(); } catch { domainsDir = null; } }
         const repo = vetRepo(input.repo, { io, platform, home, domainsDir });
-        if (!repo.ok) {
+        if (!repo.ok && FOLDER_NEEDED.has(repo.reason)) {
+          // v4.17.1 (A11): no folder on this computer is not a failure. The part
+          // WAITS for the folder (the flow asks for it, or connects without it);
+          // nothing is refused and the rest of the plan goes ahead.
+          push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'wait', reason: 'folder_needed', was: repo.reason, needsFolder: true, basis: null });
+        } else if (!repo.ok) {
           push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: repo.reason, basis: null });
         } else {
           const RP = P(platform, repo.repo);
@@ -316,7 +331,10 @@ export function planSetup(input) {
             };
             if (markerWrong) { push({ ...common, action: 'refuse', reason: 'marker_wrong_project', basis: null }); continue; }
             // The file must sit directly in the chosen folder (no link on the way).
-            const s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, known: input.knownBlocks || null });
+            const s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, repo: repo.real || repo.repo });
+            // B2: a link to another instruction file gets the section through
+            // that file, so that file is planned too (the link is never touched).
+            if (s.reason === 'via_link' && !files.has(s.linkTo)) files.set(s.linkTo, { name: s.linkTo, harnesses: f.harnesses.slice(), cap: f.cap });
             if (createsRemote(f.name, s)) { push({ ...common, action: 'refuse', reason: 'file_on_remote', basis: null }); continue; }
             if (s.action === 'add' && s.basis === ABSENT && typeof unconfirmed[f.name] === 'string') {
               push({ ...common, action: 'refuse', reason: 'instruction_rule_conflict', warn: unconfirmed[f.name], basis: null });
@@ -325,6 +343,9 @@ export function planSetup(input) {
             push({
               ...common, action: s.action, reason: s.reason, basis: s.basis === undefined ? null : s.basis, diff: s.diff,
               blockDiff: s.blockDiff, copyText: s.copyText, replaces: s.replaces,
+              ...(s.linkTo ? { linkTo: s.linkTo } : {}), ...(s.custom ? { custom: true } : {}),
+              // v4.17.1 (review M1): the person's words the update keeps, for the preview.
+              ...(s.additions ? { additions: s.additions } : {}),
               _range: s._range, _insert: s._insert, _next: s._next,
             });
           }
@@ -353,6 +374,30 @@ export function planSetup(input) {
   }
   return finish();
 
+  // ── OpenCode (v4.17.1, A1–A3/A15): written directly, never its vendor command ──
+  function planOpenCodeMcp(id) {
+    const base = { id, harness: 'opencode', part: 'mcp' };
+    const loc = locate(locations, 'opencode', 'mcp', { platform, home, env, forWrite: true });
+    if (!loc.ok) return [{ ...base, method: 'manual', action: 'refuse', reason: locReason(loc), basis: null, display: loc.display || null }];
+    const dir = PP.dirname(loc.abs);
+    const dirDisplay = String(loc.display || '').replace(/[\\/][^\\/]+$/, '');
+    for (const name of ['opencode.json', 'opencode.jsonc']) {
+      const f = PP.join(dir, name);
+      if (!isUnderHome(home, f, platform)) return [{ ...base, method: 'manual', action: 'refuse', reason: 'outside_home', basis: null, file: f }];
+      if (symlinkOnPath(home, f, io, platform)) return [{ ...base, method: 'manual', action: 'refuse', reason: 'symlink', basis: null, file: f }];
+    }
+    const rows = planOpenCode({ dir, launch, io, platform, createAllowed: !!(input.detected && input.detected.opencode) });
+    return rows.map((r) => ({
+      ...base,
+      id: r.role === 'stray' ? `${id}:stray` : id,
+      method: r.action === 'refuse' && !r.file ? 'manual' : 'opencode-merge',
+      action: r.action, reason: r.reason, basis: r.basis === undefined ? null : r.basis,
+      ...(r.file ? { file: r.file, display: `${dirDisplay}${platform === 'win32' ? '\\' : '/'}${r.name}`, fileName: r.name } : {}),
+      ...(r.role === 'stray' ? { stray: true } : {}),
+      kept: r.kept, diff: r.diff, _next: r._next, _create: r._create,
+    }));
+  }
+
   // ── one harness's MCP item ────────────────────────────────────────────
   function planMcp(h, id) {
     const base = { id, harness: h, part: 'mcp' };
@@ -370,7 +415,10 @@ export function planSetup(input) {
     }
     // The vendor command first (O3) — the binary chosen by CAPABILITY (v4.17.0,
     // bin-capability.js): the caller asked each candidate `mcp add --help`.
-    const v = vendorFor(h);
+    // v4.17.1 (A4): Codex is written by the TOML append (proven on macOS and
+    // Windows, 2026-12-13); its CLI — found in the ChatGPT / Codex app too — only
+    // CHECKS the result (`codex mcp get`, seen.js). OpenCode never reaches here.
+    const v = h === 'codex' ? null : vendorFor(h);
     let vendorWhy = null;
     const cap = input.capability && Object.hasOwn(input.capability, h) ? input.capability[h] : null;
     if (v && cap && cap.why === 'none') vendorWhy = 'cli_capability_missing';
@@ -465,6 +513,8 @@ export function planSetup(input) {
       items,
       refusals,
       restart: restarts.length ? restarts : null,
+      // v4.17.1 (A11): the project's folder is not set here — the flow asks for it.
+      needsFolder: items.some((it) => it.action === 'wait' && it.reason === 'folder_needed'),
       basis,
       otherWays: { command: cmd.join(' ') },
       // Audit F2: never promise Undo for a change Undo cannot put back.

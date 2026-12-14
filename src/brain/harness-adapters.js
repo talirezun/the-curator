@@ -108,7 +108,7 @@
  *     here would be that defect with a new address, and importing the route
  *     module would pull Express into a CLI's startup and into a browser.
  *   - It never hand-writes prose a model reads. `instructionSnippetFor()`
- *     DERIVES its text from `composeAgentInstructionsFull()` — Decision J,
+ *     DERIVES its text from `composeProjectSection()` (v4.17.1, R4/A30) — Decision J,
  *     and this repository's most reliably recurring defect class. The only
  *     strings this module authors are addressed to a HUMAN: which file to
  *     paste into on this harness, and why a refusal happened.
@@ -217,7 +217,12 @@ export function resolveTemplate(tpl, { home = '', project = '' } = {}) {
   if (!tpl || typeof tpl !== 'object' || !Array.isArray(tpl.segments)) return null;
   const base = tpl.base === 'home' ? home : project;
   if (!base) return null;
-  return `${String(base).replace(/\/+$/, '')}/${tpl.segments.join('/')}`;
+  // v4.17.1 (F3): ONE separator per path. A Windows base (a drive letter or a
+  // UNC name, spelt with backslashes) is joined with backslashes, so a reading
+  // never shows "C:\Users\x/.codex/config.toml"; every other base keeps '/'.
+  const b = String(base);
+  const sep = /^(?:[A-Za-z]:\\|\\\\)/.test(b) ? '\\' : '/';
+  return `${b.replace(sep === '\\' ? /[\\/]+$/ : /\/+$/, '')}${sep}${tpl.segments.join(sep)}`;
 }
 
 /** Every path template in a list → absolute paths, dropping what cannot resolve. */
@@ -1996,7 +2001,7 @@ export function shellQuote(s) {
 // THE INSTRUCTION SNIPPET
 //
 // DERIVED, never authored (Decision J). The text a MODEL reads is exactly
-// `composeAgentInstructionsFull(args)` — the same bytes the app's Copy control
+// `composeProjectSection(args)` (v4.17.1, R4/A30) — the same bytes the app's Copy control
 // hands out, sha-pinned in `scripts/test-agent-instructions.js` — and this
 // module adds NOTHING to it. What it adds is addressed to a HUMAN: which file
 // to paste into on THIS harness, and the trap that file carries.
@@ -2020,7 +2025,7 @@ export async function instructionSnippetFor(id, args, opts = {}) {
   if (!a) return refusals.unknownHarness(id);
   let compose = opts.compose;
   if (typeof compose !== 'function') {
-    ({ composeAgentInstructionsFull: compose } = await import('../public/next/shared/agent-instructions.js'));
+    ({ composeProjectSection: compose } = await import('../public/next/shared/agent-instructions.js'));
   }
   let text;
   try {

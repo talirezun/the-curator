@@ -199,6 +199,32 @@ try {
   // Home's own content only (the shell's boot swap is not Home's); 0.1 is the
   // web's own "good" line for a first visit, which has nothing cached to draw.
   step('fluency: Home\'s own content barely moves once painted (CLS ' + cls.toFixed(3) + ' ≤ 0.1)', cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
+  // v4.17.1 (item 5): the model-update banner sits ABOVE the view. Drawn after Home it pushed Home
+  // down ~115 px a moment after boot — a shift the count above never saw (its source is the view
+  // root, before .hm-page exists). Here its answer is held back 900 ms so it surely arrives after
+  // Home could paint: the view itself (#view-root, its page, .hm-page) is never pushed down.
+  {
+    const held = [];
+    const onPaused = async (p) => {
+      if (!/\/api\/config\/model-retirement$/.test(new URL(p.request.url).pathname)) return page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
+      held.push(Date.now());
+      await delay(900);
+      page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
+    };
+    conn.on(page.sessionId, 'Fetch.requestPaused', onPaused);
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/config/model-retirement*', requestStage: 'Request' }] });
+    const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__vrShift = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) for (const x of e.sources || []) if (x.node && (x.node.id === \"view-root\" || (x.node.parentElement && x.node.parentElement.id === \"view-root\") || (x.node.classList && x.node.classList.contains(\"hm-page\"))) && x.currentRect.y - x.previousRect.y > 0.5) window.__vrShift.push([Math.round(e.startTime), String(x.node.id || x.node.className || x.node.nodeName).slice(0, 40), Math.round(x.previousRect.y), Math.round(x.currentRect.y)]); }).observe({ type: "layout-shift", buffered: true }); } catch (e) {}' });
+    await home();
+    await delay(1200);
+    const r5 = await page.evaluate(() => {
+      const b = document.getElementById('model-retirement-banner'); const vr = document.getElementById('view-root');
+      return { banner: !!b, above: !!(b && vr && (b.compareDocumentPosition(vr) & Node.DOCUMENT_POSITION_FOLLOWING)), shifts: window.__vrShift || [] };
+    });
+    await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }).catch(() => {});
+    await page.send('Fetch.disable').catch(() => {});
+    step('item 5: the model-update banner (answer held back 900 ms) is drawn above Home', held.length > 0 && r5.banner && r5.above, JSON.stringify({ held: held.length, ...r5 }));
+    step('item 5: the view is never pushed down when the banner arrives (Home waits for it; #view-root and .hm-page never move down)', r5.shifts.length === 0, JSON.stringify(r5.shifts));
+  }
   // The scan finished: the card shows its kept result, not "checking…".
   {
     const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__v412fx && (window.__v412fx.background = { ok: true, running: null, waiting: 0, lastAt: new Date().toISOString(), paused: null });' });
@@ -245,13 +271,15 @@ try {
       await page.evaluate(() => (document.querySelector('.hm-needs') || {}).textContent));
     step('N-8: a Backup need never offers Not now', await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-brain="backup"]')].every((r) => !r.querySelector('[data-hm-act="snooze"]'))
       && document.querySelectorAll('.hm-need[data-brain="backup"]').length > 0));
-    const before = { rail: await railCount(), band: await bandCount() };
+    const before = { rail: await railCount(), band: await bandCount(), grey: await page.evaluate((x) => !!document.querySelector('.hm-lvl-grey ' + x), rowSel) };
     await shot('h1-v4130-needs-before-snooze');
     if (hasRow) {
       await pressAt(rowSel + ' [data-hm-act="snooze"]');
       await until('the row left the count', (s) => !document.querySelector(s) && !!document.querySelector('.hm-snoozed'), rowSel, 15000);
       const after = { rail: await railCount(), band: await bandCount() };
-      step('N-8: Not now (a real press) takes it out of the ◆ counts — band and rail both drop by one', after.band === before.band - 1 && after.rail === before.rail - 1, JSON.stringify({ before, after }));
+      // v4.17.1 (A31 rule 1, picture 01b): a Health choice is a GREY row ("When you have time"); the rail's
+      // Home badge counts red + amber only, so Not now takes it off Home's list and the badge stays.
+      step('N-8: Not now (a real press) takes the grey Health row off the list (one fewer); the rail\'s red + amber badge is unchanged', before.grey && after.band === before.band - 1 && after.rail === before.rail, JSON.stringify({ before, after }));
       const line = await page.evaluate(() => { const p = document.querySelector('.hm-snoozed'); const r = p.getBoundingClientRect(); return { t: p.textContent.replace(/\s+/g, ' '), visible: r.width > 0 && r.height > 0 && getComputedStyle(p).visibility !== 'hidden' }; });
       step('never-hide: the snoozed need stays visible — "1 snoozed · back ‹day›" with what it is', line.visible && /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ \w{3}/.test(line.t) && /Early Computing · 1 choice/.test(line.t), JSON.stringify(line));
       step('the Your brain card says it in grey ("1 choice · snoozed"), no ◆', await page.evaluate(() => { const r = [...document.querySelectorAll('.hm-card[data-brain="you"] .hm-row')].find((x) => /Early Computing/.test(x.textContent)); const m = r && r.querySelector('.hm-mk'); return !!m && m.getAttribute('data-state') === 'off' && /1 choice · snoozed/.test(m.textContent); }));

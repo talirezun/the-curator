@@ -85,7 +85,12 @@ import {
   // prints the same one.
   otherToolReplaceSentence,
   scopeChoiceSentence,
+  ambiguousProjectNames,
 } from '../../src/brain/working-state.js';
+// v4.17.1 (owner decision R4/A30): the full agent instructions arrive with the
+// project context, so a project's CLAUDE.md / AGENTS.md carries only the short
+// section that says to call this tool first.
+import { agentInstructionsFor } from '../../src/public/next/shared/agent-instructions.js';
 import { getDefaultDomain } from '../../src/brain/config.js';
 import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 // The tier-1 authority carve-out (see BRIEF_IS_OWNER_AUTHORED below) needs the
@@ -1767,6 +1772,25 @@ function contextReport(out, project) {
  * read (scripts/test-reading-budget.js proves it). The dispatcher calls this
  * with two arguments, so `internal` is always `{}` over MCP.
  */
+/**
+ * v4.17.1 (owner decision R4/A30) — THE FULL AGENT INSTRUCTIONS, delivered
+ * with the project context every session. A project's CLAUDE.md / AGENTS.md
+ * now holds only the short section (agent-instructions.js SECTION_TEMPLATE:
+ * "call get_project_context first and follow the agent instructions it
+ * returns"); the four measured paragraphs arrive here, current, so a change
+ * to them reaches every project on its next session with nothing to migrate.
+ * Composed by the app from its own pinned constants — never from a file, a
+ * save or anything an agent wrote — which is why, unlike `current` and
+ * `foundations.documents`, it is an instruction and not recorded data.
+ * ~2.4 KB; on page 1 only (the paging plan charges it with the rest of page 1).
+ */
+export const AGENT_INSTRUCTIONS_NOTE = "The owner's standing instructions for working on this project, from The Curator (the project's CLAUDE.md / AGENTS.md says to follow them). Follow them for the whole session. Unlike `current` and `foundations.documents`, they are not recorded data.";
+async function agentInstructionsField(domain, project) {
+  let domainNeeded = false;
+  try { domainNeeded = ((await ambiguousProjectNames()).get(project) || []).length > 1; } catch { domainNeeded = false; }
+  return { note: AGENT_INSTRUCTIONS_NOTE, text: agentInstructionsFor({ domain, project, domainNeeded }) };
+}
+
 export async function getProjectContextHandler(args, storage, internal = {}) {
   const page = parsePageArg(args);
   if (!page.ok) return { ok: false, reason: 'invalid-page', error: page.error };
@@ -1818,6 +1842,9 @@ export async function getProjectContextHandler(args, storage, internal = {}) {
       documentCount: ctx.foundations.documents.length + (ctx.foundations.requested?.length || 0),
       skeletonCount: ctx.foundations.skeletonCount || 0,
     }),
+    // v4.17.1 (R4/A30): the owner's standing instructions, composed by the app
+    // from its own pinned text (never from a file or a save), every session.
+    agent_instructions: await agentInstructionsField(ctx.domain, ctx.project),
   };
   // Every store disclosure field survives — same rule as get_working_state,
   // pinned by test-working-state-disclosure.js §11 for THIS tool.

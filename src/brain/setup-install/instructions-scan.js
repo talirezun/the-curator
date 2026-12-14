@@ -42,9 +42,8 @@
  */
 import { gitFacts as defaultGitFacts, gitRead as defaultGitRead } from '../git-facts.js';
 import { analyseInstructionText } from '../setup-check.js';
-import { TEMPLATE } from '../../public/next/shared/agent-instructions.js';
 import { P, decodeUtf8, defaultIO, hasBom, readExact } from './common.js';
-import { planSection } from './section-write.js';
+import { linkTargetIn, planSection } from './section-write.js';
 
 /** The files the scan reports, in order; only the first two are ever written. */
 export const SCAN_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
@@ -132,28 +131,56 @@ const RULE_WHY = Object.freeze({
   create: (f) => ({ simple: `This project has no instruction file yet. The Curator creates ${f} with its section.`, pro: `No CLAUDE.md / AGENTS.md: create ${f}.` }),
 });
 
-/** Block state of one present file's text — the writer's own verdict decides "writable". */
-function blockOf(name, file, ctx) {
+/**
+ * Block state of one present file's text — the ONE classifier
+ * (setup-check.js classifySection, through planSection) decides, so this scan,
+ * the overview and the installer say the same word (B4).
+ *   block: none · current · edited (current with your words) · older (an
+ *   earlier text The Curator wrote: Update available) · custom (your own
+ *   working-state instructions: left as they are) · wrong-project · unreadable
+ * B2: a file that is a LINK to another instruction file in the same folder
+ * (lumina's AGENTS.md → CLAUDE.md) is said as that file (`linkTo`), never
+ * refused in silence; it is written through its target only.
+ */
+function blockOf(name, file, ctx, depth = 0) {
   const { io, platform, domain, project, domainNeeded } = ctx;
   const cur = readExact(file, io, { platform });
   if (cur.state === 'missing') return { present: false, block: 'none', ready: false, writable: WRITABLE_FILES.includes(name) };
+  if (cur.state === 'cant-read' && cur.reason === 'symlink' && depth === 0) {
+    const link = linkTargetIn(file, ctx);
+    if (link.inside && link.name) {
+      const t = blockOf(link.name, link.path, ctx, 1);
+      return { ...t, present: t.present, linkTo: link.name, writable: false };
+    }
+    return { present: true, block: 'unreadable', reason: link.inside ? 'symlink' : 'symlink_outside', ready: false, writable: false };
+  }
   if (cur.state === 'cant-read') return { present: true, block: 'unreadable', reason: cur.reason || 'unopenable', ready: false, writable: false };
   const text = decodeUtf8(hasBom(cur.bytes) ? cur.bytes.subarray(3) : cur.bytes);
   if (text === null) return { present: true, block: 'unreadable', reason: 'unreadable_text', ready: false, writable: false };
-  const a = analyseInstructionText(text, { domain, project, template: TEMPLATE, domainNeeded: domainNeeded === true });
-  if (name === 'GEMINI.md') {
+  if (name === 'GEMINI.md' || !WRITABLE_FILES.includes(name)) {
     // Read-only, always (contract §3.5.3).
-    const block = !a.hasBlock ? 'none' : a.wrongProject ? 'wrong-project' : a.current && !a.edited ? 'current' : a.edited ? 'edited' : 'older';
+    const a = analyseInstructionText(text, { domain, project, domainNeeded: domainNeeded === true });
+    const block = BLOCK_OF_SECTION[a.section] || 'none';
     return { present: true, block, ready: a.current === true, writable: false };
   }
   const s = planSection({ file, domain, project, domainNeeded: domainNeeded === true, io, platform });
-  if (s.action === 'none') return { present: true, block: 'current', ready: true, writable: false };
-  if (s.action === 'update') return { present: true, block: 'older', ready: false, writable: true };
+  if (s.reason === 'block_custom') return { present: true, block: 'custom', ready: false, writable: false, replaceable: s.replaceable === true };
+  if (s.action === 'none') return { present: true, block: s.edited ? 'edited' : 'current', ready: true, writable: false };
+  if (s.action === 'update') return { present: true, block: 'older', ready: false, writable: true, ...(s.additions ? { additions: s.additions } : {}) };
   if (s.action === 'add') return { present: true, block: 'none', ready: false, writable: true };
-  if (s.reason === 'block_edited') return { present: true, block: 'edited', ready: a.current === true, writable: false };
   if (s.reason === 'block_wrong_project') return { present: true, block: 'wrong-project', ready: false, writable: false };
   return { present: true, block: 'unreadable', reason: s.reason, ready: false, writable: false };
 }
+
+/** classifySection's state → the scan's block word. */
+const BLOCK_OF_SECTION = Object.freeze({
+  none: 'none', current: 'current', 'current-edited': 'edited', known: 'older', 'known-edited': 'older',
+  custom: 'custom', 'wrong-project': 'wrong-project', twice: 'unreadable',
+});
+
+// Where a link in the project's folder points (B2): moved to section-write.js
+// (v4.17.1), so the installer's planSection and this scan ask ONE function.
+export { linkTargetIn };
 
 /**
  * The names (of `names`, bare top-level files) that are ABSENT in `repo` and
@@ -195,7 +222,7 @@ export async function scanInstructions(input) {
   const files = [];
   const present = new Set();
   for (const name of SCAN_FILES) {
-    const b = blockOf(name, PP.join(repo, name), input);
+    const b = blockOf(name, PP.join(repo, name), { ...input, repo });
     if (b.present) present.add(name);
     const gf = g && g.ok && g.files ? g.files[name] : null;
     let upstream = false;
@@ -206,8 +233,10 @@ export async function scanInstructions(input) {
     }
     files.push({
       name, present: b.present, block: b.block, ready: b.ready, writable: b.writable, ...(b.reason ? { reason: b.reason } : {}),
+      ...(b.linkTo ? { linkTo: b.linkTo } : {}), ...(b.additions ? { additions: b.additions } : {}), ...(b.replaceable ? { replaceable: true } : {}),
       git: gf ? {
         tracked: gf.tracked, uncommitted: gf.uncommitted, untracked: gf.untracked, unpushed: gf.unpushed, behind: gf.behind,
+        ...(gf.ignored ? { ignored: true } : {}),
         lastCommitAt: gf.lastCommitAt, fetchedAt: g.fetchedAt || null, ...(upstream ? { upstream: true } : {}),
       } : (upstream ? { upstream: true } : null),
       readBy: [],
@@ -255,14 +284,15 @@ function fill(w, f) { return { simple: w.simple.replace('‹f›', f), pro: w.pr
 export const A13 = Object.freeze({ DONE: 'done', UPDATE: 'update-available', MISSING: 'missing-for-harness', NOT_COMMITTED: 'not-committed', NONE: 'none-anywhere' });
 export function a13Of({ files, present, here, onRemote = [] }) {
   const byName = Object.fromEntries(files.map((f) => [f.name, f]));
-  const hasSection = (f) => f && f.present && (f.ready || f.block === 'older' || f.block === 'edited');
+  const hasSection = (f) => f && f.present && (f.ready || f.block === 'older' || f.block === 'edited' || f.block === 'custom');
   const anyFile = WRITABLE_FILES.some((n) => present.has(n)) || onRemote.length > 0;
   if (!anyFile) return A13.NONE;
   for (const h of here) {
     const reads = readsOf(h, present);
     if (!reads.some((n) => hasSection(byName[n]))) return A13.MISSING;
   }
-  if (files.some((f) => hasSection(f) && WRITABLE_FILES.includes(f.name) && f.git && (f.git.untracked || f.git.uncommitted || f.git.unpushed || f.git.tracked === false))) return A13.NOT_COMMITTED;
+  // B3: a git-ignored file is kept on this computer by the person's own choice — never "not committed".
+  if (files.some((f) => hasSection(f) && WRITABLE_FILES.includes(f.name) && f.git && !f.git.ignored && (f.git.untracked || f.git.uncommitted || f.git.unpushed || f.git.tracked === false))) return A13.NOT_COMMITTED;
   if (files.some((f) => f.present && f.block === 'older')) return A13.UPDATE;
   return A13.DONE;
 }

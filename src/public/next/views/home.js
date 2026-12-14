@@ -40,7 +40,8 @@ import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
-import { onSetupOverview, setupOverview, SETUP_CHANGED } from './setup/wire.js';
+import { onSetupOverview, setupOverview, setupLeftNow, SETUP_CHANGED } from './setup/wire.js';
+import { retirementChecked } from '../shared/model-retirement.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
 
@@ -80,6 +81,19 @@ function splitNeeds(data) {
   return HM.applySnooze(HM.homeNeeds({ ...data, setup: setupOverview(), hereName }), { rule: snoozeRule, items: snoozeItems, now: Date.now() });
 }
 
+/** v4.17.1 (A31): Home's three levels — one answer with Setup's head and the rail. */
+function levelsOf(data) {
+  let left = null;
+  try { left = setupLeftNow(); } catch { left = null; }
+  return HM.homeLevels(splitNeeds(data).active, left);
+}
+/** The rail's Home badge: red + amber, in the worst level's colour. */
+function paintBadge(data) {
+  const lv = levelsOf(data);
+  setHomeNeedsCount(lv.badge, lv.tone);
+  return lv;
+}
+
 /** A need row that names a harness but not its reason word in the title (a
  *  first save not made yet) gets the harness's P7-4 word — the snooze key's
  *  reasonId — from the Projects page's own harnessState (ONE source). */
@@ -104,7 +118,7 @@ async function writeSnooze(method, body, token) {
   } catch { ok = false; }
   if (!ok) showToast({ key: 'hm-snooze', tone: 'attention', title: method === 'PUT' ? 'Could not snooze this' : 'Could not bring it back', lines: [(d && d.error) || 'Nothing was changed.'] });
   await readNeedsSnooze();
-  if (homeCache) setHomeNeedsCount(HM.needsCount(splitNeeds(homeCache).active));
+  if (homeCache) paintBadge(homeCache);
   if (isCurrentMount(token)) paint(token);
   return ok;
 }
@@ -160,6 +174,19 @@ function folderWord(p) {
   return p.replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+/, '~');
 }
 
+/** v4.17.1 final gates (e2e-real-computer R1/C1): Setup's first reading, at most `ms`. Before it,
+ *  Home cannot know which project needs are Setup's (one row per project or agent), and drew the
+ *  per-harness rows ("Antigravity: its skills are not installed yet") for a moment, then swapped them. */
+export const SETUP_WAIT_MS = 4000;
+function setupReading(ms) {
+  if (setupOverview()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let off = () => {};
+    const t = setTimeout(() => { off(); resolve(false); }, ms);
+    off = onSetupOverview(() => { clearTimeout(t); off(); resolve(true); });
+  });
+}
+
 /** Read everything Home shows, in parallel. Never throws: a part that could
  *  not be read is named in `missing` and adds nothing. */
 export async function readHome() {
@@ -182,6 +209,10 @@ export async function readHome() {
     getJson('/api/memory/projects/needs-summary').catch(() => null),
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
+    setupReading(SETUP_WAIT_MS),
+    // v4.17.1 (item 5): the model-update banner sits ABOVE the view; drawn after Home it pushed
+    // Home down ~115 px a moment after boot. Home's first paint waits for boot's check (≤ 1.5 s).
+    retirementChecked(1500),
   ]);
   const list = memory && Array.isArray(memory.projects) ? memory.projects.slice() : [];
   list.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));
@@ -229,8 +260,9 @@ function modelOf(data) {
   const split = splitNeeds(data);
   const needs = split.active;
   const s = data.sync;
+  const levels = levelsOf(data);
   return {
-    pro: isPro(), loading: false, needs, snoozed: HM.snoozedLine(split),
+    pro: isPro(), loading: false, needs, levels, snoozed: HM.snoozedLine(split),
     presence: HM.presenceModel(data.presence),
     activity: HM.activityModel(data.presence),
     // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
@@ -238,7 +270,7 @@ function modelOf(data) {
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: HM.needsCount(needs) }), flow: HM.homeFlow(data),
+    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -249,7 +281,7 @@ function paint(token) {
   const html = homePageHtml(m);
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
   bind(token);
-  if (homeCache) setHomeNeedsCount(HM.needsCount(m.needs));
+  if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 
 let bgTimer = null;
@@ -266,19 +298,37 @@ function refresh(token) {
   return readHome().then((data0) => {
     const data = withNewestSync(data0);
     homeCache = data;
-    setHomeNeedsCount(HM.needsCount(splitNeeds(data).active));
+    paintBadge(data);
     paint(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
     if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
     const bg = data.background;
     // M5: the server is still checking the projects' setup; look again shortly.
-    if (data.needsComputing === true && (needsPolls += 1) <= 6 && isCurrentMount(token)) {
-      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 4000);
+    // v4.17.1 (E7): ask ONLY the needs answer while it computes (no git, no
+    // other read); the whole of Home is read again once, when it is done.
+    if (data.needsComputing === true && needsPolls < NEEDS_POLL_MAX && isCurrentMount(token)) {
+      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
     } else if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
       bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 20000);
     }
   });
+}
+
+/** How long a first boot waits for Home's reading before it draws the placeholder. */
+export const HOME_WAIT_MS = 600;
+/** v4.17.1 (E7): how often, and how many times, Home asks whether the needs check is done. */
+export const NEEDS_POLL_MS = 4000;
+export const NEEDS_POLL_MAX = 15;
+async function waitNeeds(token) {
+  needsPolls += 1;
+  const j = await getJson('/api/memory/projects/needs-summary').catch(() => null);
+  if (!isCurrentMount(token)) return;
+  if (j && j.computing === true && needsPolls < NEEDS_POLL_MAX) {
+    bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
+    return;
+  }
+  await refresh(token);
 }
 
 function bind(token) {
@@ -333,8 +383,16 @@ registerView('home', {
     myToken = token;
     painted = false; needsPolls = 0;
     setSidebar('', token);
-    paint(token);
-    refresh(token).catch((err) => reportAsyncMountFailure(token, err));
+    // v4.17.1 final gates (e2e-home CLS 0.101): the placeholder cannot know the
+    // picture's height (two computers and the backup link draw ~470 px where it
+    // keeps 292), so on a first boot with nothing on screen yet Home waits a
+    // moment for its reading and paints it whole; the placeholder appears only
+    // when the reading is slow. A kept reading, or another view on screen, paints now.
+    const empty = typeof document !== 'undefined' && !!document.getElementById('view-root') && !document.getElementById('view-root').firstElementChild;
+    // v4.17.1 (item 5): nor before boot's model-update banner is decided (it sits above the view).
+    if (!homeCache && empty) setTimeout(() => { retirementChecked(1500).then(() => { if (!painted && isCurrentMount(token)) paint(token); }); }, HOME_WAIT_MS);
+    else paint(token);
+    refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     return () => { painted = false; if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
   },
 });
@@ -353,7 +411,7 @@ onSyncStatus(onHomeSyncStatus);
 
 // The Setup release: a new Setup reading repaints the chip (one source).
 // v4.17.0: a Setup section that becomes (not) ready is a Home row — and the rail's Home count — at once.
-onSetupOverview(() => { if (homeCache) setHomeNeedsCount(HM.needsCount(splitNeeds(homeCache).active)); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
+onSetupOverview(() => { if (homeCache) paintBadge(homeCache); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
 
 if (typeof onProChange === 'function') {
   onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });
@@ -369,5 +427,5 @@ export async function onSetupChanged() {
   if (myToken && isCurrentMount(myToken)) { needsPolls = 0; await refresh(myToken); return; }
   const data = withNewestSync(await readHome());
   homeCache = data;
-  setHomeNeedsCount(HM.needsCount(splitNeeds(data).active));
+  paintBadge(data);
 }

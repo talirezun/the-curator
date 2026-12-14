@@ -43,6 +43,7 @@ import { renderViewHeader, renderReadoutGroup } from '../shared/text.js';
 // here" on second-brain) every other top ⓘ in the app now opens with.
 import { explainerHtml } from '../shared/explainer.js';
 import { renderMarkdown } from '../shared/markdown.js';
+import { writeClipboard } from '../shared/copy.js';
 // v3.72.0 (P2 + P3): the answer renderer — numbered inline citation markers
 // and ONE Sources list under the answer, in the page-type channel. Replaces
 // the raw `[source:]` path tags AND the title-chip row that repeated them.
@@ -8839,13 +8840,7 @@ function copyMessageText(btn) {
   const m = Number.isInteger(i) && i >= 0 ? state.thread[i] : null;
   const text = m && typeof m.content === 'string' ? m.content : '';
   if (!text) { markCopyOutcome(btn, false); return; }
-  let p = null;
-  try {
-    const clip = typeof navigator !== 'undefined' ? navigator.clipboard : null;
-    if (clip && typeof clip.writeText === 'function') p = clip.writeText(text);
-  } catch { p = null; }
-  if (p && typeof p.then === 'function') p.then(() => markCopyOutcome(btn, true), () => markCopyOutcome(btn, false));
-  else markCopyOutcome(btn, false);
+  writeClipboard(text).then((okFlag) => markCopyOutcome(btn, okFlag === true), () => markCopyOutcome(btn, false));
 }
 
 /**

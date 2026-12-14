@@ -2255,11 +2255,20 @@ function proTileHtml(o) {
 function railSetupHtml() {
   let f = null;
   try { f = setupFigureNow(); } catch { f = null; }
-  const name = setupRailName(f);
+  const name = setupRailNameLeft(f);
   return '<button type="button" class="rail-btn rail-btn-sm rail-setup" id="rail-setup" data-setup-toggle aria-expanded="false" aria-controls="setup-dock"' +
     ' aria-label="' + escapeHtml(name) + '" title="' + escapeHtml(name) + '">' + railSetupInner(f) + '</button>';
 }
 function railSetupInner(f) {
+  // v4.17.1 (A31): the rail says the SAME number as Setup's head — "N left" (setup/left.js).
+  let lf = null;
+  try { lf = setupLeftFigure(); } catch { lf = null; }
+  if (lf && lf.known) {
+    const ring = miniRingHtml({ counted: 1, ready: lf.left ? 0 : 1, size: 24, className: 'rail-setup-mini' });
+    return '<span class="rail-setup-ring" aria-hidden="true">' + ring + (lf.red ? '<span class="rail-setup-need"></span>' : '') + '</span>' +
+      '<span class="rail-setup-cap" aria-hidden="true"><span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('setup').rail) + '</span>' +
+      (lf.left ? '<span class="rail-setup-sub" data-setup-left="' + lf.left + '">' + escapeHtml(String(lf.left)) + '</span>' : '') + '</span>';
+  }
   const known = !!(f && f.known && f.counted > 0);
   // v4.17.0: ONE still ring in every state (the storyboard's s05 mini ring) —
   // before the first reading it is the same ring, one quiet segment, never the
@@ -2269,12 +2278,20 @@ function railSetupInner(f) {
     '<span class="rail-setup-cap" aria-hidden="true"><span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('setup').rail) + '</span>' +
     (known ? '<span class="rail-setup-sub">' + escapeHtml(setupRailCaption(f)) + '</span>' : '') + '</span>';
 }
+/** "Setup on Mac mini — 7 left" (the head's words), else the v4.17.0 name. */
+function setupRailNameLeft(f) {
+  let lf = null;
+  try { lf = setupLeftFigure(); } catch { lf = null; }
+  if (!lf || !lf.known) return setupRailName(f);
+  const where = f && f.computer ? ' on ' + f.computer : '';
+  return 'Setup' + where + ' — ' + (lf.left ? lf.left + ' left' : 'nothing left') + (lf.red ? ', an agent can’t work' : '');
+}
 /** Repaint the Setup entry in place from the one reading (no rail rebuild). */
 function paintRailSetup() {
   const b = typeof document !== 'undefined' ? document.getElementById('rail-setup') : null;
   if (!b) return;
   const f = setupFigureNow();
-  const name = setupRailName(f);
+  const name = setupRailNameLeft(f);
   b.innerHTML = railSetupInner(f);
   b.setAttribute('aria-label', name);
   b.setAttribute('title', name);
@@ -2492,17 +2509,22 @@ function renderRail() {
 // views/home.js's ONE aggregation (it calls setHomeNeedsCount after each
 // reading). null = not read yet (no badge — never a guessed 0 or number).
 let _homeNeeds = null;
+let _homeTone = null;
 function homeNeedsMarkup(n) {
+  // v4.17.1 (A31): red + amber, in the worst level's colour — red (a square) when an agent can't work.
+  const red = _homeTone === 'error';
   return Number.isInteger(n) && n > 0
-    ? '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + puckFigure(n) + '</span>' : '';
+    ? '<span class="rail-badge rail-need' + (red ? ' rail-need-broken' : '') + '" data-state="' + (red ? 'error' : 'needs-you') + '"><span class="rail-need-mark" aria-hidden="true"></span>' + puckFigure(n) + '</span>' : '';
 }
 function homeNeedsAria(n) {
   return Number.isInteger(n) && n > 0 ? ' — ' + n + (n === 1 ? ' thing needs' : ' things need') + ' you' : '';
 }
-export function setHomeNeedsCount(n) {
+export function setHomeNeedsCount(n, tone) {
   const next = Number.isInteger(n) && n >= 0 ? n : null;
-  if (next === _homeNeeds) return;
+  const t = tone === 'error' ? 'error' : null;
+  if (next === _homeNeeds && t === _homeTone) return;
   _homeNeeds = next;
+  _homeTone = t;
   try {
     const btn = document.querySelector('#rail .rail-btn[data-view="home"]');
     if (!btn) return;
@@ -4080,7 +4102,7 @@ import './views/settings.js';
 // (views/onboarding.js, deleted). Shell-level, opened from boot() and from the
 // rail's Setup entry; the same cyclic-evaluation rule holds (no shell call at
 // its top level).
-import { initSetup, toggleSetup, paintSetupToggles, onSetupOverview, setupFigureNow } from './views/setup/wire.js';
+import { initSetup, toggleSetup, paintSetupToggles, onSetupOverview, setupFigureNow, setupLeftFigure } from './views/setup/wire.js';
 // v4.17.0 (contract §3.8): THE DOOR. Every page opens Setup through
 // openSetupAt({section, item?, flow?, step?, args?, from?}); the
 // `curator:open-setup` event (the tray's deep link, any page) is heard by

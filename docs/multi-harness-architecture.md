@@ -237,7 +237,8 @@ The Claude app's desktop extension is Built, not on.**
 
 ### One place to do, many places to see
 
-Setup is a right-side panel, "Setup · N of M ready", about **this computer**. Since v4.17.0
+Setup is a right-side panel, "Setup · N left" (since v4.17.1: what Setup can fix on this computer;
+"N of M ready" before), about **this computer**. Since v4.17.0
 it is the **only** place where anything is set up, connected or fixed. Every other page shows state,
 read-only, and where something needs you offers one door, **Fix in Setup**, that opens Setup docked
 beside the page at that section, item and step. Create buttons ("New domain", "+ New project", "Start or
@@ -281,7 +282,7 @@ flowchart TB
 
 | It writes | It never |
 |---|---|
-| The `my-curator` entry in the agent harness's own settings, by the harness's own command when installed (`claude mcp add --transport stdio --scope user`, `codex mcp add`, `agy mcp add`, `opencode mcp add --global`), else a JSON merge or append-only TOML at a location verified for that operating system (`src/brain/harness-locations.js`) | Edits `~/.claude.json` by hand |
+| The `my-curator` entry in the agent harness's own settings: Claude Code and Antigravity by their own command when installed (`claude mcp add --transport stdio --scope user`, `agy mcp add`); Codex by append-only TOML; OpenCode written directly (`setup-install/opencode-write.js`: one entry under `mcp.servers` in the file OpenCode merges last, every other my-curator entry taken out of both files, v4.17.1); else a JSON merge — always at a location verified for that operating system (`src/brain/harness-locations.js`), and always followed by ONE check that the harness itself sees it (`setup-install/seen.js`: the harness's own `codex mcp get` / `opencode debug config`, else the exact file it loads) | Edits `~/.claude.json` by hand |
 | The skill folders `my-curator` and `curator-continuity` | Installs hooks (`my-curator install-hooks` stays a command) |
 | The Curator's section of `CLAUDE.md` / `AGENTS.md`, and `.curator-project` (create-only) | Commits, stages or sends anything |
 | | Puts an API key or a GitHub token in any of these files |

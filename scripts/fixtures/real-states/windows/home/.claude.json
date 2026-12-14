@@ -1,0 +1,14 @@
+{
+  "numStartups": 1,
+  "mcpServers": {
+    "relay": {
+      "type": "stdio",
+      "command": "***",
+      "args": [
+        "***"
+      ],
+      "env": {}
+    }
+  },
+  "projects": {}
+}

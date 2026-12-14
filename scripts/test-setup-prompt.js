@@ -76,6 +76,23 @@ section('§3b — v4.17.0 variants (Let my agent do it)');
   ok('every variant ends with the no-secrets sentence', [k, cu, ins, ac].every((t) => t.trim().endsWith(P.PARAGRAPHS.noSecrets)));
 }
 
+section('§3b — v4.17.1 (A8): this install\'s own command by absolute path, never "open the app once"');
+{
+  const win = { command: 'C:\\Users\\talir\\AppData\\Local\\Programs\\The Curator\\The Curator.exe', args: ['C:\\Users\\talir\\AppData\\Local\\Programs\\The Curator\\resources\\app\\bin\\curator.js'], env: { ELECTRON_RUN_AS_NODE: '1', ANTHROPIC_API_KEY: 'sk-secret' } };
+  const w = P.composeSetupPrompt({ ...base, os: 'Windows', role: 'build', domain: 'early-computing', project: 'exhibit-site', cli: win });
+  ok('Windows: the command is the app binary + its bin/curator.js, in PowerShell form, ELECTRON_RUN_AS_NODE set first',
+    w.includes("`$env:ELECTRON_RUN_AS_NODE='1'; & 'C:\\Users\\talir\\AppData\\Local\\Programs\\The Curator\\The Curator.exe' 'C:\\Users\\talir\\AppData\\Local\\Programs\\The Curator\\resources\\app\\bin\\curator.js' setup --harness codex --role build --project early-computing/exhibit-site` in PowerShell"));
+  ok('…and no other env key (never a secret) is printed', !w.includes('sk-secret') && !w.includes('ANTHROPIC'));
+  const mac = P.composeSetupPrompt({ ...base, role: 'knowledge', cli: { command: '/Applications/The Curator.app/Contents/MacOS/The Curator', args: ['/Applications/The Curator.app/Contents/Resources/app/bin/curator.js'], env: { ELECTRON_RUN_AS_NODE: '1' } } });
+  ok('macOS: env prefix and quoted absolute paths, in a terminal', mac.includes("`ELECTRON_RUN_AS_NODE=1 '/Applications/The Curator.app/Contents/MacOS/The Curator' '/Applications/The Curator.app/Contents/Resources/app/bin/curator.js' setup --harness codex --role knowledge` in a terminal"));
+  const repo = P.composeSetupPrompt({ ...base, role: 'knowledge', cli: { command: '/usr/local/bin/node', args: ['/src/curator/bin/curator.js'] } });
+  ok('a repository install: its node and its bin/curator.js, no env', repo.includes('`/usr/local/bin/node /src/curator/bin/curator.js setup --harness codex'));
+  const bare = P.composeSetupPrompt({ ...base, role: 'knowledge' });
+  ok('no cli given: the bare my-curator (a linked repository install)', bare.includes('`my-curator setup --harness codex'));
+  ok('no variant tells the person to "open the app once"', ![w, mac, repo, bare].some((t) => /opened once|open the app once|been opened/i.test(t)));
+  ok('the not-found line asks for a fresh prompt from Setup', /copy a fresh setup prompt from The Curator's Setup/.test(w));
+}
+
 section('§4 — pure and shown whole');
 {
   const src = readFileSync(new URL('../src/public/next/shared/setup-prompt.js', import.meta.url), 'utf8');

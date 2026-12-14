@@ -501,13 +501,17 @@ try {
   const after = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('.hm-need')];
     const card = [...document.querySelectorAll('.hm-card[data-brain="agents"] .hm-row')].find((r) => /exhibit-site/.test(r.textContent));
-    const m = card && card.textContent.match(/(\d+) needs? a step/);
-    return { rows: rows.length, agentsRows: rows.filter((r) => r.getAttribute('data-brain') === 'agents' && /exhibit-site/.test(r.textContent)).length,
-      header: ((document.querySelector('.hm-page .kit-op-status-text') || {}).textContent || '').trim(), card: m ? Number(m[1]) : 0,
+    const homeBadge = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need');
+    // v4.17.1 (A31 rule 1, picture 01b): "N things need you" counts the red + amber rows (the rail's
+    // Home badge too); grey rows ("When you have time") are listed, never counted there.
+    return { rows: rows.length, urgent: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length,
+      badge: homeBadge ? Number(homeBadge.textContent.replace(/\D/g, '')) || 0 : 0,
+      header: ((document.querySelector('.hm-page .kit-op-status-text') || {}).textContent || '').trim(),
+      card: card ? card.textContent.replace(/\s+/g, ' ').trim() : '', aStep: /needs? a step/.test((document.querySelector('.hm-page') || {}).textContent || ''),
       waiting: /newer handoff waiting/.test(((document.querySelector('.hm-presence') || {}).textContent || '')) };
   });
   const hn = (after.header.match(/^(\d+) things? needs? you/) || [])[1];
-  step('R1: after Back up now the header, the Needs you rows and the exhibit-site card agree', Number(hn || 0) === after.rows && after.card === after.agentsRows, JSON.stringify(after));
+  step('R1: after Back up now the header\'s count, the red + amber rows and the rail\'s Home badge agree (no "needs a step" left)', Number(hn || 0) === after.urgent && after.badge === after.urgent && !after.aStep, JSON.stringify(after));
   step('R2: after Back up now no "newer handoff waiting on GitHub" is left on the other computer’s node', !after.waiting, JSON.stringify(after));
   step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no row tagged Backup in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
   step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
@@ -620,12 +624,11 @@ try {
     // Setup's. The same truth there: Setup › Connect your AI agent, opened from the
     // rail with real presses, never calls Codex "Not connected" while its drawer says Connected.
     await pressAt('#rail-setup');
-    await until('the Setup panel', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!d.querySelector('[data-su-sec="connect"]'); }, null, 15000).catch(() => null);
-    if (!(await page.evaluate(() => { const s = document.querySelector('#setup-dock [data-su-sec="connect"]'); return !!s && s.classList.contains('is-open'); }))) await pressAt('#setup-dock [data-su-sec="connect"] .su-sec-h');
-    await until('Codex in Setup', () => !!document.querySelector('#setup-dock [id="su-it-harness-codex"]'), null, 10000).catch(() => null);
-    const sc = await page.evaluate(() => { const b = document.querySelector('#setup-dock [id="su-it-harness-codex"]'); const r = b && (b.closest('li') || b.closest('.kit-row') || b.parentElement); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    step('A3 (v4.17.0 re-pointed): Setup › Connect lists Codex and never says it is not connected while its drawer says Connected',
-      !!sc && !/Not connected/.test(sc), sc || '(no Codex row in Setup › Connect)');
+    // v4.17.1 (A31, picture 07a): Setup's level 1 lists the agents as lines, one word each.
+    await until('Codex in Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && !!document.getElementById('su-li-harness-codex'); }, null, 15000).catch(() => null);
+    const sc = await page.evaluate(() => { const b = document.getElementById('su-li-harness-codex'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    step('A3 (v4.17.1 re-pointed): Setup\'s Agents lines list Codex and never say it is not connected while its drawer says Connected',
+      !!sc && !/Not connected/.test(sc), sc || '(no Codex line in Setup)');
     await pressAt('#setup-dock [data-su-close]');
     await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.

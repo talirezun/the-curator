@@ -54,6 +54,11 @@
   --press-scale: 0.985;       /* wide controls with their own filled surface */
   --press-scale-icon: 0.92;   /* square icon targets, roughly 40px and under */
   --t-press: var(--dur-instant) var(--ease-out);
+  /* A33 (v4.17.1, owner 2026-12-14): the Setup dock's width change — the panel's
+     width, the page's edge and the sidebar's track move together on ONE timing
+     (200 ms ease-out); zeroed under reduced motion below, so it is instant. */
+  --dur-dock: 200ms;
+  --t-dock: var(--dur-dock) var(--ease-out);
 
   /* NO `--t-select`. The motion proposal carried one, defined as
      `var(--dur-fast) var(--ease-out)` — BYTE-IDENTICAL to `--t-state` above,
@@ -71,7 +76,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-instant:0ms; --dur-fast:0ms; --dur-mid:0ms; --dur-slow:0ms; --dur-slower:0ms; --dur-view-out:0ms; --dur-view-in:0ms; }
+  :root { --dur-instant:0ms; --dur-fast:0ms; --dur-mid:0ms; --dur-slow:0ms; --dur-slower:0ms; --dur-view-out:0ms; --dur-view-in:0ms; --dur-dock:0ms; }
 }
 
 @keyframes curator-spin { to { transform: rotate(360deg); } }

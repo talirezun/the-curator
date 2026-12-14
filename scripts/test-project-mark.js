@@ -93,7 +93,7 @@ section('§4 — kinds and words');
   ok(PM.projectMark({ ...base, needs: [{ needId: 'folder' }], checkedAt: new Date(NOW - 25 * 3600e3).toISOString() }, { now: NOW }).kind === 'open-to-check', 'a reading older than a day: "Open to check", never a ◆ from an old check');
   const one = PM.projectMark({ ...base, needs: [{ needId: 'folder' }] }, { now: NOW });
   const three = PM.projectMark({ ...base, needs: [{ needId: 'folder' }, { needId: 'instructions' }, { needId: 'connect', tool: 'codex' }] }, { now: NOW });
-  ok(one.word.simple === '1 needs a step' && three.word.simple === '3 need a step', '★ singular and plural ("1 needs a step", "3 need a step")', [one.word, three.word]);
+  ok(one.word.simple === 'Needs you' && three.word.simple === 'Needs you' && one.count === 1 && three.count === 3, '★ one word per state ("Needs you"), the count in `count` — never "N need a step" (v4.17.1, C3/C5)', [one.word, three.word]);
   ok(one.setupWord.simple === 'Needs you' && three.setupWord.pro === 'Needs you', 'Setup\'s marker says "Needs you" for needs ("To do" retired)');
   const order = PM.projectMark({ ...base, needs: [{ needId: 'sync-incoming' }, { needId: 'connect', tool: 'codex' }] }, { now: NOW });
   ok(order.first.flow === 'connect' && order.first.words.simple === 'connect Codex here', '★ the first need that HAS a Setup flow wins over an earlier one without', order.first);

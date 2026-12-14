@@ -63,7 +63,7 @@ import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
   inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
-  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere,
 } from '../brain/in-use.js';
 
 const router = express.Router();
@@ -376,7 +376,18 @@ async function useFactsHere(machineRows = null) {
   } catch { open = []; }
   const connected = (Array.isArray(machineRows) ? machineRows : [])
     .filter((r) => r && (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
-  return { sessions, open, connected };
+  // v4.17.1 (A32): each harness's last usage-log line here — the SAME stamps
+  // Setup's overview reads (setup-overview connectFacts), so both decide
+  // "Connected · entry not found" vs "lost its connection" from one input.
+  let stamps = null;
+  try {
+    const { sessionStampsById } = await import('./mcp-install.js');
+    stamps = await sessionStampsById();
+  } catch { stamps = null; }
+  // A32: the harnesses with their OWN settings file here (Setup's presence rule).
+  const ownFile = (Array.isArray(machineRows) ? machineRows : [])
+    .filter((r) => r && (r.files || []).some((x) => x && x.present === true && x.via === 'own')).map((r) => r.id);
+  return { sessions, open, connected, stamps, ownFile };
 }
 
 /**
@@ -408,11 +419,31 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
   const credited = attributeSaves(savesHere, { sessions, connected: f.connected || [] });
   const addedTools = getSetupTools();
   const now = Number.isFinite(nowArg) ? nowArg : Date.now();
+  let isAutomaticHere = () => false;
+  if (f.stamps) {
+    try {
+      const SC = await import('./setup-connect.js');
+      const platform = SC.dep('platform') || process.platform;
+      isAutomaticHere = (id) => SC.isAutomatic(id, platform);
+    } catch { isAutomaticHere = () => false; }
+  }
   const byTool = new Map();
   for (const t of result.tools || []) {
     const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open });
     // v4.13.0 (§1.5): + openNow, openSince (in u) and the ONE display state.
     t.use = { ...u, state: presenceState(u) };
+    // A32 (owner, 2026-12-14): does it still CALL The Curator here (any
+    // project, the usage log, within ENTRY_QUIET_MS)? The project page's
+    // "Connected · entry not found" reads only this (setup-step.js
+    // connectionProvenHere). Without the stamps it is not said (false).
+    if (f.stamps) {
+      const last = lastCallMsOf(f.stamps, t.id);
+      t.use.lastCallAt = last ? new Date(last).toISOString() : null;
+      t.use.callsHere = stillCallsHere(last, now);
+      // …and has it LOST its connection (Setup's need, the same predicate as
+      // setup-overview connectFacts)? The page says so only where no entry is found.
+      t.use.lost = lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
+    }
     byTool.set(t.id, t.use.inUse);
   }
   // v4.14.2: is the PROJECT in use here — by its own evidence only (a call that
@@ -458,9 +489,9 @@ export async function computerNamingFacts() {
  * Also keeps the reading (setup-readings), so the page opens on it. Never
  * throws: `null` when the check could not run.
  */
-export async function projectNeedsFor(domain, project) {
+export async function projectNeedsFor(domain, project, ctx = {}) {
   try {
-    const payload = await projectPayload(domain, project);
+    const payload = await projectPayload(domain, project, ctx);
     keepSetupReading(domain, project, payload).catch(() => {});
     const { thisComputerName } = await computerNamingFacts();
     const nowMs = Date.now();
@@ -488,7 +519,7 @@ export async function projectNeedsFor(domain, project) {
   }
 }
 
-async function projectPayload(domain, project) {
+async function projectPayload(domain, project, { syncStatus = null } = {}) {
   {
     const repoPath = getProjectRepo(domain, project);
     let repo = null;
@@ -510,8 +541,8 @@ async function projectPayload(domain, project) {
     } catch { pairs = []; }
     let sync = { configured: false };
     try {
-      const { getStatus } = await import('../brain/sync.js');
-      const st = await getStatus();
+      // v4.17.1 (E2): a needs run hands in the ONE reading it made for all projects.
+      const st = syncStatus && typeof syncStatus === 'object' ? syncStatus : await (await import('../brain/sync.js')).getStatus();
       // `pending` counts EVERY domain's changes, and Back up now pushes and
       // pulls the whole knowledge folder — `scope` says so (v3.78.0), so a
       // view never words it as this project's count.
@@ -569,6 +600,7 @@ async function projectPayload(domain, project) {
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
       computerFiles, thisComputerName, rowOfPair, usedHere: [...usedHere], usedElsewhere,
+      callStamps: facts.stamps, now: Date.now(),
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
@@ -769,9 +801,12 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
     const okWord = a.edited ? 'edited' : 'current';
     const diffOf = a.blockDiff && (a.edited || !a.current) && !a.wrongProject ? { diff: a.blockDiff } : {};
     if (a.hasBlock && Number.isInteger(a.blockStart)) {
-      const state = a.wrongProject ? 'wrong-project' : (!a.current && a.updateReady) ? 'update-ready' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : okWord;
+      // v4.17.1: `custom` = working-state words the app never wrote (the person's own): never a fix.
+      const state = a.wrongProject ? 'wrong-project' : a.section === 'custom' ? 'custom' : a.domainMissing ? 'outdated' : (!a.current && a.updateReady) ? 'update-ready' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : okWord;
       out.block = {
-        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' || state === 'edited' ? 'ok' : state === 'update-ready' ? 'optional' : 'fix',
+        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' || state === 'edited' || state === 'custom' ? 'ok' : state === 'update-ready' ? 'optional' : 'fix',
+        ...(a.additions && a.additions.length && !a.current ? { additions: a.additions } : {}),
+        ...(a.domainMissing ? { domainMissing: true } : {}),
         ...(a.updateReady ? { updateReady: true, knownBlock: a.knownBlock } : {}),
         namesProject: a.namesProject, startBytes: a.blockStartBytes, endBytes: a.blockEndBytes, ...diffOf,
       };

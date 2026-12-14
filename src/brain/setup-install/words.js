@@ -64,6 +64,8 @@ export const REASONS = Object.freeze({
   cli_changed: ['‹h›\'s own command failed after changing its settings. A copy from before was kept; Undo puts it back.', '‹f› changed although the command failed (cli_changed). Undo restores the copy taken first.'],
   cli_changed_manual: ['Claude Code\'s own command failed after changing its settings. The Curator does not put Claude Code\'s settings file back; check My Curator with: claude mcp list', '‹f› changed although the command failed (cli_changed). ~/.claude.json is never restored by file.'],
   entry_has_own_keys: ['Your My Curator entry in ‹h›\'s settings has settings of your own (‹k›). ‹h›\'s own command would drop them, so The Curator leaves the entry as it is. The setup prompt does this part and keeps them.', '‹f›: the existing my-curator entry has keys a remove-then-add would drop: ‹k› (entry_has_own_keys).'],
+  // v4.17.1 (A2): never "done" unless the harness itself sees it.
+  not_seen: ['The Curator wrote ‹h›\'s settings, but ‹h› does not show My Curator yet, so it is not connected. Undo puts its settings back as they were.', '‹f›: written, but ‹h›\'s own reading of its settings does not name the planned my-curator entry (not_seen).'],
   cli_unverified_result: ['‹h›\'s command ran, but its settings do not show the entry The Curator asked for. A copy of the file from before was kept.', '‹f›: entry after the vendor command is not the planned one (cli_unverified_result).'],
   // skills
   // v4.17.0 (owner rule A9): a copy that matches no version this app knows may be NEWER than this app — never downgraded without a confirm.
@@ -74,6 +76,11 @@ export const REASONS = Object.freeze({
   // v4.15.1 (cold gate, UX1 item 4): where the skills come from and where they go; no code word on screen.
   upload_only: ['The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', 'The Claude app\'s chat keeps skills in your Claude account, not on this computer: download the skill zips, then upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin).'],
   // instructions
+  // v4.17.1: working-state text The Curator never wrote (or an earlier section with a word changed): the person's own.
+  block_custom: ['This is your own working-state section, not one The Curator wrote, so it stays as it is. You can choose to replace it with The Curator\'s short section.', '‹f›: custom working-state text (block_custom): left unless the person chooses to replace it.'],
+  // v4.17.1 (B2): a link to another instruction file in the same folder — nothing to do to the link.
+  via_link: ['This file is a link to another instruction file in the same folder, so it gets the same section through that file. The link stays as it is.', '‹f›: symbolic link to an instruction file in the same folder (via_link): read through its target, never written.'],
+  plan_changed: ['What would change is no longer what you were shown. Nothing was written — preview again.', 'The plan differs from the one that was previewed (plan_changed). Nothing was written.'],
   block_edited: ['You changed The Curator\'s section in this file, so it is not replaced. Copy the new text instead.', '‹f›: the section differs from every known version (block_edited).'],
   block_twice: ['This file has The Curator\'s section twice, so it is not changed.', '‹f› holds two sections (block_twice).'],
   block_wrong_project: ['The section in this file names another project, so it is not changed.', '‹f› names another project (block_wrong_project).'],
@@ -81,6 +88,8 @@ export const REASONS = Object.freeze({
   marker_wrong_project: ['This folder\'s .curator-project names another project, so nothing here is changed.', '‹f› names another project (marker_wrong_project).'],
   project_not_set: ['Choose the project first.', 'No project given (project_not_set).'],
   repo_not_set: ['Choose the project\'s folder on this computer first.', 'No project folder set (repo_not_set).'],
+  // v4.17.1 (A11): not a failure — the flow asks for the folder, or leaves the instruction file out.
+  folder_needed: ['This project has no folder on this computer yet. Choose its folder to add The Curator\'s note to its instruction file, or connect without it.', 'No recorded project folder on this computer: the instruction-file part waits for a folder (folder_needed).'],
   repo_missing: ['The project\'s folder is not on this computer.', 'The project folder is missing (repo_missing).'],
   repo_knowledge_folder: ['This folder is your knowledge folder, or inside it. The Curator does not put agent instructions there. Choose the project\'s own folder (where its code or files live).', 'The project folder is, or sits inside, the knowledge folder (repo_knowledge_folder). Choose the project\'s own folder.'],
   repo_odd_path: ['This folder is written in a form Windows reads as another folder (a \\\\?\\ or \\\\.\\ prefix, or a name ending in a dot or a space). Choose it again from the folder picker.', 'The project folder uses a device prefix or a segment ending in a dot or space (repo_odd_path). Choose it again, written normally.'],
@@ -161,7 +170,7 @@ export const REPO_SHARE_WORDS = 'The Curator changes the file; it does not commi
 export const REPO_KEEP_LOCAL_WORDS = 'The Curator changes the file and keeps it on this computer only: it is not committed and does not reach your other computers. If the repository later gets a file of the same name, git may replace this one when you pull, switch branches or clean.';
 
 /** One change, as a row (contract §2 step 2). */
-export function itemWords(part, action, { harness, file, skills, repoName, fileName }) {
+export function itemWords(part, action, { harness, file, skills, repoName, fileName, reason = null, linkTo = null }) {
   const verb = action === 'update' ? 'update' : action === 'none' ? 'already there' : 'add';
   if (part === 'mcp') {
     const s = action === 'none' ? `${harness}'s settings — My Curator already there` : `${harness}'s settings — ${verb} My Curator, The Curator's MCP server`;
@@ -178,6 +187,14 @@ export function itemWords(part, action, { harness, file, skills, repoName, fileN
   if (part === 'marker') {
     const s = action === 'none' ? `The project line in .curator-project — already there` : `The project line in .curator-project — ${verb}`;
     return { simple: s, pro: `${file} — ${action === 'none' ? 'names this project' : `${verb} the project line`}` };
+  }
+  // v4.17.1 (B2): a link to another instruction file — nothing to do to it.
+  if (part === 'instructions' && action === 'none' && reason === 'via_link') {
+    return { simple: `${fileName} in ${repoName} — a link to ${linkTo}, so it gets the same section through ${linkTo}`, pro: `${file} — symbolic link to ${linkTo} in the same folder (via_link): left as it is, read through its target` };
+  }
+  // v4.17.1 (B1, A30): the person's own working-state text — not a need.
+  if (part === 'instructions' && action === 'none' && reason === 'block_custom') {
+    return { simple: `${fileName} in ${repoName} — your own working-state text already points the agent at The Curator; it stays as it is`, pro: `${file} — custom working-state text (block_custom): left as it is, nothing to do` };
   }
   const s = action === 'none' ? `${fileName} in ${repoName} — The Curator's section is current` : `${fileName} in ${repoName} — ${action === 'update' ? 'replace' : 'add'} The Curator's section`;
   return { simple: s, pro: `${file} — ${action === 'none' ? 'section current' : action === 'update' ? 'replace the section (a known earlier version)' : 'add the section'}` };

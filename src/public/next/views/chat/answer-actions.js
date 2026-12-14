@@ -32,21 +32,14 @@
 //     panel, which G marks with the shown answer's index).
 
 import { openAnswerReadDrawer } from './read-drawer.js';
+import { writeClipboard } from '../../shared/copy.js';
 
 export const COPY_FEEDBACK_MS = 1500;
 
 /** Put text on the clipboard. Never rejects: a host with no Clipboard API,
  *  an unfocused document or a refused permission all resolve false. */
 export function copyText(text) {
-  const t = typeof text === 'string' ? text : '';
-  if (!t) return Promise.resolve(false);
-  let p = null;
-  try {
-    const clip = typeof navigator !== 'undefined' ? navigator.clipboard : null;
-    if (clip && typeof clip.writeText === 'function') p = clip.writeText(t);
-  } catch { p = null; }
-  if (!p || typeof p.then !== 'function') return Promise.resolve(false);
-  return p.then(() => true, () => false);
+  return writeClipboard(typeof text === 'string' ? text : '');
 }
 
 const GLYPH = {

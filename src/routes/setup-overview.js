@@ -32,18 +32,18 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile } from '../brain/setup-check.js';
+import { STATES, inspectInstructionFile, skillsStatus } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns } from '../brain/setup-install/runs.js';
-import { projectUseOf, sessionsFromUsage, harnessOfSession } from '../brain/in-use.js';
+import { projectUseOf, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere } from '../brain/in-use.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
-import { projectMark } from '../public/next/shared/project-mark.js';
+import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
 import { sessionStampsById } from './mcp-install.js';
-import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic } from './setup-connect.js';
+import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
 /** This computer's platform (the seam `platform` in tests). */
 const platformNow = () => dep('platform') || process.platform;
@@ -141,6 +141,97 @@ const FLOW_ACT = Object.freeze({
   folder: 'Set the folder…', instructions: 'Update the instruction file…', skills: 'Add the skills…', connect: 'Connect…',
 });
 
+// ─────────────────────────────────────────────────────────────────────────
+// v4.17.1 (package UI, C1/C3/C4, A31): read-model shaping for "what is left"
+// (views/setup/left.js). Each project item carries its COUNTED needs as
+// classes (one row per project is drawn from them, never one per harness per
+// file); each harness item says whether its last connect FAILED, its skills'
+// standing and whether Setup can connect it here by itself. Pure helpers.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** A needs-summary entry's rows → the counted needs as {cls, tool, reason}. Pure. */
+export function countedNeedsOf(entry, { inUse = true, knowledgeOnly = false } = {}) {
+  const rows = entry && Array.isArray(entry.needs) ? entry.needs : null;
+  if (!rows) return null;
+  const out = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const cls = needClass(r);
+    if (!countsHere(cls, { inUse, knowledgeOnly })) continue;
+    out.push({ cls, tool: typeof r.tool === 'string' && SLUG_RE.test(r.tool) ? r.tool : null, reason: typeof r.reason === 'string' ? r.reason : null });
+  }
+  return out;
+}
+
+/** A project item with its counted needs (`needs`: null = not checked) and its folder fact. Pure. */
+export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet } = {}) {
+  item.needs = countedNeedsOf(entry, { inUse: inUse !== false, knowledgeOnly: knowledgeOnly === true });
+  item.folderSet = folderSet === true ? true : folderSet === false ? false : null;
+  item.knowledgeOnly = knowledgeOnly === true;
+  return item;
+}
+
+/**
+ * Did the LAST connect of this harness on this computer fail (A13; picture 08)?
+ * The newest apply run with an MCP item for it: failed when that item was
+ * refused or the harness did not see My Curator (`not_seen`). A refused run
+ * that was undone is not counted (nothing was tried that stands); an UNSEEN
+ * one stays the last connect even after its change was put back — that is
+ * what picture 08 says ("we took our change back out"). Never throws.
+ * → {failed, how: 'unconfirmed'|'refused'|null, undone, at, reason, pro}
+ */
+export function lastConnect(harnessId, rows = null) {
+  const none = { failed: false, how: null, undone: false, at: null, reason: null, pro: '' };
+  let list = rows;
+  if (!list) { try { list = readRuns().rows; } catch { return none; } }
+  const undone = new Set(list.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
+  let last = null;
+  for (const r of list) {
+    if (r.kind !== 'apply') continue;
+    const it = (r.items || []).find((x) => x && x.part === 'mcp' && x.harness === harnessId && !/:stray$/.test(String(x.id || '')));
+    if (!it) continue;
+    const unseen = it.reason === 'not_seen' || it.seen === false;
+    if (undone.has(r.runId) && !unseen) continue;
+    const at = Date.parse(r.at);
+    if (!last || (Number.isFinite(at) && at >= last.at)) last = { at: Number.isFinite(at) ? at : 0, it, runId: r.runId, unseen };
+  }
+  if (!last) return none;
+  const refused = last.it.outcome === 'refused';
+  if (!refused && !last.unseen) return none;
+  const pro = String((last.it.words && last.it.words.pro) || '');
+  return { failed: true, how: last.unseen && !refused ? 'unconfirmed' : 'refused', undone: undone.has(last.runId), at: last.at ? new Date(last.at).toISOString() : null, reason: last.it.reason || null, pro };
+}
+export function lastConnectFailed(harnessId, rows = null) { return lastConnect(harnessId, rows).failed; }
+
+/**
+ * "Copy what happened" (picture 08): what The Curator tried and saw, for the
+ * person to send us. Content-free: no file content, no knowledge, no key —
+ * the app version, the OS, the agent, when, the reason code and the
+ * installer's own technical line (its paths are shown under ~). Pure.
+ */
+export function failureReport({ label, harness, platform, version, f }) {
+  const x = f || {};
+  return [
+    'The Curator ' + (version || '?') + ' · ' + (platform || '?'),
+    'Agent: ' + (label || harness) + ' (' + harness + ')',
+    'Connect at: ' + (x.at || 'unknown'),
+    'What The Curator did: added its entry to the agent\'s settings, then asked the agent to show the settings it reads.',
+    'What it saw: ' + (x.how === 'unconfirmed' ? 'the entry was not in them' : 'the change was refused') + (x.reason ? ' (' + x.reason + ')' : ''),
+    x.pro ? 'Detail: ' + x.pro : '',
+    'Change put back: ' + (x.undone ? 'yes, nothing was left behind' : 'no, the entry is still there (Undo in Setup › Recent changes)'),
+  ].filter(Boolean).join('\n');
+}
+
+/** A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null (the Claude app: account-held). Pure. */
+export function skillsWordOf(r, appVersion = null) {
+  if (!r || r.id === 'claude-desktop') return null;
+  const installed = r.skills && Array.isArray(r.skills.installed) ? r.skills.installed : [];
+  try {
+    const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need: ['my-curator'], appVersion });
+    return st.status === 'newer-or-changed' ? 'newer' : st.status;
+  } catch { return null; }
+}
+
 /**
  * The Agents' brain section from facts. Pure.
  *   projects  [{domain, project, inUse: true|false|null, savedAnywhere, knowledgeOnly,
@@ -189,11 +280,11 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
     return {
       sortNeed: state === 'needs-you' || state === 'waiting' || state === 'checking' ? 1 : 0,
       lastAt: Math.max(t(p.lastUsedAt), t(p.lastWriteAt)),
-      item: mkItem({
+      item: withNeeds(mkItem({
         id, kind: 'project', state,
         title: W(p.project, p.project + ' · ' + p.domain), summary, mark, route: null,
         use: p.use || null, act, group: inUse ? 'in-use' : 'idle',
-      }),
+      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet }),
     };
   });
   const inUse = rows.filter((r) => r.item.group === 'in-use').sort((a, b) => (b.sortNeed - a.sortNeed) || (b.lastAt - a.lastAt));
@@ -426,7 +517,7 @@ async function projectFacts({ now, entries }) {
     const u = useWordsOf(useByName, r.project, now);
     const entry = entries.find((e) => e && e.domain === r.domain && (e.slug === r.project || e.project === r.project)) || null;
     out.push({
-      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs,
+      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs, folderSet: folderSetOf(r.domain, r.project),
       lastUsedAt: u ? u.lastUsedAt : null, lastWriteAt: r.lastWriteAt || null, use: u ? u.words : null, entry,
     });
   }
@@ -442,7 +533,7 @@ async function connectFacts(rows, now) {
   const ids = new Set();
   for (const r of rows) {
     const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
-    const seenAt = Math.max(stamps.started && stamps.started[r.id] ? Date.parse(stamps.started[r.id]) || 0 : 0, stamps.used && stamps.used[r.id] ? Date.parse(stamps.used[r.id]) || 0 : 0) || null;
+    const seenAt = lastCallMsOf(stamps, r.id);
     // On this computer: connected, an entry that needs fixing, files or
     // skills of its own here, or used here within 14 days. (The login-shell
     // detection of /harnesses is NOT run on this polled read.)
@@ -453,10 +544,21 @@ async function connectFacts(rows, now) {
     // group) is listed only when it is actually connected or used here.
     const ownFileHere = (r.files || []).some((f) => f && f.present === true && f.via === 'own');
     const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
-    const usedHere = !!(seenAt && now - seenAt <= 14 * 24 * 3600 * 1000);
+    const usedHere = !!(seenAt && now - seenAt <= USED_WINDOW_MS);
+    // v4.17.1 (owner A32): its entry not found here — quiet ONLY while it
+    // still calls The Curator (in-use.js stillCallsHere, 3 days); after that
+    // it LOST its connection: a need whose Reconnect opens its Connect flow.
+    const noEntry = !bridgeOk && !entryBroken;
+    const entryQuiet = noEntry && stillCallsHere(seenAt, now);
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
-    if (!bridgeOk && !entryBroken && !usedHere && !isAutomatic(r.id, platformNow())) continue;
+    // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
+    // connect by itself is LISTED (quiet, never counted), so its card can say why.
+    const manual = !isAutomatic(r.id, platformNow());
+    // A32 + R1: a need only where Setup can reconnect it by itself (a manual one stays a quiet line).
+    const lost = noEntry && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
+    // Only the five harnesses Setup knows by name (never the custom group, review M5).
+    if (!bridgeOk && !entryBroken && !usedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
     const label = r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
@@ -470,8 +572,10 @@ async function connectFacts(rows, now) {
     let state; let summary;
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
-    if (!bridgeOk && !entryBroken && !usedHere) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
-    else if (!bridgeOk) { state = 'needs-you'; summary = entryBroken ? W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`) : W('Found on this computer · not connected', `${r.id} · no my-curator entry`); }
+    if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `${r.id} · no my-curator entry found · last call ${new Date(seenAt).toISOString()}`); }
+    else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `${r.id} · no my-curator entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
+    else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
+    else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`); }
     else if (ready) { state = 'ready'; summary = W('Connected · settings entry', `${r.id} · settings entry · a session was seen · skills found`); }
     else if (sessionSeen) { state = 'waiting'; summary = W('Connected · skills not found', `${r.id} · settings entry · skills missing`); }
     else { state = 'waiting'; summary = W('Waiting for it to start My Curator', `${r.id} · settings entry · no session yet`); }
@@ -479,10 +583,47 @@ async function connectFacts(rows, now) {
       id, kind: 'harness', state, title: W(label, r.id), summary,
       route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null),
       use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
-      act: state === 'ready' ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
+      act: state === 'ready' || entryQuiet || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
+    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && sessionSeen });
+    // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
+    if (entryQuiet) items[items.length - 1].entry = 'not-found';
+    if (lost) items[items.length - 1].lost = true;
   }
   return { items, proven, connected };
+}
+
+const ENTRY_QUIET_DAYS = Math.round(ENTRY_QUIET_MS / 86400000);
+
+/** The harnesses a quiet "can't be connected automatically yet" line may name (picture 09). */
+const MANUAL_LISTED = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);
+
+/** v4.17.1 (package UI): what "left" needs to know about one harness item. */
+function harnessExtras(item, r, { entryBroken = false, manual = false, working = false } = {}) {
+  let appVersion = null;
+  try { appVersion = appVersionNow(); } catch { appVersion = null; }
+  // v4.17.1 (picture 08): a connect the agent did not confirm, and what happened, for "Copy what happened".
+  // A harness that works now (its entry read and a session seen) is never "Failed".
+  const lc = working ? { failed: false } : lastConnect(r.id);
+  item.failed = entryBroken || lc.failed === true;
+  if (item.failed) {
+    item.failure = entryBroken ? { how: 'entry', undone: false, report: '' }
+      : { how: lc.how, undone: lc.undone === true, report: failureReport({ label: r.label || labelOfHarness(r.id), harness: r.id, platform: platformNow(), version: appVersion, f: lc }) };
+  }
+  item.skills = skillsWordOf(r, appVersion);
+  item.manual = manual === true;
+  // v4.17.1 (picture 07b, Pro): where its settings live, which instruction file it reads.
+  const files = Array.isArray(r.files) ? r.files : [];
+  const own = files.filter((f) => f && f.via === 'own');
+  const pick = own.find((f) => f.named) || own.find((f) => f.present) || own[0] || null;
+  item.settingsFile = pick && typeof pick.display === 'string' ? pick.display : null;
+  item.reads = r.id === 'claude-desktop' ? null : r.id === 'claude-code' ? 'CLAUDE.md' : 'AGENTS.md';
+  return item;
+}
+
+/** Is this project's folder recorded on this computer? true/false; null unreadable. */
+function folderSetOf(domain, project) {
+  try { return !!getProjectRepo(domain, project); } catch { return null; }
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -639,6 +780,19 @@ export async function buildOverview({ agentsOnly = false } = {}) {
   };
 }
 
+// v4.17.1 (E5, package CPU): SINGLE FLIGHT — requests that arrive while an
+// overview is being built share that build (the shell, Home and the panel all
+// read it at page load). Never a kept answer: a request that arrives after a
+// build finished gets a new one (its parts keep their own correct caches).
+const _overviewFlying = new Map();
+function overviewSingleFlight(agentsOnly) {
+  const k = agentsOnly ? 'a' : 'all';
+  if (_overviewFlying.has(k)) return _overviewFlying.get(k).then((v) => structuredClone(v));
+  const p = buildOverview({ agentsOnly }).finally(() => { _overviewFlying.delete(k); });
+  _overviewFlying.set(k, p);
+  return p;
+}
+
 router.get('/overview', sameSiteOnly, async (req, res) => {
   // v4.17.0: `project` is REMOVED (Setup is about this computer, never "the
   // project on screen") — refused, so an old caller learns it at once.
@@ -646,7 +800,7 @@ router.get('/overview', sameSiteOnly, async (req, res) => {
   if (extra.length) return badRequest(res, { error: extra.includes('project') ? 'project is no longer accepted: Setup reports on every project on this computer.' : `Unexpected field: ${extra[0]}.` });
   const agentsOnly = req.query.agentsOnly === '1' || req.query.agentsOnly === 'true';
   try {
-    res.json(await buildOverview({ agentsOnly }));
+    res.json(await overviewSingleFlight(agentsOnly));
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }

@@ -12869,6 +12869,8 @@ for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds',
 // test-projects-glue.js §2/§9 over the 17 payloads) and the two Setup reads (prjTravel, prjRouteFacts:
 // a fetch after the paint, driven in a real browser by e2e-projects.mjs).
 for (const n of ['prjMarkOf', 'prjNeedRow', 'prjReasonWord']) NOT_EXECUTED[n] = 'v4.17.0: LIFTED and EXECUTED in scripts/test-projects-glue.js (§2, §9) and test-home.js (§16b) — the sidebar mark is shared/project-mark.js';
+for (const n of ['prjSetupLine', 'agentsHereRow']) NOT_EXECUTED[n] = 'v4.17.1 (UI2): reads Setup\'s one answer (views/setup/left.js); the words and the agents page are EXECUTED in scripts/test-setup-left.js §11 (agents-here.js) and driven by e2e-setup-left.mjs §6';
+NOT_EXECUTED.wireAgentsHere = 'v4.17.1 (UI2): DOM wiring only (rows → openSetupAt); pressed for real in e2e-setup-left.mjs §6';
 NOT_EXECUTED.prjOpenNeedCount = 'v4.17.0 gate fix: LIFTED and EXECUTED in scripts/test-needs-agree-backup.js §4 (the Handoffs ◆ is the project\'s mark)';
 NOT_EXECUTED.seedNeedsSummary = 'v4.17.0 gate fix: one fetch of the needs-summary for the sidebar, DOM and fetch only; its answer is counted by prjMarkOf in test-needs-agree-backup.js §3, driven by e2e-computers-agree.mjs';
 for (const n of ['prjTravel', 'prjRouteFacts']) NOT_EXECUTED[n] = 'v4.17.0: one GET after the paint (Setup\'s travel / item drill-in), DOM and fetch only; driven by e2e-projects.mjs';

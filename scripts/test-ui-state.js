@@ -191,6 +191,14 @@ const MOVED = new Set(Object.keys(client.UI_STATE_KEYS));
 // that is in NEITHER list fails this section, so a key added later cannot
 // quietly inherit "per-device" by default.
 const STAYS = {
+  'curator-setup-team-settled-v1':
+    'v4.17.1 (package UI, owner A31): the team repositories whose agent-instructions choice was made on THIS computer ("Leave it as it is" settles a project so Setup stops asking). Per computer by design: Setup is about this computer, and the folder (and its repository) is this computer\'s own. Validated on read (only "domain/project" strings); its loss costs one press (the card asks again, default unchanged), never a write.',
+  'curator-setup-instructions-seen-v1':
+    'v4.17.1 (package UI2, pictures 03a → 03b): the name of the first project whose agent instructions were updated on THIS computer, so the next instructions card covers the rest together ("The same update as field-notes…"). Per computer: the updates were made in this computer\'s folders. A plain string, cut to 120 characters on read; its loss only shows one more single-project card.',
+  'curator-next-setup-dock':
+    'NOT the Setup panel width itself — a first-paint MIRROR of it (A33, v4.17.1). The setting lives on the server, in .curator-config.json as the top-level `setupDock` (GET/POST /api/config/setup-dock), this computer only, so the Electron window and a browser tab agree. views/setup/wire.js paints body.setup-wide from this key when the panel opens, then the server answer overwrites it. Its fail-safe is NORMAL (420 px): an absent, junk or throwing store shows the panel as it always was.',
+  'curator-setup-commit-v1':
+    'v4.17.1 (package UI, B6): the last all-projects instructions run\'s "changes to commit" summary (project names, files, the prompt for an agent) on THIS computer, so the one grey row survives a reload until the person says they are committed. Per computer: the changed files are this computer\'s. Validated on read (an object with a projects array); its loss only hides a reminder.',
   'curator-continuity':
     'NOT A STORAGE KEY — the name of a Claude skill (skills/curator-continuity), named by Setup\'s "Download the skills" press (views/setup/page.js, v4.15.1 UX1). Nothing is stored under it.',
   'curator-domain-sections-v1':

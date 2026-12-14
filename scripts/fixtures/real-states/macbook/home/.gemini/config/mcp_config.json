@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "relay": {
+      "command": "***",
+      "args": [
+        "***"
+      ]
+    },
+    "firebase-mcp-server": {
+      "command": "***",
+      "args": [
+        "***"
+      ]
+    },
+    "my-curator": {
+      "command": "<HOME>/Library/Application Support/The Curator/bin/my-curator-mcp",
+      "args": []
+    },
+    "travel": {
+      "command": "***",
+      "args": [
+        "***"
+      ],
+      "env": {
+        "TRAVEL_API_KEY": "***"
+      }
+    }
+  }
+}

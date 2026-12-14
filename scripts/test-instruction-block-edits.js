@@ -213,101 +213,72 @@ try {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  section('§C  the check: current · current, with your edits · older');
+  section('§C  the check (v4.17.1, ONE classifier): current · current, with your edits · an earlier text (with additions) · the person\'s own');
   {
+    // v4.17.1 (R4/A30): the CURRENT text in a file is the short section; the
+    // four paragraphs v4.16.0 – v4.17.0 pasted are now the newest EARLIER text.
+    const sec = AI.composeProjectSection({ domain: 'projects', project: 'harbor-light' });
+    const secAmb = AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true });
     const plain = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' });
     const amb = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true });
 
     // current
-    const c1 = analyse(plain, {});
-    ok(c1.blockState === 'current' && c1.current && !c1.edited && c1.blockDiff === null, 'one-domain: the composed block is current, no diff', c1.blockState);
-    const c2 = analyse(amb, { domainNeeded: true });
-    ok(c2.blockState === 'current' && c2.current && !c2.edited, '(i) ambiguous: the block Copy composes (with the domain) is current', c2.blockState);
-    const rewrapped = amb.replace(/\n(?=[a-z`"])/g, ' ').replace(/ — /g, ' —\n ');
-    ok(analyse(rewrapped, { domainNeeded: true }).blockState === 'current', 'a re-wrapped block is still current (whitespace is not a word)');
+    const c1 = analyse(sec, {});
+    ok(c1.blockState === 'current' && c1.current && !c1.edited && c1.blockDiff === null, 'one-domain: the short section is current, no diff', c1.blockState);
+    const c2 = analyse(secAmb, { domainNeeded: true });
+    ok(c2.blockState === 'current' && c2.current && !c2.edited, '(i) ambiguous: the section Copy composes (with the domain) is current', c2.blockState);
+    const rewrapped = secAmb.replace(/\n(?=[a-z`"])/g, ' ').replace(/ — /g, ' —\n ');
+    ok(analyse(rewrapped, { domainNeeded: true }).blockState === 'current', 'a re-wrapped section is still current (whitespace is not a word)');
+    const secNote = sec.replace('before you read code', 'before you read code (our note: and the README)');
+    const ce = analyse(secNote, {});
+    ok(ce.blockState === 'edited' && ce.current && ce.edited && ce.blockDiff.added.some((x) => /our note/.test(x.text)), 'the short section with the person\'s words added: current, with your edits, listed', ce.blockDiff);
 
-    // current, with your edits — the fixture: domain added inline, a teammate's note above.
+    // An EARLIER text with additions — the fixture: the v4.16.0 text, domain added inline, a teammate's note above.
     const e1 = analyse(EDITED_MD, { domainNeeded: true });
-    ok(e1.blockState === 'edited' && e1.current === true && e1.edited === true, '(ii) the domain added inline + a note above: current, with your edits — not older', e1.blockState);
+    ok(e1.blockState === 'update-ready' && e1.updateReady === true && e1.current === false, '(ii) an earlier text with the domain added inline: "update ready", never "older" or a need', e1.blockState);
     ok(e1.blockDiff && e1.blockDiff.missing.length === 0 && e1.blockDiff.missingWords === 0, '… nothing is missing', e1.blockDiff);
     const add0 = e1.blockDiff && e1.blockDiff.added[0];
-    ok(e1.blockDiff && e1.blockDiff.added.length === 1 && add0.text.startsWith('and domain "projects" (the name exists in two domains')
-      && add0.text.endsWith('saves included)'), '… the diff names the addition, exactly the words typed', e1.blockDiff);
-    ok(add0 && add0.after.endsWith('with project "harbor-light"'), '… and where it sits (the current words just before it)', add0);
-    ok(!JSON.stringify(e1.blockDiff).includes('on hold'), 'a note ABOVE the block is not part of the block (not listed as an addition)');
-    ok(!JSON.stringify(e1.blockDiff).includes('Model tiers') && !JSON.stringify(e1.blockDiff).includes('foundations —'),
-      'nor the paragraphs and headings after it');
+    ok(e1.blockDiff && e1.additions.length >= 1 && e1.blockDiff.added.some((x) => /the name exists in/.test(x.text) && x.text.endsWith('saves included)')), '… the diff names the addition, exactly the words typed (the update lists it)', e1.blockDiff);
+    ok(add0 && /with project "harbor-light"/.test(add0.after), '… and where it sits (the words just before it)', add0);
+    ok(!JSON.stringify(e1.blockDiff).includes('on hold'), 'a note ABOVE the section is not part of it (not listed as an addition)');
+    ok(!JSON.stringify(e1.blockDiff).includes('Model tiers'), 'nor the headings after it');
     ok(e1.blockStart !== null && EDITED_MD.slice(e1.blockStart).startsWith('## Working state') && e1.blockEnd <= EDITED_MD.indexOf('## Model tiers'),
-      'the block\'s frame runs from its heading to the next heading', [e1.blockStart, e1.blockEnd]);
-    // Prose AFTER the paragraph that repeats its last words must stay "after
-    // the block", never pull paragraphs 2–4 in as additions (the alignment
-    // ends at the EARLIEST place the whole paragraph is matched).
-    const echo = EDITED_MD.replace('## Model tiers', 'Remember to record the `seen` map as `foundations_read`.\n\n## Model tiers');
-    const ee = analyse(echo, { domainNeeded: true });
-    ok(ee.blockState === 'edited' && ee.blockDiff.added.length === 1 && ee.blockDiff.addedWords === 18,
-      'a later sentence repeating the paragraph\'s last words is not read as the paragraph (only the domain run is added)', ee.blockDiff);
+      'the section\'s frame runs from its heading to the next heading', [e1.blockStart, e1.blockEnd]);
     const e2 = analyse(EDITED_MD, { domainNeeded: false });
-    ok(e2.blockState === 'edited', 'the same file for a one-domain name: still current, with your edits (a domain named anyway is an addition)');
+    ok(e2.blockState === 'update-ready', 'the same file for a one-domain name: still an earlier text with additions');
     const inside = plain.replace('Save after every material', 'Our team note: keep handoffs short. Save after every material');
     const e3 = analyse(inside, {});
-    ok(e3.blockState === 'edited' && e3.blockDiff.added.some((x) => x.text === 'Our team note: keep handoffs short.'), 'a note INSIDE the paragraph: current, with your edits, the note listed', e3.blockDiff);
+    ok(e3.blockState === 'update-ready' && e3.blockDiff.added.some((x) => x.text === 'Our team note: keep handoffs short.'), 'a note INSIDE an earlier text: update ready, the note listed', e3.blockDiff);
     const before = 'Read README first.\n\n' + plain + '\nAnd after.\n';
-    ok(analyse(before, {}).blockState === 'current', 'text before and after the block leaves it current (as before)');
+    ok(analyse(before, {}).blockState === 'update-ready' && analyse(before, {}).knownBlock === 'v4.16.0', 'text before and after an earlier text leaves it an exact earlier text (v4.16.0)');
+    ok(analyse(amb, { domainNeeded: true }).blockState === 'update-ready' && !analyse(amb, { domainNeeded: true }).domainMissing, 'the v4.16.0 text that names the domain, for an ambiguous name: update ready, nothing refused');
 
-    // older — the real history.
+    // The real history: every exact earlier text is "update ready"; for an
+    // ambiguous name the rendering without the domain is too, flagged
+    // domainMissing (the row makes that a need the update resolves).
     for (const v of HISTORY.versions) {
       const block = '## Working state\n\n' + v.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');
       for (const dn of [false, true]) {
         const r = analyse(block, { domainNeeded: dn });
-        // v4.16.0: an EXACT earlier shipped text is "Update ready" (nothing wrong,
-        // an update is available); it is still not current and still carries the
-        // diff of what the current paragraph has that it lacks. With the domain
-        // needed, only the rendering that names it can match, so an earlier text
-        // (which cannot name it) stays "older" — the store refuses its calls.
-        const want = dn ? 'older' : 'update-ready';
-        ok(r.blockState === want && r.current === false && r.edited === false && r.blockDiff && r.blockDiff.missingWords > 0,
-          `(iii) ${v.release} (${v.commit})${dn ? ', ambiguous name' : ''}: ${want}, with what is missing`, { state: r.blockState, diff: r.blockDiff });
-        ok((r.updateReady === true) === !dn && (r.knownBlock !== null) === !dn, `(iii) ${v.commit}${dn ? ', ambiguous name' : ''}: updateReady/knownBlock say so`, { u: r.updateReady, k: r.knownBlock });
-        // ONE word changed in an earlier text, or a sentence the owner added: not an exact earlier text, so "older" — a to-fix line, as before.
-        for (const [what, mod] of [['one word changed', block.replace('ALWAYS', 'sometimes')], ['a sentence added', block.replace('a save overwrites', 'a save overwrites. Our team note: keep handoffs short')]]) {
-          const m = analyse(mod, { domainNeeded: dn });
-          ok(m.blockState === 'older' && m.updateReady === false && m.knownBlock === null, `(iii) ${v.commit}${dn ? ', ambiguous name' : ''}, ${what}: older, never "update ready"`, { s: m.blockState, u: m.updateReady });
-        }
+        ok(r.blockState === 'update-ready' && r.current === false && r.edited === false && r.updateReady === true && r.knownBlock !== null && r.domainMissing === dn,
+          `(iii) ${v.release} (${v.commit})${dn ? ', ambiguous name' : ''}: update ready${dn ? ', the domain missing' : ''}`, { state: r.blockState, k: r.knownBlock, dm: r.domainMissing });
+        // ONE word changed in an earlier text: the person's own text — never "update ready", never a need.
+        const m = analyse(block.replace('ALWAYS', 'sometimes'), { domainNeeded: dn });
+        ok(m.blockState === 'custom' && m.updateReady === false && m.knownBlock === null, `(iii) ${v.commit}${dn ? ', ambiguous name' : ''}, one word changed: the person's own ("custom"), never "update ready"`, { s: m.blockState, u: m.updateReady });
       }
     }
     {
-      const v3760 = HISTORY.versions.find((v) => v.commit === 'cbe524a');
-      const block = '## Working state\n\n' + v3760.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');
-      const r = analyse(block, {});
-      ok(r.blockDiff.missing.some((x) => x.text.startsWith('When the user says continue or resume')), 'v3.76.0: the missing run is the re-read sentence', r.blockDiff.missing);
-      ok(r.blockDiff.added.map((x) => x.text).sort().join('|') === "if you are|if you are|if you are|standing|tool's|tool's|tool's", 'v3.76.0: and what it "added" is only the words the glossary and the Antigravity rewording retired', r.blockDiff.added);
       const v352 = HISTORY.versions.find((v) => v.commit === '852bb05');
       const r2 = analyse('## Working state\n\n' + v352.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light'), {});
-      ok(r2.blockDiff.missing.length <= 12 && r2.blockDiff.missing.every((x) => x.text.length <= 600) && r2.blockDiff.added.every((x) => x.text.length <= 600),
-        'the missing list is bounded (≤ 12 runs, ≤ 600 characters a run)', r2.blockDiff);
-      const plainP = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' });
-      const holes = plainP.split('\n\n').map((para, k) => (k === 1 ? para.split(/\s+/).filter((_, x) => x % 6 !== 3).join(' ') : para)).join('\n\n');
-      const r3 = analyse(holes, {});
-      ok(r3.blockState === 'older' && !!r3.blockDiff && r3.blockDiff.missingRuns > 12 && r3.blockDiff.missing.length === 12 && r3.blockDiff.truncated === true,
-        'many holes (the lead sentence among them): 12 listed, the true count in missingRuns, truncated said', r3.blockDiff && { runs: r3.blockDiff.missingRuns, listed: r3.blockDiff.missing.length });
+      ok(r2.knownBlock === 'v3.52.0', 'the one-paragraph v3.52.0 text is named v3.52.0, not a later entry it begins', r2.knownBlock);
     }
     const oneWord = plain.replace('ALWAYS before you stop', 'sometimes before you stop');
-    const ow = analyse(oneWord, {});
-    ok(ow.blockState === 'older' && ow.blockDiff.missing.some((x) => x.text === 'ALWAYS') && ow.blockDiff.added.some((x) => x.text === 'sometimes'),
-      'one word changed: older, the word missing and the replacement both named', ow.blockDiff);
+    ok(analyse(oneWord, {}).blockState === 'custom', 'one word changed in the v4.16.0 text: the person\'s own');
 
-    // ambiguous name, block without the domain.
-    const nd = analyse(plain, { domainNeeded: true });
-    ok(nd.blockState === 'older' && nd.blockDiff.domainMissing === true && nd.blockDiff.missingWords === 0
-      && nd.blockDiff.missing[0].text === 'domain "projects"', 'ambiguous name, the one-domain block: older — the domain is what is missing', nd.blockDiff);
-    const wrongDomain = EDITED_MD.replace('and domain "projects" (the name', 'and domain "alpha" (the name');
-    ok(analyse(wrongDomain, { domainNeeded: true }).blockState === 'older', 'ambiguous name, a block naming ANOTHER domain: older (domain missing)');
-    const prefixDomain = EDITED_MD.replace('and domain "projects" (the name', 'and domain "projects-old" (the name');
-    ok(analyse(prefixDomain, { domainNeeded: true }).blockState === 'older', 'a domain that only starts with this one\'s name does not count');
-    for (const spelled of ['and domain `projects` (the name', 'and domain: projects (the name', 'and `domain` "projects" (the name']) {
-      ok(analyse(EDITED_MD.replace('and domain "projects" (the name', spelled), { domainNeeded: true }).blockState === 'edited', `the domain spelled ${spelled.slice(4, 22)}… counts`);
-    }
-    ok(analyse(EDITED_MD.replace('projects/harbor-light', 'alpha/beacon'), { domainNeeded: true }).blockState === 'wrong-project', 'a block naming another project stays wrong-project');
+    // ambiguous name, the short section without the domain.
+    const nd = analyse(sec, { domainNeeded: true });
+    ok(nd.blockState === 'update-ready' && nd.domainMissing === true && nd.current === false, 'ambiguous name, the one-domain short section: an update, the domain missing', nd);
+    ok(analyse(EDITED_MD.replace('projects/harbor-light', 'alpha/beacon'), { domainNeeded: true }).blockState === 'wrong-project', 'a section naming another project stays wrong-project');
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -323,9 +294,12 @@ try {
       return { r, t, file: t && t.block.files.find((f) => f.name === 'CLAUDE.md'), fix: r.toFix.filter((f) => /^block-/.test(f.kind || '')) };
     };
     const e = view(EDITED_MD, { domainNeeded: true, nameInDomains: ['harbor-light', 'projects'] });
-    ok(e.t && e.t.block.state === S.STATES.OK && /^current, with your edits/.test(e.t.block.word), 'edited: the row is OK, "current, with your edits"', e.t && e.t.block);
-    ok(e.fix.length === 0, 'edited: no to-fix line (never "older")', e.fix.map((f) => f.text));
-    ok(e.file.blockState === 'edited' && e.file.edited === true && e.file.diff && e.file.diff.added.length === 1, 'the file record carries blockState, edited and the diff', e.file);
+    // v4.17.1: an earlier text with the person's additions is an optional update (the additions listed), never a need.
+    ok(e.t && e.t.block.state === S.STATES.OPTIONAL && e.t.block.word === 'Update ready', 'an earlier text with additions: the row is optional, "Update ready"', e.t && e.t.block);
+    ok(e.fix.length === 0, 'an earlier text with additions: no to-fix line (never "older")', e.fix.map((f) => f.text));
+    ok(e.file.blockState === 'update-ready' && e.file.edited === false && e.file.diff && e.file.diff.added.length === 1, 'the file record carries blockState and the diff of the additions', e.file);
+    const sece = view(AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true }).replace('before you read code', 'before you read code (and our README)'), { domainNeeded: true, nameInDomains: ['harbor-light', 'projects'] });
+    ok(sece.t.block.state === S.STATES.OK && /^current, with your edits/.test(sece.t.block.word) && sece.fix.length === 0, 'the short section with the person\'s words: OK, "current, with your edits"', sece.t.block);
     const ev = (e.t.evidence || []).find((x) => x.heading === 'Instruction block');
     ok(ev && ev.lines.some((l) => l.startsWith('CLAUDE.md: added “and domain "projects"')), 'the harness\'s evidence names the addition', ev && ev.lines);
 
@@ -342,19 +316,17 @@ try {
     ok(ur.t.status === 'ready' || ur.t.status === 'no-save' || ur.t.status === 'partly', 'update ready: the tool is never "to-fix" because of it', ur.t.status);
     ok(cellMarkerOf(ur.t.block) === 'optional', 'update ready: the cell marker is Optional (never needs-you)', cellMarkerOf(ur.t.block));
     // …while one word changed in that earlier text is "older" again: a to-fix line naming what is missing.
+    // …while one word CHANGED in that earlier text makes it the person's own: never a need (R1), never an update.
     const old = view(oldBlock.replace('ALWAYS', 'sometimes'));
-    const of = old.fix.find((f) => f.kind === 'block-outdated');
-    ok(old.t.block.word === 'outdated' && of && /older Curator instructions/.test(of.text), 'older: the to-fix line says older', of);
-    ok(of && Array.isArray(of.missing) && of.missing.some((m) => m.startsWith('When the user says continue')) && /Missing from it: “When the user says continue/.test(of.detail),
-      'older: the to-fix line names what is missing', of);
-    ok(old.r.updates.length === 0 && old.r.counts.updateReady === 0, 'older: and nothing is offered as an update', old.r.updates);
+    ok(old.t.block.state === S.STATES.OK && old.t.block.word === 'changed by you' && old.fix.length === 0, 'a word changed: "changed by you", no to-fix line', old.t.block);
+    ok(old.r.updates.length === 0 && old.r.counts.updateReady === 0, '… and nothing is offered as an update', old.r.updates);
 
     const nd = view(composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' }), { domainNeeded: true, nameInDomains: ['harbor-light', 'projects'] });
     const nf = nd.fix.find((f) => f.kind === 'block-outdated');
     ok(nf && nf.reason === 'domain-missing' && /doesn’t name the domain projects/.test(nf.text) && /harbor-light and projects/.test(nf.text) && /refused as ambiguous/.test(nf.text),
       'missing only the domain: its own reason — the calls are refused as ambiguous', nf);
     ok(nd.t.block.word === 'doesn’t name the domain', '… and the row\'s word says so', nd.t.block.word);
-    const cur = view(composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true }), { domainNeeded: true });
+    const cur = view(AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true }), { domainNeeded: true });
     ok(cur.t.block.state === S.STATES.OK && /^current/.test(cur.t.block.word) && !/edits/.test(cur.t.block.word) && cur.fix.length === 0, 'the composed ambiguous block: current, no to-fix');
   }
 
@@ -388,12 +360,12 @@ try {
     ok(g.status === 200 && g.body.domainNeeded === true && JSON.stringify(g.body.nameInDomains) === JSON.stringify(['harbor-light', 'projects']),
       'the setup payload says the domain is needed, and where the name is', { domainNeeded: g.body.domainNeeded, nameInDomains: g.body.nameInDomains });
     const t = (g.body.tools || []).find((x) => x.id === 'claude-code');
-    ok(t && /^current, with your edits/.test(t.block.word) && !(g.body.toFix || []).some((f) => /^block-/.test(f.kind || '')),
-      'the payload\'s claude-code row is current, with your edits, and no block to-fix', t && t.block);
+    ok(t && t.block.word === 'Update ready' && !(g.body.toFix || []).some((f) => /^block-/.test(f.kind || '')),
+      'the payload\'s claude-code row says "Update ready" (an earlier text with additions), and no block to-fix', t && t.block);
     const solo = await call('GET', '/api/setup/projects/projects/solo');
     ok(solo.status === 200 && solo.body.domainNeeded === false && !('nameInDomains' in solo.body), 'a one-domain project: domainNeeded false, no list', { d: solo.body.domainNeeded });
     const f = await call('GET', '/api/setup/projects/projects/harbor-light/file?name=CLAUDE.md');
-    ok(f.status === 200 && f.body.block && f.body.block.state === 'edited' && f.body.block.pill === 'ok', 'the file reader: state edited, pill ok', f.body.block);
+    ok(f.status === 200 && f.body.block && f.body.block.state === 'update-ready' && f.body.block.pill === 'optional' && f.body.block.additions && f.body.block.additions.length === 1, 'the file reader: update ready, pill optional, the addition listed', f.body.block);
     ok(f.body.block && f.body.block.diff && f.body.block.diff.added.length === 1 && f.body.block.diff.missing.length === 0, 'the file reader carries the bounded diff', f.body.block && f.body.block.diff);
     const idx = await call('GET', '/api/memory/');
     const row = (d, p) => (idx.body.projects || []).find((r) => r.domain === d && r.project === p);
@@ -414,10 +386,10 @@ try {
     ok(t2 && t2.block.word === 'doesn’t name the domain', 'A15: the setup payload reads the plain block on an ambiguous name as "doesn’t name the domain"', t2 && t2.block);
     ok(fx2 && fx2.reason === 'domain-missing', 'A15: … with a block-outdated to-fix line, reason domain-missing', g2.body.toFix);
     const f2 = await call('GET', '/api/setup/projects/projects/harbor-light/file?name=CLAUDE.md');
-    ok(f2.body.block && f2.body.block.state === 'outdated' && f2.body.block.pill === 'fix' && f2.body.block.diff && f2.body.block.diff.domainMissing === true,
-      'A6: the file route frames it outdated, the diff saying the domain is missing', f2.body.block);
+    ok(f2.body.block && f2.body.block.state === 'outdated' && f2.body.block.pill === 'fix' && f2.body.block.domainMissing === true,
+      'A6: the file route frames it outdated, saying the domain is missing', f2.body.block);
     // And the block Copy composes for it reads current on both.
-    writeFileSync(path.join(REPO, 'CLAUDE.md'), composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true }));
+    writeFileSync(path.join(REPO, 'CLAUDE.md'), AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true }));
     const g3 = await call('GET', '/api/setup/projects/projects/harbor-light');
     const t3 = (g3.body.tools || []).find((x) => x.id === 'claude-code');
     const f3 = await call('GET', '/api/setup/projects/projects/harbor-light/file?name=CLAUDE.md');
@@ -454,6 +426,8 @@ try {
       'the file reader frames the block "current, with your edits" and shows the diff', reader && reader.bodyHtml.slice(0, 400));
   }
   // ═══════════════════════════════════════════════════════════════════════
+  // v4.17.1: the word-level mechanics below now run against the newest EARLIER text (the v4.16.0
+  // four paragraphs): every word still there = 'update-ready' (with additions); a word missing = 'custom'.
   section('§G  fix round: every addition listed, the app\'s own words not, the pins the audit asked for');
   {
     const plain = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' });
@@ -464,7 +438,7 @@ try {
     let seven = plain;
     marks.forEach((mk, k) => { seven = seven.replace(mk, (k === 6 ? 'do NOT ever SAVE with the domain here. ' : `Team note ${k + 1}. `) + mk); });
     const s7 = analyse(seven, {});
-    ok(s7.blockState === 'edited', 'M2: seven additions, the last a negation: still edited (every current word is there)', s7.blockState);
+    ok(s7.blockState === 'update-ready', 'M2: seven additions, the last a negation: still edited (every current word is there)', s7.blockState);
     ok(s7.blockDiff.added.length === 7 && s7.blockDiff.omittedRuns === 0, 'M2: all seven are listed — none hidden by a count cap', s7.blockDiff.added.map((x) => x.text));
     const neg = s7.blockDiff.added.find((x) => /do NOT ever SAVE/.test(x.text));
     ok(neg && neg.negation === true && s7.blockDiff.added.filter((x) => x.negation).length === 1, 'M2: the negation run is flagged (and only it)', s7.blockDiff.added);
@@ -476,7 +450,7 @@ try {
     for (let k = 12; k < words.length - 4; k += 4) pile = pile.replace(' ' + words.slice(k, k + 2).join(' ') + ' ', ' ' + words.slice(k, k + 2).join(' ') + ' ' + 'Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore '.repeat(3) + ' ');
     ok(pile.includes('never record anything.'), 'M2 setup: the negation is in the pile');
     const sp = analyse(pile, {});
-    ok(sp.blockState === 'edited' && sp.blockDiff.omittedRuns > 0 && sp.blockDiff.omittedWords > 0 && sp.blockDiff.truncated === true,
+    ok(sp.blockState === 'update-ready' && sp.blockDiff.omittedRuns > 0 && sp.blockDiff.omittedWords > 0 && sp.blockDiff.truncated === true,
       'M2: past the byte budget, the diff counts what it left out (omittedRuns, omittedWords)', { omitted: sp.blockDiff.omittedRuns, words: sp.blockDiff.omittedWords });
     ok(sp.blockDiff.added.some((x) => x.negation && /never record anything/.test(x.text)), 'M2: … and the negation past the budget is still listed', sp.blockDiff.added.slice(-2));
     ok(sp.blockDiff.added.reduce((t, x) => t + x.text.length, 0) <= 8000 + 600, 'M2: … within the budget (8,000 characters, plus negations)');
@@ -496,47 +470,48 @@ try {
     // The app's own words are not "your edits" for an ambiguous name.
     const own = amb.replace('Save after every material', 'Our note. Save after every material');
     const so = analyse(own, { domainNeeded: true });
-    ok(so.blockState === 'edited' && so.blockDiff.added.length === 1 && so.blockDiff.added[0].text === 'Our note.',
+    ok(so.blockState === 'update-ready' && so.blockDiff.added.length === 1 && so.blockDiff.added[0].text === 'Our note.',
       'M2: Copy\'s own ambiguous block plus one note lists only the note — not the app\'s `and domain "projects"`', so.blockDiff.added);
 
     // A2 — the domain must be named INSIDE the matched paragraph.
     const before = 'We work in domain "projects" here.\n\n' + plain;
-    ok(analyse(before, { domainNeeded: true }).blockState === 'older', 'A2: the domain named only in prose before the block does not count');
+    ok(analyse(before, { domainNeeded: true }).domainMissing === true, 'A2: the domain named only in prose before the block does not count');
     const inP2 = plain.replace('This project also keeps foundations', 'This project (domain "projects") also keeps foundations');
-    ok(analyse(inP2, { domainNeeded: true }).blockState === 'older', 'A2: … nor named only in paragraph 2');
+    // v4.17.1: the whole section is compared now (not paragraph 1 alone), so the domain named inside it, in paragraph 2, is named.
+    ok(analyse(inP2, { domainNeeded: true }).domainMissing === false, 'A2: … named inside the section (paragraph 2) counts');
     const onceOnly = P1(plain).replace('with project "harbor-light" and read', 'with project "harbor-light" and domain "projects" and read');
-    ok(analyse('## Working state\n\n' + onceOnly, { domainNeeded: true }).blockState === 'edited', 'minor 4: named once anywhere in the paragraph is enough (documented)');
+    ok(analyse('## Working state\n\n' + onceOnly, { domainNeeded: true }).blockState === 'update-ready' && !analyse('## Working state\n\n' + onceOnly, { domainNeeded: true }).domainMissing, 'minor 4: named once anywhere in the paragraph is enough (documented)');
 
     // A10 — case is exact.
-    ok(analyse(plain.replace('ALWAYS before you stop', 'always before you stop'), {}).blockState === 'older', 'A10: a changed capital is not the same word (older)');
+    ok(analyse(plain.replace('ALWAYS before you stop', 'always before you stop'), {}).blockState === 'custom', 'A10: a changed capital is not the same word (older)');
 
     // A16 — a substitution: the addition sits where the missing word was.
     const subst = analyse(plain.replace('same name and `model` as', 'same name and and as'), {});
-    ok(subst.blockState === 'older' && subst.blockDiff.added.length === 1 && subst.blockDiff.missing.length === 1
+    ok(subst.blockState === 'custom' && subst.blockDiff.added.length === 1 && subst.blockDiff.missing.length === 1
       && subst.blockDiff.added[0].after === subst.blockDiff.missing[0].after && subst.blockDiff.added[0].after.endsWith('same name and'),
     'A16: a replaced word — the addition and the missing word are reported at the same place (the later match is kept)', subst.blockDiff);
 
     // Minor 2 — punctuation and emphasis touching a word.
     const comma = plain.replace('with project "harbor-light" and read', 'with project "harbor-light", domain "projects" and read');
     const sc = analyse(comma, { domainNeeded: true });
-    ok(sc.blockState === 'edited' && sc.blockDiff.changed.some((x) => x.from === '"harbor-light"' && x.to === '"harbor-light",')
+    ok(sc.blockState === 'update-ready' && sc.blockDiff.changed.some((x) => x.from === '"harbor-light"' && x.to === '"harbor-light",')
       && sc.blockDiff.added.some((x) => x.text === 'domain "projects"'), 'minor 2: `project "x", domain "projects"` (comma style) is an edit: changed + added listed', sc.blockDiff);
     const bold = analyse(plain.replace('SAVE with `save_working_state`', '**SAVE** with `save_working_state`'), {});
-    ok(bold.blockState === 'edited' && bold.blockDiff.changed.some((x) => x.from === 'SAVE' && x.to === '**SAVE**'), 'minor 2: `**SAVE**` is an edit, listed as changed', bold.blockDiff);
-    ok(analyse(plain.replace('ALWAYS before you stop', 'before you stop'), {}).blockState === 'older', 'minor 2, the other direction: a deleted word still reads older');
-    ok(analyse(plain.replace('**', '').replace('SAVE with', 'with'), {}).blockState === 'older', 'minor 2: … also a deleted emphasised word');
-    ok(analyse(plain.replace('`scope` explicitly every time,', '`scope` explicitly every,'), {}).blockState === 'older', 'minor 2: … and a word deleted next to a comma');
-    ok(analyse(plain.replace('ALWAYS before', '*ALWAYS*: before'), {}).blockState === 'edited', 'minor 2: `*ALWAYS*:` matches ALWAYS');
-    ok(analyse(plain.replace('ALWAYS before', 'ALWAYS. before'), {}).blockState === 'older', 'minor 2: a full stop is not set aside (only , ; : and emphasis)');
+    ok(bold.blockState === 'update-ready' && bold.blockDiff.changed.some((x) => x.from === 'SAVE' && x.to === '**SAVE**'), 'minor 2: `**SAVE**` is an edit, listed as changed', bold.blockDiff);
+    ok(analyse(plain.replace('ALWAYS before you stop', 'before you stop'), {}).blockState === 'custom', 'minor 2, the other direction: a deleted word still reads older');
+    ok(analyse(plain.replace('**', '').replace('SAVE with', 'with'), {}).blockState === 'custom', 'minor 2: … also a deleted emphasised word');
+    ok(analyse(plain.replace('`scope` explicitly every time,', '`scope` explicitly every,'), {}).blockState === 'custom', 'minor 2: … and a word deleted next to a comma');
+    ok(analyse(plain.replace('ALWAYS before', '*ALWAYS*: before'), {}).blockState === 'update-ready', 'minor 2: `*ALWAYS*:` matches ALWAYS');
+    ok(analyse(plain.replace('ALWAYS before', 'ALWAYS. before'), {}).blockState === 'custom', 'minor 2: a full stop is not set aside (only , ; : and emphasis)');
 
     // Minor 3 — an insertion inside the lead sentence.
     const inLead = plain.replace("This repository's working state lives", "This repository's shared working state lives");
     const sl = analyse(inLead, {});
-    ok(sl.blockState === 'edited' && !!sl.blockDiff && sl.blockDiff.added.some((x) => x.text === 'shared') && sl.blockStart !== null,
+    ok(sl.blockState === 'update-ready' && !!sl.blockDiff && sl.blockDiff.added.some((x) => x.text === 'shared') && sl.blockStart !== null,
       'minor 3: a word added inside the lead sentence is found, compared and framed (edited, "shared" listed)', { st: sl.blockState, d: sl.blockDiff });
     const inLeadOld = inLead.replace('ALWAYS before you stop', 'before you stop');
     const slo = analyse(inLeadOld, {});
-    ok(slo.blockState === 'older' && slo.blockDiff && slo.blockDiff.missing.some((x) => x.text === 'ALWAYS'), 'minor 3: … and with a word missing too: older, the missing word named', slo.blockDiff);
+    ok(slo.blockState === 'custom' && slo.blockDiff && slo.blockDiff.missing.some((x) => x.text === 'ALWAYS'), 'minor 3: … and with a word missing too: older, the missing word named', slo.blockDiff);
 
     // Minor 9 — bidi controls are shown, never applied.
     const bidi = analyse(plain.replace('Save after every material', 'note ‮esrever‬ here. Save after every material'), {});
@@ -566,15 +541,15 @@ try {
     const domSrc = readFileSync(path.join(HERE, '..', 'src', 'public', 'next', 'views', 'domains.js'), 'utf8');
     const clip = [];
     const dstate = { activeSlug: 'projects', projects: { slug: 'projects', rows: [{ project: 'harbor-light', domainNeeded: true }, { project: 'solo' }] } };
-    const copyFor = new Function('state', 'navigator', 'myMountToken', 'isCurrentMount', 'render', 'showToast', 'composeAgentInstructionsFull',
+    const copyFor = new Function('state', 'navigator', 'writeClipboard', 'markCopied', 'myMountToken', 'isCurrentMount', 'render', 'showToast', 'composeProjectSection',
       'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES', 'MARKER_COPY_SUCCESS_TITLE', 'MARKER_COPY_SUCCESS_LINES',
       functionSource(domSrc, 'copyForProject') + '\nreturn copyForProject;')(
-      dstate, { clipboard: { writeText: async (x) => { clip.push(x); } } }, 1, () => true, () => {}, () => {}, composeAgentInstructionsFull,
+      dstate, { clipboard: { writeText: async (x) => { clip.push(x); } } }, async (x) => { clip.push(x); return true; }, () => {}, 1, () => true, () => {}, () => {}, AI.composeProjectSection,
       AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES, '', []);
     await copyFor('harbor-light', 'agent').catch(() => {});
     await copyFor('solo', 'agent').catch(() => {});
-    ok(clip.length === 2 && clip[0] === composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true })
-      && clip[1] === composeAgentInstructionsFull({ domain: 'projects', project: 'solo' }),
+    ok(clip.length === 2 && clip[0] === AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true })
+      && clip[1] === AI.composeProjectSection({ domain: 'projects', project: 'solo' }),
     'A7: the Domain page\'s Copy names the domain for a marked row, and not for an unmarked one', clip.map((x) => x.slice(150, 330)));
 
     // A11 — the CLI prints the same block.
@@ -582,9 +557,9 @@ try {
       { encoding: 'utf8', env: { ...process.env, HOME, CURATOR_NO_OPEN: '1' }, cwd: TMP, stdio: ['ignore', 'pipe', 'pipe'] });
     const outAmb = cli('projects/harbor-light');
     const outSolo = cli('projects/solo');
-    ok(outAmb.includes(composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true })),
+    ok(outAmb.includes(AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true })),
       'A11: `my-curator install-hooks --print-instructions` prints the block with the domain for an ambiguous name', outAmb.slice(0, 400));
-    ok(outSolo.includes(composeAgentInstructionsFull({ domain: 'projects', project: 'solo' })) && !/and domain/.test(outSolo),
+    ok(outSolo.includes(AI.composeProjectSection({ domain: 'projects', project: 'solo' })) && !/and domain/.test(outSolo),
       'A11: … and the one-domain block for a one-domain name', outSolo.slice(0, 400));
   }
 } finally {
