@@ -49,6 +49,16 @@ const BASE = '/api/setup/connect';
 const LEGACY_DISMISS_KEY = 'curator-next-onboarding-dismissed-v1';
 const DOCK_ID = 'setup-dock';
 const DOCK_CLASS = 'setup-docked';
+// A33 (v4.17.1): the panel's ONE width toggle. The choice lives on the server,
+// this computer only (GET/POST /api/config/setup-dock → .curator-config.json
+// `setupDock`, the ui-detail pattern), so the Electron window and a browser tab
+// agree. A localStorage MIRROR paints the first frame (pro.js's pattern); its
+// fail-safe is NORMAL. shell.css draws body.setup-wide (and draws no toggle
+// below 1132 px).
+const WIDE_CLASS = 'setup-wide';
+const MOVING_CLASS = 'setup-moving';
+const DOCK_PREF_ROUTE = '/api/config/setup-dock';
+export const DOCK_PREF_MIRROR_KEY = 'curator-next-setup-dock';
 export const SETUP_CHANGED = 'curator:setup-changed';
 export const OPEN_SETUP = 'curator:open-setup';
 
@@ -68,11 +78,47 @@ const S = {
   settled: new Set(), commit: null,
   checking: false, runs: null, facts: null, backTo: null, lastPressed: null,
   seen: '', entry: null,
+  wide: false, wideSeq: 0,    // A33: the panel is wide on this computer (server value, mirrored)
 };
 const SETTLED_KEY = 'curator-setup-team-settled-v1';
 const COMMIT_KEY = 'curator-setup-commit-v1';
 /** v4.17.1 (UI2, 03a → 03b): the project whose agent instructions were updated first here — after it, ONE card covers the rest. */
 const SEEN_KEY = 'curator-setup-instructions-seen-v1';
+function readWideMirror() { try { const ls = store(); return !!ls && ls.getItem(DOCK_PREF_MIRROR_KEY) === 'wide'; } catch { return false; } }
+function writeWideMirror(on) { try { const ls = store(); if (ls) ls.setItem(DOCK_PREF_MIRROR_KEY, on ? 'wide' : 'normal'); } catch { /* cosmetic only */ } }
+function paintWide() { if (typeof document !== 'undefined' && document.body) document.body.classList.toggle(WIDE_CLASS, S.open && S.wide); }
+/** The server's answer wins over the mirror, unless a press came after this read began. */
+async function readWide() {
+  const my = ++S.wideSeq;
+  try {
+    const j = await getJson(DOCK_PREF_ROUTE);
+    if (my !== S.wideSeq || !j || (j.setupDock !== 'wide' && j.setupDock !== 'normal')) return;
+    const on = j.setupDock === 'wide';
+    writeWideMirror(on);
+    if (on !== S.wide) { S.wide = on; paintWide(); render(); }
+  } catch { /* the mirror stands */ }
+}
+/** The toggle's press: the screen answers at once; the server records it. A refusal keeps
+ *  this visit's width (nothing but the screen is at stake) and the next open re-reads it. */
+let movingTimer = null;
+/** The move's window: shell.css animates the width only under body.setup-moving (one --dur-dock, then gone). */
+function markMoving() {
+  if (typeof document === 'undefined' || !document.body) return;
+  document.body.classList.add(MOVING_CLASS);
+  if (movingTimer) clearTimeout(movingTimer);
+  let ms = 200;
+  try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-dock')); if (Number.isFinite(v)) ms = v; } catch { /* the default */ }
+  movingTimer = setTimeout(() => { movingTimer = null; document.body.classList.remove(MOVING_CLASS); }, ms + 60);
+}
+function setWide(on) {
+  S.wideSeq++;
+  S.wide = on === true;
+  writeWideMirror(S.wide);
+  markMoving();
+  paintWide();
+  render();
+  sendJson('POST', DOCK_PREF_ROUTE, { setupDock: S.wide ? 'wide' : 'normal' }).catch(() => null);
+}
 function store() { try { return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null; } catch { return null; } }
 function loadLocal() {
   const ls = store();
@@ -256,7 +302,10 @@ export function openSetup(o) {
     S.scrollY = typeof window !== 'undefined' ? window.scrollY : null;
     S.open = true;
     d.hidden = false;
+    S.wide = readWideMirror();
     document.body.classList.add(DOCK_CLASS);
+    paintWide();
+    readWide().catch(() => {});
     paintToggles();
     refreshSetup().catch(() => {});
     startOverviewPoll();
@@ -281,6 +330,7 @@ export function closeSetup(o) {
   d.hidden = true;
   d.innerHTML = '';
   document.body.classList.remove(DOCK_CLASS);
+  document.body.classList.remove(WIDE_CLASS);
   stopOverviewPoll();
   paintToggles();
   if (!S.ui.dismissed) saveSetupState({ dismissed: true });
@@ -834,7 +884,7 @@ function composePanel() {
   let body;
   const pg = S.page;
   if (!m.known) {
-    return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null });
+    return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null, wide: S.wide });
   }
   if (!pg) {
     body = levelOneHtml(m, { seen: S.seen ? [S.seen] : [], done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', sections: m.sections, recent: true });
@@ -861,7 +911,7 @@ function composePanel() {
     }, pg.section);
   }
   return '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + (pg ? 2 : 1) + '">' +
-    '<div class="su-scroll">' + levelHead(m, { checking: S.checking }) + '<div class="su-body">' + body + '</div></div>' +
+    '<div class="su-scroll">' + levelHead(m, { checking: S.checking, wide: S.wide }) + '<div class="su-body">' + body + '</div></div>' +
     '<footer class="su-foot"><span class="su-foot-note">' + escL('Reopen it any time from Setup on the left.') + '</span></footer></div>';
 }
 
@@ -946,6 +996,7 @@ function onPress(e) {
   const val = String(el.getAttribute('data-su-value') || '');
   switch (act) {
     case 'dismiss': closeSetup({ focus: true }); return;
+    case 'wide': setWide(!S.wide); return;
     case 'open-line': S.backTo = el.id || null; openLine(val); return;
     case 'card-open': openCard(val); return;
     case 'level-back': toLevelOne(); return;

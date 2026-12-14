@@ -1826,6 +1826,45 @@ export function setUiDetail(value) {
   return { ok: true, uiDetail: getUiDetail(), reason: null };
 }
 
+// ── The Setup panel's width (A33, v4.17.1) ─────────────────────────────────
+//
+// `setupDock` is how wide the Setup panel docks on THIS computer: 'normal'
+// (420 px, the default) or 'wide' (about half the window; shell.css draws it).
+// It never changes what the app DOES — only views/setup/wire.js reads it, to
+// paint body.setup-wide. Stored the way `uiDetail` is, for its reasons: a
+// top-level field, this computer only (.curator-config.json is never synced),
+// so the Electron window and a browser tab on one computer agree.
+// LENIENT READ (absent, unknown, a prototype key, a damaged file → 'normal'),
+// STRICT WRITE (anything else refused, never coerced; writeRaw refuses a
+// damaged file with config_unreadable).
+const SETUP_DOCKS = Object.freeze(Object.assign(Object.create(null), { normal: true, wide: true }));
+const DEFAULT_SETUP_DOCK = 'normal';
+
+/** The value names this build understands. */
+export function setupDockNames() { return Object.keys(SETUP_DOCKS); }
+
+/** Fail-safe resolver: anything that is not a defined name reads as 'normal'. */
+export function resolveSetupDock(raw) {
+  return (typeof raw === 'string' && Object.hasOwn(SETUP_DOCKS, raw)) ? raw : DEFAULT_SETUP_DOCK;
+}
+
+/** The resolved value for this computer. Never throws. */
+export function getSetupDock() {
+  try { return resolveSetupDock(readRaw().setupDock); } catch { return DEFAULT_SETUP_DOCK; }
+}
+
+/** Records the value → { ok, setupDock, reason }. A damaged settings file THROWS config_unreadable. */
+export function setSetupDock(value) {
+  if (typeof value !== 'string' || !Object.hasOwn(SETUP_DOCKS, value)) {
+    return { ok: false, setupDock: getSetupDock(), reason: 'invalid_value' };
+  }
+  const cfg = readRaw();
+  if (cfg.setupDock === value) return { ok: true, setupDock: value, reason: null };
+  cfg.setupDock = value;
+  writeRaw(cfg);
+  return { ok: true, setupDock: getSetupDock(), reason: null };
+}
+
 // ── The map beside Ask (Constellation, 2026-12-05) ─────────────────────────
 //
 // `constellation` is ONE top-level object, this computer only (the file is

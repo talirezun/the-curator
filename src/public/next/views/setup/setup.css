@@ -20,6 +20,8 @@
   flex-direction: column;
 }
 .su-dock[hidden] { display: none; }
+/* A33: the width moves only while the Wide panel press moves it (shell.css). */
+body.setup-moving .su-dock { transition: width var(--t-dock); }
 /* v4.17.0 (storyboard §6 rule 5, review M3): ONE dock width in Simple and
    Pro (shell.css --setup-dock-w) — Pro adds words, not width. */
 
@@ -36,7 +38,7 @@
 }
 
 /* The head: the ring, the title, the next step; the × at the top right. */
-.su-head { display: flex; align-items: center; gap: var(--space-6); margin: 0 0 var(--space-4); position: relative; padding-right: var(--space-12); }
+.su-head { display: flex; align-items: center; gap: var(--space-6); margin: 0 0 var(--space-4); position: relative; padding-right: calc(2 * var(--control-md) + var(--space-2)); }
 .su-head-text { min-width: 0; }
 /* The ring never shrinks under a two-line "next" sentence (UX1: the done line is longer). */
 .su-head > .su-ring { flex: none; }
@@ -44,7 +46,9 @@
 .su-title:focus { outline: none; }
 .su-title:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
 .su-next { margin: var(--space-1) 0 0; color: var(--text-2); font: var(--type-body-sm); }
-.su-head > [data-su-close] { position: absolute; top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-3)); }
+/* A33 (v4.17.1): the head's two kit icon buttons — [Wide panel] [×] — pinned top right as ONE group. */
+.su-head-tools { position: absolute; display: flex; gap: var(--space-2); }
+.su-head > .su-head-tools { top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-3)); }
 .su-ring-empty { display: inline-block; width: 52px; height: 52px; border-radius: var(--radius-full); border: 4px solid var(--border); flex: none; }
 .su-dots { display: flex; gap: var(--space-3); margin: 0 0 var(--space-7); }
 /* v4.15.1 (UX1): the dots then the count note ("Agents' brain counts since you made a project."). */
@@ -228,12 +232,12 @@
   position: sticky; top: calc(-1 * var(--space-8)); z-index: 2;
   display: flex; align-items: center; gap: var(--space-3);
   margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) var(--space-5);
-  padding: var(--space-5) var(--space-12) var(--space-4) var(--space-8);
+  padding: var(--space-5) calc(2 * var(--control-md) + var(--space-2) + var(--space-5)) var(--space-4) var(--space-8);
   background: var(--surface-overlay); border-bottom: 1px solid var(--border-subtle);
 }
 .su-head-line .su-title { white-space: nowrap; }
 .su-head-line .su-next { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.su-head-line > [data-su-close] { top: var(--space-2); right: var(--space-3); }
+.su-head-line > .su-head-tools { top: var(--space-2); right: var(--space-3); }
 /* The computer line (S1) carries its glyph in the line's own colour. */
 .su-count-note svg { vertical-align: -2px; }
 /* A6: the two directions side by side. */
@@ -250,8 +254,8 @@
    card, the Fix-everything line, the list lines that only open their card,
    the Back crumb, the combined preview, the option list with a consequence,
    numbered steps. Existing tokens only. */
-.su-head-left { position: relative; padding-right: 40px; min-height: 44px; display: block; }
-.su-head-left > button:last-child { position: absolute; top: 0; right: 0; }
+.su-head-left { position: relative; padding-right: calc(2 * var(--control-md) + var(--space-2) + var(--space-3)); min-height: 44px; display: block; }
+.su-head-left > .su-head-tools { top: 0; right: 0; }
 .su-next-line { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .su-checking.is-off { visibility: hidden; }
 .su-done-line { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); font: var(--type-body-sm); color: var(--text-2); }

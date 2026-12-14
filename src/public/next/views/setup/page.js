@@ -60,11 +60,25 @@ const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 /** A SetupTarget carried by a control (the wire parses it and opens it through setupTarget). */
 const targetAttr = (t) => (t && typeof t === 'object' ? JSON.stringify({ section: t.section, item: t.item || null, flow: t.flow || null, step: t.step || 1, args: t.args || {} }) : '');
 
+// A33 (v4.17.1, owner decision 2026-12-14): ONE width toggle beside the ×, the
+// kit's iconButton twice, pinned top right as one group. The name never changes
+// ("Wide panel"); aria-pressed says the state and the icon shows it. The same
+// in Simple and Pro, at every level. Below 1132 px shell.css does not draw it.
+export const WIDE_WORDS = Object.freeze({ label: 'Wide panel' });
+/** The head's two controls: [Wide panel] [×]. `wide` = the panel is wide now. */
+export function headTools(o) {
+  const x = o || {};
+  const wide = x.wide === true;
+  return '<div class="su-head-tools">' +
+    iconButton({ icon: wide ? 'narrow' : 'widen', label: WIDE_WORDS.label, id: 'su-wide', attrs: { 'data-su-act': 'wide', 'data-su-wide-toggle': '1', 'aria-pressed': wide ? 'true' : 'false' } }) +
+    iconButton({ icon: 'x', label: x.closeLabel || 'Close Setup', attrs: { 'data-su-act': 'dismiss', 'data-su-close': '1' } }) + '</div>';
+}
+
 /** The head: the still ring, the title, the next step; the computer line; the dots. */
 export function headHtml(m, o) {
   const opts = o || {};
   const f = m.fig;
-  const close = iconButton({ icon: 'x', label: SETUP_WORDS.dismiss, attrs: { 'data-su-act': 'dismiss', 'data-su-close': '1' } });
+  const close = headTools({ wide: opts.wide, closeLabel: SETUP_WORDS.dismiss });
   // A door opened Setup beside a page (q3, s02): ONE sticky line, so the page keeps its context.
   if (opts.door) {
     return '<header class="su-head su-head-line" data-su-head="door">' +
@@ -265,7 +279,7 @@ export function panelHtml(ov, ui) {
     body = main + more;
   }
   return '<div class="su-panel' + (u.door ? ' is-door' : '') + '" data-su-mode="' + (pro ? 'pro' : 'simple') + '">' +
-    '<div class="su-scroll">' + headHtml(m, { door: !!u.door }) + '<div class="su-body">' + body + '</div></div>' +
+    '<div class="su-scroll">' + headHtml(m, { door: !!u.door, wide: u.wide === true }) + '<div class="su-body">' + body + '</div></div>' +
     // ONE Close (the × in the head) and the "reopen" sentence once (SIMPLIFY #7).
     '<footer class="su-foot"><span class="su-foot-note">' + esc(SETUP_WORDS.reopen) + '</span></footer>' +
   '</div>';

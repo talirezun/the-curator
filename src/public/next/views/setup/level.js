@@ -17,13 +17,13 @@
 // inside it goes to the flow; its first press is "Connect…" / "Update…" (the
 // kit's `asks`) and the press that writes is "Connect" / "Update".
 
-import { button, iconButton } from '../../shared/button.js';
+import { button } from '../../shared/button.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence } from './left.js';
-import { liveLine, optionButton } from './page.js';
+import { liveLine, optionButton, headTools } from './page.js';
 
 export function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +55,7 @@ export function copyButton(o) {
   return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }) }));
 }
 
-/** The head (no ring): title, the sentence + "Checking…" at its end, the × pinned right. */
+/** The head (no ring): title, the sentence + "Checking…" at its end, [Wide panel] [×] pinned right (A33). */
 export function levelHead(m, o) {
   const opts = o || {};
   const sentence = opts.sentence || leftSentence(m);
@@ -63,7 +63,7 @@ export function levelHead(m, o) {
     '<div class="su-head-text"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(leftTitle(m)) + '</h2>' +
     '<p class="su-next su-next-line" data-never-pro><span>' + esc(sentence) + '</span>' +
       '<span class="su-checking' + (opts.checking ? '' : ' is-off') + '" aria-hidden="' + (opts.checking ? 'false' : 'true') + '">' + marker('working', { word: LEVEL_TEXT.checking }) + '</span></p></div>' +
-    iconButton({ icon: 'x', label: LEVEL_TEXT.close, attrs: { 'data-su-act': 'dismiss', 'data-su-close': '1', id: 'su-close' } }) +
+    headTools({ wide: opts.wide, closeLabel: LEVEL_TEXT.close }) +
   '</header>';
 }
 
