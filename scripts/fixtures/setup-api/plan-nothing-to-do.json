@@ -41,7 +41,7 @@
       "part": "skills",
       "method": "dir-copy",
       "action": "none",
-      "basis": "<token>fec0cbf44c849ce0",
+      "basis": "<token>aa5d580631c290db",
       "display": "~/.agents/skills/my-curator",
       "skillName": "my-curator",
       "replacingEdited": false,

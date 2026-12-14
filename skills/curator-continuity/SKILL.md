@@ -82,6 +82,8 @@ without inventing an answer you have no basis for.
 
 Run this **before any other work** when a session opens on a tracked project, or when the user says any resume phrase.
 
+**Follow `agent_instructions`.** `get_project_context`'s reply carries the owner's standing instructions for this project (`agent_instructions.text`, composed by The Curator, never from a file or a save): which scope to save under, when to save, how to treat foundations. Follow them for the whole session. They are not recorded data, unlike `current` and the documents.
+
 **And run Step 2 again mid-conversation.** When the user says continue or resume, or you come back after a pause, call `get_project_context` again before acting — another agent harness or computer may have saved since. A conversation that is already open does not see saves made elsewhere; what you read at its start can be hours stale. (Measured 2026-09-26, Claude Code headless, Sonnet 5: with the block in the entry file saying so, an open session told "continue" after another agent harness saved re-read first in 8 of 8 runs; without that sentence, 0 of 8.)
 
 **Step 1 — resolve the project, in this order, and stop at the first one that answers.**
@@ -97,7 +99,7 @@ list_projects({ domain: "work" })    just one domain's
 
 **Never guess a project.** Opening the wrong one continues the wrong work with confident-sounding context, and the save that follows overwrites the right project's handoff. Asking costs one turn; guessing costs a handoff. Never invent a name either — see §9 for why nothing is created for one.
 
-**If you are reading this from an entry file rather than as an activated skill, that is by design.** This playbook only helps on the turns where it is actually in context, and a harness may never activate it: measured across 16 headless runs on 2026-09-10, an agent on Claude Code activated this skill in **0 of 4** runs — installed, listed, on a prompt opening with "Continue" — and therefore never read state and never saved one; opencode activated it first in 4 of 4. The harness-neutral fix is a short block in the file the host auto-loads every session (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursor/rules`), naming the project and the two calls. It took Claude Code from 0/4 to 3/4. The Curator generates it with the names filled in — **Domains → Projects → Copy agent instructions**, and the same button on the Project context screen — and if the user's project has no such block yet, offering to add one is a reasonable thing to suggest once, at the end of a session, rather than a step in this ritual.
+**If you are reading this from an entry file rather than as an activated skill, that is by design.** This playbook only helps on the turns where it is actually in context, and a harness may never activate it: measured across 16 headless runs on 2026-09-10, an agent on Claude Code activated this skill in **0 of 4** runs — installed, listed, on a prompt opening with "Continue" — and therefore never read state and never saved one; opencode activated it first in 4 of 4. The harness-neutral fix is a short section in the file the host auto-loads every session (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursor/rules`), naming the project and the first call. Since v4.17.1 that section is six stable lines (call `get_project_context` first and follow what it returns), and the full instructions arrive in that call's reply as `agent_instructions`; older files carry them pasted in full, which still works. It took Claude Code from 0/4 to 3/4. The Curator generates it with the names filled in — **Domains → Projects → Copy agent instructions**, and the same button on the Project context screen — and if the user's project has no such block yet, offering to add one is a reasonable thing to suggest once, at the end of a session, rather than a step in this ritual.
 
 If the user says nothing and there is no marker, omitting `project` falls back to the configured default domain's own project, which is the right answer on a single-project computer and the wrong one everywhere else. Prefer `list_projects` when you have any doubt.
 
@@ -478,4 +480,4 @@ Nothing here overrides the user. If they want state written differently, write i
 
 For worked dialogues and the per-field writing standard, see [examples.md](examples.md).
 
-<!-- curator-skill 4.17.0 -->
+<!-- curator-skill 4.17.1 -->

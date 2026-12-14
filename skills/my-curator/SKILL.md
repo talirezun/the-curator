@@ -292,8 +292,9 @@ skeleton is seeded when the user chooses "Curator keeps them" at project creatio
 under which sit questions ("what are the three or four decisions that would surprise a new
 member?"), not invented answers, with a fixed banner at the top saying so. **Fill one in only
 under the owner's commission — never on your own initiative, and never by inventing a fact to
-answer a prompt you have no basis for.** The pasted agent-instructions block a user adds to
-`CLAUDE.md`/`AGENTS.md` (see below) IS that commission for the project it names — its own paragraph
+answer a prompt you have no basis for.** The agent instructions for a project — `agent_instructions` in
+`get_project_context`'s reply, which the short section in `CLAUDE.md`/`AGENTS.md` points to (older
+files carry them pasted in full; see below) — ARE that commission for the project they name — their own paragraph
 says so — but a general "help me get set up" from the user is not, and neither is noticing an
 unfilled skeleton while doing something else. If a message pastes the app's **drafting request**
 (the "Copy the drafting request" sentence, naming a project and `save_foundation` /
@@ -368,4 +369,4 @@ Is a shared-* domain involved?
 
 For sample dialogues that show end-to-end flows for each scenario, see [examples.md](examples.md).
 
-<!-- curator-skill 4.17.0 -->
+<!-- curator-skill 4.17.1 -->
