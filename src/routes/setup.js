@@ -63,7 +63,7 @@ import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
   inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
-  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere,
 } from '../brain/in-use.js';
 
 const router = express.Router();
@@ -376,7 +376,15 @@ async function useFactsHere(machineRows = null) {
   } catch { open = []; }
   const connected = (Array.isArray(machineRows) ? machineRows : [])
     .filter((r) => r && (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
-  return { sessions, open, connected };
+  // v4.17.1 (A32): each harness's last usage-log line here — the SAME stamps
+  // Setup's overview reads (setup-overview connectFacts), so both decide
+  // "Connected · entry not found" vs "lost its connection" from one input.
+  let stamps = null;
+  try {
+    const { sessionStampsById } = await import('./mcp-install.js');
+    stamps = await sessionStampsById();
+  } catch { stamps = null; }
+  return { sessions, open, connected, stamps };
 }
 
 /**
@@ -413,6 +421,15 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open });
     // v4.13.0 (§1.5): + openNow, openSince (in u) and the ONE display state.
     t.use = { ...u, state: presenceState(u) };
+    // A32 (owner, 2026-12-14): does it still CALL The Curator here (any
+    // project, the usage log, within ENTRY_QUIET_MS)? The project page's
+    // "Connected · entry not found" reads only this (setup-step.js
+    // connectionProvenHere). Without the stamps it is not said (false).
+    if (f.stamps) {
+      const last = lastCallMsOf(f.stamps, t.id);
+      t.use.lastCallAt = last ? new Date(last).toISOString() : null;
+      t.use.callsHere = stillCallsHere(last, now);
+    }
     byTool.set(t.id, t.use.inUse);
   }
   // v4.14.2: is the PROJECT in use here — by its own evidence only (a call that

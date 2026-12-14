@@ -23,6 +23,46 @@ export const IN_USE_NOW_MS = 10 * 60 * 1000;
 export const SAME_SESSION_SLACK_MS = 2000;
 
 /**
+ * v4.17.1 (owner A32, 2026-12-14): how long an agent harness whose my-curator
+ * entry is NOT found stays quiet ("Connected · entry not found", never
+ * counted). Only while it still calls The Curator: its LAST usage-log line on
+ * this computer is within this window. After it, the harness is a Setup need,
+ * "<Agent> lost its connection · Reconnect". (When the entry vanished is not
+ * recorded anywhere, so "no call for 3 days" is the measurable form.) This
+ * replaces the 14-day "used here" window FOR THIS STATE ONLY; USED_WINDOW_MS
+ * keeps its other uses.
+ */
+export const ENTRY_QUIET_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * The harness's last usage-log line on this computer (ms), or null, from
+ * sessionStampsById's `{used, started}` (keyed by client label): every client
+ * that maps to `harnessId`, and the id itself. Pure.
+ */
+export function lastCallMsOf(stamps, harnessId) {
+  if (!stamps || typeof harnessId !== 'string') return null;
+  const keys = new Set([harnessId]);
+  for (const [client, h] of Object.entries(CLIENT_TO_HARNESS)) if (h === harnessId) keys.add(client);
+  let best = 0;
+  for (const k of keys) {
+    for (const part of [stamps.used, stamps.started]) {
+      const t = part && typeof part[k] === 'string' ? Date.parse(part[k]) : NaN;
+      if (Number.isFinite(t) && t > best) best = t;
+    }
+  }
+  return best > 0 ? best : null;
+}
+
+/**
+ * THE ONE DECISION (A32): with its entry not found, does this harness still
+ * call The Curator here (quiet), or has it lost its connection (a need)?
+ * → true iff its last call is at most ENTRY_QUIET_MS old. Pure.
+ */
+export function stillCallsHere(lastCallMs, nowMs) {
+  return Number.isFinite(lastCallMs) && lastCallMs > 0 && nowMs - lastCallMs <= ENTRY_QUIET_MS;
+}
+
+/**
  * Every canonical id mcp-clients.js can write → an adapter id
  * (harness-adapters.js), or { chatApp: true }. Cross-checked against the
  * module by test-in-use.js (a dumb control: every CLIENT_IDS entry is a key).

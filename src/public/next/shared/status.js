@@ -218,8 +218,8 @@ export const MARKER_WORDS = Object.freeze({
     // has no folder set (v4.15.0 idleFolder): quiet, not ◆ — nothing to fix now.
     'Folder not set']),
   // v4.13.0 (owner T1): 'Connected · entry not found' — a harness PROVEN
-  // connected on this computer (it called within the in-use window, or its
-  // connection is open now) whose settings entry The Curator did not find.
+  // connected on this computer (v4.17.1, owner A32: it called within 3 days)
+  // whose settings entry The Curator did not find.
   // Neutral grey, never ◆, never the ✓: the other steps can't be checked here.
   'unknown': Object.freeze(['Unknown', UNSEEN_WORD, 'GitHub token not checked yet', 'Last backup not known here', 'Changes not counted', 'Connected · entry not found',
     // v4.17.0 (§3.7): another computer's thing this one has not looked at, and

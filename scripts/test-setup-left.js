@@ -225,7 +225,8 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
 // words ("Connected · entry not found"), never "Not connected" with a Connect (e2e-world-v412 A3).
 {
   const ov2 = { ok: true, v: 2, sections: [{ id: 'connect', items: [
-    { id: 'harness:codex', state: 'needs-you', title: { simple: 'Codex' }, use: { simple: '2 hr ago' } },
+    // v4.17.1 (A32): the server decides the quiet state (`entry: 'not-found'`, a call within 3 days).
+    { id: 'harness:codex', state: 'waiting', entry: 'not-found', title: { simple: 'Codex' }, use: { simple: '2 hr ago' } },
     { id: 'harness:opencode', state: 'needs-you', title: { simple: 'OpenCode' }, use: null }] }, { id: 'agents-brain', items: [] }] };
   const m2 = L.leftModel(ov2, {});
   const cx = m2.agents.find((l) => l.key === 'harness:codex');

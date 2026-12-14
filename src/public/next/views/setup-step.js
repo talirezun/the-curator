@@ -1538,18 +1538,19 @@ export function stepKeyOfItem(f) {
  * toolGuideSteps' steps (key + state). '' when there is nothing to say. Pure.
  */
 /**
- * v4.13.0 (owner T1): is this harness's connection to The Curator PROVEN on
- * this computer? Only by the server's C-3 reading (src/brain/in-use.js
- * inUseOf): a call from this computer within the in-use window (`inUseNow`,
- * or `why` 'used' — this computer's usage log), or its connection open now
- * (`openNow`, `why` 'open'). A save from here or "added here" proves no
+ * v4.13.0 (owner T1), v4.17.1 (owner A32): is this harness's connection to
+ * The Curator PROVEN on this computer while its entry is not found? Only by
+ * the server's decision (routes/setup.js attachInUse → `use.callsHere`, from
+ * src/brain/in-use.js stillCallsHere): its last call in this computer's usage
+ * log is within 3 days (ENTRY_QUIET_MS). After that it lost its connection
+ * (Setup's need, "Reconnect"). A save from here or "added here" proves no
  * connection by itself and never counts. ONE test for every place that says
  * a harness's connection (harnessState, the reasons, the rows, the drawer).
  */
 export function connectionProvenHere(t) {
   const u = t && t.use;
   if (!u || typeof u !== 'object') return false;
-  return u.inUseNow === true || u.openNow === true || u.why === 'open' || u.why === 'used';
+  return u.callsHere === true;
 }
 /** Named only in the Claude app's file (setup-check `appOnly`): that state has its own words. */
 function appOnlyHere(t) {
