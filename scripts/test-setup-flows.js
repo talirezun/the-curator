@@ -173,7 +173,15 @@ section('§2b the rule’s warning needs ONE confirm; the extension opens with i
   const st = FLOWS.instructions.init(T({ flow: 'instructions', args: { domain: 'exhibit', project: 'exhibit-site' } }));
   await FLOWS.instructions.load(st, api);
   await FLOWS.instructions.press('continue', el({}), st, api);
-  ok(st.step === 1 && /id="su-instr-confirm"/.test(FLOWS.instructions.html(st, { pro: false })), 'instruction_rule_conflict: the warning is said, with ONE "Add it anyway"');
+  {
+    // v4.18.0 (P2): the warning ONCE, no code in Simple, ONE control (the main press is "Add it anyway").
+    const h = FLOWS.instructions.html(st, { pro: false });
+    const txt = h.replace(/<[^>]+>/g, ' ');
+    ok(st.step === 1 && (h.match(/OpenCode stops reading CLAUDE\.md/g) || []).length === 1, 'P2: instruction_rule_conflict — the precedence warning is said ONCE', txt.slice(0, 600));
+    ok(!/\([a-z]+(?:_[a-z0-9]+)+\)/.test(txt) && !/opencode_stops_reading_claude_md|instruction_rule_conflict/.test(txt), 'P2: no raw code in Simple', txt.slice(0, 600));
+    ok((h.match(/data-su-act="confirm-warning"/g) || []).length === 1 && !/data-su-act="continue"/.test(h) && !/id="su-instr-confirm"/.test(h) && /Add it anyway/.test(h),
+      'P2: ONE control for the act — "Add it anyway" is the main press, no separate Continue');
+  }
   await FLOWS.instructions.press('confirm-warning', el({}), st, api);
   const last = log.req.filter((r) => /instructions\/plan/.test(r.url)).pop();
   ok(st.step === 2 && last.body.confirmWarning === true, '…which plans again with confirmWarning:true', last.body);
