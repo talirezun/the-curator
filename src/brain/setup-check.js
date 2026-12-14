@@ -770,7 +770,24 @@ export function inspectInstructionFile(file, opts = {}) {
     text = readFileSync(file, 'utf8');
   } catch { return empty; }
   const { norm, ...a } = analyseInstructionText(text, opts);
-  return { ...empty, ...a, file, present: true, mtimeMs };
+  const linkTo = instructionLinkTo(file);
+  return { ...empty, ...a, file, present: true, mtimeMs, ...(linkTo ? { linkTo } : {}) };
+}
+
+/**
+ * v4.18.0 (P9): an instruction file that is a LINK to another instruction
+ * file in the same folder (lumina: AGENTS.md → CLAUDE.md) is ONE file: the
+ * target's name, or null. Read-only (lstat + realpath).
+ */
+export function instructionLinkTo(file) {
+  try {
+    if (!lstatSync(file).isSymbolicLink()) return null;
+    const real = realpathSync(file);
+    const dir = realpathSync(path.dirname(file));
+    const name = path.basename(real);
+    if (path.dirname(real) !== dir || name === path.basename(file)) return null;
+    return ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].includes(name) ? name : null;
+  } catch { return null; }
 }
 
 /**
@@ -2169,6 +2186,7 @@ export function collectProjectSetup(o) {
           // v4.10.1: current · edited (current, with your edits) · older ·
           // wrong-project; `diff` the bounded word-level difference.
           ...(f.hasBlock ? { blockState: f.blockState, edited: f.edited === true, ...(f.updateReady ? { updateReady: true, knownBlock: f.knownBlock } : {}), ...(f.blockDiff ? { diff: f.blockDiff } : {}) } : {}),
+          ...(f.linkTo ? { linkTo: f.linkTo } : {}),
           namesProject: f.namesProject, atTop: f.atTop, overCap: f.overCap, blockPastCap: f.blockPastCap, bytes: f.bytes,
           mtime: Number.isFinite(f.mtimeMs) ? new Date(f.mtimeMs).toISOString() : null,
           ...(cap ? { cap } : {}),

@@ -39,7 +39,7 @@ import {
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
   skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
-  firstSaveOnlyNeverUsed, notOnProject, NOT_USED_HERE_WORD,
+  firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, NOT_HERE_YET_WORD,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -168,7 +168,9 @@ export function harnessRow(t, data, o = {}) {
   // v4.18.0 (P5): a harness that has never saved this project (on any
   // computer) is not on it — off, not a need, whatever steps it has left.
   const notUsedHere = rawKind === 'needs-you' && !idleFolder && notOnProject(t, data);
-  const kind = idleFolder || notUsedHere ? 'off' : rawKind;
+  // v4.18.0 (P12): saved on another computer only — a quiet line here, not a need.
+  const elsewhereOnly = rawKind === 'needs-you' && !idleFolder && !notUsedHere && notHereYet(t, data);
+  const kind = idleFolder || notUsedHere || elsewhereOnly ? 'off' : rawKind;
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
   const lines = (m.lines || []).slice(fixLines).map(plainText).filter(Boolean);
   // REVIEW item 1 (v4.3.0 fix round): a row whose to-fix lines are said IN
@@ -213,6 +215,7 @@ export function harnessRow(t, data, o = {}) {
     kind,
     idleFolder,
     notUsedHere,
+    elsewhereOnly,
     status: m.status,
     word: m.word,
     meta,
@@ -285,11 +288,16 @@ export function harnessRows(data, o = {}) {
  */
 export function toFixNotices(data, pro, o = {}) {
   const tools = ((data && data.tools) || []).filter(Boolean);
-  // v4.18.0 (P5): no notice for a harness that is not on this project
-  // (notOnProject): its entry is null, so a notice's index stays its to-fix
-  // line's index (needHeadline reads `fix:<i>`).
+  // v4.18.0 (P5/P12): no notice for a harness that is not a need here
+  // (quietHere). Each notice carries `index`, its to-fix line's index
+  // (needHeadline reads `fix:<i>`), so a dropped line moves no other.
   const toFix = Array.isArray(data && data.toFix)
-    ? data.toFix.map((f) => (f && isStr(f.tool) && notOnProject(tools.find((t) => t.id === f.tool), data) ? null : f))
+    ? data.toFix.map((f) => {
+      if (!f || !isStr(f.tool)) return f;
+      const t = tools.find((x) => x.id === f.tool);
+      // Another computer's line stays a neutral notice (never ◆, o.rest).
+      return notOnProject(t, data) || (notHereYet(t, data) && !isElsewhereItem(f)) ? null : f;
+    })
     : [];
   // v4.6.0 (P5-D12): Simple says the server's plain twin (simpleText /
   // simpleDetail, src/brain/setup-check.js item()); Pro keeps the technical
@@ -310,7 +318,7 @@ export function toFixNotices(data, pro, o = {}) {
     // Only a line that carries a press takes the fix; otherwise it stays here.
     return it && (it.action || (Array.isArray(it.actions) && it.actions.length)) ? it : null;
   };
-  return toFix.map((f) => {
+  return toFix.map((f, index) => {
     if (!f) return null;
     // The server's to-fix text is PLAIN text (setup-step.js escapes it when it
     // draws it): never run it through plainText, which would eat a harness
@@ -371,8 +379,9 @@ export function toFixNotices(data, pro, o = {}) {
       // computer's matter, never this computer's needs-you item (F6).
       elsewhere: isElsewhereItem(f),
       pointsTo: on ? { tool: t.id, line: on.key } : null,
+      index,
     };
-  });
+  }).filter(Boolean);
 }
 
 /**
@@ -1660,7 +1669,7 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * with them the Connect drawer's line and the grid all ask this ONE function.
  */
 // v4.17.1 (B7): the rule lives in setup-step.js (agentKind asks it too, so every view agrees).
-export { firstSaveOnlyNeverUsed, notOnProject, NOT_USED_HERE_WORD };
+export { firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, NOT_HERE_YET_WORD };
 
 export function folderOnlyOnIdleProject(t, data) {
   if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;
@@ -1680,7 +1689,7 @@ export function hereCell(t, data) {
     if (k) cell[k] = PIP_OF[st.state] || 'unknown';
   }
   let kind = agentKindOf(harnessRowModel(t, data).status, !!(steps[0] && steps[0].state === 'done'));
-  if (kind === 'needs-you' && (folderOnlyOnIdleProject(t, data) || firstSaveOnlyNeverUsed(t, data))) kind = 'off';
+  if (kind === 'needs-you' && (folderOnlyOnIdleProject(t, data) || quietHere(t, data))) kind = 'off';
   if (kind === 'needs-you' && !Object.values(cell).includes('needs-you')) {
     const nx = nextGuideStep(steps);
     const k = nx ? STEP_PIP[nx.key] : null;
@@ -1692,7 +1701,7 @@ export function hereCell(t, data) {
   }
   if (kind === 'off' && cell.saved === 'done' && !Object.values(cell).includes('off')) cell.connected = 'off';
   // v4.18.0 (P5): no ◆ pip for a harness that is not on this project.
-  if (notOnProject(t, data)) for (const k of Object.keys(cell)) if (cell[k] === 'needs-you') cell[k] = 'off';
+  if (quietHere(t, data)) for (const k of Object.keys(cell)) if (cell[k] === 'needs-you') cell[k] = 'off';
   return cell;
 }
 
@@ -1881,8 +1890,8 @@ function allNeedsItems(data, o = {}) {
   };
   if (data) {
     const ns = toFixNotices(data, pro, { lines: false, machineWord: word, names: o.names || null });
-    ns.forEach((n, i) => {
-      if (!n) return;   // v4.18.0 (P5): a harness not on this project
+    ns.forEach((n) => {
+      const i = Number.isInteger(n.index) ? n.index : 0;
       if (n.elsewhere) { rest.push(n); return; }
       const t = n.tool ? tools.find((x) => x.id === n.tool) : null;
       const first = (n.actions || []).find((a) => !(a.attrs && a.attrs['data-setup-act'] === 'tool-open')) || null;
@@ -2188,6 +2197,7 @@ export function harnessState(t, data, o = {}) {
   // Connect › this harness). On every project, like Setup (per computer).
   // v4.18.0 (P5): not on this project comes first — no connection or skills notice for it here.
   if (h.notUsedHere || (connectionLostHere(t) && notOnProject(t, data))) return { kind: 'off', word: NOT_USED_HERE_WORD };
+  if (h.elsewhereOnly) return { kind: 'off', word: NOT_HERE_YET_WORD };
   if (connectionLostHere(t)) return { kind: 'needs-you', word: LOST_WORD, lost: true };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
   if (h.kind === 'off') {
@@ -2272,8 +2282,11 @@ export function fileWord(rec) {
   if (!rec.present) return { kind: 'needs-you', word: 'missing' };
   if (!rec.hasBlock) return { kind: 'needs-you', word: 'no instructions' };
   if (rec.wrongProject) return { kind: 'needs-you', word: 'another project' };
-  // O6: an earlier shipped block is an optional update, never ◆.
-  if (!rec.current && rec.updateReady === true) return { kind: 'waiting', word: 'update ready' };
+  // v4.18.0 (P9, one classifier — setup-check.js classifySection — every surface
+  // takes its word): the person's own section is nothing to do; an earlier
+  // section the app wrote is the quiet "Update available · still works" (A9/A30), never ◆.
+  if (rec.blockState === 'custom') return { kind: 'ready', word: 'your own instructions' };
+  if (!rec.current && rec.updateReady === true) return { kind: 'update', word: 'Update available · still works' };
   if (!rec.current) return { kind: 'needs-you', word: 'old' };
   return { kind: 'ready', word: rec.edited === true ? 'current + your edits' : 'current' };
 }
@@ -2419,9 +2432,19 @@ export function instructionFiles(data) {
     if (!files.has(name)) files.set(name, { name, rec, readers: [] });
     files.get(name).readers.push(labelOf(t));
   }
+  // v4.18.0 (P9): a link to another instruction file in the same folder is
+  // ONE file — its readers join the target's (lumina: AGENTS.md → CLAUDE.md).
+  for (const [name, f] of [...files.entries()]) {
+    const to = f.rec && isStr(f.rec.linkTo) ? f.rec.linkTo : null;
+    if (!to || to === name) continue;
+    const target = files.get(to);
+    if (target) { for (const r of f.readers) if (!target.readers.includes(r)) target.readers.push(r); target.links = (target.links || []).concat(name); }
+    else files.set(to, { name: to, rec: { ...f.rec, name: to, linkTo: undefined }, readers: f.readers.slice(), links: [name] });
+    files.delete(name);
+  }
   return [...files.values()].map((f) => {
     const w = repo ? fileWord(f.rec) : { kind: 'off', word: 'folder not set' };
-    return { name: f.name, kind: w.kind, word: w.word, readers: f.readers, diff: f.rec && f.rec.diff ? f.rec.diff : null,
+    return { name: f.name, kind: w.kind, word: w.word, readers: f.readers, ...(f.links ? { links: f.links } : {}), diff: f.rec && f.rec.diff ? f.rec.diff : null,
       edited: !!(f.rec && f.rec.edited === true), present: !!(f.rec && f.rec.present), git: f.rec ? savedPhrase(f.rec.git) : '' };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -2521,8 +2544,11 @@ export function harnessDrawerModel(t, data, o = {}) {
   ];
   // V-1 (a): the step you are on is `now` (a ring), never ◆; ONE at most —
   // the first step to fix, else the next one.
-  const nowIx = idleHere ? -1 : (() => { const f = card.items.findIndex((it) => it.state === 'fix'); return f !== -1 ? f : card.items.findIndex((it) => it.next); })();
-  const rail = card.items.map((it, i) => ({ label: it.title, state: it.state === 'done' ? 'done' : i === nowIx ? 'now' : 'todo' }));
+  // v4.18.0 (P12): a fact this computer can't check (cant / skip / optional) is
+  // NEUTRAL on the rail (the dashed ring, 'unseen'): never numbered, never `now`.
+  const unseenStep = (it) => it.state === 'cant' || it.state === 'skip' || it.state === 'optional';
+  const nowIx = idleHere ? -1 : (() => { const f = card.items.findIndex((it) => it.state === 'fix'); return f !== -1 ? f : card.items.findIndex((it) => it.next && !unseenStep(it)); })();
+  const rail = card.items.map((it, i) => ({ label: it.title, state: it.state === 'done' ? 'done' : i === nowIx ? 'now' : unseenStep(it) ? 'unseen' : 'todo' }));
   const others = otherComputersOf(t, data).map((c) => ({ name: c.name,
     line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.')
       // R1 (fix round 2): a drawer says WHY a time reads "just now" or "time not known".

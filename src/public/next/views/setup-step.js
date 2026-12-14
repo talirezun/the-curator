@@ -1191,7 +1191,7 @@ export function agentKind(t, data) {
   const m = harnessRowModel(t, data);
   const { steps } = toolGuideSteps(t, data);
   const k = agentKindOf(m.status, !!(steps[0] && steps[0].state === 'done'));
-  return k === 'needs-you' && firstSaveOnlyNeverUsed(t, data) ? 'off' : k;
+  return k === 'needs-you' && quietHere(t, data) ? 'off' : k;
 }
 
 /**
@@ -1214,6 +1214,23 @@ export function notOnProject(t, data) {
   const assigned = Array.isArray(data && data.assignedTools) ? data.assignedTools : [];
   return !assigned.includes(t.id);
 }
+/**
+ * v4.18.0 (P12): a harness that saved this project on ANOTHER computer and has
+ * no save of it from this one (under any name) is not a need HERE: a quiet
+ * "Not here yet" ("used on ‹that computer› · not here yet"), no ◆, no count,
+ * no Fix in Setup — Setup has nothing to do for it (R1). It becomes this
+ * computer's on its first save here. A save here under another name stays
+ * the need it is (it has a save here).
+ */
+export const NOT_HERE_YET_WORD = 'Not here yet'; // shared/status.js MARKER_WORDS.off
+export function notHereYet(t, data) {
+  if (!t || !isStr(t.id) || !(t.saved && isStr(t.saved.at)) || t.saved.thisMachine === true) return false;
+  const here = physicalOf(data).find((g) => g && g.thisComputer) || null;
+  for (const i of (here && here.installs) || []) for (const s of i.saves || []) if (s && s.tool === t.id) return false;
+  return true;
+}
+/** Not a need on this computer: not on the project (P5), or only used elsewhere (P12). */
+export function quietHere(t, data) { return notOnProject(t, data) || notHereYet(t, data); }
 /** v4.17.1's name, kept for its callers: the same ONE rule (notOnProject). */
 export function firstSaveOnlyNeverUsed(t, data) { return notOnProject(t, data); }
 /** The kind's words (shared/status.js STATUS_WORDS' first word) and the reader's ink. */

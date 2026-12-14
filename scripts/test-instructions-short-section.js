@@ -232,7 +232,8 @@ try {
     ok(!M.needsItems(d).some((it) => (it.tools || []).includes('antigravity')), '…and it names no need (Home, the sidebar and Setup count needsItems)', M.needsItems(d).map((x) => x.reason));
     const d2 = fxd('saved-only-elsewhere.json');
     const t2 = d2.tools.find((x) => x.id === 'antigravity');
-    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'No save yet', 'CONTROL: a harness that saved this project on another computer still asks for its first save here');
+    // v4.18.0 (P12): saved on another computer only — "Not here yet", a quiet line, never a need here.
+    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'Not here yet' && M.harnessState(t2, d2).kind === 'off', 'P12: a harness that saved this project on another computer only: "Not here yet", not a need here');
     // v4.17.1 FIX1 (B7 on the owner's real folder): the same rule for the
     // instructions step, and an earlier section that still works is never
     // "its instructions don't mention this project yet".

@@ -109,7 +109,7 @@ section('§1 never saved here or anywhere → Not on this project, on every surf
     ok(gr && gr.cells.here.kind === 'off' && !gr.cells.here.fix && gr.cells.here.text === 'Not on this project', `${id}: the grid says it, no ◆, no door`, gr && gr.cells.here);
   }
   const ns = M.toFixNotices(d, false);
-  ok(ns.length === d.toFix.length && ns.every((n) => n === null), 'no to-fix notice for a harness not on this project (index kept: null)', ns.map((n) => n && n.title));
+  ok(ns.length === 0, 'no to-fix notice for a harness not on this project', ns.map((n) => n && n.title));
   const saved = d.tools[0];
   ok(SS.notOnProject(saved, d) === false && M.harnessState(saved, d, {}).kind === 'ready', 'the harness that saved: on the project, ready (control)');
 }
@@ -136,7 +136,27 @@ section('§3 the orchestrator assigned it a task → on the project, the same on
   // And a save anywhere does the same (another computer's, lane copy included: the server folds it into `saved`).
   const e = emerald();
   e.tools[1].saved = { state: 'ok', at: e.checkedAt, scope: 'codex', machine: 'other-mac', thisMachine: false };
-  ok(SS.notOnProject(e.tools[1], e) === false && surfaces(e).page >= 1, 'a save on another computer puts it on the project');
+  ok(SS.notOnProject(e.tools[1], e) === false, 'a save on another computer puts it on the project');
+  // …but not on THIS computer's list of needs (P12): a quiet "Not here yet".
+  const se = surfaces(e);
+  ok(SS.notHereYet(e.tools[1], e) === true && se.page === 0 && se.home === 0 && se.setupAndSidebar === 0 && M.harnessState(e.tools[1], e, {}).word === 'Not here yet',
+    'P12: saved only on another computer → "Not here yet" here: no ◆, no count, on every surface', se.rows);
+  e.physical = [{ thisComputer: true, installs: [{ primary: 'here', thisComputer: true, saves: [{ at: e.checkedAt, tool: 'codex', scope: 'main' }] }] }];
+  ok(SS.notHereYet(e.tools[1], e) === false, 'P12 control: a save here (even under another name) makes it this computer\'s again');
+}
+
+section('§3b P12: a fact this computer cannot check is neutral on the drawer\'s step bar');
+{
+  const V = await import('../src/public/next/shared/viz.js');
+  const html = V.stepsRail({ steps: [{ label: 'Connected', state: 'done' }, { label: 'Skills', state: 'unseen' }, { label: 'Saved', state: 'now' }] });
+  ok(/data-step-state="unseen"/.test(html) && !/kit-steps-num[^<]*>2</.test(html) && /can’t be checked here/.test(html), 'the rail draws an unseen step with the neutral mark, no number, said as "can’t be checked here"');
+  const d = emerald();
+  const t = { ...d.tools[0], id: 'claude-desktop', label: 'Claude app', place: 'Code tab', reads: ['CLAUDE.md'], saved: { ...d.tools[0].saved, at: d.checkedAt, thisMachine: false, machine: 'other-mac' }, skills: { state: 'cant-check', word: 'can’t check here', info: 'claude-app-skills' }, skillsTarget: { accountHeld: true }, parts: undefined };
+  d.tools[0] = t;
+  const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac' });
+  const card = M.agentChecklist(t, d, { machineWord: 'Mac', simple: true });
+  const ix = card.items.findIndex((it) => it.state === 'cant' || it.state === 'skip' || it.state === 'optional');
+  ok(ix !== -1 && (dm.rail[ix] && dm.rail[ix].state !== 'todo' && dm.rail[ix].state !== 'now'), 'a can\'t-check line is never an undone (numbered) or current step on the drawer\'s rail', { items: card.items.map((i) => [i.key, i.state]), rail: dm.rail });
 }
 
 section('§4 assignedToolIds: a task\'s `by` → harness ids (server)');

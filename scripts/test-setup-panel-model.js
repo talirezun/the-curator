@@ -395,7 +395,7 @@ section('§13 Agents\' brain: "Update ready" is an optional update, never ◆ (O
   ok(Object.prototype.hasOwnProperty.call(PM.REASON_OF_KIND, 'block-update-ready') && PM.REASON_OF_KIND['block-update-ready'] === null, 'block-update-ready is mapped to NO reason word (it is not a need)');
   ok(PM.reasonWordOfItem({ kind: 'block-update-ready' }) === null, '…so no pick or cell draws ◆ for it');
   const fw = PM.fileWord({ present: true, hasBlock: true, current: false, updateReady: true });
-  ok(fw.kind === 'waiting' && fw.word === 'update ready', 'a known earlier block reads "update ready" (waiting), never "old" ◆', fw);
+  ok(fw.kind === 'update' && fw.word === 'Update available · still works', 'a known earlier block reads "Update available · still works" (update, P9), never "old" ◆', fw);
   ok(PM.fileWord({ present: true, hasBlock: true, current: false }).kind === 'needs-you', 'control: an unknown older block is still ◆ old');
   const data = { domain: 'early-computing', project: 'exhibit-site', counts: { toFix: 0, updateReady: 2 },
     updates: [{ kind: 'block-update-ready', file: 'AGENTS.md', tool: 'codex' }, { kind: 'block-update-ready', file: 'CLAUDE.md', tool: 'claude-code' }], toFix: [] };
