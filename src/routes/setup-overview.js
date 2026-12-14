@@ -1137,12 +1137,31 @@ router.get('/item', sameSiteOnly, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────
 
 /**
- * v4.18.0 — THE FAST-LANE SEAM for How it travels. The LANE package replaces
- * this body with its read seam (lane status + the last receive per computer
- * NAME). Today the lane is off: `{on: false, state: 'off', byName: {}}`.
+ * v4.18.0 — THE FAST-LANE SEAM for How it travels: the lane's contract state
+ * on this computer (GET /api/sync/lane's `on`/`state`) and, per other
+ * computer NAME, when its copy last arrived here by the lane. Read-only;
+ * `{on: false, state: 'off', byName: {}}` when the lane is off or unreadable.
  */
 export async function laneTravelSeam() {
-  return { on: false, state: 'off', byName: {} };
+  const off = { on: false, state: 'off', byName: {} };
+  if (dep('laneTravel') !== undefined) return dep('laneTravel');
+  try {
+    const { laneContractStatus } = await import('../brain/lane.js');
+    const st = await laneContractStatus();
+    if (!st || !st.on) return { ...off, state: st && typeof st.state === 'string' ? st.state : 'off' };
+    const { laneFacts, namesFor } = await import('../brain/orchestration-view.js');
+    const lf = await laneFacts();
+    const machines = Object.keys(lf.machines || {});
+    const names = machines.length ? await namesFor(machines.map((m) => ({ agent: `lane/${m}` }))) : new Map();
+    const byName = {};
+    for (const m of machines) {
+      const n = names.get(`lane/${m}`);
+      const at = lf.machines[m].receivedAt || lf.machines[m].sentAt;
+      if (!n || n.here || !at) continue;
+      if (!byName[n.computer] || Date.parse(at) > Date.parse(byName[n.computer])) byName[n.computer] = at;
+    }
+    return { on: true, state: st.state, byName };
+  } catch { return off; }
 }
 
 /** `lane: {on, state}`, and per other computer `via` ('lane'|'backup') and `laneAt`. Pure. */

@@ -99,6 +99,7 @@ import { getDomainsDir, getComputerName } from '../../src/brain/config.js';
 // section that says to call this tool first.
 import { agentInstructionsFor } from '../../src/public/next/shared/agent-instructions.js';
 import { getDefaultDomain } from '../../src/brain/config.js';
+
 import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 // The tier-1 authority carve-out (see BRIEF_IS_OWNER_AUTHORED below) needs the
 // boolean, not `refuseIfReadonly`'s formatted error object. Same predicate, one
@@ -124,6 +125,20 @@ import {
   briefAuthorityNote,
   composeContentIsData,
 } from '../../src/brain/context-framing.js';
+
+// v4.18.0 R10 (CONTRACT-v4180 §5): after a save, one fast-lane run soon, so a
+// handoff or Spec saved here reaches the other computers on the next tick
+// even with the app closed. Lazy (the lane module and its git stay off the
+// MCP's import graph until a save happens), never awaited, never throws, and
+// a no-op unless this computer turned the lane on. lane.js writes nothing to
+// stdout (the MCP's stream).
+function laneSendSoon() {
+  try {
+    import('../../src/brain/lane.js')
+      .then((m) => { try { m.laneSendAfterSave(); } catch { /* best-effort */ } })
+      .catch(() => { /* best-effort */ });
+  } catch { /* best-effort */ }
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // Response budget.
@@ -1191,6 +1206,8 @@ export async function saveWorkingStateHandler(args, storage) {
   if (!result.ok) {
     return { ok: false, error: result.message || result.reason, reason: result.reason };
   }
+
+  laneSendSoon();
 
   // Audit — best-effort, exactly as every other MCP write tool does it. A
   // failed audit must never turn a completed write into a reported failure.
@@ -2415,6 +2432,7 @@ export async function saveSpecHandler(args, storage) {
     for (const k of ['current', 'ids', 'tasks']) if (r[k] !== undefined) out[k] = r[k];
     return out;
   }
+  laneSendSoon();
   try {
     await storage.appendToWriteAudit(project.domain, {
       ts: r.saved, tool: 'save_spec', project: r.project, scope: r.scope, machine: r.machine, paths: [r.path], bytes: r.bytes,

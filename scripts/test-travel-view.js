@@ -163,5 +163,22 @@ section('§3  THE VOCABULARY ADDITIONS (§3.7) and the `curator` glyph');
   throws(() => marker('update', { word: 'Update ready' }), 'the closed vocabulary still refuses a word of another kind');
 }
 
+// v4.18.0 integration: every state word GET /api/sync/lane / travel's `lane` can carry —
+// including the lane's extra "off" — draws under the STRICT closed vocabulary (no fault, no
+// new colour: the lane's state is never a marker; only `on` and per-computer `via` are read).
+{
+  let fault = null;
+  for (const state of ['off', 'ok', 'paused', 'identity-conflict', 'git-too-old', 'refused']) {
+    for (const on of [true, false]) {
+      for (const pro of [true, false]) {
+        try {
+          travelHtml({ here: { name: 'A' }, others: [{ name: 'B', asOf: '2026-12-14T09:00:00Z', via: on ? 'lane' : 'backup', laneAt: on ? '2026-12-14T09:40:00Z' : null }], lanes: [], lane: { on, state } }, { pro });
+        } catch (e) { fault = fault || state + '/' + on + ': ' + e.message; }
+      }
+    }
+  }
+  ok(fault === null, 'v4.18: every lane state word (off, ok, paused, identity-conflict, git-too-old, refused) draws with no vocabulary fault', fault);
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-travel-view: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

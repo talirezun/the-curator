@@ -391,7 +391,7 @@ export async function presencePayload(now = Date.now()) {
     idle.push({ id: CLAUDE_APP_ROW, label: labelOf(CLAUDE_APP_ROW), lastUsedAt: null, state: 'set-up-later', openNow: false, openSince: null, place: 'Code tab', chat });
   }
   // v4.18.0 (CONTRACT-v4180 §6): each chip's orchestration role and task.
-  let orchFacts = { agents: new Map(), events: [] };
+  let orchFacts = { agents: new Map(), events: [], lane: null };
   let laneFactForComputer = () => ({ route: 'backup', laneAt: null });
   let harnessOfAgentId = () => null;
   let presenceOrchHook = null;
@@ -433,7 +433,7 @@ export async function presencePayload(now = Date.now()) {
       .filter((t) => typeof t === 'string' && Number.isFinite(Date.parse(t)))
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
     const asOf = backupAt || (theirs[0] ? new Date(theirs[0].at).toISOString() : null);
-    const lane = laneFactForComputer(g.machineIds);
+    const lane = laneFactForComputer(g.machineIds, orchFacts.lane);
     others.push({
       key: g.key, name: n.name, asOf, asOfKind: backupAt ? 'backup' : 'saves',
       // v4.18.0 (§6): how this computer's facts arrive — Backup, or the fast lane.

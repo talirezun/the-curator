@@ -10550,14 +10550,17 @@ export const SPEC_AUTHORITY_NOTE = 'The Spec is work the owner delegated through
 // Every orchestration READ of another agent's folder (its SPEC.md, its
 // journal) goes through these two functions, so the fast lane's read
 // chokepoint (`resolveStateReadFull` / the lane's folder listing, package
-// LANE) plugs in at ONE place. TODAY THEY ARE LOCAL ONLY: the file on this
-// disk, `via: 'folder'`. At integration, replace the two bodies with the
-// lane's chokepoint; nothing else in this block changes.
+// LANE) plugs in at ONE place. Integrated (v4.18.0): the read goes through
+// resolveStateReadFull — the module's ONE read chokepoint — and the listing
+// through dirNamesWithLane, so another computer's SPEC.md or journal that only
+// the lane cache holds is read exactly like a handoff. With the lane off both
+// are the local disk, `via: 'folder'`.
 export async function orchestrationReadSeam(domain, relPath) {
-  return { abs: resolveInsideState(domain, relPath), via: 'folder', from: null, sentAt: null };
+  const r = await resolveStateReadFull(domain, relPath);
+  return { abs: r.abs || null, via: r.via === 'lane' ? 'lane' : 'folder', from: r.from || null, sentAt: r.sentAt || null };
 }
-async function orchestrationDirNamesSeam(domain, abs /* , relDir */) {
-  return (await safeDirNames(abs)).safe;
+async function orchestrationDirNamesSeam(domain, abs, relDir) {
+  try { return splitAddressable(await dirNamesWithLane(abs, domain, relDir || '')).safe; } catch { return []; }
 }
 
 /** Validate a stored `orchestration` object. Pure; null when unusable. */

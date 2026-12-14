@@ -15,6 +15,7 @@ import * as ws from './working-state.js';
 import { agentNames } from './computers.js';
 import { getDomainsDir, getComputerName } from './config.js';
 import { prOf } from './spec.js';
+import { loadLaneView, readLaneStatusFile } from './lane-read.js';
 
 /** An agent counts as in use now when it saved within this window. */
 export const IN_USE_NOW_MS = 10 * 60 * 1000;
@@ -184,12 +185,41 @@ export function needsDetail(board) {
 const TASK_RANK = { 'in-progress': 0, blocked: 1, 'in-review': 2, todo: 3 };
 
 /**
- * THE FAST-LANE SEAM for presence: how another computer's facts arrive.
- * Today Backup only (`route: 'backup'`, no `laneAt`); the lane package
- * replaces this body with its receive facts (`route: 'lane'`, `laneAt`).
+ * The fast lane's facts on this computer, for presence: is it on here, and
+ * per other computer (machine id) when its copy last arrived. Read-only (the
+ * lane's cache index and status file); never throws.
+ *   { on, machines: { <machine>: { receivedAt, sentAt } } }
  */
-export function laneFactForComputer(/* machineIds */) {
-  return { route: 'backup', laneAt: null };
+export async function laneFacts() {
+  try {
+    const st = await readLaneStatusFile();
+    if (!st || !st.enabled) return { on: false, machines: {} };
+    const view = await loadLaneView();
+    const machines = {};
+    if (view && view.machines) {
+      for (const [m, info] of Object.entries(view.machines)) {
+        if (m === view.own || !info || typeof info !== 'object') continue;
+        machines[m] = { receivedAt: typeof info.receivedAt === 'string' ? info.receivedAt : null, sentAt: typeof info.sentAt === 'string' ? info.sentAt : null };
+      }
+    }
+    return { on: true, machines };
+  } catch { return { on: false, machines: {} }; }
+}
+
+/**
+ * THE FAST-LANE SEAM for presence: how another computer's facts arrive.
+ * `route: 'lane'` + `laneAt` (its copy's newest arrival here) when the lane
+ * is on here and carries one of that computer's machine ids; else Backup.
+ */
+export function laneFactForComputer(machineIds = [], lane = null) {
+  if (!lane || !lane.on) return { route: 'backup', laneAt: null };
+  let at = null;
+  for (const m of machineIds || []) {
+    const f = lane.machines && lane.machines[m];
+    const t = f && (f.receivedAt || f.sentAt);
+    if (t && (!at || Date.parse(t) > Date.parse(at))) at = t;
+  }
+  return at ? { route: 'lane', laneAt: at } : { route: 'backup', laneAt: null };
 }
 
 /**
@@ -201,8 +231,8 @@ export function laneFactForComputer(/* machineIds */) {
  *   - a Spec change seen for the first time: a task whose state or assignee
  *     moved by the Spec since this process last read the board.
  * Each key is remembered in this process (bounded), so a later read never
- * repeats it. `arrived` events come from the lane's receive tick (seam: none
- * today). Never throws.
+ * repeats it. `arrived` events: a report or a Spec version a fast-lane copy
+ * brought, timed by the lane's receive of that computer. Never throws.
  *   { agents: Map agent → { role, project, domain, task }, events, projects }
  */
 const _seenEvents = new Set();
@@ -219,6 +249,15 @@ export function __resetPresenceEventsForTest() { _seenEvents.clear(); _lastBoard
 export async function presenceOrchestration(now = Date.now()) {
   let projects = [];
   try { projects = await orchestrationOverview({ withBoards: true, onlyOn: true }); } catch { projects = []; }
+  const lane = await laneFacts();
+  // When a lane copy from `agent`'s computer last arrived here (null: not by the lane).
+  const arrivedAt = (agent) => {
+    const m = String(agent || '').split('/')[1];
+    const f = m && lane.machines[m];
+    const t = f ? Date.parse(f.receivedAt || '') : NaN;
+    return Number.isFinite(t) ? t : null;
+  };
+  const freshArrival = (t) => t !== null && now - t <= EVENTS_WINDOW_MS && t <= now + 60000;
   const agents = new Map();
   const events = [];
   for (const p of projects) {
@@ -237,6 +276,21 @@ export async function presenceOrchestration(now = Date.now()) {
     }
     // Reports seen for the first time.
     for (const r of p.reports) {
+      // A report the fast lane brought: ONE `arrived` event, timed by the
+      // lane's receive (the save itself may be older than the window), keyed
+      // by the save so a later read never replays it.
+      if (r.via === 'lane') {
+        const t0 = arrivedAt(r.agent);
+        if (!freshArrival(t0) || r.at > t0 + 60000) continue;
+        for (const k of r.tasks) {
+          const t = tasks.find((x) => x.id === k.id);
+          if (!t || t.by !== r.agent) continue;
+          if (!rememberEvent(`a|${p.domain}/${p.project}|${r.agent}|${r.at}|${k.id}|${k.state}`)) continue;
+          const to = k.state === 'in-review' && t.review ? t.review : p.orch.orchestrator;
+          events.push({ kind: 'arrived', at: new Date(t0).toISOString(), from: r.agent, to, id: k.id, state: k.state, project: p.project, domain: p.domain });
+        }
+        continue;
+      }
       if (now - r.at > EVENTS_WINDOW_MS || r.at > now + 60000) continue;
       for (const k of r.tasks) {
         const t = tasks.find((x) => x.id === k.id);
@@ -244,6 +298,14 @@ export async function presenceOrchestration(now = Date.now()) {
         if (!rememberEvent(`r|${p.domain}/${p.project}|${r.agent}|${r.at}|${k.id}|${k.state}`)) continue;
         const to = k.state === 'in-review' && t.review ? t.review : p.orch.orchestrator;
         events.push({ kind: 'task-moved', at: new Date(r.at).toISOString(), from: r.agent, to, id: k.id, state: k.state, project: p.project, domain: p.domain });
+      }
+    }
+    // A new Spec version the fast lane brought: ONE `arrived` event per version.
+    const sp = p.orch.spec;
+    if (sp && sp.via === 'lane') {
+      const t0 = arrivedAt(p.orch.orchestrator);
+      if (freshArrival(t0) && rememberEvent(`as|${p.domain}/${p.project}|${sp.version}|${sp.sha256}`)) {
+        events.push({ kind: 'arrived', at: new Date(t0).toISOString(), from: p.orch.orchestrator, to: null, id: null, spec: sp.version, project: p.project, domain: p.domain });
       }
     }
     // Spec changes seen for the first time (the orchestrator moved a task).
@@ -261,7 +323,7 @@ export async function presenceOrchestration(now = Date.now()) {
     _lastBoards.set(key, nowMap);
   }
   events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { agents, events: events.slice(0, 50), projects };
+  return { agents, events: events.slice(0, 50), projects, lane };
 }
 
 /** The agent of a chip: a harness id on a machine, in a project if named. Pure. */
