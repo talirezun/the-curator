@@ -49,6 +49,9 @@ export const LEFT_WORDS = Object.freeze({
   failed: 'Failed · the last connect did not finish',
   unconfirmed: 'Failed · it didn’t confirm the connection',
   notConnected: 'Not connected',
+  // A32: '<Agent> lost its connection' (the agent's name goes first).
+  lost: ' lost its connection',
+  lostLine: 'Lost its connection',
   manual: 'Can’t be connected automatically yet',
   commit: 'Not committed yet',
 });
@@ -138,11 +141,15 @@ function agentEntry(it) {
     item = { level: 'red', word: 'Failed', markKind: 'error', detail: LEFT_WORDS.failed, sub: '', verb: 'Connect', group: 'connect', flow: 'harness', how: f ? str(f.how) : '' };
   } else if (it.state !== 'ready' && it.state !== 'waiting' && it.manual === true) {
     return { line: Object.assign(line, { word: 'Not connected', markKind: 'off', sub: LEFT_WORDS.manual, dim: true, manual: true }), item: null };
-  } else if (it.state === 'needs-you' && it.use) {
-    // Used here (a session in the last 14 days) but its settings entry is not where The Curator
-    // looks: it works — the project page's own words, "Connected · entry not found" (audit A3).
-    // Never "Not connected" with a Connect that would write a second entry (e2e-world-v412 A3).
+  } else if (it.entry === 'not-found') {
+    // Its settings entry is not where The Curator looks, but it still CALLS The Curator here
+    // (the server's A32 rule, in-use.js stillCallsHere: a call within 3 days): it works — the
+    // project page's own words, "Connected · entry not found" (audit A3). Never counted.
     return { line: Object.assign(line, { word: 'Connected', sub: 'entry not found' }), item: null };
+  } else if (it.lost === true) {
+    // A32: no entry found AND no call for 3 days — it lost its connection. A need whose
+    // Reconnect opens its own Connect flow (R1: every need is resolved by its button).
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.lostLine, sub: LEFT_WORDS.lostLine, verb: 'Reconnect', group: 'connect', flow: 'harness', lost: true };
   } else if (it.state === 'needs-you' || it.state === 'off') {
     item = { level: 'grey', word: 'Not connected', markKind: 'off', detail: LEFT_WORDS.notConnected, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
   } else if (it.skills === 'missing') {
@@ -287,7 +294,8 @@ export function nextCard(m, o) {
   const title = group.length > 1 ? namesOf(names) + ' · agent instructions'
     : first.kind === 'project' ? first.title + ' · agent instructions'
       : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills'
-        : first.unconfirmed ? first.title + ' didn’t confirm the connection' : first.title;
+        : first.unconfirmed ? first.title + ' didn’t confirm the connection'
+          : first.lost ? first.title + LEFT_WORDS.lost : first.title;
   // A section's card opens its page (level 2): its verb is the section's own.
   // The card's word is its own projects' (03b: "Update available"), never the team repositories' amber.
   const face = own[0] || first;

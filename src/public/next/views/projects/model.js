@@ -31,12 +31,13 @@ import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 import { runsInWords } from '../../shared/harness-pick.js';
 import { fixKey } from './page.js';
+import { doorFix, harnessConnectTarget } from './doors.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
-  connectionProvenHere, entryNotFoundReason,
+  connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
   skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
   firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD,
 } from '../setup-step.js';
@@ -1201,6 +1202,10 @@ export function agentChecklist(t, data, o = {}) {
       // Audit A3 (T1): proven connected here — say so, offer no set-up as if it were not.
       reason = entryNotFoundReason(word) + '.';
       provenUnknown = true;
+    } else if (connectionLostHere(t)) {
+      // A32: it lost its connection — Setup's words and its ONE door (Setup › Connect › this harness).
+      reason = lostReason(word) + '.';
+      action = doorFix(harnessConnectTarget(t.id));
     } else {
       reason = label + '’s settings on this ' + word + ' don’t name The Curator yet. Connect shows the change first — or the text to paste.';
       action = { label: 'Connect', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id }, primary: next === x };
@@ -2166,6 +2171,10 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
 export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
   if (h.kind === 'ready') return { kind: 'ready', word: 'Can continue' };
+  // v4.17.1 (owner A32): no entry found and no call for 3 days — it LOST its
+  // connection: the need Setup shows, in its words, with its door (Setup ›
+  // Connect › this harness). On every project, like Setup (per computer).
+  if (connectionLostHere(t)) return { kind: 'needs-you', word: LOST_WORD, lost: true };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
   if (h.notUsedHere) return { kind: 'off', word: NOT_USED_HERE_WORD };
   if (h.kind === 'off') {

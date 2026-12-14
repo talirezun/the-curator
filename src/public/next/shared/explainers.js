@@ -1137,8 +1137,9 @@ const E = {
     guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
   },
   // v4.13.0 (owner T1): "Connected · entry not found" — a harness that
-  // reached The Curator from this computer (a call within the in-use window,
-  // or its connection open now) with no settings entry The Curator checks.
+  // reached The Curator from this computer with no settings entry The Curator
+  // checks. v4.17.1 (owner A32): only while it called within 3 days; then
+  // Setup's need "<Agent> lost its connection · Reconnect".
   'projects.entry-not-found': {
     label: 'Why the entry was not found',
     title: 'Connected · entry not found',
@@ -1146,6 +1147,7 @@ const E = {
     points: [
       { icon: 'agent', text: 'So its other setup steps can’t be checked here.' },
       { icon: 'computer', text: 'Its calls from here prove the connection; nothing needs you.' },
+      { icon: 'agent', text: 'After 3 days with no call, Setup asks you to reconnect it.' },
     ],
     guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
   },

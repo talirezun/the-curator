@@ -52,6 +52,11 @@ export function projectTarget(domain, project, cls, o = {}) {
   return isStr(o.harness) ? { ...t, args: h } : t;
 }
 
+/** v4.17.1 (A32): a harness's own Connect flow in Setup — Setup › Connect › that harness (the Reconnect door). */
+export function harnessConnectTarget(harness) {
+  return { section: 'connect', item: 'harness:' + harness, flow: 'harness', args: { harness } };
+}
+
 /** The header's target: the project's own item in Setup (s07). */
 export function projectSetupTarget(domain, project) {
   return { section: 'agents-brain', item: projectItemId(domain, project) };
