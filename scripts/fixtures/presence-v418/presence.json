@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "now": "2026-12-14T09:41:00.000Z",
+  "thisComputer": { "key": "install:862f5b", "name": "MacBook Pro", "live": true },
+  "here": [
+    { "id": "claude-code", "label": "Claude Code", "kind": "harness", "inUseNow": true, "state": "in-use-now",
+      "lastUsedAt": "2026-12-14T09:40:10.000Z", "project": { "domain": "work", "project": "ticket-search" }, "inUse": true,
+      "agent": "claude-code/macbook-pro-862f5b", "role": "orchestrator",
+      "task": { "project": "ticket-search", "id": "T-006", "title": "Filter chips", "state": "in-review", "as": "review" } },
+    { "id": "codex", "label": "Codex", "kind": "harness", "inUseNow": true, "state": "in-use-now",
+      "lastUsedAt": "2026-12-14T09:39:00.000Z", "project": { "domain": "work", "project": "ticket-search" }, "inUse": true,
+      "agent": "codex/macbook-pro-862f5b", "role": null,
+      "task": { "project": "ticket-search", "id": "T-004", "title": "Results page", "state": "in-progress" } },
+    { "id": "claude-desktop", "label": "Claude app", "kind": "chat-app", "inUseNow": false,
+      "lastUsedAt": "2026-12-14T08:32:00.000Z", "project": null, "inUse": true, "role": "orchestrator",
+      "task": { "project": "ticket-search", "id": "T-001", "title": "never drawn on a chat app", "state": "merged" } }
+  ],
+  "hereIdle": [],
+  "others": [
+    { "key": "install:4b1e00", "name": "Mac mini", "asOf": "2026-12-14T06:40:00.000Z", "asOfKind": "backup",
+      "route": "lane", "laneAt": "2026-12-14T09:40:00.000Z",
+      "saves": [
+        { "harnessId": "opencode", "label": "OpenCode", "at": "2026-12-14T09:40:00.000Z", "domain": "work", "project": "ticket-search",
+          "agent": "opencode/mac-mini-4b1e", "role": null,
+          "task": { "project": "ticket-search", "id": "T-009", "title": "Highlight matches", "state": "in-progress" } },
+        { "harnessId": "antigravity", "label": "Antigravity", "at": "2026-12-14T09:27:00.000Z", "domain": "work", "project": "ticket-search",
+          "agent": "antigravity/mac-mini-4b1e", "role": null,
+          "task": { "project": "ticket-search", "id": "T-005", "title": "Rate limit for search", "state": "blocked" } }
+      ] }
+  ],
+  "events": [
+    { "kind": "task-moved", "at": "2026-12-14T09:40:30.000Z", "from": "opencode/mac-mini-4b1e", "to": "claude-code/macbook-pro-862f5b", "id": "T-006" },
+    { "kind": "task-moved", "at": "2026-12-14T09:30:00.000Z", "from": "opencode/mac-mini-4b1e", "to": "codex/macbook-pro-862f5b", "id": "T-008" }
+  ],
+  "activity": { "from": "2026-12-13T10:00:00.000Z", "bucketMs": 3600000, "here": [], "others": [] },
+  "logCovers": { "from": "2026-12-01T00:00:00.000Z", "full14d": true }
+}

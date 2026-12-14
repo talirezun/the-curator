@@ -44,6 +44,8 @@ import { onSetupOverview, setupOverview, setupLeftNow, SETUP_CHANGED } from './s
 import { retirementChecked } from '../shared/model-retirement.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
+// v4.18.0 (contract §8): the ONE authored motion — planned by the model, drawn here.
+import { drawWires, playMotion, motionBusy, prefersReducedMotion } from './home/motion.js';
 
 // ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
 // The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
@@ -245,6 +247,8 @@ export async function readHome() {
       summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)));
   }));
   return {
+    // v4.18.0 (contract §6): the needs-summary's `kind: "tasks"` rows (one per orchestrated project).
+    taskNeeds: taskRowsOf(needsSummary),
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -254,6 +258,14 @@ export async function readHome() {
     needsComputing: !!(needsSummary && needsSummary.computing === true),
     team, projects, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
   };
+}
+
+/** The §6 task rows, wherever the needs answer carries them (`tasks`, or `rows` of kind "tasks"). */
+function taskRowsOf(ns) {
+  if (!ns || ns.ok === false) return [];
+  const a = Array.isArray(ns.tasks) ? ns.tasks : [];
+  const b = Array.isArray(ns.rows) ? ns.rows : [];
+  return a.concat(b).filter((r) => r && r.kind === 'tasks');
 }
 
 function modelOf(data) {
@@ -275,8 +287,54 @@ function modelOf(data) {
   };
 }
 
+// ── v4.18.0 (contract §6, §8): Home ALIVE ─────────────────────────────────
+// Every real event in GET /api/presence `events` plays ONCE per app session
+// (its key is kept here); a repaint asked for while a token is in flight waits
+// until it lands, so the morph never cuts it. Presence is re-read every 30 s
+// while Home is the visible view, and never in the background.
+const seenEvents = new Set();
+let paintHeld = false;
+export const PRESENCE_EVERY_MS = 30000;
+let presenceTimer = null;
+
+function mapEl() {
+  const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
+  return root ? root.querySelector('.hm-presence .hm-pc-map:not(.hm-pc-wait)') : null;
+}
+function animate(token) {
+  if (!homeCache || !isCurrentMount(token)) return;
+  const m = HM.presenceModel(homeCache.presence);
+  const plan = HM.motionPlan(m, { seen: seenEvents, reduced: prefersReducedMotion() });
+  for (const step of plan) seenEvents.add(step.key);
+  if (!plan.length) return;
+  playMotion(mapEl(), plan).catch(() => {}).finally(() => {
+    if (paintHeld && isCurrentMount(token)) { paintHeld = false; paint(token); }
+  });
+}
+async function rereadPresence(token) {
+  if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
+  const p = await getJson('/api/presence').catch(() => null);
+  if (!p || p.ok !== true || !homeCache || !isCurrentMount(token)) return;
+  homeCache = { ...homeCache, presence: p };
+  paint(token);
+  animate(token);
+}
+function startPresenceTick(token) {
+  stopPresenceTick();
+  if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+  presenceTimer = setInterval(() => { rereadPresence(token).catch(() => {}); }, PRESENCE_EVERY_MS);
+}
+function stopPresenceTick() { if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; } }
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (!myToken || !isCurrentMount(myToken) || !painted) return;
+    if (document.visibilityState === 'visible') { startPresenceTick(myToken); rereadPresence(myToken).catch(() => {}); } else stopPresenceTick();
+  });
+}
+
 function paint(token) {
   if (!isCurrentMount(token)) return;
+  if (painted && motionBusy()) { paintHeld = true; return; }
   const m = homeCache ? modelOf(homeCache) : { pro: isPro(), loading: true, needs: [], cards: null };
   const html = homePageHtml(m);
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
@@ -300,6 +358,7 @@ function refresh(token) {
     homeCache = data;
     paintBadge(data);
     paint(token);
+    animate(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
     if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
@@ -334,6 +393,8 @@ async function waitNeeds(token) {
 function bind(token) {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
+  // v4.18.0: the wires are laid from the real boxes after every paint (a repaint clears the layer).
+  try { drawWires(mapEl()); } catch { /* the picture stands without its wires */ }
   wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); }, token);
   root.querySelectorAll('[data-hm-act]').forEach((el) => {
     if (el.__hmBound) return;
@@ -348,6 +409,8 @@ function onAct(token, el) {
     case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
+    // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
+    case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '' }); navigate('memory'); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'backup': navigate('sync'); return;
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.
@@ -393,7 +456,8 @@ registerView('home', {
     if (!homeCache && empty) setTimeout(() => { retirementChecked(1500).then(() => { if (!painted && isCurrentMount(token)) paint(token); }); }, HOME_WAIT_MS);
     else paint(token);
     refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
-    return () => { painted = false; if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
+    startPresenceTick(token);
+    return () => { painted = false; paintHeld = false; stopPresenceTick(); if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
   },
 });
 
