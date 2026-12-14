@@ -66,7 +66,7 @@
    controls (Send, Get updates, an ⓘ) sit above it. */
 .tb-tr[data-tb-row] { position: relative; }
 .tb-tr[data-tb-row] .tb-open::after { content: ""; position: absolute; inset: 0; }
-.tb-tr[data-tb-row] button:not(.tb-open), .tb-tr[data-tb-row] a, .tb-tr[data-tb-row] .kit-tip { position: relative; z-index: 1; }
+.tb-tr[data-tb-row] button:not(.tb-open), .tb-tr[data-tb-row] a, .tb-tr[data-tb-row] .tb-td-act, .tb-tr[data-tb-row] .tb-td-send { position: relative; z-index: 1; }
 .tb-tr[data-tb-row]:hover > .tb-td { background: var(--mat-row-hover); }
 .tb-tr[data-tb-row]:hover > .tb-td-send.is-need { background: var(--status-attn-tint); }
 .tb-td-send.is-need { background: var(--status-attn-tint); }

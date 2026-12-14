@@ -364,11 +364,12 @@ section('§G P5-D12: Projects says the server\'s Simple twin while Pro is off');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const { toFixNotices, fixSpec } = await import('../src/public/next/views/projects/model.js');
-  const data = { tools: [{ id: 'codex', label: 'Codex' }], toFix: [{ tool: 'codex', kind: 'bridge', text: 'Codex’s MCP entry: outdated.', detail: 'Open Settings › Agents to see each file it read.',
+  const data = { tools: [{ id: 'codex', label: 'Codex', saved: { at: '2026-12-01T10:00:00Z', thisMachine: true } }], toFix: [{ tool: 'codex', kind: 'bridge', text: 'Codex’s MCP entry: outdated.', detail: 'Open Settings › Agents to see each file it read.',
     simpleText: 'Codex’s connection to The Curator needs a fix.', simpleDetail: 'Open Settings › Agents to see what The Curator found.',
     fixes: [{ kind: 'copy-snippet', tool: 'codex', label: 'Copy MCP entry', simpleLabel: 'Copy the setup text' }] }] };
   const s = toFixNotices(data, false)[0];
   const p = toFixNotices(data, true)[0];
+  if (!s || !p) { ok(false, 'a Codex that saved this project still produces its fix notice in Simple and Pro (P5/P12: a harness that never saved is quiet)', JSON.stringify({ s: !!s, p: !!p })); throw new Error('§G needs a notice to assert on'); }
   ok(s.title === 'Codex’s connection to The Curator needs a fix.' && /what The Curator found/.test(s.line), 'Simple: the server\'s simpleText and simpleDetail', JSON.stringify(s));
   ok(/MCP entry/.test(p.title), 'Pro: the technical words', p.title);
   // Agents setup (owner, 2026-11-30: a fix appears ONCE): in Simple the fix
