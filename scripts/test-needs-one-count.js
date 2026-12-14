@@ -155,7 +155,7 @@ console.log('\n§6 inside the project page: ONE rule for every surface');
   ok(!/need a step|needs a step/.test(M.connectStateLine(d, O).line), 'connectStateLine does not say "needs a step"', M.connectStateLine(d, O));
   ok(!Object.values(M.hereCell(t, d)).includes('needs-you'), 'hereCell has no needs-you pip', M.hereCell(t, d));
   // The same project in use: all of them say it.
-  const u = noFolder(true);
+  const u = { ...noFolder(true), assignedTools: ['codex'] };   // v4.18.0 (P5): on this project (assigned), never saved yet
   ok(M.harnessState(u.tools[0], u, O).kind === 'needs-you' && M.needsItems(u, O).length === 1, 'in use: harnessState and needsItems both need you');
   // No projectUse (a reading kept by v4.14.1): the per-harness rule, as before.
   const old = noFolder(true, IDLE); delete old.projectUse;
@@ -194,7 +194,7 @@ console.log('\n§7 v4.15.0: the lane says the harness (CC, not CA); the Connect 
   const dr = M.harnessDrawerModel(t, idle, O);
   const kinds = dr.groups.flatMap((g) => g.rows.map((r) => r.kind));
   ok(dr.kind === 'off' && !kinds.includes('needs-you') && dr.rail.every((x) => x.state !== 'now'), '★ LOW 2: the drawer says no "Needs you" where the pick says off (marker, lines and rail agree)', { kind: dr.kind, kinds, rail: dr.rail.map((x) => x.state) });
-  const used = noFolder(true); const ut = used.tools[0];
+  const used = { ...noFolder(true), assignedTools: ['codex'] }; const ut = used.tools[0];
   const urow = M.harnessRow(ut, used, O);
   const udr = M.harnessDrawerModel(ut, used, O);
   ok(urow.kind === 'needs-you' && udr.kind === 'needs-you' && udr.groups.flatMap((g) => g.rows.map((r) => r.kind)).includes('needs-you') && udr.rail.some((x) => x.state === 'now'), 'control: in use, the same harness is Needs you in the row AND the drawer (the rule only silences an idle project)');

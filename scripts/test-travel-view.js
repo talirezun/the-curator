@@ -55,7 +55,10 @@ section('§1  ROUTE MARK — three routes, one neutral look, always words');
     const mark = d.querySelector('.kit-route');
     ok(mark && mark.getAttribute('data-route') === route && d.querySelector('svg') && d.querySelector('svg').getAttribute('data-icon') === glyph[route], route + ': its own glyph (' + glyph[route] + ') and data-route');
     ok(d.textContent.replace(/\s+/g, ' ').trim() === r.words.simple, route + ': the Simple words are on screen — "' + r.words.simple + '"');
-    ok(mark.getAttribute('title') === r.words.pro || r.words.pro === r.words.simple, route + ': the Pro words are the title (both layouts carry both)');
+    // v4.18.0 P6 (owner D4): no tooltip over text, and never the Pro words (an ISO time) in Simple.
+    // Each layout says its own words; Pro's are checked on the Pro render below.
+    ok(!mark.hasAttribute('title') && (r.words.pro === r.words.simple || !routeMarkHtml(r).includes(r.words.pro)), route + ': Simple carries no tooltip and never the Pro words (P6, D4)', routeMarkHtml(r));
+    ok(!parse(routeMarkHtml(r, { pro: true })).querySelector('.kit-route').hasAttribute('title'), route + ': Pro carries no tooltip over its text either');
     ok(parse(routeMarkHtml(r, { pro: true })).textContent.replace(/\s+/g, ' ').trim() === r.words.pro, route + ': Pro says the Pro words');
     const compact = parse(routeMarkHtml(r, { compact: true })).querySelector('.kit-route');
     ok(compact && compact.getAttribute('aria-label') === r.words.simple && compact.getAttribute('role') === 'img' && !compact.textContent.trim(), route + ': compact is the glyph alone, the words its accessible name');
@@ -93,7 +96,16 @@ section('§2  TRAVEL — motion only from a real event; honest; neutral');
   ok(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.kit-lane-pulse\s*\{\s*animation:\s*none/.test(tcss), 'reduced motion: the dot is still');
   ok(/animation:[^;]*\s1\s+both/.test(tcss), 'the dot runs once (iteration 1) and rests — it never loops');
   const withLane = JSON.parse(JSON.stringify(two)); withLane.lane = { route: 'curator', via: 'lane', moved: { at: '2026-12-12T08:59:00Z' }, junk: true };
-  ok(travelHtml(withLane, { now: NOW }) === travelHtml(two, { now: NOW }), 'the RESERVED `lane` field is ignored in v4.17.0 (byte-identical with and without it)');
+  ok(travelHtml(withLane, { now: NOW }) === travelHtml(two, { now: NOW }), 'the RESERVED `lane` field is ignored unless it is ON (v4.18.0) (byte-identical with and without it)');
+  // v4.18.0 (contract §7, picture 05b): the lane ON → another computer kept in step reads "kept in step · ‹age›", never "as of".
+  {
+    const on = JSON.parse(JSON.stringify(two)); on.lane = { on: true, state: 'ok' };
+    on.others = on.others.map((c) => ({ ...c, via: 'lane', laneAt: new Date(NOW - 60000).toISOString() }));
+    const t = drawn(on).querySelector('[data-travel-computer="other"]').textContent;
+    ok(/kept in step · 1 min ago/.test(t) && !/as of/.test(t), 'the lane ON: the other computer reads "kept in step · 1 min ago"', t);
+    const off = JSON.parse(JSON.stringify(on)); off.lane = { on: false };
+    ok(/as of/.test(drawn(off).querySelector('[data-travel-computer="other"]').textContent), 'CONTROL: the lane OFF: still "as of …"');
+  }
   for (const m of [two, closed, still, { ok: true }, {}]) ok(drawn(m).querySelector('[data-travel-closed-note]'), 'the app-closed note is always drawn' + (m.appClosedNote ? '' : ' (default words when the model carries none)'));
   ok(drawn({}).querySelector('[data-travel-closed-note]').textContent === APP_CLOSED_DEFAULT, 'the default says the app must be open');
   ok(/MacBook Pro was last seen 3 days ago/.test(drawn(closed).textContent), 'a quiet computer is named with when it was last seen (the model\'s own sentence)');
@@ -144,7 +156,7 @@ section('§3  THE VOCABULARY ADDITIONS (§3.7) and the `curator` glyph');
   ok(MARKER_WORDS.waiting.includes('Waiting for its first handoff'), 'waiting: "Waiting for its first handoff"');
   ok(MARKER_WORDS.ready.includes('Connected · settings entry') && MARKER_WORDS.ready.includes('Connected · extension') && MARKER_WORDS.ready.includes('Can continue'), 'ready: "Connected · settings entry", "Connected · extension", "Can continue"');
   ok(MARKER_WORDS.unknown.includes('Not checked here') && MARKER_WORDS.unknown.includes('Checking…'), 'unknown: "Not checked here", "Checking…"');
-  ok(MARKER_WORDS.off.includes('Not yet') && MARKER_WORDS.off.includes('Coming next') && MARKER_WORDS.waiting.includes('Update ready'), 'the existing "Not yet", "Coming next" and "Update ready" stay');
+  ok(MARKER_WORDS.off.includes('Not yet') && MARKER_WORDS.off.includes('Coming next'), 'the existing "Not yet" and "Coming next" stay');
   ok(!NEEDS_REASONS.includes('Skills old') && !MARKER_WORDS['needs-you'].includes('Skills old'), '"Skills old" is gone from the needs-you words (A9)');
   for (const [k, w] of [['update', 'Update available'], ['info', 'Not committed yet'], ['info', 'Older here'], ['waiting', 'Waiting for its first handoff']]) {
     const h = marker(k, { word: w });
@@ -152,6 +164,23 @@ section('§3  THE VOCABULARY ADDITIONS (§3.7) and the `curator` glyph');
   }
   ok(ICON_NAMES.includes('curator') && ICON_MEANS.curator === 'the Curator', '`curator` is in the closed icon set with its meaning');
   throws(() => marker('update', { word: 'Update ready' }), 'the closed vocabulary still refuses a word of another kind');
+}
+
+// v4.18.0 integration: every state word GET /api/sync/lane / travel's `lane` can carry —
+// including the lane's extra "off" — draws under the STRICT closed vocabulary (no fault, no
+// new colour: the lane's state is never a marker; only `on` and per-computer `via` are read).
+{
+  let fault = null;
+  for (const state of ['off', 'ok', 'paused', 'identity-conflict', 'git-too-old', 'refused']) {
+    for (const on of [true, false]) {
+      for (const pro of [true, false]) {
+        try {
+          travelHtml({ here: { name: 'A' }, others: [{ name: 'B', asOf: '2026-12-14T09:00:00Z', via: on ? 'lane' : 'backup', laneAt: on ? '2026-12-14T09:40:00Z' : null }], lanes: [], lane: { on, state } }, { pro });
+        } catch (e) { fault = fault || state + '/' + on + ': ' + e.message; }
+      }
+    }
+  }
+  ok(fault === null, 'v4.18: every lane state word (off, ok, paused, identity-conflict, git-too-old, refused) draws with no vocabulary fault', fault);
 }
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-travel-view: ' + passed + ' passed, ' + failed + ' failed');

@@ -540,6 +540,9 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     // v4.13.0 (N-5): the opt-in automatic backup's 15-minute timer (each tick
     // checks the setting; off by default; push only; never in a test world).
     import('./brain/auto-backup.js').then((m) => m.startAutoBackup()).catch(() => {});
+    // v4.18.0: the fast lane's tick (~90 s; each tick checks the per-computer
+    // setting, OFF by default; never in a test world unless CURATOR_LANE_TIMER=1).
+    import('./brain/lane.js').then((m) => m.startFastLane()).catch(() => {});
     // Retired-model migration (2026-10-08): move a stored build pick that names
     // a model the catalogue retired FORWARD to its successor, once, and record
     // the one-time note — before the first provider resolution below logs it.

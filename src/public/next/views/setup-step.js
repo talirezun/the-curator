@@ -1191,30 +1191,59 @@ export function agentKind(t, data) {
   const m = harnessRowModel(t, data);
   const { steps } = toolGuideSteps(t, data);
   const k = agentKindOf(m.status, !!(steps[0] && steps[0].state === 'done'));
-  return k === 'needs-you' && firstSaveOnlyNeverUsed(t, data) ? 'off' : k;
+  return k === 'needs-you' && quietHere(t, data) ? 'off' : k;
 }
 
 /**
- * v4.17.1 (B7, the owner's live test): "Antigravity · No save yet ◆" on a
- * project Antigravity was never used on. A harness whose ONLY steps left are
- * the project's instructions and its first save, that has never saved THIS project on any computer and has no
- * to-fix line of its own here, is not used on this project: not a need, no ◆,
- * not on Home. It becomes ready by its first save, as before. agentKind,
- * projects/model.js harnessRow / harnessState / hereCell ask this ONE function.
+ * v4.18.0 (P5, owner decision P8a) — ONE RULE: a harness that has NEVER SAVED
+ * this project (no save of it, on any computer, lane copies included: the
+ * server's `t.saved`, built from every pair) is "Not on this project": off,
+ * not counted, no ◆, no notices for it here — whatever steps it has left
+ * (connection, skills, instructions, first save). It joins on its first save
+ * of the project. With orchestration on, a harness the orchestrator assigned
+ * a task to is on the project (`data.assignedTools`, the server's). Home, the
+ * sidebar, Setup's count (all from needsItems) and the project page
+ * (harnessRow / agentKind / hereCell / toFixNotices) ask this ONE function.
+ * (v4.17.1's B7 quieted only a harness whose steps left were its first save
+ * and instructions; the owner's emerald-shield showed Codex still counted.)
  */
 export const NOT_USED_HERE_WORD = 'Not on this project'; // shared/status.js MARKER_WORDS.off — one word per state
-export function firstSaveOnlyNeverUsed(t, data) {
-  if (!t || (t.saved && t.saved.at)) return false;
-  const { steps } = toolGuideSteps(t, data);
-  const nx = nextGuideStep(steps);
-  // The same rule for its instructions (v4.17.1, B7 on the owner's real
-  // folder): "Claude app: its instructions don't mention this project yet" on
-  // a project the Claude app never saved is not a need either — the first
-  // steps left being the instructions, then the first save, of a harness
-  // never used on this project.
-  if (!(nx && (nx.key === 'save' || nx.key === 'block') && nx.state === 'todo')) return false;
-  return itemsHere(t, data).length === 0;
+export function notOnProject(t, data) {
+  if (!t || !isStr(t.id)) return false;
+  if (t.saved && t.saved.at) return false;
+  const assigned = Array.isArray(data && data.assignedTools) ? data.assignedTools : [];
+  return !assigned.includes(t.id);
 }
+/**
+ * v4.18.0 (P12): a harness that saved this project on ANOTHER computer and has
+ * no save of it from this one (under any name) is not a need HERE: a quiet
+ * "Not here yet" ("used on ‹that computer› · not here yet"), no ◆, no count,
+ * no Fix in Setup — Setup has nothing to do for it (R1). It becomes this
+ * computer's on its first save here. A save here under another name stays
+ * the need it is (it has a save here).
+ */
+/**
+ * v4.18.0 (P14) — THE ROW a computer's save belongs to: the server's
+ * crediting (setup-check.js creditedRowOf → `rowId`; the Claude app's Code
+ * tab saves under `claude-code` and is the Claude app's row), else the
+ * journal's harness (a server older than v4.18.0). The ONE mapping the row,
+ * the other-computer column and its header read. Pure.
+ */
+export function saveRowOf(s) {
+  if (!s || typeof s !== 'object') return null;
+  return isStr(s.rowId) ? s.rowId : isStr(s.tool) ? s.tool : null;
+}
+export const NOT_HERE_YET_WORD = 'Not here yet'; // shared/status.js MARKER_WORDS.off
+export function notHereYet(t, data) {
+  if (!t || !isStr(t.id) || !(t.saved && isStr(t.saved.at)) || t.saved.thisMachine === true) return false;
+  const here = physicalOf(data).find((g) => g && g.thisComputer) || null;
+  for (const i of (here && here.installs) || []) for (const s of i.saves || []) if (saveRowOf(s) === t.id) return false;
+  return true;
+}
+/** Not a need on this computer: not on the project (P5), or only used elsewhere (P12). */
+export function quietHere(t, data) { return notOnProject(t, data) || notHereYet(t, data); }
+/** v4.17.1's name, kept for its callers: the same ONE rule (notOnProject). */
+export function firstSaveOnlyNeverUsed(t, data) { return notOnProject(t, data); }
 /** The kind's words (shared/status.js STATUS_WORDS' first word) and the reader's ink. */
 export const KIND_WORDS = Object.freeze({ ready: ['ok', 'Ready'], 'needs-you': ['fix', 'Needs you'], off: ['none', 'Not connected'] });
 
@@ -1629,7 +1658,7 @@ export function ownSaveHereAt(t, data) {
   let best = null;
   for (const i of (here && here.installs) || []) {
     for (const s of i.saves || []) {
-      if (!s || s.tool !== t.id || !isStr(s.at)) continue;
+      if (!s || saveRowOf(s) !== t.id || !isStr(s.at)) continue;
       if (!(s.ownScope === true || s.scope === t.id)) continue;
       if (!best || Date.parse(s.at) > Date.parse(best)) best = s.at;
     }
@@ -1738,6 +1767,28 @@ export function simpleReaderWords(line) {
 export const SKILLS_UPDATE_WORD = 'Update available · still works';
 export const SKILLS_UPDATE_LINE = 'An update to the skills is available; nothing is wrong without it.';
 export const SKILLS_NEWER_LINE = 'Newer than this app, or changed by you — The Curator leaves them as they are.';
+/**
+ * v4.18.0 (P15): the update line for a harness's older skills — for the Claude
+ * app (its account's skills, read from their local copy) the server's one-line
+ * re-upload hint (Customize › Skills), never a folder we write. Pure.
+ */
+export function skillsUpdateLineOf(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  return c.source === 'claude-account' && isStr(c.hint) ? c.hint : SKILLS_UPDATE_LINE;
+}
+/**
+ * v4.18.0 (P15): the Claude app's OWN sentence about its skills — they are
+ * your Claude account's (read from their local copy), never "installed" in a
+ * folder. null for every other harness (and for the Claude app when it can't
+ * be checked here: its own can't-check words stand). Pure.
+ */
+export function claudeAppSkillsSentence(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  if (c.source !== 'claude-account') return null;
+  if (c.state === 'optional') return 'Your Claude account has the skills from an earlier release of The Curator; they still work. ' + skillsUpdateLineOf(t);
+  if (Array.isArray(c.newer) && c.newer.length) return 'The skills in your Claude account are changed, or newer than this app; The Curator leaves them as they are.';
+  return 'The skills in your Claude account are up to date.';
+}
 /** The skills cell's update facts: {older: [names], canUpdate}. Pure. */
 export function skillsUpdateOf(t) {
   const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
@@ -1881,11 +1932,11 @@ export function toolGuideSteps(t, data) {
       // backup, Undo); elsewhere the current skill downloads.
       state = 'done';
       const up = skillsUpdateOf(t);
-      html = p('Both skills are installed and work. ' + SKILLS_UPDATE_LINE);
+      html = p(claudeAppSkillsSentence(t) || 'Both skills are installed and work. ' + skillsUpdateLineOf(t));
       doors = up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t);
     } else if (parts.skills.state === 'ok') {
       state = 'done';
-      html = p(skillsNewerOf(t).length ? 'Both skills are installed and work (' + parts.skills.word + ').' : 'Both skills are installed and current (' + parts.skills.word + ').');
+      html = p(claudeAppSkillsSentence(t) || (skillsNewerOf(t).length ? 'Both skills are installed and work (' + parts.skills.word + ').' : 'Both skills are installed and current (' + parts.skills.word + ').'));
     } else if (tree && tree.accountHeld) {
       state = 'cant';
       // H10 (fix round 2): the one-line reason Pro's table says beside "can't check here".
@@ -2108,7 +2159,7 @@ export function otherComputersOf(t, data) {
     let best = null;
     for (const i of g.installs) {
       for (const sv of i.saves || []) {
-        if (sv.tool !== t.id) continue;
+        if (saveRowOf(sv) !== t.id) continue;
         if (!best || (Date.parse(sv.at) || 0) > (Date.parse(best.at) || 0)) best = sv;
       }
     }
@@ -2198,8 +2249,8 @@ function doneItem(t, data, x, o) {
     const tree = skillsFolderOf(t);
     const up = skillsUpdateOf(t);
     // v4.17.0 (A9): an older shipped copy is done, with its quiet update line in BOTH layouts.
-    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? (up.optional ? 'Both skills installed and work. ' + SKILLS_UPDATE_LINE : skillsNewerOf(t).length ? 'Both skills installed. ' + SKILLS_NEWER_LINE : 'Both skills installed and current.')
-      : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.' + (up.optional ? ' ' + SKILLS_UPDATE_LINE : '')) + '</p>';
+    line = '<p class="mem-setup-ev-p">' + escapeHtml(claudeAppSkillsSentence(t) ? claudeAppSkillsSentence(t) : simple ? (up.optional ? 'Both skills installed and work. ' + skillsUpdateLineOf(t) : skillsNewerOf(t).length ? 'Both skills installed. ' + SKILLS_NEWER_LINE : 'Both skills installed and current.')
+      : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.' + (up.optional ? ' ' + skillsUpdateLineOf(t) : '')) + '</p>';
     doors = (up.optional ? (up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t)) : '')
       + (ev ? btn2('reveal', simple ? 'Show the folder' : 'Reveal', ' data-path="' + escapeHtml(ev.reveal) + '"') : '');
   } else if (x.state === 'done' && x.key === 'block') {

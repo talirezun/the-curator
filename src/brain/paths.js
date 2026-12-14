@@ -922,6 +922,24 @@ export function getRecentNewPagesDir() {
 }
 
 /**
+ * v4.18.0 (the fast lane): this computer's lane folder — its send record (per
+ * repository), the lock, its own deletion records, and the READ-ONLY cache of
+ * other computers' handoffs (`cache/`). OUTSIDE the knowledge folder AND
+ * outside the sync git folder (whose config holds the GitHub token), so the MCP
+ * server can read the cache without ever opening a credential file.
+ * lane.js refuses it when its real path falls inside either.
+ *
+ * Pure resolver — never creates the directory.
+ */
+export function getStateLaneDir() {
+  return userDataPath('.state-lane');
+}
+/** The fast lane's READ-ONLY cache of other computers' state (inside getStateLaneDir). Pure resolver. */
+export function getStateCacheDir() {
+  return userDataPath('.state-lane', 'cache');
+}
+
+/**
  * The "Compare all remaining" job's record, one JSON file per domain, written by
  * `src/brain/duplicate-job.js`. OUTSIDE `domains/` like the answers above: it is
  * this machine's run of a paid job, and a wiki scan must not write inside the wiki.

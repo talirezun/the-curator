@@ -1,0 +1,220 @@
+// views/setup/flows/orchestrate.js — "ORCHESTRATE THIS PROJECT" (v4.18.0,
+// contract §1/§6/§7/§9; pictures 02a–02d, owner-approved 2026-12-14).
+//
+// Two steps, in Setup's existing Orchestrate section (pages show, Setup does:
+// no page button, no drawer). It is reached by the project's own Setup line
+// ("Orchestrate this project · Off ›") and by Setup › More › Orchestrate.
+//   1 Who plans    one press on an agent (harness · computer, its lab, in use
+//                  now / last save). The merge rule is said ONCE, here, where
+//                  the person hands over the role (§9).
+//   2 Who builds   every other agent of the project, already ticked; untick to
+//                  leave one out. Where another computer's agents get their
+//                  tasks from (kept in step, or Back up now). "Orchestrate ‹p›".
+//   Done           the outcome + Undo (Setup's undo log, 30 days, this
+//                  computer), the ONE next thing — Copy "continue" prompt — and
+//                  where to turn it off.
+// Already on: who plans and builds, Change who plans, Turn it off (files stay).
+//
+// Reads GET /api/memory/:d/:p/tasks (and GET /api/sync/lane for the note);
+// writes ONLY POST /api/memory/:d/:p/orchestration (compare-and-swap with
+// `expect`), which writes project.json's `orchestration` and nothing else.
+// The app never writes SPEC.md: the orchestrator does, when it is next asked
+// to continue.
+
+import { icon } from '../../../shared/icons.js';
+import { fmtAgeSkew } from '../../../shared/format.js';
+import { button } from '../../../shared/button.js';
+import { ORCHESTRATE_THIS_PROJECT } from '../../../shared/words.js';
+import { continuePrompt } from '../../projects/model.js';
+import { copyButton } from '../level.js';
+import { esc, railHtml, mainActs, outcomeHtml, refusalHtml, optionButton, saidLine, undoButton, undoHtml, undoPress } from './common.js';
+
+export const STEPS = Object.freeze(['Who plans', 'Who builds']);
+/** §9, said once, where the role is handed over. */
+export const MERGE_RULE = 'It merges ordinary pull requests after an agent from another lab reviews them. Anything that touches money, security or your data waits for you.';
+export const COPY_CONTINUE = 'Copy “continue” prompt';
+
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+const arr = (v) => (Array.isArray(v) ? v : []);
+const idOf = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '-');
+const harnessOf = (name) => { const s = str(name); const i = s.indexOf(' · '); return i === -1 ? s : s.slice(0, i); };
+const computerOf = (a) => str(a && a.computer) || (str(a && a.name).split(' · ')[1] || '');
+function andList(list) {
+  const l = list.filter(Boolean);
+  return l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
+}
+const tasksUrl = (d, p) => '/api/memory/' + encodeURIComponent(d) + '/' + encodeURIComponent(p) + '/tasks';
+const orchUrl = (d, p) => '/api/memory/' + encodeURIComponent(d) + '/' + encodeURIComponent(p) + '/orchestration';
+
+/** The project's agents from the Tasks answer (on: the roster; off: `agents`). Pure. */
+export function agentsOf(data) {
+  if (!data || typeof data !== 'object') return [];
+  const list = data.on === true && data.orchestration ? arr(data.orchestration.agents) : arr(data.agents);
+  const seen = new Set();
+  return list.filter((a) => a && str(a.agent) && !seen.has(a.agent) && seen.add(a.agent));
+}
+
+/** "Anthropic · in use now" / "Google · 14 min ago" — the agent's lab and when it was last at work. Pure. */
+export function agentSub(a, now) {
+  const when = a.presence === 'in-use-now' ? 'in use now' : str(a.lastSaved) ? fmtAgeSkew(a.lastSaved, now) || '' : '';
+  return [str(a.lab), when].filter(Boolean).join(' · ');
+}
+
+/** The first choice of who plans: today's orchestrator, else an agent here in use now, else the first here, else the first. Pure. */
+export function defaultPlanner(data) {
+  const list = agentsOf(data);
+  const cur = data && data.on === true && data.orchestration && data.orchestration.orchestrator ? data.orchestration.orchestrator.agent : null;
+  if (cur && list.some((a) => a.agent === cur)) return cur;
+  const pick = list.find((a) => a.here && a.presence === 'in-use-now') || list.find((a) => a.here) || list[0];
+  return pick ? pick.agent : null;
+}
+
+/** "Claude Code plans; Codex, Antigravity and OpenCode build." Pure. */
+export function rolesSentence(planner, builders) {
+  const p = harnessOf(planner && planner.name) || 'One agent';
+  const names = [];
+  for (const b of builders) { const n = harnessOf(b.name); if (n && names.indexOf(n) === -1) names.push(n); }
+  return p + ' plans' + (names.length ? '; ' + andList(names) + ' build.' : '.');
+}
+
+/** Where another computer's builders get their tasks from (step 2's note). Pure. */
+export function computersNote(builders, laneOn) {
+  const away = builders.filter((b) => b && b.here === false);
+  if (!away.length) return '';
+  const byPc = new Map();
+  for (const b of away) { const pc = computerOf(b) || 'another computer'; if (!byPc.has(pc)) byPc.set(pc, []); byPc.get(pc).push(harnessOf(b.name)); }
+  const parts = [...byPc].map(([pc, names]) => andList(names) + (names.length === 1 ? ' works' : ' work') + ' on the ' + pc);
+  return parts.join('; ') + '. ' + (laneOn
+    ? 'Tasks reach them kept in step, within about 2 minutes, while The Curator is open on both computers.'
+    : 'Tasks reach them through your backup: Back up now on both computers.');
+}
+
+/** A refusal of the orchestration route → its words (contract §6: moved, config_unreadable, unknown-agent, readonly). Pure. */
+export function refusalWords(j) {
+  const r = String((j && (j.code || j.reason)) || '');
+  if (j && j.words && (j.words.simple || typeof j.words === 'string')) return j.words;
+  if (r === 'moved') return { simple: 'This changed on another window or computer a moment ago. Here is how it is now; choose again.' };
+  if (r === 'config_unreadable') return { simple: 'This project’s settings file could not be read, so nothing was changed. Open the project’s Setup to see why.' };
+  if (r === 'unknown-agent') return { simple: 'That agent is no longer on this project. Choose again.' };
+  if (r === 'readonly') return { simple: 'The Curator is read-only here, so nothing was changed.' };
+  return { simple: 'That could not be saved just now. Nothing was changed.' };
+}
+
+export const flow = {
+  id: 'orchestrate',
+  title: ORCHESTRATE_THIS_PROJECT,
+  steps: STEPS,
+  init(t) {
+    const a = (t && t.args) || {};
+    return { domain: a.domain || '', project: a.project || '', step: 1, data: null, lane: null, planner: null, out: new Set(),
+      busy: false, error: null, done: null, runId: null, undo: null, changing: false, now: Date.now() };
+  },
+  async load(st, api) {
+    if (!st.domain || !st.project) return;
+    const [d, lane] = await Promise.all([api.get(tasksUrl(st.domain, st.project)).catch(() => null), api.get('/api/sync/lane').catch(() => null)]);
+    st.data = d && typeof d === 'object' && d.ok !== false ? d : { ok: false };
+    st.lane = lane && typeof lane === 'object' && lane.ok !== false ? lane : null;
+    if (!st.planner) st.planner = defaultPlanner(st.data);
+    // A1: the Tasks answer names who is left out by each agent's `role: 'excluded'` (no `excluded` list).
+    const ex = st.data.on === true && st.data.orchestration ? arr(st.data.orchestration.agents).filter((a) => a && a.role === 'excluded').map((a) => a.agent) : [];
+    st.out = new Set(ex.filter((x) => typeof x === 'string' && x));
+    st.now = Date.now();
+    api.render();
+  },
+  html(st, ctx) {
+    const pro = !!(ctx && ctx.pro);
+    const p = st.project || 'this project';
+    if (!st.data) return '<p class="su-lead" aria-busy="true">Reading who works on ' + esc(p) + '…</p>';
+    if (st.data.ok === false) return refusalHtml({ simple: 'Who works on ' + p + ' could not be read just now.' }, pro);
+    const list = agentsOf(st.data);
+    const planner = list.find((a) => a.agent === st.planner) || null;
+    const builders = list.filter((a) => a.agent !== st.planner);
+    const laneOn = !!(st.lane && st.lane.on === true);
+    const err = st.error ? refusalHtml(st.error, pro) : '';
+    // ── Done (picture 02d) ──
+    if (st.done) {
+      const away = builders.filter((b) => b.here === false && !st.out.has(b.agent)).map(computerOf).filter((x, i, a) => x && a.indexOf(x) === i);
+      const where = planner && planner.here === false ? ' on ' + computerOf(planner) : ' on this computer';
+      return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, true) +
+        (st.done === 'off'
+          ? outcomeHtml('ready', p + ' is no longer orchestrated. The Spec and every handoff stay.') +
+            (planner && planner.here === false ? saidLine('It reaches ' + computerOf(planner) + ' at the next Back up now on both computers.') : '')
+          : outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(planner, builders.filter((b) => !st.out.has(b.agent))))) +
+        undoHtml(st, pro, p) + (undoButton(st) ? '<p class="su-acts">' + undoButton(st) + '</p>' : '') + err +
+        (st.done === 'on'
+          ? '<p class="su-line" data-never-pro>Next: say “continue” to ' + esc(harnessOf(planner && planner.name) || 'the orchestrator') + esc(where) + '. It writes the first tasks.</p>' +
+            '<p class="su-acts su-acts-main">' + copyButton({ id: 'su-orch-continue', label: COPY_CONTINUE, kind: 'primary', attrs: { 'data-su-act': 'copy-continue' } }) + '</p>' +
+            (away.length ? '<p class="su-line" data-never-pro>' + esc('Your ' + andList(away) + (laneOn ? ' learns this kept in step.' : ' learns this at the next Back up now on both computers.') + ' To turn it off later, open this same Orchestrate line.') + '</p>'
+              : '<p class="su-line" data-never-pro>To turn it off later, open this same Orchestrate line.</p>')
+          : '');
+    }
+    if (list.length < 2) {
+      return '<p class="su-line" data-never-pro>' + esc(p + ' has ' + (list.length ? 'one agent' : 'no agent') + ' yet. Orchestration needs 2 or more agents on the project: connect another, then come back.') + '</p>';
+    }
+    // ── Already on, not changing ──
+    if (st.data.on === true && !st.changing) {
+      const orch = st.data.orchestration && st.data.orchestration.orchestrator ? list.find((a) => a.agent === st.data.orchestration.orchestrator.agent) || st.data.orchestration.orchestrator : null;
+      const bs = list.filter((a) => (!orch || a.agent !== orch.agent) && !st.out.has(a.agent));
+      return outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(orch, bs)) + err +
+        '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself. Turning it off keeps the Spec and every handoff.</p>' +
+        '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Change who plans', id: 'su-orch-change', attrs: { 'data-su-act': 'change' } }) +
+        button({ kind: 'secondary', size: 'sm', label: st.busy ? 'Turning it off…' : 'Turn it off', id: 'su-orch-off', disabled: st.busy, attrs: { 'data-su-act': 'off' } }) + '</p>';
+    }
+    // ── Step 1: who plans (picture 02b) ──
+    if (st.step === 1) {
+      return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 1, false) +
+        '<p class="su-lead">One agent plans the tasks and reviews the work. The others build. You stay the one who decides.</p>' +
+        '<div class="su-pick" role="radiogroup" aria-label="Who plans"><p class="su-ph">Who plans · pick one</p>' +
+        list.map((a) => optionButton({ cls: 'su-opt', radio: true, on: a.agent === st.planner, id: 'su-orch-p-' + idOf(a.agent), act: 'plan', value: a.agent,
+          inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(a.name || a.agent) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
+        '<p class="su-line" data-never-pro>' + icon('info', { size: 14 }) + ' ' + esc(MERGE_RULE) + '</p>' + err +
+        mainActs({ label: 'Continue', id: 'su-orch-next', disabled: !planner, attrs: { 'data-su-act': 'next' } }, st.changing ? { act: 'cancel-change' } : null);
+    }
+    // ── Step 2: who builds (picture 02c) ──
+    const note = computersNote(builders.filter((b) => !st.out.has(b.agent)), laneOn);
+    return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, false) +
+      '<p class="su-lead">' + esc('These agents take tasks from ' + (harnessOf(planner && planner.name) || 'the orchestrator') + '. Untick one to leave it out.') + '</p>' +
+      '<div class="su-pick" role="group" aria-label="Who builds"><p class="su-ph">Who builds</p>' +
+      builders.map((a) => '<label class="su-opt"><input type="checkbox" class="cur-check" id="su-orch-b-' + idOf(a.agent) + '" data-su-act="build" data-su-value="' + esc(a.agent) + '"' + (st.out.has(a.agent) ? '' : ' checked') + '>' +
+        '<b>' + esc(a.name || a.agent) + '</b><span>' + esc(str(a.lab)) + '</span></label>').join('') + '</div>' +
+      (note ? '<p class="su-line" data-never-pro>' + icon('curator', { size: 14 }) + ' ' + esc(note) + '</p>' : '') +
+      '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>' + err +
+      mainActs({ label: st.busy ? 'Saving…' : 'Orchestrate ' + p, id: 'su-orch-go', disabled: st.busy || !planner, attrs: { 'data-su-act': 'go' } }, { act: 'prev' });
+  },
+  async press(act, el, st, api) {
+    const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';
+    if (await undoPress(act, st, api, { section: 'orchestrate', item: 'orchestrate:' + st.domain + '/' + st.project, flow: 'orchestrate' })) {
+      if (act === 'undo-go' && st.undo && st.undo.result && st.undo.result.ok !== false) { st.done = null; st.step = 1; st.data = null; await flow.load(st, api); }
+      return;
+    }
+    if (act === 'plan') { st.planner = v; st.out.delete(v); st.error = null; api.render(); return; }
+    if (act === 'build') { if (el.checked) st.out.delete(v); else st.out.add(v); return; }
+    if (act === 'next') { if (st.planner) { st.step = 2; st.error = null; api.render(); api.focus('su-title'); } return; }
+    if (act === 'prev') { st.step = 1; api.render(); return; }
+    if (act === 'change') { st.changing = true; st.step = 1; api.render(); api.focus('su-orch-p-' + idOf(st.planner)); return; }
+    if (act === 'cancel-change') { st.changing = false; api.render(); return; }
+    if (act === 'copy-continue') { await api.copy(continuePrompt(st.domain, st.project)); return; }
+    if (act !== 'go' && act !== 'off') return;
+    if (st.busy) return;
+    st.busy = true; st.error = null; api.render();
+    const version = st.data && st.data.on === true && st.data.orchestration && Number.isInteger(st.data.orchestration.version) ? st.data.orchestration.version
+      : st.data && Number.isInteger(st.data.version) ? st.data.version : 0;
+    const body = act === 'go'
+      ? { on: true, orchestrator: st.planner, excluded: [...st.out].filter((x) => x !== st.planner), expect: version }
+      : { on: false, expect: version };
+    const j = await api.post(orchUrl(st.domain, st.project), body).catch(() => null);
+    st.busy = false;
+    if (!j || j.ok !== true) {
+      st.error = refusalWords(j);
+      if (j && (j.code === 'moved' || j.reason === 'moved')) { st.data = null; await flow.load(st, api); }
+      api.render();
+      return;
+    }
+    st.runId = typeof j.runId === 'string' && j.runId ? j.runId : null;
+    st.done = act === 'go' ? 'on' : 'off';
+    st.changing = false;
+    api.changed({ section: 'orchestrate', item: 'orchestrate:' + st.domain + '/' + st.project, flow: 'orchestrate' });
+    api.render();
+    api.focus('su-orch-continue') || api.focus('su-title');
+  },
+};

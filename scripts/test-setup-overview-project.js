@@ -251,9 +251,14 @@ try {
 
     // Rendered: the quiet Pro line appears only in Pro.
     const base = { notices: [], hasSave: false, rail: { steps: [], actions: [] }, needs: [] };
-    const proHtml = PP.nowPanel({ ...base, pro: true, savedNote: PM.savedNotedLine('noted', [OBS], true) });
-    const simpleHtml = PP.nowPanel({ ...base, pro: false, savedNote: PM.savedNotedLine('noted', [OBS], false) });
-    ok(proHtml.includes('data-prj-save-noted') && !simpleHtml.includes('data-prj-save-noted'), 'the normalisation line is drawn in Pro only, as a plain line (not a notice)');
+    // v4.18.0 (P13): never on the Handoffs tab (Simple or Pro); in Pro, ONE quiet line inside that save's reader.
+    const tabPro = PP.nowPanel({ ...base, pro: true, savedNote: PM.savedNotedLine('noted', [OBS], true) });
+    const tabSimple = PP.nowPanel({ ...base, pro: false, savedNote: PM.savedNotedLine('noted', [OBS], true) });
+    ok(!tabPro.includes('data-prj-save-noted') && !tabSimple.includes('data-prj-save-noted') && !/normalised|observation time/.test(tabSimple + tabPro), 'P13: the Handoffs tab never shows the normalisation note, in Simple or Pro');
+    const proHtml = PP.noteDrawerBody({ parts: [], pro: true, savedNote: PM.savedNotedLine('noted', [OBS, OBS], true) });
+    const simpleHtml = PP.noteDrawerBody({ parts: [], pro: false, savedNote: PM.savedNotedLine('noted', [OBS], true) });
+    ok((proHtml.match(/data-prj-save-noted/g) || []).length === 1 && !simpleHtml.includes('data-prj-save-noted'), 'P13: the save\'s reader draws it in Pro only, as ONE plain line (not a notice)', proHtml.slice(0, 300));
+    ok(/\(and 1 more\)$/.test(PM.savedNotedLine('noted', [OBS, OBS], true)), 'P13: several notes are one line ("and N more")');
     ok(!/role="alert"/.test(proHtml), '...and nothing in it is an alert');
   }
 
@@ -299,6 +304,39 @@ try {
     const saved = await groupOf('project:work/bare');
     ok(saved && saved.group === 'in-use', '★ a real, recent save from this computer credited to a listed harness: in use (real computation)', saved);
     seam({});
+  }
+  section('§8 — P9: one classifier, every surface; a linked AGENTS.md is ONE file (lumina shape)');
+  {
+    const { symlinkSync, copyFileSync } = await import('node:fs');
+    const SC = await import('../src/brain/setup-check.js');
+    const AI = await import('../src/public/next/shared/agent-instructions.js');
+    must(await WS.createProject('work', 'lantern'), 'create lantern');
+    must(await WS.saveWorkingState('work', { project: 'lantern', headline: 'lantern save', nowState: 'w'.repeat(120), harness: 'claude-code' }), 'lantern save');
+    const repo = path.join(TMP, 'lantern-app');
+    mkdirSync(repo);
+    // The scrubbed real-state fixture: the person's own working-state section (lumina's shape).
+    copyFileSync(path.join(ROOT, 'scripts', 'fixtures', 'real-states', 'macbook', 'repos', 'lantern-app', 'CLAUDE.md'), path.join(repo, 'CLAUDE.md'));
+    symlinkSync('CLAUDE.md', path.join(repo, 'AGENTS.md'));
+    cfg.setProjectRepo('work', 'lantern', repo);
+    const item = await (await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/item?id=${encodeURIComponent('project:work/lantern')}`)).json();
+    const files = (item.rows || []).filter((r) => /^file:/.test(r.id));
+    const said = JSON.stringify(files);
+    ok(files.length === 1 && files[0].id === 'file:CLAUDE.md', 'Setup lists ONE file: CLAUDE.md (AGENTS.md links to it)', files.map((r) => r.id));
+    ok(files[0] && files[0].state !== 'update' && files[0].state !== 'needs-you' && !/Update available|older block/.test(said) && /your own working-state section/.test(said) && /AGENTS\.md links to it/.test(said),
+      'Setup: the person\'s own section — no Update, no ◆, nothing to do', said.slice(0, 400));
+    ok(!files[0] || !files[0].act, '…and no press');
+    // The same file through the project page's reading.
+    const r = SC.collectProjectSetup({ domain: 'work', project: 'lantern', pairs: [{ scope: 'claude-code', machine: 'm1', harness: 'claude-code', writtenAt: new Date().toISOString() }, { scope: 'codex', machine: 'm1', harness: 'codex', writtenAt: new Date().toISOString() }],
+      machine: { ids: ['m1'] }, machineRows: [], home: path.join(TMP, 'home'), repo: { path: repo, source: 'set', exists: true }, template: AI.TEMPLATE, addedTools: ['claude-code', 'codex'] });
+    const reading = { ...r, repo: { path: repo, exists: true } };
+    const pf = PM.instructionFiles(reading);
+    ok(pf.length === 1 && pf[0].name === 'CLAUDE.md' && pf[0].kind === 'ready' && /your own/.test(pf[0].word) && (pf[0].links || []).includes('AGENTS.md') && pf[0].readers.length === 2,
+      'the project page: ONE file, CLAUDE.md, the person\'s own (no chip of a need), read by both harnesses', pf);
+    ok(!PM.needsItems(reading, { machineWord: 'Mac' }).some((it) => /instruction|AGENTS|CLAUDE/i.test(it.reason || '')), 'the project page: no instructions need', PM.needsItems(reading, { machineWord: 'Mac' }).map((x) => x.reason));
+    for (const t of r.tools) ok(t.block && t.block.state === 'ok', `${t.id}: its block step is OK (the classifier's word: your own)`, t.block && [t.block.state, t.block.word]);
+    // A known older section: the quiet "Update available · still works", never ◆ "old".
+    ok(JSON.stringify(PM.fileWord({ present: true, hasBlock: true, current: false, updateReady: true, blockState: 'update-ready' })) === JSON.stringify({ kind: 'update', word: 'Update available · still works' }), 'an earlier section: grey "Update available · still works" (one state, one word)');
+    ok(SC.instructionLinkTo(path.join(repo, 'AGENTS.md')) === 'CLAUDE.md' && SC.instructionLinkTo(path.join(repo, 'CLAUDE.md')) === null, 'instructionLinkTo: the link names its target; the target is no link');
   }
 } finally {
   server.close();

@@ -70,6 +70,10 @@ import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../
 import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT, FIX_IN_SETUP } from './doors.js';
 import { routeMarkHtml, routeLegendHtml } from '../../shared/route-mark.js';
 import { travelHtml } from '../../shared/travel.js';
+// v4.18.0 (contract §7): while orchestration is on, the first tab is TASKS
+// (same id `now`, Q3) and nowPanel draws views/projects/tasks.js instead.
+import { tasksPanel } from './tasks.js';
+import { TASKS } from '../../shared/words.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -150,7 +154,8 @@ export function renderProjectsPage(m) {
   const c = m.counts || {};
   const needs = Number.isInteger(m.needs) ? m.needs : 0;
   const items = TAB_ITEMS.map((t) => {
-    if (t.id === 'now') return needs > 0 ? { ...t, countHtml: count(needs, { need: true }) } : t;
+    // v4.18.0 (Q3): the same tab reads "Tasks" while orchestration is on.
+    if (t.id === 'now') { const t2 = m.tasksOn === true ? { ...t, label: TASKS } : t; return needs > 0 ? { ...t2, countHtml: count(needs, { need: true }) } : t2; }
     if (t.id === 'agents') return { ...t, count: Number.isInteger(c.harnesses) && c.harnesses > 0 ? c.harnesses : undefined };
     return t;
   });
@@ -256,8 +261,13 @@ export function needsFixId(item, i) {
 /** "Before your next session" (P7-3): one row per problem, its reason, ONE
  *  fix (the FIRST is the view's primary) and a › to its drawer. */
 export function needsHtml(items, o = {}) {
+  return needsHome({ label: NEEDS_HOME_LABEL, noCount: true, items: needSpecs(items) });
+}
+
+/** The needsHome item specs of the project's own needs (one Fix in Setup each). v4.18.0: the Tasks tab lists them under its own. */
+export function needSpecs(items) {
   const list = Array.isArray(items) ? items : [];
-  return needsHome({ label: NEEDS_HOME_LABEL, noCount: true, items: list.map((it, i) => ({
+  return list.map((it, i) => ({
     key: it.id,
     reason: it.reason,
     detail: it.detail,
@@ -267,7 +277,7 @@ export function needsHtml(items, o = {}) {
     fix: button({ kind: 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
     // Audit m2: the › carries a stable id, so a drawer it opens hands focus back to it.
     opens: it.opens ? { ...it.opens, elId: needsFixId(it, i) + '-open' } : undefined,
-  })) });
+  }));
 }
 
 /** A panel that has not got its data yet: a skeleton in its final shape (P7-12). */
@@ -323,11 +333,20 @@ export function perDayBars(days) {
  *       relayWidth, others: [rows], history: {line, bars}|null, deleteHtml, pro }
  */
 export function nowPanel(m) {
+  // v4.18.0 (contract §7): orchestration on → the Tasks list (Simple) or the
+  // Board (Pro), from ONE model (tasks.js); the project's own needs and its
+  // handoff rows stay on the tab (never hidden).
+  if (m.tasks && m.tasks.on === true) {
+    let extra = [];
+    try { extra = needSpecs(m.needs); } catch { extra = []; }
+    return tasksPanel(m.tasks, { pro: !!m.pro, error: m.tasksError || null, doneOpen: m.tasksDoneOpen === true, extraNeeds: extra, handoffsHtml: tasksHandoffsHtml(m) })
+      + (m.deleteHtml ? flow(m.deleteHtml, 'deleteHtml') : '');
+  }
   const out = [];
   if (m.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s handoffs.', line: m.error }));
   out.push(notices(m.notices));
-  // v4.16.1: how a complete save was normalised — a quiet Pro line, never a notice.
-  if (m.pro && isStr(m.savedNote)) out.push('<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>');
+  // v4.18.0 (P13): how a complete save was normalised is never on this tab —
+  // in Pro it is ONE quiet line inside that save's reader (noteDrawerBody).
   if (!m.hasSave) {
     // Before the first save (j, j2): three steps, then the slot of the note.
     const r = m.rail || { steps: [], actions: [] };
@@ -420,6 +439,18 @@ export function handoffRowsHtml(m) {
   return rows.length ? card('<div class="prj-list prj-history">' + rows.join('') + '</div>', EARLIER_WORK + ' and ' + EVERY_SAVE) : '';
 }
 
+/** v4.18.0 (picture 03): under the Tasks, where the handoffs went — each task
+ *  opens with its latest handoff; Every save and Earlier work stay rows. */
+export const TASK_HANDOFFS_TITLE = 'Each task opens with its latest handoff';
+export function tasksHandoffsHtml(m) {
+  const rows = [];
+  const line = m.every && m.every.line ? m.every.line : '';
+  rows.push(row({ id: 'history', icon: 'handoff', title: TASK_HANDOFFS_TITLE, meta: line || 'Open ' + EVERY_SAVE + ', newest first', opens: true, targetId: 'prj-history-open' }));
+  const o = m.older || {};
+  if (Number.isInteger(o.total) && o.total > 0) rows.push(row({ id: 'older', icon: 'clock', title: EARLIER_WORK + ' (' + fmtCount(o.total) + ')', meta: o.line || '', opens: true, targetId: 'prj-older-open' }));
+  return card('<div class="prj-list prj-history">' + rows.join('') + '</div>', EARLIER_WORK + ' and ' + EVERY_SAVE);
+}
+
 /** The week's saves per day, for Pro's History row (gate #11: labelled). */
 export function historyBars(days) {
   if (!Array.isArray(days) || !days.length) return '';
@@ -433,6 +464,8 @@ export function noteDrawerBody(m) {
   const parts = (m.parts || []).map((p) => drawerPart({ label: p.heading, count: p.count, html: p.html })).join('');
   return (m.waitHtml || parts || '<p class="prj-sub">This handoff is empty.</p>')
     + (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
+    // v4.18.0 (P13): Pro only, one quiet line (model.js savedNotedLine says '' in Simple).
+    + (m.pro && isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '')
     + flow(m.deleteHtml, 'deleteHtml');
 }
 
@@ -615,9 +648,12 @@ export function agentsPanel(m) {
     const noFolder = m.files.every((f) => f && f.word === 'folder not set');
     const files = noFolder
       ? [{ name: 'Project folder', kind: m.folderNeed ? 'needs-you' : 'off', word: 'not set on ' + (m.hereName || 'this ' + word) }]
-      : m.files.map((f) => ({ ...f, routeHtml: m.pro && f.route ? routeMarkHtml(f.route, { pro: true }) : '' }));
+      // v4.18.0 (P6): each file's ONE meta line, in the layout's words (Simple never shows the Pro time).
+      : m.files.map((f) => ({ ...f, routeHtml: f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : '' }));
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
-      action: m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '' }));
+      // v4.18.0: the section's update is THIS card's action (never a second card): "Update available" is said once, per file.
+      action: (m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '')
+        + (m.update && Array.isArray(m.update.files) && m.update.files.length ? updateReadyHtml(m.update) : '') }));
   }
   // A model with no grid (an older reading): another computer is a ROW in
   // Simple, as before the grid (Pro's table has no column for it then).
@@ -635,9 +671,6 @@ export function agentsPanel(m) {
     out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
       status: marker(s.kind, s.word ? { word: s.word } : undefined) })).join('') + '</div>', 'Skills on this ' + word));
   }
-  // The Setup release (§5.4): an optional "Update ready" row — never ◆; its
-  // press opens the update in Setup (Update…, A8 refinement 3).
-  if (m.update && Array.isArray(m.update.files) && m.update.files.length) out.push(updateReadyHtml(m.update));
   out.push(notices(m.notices));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
 }
@@ -667,10 +700,10 @@ export function tableWithComputers(table, grid) {
   };
 }
 
-/** The "Update ready" row (§5.4): an info notice with ONE press, "Update…". */
+/** The instruction section's ONE press (§5.4), the files card's action: "Update…" opens the one-press update in Setup (a preview first). */
 export function updateReadyHtml(u) {
-  return '<div class="prj-update-ready" data-update-ready="' + esc(String(u.count || u.files.length)) + '">' + notice({ tone: 'info', title: u.title, line: u.line,
-    actions: [{ label: 'Update…', attrs: { 'data-su-open': 'update', 'data-su-domain': u.domain, 'data-su-project': u.project, 'data-su-harnesses': (u.harnesses || []).join(',') } }] }) + '</div>';
+  return button({ kind: 'secondary', size: 'sm', label: 'Update…', id: 'prj-files-update',
+    attrs: { 'data-update-ready': String(u.count || u.files.length), 'data-su-open': 'update', 'data-su-domain': u.domain, 'data-su-project': u.project, 'data-su-harnesses': (u.harnesses || []).join(',') } });
 }
 
 /**
@@ -789,8 +822,9 @@ export function instructionsDrawerBody(m) {
   for (const f of m.files || []) {
     const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready', m.domain) : '';
     out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
-      kind: f.kind, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
-      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — Setup replaces it and keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
+      // v4.18.0: the title SAYS the state once; the marker's hidden word is not said a second time.
+      kind: f.kind, stateInTitle: true, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
+      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'update' ? 'The Curator’s part is older — Setup replaces it and keeps your lines outside it' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — Setup replaces it and keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
       extraHtml: fold + (f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : ''),
     }] }));
   }

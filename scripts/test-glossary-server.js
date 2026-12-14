@@ -247,11 +247,11 @@ if (isMain) {
   }
 
   // ── §3 the MCP surface ─────────────────────────────────────────────────────
-  section('§3 the MCP still has 24 tools');
+  section('§3 the MCP has 25 tools');
   const idx = readFileSync(path.join(ROOT, 'mcp/tools/index.js'), 'utf8');
   const cat = readFileSync(path.join(ROOT, 'mcp/tools/catalogue.js'), 'utf8');
   const names = [...cat.matchAll(/name: '([a-z_]+)'/g)].map(m => m[1]);
-  ok(names.length === 24 && new Set(names).size === 24, 'the catalogue lists 24 distinct tool names', names.length);
+  ok(names.length === 25 && new Set(names).size === 25, 'the catalogue lists 25 distinct tool names (v4.18.0: + save_spec)', names.length);
   ok(['get_node', 'save_working_state', 'compile_to_wiki', 'get_raw_source', 'dismiss_wiki_issue'].every(n => names.includes(n)) && idx.length > 0, 'the tool names the skills and docs use are unchanged');
 
   console.log(`\n${passed} passed, ${failed} failed`);

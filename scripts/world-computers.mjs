@@ -111,7 +111,7 @@ function storeOps(c, ops) {
 async function instructionTexts() {
   const ai = await import(pathToFileURL(path.join(REPO, 'src', 'public', 'next', 'shared', 'agent-instructions.js')).href);
   const current = (domain, project) => ai.composeAgentInstructionsFull({ domain, project });
-  // The newest EARLIER shipped composition: "Update ready" in CLAUDE.md.
+  // The newest EARLIER shipped composition: "Update available" in CLAUDE.md.
   const older = (domain, project) => ai.renderTemplate(ai.composeKnownBlock(ai.KNOWN_BLOCKS[ai.KNOWN_BLOCKS.length - 1]), { domain, project }) + '\n';
   return { current, older };
 }

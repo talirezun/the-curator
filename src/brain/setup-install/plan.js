@@ -54,14 +54,14 @@ import { adapterFor } from '../harness-adapters.js';
 import { getDomainsDir } from '../config.js';
 import { resolveWinClaude } from '../mcp-install.js';
 import { ABSENT, P, defaultIO, displayFor, isUnderHome, symlinkOnPath } from './common.js';
-import { planJsonMerge } from './json-merge.js';
-import { planTomlAppend } from './toml-append.js';
-import { planVendor, vendorFor } from './vendor-cli.js';
-import { planSkillCopy } from './skills-copy.js';
-import { planOpenCode } from './opencode-write.js';
+import { planJsonMerge, planJsonRemove, readJsonEntry, entryLines } from './json-merge.js';
+import { planTomlAppend, planTomlCut } from './toml-append.js';
+import { planVendor, planVendorRemove, readVendorEntry, vendorFor, commandLine } from './vendor-cli.js';
+import { planSkillCopy, planSkillRemove, SKILL_NAMES } from './skills-copy.js';
+import { planOpenCode, planOpenCodeRemove } from './opencode-write.js';
 import { planMarker, planSection, vetRepo } from './section-write.js';
 import { EXCLUDE_NAMES, planExclude } from './exclude-write.js';
-import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, itemWords, osWord, reasonWords, restartFor as restartWords } from './words.js';
+import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, REMOVE_NOTE, itemWords, osWord, reasonWords, removeWords, restartFor as restartWords } from './words.js';
 
 // The location table (S0). Loaded once; absent → every location refuses
 // `location_unverified` (fail closed), never a guess.
@@ -539,6 +539,213 @@ function winRootsFrom(env, home, PP) {
   const ad = envGet(env, 'APPDATA') || PP.join(home, 'AppData', 'Roaming');
   if (!PP.isAbsolute(la) || !PP.isAbsolute(ad)) return null;
   return { localAppData: PP.resolve(la), appData: PP.resolve(ad) };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.18.0 (P8b) — REMOVE FROM THIS COMPUTER: Connect's exact reverse, through
+// the same writers (owner approval 2026-12-14, design P8.md). Only The
+// Curator's `my-curator` entry in that harness's own settings, and The
+// Curator's two skill folders when (a) no OTHER harness connected on this
+// computer reads that folder and (b) every file equals a shipped version.
+// Never another server, the rest of a file, an instruction file, the brain,
+// working state or projects. Preview first; the executor re-plans under the
+// lock and refuses anything whose basis moved (`config_changed`).
+// ─────────────────────────────────────────────────────────────────────────
+
+/** The harnesses Remove has a writer for (a custom harness — Cursor — has none: no control). */
+export const REMOVABLE_HARNESSES = AUTOMATIC_HARNESSES;
+
+/** Who reads a skills folder, said as a person says it. */
+function readerLabel(h) { return h === 'claude-desktop' ? 'the Claude app’s Code tab' : labelOf(h); }
+
+/**
+ * The plan of a Remove. Pure: reads through `io` only.
+ * input: { harness, platform, home, env, io, locations, clis, capability,
+ *          running, appx, roots, skillsSource, knownSkills,
+ *          connected — the OTHER harness ids connected on this computer
+ *          (their entry is present), custom ones included }
+ */
+export function planRemove(input) {
+  const io = input.io || defaultIO();
+  const platform = input.platform;
+  const home = input.home || null;
+  const env = input.env || {};
+  const locations = input.locations === undefined ? DEFAULT_LOCATIONS : input.locations;
+  const h = typeof input.harness === 'string' ? input.harness : '';
+  const label = labelOf(h);
+  const os = osWord(platform);
+  const PP = P(platform, home);
+  const items = [];
+  const disp = (abs) => (home ? displayFor(home, abs, platform) : abs);
+  const push = (it) => {
+    const base = { harness: h, harnesses: [h], ...it };
+    if (base.file && !base.display) base.display = disp(base.file);
+    if (!base.words) {
+      if (base.action === 'refuse') base.words = reasonWords(base.reason, { harness: label, file: base.display || label, os, keys: base.dropped || null, cmd: base.cmd || null });
+      else if (base.part === 'mcp') base.words = removeWords('mcp', { harness: label, file: base.display || '' });
+    }
+    items.push(base);
+  };
+  const done = () => {
+    const refusals = items.filter((it) => it.action === 'refuse');
+    const writes = items.some((it) => it.action === 'remove');
+    return {
+      ok: true, kind: 'remove', platform, harness: h, harnesses: [h], role: null, domain: null, project: null,
+      items, refusals, writes,
+      basis: Object.fromEntries(items.map((it) => [it.id, it.basis === undefined ? null : it.basis])),
+      note: writes ? REMOVE_NOTE : null,
+      restart: null,
+      _ctx: { home },
+    };
+  };
+  if (!REMOVABLE_HARNESSES.includes(h)) {
+    push({ id: `remove:mcp:${h || 'custom'}`, part: 'mcp', method: 'manual', action: 'refuse', reason: 'no_writer', basis: null });
+    return done();
+  }
+  if (!home) { push({ id: `remove:mcp:${h}`, part: 'mcp', method: 'manual', action: 'refuse', reason: 'no_home', basis: null }); return done(); }
+  const guard = (file) => (!isUnderHome(home, file, platform) ? 'outside_home' : symlinkOnPath(home, file, io, platform) ? 'symlink' : null);
+
+  // ── the MCP entry ─────────────────────────────────────────────────────
+  const id = `remove:mcp:${h}`;
+  if (h === 'claude-code' || h === 'antigravity') {
+    if (h === 'claude-code' && typeof env.CLAUDE_CONFIG_DIR === 'string' && env.CLAUDE_CONFIG_DIR.trim()) {
+      push({ id, part: 'mcp', method: 'manual', action: 'refuse', reason: 'config_relocated', basis: null });
+    } else {
+      const read = locate(locations, h, 'mcp', { platform, home, env });
+      const rm = locations && typeof locations.vendorRemoveArgv === 'function' ? locations.vendorRemoveArgv(h, { name: 'my-curator' }) : null;
+      const v = vendorFor(h);
+      const cap = input.capability && Object.hasOwn(input.capability, h) ? input.capability[h] : null;
+      const bin = cap && cap.chosen ? cap.chosen : (input.clis && input.clis.byBin && v ? input.clis.byBin[v.bin] : null);
+      let r = { applies: false, reason: read.ok ? (read.verified ? null : 'location_unverified') : locReason(read) };
+      const bad = read.ok ? guard(read.abs) : null;
+      if (read.ok && read.verified && !bad) r = planVendorRemove({ harness: h, file: read.abs, io, platform, bin, remove: rm, home, env, noBundled: !!cap });
+      if (bad) push({ id, part: 'mcp', method: 'manual', action: 'refuse', reason: bad, basis: null, file: read.abs });
+      else if (r.applies) {
+        push({ id, part: 'mcp', method: 'vendor-remove', action: r.action, reason: r.reason, basis: r.basis, file: read.abs, display: read.display,
+          ...(r.dropped ? { dropped: r.dropped } : {}), _bin: r._bin, _argvs: r._argvs, _entry: r._entry,
+          command: r._argvs ? commandLine(v.bin, r._argvs[0], platform) : null,
+          others: r.action === 'remove' ? otherVendorServers(h, read.abs) : [],
+          removedText: r._entry ? entryLines(maskEntry(r._entry)) : null });
+      } else if (h === 'antigravity') {
+        planJsonFile(id, r.reason);
+      } else {
+        // Claude Code without a vetted `claude`: ~/.claude.json is never written by file.
+        const cur = read.ok && read.verified && !bad ? readVendorEntry(h, read.abs, { io, platform }) : { state: 'cant-read' };
+        const cmd = rm && rm.ok ? commandLine(v.bin, rm.argv, platform) : 'claude mcp remove --scope user my-curator';
+        if (cur.state !== 'cant-read' && cur.entry === undefined) push({ id, part: 'mcp', method: 'vendor-remove', action: 'none', basis: 'absent', file: read.abs, display: read.display });
+        else push({ id, part: 'mcp', method: 'manual', action: 'refuse', reason: 'remove_by_hand', cmd, basis: null, file: read.ok ? read.abs : undefined, display: read.ok ? read.display : undefined, vendorReason: r.reason || null });
+      }
+      // Antigravity's also-read files are never written: an entry there is said, and refused.
+      if (h === 'antigravity') {
+        for (const c of locateAll(locations, h, 'mcp', { platform, home, env })) {
+          if (!c.ok || c.write !== false) continue;
+          const e = readJsonEntry(c.abs, 'mcpServers', io, platform);
+          if (e.state === 'ok' && e.entry !== undefined) push({ id: `${id}:also:${c.display}`, part: 'mcp', method: 'manual', action: 'refuse', reason: 'also_read_entry', basis: null, file: c.abs, display: c.display, stray: true });
+        }
+      }
+    }
+  } else if (h === 'codex') {
+    const loc = locate(locations, h, 'mcp', { platform, home, env, forWrite: true });
+    if (!loc.ok) push({ id, part: 'mcp', method: 'manual', action: 'refuse', reason: locReason(loc), basis: null, display: loc.display || null });
+    else if (guard(loc.abs)) push({ id, part: 'mcp', method: 'manual', action: 'refuse', reason: guard(loc.abs), basis: null, file: loc.abs });
+    else {
+      const r = planTomlCut({ file: loc.abs, io, platform });
+      const why = r.action === 'refuse' && r.reason === 'toml_shape_conflict' ? 'toml_remove_by_hand' : r.reason;
+      push({ id, part: 'mcp', method: 'toml-cut', action: r.action, reason: why, basis: r.basis, file: loc.abs, display: loc.display,
+        others: r.others || [], removedText: r.removedText || null, _next: r._next, _cutOffset: r._cutOffset, _cutLength: r._cutLength, _oldLength: r._oldLength });
+    }
+  } else if (h === 'opencode') {
+    const loc = locate(locations, 'opencode', 'mcp', { platform, home, env, forWrite: true });
+    if (!loc.ok) push({ id, part: 'mcp', method: 'manual', action: 'refuse', reason: locReason(loc), basis: null, display: loc.display || null });
+    else {
+      const dir = PP.dirname(loc.abs);
+      const dirDisplay = String(loc.display || '').replace(/[\\/][^\\/]+$/, '');
+      const bad = ['opencode.json', 'opencode.jsonc'].map((n) => guard(PP.join(dir, n))).find(Boolean);
+      if (bad) push({ id, part: 'mcp', method: 'manual', action: 'refuse', reason: bad, basis: null });
+      else {
+        const rows = planOpenCodeRemove({ dir, io, platform });
+        rows.forEach((r, k) => push({ id: k === 0 ? id : `${id}:${r.name}`, part: 'mcp', method: 'opencode-merge', action: r.action, reason: r.reason, basis: r.basis === undefined ? null : r.basis,
+          file: r.file, display: `${dirDisplay}${platform === 'win32' ? '\\' : '/'}${r.name}`, fileName: r.name, others: r.others || [], removedText: r.removedText || null, _next: r._next }));
+      }
+    }
+  } else if (h === 'claude-desktop') {
+    planJsonFile(id, null);
+  }
+
+  // ── the skills ────────────────────────────────────────────────────────
+  if (h === 'claude-desktop') {
+    push({ id: 'remove:skills:upload', part: 'skills', method: 'manual', action: 'keep', reason: 'skills_upload', basis: null, words: removeWords('skills-upload', {}) });
+  } else {
+    const key = (p) => (platform === 'win32' ? String(p).toLowerCase() : String(p));
+    const foldersOf = (x) => {
+      const src = x === 'claude-desktop' ? 'claude-code' : AUTOMATIC_HARNESSES.includes(x) ? x : CUSTOM_SKILLS_FROM;
+      const cells = locateAll(locations, src, 'skills', { platform, home, env }).filter((c) => c && c.ok);
+      return (AUTOMATIC_HARNESSES.includes(x) || x === 'claude-desktop' ? cells : cells.slice(0, 1)).map((c) => key(c.abs));
+    };
+    const others = [...new Set((Array.isArray(input.connected) ? input.connected : []).filter((x) => typeof x === 'string' && x && x !== h))];
+    const seen = new Set();
+    for (const c of locateAll(locations, h, 'skills', { platform, home, env })) {
+      if (!c || !c.ok || seen.has(key(c.abs))) continue;
+      seen.add(key(c.abs));
+      const readers = others.filter((x) => foldersOf(x).includes(key(c.abs)));
+      for (const name of SKILL_NAMES) {
+        const r = planSkillRemove({ name, root: c.abs, home, skillsSource: input.skillsSource, io, platform,
+          ...(input.knownSkills && Array.isArray(input.knownSkills[name]) ? { known: input.knownSkills[name] } : {}) });
+        if (r.action === 'none') continue;
+        const folder = PP.join(c.abs, name);
+        const display = `${c.display}${platform === 'win32' ? '\\' : '/'}${name}`;
+        const base = { id: `remove:skills:${name}:${c.display}`, part: 'skills', file: folder, display, skillName: name, basis: r.basis === undefined ? null : r.basis };
+        if (r.action === 'refuse') { push({ ...base, method: 'manual', action: 'refuse', reason: r.reason }); continue; }
+        if (readers.length) { push({ ...base, method: 'manual', action: 'keep', reason: 'skills_shared', readers, words: removeWords('skills-shared', { readers: readers.map(readerLabel), folder: display }) }); continue; }
+        if (r.action === 'keep') { push({ ...base, method: 'manual', action: 'keep', reason: r.reason, words: removeWords('skills-edited', { skill: name, folder: display }) }); continue; }
+        push({ ...base, method: 'dir-remove', action: 'remove', words: removeWords('skills-remove', { skill: name, folder: display }) });
+      }
+    }
+  }
+  return done();
+
+  function planJsonFile(fid, vendorWhy) {
+    const loc = locate(locations, h, 'mcp', { platform, home, env, forWrite: true });
+    if (!loc.ok) { push({ id: fid, part: 'mcp', method: 'manual', action: 'refuse', reason: locReason(loc), basis: null, display: loc.display || null, vendorReason: vendorWhy }); return; }
+    let file = loc.abs;
+    if (h === 'claude-desktop' && platform === 'win32') {
+      const w = resolveWinClaude({ home, roots: input.roots || winRootsFrom(env, home, PP), io, appx: input.appx });
+      if (!w.decision.ok) { push({ id: fid, part: 'mcp', method: 'manual', action: 'refuse', reason: w.decision.reason, basis: null }); return; }
+      file = w.decision.file;
+      const run = input.running && input.running['claude-desktop'];
+      if (run && run.checked === true && run.running === true) { push({ id: fid, part: 'mcp', method: 'json-remove', action: 'refuse', reason: 'app_running', basis: null, file }); return; }
+    }
+    if (h === 'claude-desktop' && platform === 'darwin') {
+      const run = input.running && input.running['claude-desktop'];
+      if (run && run.checked === true && run.running === true) {
+        // Nothing of ours there: no need to quit the app for nothing.
+        const e = readJsonEntry(file, 'mcpServers', io, platform);
+        if (e.state === 'ok' && e.entry === undefined) { push({ id: fid, part: 'mcp', method: 'json-remove', action: 'none', basis: e.sha, file }); return; }
+        push({ id: fid, part: 'mcp', method: 'json-remove', action: 'refuse', reason: 'claude_app_running', basis: null, file }); return;
+      }
+    }
+    const bad = guard(file);
+    if (bad) { push({ id: fid, part: 'mcp', method: 'manual', action: 'refuse', reason: bad, basis: null, file }); return; }
+    const r = planJsonRemove({ harness: h, file, io, platform });
+    push({ id: fid, part: 'mcp', method: 'json-remove', action: r.action, reason: r.reason, basis: r.basis === undefined ? null : r.basis, file,
+      display: h === 'claude-desktop' && platform === 'win32' ? undefined : loc.display, others: r.others || [], removedText: r.removedText || null, _next: r._next, _key: r._key });
+  }
+
+  function otherVendorServers(hh, file) {
+    const r = readExactJson(file);
+    const s = r && r.mcpServers && typeof r.mcpServers === 'object' && !Array.isArray(r.mcpServers) ? r.mcpServers : null;
+    return s ? Object.keys(s).filter((n) => n !== 'my-curator') : [];
+  }
+  function readExactJson(file) {
+    try { const b = io.readFile(file); return JSON.parse(b.toString('utf8').replace(/^﻿/, '')); } catch { return null; }
+  }
+}
+
+function maskEntry(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return e;
+  const out = { ...e };
+  if (out.env && typeof out.env === 'object' && !Array.isArray(out.env)) out.env = Object.fromEntries(Object.keys(out.env).map((k) => [k, '…']));
+  return out;
 }
 
 /** An item as a response may carry it: no executor-only fields, no bytes. */

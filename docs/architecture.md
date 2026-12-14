@@ -473,7 +473,7 @@ the-curator/
 │   ├── graph.js                Wiki parser: frontmatter, [[wikilinks]], backlinks, tag inventory (cached)
 │   ├── util.js                 Slug + domain validators, resolveDomainArg shared helper
 │   ├── storage/local.js        Filesystem adapter (resolveInsideBase chokepoint, audit-log writer)
-│   └── tools/                  Tool modules (14 read + 10 write = 24 tools as of v3.59.0)
+│   └── tools/                  Tool modules (14 read + 11 health/authoring = 25 tools as of v4.18.0)
 │       ├── index.js            Registration hub + response-size guard (400 KB)
 │       ├── domains.js, index-tool.js, search.js, nodes.js, connected.js,
 │       │   summary.js, cross.js, overview.js, tags.js, backlinks.js, raw-source.js
@@ -487,6 +487,8 @@ the-curator/
 │                               src/brain/working-state.js. Reads/writes domains/<domain>/state/, NOT wiki/.
 │                               v3.59.0: + get_project_context (read, the session-start bootstrap)
 │                               and + save_foundation (write, commissioned-only, tier 0).
+│                               Later: list_projects (read), save_project_brief (write, tier 1)
+│                               and, v4.18.0, save_spec (write, the orchestrator's Spec).
 ├── domains/
 │   └── <domain>/
 │       ├── CLAUDE.md           Domain schema (system prompt for the LLM)
@@ -2250,7 +2252,7 @@ mcp/server.js
       ├─ registerTools(server, storage)          tools/index.js
       └─ StdioServerTransport.connect()
 
-Tool call (any of 24 tools):
+Tool call (any of 25 tools):
       │
       ▼
 tools/index.js — CallToolRequestSchema handler
@@ -3426,3 +3428,31 @@ flowchart LR
 - **The installer** (`src/brain/setup-install/`): `plan.js` (preview, no write) → `execute.js` (apply and undo; all-or-nothing, compare-and-swap, a run row before the first write, backups under the user-data folder, a 30-day Undo). New in v4.17.0: `instructions-scan.js`, `exclude-write.js`, `bin-capability.js`, `mcpb.js` (built, not on). Every location comes from `src/brain/harness-locations.js`; an unverified cell is never written.
 - **Reads that never write**: `setup-check.js` (harness and skills state), `skill-versions.js` (known versions), `git-facts.js` (argv-only git, never fetches).
 - **The legacy routes** `/api/mcp/install/plan|apply` answer `retired` (410); Settings has four tabs and no installer.
+
+## v4.18.0 — orchestration, the fast lane and Remove from this computer
+
+The user-facing model is the user guide's [§13f](user-guide.md#13f-orchestrate-a-project-several-agents-one-plan), [the fast lane](user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180) and [Remove from this computer](user-guide.md#remove-from-this-computer-v4180); the design and its status are [multi-harness-architecture.md](multi-harness-architecture.md) §7 and §9. This section is the code map.
+
+```mermaid
+flowchart LR
+    O["orchestrator agent"] -->|save_spec| WS["working-state.js<br/>(the store)"]
+    W["worker agents"] -->|"save_working_state {tasks}"| WS
+    WS --> SP["spec.js<br/>parse · serialise · taskBoard (pure)"]
+    WS --> LR["lane-read.js<br/>folds the lane cache into every read"]
+    L["lane.js<br/>send and receive, one branch per computer"] --> LR
+    OV["orchestration-view.js<br/>read-only"] --> WS
+    OV --> R["/api/memory/:d/:p/tasks · /api/presence<br/>Setup's Orchestrate items · Home's Needs you"]
+```
+
+| Module | Role |
+|---|---|
+| `src/brain/spec.js` | The Spec (`SPEC.md`): `parseSpec` (front matter, Goal, Decisions, Tasks; an unreadable line is a warning, never dropped), `serialiseSpec` (the server writes the front matter, the agent's body verbatim), `taskBoard` (a task's state from its Spec line and its assignee's newest report). Pure, no I/O, reachable from `mcp/` |
+| `src/brain/orchestration-view.js` | ONE read-only builder for every route that shows orchestration: `tasksPayload()` (`GET /api/memory/:domain/:project/tasks`) and `orchestrationOverview()` (Setup's Orchestrate items, Home's Needs you rows, `/api/presence`'s task lines). Writes nothing |
+| `src/brain/working-state.js` | Gains `save_spec`'s write (one writer: the orchestrator; `base_version` compare, `spec-moved`, `not-orchestrator`), the `tasks` field on saves, and `get_project_context`'s `orchestration` field (`orchestrationContext`). The orchestration setting itself is `POST /api/memory/:domain/:project/orchestration` |
+| `src/brain/lane.js` | The fast lane's send and receive: only while the app is open, every `LANE_INTERVAL_MS` (90 s), only when this computer turned it on (config `fastLane`, off by default), never while a Backup run holds the gate. One branch per computer (`curator-state/<machine>`), parented history, `--force-with-lease`, git ≥ 2.29 (`LANE_MIN_GIT`), files ≤ 16 MB, credential-shaped paths never sent. Every git call goes through `sync.js`'s chokepoints. Route: `GET`/`POST /api/sync/lane` |
+| `src/brain/lane-read.js` | The lane's read side, with no git and no credential (the MCP reaches it): the ONE place a reader folds the read-only cache into what it reads, called from `working-state.js`'s `resolveStateRead` and its listings. The lane copy wins only when it is newer and continues the local journal; otherwise Backup's copy wins |
+| `src/brain/setup-install/` (remove) | Remove from this computer is Connect's reverse through the same installer: `plan.js` builds a `kind: 'remove'` plan (the harness's own remove command where it has one, else the `my-curator` entry cut from its settings file; skill folders only when no other connected harness reads them and every file is a known shipped version), `execute.js` runs it with the same backup, compare-and-swap, run row and 30-day Undo. Routes: `POST /api/setup/connect/remove-plan`, `/remove`. A custom harness has no writer, so no Remove |
+| `src/public/next/views/projects/tasks.js`, `tasks-wire.js` | The Tasks tab (Simple list, Pro Board) and the task drawer |
+| `src/public/next/views/setup/flows/orchestrate.js`, `lane.js`, `remove.js`, `add-computer.js` | Setup's Orchestrate this project flow, the lane's line and its consent card (in Add this computer), and the Remove preview |
+
+The MCP has **25 tools** (`mcp/tools/index.js`'s `tools` array): `save_spec` is the 25th, a write tool that calls `refuseIfReadonly()` and, as a working-state writer, never `invalidateGraph()`.

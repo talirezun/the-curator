@@ -47,6 +47,7 @@
  */
 import { adapterFor } from '../harness-adapters.js';
 import { ABSENT, P, decodeUtf8, hasBom, readExact, replaceFile } from './common.js';
+import { entryLines } from './json-merge.js';
 
 export const SERVER = 'my-curator';
 export const FILES = Object.freeze(['opencode.json', 'opencode.jsonc']);
@@ -209,6 +210,22 @@ function removeProp(text, obj, prop) {
     out = out.slice(0, prev.commaEnd - 1) + out.slice(prev.commaEnd);
   }
   return out;
+}
+
+/**
+ * v4.18.0 audit m4: the text of a strict-JSON file with ONE property taken out
+ * by its span — `text[outer][name]` — every other byte kept (another server's
+ * hand-formatted line, tabs, CRLF, escapes). Null when the path is not there
+ * or the text cannot be scanned; the caller then checks the parsed result.
+ */
+export function removePropText(text, outer, name) {
+  let root;
+  try { root = scanJsonc(text); } catch { return null; }
+  const o = propOf(root, outer);
+  if (!o || o.value.type !== 'object') return null;
+  const p = propOf(o.value, name);
+  if (!p) return null;
+  return removeProp(text, o.value, p);
 }
 
 /** Replace a node's text with `value` serialised at the node's indent. */
@@ -485,4 +502,55 @@ export function execOpenCode(item, ctx) {
     if (f.sha !== cur.sha) return { reason: 'config_changed' };
     return null;
   }, { ...ctx, newMode: 0o600 });
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.18.0 (P8b): Remove from this computer — the same text edit, every file
+// ─────────────────────────────────────────────────────────────────────────
+
+function masked(e) {
+  if (!isObj(e)) return e;
+  const out = { ...e };
+  if (isObj(out.environment)) out.environment = Object.fromEntries(Object.keys(out.environment).map((k) => [k, '…']));
+  return out;
+}
+
+/** The other server names OpenCode would read from one parsed document (names only). */
+function othersIn(doc) {
+  const mcp = isObj(doc) && isObj(doc.mcp) ? doc.mcp : null;
+  if (!mcp) return [];
+  const names = new Set(isObj(mcp.servers) ? Object.keys(mcp.servers) : []);
+  for (const [k, v] of Object.entries(mcp)) if (k !== 'servers' && isObj(v)) names.add(k);
+  names.delete(SERVER);
+  return [...names];
+}
+
+/**
+ * Plan taking my-curator OUT of BOTH of OpenCode's files (`mcp.servers` and
+ * the flat `mcp`), by text offsets: comments and layout stay, and
+ * `editText`'s guarantee holds (the parsed result is the old document minus
+ * exactly our key). One item per file that names it; a file that cannot be
+ * read exactly is refused (never guessed). → [partialItem].
+ */
+export function planOpenCodeRemove({ dir, io, platform }) {
+  const both = readBoth(dir, { io, platform });
+  const out = [];
+  for (const f of both) {
+    if (f.state === 'missing') continue;
+    if (f.state === 'cant-read') { out.push({ file: f.file, name: f.name, action: 'refuse', reason: f.reason, basis: f.sha }); continue; }
+    const e = entriesIn(f.doc);
+    if (e.servers === undefined && e.flat === undefined) continue;
+    const r = editText(f, { set: false });
+    if (r.reason) { out.push({ file: f.file, name: f.name, action: 'refuse', reason: r.reason, basis: f.sha }); continue; }
+    out.push({
+      file: f.file, name: f.name, action: 'remove', basis: f.sha, _next: bytesOf(f, r.text),
+      others: othersIn(f.doc),
+      removedText: entryLines(masked(e.servers !== undefined ? e.servers : e.flat), SERVER),
+    });
+  }
+  if (!out.length) {
+    const t = both.find((f) => f.name === 'opencode.jsonc' && f.state === 'ok') || both[0];
+    out.push({ file: t.file, name: t.name, action: 'none', basis: t.sha });
+  }
+  return out;
 }

@@ -11,7 +11,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 - **Plain words.** Say the thing you see, in the word this page gives it.
 - **One name per thing.** Once a term is here, every screen and page uses it. Words in the "Never say" column are retired.
 - **"Agent harness"** is the app an AI agent runs in (Claude Code, Codex, Cursor and so on). The first time it appears on a screen it has an ⓘ that explains it.
-- **"Tools"** means only the 24 tools of the MCP server. Anything else is not a tool.
+- **"Tools"** means only the 25 tools of the MCP server. Anything else is not a tool.
 - **"Session"** means only one run of an agent in a harness. It is never a handoff, a list or a name for saved work.
 - **Simple** shows no token counts, IDs, scopes or file paths. **Pro** may show them, under the same name.
 - **Controls** say what they do, in the button's own words.
@@ -78,13 +78,15 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Connection | What a harness has to The Curator, always said in full: "MCP server connection", "GitHub remote", "Shared Brain membership" | A bare "Connection" |
 | Setup | The one right-side panel, headed "Setup · N of M ready". It is the **only** place anything is set up, connected or fixed, and it is about this computer. It opens on first launch for new users only, never blocks and can be closed. It is reopened from the rail's Setup entry and from any **Fix in Setup** door. | "Getting started"; "Setup guide"; "first-run panel"; "wizard"; "Show Setup"; a Setup chip on Home |
 | Setup entry (rail) | The permanent entry in the rail's bottom group. Its ring shows "N/M"; a ◆ appears when a counted section needs you. One press opens or closes Setup. | "Getting started" |
-| Setup sections | The parts of the Setup panel, shown by need: Get started · Your brain · Connect your AI agent · Team's brain · Agents' brain · Backup · Messaging (optional) · Orchestrate (optional, "Coming next" until it ships) | "Setup guide sections" |
+| Setup sections | The parts of the Setup panel, shown by need: Get started · Your brain · Connect your AI agent · Team's brain · Agents' brain · Backup · Messaging (optional) · Orchestrate (optional, v4.18.0) | "Setup guide sections" |
 | What you came for | Four ticks in Setup (Your brain, Team's brain, Connect your AI agent, Agents' brain) that decide which sections count. The default gives "0 of 4" on a first run, on every computer. | "Goals" (on screen) |
 | Needs you · Not yet · Done · Update available | The closed words for a state. **Needs you** is the one that asks something of you, in Setup and on Home alike. **Not yet** is a thing nothing was started in (with a "Next: …" line). **Update available** is an optional update that still works, never a need. | "To do"; "Update ready"; "Needs you" for a thing that is only optional |
 | Fix in Setup | The one door from any page to Setup, docked beside the page at the section, item and step that fixes a need. Pages show; Setup does. | "Fix…" (for a Setup need); "Connect…" as a door; "Open Settings › Agents" |
 | Close Setup | The panel's ×, and the button at its foot: both close it. Setup on the left reopens it. | "Dismiss Setup" |
 | Connect ‹harness› | The button in Setup's "Connect your AI agent" section that sets up one agent harness: a preview first, then a live checklist. Names the harness, for example "Connect Codex". | "Set it up for me"; "Connect" alone as a button |
+| Remove from this computer | The one control on an automatic agent harness's own Setup item that undoes Connect on this computer only: The Curator's MCP server entry and, when nothing else reads them, its skills. A preview first, Undo for 30 days. Afterwards the harness reads *Not connected here · removed from this computer* (v4.18.0). | — |
 | Connect it for me · Let my agent do it | The two directions to connect a harness. **Connect it for me** is one press with a preview, a backup and Undo. **Let my agent do it** is one prompt that makes the agent run `my-curator setup`. Both end in the same live checklist. | "Set it up for me"; "Install for me"; "Copy MCP entry" |
+| Claude Code (terminal) · the Claude app's Code tab | Two places Claude Code runs, with two connections. **Claude Code (terminal)** is the CLI (its own settings in `~/.claude.json`); **the Claude app's Code tab** is part of the Claude app's row and is connected through the Claude app's settings. A terminal never used on this computer is not listed as something to set up (v4.18.0). | a bare "Claude Code" for the terminal row |
 | Custom agent harness | Any harness other than the Claude app, Claude Code, Codex, Antigravity and OpenCode (for example Cursor). Connected through a prompt, never written by Setup. | "Another agent harness…"; "unsupported" |
 | Connect after quitting Claude | The one button when the Claude app is running: Setup writes its settings only with the app fully quit, and never quits it for you. | "Quit Claude and connect" |
 | Keep it on this computer only | A choice for a new instruction file in a team's repository: it is listed in the repository's own ignore file, so it does not travel to your other computers or your team. | "Hide it"; "local only" |
@@ -113,6 +115,15 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Not now · back in 3 days | Snoozing an optional need | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
 | Pro · Simple | The two layouts. Simple has no name on screen. Pro is a free view: "Pro view: more detail and controls. Free." | "upgrade"; "unlock"; "Pro feature" |
+| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). Not on screen in Simple; Pro shows the file name and its version. Its changes are the orchestrator's saves, shown under Save history. | "plan" (for the Spec); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
+| Tasks | The units of work the orchestrator plans for a project, one line each | "stories"; "items" (for tasks) |
+| Board | The Pro view of Tasks and their states | "Task board"; "Kanban board" |
+| To do · In progress · In review · Merged · Blocked · Canceled | The six task states, drawn as markers. "To do" has ONE meaning, a task state; it stays retired for Setup's states (Setup says Needs you). | "Building"; "Dropped" |
+| Orchestrator | The one agent that plans the Tasks, assigns them and reviews the work. One neutral tag on that agent's row, never a marker or a colour. | "manager"; "lead" |
+| Worker | Every agent that is not the orchestrator. Docs, skill and MCP only; no tag on screen. | "seat"; "helper" |
+| Orchestrate this project | The Setup flow that turns orchestration on; also the item's title | — |
+| kept in step | Arrived by the fast lane (Pro only calls it the fast lane) | "synced" |
+| Keep your computers in step | The fast lane's one consent card, in Setup › Add this computer | — |
 
 ## Coming next
 
@@ -121,13 +132,6 @@ words when they arrive. Until then, do not expect them to appear.
 
 | Term | Meaning | Never say |
 |---|---|---|
-| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md) | "plan" (for the Spec); "Brief" (for the Spec) |
-| Tasks | Units of work in the Spec | "stories"; "items" (for tasks) |
-| Task board | The screen that shows the Tasks and their states | "Kanban board" |
-| Task states | To do · In progress · In review · Merged · Blocked · Canceled | "Building"; "Dropped" |
-| Activity | Who changed what in the Spec, in order | "Changelog" (for the Spec) |
-| Orchestrator | The agent that plans the Spec and assigns Tasks | "manager"; "lead" |
-| Worker | An agent that carries out one Task | "seat"; "helper" |
 | Team project | As above: a project several people work on, running on a Shared Brain | "Shared project" |
 | Copy message for ‹person› | As above | "Send to ‹person›" |
 | Messages (AgentLink) | As above | "Connect messaging" |

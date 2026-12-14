@@ -234,7 +234,7 @@ section('§5 behaviour pins — S1, S7, A5, the step-down');
   // A5: the face is re-applied after every paint (wireProjects calls prjFlashApply before its once-guard).
   let applied = 0;
   const page = { __prjWired: true };
-  liftMem(['wireProjects'], { maybeLoadNewest: () => {}, prjFlashApply: () => { applied++; }, document: { querySelector: (s) => (s === '.prj-page' ? page : null), getElementById: () => null } }).wireProjects(1);
+  liftMem(['wireProjects'], { maybeLoadNewest: () => {}, prjFlashApply: () => { applied++; }, tasksStore: { ensure: () => {} }, boardFlip: { after: () => {} }, document: { querySelector: (s) => (s === '.prj-page' ? page : null), getElementById: () => null } }).wireProjects(1);
   ok(applied === 1, 'A5: every paint re-applies "Copied ✓" (wireProjects, even when the page is already wired)');
   // The step-down: an open editor's primary and the view's primary never make two (the page would throw).
   const flow = '<button type="button" class="btn btn-primary" id="mem-brief-save">Save</button><button type="button" class="btn btn-primary" id="other">x</button>';

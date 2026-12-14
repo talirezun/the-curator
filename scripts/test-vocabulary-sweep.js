@@ -181,7 +181,7 @@ for (const [name, d] of MATRIX) {
     for (const t of d.tools || []) seen.add(M.harnessState(t, d, MW).kind);
   }
   for (const k of [...seen]) ok(ST.MARKER_KINDS.includes(k), 'the model says kind "' + k + '", which is in the marker vocabulary');
-  ok(seen.has('waiting'), 'control: the matrix reaches the file chip kind "waiting" (an older block)');
+  ok(seen.has('update'), 'control: the matrix reaches the file chip kind "update" (an older block, P9)');
   // A9: an older or newer skill never draws ◆ — and the Pro folder rows draw only closed words.
   for (const [name, d] of MATRIX.filter(([n]) => /\(A9\)$/.test(n))) {
     const cells = (d.tools || []).map((t) => M.stepsRow(t, d, MW).cells.curator.kind);
@@ -256,7 +256,7 @@ section('§3 strict throws; the running app degrades to the neutral marker and s
   ];
   for (const [n, fn] of bad) { let t = false; try { fn(); } catch { t = true; } ok(t, 'STRICT: ' + n + ' THROWS'); }
   ok(/is-waiting/.test(tryHtml(() => fileChips({ files: [{ name: 'A.md', kind: 'waiting', word: 'update ready' }] }))), 'a "waiting" file chip is drawn (the optional-update mark)');
-  ok(/data-state="waiting"/.test(tryHtml(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'waiting', text: 'older' } }, end: { kind: 'waiting', word: 'Update ready' } }] }))), 'a "waiting" table cell and outcome are drawn');
+  ok(/data-state="waiting"/.test(tryHtml(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'waiting', text: 'older' } }, end: { kind: 'waiting', word: 'Waiting' } }] }))), 'a "waiting" table cell and outcome are drawn');
   { let h = ''; try { h = ST.marker('off', { word: 'Folder not set' }); } catch (e) { h = String(e.message); } ok(/Folder not set/.test(h) && /data-state="off"/.test(h), '"Folder not set" is a word of off', h); }
 
   // LENIENT: never throws, logs, draws unknown with the word.

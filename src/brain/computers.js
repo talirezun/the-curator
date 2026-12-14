@@ -260,3 +260,79 @@ export function computerFactsEqual(a, b) {
   };
   return strip(a) === strip(b);
 }
+
+// ── v4.18.0: AGENT NAMES (orchestration, CONTRACT-v4180 §2.1) ────────────
+//
+// An agent is `<scope>/<machine>`. Its name on screen is COMPUTED, never
+// stored: the agent harness's label · the computer's name ("Codex · Mac
+// mini"). No agent rename: rename the computer with the existing Rename.
+// The computer is found by the app's own grouping (machine-name.js), so the
+// name here is the one Home and Backup already show.
+import { groupComputers2, computerNames, installIdOfMachine } from '../public/next/shared/machine-name.js';
+import { normaliseHarness, harnessRowLabel } from './harness-names.js';
+
+/** The lab behind a harness, when the harness has one (its own models). */
+export const HARNESS_LAB = Object.freeze({
+  'claude-code': 'Anthropic', 'claude-desktop': 'Anthropic', codex: 'OpenAI', 'gemini-cli': 'Google',
+  antigravity: 'Google', dsh: 'DeepSeek',
+});
+const MODEL_LABS = [
+  [/^(claude|anthropic)/i, 'Anthropic'], [/^(gpt|o\d|codex|openai|chatgpt)/i, 'OpenAI'], [/^(gemini|gemma|google)/i, 'Google'],
+  [/^deepseek/i, 'DeepSeek'], [/^(qwen|alibaba)/i, 'Alibaba'], [/^(grok|xai)/i, 'xAI'], [/^(glm|zhipu)/i, 'Zhipu'],
+  [/^(kimi|moonshot)/i, 'Moonshot'], [/^(mistral|codestral|devstral)/i, 'Mistral'], [/^(llama|meta)/i, 'Meta'],
+];
+
+/** The lab whose model does the work: the model id first, else the harness's own. Pure. */
+export function labOf({ harness = null, model = null } = {}) {
+  if (typeof model === 'string' && model) {
+    const m = model.replace(/^[a-z-]+\//i, '');
+    for (const [re, lab] of MODEL_LABS) if (re.test(m)) return lab;
+  }
+  return (harness && HARNESS_LAB[harness]) || null;
+}
+
+/** The harness id and label of an agent: its saves' label, else its scope. Pure. */
+export function harnessOfAgent(agent, rawLabel = null) {
+  const scope = String(agent || '').split('/')[0] || '';
+  const n = normaliseHarness(typeof rawLabel === 'string' && rawLabel ? rawLabel : scope) || normaliseHarness(scope);
+  const id = n ? n.id : scope;
+  let label = n ? n.label : scope;
+  try { const row = harnessRowLabel(id); if (row && n && n.label === row) label = row; } catch { /* keep */ }
+  return { id, label };
+}
+
+/**
+ * PURE: name every agent from the grouping. `agents`: [{agent, harness?, model?}].
+ * Returns Map agent → { agent, name, harness, harnessLabel, computer, here, lab }.
+ */
+export function agentNamesFrom({ agents = [], files = [], installIdsHere = [], machinesHere = [], hereName = null } = {}) {
+  const machines = [...new Set(agents.map((a) => String(a.agent || '').split('/')[1]).filter(Boolean))];
+  const groups = groupComputers2({ files, installIdsHere, machinesSeen: [...machinesHere, ...machines] });
+  const names = computerNames(groups, { hereName });
+  const out = new Map();
+  for (const a of agents) {
+    const [, machine] = String(a.agent || '').split('/');
+    const g = groups.find((x) => (x.machineIds || []).includes(machine) || (x.installIds || []).includes(installIdOfMachine(machine)));
+    const here = machinesHere.includes(machine) || !!(g && g.here);
+    const computer = here && hereName ? hereName : (g && names.get(g.key) ? names.get(g.key).name : 'A computer');
+    const h = harnessOfAgent(a.agent, a.harness);
+    out.set(a.agent, {
+      agent: a.agent, name: `${h.label} · ${computer}`, harness: h.id, harnessLabel: h.label, computer, here,
+      lab: labOf({ harness: h.id, model: a.model || null }),
+    });
+  }
+  return out;
+}
+
+/**
+ * The same, reading this computer's facts (the computer files, this install's
+ * name). For the MCP and the routes. Never throws.
+ * @param {{ domainsDir, agents, installIdsHere?, machinesHere?, setting? }} p
+ */
+export async function agentNames({ domainsDir, agents = [], installIdsHere = [], machinesHere = [], setting = null } = {}) {
+  let files = [];
+  try { files = await readComputerFiles(domainsDir); } catch { files = []; }
+  let hereName = null;
+  try { hereName = resolveOwnName({ setting, platform: process.platform, osName: (await osComputerName()) || '' }).name; } catch { hereName = null; }
+  return agentNamesFrom({ agents, files, installIdsHere, machinesHere, hereName });
+}

@@ -555,7 +555,7 @@ eq(unlocated.length, 0,
 ok(census.get('fix_wiki_issue') === true && census.get('scan_wiki_health') === false,
   'the census tells two handlers in health.js apart (fix mutates, scan does not)');
 const censusMutators = [...census.entries()].filter(([, m]) => m).map(([n]) => n);
-eq(censusMutators.length, 7, `the refuseIfReadonly census finds 7 mutators (got ${censusMutators.length}: ${censusMutators.join(', ')})`);
+eq(censusMutators.length, 8, `the refuseIfReadonly census finds 8 mutators (v4.18.0: + save_spec) (got ${censusMutators.length}: ${censusMutators.join(', ')})`);
 for (const row of TOOL_CATALOGUE) {
   ok(row.mutates === census.get(row.name),
     `${row.name}: catalogue mutates=${row.mutates} matches the census`);
@@ -565,7 +565,7 @@ for (const row of TOOL_CATALOGUE) {
   ok((row.group === 'write') === row.mutates, `${row.name}: group '${row.group}' agrees with mutates`);
 }
 eq(TOOL_CATALOGUE.filter(t => t.group === 'read').length, 17, '17 tools that read (the capability split the UI shows)');
-eq(TOOL_CATALOGUE.filter(t => t.group === 'write').length, 7, '7 tools that write');
+eq(TOOL_CATALOGUE.filter(t => t.group === 'write').length, 8, '8 tools that write');
 for (const row of TOOL_CATALOGUE) {
   const words = row.purpose.trim().split(/\s+/).length;
   ok(words > 0 && words <= 12, `${row.name}: purpose is ${words} words (≤ 12)`);

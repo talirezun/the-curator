@@ -12,7 +12,7 @@
  * extension · skills {harness} · folder {domain, project} · instructions {domain, project} · add-computer ·
  * backup-connect · first-source {domain} · chat-app, and Tier 2: api-key · knowledge-folder · new-domain ·
  * new-project {domain?} · sb-join · sb-start · sb-invite {id} · sb-token {id} · sb-rotate {id} · sb-leave {id} ·
- * backup-token · backup-disconnect · read-token {domain, project}.
+ * backup-token · backup-disconnect · read-token {domain, project} · orchestrate {domain, project} (v4.18.0).
  * Unknown flow → the section (`fallback: 'section'`); an item that is gone → the section and "That project
  * is no longer listed" (`fallback: 'gone'`, decided by the wire against the overview, see `itemGone`).
  *
@@ -67,6 +67,12 @@ export const FLOW_ARGS = Object.freeze({
   'read-token': { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
   // v4.17.0 review M4: put back one of Setup's runs (the harness item's runs row).
   undo: { args: { runId: 'run', harness: 'harness' }, req: ['runId'] },
+  // v4.18.0 (contract §7): "Orchestrate this project" — who plans, who builds.
+  orchestrate: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  // v4.18.0 (P8b): Remove from this computer — opened only by the agent's own Setup item.
+  remove: { args: { harness: 'harness' }, req: ['harness'] },
+  // v4.18.0: the fast lane turned on again — opened only by Backup's "Keep your computers in step · Off".
+  lane: { args: {}, req: [] },
 });
 export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
 /** Tier-2 flows: the door is the page's own control until they move in. */
@@ -80,18 +86,19 @@ export const FLOW_SECTION = Object.freeze({
   'first-source': 'your-brain', 'chat-app': 'connect', 'api-key': 'get-started', 'knowledge-folder': 'get-started',
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
   'sb-token': 'team', 'sb-rotate': 'team', 'sb-leave': 'team', 'backup-token': 'backup', 'backup-disconnect': 'backup',
-  'read-token': 'agents-brain', undo: 'connect',
+  'read-token': 'agents-brain', undo: 'connect', orchestrate: 'orchestrate', remove: 'connect', lane: 'backup',
 });
 
 /** The section an item id belongs to (contract §3.1 grammar). null when the id is not of the grammar. */
 export function sectionOfItem(id) {
   if (typeof id !== 'string') return null;
-  const m = /^(domain|sharedbrain|project|harness):(.+)$/.exec(id);
+  const m = /^(domain|sharedbrain|project|harness|orchestrate):(.+)$/.exec(id);
   if (m) {
     const rest = m[2];
-    if (m[1] === 'project') {
+    // v4.18.0 (contract §6): `orchestrate:<domain>/<project>`, one per eligible project.
+    if (m[1] === 'project' || m[1] === 'orchestrate') {
       const p = rest.split('/');
-      return p.length === 2 && SLUG_RE.test(p[0]) && SLUG_RE.test(p[1]) ? 'agents-brain' : null;
+      return p.length === 2 && SLUG_RE.test(p[0]) && SLUG_RE.test(p[1]) ? (m[1] === 'orchestrate' ? 'orchestrate' : 'agents-brain') : null;
     }
     if (m[1] === 'harness') return SLUG_RE.test(rest) || CUSTOM_RE.test(rest) ? 'connect' : null;
     if (!SLUG_RE.test(rest)) return null;

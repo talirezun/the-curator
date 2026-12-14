@@ -224,7 +224,8 @@ _Machine: <machine> · Scope: <scope> · Saved: <iso-8601>[ · Harness: <name>][
 | 4 | `Next steps` | `nextSteps` | list | no |
 | 5 | `Observations (point-in-time)` | `observations` | obs | no |
 | 6 | `Open questions` | `openQuestions` | list | no |
-| 7 | `Foundations read` | `foundationsRead` | list | no |
+| 7 | `Tasks` | `tasks` | list | no |
+| 8 | `Foundations read` | `foundationsRead` | list | no |
 
 **A section with no content is omitted entirely** — a heading with an empty body is not written.
 Only the title, the headline and the provenance are unconditional.
@@ -297,6 +298,8 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `headline` | string | the handoff's headline at that moment |
 | `bytes` | integer | the size of the `current.md` that was written |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |
+| `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`. Absent when the save reported none (§7d) |
+| `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
 
 **`rejections` is a persisted name that means *notes*.** It is kept because every line ever written
 carries it, and a rename would force every reader to accept both names forever. Most entries in it
@@ -429,6 +432,72 @@ later version adds must survive a write by an earlier one. A file left holding n
 `version` should be removed rather than kept as a stub.
 
 ---
+
+## 7c. Orchestration (v4.18.0): `project.json` `orchestration` and `SPEC.md`
+
+**`project.json` gains `orchestration`** (§7b's file; written ONLY by the app, on the owner's press
+in Setup — no MCP tool and no CLI command writes it):
+
+```json
+"orchestration": {
+  "v": 1, "on": true,
+  "orchestrator": { "scope": "claude-code", "machine": "macbook-pro-862f5b" },
+  "excluded": [ { "scope": "cursor", "machine": "macbook-pro-862f5b" } ],
+  "since": "2026-12-14T09:12:00Z", "by": "macbook-pro-862f5b", "version": 3
+}
+```
+
+`version` is the record's compare-and-swap counter (absent record = 0). An **agent** is
+`<scope>/<machine>`, the two segments its state lives under; workers are implicit (every agent with
+a save, minus the orchestrator, minus `excluded`). Turning it off sets `on: false` and keeps the
+rest. A reader that cannot parse `project.json`, or the record, reads orchestration as **off** —
+a role is never guessed. Until `project.json` arrives on a computer (it travels by Backup), a
+`SPEC.md` is accepted only from the folder of the orchestrator its own front matter names;
+when both exist and disagree, `project.json` wins and the disagreement is a warning.
+
+**`SPEC.md`** lives in the orchestrator's own `<scope>/<machine>/` folder, beside its `current.md`,
+and has ONE writer: the orchestrator, through `save_spec`. At most 64 KiB and 200 task lines.
+
+```markdown
+---
+curator-spec: 1
+project: curator
+version: 14
+orchestrator: claude-code/macbook-pro-862f5b
+agents: claude-code/macbook-pro-862f5b, codex/macbook-pro-862f5b
+saved: 2026-12-14T09:40:00Z
+---
+# Spec: Fast ticket search
+
+## Goal
+…
+## Decisions
+…
+## Tasks
+- [x] T-001 Search index migration | status: merged | by: codex/macbook-pro-862f5b | pr: #409
+- [ ] T-004 Results page | status: in-progress | by: codex/macbook-pro-862f5b | needs: T-001
+## Changelog
+…
+```
+
+The front matter is written by the server (`version`, `saved`, `orchestrator`, `agents`); a
+higher `curator-spec` reads as written by a newer version and is never written over. A task line is
+`^- \[( |x)\] (T-\d{3,}) (.+?)(?: \| (.*))?$` with ` | `-separated `key: value` pairs; known keys
+`status` (`todo`, `in-progress`, `in-review`, `merged`, `blocked`, `canceled`), `by` and `review`
+(`<scope>/<machine>` or `-`), `pr`, `needs` (ids), `merge` (`you`), `note` (≤ 200 chars); unknown
+keys are kept and ignored. A line that cannot be read is a **warning**, never dropped; an indented
+line under a task is its note; a duplicate id is a warning (the first wins); the checkbox is
+derived (status wins). Task ids are never deleted or reused: a task is canceled.
+
+## 7d. Task reports on a save (v4.18.0)
+
+A save may carry the tasks it reports on (`save_working_state` `tasks`). They are rendered in
+`current.md` as a `## Tasks` section (one bullet per task, `T-004 · in-review · #415 · note`),
+placed before `## Foundations read`, and recorded in the journal line's `tasks` array (§6). No new
+file. A save with no tasks writes neither, so every other handoff keeps its bytes. A task's state
+on screen is decided by one rule over the Spec and these reports (Merged and Canceled only from
+the Spec; otherwise the ASSIGNEE's newest report newer than the Spec; another agent's report never
+moves a task). `Foundations read` may also list `SPEC.md · <sha256>`, the Spec the session read.
 
 ## 8. `foundations/` — canonical documents (tier 0)
 

@@ -21,7 +21,8 @@ import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { setupDoor } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
-import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES } from './model.js';
+import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES, ORCHESTRATOR_TAG } from './model.js';
+import { KEPT_IN_STEP } from '../../shared/words.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -42,7 +43,9 @@ function fixButton(it) {
   if (f.kind === 'door') return setupDoor(f.door, { id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-') });
   const attrs = { 'data-hm-act': f.kind, 'data-hm-key': it.key };
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);
-  if (f.kind === 'open' || f.kind === 'fix-next') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
+  if (f.kind === 'open' || f.kind === 'fix-next' || f.kind === 'tasks') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
+  // v4.18.0: Review… opens the project's Tasks tab at the task that waits.
+  if (f.kind === 'tasks' && f.target.task) attrs['data-hm-task'] = f.target.task;
   return button({ kind: it.primary ? 'primary' : 'secondary', size: 'sm', label: f.label, paid: f.kind === 'send' && f.paid ? f.paid : undefined,
     id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs });
 }
@@ -167,18 +170,43 @@ function stateHtml(c) {
  *  (place · project · what its saves prove), the Claude app's chat as a quiet
  *  sub-line, and its state (v4.13.0 m1). */
 function chipHtml(c) {
-  return '<li class="hm-pc-chip' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + '>'
+  return '<li class="hm-pc-chip' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + agentAttr(c) + '>'
     + '<span class="hm-pc-mono" aria-hidden="true">' + esc(c.mono || MONO(c.label)) + '</span>'
-    + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(c.label) + '</span>' + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '')
-    + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + '</span>'
+    + '<span class="hm-pc-text">' + nameHtml(c) + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '')
+    + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + taskHtml(c.task) + '</span>'
     + stateHtml(c) + '</li>';
 }
 
+// ── v4.18.0 (contract §7, §8; pictures 01, 01b, 01c) ─────────────────────
+/** The agent a row draws (`<scope>/<machine>`), so a travelling task finds it. */
+function agentAttr(c) {
+  return ' data-pc-agent="' + esc(c.agent || '') + '" data-pc-harness="' + esc(c.id || '') + '"';
+}
+/** The name, and the ONE neutral Orchestrator tag (the "this computer" tag's part; never a marker, never a colour). */
+function nameHtml(c) {
+  return '<span class="hm-pc-name">' + esc(c.label) + (c.orch ? ' <span class="hm-pc-tag hm-pc-orch" data-pc-orch="1">' + esc(ORCHESTRATOR_TAG) + '</span>' : '') + '</span>';
+}
+/** The task an agent is on: its state's shape, its id, its title, its state word. One line. */
+export function taskHtml(t) {
+  if (!t) return '';
+  return '<span class="hm-pc-task" data-k="' + esc(t.kind) + '" data-task="' + esc(t.id) + '" data-task-state="' + esc(t.state) + '">' + markerShape(t.kind, 12)
+    + '<b>' + esc(t.id) + '</b><span class="hm-pc-task-t">' + esc((t.verb ? t.verb + ' ' : '') + t.title) + '</span>'
+    + '<span class="hm-pc-task-w">' + esc(t.word) + '</span></span>';
+}
+
 /** The legend under the picture (m1): each live word once, with its meaning. */
-function legendHtml() {
+function legendHtml(m) {
   const mk = (st) => (st === 'in-use-now' ? markerShape('waiting', 10) : st === 'open-now' ? markerShape('off', 10) : '');
-  return '<p class="hm-pc-legend" data-pc-legend="1">' + PRESENCE_LEGEND.map((x) => '<span class="hm-pc-legend-item">' + mk(x.state)
-    + '<strong>' + esc(x.word) + '</strong> <span>' + esc(x.means) + '</span></span>').join('') + '</p>';
+  const t = m && m.legendTask;
+  // v4.18.0 (picture 01): while orchestration is on, the legend says what the picture shows —
+  // in use now, a task line, kept in step — and nothing else.
+  const items = t ? PRESENCE_LEGEND.filter((x) => x.state === 'in-use-now') : PRESENCE_LEGEND;
+  return '<p class="hm-pc-legend" data-pc-legend="1">' + items.map((x) => '<span class="hm-pc-legend-item">' + mk(x.state)
+    + '<strong>' + esc(x.word) + '</strong> <span>' + esc(x.means) + '</span></span>').join('')
+    // v4.18.0: a task line, explained with a REAL one on screen; the lane's word when a computer is kept in step.
+    + (t ? '<span class="hm-pc-legend-item" data-pc-legend-task="1">' + markerShape(t.kind, 10) + '<strong>' + esc(t.id) + '</strong> <span>the task an agent is on</span></span>' : '')
+    + (m && m.lane ? '<span class="hm-pc-legend-item" data-pc-legend-lane="1">' + icon('curator', { size: 13 }) + '<strong>' + esc(KEPT_IN_STEP) + '</strong> <span>arrives from your other computer within about 2 min, while The Curator is open there</span></span>' : '')
+    + '</p>';
 }
 
 /**
@@ -198,14 +226,15 @@ export function presenceHtml(m, o = {}) {
     + '</article>';
   // Screen note C6 (v4.12.0): "we only know what it saved" is the node's ⓘ
   // (home.other-computer), not a line of prose under it.
-  const others = m.others.map((c, i) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '">'
+  const others = m.others.map((c, i) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '"' + (c.lane ? ' data-pc-lane="1"' : '') + '>'
     // v4.12.1 (owner F2): the ⓘ is held WITH its "as of" words (one group that
     // does not break), so it never wraps onto a line of its own.
     + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong>'
-    + '<span class="hm-pc-asof-wrap"><span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
+    // v4.18.0: kept in step by the fast lane — the Curator mark leads its time.
+    + '<span class="hm-pc-asof-wrap' + (c.lane ? ' hm-pc-instep' : '') + '">' + (c.lane ? icon('curator', { size: 13 }) : '') + '<span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
     + infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) + '</span></header>'
-    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
-      + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(s.label) + '</span><span class="hm-pc-line">' + esc(s.line) + '</span></span></li>').join('') + '</ul>'
+    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + agentAttr(s) + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
+      + '<span class="hm-pc-text">' + nameHtml(s) + '<span class="hm-pc-line">' + esc(s.line) + '</span>' + taskHtml(s.task) + '</span></li>').join('') + '</ul>'
       : '<p class="hm-pc-empty">No save from there yet.</p>')
     + (c.waiting ? '<p class="hm-pc-idle hm-pc-waiting" data-hm-waiting>' + markerShape('waiting') + ' ' + esc(c.waiting) + '</p>' : '')
     // N-5: that computer's own setting, as of its backup — never "live".
@@ -215,7 +244,11 @@ export function presenceHtml(m, o = {}) {
   const b = o.link;
   const link = m.others.length && (b || o.backup)
     ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong>'
-      + (b ? '<span class="hm-pc-line">' + esc(b.where) + '</span>' + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
+      + (b ? '<span class="hm-pc-line">' + esc(b.where) + '</span>'
+        // v4.18.0: the lane rides your backup — said in its node, once.
+        + (m.lane ? '<span class="hm-pc-line hm-pc-link-lane" data-pc-lane-line="1">' + icon('curator', { size: 13 }) + esc(KEPT_IN_STEP) + ' · every 2 min</span>' : '')
+        // (picture 01: with the lane on, the node says where and kept in step — its backup time stays on the chip and Backup.)
+        + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : m.lane ? '' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
         : '<span class="hm-pc-line">' + esc(o.backup) + '</span>')
       + '</span></span></div>'
     : '';
@@ -223,15 +256,19 @@ export function presenceHtml(m, o = {}) {
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     // H11: one time window per card — the presence card keeps its own words
     // in both modes; "last 24 hours" is the Activity card's alone.
-    + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
-    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + legendHtml() + '</div></section>';
+    + '<span class="hm-sec-aside">' + esc(m.aside || PRESENCE_WORDS.aside) + '</span></div>'
+    // v4.18.0 (§7, §8): ONE wire layer under the nodes (drawn from the real boxes by
+    // views/home/motion.js); a travelling task is a token over it, only on a real event.
+    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + (m.hasTasks ? ' has-tasks' : '') + '">'
+    + (m.others.length ? '<svg class="hm-pc-wires" aria-hidden="true" focusable="false"></svg>' : '')
+    + here + link + others + legendHtml(m) + '</div></section>';
 }
 
 /** The presence picture's place while Home reads (no layout shift on arrival). */
 function presenceWait() {
   return '<section class="hm-presence" aria-busy="true"><div class="hm-sec-bar"><h2 class="hm-sec-head">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
-    + '<div class="hm-pc-map hm-pc-wait">' + skeletonRows(3) + '<span class="visually-hidden">Reading who is working where…</span>' + legendHtml() + '</div></section>';
+    + '<div class="hm-pc-map hm-pc-wait">' + skeletonRows(3) + '<span class="visually-hidden">Reading who is working where…</span>' + legendHtml(null) + '</div></section>';
 }
 
 /** h2 (Pro) — the 24-hour strip: this computer's calls per hour per harness

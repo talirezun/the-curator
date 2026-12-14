@@ -208,8 +208,9 @@ for (const name of SKILLS) {
   // silently lost.
   // v3.59.0 added `save_foundation`, the seventh — tier 0's commissioned-only
   // writer, refused on a mirror for the same reason the brief writer is.
-  ok(mutators.size === 7,
-    `refuseIfReadonly call sites identify ${mutators.size} mutating tools (expected 7): ${[...mutators].sort().join(', ')}`);
+  // v4.18.0 added `save_spec`, the eighth — the orchestrator's one write.
+  ok(mutators.size === 8,
+    `refuseIfReadonly call sites identify ${mutators.size} mutating tools (expected 8): ${[...mutators].sort().join(', ')}`);
   const undeclared = [...mutators].filter(t => !declaredBySkill['my-curator'].has(t));
   ok(undeclared.length === 0,
     undeclared.length === 0

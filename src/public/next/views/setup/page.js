@@ -218,7 +218,9 @@ function drillHtml(sec, v, ctx) {
   const rows = d.rows.map((r) => ({
     kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word,
     extraHtml: r.route ? routeMarkHtml(r.route, { pro }) : '',
-    action: r.act && r.act.target ? { kind: 'secondary', label: r.act.words, id: 'su-row-' + idOf(r.id), attrs: actAttrs(r.act) } : undefined,
+    // v4.18.0: the lane's "Turn off" is a quiet press that acts here (POST /api/sync/lane {on:false}).
+    action: r.act && r.act.lane === 'off' ? { kind: 'quiet', label: r.act.words, id: 'su-row-' + idOf(r.id), attrs: { 'data-su-act': 'lane-off' } }
+      : r.act && r.act.target ? { kind: 'secondary', label: r.act.words, id: 'su-row-' + idOf(r.id), attrs: actAttrs(r.act) } : undefined,
   }));
   const idle = v.idle ? '<p class="su-gloss" data-never-pro>' + esc(d.title + ' is not in use here, so nothing here needs you.') + '</p>' : '';
   const folderWhy = d.kind === 'project' && d.rows.some((r) => r.id === 'folder' && r.state === 'needs-you') ? '<p class="su-gloss su-folder-why" data-never-pro>' + esc(FOLDER_WHY) + '</p>' : '';

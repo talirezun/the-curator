@@ -218,6 +218,8 @@ function listTable(rows, m) {
       '<td class="tb-td tb-td-act">' + action + '</td>' +
       // v4.17.0 (P2, G1): the name is the row's ONE open control; the chevron
       // only says the row opens (it was a second button to the same page).
+      // v4.18.0 gate: the name's press covers the whole row (team.css), so the ›
+      // sits inside it — a person's click on the › opens the brain.
       '<td class="tb-td tb-td-chev"><span class="tb-chev-btn" aria-hidden="true">' + CHEV + '</span></td></tr>' +
       // A confirm or an outcome sits on its own line UNDER its row (never in
       // the narrow action cell), still inside this connection's .sb-card so

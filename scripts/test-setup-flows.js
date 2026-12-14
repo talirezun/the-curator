@@ -72,12 +72,16 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     // v4.17.1 (package UI): the agent instructions card and Fix everything, after their read.
     if (id === 'instructions-all') st.plan = { ok: true, token: 't', projects: [{ domain: 'exhibit', project: 'exhibit-site', folder: 'exhibit-site', files: [{ name: 'CLAUDE.md', state: 'older', writes: true, diff: { after: '## Working state' } }] }] };
     if (id === 'fix-all') st.plans = [{ kind: 'connect', label: 'Codex', harness: 'codex', j: { ok: true, token: 't', items: [{ action: 'add', words: { simple: 'Add My Curator to Codex’s settings' } }] } }];
+    // v4.18.0: Orchestrate this project, after its read (contract §6's off answer).
+    if (id === 'orchestrate') { st.data = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-off.json'), 'utf8')); st.planner = st.data.agents[0].agent; }
+    // v4.18.0 (P8b): Remove from this computer, after its read (one entry out, the skills shared).
+    if (id === 'remove') st.plan = { ok: true, token: 't', writes: true, harness: 'claude-code', items: [{ part: 'mcp', action: 'remove', display: '~/.claude.json', others: ['github'], removedText: '"my-curator": {\n"command": "/x/node"\n}', words: { simple: 'Claude Code’s settings: The Curator’s entry comes out', pro: '~/.claude.json — remove the my-curator entry' } }] };
     if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
     for (const pro of [false, true]) {
       let html = '', threw = null;
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
       ok(!threw && html.length > 40, id + ' (' + (pro ? 'Pro' : 'Simple') + '): renders', threw);
-      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
+      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
       ok(((html.match(/btn-primary/g) || []).length) <= 1, id + ' (' + (pro ? 'Pro' : 'Simple') + '): at most one primary');
     }
   }
@@ -171,7 +175,15 @@ section('§2b the rule’s warning needs ONE confirm; the extension opens with i
   const st = FLOWS.instructions.init(T({ flow: 'instructions', args: { domain: 'exhibit', project: 'exhibit-site' } }));
   await FLOWS.instructions.load(st, api);
   await FLOWS.instructions.press('continue', el({}), st, api);
-  ok(st.step === 1 && /id="su-instr-confirm"/.test(FLOWS.instructions.html(st, { pro: false })), 'instruction_rule_conflict: the warning is said, with ONE "Add it anyway"');
+  {
+    // v4.18.0 (P2): the warning ONCE, no code in Simple, ONE control (the main press is "Add it anyway").
+    const h = FLOWS.instructions.html(st, { pro: false });
+    const txt = h.replace(/<[^>]+>/g, ' ');
+    ok(st.step === 1 && (h.match(/OpenCode stops reading CLAUDE\.md/g) || []).length === 1, 'P2: instruction_rule_conflict — the precedence warning is said ONCE', txt.slice(0, 600));
+    ok(!/\([a-z]+(?:_[a-z0-9]+)+\)/.test(txt) && !/opencode_stops_reading_claude_md|instruction_rule_conflict/.test(txt), 'P2: no raw code in Simple', txt.slice(0, 600));
+    ok((h.match(/data-su-act="confirm-warning"/g) || []).length === 1 && !/data-su-act="continue"/.test(h) && !/id="su-instr-confirm"/.test(h) && /Add it anyway/.test(h),
+      'P2: ONE control for the act — "Add it anyway" is the main press, no separate Continue');
+  }
   await FLOWS.instructions.press('confirm-warning', el({}), st, api);
   const last = log.req.filter((r) => /instructions\/plan/.test(r.url)).pop();
   ok(st.step === 2 && last.body.confirmWarning === true, '…which plans again with confirmWarning:true', last.body);

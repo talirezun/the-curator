@@ -1,0 +1,5 @@
+{ "ok": true, "on": false, "eligible": true, "version": 3, "agents": [
+  { "agent": "claude-code/macbook-pro-862f5b", "name": "Claude Code · MacBook Pro", "harness": "claude-code", "computer": "MacBook Pro", "here": true, "lab": "Anthropic", "presence": "in-use-now", "lastSaved": "2026-12-14T09:34:00Z" },
+  { "agent": "codex/macbook-pro-862f5b", "name": "Codex · MacBook Pro", "harness": "codex", "computer": "MacBook Pro", "here": true, "lab": "OpenAI", "presence": "in-use-now", "lastSaved": "2026-12-14T09:38:00Z" },
+  { "agent": "antigravity/mac-mini-4b1e", "name": "Antigravity · Mac mini", "harness": "antigravity", "computer": "Mac mini", "here": false, "lab": "Google", "presence": null, "lastSaved": "2026-12-14T09:26:00Z" },
+  { "agent": "opencode/mac-mini-4b1e", "name": "OpenCode · Mac mini", "harness": "opencode", "computer": "Mac mini", "here": false, "lab": "any model", "presence": null, "lastSaved": "2026-12-14T09:39:00Z" } ] }

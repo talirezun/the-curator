@@ -179,7 +179,9 @@ export function statusChip(kind, o) {
 export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'No instructions',
   'Instructions old', 'Saves under another name', 'No save yet', 'Folder not set', 'Not connected here',
   // Audit m5: two kinds whose truth no word above said.
-  'Wrong project', 'Instructions cut off']);
+  'Wrong project', 'Instructions cut off',
+  // v4.18.0 (contract §1.1): a task that waits on you.
+  'Blocked']);
 
 /** "Can't be seen from here" (P7-15, gate #8): another computer's set-up,
  *  which this computer cannot read. NOT unknown-as-loading: it has its own
@@ -201,19 +203,28 @@ export const MARKER_WORDS = Object.freeze({
   // forms ("Backed up 2 h ago", "14 changes waiting") are composed by
   // views/sync/page.js stateMark in the same markup.
   // The Setup release (S4, contract §1.2): 'Connected' (Setup's Connect
-  // section), 'Update ready' (an earlier known block: optional, never ◆),
+  // section), 'Update available' (an earlier known block: optional, never ◆),
   // 'Coming next' (a section that is not built yet: Orchestrate).
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected',
+  // v4.18.0 (P15): 'Changed' — the Claude app's account skills match no shipped
+  // version: changed by the person (or newer). They work; never downgraded, never ◆.
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Changed', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected',
     // v4.17.0 (§3.7): HOW a harness is connected — through its settings entry or
     // through the Claude app's extension (the .mcpb). One word each, never ◆.
-    'Connected · settings entry', 'Connected · extension']),
+    'Connected · settings entry', 'Connected · extension',
+    // v4.18.0 (contract §1.1): a task that is done.
+    'Merged',
+    // v4.18.0: the fast lane's one switch in Setup's Backup item ("Keep your computers in step · On").
+    'On']),
   // v4.17.0 (storyboard, one word per state): 'To do' (v4.15.1's Setup-only
   // word) is retired — Setup says 'Needs you', as Home and every page do.
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
-  'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
+  'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet', 'Coming next',
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet', 'Coming next',
+    // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
+    // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
+    'To do', 'Canceled',
     // v4.16.2: a harness connected here whose project is idle on this computer and
     // has no folder set (v4.15.0 idleFolder): quiet, not ◆ — nothing to fix now.
     'Folder not set']),
@@ -233,9 +244,11 @@ export const MARKER_WORDS = Object.freeze({
   // inUseNowMark() below: the neutral ●, never a brain accent, never amber.
   // v4.15.1 (UX1): 'step left' / 'steps left' — Setup's Connect head in the
   // count form ("1 step left"), so it follows its checklist rows.
-  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'Update ready', 'step left', 'steps left',
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'step left', 'steps left',
     // v4.17.0 (§3.7): a harness connected here that has not saved yet.
-    'Waiting for its first handoff']),
+    'Waiting for its first handoff',
+    // v4.18.0 (contract §1.1): a task whose work is there, nothing wrong.
+    'In review']),
   // v4.17.0 (§3.7, owner A9): an OPTIONAL update — quiet, never ◆, never red:
   // the older version still works.
   'update': Object.freeze(['Update available']),

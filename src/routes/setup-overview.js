@@ -32,16 +32,17 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile, skillsStatus } from '../brain/setup-check.js';
+import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
-import { readRuns } from '../brain/setup-install/runs.js';
+import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
 import { projectUseOf, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere } from '../brain/in-use.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
+import { LANE_TROUBLE } from '../public/next/shared/words.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
@@ -222,9 +223,20 @@ export function failureReport({ label, harness, platform, version, f }) {
   ].filter(Boolean).join('\n');
 }
 
-/** A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null (the Claude app: account-held). Pure. */
+/**
+ * A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null.
+ * The Claude app (v4.18.0 P15): its account skills as judged from their local
+ * copy (setup-check.js claudeAppSkillsState, the same server fact as the
+ * project page) — 'older' | 'current' | 'newer' (changed), null when it can't
+ * be checked here. Pure.
+ */
 export function skillsWordOf(r, appVersion = null) {
-  if (!r || r.id === 'claude-desktop') return null;
+  if (!r) return null;
+  if (r.id === 'claude-desktop') {
+    const sk = r.skills || {};
+    if (sk.source !== 'claude-account') return null;
+    return sk.state === STATES.OPTIONAL ? 'older' : sk.word === CLAUDE_APP_SKILLS_WORDS.changed ? 'newer' : 'current';
+  }
   const installed = r.skills && Array.isArray(r.skills.installed) ? r.skills.installed : [];
   try {
     const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need: ['my-curator'], appVersion });
@@ -489,7 +501,7 @@ async function listProjectsRows() {
 }
 
 function labelOfHarness(id) {
-  const L = { 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
+  const L = { 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
   return L[id] || id;
 }
 
@@ -531,6 +543,9 @@ async function connectFacts(rows, now) {
   let proven = null;
   let connected = 0;
   const ids = new Set();
+  // v4.18.0 (P8b): the harnesses removed from THIS computer (Setup › Remove; the runs log, never synced).
+  let removedSet = new Set();
+  try { removedSet = dep('removed') instanceof Set ? dep('removed') : removedHarnesses(); } catch { removedSet = new Set(); }
   for (const r of rows) {
     const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
     const seenAt = lastCallMsOf(stamps, r.id);
@@ -549,18 +564,25 @@ async function connectFacts(rows, now) {
     // still calls The Curator (in-use.js stillCallsHere, 3 days); after that
     // it LOST its connection: a need whose Reconnect opens its Connect flow.
     const noEntry = !bridgeOk && !entryBroken;
-    const entryQuiet = noEntry && stillCallsHere(seenAt, now);
-    if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
+    // v4.18.0 (P8b): removed here and still no entry — the quiet not-connected line, never a need.
+    const removedHere = noEntry && removedSet.has(r.id);
+    const entryQuiet = noEntry && !removedHere && stillCallsHere(seenAt, now);
+    if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere && !removedHere) continue;
+    // v4.18.0 (P7): Claude Code in the TERMINAL, not connected and never used on
+    // this computer, is not a "when you have time" row (the never-used rule, P5):
+    // people who use Claude Code in the Claude app's Code tab are not asked to set up a CLI they never run.
+    if (r.id === 'claude-code' && !bridgeOk && !entryBroken && !seenAt && !removedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
     const manual = !isAutomatic(r.id, platformNow());
     // A32 + R1: a need only where Setup can reconnect it by itself (a manual one stays a quiet line).
-    const lost = noEntry && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
+    const lost = noEntry && !removedHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
-    if (!bridgeOk && !entryBroken && !usedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
+    if (!bridgeOk && !entryBroken && !usedHere && !removedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
-    const label = r.label || labelOfHarness(r.id);
+    // v4.18.0 (P7): the terminal Claude Code is named apart from the Claude app's Code tab.
+    const label = r.id === 'claude-code' ? labelOfHarness(r.id) : r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
     const wroteAt = connectWrittenAt(r.id);
     const sessionSeen = !!seenAt && (wroteAt === null || seenAt > wroteAt);
@@ -572,7 +594,8 @@ async function connectFacts(rows, now) {
     let state; let summary;
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
-    if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `${r.id} · no my-curator entry found · last call ${new Date(seenAt).toISOString()}`); }
+    if (removedHere) { state = 'off'; summary = W('Not connected here', `${r.id} · removed from this computer (Setup › Remove); no my-curator entry`); }
+    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `${r.id} · no my-curator entry found · last call ${new Date(seenAt).toISOString()}`); }
     else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `${r.id} · no my-curator entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
     else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
     else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`); }
@@ -583,12 +606,15 @@ async function connectFacts(rows, now) {
       id, kind: 'harness', state, title: W(label, r.id), summary,
       route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null),
       use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
-      act: state === 'ready' || entryQuiet || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
+      act: state === 'ready' || entryQuiet || removedHere || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
     harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && sessionSeen });
     // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
     if (entryQuiet) items[items.length - 1].entry = 'not-found';
     if (lost) items[items.length - 1].lost = true;
+    // v4.18.0 (P8b): removed here → quiet (views/setup/left.js reads `removed`); otherwise, can Setup take it out?
+    if (removedHere) Object.assign(items[items.length - 1], { removed: true, failed: false, failure: undefined, skills: null });
+    else items[items.length - 1].removable = !manual && (bridgeOk || entryBroken);
   }
   return { items, proven, connected };
 }
@@ -762,9 +788,15 @@ export async function buildOverview({ agentsOnly = false } = {}) {
       summary: al === true ? W('Messages (AgentLink) are connected', 'agentlink entry found') : al === false ? W('Not set up', 'agentlink entry not found') : W('Not checked', 'No agent harness file could be read') })],
     nowYouCan: al === true ? W('Now your agents can message each other\'s agents.', 'AgentLink entry present.') : null,
   });
+  // v4.18.0 (CONTRACT-v4180 §6): one item per ELIGIBLE project (2 or more
+  // agents), off or ready. Optional: never counted, never a Home row.
+  const orchItems = await orchestrateItems();
+  const orchOn = orchItems.filter((i) => i.state === 'ready').length;
   const sOrch = mkSection('orchestrate', 'Orchestrate', {
-    state: 'coming', summary: W('Coming next'),
-    items: [mkItem({ id: 'coming', kind: 'coming', state: 'coming', title: 'Orchestrate', summary: W('Coming next', 'Orchestration is not built yet.') })],
+    state: orchOn ? 'ready' : 'off',
+    summary: !orchItems.length ? W('No project has two agents yet', 'no project with 2 or more agents')
+      : orchOn ? W(plural(orchOn, 'project orchestrated', 'projects orchestrated')) : W('Not turned on', plural(orchItems.length, 'project could be orchestrated', 'projects could be orchestrated')),
+    items: orchItems,
   });
 
   const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, sMsg, sOrch], { goals: goals.chosen, backupCount: bk.count });
@@ -778,6 +810,39 @@ export async function buildOverview({ agentsOnly = false } = {}) {
     counted: head.counted, ready: head.ready, next: head.next,
     agentsOnly, keptAt: null, stale: false, sections,
   };
+}
+
+/**
+ * v4.18.0 — the Orchestrate section's items: one per project with 2 or more
+ * agents, `orchestrate:<domain>/<project>`, state off|ready. Read-only; a
+ * failure lists none (never a guess). Summary: "4 agents use this project"
+ * (off) or "Claude Code plans · 3 agents build" (on).
+ */
+export async function orchestrateItems() {
+  let rows = [];
+  let view;
+  try {
+    view = await import('../brain/orchestration-view.js');
+    rows = (await view.orchestrationOverview({ withBoards: false })).filter((r) => r.on || r.eligible);
+  } catch { return []; }
+  const out = [];
+  for (const r of rows) {
+    const id = `orchestrate:${r.domain}/${r.project}`;
+    const workers = r.agents.filter((a) => a.agent !== r.orch.orchestrator && !r.orch.excluded.includes(a.agent)).length;
+    let summary;
+    if (r.on) {
+      let lead = 'The orchestrator';
+      try { const n = (await view.namesFor(r.agents)).get(r.orch.orchestrator); if (n) lead = n.harnessLabel; } catch { /* keep */ }
+      summary = W(`${lead} plans · ${plural(workers, 'agent builds', 'agents build')}`, `orchestrator ${r.orch.orchestrator} · ${workers} worker(s) · version ${r.orch.version}`);
+    } else {
+      summary = W(`${plural(r.agents.length, 'agent uses', 'agents use')} this project`, `${r.agents.length} agents · orchestration off`);
+    }
+    out.push(mkItem({
+      id, kind: 'orchestrate', state: r.on ? 'ready' : 'off', title: W(r.project, r.project + ' · ' + r.domain), summary,
+      act: { words: W(r.on ? 'Change…' : 'Orchestrate this project…'), target: tgt('orchestrate', id, 'orchestrate', { domain: r.domain, project: r.project }) },
+    }));
+  }
+  return out;
 }
 
 // v4.17.1 (E5, package CPU): SINGLE FLIGHT — requests that arrive while an
@@ -860,6 +925,9 @@ export function parseItemId(id) {
   if (m) return SLUG_RE.test(m[1]) && SLUG_RE.test(m[2]) ? { kind: 'project', domain: m[1], project: m[2] } : null;
   m = /^harness:(custom:)?([^/:]+)$/.exec(id);
   if (m) return SLUG_RE.test(m[2]) ? { kind: 'harness', harnessId: m[2], custom: !!m[1] } : null;
+  // v4.18.0 — Setup › Orchestrate's items.
+  m = /^orchestrate:([^/:]+)\/([^/:]+)$/.exec(id);
+  if (m) return SLUG_RE.test(m[1]) && SLUG_RE.test(m[2]) ? { kind: 'orchestrate', domain: m[1], project: m[2] } : null;
   return null;
 }
 
@@ -907,22 +975,37 @@ async function projectItem(p, now) {
       const present = ff ? ff.present : (() => { try { return statSync(path.join(repo, name)).isFile(); } catch { return false; } })();
       if (!present) continue;
       let block = 'none';
+      let linkTo = null;
       try {
+        // v4.18.0 (P9): the ONE classifier's word (classifySection, through
+        // analyseInstructionText): current · older (an earlier section the app
+        // wrote) · own (the person's: nothing to do) · problem.
         const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE });
-        block = ins.hasBlock ? (ins.current ? 'current' : 'older') : 'none';
+        linkTo = ins.linkTo || null;
+        block = !ins.hasBlock ? 'none' : ins.current ? 'current' : ins.updateReady ? 'older' : ins.blockState === 'custom' ? 'own' : 'problem';
       } catch { block = 'unreadable'; }
+      // A link to another instruction file in this folder is ONE file: said on its target's row.
+      if (linkTo) continue;
+      const links = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].filter((n) => n !== name && (() => { try { return instructionLinkTo(path.join(repo, n)) === name; } catch { return false; } })());
+      const alsoAs = links.length ? W(` (${links.join(', ')} ${links.length > 1 ? 'link' : 'links'} to it)`, ` (${links.join(', ')} → ${name})`) : W('', '');
       if (name === 'GEMINI.md') {
         if (block === 'none' || block === 'unreadable') continue;
         out.push(mkRow({ id: 'file:GEMINI.md', state: 'info', words: W('GEMINI.md has a Curator section', 'GEMINI.md · ' + (block === 'current' ? 'current' : 'older') + ' block (read-only)'),
           sub: W('The Curator never edits this file. An old section can stop Antigravity answering.', 'Read-only; remove the block by hand'), route: fileRouteFact(gf, name) }));
         continue;
       }
+      const say = (simple, pro) => W(simple + alsoAs.simple, pro + alsoAs.pro);
       out.push(mkRow({
-        // A13: a current block is Done; an older one is a quiet "Update available" (never ◆).
-        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : 'needs-you',
-        words: block === 'current' ? W(`${name} is up to date`, `${name} · block current`) : block === 'older' ? W(`${name} · Update available`, `${name} · older block`) : W(`${name} has no Curator section`, `${name} · no block`),
+        // A13: a current block is Done; an older one is a quiet "Update available" (never ◆);
+        // the person's own section is nothing to do (no chip, no press: P9).
+        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : block === 'own' ? 'info' : 'needs-you',
+        words: block === 'current' ? say(`${name} is up to date`, `${name} · block current`)
+          : block === 'older' ? say(`${name} · Update available · still works`, `${name} · older block`)
+            : block === 'own' ? say(`${name} has your own working-state section`, `${name} · custom section (left as it is)`)
+              : block === 'problem' ? say(`${name}’s Curator section needs a look`, `${name} · section names another project or appears twice`)
+                : say(`${name} has no Curator section`, `${name} · no block`),
         route: fileRouteFact(gf, name),
-        act: block === 'current' ? null : { words: W(block === 'older' ? 'Update…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
+        act: block === 'current' || block === 'own' ? null : { words: W(block === 'older' ? 'Update…' : block === 'problem' ? 'Open…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
       }));
     }
   }
@@ -958,7 +1041,27 @@ function sAgentsMark(f, now, hereName, snoozed) {
   return projectMark({ domain: f.domain, project: f.project, needs: e && Array.isArray(e.needs) ? e.needs : null, checkedAt: e ? e.checkedAt : null, inUse: f.savedAnywhere === false ? true : f.inUse === true, savedAnywhere: f.savedAnywhere !== false, knowledgeOnly: f.knowledgeOnly }, { snoozed, now, hereName });
 }
 
-async function harnessItem(p, now) {
+/**
+ * v4.18.0 (P15): the Claude app's skills row in its Setup item — the SAME
+ * server fact and words as the project page (setup-check.js
+ * claudeAppSkillsState over its local copy of your Claude account's skills):
+ * "Up to date" · "Update available · still works" + the re-upload hint ·
+ * "Changed" · "can't check here". Never a need; never a folder path.
+ */
+export function claudeAppSkillsRow(r) {
+  const sk = (r && r.skills) || {};
+  const per = (sk.accountCopy && Array.isArray(sk.accountCopy.skills) ? sk.accountCopy.skills : []).map((x) => x.skill + ': ' + x.status + (x.to ? ' (' + (x.from === x.to ? x.to : x.from + '–' + x.to) + ')' : '')).join(' · ');
+  if (sk.source !== 'claude-account') {
+    return mkRow({ id: 'skills', state: 'unknown', words: W('can’t check here', 'in your Claude account; no local copy of them on this computer' + (sk.unverified ? ' (its place on this system is unverified)' : '')), route: hereFact() });
+  }
+  if (sk.state === STATES.OPTIONAL) {
+    return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + per), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
+  }
+  const changed = sk.word === CLAUDE_APP_SKILLS_WORDS.changed;
+  return mkRow({ id: 'skills', state: 'ready', words: W((changed ? CLAUDE_APP_SKILLS_WORDS.changed : CLAUDE_APP_SKILLS_WORDS.current), (changed ? CLAUDE_APP_SKILLS_WORDS.changed + ' (changed, or newer than this app — left as it is)' : CLAUDE_APP_SKILLS_WORDS.current) + (per ? ' · ' + per : '')), route: hereFact() });
+}
+
+export async function harnessItem(p, now) {
   const { home } = target();
   const rows = machineRowsFor(home, '');
   const r = rows.find((x) => x && x.id === p.harnessId);
@@ -985,8 +1088,9 @@ async function harnessItem(p, now) {
       act: bridgeOk ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: p.harnessId }) },
       // `extension` is the installer's reading (package I); null here until it is wired.
       facts: { where, settings: bridgeOk, extension: p.harnessId === 'claude-desktop' ? null : false } }),
-    mkRow({ id: 'skills', state: skillsOk ? 'ready' : 'needs-you', words: skillsOk ? W(p.harnessId === 'claude-desktop' ? 'Skills: a guided upload in the Claude app' : 'Skills installed', 'my-curator skill present') : W('No skills', 'my-curator skill not found'),
-      route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
+    p.harnessId === 'claude-desktop' ? claudeAppSkillsRow(r)
+      : mkRow({ id: 'skills', state: skillsOk ? 'ready' : 'needs-you', words: skillsOk ? W('Skills installed', 'my-curator skill present') : W('No skills', 'my-curator skill not found'),
+        route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
     mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W('Last call ' + (fmtAge(lastCall, now) || 'earlier'), new Date(lastCall).toISOString()) : W('No call from it yet') }),
     mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
     // v4.17.0 review M4: the newest change Undo can still put back gets ONE
@@ -1045,8 +1149,50 @@ async function sharedBrainItem(p) {
   };
 }
 
+/**
+ * v4.18.0 — THE FAST LANE'S ONE SWITCH in Setup (Backup item): "Keep your
+ * computers in step" · On | Off. On → a quiet "Turn off" (POST /api/sync/lane
+ * {on:false}, the existing route; one press, reversible). Off → "Turn on…",
+ * which opens the `lane` flow: the SAME consent card as Add this computer
+ * (LANE_CARD), never a silent switch-on. No other lane control exists (G1).
+ * Only with Backup connected (the route refuses on:true without it).
+ */
+export async function laneSwitchRow(bk) {
+  if (!bk || !bk.configured) return null;
+  let st = dep('laneStatus');
+  if (st === undefined) {
+    try { const { laneContractStatus } = await import('../brain/lane.js'); st = await laneContractStatus(); } catch { st = null; }
+  }
+  if (!st || typeof st.on !== 'boolean') return null;
+  const on = st.on === true;
+  // v4.18.0 audit M4: a lane that is ON but not running says so, in both
+  // layouts, with plain words and the one press that resolves it — never a
+  // ✓ "within about 2 minutes" over a stopped lane, never a code in Simple.
+  const trouble = on && typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off' ? laneTrouble(st) : null;
+  if (trouble) {
+    return mkRow({ id: 'lane', state: 'needs-you', words: W(trouble.simple, 'Fast lane on · state ' + st.state + (st.words && st.words.pro ? ' · ' + st.words.pro : '')),
+      act: { words: W(trouble.act), target: tgt('backup', 'backup', 'lane', {}) }, never_pro: true });
+  }
+  return mkRow({ id: 'lane', state: on ? 'ready' : 'off', words: W(on ? 'Handoffs and Tasks reach your other computers within about 2 minutes' : 'Handoffs and Tasks travel with Back up now',
+    (on ? 'Fast lane on' : 'Fast lane off') + ' · state ' + (typeof st.state === 'string' ? st.state : 'unknown')),
+    act: on ? { words: W('Turn off'), lane: 'off' } : { words: W('Turn on…'), target: tgt('backup', 'backup', 'lane', {}) } });
+}
+
+/**
+ * The stopped lane's plain sentence and its fix (audit M4). The lane flow
+ * carries the press: Check and restart (an identity conflict with one writer,
+ * audit M5) or Try again (every other stop: a refused token, no network, an
+ * old git). Words only — the state code stays in Pro.
+ */
+export function laneTrouble(st) {
+  const t = LANE_TROUBLE[st.state] || LANE_TROUBLE.refused;
+  const why = st.detail && typeof st.detail.why === 'string' && st.state !== 'identity-conflict' && st.state !== 'git-too-old' ? st.detail.why : '';
+  return { simple: why ? t.simple + ' ' + why : t.simple, act: t.act };
+}
+
 async function backupItem(now) {
   const bk = await backupFacts();
+  const lane = await laneSwitchRow(bk);
   const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || 'A computer', here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
   return {
     ok: true, id: 'backup', kind: 'backup', title: W('Backup'),
@@ -1054,6 +1200,7 @@ async function backupItem(now) {
       mkRow({ id: 'repository', state: bk.configured ? 'ready' : 'off', words: bk.configured ? W('Connected to a GitHub repository', bk.repoUrl || 'GitHub repository') : W('Not connected'), act: bk.configured ? null : { words: W('Connect Backup…'), target: tgt('backup', 'backup', 'backup-connect', {}) } }),
       mkRow({ id: 'last-backup', state: !bk.configured ? 'off' : bk.lastBackupAt ? 'ready' : 'needs-you', words: bk.lastBackupAt ? W('Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier'), bk.lastBackupAt) : W('Not backed up yet'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
       mkRow({ id: 'automatic', state: bk.autoBackup ? 'ready' : 'off', words: W(bk.autoBackup ? 'Automatic backup is on' : 'Automatic backup is off') }),
+      ...(lane ? [lane] : []),
       mkRow({ id: 'computers', state: computers.length ? 'ready' : 'off', words: computers.length ? W(plural(computers.length, 'computer', 'computers') + ' seen by Backup', computers.map((c) => c.name + (c.here ? ' (this one)' : ' · as of its backup ' + (c.lastBackupAt || 'not known'))).join(' · ')) : W('No computer has backed up yet'), facts: { computers } }),
       mkRow({ id: 'add-computer', state: 'off', words: W('Using The Curator on another computer too?'), act: { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) } }),
     ],
@@ -1094,6 +1241,48 @@ router.get('/item', sameSiteOnly, async (req, res) => {
 // GET /travel?project=<domain>/<project> (§3.6)
 // ─────────────────────────────────────────────────────────────────────────
 
+/**
+ * v4.18.0 — THE FAST-LANE SEAM for How it travels: the lane's contract state
+ * on this computer (GET /api/sync/lane's `on`/`state`) and, per other
+ * computer NAME, when its copy last arrived here by the lane. Read-only;
+ * `{on: false, state: 'off', byName: {}}` when the lane is off or unreadable.
+ */
+export async function laneTravelSeam() {
+  const off = { on: false, state: 'off', byName: {} };
+  if (dep('laneTravel') !== undefined) return dep('laneTravel');
+  try {
+    const { laneContractStatus } = await import('../brain/lane.js');
+    const st = await laneContractStatus();
+    if (!st || !st.on) return { ...off, state: st && typeof st.state === 'string' ? st.state : 'off' };
+    const { laneFacts, namesFor } = await import('../brain/orchestration-view.js');
+    const lf = await laneFacts();
+    const machines = Object.keys(lf.machines || {});
+    const names = machines.length ? await namesFor(machines.map((m) => ({ agent: `lane/${m}` }))) : new Map();
+    const byName = {};
+    for (const m of machines) {
+      const n = names.get(`lane/${m}`);
+      const at = lf.machines[m].receivedAt || lf.machines[m].sentAt;
+      if (!n || n.here || !at) continue;
+      if (!byName[n.computer] || Date.parse(at) > Date.parse(byName[n.computer])) byName[n.computer] = at;
+    }
+    return { on: true, state: st.state, byName };
+  } catch { return off; }
+}
+
+/** `lane: {on, state}`, and per other computer `via` ('lane'|'backup') and `laneAt`. Pure. */
+export function withLaneTravel(payload, lane) {
+  const l = lane && typeof lane === 'object' ? lane : { on: false, state: 'off', byName: {} };
+  const by = l.byName && typeof l.byName === 'object' ? l.byName : {};
+  return {
+    ...payload,
+    others: (payload.others || []).map((o) => {
+      const at = l.on && typeof by[o.name] === 'string' ? by[o.name] : null;
+      return { ...o, via: at ? 'lane' : (o.via || 'backup'), laneAt: at };
+    }),
+    lane: { on: l.on === true, state: typeof l.state === 'string' ? l.state : 'off' },
+  };
+}
+
 router.get('/travel', sameSiteOnly, async (req, res) => {
   const extra = Object.keys(req.query).filter((k) => k !== 'project');
   if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
@@ -1120,7 +1309,7 @@ router.get('/travel', sameSiteOnly, async (req, res) => {
         git = { state: present.length ? order.find((x) => present.includes(x)) : 'ok' };
       }
     }
-    res.json(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, now }));
+    res.json(withLaneTravel(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, now }), await laneTravelSeam()));
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }

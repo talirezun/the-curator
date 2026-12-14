@@ -432,6 +432,7 @@ try {
     nextSteps: ['One next step'],
     observations: [{ statement: 'A measurement', observedAt: '2026-09-19T10:00:00Z', recheck: 'echo hi' }],
     openQuestions: ['One question'],
+    tasks: [{ id: 'T-001', state: 'in-progress' }],   // v4.18.0's section
     foundationsRead: { 'architecture.md': 'a'.repeat(64) },
     harness: 'suite',
     model: 'none',
@@ -477,7 +478,8 @@ try {
     ok(jl.length === 1, 'one journal line was appended');
     const rec = JSON.parse(jl[0]);
     // v3.77.0: `curator` (the writer's version) — optional, present when known.
-    const SPEC_JOURNAL_KEYS = ['at', 'scope', 'machine', 'harness', 'model', 'curator', 'headline', 'bytes', 'rejections'];
+    // v4.18.0: `tasks` — optional, present when the save reported tasks (this fixture does).
+    const SPEC_JOURNAL_KEYS = ['at', 'scope', 'machine', 'harness', 'model', 'curator', 'headline', 'bytes', 'tasks', 'rejections'];
     ok(Object.keys(rec).join(',') === SPEC_JOURNAL_KEYS.join(','),
       `the journal line's keys are ${Object.keys(rec).join(', ')} and the spec lists ${SPEC_JOURNAL_KEYS.join(', ')}`);
     for (const key of SPEC_JOURNAL_KEYS) {

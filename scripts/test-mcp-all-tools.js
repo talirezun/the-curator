@@ -213,7 +213,12 @@ eq(notAnswered.length, 0,
 // every child). §5 drives the same arm WITH a fake-shaped key and requires it
 // to ANSWER, which is what makes this a statement about the environment rather
 // than about the tool.
-const EXPECTED_REFUSALS = new Set(['scan_semantic_duplicates']);
+// v4.18.0 — `save_spec` too, and for a reason that is a fact of the tool, not
+// of the environment: the throwaway project is never orchestrated (only the
+// owner's press in Setup turns that on), so its honest answer is the
+// structured refusal `orchestration-off`. test-save-spec.js drives its
+// success path on an orchestrated project.
+const EXPECTED_REFUSALS = new Set(['scan_semantic_duplicates', 'save_spec']);
 const refusedNames = run.results.filter((r) => r.refused).map((r) => r.tool);
 const unexpected = refusedNames.filter((n) => !EXPECTED_REFUSALS.has(n));
 eq(unexpected.length, 0,
@@ -542,8 +547,10 @@ const spyEnv = { NODE_OPTIONS: `--import ${new URL(`file://${SPY}`).href}` };
   ok(sd && sd.ok === true,
     `THE ARM THAT MATTERS: with a key present the cost estimate ANSWERS (${JSON.stringify(sd && sd.note)}) — so the no-network claim below is about the code, not about a missing key`);
   eq(armed.results.filter((r) => !r.ok && !r.refused).length, 0, 'and every tool answered');
-  eq(armed.results.filter((r) => r.refused).length, 0,
-    'with a key configured NOTHING refuses — the refused set in §2 really was the environment');
+  eq(armed.results.filter((r) => r.refused && r.tool !== 'save_spec').length, 0,
+    'with a key configured NOTHING refuses (save_spec aside: orchestration-off is the tool, not the environment) — the refused set in §2 really was the environment');
+  const sp = armed.results.find((r) => r.tool === 'save_spec');
+  ok(sp && sp.refused === true && /^orchestration-off/.test(sp.note || ''), 'save_spec answers with its structured refusal orchestration-off', sp);
   const attempts = existsSync(ATTEMPTS) ? readFileSync(ATTEMPTS, 'utf8').trim() : '';
   eq(attempts, '', attempts ? `NETWORK ATTEMPTED WITH A KEY PRESENT: ${attempts.split('\n').join(' | ')}` : 'ZERO network attempts with a fake-shaped key present');
 }

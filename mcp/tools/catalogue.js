@@ -7,7 +7,7 @@
  * them `src/brain/files.js`, `health.js` and the graph parser — into the web
  * server's process just to render some captions.
  *
- * It is therefore a SECOND list of the same 24 tools, and a second list is a
+ * It is therefore a SECOND list of the same 25 tools, and a second list is a
  * thing that drifts. `scripts/test-mcp-usage.js` §6 is what stops it:
  *
  *   - `name`, compared to the real `tools` array in index.js IN ORDER, so a
@@ -24,12 +24,12 @@
  *
  * ── `group` IS BY CAPABILITY, NOT BY WHERE THE TOOL SITS IN index.js ────────
  *
- * There are two honest splits of these 24 and they disagree, so this file
+ * There are two honest splits of these 25 and they disagree, so this file
  * names which one it means. index.js registers 14 read tools and then a block
- * of 10 "write tools", three of which only inspect (scan_wiki_health,
+ * of 11 "write tools", three of which only inspect (scan_wiki_health,
  * scan_semantic_duplicates, get_health_dismissed). By CAPABILITY — the split
  * that matters to someone deciding what to let an agent do — it is 17 that
- * read and 7 that write. `group` is the capability split, so `group === 'write'`
+ * read and 8 that write. `group` is the capability split, so `group === 'write'`
  * if and only if `mutates` is true, and the guard asserts exactly that. The
  * source grouping is not represented here; read index.js for it.
  */
@@ -61,6 +61,7 @@ export const TOOL_CATALOGUE = [
   { name: 'save_working_state',       group: 'write', mutates: true,  purpose: "Save this session's handoff so the next one can continue." },
   { name: 'save_project_brief',       group: 'write', mutates: true,  purpose: 'Write the brief, only when you ask.' },
   { name: 'save_foundation',          group: 'write', mutates: true,  purpose: 'Write one canonical project document, only when commissioned.' },
+  { name: 'save_spec',                group: 'write', mutates: true,  purpose: "The orchestrator's plan: replace the project's Spec and its Tasks." },
 ];
 
 /** Catalogue row by tool name, or null. */

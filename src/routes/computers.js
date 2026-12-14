@@ -15,6 +15,7 @@
  * validated on read (computers.js) and escaped by the views.
  */
 import { Router } from 'express';
+import { newestArrival } from '../public/next/shared/as-of.js';
 import { getDomainsDir, getComputerName, setComputerName, getSetupTools } from '../brain/config.js';
 import {
   readComputerFiles, readOwnComputerFile, resolveOwnName, defaultComputerName, osComputerName,
@@ -91,7 +92,7 @@ async function allSaves() {
         let h = null;
         try { const n = normaliseHarness(hs[i] ?? pair.harness ?? ''); h = n && n.id ? n.id : null; } catch { h = null; }
         if (!h || !Number.isFinite(times[i])) continue;
-        out.push({ at: times[i], harnessId: h, label: hs[i] || pair.harness || h, domain: p.domain, project: p.project, machine: pair.machine });
+        out.push({ at: times[i], harnessId: h, label: hs[i] || pair.harness || h, domain: p.domain, project: p.project, machine: pair.machine, scope: pair.scope });
       }
     }
   }
@@ -135,10 +136,21 @@ async function computersPayload({ machinesSeen = [] } = {}) {
   // Fix round 2 (H1): what GitHub holds that is not here yet, by computer.
   let incoming = [];
   if (sf.configured) { try { incoming = await sf.sync.incomingStatePaths(); } catch { incoming = []; } }
+  // v4.18.0 (P14): how each other computer's facts arrive — the fast lane
+  // (its copy's newest arrival here) or Backup — for the project page's
+  // column header. Read-only; never throws (orchestration-view.js).
+  let lane = null;
+  let laneOf = () => ({ route: 'backup', laneAt: null });
+  try {
+    const ov = await import('../brain/orchestration-view.js');
+    lane = await ov.laneFacts();
+    laneOf = ov.laneFactForComputer;
+  } catch { lane = null; }
   const others = [];
   for (const g of groups.filter((x) => !x.here)) {
     const n = names.get(g.key) || { name: 'A computer', named: false };
     const last = lastOf(g);
+    const lf = laneOf(g.machineIds, lane);
     const platform = (g.files.find((f) => f.platform) || {}).platform || null;
     const isTheirs = (seg) => g.machineIds.includes(seg) || g.installIds.includes(installIdOfMachine(seg));
     // H2: the changes sent to GitHub since this computer's last backup commit (null: not known).
@@ -148,6 +160,7 @@ async function computersPayload({ machinesSeen = [] } = {}) {
       key: g.key, name: n.name, nameSource: (g.files.find((f) => f.nameSource === 'user') ? 'user' : (g.files.length ? 'default' : null)),
       platform, installIds: g.installIds, machineIds: g.machineIds, named: n.named,
       lastBackupAt: last.at, lastBackupKnown: !!last.at,
+      route: lf.route, laneAt: lf.laneAt,
       waitingForIt,
       savesWaiting: sf.sync && typeof sf.sync.savesWaitingFrom === 'function' ? sf.sync.savesWaitingFrom(incoming, isTheirs) : [],
     });
@@ -345,7 +358,8 @@ export async function presencePayload(now = Date.now()) {
   // v4.13.0: open connections (§1.2), and each save from here credited to ONE
   // row (§6-2: a Claude Code save → the Claude app or Claude Code).
   const openList = await openHere();
-  const credited = attributeSaves(savesHere, { sessions, connected: await connectedClaudeRows() });
+  const connectedRows = await connectedClaudeRows();
+  const credited = attributeSaves(savesHere, { sessions, connected: connectedRows });
   const ids = new Set(addedTools);
   for (const s of sessions) { const h = harnessOfSession(s, savesHere); if (h) ids.add(h); }
   for (const s of credited) if (s.rowId) ids.add(s.rowId);
@@ -370,6 +384,9 @@ export async function presencePayload(now = Date.now()) {
         || (saves.find((s) => s.project === lastNamed) ? { domain: saves.find((s) => s.project === lastNamed).domain, project: lastNamed } : { domain: null, project: lastNamed }))
       : (mine[0] || null);
     const extra = {
+      // v4.18.0 (§6 amendment): the agent `<scope>/<machine>` of this chip's
+      // newest save here, or null when it never saved here.
+      agent: mine[0] && mine[0].scope ? `${mine[0].scope}/${mine[0].machine}` : null,
       state: presenceState(u), openNow: u.openNow, openSince: u.openSince,
       place: id === CLAUDE_APP_ROW ? 'Code tab' : null,
       chat: id === CLAUDE_APP_ROW ? chat : null,
@@ -387,15 +404,42 @@ export async function presencePayload(now = Date.now()) {
   if (chat && !ids.has(CLAUDE_APP_ROW)) {
     idle.push({ id: CLAUDE_APP_ROW, label: labelOf(CLAUDE_APP_ROW), lastUsedAt: null, state: 'set-up-later', openNow: false, openSince: null, place: 'Code tab', chat });
   }
+  // v4.18.0 (CONTRACT-v4180 §6): each chip's orchestration role and task.
+  let orchFacts = { agents: new Map(), events: [], lane: null };
+  let laneFactForComputer = () => ({ route: 'backup', laneAt: null });
+  let harnessOfAgentId = () => null;
+  let presenceOrchHook = null;
+  try {
+    const ov = await import('../brain/orchestration-view.js');
+    const { harnessOfAgent } = await import('../brain/computers.js');
+    orchFacts = await ov.presenceOrchestration(now);
+    laneFactForComputer = ov.laneFactForComputer;
+    harnessOfAgentId = (agent) => harnessOfAgent(agent).id;
+    const chipFact = (harnessId, machines, project) => ov.agentForChip(orchFacts, { harnessId, machines, project }, harnessOfAgentId);
+    for (const row of hereRows) {
+      // The chip's own agent (its newest save here) first; else by harness.
+      const own = row.agent && orchFacts.agents.get(row.agent);
+      const f = own ? { agent: row.agent, ...own } : chipFact(row.id, comp.thisComputer.machineIds, row.project ? row.project.project : null);
+      row.role = f && f.role ? f.role : null;
+      row.task = f && f.task ? f.task : null;
+      if (f && f.agent) row.agent = f.agent;
+    }
+    presenceOrchHook = chipFact;
+  } catch { /* orchestration facts are optional; chips carry nulls */ }
+  for (const row of hereRows) { if (!('role' in row)) { row.role = null; row.task = null; } }
+  for (const row of idle) { if (!('agent' in row)) row.agent = null; }
   const rank = { 'in-use-now': 0, 'open-now': 1, used: 2, 'set-up-later': 3 };
   hereRows.sort((a, b) => (rank[a.state] - rank[b.state]) || Date.parse(b.lastUsedAt || 0) - Date.parse(a.lastUsedAt || 0));
   // Other computers: only what they saved.
   const others = [];
   for (const g of comp._groups.filter((x) => !x.here)) {
     const n = comp._names.get(g.key) || { name: 'A computer' };
-    const theirs = saves.filter((s) => g.machineIds.includes(s.machine)).sort((a, b) => b.at - a.at);
+    // v4.18.0 (P14): each save credited to ONE row by the project page's rule
+    // (setup-check.js creditedRowOf ← in-use.js rowOfSave; another computer's
+    // save has no session here, so `connected` decides) — one answer on every screen.
+    const theirs = attributeSaves(saves.filter((s) => g.machineIds.includes(s.machine)), { sessions: [], connected: connectedRows }).sort((a, b) => b.at - a.at);
     const newestPer = [];
-    for (const s of theirs) { if (!newestPer.some((x) => x.harnessId === s.harnessId)) newestPer.push(s); if (newestPer.length >= 5) break; }
+    for (const s of theirs) { if (!newestPer.some((x) => x.rowId === s.rowId)) newestPer.push(s); if (newestPer.length >= 5) break; }
     const other = comp.others.find((o) => o.key === g.key);
     // v4.13.0 (§1.4): what that computer's OWN file said at its last backup
     // (seenAt, open, autoBackup — validated on read; never "live").
@@ -405,14 +449,28 @@ export async function presencePayload(now = Date.now()) {
     const backupAt = [other && other.lastBackupAt, newestFile && newestFile.seenAt]
       .filter((t) => typeof t === 'string' && Number.isFinite(Date.parse(t)))
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
-    const asOf = backupAt || (theirs[0] ? new Date(theirs[0].at).toISOString() : null);
+    const lane = laneFactForComputer(g.machineIds, orchFacts.lane);
+    // v4.18.0 (P14): "as of" is the NEWEST arrival (shared/as-of.js — the
+    // project page's column rule): lane, newest save, backup.
+    const arrival = newestArrival({ laneAt: lane.route === 'lane' ? lane.laneAt : null, saveAt: theirs[0] ? new Date(theirs[0].at).toISOString() : null, backupAt });
+    const asOf = arrival ? arrival.at : null;
     others.push({
-      key: g.key, name: n.name, asOf, asOfKind: backupAt ? 'backup' : 'saves',
+      key: g.key, name: n.name, asOf, asOfKind: !arrival ? 'backup' : arrival.kind === 'save' ? 'saves' : arrival.kind,
+      // v4.18.0 (§6): how this computer's facts arrive — Backup, or the fast lane.
+      route: lane.route, laneAt: lane.laneAt,
       open: newestFile && Array.isArray(newestFile.open) ? newestFile.open.map((h) => ({ harnessId: h, label: labelOf(h) })) : [],
       autoBackup: anyFile && typeof anyFile.autoBackup === 'boolean' ? anyFile.autoBackup : null,
       // Fix round 2 (H1): its newer saves on GitHub, not here yet (Back up now brings them in).
       savesWaiting: other && Array.isArray(other.savesWaiting) ? other.savesWaiting.length : 0,
-      saves: newestPer.map((s) => ({ harnessId: s.harnessId, label: labelOf(s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project })),
+      saves: newestPer.map((s) => {
+        const agentId = s.scope ? `${s.scope}/${s.machine}` : null;
+        const own = agentId && orchFacts.agents.get(agentId);
+        const f = own ? { agent: agentId, ...own } : presenceOrchHook ? presenceOrchHook(s.harnessId, [s.machine], s.project) : null;
+        // harnessId is the credited ROW (the chip Home draws); wroteAs the journal's harness.
+        return { harnessId: s.rowId || s.harnessId, wroteAs: s.harnessId, label: labelOf(s.rowId || s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project,
+          agent: agentId,
+          role: f && f.role ? f.role : null, task: f && f.task ? f.task : null };
+      }),
     });
   }
   // Pro's 24-hour strip.
@@ -454,13 +512,17 @@ export async function presencePayload(now = Date.now()) {
     others,
     activity: { from: new Date(from).toISOString(), bucketMs: HOUR, here: [...strips].map(([id, buckets]) => ({ id, buckets })), others: othersStrip },
     logCovers: { from: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null, full14d: Number.isFinite(oldest) && now - oldest >= USED_WINDOW_MS },
+    // v4.18.0 (§6): what moved in the last 2 minutes (Home's one authored motion).
+    events: orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id })),
   };
 }
 
 presenceRouter.get('/', async (req, res) => {
   try {
     const now = Date.now();
-    if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return res.json(_presenceCache.value);
+    // v4.18.0: an event fires ONCE — a cached answer is served without the
+    // events it already carried (never replayed).
+    if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return res.json({ ..._presenceCache.value, events: [] });
     const v = await presencePayload(now);
     _presenceCache = { at: now, value: v };
     res.json(v);

@@ -162,6 +162,7 @@ export function harnessId(raw) {
  * stays the name of its chat in Your brain's "Connect a chat app".
  */
 export const CLAUDE_APP_ROW_LABEL = 'Claude app';
+export const CLAUDE_CODE_ROW_LABEL = 'Claude Code (terminal)';   // = shared/words.js CLAUDE_CODE_TERMINAL
 export function harnessRowLabel(id) {
   if (id === 'claude-desktop') return CLAUDE_APP_ROW_LABEL;
   const p = PRODUCTS.find((x) => x.id === id);

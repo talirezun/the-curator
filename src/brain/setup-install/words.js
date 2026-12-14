@@ -84,6 +84,8 @@ export const REASONS = Object.freeze({
   block_edited: ['You changed The Curator\'s section in this file, so it is not replaced. Copy the new text instead.', '‹f›: the section differs from every known version (block_edited).'],
   block_twice: ['This file has The Curator\'s section twice, so it is not changed.', '‹f› holds two sections (block_twice).'],
   block_wrong_project: ['The section in this file names another project, so it is not changed.', '‹f› names another project (block_wrong_project).'],
+  // v4.18.0 (P11): the guard — an update that would change text outside the section (beyond the kept words the preview listed) is never written.
+  outside_changed: ['The update would change text outside The Curator\'s section in this file, so nothing was written. Your file stays as it is.', '‹f›: the update would change text outside the section beyond the listed additions (outside_changed). Nothing was written.'],
   block_cap: ['‹h› reads only the start of this file, and the section would end past that, so it is not written.', '‹f›: the section would end past ‹h›\'s cap (block_cap).'],
   marker_wrong_project: ['This folder\'s .curator-project names another project, so nothing here is changed.', '‹f› names another project (marker_wrong_project).'],
   project_not_set: ['Choose the project first.', 'No project given (project_not_set).'],
@@ -124,6 +126,16 @@ export const REASONS = Object.freeze({
   nothing_to_undo: ['This change was stopped before it changed anything, so there is nothing to put back.', 'Interrupted run with no completed change (nothing_to_undo).'],
   record_failed: ['The Curator could not keep a record of this change for Undo, so it changed nothing.', 'The run log could not be written (record_failed); nothing was written.'],
   undo_manual: ['This change was made by ‹h›\'s own command and cannot be put back here. Remove the entry in ‹h›.', '‹f›: vendor update, no safe undo (undo_manual).'],
+  // v4.18.0 (P8b): Remove from this computer — Connect's reverse.
+  // Kept parts of a Remove (not refusals: said in the preview, never written).
+  skills_upload: ['Skills you uploaded to the Claude app stay. Remove them in the Claude app: Customize › Skills.', 'The Claude app’s skills are held by your Claude account, not on this computer (skills_upload).'],
+  skills_shared: ['The Curator skills stay: another agent harness connected here reads them too.', '‹f›: kept, also read by another connected agent harness (skills_shared).'],
+  skills_edited: ['Your copy of this skill stays: it is not a copy The Curator shipped.', '‹f›: kept, matches no shipped version (skills_edited).'],
+  remove_own_keys: ['Your My Curator entry in ‹h›\'s settings has settings of your own (‹k›). Undo could not put them back after ‹h›\'s own command removed it, so The Curator leaves the entry as it is. Remove it in ‹h› yourself.', '‹f›: the my-curator entry has keys a re-add would not restore: ‹k› (remove_own_keys).'],
+  also_read_entry: ['‹h› also reads ‹f›, which The Curator does not change. Delete the my-curator entry there yourself.', '‹f› is an also-read file (write: false) that names my-curator (also_read_entry).'],
+  cli_remove_unverified: ['‹h›\'s own remove command is not verified, so The Curator does not run it.', 'No verified `mcp remove` for ‹h› (cli_remove_unverified).'],
+  toml_remove_by_hand: ['Codex\'s settings name My Curator in a form The Curator does not cut out by itself, so it changes nothing there. Delete these lines in ‹f› yourself.', '‹f›: the my-curator table is not one contiguous block of command/args/env only, or my-curator is named elsewhere (toml_shape_conflict on remove).'],
+  remove_by_hand: ['The Curator cannot take My Curator out of ‹h›\'s settings here. Remove it in ‹h› yourself: ‹c›', '‹f›: no writer for the remove here; by hand: ‹c›'],
 });
 
 /** A code's two sentences with the placeholders filled. Unknown codes say so plainly. */
@@ -220,3 +232,26 @@ export function partialUndoWords(results, planned = []) {
   const pro = `Undo incomplete: ${back.length} put back (${back.map((r) => `${name(r)} ${r.outcome}`).join(', ') || 'none'}); stopped at ${stop ? `${name(stop)} (${stop.reason})` : '?'}; not run: ${notRun.join(', ') || 'none'}.`;
   return { simple, pro };
 }
+
+/**
+ * v4.18.0 (P8b): the words of a Remove preview's rows (Simple and Pro, one
+ * data model). `kind`: 'mcp' | 'others' | 'skills-remove' | 'skills-shared' |
+ * 'skills-edited' | 'skills-upload'.
+ */
+export function removeWords(kind, { harness, file = '', others = [], readers = [], skill = '', folder = '' } = {}) {
+  const list = (a) => (a.length <= 1 ? a.join('') : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+  if (kind === 'mcp') return { simple: `${harness}\u2019s settings: The Curator\u2019s entry comes out`, pro: `${file} \u2014 remove the my-curator entry` };
+  if (kind === 'others') {
+    const n = others.length;
+    const s = n === 1 ? `Your other server there stays: ${others[0]}` : `Your other ${n} servers there stay: ${list(others.slice(0, 4))}${n > 4 ? ' and more' : ''}`;
+    return { simple: s, pro: `${file} \u2014 ${others.join(', ')} unchanged` };
+  }
+  if (kind === 'skills-remove') return { simple: `The Curator skills come out: ${skill}`, pro: `${folder} \u2014 remove (a shipped copy)` };
+  if (kind === 'skills-shared') return { simple: `The Curator skills stay: ${list(readers)} ${readers.length === 1 ? 'reads' : 'read'} them too`, pro: `${folder} \u2014 kept: also read by ${readers.join(', ')}` };
+  if (kind === 'skills-edited') return { simple: `Your ${skill} skill stays: it is not a copy The Curator shipped`, pro: `${folder} \u2014 kept: matches no shipped version` };
+  if (kind === 'skills-upload') return { simple: 'Skills you uploaded to the Claude app stay. Remove them in the Claude app: Customize \u203a Skills', pro: 'The Claude app\u2019s skills are held by your Claude account, not on this computer: Customize \u203a Skills' };
+  return { simple: '', pro: '' };
+}
+
+/** v4.18.0 (P8b): the note under a Remove preview (both layouts). */
+export const REMOVE_NOTE = 'This computer only: your other computers, your brain and your projects are not changed. Undo puts it back for 30 days.';

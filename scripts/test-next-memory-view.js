@@ -1053,6 +1053,9 @@ const EXPECTED_ROUTES = [
   // `capture`, and the preview is a POST because a proposed plan of up to 200
   // documents does not belong in a URL. Neither session-start route writes.
   ['patch', '/:domain/:project/reading/budget'],
+  // v4.18.0 — orchestration.
+  ['get', '/:domain/:project/tasks'],
+  ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],
   // TIER 0 (v3.59.0, extended v3.61.0). Four segments, so none can shadow — or
@@ -12743,6 +12746,13 @@ const EXECUTED = new Set([
 // NOT executed, each with the reason it is not — so the gap is a decision on
 // the record rather than an omission nobody noticed.
 const NOT_EXECUTED = {
+  // v4.18.0 — the Tasks tab's glue over module state. The model and markup are
+  // views/projects/tasks.js (EXECUTED by scripts/test-projects-page.js), the read
+  // is tasks-wire.js, and the drawer/press were driven against the real routes.
+  prjTasksResp: 'reads the tasksStore cache for the open project (module state); its consumers are executed through tasks.js in test-projects-page.js',
+  prjTasksModel: 'a one-line call of tasks.js tasksModel with isPro() and the open project; tasksModel is executed in test-projects-page.js',
+  taskDrawer: 'composes taskDrawerParts (executed in test-projects-page.js) with the tasksStore handoff read and drawerContent (DOM); driven in the browser pass',
+  taskPress: 'opens a PR link or copies replyPrompt (executed in test-projects-page.js) through prjCopy (clipboard, DOM)',
   // v4.2 — the simple step 4's reader and step 5's in-place repaint.
   sessionFullReaderContent: 'composes sessionReceivesMonitor + sessionReachMonitor (both executed here) into a reader payload over module state; its output is rendered in the headless browser pass (build-shots/K)',
   openSessionFullReader: 'openReader wrapper with an epoch, DOM-only; driven in the browser pass',

@@ -9,6 +9,7 @@
 // Opening an item never leaves the panel: its drill-in is GET /item's rows,
 // each a drawer line with ≤ 1 action (a SetupTarget) and its route mark.
 
+import { KEEP_COMPUTERS_IN_STEP } from '../../shared/words.js';
 import { kindOfState, wordsOf, allItems } from './model.js';
 import { routeOf } from '../../shared/route.js';
 import { sectionOfItem } from './target.js';
@@ -102,7 +103,7 @@ const ROW_TITLES = Object.freeze({
   mcp: 'Connection', skills: 'Skills', 'last-call': 'Last call', 'last-save': 'Last save', runs: 'Setup’s changes',
   pages: 'Pages', sources: 'Sources', projects: 'Projects', backup: 'Backup', members: 'Members', 'last-update': 'Last update',
   token: 'GitHub token', shares: 'What it shares', 'send-get': 'Send and get', repository: 'Repository', 'last-backup': 'Last backup',
-  automatic: 'Automatic backup', computers: 'Computers', 'add-computer': 'Another computer',
+  automatic: 'Automatic backup', computers: 'Computers', 'add-computer': 'Another computer', lane: KEEP_COMPUTERS_IN_STEP,
 });
 
 /** Split "Claude Code · Can continue, 2 h ago" into a title and the rest. */
@@ -132,8 +133,9 @@ export function detailRow(r, o) {
   const thing = r.state === 'info';
   return {
     id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
-    word: r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : r.state === 'ready' ? 'Done' : undefined,
-    act: r.act && r.act.words ? { words: wordsOf(r.act.words, false), target: r.act.target || null, copy: r.act.copy || null } : null,
+    // v4.18.0: the lane switch says its own state word (On / Off), never "Done".
+    word: id === 'lane' && r.state !== 'needs-you' ? (r.state === 'ready' ? 'On' : 'Off') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : r.state === 'ready' ? 'Done' : undefined,
+    act: r.act && r.act.words ? { words: wordsOf(r.act.words, false), target: r.act.target || null, copy: r.act.copy || null, lane: r.act.lane === 'off' ? 'off' : null } : null,
     route, never: r.never_pro === true,
     facts: r.facts && typeof r.facts === 'object' ? r.facts : null,
   };

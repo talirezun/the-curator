@@ -331,3 +331,183 @@ export function execTomlAppend(item, ctx) {
     return null;
   }, { ...ctx, newMode: 0o600 });
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.18.0 (P8b): Remove from this computer — the EXACT-BLOCK CUT (owner
+// answer 5, 2026-12-14). Still no TOML parser and still no edit of anything
+// that is not ours: the cut is allowed only when `[mcp_servers.my-curator]`
+// (and its `.env` sub-table) is ONE contiguous block of nothing but
+// `command`, `args` and `env` keys, with single-line values, and the text
+// names my-curator NOWHERE else. Then new = old with exactly that byte range
+// (and the one blank line before it) taken out — the bytes before and after
+// stay byte-identical (prefix + suffix). Anything else is `toml_shape_conflict`
+// and the preview shows the lines for the person to delete.
+// ─────────────────────────────────────────────────────────────────────────
+
+const STR_RE = /^("(?:[^"\\\n]|\\.)*"|'[^'\n]*')$/;
+const KEY_LINE = /^([A-Za-z0-9_-]+|"[^"\n]*")[ \t]*=[ \t]*(.*?)[ \t]*$/;
+
+/** A one-line array of strings `["a", 'b']` (nothing else). */
+function oneLineStrings(v) {
+  if (!/^\[.*\]$/.test(v)) return false;
+  const inner = v.slice(1, -1).trim();
+  if (!inner) return true;
+  const re = /\s*("(?:[^"\\\n]|\\.)*"|'[^'\n]*')\s*(,|$)/y;
+  re.lastIndex = 0;
+  while (re.lastIndex < inner.length) {
+    const m = re.exec(inner);
+    if (!m) return false;
+    if (m[2] === '') return re.lastIndex >= inner.length;
+  }
+  return true;
+}
+
+/** A one-line inline table of string values `{ K = "v", … }`. */
+function oneLineStringTable(v) {
+  const m = /^\{(.*)\}$/.exec(v);
+  if (!m) return false;
+  const parts = m[1].split(',').map((x) => x.trim()).filter(Boolean);
+  return parts.every((p) => /^([A-Za-z0-9_-]+|"[^"]*")\s*=\s*("(?:[^"\\]|\\.)*"|'[^']*')$/.test(p));
+}
+
+/**
+ * Where our block is in `text`: `{start, end, lines}` (character offsets; the
+ * cut is [start, end)) or `{reason}`. `lines` are the block's lines for the
+ * preview (env VALUES masked).
+ */
+export function tomlCutRange(text, name = MCP_SERVER_NAME) {
+  const heads = new Set([`[${TOML_KEY}.${name}]`, `[${TOML_KEY}."${name}"]`]);
+  const envHeads = new Set([`[${TOML_KEY}.${name}.env]`, `[${TOML_KEY}."${name}".env]`]);
+  // Lines with their offsets (the line ending belongs to its line).
+  const lines = [];
+  for (let at = 0; at < text.length;) {
+    const nl = text.indexOf('\n', at);
+    const end = nl === -1 ? text.length : nl + 1;
+    lines.push({ start: at, end, body: text.slice(at, nl === -1 ? text.length : nl).replace(/\r$/, '') });
+    at = end;
+  }
+  const hk = lines.map((l, k) => (heads.has(l.body.trim()) ? k : -1)).filter((k) => k !== -1);
+  if (hk.length !== 1) return { reason: 'toml_shape_conflict' };
+  const h = hk[0];
+  if (lines[h].body !== lines[h].body.trim()) return { reason: 'toml_shape_conflict' };
+  // The header must be a real header: the text before it ends outside any string or array.
+  const pre = scanToml(text.slice(0, lines[h].start));
+  if (pre.bad || pre.openAtEnd) return { reason: 'toml_shape_conflict' };
+  let section = 'main';
+  let envSeen = false;
+  let last = h;
+  const shown = [lines[h].body];
+  const seen = new Set();
+  for (let k = h + 1; k < lines.length; k++) {
+    const t = lines[k].body.trim();
+    if (!t) continue;
+    if (t.startsWith('#')) return { reason: 'toml_shape_conflict' };
+    if (t.startsWith('[')) {
+      if (envHeads.has(t) && section === 'main' && !envSeen && lines[k].body === t) {
+        section = 'env'; envSeen = true; last = k;
+        for (let j = shown.length; j < k - h; j++) shown.push('');
+        shown.length = k - h; shown.push(t);
+        continue;
+      }
+      break;
+    }
+    const m = KEY_LINE.exec(t);
+    if (!m) return { reason: 'toml_shape_conflict' };
+    const key = m[1].replace(/^"|"$/g, '');
+    const val = m[2];
+    if (section === 'env') {
+      if (!STR_RE.test(val)) return { reason: 'toml_shape_conflict' };
+    } else {
+      if (!['command', 'args', 'env'].includes(key) || seen.has(key)) return { reason: 'toml_shape_conflict' };
+      seen.add(key);
+      if (key === 'command' && !STR_RE.test(val)) return { reason: 'toml_shape_conflict' };
+      if (key === 'args' && !oneLineStrings(val)) return { reason: 'toml_shape_conflict' };
+      if (key === 'env' && (envSeen || !oneLineStringTable(val))) return { reason: 'toml_shape_conflict' };
+    }
+    while (shown.length < k - h) shown.push('');
+    shown.push(section === 'env' ? `${m[1]} = "…"` : key === 'env' ? 'env = { … }' : t);
+    last = k;
+  }
+  if (!seen.has('command')) return { reason: 'toml_shape_conflict' };
+  let start = lines[h].start;
+  // The one blank line before our header (the one the append wrote) goes with it.
+  if (h > 0 && !lines[h - 1].body.trim()) start = lines[h - 1].start;
+  const end = lines[last].end;
+  const rest = text.slice(0, start) + text.slice(end);
+  if (rest.includes(name) || unescapedTomlText(rest).includes(name)) return { reason: 'toml_shape_conflict' };
+  const after = scanToml(rest);
+  if (after.bad || after.openAtEnd) return { reason: 'toml_shape_conflict' };
+  return { start, end, lines: shown.slice(0, last - h + 1).filter((l, i, a) => l || (i > 0 && i < a.length - 1)) };
+}
+
+/** The other `[mcp_servers.X]` names in a TOML text (names only, for the preview). */
+export function otherTomlServers(text, name = MCP_SERVER_NAME) {
+  const out = [];
+  const re = new RegExp(`^[ \\t]*\\[${TOML_KEY}\\.("([^"]+)"|([A-Za-z0-9_-]+))\\][ \\t]*$`, 'gm');
+  let m;
+  while ((m = re.exec(String(text)))) { const n = m[2] || m[3]; if (n && n !== name && !out.includes(n)) out.push(n); }
+  return out;
+}
+
+/** The cut on BYTES: `{offset, length}` of the range in `bytes` (a BOM stays in the prefix), or `{reason}`. */
+export function tomlCutBytes(bytes) {
+  if (bytes.length > MAX_FILE_BYTES || bytes.includes(0)) return { reason: 'toml_unreadable' };
+  const bom = hasBom(bytes);
+  const text = decodeUtf8(bom ? bytes.subarray(3) : bytes);
+  if (text === null) return { reason: 'toml_unreadable' };
+  const r = tomlCutRange(text);
+  if (r.reason) return r;
+  const lead = bom ? 3 : 0;
+  const offset = lead + Buffer.byteLength(text.slice(0, r.start), 'utf8');
+  const length = Buffer.byteLength(text.slice(r.start, r.end), 'utf8');
+  return { offset, length, lines: r.lines, others: otherTomlServers(text) };
+}
+
+/**
+ * Plan the cut for one file. → `{action: 'remove'|'none'|'refuse', basis,
+ * _next, _cutOffset, _cutLength, _oldLength, removedText, others}`.
+ */
+export function planTomlCut({ file, io, platform }) {
+  const cur = readExact(file, io, { platform });
+  if (cur.state === 'cant-read') return { action: 'refuse', reason: cur.reason === 'too_large' ? 'toml_unreadable' : cur.reason, basis: cur.sha };
+  if (cur.state === 'missing') return { action: 'none', basis: ABSENT };
+  const old = cur.bytes;
+  const bom = hasBom(old);
+  const text = decodeUtf8(bom ? old.subarray(3) : old);
+  if (text === null || old.includes(0)) return { action: 'refuse', reason: 'toml_unreadable', basis: cur.sha };
+  if (!text.includes(MCP_SERVER_NAME) && !unescapedTomlText(text).includes(MCP_SERVER_NAME)) return { action: 'none', basis: cur.sha };
+  const c = tomlCutBytes(old);
+  if (c.reason) {
+    // The person deletes the lines; the preview shows what names my-curator.
+    const named = text.split(/\r?\n/).filter((l) => l.includes(MCP_SERVER_NAME));
+    return { action: 'refuse', reason: c.reason, basis: cur.sha, removedText: named.slice(0, 6).join('\n') };
+  }
+  return {
+    action: 'remove',
+    basis: cur.sha,
+    others: c.others,
+    removedText: c.lines.join('\n'),
+    _next: Buffer.concat([old.subarray(0, c.offset), old.subarray(c.offset + c.length)]),
+    _cutOffset: c.offset,
+    _cutLength: c.length,
+    _oldLength: old.length,
+  };
+}
+
+/**
+ * Execute: THE GUARANTEE on the CURRENT bytes and the bytes about to be
+ * written — the same block is found at the same offset, and new = old
+ * without exactly that range — then the shared write.
+ */
+export function execTomlCut(item, ctx) {
+  return replaceFile(item, item._next, (cur, next) => {
+    const old = cur.state === 'ok' ? cur.bytes : null;
+    if (!old || old.length !== item._oldLength) return { reason: 'config_changed' };
+    const c = tomlCutBytes(old);
+    if (c.reason) return { reason: c.reason };
+    if (c.offset !== item._cutOffset || c.length !== item._cutLength) return { reason: 'structure_changed' };
+    const want = Buffer.concat([old.subarray(0, c.offset), old.subarray(c.offset + c.length)]);
+    if (!next.equals(want)) return { reason: 'structure_changed' };
+    return null;
+  }, { ...ctx, newMode: 0o600 });
+}

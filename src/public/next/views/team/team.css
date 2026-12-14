@@ -60,6 +60,15 @@
 .tb-name-meta { color: var(--text-3); font: var(--type-body-sm); }
 .tb-open { background: none; border: 0; padding: 0; font: var(--type-body); font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
 .tb-open:hover { text-decoration: underline; }
+/* v4.18.0 gate (P10's dead-chevron check, owner rule: a › means the WHOLE row opens):
+   the name is the row's one open control and its press covers the row (the kit's
+   steps-table pattern), so the › in the last cell is inside that press; the row's own
+   controls (Send, Get updates, an ⓘ) sit above it. */
+.tb-tr[data-tb-row] { position: relative; }
+.tb-tr[data-tb-row] .tb-open::after { content: ""; position: absolute; inset: 0; }
+.tb-tr[data-tb-row] button:not(.tb-open), .tb-tr[data-tb-row] a, .tb-tr[data-tb-row] .tb-td-act, .tb-tr[data-tb-row] .tb-td-send { position: relative; z-index: 1; }
+.tb-tr[data-tb-row]:hover > .tb-td { background: var(--mat-row-hover); }
+.tb-tr[data-tb-row]:hover > .tb-td-send.is-need { background: var(--status-attn-tint); }
 .tb-td-send.is-need { background: var(--status-attn-tint); }
 .tb-cell-sub { display: block; color: var(--text-3); font: var(--type-body-sm); margin-top: 3px; }
 .tb-td-act { text-align: right; white-space: nowrap; }

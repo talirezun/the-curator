@@ -183,6 +183,10 @@ console.log('MCP server "' + name + '" added to ' + f);
     const HID = { claude: 'claude-desktop', 'claude-app': 'claude-desktop', 'claude-code': 'claude-code', antigravity: 'antigravity', opencode: 'opencode', codex: 'codex' };
     const used = p.scopes.some((s) => s.scope === n.tool || s.saves.some((v) => HID[String(v.harness || '').toLowerCase().replace(/\s+/g, '-')] === n.tool));
     if (/save|No save/i.test(n.title || '') || n.needId === 'save:' + n.tool) check('B7', used, `${n.project}: "${n.title}" only where ${n.tool} is used`, 'never saved there');
+    // v4.18.0 (P5): EVERY need that names a harness names one that saved this project (on any computer).
+    // (A Claude Code save may be credited to the Claude app's Code tab row: rowOfSave, v4.13.0.)
+    const usedP5 = used || (n.tool === 'claude-desktop' && p.scopes.some((x) => x.scope === 'claude-code' || x.saves.some((v) => /claude/i.test(String(v.harness || '')))));
+    check('P5', usedP5, `${n.project}: "${n.title}" names ${n.tool}, which saved this project`, 'never saved there: not on this project');
   }
   // B7/C3: a project whose instruction files hold a Curator section (an earlier
   // one that still works) is never told its instructions "don't mention this project".

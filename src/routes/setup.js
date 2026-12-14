@@ -49,7 +49,7 @@ import { repoPlaceRefusal, reasonWords as setupReasonWords, defaultIO as setupDe
 import { installHome } from '../brain/mcp-install.js';
 import * as workingState from '../brain/working-state.js';
 import {
-  analyseInstructionText, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
+  analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
@@ -428,6 +428,8 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     } catch { isAutomaticHere = () => false; }
   }
   const byTool = new Map();
+  let removedHere = new Set();
+  try { removedHere = (await import('../brain/setup-install/runs.js')).removedHarnesses(); } catch { removedHere = new Set(); }
   for (const t of result.tools || []) {
     const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open });
     // v4.13.0 (§1.5): + openNow, openSince (in u) and the ONE display state.
@@ -443,6 +445,11 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
       // …and has it LOST its connection (Setup's need, the same predicate as
       // setup-overview connectFacts)? The page says so only where no entry is found.
       t.use.lost = lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
+    }
+    // v4.18.0 (P8b): removed from THIS computer (Setup › Remove) and still no entry: not in use
+    // here — the existing not-connected state, so no need, no ◆ and no skills notice for it.
+    if (removedHere.has(t.id) && !(t.bridge && (t.bridge.state === 'ok' || t.bridge.state === 'fix'))) {
+      t.use = { ...t.use, inUse: false, removedHere: true, lost: false, callsHere: false };
     }
     byTool.set(t.id, t.use.inUse);
   }
@@ -642,7 +649,12 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       if (result.repo) result.repo.display = tilde(repoPath);
     }
     listRevealPaths(result);
+    // v4.18.0 (P5): with orchestration on, a harness the orchestrator assigned
+    // a task to is on this project before its first save.
+    let assignedTools = [];
+    try { assignedTools = assignedToolIds(await workingState.readOrchestration(domain, project)); } catch { assignedTools = []; }
     return withDisplay({
+      assignedTools,
       ok: true,
       checkedAt: new Date().toISOString(),
       ...result,

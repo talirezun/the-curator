@@ -26,10 +26,10 @@ import { acquireLock } from './lock.js';
 // reading from before it is served after it (git-limit.js memo()).
 import { noteWrite } from '../git-limit.js';
 import { PUT_BACK, findRun, pruneSetupBackups, readRuns, removeRun, runDirFor, writeRun } from './runs.js';
-import { planSetup, defaultLocations, labelOf } from './plan.js';
-import { execJsonMerge } from './json-merge.js';
-import { execTomlAppend } from './toml-append.js';
-import { execVendor, commandLine, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor, withPathDirs, appNodeDir } from './vendor-cli.js';
+import { planSetup, planRemove, defaultLocations, labelOf } from './plan.js';
+import { execJsonMerge, execJsonRemove } from './json-merge.js';
+import { execTomlAppend, execTomlCut } from './toml-append.js';
+import { execVendor, execVendorRemove, commandLine, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor, vendorEntryMatches, withPathDirs, appNodeDir } from './vendor-cli.js';
 import { execSkillCopy, listTree, removeTree, replaceTree, treeHash } from './skills-copy.js';
 import { execMarker, execSection } from './section-write.js';
 import { execExclude } from './exclude-write.js';
@@ -54,7 +54,8 @@ function ctxDefaults(raw = {}) {
   };
 }
 
-const WRITES = new Set(['add', 'update']);
+// v4.18.0 (P8b): 'remove' is a write too (only planRemove plans it).
+const WRITES = new Set(['add', 'update', 'remove']);
 
 /** Carry out one item. Never throws. */
 async function runItem(item, c, slot) {
@@ -81,6 +82,11 @@ async function runItem(item, c, slot) {
       // v4.17.0: "Keep it on this computer only" (exclude-write.js) and the Claude app extension (mcpb.js).
       case 'exclude-append': return await execExclude(item, x);
       case 'mcpb-build': return execExtension(item._plan, { io: c.io, runDir: c.runDir, slot, now: c.now, version: c.version });
+      // v4.18.0 (P8b): Remove from this computer — the same writers, in reverse.
+      case 'vendor-remove': return await execVendorRemove(item, x);
+      case 'json-remove': return execJsonRemove(item, x);
+      case 'toml-cut': return execTomlCut(item, x);
+      case 'dir-remove': return removeTree(item, item.basis, x);
       default: return { outcome: 'refused', reason: 'no_writer' };
     }
   } catch {
@@ -123,6 +129,8 @@ function resultRow(item, r, c) {
     shaAfter: r.shaAfter === undefined ? null : r.shaAfter,
     entryAfter: r.entryAfter || null,
     backup: r.backup || null,
+    // v4.18.0 (P8b): the removed entry, kept 0600 in the run's folder for Undo's re-add (never its values here).
+    ...(r.entryCopy ? { entryCopy: r.entryCopy } : {}),
     appended: item.method === 'toml-append' && (r.outcome === 'written' || r.outcome === 'created')
       ? { offset: item._oldLength, length: item._append.length } : null,
     argvs: r.argvs || item._argvs || null,
@@ -287,6 +295,29 @@ export async function applyItems(planFn, ctx = {}, meta = {}) {
 }
 
 /**
+ * v4.18.0 (P8b): REMOVE FROM THIS COMPUTER, as ONE run (`kind: 'remove'`):
+ * lock → re-plan FROM DISK (planRemove) → any item whose basis moved since
+ * the preview, or that the preview never showed, is refused `config_changed`
+ * → the same executor, backups and run row as Connect → ONE Undo.
+ */
+export async function applyRemove(input, ctx = {}, { expectBasis = null } = {}) {
+  const c = ctxDefaults({ ...ctx, platform: input.platform, home: input.home, launch: undefined });
+  delete c.launch;
+  const lock = acquireLock(c.lockFile);
+  if (!lock.ok) return { ok: false, reason: 'busy', holder: lock.holder || null };
+  try {
+    const plan = planRemove({ ...input, io: input.io || c.io });
+    const items = plan.items.map((it) => {
+      if (!WRITES.has(it.action)) return it;
+      if (!expectBasis || !Object.hasOwn(expectBasis, it.id) || expectBasis[it.id] !== it.basis) return { ...it, action: 'refuse', reason: 'config_changed' };
+      return it;
+    });
+    const out = await runItems(items, c, { kind: 'remove', harnesses: [plan.harness], role: null, domain: null, project: null });
+    return { ok: true, ...out };
+  } finally { lock.release(); noteWrite(); }
+}
+
+/**
  * v4.17.0 (contract §3.5.5): make the Claude app extension file, as ONE run
  * (`kind: 'extension'`) under the lock, re-planned from disk; `expectBasis`
  * is the preview's basis of our own previous file (compare-and-swap).
@@ -372,13 +403,16 @@ export function planUndo(runId, ctx = {}) {
   // Audit F2: a vendor command that FAILED after changing the file
   // (`cli_partial`, `cli_changed`) is a change too, put back by its copy.
   const failedChange = (it) => it.outcome === 'refused' && it.method === 'vendor-cli' && (it.reason === 'cli_partial' || it.reason === 'cli_changed');
-  const changed = (run.items || []).filter((it) => it.outcome === 'written' || it.outcome === 'created' || failedChange(it));
+  const changed = (run.items || []).filter((it) => it.outcome === 'written' || it.outcome === 'created' || failedChange(it)
+    // v4.18.0 (P8b): a Remove's entry (vendor) and skill folders.
+    || (it.outcome === 'removed' && (it.method === 'vendor-remove' || it.method === 'dir-remove')));
   for (const it of [...changed].reverse()) {
     if (putBack.has(it.id)) {
       // Audit 2, N3: an item an earlier undo already put back is no longer ours to touch,
       // whether it still reads as before the run or the person has edited it since.
-      const before = it.method === 'vendor-cli' && it.basis !== undefined && it.basis !== null ? it.basis : it.shaBefore;
-      const after = it.method === 'vendor-cli' && it.entryAfter ? it.entryAfter : it.shaAfter;
+      const vend = it.method === 'vendor-cli' || it.method === 'vendor-remove';
+      const before = vend && it.basis !== undefined && it.basis !== null ? it.basis : it.shaBefore;
+      const after = vend && it.entryAfter ? it.entryAfter : it.shaAfter;
       if (readsAs(it, before, c, platform) || !readsAs(it, after, c, platform)) {
         skippedBack++;
         skipped.push({ id: it.id, display: it.display || labelOf(it.harness) });
@@ -390,6 +424,42 @@ export function planUndo(runId, ctx = {}) {
     if (typeof it.file !== 'string' || !P(platform, it.file).isAbsolute(it.file)) { no('run_not_found'); continue; }
     if ((it.part === 'mcp' || it.part === 'skills') && !isUnderHome(c.home, it.file, platform)) { no('outside_home'); continue; }
     if (it.backup && !inside(runDir, it.backup)) { no('backup_missing'); continue; }
+
+    // v4.18.0 (P8b): a Remove by the vendor's own command — Undo re-adds the
+    // EXACT removed values (kept 0600 in this run's folder) with the vendor's
+    // own add, only while no my-curator entry is there again.
+    if (it.method === 'vendor-remove') {
+      const cur = readVendorEntry(it.harness, it.file, { io: c.io, platform });
+      if (cur.state === 'cant-read') { no(cur.reason || 'unopenable'); continue; }
+      if (cur.entry !== undefined) { no('changed_since'); continue; }
+      if (!it.entryCopy || !inside(runDir, it.entryCopy)) { no('backup_missing'); continue; }
+      const b = readExact(it.entryCopy, c.io, { maxBytes: 1024 * 1024 });
+      if (b.state !== 'ok') { no('backup_missing'); continue; }
+      let entry;
+      try { entry = JSON.parse(b.bytes.toString('utf8')); } catch { entry = null; }
+      if (!entry || entryFingerprint(entry) !== it.basis) { no('backup_mismatch'); continue; }
+      const loc = c.locations === undefined ? defaultLocations() : c.locations;
+      const add = loc && typeof loc.vendorAddArgv === 'function'
+        ? loc.vendorAddArgv(it.harness, { name: 'my-curator', command: entry.command, args: Array.isArray(entry.args) ? entry.args : [], env: entry.env && Object.keys(entry.env).length ? entry.env : null, platform })
+        : null;
+      const v = vendorFor(it.harness);
+      const bin = c.clis && c.clis.byBin && v ? c.clis.byBin[v.bin] : null;
+      const vet = vetBinary(bin, { platform, io: c.io });
+      if (!add || !add.ok || !vet.ok) { no('undo_manual'); continue; }
+      items.push({ ...u, action: 'vendor-add', basis: ABSENT, _bin: vet.bin, _argv: [...add.argv], _entry: entry,
+        words: { simple: `Put My Curator back in ${labelOf(it.harness)}'s settings`, pro: `${it.display}: ${commandLine(v.bin, add.argv, platform)}` } });
+      continue;
+    }
+    if (it.method === 'dir-remove') {
+      const cur = listTree(it.file, c.io, P(platform, c.home));
+      if (cur.state === 'cant-read') { no(cur.reason); continue; }
+      if (cur.state !== 'missing') { no('changed_since'); continue; }
+      const back = it.backup ? listTree(it.backup, c.io) : { state: 'missing' };
+      if (back.state !== 'ok') { no('backup_missing'); continue; }
+      if (treeHash(back) !== it.shaBefore) { no('backup_mismatch'); continue; }
+      items.push({ ...u, method: 'dir-copy', action: 'restore', basis: ABSENT, _files: back.files, words: { simple: `Put back the ${path.basename(it.file)} skill`, pro: `${it.display}: restore from the copy` } });
+      continue;
+    }
 
     if (it.method === 'vendor-cli') {
       const cur = readVendorEntry(it.harness, it.file, { io: c.io, platform });
@@ -473,12 +543,12 @@ export function planUndo(runId, ctx = {}) {
 function readsAs(it, want, c, platform) {
   if (typeof it.file !== 'string' || want === undefined || want === null) return false;
   try {
-    if (it.method === 'vendor-cli') {
+    if (it.method === 'vendor-cli' || it.method === 'vendor-remove') {
       const cur = readVendorEntry(it.harness, it.file, { io: c.io, platform });
       if (cur.state === 'cant-read') return false;
       return entryFingerprint(cur.entry) === want || cur.sha === want || (it.shaBefore && cur.sha === it.shaBefore);
     }
-    if (it.method === 'dir-copy') {
+    if (it.method === 'dir-copy' || it.method === 'dir-remove') {
       const t = listTree(it.file, c.io, P(platform, c.home));
       if (want === ABSENT) return t.state === 'missing';
       return t.state === 'ok' && treeHash(t) === want;
@@ -517,7 +587,20 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
       slot++;
       let r;
       try {
-        if (u.action === 'vendor-remove') {
+        if (u.action === 'vendor-add') {
+          // v4.18.0 (P8b): Undo of a Remove — the vendor's own add with the kept values.
+          const env = withPathDirs(c.vendorEnv || vendorEnv(c.home, platform), [appNodeDir(), path.dirname(u._bin)], platform);
+          const before = readVendorEntry(u.harness, u.file, { io: c.io, platform });
+          if (before.state === 'cant-read') r = { outcome: 'refused', reason: before.reason || 'unopenable' };
+          else if (before.entry !== undefined) r = { outcome: 'refused', reason: 'changed_since' };
+          else {
+            const rr = await runVendor(u._bin, u._argv, { env, exec: c.exec, timeoutMs: c.vendorTimeoutMs });
+            const after = readVendorEntry(u.harness, u.file, { io: c.io, platform });
+            const e = u._entry || {};
+            const ok = rr.code === 0 && after.state === 'ok' && vendorEntryMatches(u.harness, after.entry, { command: e.command, args: Array.isArray(e.args) ? e.args : [], env: e.env && Object.keys(e.env).length ? e.env : null });
+            r = ok ? { outcome: 'restored', shaAfter: after.sha } : { outcome: 'refused', reason: rr.timedOut ? 'cli_timeout' : rr.code !== 0 ? 'cli_failed' : 'cli_unverified_result' };
+          }
+        } else if (u.action === 'vendor-remove') {
           const env = withPathDirs(c.vendorEnv || vendorEnv(c.home, platform), [appNodeDir(), path.dirname(u._bin)], platform);
           const before = readVendorEntry(u.harness, u.file, { io: c.io, platform });
           if (entryFingerprint(before.entry) !== u.basis) r = { outcome: 'refused', reason: 'changed_since' };

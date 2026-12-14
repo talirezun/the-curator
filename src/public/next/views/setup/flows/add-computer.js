@@ -1,5 +1,8 @@
 // views/setup/flows/add-computer.js — ADD THIS COMPUTER (v4.17.0, F; owner
-// A2, picture r3 WITHOUT its fast-lane card, which is a later step).
+// A2, picture r3). v4.18.0 (contract §5/§7, pictures 05a/05b; owner Q6): step 1
+// carries r3's fast-lane card, "Keep your computers in step automatically?" —
+// the ONE place the fast lane is switched on (POST /api/sync/lane {on:true}),
+// only by that explicit press; "Not now" leaves it off. Undo turns it off.
 //
 // Three steps: 1 Backup — connect the SAME GitHub repository and "Start from
 // GitHub's copy" (or say it is connected), then "How it travels"; 2 Agent
@@ -12,7 +15,9 @@
 import { button } from '../../../shared/button.js';
 import { drawerGroup } from '../../../shared/drawer.js';
 import { travelHtml } from '../../../shared/travel.js';
-import { esc, words, railHtml, mainActs, outcomeHtml } from './common.js';
+import { icon } from '../../../shared/icons.js';
+import { KEEP_COMPUTERS_IN_STEP } from '../../../shared/words.js';
+import { esc, words, railHtml, mainActs, outcomeHtml, refusalHtml } from './common.js';
 import { backupForm, backupConnect } from './backup-connect.js';
 
 export const STEPS = Object.freeze(['Backup', 'Agent harness', 'Project folders']);
@@ -31,6 +36,33 @@ export function folderNeeds(ov) {
   const all = (s && Array.isArray(s.items) ? s.items : []).concat(s && s.fold && Array.isArray(s.fold.items) ? s.fold.items : []);
   return all.filter((i) => i && i.act && i.act.target && i.act.target.flow === 'folder');
 }
+/** The approved r3 card (now "Handoffs and Tasks", contract §7). */
+export const LANE_CARD = Object.freeze({
+  eyebrow: 'Recommended',
+  title: KEEP_COMPUTERS_IN_STEP + ' automatically?',
+  text: 'Handoffs and Tasks reach your other computers within about 2 minutes, without a full backup. Only they travel this way, and only to your own backup repository on GitHub. It runs while The Curator is open. You can turn it off any time.',
+  yes: 'Keep them in step',
+  no: 'Not now',
+  done: 'Your computers are kept in step. Handoffs and Tasks arrive within about 2 minutes.',
+  off: 'Not kept in step: handoffs and Tasks travel with Back up now.',
+});
+
+/** Is the card asked? Backup connected, the lane's route answered, the lane off, and no answer yet. Pure. */
+export function laneAsked(st, ov) {
+  return backupConnected(ov) && !!st.lane && st.lane.on !== true && !st.laneDecision;
+}
+
+/** The card (picture 05a): its eyebrow, question, the r3 words and its two presses — the screen's ONE primary while it is asked. */
+export function laneCardHtml(st, pro) {
+  return '<section class="su-nextcard" id="su-lane-card" aria-label="' + esc(LANE_CARD.title) + '">' +
+    '<p class="su-card-k">' + icon('curator', { size: 14 }) + '<span>' + esc(LANE_CARD.eyebrow) + '</span></p>' +
+    '<p class="su-card-t">' + esc(LANE_CARD.title) + '</p>' +
+    '<p class="su-card-s">' + esc(LANE_CARD.text) + '</p>' +
+    (st.laneError ? refusalHtml(st.laneError, pro) : '') +
+    '<div class="su-card-acts">' + button({ kind: 'primary', label: st.laneBusy ? 'Turning it on…' : LANE_CARD.yes, id: 'su-lane-on', disabled: !!st.laneBusy, attrs: { 'data-su-act': 'lane-on' } }) +
+      button({ kind: 'quiet', label: LANE_CARD.no, id: 'su-lane-no', attrs: { 'data-su-act': 'lane-no' } }) + '</div></section>';
+}
+
 /** The harnesses on this computer and whether each is connected. Pure. */
 export function harnessRows(ov) {
   const s = secOf(ov, 'connect');
@@ -39,11 +71,16 @@ export function harnessRows(ov) {
 
 export const flow = {
   id: 'add-computer',
+  title: 'Add this computer',
   steps: STEPS,
-  init(t) { return { step: Number(t.step) || 1, repo: '', busy: false, error: null, decision: null, travel: null, done: false }; },
+  init(t) { return { step: Number(t.step) || 1, repo: '', busy: false, error: null, decision: null, travel: null, done: false,
+    lane: null, laneDecision: null, laneBusy: false, laneError: null }; },
   async load(st, api) {
     if (backupConnected(api.overview()) && !st.travel) {
-      st.travel = await api.get('/api/setup/connect/travel').catch(() => null);
+      const [travel, lane] = await Promise.all([api.get('/api/setup/connect/travel').catch(() => null), st.lane ? Promise.resolve(st.lane) : api.get('/api/sync/lane').catch(() => null)]);
+      st.travel = travel;
+      // A server without the fast lane answers no JSON: the card is never asked.
+      st.lane = lane && typeof lane === 'object' && lane.ok !== false && typeof lane.on === 'boolean' ? lane : null;
       api.render();
     }
   },
@@ -56,10 +93,16 @@ export const flow = {
       if (!backupConnected(ov)) {
         return rail + '<p class="su-lead">Connect the same GitHub repository your other computer backs up to. Your knowledge folder comes from it.</p>' + backupForm(st, ctx, 'pull');
       }
+      const asked = laneAsked(st, ov);
+      // v4.18.0 (05b): after the press, the outcome and its Undo replace the card.
+      const said = st.laneDecision === 'on' ? outcomeHtml('ready', LANE_CARD.done) + '<p class="su-acts">' + button({ kind: 'quiet', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-lane-undo', attrs: { 'data-su-act': 'lane-undo' } }) + '</p>'
+        : st.laneDecision === 'undone' ? '<p class="su-line" data-never-pro>' + esc(LANE_CARD.off) + '</p>' : '';
       return rail + drawerGroup({ label: 'Backup', route: 'done', rows: [{ kind: 'ready', title: 'Connected to your backup on GitHub', sub: '' }] }) +
+        (asked ? laneCardHtml(st, pro) : said) + (st.laneDecision === 'undone' && st.laneError ? refusalHtml(st.laneError, pro) : '') +
         (st.travel && st.travel.ok !== false ? travelHtml(st.travel, { pro }) : '') +
-        '<p class="su-line" data-never-pro>Next: connect an agent harness on this computer. Its connection and skills never travel, so each computer sets them once.</p>' +
-        mainActs({ label: 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'next' } });
+        // While the card is asked it holds the screen's one primary; its answer comes first (picture 05a).
+        (asked ? '' : '<p class="su-line" data-never-pro>Next: connect an agent harness on this computer. Its connection and skills never travel, so each computer sets them once.</p>' +
+          mainActs({ label: 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'next' } }));
     }
     if (st.step === 2) {
       const hs = harnessRows(ov);
@@ -87,6 +130,24 @@ export const flow = {
     if (act === 'bk-page') { api.page('backup', {}); return; }
     if (act === 'bk-connect') {
       if (await backupConnect(st, api, 'pull')) { await api.refresh(); st.travel = await api.get('/api/setup/connect/travel').catch(() => null); api.render(); }
+      return;
+    }
+    if (act === 'lane-no') { st.laneDecision = 'later'; api.render(); api.focus('su-continue'); return; }
+    if (act === 'lane-on' || act === 'lane-undo') {
+      if (st.laneBusy) return;
+      const on = act === 'lane-on';
+      st.laneBusy = true; st.laneError = null; api.render();
+      const j = await api.post('/api/sync/lane', { on }).catch(() => null);
+      st.laneBusy = false;
+      if (!j || j.ok !== true) {
+        st.laneError = j && j.error ? { simple: String(j.error) } : { simple: on ? 'Your computers could not be kept in step just now. Nothing changed.' : 'It could not be turned off just now.' };
+        api.render(); return;
+      }
+      st.lane = j;
+      st.laneDecision = on ? 'on' : 'undone';
+      st.travel = await api.get('/api/setup/connect/travel').catch(() => st.travel);
+      api.changed({ section: 'backup', item: 'backup', flow: 'add-computer' });
+      api.render(); api.focus(on ? 'su-lane-undo' : 'su-continue') || api.focus('su-continue');
       return;
     }
     if (act === 'next') { st.step = Math.min(3, st.step + 1); api.render(); api.focus('su-title'); return; }

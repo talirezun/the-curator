@@ -614,11 +614,12 @@ export function relay(o) {
  * the brain's colour, never ◆: ◆ means "needs you" and nothing else, so a
  * `needs-you` step THROWS (say what needs you on the row, not on the rail).
  */
-export const STEP_STATES = Object.freeze(['done', 'now', 'working', 'error', 'todo']);
+// v4.18.0 (P12): 'unseen' — a fact this computer cannot check (the Claude app's skills, in your Claude account): the neutral dashed ring, never a number, never undone.
+export const STEP_STATES = Object.freeze(['done', 'now', 'working', 'error', 'todo', 'unseen']);
 /** The three ways a rail is used (one part, one box). */
 export const RAIL_KINDS = Object.freeze(['todo', 'wizard', 'preview']);
-const STEP_WORD = { done: 'done', now: 'you are here', working: 'working', error: 'failed', todo: 'to do' };
-const STEP_KIND = { done: 'ready', working: 'working', error: 'error' };
+const STEP_WORD = { done: 'done', now: 'you are here', working: 'working', error: 'failed', todo: 'to do', unseen: 'can’t be checked here' };
+const STEP_KIND = { done: 'ready', working: 'working', error: 'error', unseen: 'unknown' };
 export const STEPS_MAX = 5;
 /** The step you are on: a ring with a filled centre, in currentColor (the brain's). */
 const NOW_RING = '<svg class="kit-steps-now" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
@@ -650,7 +651,7 @@ export function stepsRail(o) {
     if (!st || !str(st.label)) throw new Error('stepsRail: every step needs a label');
     if (st.state === 'needs-you') throw new Error('stepsRail: ◆ (needs-you) is never drawn on a rail — the step you are on is `now`');
     if (STEP_STATES.indexOf(st.state) === -1) throw new Error('stepsRail: unknown step state "' + (st && st.state) + '" (' + STEP_STATES.join(', ') + ')');
-    if (kind === 'preview' && st.state !== 'todo') throw new Error('stepsRail: a preview marks nothing (every step `todo`, got "' + st.state + '")');
+    if (kind === 'preview' && st.state !== 'todo' && st.state !== 'unseen') throw new Error('stepsRail: a preview marks nothing (every step `todo`, got "' + st.state + '")');
   }
   const nowAt = steps.reduce((acc, st, i) => (st.state === 'now' ? acc.concat(i) : acc), []);
   if (nowAt.length > 1) throw new Error('stepsRail: at most one step is `now` (got ' + nowAt.length + ')');

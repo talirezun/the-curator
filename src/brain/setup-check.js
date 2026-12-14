@@ -30,7 +30,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { classifySkillFiles, knownSkillVersions, readSkillStamp } from './skill-versions.js';
+import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp } from './skill-versions.js';
 import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
@@ -38,7 +38,7 @@ import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
-import { normaliseHarness, harnessRowLabel } from './harness-names.js';
+import { normaliseHarness, harnessRowLabel, CLAUDE_CODE_ROW_LABEL } from './harness-names.js';
 import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 import { lastCallMsOf, stillCallsHere } from './in-use.js';
@@ -132,7 +132,7 @@ export const STATES = Object.freeze({
   UNMEASURED: 'unmeasured',
   NONE: 'none',
   // v4.16.0: something the person MAY do and nothing is wrong without it — a
-  // block that is an exact EARLIER shipped text ("Update ready"). Never a
+  // block that is an exact EARLIER shipped text ("Update available"). Never a
   // to-fix line, never counted as a need.
   OPTIONAL: 'optional',
 });
@@ -602,6 +602,80 @@ function readSkillFolder(dir) {
 const OS_SKILL_FILES = Object.freeze(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
 
 /**
+ * v4.18.0 (P15) — THE CLAUDE APP'S OWN SKILLS, from its local copy.
+ * MEASURED on the owner's Macs (2026-12-14): the Claude app keeps a copy of
+ * the skills uploaded to your Claude account at
+ * ~/.claude/skills/synced/<account>/<skill>/SKILL.md (SKILL.md only, beside a
+ * `manifest.json` and a hidden `.bucket-<account>` file); community guides
+ * say Claude Code downloads account skills there at sign-in. `~/.claude/skills`
+ * itself is Claude Code (terminal)'s folder; `synced/` is the account's.
+ *
+ * READ-ONLY: this never writes, creates or deletes anything there. The
+ * account folder's name holds the account and organisation ids — it never
+ * leaves this function (no path, no name in the result).
+ *
+ * macOS only. The Windows location is UNVERIFIED (by the same rule it would be
+ * %USERPROFILE%\.claude\skills\synced, but nothing documents it and it was
+ * never measured), so off macOS this returns `{unverified: true}` and the row
+ * keeps "can't check here".
+ *
+ * → null (no synced folder, or no Curator skill in it: "can't check here"),
+ *   or `{skills: [{skill, status: 'current'|'older'|'changed', from?, to?}], missing: [names]}`.
+ */
+export function claudeAccountSkillsCopy({ home, platform = setupPlatform(), repoSkills = null, known = knownSkillVersions() } = {}) {
+  if (platform !== 'darwin') return { unverified: true };
+  if (!home || !repoSkills) return null;
+  const root = path.join(home, '.claude', 'skills', 'synced');
+  let accounts;
+  try {
+    if (!lstatSync(root).isDirectory()) return null;
+    accounts = readdirSync(root).filter((n) => !n.startsWith('.')).sort();
+  } catch { return null; }
+  const rank = { current: 3, changed: 2, older: 1 };
+  const best = new Map();
+  for (const acc of accounts) {
+    const dir = path.join(root, acc);
+    try { if (!lstatSync(dir).isDirectory()) continue; } catch { continue; }
+    for (const name of SKILL_NAMES) {
+      const md = path.join(dir, name, 'SKILL.md');
+      let st;
+      try { st = lstatSync(md); } catch { continue; }
+      if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
+      let text;
+      try { text = readFileSync(md); } catch { continue; }
+      const c = classifySkillMdText(text, repoSkills[name] || null, (known && known[name]) || []);
+      const rec = { skill: name, status: c.status, ...(c.from ? { from: c.from, to: c.to } : {}) };
+      const prev = best.get(name);
+      if (!prev || rank[rec.status] > rank[prev.status]) best.set(name, rec);
+    }
+  }
+  if (!best.size) return null;
+  return { skills: SKILL_NAMES.filter((n) => best.has(n)).map((n) => best.get(n)), missing: SKILL_NAMES.filter((n) => !best.has(n)) };
+}
+
+/** v4.18.0 (P15): the Claude app's skills update — the one-line re-upload hint (the app reads the account, never a folder we write). */
+export const CLAUDE_APP_REUPLOAD_HINT = 'To update, upload each skill folder’s zip in the Claude app: Customize › Skills (once per Claude account).';
+/** v4.18.0 (P15): the words of the Claude app's own skills row. */
+// `older` is SKILLS_UPDATE_WORD's text (declared below; a const is not readable here at load).
+export const CLAUDE_APP_SKILLS_WORDS = Object.freeze({ current: 'Up to date', older: 'Update available · still works', changed: 'Changed' });
+
+/**
+ * v4.18.0 (P15): the Claude app's skills STATE from its account copy. One
+ * older copy makes the update available; a changed copy is never downgraded
+ * (counted as working, never replaced). `copy` from claudeAccountSkillsCopy.
+ */
+export function claudeAppSkillsState(copy) {
+  if (!copy || copy.unverified || !Array.isArray(copy.skills) || !copy.skills.length) return null;
+  const of = (st) => copy.skills.filter((x) => x.status === st).map((x) => x.skill);
+  const older = of('older');
+  const changed = of('changed');
+  const base = { source: 'claude-account', canUpdate: false, ...(copy.missing && copy.missing.length ? { missing: copy.missing.slice() } : {}) };
+  if (older.length) return { state: STATES.OPTIONAL, word: CLAUDE_APP_SKILLS_WORDS.older, older, ...(changed.length ? { newer: changed } : {}), hint: CLAUDE_APP_REUPLOAD_HINT, ...base };
+  if (changed.length) return { state: STATES.OK, word: CLAUDE_APP_SKILLS_WORDS.changed, newer: changed, ...base };
+  return { state: STATES.OK, word: CLAUDE_APP_SKILLS_WORDS.current, ...base };
+}
+
+/**
  * Every installed copy under the roots. v4.17.0 (owner rule A9): each copy is
  * CLASSIFIED by the shipped versions (`classifySkillFiles`: current · older ·
  * partial · incomplete · unknown · empty), never by "equal or not" — an older
@@ -770,7 +844,24 @@ export function inspectInstructionFile(file, opts = {}) {
     text = readFileSync(file, 'utf8');
   } catch { return empty; }
   const { norm, ...a } = analyseInstructionText(text, opts);
-  return { ...empty, ...a, file, present: true, mtimeMs };
+  const linkTo = instructionLinkTo(file);
+  return { ...empty, ...a, file, present: true, mtimeMs, ...(linkTo ? { linkTo } : {}) };
+}
+
+/**
+ * v4.18.0 (P9): an instruction file that is a LINK to another instruction
+ * file in the same folder (lumina: AGENTS.md → CLAUDE.md) is ONE file: the
+ * target's name, or null. Read-only (lstat + realpath).
+ */
+export function instructionLinkTo(file) {
+  try {
+    if (!lstatSync(file).isSymbolicLink()) return null;
+    const real = realpathSync(file);
+    const dir = realpathSync(path.dirname(file));
+    const name = path.basename(real);
+    if (path.dirname(real) !== dir || name === path.basename(file)) return null;
+    return ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].includes(name) ? name : null;
+  } catch { return null; }
 }
 
 /**
@@ -865,6 +956,43 @@ const LEAD_ANY_RE = /This\s+repository's\s+working\s+state\s+lives\s+in\s+The\s+
 const wsCollapse = (t) => String(t).replace(/\s+/g, ' ').trim();
 
 /**
+ * v4.18.0 (P11) — the domain note the owner's earlier sections carried when a
+ * project's name was in two domains (v4.10.1 era): the domain named at the
+ * FIRST call only, with or without this note after it. These words were
+ * written by Copy-and-edit across the owner's projects, never by the person
+ * as their own instruction, so an older section carrying them is an EARLIER
+ * composition (known), not "known with words added": the update replaces it
+ * whole and never leaves the note dangling after the short section.
+ */
+export const DOMAIN_NOTE = ' (the name exists in two domains, so always pass `domain` on every call, saves included)';
+const CALL = 'project "{{PROJECT}}"';
+const NAMED = 'project "{{PROJECT}}" and domain "{{DOMAIN}}"';
+
+/**
+ * Every domain rendering of one earlier composition's raw text: both calls
+ * named (renderTemplate's domainNeeded), neither, the first only, and the
+ * first (or both) with DOMAIN_NOTE after the first. `missing` is true when a
+ * call stays without the domain and nothing says to pass it.
+ */
+export function domainRenderings(raw, { domain, project }) {
+  const fill = (t) => renderTemplate(t, { domain, project });
+  const out = [
+    { text: renderTemplate(raw, { domain, project, domainNeeded: true }), missing: false },
+    { text: fill(raw), missing: true },
+  ];
+  const at = raw.indexOf(CALL);
+  if (at !== -1) {
+    const head = raw.slice(0, at);
+    const tail = raw.slice(at + CALL.length);
+    const tailBoth = tail.split(CALL).join(NAMED);
+    if (tail.includes(CALL)) out.push({ text: fill(head + NAMED + tail), missing: false });   // named once is enough (v4.10.1 minor 4)
+    out.push({ text: fill(head + NAMED + DOMAIN_NOTE + tail), missing: false });
+    if (tail.includes(CALL)) out.push({ text: fill(head + NAMED + DOMAIN_NOTE + tailBoth), missing: false });
+  }
+  return out;
+}
+
+/**
  * Every text the app ever wrote for this project, rendered, newest first:
  * the short section (current), then each KNOWN_BLOCKS entry and each of its
  * first-k-paragraph prefixes, each in the one-domain and the named-domain
@@ -884,9 +1012,8 @@ export function sectionCandidates({ domain, project, domainNeeded = false } = {}
   // entry's first-k-paragraph prefixes (an older Copy that pasted fewer).
   const add = (e, k) => {
     const raw = e.paragraphs.slice(0, k).join('\n');
-    for (const named of [true, false]) {
-      const text = renderTemplate(raw, { domain, project, domainNeeded: named });
-      push({ id: e.id, current: false, whole: k === e.paragraphs.length, domainMissing: dn && !named, antigravity: stopsAntigravity(text), text });
+    for (const r of domainRenderings(raw, { domain, project })) {
+      push({ id: e.id, current: false, whole: k === e.paragraphs.length, domainMissing: dn && r.missing, antigravity: stopsAntigravity(r.text), text: r.text });
     }
   };
   for (let i = KNOWN_BLOCKS.length - 1; i >= 0; i--) add(KNOWN_BLOCKS[i], KNOWN_BLOCKS[i].paragraphs.length);
@@ -1733,6 +1860,8 @@ export function collectMachineSetup(o = {}) {
     const roots = skillRootsFor(t.id, { home, project: repo });
     const accountHeld = a?.skillsTree?.accountHeld === true;
     const installed = roots.length ? inspectSkills(roots, repoSkills, o.knownSkills || undefined) : [];
+    // v4.18.0 (P15): the Claude app's own skills, from the local copy of your Claude account's (read-only).
+    const accountCopy = t.id === 'claude-desktop' ? claudeAccountSkillsCopy({ home, platform, repoSkills, known: o.knownSkills || undefined }) : null;
     let skills;
     // v4.17.0 (owner rule A9): by KNOWN VERSIONS. An older shipped copy still
     // works — an optional update, never a need (STATES.OPTIONAL, no to-fix
@@ -1747,7 +1876,8 @@ export function collectMachineSetup(o = {}) {
       skills = { state: STATES.OK, word: verdict.newer.length ? `${SKILL_NAMES.length} of ${SKILL_NAMES.length} working · ${SKILLS_NEWER_WORD}` : `${SKILL_NAMES.length} of ${SKILL_NAMES.length} current` };
       if (verdict.newer.length) skills.newer = verdict.newer.slice();
     }
-    else if (accountHeld) skills = { state: STATES.CANT, word: 'can’t check here', note: 'held by your Claude account' };
+    else if (accountHeld && t.id === 'claude-desktop' && claudeAppSkillsState(accountCopy)) skills = claudeAppSkillsState(accountCopy);
+    else if (accountHeld) skills = { state: STATES.CANT, word: 'can’t check here', note: 'held by your Claude account', ...(accountCopy && accountCopy.unverified ? { unverified: true } : {}) };
     else if (!roots.length) skills = { state: STATES.CANT, word: 'can’t check here', note: 'no known skill folder for this agent harness' };
     else skills = { state: STATES.NONE, word: 'not installed' };
     skills.roots = roots;
@@ -1761,6 +1891,7 @@ export function collectMachineSetup(o = {}) {
     // project's folder is set, so the evidence says which folder it skipped.
     skills.notLookedIn = repo ? [] : (a?.skillsTree?.roots || []).filter((r) => r && r.base === 'project').map(displayTemplate);
     skills.installed = installed;
+    if (accountCopy && !accountCopy.unverified) skills.accountCopy = accountCopy;
 
     // Hooks
     const hookFiles = t.hooks.filter((h) => h.kind === 'json').map((h) => {
@@ -1814,6 +1945,23 @@ function toolScopeIds() {
 function toolOf(label) {
   const n = normaliseHarness(typeof label === 'string' ? label : '');
   return n ? { id: n.id, label: adapterFor(n.id)?.label || n.label } : null;
+}
+
+/**
+ * v4.18.0 (P5): the harness ids the orchestrator assigned a task to (a task's
+ * `by` is an agent, `scope/machine`), on any computer — such a harness is ON
+ * the project before its first save. Pure.
+ */
+export function assignedToolIds(orch) {
+  const tasks = (orch && orch.on && orch.spec && orch.spec.parsed && Array.isArray(orch.spec.parsed.tasks)) ? orch.spec.parsed.tasks : [];
+  const ids = new Set();
+  for (const t of tasks) {
+    const by = t && typeof t.by === 'string' ? t.by : '';
+    const scope = by.split('/')[0];
+    const tool = scope ? toolOf(scope) : null;
+    if (tool && adapterFor(tool.id)) ids.add(tool.id);
+  }
+  return [...ids];
 }
 
 /**
@@ -1921,7 +2069,7 @@ export function collectProjectSetup(o) {
     ...commitFixes(name, message),
   ];
   const toFix = [];
-  // v4.16.0: optional updates ("Update ready") — shown, never counted as a need.
+  // v4.16.0: optional updates ("Update available") — shown, never counted as a need.
   const updates = [];
   const custom = new Map((Array.isArray(o.customTools) ? o.customTools : [])
     .filter((c) => c && typeof c.id === 'string' && c.id && !adapterFor(c.id))
@@ -1930,15 +2078,10 @@ export function collectProjectSetup(o) {
   // ── Evidence: saves by tool ────────────────────────────────────────────
   const saved = new Map();   // tool id → newest pair info
   for (const p of pairs) {
-    let t = toolOf(p.harness);
+    // v4.13.0 (§6-2) / v4.18.0 (P14): ONE crediting rule (creditedRowOf) for the
+    // row, the other-computer column and its header (groupComputers below).
+    const t = creditedRowOf(p, o.rowOfPair);
     if (!t) continue;
-    // v4.13.0 (§6-2): a Claude Code save is credited to ONE of the two Claude
-    // rows — the Claude app (its Code tab) or the Claude Code CLI — by the
-    // route's rule (in-use.js rowOfSave). Display only; the journal is unchanged.
-    if (t.id === 'claude-code' && typeof o.rowOfPair === 'function') {
-      const r = o.rowOfPair(p);
-      if (r === 'claude-desktop') t = { id: 'claude-desktop', label: harnessRowLabel('claude-desktop') };
-    }
     const at = p.writtenAt || p.lastWriteAt || null;
     const cur = saved.get(t.id);
     if (!cur || Date.parse(at) > Date.parse(cur.at)) {
@@ -1979,7 +2122,8 @@ export function collectProjectSetup(o) {
     // v4.13.0: the Claude app's ROW is named by the app you open (its chat
     // keeps "Claude app (chat)" in Your brain).
     const isClaudeApp = id === 'claude-desktop';
-    const label = isClaudeApp ? harnessRowLabel(id) : (a?.label || s?.tool.label || custom.get(id) || id);
+    // v4.18.0 (P7): the terminal Claude Code row is named apart from the Claude app's Code tab.
+    const label = isClaudeApp ? harnessRowLabel(id) : id === 'claude-code' ? CLAUDE_CODE_ROW_LABEL : (a?.label || s?.tool.label || custom.get(id) || id);
     const row = { id, label, known: !!a };
     if (isClaudeApp) row.place = 'Code tab';
     if (id === 'claude-desktop' || id === 'claude-code') {
@@ -2073,9 +2217,13 @@ export function collectProjectSetup(o) {
       // app, and whether the installer can write the folder (the door: Update the skills).
       ...(m.skills.older ? { older: m.skills.older.slice() } : {}), ...(m.skills.newer ? { newer: m.skills.newer.slice() } : {}),
       canUpdate: m.skills.canUpdate === true } : { state: STATES.CANT, word: 'can’t check here' };
-    // v4.13.0 (§1.5): the Claude app's skills live in your Claude account —
-    // never readable here. A marker and an ⓘ, never prose, never a fix.
-    if (isClaudeApp) row.skills = { state: STATES.CANT, word: 'can’t check here', info: 'claude-app-skills' };
+    // v4.13.0 (§1.5): the Claude app's skills live in your Claude account. A
+    // marker and an ⓘ, never prose, never a fix — v4.18.0 (P15): unless its
+    // local copy of the account's skills is here (macOS), judged by CONTENT
+    // (claudeAccountSkillsCopy): "Up to date", "Update available · still
+    // works" (+ the re-upload hint) or "Changed"; never a need.
+    const appSkills = isClaudeApp ? claudeAppSkillsState(m && m.skills && m.skills.accountCopy) : null;
+    if (isClaudeApp) row.skills = appSkills || { state: STATES.CANT, word: 'can’t check here', info: 'claude-app-skills', ...(m && m.skills && m.skills.unverified ? { unverified: true } : {}) };
     if (m && m.skills.state === STATES.FIX && !isClaudeApp) {
       const it = skillsItem(id, label, m.skills, o.home || '');
       if (it) toFix.push(it);
@@ -2086,6 +2234,13 @@ export function collectProjectSetup(o) {
       for (const sk of m?.skills?.installed || []) {
         lines.push(`${sk.skill} at ${tildeUnder(o.home || '', sk.dir)}: ${skillCopyWords(sk)}.`);
         if (!reveal) reveal = sk.dir;
+      }
+      // v4.18.0 (P15): the account copy, by skill — never its folder (the name holds account ids), never a reveal.
+      if (appSkills) {
+        const copy = m.skills.accountCopy;
+        for (const sk of copy.skills) lines.push(`${sk.skill} in the Claude app’s local copy of your Claude account’s skills: ${sk.status === 'current' ? 'the same as this app’s' : sk.status === 'older' ? `an earlier release’s${sk.to ? ` (${sk.from === sk.to ? sk.to : `${sk.from}–${sk.to}`})` : ''}, still works` : 'changed, or newer than this app — left as it is'}.`);
+        for (const n of copy.missing || []) lines.push(`${n} is not in the Claude app’s local copy of your Claude account’s skills.`);
+        if (appSkills.hint) lines.push(appSkills.hint);
       }
       if (!m?.skills?.installed?.length && m?.skills?.roots?.length) lines.push(`Looked in: ${m.skills.roots.map((r) => tildeUnder(o.home || '', r)).join(', ')}.`);
       if (!m?.skills?.installed?.length && m?.skills?.notLookedIn?.length) lines.push(`Not looked in yet: ${m.skills.notLookedIn.join(', ')} in the project’s folder — set the folder so Setup can check it.`);
@@ -2116,6 +2271,7 @@ export function collectProjectSetup(o) {
           // v4.10.1: current · edited (current, with your edits) · older ·
           // wrong-project; `diff` the bounded word-level difference.
           ...(f.hasBlock ? { blockState: f.blockState, edited: f.edited === true, ...(f.updateReady ? { updateReady: true, knownBlock: f.knownBlock } : {}), ...(f.blockDiff ? { diff: f.blockDiff } : {}) } : {}),
+          ...(f.linkTo ? { linkTo: f.linkTo } : {}),
           namesProject: f.namesProject, atTop: f.atTop, overCap: f.overCap, blockPastCap: f.blockPastCap, bytes: f.bytes,
           mtime: Number.isFinite(f.mtimeMs) ? new Date(f.mtimeMs).toISOString() : null,
           ...(cap ? { cap } : {}),
@@ -2188,7 +2344,7 @@ export function collectProjectSetup(o) {
         // agent harness reads instructions that worked when they shipped.
         // An optional update, never a to-fix line and never a need
         // (`updates`, not `toFix`; `counts.updateReady`, not `counts.toFix`).
-        Object.assign(row.block, { state: STATES.OPTIONAL, word: 'Update ready', note: best.name, updateReady: true, knownBlock: best.knownBlock });
+        Object.assign(row.block, { state: STATES.OPTIONAL, word: 'Update available', note: best.name, updateReady: true, knownBlock: best.knownBlock });
         updates.push(item({ ...at, kind: 'block-update-ready', file: best.name, knownBlock: best.knownBlock,
           text: `${best.name} in ${repoDisplay} has an earlier version of The Curator’s instructions. An update is ready.`,
           simpleText: `An update to the agent instructions in ${best.name} is ready. Nothing is wrong without it.`,
@@ -2367,7 +2523,7 @@ export function collectProjectSetup(o) {
   // ── Computers, grouped by INSTALLATION (v3.78.0) ──────────────────────
   // Before the repository (v3.79.0): whether ANOTHER computer has saved this
   // project decides what the marker-missing line tells the owner to do.
-  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved });
+  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved, rowOfPair: o.rowOfPair });
   // A sibling install of THIS computer (a computer file says so) is not
   // "another computer", even when this check did not find it on disk.
   const otherComputerSaved = computers.physical.some((g) => !g.thisComputer && g.installs.some((c) => c.newestSaveAt));
@@ -2979,7 +3135,28 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
  * NAMES; each physical group gains `key`, `name`, `named`, and each row its
  * group's name as `computerName`. Additive: every field above is unchanged.
  */
-export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [], resolved = null }) {
+/**
+ * v4.13.0 (§6-2) / v4.18.0 (P14) — THE ROW A SAVE IS CREDITED TO, the ONE
+ * mapping (scope → harness row) used by the harness's row (`saved`), the
+ * other-computer column and its header (`groupComputers` saves, `rowId`).
+ * A Claude Code save goes to ONE of the two Claude rows — the Claude app (its
+ * Code tab) or the Claude Code CLI — by the route's rule (in-use.js
+ * rowOfSave, passed as `rowOfPair`); every other save keeps its harness.
+ * Before P14 the column looked saves up by the journal's harness id, so on
+ * the Mac mini the Claude app's row said "it last saved 2 min ago on MacBook
+ * Pro" while its MacBook Pro column said "No save there". Display only; the
+ * journal is unchanged. → `{id, label}` or null.
+ */
+export function creditedRowOf(p, rowOfPair) {
+  const t = toolOf(p && p.harness);
+  if (!t) return null;
+  if (t.id === 'claude-code' && typeof rowOfPair === 'function' && rowOfPair(p) === 'claude-desktop') {
+    return { id: 'claude-desktop', label: harnessRowLabel('claude-desktop') };
+  }
+  return t;
+}
+
+export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [], resolved = null, rowOfPair = null }) {
   currentIds = new Set(Array.isArray(currentIds) || currentIds instanceof Set ? currentIds : []);
   const rows = new Map();
   const collision = toolScopeIds();
@@ -3005,12 +3182,15 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     const t0 = Date.parse(at);
     // v3.79.0 — each tool's NEWEST save from this install, and the name it
     // went under: the reader flags a save that is not under the tool's own.
+    // v4.18.0 (P14): kept per CREDITED ROW (`rowId`, creditedRowOf — the row's
+    // own rule); `tool`/`label` stay the journal's (one name per save, v4.14.2).
     if (t) {
-      const prev = r.saves.get(t.id);
+      const rowId = creditedRowOf(p, rowOfPair).id;
+      const prev = r.saves.get(rowId);
       if (!prev || (Number.isFinite(t0) && !(Date.parse(prev.at) >= t0))) {
         const own = p.scope === t.id;
-        r.saves.set(t.id, {
-          tool: t.id, label: t.label, scope: p.scope || null, at, curator: p.curator || null, machine: p.machine,
+        r.saves.set(rowId, {
+          tool: t.id, label: t.label, rowId, scope: p.scope || null, at, curator: p.curator || null, machine: p.machine,
           ownScope: own, wrongScope: !own && collision.has(p.scope), travels: TRAVELS.PERSONAL_SYNC,
         });
       }

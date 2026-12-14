@@ -300,6 +300,160 @@ console.log('\n§12 R1 the clock-ahead note in the Projects drawer');
   ok(/just now/.test(lines) && /its clock is ahead by 2 hr/.test(lines), 'R1: a save dated 2 hr ahead reads "just now" with "(its clock is ahead by 2 hr)" in the harness drawer', lines);
 }
 
+// ── §13 v4.18.0 ALIVE (contract §6, §7, §8; pictures 01, 01b, 01c) ─────────
+// Over the §6 presence shape (scripts/fixtures/presence-v418): each agent's
+// task line, the ONE Orchestrator tag, "kept in step", the Needs-you row per
+// orchestrated project, and the ONE motion — only from a real event, once,
+// and under reduced motion no token and no offset-path at all.
+console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, the one motion');
+{
+  const FX8 = join(ROOT, 'scripts/fixtures/presence-v418');
+  const P8 = JSON.parse(readFileSync(join(FX8, 'presence.json'), 'utf8'));
+  const N8 = JSON.parse(readFileSync(join(FX8, 'needs-tasks.json'), 'utf8'));
+  const NOW8 = Date.parse(P8.now);
+  const S = await import('../src/public/next/shared/status.js');
+  const W = await import('../src/public/next/shared/words.js');
+  const m = HM.presenceModel(P8, { now: NOW8 });
+  const h = HP.presenceHtml(m, { backup: 'x', link: { where: 'GitHub · demo/knowledge-folder', words: 'this computer: backed up 3 min ago' } });
+  const chipText = (agent) => { const i = h.indexOf('data-pc-agent="' + agent + '"'); const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i)); return text(li); };
+
+  // Task lines.
+  ok(/T-004 Results page In progress/.test(chipText('codex/macbook-pro-862f5b')), 'a chip here draws its task: shape + id + title + state word', chipText('codex/macbook-pro-862f5b'));
+  ok(/T-006 reviewing Filter chips In review/.test(chipText('claude-code/macbook-pro-862f5b')), 'a reviewer\'s line reads "reviewing ‹title›" only because the server says `as: review`', chipText('claude-code/macbook-pro-862f5b'));
+  ok(/T-005 Rate limit for search Blocked · asks you/.test(chipText('antigravity/mac-mini-4b1e')), 'another computer\'s save carries its task too; Blocked says it asks you', chipText('antigravity/mac-mini-4b1e'));
+  ok(!/T-001/.test(h), 'a chat app never draws a task line (it is not an agent on a task)');
+  // Each of the six states: its word is the glossary's, its kind is the one the closed vocabulary files it under.
+  const states = Object.keys(HM.TASK_MARK);
+  ok(states.join() === 'todo,in-progress,in-review,merged,blocked,canceled', 'six task states, the wire values of §1.1', states);
+  for (const st of states) {
+    const t = HM.taskLineOf({ id: 'T-010', title: 'X', state: st });
+    const word = st === 'blocked' ? 'Blocked' : t.word;
+    const filed = st === 'blocked' ? S.NEEDS_REASONS.includes('Blocked') : (S.MARKER_WORDS[t.kind] || []).includes(word);
+    ok(W.TASK_STATES.includes(word) && filed && HP.taskHtml(t).includes('data-k="' + t.kind + '"'), st + ' → ' + t.kind + ' "' + word + '" (glossary word, filed under its marker kind)');
+  }
+  ok(HM.taskLineOf({ id: 'T-1', title: 'x', state: 'in-progress' }) === null && HM.taskLineOf({ id: 'T-010', title: 'x', state: 'building' }) === null && HM.taskLineOf(null) === null,
+    'a task the Spec could not hold (bad id, unknown state) draws no line — never a guess');
+  ok(!/<script/i.test(HP.taskHtml(HM.taskLineOf({ id: 'T-011', title: '<script>alert(1)</script>', state: 'todo' }))), 'a task title is another agent\'s words: escaped');
+
+  // The ONE Orchestrator tag.
+  const tags = (h.match(/data-pc-orch="1"/g) || []).length;
+  ok(tags === 1 && /Claude Code Orchestrator/.test(chipText('claude-code/macbook-pro-862f5b')), 'ONE Orchestrator tag, on the orchestrator\'s row (never on the chat app that claims it)', tags);
+  ok(/class="hm-pc-tag hm-pc-orch"/.test(h) && !/kit-mk[^"]*"[^>]*data-pc-orch/.test(h), 'the tag is the neutral "this computer" tag part — never a marker, never a colour');
+  const p0 = clone(P8); p0.here.forEach((x) => { x.role = null; });
+  ok(!/data-pc-orch/.test(HP.presenceHtml(HM.presenceModel(p0, { now: NOW8 }), {})), 'no orchestrator → no tag (workers wear none)');
+  const p1 = clone(PRES);
+  ok(!/hm-pc-task|data-pc-orch|has-tasks/.test(HP.presenceHtml(HM.presenceModel(p1, { now: NOW }), {})), 'a v4.17 presence reading (no role, no task) draws exactly as before: no line, no tag');
+
+  // In use now + kept in step.
+  ok(m.chips.filter((c) => c.live).length === 2 && (h.match(/hm-pc-chip is-live/g) || []).length === 2, 'in use now: the two chips the reading says (the breathing ring rides .is-live only)');
+  const mini = nodes(h).find((x) => /Mac mini/.test(x));
+  ok(/kept in step · 1 min ago/.test(text(mini)) && /hm-pc-instep/.test(mini), 'the other computer reads "kept in step · 1 min ago" (route lane, laneAt)', text(mini));
+  ok(/this computer: live · Mac mini: kept in step/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'the aside and your backup\'s node say kept in step', text(h).slice(0, 200));
+  const pb = clone(P8); pb.others[0].route = 'backup';
+  // v4.18.0 (P14): without the lane, "as of" is the newest arrival — here a save 1 min ago over a 3 hr old backup.
+  { const tb = text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), {}));
+    ok(/as of its newest save, 1 min ago/.test(tb) && !/as of its backup 3 hr ago/.test(tb) && !/Mac mini kept in step ·/.test(tb), 'route backup → the newest arrival, "as of its newest save, 1 min ago" (never "kept in step" without the lane, never the older backup)', tb.slice(0, 300)); }
+  { const ps = clone(pb); for (const sv of ps.others[0].saves) sv.at = '2026-12-14T05:00:00.000Z';
+    ok(/as of its backup 3 hr ago/.test(text(HP.presenceHtml(HM.presenceModel(ps, { now: NOW8 }), {}))), 'route backup, saves older than the backup → "as of its backup 3 hr ago"'); }
+  ok(/T-006 the task an agent is on/.test(text(h)), 'the legend explains a task line with a REAL one on screen');
+  const leg = text(h.slice(h.indexOf('<p class="hm-pc-legend"')));
+  ok(/in use now/.test(leg) && /kept in step arrives/.test(leg) && !/open now|used 3 days ago/.test(leg), 'orchestration on: the legend is the picture\'s (in use now · the task · kept in step)', leg);
+  ok(/open now connected/.test(text(HP.presenceHtml(HM.presenceModel(PRES, { now: NOW }), {}))), 'orchestration off: the legend is today\'s');
+  ok(!/backed up 3 min ago/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'lane on: your backup\'s node reads where + "kept in step · every 2 min" (picture 01)');
+  ok(/backed up 3 min ago/.test(text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), { link: { where: 'GitHub', words: 'this computer: backed up 3 min ago' } }))), 'lane off: the node reads as today');
+  ok(HM.aliveSentence(m) === 'Four agents are working on ticket-search', 'the sentence above the map: "Four agents are working on ticket-search"', HM.aliveSentence(m));
+  ok(HM.aliveSentence(HM.presenceModel(PRES, { now: NOW })) === null, 'no orchestration → no such sentence (Home keeps today\'s)');
+
+  // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
+  const rows = HM.taskNeedRows(N8.rows);
+  ok(rows.length === 2 && rows[0].title === 'ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
+  ok(rows[1].detail === '1 blocked' && rows[1].fix.target.task === 'T-002', 'a row without task ids keeps the server\'s detail', rows[1]);
+  const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.rows }), { known: true, items: [], count: 0, projects: [] });
+  ok(lv.amber.length === 2 && lv.amber.every((x) => x.cls === 'tasks') && lv.badge === 2, 'they sit in the amber level (Needs you) and count once each on the rail', lv);
+  const lh = HP.levelsHtml(lv, null);
+  ok(/Review…/.test(text(lh)) && /data-hm-act="tasks"/.test(lh) && /data-hm-task="T-007"/.test(lh) && /data-hm-project="ticket-search"/.test(lh), 'its ONE button is Review…, a door into the project\'s Tasks tab at T-007', lh.slice(0, 300));
+  const cards = HM.homeCards({ projects: [{ domain: 'work', project: 'ticket-search', needs: [], needRows: [], keptAt: new Date(NOW8).toISOString(), resumes: true }], taskNeeds: N8.rows, now: NOW8 });
+  ok(cards.agents.rows[0].kind === 'needs-you', 'the Agents\' brain card says Needs you for that project too (one answer)', cards.agents.rows[0]);
+
+  // The ONE motion: only from a real event, once.
+  const plan = HM.motionPlan(m, {});
+  ok(plan.length === 1 && plan[0].kind === 'travel' && plan[0].id === 'T-006' && plan[0].lane === true && plan[0].from.where === 'install:4b1e00' && plan[0].to.where === 'here',
+    'a task-moved event 30 s old → ONE travel, OpenCode (Mac mini) → Claude Code here, through your backup; the 11-min-old one is past the window', plan);
+  const seen = new Set(plan.map((s) => s.key));
+  ok(HM.motionPlan(m, { seen }).length === 0, 'played once: the same event never travels again (no timer re-plays it)');
+  const pn = clone(P8); delete pn.events;
+  ok(HM.motionPlan(HM.presenceModel(pn, { now: NOW8 }), {}).length === 0 && HM.motionPlan(HM.presenceModel(pn, { now: NOW8 + 30000 }), {}).length === 0, 'no event → no motion, at any time (never invented)');
+  const pf = clone(P8); pf.events.push({ kind: 'task-moved', at: P8.now, from: 'someone/else', to: 'nobody/here', id: 'T-099' }, { kind: 'idle', at: P8.now });
+  ok(HM.motionPlan(HM.presenceModel(pf, { now: NOW8 }), {}).filter((s) => s.kind === 'travel').length === 1, 'an event naming agents not drawn, or of an unknown kind, never travels');
+  const pr = HM.motionPlan(m, { reduced: true });
+  ok(pr.length === 1 && pr.every((s) => s.kind === 'update'), 'reduced motion: the plan has NO travel step, only the end state', pr);
+
+  // Reduced motion in the CSS: no token, no offset-path animation, a still ring.
+  const css = readFileSync(join(ROOT, 'src/public/next/views/home/home.css'), 'utf8');
+  const red = (css.match(/@media \(prefers-reduced-motion: reduce\) \{[^]*?\n\}/g) || []).join('\n');
+  ok(/\.hm-pc-token \{ display: none; animation: none; \}/.test(red) && /\.hm-pc-chip\.is-live \.hm-pc-mono::after \{ animation: none;/.test(red), 'home.css under reduced motion: the token is not drawn and the ring is still', red.slice(0, 300));
+  // (outline-offset is the live ring's breath, not a motion path — v4.18.0 gate.)
+  ok(!/offset-path|offset-distance|hm-pc-travel/.test(red) && !/@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test(css), 'home.css under reduced motion animates no offset-path');
+  ok(/@keyframes x \{ to \{ offset-distance: 100%; \} \}/.test('@keyframes x { to { offset-distance: 100%; } }') && /@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test('@keyframes x { to { offset-distance: 100%; } }'), '…the cross-check: that regex still catches an offset-distance keyframe');
+  // v4.18.0 gate (e2e-setup-wide "Home beside wide Setup: .hm-pc-mono scrollWidth 31>26"): the live
+  // ring never overflows the 26 px tile's box — no negative inset, no transform; it is an outline.
+  const ring = (css.match(/\.hm-pc-chip\.is-live \.hm-pc-mono::after \{[^}]*\}/) || [''])[0];
+  const breathe = (css.match(/@keyframes hm-pc-breathe \{[^\n]*\}/) || [''])[0];
+  ok(/outline:/.test(ring) && /inset: 0;/.test(ring) && !/inset: -/.test(ring) && breathe && !/transform|scale/.test(breathe), 'the live ring is an outline on the tile (no negative inset, no transform): it never counts as the mono tile\'s overflow', [ring, breathe]);
+
+  // Reduced motion in the DOM: views/home/motion.js makes NO token, sets NO offset-path — even handed a travel step.
+  const made = [];
+  const fakeEl = (cls, attrs = {}, kids = [], rect = { l: 0, t: 0, w: 100, h: 20 }) => {
+    const el = {
+      cls: new Set(cls.split(' ')), attrs, kids, parent: null, style: {}, isConnected: true, offsetParent: {}, clientLeft: 0, clientTop: 0,
+      classList: { add: (c) => el.cls.add(c), remove: (c) => el.cls.delete(c), contains: (c) => el.cls.has(c) },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => { attrs[k] = v; },
+      getBoundingClientRect: () => ({ left: rect.l, top: rect.t, right: rect.l + rect.w, bottom: rect.t + rect.h, width: rect.w, height: rect.h }),
+      getClientRects: () => [1],
+      addEventListener: (ev, fn) => { if (ev === 'animationend') setTimeout(fn, 1); },
+      appendChild: (c) => { kids.push(c); made.push(c); return c; },
+      remove: () => {},
+      animate: (kf, opts) => { el.kf = kf; el.opts = opts; return { finished: Promise.resolve(), cancel() {} }; },
+      closest: () => null,
+      querySelector: (q) => el.querySelectorAll(q)[0] || null,
+      querySelectorAll: (q) => {
+        const all = []; const walk = (n) => { for (const k of n.kids || []) { all.push(k); walk(k); } }; walk(el);
+        const want = q.replace(':scope > ', '').trim().split(' ').pop();
+        const a1 = /^\[([\w-]+)\]$/.exec(want);
+        if (a1) return all.filter((n) => n.attrs && a1[1] in n.attrs);
+        const m1 = /^\.([\w-]+)(?:\[([\w-]+)="([^"]*)"\])?$/.exec(want);
+        if (!m1) return [];
+        return all.filter((n) => n.cls && n.cls.has(m1[1]) && (!m1[2] || n.attrs[m1[2]] === m1[3]));
+      },
+    };
+    return el;
+  };
+  const line = (id) => fakeEl('hm-pc-task', { 'data-task': id, 'data-k': 'waiting' });
+  const ccRow = fakeEl('hm-pc-chip', { 'data-pc-agent': 'claude-code/macbook-pro-862f5b' }, [line('T-006')]);
+  const ocRow = fakeEl('hm-pc-chip', { 'data-pc-agent': 'opencode/mac-mini-4b1e' }, [line('T-009')], { l: 600, t: 0, w: 200, h: 20 });
+  const fakeMap = () => fakeEl('hm-pc-map', {}, [fakeEl('hm-pc-node is-here', {}, [ccRow]), fakeEl('hm-pc-node', { 'data-computer': 'install:4b1e00' }, [ocRow])]);
+  const step = { ...plan[0], kind: 'travel' };
+  globalThis.document = { visibilityState: 'visible', createElement: (t) => fakeEl('', { tag: t }) };
+  globalThis.window = globalThis;
+  const MO = await import('../src/public/next/views/home/motion.js');
+  globalThis.matchMedia = () => ({ matches: false });
+  made.length = 0;
+  await MO.playMotion(fakeMap(), [step]);
+  const tokNormal = made.filter((x) => x.className === 'hm-pc-token');
+  ok(tokNormal.length === 1 && Array.isArray(tokNormal[0].kf) && /^path\('M/.test(tokNormal[0].kf[0].offsetPath || '') && tokNormal[0].opts.duration === 1100, 'normal motion: one token, travelling an offset-path built from the real boxes for 1.1 s (the approved strip) (the cross-check that the fake can make one)', tokNormal.map((x) => x.kf));
+  globalThis.matchMedia = (q) => ({ matches: /prefers-reduced-motion: reduce/.test(q) });
+  made.length = 0;
+  const landedMap = fakeMap();
+  await MO.playMotion(landedMap, [step]);
+  ok(made.length === 0 && !made.some((x) => x.kf), 'reduced motion: playMotion makes NO token and sets NO offset-path, even handed a travel step', made.map((x) => x.className));
+  ok(ccRow.cls.has('is-landed') || landedMap.querySelectorAll('.hm-pc-task').some((x) => x.cls.has('is-landed')), 'reduced motion: the receiver\'s line still updates (the 200 ms fade class)');
+  globalThis.document = { visibilityState: 'hidden', createElement: (t) => fakeEl('', { tag: t }) };
+  globalThis.matchMedia = () => ({ matches: false });
+  made.length = 0;
+  ok(await MO.playMotion(fakeMap(), [step]) === false && made.length === 0, 'a hidden page plays nothing (loops and travel stop when Home is not visible)');
+  delete globalThis.document; delete globalThis.matchMedia;
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);

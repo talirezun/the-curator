@@ -29,6 +29,9 @@
  *     unless the control is in ALLOW below (each with its reason; the list
  *     can only shrink: an entry that matched nothing in a full run fails);
  *   · a VOCABULARY FAULT: a `[data-vocab-fault]` mark on screen;
+ *   · a DEAD CHEVRON (v4.18.0, P10): a visible › that is not a press, hit-tested
+ *     at its centre (the gate presses controls, so a › in a plain cell was
+ *     never tried — the project page's harness table had four);
  *   · a DOOR that opens nothing: a `data-setup-door` press must open Setup at
  *     the section, item and flow it names, with focus inside the panel and no
  *     fallback notice; closing Setup must hand focus back to the door;
@@ -271,6 +274,10 @@ function finish(report, { fullRun, title }) {
     for (const c of r.couldNotDraw || []) addF('could-not-draw', r.screen, '(on draw)', c, where);
     for (const e of r.errors || []) addF('error-on-draw', r.screen, '(on draw)', e, where);
     for (const v of r.vocab || []) { tally.vocab++; addF('vocab-fault', r.screen, '(on draw)', v, where); }
+    // v4.18.0 (P10): a › that is not a press is a dead press nobody could try (the gate presses controls only).
+    for (const c of r.chevrons || []) addF('dead-chevron', r.screen, '(on draw)', c, where);
+    // …and every › it did NOT judge (clipped by a scroll box, covered by another layer): a warning, listed for review.
+    for (const c of r.chevronsSkipped || []) addF('chevron-not-judged', r.screen, '(on draw)', c, where);
     for (const p of r.presses || []) {
       tally.presses++;
       const control = p.label + ' [' + p.region + ']';
@@ -294,7 +301,7 @@ function finish(report, { fullRun, title }) {
   if (fullRun && !report.fatal && !(report.shardFails || []).length) {
     for (const [i, hits] of allowHits) if (!hits) addF('stale-allow-entry', '(allow-list)', String(ALLOW[i].control), 'matched no press in a full run — remove it (the list only shrinks): ' + ALLOW[i].reason, 'all');
   }
-  const FAIL = new Set(['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'dead-press', 'vocab-fault', 'door-opens-nothing', 'bad-link', 'skipped-for-time', 'stale-allow-entry']);
+  const FAIL = new Set(['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'dead-press', 'dead-chevron', 'vocab-fault', 'door-opens-nothing', 'bad-link', 'skipped-for-time', 'stale-allow-entry']);
   const findings = [...groups.values()].map((g) => ({ ...g, where: [...g.where], failing: FAIL.has(g.kind) }));
   report.findings = findings;
   report.tally = tally;
@@ -303,7 +310,7 @@ function finish(report, { fullRun, title }) {
   lines.push(`e2e-setup-world — ${title}, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   lines.push(`screens ${tally.screens} · presses ${tally.presses} · dead ${tally.dead} (+${tally.allowed} allow-listed) · doors ${tally.doors} (${tally.doorsBad} bad) · vocabulary faults ${tally.vocab} · timed out ${tally.timeouts} · blocked-by-harness ${tally.blocked} · covered ${tally.covered} · already-current ${tally.current} · skipped ${tally.skipped}`);
   lines.push(`findings: ${failing.length} failing (grouped), ${findings.length - failing.length} warnings`);
-  const order = ['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'vocab-fault', 'door-opens-nothing', 'dead-press', 'bad-link', 'skipped-for-time', 'stale-allow-entry', 'screen-gone', 'restore-error', 'covered'];
+  const order = ['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'vocab-fault', 'door-opens-nothing', 'dead-press', 'dead-chevron', 'bad-link', 'skipped-for-time', 'stale-allow-entry', 'screen-gone', 'restore-error', 'covered', 'chevron-not-judged'];
   for (const kind of order) {
     const fs = findings.filter((f) => f.kind === kind);
     if (!fs.length) continue;

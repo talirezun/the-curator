@@ -4065,6 +4065,35 @@ harness config, a skill folder, a repository file or a git ref; the two PUTs wri
 
 ---
 
+## Orchestration (v4.18.0)
+
+One person, one or several computers. The owner turns orchestration on for a project in **Setup › Orchestrate this project**; one agent (`<scope>/<machine>`) becomes the **orchestrator** and plans **Tasks** in `SPEC.md` (written only by the MCP tool `save_spec`); every other agent is a worker and reports with `tasks` on `save_working_state`. Files: `docs/spec/working-state-v1.md` §7c–§7d. Full contract: CONTRACT-v4180 §6 and its amendment.
+
+**`GET /api/memory/:domain/:project/tasks`** — read-only.
+
+- On: `{ ok, on: true, orchestration: { orchestrator: {agent, name, here}, agents: [{agent, name, harness, computer, here, role, lab, presence, lastSaved}], version, source, notice?, warnings }, spec: { present, version, saved, by, route: {route, via, from, at}, title, goal, decisions, warnings: [{line, text, reason}], sha256, newer? }, tasks: [{ id, title, state, needsYou, by, byAgent, pr: {label, url}|null, review, reviewAgent, needs, after, note, merge, since, source, givenBackBy?, reportNote?, otherReports, handoff: {saved, headline, agent, name, route}|null }], counts: {todo, in-progress, in-review, merged, blocked, canceled}, needsYou: [ids] }`.
+- Off: `{ ok, on: false, eligible, agents, version }` (`eligible`: 2 or more agents; `version` is the record's, 0 when never set — Setup sends it back as `expect`). A task's `handoff.agent` (`<scope>/<machine>`) and `saved` open its full text through `GET /api/memory/:domain/:project/handoff?stream=<scope>&computer=<machine>&at=<saved>`. An unreadable `project.json` adds `error: 'meta-unreadable'` and a `notice`: orchestration reads off, a role is never guessed.
+- A task's `state` is decided by one rule (`taskBoard`, `src/brain/spec.js`): the Spec is the base; Merged and Canceled come only from it; otherwise the assignee's newest report newer than the Spec wins (`released` reads To do, `givenBackBy`); another agent's report never moves a task (`otherReports`, for Pro); Blocked and In review with `merge: you` set `needsYou` (`blocked` / `merge`); a task waiting on another is To do with `after`.
+- `presence`: `in-use-now` (a save within 10 minutes), `used` (within 14 days) or null.
+
+**`POST /api/memory/:domain/:project/orchestration`** — Setup only. Body exactly `{on, orchestrator?, excluded?, expect}`; `expect` is the `orchestration.version` you read (0 when never set). → `{ ok: true, version, runId }`. `runId` is a Setup run (`kind: 'apply'`, one item `part: 'orchestration'`): Setup's Undo puts `project.json` back by compare-and-swap for 30 days on this computer; the previous bytes are copied first, and a failed copy stops the write. Refusals: `moved` (409, carries `current: {version, on, orchestrator}`), `config_unreadable` (409 — an unreadable `project.json` is never overwritten), `unknown-agent` (400 — not an agent with a save on this project, or the orchestrator listed as excluded), `readonly` (403), `unexpected_fields` (400). Turning it off keeps every file.
+
+**`GET /api/needs`** — the ◆ rows orchestration adds to Home's Needs you: `{ ok: true, rows: [{ kind: 'tasks', level: 'amber', title, detail: '1 needs your review · 1 blocked', domain, project, ids, tasks: [{id, why: 'merge'|'blocked'}], fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task, domain, project } } }] }`. Never snoozable.
+
+**`GET /api/presence`** gains: on every chip (`here`, `hereIdle`) and every other computer's save, `agent` (`<scope>/<machine>` of its newest save, or null), `role` (`'orchestrator'`|null) and `task` (`{project, id, title, state, as: 'build'|'review'}`|null); per other computer `route` (`'backup'`, or `'lane'` once the fast lane carries it) and `laneAt`; at the top `events: [{kind: 'task-moved'|'arrived', at, from, to, id}]` — `from`/`to` are agent ids, and each event is sent ONCE (a report or Spec change seen for the first time); a cached answer carries `events: []`. `route` is `'lane'` with `laneAt` (when that computer's copy last arrived here) while the fast lane is on here and carries one of its machine ids. `arrived` is a report or a new Spec version a fast-lane copy brought, timed by the lane's receive (`to` is the reviewer or the orchestrator; null with no `id` for a Spec version); a lane report fires `arrived` only, never also `task-moved`.
+
+**`GET /api/setup/connect/travel`** gains `lane: {on, state}` and, per other computer, `via` (`'lane'`|`'backup'`) and `laneAt` (`lane` is GET /api/sync/lane's `on`/`state`, `'off'` included; `laneAt` is that computer's newest lane arrival here, matched by its name).
+
+**`GET /api/setup/connect/overview`**: the `orchestrate` section lists one item per project with 2 or more agents, `orchestrate:<domain>/<project>`, state `off`|`ready`, summary "4 agents use this project" or "Claude Code plans · 3 agents build". Optional: never counted, never a Home row.
+
+### Remove from this computer (v4.18.0)
+
+Connect's reverse, through the same installer (Setup › Agents › the harness › **Remove from this computer…**). It takes out only The Curator's `my-curator` entry from that harness's own settings, and The Curator's two skill folders when no other connected harness on this computer reads them and every file is a known shipped version. It never touches other servers, the rest of the file, instruction files, the brain or working state, and it changes this computer only. Both routes sit under `/api/setup/connect`, take a same-site `Origin` (`403 origin_required` / `origin_refused` otherwise), and work as `/plan` and `/apply` do: a preview with a token, then the write with the token.
+
+**`POST /api/setup/connect/remove-plan`** — body exactly `{harness}`, one of `claude-desktop`, `claude-code`, `antigravity`, `codex`, `opencode` (a custom harness has no writer: 400). Writes nothing. → `{ ok: true, token, expiresAt, platform, harness, label, items: [...], refusals: [item ids], writes: boolean, note }`. `token` is `null` when nothing would be written. Anything else in the body, or an unlisted harness: 400.
+
+**`POST /api/setup/connect/remove`** — body exactly `{token}`. Re-plans from disk under the installer's lock and refuses a changed plan. → `{ ok: true, runId, results, writtenAt, recorded, removed, done, undoWords, noUndoWords }`. The run is a Setup run of the new kind `remove`: every file is copied first, compare-and-swap, read back; **Undo** (`POST /api/setup/connect/undo-plan`, `/undo`, unchanged) puts the entry and the skill folders back for 30 days on this computer. Refusals: 409 `token_invalid`, `token_expired`, `plan_changed`, `busy`, `apply_failed`; 500 `plan_failed`. Afterwards `GET /api/setup/connect/overview` reads that harness as quiet "Not connected here · removed from this computer" (not counted, no notices) until Undo or a new Connect.
+
 ## Working state — Project context (`/api/memory`)
 
 Working state (`domains/<domain>/state/`, v3.17.0; **projects inside a domain since v3.48.0**) is
@@ -4096,6 +4125,8 @@ collision (see below the table).
 | `DELETE` | `/api/memory/:domain/projects/:project` | Delete a project — `{confirm}` |
 | `GET` | `/api/memory/:domain/:project/scopes/:scope/delete-preview` | **New in v3.75.0.** What deleting one work-stream would take — every computer's saved copy, read fresh. Read-only |
 | `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every computer's saved copy) to the trash — `{confirm}` |
+| `GET` | `/api/memory/:domain/:project/tasks` | **New in v4.18.0.** The Tasks tab and Setup's Orchestrate flow: orchestration, the Spec's head and its tasks with each one's state by the rule (see *Orchestration* below). Read-only |
+| `POST` | `/api/memory/:domain/:project/orchestration` | **New in v4.18.0.** Setup › Orchestrate this project only: turn orchestration on or off — `{on, orchestrator?, excluded?, expect}` → `{ok, version, runId}`; undoable 30 days on this computer |
 | `PATCH` | `/api/memory/:domain/:project/knowledge/domains` | **New in v3.65.0.** Which wikis this project's knowledge lives in — `{knowledgeDomains}`, a list or `null` |
 | `GET` | `/api/memory/:domain/:project/foundations/:slug` | One foundation, verbatim (v3.59.0; gains `?raw=1` in v3.61.0) |
 | `PUT` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.61.0.** Create or replace one kept (written/copied) document, whole — refused **per document** on a copied slug (`ownership-mismatch`, naming the read-only copy's source) **since v3.69.0**, rather than per project; a new slug always succeeds. Gains an optional, **tri-state** `readFirst` in v3.62.0 |
@@ -8589,6 +8620,25 @@ that paused it (or null). PUT body `{ enabled: boolean }` only: 400
 409 `config_unreadable`. Off by default; this computer only.
 `GET /api/sync/status` gains `auto: { enabled, lastAt, lastOutcome, paused }`
 (additive, last key).
+
+### GET /api/sync/lane · POST /api/sync/lane (v4.18.0, the fast lane)
+`{ ok, on, state, lastSent, lastReceived, words: { simple, pro }, detail }`.
+`state`: `off` | `ok` | `paused` | `identity-conflict` | `git-too-old` | `refused`.
+`detail` (additive) is the full status: `{ enabled, state, reason, why, intervalSec,
+lastCheckedAt, lastSentAt, lastReceivedAt, nextAt, lastOutcome, lastError,
+backoffUntil, computers: [{ machine, name, sentAt, receivedAt, pairs }], notSent }` —
+codes and times only, never a URL, token or path. POST body `{ on: boolean }` only:
+400 `invalid-body`; 409 `sync-not-configured` (turning it on while not connected);
+409 `config_unreadable`. Off by default (config `laneOn`); this computer only;
+Disconnect turns it off. See docs/multi-harness-architecture.md §7.
+
+### GET · POST /api/sync/lane/restart (v4.18.0 audit M5)
+Only while the lane is stopped as `identity-conflict`. GET previews `{ ok, tip, safe }`
+(`safe`: GitHub's copy of this computer's branch holds nothing this computer lacks;
+else `code: 'lane-identity-conflict'` with a sentence). POST `{ confirm: <tip|null> }`
+adopts that tip as the lane's new start under the lane's lock and answers GET
+/api/sync/lane's body; 409 `lane-restart-moved` (the tip changed), `lane-identity-conflict`
+(a real second writer; nothing changed), `lane-not-in-conflict`, `lane-busy`; 400 `invalid-body`.
 
 ### GET · PUT · DELETE /api/needs/snooze
 This computer only (`<user data>/needs-snooze.json`). GET `{ ok, now, items:

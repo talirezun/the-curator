@@ -27,7 +27,8 @@
 
 import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
-import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER } from '../../shared/words.js';
+import { asOfWords, newestArrival } from '../../shared/as-of.js';
+import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, KEPT_IN_STEP, ORCHESTRATOR, TASK_STATES } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
@@ -293,6 +294,8 @@ export function homeNeeds(o = {}) {
       fix: { kind: 'back-up-now', label: BACK_UP_NOW },
     });
   }
+  // v4.18.0 (contract §6 needs, §7): ONE row per orchestrated project with ◆ tasks.
+  out.push(...taskNeedRows(o.taskNeeds));
   // v4.17.0 (storyboard s05b, SIMPLIFY #1): NO Setup chip on Home — a
   // required Setup section that is not ready is an ordinary Needs-you row with
   // ONE "Fix in Setup". Agents' brain and Backup are not repeated here: their
@@ -301,6 +304,41 @@ export function homeNeeds(o = {}) {
   // E1: the first row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
+}
+
+/** Why a task waits on you → its words on the project's ONE row ("T-007 waits for your merge"). */
+export const TASK_NEED_WORDS = Object.freeze({
+  merge: (id) => id + ' waits for your merge',
+  review: (id) => id + ' waits for your review',
+  blocked: (id) => id + ' asks you a question',
+});
+export const REVIEW = 'Review…';
+/**
+ * v4.18.0 (contract §6 `kind: "tasks"`, A1): GET /api/needs `rows` → Home
+ * rows, ONE per project, never per task; its press opens the project's Tasks
+ * tab (id `now`) at the first task named. A row that names no project, or a
+ * project twice, is dropped (the first wins). PURE.
+ */
+export function taskNeedRows(rows) {
+  const out = [];
+  const seen = new Set();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || r.kind !== 'tasks') continue;
+    const t = r.fix && r.fix.target && typeof r.fix.target === 'object' ? r.fix.target : {};
+    const domain = str(r.domain) || str(t.domain);
+    const project = str(r.project) || str(t.project) || str(r.title);
+    if (!domain || !project || seen.has(domain + '/' + project)) continue;
+    seen.add(domain + '/' + project);
+    const named = (Array.isArray(r.tasks) ? r.tasks : []).filter((x) => x && TASK_ID_RE.test(str(x.id)) && TASK_NEED_WORDS[x.why]);
+    const detail = named.length ? named.slice(0, 3).map((x) => TASK_NEED_WORDS[x.why](x.id)).join(' · ') + (named.length > 3 ? ' · +' + fmtCount(named.length - 3) : '') : str(r.detail);
+    const task = TASK_ID_RE.test(str(t.task)) ? t.task : (named[0] ? named[0].id : '');
+    out.push({
+      key: 'tasks:' + domain + '/' + project, brain: 'agents', cls: 'tasks', level: 'amber',
+      title: project, short: project, detail,
+      fix: { kind: 'tasks', label: REVIEW, target: { domain, project, task } },
+    });
+  }
+  return out;
 }
 
 /**
@@ -574,6 +612,10 @@ export function homeCards(o = {}) {
     if (!line || row.word === 'Waiting for its first handoff') return row;
     const kind = line.markKind === 'error' || line.markKind === 'needs-you' ? 'needs-you' : line.markKind === 'ready' ? 'ready' : line.markKind === 'update' ? 'update' : line.markKind === 'info' ? 'info' : line.markKind === 'unknown' ? 'unknown' : 'off';
     return { ...row, kind, word: line.word };
+  }).map((row) => {
+    // v4.18.0: a project whose Tasks wait on you says Needs you on its card too (Needs you lists it).
+    const tn = taskNeedRows(o.taskNeeds).find((x) => x.fix.target.domain + '/' + x.fix.target.project === row.key);
+    return tn ? { ...row, kind: 'needs-you', word: 'Needs you' } : row;
   });
   const cap = (rows) => ({ rows: rows.slice(0, 3), more: Math.max(0, rows.length - 3) });
   // Reaudit N1: how many of each card's sources (ALL of them, not only the
@@ -796,6 +838,8 @@ export function presenceModel(p, o = {}) {
       : (h.lastSavedAt === null && proj ? 'no save here yet' : '');
     return {
       id: h.id, label: h.label, chat, state, live: state === 'in-use-now', open: state === 'open-now',
+      // v4.18.0 (contract §6, §7): the agent (`<scope>/<machine>`), the ONE Orchestrator tag, its task.
+      agent: str(h.agent), orch: !chat && h.role === 'orchestrator', task: chat ? null : taskLineOf(h.task),
       mono: monogram(h.id, h.label),
       line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
       sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
@@ -821,15 +865,26 @@ export function presenceModel(p, o = {}) {
       const o1 = open.find((x) => x.harnessId === id);
       const sv = saves.filter((s) => s.harnessId === id).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
       const label = (sv && sv.label) || (o1 && str(o1.label) ? o1.label : id);
+      // v4.18.0 (§6): per save, its agent, role and task — the newest save that names a task.
+      const mine = saves.filter((s) => s.harnessId === id).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const tk = mine.find((s) => s.task && typeof s.task === 'object');
       return {
+        agent: str((tk || sv || {}).agent), id, orch: mine.some((s) => s.role === 'orchestrator'), task: tk ? taskLineOf(tk.task) : null,
         label, mono: monogram(id, label), open: !!o1, at: sv ? sv.at : '',
         line: [o1 ? PRESENCE_WORDS.openAtBackup : '', sv ? withAge(str(sv.project) ? 'last save ' + sv.project : 'last save', fmtAge(sv.at, now) || 'earlier') : ''].filter(Boolean).join(' · '),
       };
     });
+    // v4.18.0 (§6): a computer kept in step by the fast lane says so.
+    const lane = c.route === 'lane' && str(c.laneAt) && Number.isFinite(Date.parse(c.laneAt));
+    // v4.18.0 (P14): "as of" is the newest arrival (shared/as-of.js, the project
+    // page's column rule), from the parts the payload carries — so an older
+    // server's backup-first asOf never hides a newer lane arrival or save.
+    const newestSave = saves.map((s) => s.at).sort().pop() || null;
+    const arr = newestArrival({ laneAt: lane ? c.laneAt : null, saveAt: c.asOfKind === 'saves' && str(c.asOf) ? c.asOf : newestSave,
+      backupAt: c.asOfKind === 'backup' && str(c.asOf) ? c.asOf : null });
     return {
-      key: c.key, name: c.name,
-      asOf: str(c.asOf) ? (c.asOfKind === 'saves' ? 'as of its newest save, ' + (fmtAge(c.asOf, now) || 'earlier') : AS_OF_BACKUP(fmtAge(c.asOf, now) || 'earlier'))
-        : 'its last backup isn’t known here yet',
+      key: c.key, name: c.name, lane,
+      asOf: arr ? asOfWords(arr.kind, fmtAge(arr.at, now) || 'earlier') : 'its last backup isn’t known here yet',
       // H1: its newer saves on GitHub, not here yet — said on its own node.
       waiting: num(c.savesWaiting) !== null && c.savesWaiting > 0 ? SAVES_WAITING(c.savesWaiting) : '',
       auto: c.autoBackup === true ? PRESENCE_WORDS.autoThere : '',
@@ -837,9 +892,120 @@ export function presenceModel(p, o = {}) {
     };
   });
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
+  const laneNames = others.filter((c) => c.lane).map((c) => c.name);
+  const tasks = chips.concat(...others.map((c) => c.saves)).filter((c) => c.task);
   return { thisComputer: tc, chips, idleLine, idleCount: later.length, others,
+    // v4.18.0: the aside names the computers kept in step; the legend explains a task line with a REAL one.
+    aside: laneNames.length ? 'this computer: live · ' + laneNames.join(', ') + ': ' + KEPT_IN_STEP
+      + (laneNames.length < others.length ? ' · other computers: as of their last backup' : '') : PRESENCE_WORDS.aside,
+    lane: laneNames.length > 0, hasTasks: tasks.length > 0, legendTask: tasks.length ? tasks[0].task : null,
+    events: presenceEvents(p, now),
     logNote: p.logCovers && p.logCovers.full14d === false ? 'The log here covers less than 14 days; “used” says only what it holds.' : '',
     activity: p.activity || null, now };
+}
+
+// ── v4.18.0 ALIVE (contract §6 presence, §7 Home, §8 motion) ───────────────
+/** A task state (wire value) → its marker kind and its ONE word (contract §1.1). */
+export const TASK_MARK = Object.freeze({
+  'todo': Object.freeze(['off', TASK_STATES[0]]),
+  'in-progress': Object.freeze(['working', TASK_STATES[1]]),
+  'in-review': Object.freeze(['waiting', TASK_STATES[2]]),
+  'merged': Object.freeze(['ready', TASK_STATES[3]]),
+  'blocked': Object.freeze(['needs-you', TASK_STATES[4]]),
+  'canceled': Object.freeze(['off', TASK_STATES[5]]),
+});
+export const TASK_ID_RE = /^T-\d{3,}$/;
+/** Blocked always waits on you (§2.4 rule 5): the line says so. */
+export const ASKS_YOU = 'asks you';
+/** The Orchestrator tag's ONE word (shared/words.js). */
+export const ORCHESTRATOR_TAG = ORCHESTRATOR;
+
+/** presence's `task` → the chip's task line, or null when it is not a task the Spec could hold. PURE. */
+export function taskLineOf(t) {
+  if (!t || typeof t !== 'object' || !TASK_ID_RE.test(str(t.id)) || !TASK_MARK[t.state]) return null;
+  const [kind, word] = TASK_MARK[t.state];
+  return { id: t.id, title: str(t.title).slice(0, 120), state: t.state, kind,
+    // A reviewer's line reads "reviewing ‹title›" only when the server says it reviews it.
+    verb: t.as === 'review' && t.state === 'in-review' ? 'reviewing' : '',
+    word: t.state === 'blocked' ? word + ' · ' + ASKS_YOU : word, project: str(t.project) };
+}
+
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/**
+ * v4.18.0 (picture 01): the sentence above the map while orchestration is on —
+ * "Four agents are working on ticket-search" — counted from the agents the
+ * presence reading draws with a task (every computer). Null when no agent is
+ * on a task (orchestration off): Home keeps its sentence. PURE.
+ */
+export function aliveSentence(m) {
+  if (!m || !m.hasTasks) return null;
+  const by = new Map();
+  for (const r of m.chips.concat(...m.others.map((c) => c.saves))) {
+    if (!r.task) continue;
+    const proj = r.task.project || '';
+    if (!by.has(proj)) by.set(proj, new Set());
+    by.get(proj).add(r.agent || r.id + '@' + (m.chips.includes(r) ? 'here' : 'there'));
+  }
+  const all = new Set([...by.values()].flatMap((x) => [...x]));
+  const n = all.size;
+  if (!n) return null;
+  const projects = [...by.keys()].filter(Boolean);
+  const where = projects.length === 1 ? ' on ' + projects[0] : projects.length === 2 ? ' on ' + projects.join(' and ') : projects.length ? ' on ' + fmtCount(projects.length) + ' projects' : '';
+  return (n <= 10 ? NUMBER_WORDS[n] : fmtCount(n)) + (n === 1 ? ' agent is working' : ' agents are working') + where;
+}
+
+/** The window an event may still be drawn in (contract §6: the last 2 minutes). */
+export const EVENT_WINDOW_MS = 2 * 60 * 1000;
+const EVENT_KINDS = new Set(['arrived', 'task-moved']);
+/** presence's `events` → the real ones inside the window, oldest first. Never invented. PURE. */
+export function presenceEvents(p, now = Date.now()) {
+  const list = p && Array.isArray(p.events) ? p.events : [];
+  return list.filter((e) => e && EVENT_KINDS.has(e.kind) && str(e.at) && Number.isFinite(Date.parse(e.at))
+      && now - Date.parse(e.at) <= EVENT_WINDOW_MS && Date.parse(e.at) - now <= 60 * 1000
+      && (e.kind === 'arrived' || (TASK_ID_RE.test(str(e.id)) && str(e.from) && str(e.to))))
+    .map((e) => ({ key: [e.kind, e.at, str(e.id), str(e.from), str(e.to)].join('|'), kind: e.kind, at: e.at, id: TASK_ID_RE.test(str(e.id)) ? e.id : '', from: str(e.from), to: str(e.to) }))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+/** Where an agent is drawn: 'here' or another computer's key, and its row, or null. PURE. */
+export function agentPlace(m, agent) {
+  if (!m || !str(agent)) return null;
+  const exact = m.chips.find((c) => c.agent && c.agent === agent);
+  if (exact) return { where: 'here', agent, row: exact };
+  for (const c of m.others) {
+    const r = c.saves.find((s) => s.agent && s.agent === agent);
+    if (r) return { where: c.key, agent, row: r };
+  }
+  return null;
+}
+
+/** The most tokens one reading may send along the lane; the rest land as text. */
+export const MOTION_CAP = 3;
+/**
+ * THE ONE AUTHORED MOTION (§8), planned. Each REAL event not seen before →
+ * one step: `travel` (a token along the wire, 900 ms, once) or, under reduced
+ * motion, `update` (the receiver's line fades in, 200 ms — no token, no
+ * offset-path). No event → no step: nothing here runs on a timer. `seen` is
+ * the set of event keys already played (kept by the view for the session). PURE.
+ */
+export function motionPlan(m, o = {}) {
+  if (!m || !Array.isArray(m.events)) return [];
+  const seen = o.seen instanceof Set ? o.seen : new Set();
+  const fresh = m.events.filter((e) => !seen.has(e.key));
+  return fresh.map((e, i) => {
+    const from = agentPlace(m, e.from);
+    const to = agentPlace(m, e.to);
+    const arrivedFrom = e.kind === 'arrived' ? (from ? from.where : (m.others.find((c) => c.lane) || {}).key || null) : null;
+    const travel = o.reduced !== true && i >= fresh.length - MOTION_CAP && (e.kind === 'arrived' ? !!(from || arrivedFrom) : !!(from && to));
+    return {
+      key: e.key, kind: travel ? 'travel' : 'update', event: e.kind, id: e.id,
+      from: from ? { where: from.where, agent: from.agent } : (arrivedFrom ? { where: arrivedFrom, agent: '' } : null),
+      to: to ? { where: to.where, agent: to.agent } : (e.kind === 'arrived' ? { where: 'here', agent: '' } : null),
+      // Crossing computers goes through your backup (the lane); within one computer it does not.
+      lane: !!(from || arrivedFrom) && (to ? to.where : 'here') !== (from ? from.where : arrivedFrom),
+      fresh: arrivedFrom && arrivedFrom !== 'here' ? arrivedFrom : (from && from.where !== 'here' ? from.where : null),
+    };
+  });
 }
 
 /** The backup node between the computers (m1): where the backup is and what

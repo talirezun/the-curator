@@ -498,6 +498,26 @@ For everyday use, prefer **Back up now**.
 
 ---
 
+## The fast lane: handoffs and Tasks in about two minutes (v4.18.0)
+
+With two computers in use, **Back up now** has to run on both before a handoff reaches the other one, because receiving is a decision (it merges). The **fast lane** is a second, small carrier beside Backup that removes that wait for the working files agents leave for each other. It is off until you turn it on.
+
+**What it carries.** Only each agent's own files in `state/<project>/<scope>/<computer>/`: `current.md`, `journal.jsonl` and, when [orchestration](user-guide.md#13f-orchestrate-a-project-several-agents-one-plan) is on, the orchestrator's `SPEC.md`. Task reports ride inside the agents' saves, so no new file travels. A pair over 16 MB per file, a file that looks like a secret, a symlink, a subfolder and anything Backup's own ignore rules leave out are never sent.
+
+**When it runs.** Only while The Curator is open on that computer, on a tick of about 90 seconds, plus one send right after an agent's save through the MCP. A save therefore reaches another computer that is also open within about 2 minutes. It skips a tick while a Backup is running and is never started by a Backup. No other computer is told anything; each one fetches on its own tick.
+
+**The one consent.** After Backup is connected, **Setup › Add this computer**, step 1, asks once: **Keep your computers in step automatically?** (**Keep them in step** or **Not now**). It is per computer and stored as `laneOn` in that computer's `.curator-config.json`, never `.env`. **Undo** on that card turns it off. **Disconnect** on the Backup page turns it off too and clears what it received. Nothing turns it on by itself. The route is `GET`/`POST /api/sync/lane` ([api-reference.md](api-reference.md)).
+
+**What it never touches.** Your wiki pages, the brief and foundations, conversations, source files, your project's code, your `main` branch, your working copy and Backup's index. It does not change what **Back up now** does. On GitHub it adds one branch per computer, `curator-state/<computer>`, in the same private repository, holding only that computer's own files; on this computer it keeps what it received in a read-only cache **outside** your knowledge folder (`<user data>/.state-lane/cache`), never inside the git folder whose settings hold the GitHub token. It reads only computers that are listed in the backup's `.curator/computers/` records, within caps (64 computers, 5,000 files and 64 MB per branch).
+
+**How it is shown.** A handoff or task that arrived this way carries the route mark **kept in step · 2 min ago** (Pro calls it the fast lane). A computer's own saves are always read from its own files first; another computer's copy is used when this computer's own copy does not extend it, and is never written into your knowledge folder.
+
+**When it pauses, and says why.** GitHub refused the token (until a Back up now works); you are offline (it retries with a longer wait); this disk was copied from another computer (it never sends under another computer's name, and stays stopped until you turn it off and on); git older than 2.29 (it does not run); the sync folder is not the one Backup was connected with. A pause never changes Backup, and receiving continues where it can.
+
+**What it is not.** Not a replacement: wiki pages, the brief and foundations still travel only by **Back up now** (or the opt-in automatic send). It has been tested against local test repositories; it has not been verified on Windows or Linux.
+
+---
+
 ## When Backup asks before deleting
 
 *(Since v4.2.1.)* Backup backs up the whole knowledge folder, so a page that is missing from the folder is a page deleted from your GitHub backup at the next push, and a pull deletes the pages another computer removed. That is right when you deleted pages on purpose. It is a disaster when a drive was not mounted, a cloud folder had not finished downloading, or a shortcut now points somewhere else. So before a push or a pull, Backup counts what it would delete, and when the number is large it stops and asks. **Nothing is changed while it asks.**

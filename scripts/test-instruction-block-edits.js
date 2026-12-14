@@ -239,7 +239,7 @@ try {
     ok(e1.blockDiff && e1.blockDiff.missing.length === 0 && e1.blockDiff.missingWords === 0, '… nothing is missing', e1.blockDiff);
     const add0 = e1.blockDiff && e1.blockDiff.added[0];
     ok(e1.blockDiff && e1.additions.length >= 1 && e1.blockDiff.added.some((x) => /the name exists in/.test(x.text) && x.text.endsWith('saves included)')), '… the diff names the addition, exactly the words typed (the update lists it)', e1.blockDiff);
-    ok(add0 && /with project "harbor-light"/.test(add0.after), '… and where it sits (the words just before it)', add0);
+    ok(add0 && /project "harbor-light"/.test(add0.after), '… and where it sits (the words just before it)', add0);
     ok(!JSON.stringify(e1.blockDiff).includes('on hold'), 'a note ABOVE the section is not part of it (not listed as an addition)');
     ok(!JSON.stringify(e1.blockDiff).includes('Model tiers'), 'nor the headings after it');
     ok(e1.blockStart !== null && EDITED_MD.slice(e1.blockStart).startsWith('## Working state') && e1.blockEnd <= EDITED_MD.indexOf('## Model tiers'),
@@ -295,26 +295,26 @@ try {
     };
     const e = view(EDITED_MD, { domainNeeded: true, nameInDomains: ['harbor-light', 'projects'] });
     // v4.17.1: an earlier text with the person's additions is an optional update (the additions listed), never a need.
-    ok(e.t && e.t.block.state === S.STATES.OPTIONAL && e.t.block.word === 'Update ready', 'an earlier text with additions: the row is optional, "Update ready"', e.t && e.t.block);
+    ok(e.t && e.t.block.state === S.STATES.OPTIONAL && e.t.block.word === 'Update available', 'an earlier text with additions: the row is optional, "Update available"', e.t && e.t.block);
     ok(e.fix.length === 0, 'an earlier text with additions: no to-fix line (never "older")', e.fix.map((f) => f.text));
     ok(e.file.blockState === 'update-ready' && e.file.edited === false && e.file.diff && e.file.diff.added.length === 1, 'the file record carries blockState and the diff of the additions', e.file);
     const sece = view(AI.composeProjectSection({ domain: 'projects', project: 'harbor-light', domainNeeded: true }).replace('before you read code', 'before you read code (and our README)'), { domainNeeded: true, nameInDomains: ['harbor-light', 'projects'] });
     ok(sece.t.block.state === S.STATES.OK && /^current, with your edits/.test(sece.t.block.word) && sece.fix.length === 0, 'the short section with the person\'s words: OK, "current, with your edits"', sece.t.block);
     const ev = (e.t.evidence || []).find((x) => x.heading === 'Instruction block');
-    ok(ev && ev.lines.some((l) => l.startsWith('CLAUDE.md: added “and domain "projects"')), 'the harness\'s evidence names the addition', ev && ev.lines);
+    ok(ev && ev.lines.some((l) => l.startsWith('CLAUDE.md: added “(our team: the name exists')), 'the harness\'s evidence names the addition', ev && ev.lines);
 
     const v3760 = HISTORY.versions.find((v) => v.commit === 'cbe524a');
     const oldBlock = '## Working state\n\n' + v3760.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');
-    // v4.16.0: an exact earlier text is "Update ready": a row word and an `updates` entry, NEVER a to-fix line or a count.
+    // v4.16.0: an exact earlier text is "Update available": a row word and an `updates` entry, NEVER a to-fix line or a count.
     const ur = view(oldBlock);
-    ok(ur.t.block.state === S.STATES.OPTIONAL && ur.t.block.word === 'Update ready' && ur.t.block.updateReady === true && ur.t.block.knownBlock === 'v3.76.0',
-      'update ready: the row says "Update ready", optional, naming the known text', ur.t.block);
+    ok(ur.t.block.state === S.STATES.OPTIONAL && ur.t.block.word === 'Update available' && ur.t.block.updateReady === true && ur.t.block.knownBlock === 'v3.76.0',
+      'update available: the row says "Update available", optional, naming the known text', ur.t.block);
     ok(ur.fix.length === 0 && ur.r.counts.toFix === ur.r.toFix.length && !ur.r.toFix.some((f) => /^block-/.test(f.kind || '')),
-      'update ready: no block to-fix line and the to-fix count has nothing from it', ur.fix.map((f) => f.kind));
+      'update available: no block to-fix line and the to-fix count has nothing from it', ur.fix.map((f) => f.kind));
     ok(ur.r.updates.length === 1 && ur.r.updates[0].kind === 'block-update-ready' && ur.r.updates[0].file === 'CLAUDE.md' && ur.r.counts.updateReady === 1,
-      'update ready: one `updates` entry (kind block-update-ready, the file), counted apart', ur.r.updates);
-    ok(ur.t.status === 'ready' || ur.t.status === 'no-save' || ur.t.status === 'partly', 'update ready: the tool is never "to-fix" because of it', ur.t.status);
-    ok(cellMarkerOf(ur.t.block) === 'optional', 'update ready: the cell marker is Optional (never needs-you)', cellMarkerOf(ur.t.block));
+      'update available: one `updates` entry (kind block-update-ready, the file), counted apart', ur.r.updates);
+    ok(ur.t.status === 'ready' || ur.t.status === 'no-save' || ur.t.status === 'partly', 'update available: the tool is never "to-fix" because of it', ur.t.status);
+    ok(cellMarkerOf(ur.t.block) === 'optional', 'update available: the cell marker is Optional (never needs-you)', cellMarkerOf(ur.t.block));
     // …while one word changed in that earlier text is "older" again: a to-fix line naming what is missing.
     // …while one word CHANGED in that earlier text makes it the person's own: never a need (R1), never an update.
     const old = view(oldBlock.replace('ALWAYS', 'sometimes'));
@@ -360,8 +360,8 @@ try {
     ok(g.status === 200 && g.body.domainNeeded === true && JSON.stringify(g.body.nameInDomains) === JSON.stringify(['harbor-light', 'projects']),
       'the setup payload says the domain is needed, and where the name is', { domainNeeded: g.body.domainNeeded, nameInDomains: g.body.nameInDomains });
     const t = (g.body.tools || []).find((x) => x.id === 'claude-code');
-    ok(t && t.block.word === 'Update ready' && !(g.body.toFix || []).some((f) => /^block-/.test(f.kind || '')),
-      'the payload\'s claude-code row says "Update ready" (an earlier text with additions), and no block to-fix', t && t.block);
+    ok(t && t.block.word === 'Update available' && !(g.body.toFix || []).some((f) => /^block-/.test(f.kind || '')),
+      'the payload\'s claude-code row says "Update available" (an earlier text with additions), and no block to-fix', t && t.block);
     const solo = await call('GET', '/api/setup/projects/projects/solo');
     ok(solo.status === 200 && solo.body.domainNeeded === false && !('nameInDomains' in solo.body), 'a one-domain project: domainNeeded false, no list', { d: solo.body.domainNeeded });
     const f = await call('GET', '/api/setup/projects/projects/harbor-light/file?name=CLAUDE.md');

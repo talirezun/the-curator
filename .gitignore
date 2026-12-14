@@ -24,6 +24,7 @@ Second Brain.app/
 
 # ── Sync feature (local only — never commit) ──────────────────────────────────
 .knowledge-git/
+.state-lane/
 .sync-config.json
 .curator-config.json
 

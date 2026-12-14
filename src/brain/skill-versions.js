@@ -7,6 +7,7 @@
  * `setup-install/known-skills.json`, GENERATED from the release tags by
  * `node scripts/gen-known-skills.mjs` (`--check` is the offline test).
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -66,6 +67,46 @@ export function classifySkillFiles(installed, current, versions) {
   if (known.some(within)) return { status: files['SKILL.md'] ? 'partial' : 'incomplete' };
   if (!files['SKILL.md']) return { status: 'incomplete' };
   return { status: 'unknown' };
+}
+
+/**
+ * v4.18.0 (P15) — WHICH shipped version a SKILL.md alone is, by CONTENT.
+ * The Claude app's local copy of the account's uploaded skills
+ * (~/.claude/skills/synced/<account>/<skill>/) holds SKILL.md only, and an
+ * upload may carry no stamp, so the copy is judged by its text: the sha256
+ * of its bytes, and of the same text with a BOM removed and CRLF line ends
+ * made LF (an upload's round trip may change only those), against the
+ * SKILL.md of this app's copy and of every known shipped version.
+ *
+ *   'current'  the same text as this app's SKILL.md
+ *   'older'    the SKILL.md of a known version shipped BEFORE this app's copy
+ *              (still works; `from`/`to` span every such release)
+ *   'changed'  matches nothing known: changed by the person, or newer than
+ *              this app — never downgraded, never called old
+ *
+ * `text` a Buffer or string; `current` this app's `{rel: sha}`; `versions`
+ * the known-skills.json list for that skill, oldest first. Pure.
+ */
+export function classifySkillMdText(text, current, versions) {
+  const buf = Buffer.isBuffer(text) ? text : Buffer.from(String(text == null ? '' : text), 'utf8');
+  const sha = (b) => createHash('sha256').update(b).digest('hex');
+  const shas = new Set([sha(buf)]);
+  let norm = buf.toString('utf8');
+  if (norm.charCodeAt(0) === 0xfeff) norm = norm.slice(1);
+  norm = norm.replace(/\r\n/g, '\n');
+  shas.add(sha(Buffer.from(norm, 'utf8')));
+  if (!norm.endsWith('\n')) shas.add(sha(Buffer.from(norm + '\n', 'utf8')));
+  const cur = current && typeof current === 'object' ? current : null;
+  const curMd = cur ? (typeof cur['SKILL.md'] === 'string' ? cur['SKILL.md'] : cur['SKILL.md'] && cur['SKILL.md'].sha) : null;
+  if (curMd && shas.has(curMd)) return { status: 'current' };
+  const list = Array.isArray(versions) ? versions.filter((v) => v && v.files && typeof v.files === 'object') : [];
+  const flat = (o) => Object.fromEntries(Object.entries(o || {}).filter(([r]) => !isOsFile(r)).map(([r, v]) => [r, typeof v === 'string' ? v : v && v.sha]));
+  const same = (a, b) => { const ka = Object.keys(a).sort(); const kb = Object.keys(b).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
+  const at = cur ? list.findIndex((v) => same(flat(v.files), flat(cur))) : -1;
+  const older = at === -1 ? list : list.slice(0, at);
+  const hits = older.filter((v) => typeof v.files['SKILL.md'] === 'string' && shas.has(v.files['SKILL.md']));
+  if (hits.length) return { status: 'older', from: hits[0].from || null, to: hits[hits.length - 1].to || null };
+  return { status: 'changed' };
 }
 
 /** The statuses a harness can use (a skill folder that loads). */

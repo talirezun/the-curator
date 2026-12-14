@@ -764,7 +764,7 @@ section('11. Source guards — the shapes behaviour cannot reach');
   assert(/writeManifest\(/.test(noComments) && !/writePage/.test(noComments), 'the manifest has its own writer and writePage is never imported');
   const mcp = readFileSync(path.join(REPO, 'mcp/tools/working-state.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   const guards = (mcp.match(/refuseIfReadonly\(/g) || []).length;
-  assert(guards === 3, `mcp/tools/working-state.js calls refuseIfReadonly 3 times — save_working_state, save_project_brief, save_foundation (got ${guards})`);
+  assert(guards === 4, `mcp/tools/working-state.js calls refuseIfReadonly 4 times — save_working_state, save_project_brief, save_foundation, save_spec (got ${guards})`);
   assert(/instructedBy: 'user'/.test(mcp) && !/instructedBy:\s*args/.test(mcp), 'the commissioned label is a literal, never read from the arguments');
   assert(/console\.error/.test(src) && !/console\.log/.test(noComments), 'no console.log anywhere in the store — stdout is JSON-RPC in the MCP child');
 

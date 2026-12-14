@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "rows": [
+    {
+      "kind": "tasks",
+      "level": "amber",
+      "domain": "work",
+      "project": "ticket-search",
+      "title": "ticket-search",
+      "detail": "1 needs your review · 1 blocked",
+      "tasks": [
+        {
+          "id": "T-007",
+          "why": "merge"
+        },
+        {
+          "id": "T-005",
+          "why": "blocked"
+        }
+      ],
+      "fix": {
+        "kind": "page",
+        "label": "Review…",
+        "target": {
+          "view": "projects",
+          "tab": "now",
+          "task": "T-007",
+          "domain": "work",
+          "project": "ticket-search"
+        }
+      }
+    },
+    {
+      "kind": "tasks",
+      "level": "amber",
+      "domain": "work",
+      "project": "ticket-search",
+      "title": "ticket-search",
+      "detail": "a second row for the same project"
+    },
+    {
+      "kind": "tasks",
+      "level": "amber",
+      "title": "docs-site",
+      "detail": "1 blocked",
+      "fix": {
+        "kind": "page",
+        "label": "Review…",
+        "target": {
+          "view": "projects",
+          "tab": "now",
+          "task": "T-002",
+          "domain": "work",
+          "project": "docs-site"
+        }
+      }
+    }
+  ]
+}

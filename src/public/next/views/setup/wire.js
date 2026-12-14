@@ -38,10 +38,10 @@ import { patchInPlace } from '../../shared/morph.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
 import { leftModel, railLeft } from './left.js';
 import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, crumbHtml, doneLinesHtml, cardHtml, LEVEL_TEXT, esc as escL } from './level.js';
-import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewTickAllowed } from './model.js';
+import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewTickAllowed, orchestrateLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
-import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from './flows/index.js';
+import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
 import { connectHead, listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
 
@@ -77,6 +77,7 @@ const S = {
   plan: null, planAt: 0,      // POST /api/setup/instructions-all/plan (what is older, what is a team's)
   settled: new Set(), commit: null,
   checking: false, runs: null, facts: null, backTo: null, lastPressed: null,
+  orch: null,                 // v4.18.0: {key, data} — a project page's Tasks answer (its Orchestrate line)
   seen: '', entry: null,
   wide: false, wideSeq: 0,    // A33: the panel is wide on this computer (server value, mirrored)
 };
@@ -584,6 +585,8 @@ const api = {
   refresh: () => refreshSetup(),
   changed,
   finish,
+  // v4.18.0 (P8b): "Keep it" — the card's flow closes, nothing written, focus back on the control that opened it.
+  close: () => { stopFlow(); S.card = null; S.justClosed = false; render(); focusId('su-card-2-remove') || focusId('su-level-back'); },
   focus: (id) => focusId(id),
   open: (raw, opts) => { const t = setupTarget(raw); if (t.valid && t.flow && FLOWS[t.flow]) startFlow(t, opts); else go(t); },
   page: (kind, args) => pageDoor(kind === 'backup' ? { page: 'backup' } : pageDoorOf(kind, args), null),
@@ -692,6 +695,8 @@ function viewForRender() {
     let html = '';
     try { html = S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } html = liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
     const parentWords = S.flow.parent ? 'Back to ' + (S.flow.parent.id === 'add-computer' ? 'Add this computer' : 'the last step') : null;
+    // v4.18.0: the Orchestrate flow goes back to its project's page.
+    if (S.flow.id === 'orchestrate' && S.flow.target.args && S.flow.target.args.project) return { section: v.section, kind: 'flow', flow: S.flow.id, flowHtml: html, backWords: 'Back to ' + S.flow.target.args.project };
     return { section: v.section, kind: 'flow', flow: S.flow.id, flowHtml: html, backWords: parentWords || (S.flow.target.item ? backItemWords(S.flow.target.item) : null) };
   }
   if (v.kind === 'item') return Object.assign({}, v, { drill: v.ans ? drillModel(v.ans, { pro }) : { loading: true, rows: [], actions: [] }, outcome: v.outcome || (v.notice ? { kind: 'ready', text: v.notice } : null) });
@@ -758,6 +763,12 @@ function toLevelOne(o) {
 async function openLine(key, o) {
   const k = String(key || '');
   if (/^section:/.test(k)) { await go(setupTarget({ section: k.slice(8) })); return; }
+  // v4.18.0 (picture 02a→02b): a project's "Orchestrate this project" line opens its flow.
+  if (/^orchestrate:/.test(k)) {
+    const [d, p] = k.slice(12).split('/');
+    await go(setupTarget({ section: 'orchestrate', item: k, flow: 'orchestrate', args: { domain: d, project: p } }));
+    return;
+  }
   stopFlow();
   S.card = null; S.view = null; S.facts = null;
   if (k === 'recent') {
@@ -774,6 +785,15 @@ async function openLine(key, o) {
   }
   render();
   if (!(o && o.focus === false)) focusId('su-card-2-go') || focusId('su-level-back');
+  // v4.18.0: is this project eligible for orchestration (2 or more agents), and is it on? (its Optional line)
+  if (/^project:/.test(k)) {
+    const [d0, p0] = k.slice(8).split('/');
+    getJson('/api/memory/' + encodeURIComponent(d0) + '/' + encodeURIComponent(p0) + '/tasks').then((j) => {
+      if (!S.page || S.page.key !== k) return;
+      S.orch = { key: k, data: j && typeof j === 'object' && j.ok !== false ? j : null };
+      render();
+    }).catch(() => {});
+  }
   // A project's own facts on this computer (folder, agents, latest handoff), from the drill-in.
   if (/^project:/.test(k)) {
     const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
@@ -789,6 +809,11 @@ async function openLine(key, o) {
 function cardTarget(key) {
   const m = setupLeftNow();
   if (key === 'instructions:all') return { section: 'agents-brain', item: null, flow: 'instructions-all', step: 1, args: {} };
+  // v4.18.0 (P8b): "Remove from this computer…" on an agent's item opens its preview in the same card.
+  if (/^remove:/.test(key)) {
+    const line = m.agents.find((l) => l.key === 'harness:' + key.slice(7));
+    return line && line.removable ? { section: 'connect', item: line.key, flow: 'remove', step: 1, args: { harness: line.harness, label: line.title } } : null;
+  }
   const it = m.items.find((i) => i.key === key);
   if (it) {
     // v4.17.1 (UI2): `card: true` — the flow draws the simple card (what changes, one verb), never its steps.
@@ -839,6 +864,8 @@ function cardOutcome(f) {
     if (c === false) return { text: label + ' didn’t confirm the connection', runIds, kind: 'error', unconfirmed: unseen && results.every((x) => !x || x.outcome !== 'refused'), label };
     return { text: label + ' connected', runIds };
   }
+  // v4.18.0 (P8b, picture 03): the outcome line stays on the agent's own page, with its Undo.
+  if (f.id === 'remove') return st.result && st.result.removed === false ? { text: label + ': nothing was removed', runIds, kind: 'error', stay: true } : { text: label + ' removed from this computer', runIds, stay: true };
   if (f.id === 'skills') return st.outcome && st.outcome.kind === 'needs-you' ? { text: st.outcome.text, runIds, kind: 'error' } : { text: label + '’s skills updated', runIds };
   if (f.id === 'instructions') {
     if (st.project) { S.seen = st.project; saveLocal(); }
@@ -854,9 +881,11 @@ function finishCard(o) {
   stopFlow();
   S.justClosed = true;
   S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [] });
-  S.page = null; S.card = null; S.view = null; S.facts = null;
+  // v4.18.0 (P8b): a Remove's outcome stays on the agent's page (picture 03); every other card goes back to level 1.
+  if (x.stay && S.page && S.page.kind === 'item') { S.card = null; S.view = null; }
+  else { S.page = null; S.card = null; S.view = null; S.facts = null; }
   render();
-  focusId('su-card-go') || focusId('su-title');
+  if (x.stay) focusId('su-undo-d' + doneSeq) || focusId('su-level-back'); else focusId('su-card-go') || focusId('su-title');
   try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: { section: null, item: null, flow: null } })); } catch { /* */ }
   refreshSetup({ plan: true }).catch(() => {});
 }
@@ -895,7 +924,9 @@ function composePanel() {
   } else if (pg.kind === 'item') {
     const line = m.projects.concat(m.agents).find((l) => l.key === pg.key);
     const item = m.items.find((i) => i.key === pg.key) || null;
-    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts })
+    // v4.18.0 (picture 02a): a project's page carries its Optional line, "Orchestrate this project".
+    const orch = line && line.kind === 'project' ? orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null }) : null;
+    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, optional: orch ? [orch] : [] })
       : crumbHtml('Setup') + liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
   } else if (pg.kind === 'fixall') {
     body = crumbHtml(LEVEL_TEXT.fixAll) + doneLinesHtml(S.done) + (S.flow && S.card === 'fixall' ? '<div class="su-flow" data-su-flow="fix-all">' + flowHtml() + '</div>' : '');
@@ -905,7 +936,9 @@ function composePanel() {
     const line = m.sections.find((l) => l.section === pg.section);
     // Connect and Agents' brain are not "More" lines: their title comes from the overview, never the raw id (e2e-setup).
     const sec = !line && S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === pg.section) : null;
-    body = crumbHtml(line ? line.title : sec && typeof sec.title === 'string' && sec.title ? sec.title : 'Setup') + sectionBodyHtml(S.overview, {
+    // v4.18.0: a flow that names itself (Orchestrate this project) titles the page.
+    const own = S.flow && S.view && S.view.kind === 'flow' && S.flow.mod && typeof S.flow.mod.title === 'string' ? S.flow.mod.title : '';
+    body = crumbHtml(own || (line ? line.title : sec && typeof sec.title === 'string' && sec.title ? sec.title : 'Setup')) + sectionBodyHtml(S.overview, {
       pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
       connectHead: S.flow && S.flow.mod === FLOWS.connect ? connectHead(S.flow.st, pro) : null, firstQuestion: !S.firstNo && !backupOn(),
     }, pg.section);
@@ -1055,6 +1088,8 @@ function onPress(e) {
       // Inside a card, the flow's own back closes the card (the page stays where it is).
       if (f && f.card) { stopFlow(); S.card = null; render(); focusId('su-card-go') || focusId('su-card-2-go') || focusId('su-title'); return; }
       if (f && f.parent) { finish({}); return; }
+      // v4.18.0: Orchestrate's back is its project's page (where its line is).
+      if (f && f.id === 'orchestrate' && f.target.args && f.target.args.domain && f.target.args.project) { openLine('project:' + f.target.args.domain + '/' + f.target.args.project); return; }
       stopFlow();
       if (f && f.target.item) { openItem(f.target.item); return; }
       S.view = { section: f ? f.target.section : S.sectionOpen, kind: 'list' }; render(); return;
@@ -1069,6 +1104,18 @@ function onPress(e) {
         if (S.view) S.view.notice = ok ? 'Copied. Paste it into your agent harness: it reads the project and saves its first handoff.' : 'Could not copy here.';
         if (S.view && S.view.kind === 'item') S.view.outcome = { kind: ok ? 'ready' : 'waiting', text: S.view.notice };
         render();
+      });
+      return;
+    }
+    // v4.18.0: the fast lane's off switch (Backup item, "Keep your computers in step · On").
+    case 'lane-off': {
+      if (el.disabled) return;
+      el.disabled = true;
+      sendJson('POST', '/api/sync/lane', { on: false }).catch(() => null).then((j) => {
+        const ok = !!(j && j.ok === true && j.on === false);
+        const text = ok ? LANE_CARD.off : (j && j.error ? String(j.error) : 'It could not be turned off just now.');
+        if (ok) changed({ section: 'backup', item: 'backup', flow: null });
+        openItem('backup', { outcome: { kind: ok ? 'ready' : 'needs-you', text } });
       });
       return;
     }

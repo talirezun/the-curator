@@ -187,8 +187,9 @@ try {
     // The project page's world: Antigravity on this project, its entry NOT found here.
     const world = (use) => ({ ok: true, domain: 'software', project: 'harbor-api', checkedAt: iso(30_000),
       repo: { path: '/u/code/harbor-api', display: '~/code/harbor-api', exists: true },
+      // v4.18.0 (P5): a harness ON this project (it saved it, here) — a never-saved one is "Not on this project" there.
       tools: [{ id: 'antigravity', label: 'Antigravity', status: 'steps', use,
-        saved: { state: 'none', at: null },
+        saved: { state: 'ok', at: iso(20 * DAY), scope: 'antigravity', machine: 'here', thisMachine: true },
         parts: { mcp: { state: 'none', word: 'not found' }, skills: { state: 'ok', word: '2 of 2 current' }, block: { state: 'ok', word: 'current · at the top' }, hooks: { state: 'none', word: 'not wired, optional' } },
         reads: ['AGENTS.md'], block: { files: [{ name: 'AGENTS.md', present: true, hasBlock: true, current: true, atTop: true }] } }],
       physical: [], computers: [], toFix: [], addable: [] });
@@ -247,6 +248,24 @@ try {
     ok(fresh && fresh.bridge.state === 'ok' && fresh.bridge.word === 'working', 'the same save with a call 1 day ago reads "working" (the save proves it)', fresh && fresh.bridge);
     const edge = at({ used: { 'claude-code': iso(3 * DAY) }, started: {} });
     ok(edge && edge.bridge.state === 'ok', '…and exactly 3 days still does (the boundary)', edge && edge.bridge);
+  }
+  // v4.18.0 (P7): Claude Code in the TERMINAL, never used on this computer and
+  // not connected, is no "when you have time" row; once used it is, named apart
+  // from the Claude app's Code tab.
+  {
+    console.log('\nP7 Claude Code (terminal) — named apart, and never a row when never used here');
+    const ccRow = { id: 'claude-code', label: 'Claude Code', bridge: { state: 'none' }, files: [{ file: path.join(TMP, 'home', '.claude.json'), present: true, via: 'own', named: false }], skills: { installed: [] } };
+    const ccItem = (ov) => (ov.sections.find((s) => s.id === 'connect').items || []).find((i) => i.id === 'harness:claude-code') || null;
+    seam({ usage: { used: {}, started: {} }, machineRows: [codexRow('ok'), ccRow] });
+    const ov0 = await overview();
+    const left0 = L.leftModel(ov0, {});
+    ok(!ccItem(ov0) && !left0.items.some((i) => i.key === 'harness:claude-code'), 'P7: the terminal Claude Code, never used here and not connected: no item, no "when you have time" row', ccItem(ov0));
+    seam({ usage: { used: { 'claude-code': iso(2 * DAY) }, started: {} }, machineRows: [codexRow('ok'), ccRow] });
+    const ov1 = await overview();
+    const it1 = ccItem(ov1);
+    ok(it1 && /Claude Code \(terminal\)/.test(JSON.stringify(it1.title)), 'P7: once used here, its row says "Claude Code (terminal)" (never confused with the Claude app\'s Code tab)', it1 && it1.title);
+    const W = await import('../src/public/next/shared/words.js');
+    ok(W.CLAUDE_CODE_TERMINAL === 'Claude Code (terminal)' && L.labelOfHarness('claude-code') === W.CLAUDE_CODE_TERMINAL, 'P7: one name, from shared/words.js, on Setup\'s list');
   }
 } finally {
   server.close();

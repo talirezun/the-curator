@@ -109,7 +109,7 @@ section('§3 four surfaces, one number (same needs-summary entry)');
       // the page's own kept reading (older than the summary) still holds the stale row
       new Map([[P.domain + '\n' + P.project, { tools: [] }]]), new Map([[P.domain + '\n' + P.project, iso(30 * 60e3)]]),
       () => [{ id: 'fix:0', tool: 'antigravity' }, { id: 'fix:1' }], () => 'Mac', () => null, () => [],
-      (n) => '<count ' + n + '>', () => '', PM.projectMark, DRS.classOfNeed, () => null, () => null, () => ({ word: 'Saves under another name' }), summary, [])({ ...P, scopeCount: 2 });
+      (n) => '<count ' + n + '>', () => '', (pr, o) => PM.projectMark(pr, { ...o, now: NOW }), DRS.classOfNeed, () => null, () => null, () => ({ word: 'Saves under another name' }), summary, [])({ ...P, scopeCount: 2 });
     const m = /<count (\d+)>/.exec(html);
     return m ? Number(m[1]) : 0;
   };

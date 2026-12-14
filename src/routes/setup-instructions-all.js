@@ -142,6 +142,7 @@ const fillW = (w, map) => ({ simple: Object.entries(map).reduce((t, [k, v]) => t
 const REFUSAL_WORDS = Object.freeze({
   block_twice: 'it has two Curator sections',
   block_wrong_project: 'its section names another project',
+  outside_changed: 'the update would change text outside the section',
   block_cap: 'the section would be past what the agent harness reads',
   unreadable_text: 'it is not text The Curator can read',
   too_large: 'it is too large',

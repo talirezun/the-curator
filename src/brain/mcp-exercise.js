@@ -286,6 +286,17 @@ export const EXERCISE_PLAN = [
       harness: 'The Curator', model: 'self-test',
     }),
   },
+  // v4.18.0 — the orchestrator's write. The throwaway project is never
+  // orchestrated, so the honest answer is a structured refusal
+  // (`orchestration-off`), which this run records as answered.
+  {
+    tool: 'save_spec',
+    args: (c) => ({
+      domain: c.domain, project: c.domain, scope: 'self-test', base_version: 0,
+      text: '# Spec: self-test\n\n## Tasks\n- [ ] T-001 Nothing | status: todo\n',
+      harness: 'The Curator', model: 'self-test',
+    }),
+  },
   { tool: 'get_working_state', args: (c) => ({ domain: c.domain, project: c.domain, scope: 'latest' }) },
   { tool: 'list_projects', args: (c) => ({ domain: c.domain }) },
   { tool: 'get_project_context', args: (c) => ({ domain: c.domain, project: c.domain }) },

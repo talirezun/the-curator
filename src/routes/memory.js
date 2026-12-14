@@ -2407,6 +2407,92 @@ router.patch('/:domain/:project/reading/budget', async (req, res) => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════
+// GET  /api/memory/:domain/:project/tasks            (v4.18.0, CONTRACT-v4180 §6)
+// POST /api/memory/:domain/:project/orchestration    (Setup flow only)
+//
+// The Tasks tab and Setup's "Orchestrate this project" flow. GET is a read
+// (src/brain/orchestration-view.js builds the exact JSON). POST is THE APP'S
+// write of `project.json`'s `orchestration` (setOrchestration, under the
+// domain lock, compare-and-swap on `expect`), and it is undoable for 30 days
+// on this computer through Setup's undo log: the previous bytes are copied
+// into a Setup run's backup folder BEFORE the write (a failed copy stops it),
+// and the run is recorded as an `apply` row Setup's Undo already reads.
+// ═════════════════════════════════════════════════════════════════════════
+router.get('/:domain/:project/tasks', async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    if (!validProjectName(ws(), project)) {
+      return res.status(400).json({ ok: false, reason: 'invalid_project', error: `"${project}" is not a usable project name.` });
+    }
+    const { tasksPayload } = await import('../brain/orchestration-view.js');
+    res.json(await tasksPayload(domain, project));
+  } catch (err) {
+    console.error('Memory tasks error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+const ORCHESTRATION_STATUS = new Map([
+  ['moved', 409], ['config_unreadable', 409], ['unknown-agent', 400], ['invalid-on', 400], ['invalid-expect', 400],
+  ['readonly', 403], ['locked', 409], ['backup_failed', 500], ['io', 500],
+]);
+
+router.post('/:domain/:project/orchestration', async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    if (await refuseMirror(res, domain)) return;
+    if (!validProjectName(ws(), project)) {
+      return res.status(400).json({ ok: false, reason: 'invalid_project', error: `"${project}" is not a usable project name.` });
+    }
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const extra = Object.keys(body).filter((k) => !['on', 'orchestrator', 'excluded', 'expect'].includes(k));
+    if (extra.length) {
+      return res.status(400).json({ ok: false, reason: 'unexpected_fields', fields: extra.slice(0, 10), error: `This route accepts only on, orchestrator, excluded and expect. It was also sent: ${extra.slice(0, 10).join(', ')}.` });
+    }
+    const { newRunId, backupBytes, defaultIO } = await import('../brain/setup-install/common.js');
+    const { runDirFor, writeRun } = await import('../brain/setup-install/runs.js');
+    const runId = newRunId(new Date());
+    let backup = null;
+    const out = await ws().setOrchestration(domain, project, {
+      on: body.on, orchestrator: body.orchestrator, excluded: body.excluded, expect: body.expect,
+      // A copy of the previous project.json into this run's folder, FIRST.
+      beforeWrite: ({ file, before }) => {
+        if (before) backup = backupBytes(runDirFor(runId), 1, file, before, defaultIO());
+      },
+    });
+    if (!out || out.ok === false) {
+      const reason = (out && out.reason) || 'io';
+      const status = ORCHESTRATION_STATUS.get(reason) ?? statusForStoreRefusal({ reason });
+      const refusal = { ok: false, reason, error: (out && out.message) || reason };
+      if (out && out.current) refusal.current = out.current;
+      if (out && out.agent !== undefined) refusal.agent = out.agent;
+      return res.status(status).json(refusal);
+    }
+    // The run row: Setup's Undo puts project.json back (or removes the file
+    // this press created) by compare-and-swap for 30 days on this computer.
+    let recorded = true;
+    try {
+      writeRun({
+        v: 1, runId, at: new Date().toISOString(), kind: 'apply', state: 'done', platform: process.platform,
+        harnesses: [], role: 'orchestrate', domain, project,
+        items: [{
+          id: 'orchestration', part: 'orchestration', method: 'json-merge', action: out.created ? 'create' : 'update',
+          outcome: out.created ? 'created' : 'written', file: out.file, display: `${project} · project.json`,
+          shaBefore: out.shaBefore || 'absent', shaAfter: out.shaAfter, backup,
+          words: { simple: out.on ? 'Orchestration turned on' : 'Orchestration turned off', pro: `${project}/project.json orchestration v${out.version}` },
+        }],
+      });
+    } catch { recorded = false; }
+    res.json({ ok: true, version: out.version, runId, ...(recorded ? {} : { recorded: false }) });
+  } catch (err) {
+    console.error('Memory orchestration error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ═════════════════════════════════════════════════════════════════════════
 // GET  /api/memory/:domain/:project/session-start          (v3.67.0)
 // POST /api/memory/:domain/:project/session-start/preview
 //
