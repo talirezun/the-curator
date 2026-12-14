@@ -56,6 +56,41 @@ export const LEFT_WORDS = Object.freeze({
   commit: 'Not committed yet',
 });
 
+/**
+ * v4.18.0 (P3): the instruction file each agent harness reads, to say the
+ * REAL need: the file that would change and why ("AGENTS.md is missing:
+ * Codex reads only AGENTS.md") — never a file that is fine.
+ */
+export const READS = Object.freeze({ 'claude-code': ['CLAUDE.md'], 'claude-desktop': ['CLAUDE.md'], codex: ['AGENTS.md'], antigravity: ['AGENTS.md'], opencode: ['AGENTS.md', 'CLAUDE.md'], cursor: ['AGENTS.md'] });
+
+/**
+ * The instructions need, said by the file it is about. `needs` = the item's
+ * counted needs; `states` = planFacts(…).states. → {file, sentence, files}
+ * where `files` puts the needed file FIRST with its own state ('missing' when
+ * absent). Pure.
+ */
+export function instructionsNeed(needs, states) {
+  // Before the preview is read the files are not known: never guess one is missing.
+  if (!Array.isArray(states)) return null;
+  const list = states.filter((f) => f && str(f.name));
+  const tools = (Array.isArray(needs) ? needs : []).filter((n) => n && n.cls === 'instructions' && str(n.tool)).map((n) => n.tool);
+  for (const tool of tools) {
+    const reads = READS[tool] || [];
+    // The file that would change: one it reads that has no section, or is not there at all.
+    const ok = reads.some((n) => list.some((f) => f.name === n && (f.state === 'current' || f.state === 'older' || f.state === 'custom')));
+    if (ok) continue;
+    const file = reads.find((n) => !list.some((f) => f.name === n)) || reads.find((n) => list.some((f) => f.name === n && f.state === 'no-section')) || null;
+    if (!file) continue;
+    const absent = !list.some((f) => f.name === file);
+    const who = labelOfHarness(tool);
+    const only = reads.length === 1 ? ' reads only ' + file : ' reads ' + reads.join(' and ');
+    const sentence = file + (absent ? ' is missing: ' : ' has no Curator section: ') + who + only;
+    const files = [{ name: file, state: absent ? 'missing' : 'no-section' }].concat(list.filter((f) => f.name !== file));
+    return { file, sentence, files };
+  }
+  return null;
+}
+
 const LABELS = Object.freeze({ 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
 export const labelOfHarness = (id) => LABELS[id] || str(id);
 
@@ -109,7 +144,10 @@ function projectEntry(it, x) {
   if (teamWaiting) {
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.team, sub: LEFT_WORDS.teamLine, verb: 'Update', group: 'instructions', team: true };
   } else if (has('instructions')) {
-    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true, files: pf ? pf.states : null };
+    // v4.18.0 (P3): name the file that would change and the real reason.
+    const need = instructionsNeed(needs, pf ? pf.states : null);
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: need ? need.sentence : LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true,
+      files: need ? need.files : pf ? pf.states : null, ...(need ? { file: need.file, need: need.sentence } : {}) };
   } else if ((pf && pf.older.length) || (!pf && has('instructions-old'))) {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.update, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions' };
   }
@@ -173,7 +211,8 @@ export function filesSentence(files) {
   let saidSection = false;
   for (const f of list) {
     const n = f.name;
-    if (f.state === 'no-section') { parts.push(n + ' has no Curator section'); saidSection = true; }
+    if (f.state === 'missing') parts.push(n + ' is missing');
+    else if (f.state === 'no-section') { parts.push(n + ' has no Curator section'); saidSection = true; }
     else if (f.state === 'older') { parts.push(n + (saidSection ? ' has an earlier one' : ' has an earlier Curator section')); saidSection = true; }
     else if (f.state === 'current') parts.push(n + ' is up to date');
     else if (f.state === 'custom') parts.push(n + ' has your own section');

@@ -95,6 +95,8 @@ export function cardText(it) {
   }
   if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
   if (it.adds) {
+    // v4.18.0 (P3): the real need first — the file that would change and why.
+    if (typeof it.need === 'string' && it.need) { const rest = filesSentence((it.files || []).slice(1).filter((f) => f && f.state !== 'current')); return (it.need + '.' + (rest ? ' ' + rest + '.' : '')).trim(); }
     // True per file (v4.17.1): only the files that lack a section are said to lack one.
     const per = filesSentence(it.files);
     const all = Array.isArray(it.files) && it.files.length && it.files.every((f) => f && f.state === 'no-section');

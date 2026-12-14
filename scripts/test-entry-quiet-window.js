@@ -187,8 +187,9 @@ try {
     // The project page's world: Antigravity on this project, its entry NOT found here.
     const world = (use) => ({ ok: true, domain: 'software', project: 'harbor-api', checkedAt: iso(30_000),
       repo: { path: '/u/code/harbor-api', display: '~/code/harbor-api', exists: true },
+      // v4.18.0 (P5): a harness ON this project (it saved it, here) — a never-saved one is "Not on this project" there.
       tools: [{ id: 'antigravity', label: 'Antigravity', status: 'steps', use,
-        saved: { state: 'none', at: null },
+        saved: { state: 'ok', at: iso(20 * DAY), scope: 'antigravity', machine: 'here', thisMachine: true },
         parts: { mcp: { state: 'none', word: 'not found' }, skills: { state: 'ok', word: '2 of 2 current' }, block: { state: 'ok', word: 'current · at the top' }, hooks: { state: 'none', word: 'not wired, optional' } },
         reads: ['AGENTS.md'], block: { files: [{ name: 'AGENTS.md', present: true, hasBlock: true, current: true, atTop: true }] } }],
       physical: [], computers: [], toFix: [], addable: [] });
