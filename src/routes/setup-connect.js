@@ -1157,7 +1157,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
           r = info.present && info.hasBlock && info.current && !info.wrongProject
             ? { id: 'instructions', state: 'ready', words: { simple: `Current in ${names[0]}`, pro: `${names[0]}: the section is current` } }
             : info.present && info.hasBlock && !info.wrongProject
-              ? { id: 'instructions', state: 'waiting', words: { simple: `Update ready in ${names[0]}`, pro: `${names[0]}: the section differs from the current text` }, copyStep: { kind: 'command', text: cmd('instructions') } }
+              ? { id: 'instructions', state: 'waiting', words: { simple: `Update available in ${names[0]}`, pro: `${names[0]}: the section differs from the current text` }, copyStep: { kind: 'command', text: cmd('instructions') } }
               : { id: 'instructions', state: 'off', words: { simple: `Missing in ${names[0]}`, pro: `${names[0]}: no The Curator section${info.wrongProject ? ' for this project' : ''}` }, copyStep: { kind: 'command', text: cmd('instructions') } };
         }
         rows.push(r);

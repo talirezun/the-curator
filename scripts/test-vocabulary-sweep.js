@@ -256,7 +256,7 @@ section('§3 strict throws; the running app degrades to the neutral marker and s
   ];
   for (const [n, fn] of bad) { let t = false; try { fn(); } catch { t = true; } ok(t, 'STRICT: ' + n + ' THROWS'); }
   ok(/is-waiting/.test(tryHtml(() => fileChips({ files: [{ name: 'A.md', kind: 'waiting', word: 'update ready' }] }))), 'a "waiting" file chip is drawn (the optional-update mark)');
-  ok(/data-state="waiting"/.test(tryHtml(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'waiting', text: 'older' } }, end: { kind: 'waiting', word: 'Update ready' } }] }))), 'a "waiting" table cell and outcome are drawn');
+  ok(/data-state="waiting"/.test(tryHtml(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'waiting', text: 'older' } }, end: { kind: 'waiting', word: 'Waiting' } }] }))), 'a "waiting" table cell and outcome are drawn');
   { let h = ''; try { h = ST.marker('off', { word: 'Folder not set' }); } catch (e) { h = String(e.message); } ok(/Folder not set/.test(h) && /data-state="off"/.test(h), '"Folder not set" is a word of off', h); }
 
   // LENIENT: never throws, logs, draws unknown with the word.

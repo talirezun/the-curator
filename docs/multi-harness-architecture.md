@@ -224,7 +224,7 @@ request (HTTP 429, "models unavailable") while an instructions file made an iden
 vendor's agent. Since v4.16.0 the agent instructions name agent harnesses only by mapping to their scope,
 and one guard, `scripts/test-no-antigravity-refusal.js`, checks every model-read text (the agent
 instructions, the skills, MCP descriptions and replies, the setup and continue prompts). An older
-section is "Update ready" in `CLAUDE.md`, and a need in `AGENTS.md` / `GEMINI.md`, where it can stop
+section is "Update available" in `CLAUDE.md`, and a need in `AGENTS.md` / `GEMINI.md`, where it can stop
 Antigravity answering.
 
 ---
