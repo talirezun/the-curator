@@ -520,7 +520,17 @@ try {
   const p5 = await r3primaries();
   step('at most one primary on this view', p5.n <= 1, JSON.stringify(p5));
   await shot('r3-agent-harnesses-1440');
-  const firstOpen = await page.evaluate(() => { const b = document.querySelector('table[data-part="steps-table"] .kit-st-open'); return b ? b.id : null; });
+  // v4.18.0 P10 (owner: never the same information twice): the table's rows hold
+  // every fact of the harness reader and their own Fix in Setup, so they open
+  // nothing and draw no ›. RETIRED BY NAME 'a harness row opens its drawer' FROM THE
+  // TABLE — the reader is opened from "Who can continue" on the Handoffs tab.
+  step('P10: the harness table\'s rows open nothing and draw no ›', await page.evaluate(() => {
+    const t = document.querySelector('table[data-part="steps-table"]');
+    return !!t && !t.querySelector('.kit-st-open, tbody [data-kit-row-open]') && [...t.querySelectorAll('tbody .kit-st-chev-c')].every((c) => !c.textContent.trim() && !c.querySelector('svg'));
+  }));
+  await tab('now');
+  const firstOpen = await page.evaluate(() => { const b = document.querySelector('.kit-ho-pick-open[data-kit-row-open^="harness:"]'); return b ? b.id : null; });
+  step('…the harness reader opens from a "Who can continue" pick instead', !!firstOpen, String(firstOpen));
   await pressAt('#' + firstOpen);
   await until('the harness drawer', () => /agent harness/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('a harness row opens its drawer: kicker, title, marker + one line (P7-13)', await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-head .kit-mk')
@@ -534,6 +544,7 @@ try {
   await esc(); await closedReader();
   const backH = await active();
   step('Esc returns focus to the row it opened from', !!backH && backH.id === firstOpen, JSON.stringify(backH));
+  await tab('agents');
   await pressAt('#prj-agents-instructions');
   await until('the instructions drawer', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('the instructions drawer: one group per file, read by which agent harness, from the project’s git', await page.evaluate(() =>

@@ -260,6 +260,18 @@ section('§4 the REAL page: every state, both modes; one primary by state');
     const counts = rowsHtml.map((r) => (r.split('</tr>')[0].match(/<button\b[^>]*data-sb-action=/g) || []).length);
     ok(rowsHtml.length >= 3 && counts.every((c) => c <= 1), mode + ': every list row has at most ONE action button', JSON.stringify(counts));
   }
+  // v4.18.0 gate (e2e-setup-world dead chevron: "Team's brain: main: › not a press in 'Lab Notes …'"):
+  // a › means the WHOLE row opens — the row's one open control (the name) is in the same row as
+  // the ›, and its press covers the row (team.css), with the row's own controls above it.
+  {
+    const rows = L.simple.split('<tr class="tb-tr').slice(1).map((r) => r.split('</tr>')[0]).filter((r) => /data-tb-row=/.test(r));
+    ok(rows.length >= 3 && rows.every((r) => /class="tb-open" data-tb-act="open"/.test(r) && /tb-td-chev/.test(r) && r.indexOf('tb-open') < r.indexOf('tb-td-chev')),
+      'every list row with a › carries its one open control (the name) in the same row', rows.length);
+    const tcss = readFileSync(join(ROOT, 'src/public/next/views/team/team.css'), 'utf8');
+    ok(/\.tb-tr\[data-tb-row\] \{ position: relative; \}/.test(tcss) && /\.tb-tr\[data-tb-row\] \.tb-open::after \{ content: ""; position: absolute; inset: 0; \}/.test(tcss)
+      && /\.tb-tr\[data-tb-row\] button:not\(\.tb-open\)[^{]*\{ position: relative; z-index: 1; \}/.test(tcss),
+      'team.css: the name\'s press covers the whole row (so the › is inside a press); Send / Get updates / ⓘ sit above it');
+  }
   const notPulled = both('the list, a row that waits to send and was never updated', { connections: [{ ...LAB, last_pull_at: null }] });
   ok(/No updates yet/.test(notPulled.sw) && (notPulled.simple.match(/data-sb-action=/g) || []).length === 1 && /data-sb-action="push-open"/.test(notPulled.simple),
     'a row that waits to send offers only Send; its "○ No updates yet" is a state');

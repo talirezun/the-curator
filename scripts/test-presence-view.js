@@ -392,7 +392,14 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   const css = readFileSync(join(ROOT, 'src/public/next/views/home/home.css'), 'utf8');
   const red = (css.match(/@media \(prefers-reduced-motion: reduce\) \{[^]*?\n\}/g) || []).join('\n');
   ok(/\.hm-pc-token \{ display: none; animation: none; \}/.test(red) && /\.hm-pc-chip\.is-live \.hm-pc-mono::after \{ animation: none;/.test(red), 'home.css under reduced motion: the token is not drawn and the ring is still', red.slice(0, 300));
-  ok(!/offset-path|offset-distance|hm-pc-travel/.test(red) && !/@keyframes[^{]*\{[^}]*offset/.test(css), 'home.css under reduced motion animates no offset-path');
+  // (outline-offset is the live ring's breath, not a motion path — v4.18.0 gate.)
+  ok(!/offset-path|offset-distance|hm-pc-travel/.test(red) && !/@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test(css), 'home.css under reduced motion animates no offset-path');
+  ok(/@keyframes x \{ to \{ offset-distance: 100%; \} \}/.test('@keyframes x { to { offset-distance: 100%; } }') && /@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test('@keyframes x { to { offset-distance: 100%; } }'), '…the cross-check: that regex still catches an offset-distance keyframe');
+  // v4.18.0 gate (e2e-setup-wide "Home beside wide Setup: .hm-pc-mono scrollWidth 31>26"): the live
+  // ring never overflows the 26 px tile's box — no negative inset, no transform; it is an outline.
+  const ring = (css.match(/\.hm-pc-chip\.is-live \.hm-pc-mono::after \{[^}]*\}/) || [''])[0];
+  const breathe = (css.match(/@keyframes hm-pc-breathe \{[^\n]*\}/) || [''])[0];
+  ok(/outline:/.test(ring) && /inset: 0;/.test(ring) && !/inset: -/.test(ring) && breathe && !/transform|scale/.test(breathe), 'the live ring is an outline on the tile (no negative inset, no transform): it never counts as the mono tile\'s overflow', [ring, breathe]);
 
   // Reduced motion in the DOM: views/home/motion.js makes NO token, sets NO offset-path — even handed a travel step.
   const made = [];

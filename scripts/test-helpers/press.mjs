@@ -199,10 +199,26 @@ export async function deadChevrons(page) {
       const b = svg.getBoundingClientRect();
       if (b.width < 1 || b.height < 1 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
       if (getComputedStyle(svg).visibility === 'hidden') continue;
-      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      const cx = b.left + b.width / 2; const cy = b.top + b.height / 2;
+      // v4.18.0 gate fix: a › a person cannot see at its point is not judged here —
+      // (1) CLIPPED: outside a scrolling / clipping ancestor's box (Setup's last line
+      // half under the panel's foot: the point was the foot, not the line's button);
+      let clipped = false;
+      for (let a = svg.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (!/(auto|scroll|hidden|clip)/.test(cs.overflowX + ' ' + cs.overflowY)) continue;
+        const r = a.getBoundingClientRect();
+        if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) { clipped = true; break; }
+      }
+      if (clipped) continue;
+      const hit = document.elementFromPoint(cx, cy);
       if (!hit || hit.closest(CTRL)) continue;
-      const host = svg.closest('#setup-dock') ? 'setup' : svg.closest('#sidebar') ? 'sidebar' : svg.closest('#main') ? 'main' : svg.closest('#reader-root') ? 'reader' : 'other';
       const row = svg.closest('tr, li, .kit-row, [data-kit-row]');
+      // (2) COVERED: the point lands outside the glyph's own row (Setup over the page
+      // at 900 px). Reaching a covered control is the press's job: it scrolls and
+      // hit-tests it, and reports "covered". A dead › is one whose own row is under the pointer.
+      if (!(row || svg.parentElement).contains(hit)) continue;
+      const host = svg.closest('#setup-dock') ? 'setup' : svg.closest('#sidebar') ? 'sidebar' : svg.closest('#main') ? 'main' : svg.closest('#reader-root') ? 'reader' : 'other';
       out.push(host + ': › not a press' + (row ? ' in "' + (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) + '"' : ''));
     }
     return out;
