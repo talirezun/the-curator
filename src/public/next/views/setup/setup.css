@@ -170,6 +170,12 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-opt-more > svg:last-child { flex: none; color: var(--text-2); }
 .su-opt b { flex: 1; min-width: 0; font-weight: var(--weight-medium); }
 .su-opt span { color: var(--text-2); font: var(--type-body-sm); }
+/* v4.18.0 (P1): a checkbox with a title and a description — the two stack, full width. */
+.su-opt-stack { align-items: flex-start; }
+.su-opt-stack > input { flex: none; margin-top: 2px; }
+.su-opt-stack .su-opt-text { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 auto; min-width: 0; }
+.su-opt-stack .su-opt-text b { flex: none; }
+.su-opt-stack .su-opt-text > span { overflow-wrap: anywhere; }
 .su-opt-more span { flex: 2; }
 
 /* Build a project: the project and its folder. */

@@ -153,10 +153,13 @@ export function fileChips(o) {
   return '<ul class="kit-files">' + files.map((f) => {
     if (!f || !str(f.name)) throw new Error('fileChips: every file needs a name');
     const kind = checkKind('fileChips', f.kind);
-    return '<li class="kit-file is-' + kind + '" data-state="' + kind + '">' + markerShape(kind, 14)
+    // v4.18.0 (P6): ONE ROW per file, every file the same shape — mark · name ·
+    // ONE state word (never broken over two lines, no stray separator), then
+    // ONE wrapped meta line (the route mark: TRUSTED, shared/route-mark.js).
+    return '<li class="kit-file is-' + kind + '" data-state="' + kind + '">'
+      + '<span class="kit-file-mk">' + markerShape(kind, 14) + '</span>'
       + '<span class="kit-file-name">' + escapeHtml(f.name) + '</span>'
-      + (str(f.word) ? '<span class="kit-file-word">· ' + escapeHtml(f.word) + '</span>' : '')
-      // v4.17.0 (r1): where the file comes from — a route mark (TRUSTED: shared/route-mark.js).
-      + (typeof f.routeHtml === 'string' ? f.routeHtml : '') + '</li>';
+      + (str(f.word) ? '<span class="kit-file-word">' + escapeHtml(f.word) + '</span>' : '')
+      + (typeof f.routeHtml === 'string' && f.routeHtml ? '<span class="kit-file-meta">' + f.routeHtml + '</span>' : '') + '</li>';
   }).join('') + '</ul>';
 }

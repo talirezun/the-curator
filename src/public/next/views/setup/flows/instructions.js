@@ -183,8 +183,9 @@ export const flow = {
         esc(r.present ? 'add to it' : 'create it') + '</span></label>').join('') + '</div>';
     const newFiles = st.files.filter((n) => !rows.some((r) => r.name === n && r.tracked));
     const keep = sc.repo && sc.repo.known !== false && newFiles.length
-      ? '<label class="su-opt"><input type="checkbox" class="cur-check" data-su-act="keep-local"' + (st.keepLocal ? ' checked' : '') + '><b>Keep it on this computer only</b>' +
-        '<span>For a team repository: your team will not see the file. It then does not travel to your other computers either.</span></label>' : '';
+      // v4.18.0 (P1): the title and its description STACK beside the box (never one word per line).
+      ? '<label class="su-opt su-opt-stack"><input type="checkbox" class="cur-check" data-su-act="keep-local"' + (st.keepLocal ? ' checked' : '') + '><span class="su-opt-text"><b>Keep it on this computer only</b>' +
+        '<span>For a team repository: your team will not see the file. It then does not travel to your other computers either.</span></span></label>' : '';
     return rail + '<p class="su-lead">' + esc(words(rec.why, pro) || 'What The Curator found in ' + st.project + '’s folder.') + '</p>' +
       (rows.length ? drawerGroup({ label: 'In the project’s folder', route: words(sc.repo && sc.repo.words, pro) || 'this computer', rows: rows.map((r) => ({ kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word })) }) : '') +
       // v4.18.0 (P2): the precedence warning ONCE (the scan's and the plan's are

@@ -648,7 +648,8 @@ export function agentsPanel(m) {
     const noFolder = m.files.every((f) => f && f.word === 'folder not set');
     const files = noFolder
       ? [{ name: 'Project folder', kind: m.folderNeed ? 'needs-you' : 'off', word: 'not set on ' + (m.hereName || 'this ' + word) }]
-      : m.files.map((f) => ({ ...f, routeHtml: m.pro && f.route ? routeMarkHtml(f.route, { pro: true }) : '' }));
+      // v4.18.0 (P6): each file's ONE meta line, in the layout's words (Simple never shows the Pro time).
+      : m.files.map((f) => ({ ...f, routeHtml: f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : '' }));
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
       action: m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '' }));
   }

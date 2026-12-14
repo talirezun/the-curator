@@ -26,7 +26,7 @@
  *   node scripts/e2e-setup-wide.mjs [--shots <dir>] [--keep]
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -62,11 +62,15 @@ const RENAME = [['emerald-shield', 'harbor'], ['mv-travel-mcp', 'trip-planner'],
   ['"OpenCode"', '"' + LONG_HARNESS + '"'], ['OpenCode', 'Copilot Agent Mode']];
 const renameJson = (o) => JSON.parse(RENAME.reduce((s, [a, b]) => s.split(a).join(b), JSON.stringify(o)));
 const unrename = (o) => (o ? JSON.parse(RENAME.slice(0, 11).reduce((s, [a, b]) => s.split(b).join(a), JSON.stringify(o))) : o);
+const INSTR_SCAN = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'setup-api', 'v2', 'instructions-scan-rule-claude-only-codex.json'), 'utf8'));
 function wideWorld() {
   const w = macWorld();
   w.st.opencodeFixed = true;               // the first card is the instructions update (the migration preview)
   return {
     answer(method, url, body) {
+      // v4.18.0 (P1): the instructions flow's first step — a file to create, so the
+      // "Keep it on this computer only" row is drawn (the scan of a real repository's shape).
+      if (new URL(url).pathname === '/api/setup/connect/instructions/scan') return renameJson(INSTR_SCAN);
       let ans = w.answer(method, url, unrename(body));
       if (!ans) return null;
       if (new URL(url).pathname === '/api/setup/instructions-all/plan' && Array.isArray(ans.projects)) {
@@ -98,7 +102,7 @@ function wideWorld() {
 // ellipsis), a box that scrolls on purpose (overflow-x auto/scroll) and the
 // text inside it, visually-hidden text, and anything not rendered.
 const CHECK = `(() => {
-  const CARD = '.su-nextcard,.su-li,.su-sec,.kit-diff,.su-diff,.su-opt,.su-pick,.su-total,.su-fixall,.su-head,.su-card-acts,.su-done-line,.su-crumb,.kit-drawer-grp,.kit-row,.cur-row,.btn,.kit-btn,.kit-link,.hm-need,.kit-band,.kit-op-head';
+  const CARD = '.kit-file,.kit-files-line,.su-nextcard,.su-li,.su-sec,.kit-diff,.su-diff,.su-opt,.su-pick,.su-total,.su-fixall,.su-head,.su-card-acts,.su-done-line,.su-crumb,.kit-drawer-grp,.kit-row,.cur-row,.btn,.kit-btn,.kit-link,.hm-need,.kit-band,.kit-op-head';
   const name = (el) => (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : el.tagName.toLowerCase());
   const scrollsX = (el) => { for (let a = el; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o === 'auto' || o === 'scroll') return a; } return null; };
   const truncates = (el) => { for (let a = el; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible') return true; } return false; };
@@ -349,6 +353,69 @@ try {
         await gate(`${theme} ${w} ${label} beside wide Setup`);
         await shot(`wide-${theme}-${w}-${view}`);
       }
+    }
+  }
+
+  // ── §2b v4.18.0 (P1, P6): the two screens the owner found broken ──────────
+  console.log('\n§2b P1 the "Keep it on this computer only" row · P6 the instruction-files card (1132/1440/1920, normal and wide)');
+  for (const w of [1132, 1440, 1920]) {
+    for (const dock of ['normal', 'wide']) {
+      await page.setViewport(w, 900, 1);
+      // P6: the project page's Agent harnesses tab, its instruction-files card.
+      await load('dark', 'memory', { 'curator-next-setup-dock': dock });
+      await until('the project page', () => !!document.querySelector('#prj-tab-agents'), null, 30000).catch(() => null);
+      if (await page.evaluate(() => !!document.querySelector('#prj-tab-agents'))) {
+        await pressAt('#prj-tab-agents');
+        await until('the agents tab', () => !!document.querySelector('[data-prj-panel="agents"]'), null, 15000).catch(() => null);
+        await delay(400);
+      }
+      await openSetup();
+      await delay(400);
+      const files = await page.evaluate(() => {
+        const line = document.querySelector('[data-prj-panel="agents"] .kit-files-line');
+        if (!line) return null;
+        const lr = line.getBoundingClientRect();
+        const door = line.querySelector('.kit-files-act .btn, .kit-files-act button');
+        const dr = door ? door.getBoundingClientRect() : null;
+        const rows = [...line.querySelectorAll('.kit-file')].map((li) => {
+          const r = li.getBoundingClientRect();
+          const wd = li.querySelector('.kit-file-word');
+          const wr = wd ? [...(() => { const g = document.createRange(); g.selectNodeContents(wd); return g.getClientRects(); })()].filter((t) => t.width >= 1) : [];
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, wordLines: new Set(wr.map((t) => Math.round(t.top))).size, iso: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(li.textContent), titled: !!li.querySelector('[title]') };
+        });
+        const overlaps = dr ? rows.filter((r) => !(r.right <= dr.left + 0.5 || r.left >= dr.right - 0.5 || r.bottom <= dr.top + 0.5 || r.top >= dr.bottom - 0.5)).length : 0;
+        return { n: rows.length, inCard: rows.every((r) => r.left >= lr.left - 1 && r.right <= lr.right + 1), overlaps, oneLineWords: rows.every((r) => r.wordLines <= 1), iso: rows.some((r) => r.iso), titled: rows.some((r) => r.titled), pro: document.documentElement.getAttribute('data-pro') === 'on' };
+      });
+      step(`P6 ${w} ${dock}: the instruction-files card is drawn`, !!files && files.n >= 1, JSON.stringify(files));
+      if (files) {
+        step(`P6 ${w} ${dock}: every file row inside the card, the door never over a row, one state word on one line`, files.inCard && files.overlaps === 0 && files.oneLineWords, JSON.stringify(files));
+        step(`P6 ${w} ${dock}: no ISO time and no tooltip over the text in Simple`, files.pro || (!files.iso && !files.titled), JSON.stringify(files));
+      }
+      await gate(`P6 ${w} ${dock} project page, Agent harnesses tab`);
+      await shot(`p6-files-${w}-${dock}`);
+      // P1: the instructions flow's first step, its "Keep it on this computer only" row.
+      await page.evaluate(() => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.id = 'e2e-door-instr'; b.textContent = 'door';
+        b.setAttribute('data-setup-door', JSON.stringify({ section: 'agents-brain', item: 'project:early-computing/exhibit-site', flow: 'instructions', args: { domain: 'early-computing', project: 'exhibit-site' } }));
+        b.style.cssText = 'position:fixed;left:80px;top:8px;z-index:99999';
+        document.body.appendChild(b);
+      });
+      await pressAt('#e2e-door-instr');
+      const keep = await until('the keep-local row', () => !!document.querySelector('#setup-dock [data-su-act="keep-local"]'), null, 15000).then(() => true, () => false);
+      step(`P1 ${w} ${dock}: the instructions flow draws "Keep it on this computer only"`, keep);
+      if (keep) {
+        const k = await page.evaluate(() => {
+          const lab = document.querySelector('#setup-dock [data-su-act="keep-local"]').closest('label');
+          const b = lab.querySelector('b'); const sp = lab.querySelector('.su-opt-text > span') || lab.querySelector('span');
+          const lines = (el) => { const g = document.createRange(); g.selectNodeContents(el); return new Set([...g.getClientRects()].filter((t) => t.width >= 1).map((t) => Math.round(t.top))).size; };
+          const br = b.getBoundingClientRect(); const sr = sp.getBoundingClientRect();
+          return { titleLines: lines(b), overlap: !(br.bottom <= sr.top + 0.5 || sr.bottom <= br.top + 0.5 || br.right <= sr.left + 0.5 || sr.right <= br.left + 0.5) };
+        });
+        step(`P1 ${w} ${dock}: the title on one line, never over its description`, k.titleLines === 1 && !k.overlap, JSON.stringify(k));
+      }
+      await gate(`P1 ${w} ${dock} the instructions flow`);
+      await shot(`p1-keep-${w}-${dock}`);
     }
   }
 
