@@ -16,11 +16,11 @@ folder was renamed from `public-knowledge/` to `llm-docs/` in v3.65.2 to name
 what it is rather than one particular use of it; the on-disk shape, the
 budgets and the upload procedure are unchanged.
 
-Budget note (v4.14.0): `curator-user-guide.md` stands at 44,980 of its
-45,000-token budget (100%) and `curator-agent-memory.md` at about 98% of its
-30,000. The v4.14.0 pass rewrote the Map, Ask and Health answers shorter
-to make room for Ask's two-step page choice and publication dates. The next
-addition to either must first compress an older passage.
+Budget note (v4.18.0): the set was compressed to about 58k tokens (owner target about 70k):
+history and repetition cut, each fact in its owning file. `curator-user-guide.md` opens with the
+step-by-step coaching walk (install → Setup → key → domain and first source → connect an agent
+harness → instruction file → Backup → a second computer → Orchestrate → Remove → Shared Brain →
+Health → errors); `curator-reading.md` carries a digest of every article in `research/articles/`.
 
 ## The constraints that shape every file here
 

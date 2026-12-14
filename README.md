@@ -22,59 +22,67 @@
   <a href="https://github.com/talirezun/the-curator"><img src="https://img.shields.io/github/stars/talirezun/the-curator?style=social" alt="GitHub Stars"></a>
 </p>
 
-<p align="center"><strong>The multi-harness context engine: one shared context under every AI agent harness and every computer you work on, kept as plain markdown in your own GitHub.</strong></p>
+<p align="center"><strong>Your brain → your team's brain → your agents' brain.</strong><br>
+A second brain that compiles what you read into a wiki that compounds, shares it with your team, and gives every AI agent you work with the same context, on every computer, as plain markdown in your own GitHub.</p>
 
-<p align="center">Website: <a href="https://mycurator.xyz">mycurator.xyz</a> (ask its assistant anything) · ▶ <a href="https://youtu.be/1QUIppY80x8">2-minute product video</a></p>
+<p align="center">Website: <a href="https://mycurator.xyz">mycurator.xyz</a> (ask its assistant anything about The Curator)</p>
 
-## The problem
+<p align="center">
+  <a href="https://youtu.be/1QUIppY80x8"><img src="docs/images/curator-video-thumbnail.jpg" alt="Thumbnail of The Curator's two-minute product video. A dark knowledge graph of coloured dots joined by purple links fills the frame, under three labels — Second brain, Company brain, Organizational brain — and a timeline reading Today, 1 year, 2 years. The caption reads 'Every source connects to everything before it. Picture it after one year. After two.' A purple play button sits in the centre, with the label 'Watch the product video · 2 min'." width="800"></a>
+</p>
 
-You work with Claude Code, the Claude app, Codex, Antigravity, OpenCode or Cursor, often several of them, on more than one computer.
-Each agent harness keeps its own memory, so the next session, model or computer starts from zero, or from a stale copy.
-And when two agents work on one project, nobody holds the plan.
+<p align="center">▶ <a href="https://youtu.be/1QUIppY80x8">Watch the 2-minute product video on YouTube</a></p>
 
-## How it works
+## Why
+
+What you read fades, and a search over your files re-derives the same answer every time. Your team's knowledge lives
+in people's heads. And each AI tool keeps your context inside its own product, so you leave it behind the day you
+switch tool, model or computer. The Curator's answer is structural: **compiled knowledge, not retrieval**, kept as
+plain markdown files you own. There is no proprietary store to leave behind.
 
 ```mermaid
 flowchart LR
-    subgraph YOU["Your agents, on any of your computers"]
-        A1["Claude Code"]
-        A2["Codex"]
-        A3["Antigravity · OpenCode<br/>the Claude app · Cursor …"]
+    S["What you read<br/>PDF · Markdown · text"] -->|"an AI compiles it"| YB
+    T["Your team"] <-->|"Shared Brain"| TB
+    subgraph K["One knowledge folder · plain markdown"]
+        YB["Your brain<br/>a wiki per domain"]
+        TB["Team's brain<br/>a shared wiki"]
+        AB["Agents' brain<br/>brief · foundations<br/>handoffs · Tasks"]
     end
-    subgraph CUR["The Curator (one copy per computer)"]
-        B["Brief"]
-        F["Foundations"]
-        H["Handoffs"]
-        T["Tasks"]
-    end
-    G[("Your private GitHub repository<br/>plain markdown")]
-    A1 <-->|"read at the start<br/>save as they work"| CUR
-    A2 <--> CUR
-    A3 <--> CUR
-    CUR <-->|"Backup · the fast lane"| G
+    AG["Your agents on any computer<br/>Claude Code · Codex · Antigravity<br/>OpenCode · the Claude app · Cursor …"] <-->|"MCP server"| K
+    K <-->|"Backup"| G[("Your private GitHub repository")]
+    K --> O["Obsidian reads it as a graph"]
 ```
 
-Every agent reads the same **brief**, **foundations** and newest **handoff** when it starts, over The
-Curator's MCP server, and saves where the work stands when it stops. With **Tasks**, one agent plans and the
-others build. Everything is markdown files in a folder on your computer and in your own GitHub repository:
-no account, no database, no service in between. Switch harness, model or computer and nothing is left behind.
+## Three brains
 
-## Three brains, one folder
-
-| | What it holds | How it behaves |
+| | For | What it holds |
 |---|---|---|
-| **Your brain** | A wiki built from what you read (PDF, Markdown, text): a page per person, tool and idea, all linked | Every new source updates the pages that exist; ask it questions in plain language |
-| **Team's brain** *(optional)* | The same wiki, written together with a team ([Shared Brain](docs/shared-brain-user-guide.md)) | Only the domains you opt in leave your computer |
-| **Agents' brain** | Per project: the brief, foundations, handoffs and, if you orchestrate, Tasks | A save replaces the last one; foundations are kept word for word |
+| **Your brain** | Knowledge workers, writers, researchers | A wiki per subject (a **domain**): every source becomes a summary plus pages for the people, tools and ideas in it, all linked. A new source deepens the pages that exist instead of adding copies |
+| **Team's brain** *(optional)* | A cohort, a research group, a company | A **Shared Brain**: the same wiki written together on a GitHub repository the team owns. Only the domains you opt in leave your computer |
+| **Agents' brain** *(the newest)* | Anyone who builds with AI agents | Per **project**: your brief, its foundations (architecture, decisions), the handoff each agent leaves, and Tasks when one agent plans for the others. Any agent harness on any computer continues where the last one stopped |
 
 ## What you can do
 
-- **Connect any agent harness in one press.** Setup previews the change, keeps a copy of every file and offers Undo for 30 days; or let your agent do it with one prompt ([what a harness needs](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). Remove from this computer is the same press in reverse.
-- **Continue any agent from any other's handoff**: Codex picks up where Claude Code stopped, on the same computer or another ([working state](docs/working-state.md)).
-- **Orchestrate several agents with Tasks**: one agent plans and reviews, the others build and report; Home shows who is working where ([how](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan)).
-- **Keep two or three computers in step**: Backup carries your brain and your projects to your other computers; the optional fast lane brings handoffs and Tasks in about 2 minutes ([how](docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180)).
-- **Build a team's shared brain** on a GitHub repository the team owns ([Shared Brain](docs/shared-brain-user-guide.md)).
-- **Keep it healthy and backed up**: Health finds broken links and duplicate pages, and every fix it writes can be undone for 30 days ([Health](docs/user-guide.md#17-wiki-health), [Backup](docs/sync.md)).
+**Your brain**
+
+- **Add a source and watch the wiki grow.** An AI reads it once and writes a summary plus entity and concept pages, typically 18–20, all linked; the wiki gets better with every source ([add a source](docs/user-guide.md#8-add-a-source)).
+- **Ask it anything**, in plain language, with answers that cite the pages they came from, and keep a good answer as new pages with **Save to wiki** ([Ask](docs/user-guide.md#9-ask-your-brain)).
+- **See the answer on the Map** *(the Constellation release, v4.14.0)*: a 3D map beside Ask lights the pages each answer read and quoted, numbered, so you see how they connect; select pages on the map and ask about them ([the Map](docs/user-guide.md#the-map-beside-ask-map)).
+- **Keep the numbers**: a source full of figures, prices or specs gets a Key Facts section with each figure as written and its period, so a brain holds how a company or product evolved over years ([what add keeps](docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail)). **Health** finds broken links and duplicate pages, and every fix it writes can be undone for 30 days ([Health](docs/user-guide.md#17-wiki-health)).
+
+**Team's brain**
+
+- **Build one wiki with a cohort or a company**: each member keeps a private brain and sends only the domains they opt in; the admin combines them into the shared wiki ([Shared Brain guide](docs/shared-brain-user-guide.md)).
+- **Everyone reads the result** as a read-only copy on their own computer, with Ask, the Map and their agents.
+- **It runs on the team's own GitHub**, free for everyone, organizations included ([licensing](#licensing)).
+
+**Agents' brain**
+
+- **Connect any agent harness in one press** from Setup: a preview, a kept copy of every file and Undo for 30 days; or let your agent do it with one prompt ([what a harness needs](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
+- **Continue any agent from any other's handoff**: every agent reads the same brief, foundations and newest handoff when it starts, and saves where the work stands when it stops ([working state](docs/working-state.md)).
+- **Orchestrate several agents with Tasks**: one agent plans and reviews, the others build and report; Home shows who is working where ([orchestrate](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan)).
+- **Keep two or three computers in step**: Backup carries your brain and projects; the optional fast lane brings handoffs and Tasks in about 2 minutes ([the fast lane](docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180)).
 
 > **Honest boundary.** Nothing forces an agent to save. Measured: Claude Code saved in **0 of 4** headless runs with the skill alone;
 > the short section **Copy agent instructions** gives you (Setup also writes it for you), in the instruction file your agent harness loads
@@ -109,10 +117,12 @@ Health's structural scan cost nothing. Google Gemini has a free tier to try it. 
 
 | Start with | Then |
 |---|---|
-| [User guide: Start here](docs/user-guide.md#start-here-the-curator-in-five-minutes) (five minutes, three paths) | [Glossary](docs/glossary.md) · [Install](docs/install.md) · [Product overview](docs/product-overview.md) |
-| [Connect an agent harness](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) | [MCP guide](docs/mcp-user-guide.md) · [Working state](docs/working-state.md) · [Skills](skills/README.md) |
-| [Orchestrate a project](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan) | [Backup and the fast lane](docs/sync.md) · [Several harnesses and computers](docs/multi-harness-architecture.md) |
-| [Shared Brain](docs/shared-brain-user-guide.md) | [Use cases](docs/use-cases.md) · [Mac app](docs/mac-app.md) · [Windows app](docs/windows-app.md) |
+| [User guide: Start here](docs/user-guide.md#start-here-the-curator-in-five-minutes) (five minutes, three paths) | [Glossary](docs/glossary.md) · [Install](docs/install.md) · [Product overview](docs/product-overview.md) · [Use cases](docs/use-cases.md) |
+| Your brain: [Add a source](docs/user-guide.md#8-add-a-source) | [Ask](docs/user-guide.md#9-ask-your-brain) · [Health](docs/ai-health.md) · [Domains](docs/domains.md) · [Obsidian](docs/user-guide.md#12-see-your-knowledge-graph-in-obsidian) |
+| Team's brain: [Shared Brain guide](docs/shared-brain-user-guide.md) | [How it works](docs/shared-brain.md) · [Admin](docs/shared-brain-admin.md) · [Compliance](docs/shared-brain-compliance.md) |
+| Agents' brain: [Connect an agent harness](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) | [Working state](docs/working-state.md) · [Orchestrate](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan) · [MCP guide](docs/mcp-user-guide.md) · [Skills](skills/README.md) |
+| [Backup](docs/sync.md) and the apps | [Mac app](docs/mac-app.md) · [Windows app](docs/windows-app.md) · [Several harnesses and computers](docs/multi-harness-architecture.md) |
+| [The research series](research/README.md): the why, in the author's essays | [Knowledge immortality](research/articles/knowledge-immortality-second-brain.md) · [The context engine](research/articles/the-context-engine.md) · [Constellation](research/articles/constellation-an-answer-you-can-see.md) |
 | Developers: [Contributing](CONTRIBUTING.md) | [Architecture](docs/architecture.md) · [API reference](docs/api-reference.md) · [On-disk format (spec)](docs/spec/working-state-v1.md) |
 
 ## Security

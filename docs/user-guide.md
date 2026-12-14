@@ -7,41 +7,34 @@ No technical background is required. New here? ▶ [Watch the 2-minute product v
 
 ## Start here: The Curator in five minutes
 
-**The Curator is the shared context under every AI agent harness and every computer you use.** You may work with
-Claude Code, the Claude app, Codex, Antigravity, OpenCode or Cursor, on one computer or several. Each of them reads
-the same project context when a session starts and saves where the work stands when it stops, so any agent can
-continue where another stopped. It is plain markdown in a folder on your computer and in your own private GitHub
-repository, with no service in between.
+**Your brain → your team's brain → your agents' brain.** The Curator compiles what you read into a wiki that
+compounds with every source, lets a team build one wiki together, and gives every AI agent you work with (Claude Code,
+Codex, Antigravity, OpenCode, the Claude app, Cursor…) the same project context on every computer. All three are plain
+markdown in one folder on your computer and in your own private GitHub repository, with no service in between. Use any
+of them on its own.
 
 ```mermaid
 flowchart LR
-    subgraph YOU["Your agents, on any of your computers"]
-        A1["Claude Code"]
-        A2["Codex"]
-        A3["Antigravity · OpenCode<br/>the Claude app · Cursor …"]
+    S["What you read<br/>PDF · Markdown · text"] -->|"an AI compiles it"| YB
+    T["Your team"] <-->|"Shared Brain"| TB
+    subgraph K["One knowledge folder · plain markdown"]
+        YB["Your brain<br/>a wiki per domain"]
+        TB["Team's brain<br/>a shared wiki"]
+        AB["Agents' brain<br/>brief · foundations<br/>handoffs · Tasks"]
     end
-    subgraph CUR["The Curator (one copy per computer)"]
-        B["Brief"]
-        F["Foundations"]
-        H["Handoffs"]
-        T["Tasks"]
-    end
-    G[("Your private GitHub repository")]
-    A1 <-->|"MCP server: read at the start,<br/>save as they work"| CUR
-    A2 <--> CUR
-    A3 <--> CUR
-    CUR <-->|"Backup · the fast lane"| G
+    AG["Your agents on any computer"] <-->|"MCP server"| K
+    K <-->|"Backup"| G[("Your private GitHub repository")]
 ```
 
 **Three brains, one knowledge folder** (the rail: Home · Your brain · Team's brain · Agents' brain):
 
 | | What it holds | Read |
 |---|---|---|
-| **Your brain** | A wiki per subject (a **domain**) built from what you read, which you can ask questions | [§8 Add a source](#8-add-a-source) · [§9 Ask](#9-ask-your-brain) |
+| **Your brain** | A wiki per subject (a **domain**) built from what you read; ask it questions, see each answer's pages on the **Map**, keep it clean with **Health** | [§8 Add a source](#8-add-a-source) · [§9 Ask](#9-ask-your-brain) · [the Map](#the-map-beside-ask-map) |
 | **Team's brain** | The same, written with a team, one opted-in domain at a time (a **Shared Brain**) | [§15b](#15b-shared-brain) |
 | **Agents' brain** | Per **project**: the **brief** (your standing instructions), **foundations** (reference documents), **handoffs** (where the work stands) and, if you orchestrate, **Tasks** | [§13b](#13b-working-state--carrying-context-between-sessions) · [§13f](#13f-orchestrate-a-project-several-agents-one-plan) |
 
-**How things reach your other computers.** Three routes, and they never mix; the fast lane is a quicker second
+**How things reach your other computers** (all three brains, when you use more than one computer). Three routes, and they never mix; the fast lane is a quicker second
 carrier on the first one. Each row on screen carries a small mark that names its route.
 
 | Route | Carries | You do |
@@ -55,7 +48,7 @@ The full table, with a day on two computers: [What travels between your computer
 
 **Pick your path:**
 
-- **I read and write knowledge** → [§4 key](#4-get-your-api-key-gemini-claude-or-openrouter) · [§8 Add a source](#8-add-a-source) · [§9 Ask](#9-ask-your-brain) · [§12 Obsidian](#12-see-your-knowledge-graph-in-obsidian) · [§17 Health](#17-wiki-health)
+- **I read, write and research** → [§4 key](#4-get-your-api-key-gemini-claude-or-openrouter) · [§8 Add a source](#8-add-a-source) · [§9 Ask and the Map](#9-ask-your-brain) · [§12 Obsidian](#12-see-your-knowledge-graph-in-obsidian) · [§17 Health](#17-wiki-health)
 - **I work with a team** → [§15b Shared Brain](#15b-shared-brain) · [§7d Team's brain](#7d-home-and-teams-brain) · the [Shared Brain guide](shared-brain-user-guide.md)
 - **I build with several AI agents or computers** → [§5b Connect an agent harness](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) · [§13b Working state](#13b-working-state--carrying-context-between-sessions) · [§13f Orchestrate](#13f-orchestrate-a-project-several-agents-one-plan) · [§15 Backup and the fast lane](#15-backup-across-computers)
 
@@ -75,7 +68,7 @@ The full table, with a day on two computers: [What travels between your computer
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Simple and Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
-**PATH 1 — I read and write knowledge**
+**PATH 1 — I read, write and research**
 
 8. [Add a source](#8-add-a-source)
 9. [Ask your brain](#9-ask-your-brain)
