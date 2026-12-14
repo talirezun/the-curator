@@ -173,9 +173,12 @@ export function spawnComputer(c, cmd, args = []) {
       cwd: REPO, stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = ''; let err = '';
+    // A child that does not answer in 45 s is killed and reported (never a hung suite).
+    const killer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* gone */ } }, 45000);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
     child.on('close', (code) => {
+      clearTimeout(killer);
       const last = out.trim().split('\n').pop();
       try { resolve(JSON.parse(last)); } catch { reject(new Error(`child ${cmd} exited ${code}: ${err.slice(0, 600)} ${out.slice(0, 300)}`)); }
     });

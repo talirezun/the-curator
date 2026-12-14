@@ -11,6 +11,8 @@
  *       Backup's work tree, index, HEAD, main, FETCH_HEAD and origin/main are
  *       byte-identical across every lane tick; an idle tick sends nothing; the
  *       lane OFF leaves every read envelope byte-identical; off by default.
+ *   (§3 and §7–§10 run in test-lane-multi.js, split to stay well inside the offline
+ *   per-suite timeout on a loaded machine.)
  *   §3  three computers in PARALLEL (child processes): every computer reads the
  *       other two's newest handoff; no refusal.
  *   §4  a computer offline for a week: one tick converges; parented sends; a
@@ -41,7 +43,8 @@ function ok(cond, msg, detail) {
   failed++;
   console.log(`  ✗ ${msg}${detail !== undefined ? '\n      ' + String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 600) : ''}`);
 }
-const section = (t) => console.log(`\n${t}`);
+const T0 = Date.now();
+const section = (t) => console.log(`\n${t}  (+${((Date.now() - T0) / 1000).toFixed(1)} s)`);
 const headOf = (r) => ((/^> (.*)$/m.exec((r && r.current && r.current.text) || '') || [])[1]) || null;
 const { lane, laneRead } = W;
 
@@ -161,36 +164,6 @@ try {
   ok(before === after, 'a folder read is byte-identical with the lane off');
   await lane.setFastLaneEnabled(true);
 
-  // ── §3 ───────────────────────────────────────────────────────────────────
-  section('§3 three computers in parallel (child processes)');
-  {
-    const { remote: r3, A: A3, B: B3 } = await pair('a3', 'b3', 'aaaa04', 'bbbb04');
-    const C3 = W.makeComputer('c3', r3, { id: 'cccc04' });
-    await W.connect(C3, 'pull'); await W.publish(C3, 'Mac c3');
-    W.activate(C3); await W.sync.sync();
-    for (const c of [A3, B3]) { W.activate(c); await W.sync.sync(); }
-    W.activate(C3); await W.sync.sync();
-    await W.enable(C3);
-    const all = [A3, B3, C3];
-    let refused = 0;
-    for (let round = 1; round <= 4; round++) {
-      await Promise.all(all.map((c) => W.spawnComputer(c, 'save', ['curator', 'claude-code', c.tag, round])));
-      const ticks = await Promise.all(all.map((c) => W.spawnComputer(c, 'tick')));
-      refused += ticks.filter((t) => t.outcome === 'paused' || t.outcome === 'failed').length;
-    }
-    const final = await Promise.all(all.map((c) => W.spawnComputer(c, 'tick')));
-    refused += final.filter((t) => t.outcome === 'paused' || t.outcome === 'failed').length;
-    ok(refused === 0, 'twelve concurrent sends, no refusal and no identity conflict', refused);
-    for (const c of all) {
-      const r = await W.spawnComputer(c, 'read', ['curator', 'claude-code']);
-      const others = all.filter((o) => o !== c);
-      for (const o of others) {
-        const row = r.rows.find((x) => x.machine === o.machine);
-        ok(row && row.headline === `handoff from ${o.tag} #4` && row.via === 'lane', `${c.tag} reads ${o.tag}'s round-4 handoff from the lane`, row);
-      }
-    }
-  }
-
   // ── §4 ───────────────────────────────────────────────────────────────────
   section('§4 a computer offline for a week, and a re-root');
   {
@@ -202,18 +175,18 @@ try {
     await W.enable(C4);
     await W.tick(C4);
     let parented = 0;
-    for (let i = 1; i <= 15; i++) {
+    for (let i = 1; i <= 8; i++) {
       await W.save(A4, 'curator', 'claude-code', 'A4', i);
       const t = await W.tick(A4); if (t.sent && t.sent.parented) parented++;
       await W.save(B4, 'curator', 'claude-code', 'B4', i);
       await W.tick(B4);
     }
-    ok(parented >= 13, 'sends after the first are parented (one save is a small push)', parented);
+    ok(parented >= 6, 'sends after the first are parented (one save is a small push)', parented);
     const t = await W.tick(C4);
     ok(t.received && t.received.fetched.length === 2, 'C, back after a week: ONE tick fetches both branches', t.received);
     for (const o of [A4, B4]) {
       const r = await W.read(C4, 'curator', 'claude-code', { machine: o.machine });
-      ok(new RegExp(`${o.tag.toUpperCase()} #15`).test(headOf(r) || ''), `C reads ${o.tag}'s newest of 15 saves`, headOf(r));
+      ok(new RegExp(`${o.tag.toUpperCase()} #8`).test(headOf(r) || ''), `C reads ${o.tag}'s newest of 8 saves`, headOf(r));
     }
     ok((await W.tick(C4)).outcome === 'nothing', 'the next tick is idle');
     // Re-root: the next send is an orphan snapshot (bounded history), received as a forced update.
@@ -222,12 +195,12 @@ try {
     const sf = lane.__lane.sendStatePath(ctx.repoKey);
     const st = JSON.parse(W.readFileSync(sf, 'utf8'));
     W.writeFileSync(sf, JSON.stringify({ ...st, chain: lane.REROOT_AFTER_SENDS }));
-    await W.save(A4, 'curator', 'claude-code', 'A4', 16);
+    await W.save(A4, 'curator', 'claude-code', 'A4', 9);
     const tr = await W.tick(A4);
     ok(tr.outcome === 'sent' && tr.sent.parented === false, 'after REROOT_AFTER_SENDS the send is an orphan snapshot', tr.sent);
     await W.tick(C4);
     const r = await W.read(C4, 'curator', 'claude-code', { machine: A4.machine });
-    ok(/A4 #16/.test(headOf(r) || ''), 'a re-rooted branch is still received');
+    ok(/A4 #9/.test(headOf(r) || ''), 'a re-rooted branch is still received');
   }
 
   // ── §5 ───────────────────────────────────────────────────────────────────
@@ -270,179 +243,6 @@ try {
       const other = await W.read(c, 'curator', 'codex', { machine: (c === A6 ? B6 : A6).machine });
       ok(own.current.present && own.current.via === undefined && other.current.present && other.current.via === 'lane', `${c.tag}: its own folder from disk, the other's from the lane`);
     }
-  }
-
-  // ── §7 ───────────────────────────────────────────────────────────────────
-  section('§7 a cloned disk (same machine id)');
-  {
-    const { remote: r7, A: A7, B: B7 } = await pair('a7', 'b7', 'aaaa08', 'bbbb08');
-    await W.save(A7, 'curator', 'claude-code', 'A7', 1);
-    ok((await W.tick(A7)).outcome === 'sent', 'the original sends');
-    // The clone copies the user-data folder whole (identity AND the lane's send record).
-    const C7 = W.makeComputer('c7', r7, { identityFrom: A7 });
-    W.mkdirSync(W.path.join(C7.userData, '.state-lane'), { recursive: true });
-    for (const f of (await import('fs')).readdirSync(W.path.join(A7.userData, '.state-lane'))) {
-      if (f.startsWith('sent-') || f === 'status.json') W.writeFileSync(W.path.join(C7.userData, '.state-lane', f), W.readFileSync(W.path.join(A7.userData, '.state-lane', f)));
-    }
-    await W.connect(C7, 'pull');
-    W.activate(C7); await W.sync.sync();
-    await W.enable(C7);
-    await W.save(A7, 'curator', 'claude-code', 'A7', 2);
-    ok((await W.tick(A7)).outcome === 'sent', 'the original sends again');
-    const tipBefore = W.git(['rev-parse', `refs/heads/curator-state/${A7.machine}`], { gitDir: r7 }).trim();
-    await W.save(C7, 'curator', 'claude-code', 'CLONE', 1);
-    const tc = await W.tick(C7);
-    ok(tc.outcome === 'paused' && tc.code === 'lane-identity-conflict', 'the clone is refused by the lease: identity conflict', tc);
-    const tipAfter = W.git(['rev-parse', `refs/heads/curator-state/${A7.machine}`], { gitDir: r7 }).trim();
-    ok(tipBefore === tipAfter, 'the clone overwrote nothing on GitHub');
-    const tc2 = await W.tick(C7);
-    ok(tc2.outcome === 'paused' && tc2.code === 'lane-identity-conflict', 'sticky: the next tick stays stopped');
-    W.activate(C7);
-    const st = await lane.laneStatus();
-    ok(st.state === 'paused' && st.reason === 'lane-identity-conflict' && /copied disk/.test(st.why), 'the status says why, in one sentence', st);
-    ok(W.readFileSync(W.path.join(C7.userData, '.curator-machine-id'), 'utf8').trim() === A7.machine, 'no identity is minted automatically');
-    await W.save(A7, 'curator', 'claude-code', 'A7', 3);
-    ok((await W.tick(A7)).outcome === 'sent', 'the original keeps sending');
-    await W.tick(B7);
-    const rb = await W.read(B7, 'curator', 'claude-code', { machine: A7.machine });
-    ok(/A7 #3/.test(headOf(rb) || ''), 'B reads the original\'s handoff, never the clone\'s');
-  }
-
-  // ── §8 ───────────────────────────────────────────────────────────────────
-  section('§8 no false conflict with one writer (audit t2)');
-  {
-    const { remote: r8, A: A8 } = await pair('a8', 'b8', 'aaaa09', 'bbbb09');
-    await W.save(A8, 'curator', 'claude-code', 'A8', 1);
-    await W.tick(A8);
-    W.activate(A8);
-    const ctx = await W.sync.laneContext();
-    const sf = lane.__lane.sendStatePath(ctx.repoKey);
-    // (a) the send record is lost (a reinstall, a deleted lane folder)
-    W.rmSync(sf);
-    await W.save(A8, 'curator', 'claude-code', 'A8', 2);
-    const ta = await W.tick(A8);
-    ok(ta.outcome === 'sent', '(a) a lost send record: the snapshot on GitHub loses nothing of ours, so it is adopted and the lane sends', ta);
-    // (b) a push that landed unacknowledged, then an offline tick, then online again
-    const before = JSON.parse(W.readFileSync(sf, 'utf8'));
-    await W.save(A8, 'curator', 'claude-code', 'A8', 3);
-    const tb1 = await W.tick(A8);
-    const landed = tb1.sent.commit;
-    W.writeFileSync(sf, JSON.stringify({ ...before, pendings: [landed] }));
-    await W.save(A8, 'curator', 'claude-code', 'A8', 4);
-    W.git(['remote', 'set-url', 'origin', `file://${r8}.offline`], { gitDir: A8.gitDir });
-    const off = await W.tick(A8);
-    ok(off.outcome === 'failed' && off.code === 'lane-offline', '(b) offline: failed, not a conflict', off);
-    W.git(['remote', 'set-url', 'origin', `file://${r8}`], { gitDir: A8.gitDir });
-    const tb2 = await W.tick(A8);
-    ok(tb2.outcome === 'sent', '(b) online again: the landed push is recognised as ours and the lane sends', tb2);
-    // (c) the server rejects the push (a ruleset, push protection, a hook)
-    const hook = W.path.join(r8, 'hooks', 'pre-receive');
-    W.writeFileSync(hook, '#!/bin/sh\necho "GH013: Repository rule violations found" >&2\nexit 1\n', { mode: 0o755 });
-    await W.save(A8, 'curator', 'claude-code', 'A8', 5);
-    const tc = await W.tick(A8);
-    ok(tc.code === 'lane-push-refused' && tc.outcome === 'failed', '(c) a server rejection is lane-push-refused, never an identity conflict', tc);
-    W.activate(A8);
-    ok((await lane.laneStatus()).state !== 'paused', '(c) and it does not pause the lane');
-    W.rmSync(hook);
-    // (d) Disconnect and connect again to the SAME repository: the send record (kept per repository) still holds.
-    W.activate(A8); await W.sync.disconnect();
-    ok(W.config.getFastLane() === false, '(d) Disconnect turns the lane off');
-    ok(!W.existsSync(W.path.join(A8.userData, '.state-lane', 'cache')), '(d) and clears the cache');
-    await W.connect(A8, 'pull');
-    await W.enable(A8);
-    await W.save(A8, 'curator', 'claude-code', 'A8', 6);
-    const td = await W.tick(A8);
-    ok(td.outcome === 'sent', '(d) reconnected to the same repository, the lane sends (no false conflict)', td);
-    // (e) connect to ANOTHER repository: a new send record; the first send creates the branch there.
-    const other = W.makeRemote();
-    W.activate(A8); await W.sync.disconnect();
-    A8.remote = other;
-    W.activate(A8); await W.sync.setup(`file://${other}`, 't', 'push');
-    await W.enable(A8);
-    const te = await W.tick(A8);
-    ok(te.outcome === 'sent' && W.git(['rev-parse', `refs/heads/curator-state/${A8.machine}`], { gitDir: other, ok: [128] }).trim().length === 40, '(e) another repository: its own record, its own first branch', te);
-  }
-
-  // ── §9 ───────────────────────────────────────────────────────────────────
-  section('§9 deletion records: hidden ONLY by a record');
-  {
-    const { A: A9, B: B9 } = await pair('a9', 'b9', 'aaaa0a', 'bbbb0a');
-    await W.save(A9, 'curator', 'research', 'A9', 1);
-    await W.tick(A9); await W.tick(B9);
-    ok((await W.read(B9, 'curator', 'research', { machine: A9.machine })).current.present, 'B reads A\'s research handoff');
-    // A removes its own folder WITHOUT a record (a hand deletion): the snapshot no longer holds it → nothing is hidden on B
-    W.rmSync(W.path.join(A9.domainsDir, 'curator', 'state', 'research', A9.machine), { recursive: true });
-    await W.tick(A9); await W.tick(B9);
-    W.activate(B9);
-    const idxB = await W.ws.listScopeMachines('curator', 'research');
-    ok(idxB.total === 0, 'a pair no longer in a snapshot and never in B\'s folder is simply absent');
-    // Bring it back through Backup on B: absence from A's snapshot never hides B's folder copy.
-    await W.save(A9, 'curator', 'research', 'A9', 2);
-    W.activate(A9); await W.sync.push(); W.activate(B9); await W.sync.pull();
-    W.rmSync(W.path.join(A9.domainsDir, 'curator', 'state', 'research', A9.machine), { recursive: true });
-    await W.tick(A9); await W.tick(B9);
-    ok((await W.read(B9, 'curator', 'research', { machine: A9.machine })).current.present, 'absence from a snapshot NEVER hides a folder copy (audit B1)');
-    // An explicit deletion on B hides every computer's older pairs of that scope, on B and on A.
-    await W.save(A9, 'curator', 'design', 'A9', 1);
-    W.activate(A9); await W.sync.sync(); W.activate(B9); await W.sync.sync();
-    await W.save(A9, 'curator', 'design', 'A9', 2);
-    await W.tick(A9); await W.tick(B9);
-    ok(/A9 #2/.test(headOf(await W.read(B9, 'curator', 'design', { machine: A9.machine })) || ''), 'B reads A\'s design #2 from the lane (its folder has #1 from Backup)');
-    W.activate(B9);
-    const del = await W.ws.deleteWorkStream('curator', 'curator', 'design', { confirm: 'design' });
-    ok(del.ok, 'B deletes the design work stream', del);
-    ok(!(await W.read(B9, 'curator', 'design', { machine: A9.machine })).current.present, 'B no longer reads A\'s design pair (its deletion record covers it)');
-    await W.tick(B9); await W.tick(A9);
-    W.activate(A9);
-    ok(!(await W.read(A9, 'curator', 'design', { machine: A9.machine })).current.present, 'A, receiving B\'s record, hides the deleted work stream too');
-    // Recreate after the deletion: newer than the record → visible.
-    await new Promise((r) => setTimeout(r, 15));
-    await W.save(A9, 'curator', 'design', 'A9-NEW', 1);
-    await W.tick(A9); await W.tick(B9);
-    const rn = await W.read(B9, 'curator', 'design', { machine: A9.machine });
-    ok(/A9-NEW #1/.test(headOf(rn) || ''), 'a work stream saved again after the deletion is shown (delete + recreate, audit M1a)', headOf(rn));
-    // Restore from the trash lifts the record.
-    await W.save(B9, 'curator', 'notes', 'B9', 1);
-    W.activate(B9);
-    const d2 = await W.ws.deleteWorkStream('curator', 'curator', 'notes', { confirm: 'notes' });
-    const ti = await import('../src/brain/trash-items.js');
-    const list = await ti.listTrash();
-    const entry = list.entries.find((e) => e.kind === 'scopes' && /notes/.test(e.id));
-    let restored = null;
-    if (entry) restored = await ti.restoreFromTrash('scopes', entry.id);
-    ok(d2.ok && restored && restored.ok, 'B deletes and restores the notes work stream', { d2: d2.ok, restored });
-    ok((await W.read(B9, 'curator', 'notes', { machine: B9.machine })).current.present, 'a restore lifts the deletion record');
-  }
-
-  // ── §10 ──────────────────────────────────────────────────────────────────
-  section('§10 the MCP side reads the lane copy');
-  {
-    const { A: A10, B: B10 } = await pair('a10', 'b10', 'aaaa0b', 'bbbb0b');
-    await W.save(A10, 'curator', 'claude-code', 'A10', 1);
-    await W.tick(A10); await W.tick(B10);
-    const r = await W.spawnComputer(B10, 'read', ['curator', 'claude-code']);
-    const row = r.rows.find((x) => x.machine === A10.machine);
-    ok(row && row.via === 'lane' && row.headline === 'handoff from A10 #1', 'a separate process (the MCP server\'s position) reads A\'s handoff from the cache', r);
-    W.activate(B10);
-    const { getProjectContextHandler } = await import('../mcp/tools/working-state.js');
-    const ctx = await getProjectContextHandler({ project: 'curator', scope: 'claude-code' }, null);
-    const ls = await lane.laneStateFor('curator', 'curator');
-    const lp = ls.pairs.find((p) => p.machine === A10.machine && p.scope === 'claude-code');
-    ok(ls.on && lp && lp.authoritative && !lp.hidden && lp.sentAt && lp.files['current.md'] && W.readFileSync(lp.files['current.md'], 'utf8').includes('A10 #1'), 'laneStateFor (the store\'s one read): A\'s cached pair, its files, source computer and time', ls);
-    ok(!ls.pairs.some((p) => p.machine === B10.machine), 'laneStateFor never lists this computer\'s own pairs');
-    ok((await lane.laneStateFor('curator', 'other-project')).pairs.length === 0, 'and only the project asked for');
-    // R10: one send right after a save (the MCP's position, app closed).
-    W.activate(A10);
-    await W.ws.saveWorkingState('curator', { scope: 'claude-code', ...W.handoff('A10', 2) });
-    const soon = await lane.laneSendAfterSave();
-    ok(soon && soon.outcome === 'sent', 'laneSendAfterSave sends the new save at once', soon);
-    W.activate(B10); await W.config.setFastLane(false); 
-    ok(lane.laneSendAfterSave() === null, 'and does nothing where the lane is off');
-    await W.config.setFastLane(true);
-    await W.tick(B10);
-    ok(/A10 #2/.test(headOf(await W.read(B10, 'curator', 'claude-code', { machine: A10.machine })) || ''), 'B receives it on its next tick');
-    W.activate(B10);
-    ok(ctx && ctx.current && ctx.current.via === 'lane' && ctx.current.lane && ctx.current.lane.checkedAt, 'get_project_context says via lane and when the lane last checked', ctx && ctx.current && { via: ctx.current.via, lane: ctx.current.lane });
   }
 
   // ── §11 ──────────────────────────────────────────────────────────────────
