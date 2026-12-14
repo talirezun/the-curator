@@ -1206,7 +1206,7 @@ section('§20 v4.13.0 (N-6, N-7, §1.5): the Claude app row, the Claude Code row
   // Used here (the CLI called): the row is emitted, shownBecause used.
   const r2 = S.collectProjectSetup({ ...base, rowOfPair: () => 'claude-desktop', usedHere: ['claude-desktop', 'claude-code'] });
   const cc2 = r2.tools.find((t) => t.id === 'claude-code');
-  ok(cc2 && cc2.shownBecause === 'used' && cc2.label === 'Claude Code', '★ used here → the Claude Code row is emitted (shownBecause used)', cc2 && cc2.shownBecause);
+  ok(cc2 && cc2.shownBecause === 'used' && cc2.label === 'Claude Code (terminal)', '★ used here → the Claude Code row is emitted (shownBecause used)', cc2 && cc2.shownBecause);
   // Found (its own ~/.claude.json names my-curator): emitted, shownBecause found.
   const rows1 = S.collectMachineSetup({ home: HOME, repo: REPO, skillsDir, domainsDir: DOMAINS });
   const ccRow = rows1.find((x) => x.id === 'claude-code');

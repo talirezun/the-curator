@@ -91,7 +91,7 @@ export function instructionsNeed(needs, states) {
   return null;
 }
 
-const LABELS = Object.freeze({ 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
+const LABELS = Object.freeze({ 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
 export const labelOfHarness = (id) => LABELS[id] || str(id);
 
 /** Every project item of the overview (in use first, then the idle fold). */

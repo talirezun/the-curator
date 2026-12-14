@@ -24,7 +24,7 @@ import { undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from '.
 
 export const STEPS = Object.freeze(['What it needs', 'What changes', 'Done']);
 const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'up to date, with your own words', custom: 'your own working-state section · left as it is', 'wrong-project': 'names another project', unreadable: 'could not be read' };
-const HARNESS_NAME = { 'claude-code': 'Claude Code', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
+const HARNESS_NAME = { 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
 const hname = (id) => HARNESS_NAME[id] || id;
 const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 

@@ -38,7 +38,7 @@ import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
-import { normaliseHarness, harnessRowLabel } from './harness-names.js';
+import { normaliseHarness, harnessRowLabel, CLAUDE_CODE_ROW_LABEL } from './harness-names.js';
 import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 import { lastCallMsOf, stillCallsHere } from './in-use.js';
@@ -2049,7 +2049,8 @@ export function collectProjectSetup(o) {
     // v4.13.0: the Claude app's ROW is named by the app you open (its chat
     // keeps "Claude app (chat)" in Your brain).
     const isClaudeApp = id === 'claude-desktop';
-    const label = isClaudeApp ? harnessRowLabel(id) : (a?.label || s?.tool.label || custom.get(id) || id);
+    // v4.18.0 (P7): the terminal Claude Code row is named apart from the Claude app's Code tab.
+    const label = isClaudeApp ? harnessRowLabel(id) : id === 'claude-code' ? CLAUDE_CODE_ROW_LABEL : (a?.label || s?.tool.label || custom.get(id) || id);
     const row = { id, label, known: !!a };
     if (isClaudeApp) row.place = 'Code tab';
     if (id === 'claude-desktop' || id === 'claude-code') {

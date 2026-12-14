@@ -115,10 +115,10 @@ try {
   };
   const mixed = textFor([file('CLAUDE.md', 'no-section'), file('AGENTS.md', 'older')]);
   // v4.18.0 (P3): the real need first — the file that would change and why — then the other files.
-  ok(/^CLAUDE\.md has no Curator section: Claude Code reads only CLAUDE\.md\. AGENTS\.md has an earlier Curator section\.$/.test(mixed), 'CLAUDE.md missing, AGENTS.md older: said per file, the need first (P3)', mixed);
+  ok(/^CLAUDE\.md has no Curator section: Claude Code \(terminal\) reads only CLAUDE\.md\. AGENTS\.md has an earlier Curator section\.$/.test(mixed), 'CLAUDE.md missing, AGENTS.md older: said per file, the need first (P3)', mixed);
   ok(!/its instruction file has no Curator section/.test(mixed) && !/don’t know to read/.test(mixed), 'never "its instruction file has no Curator section" when one file has a section', mixed);
   const allNone = textFor([file('CLAUDE.md', 'no-section'), file('AGENTS.md', 'no-section')]);
-  ok(/^CLAUDE\.md has no Curator section: Claude Code reads only CLAUDE\.md\. AGENTS\.md has no Curator section\.$/.test(allNone), 'both files without a section: each file named, the need first (P3)', allNone);
+  ok(/^CLAUDE\.md has no Curator section: Claude Code \(terminal\) reads only CLAUDE\.md\. AGENTS\.md has no Curator section\.$/.test(allNone), 'both files without a section: each file named, the need first (P3)', allNone);
   // v4.18.0 (P3): Codex reads only AGENTS.md, which is missing; CLAUDE.md is fine — the card names AGENTS.md, never "Needs you" over "CLAUDE.md is up to date".
   ab.items = [proj('curator', { needs: [{ cls: 'instructions', tool: 'codex' }] })];
   const codex = textFor([file('CLAUDE.md', 'current')]);

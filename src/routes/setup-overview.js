@@ -489,7 +489,7 @@ async function listProjectsRows() {
 }
 
 function labelOfHarness(id) {
-  const L = { 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
+  const L = { 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
   return L[id] || id;
 }
 
@@ -551,6 +551,10 @@ async function connectFacts(rows, now) {
     const noEntry = !bridgeOk && !entryBroken;
     const entryQuiet = noEntry && stillCallsHere(seenAt, now);
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
+    // v4.18.0 (P7): Claude Code in the TERMINAL, not connected and never used on
+    // this computer, is not a "when you have time" row (the never-used rule, P5):
+    // people who use Claude Code in the Claude app's Code tab are not asked to set up a CLI they never run.
+    if (r.id === 'claude-code' && !bridgeOk && !entryBroken && !seenAt) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
@@ -560,7 +564,8 @@ async function connectFacts(rows, now) {
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
     if (!bridgeOk && !entryBroken && !usedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
-    const label = r.label || labelOfHarness(r.id);
+    // v4.18.0 (P7): the terminal Claude Code is named apart from the Claude app's Code tab.
+    const label = r.id === 'claude-code' ? labelOfHarness(r.id) : r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
     const wroteAt = connectWrittenAt(r.id);
     const sessionSeen = !!seenAt && (wroteAt === null || seenAt > wroteAt);
