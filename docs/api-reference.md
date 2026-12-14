@@ -8613,6 +8613,17 @@ that paused it (or null). PUT body `{ enabled: boolean }` only: 400
 `GET /api/sync/status` gains `auto: { enabled, lastAt, lastOutcome, paused }`
 (additive, last key).
 
+### GET /api/sync/lane · POST /api/sync/lane (v4.18.0, the fast lane)
+`{ ok, on, state, lastSent, lastReceived, words: { simple, pro }, detail }`.
+`state`: `off` | `ok` | `paused` | `identity-conflict` | `git-too-old` | `refused`.
+`detail` (additive) is the full status: `{ enabled, state, reason, why, intervalSec,
+lastCheckedAt, lastSentAt, lastReceivedAt, nextAt, lastOutcome, lastError,
+backoffUntil, computers: [{ machine, name, sentAt, receivedAt, pairs }], notSent }` —
+codes and times only, never a URL, token or path. POST body `{ on: boolean }` only:
+400 `invalid-body`; 409 `sync-not-configured` (turning it on while not connected);
+409 `config_unreadable`. Off by default (config `laneOn`); this computer only;
+Disconnect turns it off. See docs/multi-harness-architecture.md §7.
+
 ### GET · PUT · DELETE /api/needs/snooze
 This computer only (`<user data>/needs-snooze.json`). GET `{ ok, now, items:
 [{ key, until, fingerprint, snoozedAt }] }` (expired entries pruned on read; a

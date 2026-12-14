@@ -44,7 +44,7 @@ example expecting **Back up now** to bring a `CLAUDE.md`).
 | Piece | How many | Single writer | Channel | Latency to another computer | Conflict behaviour |
 |---|---|---|---|---|---|
 | **Brief** (`project.md`) and **Foundations** (`foundations/`) | One per project, the same for every agent harness on every computer | The owner, or an agent the owner commissions (`save_foundation` needs `commissioned_by_owner`) | **Backup** (your private GitHub repository) | Until both computers have run a backup in each direction (today: **Back up now**; the opt-in automatic backup only sends) | No `<machine>` segment, by design: they take the splice risk (git's merge with `-X theirs`). Edited rarely, by one person; foundations take a lock on one computer |
-| **Handoffs and save history** (`current.md`, `journal.jsonl`, optional `previous.md`) | One folder per agent harness × computer: `state/<project>/<scope>/<machine>/` | Only that agent harness on that computer | **Backup** today; the **fast lane** (§7) is designed | Today as for the brief. With the fast lane: about one send tick plus one receive tick, while the app is open on both computers | None possible: two computers never write the same file. `journal.jsonl` is a record file, re-merged three-way after git's merge (`sync-records.js`) |
+| **Handoffs and save history** (`current.md`, `journal.jsonl`, optional `previous.md`) | One folder per agent harness × computer: `state/<project>/<scope>/<machine>/` | Only that agent harness on that computer | **Backup**, and the **fast lane** (§7, v4.18.0, once turned on) | Today as for the brief. With the fast lane: about one send tick plus one receive tick, while the app is open on both computers | None possible: two computers never write the same file. `journal.jsonl` is a record file, re-merged three-way after git's merge (`sync-records.js`) |
 | **Instructions files** (`CLAUDE.md`, `AGENTS.md`) and `.curator-project` | One per copy of the code folder (each computer's clone has its own) | Setup's installer writes The Curator's section; the person (or their agent) commits it | **The project's own git** (`git commit`, `git push`, `git pull`), never Backup | Whenever the change is committed, sent and fetched | Git's own merge in the project repository. Setup replaces its section only when it matches a known earlier version; a section you edited is never overwritten ("Copy the new text") |
 | **Per-computer setup**: the MCP server entry, skills, the project folder setting, API keys, app settings, GitHub tokens | Per computer | Setup, on this computer | **Never travels** | — | Every Setup write is previewed, backed up, compare-and-swap, and undoable for 30 days on that computer |
 | **Spec** (`SPEC.md`) and **task reports** | One Spec per project; one report file per worker | The orchestrator writes the Spec; each worker writes only its own reports | The fast lane, like handoffs | As handoffs with the fast lane | None possible: one writer each, each in its own folder |
@@ -65,7 +65,7 @@ flowchart LR
         R2["Project folder (git clone)"]
         L2["Set up again here"]
     end
-    K1 <-->|"Back up now<br/>(fast lane: handoffs, designed)"| B
+    K1 <-->|"Back up now<br/>(fast lane: handoffs, v4.18.0)"| B
     B <-->|"Back up now"| K2
     R1 <-->|"project git"| P
     P <-->|"project git"| R2
@@ -146,7 +146,7 @@ sequenceDiagram
     Note over H: works on the project
     H->>M: save_working_state(scope = its own harness, foundations_read = seen)
     M->>S: overwrite <scope>/<machine>/current.md, append journal.jsonl
-    S-->>O: Backup today · fast lane (designed)
+    S-->>O: Backup · fast lane (v4.18.0, when on)
     Note over O: the next agent anywhere starts from this handoff
 ```
 
@@ -350,7 +350,7 @@ an agent harness reads its MCP list only when it starts, so a written entry prov
 
 ## 7. Backup and the fast lane
 
-**Status: Backup shipped (automatic backup in v4.13.0). The fast lane: Designed, not built.**
+**Status: Backup shipped (automatic backup in v4.13.0). The fast lane: Built in v4.18.0 (backend: `src/brain/lane.js`, `src/brain/lane-read.js`; off by default; its screens come in the same release's UI package). Not exercised on real GitHub, Windows or Linux.**
 
 ### Backup today
 
@@ -365,7 +365,7 @@ deletion needs a confirm (more than 5 files, a whole domain, or at least 3 files
 ones, `sync-deletions.js`), and an unfinished git state must be finished by a person. With two active
 computers this stalls: handoffs reach the other computer only after **Back up now** on both.
 
-### The fast lane (design)
+### The fast lane (built in v4.18.0)
 
 Handoffs (and later the Spec and task reports) would travel on their own channel, beside Backup, without
 touching the work tree, the index, `HEAD` or `main`:
@@ -385,10 +385,17 @@ touching the work tree, the index, `HEAD` or `main`:
   refuses reserved and Windows device names; everything goes through `sync.js`'s chokepoints (argv-only git,
   no GitHub token or path in any error text).
 
-It would be switched on by one explicit press per computer (**Add this computer**: "Keep your computers in
-step automatically?"), never by default, and would run only while the app is open (an agent saving over MCP
-with the app closed sends nothing). A route mark, "kept in step", is already part of the vocabulary so the
-screens need no change when it ships. It has not been exercised on Windows or Linux.
+It is switched on by one explicit press per computer ("Keep your computers in step?", config `laneOn`,
+`POST /api/sync/lane {"on": true}`), never by default, and is turned off by Disconnect. It runs while the app
+is open, about every 90 seconds; an MCP save may call `laneSendAfterSave()` for one send at once. A read
+from the lane carries `current.via: "lane"` and `current.lane: {from, sentAt, checkedAt}` for the route mark
+("kept in step"). Built as designed, with these specifics: the cache lives in `<user data>/.state-lane/cache`;
+the send record is kept per repository outside the git folder (Disconnect and reconnect keep the lease);
+a deletion record (`deleteWorkStream`, `deleteProject`; lifted by a trash restore) rides the branch as
+`.curator-lane/deletions.jsonl`; a pair over 16 MB per file is held back whole; the receiver caps are 64
+computers, 5,000 files and 64 MB per branch. Limits: a work stream that exists here only as a lane copy can
+be deleted only after Backup brings its folder, and a project created on another computer appears after
+Backup (its brief travels by Backup). It has not been exercised on real GitHub, Windows or Linux.
 
 ---
 
@@ -445,7 +452,7 @@ project from the same facts. Words follow [the glossary](glossary.md).
 | The `my-curator` command | Not on PATH in the Mac app; a source install has `bin/curator.js` and `npm link` | Not on PATH in the Windows app | The same as a source install |
 | The Claude app's chat | Needs a full quit | Refused while running (quit from the system tray) | The app has no official Linux build; the settings-file cell exists and is written only where the app is found |
 | Verified write locations | Every automatic cell | Cells observed on a real Windows PC; the others stay prompts | Per `src/brain/harness-locations.js` |
-| The fast lane | Not built | Not built | Not built |
+| The fast lane | Built (v4.18.0); system git ≥ 2.29; local bare repositories only, real GitHub not exercised | Built; bundled MinGit (2.56) passes the gate; NOT run on Windows | Built; system git ≥ 2.29; NOT run on Linux |
 
 Computer identity files (`.curator-install-id`, `.curator-machine-id`) live in the user-data folder. A cloned
 disk or a full restore copies them, so two computers would claim one identity; a new identity on the copy is
@@ -473,6 +480,6 @@ the fix and is never minted automatically.
 | The project folder by the operating system's own picker plus a path field | v4.17.0 | The standard way; works for developers too | `routes/setup-connect.js`; `test-setup-hardening.js` |
 | The Claude app extension: built, off until a proof; "Connect after quitting Claude" is the route | v4.17.0 | Newcomers close the window, not the app | `test-mcpb-*.js`; `EXTENSION_SUPPORTED` |
 | One control per action per screen; one control type per label; kit-adoption ratchet | v4.17.0 | The same action appeared twice on one screen, green in every suite | `test-one-control-per-action.js`, `test-kit-adoption.js` |
-| Fast lane: own branch per computer, parented history, lease, private ref, cache outside the knowledge folder; one explicit press per computer | designed | Automatic backup sends only, which stalls with two active computers | Not built |
+| Fast lane: own branch per computer, parented history, lease, private ref, cache outside the knowledge folder; one explicit press per computer | v4.18.0 | Automatic backup sends only, which stalls with two active computers | `lane.js`, `lane-read.js`; `test-lane.js`, `test-lane-safety.js` |
 | The Spec is markdown with one writer, the orchestrator; with orchestration on, the task is the unit of continuity | designed | Brief and foundations would splice; parallel agents opened each other's handoffs | Not built |
 | Team project runs on the Shared Brain transport; only for different people | designed | Backup is one person's private repository | Not built |

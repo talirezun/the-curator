@@ -1387,6 +1387,31 @@ export function setAutoBackup(enabled) {
 }
 
 /**
+ * v4.18.0: THE FAST LANE — opt-in, this computer only, OFF BY DEFAULT
+ * (`laneOn` in .curator-config.json, CONTRACT-v4180 §6). Only the literal `true` is on. Never
+ * synced. Turned on by one explicit choice per computer (POST /api/sync/lane),
+ * turned off by Disconnect. The write follows the usual config_unreadable rule.
+ */
+export function getFastLane() {
+  try { return readRaw().laneOn === true; } catch { return false; }
+}
+
+export function setFastLane(enabled) {
+  if (typeof enabled !== 'boolean') {
+    const e = new Error('enabled must be true or false.');
+    e.status = 400;
+    e.code = 'invalid-body';
+    throw e;
+  }
+  const cfg = readRaw();
+  if (enabled) cfg.laneOn = true;
+  else if ('laneOn' in cfg) delete cfg.laneOn;
+  else return false;
+  writeRaw(cfg);
+  return getFastLane();
+}
+
+/**
  * v4.13.0 (audit F7): the automatic backup's PAUSE survives a restart. A
  * separate key (`autoBackupPause` = { at: ms, reason }) so every reader of the
  * `autoBackup` boolean is unchanged. Read-validated: anything else is no pause.

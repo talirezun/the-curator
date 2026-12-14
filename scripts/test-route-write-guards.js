@@ -1224,7 +1224,7 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // .curator-config.json only, no git; guardConcurrent like the 9th and 10th so
     // the single rule holds without a new exemption (integration finding: the
     // P1 route shipped without it and this tripwire fired).
-    expectedMutatingCount: 11,
+    expectedMutatingCount: 12, // v4.18.0: +POST /lane (the fast lane switch, guardConcurrent)
     guardClasses: [{
       name: 'concurrency',
       guardTokens: ['guardConcurrent'],

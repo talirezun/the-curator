@@ -128,6 +128,39 @@ router.put('/auto', guardConcurrent('change automatic backup'), async (req, res)
   res.json({ ok: true, ...(await autoBackupStatus()) });
 });
 
+// ── v4.18.0: the fast lane (handoffs between this person's computers) ─────────
+// CONTRACT-v4180 §6 (exact): GET → { ok, on, state: "off"|"ok"|"paused"|
+// "identity-conflict"|"git-too-old"|"refused", lastSent, lastReceived,
+// words: { simple, pro }, detail } — `detail` is additive (the full status).
+// POST { on: boolean } → the same. Per-computer config key `laneOn`, OFF by
+// default; the ONE explicit "Keep your computers in step?" press.
+router.get('/lane', async (req, res) => {
+  try {
+    const { laneContractStatus } = await import('../brain/lane.js');
+    res.json({ ok: true, ...(await laneContractStatus()) });
+  } catch {
+    res.status(500).json({ ok: false, code: 'lane-failed', error: 'The fast lane setting could not be read.' });
+  }
+});
+
+router.post('/lane', guardConcurrent('change the fast lane'), async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || typeof body.on !== 'boolean') {
+    return res.status(400).json({ ok: false, code: 'invalid-body', error: 'Send { "on": true } or { "on": false }.' });
+  }
+  if (body.on && !isConfigured()) {
+    return res.status(409).json({ ok: false, code: 'sync-not-configured', error: 'Connect your backup on GitHub first — then your computers can be kept in step.' });
+  }
+  try {
+    const { setFastLaneEnabled, laneContractStatus } = await import('../brain/lane.js');
+    await setFastLaneEnabled(body.on);
+    return res.json({ ok: true, ...(await laneContractStatus()) });
+  } catch (err) {
+    if (err && err.code === 'config_unreadable') return res.status(409).json({ ok: false, code: 'config_unreadable', error: err.message });
+    return res.status(500).json({ ok: false, code: 'lane-failed', error: 'The setting could not be saved.' });
+  }
+});
+
 // ── v4.12.0 (C-9 · C-10 · C-11): the Backup page ─────────────────────────────
 // The page's ONE read. Local: the remote check's cached result, never a fetch.
 router.get('/overview', async (req, res) => {
