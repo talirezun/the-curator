@@ -205,7 +205,9 @@ export const MARKER_WORDS = Object.freeze({
   // The Setup release (S4, contract §1.2): 'Connected' (Setup's Connect
   // section), 'Update ready' (an earlier known block: optional, never ◆),
   // 'Coming next' (a section that is not built yet: Orchestrate).
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected',
+  // v4.18.0 (P15): 'Changed' — the Claude app's account skills match no shipped
+  // version: changed by the person (or newer). They work; never downgraded, never ◆.
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Changed', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected',
     // v4.17.0 (§3.7): HOW a harness is connected — through its settings entry or
     // through the Claude app's extension (the .mcpb). One word each, never ◆.
     'Connected · settings entry', 'Connected · extension',

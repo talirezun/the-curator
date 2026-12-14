@@ -1222,11 +1222,22 @@ export function notOnProject(t, data) {
  * computer's on its first save here. A save here under another name stays
  * the need it is (it has a save here).
  */
+/**
+ * v4.18.0 (P14) — THE ROW a computer's save belongs to: the server's
+ * crediting (setup-check.js creditedRowOf → `rowId`; the Claude app's Code
+ * tab saves under `claude-code` and is the Claude app's row), else the
+ * journal's harness (a server older than v4.18.0). The ONE mapping the row,
+ * the other-computer column and its header read. Pure.
+ */
+export function saveRowOf(s) {
+  if (!s || typeof s !== 'object') return null;
+  return isStr(s.rowId) ? s.rowId : isStr(s.tool) ? s.tool : null;
+}
 export const NOT_HERE_YET_WORD = 'Not here yet'; // shared/status.js MARKER_WORDS.off
 export function notHereYet(t, data) {
   if (!t || !isStr(t.id) || !(t.saved && isStr(t.saved.at)) || t.saved.thisMachine === true) return false;
   const here = physicalOf(data).find((g) => g && g.thisComputer) || null;
-  for (const i of (here && here.installs) || []) for (const s of i.saves || []) if (s && s.tool === t.id) return false;
+  for (const i of (here && here.installs) || []) for (const s of i.saves || []) if (saveRowOf(s) === t.id) return false;
   return true;
 }
 /** Not a need on this computer: not on the project (P5), or only used elsewhere (P12). */
@@ -1647,7 +1658,7 @@ export function ownSaveHereAt(t, data) {
   let best = null;
   for (const i of (here && here.installs) || []) {
     for (const s of i.saves || []) {
-      if (!s || s.tool !== t.id || !isStr(s.at)) continue;
+      if (!s || saveRowOf(s) !== t.id || !isStr(s.at)) continue;
       if (!(s.ownScope === true || s.scope === t.id)) continue;
       if (!best || Date.parse(s.at) > Date.parse(best)) best = s.at;
     }
@@ -1756,6 +1767,15 @@ export function simpleReaderWords(line) {
 export const SKILLS_UPDATE_WORD = 'Update available · still works';
 export const SKILLS_UPDATE_LINE = 'An update to the skills is available; nothing is wrong without it.';
 export const SKILLS_NEWER_LINE = 'Newer than this app, or changed by you — The Curator leaves them as they are.';
+/**
+ * v4.18.0 (P15): the update line for a harness's older skills — for the Claude
+ * app (its account's skills, read from their local copy) the server's one-line
+ * re-upload hint (Customize › Skills), never a folder we write. Pure.
+ */
+export function skillsUpdateLineOf(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  return c.source === 'claude-account' && isStr(c.hint) ? c.hint : SKILLS_UPDATE_LINE;
+}
 /** The skills cell's update facts: {older: [names], canUpdate}. Pure. */
 export function skillsUpdateOf(t) {
   const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
@@ -1899,7 +1919,7 @@ export function toolGuideSteps(t, data) {
       // backup, Undo); elsewhere the current skill downloads.
       state = 'done';
       const up = skillsUpdateOf(t);
-      html = p('Both skills are installed and work. ' + SKILLS_UPDATE_LINE);
+      html = p('Both skills are installed and work. ' + skillsUpdateLineOf(t));
       doors = up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t);
     } else if (parts.skills.state === 'ok') {
       state = 'done';
@@ -2126,7 +2146,7 @@ export function otherComputersOf(t, data) {
     let best = null;
     for (const i of g.installs) {
       for (const sv of i.saves || []) {
-        if (sv.tool !== t.id) continue;
+        if (saveRowOf(sv) !== t.id) continue;
         if (!best || (Date.parse(sv.at) || 0) > (Date.parse(best.at) || 0)) best = sv;
       }
     }
@@ -2216,8 +2236,8 @@ function doneItem(t, data, x, o) {
     const tree = skillsFolderOf(t);
     const up = skillsUpdateOf(t);
     // v4.17.0 (A9): an older shipped copy is done, with its quiet update line in BOTH layouts.
-    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? (up.optional ? 'Both skills installed and work. ' + SKILLS_UPDATE_LINE : skillsNewerOf(t).length ? 'Both skills installed. ' + SKILLS_NEWER_LINE : 'Both skills installed and current.')
-      : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.' + (up.optional ? ' ' + SKILLS_UPDATE_LINE : '')) + '</p>';
+    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? (up.optional ? 'Both skills installed and work. ' + skillsUpdateLineOf(t) : skillsNewerOf(t).length ? 'Both skills installed. ' + SKILLS_NEWER_LINE : 'Both skills installed and current.')
+      : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.' + (up.optional ? ' ' + skillsUpdateLineOf(t) : '')) + '</p>';
     doors = (up.optional ? (up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t)) : '')
       + (ev ? btn2('reveal', simple ? 'Show the folder' : 'Reveal', ' data-path="' + escapeHtml(ev.reveal) + '"') : '');
   } else if (x.state === 'done' && x.key === 'block') {

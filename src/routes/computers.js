@@ -135,10 +135,21 @@ async function computersPayload({ machinesSeen = [] } = {}) {
   // Fix round 2 (H1): what GitHub holds that is not here yet, by computer.
   let incoming = [];
   if (sf.configured) { try { incoming = await sf.sync.incomingStatePaths(); } catch { incoming = []; } }
+  // v4.18.0 (P14): how each other computer's facts arrive — the fast lane
+  // (its copy's newest arrival here) or Backup — for the project page's
+  // column header. Read-only; never throws (orchestration-view.js).
+  let lane = null;
+  let laneOf = () => ({ route: 'backup', laneAt: null });
+  try {
+    const ov = await import('../brain/orchestration-view.js');
+    lane = await ov.laneFacts();
+    laneOf = ov.laneFactForComputer;
+  } catch { lane = null; }
   const others = [];
   for (const g of groups.filter((x) => !x.here)) {
     const n = names.get(g.key) || { name: 'A computer', named: false };
     const last = lastOf(g);
+    const lf = laneOf(g.machineIds, lane);
     const platform = (g.files.find((f) => f.platform) || {}).platform || null;
     const isTheirs = (seg) => g.machineIds.includes(seg) || g.installIds.includes(installIdOfMachine(seg));
     // H2: the changes sent to GitHub since this computer's last backup commit (null: not known).
@@ -148,6 +159,7 @@ async function computersPayload({ machinesSeen = [] } = {}) {
       key: g.key, name: n.name, nameSource: (g.files.find((f) => f.nameSource === 'user') ? 'user' : (g.files.length ? 'default' : null)),
       platform, installIds: g.installIds, machineIds: g.machineIds, named: n.named,
       lastBackupAt: last.at, lastBackupKnown: !!last.at,
+      route: lf.route, laneAt: lf.laneAt,
       waitingForIt,
       savesWaiting: sf.sync && typeof sf.sync.savesWaitingFrom === 'function' ? sf.sync.savesWaitingFrom(incoming, isTheirs) : [],
     });
