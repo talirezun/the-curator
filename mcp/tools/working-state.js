@@ -93,7 +93,6 @@ import {
   installId,
   machineId,
 } from '../../src/brain/working-state.js';
-import { agentNames } from '../../src/brain/computers.js';
 import { getDomainsDir, getComputerName } from '../../src/brain/config.js';
 // v4.17.1 (owner decision R4/A30): the full agent instructions arrive with the
 // project context, so a project's CLAUDE.md / AGENTS.md carries only the short
@@ -2348,6 +2347,9 @@ export async function namesForAgents(agents) {
     try { setting = getComputerName(); } catch { setting = null; }
     const own = installId();
     const m = machineId();
+    // LAZY, deliberately: computers.js reaches child_process (the OS computer
+    // name), and the tray's measured handler graph must not (test-session-start).
+    const { agentNames } = await import('../../src/brain/computers.js');
     return await agentNames({
       domainsDir: getDomainsDir(), agents, installIdsHere: own ? [own] : [], machinesHere: m ? [m] : [], setting,
     });

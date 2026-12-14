@@ -495,30 +495,12 @@
       "title": "Orchestrate",
       "place": "more",
       "counted": false,
-      "state": "coming",
+      "state": "off",
       "summary": {
-        "simple": "Coming next",
-        "pro": "Coming next"
+        "simple": "No project has two agents yet",
+        "pro": "no project with 2 or more agents"
       },
-      "items": [
-        {
-          "id": "coming",
-          "kind": "coming",
-          "state": "coming",
-          "title": {
-            "simple": "Orchestrate",
-            "pro": "Orchestrate"
-          },
-          "summary": {
-            "simple": "Coming next",
-            "pro": "Orchestration is not built yet."
-          },
-          "mark": null,
-          "route": null,
-          "use": null,
-          "act": null
-        }
-      ],
+      "items": [],
       "actions": [],
       "nowYouCan": null,
       "shown": false
