@@ -79,6 +79,8 @@ R.__setSetupDeps({
   snoozes: [],
   sharedBrains: [{ id: CONN, label: 'Harbor team', local_domains: ['harbor'], last_pull_at: iso(7200e3), token_refused: true }],
   syncJob: null,
+  // v4.18.0: the fast lane pinned OFF, so Backup's lane row is deterministic (never this computer's real lane).
+  laneStatus: { on: false, state: 'off' },
 });
 
 const app = express();
@@ -142,7 +144,11 @@ try {
     ok(tok.state === 'needs-you' && tok.act.target.flow === 'sb-token' && tok.never_pro === true, 'a refused token: To do, the token flow, never Pro-only', tok);
 
     const b = (await item('backup')).body;
-    ok(b.ok && b.rows.map((r) => r.id).join() === 'repository,last-backup,automatic,computers,add-computer' && b.rows.every(rowShape), '★ backup rows: repository · last-backup · automatic · computers · add-computer', b.rows.map((r) => r.id));
+    // v4.18.0: the fast lane's row ("Keep your computers in step") sits right after automatic backup —
+    // both say how things move without a press — and before the computers it moves things between.
+    ok(b.ok && b.rows.map((r) => r.id).join() === 'repository,last-backup,automatic,lane,computers,add-computer' && b.rows.every(rowShape), '★ backup rows: repository · last-backup · automatic · lane · computers · add-computer', b.rows.map((r) => r.id));
+    const laneRow = b.rows.find((r) => r.id === 'lane');
+    ok(laneRow && laneRow.state === 'off' && laneRow.act && laneRow.act.target && laneRow.act.target.flow === 'lane', 'the lane row is present while Backup is connected; off → Turn on… opens the lane flow', laneRow);
     const comps = b.rows.find((r) => r.id === 'computers');
     ok(comps.facts.computers.length === 2 && /as of its backup/.test(comps.words.pro), 'computers: each with "as of its backup …"', comps);
     ok(!/github\.com/.test(JSON.stringify(b.rows.map((r) => r.words.simple))) && /github\.com/.test(JSON.stringify(b.rows.map((r) => r.words.pro))), 'the repository URL only in Pro words');

@@ -520,7 +520,17 @@ try {
   const p5 = await r3primaries();
   step('at most one primary on this view', p5.n <= 1, JSON.stringify(p5));
   await shot('r3-agent-harnesses-1440');
-  const firstOpen = await page.evaluate(() => { const b = document.querySelector('table[data-part="steps-table"] .kit-st-open'); return b ? b.id : null; });
+  // v4.18.0 P10 (owner: never the same information twice): the table's rows hold
+  // every fact of the harness reader and their own Fix in Setup, so they open
+  // nothing and draw no ›. RETIRED BY NAME 'a harness row opens its drawer' FROM THE
+  // TABLE — the reader is opened from "Who can continue" on the Handoffs tab.
+  step('P10: the harness table\'s rows open nothing and draw no ›', await page.evaluate(() => {
+    const t = document.querySelector('table[data-part="steps-table"]');
+    return !!t && !t.querySelector('.kit-st-open, tbody [data-kit-row-open]') && [...t.querySelectorAll('tbody .kit-st-chev-c')].every((c) => !c.textContent.trim() && !c.querySelector('svg'));
+  }));
+  await tab('now');
+  const firstOpen = await page.evaluate(() => { const b = document.querySelector('.kit-ho-pick-open[data-kit-row-open^="harness:"]'); return b ? b.id : null; });
+  step('…the harness reader opens from a "Who can continue" pick instead', !!firstOpen, String(firstOpen));
   await pressAt('#' + firstOpen);
   await until('the harness drawer', () => /agent harness/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('a harness row opens its drawer: kicker, title, marker + one line (P7-13)', await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-head .kit-mk')
@@ -534,6 +544,7 @@ try {
   await esc(); await closedReader();
   const backH = await active();
   step('Esc returns focus to the row it opened from', !!backH && backH.id === firstOpen, JSON.stringify(backH));
+  await tab('agents');
   await pressAt('#prj-agents-instructions');
   await until('the instructions drawer', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('the instructions drawer: one group per file, read by which agent harness, from the project’s git', await page.evaluate(() =>
@@ -976,12 +987,13 @@ try {
     const diff = await page.evaluate(() => { const r = document.getElementById('reader-root');
       const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
       return { yours: words.some((w) => w === 'yours') || /\byours\b/.test(r.textContent), runs: r.querySelectorAll('.kit-diff-l').length, ticks: /`/.test(r.textContent),
-        agents: (r.textContent.match(/AGENTS\.md · update ready/g) || []).length, claude: /CLAUDE\.md · missing/.test(r.textContent), doors: r.querySelectorAll('[data-setup-door]').length,
+        // v4.18.0 (1df2cd41: one word, "Update available"; RETIRED BY NAME "update ready").
+        agents: (r.textContent.match(/AGENTS\.md · Update available/g) || []).length, claude: /CLAUDE\.md · missing/.test(r.textContent), doors: r.querySelectorAll('[data-setup-door]').length,
         text: r.textContent.replace(/\s+/g, ' ').slice(0, 400) }; });
     // v4.17.1 (A30 short section, "pages show, Setup does"): the drawer SAYS each file's state and
     // carries ONE "Fix in Setup"; what changes (the diff) is Setup's card (picture 03a), never the drawer's.
-    step('gate #3 live (Simple): the drawer says each file\'s state ("AGENTS.md · update ready", "CLAUDE.md · missing"), no diff runs, no backticks, never "yours", ONE "Fix in Setup"', put === 200 && diff.agents === 1 && diff.claude && diff.runs === 0 && !diff.ticks && !diff.yours && diff.doors === 1, JSON.stringify({ put, ...diff }));
-    step('gate #3 live: the drawer counts files by state ("1 missing · 1 update ready"), never "0 of N current"', !/ of \d+ current/.test(diff.text) && /\d+ missing · \d+ update ready/.test(diff.text), diff.text);
+    step('gate #3 live (Simple): the drawer says each file\'s state ("AGENTS.md · Update available", "CLAUDE.md · missing"), no diff runs, no backticks, never "yours", ONE "Fix in Setup"', put === 200 && diff.agents === 1 && diff.claude && diff.runs === 0 && !diff.ticks && !diff.yours && diff.doors === 1, JSON.stringify({ put, ...diff }));
+    step('gate #3 live: the drawer counts files by state ("1 missing · 1 Update available"), never "0 of N current"', !/ of \d+ current/.test(diff.text) && /\d+ missing · \d+ Update available/.test(diff.text), diff.text);
     await esc(); await closedReader();
     await setPro(true);
     await tab('agents');

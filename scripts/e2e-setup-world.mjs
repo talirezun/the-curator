@@ -276,6 +276,8 @@ function finish(report, { fullRun, title }) {
     for (const v of r.vocab || []) { tally.vocab++; addF('vocab-fault', r.screen, '(on draw)', v, where); }
     // v4.18.0 (P10): a › that is not a press is a dead press nobody could try (the gate presses controls only).
     for (const c of r.chevrons || []) addF('dead-chevron', r.screen, '(on draw)', c, where);
+    // …and every › it did NOT judge (clipped by a scroll box, covered by another layer): a warning, listed for review.
+    for (const c of r.chevronsSkipped || []) addF('chevron-not-judged', r.screen, '(on draw)', c, where);
     for (const p of r.presses || []) {
       tally.presses++;
       const control = p.label + ' [' + p.region + ']';
@@ -308,7 +310,7 @@ function finish(report, { fullRun, title }) {
   lines.push(`e2e-setup-world — ${title}, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   lines.push(`screens ${tally.screens} · presses ${tally.presses} · dead ${tally.dead} (+${tally.allowed} allow-listed) · doors ${tally.doors} (${tally.doorsBad} bad) · vocabulary faults ${tally.vocab} · timed out ${tally.timeouts} · blocked-by-harness ${tally.blocked} · covered ${tally.covered} · already-current ${tally.current} · skipped ${tally.skipped}`);
   lines.push(`findings: ${failing.length} failing (grouped), ${findings.length - failing.length} warnings`);
-  const order = ['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'vocab-fault', 'door-opens-nothing', 'dead-press', 'dead-chevron', 'bad-link', 'skipped-for-time', 'stale-allow-entry', 'screen-gone', 'restore-error', 'covered'];
+  const order = ['run-failed', 'timed-out', 'discover-error', 'screen-unreachable', 'could-not-draw', 'error-on-draw', 'error-on-press', 'vocab-fault', 'door-opens-nothing', 'dead-press', 'dead-chevron', 'bad-link', 'skipped-for-time', 'stale-allow-entry', 'screen-gone', 'restore-error', 'covered', 'chevron-not-judged'];
   for (const kind of order) {
     const fs = findings.filter((f) => f.kind === kind);
     if (!fs.length) continue;
