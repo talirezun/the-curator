@@ -370,12 +370,14 @@ try {
       need: [...document.querySelectorAll('.hm-need[data-need^="tasks:"]')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
       ring: (() => { const m = document.querySelector('.hm-pc-chip.is-live .hm-pc-mono'); return m ? getComputedStyle(m, '::after').animationName : ''; })(),
       cls: window.__cls,
+      sentence: (document.querySelector('.hm-page') || {}).textContent || '',
     }));
     step('v4.18: each agent shows its task (T-006 reviewing Filter chips · T-004 Results page · T-009 on the other computer)', a.tasks.some((t) => /T-006\s*reviewing Filter chips\s*In review/.test(t)) && a.tasks.some((t) => /T-004\s*Results page\s*In progress/.test(t)) && a.tasks.some((t) => /T-009\s*Highlight matches/.test(t)), JSON.stringify(a.tasks));
     step('v4.18: ONE Orchestrator tag, on the orchestrator\'s row', a.tags === 1 && /\/here-m$/.test(a.orchRow), JSON.stringify(a));
     step('v4.18: the other computer reads "kept in step · 1 min ago"; the wires are laid', a.instep.some((t) => /kept in step · 1 min ago|kept in step · just now/.test(t)) && a.wires >= 2, JSON.stringify(a));
     step('v4.18: the real event sent ONE token T-006 along an offset-path, and it has landed (gone, the line washed)', a.tokens.length === 1 && a.tokens[0].id === 'T-006' && /^path\(["']M/.test(a.tokens[0].path) && a.left === 0, JSON.stringify(a.tokens));
     step('v4.18: Needs you has ONE row for the project: "T-007 waits for your merge · T-005 asks you a question", Review…', a.need.length === 1 && /T-007 waits for your merge · T-005 asks you a question/.test(a.need[0]) && /Review…/.test(a.need[0]), JSON.stringify(a.need));
+    step('v4.18: the sentence above the map says who works on what ("… agents are working on exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
     step('v4.18: in use now breathes (the one loop)', a.ring === 'hm-pc-breathe', a.ring);
     step('v4.18: the motion moves no box (CLS ' + Number(a.cls).toFixed(3) + ' ≤ 0.1)', a.cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
     await delay(31500);
