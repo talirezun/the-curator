@@ -8,7 +8,8 @@
 //     your backup → each other computer; static, dashed; the wire a token is
 //     on goes solid while it travels.
 //   · travel: a token "T-006" leaves the sender's task line, follows the wire
-//     (`offset-path`, a Web Animation), lands on the receiver's line in 900 ms (--ease-out);
+//     (`offset-path`, a Web Animation), lands on the receiver's line in 1.1 s (--ease-in-out,
+//     the approved strip 01c);
 //     the receiver's line waits quietly and lands with a soft wash.
 //   · reduced motion: NO token is ever made and no offset-path is set; the
 //     receiver's line fades in (200 ms, home.css).
@@ -20,7 +21,7 @@ import { markerShape } from '../../shared/status.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 /** The travel's length (home.css `hm-pc-travel`), and the landing wash's. */
-export const TRAVEL_MS = 900;
+export const TRAVEL_MS = 1100;
 export const LAND_MS = 600;
 
 let running = false;
@@ -131,10 +132,10 @@ export function tokenPath(map, from, to, lane) {
 }
 
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
-/** The system's one deceleration curve (tokens/motion.css --ease-out). */
-function easeOut() {
-  try { const v = getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim(); if (v) return v; } catch { /* the default below */ }
-  return 'cubic-bezier(0.20, 0, 0, 1)';
+/** The system's curve for a move between two places on screen (tokens/motion.css --ease-in-out). */
+function easeInOut() {
+  try { const v = getComputedStyle(document.documentElement).getPropertyValue('--ease-in-out').trim(); if (v) return v; } catch { /* the default below */ }
+  return 'cubic-bezier(0.45, 0, 0.15, 1)';
 }
 function onEnd(el, ms) {
   return new Promise((res) => {
@@ -175,8 +176,10 @@ async function playStep(map, step, reduced) {
   if (toLine) toLine.classList.add('is-awaiting');
   wires.forEach((w) => w.classList.add('is-on'));
   map.appendChild(token);
-  // The path is this moment's geometry, so the travel is a Web Animation on it:
-  // 900 ms on the system's --ease-out, fading in and out at the ends.
+  // The path is this moment's geometry, so the travel is a Web Animation on it,
+  // not an inline style: the kit gate (test-kit-adoption) refuses inline styles
+  // in a new file, and a per-event path cannot be a kit class — the coordinator
+  // accepted this (v4.18.0). 1.1 s on the system's --ease-in-out, fading at the ends.
   const path = "path('" + d + "')";
   let anim = null;
   try {
@@ -185,7 +188,7 @@ async function playStep(map, step, reduced) {
       { offsetPath: path, opacity: 1, offset: 0.1 },
       { offsetPath: path, opacity: 1, offset: 0.9 },
       { offsetPath: path, offsetDistance: '100%', opacity: 0 },
-    ], { duration: TRAVEL_MS, easing: easeOut(), fill: 'both' }) : null;
+    ], { duration: TRAVEL_MS, easing: easeInOut(), fill: 'both' }) : null;
   } catch { anim = null; }
   if (anim && anim.finished) await Promise.race([anim.finished.catch(() => {}), wait(TRAVEL_MS + 250)]);
   token.remove();

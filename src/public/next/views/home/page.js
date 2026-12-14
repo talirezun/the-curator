@@ -198,7 +198,10 @@ export function taskHtml(t) {
 function legendHtml(m) {
   const mk = (st) => (st === 'in-use-now' ? markerShape('waiting', 10) : st === 'open-now' ? markerShape('off', 10) : '');
   const t = m && m.legendTask;
-  return '<p class="hm-pc-legend" data-pc-legend="1">' + PRESENCE_LEGEND.map((x) => '<span class="hm-pc-legend-item">' + mk(x.state)
+  // v4.18.0 (picture 01): while orchestration is on, the legend says what the picture shows —
+  // in use now, a task line, kept in step — and nothing else.
+  const items = t ? PRESENCE_LEGEND.filter((x) => x.state === 'in-use-now') : PRESENCE_LEGEND;
+  return '<p class="hm-pc-legend" data-pc-legend="1">' + items.map((x) => '<span class="hm-pc-legend-item">' + mk(x.state)
     + '<strong>' + esc(x.word) + '</strong> <span>' + esc(x.means) + '</span></span>').join('')
     // v4.18.0: a task line, explained with a REAL one on screen; the lane's word when a computer is kept in step.
     + (t ? '<span class="hm-pc-legend-item" data-pc-legend-task="1">' + markerShape(t.kind, 10) + '<strong>' + esc(t.id) + '</strong> <span>the task an agent is on</span></span>' : '')
@@ -244,7 +247,8 @@ export function presenceHtml(m, o = {}) {
       + (b ? '<span class="hm-pc-line">' + esc(b.where) + '</span>'
         // v4.18.0: the lane rides your backup — said in its node, once.
         + (m.lane ? '<span class="hm-pc-line hm-pc-link-lane" data-pc-lane-line="1">' + icon('curator', { size: 13 }) + esc(KEPT_IN_STEP) + ' · every 2 min</span>' : '')
-        + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
+        // (picture 01: with the lane on, the node says where and kept in step — its backup time stays on the chip and Backup.)
+        + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : m.lane ? '' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
         : '<span class="hm-pc-line">' + esc(o.backup) + '</span>')
       + '</span></span></div>'
     : '';

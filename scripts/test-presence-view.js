@@ -352,6 +352,13 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   const pb = clone(P8); pb.others[0].route = 'backup';
   ok(/as of its backup 3 hr ago/.test(text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), {}))), 'route backup → "as of its backup" (never "kept in step" without the lane)');
   ok(/T-006 the task an agent is on/.test(text(h)), 'the legend explains a task line with a REAL one on screen');
+  const leg = text(h.slice(h.indexOf('<p class="hm-pc-legend"')));
+  ok(/in use now/.test(leg) && /kept in step arrives/.test(leg) && !/open now|used 3 days ago/.test(leg), 'orchestration on: the legend is the picture\'s (in use now · the task · kept in step)', leg);
+  ok(/open now connected/.test(text(HP.presenceHtml(HM.presenceModel(PRES, { now: NOW }), {}))), 'orchestration off: the legend is today\'s');
+  ok(!/backed up 3 min ago/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'lane on: your backup\'s node reads where + "kept in step · every 2 min" (picture 01)');
+  ok(/backed up 3 min ago/.test(text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), { link: { where: 'GitHub', words: 'this computer: backed up 3 min ago' } }))), 'lane off: the node reads as today');
+  ok(HM.aliveSentence(m) === 'Four agents are working on ticket-search', 'the sentence above the map: "Four agents are working on ticket-search"', HM.aliveSentence(m));
+  ok(HM.aliveSentence(HM.presenceModel(PRES, { now: NOW })) === null, 'no orchestration → no such sentence (Home keeps today\'s)');
 
   // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
   const rows = HM.taskNeedRows(N8.tasks);
@@ -422,7 +429,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   made.length = 0;
   await MO.playMotion(fakeMap(), [step]);
   const tokNormal = made.filter((x) => x.className === 'hm-pc-token');
-  ok(tokNormal.length === 1 && Array.isArray(tokNormal[0].kf) && /^path\('M/.test(tokNormal[0].kf[0].offsetPath || '') && tokNormal[0].opts.duration === 900, 'normal motion: one token, travelling an offset-path built from the real boxes for 900 ms (the cross-check that the fake can make one)', tokNormal.map((x) => x.kf));
+  ok(tokNormal.length === 1 && Array.isArray(tokNormal[0].kf) && /^path\('M/.test(tokNormal[0].kf[0].offsetPath || '') && tokNormal[0].opts.duration === 1100, 'normal motion: one token, travelling an offset-path built from the real boxes for 1.1 s (the approved strip) (the cross-check that the fake can make one)', tokNormal.map((x) => x.kf));
   globalThis.matchMedia = (q) => ({ matches: /prefers-reduced-motion: reduce/.test(q) });
   made.length = 0;
   const landedMap = fakeMap();

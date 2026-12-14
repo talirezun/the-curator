@@ -924,6 +924,30 @@ export function taskLineOf(t) {
     word: t.state === 'blocked' ? word + ' · ' + ASKS_YOU : word, project: str(t.project) };
 }
 
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/**
+ * v4.18.0 (picture 01): the sentence above the map while orchestration is on —
+ * "Four agents are working on ticket-search" — counted from the agents the
+ * presence reading draws with a task (every computer). Null when no agent is
+ * on a task (orchestration off): Home keeps its sentence. PURE.
+ */
+export function aliveSentence(m) {
+  if (!m || !m.hasTasks) return null;
+  const by = new Map();
+  for (const r of m.chips.concat(...m.others.map((c) => c.saves))) {
+    if (!r.task) continue;
+    const proj = r.task.project || '';
+    if (!by.has(proj)) by.set(proj, new Set());
+    by.get(proj).add(r.agent || r.id + '@' + (m.chips.includes(r) ? 'here' : 'there'));
+  }
+  const all = new Set([...by.values()].flatMap((x) => [...x]));
+  const n = all.size;
+  if (!n) return null;
+  const projects = [...by.keys()].filter(Boolean);
+  const where = projects.length === 1 ? ' on ' + projects[0] : projects.length === 2 ? ' on ' + projects.join(' and ') : projects.length ? ' on ' + fmtCount(projects.length) + ' projects' : '';
+  return (n <= 10 ? NUMBER_WORDS[n] : fmtCount(n)) + (n === 1 ? ' agent is working' : ' agents are working') + where;
+}
+
 /** The window an event may still be drawn in (contract §6: the last 2 minutes). */
 export const EVENT_WINDOW_MS = 2 * 60 * 1000;
 const EVENT_KINDS = new Set(['arrived', 'task-moved']);
