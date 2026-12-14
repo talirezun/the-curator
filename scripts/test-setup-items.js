@@ -153,7 +153,7 @@ try {
   section('§3 — travel');
   {
     const t = (await get('/travel')).body;
-    ok(t.ok && t.lane === null && t.here.name === 'Mac mini' && t.others.length === 1 && t.others[0].name === 'MacBook Pro', '★ travel: lane null (reserved), here, the other computer as of its backup', t);
+    ok(t.ok && t.lane && t.lane.on === false && t.lane.state === 'off' && t.here.name === 'Mac mini' && t.others.length === 1 && t.others[0].name === 'MacBook Pro' && t.others[0].via === 'backup' && t.others[0].laneAt === null, '★ travel: lane {on:false} until the fast lane is on (v4.18.0), here, the other computer as of its backup (via backup, no laneAt)', t);
     ok(/last seen 3 days ago/.test(t.appClosedNote.simple), 'it says when the other computer was last seen', t.appClosedNote);
     ok(t.lanes[0].state === 'ok' && t.lanes[0].moved === null, 'no event in this process → no motion');
     const tp = (await get('/travel?project=exhibit/exhibit-site')).body;

@@ -82,8 +82,9 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     const agents = tb.agents.map(agentRow);
     return {
       ok: true, on: false, eligible: agents.length >= 2, agents,
+      // The record's version (0 when never set): Setup sends it back as `expect`.
+      version: orch.version || 0,
       ...(orch.error ? { error: orch.error, notice: orch.notice } : {}),
-      ...(orch.version ? { version: orch.version } : {}),
     };
   }
   const o = nm(orch.orchestrator) || {};
@@ -93,9 +94,16 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const route = !spec ? null : o.here
     ? { route: 'curator', via: 'local', from: null, at: spec.saved }
     : { route: 'curator', via: spec.via === 'lane' ? 'lane' : 'backup', from: o.computer || null, at: spec.sentAt || spec.saved };
+  // The task's latest handoff: whose (agent + name), and how it got here
+  // (a shared/route.js RouteFact), so the drawer can open its full text
+  // (GET /api/memory/:domain/:project/handoff with the agent's scope/machine).
   const handoffOf = (id) => {
     const r = tb.reports.find((x) => x.tasks.some((k) => k.id === id));
-    return r ? { saved: iso(r.at), headline: r.headline, agent: r.agent, by: nameOf(r.agent) } : null;
+    if (!r) return null;
+    const n = nm(r.agent) || {};
+    const route = n.here ? { route: 'curator', via: 'local', from: null, at: iso(r.at) }
+      : { route: 'curator', via: r.via === 'lane' ? 'lane' : 'backup', from: n.computer || null, at: iso(r.at) };
+    return { saved: iso(r.at), headline: r.headline, agent: r.agent, name: nameOf(r.agent), route };
   };
   const tasks = (tb.board ? tb.board.tasks : []).map((t) => ({
     id: t.id, title: t.title, state: t.state, needsYou: t.needsYou,

@@ -1136,6 +1136,29 @@ router.get('/item', sameSiteOnly, async (req, res) => {
 // GET /travel?project=<domain>/<project> (§3.6)
 // ─────────────────────────────────────────────────────────────────────────
 
+/**
+ * v4.18.0 — THE FAST-LANE SEAM for How it travels. The LANE package replaces
+ * this body with its read seam (lane status + the last receive per computer
+ * NAME). Today the lane is off: `{on: false, state: 'off', byName: {}}`.
+ */
+export async function laneTravelSeam() {
+  return { on: false, state: 'off', byName: {} };
+}
+
+/** `lane: {on, state}`, and per other computer `via` ('lane'|'backup') and `laneAt`. Pure. */
+export function withLaneTravel(payload, lane) {
+  const l = lane && typeof lane === 'object' ? lane : { on: false, state: 'off', byName: {} };
+  const by = l.byName && typeof l.byName === 'object' ? l.byName : {};
+  return {
+    ...payload,
+    others: (payload.others || []).map((o) => {
+      const at = l.on && typeof by[o.name] === 'string' ? by[o.name] : null;
+      return { ...o, via: at ? 'lane' : (o.via || 'backup'), laneAt: at };
+    }),
+    lane: { on: l.on === true, state: typeof l.state === 'string' ? l.state : 'off' },
+  };
+}
+
 router.get('/travel', sameSiteOnly, async (req, res) => {
   const extra = Object.keys(req.query).filter((k) => k !== 'project');
   if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
@@ -1162,7 +1185,7 @@ router.get('/travel', sameSiteOnly, async (req, res) => {
         git = { state: present.length ? order.find((x) => present.includes(x)) : 'ok' };
       }
     }
-    res.json(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, now }));
+    res.json(withLaneTravel(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, now }), await laneTravelSeam()));
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }
