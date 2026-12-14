@@ -2365,9 +2365,12 @@ export function stepsRow(t, data, o = {}) {
   if (toolInUse(t) === false) {
     for (const k of Object.keys(cells)) if (cells[k] && cells[k].kind === 'needs-you') cells[k] = { ...cells[k], kind: 'off' };
     const end = st.kind === 'needs-you' ? { kind: 'off', word: st.word === 'Folder not set' ? 'Folder not set' : 'Not set up' } : st;
-    return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
+    return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end };
   }
-  return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
+  // v4.18.0 (P10, owner: never the same information twice): the row already
+  // shows every fact the harness reader holds and carries its own Fix in Setup,
+  // so it opens nothing and draws no ›. "Who can continue" keeps the reader.
+  return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st };
 }
 
 /**

@@ -420,7 +420,7 @@ try {
   }
 
   // ── §2c v4.18.0 (P10): the harness table's › opens its reader (Pro) ──────
-  console.log('\n§2c P10 the Agent harnesses table: every › is a live press');
+  console.log('\n§2c P10 the Agent harnesses table: no › that opens nothing');
   {
     await page.setViewport(1440, 900, 1);
     await load('dark', 'memory', { 'curator-next-setup-dock': 'normal' });
@@ -434,32 +434,19 @@ try {
     const { deadChevrons } = await import('./test-helpers/press.mjs');
     const dead = await deadChevrons(page);
     step('P10: no › on the project page that is not a press (the gate\'s dead-chevron check)', dead.length === 0, JSON.stringify(dead));
-    const chev = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')].filter((r) => r.querySelector('.kit-st-chev'));
-      return rows.map((r) => { const c = r.querySelector('.kit-st-chev').getBoundingClientRect(); return { x: c.left + c.width / 2, y: c.top + c.height / 2, name: (r.querySelector('.kit-st-open') || {}).textContent || '' }; });
+    // v4.18.0 (P10, owner: never the same information twice): the harness table's rows open nothing and draw no ›.
+    const t = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')];
+      return { rows: rows.length, chev: rows.filter((r) => r.querySelector('.kit-st-chev')).length, open: rows.filter((r) => r.querySelector('[data-kit-row-open]')).length };
     });
-    step('P10: the Pro table draws rows with a ›', chev.length >= 1, JSON.stringify(chev));
-    let opened = 0;
-    const missed = [];
-    for (let i = 0; i < chev.length; i++) {
-      // In view first, then the glyph's centre where it now is (a row below the fold is pressed where a person would see it).
-      const c = await page.evaluate((k) => {
-        const r = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')].filter((x) => x.querySelector('.kit-st-chev'))[k];
-        r.scrollIntoView({ block: 'center' });
-        const b = r.querySelector('.kit-st-chev').getBoundingClientRect();
-        return { x: b.left + b.width / 2, y: b.top + b.height / 2, name: (r.querySelector('.kit-st-open') || {}).textContent || '' };
-      }, i);
-      await delay(150);
-      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y });
-      await page.click(c.x, c.y);
-      const ok1 = await until('the reader', () => !!document.querySelector('#reader-root .reader-panel'), null, 6000).then(() => true, () => false);
-      if (ok1) opened++; else missed.push(c.name);
-      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-      await until('the reader closed', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
-      await delay(200);
-    }
-    step('P10: a real press on each row\'s › opens its reader', chev.length >= 1 && opened === chev.length, JSON.stringify({ rows: chev.map((c) => c.name), opened, missed }));
+    step('P10: the harness table draws its rows, none with a › and none opening a reader', t.rows >= 1 && t.chev === 0 && t.open === 0, JSON.stringify(t));
+    // The instruction-files card keeps its › (the one way to the files' content), inside the card.
+    const f = await page.evaluate(() => {
+      const line = document.querySelector('[data-prj-panel="agents"] .kit-files-line'); const o = line && line.querySelector('.kit-files-open');
+      if (!o) return null; const lr = line.getBoundingClientRect(); const r = o.getBoundingClientRect();
+      return { inside: r.left >= lr.left && r.right <= lr.right && r.top >= lr.top && r.bottom <= lr.bottom };
+    });
+    step('P10: the instruction-files card keeps its ›, inside the card', !!f && f.inside, JSON.stringify(f));
     await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
   }
 
