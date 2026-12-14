@@ -93,7 +93,16 @@ section('§2  TRAVEL — motion only from a real event; honest; neutral');
   ok(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.kit-lane-pulse\s*\{\s*animation:\s*none/.test(tcss), 'reduced motion: the dot is still');
   ok(/animation:[^;]*\s1\s+both/.test(tcss), 'the dot runs once (iteration 1) and rests — it never loops');
   const withLane = JSON.parse(JSON.stringify(two)); withLane.lane = { route: 'curator', via: 'lane', moved: { at: '2026-12-12T08:59:00Z' }, junk: true };
-  ok(travelHtml(withLane, { now: NOW }) === travelHtml(two, { now: NOW }), 'the RESERVED `lane` field is ignored in v4.17.0 (byte-identical with and without it)');
+  ok(travelHtml(withLane, { now: NOW }) === travelHtml(two, { now: NOW }), 'the RESERVED `lane` field is ignored unless it is ON (v4.18.0) (byte-identical with and without it)');
+  // v4.18.0 (contract §7, picture 05b): the lane ON → another computer kept in step reads "kept in step · ‹age›", never "as of".
+  {
+    const on = JSON.parse(JSON.stringify(two)); on.lane = { on: true, state: 'ok' };
+    on.others = on.others.map((c) => ({ ...c, via: 'lane', laneAt: new Date(NOW - 60000).toISOString() }));
+    const t = drawn(on).querySelector('[data-travel-computer="other"]').textContent;
+    ok(/kept in step · 1 min ago/.test(t) && !/as of/.test(t), 'the lane ON: the other computer reads "kept in step · 1 min ago"', t);
+    const off = JSON.parse(JSON.stringify(on)); off.lane = { on: false };
+    ok(/as of/.test(drawn(off).querySelector('[data-travel-computer="other"]').textContent), 'CONTROL: the lane OFF: still "as of …"');
+  }
   for (const m of [two, closed, still, { ok: true }, {}]) ok(drawn(m).querySelector('[data-travel-closed-note]'), 'the app-closed note is always drawn' + (m.appClosedNote ? '' : ' (default words when the model carries none)'));
   ok(drawn({}).querySelector('[data-travel-closed-note]').textContent === APP_CLOSED_DEFAULT, 'the default says the app must be open');
   ok(/MacBook Pro was last seen 3 days ago/.test(drawn(closed).textContent), 'a quiet computer is named with when it was last seen (the model\'s own sentence)');

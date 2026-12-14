@@ -72,6 +72,8 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     // v4.17.1 (package UI): the agent instructions card and Fix everything, after their read.
     if (id === 'instructions-all') st.plan = { ok: true, token: 't', projects: [{ domain: 'exhibit', project: 'exhibit-site', folder: 'exhibit-site', files: [{ name: 'CLAUDE.md', state: 'older', writes: true, diff: { after: '## Working state' } }] }] };
     if (id === 'fix-all') st.plans = [{ kind: 'connect', label: 'Codex', harness: 'codex', j: { ok: true, token: 't', items: [{ action: 'add', words: { simple: 'Add My Curator to Codex’s settings' } }] } }];
+    // v4.18.0: Orchestrate this project, after its read (contract §6's off answer).
+    if (id === 'orchestrate') { st.data = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-off.json'), 'utf8')); st.planner = st.data.agents[0].agent; }
     if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
     for (const pro of [false, true]) {
       let html = '', threw = null;

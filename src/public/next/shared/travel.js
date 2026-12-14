@@ -15,7 +15,12 @@
  *    at all. The dot runs once, never loops, and is still under
  *    prefers-reduced-motion. The view never polls (the page re-reads it on
  *    `curator:setup-changed`, when a Backup run finishes, and on a re-render).
- *  · The RESERVED `lane` field (the fast lane) is ignored in v4.17.0.
+ *  · v4.18.0 (contract §7, picture 05b): the `lane` field (the fast lane,
+ *    reserved in v4.17.0) is READ: when it is `{ on: true }`, another
+ *    computer whose tile says `via: 'lane'` (or `route: 'lane'`) reads
+ *    "kept in step · 1 min ago" (its `laneAt`, else its `asOf`) instead of
+ *    "as of …". Anything else in `lane` — or `lane: null`, or `on` not true —
+ *    draws byte-identically to v4.17.0.
  *  · The app-closed note is ALWAYS drawn ("The Curator carries changes while
  *    it is open."): the page never lets a person believe a closed app keeps
  *    computers in step. If the model carries none, the default is drawn.
@@ -52,12 +57,19 @@ const words = (w, pro) => {
   return pro === true ? str(w.pro) || str(w.simple) : str(w.simple) || str(w.pro);
 };
 
-function computerHtml(c, other, now) {
+function computerHtml(c, other, now, laneOn) {
   const name = str(c && c.name) || 'A computer';
   const glyph = icon('computer', { size: 14 });
   if (!other) {
     return '<div class="kit-travel-pc" data-travel-computer="here"><b>' + glyph + '<span>' + escapeHtml(name) + '</span></b>' +
       '<span>this computer' + (c && c.live === false ? '' : ' · live') + '</span></div>';
+  }
+  // v4.18.0: kept in step by the fast lane — its last arrival, never "as of a backup".
+  if (laneOn && c && (c.via === 'lane' || c.route === 'lane')) {
+    const at = c.laneAt || c.asOf;
+    const lage = at ? fmtAgeSkew(at, now) : null;
+    return '<div class="kit-travel-pc is-other" data-travel-computer="other" data-travel-lane="1"><b><span>' + escapeHtml(name) + '</span>' + glyph + '</b>' +
+      '<span>' + escapeHtml(lage ? 'kept in step · ' + lage : 'kept in step') + '</span></div>';
   }
   const age = c && c.asOf ? fmtAgeSkew(c.asOf, now) : null;
   const via = c && c.via === 'backup' ? ' · via Backup' : '';
@@ -115,8 +127,9 @@ export function travelHtml(model, o = {}) {
   const header = words(m.header, pro);
   const note = words(m.appClosedNote, pro) || APP_CLOSED_DEFAULT;
   // The grid is "this computer" and one tile per other computer (none → none).
-  const pcs = computerHtml(m.here, false, now) + others.map((c) => computerHtml(c, true, now)).join('');
-  // m.lane (the reserved fast lane) is deliberately never read in v4.17.0.
+  // v4.18.0: the fast lane is read only when it is on (else byte-identical to v4.17.0).
+  const laneOn = !!(m.lane && typeof m.lane === 'object' && m.lane.on === true);
+  const pcs = computerHtml(m.here, false, now, false) + others.map((c) => computerHtml(c, true, now, laneOn)).join('');
   return '<section class="kit-travel" data-travel aria-label="How this travels">' +
     '<div class="kit-travel-h"><span>How it travels</span>' + (header ? '<span class="kit-travel-live">' + escapeHtml(header) + '</span>' : '') + '</div>' +
     '<div class="kit-travel-pcs' + (others.length ? '' : ' is-alone') + '">' + pcs + '</div>' +

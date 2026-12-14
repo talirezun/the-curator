@@ -44,6 +44,7 @@ export const LEVEL_TEXT = Object.freeze({
   commitCopy: 'Copy the request for my agent',
   commitWhere: 'Paste it into Claude Code, or any agent that can use git. This line clears once you mark them committed.',
   commitDone: 'They’re committed',
+  optional: 'Optional',
 });
 
 /** A copy button that answers on itself (D10): both labels in one cell. */
@@ -229,7 +230,9 @@ export function itemPageHtml(line, item, e) {
     '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow });
   const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
     '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
-  return crumbHtml(line.title) + doneLinesHtml(x.done) + calmCard + facts;
+  // v4.18.0 (picture 02a): the project's optional lines ("Orchestrate this project · Off ›"), each only OPENS its flow.
+  const optional = Array.isArray(x.optional) && x.optional.length ? linesHtml(LEVEL_TEXT.optional, x.optional) : '';
+  return crumbHtml(line.title) + doneLinesHtml(x.done) + calmCard + facts + optional;
 }
 
 /** Level 2: Recent changes (this computer's Setup runs, 30 days), each with Undo. */
