@@ -24,7 +24,8 @@
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
-import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, KEPT_IN_STEP } from '../../shared/words.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP } from '../../shared/words.js';
+import { newestArrival, asOfWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
 import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
@@ -38,7 +39,7 @@ import {
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
-  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
+  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, claudeAppSkillsSentence, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
   firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, NOT_HERE_YET_WORD,
 } from '../setup-step.js';
 
@@ -1247,11 +1248,11 @@ export function agentChecklist(t, data, o = {}) {
     if (x.state === 'done' && up.optional) {
       // v4.17.0 (owner rule A9): an older shipped copy works — done, never ◆;
       // the update is quiet, and ONE press where the installer can write.
-      reason = 'Both skills are installed and work. ' + skillsUpdateLineOf(t);
+      reason = claudeAppSkillsSentence(t) || 'Both skills are installed and work. ' + skillsUpdateLineOf(t);
       action = up.canUpdate ? { label: 'Update the skills', attrs: skillsUpdateAttrs(t) }
         : { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
     } else if (x.state === 'done') {
-      reason = skillsNewerOf(t).length ? 'Both skills are installed. ' + SKILLS_NEWER_LINE : 'Both skills are installed and current.';
+      reason = claudeAppSkillsSentence(t) || (skillsNewerOf(t).length ? 'Both skills are installed. ' + SKILLS_NEWER_LINE : 'Both skills are installed and current.');
       if (ev) action = { label: 'Show the folder', attrs: { 'data-setup-act': 'reveal', 'data-path': ev.reveal } };
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
@@ -2878,15 +2879,11 @@ export function useWords(use, now = Date.now()) {
  * → `{at, kind: 'lane'|'save'|'backup'}` or null. Pure.
  */
 export function otherAsOf(g, c) {
-  const t = (x) => (isStr(x) ? Date.parse(x) : NaN);
-  const cands = [];
-  if (c && isStr(c.laneAt) && Number.isFinite(t(c.laneAt))) cands.push({ at: c.laneAt, kind: 'lane' });
-  if (g && isStr(g.at) && Number.isFinite(t(g.at))) cands.push({ at: g.at, kind: 'save' });
-  if (c && c.lastBackupKnown && Number.isFinite(t(c.lastBackupAt))) cands.push({ at: c.lastBackupAt, kind: 'backup' });
-  if (!cands.length) return null;
-  // The newest wins; on a tie the lane, then the backup, names it (both carry the save).
-  const rank = { lane: 2, backup: 1, save: 0 };
-  return cands.reduce((a, b) => (t(b.at) > t(a.at) || (t(b.at) === t(a.at) && rank[b.kind] > rank[a.kind]) ? b : a));
+  return newestArrival({
+    laneAt: c && isStr(c.laneAt) ? c.laneAt : null,
+    saveAt: g && isStr(g.at) ? g.at : null,
+    backupAt: c && c.lastBackupKnown && isStr(c.lastBackupAt) ? c.lastBackupAt : null,
+  });
 }
 
 /**
@@ -2912,8 +2909,7 @@ export function harnessGrid(data, o = {}) {
     const c = computerOfGroup(g, names);
     const a = otherAsOf(g, c);
     const age = a ? fmtAge(a.at, now) || 'earlier' : '';
-    const sub = !a ? (c ? WORDS.backupNotKnown : '') : a.kind === 'lane' ? KEPT_IN_STEP + ' · ' + age
-      : a.kind === 'save' ? 'as of its newest save, ' + age : WORDS.asOfBackup(age);
+    const sub = !a ? (c ? WORDS.backupNotKnown : '') : asOfWords(a.kind, age);
     computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub,
       // v4.17.0 (r1): when its facts came in, for the column's route mark (v4.18.0 P14: the newest arrival).
       asOf: a ? a.at : null, asOfKind: a ? a.kind : null });

@@ -19,6 +19,7 @@
  *      fast lane's arrival when the lane is on.
  *   §3 Pro's table carries the same column words.
  *   §4 a terminal Claude Code save (credited to Claude Code) stays Claude Code's.
+ *   §5 Home's computer node says the same "as of" (shared/as-of.js, one rule).
  */
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -137,6 +138,23 @@ section('§4 a terminal Claude Code save stays Claude Code’s (the same rule, o
   const row = g.rows.find((x) => x.id === 'claude-code');
   ok(row && row.cells[c.id].text === 'Saved 2 min ago', 'Claude Code’s MacBook Pro cell: “Saved 2 min ago”', row && row.cells);
   ok(!g.rows.some((x) => x.id === 'claude-desktop' && x.cells[c.id].kind === 'ready'), '…and the Claude app row has no save there', g.rows.map((x) => [x.id, x.cells[c.id]]));
+}
+
+section('§5 one answer on every screen: Home’s computer node says the column’s “as of”');
+{
+  const HM = await import('../src/public/next/views/home/model.js');
+  const AO = await import('../src/public/next/shared/as-of.js');
+  const home = (o) => HM.presenceModel({ ok: true, here: [], hereIdle: [], others: [{ key: 'install:d4e5f6', name: 'MacBook Pro', ...o,
+    saves: [{ harnessId: 'claude-desktop', wroteAs: 'claude-code', label: 'Claude app', at: iso(2 * MIN) }] }] }, { now: NOW }).others[0];
+  // The server's presence asOf is the same rule (routes/computers.js → shared/as-of.js newestArrival).
+  const a = AO.newestArrival({ saveAt: iso(2 * MIN), backupAt: iso(23 * HR) });
+  const h1 = home({ asOf: a.at, asOfKind: a.kind === 'save' ? 'saves' : a.kind, route: 'backup', laneAt: null });
+  ok(h1 && h1.asOf === col.sub, 'Home: “' + (h1 && h1.asOf) + '” = the project page’s column header', { home: h1 && h1.asOf, column: col.sub });
+  const h2 = home({ asOf: iso(23 * HR), asOfKind: 'backup', route: 'backup', laneAt: null });
+  ok(h2 && h2.asOf === col.sub, 'an older server’s backup-first asOf: Home still says the newest arrival', h2 && h2.asOf);
+  const g3 = M.harnessGrid(data, { now: NOW, names: M.computerNameMap(computersResp({ lane: iso(30e3) })) }).computers.find((c) => !c.here);
+  const h3 = home({ asOf: iso(23 * HR), asOfKind: 'backup', route: 'lane', laneAt: iso(30e3) });
+  ok(h3 && h3.asOf === g3.sub, 'the lane on: Home and the column both say “' + g3.sub + '”', { home: h3 && h3.asOf, column: g3.sub });
 }
 
 rmSync(TMP, { recursive: true, force: true });

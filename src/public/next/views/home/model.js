@@ -27,6 +27,7 @@
 
 import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
+import { asOfWords, newestArrival } from '../../shared/as-of.js';
 import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, KEPT_IN_STEP, ORCHESTRATOR, TASK_STATES } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming } from '../../shared/project-mark.js';
@@ -873,12 +874,17 @@ export function presenceModel(p, o = {}) {
         line: [o1 ? PRESENCE_WORDS.openAtBackup : '', sv ? withAge(str(sv.project) ? 'last save ' + sv.project : 'last save', fmtAge(sv.at, now) || 'earlier') : ''].filter(Boolean).join(' · '),
       };
     });
-    // v4.18.0 (§6): a computer kept in step by the fast lane says so, with the lane's own time.
+    // v4.18.0 (§6): a computer kept in step by the fast lane says so.
     const lane = c.route === 'lane' && str(c.laneAt) && Number.isFinite(Date.parse(c.laneAt));
+    // v4.18.0 (P14): "as of" is the newest arrival (shared/as-of.js, the project
+    // page's column rule), from the parts the payload carries — so an older
+    // server's backup-first asOf never hides a newer lane arrival or save.
+    const newestSave = saves.map((s) => s.at).sort().pop() || null;
+    const arr = newestArrival({ laneAt: lane ? c.laneAt : null, saveAt: c.asOfKind === 'saves' && str(c.asOf) ? c.asOf : newestSave,
+      backupAt: c.asOfKind === 'backup' && str(c.asOf) ? c.asOf : null });
     return {
       key: c.key, name: c.name, lane,
-      asOf: lane ? KEPT_IN_STEP + ' · ' + (fmtAge(c.laneAt, now) || 'earlier') : str(c.asOf) ? (c.asOfKind === 'saves' ? 'as of its newest save, ' + (fmtAge(c.asOf, now) || 'earlier') : AS_OF_BACKUP(fmtAge(c.asOf, now) || 'earlier'))
-        : 'its last backup isn’t known here yet',
+      asOf: arr ? asOfWords(arr.kind, fmtAge(arr.at, now) || 'earlier') : 'its last backup isn’t known here yet',
       // H1: its newer saves on GitHub, not here yet — said on its own node.
       waiting: num(c.savesWaiting) !== null && c.savesWaiting > 0 ? SAVES_WAITING(c.savesWaiting) : '',
       auto: c.autoBackup === true ? PRESENCE_WORDS.autoThere : '',

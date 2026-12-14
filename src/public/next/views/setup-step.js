@@ -1776,6 +1776,19 @@ export function skillsUpdateLineOf(t) {
   const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
   return c.source === 'claude-account' && isStr(c.hint) ? c.hint : SKILLS_UPDATE_LINE;
 }
+/**
+ * v4.18.0 (P15): the Claude app's OWN sentence about its skills — they are
+ * your Claude account's (read from their local copy), never "installed" in a
+ * folder. null for every other harness (and for the Claude app when it can't
+ * be checked here: its own can't-check words stand). Pure.
+ */
+export function claudeAppSkillsSentence(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  if (c.source !== 'claude-account') return null;
+  if (c.state === 'optional') return 'Your Claude account has the skills from an earlier release of The Curator; they still work. ' + skillsUpdateLineOf(t);
+  if (Array.isArray(c.newer) && c.newer.length) return 'The skills in your Claude account are changed, or newer than this app; The Curator leaves them as they are.';
+  return 'The skills in your Claude account are up to date.';
+}
 /** The skills cell's update facts: {older: [names], canUpdate}. Pure. */
 export function skillsUpdateOf(t) {
   const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
@@ -1919,11 +1932,11 @@ export function toolGuideSteps(t, data) {
       // backup, Undo); elsewhere the current skill downloads.
       state = 'done';
       const up = skillsUpdateOf(t);
-      html = p('Both skills are installed and work. ' + skillsUpdateLineOf(t));
+      html = p(claudeAppSkillsSentence(t) || 'Both skills are installed and work. ' + skillsUpdateLineOf(t));
       doors = up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t);
     } else if (parts.skills.state === 'ok') {
       state = 'done';
-      html = p(skillsNewerOf(t).length ? 'Both skills are installed and work (' + parts.skills.word + ').' : 'Both skills are installed and current (' + parts.skills.word + ').');
+      html = p(claudeAppSkillsSentence(t) || (skillsNewerOf(t).length ? 'Both skills are installed and work (' + parts.skills.word + ').' : 'Both skills are installed and current (' + parts.skills.word + ').'));
     } else if (tree && tree.accountHeld) {
       state = 'cant';
       // H10 (fix round 2): the one-line reason Pro's table says beside "can't check here".
@@ -2236,7 +2249,7 @@ function doneItem(t, data, x, o) {
     const tree = skillsFolderOf(t);
     const up = skillsUpdateOf(t);
     // v4.17.0 (A9): an older shipped copy is done, with its quiet update line in BOTH layouts.
-    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? (up.optional ? 'Both skills installed and work. ' + skillsUpdateLineOf(t) : skillsNewerOf(t).length ? 'Both skills installed. ' + SKILLS_NEWER_LINE : 'Both skills installed and current.')
+    line = '<p class="mem-setup-ev-p">' + escapeHtml(claudeAppSkillsSentence(t) ? claudeAppSkillsSentence(t) : simple ? (up.optional ? 'Both skills installed and work. ' + skillsUpdateLineOf(t) : skillsNewerOf(t).length ? 'Both skills installed. ' + SKILLS_NEWER_LINE : 'Both skills installed and current.')
       : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.' + (up.optional ? ' ' + skillsUpdateLineOf(t) : '')) + '</p>';
     doors = (up.optional ? (up.canUpdate ? skillsUpdateButton(t) : zipLinksFor(t)) : '')
       + (ev ? btn2('reveal', simple ? 'Show the folder' : 'Reveal', ' data-path="' + escapeHtml(ev.reveal) + '"') : '');

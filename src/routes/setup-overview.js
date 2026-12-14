@@ -32,7 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus } from '../brain/setup-check.js';
+import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -222,9 +222,20 @@ export function failureReport({ label, harness, platform, version, f }) {
   ].filter(Boolean).join('\n');
 }
 
-/** A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null (the Claude app: account-held). Pure. */
+/**
+ * A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null.
+ * The Claude app (v4.18.0 P15): its account skills as judged from their local
+ * copy (setup-check.js claudeAppSkillsState, the same server fact as the
+ * project page) — 'older' | 'current' | 'newer' (changed), null when it can't
+ * be checked here. Pure.
+ */
 export function skillsWordOf(r, appVersion = null) {
-  if (!r || r.id === 'claude-desktop') return null;
+  if (!r) return null;
+  if (r.id === 'claude-desktop') {
+    const sk = r.skills || {};
+    if (sk.source !== 'claude-account') return null;
+    return sk.state === STATES.OPTIONAL ? 'older' : sk.word === CLAUDE_APP_SKILLS_WORDS.changed ? 'newer' : 'current';
+  }
   const installed = r.skills && Array.isArray(r.skills.installed) ? r.skills.installed : [];
   try {
     const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need: ['my-curator'], appVersion });
@@ -1029,7 +1040,27 @@ function sAgentsMark(f, now, hereName, snoozed) {
   return projectMark({ domain: f.domain, project: f.project, needs: e && Array.isArray(e.needs) ? e.needs : null, checkedAt: e ? e.checkedAt : null, inUse: f.savedAnywhere === false ? true : f.inUse === true, savedAnywhere: f.savedAnywhere !== false, knowledgeOnly: f.knowledgeOnly }, { snoozed, now, hereName });
 }
 
-async function harnessItem(p, now) {
+/**
+ * v4.18.0 (P15): the Claude app's skills row in its Setup item — the SAME
+ * server fact and words as the project page (setup-check.js
+ * claudeAppSkillsState over its local copy of your Claude account's skills):
+ * "Up to date" · "Update available · still works" + the re-upload hint ·
+ * "Changed" · "can't check here". Never a need; never a folder path.
+ */
+export function claudeAppSkillsRow(r) {
+  const sk = (r && r.skills) || {};
+  const per = (sk.accountCopy && Array.isArray(sk.accountCopy.skills) ? sk.accountCopy.skills : []).map((x) => x.skill + ': ' + x.status + (x.to ? ' (' + (x.from === x.to ? x.to : x.from + '–' + x.to) + ')' : '')).join(' · ');
+  if (sk.source !== 'claude-account') {
+    return mkRow({ id: 'skills', state: 'unknown', words: W('can’t check here', 'in your Claude account; no local copy of them on this computer' + (sk.unverified ? ' (its place on this system is unverified)' : '')), route: hereFact() });
+  }
+  if (sk.state === STATES.OPTIONAL) {
+    return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + per), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
+  }
+  const changed = sk.word === CLAUDE_APP_SKILLS_WORDS.changed;
+  return mkRow({ id: 'skills', state: 'ready', words: W((changed ? CLAUDE_APP_SKILLS_WORDS.changed : CLAUDE_APP_SKILLS_WORDS.current), (changed ? CLAUDE_APP_SKILLS_WORDS.changed + ' (changed, or newer than this app — left as it is)' : CLAUDE_APP_SKILLS_WORDS.current) + (per ? ' · ' + per : '')), route: hereFact() });
+}
+
+export async function harnessItem(p, now) {
   const { home } = target();
   const rows = machineRowsFor(home, '');
   const r = rows.find((x) => x && x.id === p.harnessId);
@@ -1056,8 +1087,9 @@ async function harnessItem(p, now) {
       act: bridgeOk ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: p.harnessId }) },
       // `extension` is the installer's reading (package I); null here until it is wired.
       facts: { where, settings: bridgeOk, extension: p.harnessId === 'claude-desktop' ? null : false } }),
-    mkRow({ id: 'skills', state: skillsOk ? 'ready' : 'needs-you', words: skillsOk ? W(p.harnessId === 'claude-desktop' ? 'Skills: a guided upload in the Claude app' : 'Skills installed', 'my-curator skill present') : W('No skills', 'my-curator skill not found'),
-      route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
+    p.harnessId === 'claude-desktop' ? claudeAppSkillsRow(r)
+      : mkRow({ id: 'skills', state: skillsOk ? 'ready' : 'needs-you', words: skillsOk ? W('Skills installed', 'my-curator skill present') : W('No skills', 'my-curator skill not found'),
+        route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
     mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W('Last call ' + (fmtAge(lastCall, now) || 'earlier'), new Date(lastCall).toISOString()) : W('No call from it yet') }),
     mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
     // v4.17.0 review M4: the newest change Undo can still put back gets ONE
@@ -1116,8 +1148,30 @@ async function sharedBrainItem(p) {
   };
 }
 
+/**
+ * v4.18.0 — THE FAST LANE'S ONE SWITCH in Setup (Backup item): "Keep your
+ * computers in step" · On | Off. On → a quiet "Turn off" (POST /api/sync/lane
+ * {on:false}, the existing route; one press, reversible). Off → "Turn on…",
+ * which opens the `lane` flow: the SAME consent card as Add this computer
+ * (LANE_CARD), never a silent switch-on. No other lane control exists (G1).
+ * Only with Backup connected (the route refuses on:true without it).
+ */
+export async function laneSwitchRow(bk) {
+  if (!bk || !bk.configured) return null;
+  let st = dep('laneStatus');
+  if (st === undefined) {
+    try { const { laneContractStatus } = await import('../brain/lane.js'); st = await laneContractStatus(); } catch { st = null; }
+  }
+  if (!st || typeof st.on !== 'boolean') return null;
+  const on = st.on === true;
+  return mkRow({ id: 'lane', state: on ? 'ready' : 'off', words: W(on ? 'Handoffs and Tasks reach your other computers within about 2 minutes' : 'Handoffs and Tasks travel with Back up now',
+    (on ? 'Fast lane on' : 'Fast lane off') + ' · state ' + (typeof st.state === 'string' ? st.state : 'unknown')),
+    act: on ? { words: W('Turn off'), lane: 'off' } : { words: W('Turn on…'), target: tgt('backup', 'backup', 'lane', {}) } });
+}
+
 async function backupItem(now) {
   const bk = await backupFacts();
+  const lane = await laneSwitchRow(bk);
   const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || 'A computer', here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
   return {
     ok: true, id: 'backup', kind: 'backup', title: W('Backup'),
@@ -1125,6 +1179,7 @@ async function backupItem(now) {
       mkRow({ id: 'repository', state: bk.configured ? 'ready' : 'off', words: bk.configured ? W('Connected to a GitHub repository', bk.repoUrl || 'GitHub repository') : W('Not connected'), act: bk.configured ? null : { words: W('Connect Backup…'), target: tgt('backup', 'backup', 'backup-connect', {}) } }),
       mkRow({ id: 'last-backup', state: !bk.configured ? 'off' : bk.lastBackupAt ? 'ready' : 'needs-you', words: bk.lastBackupAt ? W('Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier'), bk.lastBackupAt) : W('Not backed up yet'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
       mkRow({ id: 'automatic', state: bk.autoBackup ? 'ready' : 'off', words: W(bk.autoBackup ? 'Automatic backup is on' : 'Automatic backup is off') }),
+      ...(lane ? [lane] : []),
       mkRow({ id: 'computers', state: computers.length ? 'ready' : 'off', words: computers.length ? W(plural(computers.length, 'computer', 'computers') + ' seen by Backup', computers.map((c) => c.name + (c.here ? ' (this one)' : ' · as of its backup ' + (c.lastBackupAt || 'not known'))).join(' · ')) : W('No computer has backed up yet'), facts: { computers } }),
       mkRow({ id: 'add-computer', state: 'off', words: W('Using The Curator on another computer too?'), act: { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) } }),
     ],

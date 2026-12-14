@@ -148,6 +148,40 @@ section('§3 the Pro skills rows: the Claude app’s own row, never ~/.claude/sk
   ok(r2 && r2.kind === 'ready' && r2.word === 'Up to date' && r2.meta === 'from your Claude account, a local copy', 'current: “Up to date”', r2);
 }
 
+section('§3b one server fact on every screen: Setup’s item and the steps say the same, in the Claude app’s own sentence');
+{
+  const SO = await import('../src/routes/setup-overview.js');
+  const IT = await import('../src/public/next/views/setup/items.js');
+  const cases = [
+    ['older', homeWith(), 'update', 'Update available · still works', /earlier release of The Curator; they still work\. To update, upload/],
+    ['current', homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), appCopy(n)); }), 'ready', 'Up to date', /^The skills in your Claude account are up to date\.$/],
+    ['newer', homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), Buffer.concat([appCopy(n), Buffer.from('\nMine.\n')])); }), 'ready', 'Changed', /changed, or newer than this app; The Curator leaves them as they are\./],
+    [null, homeWith(null), 'unknown', 'can’t check here', null],
+  ];
+  for (const [word, home, state, simple, sentence] of cases) {
+    const r = appOf(machine(home));
+    ok(SO.skillsWordOf(r) === word, 'Setup’s left list: skillsWordOf = ' + word, SO.skillsWordOf(r));
+    const row = SO.claudeAppSkillsRow(r);
+    ok(row.state === state && row.words.simple === simple && !/synced|0000/.test(JSON.stringify(row)), 'Setup’s item row: ' + state + ' · “' + simple + '”', row);
+    const line = IT.detailRow(row, { pro: false });
+    ok(line.title === 'Skills' && line.sub.startsWith(simple) && (state !== 'update' || (line.word === 'Update available' && line.sub === simple + ' · ' + SC.CLAUDE_APP_REUPLOAD_HINT)),
+      'the drawer line: Skills — “' + line.sub + '”' + (line.word ? ' · ' + line.word : ''), line);
+    const t = project(home).tools.find((x) => x.id === 'claude-desktop');
+    const said = SS.claudeAppSkillsSentence(t);
+    ok(sentence ? sentence.test(said || '') : said === null, 'the steps’ own sentence: ' + (said || '(can’t check: its own words stand)'), said);
+    ok(!/Both skills are installed/.test(said || ''), '…never “Both skills are installed”');
+  }
+  ok(SO.skillsWordOf({ id: 'codex', skills: { installed: [] } }) !== undefined, 'control: another harness still goes through its folder verdict');
+  // The Claude app's Setup item (GET /api/setup/item?id=harness:claude-desktop) carries that row.
+  const SCN = await import('../src/routes/setup-connect.js');
+  const r0 = appOf(machine(cases[0][1]));
+  SCN.__setSetupDeps({ machineRows: [r0], usage: { used: { 'claude-desktop': new Date().toISOString() }, started: {} } });
+  const item = await SO.harnessItem({ harnessId: 'claude-desktop' }, Date.now());
+  SCN.__setSetupDeps(null);
+  const sk = item && item.rows.find((x) => x.id === 'skills');
+  ok(sk && sk.state === 'update' && sk.words.simple === 'Update available · still works' && sk.sub.simple === SC.CLAUDE_APP_REUPLOAD_HINT, 'the Claude app’s Setup item: its skills row is the P15 state (never “a guided upload”)', item && item.rows);
+}
+
 section('§4 privacy: no account or organisation id leaves the reader');
 {
   const home = homeWith();

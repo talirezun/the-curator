@@ -41,7 +41,7 @@ import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, crumbHtml, doneL
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewTickAllowed, orchestrateLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
-import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS } from './flows/index.js';
+import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
 import { connectHead, listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
 
@@ -1104,6 +1104,18 @@ function onPress(e) {
         if (S.view) S.view.notice = ok ? 'Copied. Paste it into your agent harness: it reads the project and saves its first handoff.' : 'Could not copy here.';
         if (S.view && S.view.kind === 'item') S.view.outcome = { kind: ok ? 'ready' : 'waiting', text: S.view.notice };
         render();
+      });
+      return;
+    }
+    // v4.18.0: the fast lane's off switch (Backup item, "Keep your computers in step · On").
+    case 'lane-off': {
+      if (el.disabled) return;
+      el.disabled = true;
+      sendJson('POST', '/api/sync/lane', { on: false }).catch(() => null).then((j) => {
+        const ok = !!(j && j.ok === true && j.on === false);
+        const text = ok ? LANE_CARD.off : (j && j.error ? String(j.error) : 'It could not be turned off just now.');
+        if (ok) changed({ section: 'backup', item: 'backup', flow: null });
+        openItem('backup', { outcome: { kind: ok ? 'ready' : 'needs-you', text } });
       });
       return;
     }

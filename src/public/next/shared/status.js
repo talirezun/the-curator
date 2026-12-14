@@ -212,7 +212,9 @@ export const MARKER_WORDS = Object.freeze({
     // through the Claude app's extension (the .mcpb). One word each, never ◆.
     'Connected · settings entry', 'Connected · extension',
     // v4.18.0 (contract §1.1): a task that is done.
-    'Merged']),
+    'Merged',
+    // v4.18.0: the fast lane's one switch in Setup's Backup item ("Keep your computers in step · On").
+    'On']),
   // v4.17.0 (storyboard, one word per state): 'To do' (v4.15.1's Setup-only
   // word) is retired — Setup says 'Needs you', as Home and every page do.
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),

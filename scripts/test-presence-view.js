@@ -350,7 +350,11 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   ok(/kept in step · 1 min ago/.test(text(mini)) && /hm-pc-instep/.test(mini), 'the other computer reads "kept in step · 1 min ago" (route lane, laneAt)', text(mini));
   ok(/this computer: live · Mac mini: kept in step/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'the aside and your backup\'s node say kept in step', text(h).slice(0, 200));
   const pb = clone(P8); pb.others[0].route = 'backup';
-  ok(/as of its backup 3 hr ago/.test(text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), {}))), 'route backup → "as of its backup" (never "kept in step" without the lane)');
+  // v4.18.0 (P14): without the lane, "as of" is the newest arrival — here a save 1 min ago over a 3 hr old backup.
+  { const tb = text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), {}));
+    ok(/as of its newest save, 1 min ago/.test(tb) && !/as of its backup 3 hr ago/.test(tb) && !/Mac mini kept in step ·/.test(tb), 'route backup → the newest arrival, "as of its newest save, 1 min ago" (never "kept in step" without the lane, never the older backup)', tb.slice(0, 300)); }
+  { const ps = clone(pb); for (const sv of ps.others[0].saves) sv.at = '2026-12-14T05:00:00.000Z';
+    ok(/as of its backup 3 hr ago/.test(text(HP.presenceHtml(HM.presenceModel(ps, { now: NOW8 }), {}))), 'route backup, saves older than the backup → "as of its backup 3 hr ago"'); }
   ok(/T-006 the task an agent is on/.test(text(h)), 'the legend explains a task line with a REAL one on screen');
   const leg = text(h.slice(h.indexOf('<p class="hm-pc-legend"')));
   ok(/in use now/.test(leg) && /kept in step arrives/.test(leg) && !/open now|used 3 days ago/.test(leg), 'orchestration on: the legend is the picture\'s (in use now · the task · kept in step)', leg);
