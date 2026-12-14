@@ -55,11 +55,12 @@ export function routeMarkHtml(r, o = {}) {
   if (!simple && !pro) { vocabFault('routeMark: a route mark needs its words'); return ''; }
   const said = o.pro === true ? pro : simple || pro;
   const glyph = icon(ICON_OF_ROUTE[route], { size: 14 });
-  const title = pro && pro !== said ? pro : '';
+  // v4.18.0 (P6, D4): no tooltip over text, and never the Pro words (an ISO
+  // time) in Simple — a compact mark's tooltip says what the layout says.
   if (o.compact === true) {
-    return '<span class="kit-route kit-route-compact" data-route="' + route + '" role="img" aria-label="' + escapeHtml(said) + '" title="' + escapeHtml(pro || said) + '">' + glyph + '</span>';
+    return '<span class="kit-route kit-route-compact" data-route="' + route + '" role="img" aria-label="' + escapeHtml(said) + '" title="' + escapeHtml(said) + '">' + glyph + '</span>';
   }
-  return '<span class="kit-route" data-route="' + route + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' +
+  return '<span class="kit-route" data-route="' + route + '">' +
     glyph + '<span class="kit-route-words">' + escapeHtml(said) + '</span></span>';
 }
 

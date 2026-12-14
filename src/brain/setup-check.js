@@ -38,7 +38,7 @@ import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
-import { normaliseHarness, harnessRowLabel } from './harness-names.js';
+import { normaliseHarness, harnessRowLabel, CLAUDE_CODE_ROW_LABEL } from './harness-names.js';
 import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 import { lastCallMsOf, stillCallsHere } from './in-use.js';
@@ -770,7 +770,24 @@ export function inspectInstructionFile(file, opts = {}) {
     text = readFileSync(file, 'utf8');
   } catch { return empty; }
   const { norm, ...a } = analyseInstructionText(text, opts);
-  return { ...empty, ...a, file, present: true, mtimeMs };
+  const linkTo = instructionLinkTo(file);
+  return { ...empty, ...a, file, present: true, mtimeMs, ...(linkTo ? { linkTo } : {}) };
+}
+
+/**
+ * v4.18.0 (P9): an instruction file that is a LINK to another instruction
+ * file in the same folder (lumina: AGENTS.md → CLAUDE.md) is ONE file: the
+ * target's name, or null. Read-only (lstat + realpath).
+ */
+export function instructionLinkTo(file) {
+  try {
+    if (!lstatSync(file).isSymbolicLink()) return null;
+    const real = realpathSync(file);
+    const dir = realpathSync(path.dirname(file));
+    const name = path.basename(real);
+    if (path.dirname(real) !== dir || name === path.basename(file)) return null;
+    return ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].includes(name) ? name : null;
+  } catch { return null; }
 }
 
 /**
@@ -865,6 +882,43 @@ const LEAD_ANY_RE = /This\s+repository's\s+working\s+state\s+lives\s+in\s+The\s+
 const wsCollapse = (t) => String(t).replace(/\s+/g, ' ').trim();
 
 /**
+ * v4.18.0 (P11) — the domain note the owner's earlier sections carried when a
+ * project's name was in two domains (v4.10.1 era): the domain named at the
+ * FIRST call only, with or without this note after it. These words were
+ * written by Copy-and-edit across the owner's projects, never by the person
+ * as their own instruction, so an older section carrying them is an EARLIER
+ * composition (known), not "known with words added": the update replaces it
+ * whole and never leaves the note dangling after the short section.
+ */
+export const DOMAIN_NOTE = ' (the name exists in two domains, so always pass `domain` on every call, saves included)';
+const CALL = 'project "{{PROJECT}}"';
+const NAMED = 'project "{{PROJECT}}" and domain "{{DOMAIN}}"';
+
+/**
+ * Every domain rendering of one earlier composition's raw text: both calls
+ * named (renderTemplate's domainNeeded), neither, the first only, and the
+ * first (or both) with DOMAIN_NOTE after the first. `missing` is true when a
+ * call stays without the domain and nothing says to pass it.
+ */
+export function domainRenderings(raw, { domain, project }) {
+  const fill = (t) => renderTemplate(t, { domain, project });
+  const out = [
+    { text: renderTemplate(raw, { domain, project, domainNeeded: true }), missing: false },
+    { text: fill(raw), missing: true },
+  ];
+  const at = raw.indexOf(CALL);
+  if (at !== -1) {
+    const head = raw.slice(0, at);
+    const tail = raw.slice(at + CALL.length);
+    const tailBoth = tail.split(CALL).join(NAMED);
+    if (tail.includes(CALL)) out.push({ text: fill(head + NAMED + tail), missing: false });   // named once is enough (v4.10.1 minor 4)
+    out.push({ text: fill(head + NAMED + DOMAIN_NOTE + tail), missing: false });
+    if (tail.includes(CALL)) out.push({ text: fill(head + NAMED + DOMAIN_NOTE + tailBoth), missing: false });
+  }
+  return out;
+}
+
+/**
  * Every text the app ever wrote for this project, rendered, newest first:
  * the short section (current), then each KNOWN_BLOCKS entry and each of its
  * first-k-paragraph prefixes, each in the one-domain and the named-domain
@@ -884,9 +938,8 @@ export function sectionCandidates({ domain, project, domainNeeded = false } = {}
   // entry's first-k-paragraph prefixes (an older Copy that pasted fewer).
   const add = (e, k) => {
     const raw = e.paragraphs.slice(0, k).join('\n');
-    for (const named of [true, false]) {
-      const text = renderTemplate(raw, { domain, project, domainNeeded: named });
-      push({ id: e.id, current: false, whole: k === e.paragraphs.length, domainMissing: dn && !named, antigravity: stopsAntigravity(text), text });
+    for (const r of domainRenderings(raw, { domain, project })) {
+      push({ id: e.id, current: false, whole: k === e.paragraphs.length, domainMissing: dn && r.missing, antigravity: stopsAntigravity(r.text), text: r.text });
     }
   };
   for (let i = KNOWN_BLOCKS.length - 1; i >= 0; i--) add(KNOWN_BLOCKS[i], KNOWN_BLOCKS[i].paragraphs.length);
@@ -1817,6 +1870,23 @@ function toolOf(label) {
 }
 
 /**
+ * v4.18.0 (P5): the harness ids the orchestrator assigned a task to (a task's
+ * `by` is an agent, `scope/machine`), on any computer — such a harness is ON
+ * the project before its first save. Pure.
+ */
+export function assignedToolIds(orch) {
+  const tasks = (orch && orch.on && orch.spec && orch.spec.parsed && Array.isArray(orch.spec.parsed.tasks)) ? orch.spec.parsed.tasks : [];
+  const ids = new Set();
+  for (const t of tasks) {
+    const by = t && typeof t.by === 'string' ? t.by : '';
+    const scope = by.split('/')[0];
+    const tool = scope ? toolOf(scope) : null;
+    if (tool && adapterFor(tool.id)) ids.add(tool.id);
+  }
+  return [...ids];
+}
+
+/**
  * ONE SAVE'S VERDICT (release 6.1, the relay): which agent harness made it and
  * whether it went under ANOTHER name — the same rule the Saved check applies
  * to a harness's newest save (`scope !== id && toolScopeIds().has(scope)`),
@@ -1979,7 +2049,8 @@ export function collectProjectSetup(o) {
     // v4.13.0: the Claude app's ROW is named by the app you open (its chat
     // keeps "Claude app (chat)" in Your brain).
     const isClaudeApp = id === 'claude-desktop';
-    const label = isClaudeApp ? harnessRowLabel(id) : (a?.label || s?.tool.label || custom.get(id) || id);
+    // v4.18.0 (P7): the terminal Claude Code row is named apart from the Claude app's Code tab.
+    const label = isClaudeApp ? harnessRowLabel(id) : id === 'claude-code' ? CLAUDE_CODE_ROW_LABEL : (a?.label || s?.tool.label || custom.get(id) || id);
     const row = { id, label, known: !!a };
     if (isClaudeApp) row.place = 'Code tab';
     if (id === 'claude-desktop' || id === 'claude-code') {
@@ -2116,6 +2187,7 @@ export function collectProjectSetup(o) {
           // v4.10.1: current · edited (current, with your edits) · older ·
           // wrong-project; `diff` the bounded word-level difference.
           ...(f.hasBlock ? { blockState: f.blockState, edited: f.edited === true, ...(f.updateReady ? { updateReady: true, knownBlock: f.knownBlock } : {}), ...(f.blockDiff ? { diff: f.blockDiff } : {}) } : {}),
+          ...(f.linkTo ? { linkTo: f.linkTo } : {}),
           namesProject: f.namesProject, atTop: f.atTop, overCap: f.overCap, blockPastCap: f.blockPastCap, bytes: f.bytes,
           mtime: Number.isFinite(f.mtimeMs) ? new Date(f.mtimeMs).toISOString() : null,
           ...(cap ? { cap } : {}),

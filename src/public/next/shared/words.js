@@ -14,6 +14,12 @@
  */
 
 /** One saved working state, the thing the next agent picks up. */
+/**
+ * v4.18.0 (P7): Claude Code in the terminal (its CLI, ~/.claude.json) and the
+ * Claude app's Code tab are two places with two connections: every row that
+ * names the terminal one says so. The Code tab is the Claude app's row.
+ */
+export const CLAUDE_CODE_TERMINAL = 'Claude Code (terminal)';
 export const HANDOFF = 'handoff';
 export const LATEST_HANDOFF = 'Latest handoff';
 /** Agents' brain tab (was "Next session"). */

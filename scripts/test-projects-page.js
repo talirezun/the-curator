@@ -1667,7 +1667,8 @@ section('§P2 Agents: every row that needs you says WHY; the reader opens on the
     toFix: [], physical: [], computers: [], addable: [] });
   const d = owner();
   const r = M.harnessRows(d)[0];
-  ok(r.kind === 'needs-you', 'CONTROL: the owner\'s Antigravity (connected here, saved only on another computer) is Needs you', r.kind);
+  // v4.18.0 (P12): saved only on another computer — a quiet line here (no ◆, no count); its row still says why, first.
+  ok(r.kind === 'off' && r.elsewhereOnly === true, 'P12: the owner\'s Antigravity (connected here, saved only on another computer) is not a need here', r.kind);
   ok(r.meta.startsWith('Has not saved from this computer yet'), '(a) its row says why, first: "Has not saved from this computer yet"', r.meta);
   ok(!/\d+ steps? left/.test(r.meta), '…not a count the reader has to be opened to explain', r.meta);
   ok(r.action && r.action.attrs['data-setup-act'] === 'tool-open' && r.action.attrs['data-step'] === 'save', '…and its action opens THAT step', JSON.stringify(r.action));
@@ -1855,7 +1856,7 @@ section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minor
   }
   // ── O9: Simple's to-fix notices say the plain twin, Pro the precise words
   {
-    const d = { tools: [{ id: 'codex', label: 'OpenAI Codex CLI' }],
+    const d = { tools: [{ id: 'codex', label: 'OpenAI Codex CLI', saved: { state: 'ok', at: iso(3600e3), thisMachine: true } }],
       toFix: [{ kind: 'bridge', tool: 'codex', text: 'Codex’s MCP entry is missing. Add the MCP entry.', simpleText: 'Codex can’t reach The Curator. Add the setup text.', detail: 'JSON detail', simpleDetail: 'plain detail' }] };
     const sN = M.toFixNotices(d, false)[0];
     const pN = M.toFixNotices(d, true)[0];
@@ -2077,7 +2078,8 @@ section('§R5 harness rows, who resumes, and the needs-you items — one model (
   // A harness whose ONLY step left is its first save is a needs-you item (v4.9.0 decision 2).
   const only = PAYLOADS.find((p) => p.name === 'saved-only-elsewhere').data;
   const its = M.needsItems(only, { machineWord: 'Mac' });
-  ok(its.some((it) => /^save:/.test(it.id) && /[Hh]as not saved from this Mac yet/.test(it.reason)), 'a harness whose only step left is its first save here gets ONE needs-you item that says so', JSON.stringify(its.map((x) => x.reason)));
+  // v4.18.0 (P12): saved only on another computer — not a need on this one (no item); its row still says why.
+  ok(!its.some((it) => /^save:/.test(it.id)) && M.harnessRows(only).some((r) => r.elsewhereOnly && /[Hh]as not saved from this (Mac|computer) yet/.test(r.meta)), 'P12: a harness whose only step left is its first save here is a quiet row (says why), never a needs-you item', JSON.stringify(its.map((x) => x.reason)));
   // o.extra is appended (the page's own), and an extra without a fix is refused.
   const ex = M.needsItems(null, { extra: [{ id: 'k', reason: 'R', fix: { label: 'F', attrs: { 'data-prj-act': 'x' } } }, { id: 'bad', reason: 'no fix' }] });
   ok(ex.length === 1 && ex[0].id === 'k', 'the page\'s own items are added; one without a fix is not (never a dead row)');
@@ -2240,8 +2242,8 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const rest = [];
     const items = M.needsItems(d, { machineWord: 'Mac', rest });
     const ag = items.find((x) => (x.tools || []).includes('antigravity'));
-    ok(ag && /: has not saved from this Mac yet/.test(ag.reason) && ag.fix.attrs['data-setup-act'] === 'copy-first-task',
-      'F6 (a): Antigravity has not saved here — ITS item is in the band, with Copy the first message (the other computer\'s line does not take its place)', JSON.stringify(items.map((x) => [x.reason, x.fix.label])));
+    // v4.18.0 (P12): saved only on another computer — no needs-you item here at all.
+    ok(!ag, 'F6 (a) / P12: Antigravity has not saved here — saved only on travel-air, so it is no item in this computer\'s band', JSON.stringify(items.map((x) => [x.reason, x.fix.label])));
     ok(!items.some((x) => /went under/.test(x.reason)) && rest.some((n) => n.elsewhere && /travel-air/.test(n.title) && /went under/.test(n.title)),
       '…the other computer\'s line is a notice on the tab (o.rest), not a needs-you item', JSON.stringify(rest.map((n) => n.title)));
     const d2 = P0('saved-here-own-then-there-other-name');

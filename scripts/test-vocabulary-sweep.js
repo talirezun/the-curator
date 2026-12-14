@@ -181,7 +181,7 @@ for (const [name, d] of MATRIX) {
     for (const t of d.tools || []) seen.add(M.harnessState(t, d, MW).kind);
   }
   for (const k of [...seen]) ok(ST.MARKER_KINDS.includes(k), 'the model says kind "' + k + '", which is in the marker vocabulary');
-  ok(seen.has('waiting'), 'control: the matrix reaches the file chip kind "waiting" (an older block)');
+  ok(seen.has('update'), 'control: the matrix reaches the file chip kind "update" (an older block, P9)');
   // A9: an older or newer skill never draws ◆ — and the Pro folder rows draw only closed words.
   for (const [name, d] of MATRIX.filter(([n]) => /\(A9\)$/.test(n))) {
     const cells = (d.tools || []).map((t) => M.stepsRow(t, d, MW).cells.curator.kind);

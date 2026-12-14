@@ -61,7 +61,8 @@ const base = () => ({ ok: true, domain: 'software', project: 'harbor-api', check
 const CAUSES = {
   'first save missing (saved on another computer)': {
     f: (d) => { d.tools[0].saved = { state: 'ok', at: iso(60 * 86400e3), scope: 'antigravity', machine: 'travel-air', thisMachine: false }; },
-    reason: /^Has not saved from this Mac yet — it last saved .+ on travel-air\.$/, next: 'save', kind: 'needs-you' },
+    // v4.18.0 (P12): saved on another computer only — a quiet line here, not a need (R1).
+    reason: /^Has not saved from this Mac yet — it last saved .+ on travel-air\.$/, next: 'save', kind: 'off' },
   'first save missing (never saved: not on this project, B7)': {
     // v4.17.1 (B7): never saved this project anywhere, only the first save left → not on this project: off, not a need.
     f: (d) => { d.tools[0].saved = { state: 'none', at: null }; },
@@ -70,7 +71,8 @@ const CAUSES = {
     f: (d) => { d.tools[0].saved.wrongScope = true; d.toFix = [{ tool: 'antigravity', kind: 'wrong-scope', text: 'Antigravity saved under “main”, not under its own name.', fixes: [{ kind: 'copy-block' }] }]; },
     reason: /^It saved under another name\.$/, next: 'save', kind: 'needs-you' },
   'folder not set': {
-    f: (d) => { d.repo = null; d.tools[0].parts.block = { state: 'not-checked', word: 'not checked' }; d.tools[0].block = { files: [] }; d.tools[0].saved = { state: 'none', at: null }; },
+    // v4.18.0 (P5): never saved, but the orchestrator assigned it a task → on this project.
+    f: (d) => { d.repo = null; d.tools[0].parts.block = { state: 'not-checked', word: 'not checked' }; d.tools[0].block = { files: [] }; d.tools[0].saved = { state: 'none', at: null }; d.assignedTools = ['antigravity']; },
     reason: /^Set this project’s folder so its instructions can be checked\.$/, next: 'instructions', kind: 'needs-you' },
   'instructions block missing': {
     f: (d) => { d.tools[0].parts.block = { state: 'fix', word: 'no block' }; d.tools[0].block.files[0] = { name: 'AGENTS.md', present: true, hasBlock: false };
@@ -205,12 +207,12 @@ for (const name of Object.keys(CAUSES)) {
 }
 {
   // The guard can fail: a Simple page that drops the reason is caught.
-  const d = build('first save missing (saved on another computer)');
+  const d = build('saved under another name');
   const lost = M.needsItems(d, { pro: false, machineWord: 'Mac' }).map((n) => ({ ...n, reason: 'Needs you.', detail: '' }));
   const sm = agentsModel(d, false); sm.table.rows = sm.table.rows.map((r) => ({ ...r, sub: 'Needs you.' }));
   const simple = agentsPage(d, false, undefined, lost).replace(/<table[\s\S]*?<\/table>/, P.agentsPanel(sm));
   const faults = pageParityFaults({ simpleTabs: { agents: simple }, proTabs: { agents: agentsPage(d, true) }, proOnly: [] });
-  ok(faults.some((f) => /[Hh]as not saved from this Mac yet/.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
+  ok(faults.some((f) => /saved under/i.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -528,7 +530,8 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
     ok(row && /went under “main”/.test(row.reason), 'M4 Pro: the other computer\'s row says why', row && row.reason);
     const e = load('saved-elsewhere-other-name');
     const c2 = M.agentChecklist(ag(e), e, { ...o, simple: true });
-    ok(c2.kind === 'needs-you' && /^Has not saved from this Mac yet — it last saved .+ on travel-air, under “main”\.$/.test(c2.reason) && c2.items.find((i) => i.key === 'save').state === 'todo',
+    // v4.18.0 (P12): saved only on another computer — not a need on this one; the reason still says where and under which name.
+    ok(c2.kind === 'off' && /^Has not saved from this Mac yet — it last saved .+ on travel-air, under “main”\.$/.test(c2.reason) && c2.items.find((i) => i.key === 'save').state === 'todo',
       'M4 saved only on travel-air under “main”: this Mac has not saved — said with where and under which name', JSON.stringify([c2.kind, c2.reason]));
     ok(simpleNotices(e).filter((x) => x.tool === 'antigravity').every((x) => !x.pointsTo), '…and its notice points to no line of this Mac');
     // CONTROL: a save under another name FROM THIS Mac is still this Mac's fix, with the folder and the first message.
@@ -996,7 +999,10 @@ section('§RP "Can continue, proven by its save" (owner decision 2026-12-02): an
     const sv = surfaces(d, 'antigravity');
     ok(agree(sv) && sv.card !== 'ready', '(c) folder-not-set · Antigravity (never saved here): not Can continue, on every surface', JSON.stringify(sv));
     const items = M.needsItems(d, o);
-    ok(items.filter((x) => x.id === 'folder').length === 1 && items.find((x) => x.id === 'folder').tools.includes('antigravity'), '(c) …named by the ONE folder item', JSON.stringify(items));
+    // v4.18.0 (P5): Antigravity never saved this project, so it is not on it: the ONE folder item stays, naming no harness.
+    ok(items.filter((x) => x.id === 'folder').length === 1 && !items.find((x) => x.id === 'folder').tools.includes('antigravity'), '(c) …the ONE folder item, which does not name a harness that is not on this project (P5)', JSON.stringify(items));
+    const dA = { ...load('folder-not-set'), assignedTools: ['antigravity'] };
+    ok(M.needsItems(dA, o).find((x) => x.id === 'folder').tools.includes('antigravity'), '(c) …and names it once the orchestrator assigned it a task (P5)');
     const el = load('saved-only-elsewhere'); el.repo = null;
     ok(S.agentKind(tool(el, 'antigravity'), el) !== 'ready', '(c) saved-only-elsewhere + folder not set · Antigravity: not Can continue (a save from ANOTHER computer proves nothing here)');
     const blk = (x, id) => S.toolGuideSteps(tool(x, id), x).steps.find((s) => s.key === 'block');

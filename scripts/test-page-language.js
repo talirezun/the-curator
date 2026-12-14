@@ -749,7 +749,7 @@ const GRID = {
   throws(() => stepsRail({ steps: Array.from({ length: STEPS_MAX + 1 }, (_, i) => ({ label: 's' + i, state: 'todo' })) }), 'steps: more than ' + STEPS_MAX + ' THROWS');
   throws(() => stepsRail({ steps: [{ label: 'a', state: 'green' }] }), 'steps: an unknown state THROWS');
   // ── V-1 (a), v4.11.1: ONE rail part, three kinds, its own box (picture s1) ──
-  ok(JSON.stringify(RAIL_KINDS) === JSON.stringify(['todo', 'wizard', 'preview']) && JSON.stringify(STEP_STATES) === JSON.stringify(['done', 'now', 'working', 'error', 'todo']), 'steps: the kinds and the step states are the closed lists');
+  ok(JSON.stringify(RAIL_KINDS) === JSON.stringify(['todo', 'wizard', 'preview']) && JSON.stringify(STEP_STATES) === JSON.stringify(['done', 'now', 'working', 'error', 'todo', 'unseen']), 'steps: the kinds and the step states are the closed lists');
   const S4 = [{ label: 'The invite', state: 'done' }, { label: 'Your GitHub token', state: 'now' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }];
   for (const kind of RAIL_KINDS) {
     const h = stepsRail({ kind, steps: kind === 'preview' ? S4.map((x) => ({ ...x, state: 'todo' })) : S4 });

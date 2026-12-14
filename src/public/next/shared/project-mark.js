@@ -108,7 +108,7 @@ const CLASS_OF_REASON = Object.freeze({
 });
 
 const LABELS = Object.freeze({
-  'claude-code': 'Claude Code', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity',
+  'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity',
   opencode: 'OpenCode', cursor: 'Cursor',
 });
 const str = (v) => (typeof v === 'string' && v ? v : '');

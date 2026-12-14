@@ -32,7 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile, skillsStatus } from '../brain/setup-check.js';
+import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -489,7 +489,7 @@ async function listProjectsRows() {
 }
 
 function labelOfHarness(id) {
-  const L = { 'claude-code': 'Claude Code', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
+  const L = { 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
   return L[id] || id;
 }
 
@@ -556,6 +556,10 @@ async function connectFacts(rows, now) {
     const removedHere = noEntry && removedSet.has(r.id);
     const entryQuiet = noEntry && !removedHere && stillCallsHere(seenAt, now);
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere && !removedHere) continue;
+    // v4.18.0 (P7): Claude Code in the TERMINAL, not connected and never used on
+    // this computer, is not a "when you have time" row (the never-used rule, P5):
+    // people who use Claude Code in the Claude app's Code tab are not asked to set up a CLI they never run.
+    if (r.id === 'claude-code' && !bridgeOk && !entryBroken && !seenAt && !removedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
@@ -565,7 +569,8 @@ async function connectFacts(rows, now) {
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
     if (!bridgeOk && !entryBroken && !usedHere && !removedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
-    const label = r.label || labelOfHarness(r.id);
+    // v4.18.0 (P7): the terminal Claude Code is named apart from the Claude app's Code tab.
+    const label = r.id === 'claude-code' ? labelOfHarness(r.id) : r.label || labelOfHarness(r.id);
     const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
     const wroteAt = connectWrittenAt(r.id);
     const sessionSeen = !!seenAt && (wroteAt === null || seenAt > wroteAt);
@@ -958,22 +963,37 @@ async function projectItem(p, now) {
       const present = ff ? ff.present : (() => { try { return statSync(path.join(repo, name)).isFile(); } catch { return false; } })();
       if (!present) continue;
       let block = 'none';
+      let linkTo = null;
       try {
+        // v4.18.0 (P9): the ONE classifier's word (classifySection, through
+        // analyseInstructionText): current · older (an earlier section the app
+        // wrote) · own (the person's: nothing to do) · problem.
         const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE });
-        block = ins.hasBlock ? (ins.current ? 'current' : 'older') : 'none';
+        linkTo = ins.linkTo || null;
+        block = !ins.hasBlock ? 'none' : ins.current ? 'current' : ins.updateReady ? 'older' : ins.blockState === 'custom' ? 'own' : 'problem';
       } catch { block = 'unreadable'; }
+      // A link to another instruction file in this folder is ONE file: said on its target's row.
+      if (linkTo) continue;
+      const links = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].filter((n) => n !== name && (() => { try { return instructionLinkTo(path.join(repo, n)) === name; } catch { return false; } })());
+      const alsoAs = links.length ? W(` (${links.join(', ')} ${links.length > 1 ? 'link' : 'links'} to it)`, ` (${links.join(', ')} → ${name})`) : W('', '');
       if (name === 'GEMINI.md') {
         if (block === 'none' || block === 'unreadable') continue;
         out.push(mkRow({ id: 'file:GEMINI.md', state: 'info', words: W('GEMINI.md has a Curator section', 'GEMINI.md · ' + (block === 'current' ? 'current' : 'older') + ' block (read-only)'),
           sub: W('The Curator never edits this file. An old section can stop Antigravity answering.', 'Read-only; remove the block by hand'), route: fileRouteFact(gf, name) }));
         continue;
       }
+      const say = (simple, pro) => W(simple + alsoAs.simple, pro + alsoAs.pro);
       out.push(mkRow({
-        // A13: a current block is Done; an older one is a quiet "Update available" (never ◆).
-        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : 'needs-you',
-        words: block === 'current' ? W(`${name} is up to date`, `${name} · block current`) : block === 'older' ? W(`${name} · Update available`, `${name} · older block`) : W(`${name} has no Curator section`, `${name} · no block`),
+        // A13: a current block is Done; an older one is a quiet "Update available" (never ◆);
+        // the person's own section is nothing to do (no chip, no press: P9).
+        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : block === 'own' ? 'info' : 'needs-you',
+        words: block === 'current' ? say(`${name} is up to date`, `${name} · block current`)
+          : block === 'older' ? say(`${name} · Update available · still works`, `${name} · older block`)
+            : block === 'own' ? say(`${name} has your own working-state section`, `${name} · custom section (left as it is)`)
+              : block === 'problem' ? say(`${name}’s Curator section needs a look`, `${name} · section names another project or appears twice`)
+                : say(`${name} has no Curator section`, `${name} · no block`),
         route: fileRouteFact(gf, name),
-        act: block === 'current' ? null : { words: W(block === 'older' ? 'Update…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
+        act: block === 'current' || block === 'own' ? null : { words: W(block === 'older' ? 'Update…' : block === 'problem' ? 'Open…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
       }));
     }
   }

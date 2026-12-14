@@ -345,8 +345,8 @@ export function nowPanel(m) {
   const out = [];
   if (m.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s handoffs.', line: m.error }));
   out.push(notices(m.notices));
-  // v4.16.1: how a complete save was normalised — a quiet Pro line, never a notice.
-  if (m.pro && isStr(m.savedNote)) out.push('<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>');
+  // v4.18.0 (P13): how a complete save was normalised is never on this tab —
+  // in Pro it is ONE quiet line inside that save's reader (noteDrawerBody).
   if (!m.hasSave) {
     // Before the first save (j, j2): three steps, then the slot of the note.
     const r = m.rail || { steps: [], actions: [] };
@@ -464,6 +464,8 @@ export function noteDrawerBody(m) {
   const parts = (m.parts || []).map((p) => drawerPart({ label: p.heading, count: p.count, html: p.html })).join('');
   return (m.waitHtml || parts || '<p class="prj-sub">This handoff is empty.</p>')
     + (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
+    // v4.18.0 (P13): Pro only, one quiet line (model.js savedNotedLine says '' in Simple).
+    + (m.pro && isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '')
     + flow(m.deleteHtml, 'deleteHtml');
 }
 
@@ -646,7 +648,8 @@ export function agentsPanel(m) {
     const noFolder = m.files.every((f) => f && f.word === 'folder not set');
     const files = noFolder
       ? [{ name: 'Project folder', kind: m.folderNeed ? 'needs-you' : 'off', word: 'not set on ' + (m.hereName || 'this ' + word) }]
-      : m.files.map((f) => ({ ...f, routeHtml: m.pro && f.route ? routeMarkHtml(f.route, { pro: true }) : '' }));
+      // v4.18.0 (P6): each file's ONE meta line, in the layout's words (Simple never shows the Pro time).
+      : m.files.map((f) => ({ ...f, routeHtml: f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : '' }));
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
       action: m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '' }));
   }

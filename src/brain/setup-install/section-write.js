@@ -51,7 +51,7 @@
  * directly in that folder (its parent's realpath is the folder's realpath).
  */
 import * as AI from '../../public/next/shared/agent-instructions.js';
-import { classifySection } from '../setup-check.js';
+import { classifySection, domainRenderings } from '../setup-check.js';
 import { ABSENT, P, decodeUtf8, hasBom, readExact, replaceFile } from './common.js';
 
 /** The current section for this project (heading, blank line, six lines; LF; final newline). */
@@ -70,8 +70,9 @@ export function knownCompositions({ domain, project, domainNeeded = false }, ext
   const out = [{ id: 'current', text: current, current: true }];
   for (const e of AI.KNOWN_BLOCKS) {
     const raw = AI.composeKnownBlock(e);
-    for (const dn of [false, true]) {
-      const text = AI.renderTemplate(raw, { domain, project, domainNeeded: dn });
+    // v4.18.0 (P11): every domain rendering the classifier knows, the owner's domain note included.
+    for (const r of domainRenderings(raw, { domain, project })) {
+      const text = r.text;
       if (!out.some((o) => o.text === text)) out.push({ id: e.id, text, current: false });
     }
   }
@@ -280,6 +281,12 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
     const want = conv([(withHeading ? current : current.slice(AI.HEADING.length + 2)).replace(/\n$/, ''), ...kept].join('\n\n'));
     const f = finish(bytes, start, end, want);
     if (cap && f.endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
+    // v4.18.0 (P11): the guard — never change a word outside the section
+    // except to keep the additions the preview lists.
+    const shown = why === 'known' && k.additions ? k.additions.map((x) => x.text) : [];
+    if (!outsideKept({ oldNorm: norm, oldRange: [k.start, k.end], next: f.next, bom, kept, shown, opts: { domain, project, domainNeeded: domainNeeded === true } })) {
+      return { action: 'refuse', reason: 'outside_changed', basis: cur.sha };
+    }
     return {
       action: 'update', basis: cur.sha, replaces: k.id || why,
       diff: { before: text.slice(rawAt(k.start), rawAt(k.end)), after: want },
@@ -308,6 +315,43 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
   const f = finish(bytes, bytes.length, bytes.length, insertText);
   if (cap && f.endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
   return { action: 'add', basis: cur.sha, diff: { before: null, after: current }, _range: { start: bytes.length, end: bytes.length }, _insert: f.insert, _next: f.next };
+}
+
+const wsc = (t) => String(t).replace(/\s+/g, ' ').trim();
+
+/**
+ * v4.18.0 (P11) — THE GUARD over every update. After the update, the text
+ * outside the new section must equal the text outside the old section, plus
+ * only the kept additions the preview showed (each kept paragraph must be
+ * one the card listed, whitespace aside). The new file is classified again
+ * by the one classifier, so a section that would not read as the current
+ * one, a word lost before it, or a word left behind after it (P11: a
+ * dangling domain note) refuses the write: `outside_changed`. Pure.
+ */
+export function outsideKept({ oldNorm, oldRange, next, bom = false, kept = [], shown = [], opts }) {
+  const nextText = decodeUtf8(bom ? next.subarray(3) : next);
+  if (nextText === null) return false;
+  const nn = nextText.replace(/\r\n/g, '\n');
+  const k2 = classifySection(nn, opts);
+  if (!(k2.state === 'current' || k2.state === 'current-edited') || !Number.isInteger(k2.start) || !Number.isInteger(k2.end)) return false;
+  const [s0, e0] = oldRange;
+  if (nn.slice(0, k2.start) !== oldNorm.slice(0, s0)) return false;
+  const oldAfter = oldNorm.slice(e0);
+  const newAfter = nn.slice(k2.end);
+  if (!newAfter.endsWith(oldAfter)) return false;
+  const extra = newAfter.slice(0, newAfter.length - oldAfter.length);
+  const want = kept.map(wsc).filter(Boolean);
+  // The extra text is exactly the kept paragraphs (or, when they hold the
+  // section's own words, inside the edited section itself)…
+  if (wsc(extra) !== wsc(want.join(' '))) {
+    if (wsc(extra) !== '' || k2.state !== 'current-edited') return false;
+    const inside = wsc(nn.slice(k2.start, k2.end));
+    if (!want.every((t) => inside.includes(t))) return false;
+  }
+  // …and each one is an addition the card listed (a long one shown cut, '…').
+  const listed = shown.map(wsc);
+  const isListed = (t) => listed.some((x) => x === t || (x.includes('…') && x.split('…').filter(Boolean).every((part) => t.includes(part.trim()))));
+  return want.every(isListed);
 }
 
 /** Execute: the person's bytes outside the range asserted on the CURRENT file (M9), then the shared write. */

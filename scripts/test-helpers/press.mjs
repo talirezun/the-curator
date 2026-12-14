@@ -182,6 +182,34 @@ export async function vocabFaults(page) {
   return Array.isArray(r) ? r : [];
 }
 
+/**
+ * v4.18.0 (P10): every visible › (the kit's chevron glyph) that is NOT a press.
+ * A chevron says "this opens"; the gate presses CONTROLS, so a › drawn in a
+ * plain cell was never pressed and never failed (the project page's harness
+ * table). Hit-tested at the glyph's centre, as a person's click lands: the
+ * element there must be (inside) a control.
+ */
+export async function deadChevrons(page) {
+  const r = await evalSafe(page, () => {
+    const out = [];
+    const CTRL = 'button, a[href], [role="button"], [role="tab"], [role="link"], [data-kit-row-open], [data-setup-door], summary, label, input, select';
+    for (const svg of document.querySelectorAll('svg')) {
+      const p = svg.querySelector('path');
+      if (!p || !/^m9 6 6 6-6 6$/.test((p.getAttribute('d') || '').trim())) continue;
+      const b = svg.getBoundingClientRect();
+      if (b.width < 1 || b.height < 1 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
+      if (getComputedStyle(svg).visibility === 'hidden') continue;
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (!hit || hit.closest(CTRL)) continue;
+      const host = svg.closest('#setup-dock') ? 'setup' : svg.closest('#sidebar') ? 'sidebar' : svg.closest('#main') ? 'main' : svg.closest('#reader-root') ? 'reader' : 'other';
+      const row = svg.closest('tr, li, .kit-row, [data-kit-row]');
+      out.push(host + ': › not a press' + (row ? ' in "' + (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) + '"' : ''));
+    }
+    return out;
+  });
+  return Array.isArray(r) ? r : [];
+}
+
 export const errorsOf = (evs) => evs.filter((e) => e.kind === 'console-error' || e.kind === 'exception' || e.kind === 'api-fail');
 export const fmtErr = (e) => e.kind === 'api-fail' ? `${e.method || ''} ${String(e.url).replace(/^https?:\/\/[^/]+/, '')} → ${e.status}${e.error ? ' ' + e.error : ''}` : `${e.kind}: ${e.text}`;
 
@@ -195,6 +223,7 @@ export async function drawScreen(page, ctx, screen) {
   return {
     recipeError, couldNotDraw: cnd.filter((c) => c.visible).map((c) => c.text), errors: errorsOf(evs).map(fmtErr),
     vocab: await vocabFaults(page),
+    chevrons: await deadChevrons(page),
     blocked: evs.filter((e) => e.kind === 'blocked').map((e) => e.method + ' ' + e.url.replace(/^https?:\/\/[^/]+/, '') + ' (' + e.reason + ')'),
   };
 }

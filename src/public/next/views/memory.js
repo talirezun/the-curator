@@ -4573,8 +4573,7 @@ function prjNowModel(read) {
   const m = {
     pro,
     notices: split0.rest.slice(),
-    // v4.16.1: a normalised ("noted") save is a quiet Pro line, never a banner.
-    savedNote: savedNotedLine(lastOf.lastSaveKind || null, lastOf.lastSaveNotes, pro),
+    // v4.18.0 (P13): a normalised ("noted") save's note lives in that save's reader (Pro), never on this tab.
     hasSave: scopes.length > 0,
     error: state.detailError && !nd ? state.detailError : null,
     deleteHtml,
@@ -5173,6 +5172,9 @@ function noteDrawer() {
       parts,
       waitHtml: cur ? '' : '<p class="prj-wait" aria-busy="true">Reading the handoff…</p>',
       earlier: earlierN > 0 ? fmtCount(earlierN) + ' earlier save' + (earlierN === 1 ? '' : 's') + ' from ' + who + ' in' : '',
+      // v4.18.0 (P13): how the save was normalised — Pro only, one quiet line, here and nowhere else.
+      pro: isPro(),
+      savedNote: savedNotedLine((cur || newest).lastSaveKind || null, (cur || newest).lastSaveNotes, isPro()),
       deleteHtml: !readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '',
     }),
     footer: {

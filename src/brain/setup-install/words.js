@@ -84,6 +84,8 @@ export const REASONS = Object.freeze({
   block_edited: ['You changed The Curator\'s section in this file, so it is not replaced. Copy the new text instead.', '‹f›: the section differs from every known version (block_edited).'],
   block_twice: ['This file has The Curator\'s section twice, so it is not changed.', '‹f› holds two sections (block_twice).'],
   block_wrong_project: ['The section in this file names another project, so it is not changed.', '‹f› names another project (block_wrong_project).'],
+  // v4.18.0 (P11): the guard — an update that would change text outside the section (beyond the kept words the preview listed) is never written.
+  outside_changed: ['The update would change text outside The Curator\'s section in this file, so nothing was written. Your file stays as it is.', '‹f›: the update would change text outside the section beyond the listed additions (outside_changed). Nothing was written.'],
   block_cap: ['‹h› reads only the start of this file, and the section would end past that, so it is not written.', '‹f›: the section would end past ‹h›\'s cap (block_cap).'],
   marker_wrong_project: ['This folder\'s .curator-project names another project, so nothing here is changed.', '‹f› names another project (marker_wrong_project).'],
   project_not_set: ['Choose the project first.', 'No project given (project_not_set).'],

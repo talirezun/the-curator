@@ -172,7 +172,7 @@ section('§8 polish — said once');
   const files = (words) => ['.cursor/rules', 'AGENTS.md', 'CLAUDE.md'].map((n, i) => ({ name: n, kind: 'off', word: words[i] }));
   const panelOf = (m) => textOf(parseHtml(PG.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: { columns: [], rows: [] }, grid: gridModel, filesNeed: false, notices: [], ...m })));
   const none = panelOf({ files: files(['folder not set', 'folder not set', 'folder not set']) });
-  ok('Simple, no folder: "folder not set" is said once, not once per file', (none.match(/folder not set/g) || []).length === 0 && /Project folder/.test(none) && !/\.cursor\/rules/.test(none), none);
+  ok('Simple, no folder: "folder not set" is said once, not once per file', (none.match(/not set/g) || []).length === 1 && (none.match(/Project folder/g) || []).length === 1 && !/\.cursor\/rules/.test(none), none);
   const some = panelOf({ files: files(['current', 'folder not set', 'current']) });
   ok('CONTROL: with a folder the files are named', /AGENTS\.md/.test(some) && /CLAUDE\.md/.test(some));
   const pageSrc = readFileSync(path.join(NEXT, 'views/projects/page.js'), 'utf8');

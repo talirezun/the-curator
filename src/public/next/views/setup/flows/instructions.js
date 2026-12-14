@@ -24,7 +24,7 @@ import { undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from '.
 
 export const STEPS = Object.freeze(['What it needs', 'What changes', 'Done']);
 const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'up to date, with your own words', custom: 'your own working-state section · left as it is', 'wrong-project': 'names another project', unreadable: 'could not be read' };
-const HARNESS_NAME = { 'claude-code': 'Claude Code', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
+const HARNESS_NAME = { 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
 const hname = (id) => HARNESS_NAME[id] || id;
 const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
@@ -70,6 +70,30 @@ export function instructionsOutcome(results, keepLocal) {
   if (!parts.length) return { kind: 'ready', text: 'Nothing needed changing: the section is already there.', share: '' };
   return { kind: 'ready', text: parts.join(' '), share };
 }
+
+/**
+ * v4.18.0 (P2): every precedence warning on the screen, once each (by code),
+ * in the layout's words. Simple never shows a code: a warning that arrives
+ * as a bare code (the scan's `warn` before v4.18.0) is said by the general
+ * refusal sentence instead.
+ */
+export function warningsHtml(recWarn, conflict, pro) {
+  const list = [];
+  const seen = new Set();
+  const add = (w) => {
+    if (!w) return;
+    const code = typeof w === 'string' ? w : str0(w.code);
+    if (code && seen.has(code)) return;
+    if (code) seen.add(code);
+    const wd = typeof w === 'object' && w.words ? w.words : null;
+    list.push(wd || { simple: 'The file you chose changes which file another agent harness reads.', pro: code ? 'Precedence warning (' + code + ').' : '' });
+  };
+  if (conflict && Array.isArray(conflict.warn) && conflict.warn.length) conflict.warn.forEach(add);
+  else if (conflict) list.push(conflict.words);
+  add(recWarn);
+  return list.map((w) => refusalHtml(w, pro)).join('');
+}
+const str0 = (v) => (typeof v === 'string' && v ? v : '');
 
 export const flow = {
   id: 'instructions',
@@ -159,15 +183,20 @@ export const flow = {
         esc(r.present ? 'add to it' : 'create it') + '</span></label>').join('') + '</div>';
     const newFiles = st.files.filter((n) => !rows.some((r) => r.name === n && r.tracked));
     const keep = sc.repo && sc.repo.known !== false && newFiles.length
-      ? '<label class="su-opt"><input type="checkbox" class="cur-check" data-su-act="keep-local"' + (st.keepLocal ? ' checked' : '') + '><b>Keep it on this computer only</b>' +
-        '<span>For a team repository: your team will not see the file. It then does not travel to your other computers either.</span></label>' : '';
+      // v4.18.0 (P1): the title and its description STACK beside the box (never one word per line).
+      ? '<label class="su-opt su-opt-stack"><input type="checkbox" class="cur-check" data-su-act="keep-local"' + (st.keepLocal ? ' checked' : '') + '><span class="su-opt-text"><b>Keep it on this computer only</b>' +
+        '<span>For a team repository: your team will not see the file. It then does not travel to your other computers either.</span></span></label>' : '';
     return rail + '<p class="su-lead">' + esc(words(rec.why, pro) || 'What The Curator found in ' + st.project + '’s folder.') + '</p>' +
       (rows.length ? drawerGroup({ label: 'In the project’s folder', route: words(sc.repo && sc.repo.words, pro) || 'this computer', rows: rows.map((r) => ({ kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word })) }) : '') +
-      (rec.warn ? refusalHtml(rec.warn.words || rec.warn, pro) : '') +
-      (st.conflict ? refusalHtml(st.conflict.words, pro) + (Array.isArray(st.conflict.warn) ? st.conflict.warn.map((w) => refusalHtml(w.words, pro)).join('') : '') +
-        '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Add it anyway', id: 'su-instr-confirm', attrs: { 'data-su-act': 'confirm-warning' } }) + '</p>' : '') +
+      // v4.18.0 (P2): the precedence warning ONCE (the scan's and the plan's are
+      // the same warning, by its code), in words — never a code in Simple.
+      warningsHtml(rec.warn, st.conflict, pro) +
       (choosable.length ? picks + keep : '') +
-      mainActs(st.files.length ? { label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: st.busy } : null);
+      // v4.18.0 (P2): ONE control for the act — with the warning shown, the
+      // main press confirms it and goes on ("Add it anyway"), never a second button.
+      mainActs(st.files.length ? (st.conflict
+        ? { label: st.busy ? 'Checking…' : 'Add it anyway', id: 'su-continue', attrs: { 'data-su-act': 'confirm-warning' }, disabled: st.busy }
+        : { label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: st.busy }) : null);
   },
   async press(act, el, st, api) {
     switch (act) {

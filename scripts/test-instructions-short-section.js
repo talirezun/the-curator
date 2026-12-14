@@ -132,8 +132,9 @@ try {
       ok(nextText.endsWith(tail) && nextText.includes(AI.composeProjectSection({ domain: 'projects', project, domainNeeded: dn }).trimEnd()), `${label}: the short section in its place, the person's next section untouched`);
     }
     const dn = plan(folder({ 'CLAUDE.md': fx('domain-note-claude.md') }), 'CLAUDE.md', 'beacon-yard', { domainNeeded: true });
-    ok(Array.isArray(dn.additions) && dn.additions.length === 1 && /the name exists in two domains/.test(dn.additions[0].text), 'the person\'s words inside the old section are LISTED for the preview (never dropped silently)', dn.additions);
-    ok(dn._next.toString('utf8').includes('two domains, so always pass `domain` on every call, saves included)'), '…and KEPT in the file, as written (review M1)');
+    // v4.18.0 (P11): the domain note is the app's earlier rendering, not the person's words: replaced whole, never left dangling.
+    ok(!dn.additions && !dn.keepsWords, 'the domain note inside the old section is an earlier rendering (P11): nothing listed as kept', dn.additions);
+    ok(!/the name exists in\s+two domains/.test(dn._next.toString('utf8')), '…and no dangling note after the short section (P11)');
     const own = plan(folder({ 'CLAUDE.md': fx('own-section-claude.md') }), 'CLAUDE.md', 'lantern');
     ok(own.action === 'none' && own.reason === 'block_custom' && own.replaceable === true, 'lumina CLAUDE.md shape: the person\'s own section (own heading) → left (none, block_custom: never a need), replaceable on request', own);
     const ownR = plan(folder({ 'CLAUDE.md': fx('own-section-claude.md') }), 'CLAUDE.md', 'lantern', { replaceCustom: true });
@@ -231,7 +232,8 @@ try {
     ok(!M.needsItems(d).some((it) => (it.tools || []).includes('antigravity')), '…and it names no need (Home, the sidebar and Setup count needsItems)', M.needsItems(d).map((x) => x.reason));
     const d2 = fxd('saved-only-elsewhere.json');
     const t2 = d2.tools.find((x) => x.id === 'antigravity');
-    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'No save yet', 'CONTROL: a harness that saved this project on another computer still asks for its first save here');
+    // v4.18.0 (P12): saved on another computer only — "Not here yet", a quiet line, never a need here.
+    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'Not here yet' && M.harnessState(t2, d2).kind === 'off', 'P12: a harness that saved this project on another computer only: "Not here yet", not a need here');
     // v4.17.1 FIX1 (B7 on the owner's real folder): the same rule for the
     // instructions step, and an earlier section that still works is never
     // "its instructions don't mention this project yet".
@@ -302,7 +304,7 @@ try {
     const by = F('projects/beacon-yard', 'CLAUDE.md');
     ok(P('projects/beacon-yard').ownership === 'team' && by.choice === 'keep' && by.left === 'team_tracked' && /team’s repository/.test(by.words.simple) && /cannot be kept on this computer only/.test(by.words.simple),
       'beacon-yard (a team\'s repository, tracked): left by default, and it says a tracked file cannot be kept on this computer only', by);
-    ok(/Words you added to the old section stay in the file, after the short section/.test(by.words.simple) && /the name exists in two domains/.test(by.words.simple), '…and the person\'s added words are named in Simple, not only in Pro, as KEPT (review M1)', by.words.simple);
+    ok(!/Words you added/.test(by.words.simple) && !/the name exists in two domains/.test(by.words.simple), '…and the domain note is not called the person\'s words (P11)', by.words.simple);
     eq('quiet-notes (yours, owner spelled with capitals): both files → update', [F('projects/quiet-notes', 'CLAUDE.md').choice, F('projects/quiet-notes', 'AGENTS.md').choice], ['update', 'update']);
     eq('lantern: the person\'s own section left, replaceable; AGENTS.md said as a link', [F('projects/lantern', 'CLAUDE.md').state, F('projects/lantern', 'CLAUDE.md').replaceable, F('projects/lantern', 'AGENTS.md').state, F('projects/lantern', 'AGENTS.md').linkTo], ['custom', true, 'link', 'CLAUDE.md']);
     eq('relay (team): its own bullet left, not replaceable; its pointer CLAUDE.md has no section', [F('projects/relay', 'AGENTS.md').state, F('projects/relay', 'AGENTS.md').replaceable, F('projects/relay', 'CLAUDE.md').state], ['custom', false, 'no-section']);
