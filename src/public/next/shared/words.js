@@ -118,6 +118,20 @@ export const WORKER = 'Worker';
 export const ORCHESTRATE_THIS_PROJECT = 'Orchestrate this project';
 export const KEPT_IN_STEP = 'kept in step';
 export const KEEP_COMPUTERS_IN_STEP = 'Keep your computers in step';
+
+/**
+ * v4.18.0 audit M4: a fast lane that is ON but stopped, by its contract state
+ * (GET /api/sync/lane): the plain sentence and the press that resolves it.
+ * One wording for Setup's Backup line (setup-overview.js laneSwitchRow) and
+ * the lane flow's fix screen. No code is ever shown in Simple.
+ */
+export const LANE_TROUBLE = Object.freeze({
+  'identity-conflict': { simple: 'Stopped: GitHub has a copy of this computer’s handoffs this computer did not send just now. A restore from an older copy does this; so does a copied disk.', act: 'Check and restart…' },
+  'git-too-old': { simple: 'Stopped: the fast lane needs git 2.29 or later on this computer. Backup still works; handoffs travel with Back up now.', act: 'Try again…' },
+  paused: { simple: 'Paused: handoffs are not reaching your other computers right now. Back up now still carries them.', act: 'Try again…' },
+  refused: { simple: 'Waiting: handoffs are not reaching your other computers right now. Back up now still carries them.', act: 'Try again…' },
+});
+
 export const TASK_STATES = Object.freeze(['To do', 'In progress', 'In review', 'Merged', 'Blocked', 'Canceled']);
 
 // ── Pro is a free VIEW, never a plan (v4.15.1, the cold gate on Setup) ────

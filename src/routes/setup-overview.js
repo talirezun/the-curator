@@ -42,6 +42,7 @@ import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '..
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
+import { LANE_TROUBLE } from '../public/next/shared/words.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
@@ -1164,9 +1165,29 @@ export async function laneSwitchRow(bk) {
   }
   if (!st || typeof st.on !== 'boolean') return null;
   const on = st.on === true;
+  // v4.18.0 audit M4: a lane that is ON but not running says so, in both
+  // layouts, with plain words and the one press that resolves it — never a
+  // ✓ "within about 2 minutes" over a stopped lane, never a code in Simple.
+  const trouble = on && typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off' ? laneTrouble(st) : null;
+  if (trouble) {
+    return mkRow({ id: 'lane', state: 'needs-you', words: W(trouble.simple, 'Fast lane on · state ' + st.state + (st.words && st.words.pro ? ' · ' + st.words.pro : '')),
+      act: { words: W(trouble.act), target: tgt('backup', 'backup', 'lane', {}) }, never_pro: true });
+  }
   return mkRow({ id: 'lane', state: on ? 'ready' : 'off', words: W(on ? 'Handoffs and Tasks reach your other computers within about 2 minutes' : 'Handoffs and Tasks travel with Back up now',
     (on ? 'Fast lane on' : 'Fast lane off') + ' · state ' + (typeof st.state === 'string' ? st.state : 'unknown')),
     act: on ? { words: W('Turn off'), lane: 'off' } : { words: W('Turn on…'), target: tgt('backup', 'backup', 'lane', {}) } });
+}
+
+/**
+ * The stopped lane's plain sentence and its fix (audit M4). The lane flow
+ * carries the press: Check and restart (an identity conflict with one writer,
+ * audit M5) or Try again (every other stop: a refused token, no network, an
+ * old git). Words only — the state code stays in Pro.
+ */
+export function laneTrouble(st) {
+  const t = LANE_TROUBLE[st.state] || LANE_TROUBLE.refused;
+  const why = st.detail && typeof st.detail.why === 'string' && st.state !== 'identity-conflict' && st.state !== 'git-too-old' ? st.detail.why : '';
+  return { simple: why ? t.simple + ' ' + why : t.simple, act: t.act };
 }
 
 async function backupItem(now) {

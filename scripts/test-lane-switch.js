@@ -16,6 +16,10 @@
  *   §4 G1, by source: the ONLY presses that write the lane are the consent
  *      card (Add this computer, the lane flow) and this line's Turn off; no
  *      other page posts to /api/sync/lane.
+ *   §5 (audit M4/M5) a lane that is ON but stopped: the line is "Needs you" in
+ *      BOTH layouts with a plain sentence (no code in Simple) and one fix door;
+ *      the flow's fix screen: Check → Restart (identity conflict, only when the
+ *      check says safe) or Try again (every other stop).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -112,6 +116,50 @@ section('§4 G1 by source: no second lane control anywhere');
     'the lane is written only by the consent card (Add this computer, the lane flow) and Backup’s Turn off', writers);
   const offPress = files.filter((f) => /data-su-act['"]?\s*:\s*['"]lane-off['"]|data-su-act="lane-off"/.test(readFileSync(f, 'utf8'))).map((f) => path.relative(ROOT, f));
   ok(offPress.length === 1 && offPress[0] === 'src/public/next/views/setup/page.js', 'one “Turn off” press, drawn in one place (Setup’s item rows)', offPress);
+}
+
+section('§5 a stopped lane says so, in both layouts, with its fix (audit M4/M5)');
+{
+  const CODES = /lane-[a-z]|identity-conflict|git-too-old|state (paused|refused|ok)\b/;
+  for (const state of ['paused', 'identity-conflict', 'git-too-old', 'refused']) {
+    const r = await rowFor({ on: true, state, words: { simple: 'x', pro: 'fast lane: ' + state }, detail: { why: state === 'paused' ? 'GitHub refused the token. The fast lane pauses until Back up now works again.' : null } });
+    ok(r && r.state === 'needs-you' && r.never_pro === true, state + ': the line is a need, never Pro-only', r);
+    ok(!/within about 2 minutes/.test(r.words.simple) && !CODES.test(r.words.simple), state + ': Simple never promises 2 minutes and shows no code', r.words.simple);
+    ok(r.act && r.act.target && r.act.target.flow === 'lane' && !r.act.lane, state + ': its one press opens the lane flow’s fix', r.act);
+    ok(r.act.words.simple === (state === 'identity-conflict' ? 'Check and restart…' : 'Try again…'), state + ': the press says what it does', r.act.words);
+    for (const pro of [false, true]) {
+      const h = drill([r], pro);
+      ok(/Needs you/.test(text(h)) && !/\bOn\b/.test(text(h).replace(/Turn on/g, '')), state + (pro ? ', Pro' : ', Simple') + ': the drawer says “Needs you”, never “On”', text(h));
+      ok(buttons(h).filter((b) => /Try again|Check and restart|Turn off/.test(b.label)).length === 1, state + (pro ? ', Pro' : ', Simple') + ': one lane control', buttons(h));
+    }
+  }
+  const lane = F.FLOWS.lane;
+  // identity conflict: Check, then Restart only when safe.
+  const st = lane.init({}); st.lane = { on: true, state: 'identity-conflict' };
+  let b = buttons(lane.html(st, { pro: false }));
+  ok(b.filter((x) => x.primary).length === 1 && b.find((x) => x.primary).act === 'lane-check', 'conflict: one primary, Check', b);
+  const calls = [];
+  const mkApi = (getAns, postAns) => ({ get: async (u) => { calls.push(['GET', u]); return getAns; }, post: async (u, body) => { calls.push(['POST', u, body]); return postAns; }, render() {}, changed() {}, finish(x) { calls.push(['finish', x]); } });
+  await lane.press('lane-check', null, st, mkApi({ ok: true, tip: null, safe: false, error: 'Another computer really is sending as this one.' }, null));
+  b = buttons(lane.html(st, { pro: false }));
+  ok(!b.some((x) => x.act === 'lane-restart') && /really is sending/.test(text(lane.html(st, { pro: false }))), 'a real second writer: no Restart, the refusal said', b);
+  await lane.press('lane-restart', null, st, mkApi(null, { ok: true }));
+  ok(!calls.some((c) => c[0] === 'POST'), 'a restart press without a safe check posts nothing', calls);
+  const tip = 'a'.repeat(40);
+  const s2 = lane.init({}); s2.lane = { on: true, state: 'identity-conflict' };
+  await lane.press('lane-check', null, s2, mkApi({ ok: true, tip, safe: true }, null));
+  b = buttons(lane.html(s2, { pro: false }));
+  ok(b.filter((x) => x.primary).length === 1 && b.find((x) => x.primary).act === 'lane-restart', 'safe: one primary, Restart from this computer', b);
+  calls.length = 0;
+  await lane.press('lane-restart', null, s2, mkApi(null, { ok: true, on: true, state: 'ok' }));
+  ok(calls[0][0] === 'POST' && calls[0][1] === '/api/sync/lane/restart' && calls[0][2].confirm === tip, 'Restart posts the checked snapshot as its confirm', calls);
+  // any other stop: Try again posts {on:true}.
+  const s3 = lane.init({}); s3.lane = { on: true, state: 'paused' };
+  b = buttons(lane.html(s3, { pro: false }));
+  ok(b.filter((x) => x.primary).length === 1 && b.find((x) => x.primary).act === 'lane-retry', 'paused: one primary, Try again', b);
+  calls.length = 0;
+  await lane.press('lane-retry', null, s3, mkApi(null, { ok: true, on: true, state: 'ok' }));
+  ok(calls[0][0] === 'POST' && calls[0][1] === '/api/sync/lane' && calls[0][2].on === true, 'Try again posts {on:true}', calls);
 }
 
 console.log(`\ntest-lane-switch: ${pass} passed, ${fail} failed`);

@@ -21,6 +21,7 @@ import {
 } from '../mcp-install.js';
 import { adapterFor, mcpEntryFor } from '../harness-adapters.js';
 import { ABSENT, replaceFile } from './common.js';
+import { removePropText } from './opencode-write.js';
 
 const CODE = { corrupt: 'invalid_json', lossy_number: 'number_precision' };
 export const jsonReason = (r) => CODE[r] || r;
@@ -153,9 +154,31 @@ export function planJsonRemove({ harness, file, io, platform }) {
     basis: read.sha,
     others: otherServerNames(read.doc, key),
     removedText: entryLines(maskedEntry(ours)),
-    _next: Buffer.from(serialise(next, read.fmt || detectFormat('')), 'utf8'),
+    _next: removeBytes(read, key, next),
     _key: key,
   };
+}
+
+const canonJson = (v) => (Array.isArray(v) ? v.map(canonJson) : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonJson(v[k])])) : v);
+/**
+ * The bytes after taking our key out (audit m4): ONLY our key's span is cut
+ * from the file's own text (its BOM, line endings, tabs and every other
+ * server's formatting kept byte for byte), proven by parsing the result back
+ * to exactly the intended document. Should that cut not be provable, the old
+ * value-exact re-serialisation is the fallback (never a different document).
+ */
+function removeBytes(read, key, next) {
+  const fallback = Buffer.from(serialise(next, read.fmt || detectFormat('')), 'utf8');
+  if (!Buffer.isBuffer(read.bytes)) return fallback;
+  const bom = read.bytes.length >= 3 && read.bytes[0] === 0xef && read.bytes[1] === 0xbb && read.bytes[2] === 0xbf;
+  const text = (bom ? read.bytes.subarray(3) : read.bytes).toString('utf8');
+  const cut = removePropText(text, key, 'my-curator');
+  if (cut === null) return fallback;
+  let parsed;
+  try { parsed = JSON.parse(cut); } catch { return fallback; }
+  if (JSON.stringify(canonJson(parsed)) !== JSON.stringify(canonJson(next))) return fallback;
+  const body = Buffer.from(cut, 'utf8');
+  return bom ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), body]) : body;
 }
 
 /** Execute a planned JSON remove through the shared write (backup → CAS → replace → read back). */

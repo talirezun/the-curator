@@ -134,7 +134,7 @@ export function detailRow(r, o) {
   return {
     id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
     // v4.18.0: the lane switch says its own state word (On / Off), never "Done".
-    word: id === 'lane' ? (r.state === 'ready' ? 'On' : 'Off') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : r.state === 'ready' ? 'Done' : undefined,
+    word: id === 'lane' && r.state !== 'needs-you' ? (r.state === 'ready' ? 'On' : 'Off') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : r.state === 'ready' ? 'Done' : undefined,
     act: r.act && r.act.words ? { words: wordsOf(r.act.words, false), target: r.act.target || null, copy: r.act.copy || null, lane: r.act.lane === 'off' ? 'off' : null } : null,
     route, never: r.never_pro === true,
     facts: r.facts && typeof r.facts === 'object' ? r.facts : null,

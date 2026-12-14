@@ -305,6 +305,11 @@ try {
     ok(tOld.outcome === 'unavailable' && tOld.code === 'lane-git-too-old', 'git 2.28: the lane is unavailable (no fallback)', tOld);
     ok(W.git(['rev-parse', `refs/curator-lane/${A.machine}`], { gitDir: B.gitDir }).trim() === recv0 && fh() === fhOld, 'and nothing was fetched');
     ok(/2\.29/.test((await lane.laneStatus()).why || ''), 'the status names the git version needed');
+    // Audit m7: a FAILED `git version` (no answer, unparseable) is never remembered as "too old".
+    lane.__setGitVersionForTest('');
+    ok((await lane.__lane.gitGate()) === false && lane.__gitGateCacheForTest() === null, 'a failed git version answers no for this tick and is not remembered');
+    lane.__setGitVersionForTest('git version 2.28.1');
+    ok((await lane.__lane.gitGate()) === false && lane.__gitGateCacheForTest() && lane.__gitGateCacheForTest().ok === false, 'a PARSED old version is remembered');
     lane.__setGitVersionForTest(null);
     // gc after the parent was pruned: the next send falls back to an orphan + lease.
     W.activate(A);

@@ -86,6 +86,8 @@ let _gitOk = null; // { ok, version }
 /** TEST-ONLY: pretend git says `version` (e.g. 'git version 2.28.0'); null restores. */
 let _versionOverride = null;
 export function __setGitVersionForTest(v) { _versionOverride = v; _gitOk = null; }
+/** TEST-ONLY: what the version gate remembers (null = it will ask git again). */
+export function __gitGateCacheForTest() { return _gitOk ? { ..._gitOk } : null; }
 export function parseGitVersion(text) {
   const m = /git version (\d+)\.(\d+)/.exec(String(text || ''));
   return m ? [Number(m[1]), Number(m[2])] : null;
@@ -97,8 +99,12 @@ async function gitGate() {
   if (_gitOk) return _gitOk.ok;
   let text = _versionOverride;
   if (text === null) { try { text = await gText(['version']); } catch { text = ''; } }
-  const ok = gitVersionOk(parseGitVersion(text));
-  _gitOk = { ok };
+  const v = parseGitVersion(text);
+  const ok = gitVersionOk(v);
+  // Only a PARSED version is remembered: a failed `git version` (a busy
+  // machine, a timeout) is asked again on the next tick, never kept as
+  // "too old" for the life of the process (v4.18.0 audit m7).
+  if (v) _gitOk = { ok };
   return ok;
 }
 
@@ -313,18 +319,29 @@ async function remoteSha(ref) {
 }
 
 /** May a remote snapshot of OUR branch be adopted? Only when it loses nothing: every journal it holds is a prefix of ours. */
-async function remoteIsOurs(sha, own, domainsDir) {
+async function remoteIsOurs(sha, own, domainsDir, { strict = false } = {}) {
   const probe = `${PROBE_PREFIX}${own}`;
   try {
     await (await S()).laneFetch([`+${BRANCH_PREFIX}${own}:${probe}`]);
+    // strict (the restart): the snapshot judged must be the one the caller saw.
+    if (strict && sha && (await gText(['rev-parse', `${probe}^{commit}`])) !== sha) return false;
     const tree = String((await g(['ls-tree', '-r', '-z', '-l', '--full-tree', probe])).stdout).split('\0').filter(Boolean);
     const journals = [];
     for (const rec of tree) {
       const [meta, rel] = rec.split('\t');
-      if (rel === DELETIONS_TREE_PATH) continue;
+      if (rel === DELETIONS_TREE_PATH) {
+        if (!strict) continue;
+        // Every deletion record it carries must be one of ours, too.
+        const text = String((await g(['cat-file', 'blob', meta.split(/\s+/)[2]], { raw: true })).stdout);
+        const mine = new Set((await readOwnDeletions()).map((r) => JSON.stringify(r)));
+        if (!parseDeletionRecords(text, { max: Infinity }).every((r) => mine.has(JSON.stringify(r)))) return false;
+        continue;
+      }
       const p = parseLanePath(rel);
       if (!p || p.machine !== own) return false;
       if (p.file === 'journal.jsonl') journals.push({ rel, sha: meta.split(/\s+/)[2], size: Number(meta.split(/\s+/)[3]) });
+      // strict: every file it holds (a Spec, a handoff) exists here too, so the next send drops nothing.
+      else if (strict && !existsSync(path.join(domainsDir, ...rel.split('/')))) return false;
     }
     for (const j of journals) {
       const abs = path.join(domainsDir, ...j.rel.split('/'));
@@ -803,6 +820,7 @@ export async function setFastLaneEnabled(enabled) {
   setFastLane(enabled);
   status.paused = null; status.pausedAt = null; status.failures = 0; status.backoffUntil = null; status.sendBackoffUntil = null; status.lastError = null;
   if (enabled) {
+    _gitOk = null;   // a person's press asks git again (it may have been updated)
     try {
       const ctx = await deps.context();
       const id = await deps.identity();
@@ -817,6 +835,64 @@ export async function setFastLaneEnabled(enabled) {
   }
   await persistStatus();
   return laneStatus();
+}
+
+/**
+ * v4.18.0 audit M5 — THE WAY OUT OF AN IDENTITY CONFLICT WITH ONE WRITER.
+ * After this computer's user data was restored from an older copy (Time
+ * Machine, Migration Assistant), its send record names an older snapshot than
+ * its own branch on GitHub, so every send's lease fails and the lane stops as
+ * `lane-identity-conflict`. Turning it off and on keeps that record, so the
+ * conflict comes straight back.
+ *
+ * The preview reads GitHub's copy of this computer's branch and says whether
+ * this computer may adopt it as the lane's new start: ONLY when every journal
+ * that copy holds is a prefix of this computer's own (every save on GitHub is
+ * already here) and every deletion record it holds is ours. Then no other
+ * computer has written under this name, and nothing anyone sent is lost. A
+ * copy that holds anything this computer lacks is a REAL second writer: the
+ * restart is refused and the conflict stays. The press re-checks the same tip
+ * (`confirm`, compare-and-swap) under the lane's lock, so a send that landed
+ * between the preview and the press is judged again, never adopted blind.
+ */
+async function restartCheck() {
+  const ctx = await deps.context();
+  if (!ctx.configured || !ctx.repoKey) return { ok: false, code: 'lane-not-connected' };
+  const id = await deps.identity();
+  if (!id.ok || !id.own) return { ok: false, code: 'lane-identity-unavailable' };
+  return { ok: true, ctx, own: id.own };
+}
+function inConflict(st) {
+  return status.paused === 'lane-identity-conflict' || !!(st && st.refused && st.refused.code === 'lane-identity-conflict');
+}
+export async function laneRestartPreview() {
+  await restoreStatus();
+  const c = await restartCheck();
+  if (!c.ok) return c;
+  const st = await loadSendState(c.ctx.repoKey, c.own);
+  if (!inConflict(st)) return { ok: false, code: 'lane-not-in-conflict' };
+  const tip = await remoteSha(BRANCH_PREFIX + c.own);
+  const safe = !tip || await remoteIsOurs(tip, c.own, getDomainsDir(), { strict: true });
+  return { ok: true, tip: tip || null, safe, code: safe ? null : 'lane-identity-conflict' };
+}
+export async function laneRestart({ confirm } = {}) {
+  await restoreStatus();
+  const c = await restartCheck();
+  if (!c.ok) return c;
+  const r = await withLaneLock(async () => {
+    const st = await loadSendState(c.ctx.repoKey, c.own);
+    if (!inConflict(st)) return { ok: false, code: 'lane-not-in-conflict' };
+    const tip = await remoteSha(BRANCH_PREFIX + c.own);
+    if ((tip || null) !== (confirm || null)) return { ok: false, code: 'lane-restart-moved' };
+    if (tip && !(await remoteIsOurs(tip, c.own, getDomainsDir(), { strict: true }))) return { ok: false, code: 'lane-identity-conflict' };
+    st.lastPushed = tip || null; st.lastTree = null; st.fingerprint = null; st.pendings = []; st.refused = null;
+    if (!tip) { st.chain = 0; st.rootedAt = null; }
+    await saveSendState(c.ctx.repoKey, st);
+    return { ok: true };
+  });
+  if (r && r.skipped) return { ok: false, code: 'lane-busy' };
+  if (r.ok) { status.paused = null; status.pausedAt = null; status.lastError = null; status.failures = 0; status.backoffUntil = null; await persistStatus(); }
+  return r;
 }
 
 /** GET /api/sync/lane's body (without `ok`). Codes only: no URL, token or path. */
@@ -909,4 +985,4 @@ export async function laneContractStatus() {
 }
 
 /** TEST-ONLY seams for the send/receive halves. */
-export const __lane = { collectOwnState, vetLaneTree, sendOnce, receiveOnce, loadSendState, sendStatePath, withLaneLock };
+export const __lane = { collectOwnState, vetLaneTree, sendOnce, receiveOnce, loadSendState, sendStatePath, withLaneLock, gitGate };

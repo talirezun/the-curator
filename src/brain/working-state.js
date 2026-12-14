@@ -10647,14 +10647,24 @@ async function projectFolders(domain, prefix) {
 /**
  * Is this project orchestrated, and by whom? Never throws, never writes.
  *
- *   { ok, on, source: 'project'|'spec'|null, orchestrator, excluded, since,
+ *   { ok, on, source: 'project'|null, orchestrator, excluded, since,
  *     by, version, error: null|'meta-unreadable', notice, warnings, spec }
  *
- * `project.json` wins when it holds `orchestration`. Until it arrives on this
- * computer (it travels by Backup), a SPEC.md is accepted ONLY from the folder
- * of the orchestrator its own front matter names — so a worker on a second
- * computer learns its role within one lane tick (§2.1). A disagreement is a
- * warning, never a silent pick.
+ * Orchestration is ON ONLY by the owner's record: `orchestration` in
+ * `project.json`, written by the app (setOrchestration) and travelling by
+ * Backup. A SPEC.md alone never turns it on (v4.18.0 audit M3: the earlier
+ * fallback read a Spec as "on" whenever the record was absent, so Undo of
+ * Orchestrate undid nothing and save_spec was accepted with no record). With
+ * it off, no Spec is returned (shown nowhere). A computer that has not yet
+ * received the record by Backup reads off until it does.
+ *
+ * The Spec is the NEWEST genuine Spec of the project (a SPEC.md whose front
+ * matter names its own folder's agent, highest version): normally the
+ * orchestrator's own; after "Change who plans" the previous orchestrator's,
+ * marked `inherited`, until the new orchestrator's first save_spec builds on
+ * it (audit M2: never an empty board, never a reused task id). A Spec in the
+ * orchestrator's folder that names another orchestrator is a warning
+ * (`disagreement`), never a silent pick.
  */
 export async function readOrchestration(domain, project) {
   const inner = project !== undefined && project !== null && project !== '' ? String(project) : domain;
@@ -10678,31 +10688,44 @@ export async function readOrchestration(domain, project) {
   if (meta.state === 'ok' && meta.obj.orchestration !== undefined && !rec) {
     return off({ error: 'meta-unreadable', notice: `The orchestration record in ${PROJECT_META_FILENAME} cannot be read, so orchestration reads as off. A role is never guessed.` });
   }
-  if (rec) {
-    if (!rec.on) return off({ source: 'project', version: rec.version, orchestrator: rec.orchestrator, excluded: rec.excluded, since: rec.since, by: rec.by });
-    const spec = await readSpecAt(domain, prefix, rec.orchestrator);
-    if (spec && spec.parsed.front && spec.parsed.front.orchestrator && spec.parsed.front.orchestrator !== rec.orchestrator) {
-      warnings.push(`The Spec names ${spec.parsed.front.orchestrator} as the orchestrator; this computer's settings name ${rec.orchestrator}. The settings win until Back up now brings both computers into step.`);
-    }
-    return {
-      ok: true, on: true, source: 'project', orchestrator: rec.orchestrator, excluded: rec.excluded,
-      since: rec.since, by: rec.by, version: rec.version, error: null, notice: null, warnings, spec,
-    };
+  // No owner's record (or the record says off): off, and no Spec is shown.
+  if (!rec) return off();
+  if (!rec.on) return off({ source: 'project', version: rec.version, orchestrator: rec.orchestrator, excluded: rec.excluded, since: rec.since, by: rec.by });
+  let spec = await readSpecAt(domain, prefix, rec.orchestrator);
+  let disagreement = null;
+  if (spec && spec.parsed.front && spec.parsed.front.orchestrator && spec.parsed.front.orchestrator !== rec.orchestrator) {
+    disagreement = { spec: spec.parsed.front.orchestrator, settings: rec.orchestrator };
+    warnings.push(`The Spec names ${spec.parsed.front.orchestrator} as the orchestrator; this computer's settings name ${rec.orchestrator}. The settings win until Back up now brings both computers into step.`);
   }
-  // No record here yet: a Spec accepted only from its own orchestrator's folder.
+  // Change who plans (audit M2): a newer genuine Spec of another agent (the
+  // previous orchestrator's) is carried forward, read-only, as the plan.
+  const newest = await newestProjectSpec(domain, prefix);
+  let notice = null;
+  if (newest && newest.agent !== rec.orchestrator && (!spec || newest.version > spec.version)) {
+    spec = { ...newest, inherited: true };
+    notice = `The plan is the previous orchestrator's Spec (${newest.agent}, version ${newest.version}), carried forward. The orchestrator's next save_spec builds on it with base_version ${newest.version}.`;
+  }
+  return {
+    ok: true, on: true, source: 'project', orchestrator: rec.orchestrator, excluded: rec.excluded,
+    since: rec.since, by: rec.by, version: rec.version, error: null, notice, warnings,
+    ...(disagreement ? { disagreement } : {}), spec,
+  };
+}
+
+/**
+ * The newest GENUINE Spec of a project: a SPEC.md whose front matter names
+ * its own folder's agent as the orchestrator (only save_spec writes one, into
+ * the orchestrator's own folder), highest version, then latest saved. Never
+ * throws; null when there is none.
+ */
+async function newestProjectSpec(domain, prefix) {
   let best = null;
   for (const agent of await projectFolders(domain, prefix)) {
     const spec = await readSpecAt(domain, prefix, agent);
-    if (!spec || !spec.parsed.front || spec.parsed.front.orchestrator !== agent) continue;
-    if (!best || Date.parse(spec.saved || 0) > Date.parse(best.saved || 0)) best = spec;
+    if (!spec || !spec.parsed.front || spec.parsed.front.orchestrator !== agent || spec.parsed.newer) continue;
+    if (!best || spec.version > best.version || (spec.version === best.version && Date.parse(spec.saved || 0) > Date.parse(best.saved || 0))) best = spec;
   }
-  if (!best) return off();
-  return {
-    ok: true, on: true, source: 'spec', orchestrator: best.agent, excluded: [], since: null, by: null, version: 0,
-    error: null,
-    notice: "Orchestration was read from the orchestrator's Spec; this computer's project settings arrive with the next Back up now.",
-    warnings, spec: best,
-  };
+  return best;
 }
 
 /**
@@ -10929,9 +10952,17 @@ export async function saveSpec(domain, project, input = {}) {
     // Read the CURRENT Spec from this folder (own folder: local).
     let curBuf = null;
     try { curBuf = await readFile(specAbs); } catch { curBuf = null; }
-    const cur = curBuf ? parseSpec(curBuf.toString('utf8'), { requireFront: true }) : null;
-    const curVersion = cur && cur.front && Number.isInteger(cur.front.version) ? cur.front.version : 0;
+    let cur = curBuf ? parseSpec(curBuf.toString('utf8'), { requireFront: true }) : null;
+    let curVersion = cur && cur.front && Number.isInteger(cur.front.version) ? cur.front.version : 0;
     if (cur && cur.newer) return { ok: false, reason: 'spec-newer', message: 'This Spec was written by a newer version of The Curator; nothing is written over it.' };
+    // Change who plans (audit M2): a newer genuine Spec of another agent (the
+    // previous orchestrator's) is the base: its version, and its task ids are
+    // never dropped or reused. Read-only — it stays in its writer's folder.
+    let inheritedFrom = null;
+    const prev = await newestProjectSpec(domain, target.prefix);
+    if (prev && prev.agent !== me && prev.version > curVersion) {
+      cur = prev.parsed; curVersion = prev.version; inheritedFrom = prev.agent;
+    }
     if (i.baseVersion !== curVersion) {
       return {
         ok: false, reason: 'spec-moved', current: { version: curVersion, saved: cur && cur.front ? cur.front.saved : null },
@@ -11009,6 +11040,7 @@ export async function saveSpec(domain, project, input = {}) {
       ok: true, domain, project: target.project, scope, machine, version, saved,
       path: `${STATE_DIRNAME}/${dirRel}/${SPEC_FILENAME}`, bytes: Buffer.byteLength(text, 'utf8'),
       warnings: parsed.warnings, counts: board.counts, needsYou: board.needsYou, changed, journalWritten,
+      ...(inheritedFrom ? { inheritedFrom } : {}),
     };
   });
 }
@@ -11032,11 +11064,18 @@ async function orchestrationContext(domain, project, { callerScope, include, see
   const unchanged = !!(spec && include === 'index' && typeof seenSpec === 'string' && seenSpec.toLowerCase() === spec.sha256);
   const open = (t) => t.state !== 'merged' && t.state !== 'canceled';
   const mineAll = you ? tasks.filter((t) => t.by === you && open(t)) : [];
-  // Task-based continuity (§4): the newest handoff tagged with each task,
-  // whoever saved it. Text only while it is still that pair's current save.
+  // Task-based continuity (§4): the newest handoff tagged with each task by
+  // an agent the Spec assigns to it (assignee, reviewer), the orchestrator,
+  // the caller itself, or — the hand-over case — anyone whose save PREDATES
+  // the current Spec (it was saved under an earlier assignment). Never an
+  // unassigned agent's later text in place of the assignee's own (audit m1).
+  // Text only while it is still that pair's current save.
   let textBudget = 64 * 1024;
-  const handoffFor = async (id) => {
-    const r = tb.reports.find((x) => x.tasks.some((k) => k.id === id));
+  const specMs = spec ? Date.parse(spec.saved || '') : NaN;
+  const handoffFor = async (t) => {
+    const id = t.id;
+    const allowed = new Set([t.by, t.review, orch.orchestrator, you].filter(Boolean));
+    const r = tb.reports.find((x) => (allowed.has(x.agent) || (Number.isFinite(specMs) && x.at <= specMs)) && x.tasks.some((k) => k.id === id));
     if (!r) return null;
     const h = { agent: r.agent, saved: new Date(r.at).toISOString(), headline: r.headline };
     if (r.current && r.agent !== you && textBudget > 0) {
@@ -11056,7 +11095,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     if (unchanged) { yourTasks.push({ id: t.id, state: t.state }); continue; }
     yourTasks.push({
       id: t.id, title: t.title, state: t.state, needs: t.needs, after: t.after, pr: t.pr, review: t.review,
-      merge: t.merge, note: t.note, handoff: await handoffFor(t.id),
+      merge: t.merge, note: t.note, handoff: await handoffFor(t),
     });
   }
   const out = {
@@ -11072,6 +11111,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
           via: spec.via, from: spec.from, sentAt: spec.sentAt,
           authority_note: SPEC_AUTHORITY_NOTE, text: spec.text, warnings: spec.parsed.warnings,
           ...(spec.parsed.newer ? { newer: true } : {}),
+          ...(spec.inherited ? { inherited_from: spec.agent } : {}),
         },
   };
   if (you) out.your_tasks = yourTasks;

@@ -202,6 +202,21 @@ const APP = path.join(HOME, 'Library', 'Application Support', 'Claude', 'claude_
   const solo = await remove('claude-desktop');
   eq('an emptied mcpServers map is KEPT (only our key changes)', JSON.parse(readFileSync(APP, 'utf8')), { mcpServers: {} });
   await undo(solo.res.runId);
+  // Audit m4: a hand-formatted file (another server on one line, an escape, tabs, CRLF, a BOM):
+  // only our key's span is cut; every other byte is kept.
+  for (const [name, text] of [
+    ['one-line other', '{\n  "mcpServers": {\n    "other": { "command": "x", "args": ["a"] },\n    "my-curator": { "command": "node", "args": ["s.js"] }\n  },\n  "theme": "dark"\n}\n'],
+    ['escape', '{\n  "mcpServers": {\n    "other": {"command": "caf\\u00e9", "args": ["a\\/b"]},\n    "my-curator": {"command": "node"}\n  }\n}\n'],
+    ['tabs + CRLF + BOM', '\ufeff{\r\n\t"mcpServers": {\r\n\t\t"my-curator": {"command": "node"},\r\n\t\t"other": {"command": "x"}\r\n\t}\r\n}\r\n'],
+  ]) {
+    writeFileSync(APP, text);
+    const r = await remove('claude-desktop');
+    const after = readFileSync(APP, 'utf8');
+    const expected = text.replace(/\n    "my-curator": \{[^\n]*\}(?=\n)/, '').replace(/,(\n  \})/, '$1').replace(/\t\t"my-curator": \{"command": "node"\},\r\n/, '');
+    ok(`m4 ${name}: only our key's span is cut, every other byte kept`, r.res && r.res.ok && after === expected, JSON.stringify([after, expected]));
+    await undo(r.res.runId);
+    ok(`m4 ${name}: Undo byte-identical`, readFileSync(APP, 'utf8') === text);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════

@@ -19,7 +19,8 @@
  *       keeps running and delivers handoffs; no lane commit is ever in main.
  *   §6  the same agent harness on two computers: two folders, both read.
  *   §7  a cloned disk (same machine id): refused by the lease, sticky, the
- *       original keeps sending, the clone overwrote nothing, never re-minted.
+ *       original keeps sending, the clone overwrote nothing, never re-minted;
+ *       the clone's previewed restart (audit M5) is refused and changes nothing.
  *   §8  false conflicts with ONE writer (audit t2): lost send record, two
  *       unacknowledged pushes, a server rejection, reconnect to the same and to
  *       another repository.
@@ -126,6 +127,15 @@ try {
     const st = await lane.laneStatus();
     ok(st.state === 'paused' && st.reason === 'lane-identity-conflict' && /copied disk/.test(st.why), 'the status says why, in one sentence', st);
     ok(W.readFileSync(W.path.join(C7.userData, '.curator-machine-id'), 'utf8').trim() === A7.machine, 'no identity is minted automatically');
+    // Audit M5: the restart is refused to a REAL second writer — GitHub holds the original's #2, which the clone lacks.
+    W.activate(C7);
+    const pv7 = await lane.laneRestartPreview();
+    ok(pv7.ok && pv7.safe === false && pv7.code === 'lane-identity-conflict', 'the clone\'s restart preview: GitHub holds saves this computer lacks, so it is NOT safe', pv7);
+    const rs7 = await lane.laneRestart({ confirm: pv7.tip });
+    ok(!rs7.ok && rs7.code === 'lane-identity-conflict', 'the clone\'s restart press is refused', rs7);
+    ok(W.git(['rev-parse', `refs/heads/curator-state/${A7.machine}`], { gitDir: r7 }).trim() === tipAfter, 'the refused restart changed nothing on GitHub (the original\'s data is intact)');
+    const tc3 = await W.tick(C7);
+    ok(tc3.outcome === 'paused' && tc3.code === 'lane-identity-conflict', 'the clone stays stopped after the refused restart', tc3);
     await W.save(A7, 'curator', 'claude-code', 'A7', 3);
     ok((await W.tick(A7)).outcome === 'sent', 'the original keeps sending');
     await W.tick(B7);

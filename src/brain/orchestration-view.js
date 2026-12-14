@@ -98,8 +98,13 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   // The task's latest handoff: whose (agent + name), and how it got here
   // (a shared/route.js RouteFact), so the drawer can open its full text
   // (GET /api/memory/:domain/:project/handoff with the agent's scope/machine).
-  const handoffOf = (id) => {
-    const r = tb.reports.find((x) => x.tasks.some((k) => k.id === id));
+  // The same rule as get_project_context (audit m1): the assignee, the
+  // reviewer, the orchestrator, or a save that predates the current Spec.
+  const specMs = spec ? Date.parse(spec.saved || '') : NaN;
+  const handoffOf = (t) => {
+    const id = t.id;
+    const ok = (x) => x.agent === t.by || x.agent === t.review || x.agent === orch.orchestrator || (Number.isFinite(specMs) && x.at <= specMs);
+    const r = tb.reports.find((x) => ok(x) && x.tasks.some((k) => k.id === id));
     if (!r) return null;
     const n = nm(r.agent) || {};
     const route = n.here ? { route: 'curator', via: 'local', from: null, at: iso(r.at) }
@@ -117,7 +122,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     ...(t.reportNote ? { reportNote: t.reportNote } : {}),
     // Pro: reports from agents that are not the assignee never move a task (§2.4 rule 4).
     otherReports: t.otherReports.map((r) => ({ agent: r.agent, by: nameOf(r.agent), state: r.state, at: iso(r.at) })),
-    handoff: handoffOf(t.id),
+    handoff: handoffOf(t),
   }));
   const counts = tb.board ? tb.board.counts : { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0 };
   return {
@@ -129,6 +134,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
       source: orch.source,
       ...(orch.notice ? { notice: orch.notice } : {}),
       warnings: orch.warnings,
+      // Audit m3: the role disagreement, by NAME (never raw agent ids), for the Tasks tab.
+      ...(orch.disagreement ? { disagreement: `The Spec names ${(nm(orch.disagreement.spec) || {}).name || 'another agent'} as the orchestrator; this computer's settings name ${(nm(orch.disagreement.settings) || {}).name || 'another agent'}. The settings win until Back up now brings both computers into step.` } : {}),
     },
     spec: !spec ? { present: false } : {
       present: specPresent, version: spec.version, saved: spec.saved, by: o.name || orch.orchestrator,

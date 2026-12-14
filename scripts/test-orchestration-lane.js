@@ -7,9 +7,10 @@
  *   §1 the seams are wired: a worker's folder that only the lane cache holds is
  *      an agent of the project on the orchestrator's computer (listing seam),
  *      so the Spec may assign it a task (no invalid-assignee).
- *   §2 the Spec rides the lane: after one tick each way the worker's computer
- *      reads orchestration ON from the orchestrator's SPEC.md (source 'spec',
- *      read seam via 'lane'), before project.json arrives by Backup.
+ *   §2 the Spec rides the lane, the owner's record rides Backup: before
+ *      project.json arrives the worker's computer reads orchestration OFF (a
+ *      Spec alone never turns it on, audit M3); once Backup brought the record
+ *      it reads ON (source 'project') with the Spec read via 'lane'.
  *   §3 a report rides back: the worker's save with `tasks` moves its task on the
  *      orchestrator's board after one tick each way (report via 'lane').
  *   §4 presence: the other computer's route is 'lane' with its laneAt; a lane
@@ -18,7 +19,7 @@
  *   §5 How it travels (laneTravelSeam): lane {on, state} and the other
  *      computer's arrival by its NAME.
  *   §6 the lane off at the worker's computer (cache cleared): orchestration
- *      reads OFF again there (no project.json yet) — the lane was the carrier.
+ *      stays ON (the owner's record came by Backup), the Spec read from the folder.
  */
 import * as W from './test-helpers/lane-world.mjs';
 
@@ -69,9 +70,17 @@ try {
   section('§2 the Spec reaches B by the lane');
   await W.tick(A); await W.tick(B);
   W.activate(B);
+  const oB0 = await ws.readOrchestration(D, P);
+  ok(oB0.on === false && oB0.spec === null, 'before Backup brings the owner\'s record, B reads OFF: a Spec alone never turns it on (audit M3)', { on: oB0.on, source: oB0.source });
+  W.activate(A); await W.sync.sync(); W.activate(B); await W.sync.sync();
+  await W.save(A, D, 'claude-code', 'alpha', 2, { project: P });
+  const sp2 = await ws.saveSpec(D, P, { scope: 'claude-code', text: SPEC, baseVersion: 1 });
+  ok(sp2.ok === true && sp2.version === 2, 'A saves Spec v2 after Backup (only the lane carries it)', sp2);
+  await W.tick(A); await W.tick(B);
+  W.activate(B);
   const oB = await ws.readOrchestration(D, P);
-  ok(oB.on === true && oB.source === 'spec' && oB.orchestrator === ORCH, 'B reads orchestration ON from the Spec the lane brought (source spec)', { on: oB.on, source: oB.source, orch: oB.orchestrator, err: oB.error, notice: oB.notice });
-  ok(oB.spec && oB.spec.via === 'lane' && oB.spec.version === 1, '…read through the ONE read chokepoint (via lane)', oB.spec && { via: oB.spec.via, version: oB.spec.version });
+  ok(oB.on === true && oB.source === 'project' && oB.orchestrator === ORCH, 'with the owner\'s record from Backup, B reads orchestration ON (source project)', { on: oB.on, source: oB.source, orch: oB.orchestrator, err: oB.error, notice: oB.notice });
+  ok(oB.spec && oB.spec.via === 'lane' && oB.spec.version === 2, '…its newest Spec (v2) read through the ONE read chokepoint (via lane)', oB.spec && { via: oB.spec.via, version: oB.spec.version });
   const tbB = await ws.readTaskBoard(D, P);
   ok(tbB.board && tbB.board.tasks.some((t) => t.id === 'T-001' && t.by === WORKER && t.state === 'todo'), 'B\'s board holds T-001 (To do, assigned to B\'s codex)', tbB.board && tbB.board.tasks);
 
@@ -120,7 +129,7 @@ try {
   await W.lane.setFastLaneEnabled(false);
   W.laneRead.__resetLaneViewForTest();
   const oOff = await ws.readOrchestration(D, P);
-  ok(oOff.on === false, 'B with the lane off (cache cleared) and no project.json yet: orchestration reads OFF', { on: oOff.on, source: oOff.source });
+  ok(oOff.on === true && oOff.source === 'project' && oOff.spec && oOff.spec.via === 'folder' && oOff.spec.version === 1, 'B with the lane off (cache cleared): still ON by the owner\'s record, the Spec Backup brought (v1, folder)', { on: oOff.on, source: oOff.source, spec: oOff.spec && { via: oOff.spec.via, v: oOff.spec.version } });
 } catch (err) {
   failed++;
   console.log(`  ✗ the suite ran: ${err && err.stack ? err.stack : err}`);
