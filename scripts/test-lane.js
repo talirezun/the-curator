@@ -54,6 +54,41 @@ const section = (t) => console.log(`\n${t}  (+${((Date.now() - T0) / 1000).toFix
 const headOf = (r) => ((/^> (.*)$/m.exec((r && r.current && r.current.text) || '') || [])[1]) || null;
 const { lane, laneRead } = W;
 
+/**
+ * Run `fn` with the clock PINNED at `now`, and optionally with every directory
+ * listing REVERSED. A read envelope carries clock-relative fields by contract
+ * (`ageSeconds`, `writtenAgeSeconds`: seconds before THIS read), so two reads
+ * that straddle a second boundary differ in those numbers whatever the lane
+ * does — on a slow CI runner they did (v4.18.0 release run, §2). Pinning the
+ * clock removes exactly that and nothing else, so every other byte still has
+ * to match. Reversing readdir proves the envelope does not depend on the order
+ * the file system lists folders in (ext4 and APFS order them differently).
+ * Returns the result and how many listings the shim reversed (> 0 proves it was
+ * live for the module under test, which imports readdir by name).
+ */
+async function underPinnedClock(now, reverse, fn) {
+  const fsMod = (await import('node:fs')).default;
+  const { syncBuiltinESMExports } = await import('node:module');
+  const realNow = Date.now;
+  const saved = { sync: fsMod.readdirSync, cb: fsMod.readdir, p: fsMod.promises.readdir };
+  let reversed = 0;
+  const rev = (r) => { if (Array.isArray(r)) { reversed++; return r.slice().reverse(); } return r; };
+  Date.now = () => now;
+  if (reverse) {
+    fsMod.readdirSync = function (...a) { return rev(saved.sync.apply(this, a)); };
+    fsMod.readdir = function (...a) { const cb = a.pop(); return saved.cb.call(this, ...a, (e, r) => cb(e, rev(r))); };
+    fsMod.promises.readdir = async function (...a) { return rev(await saved.p.apply(this, a)); };
+    syncBuiltinESMExports();
+  }
+  try { return { value: await fn(), reversed }; } finally {
+    Date.now = realNow;
+    if (reverse) {
+      fsMod.readdirSync = saved.sync; fsMod.readdir = saved.cb; fsMod.promises.readdir = saved.p;
+      syncBuiltinESMExports();
+    }
+  }
+}
+
 /** Two connected computers that know each other, both with the lane on. */
 async function pair(tagA = 'a', tagB = 'b', idA = 'aaaa01', idB = 'bbbb01') {
   const remote = W.makeRemote();
@@ -163,11 +198,18 @@ try {
   ok(/#3/.test(headOf(rB) || '') && rB.current.via === undefined, 'a local journal that strictly extends the lane copy wins (Backup was faster)', [headOf(rB), rB.current.via]);
   // Lane off on B: cache cleared, the envelope is the folder's byte for byte.
   W.activate(B);
-  const before = JSON.stringify(await W.ws.readWorkingState('curator', { scope: 'claude-code', machine: A.machine }));
+  // Both reads at ONE pinned instant (see underPinnedClock: the envelope's
+  // age fields are seconds-before-this-read by contract), the second also with
+  // every directory listing reversed.
+  const readFolder = () => W.ws.readWorkingState('curator', { scope: 'claude-code', machine: A.machine });
+  const pinned = Date.now();
+  const before = JSON.stringify((await underPinnedClock(pinned, false, readFolder)).value);
   await lane.setFastLaneEnabled(false);
   ok(!W.existsSync(W.path.join(B.userData, '.state-lane', 'cache')), 'turning the lane off clears the cache');
-  const after = JSON.stringify(await W.ws.readWorkingState('curator', { scope: 'claude-code', machine: A.machine }));
-  ok(before === after, 'a folder read is byte-identical with the lane off');
+  const offRead = await underPinnedClock(pinned, true, readFolder);
+  const after = JSON.stringify(offRead.value);
+  ok(offRead.reversed > 0, 'the reversed-listing shim was live for the read', offRead.reversed);
+  ok(before === after, 'a folder read is byte-identical with the lane off (same instant, listings reversed)', [before.length, after.length]);
   await lane.setFastLaneEnabled(true);
 
   // ── §4 ───────────────────────────────────────────────────────────────────
