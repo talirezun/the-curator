@@ -1271,7 +1271,8 @@ try {
     await setPro(true);
     await tab('now');
     const b2 = await banners();
-    step('v4.16.1 ★ Pro: still no red banner; one quiet line says how the save was normalised', b2.red.length === 0 && b2.quiet && /stored in full/.test(b2.quietText), JSON.stringify(b2));
+    // v4.18.0 (P13): the note lives in that save's reader (Pro), never on the Handoffs tab.
+    step('v4.16.1 ★ Pro: still no red banner, and no normalisation line on the tab (P13: it is in the save\'s reader)', b2.red.length === 0 && !b2.quiet, JSON.stringify(b2));
     await shot('v4161-handoffs-noted-pro');
     await setPro(false);
 

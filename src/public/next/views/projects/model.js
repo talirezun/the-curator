@@ -689,7 +689,11 @@ export function saveLoss(kind, notes, firstNote) {
  */
 export function savedNotedLine(kind, notes, pro) {
   if (!pro || kind !== 'noted') return '';
-  return journalNotes(notes);
+  // v4.18.0 (P13): at most ONE quiet line — the first note, and how many more.
+  const list = (Array.isArray(notes) ? notes : []).map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
+  if (!list.length) return '';
+  const one = journalNotes([list[0]]);
+  return list.length > 1 ? one + ' (and ' + (list.length - 1) + ' more)' : one;
 }
 
 /** The newest row's identity of WHAT was saved (a new save moves it). */
