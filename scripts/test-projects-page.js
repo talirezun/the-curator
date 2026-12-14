@@ -1855,7 +1855,7 @@ section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minor
   }
   // ── O9: Simple's to-fix notices say the plain twin, Pro the precise words
   {
-    const d = { tools: [{ id: 'codex', label: 'OpenAI Codex CLI' }],
+    const d = { tools: [{ id: 'codex', label: 'OpenAI Codex CLI', saved: { state: 'ok', at: iso(3600e3) } }],
       toFix: [{ kind: 'bridge', tool: 'codex', text: 'Codex’s MCP entry is missing. Add the MCP entry.', simpleText: 'Codex can’t reach The Curator. Add the setup text.', detail: 'JSON detail', simpleDetail: 'plain detail' }] };
     const sN = M.toFixNotices(d, false)[0];
     const pN = M.toFixNotices(d, true)[0];

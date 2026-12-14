@@ -49,7 +49,7 @@ import { repoPlaceRefusal, reasonWords as setupReasonWords, defaultIO as setupDe
 import { installHome } from '../brain/mcp-install.js';
 import * as workingState from '../brain/working-state.js';
 import {
-  analyseInstructionText, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
+  analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
@@ -642,7 +642,12 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       if (result.repo) result.repo.display = tilde(repoPath);
     }
     listRevealPaths(result);
+    // v4.18.0 (P5): with orchestration on, a harness the orchestrator assigned
+    // a task to is on this project before its first save.
+    let assignedTools = [];
+    try { assignedTools = assignedToolIds(await workingState.readOrchestration(domain, project)); } catch { assignedTools = []; }
     return withDisplay({
+      assignedTools,
       ok: true,
       checkedAt: new Date().toISOString(),
       ...result,

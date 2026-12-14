@@ -39,7 +39,7 @@ import {
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
   skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
-  firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD,
+  firstSaveOnlyNeverUsed, notOnProject, NOT_USED_HERE_WORD,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -165,9 +165,9 @@ export function harnessRow(t, data, o = {}) {
   // the pick, the grid and the state line ask (folderOnlyOnIdleProject).
   const rawKind = agentKindOf(m.status, connected);
   const idleFolder = rawKind === 'needs-you' && folderOnlyOnIdleProject(t, data);
-  // v4.17.1 (B7): a harness whose only step left is a first save of a project it
-  // has never saved anywhere is not used on this project — not a need.
-  const notUsedHere = rawKind === 'needs-you' && !idleFolder && firstSaveOnlyNeverUsed(t, data);
+  // v4.18.0 (P5): a harness that has never saved this project (on any
+  // computer) is not on it — off, not a need, whatever steps it has left.
+  const notUsedHere = rawKind === 'needs-you' && !idleFolder && notOnProject(t, data);
   const kind = idleFolder || notUsedHere ? 'off' : rawKind;
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
   const lines = (m.lines || []).slice(fixLines).map(plainText).filter(Boolean);
@@ -284,8 +284,13 @@ export function harnessRows(data, o = {}) {
  * actions: its first fix and, when it names a harness, "Open its steps".
  */
 export function toFixNotices(data, pro, o = {}) {
-  const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
   const tools = ((data && data.tools) || []).filter(Boolean);
+  // v4.18.0 (P5): no notice for a harness that is not on this project
+  // (notOnProject): its entry is null, so a notice's index stays its to-fix
+  // line's index (needHeadline reads `fix:<i>`).
+  const toFix = Array.isArray(data && data.toFix)
+    ? data.toFix.map((f) => (f && isStr(f.tool) && notOnProject(tools.find((t) => t.id === f.tool), data) ? null : f))
+    : [];
   // v4.6.0 (P5-D12): Simple says the server's plain twin (simpleText /
   // simpleDetail, src/brain/setup-check.js item()); Pro keeps the technical
   // words. An older server sends no twin, and its own words are said.
@@ -306,6 +311,7 @@ export function toFixNotices(data, pro, o = {}) {
     return it && (it.action || (Array.isArray(it.actions) && it.actions.length)) ? it : null;
   };
   return toFix.map((f) => {
+    if (!f) return null;
     // The server's to-fix text is PLAIN text (setup-step.js escapes it when it
     // draws it): never run it through plainText, which would eat a harness
     // label such as "<my agent>" (audit minor).
@@ -1654,7 +1660,7 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * with them the Connect drawer's line and the grid all ask this ONE function.
  */
 // v4.17.1 (B7): the rule lives in setup-step.js (agentKind asks it too, so every view agrees).
-export { firstSaveOnlyNeverUsed, NOT_USED_HERE_WORD };
+export { firstSaveOnlyNeverUsed, notOnProject, NOT_USED_HERE_WORD };
 
 export function folderOnlyOnIdleProject(t, data) {
   if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;
@@ -1685,6 +1691,8 @@ export function hereCell(t, data) {
     }
   }
   if (kind === 'off' && cell.saved === 'done' && !Object.values(cell).includes('off')) cell.connected = 'off';
+  // v4.18.0 (P5): no ◆ pip for a harness that is not on this project.
+  if (notOnProject(t, data)) for (const k of Object.keys(cell)) if (cell[k] === 'needs-you') cell[k] = 'off';
   return cell;
 }
 
@@ -1874,6 +1882,7 @@ function allNeedsItems(data, o = {}) {
   if (data) {
     const ns = toFixNotices(data, pro, { lines: false, machineWord: word, names: o.names || null });
     ns.forEach((n, i) => {
+      if (!n) return;   // v4.18.0 (P5): a harness not on this project
       if (n.elsewhere) { rest.push(n); return; }
       const t = n.tool ? tools.find((x) => x.id === n.tool) : null;
       const first = (n.actions || []).find((a) => !(a.attrs && a.attrs['data-setup-act'] === 'tool-open')) || null;
@@ -1969,8 +1978,11 @@ export function itemInUse(it, data) {
   if (it && it.id === 'folder' && data && data.projectUse && typeof data.projectUse.inUse === 'boolean') return data.projectUse.inUse;
   // (no projectUse — a reading kept by v4.14.1 or older: the per-harness rule below, as before)
   const ids = Array.isArray(it && it.tools) ? it.tools.filter(isStr) : [];
-  if (!ids.length) return true;
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  // v4.18.0 (P5): a folder item naming no harness (none is on this project yet)
+  // follows every harness listed, as the per-harness rule always did.
+  if (!ids.length && it && it.id === 'folder' && tools.length) return tools.some((t) => toolInUse(t) !== false);
+  if (!ids.length) return true;
   return ids.some((id) => toolInUse(tools.find((t) => t.id === id)) !== false);
 }
 
@@ -2174,9 +2186,10 @@ export function harnessState(t, data, o = {}) {
   // v4.17.1 (owner A32): no entry found and no call for 3 days — it LOST its
   // connection: the need Setup shows, in its words, with its door (Setup ›
   // Connect › this harness). On every project, like Setup (per computer).
+  // v4.18.0 (P5): not on this project comes first — no connection or skills notice for it here.
+  if (h.notUsedHere || (connectionLostHere(t) && notOnProject(t, data))) return { kind: 'off', word: NOT_USED_HERE_WORD };
   if (connectionLostHere(t)) return { kind: 'needs-you', word: LOST_WORD, lost: true };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
-  if (h.notUsedHere) return { kind: 'off', word: NOT_USED_HERE_WORD };
   if (h.kind === 'off') {
     // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
     // the Claude app's connection, never this harness's (setup-check appOnly).

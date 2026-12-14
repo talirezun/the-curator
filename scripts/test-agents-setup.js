@@ -70,7 +70,8 @@ const CAUSES = {
     f: (d) => { d.tools[0].saved.wrongScope = true; d.toFix = [{ tool: 'antigravity', kind: 'wrong-scope', text: 'Antigravity saved under “main”, not under its own name.', fixes: [{ kind: 'copy-block' }] }]; },
     reason: /^It saved under another name\.$/, next: 'save', kind: 'needs-you' },
   'folder not set': {
-    f: (d) => { d.repo = null; d.tools[0].parts.block = { state: 'not-checked', word: 'not checked' }; d.tools[0].block = { files: [] }; d.tools[0].saved = { state: 'none', at: null }; },
+    // v4.18.0 (P5): never saved, but the orchestrator assigned it a task → on this project.
+    f: (d) => { d.repo = null; d.tools[0].parts.block = { state: 'not-checked', word: 'not checked' }; d.tools[0].block = { files: [] }; d.tools[0].saved = { state: 'none', at: null }; d.assignedTools = ['antigravity']; },
     reason: /^Set this project’s folder so its instructions can be checked\.$/, next: 'instructions', kind: 'needs-you' },
   'instructions block missing': {
     f: (d) => { d.tools[0].parts.block = { state: 'fix', word: 'no block' }; d.tools[0].block.files[0] = { name: 'AGENTS.md', present: true, hasBlock: false };
@@ -996,7 +997,10 @@ section('§RP "Can continue, proven by its save" (owner decision 2026-12-02): an
     const sv = surfaces(d, 'antigravity');
     ok(agree(sv) && sv.card !== 'ready', '(c) folder-not-set · Antigravity (never saved here): not Can continue, on every surface', JSON.stringify(sv));
     const items = M.needsItems(d, o);
-    ok(items.filter((x) => x.id === 'folder').length === 1 && items.find((x) => x.id === 'folder').tools.includes('antigravity'), '(c) …named by the ONE folder item', JSON.stringify(items));
+    // v4.18.0 (P5): Antigravity never saved this project, so it is not on it: the ONE folder item stays, naming no harness.
+    ok(items.filter((x) => x.id === 'folder').length === 1 && !items.find((x) => x.id === 'folder').tools.includes('antigravity'), '(c) …the ONE folder item, which does not name a harness that is not on this project (P5)', JSON.stringify(items));
+    const dA = { ...load('folder-not-set'), assignedTools: ['antigravity'] };
+    ok(M.needsItems(dA, o).find((x) => x.id === 'folder').tools.includes('antigravity'), '(c) …and names it once the orchestrator assigned it a task (P5)');
     const el = load('saved-only-elsewhere'); el.repo = null;
     ok(S.agentKind(tool(el, 'antigravity'), el) !== 'ready', '(c) saved-only-elsewhere + folder not set · Antigravity: not Can continue (a save from ANOTHER computer proves nothing here)');
     const blk = (x, id) => S.toolGuideSteps(tool(x, id), x).steps.find((s) => s.key === 'block');

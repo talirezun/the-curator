@@ -605,6 +605,7 @@ section('§12 fix round B — gate #2: a needs-you row is said in user words, it
   ok(keys.length === new Set(keys).size, 'Next session: no two rows share one press', keys);
   const dup = JSON.parse(JSON.stringify(base));
   const tids = (dup.tools || []).map((t) => t.id).slice(0, 2);
+  dup.assignedTools = tids;   // v4.18.0 (P5): both on this project (assigned), whether or not they saved yet
   dup.toFix = tids.map((id) => ({ kind: 'block-missing', tool: id, text: id + ' has no instructions.', fixes: [SC.FIX.copyBlock('AGENTS.md')] }));
   const dItems = M.needsItems(dup, { machineWord: 'Mac' });
   const copies = dItems.filter((x) => x.fix && x.fix.attrs['data-setup-act'] === 'copy-block');

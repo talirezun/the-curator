@@ -1853,6 +1853,23 @@ function toolOf(label) {
 }
 
 /**
+ * v4.18.0 (P5): the harness ids the orchestrator assigned a task to (a task's
+ * `by` is an agent, `scope/machine`), on any computer — such a harness is ON
+ * the project before its first save. Pure.
+ */
+export function assignedToolIds(orch) {
+  const tasks = (orch && orch.on && orch.spec && orch.spec.parsed && Array.isArray(orch.spec.parsed.tasks)) ? orch.spec.parsed.tasks : [];
+  const ids = new Set();
+  for (const t of tasks) {
+    const by = t && typeof t.by === 'string' ? t.by : '';
+    const scope = by.split('/')[0];
+    const tool = scope ? toolOf(scope) : null;
+    if (tool && adapterFor(tool.id)) ids.add(tool.id);
+  }
+  return [...ids];
+}
+
+/**
  * ONE SAVE'S VERDICT (release 6.1, the relay): which agent harness made it and
  * whether it went under ANOTHER name — the same rule the Saved check applies
  * to a harness's newest save (`scope !== id && toolScopeIds().has(scope)`),
