@@ -549,6 +549,14 @@ export async function restoreFromTrash(kind, id, opts = {}) {
     }
   }
   try { await rm(originRecordPath(f.abs), { force: true }); } catch { /* best-effort */ }
+  // v4.18.0: a restore lifts the fast lane's deletion record for what came back.
+  if (kind === 'scopes' || kind === 'projects') {
+    const prefix = kind === 'projects' ? `${name}/` : (o.project && o.project !== o.domain ? `${o.project}/` : '');
+    try {
+      const { recordStateDeletion } = await import('./lane-read.js');
+      await recordStateDeletion({ op: 'restore', domain: o.domain, prefix, scope: kind === 'scopes' ? name : null });
+    } catch { /* best-effort */ }
+  }
   return {
     ok: true, kind, id, name,
     domain: kind === 'domains' ? name : o.domain,

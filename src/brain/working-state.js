@@ -175,6 +175,9 @@ import { scrubPaths } from './ingest-queue.js';
 // (it passes rawPath(domain)). Despite the name the function is
 // root-agnostic: it takes the root as its first argument.
 import { resolveInsideWiki } from './wiki-read.js';
+// v4.18.0: the fast lane's read side — the ONE place other computers' lane
+// copies are folded into what this module reads (see resolveStateRead).
+import { laneResolveRead, loadLaneView, laneChildNames, recordStateDeletion, readLaneStatusFile } from './lane-read.js';
 // The cross-process write lock. Taken ONLY by the project-administration
 // functions (create / rename / delete) and by the tier-1 brief write, and by
 // nothing else in this module — see the CONCURRENCY note on saveWorkingState
@@ -1635,6 +1638,44 @@ export function resolveInsideState(project, relPath) {
   return resolveInsideWiki(stateRoot(project), relPath);
 }
 
+// ── v4.18.0: THE READ CHOKEPOINT FOR THE FAST LANE ───────────────────────
+// Every READ of a handoff pair file in this module resolves through here;
+// every WRITE keeps resolveInsideState (local only — nothing ever resolves a
+// write into the lane cache). With the lane off (no cache) this returns the
+// local path, so every envelope is byte-identical to v4.17.x.
+//   own computer's pair      → the local file
+//   another computer's pair  → the lane copy, unless the local journal.jsonl
+//                              strictly extends it (lane-read.js)
+//   a deletion record covers it → null (absent), and only then
+/** { abs, via: 'folder'|'lane', from?, sentAt?, hidden? } for a read of `<domain>/state/<relPath>`. */
+export async function resolveStateReadFull(project, relPath) {
+  const local = resolveInsideState(project, relPath);
+  if (!local) return { abs: null, via: 'folder' };
+  try { return await laneResolveRead(project, relPath, local, machineId()); } catch { return { abs: local, via: 'folder' }; }
+}
+async function resolveStateRead(project, relPath) {
+  return (await resolveStateReadFull(project, relPath)).abs;
+}
+/** Folder names directly under `<domain>/state/<relDir>` that only the lane cache holds, merged in by the read listings. */
+async function laneDirNames(project, relDir) {
+  try { return laneChildNames(await loadLaneView(), project, String(relDir || '').replace(/\/+$/, '')); } catch { return []; }
+}
+/** readdir's non-dot folder names at `abs` (none when it is missing), plus the lane's at the same place. */
+async function dirNamesWithLane(abs, project, relDir) {
+  let local = [];
+  if (abs) {
+    try {
+      local = (await readdir(abs, { withFileTypes: true }))
+        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+        .map(e => e.name);
+    } catch (err) { if (!err || err.code !== 'ENOENT') throw err; local = []; }
+  }
+  const lane = await laneDirNames(project, relDir);
+  if (!lane.length) return local;
+  const seen = new Set(local);
+  return [...local, ...lane.filter(n => !seen.has(n) && (seen.add(n), true))];
+}
+
 // ═════════════════════════════════════════════════════════════════════════
 // PROJECTS INSIDE A DOMAIN (v3.48.0)
 // ═════════════════════════════════════════════════════════════════════════
@@ -2274,12 +2315,15 @@ async function summariseProject(domain, project, now) {
   // directory otherwise. `resolveInsideState` takes a path RELATIVE to the root,
   // so there is no relative spelling of the root to hand it.
   const rootAbs = prefix ? resolveInsideState(domain, project) : stateRoot(domain);
-  const { safe: scopeDirs } = await safeDirNames(rootAbs);
+  const laneSafe = async (abs, rel) => {
+    try { return splitAddressable(await dirNamesWithLane(abs, domain, rel)); } catch { return { safe: [], unlisted: 0 }; }
+  };
+  const { safe: scopeDirs } = rootAbs ? await laneSafe(rootAbs, prefix) : { safe: [] };
   const pairs = [];
   for (const scope of scopeDirs) {
-    const { safe: machines } = await safeDirNames(resolveInsideState(domain, `${prefix}${scope}`));
+    const { safe: machines } = await laneSafe(resolveInsideState(domain, `${prefix}${scope}`), `${prefix}${scope}`);
     for (const machine of machines) {
-      const curAbs = resolveInsideState(domain, `${prefix}${scope}/${machine}/${CURRENT_FILENAME}`);
+      const curAbs = await resolveStateRead(domain, `${prefix}${scope}/${machine}/${CURRENT_FILENAME}`);
       if (!curAbs) continue;
       try {
         const st = await stat(curAbs);
@@ -3127,6 +3171,9 @@ export async function deleteProject(domain, project, opts = {}) {
   let trashPath;
   try {
     trashPath = await moveToTrash(abs, 'projects', `${domain}--${slug}`, { domain, project: slug });
+    // v4.18.0: an explicit deletion record, so the fast lane hides every
+    // computer's older pairs of this project (absence alone never hides).
+    await recordStateDeletion({ op: 'delete', domain, prefix: `${slug}/`, scope: null });
   } catch (err) {
     return { ok: false, reason: 'io', message: `Could not delete the project: ${scrubPaths(String(err?.message ?? err))}` };
   } finally {
@@ -3322,6 +3369,8 @@ export async function deleteWorkStream(domain, project, scope, opts = {}) {
     ({ safe: machines, unlisted } = await scopeMachineDirs(r.abs));
     trashPath = await moveToTrash(r.abs, 'scopes', `${domain}--${r.project}--${r.scope}`,
       { domain, project: r.project, scope: r.scope });
+    // v4.18.0: an explicit deletion record (see deleteProject).
+    await recordStateDeletion({ op: 'delete', domain, prefix: r.prefix, scope: r.scope });
   } catch (err) {
     return { ok: false, reason: 'io', message: `Could not delete the scope: ${scrubPaths(String(err?.message ?? err))}` };
   } finally {
@@ -4093,13 +4142,17 @@ export async function saveProjectBriefSections(project, input = {}) {
  * Unsafe entries are never resolvable — see D7: they are COUNTED, not
  * accepted.
  */
-async function resolveExisting(parentAbs, wanted) {
+async function resolveExisting(parentAbs, wanted, lane = null) {
   if (!isSafeSegment(wanted) || !parentAbs) return null;
   let names;
   try {
-    names = (await readdir(parentAbs, { withFileTypes: true }))
-      .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-      .map(e => e.name)
+    // v4.18.0: a READ (lane = { project, relDir }) also sees the folders only
+    // the fast lane's cache holds. Writes never pass `lane`.
+    names = (lane
+      ? await dirNamesWithLane(parentAbs, lane.project, lane.relDir)
+      : (await readdir(parentAbs, { withFileTypes: true }))
+        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+        .map(e => e.name))
       .filter(isSafeSegment);
   } catch { return null; }
   if (names.includes(wanted)) return wanted;
@@ -4559,7 +4612,7 @@ async function readPairJournalFacts(domain, prefix, scopeDir, machine, now, opts
     }
     return f;
   };
-  const jAbs = resolveInsideState(domain, `${prefix}${scopeDir}/${machine}/${JOURNAL_FILENAME}`);
+  const jAbs = await resolveStateRead(domain, `${prefix}${scopeDir}/${machine}/${JOURNAL_FILENAME}`);
   if (!jAbs) return absent();
   const tail = await readTail(jAbs, INDEX_JOURNAL_TAIL_BYTES);
   if (!tail) return absent();
@@ -4579,7 +4632,7 @@ async function readPairJournalFacts(domain, prefix, scopeDir, machine, now, opts
  * byte-capped at MAX_STATE_BYTES) only when `withText`. Never throws.
  */
 async function readPreviousHandoff(domain, relDir, withText) {
-  const abs = resolveInsideState(domain, `${relDir}/${PREVIOUS_FILENAME}`);
+  const abs = await resolveStateRead(domain, `${relDir}/${PREVIOUS_FILENAME}`);
   if (!abs) return null;
   const r = await readCapped(abs, MAX_STATE_BYTES);
   if (!r) return null;
@@ -4653,16 +4706,14 @@ export async function listScopeMachines(project, scope, opts = {}) {
   if (prefix === null) return empty;
   const projectRootAbs = prefix ? resolveInsideState(project, opts.project) : stateRoot(project);
   // D6: resolve the scope's REAL directory name before building any path.
-  const dirName = await resolveExisting(projectRootAbs, scope);
+  const dirName = await resolveExisting(projectRootAbs, scope, { project, relDir: prefix });
   if (!dirName) return empty;
   const scopeDirAbs = resolveInsideState(project, `${prefix}${dirName}`);
   if (!scopeDirAbs) return empty;
 
   let names = [], unlistedMachines = 0;
   try {
-    const all = (await readdir(scopeDirAbs, { withFileTypes: true }))
-      .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-      .map(e => e.name);
+    const all = await dirNamesWithLane(scopeDirAbs, project, `${prefix}${dirName}`);
     const split = splitAddressable(all);
     names = split.safe;
     unlistedMachines = split.unlisted;         // D7: counted, never silent
@@ -4674,7 +4725,7 @@ export async function listScopeMachines(project, scope, opts = {}) {
   for (const machine of names) {
     // Containment re-checked per pair, exactly as the index does — a
     // symlinked machine dir can arrive over sync and readdir lists it happily.
-    const curAbs = resolveInsideState(project, `${prefix}${dirName}/${machine}/${CURRENT_FILENAME}`);
+    const curAbs = await resolveStateRead(project, `${prefix}${dirName}/${machine}/${CURRENT_FILENAME}`);
     if (!curAbs) continue;
     try {
       const st = await stat(curAbs);
@@ -4724,9 +4775,19 @@ async function statWalkPairs(project, prefix, root) {
   // D7: entries this module cannot address are COUNTED, not silently dropped.
   let unlisted = 0;
   try {
-    const all = (await readdir(root, { withFileTypes: true }))
-      .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-      .map(e => e.name);
+    // v4.18.0: a root that is missing here but present in the lane cache is
+    // not missing (a project the lane carries before Backup brings its folder).
+    let all;
+    try {
+      all = (await readdir(root, { withFileTypes: true }))
+        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+        .map(e => e.name);
+    } catch (err) {
+      const lane = await laneDirNames(project, prefix);
+      if (!lane.length) throw err;
+      all = [];
+    }
+    for (const n of await laneDirNames(project, prefix)) if (!all.includes(n)) all.push(n);
     const split = splitAddressable(all);
     scopeDirs = split.safe;
     unlisted += split.unlisted;
@@ -4737,9 +4798,7 @@ async function statWalkPairs(project, prefix, root) {
   for (const scope of scopeDirs) {
     let machines = [];
     try {
-      const all = (await readdir(path.join(root, scope), { withFileTypes: true }))
-        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-        .map(e => e.name);
+      const all = await dirNamesWithLane(path.join(root, scope), project, `${prefix}${scope}`);
       const split = splitAddressable(all);
       machines = split.safe;
       unlisted += split.unlisted;
@@ -4747,7 +4806,7 @@ async function statWalkPairs(project, prefix, root) {
     for (const machine of machines) {
       // Containment re-checked per pair — a symlinked scope/machine dir can
       // arrive over sync, and readdir happily lists it.
-      const curAbs = resolveInsideState(project, `${prefix}${scope}/${machine}/${CURRENT_FILENAME}`);
+      const curAbs = await resolveStateRead(project, `${prefix}${scope}/${machine}/${CURRENT_FILENAME}`);
       if (!curAbs) continue;
       try {
         const st = await stat(curAbs);
@@ -5092,7 +5151,7 @@ export async function readWorkingState(project, opts = {}) {
     if (!want) {
       return { ok: false, reason: 'invalid-machine', message: `"${opts.machine}" is not a usable computer name.` };
     }
-    machine = scopeDirAbs ? await resolveExisting(scopeDirAbs, want) : null;
+    machine = scopeDirAbs ? await resolveExisting(scopeDirAbs, want, { project, relDir: `${prefix}${scopeDir}` }) : null;
     if (!machine) {
       // The statement must be about the thing that is absent. Saying
       // "no state under scope X" while the same response carries
@@ -5131,7 +5190,8 @@ export async function readWorkingState(project, opts = {}) {
   out.machineIsThisHost =
     machine === hostSlug() || new RegExp(`^${hostSlug()}-[0-9a-f]{4,16}$`).test(machine);
 
-  const curAbs = resolveInsideState(project, `${prefix}${scopeDir}/${machine}/${CURRENT_FILENAME}`);
+  const curRes = await resolveStateReadFull(project, `${prefix}${scopeDir}/${machine}/${CURRENT_FILENAME}`);
+  const curAbs = curRes.abs;
   if (curAbs) {
     const r = await readCapped(curAbs, MAX_STATE_BYTES);
     if (r) {
@@ -5185,6 +5245,17 @@ export async function readWorkingState(project, opts = {}) {
     }
   }
   if (!out.current) out.current = { present: false };
+  // v4.18.0: a handoff read from the fast lane says so, with the facts the
+  // route mark needs ("kept in step from ‹computer› · as of …"): the sending
+  // computer, when it sent, and when this computer's lane last checked.
+  // PRESENT ONLY for a lane copy, so every envelope read from the folder
+  // stays byte-identical.
+  if (out.current.present && curRes.via === 'lane') {
+    let checkedAt = null;
+    try { const st = await readLaneStatusFile(); checkedAt = st ? st.lastCheckedAt || st.lastReceivedAt : null; } catch { checkedAt = null; }
+    out.current.via = 'lane';
+    out.current.lane = { from: curRes.from, sentAt: curRes.sentAt || null, checkedAt };
+  }
 
   // v3.74.0 — the one kept copy of a handoff another tool's save replaced.
   // PRESENT ONLY WHEN THE FILE IS: an absent key keeps every pinned read
@@ -5199,7 +5270,7 @@ export async function readWorkingState(project, opts = {}) {
     Number.isFinite(opts.journalLimit) ? Math.floor(opts.journalLimit) : DEFAULT_JOURNAL_ENTRIES,
     MAX_JOURNAL_ENTRIES,
   ));
-  const jAbs = resolveInsideState(project, `${prefix}${scopeDir}/${machine}/${JOURNAL_FILENAME}`);
+  const jAbs = await resolveStateRead(project, `${prefix}${scopeDir}/${machine}/${JOURNAL_FILENAME}`);
   const tail = jAbs ? await readTail(jAbs, MAX_JOURNAL_TAIL_BYTES) : null;
   if (!tail) {
     out.journal = { entries: [], returned: 0, total: 0, totalUnknown: false };
@@ -10171,7 +10242,7 @@ export function sessionAgeGroup(ms, now) {
 
 /** Journal line count for one pair, bounded (a journal over 2 MB counts null). */
 async function journalLineCount(project, prefix, scope, machine) {
-  const abs = resolveInsideState(project, `${prefix}${scope}/${machine}/${JOURNAL_FILENAME}`);
+  const abs = await resolveStateRead(project, `${prefix}${scope}/${machine}/${JOURNAL_FILENAME}`);
   if (!abs) return null;
   try {
     const st = await stat(abs);
@@ -10323,10 +10394,10 @@ export async function listProjectSaves(domain, opts = {}) {
   const saves = [];
   for (const p of walk.pairs.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, SAVES_MAX_PAIRS)) {
     const rel = `${r.prefix}${p.scope}/${p.machine}`;
-    const cur = await readCapped(resolveInsideState(domain, `${rel}/${CURRENT_FILENAME}`), 16 * 1024);
+    const cur = await readCapped(await resolveStateRead(domain, `${rel}/${CURRENT_FILENAME}`), 16 * 1024);
     const pv = cur ? provenanceOf(cur.text) : null;
     const prev = await readPreviousHandoff(domain, rel, false);
-    const jAbs = resolveInsideState(domain, `${rel}/${JOURNAL_FILENAME}`);
+    const jAbs = await resolveStateRead(domain, `${rel}/${JOURNAL_FILENAME}`);
     const tail = jAbs ? await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) : null;
     if (tail && tail.truncated) partial = true;
     for (const e of tail ? parseJournalLines(tail.text) : []) {
@@ -10372,7 +10443,7 @@ export async function readHandoffAt(domain, opts = {}) {
   const atMs = typeof opts.at === 'number' ? opts.at : Date.parse(opts.at);
   if (!Number.isFinite(atMs) || !isIsoish(String(opts.at))) return { ok: false, reason: 'invalid-at' };
   const rel = `${r.prefix}${scope}/${machine}`;
-  const curAbs = resolveInsideState(domain, `${rel}/${CURRENT_FILENAME}`);
+  const curAbs = await resolveStateRead(domain, `${rel}/${CURRENT_FILENAME}`);
   if (!curAbs) return { ok: false, reason: 'save-not-found' };
   const cur = await readCapped(curAbs, MAX_STATE_BYTES);
   if (!cur) return { ok: false, reason: 'save-not-found' };

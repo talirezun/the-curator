@@ -14,6 +14,8 @@ import { planGit } from './subprocess-env.js';
 import { runLimited, subcommandOf, callSite, memo, noteWrite } from './git-limit.js';
 import { scrubSecrets } from './logger.js';
 import { scrubPaths } from './scrub-paths.js';
+import { clearLaneCache } from './lane-read.js';
+import { createHash } from 'crypto';
 import { toUserError } from './user-errors.js';
 import { installId as thisInstallId, INSTALL_ID_RE } from './working-state.js';
 import { publishComputerFile, computerFactsEqual } from './computers.js';
@@ -2002,7 +2004,7 @@ function gitArgvRun(args, opts = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn('git', [
       ...GIT_CONFIG_ARGS, `--git-dir=${opts.gitDir || currentGitDir()}`, `--work-tree=${getDomainsDir()}`, ...args,
-    ], { cwd: ROOT, env: GIT_ENV, timeout: opts.timeout || 60000, windowsHide: true });
+    ], { cwd: ROOT, env: opts.env ? { ...GIT_ENV, ...opts.env } : GIT_ENV, timeout: opts.timeout || 60000, windowsHide: true });
     const out = [];
     const errOut = [];
     child.stdout.on('data', (d) => out.push(d));
@@ -2011,7 +2013,9 @@ function gitArgvRun(args, opts = {}) {
     child.on('close', (code) => {
       if (code === 0 || (opts.okCodes || []).includes(code)) {
         const buf = Buffer.concat(out);
-        resolve({ stdout: opts.raw ? buf : buf.toString('utf8'), code });
+        // `stderr` (v4.18.0, the fast lane's push reads its porcelain refusal):
+        // sanitized like every error text here, so no token-bearing URL leaves.
+        resolve({ stdout: opts.raw ? buf : buf.toString('utf8'), code, stderr: sanitize(Buffer.concat(errOut).toString('utf8')) });
       } else {
         reject(new Error(sanitize(`git ${args[0]} failed: ${Buffer.concat(errOut).toString('utf8')}`)));
       }
@@ -3446,6 +3450,9 @@ export async function setup(repoUrl, token, mode, opts = {}) {
   // refuses leaves the knowledge folder and the git dir untouched.
   ({ repoUrl, token } = checkConnectInput(repoUrl, token));
   const remoteUrl = buildRemoteUrl(repoUrl, token);
+  // v4.18.0: the fast lane's read-only cache belongs to ONE connection; a
+  // connect (to this repository or another) starts from an empty one.
+  await clearLaneCache().catch(() => {});
   // A connect that does not finish takes its .gitignore back out of the
   // folder (audit S9): left behind, it was an untracked copy of the remote's
   // own, and refused the Pull that followed a refused Push with "would
@@ -5059,6 +5066,54 @@ async function pruneGhostDomainDirs(preMergeHead) {
   return { pruned, keptLocalContent };
 }
 
+// ── v4.18.0: the fast lane's git, through THIS module's chokepoints ──────────
+//
+// The fast lane (lane.js) never builds a git command line of its own:
+// every call is `laneGit()` (gitArgv: argv only, planGit's `-c` arguments, the
+// one limiter, sanitize() on every error text) or `laneFetch()` (the ONE fetch
+// gate, gitFetch). The lane's fetch never writes FETCH_HEAD
+// (`--no-write-fetch-head`, git ≥ 2.29, gated by the lane with no fallback),
+// never maps onto a remote-tracking ref (`--refmap=`), never fetches tags and
+// never starts gc. Backup reads GitHub's `main` from FETCH_HEAD
+// (fetchRemoteMainCommit), so a lane fetch that wrote it would hijack Backup.
+export async function laneGit(args, opts = {}) {
+  if (!Array.isArray(args)) throw new TypeError('laneGit() takes an argument array');
+  return gitArgv(args.map(String), {
+    okCodes: opts.okCodes, input: opts.input, env: opts.env, raw: opts.raw, timeout: opts.timeout,
+  });
+}
+export function laneFetch(refspecs, { timeout = 60000 } = {}) {
+  if (!Array.isArray(refspecs) || !refspecs.length) throw new TypeError('laneFetch() takes refspecs');
+  return gitFetch(['--no-tags', '--no-write-fetch-head', '--refmap=', '--no-auto-gc', 'origin', ...refspecs.map(String)], { timeout });
+}
+/** Text the lane may keep or show: sanitize() (no token-bearing URL) and scrubPaths (no absolute path). */
+export function laneCleanText(text) {
+  return scrubPaths(sanitize(String(text == null ? '' : text)));
+}
+/**
+ * What the lane needs to know about this connection, read in this process:
+ * connected?, the git dir, a key for the REPOSITORY (sha-256 of its identity,
+ * never the URL or the token), another sync repository governing this folder
+ * (the split), and whether a Backup run holds the gate now.
+ */
+export async function laneContext() {
+  const configured = isConfigured();
+  let repoKey = null;
+  if (configured) {
+    const cfg = await loadConfig();
+    const id = cfg && repoIdentity(cfg.repoUrl);
+    if (id) repoKey = createHash('sha256').update(id).digest('hex').slice(0, 16);
+  }
+  return {
+    configured, gitDir: currentGitDir(), repoKey,
+    splitRepo: foreignSyncRepoPresent(), syncRunning: !!getSyncJob().running,
+  };
+}
+/** Backup's own folder check (the folder this repository was synced with); throws its refusal. */
+export async function laneFolderCheck() {
+  await assertSyncedFolderUnchanged();
+}
+
 export async function sync(opts = {}) {
   // Bidirectional sync: pull remote changes first, then push local changes.
   // This is the safest order — always get the latest before pushing. The
@@ -5099,6 +5154,14 @@ export async function disconnect() {
     const { noteAutoBackupChanged } = await import('./auto-backup.js');
     await noteAutoBackupChanged(false);
   } catch { /* config_unreadable: the switch stays as the file says */ }
+  // v4.18.0: Disconnect turns the fast lane OFF on this computer and clears
+  // its cache, so a later connection never resumes sending unasked and no
+  // other computer's lane copy outlives the connection that brought it.
+  try {
+    const { getFastLane, setFastLane } = await import('./config.js');
+    if (getFastLane()) setFastLane(false);
+  } catch { /* config_unreadable: the switch stays as the file says */ }
+  await clearLaneCache().catch(() => {});
 }
 
 // ── Replace token (2026-11-19) ────────────────────────────────────────────────

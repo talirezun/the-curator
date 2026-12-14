@@ -8,9 +8,10 @@
  *
  *   · `moved` comes ONLY from a real event (the last finished Backup run in
  *     this process); no event → null → no motion.
- *   · The fast lane is RESERVED: `lane` is always null in v4.17.0 and no
- *     fact here ever says `via: 'lane'` (routeOf and the travel part accept
- *     it, tested with a fixture only).
+ *   · The fast lane (v4.18.0): `laneFact({at, from})` is the fact for a
+ *     handoff read from another computer's lane copy — working-state.js
+ *     readWorkingState's `current.via === 'lane'` and `current.lane`
+ *     ({from, sentAt, checkedAt}) carry its inputs.
  *   · No network, no write. The app answering IS "live".
  */
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
@@ -37,6 +38,14 @@ export function backupFact({ configured, lastBackupAt = null, from = null } = {}
 /** A save kept by The Curator on this computer (a handoff, the brief). */
 export function localFact(at) {
   return { route: 'curator', via: 'local', at: isoOrNull(at), from: null, state: 'ok', detail: {} };
+}
+
+/**
+ * v4.18.0: a handoff kept in step by the fast lane — `from` is the sending
+ * computer's NAME (resolve the machine id to a name first), `at` its send time.
+ */
+export function laneFact({ at = null, from = null } = {}) {
+  return { route: 'curator', via: 'lane', at: isoOrNull(at), from: str(from) || null, state: 'ok', detail: {} };
 }
 
 /** Something that never leaves this computer (a connection, skills, the folder, the API key). */

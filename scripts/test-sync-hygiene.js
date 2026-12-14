@@ -1970,8 +1970,10 @@ try {
     const gateCalls = codeLines
       .filter((l) => !/function gitFetch\(/.test(l))
       .join('\n').match(/\bgitFetch\(/g) || [];
-    assertEq(gateCalls.length, 3,
-      'all three fetch callers (getRemoteStatus, setup, pull) go through gitFetch');
+    // v4.18.0: a FOURTH caller, laneFetch (the fast lane's fetch: never
+    // FETCH_HEAD, never a remote-tracking ref), goes through the same gate.
+    assertEq(gateCalls.length, 4,
+      'all four fetch callers (getRemoteStatus, setup, pull, laneFetch) go through gitFetch');
 
     // (b) THE BLOCKER ITSELF, end to end against real git. A background
     //     badge check runs concurrently with the user's pull, exactly as the
