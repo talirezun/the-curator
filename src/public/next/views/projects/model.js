@@ -2166,7 +2166,7 @@ export const REASON_OF_KIND = Object.freeze({
   'block-cap': 'Instructions cut off',
   'block-outdated': 'Instructions old',
   // The Setup release (contract §5.3, O6): an EARLIER shipped block reads
-  // "Update ready" — optional, never ◆, never a need, so no reason word.
+  // "Update available" — optional, never ◆, never a need, so no reason word.
   'block-update-ready': null,
   'wrong-scope': 'Saves under another name',
   'repo-missing': 'Folder not set',
@@ -3224,10 +3224,10 @@ export function everySaveSum(totals, o = {}) {
 }
 
 /**
- * THE "UPDATE READY" ROW (the Setup release, contract §5.4, picture s5): the
+ * THE INSTRUCTION UPDATE'S ONE PRESS (the Setup release, contract §5.4, picture s5): the
  * server's optional updates (`collectProjectSetup().updates`, counted in
- * `counts.updateReady`, never in `counts.toFix`) → one row on the Agent
- * harnesses tab: the files, the agent harnesses that read them, and the
+ * `counts.updateReady`, never in `counts.toFix`) → the Agent
+ * harnesses tab's instruction-files card: the files, the agent harnesses that read them, and the
  * press that opens the one-press update in Setup (a preview first). Never a
  * need, never ◆, never counted on Home. null when there is none.
  */
@@ -3240,7 +3240,6 @@ export function updateReadyOf(data) {
   return {
     domain: isStr(data.domain) ? data.domain : '', project: isStr(data.project) ? data.project : '',
     files, harnesses, count: n,
-    title: 'Agent instructions · Update ready',
-    line: 'The Curator’s section has new words. Update it in ' + files.join(' and ') + ' in one press; nothing is wrong without it.',
+    // The words are said once, by each file's row ("Update available · still works"); this carries only the press.
   };
 }

@@ -425,7 +425,7 @@ import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, WORDS as COMPUTER_WORDS, friendlyGroupName,
   // v4.13.0 (N-10, N-11): the Handoffs tab's timeline, drawers and rows.
   handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesOf, saveWho, fullDate,
-  // The Setup release (§5.4): the optional "Update ready" row.
+  // The Setup release (§5.4): the optional "Update available" row.
   updateReadyOf,
   // v4.16.1: what the last save really lost (the red banner only for content).
   saveLoss, savedNotedLine,

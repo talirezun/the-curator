@@ -651,7 +651,9 @@ export function agentsPanel(m) {
       // v4.18.0 (P6): each file's ONE meta line, in the layout's words (Simple never shows the Pro time).
       : m.files.map((f) => ({ ...f, routeHtml: f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : '' }));
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
-      action: m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '' }));
+      // v4.18.0: the section's update is THIS card's action (never a second card): "Update available" is said once, per file.
+      action: (m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '')
+        + (m.update && Array.isArray(m.update.files) && m.update.files.length ? updateReadyHtml(m.update) : '') }));
   }
   // A model with no grid (an older reading): another computer is a ROW in
   // Simple, as before the grid (Pro's table has no column for it then).
@@ -669,9 +671,6 @@ export function agentsPanel(m) {
     out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
       status: marker(s.kind, s.word ? { word: s.word } : undefined) })).join('') + '</div>', 'Skills on this ' + word));
   }
-  // The Setup release (§5.4): an optional "Update ready" row — never ◆; its
-  // press opens the update in Setup (Update…, A8 refinement 3).
-  if (m.update && Array.isArray(m.update.files) && m.update.files.length) out.push(updateReadyHtml(m.update));
   out.push(notices(m.notices));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
 }
@@ -701,10 +700,10 @@ export function tableWithComputers(table, grid) {
   };
 }
 
-/** The "Update ready" row (§5.4): an info notice with ONE press, "Update…". */
+/** The instruction section's ONE press (§5.4), the files card's action: "Update…" opens the one-press update in Setup (a preview first). */
 export function updateReadyHtml(u) {
-  return '<div class="prj-update-ready" data-update-ready="' + esc(String(u.count || u.files.length)) + '">' + notice({ tone: 'info', title: u.title, line: u.line,
-    actions: [{ label: 'Update…', attrs: { 'data-su-open': 'update', 'data-su-domain': u.domain, 'data-su-project': u.project, 'data-su-harnesses': (u.harnesses || []).join(',') } }] }) + '</div>';
+  return button({ kind: 'secondary', size: 'sm', label: 'Update…', id: 'prj-files-update',
+    attrs: { 'data-update-ready': String(u.count || u.files.length), 'data-su-open': 'update', 'data-su-domain': u.domain, 'data-su-project': u.project, 'data-su-harnesses': (u.harnesses || []).join(',') } });
 }
 
 /**

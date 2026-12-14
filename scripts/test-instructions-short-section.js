@@ -255,9 +255,9 @@ try {
       ok(M.harnessState(t3, d3).kind === 'needs-you' && mention(d3).length === 1, 'CONTROL: a harness that saved this project and reads no section still needs its instructions', [M.harnessState(t3, d3), mention(d3)]);
     }
     {
-      const [t3, d3] = withBlock({ state: 'optional', word: 'Update ready', updateReady: true }, true);
+      const [t3, d3] = withBlock({ state: 'optional', word: 'Update available', updateReady: true }, true);
       const blockStep = SS.toolGuideSteps(t3, d3).steps.find((x) => x.key === 'block');
-      ok(blockStep && blockStep.state === 'done' && M.harnessState(t3, d3).kind === 'ready' && mention(d3).length === 0, 'an earlier section that still works ("Update ready"): the instructions step is done, never "don\'t mention this project"', [blockStep && blockStep.state, M.harnessState(t3, d3).kind, mention(d3)]);
+      ok(blockStep && blockStep.state === 'done' && M.harnessState(t3, d3).kind === 'ready' && mention(d3).length === 0, 'an earlier section that still works ("Update available"): the instructions step is done, never "don\'t mention this project"', [blockStep && blockStep.state, M.harnessState(t3, d3).kind, mention(d3)]);
     }
     const { MARKER_WORDS } = await import('../src/public/next/shared/status.js');
     ok(MARKER_WORDS.off.includes(M.NOT_USED_HERE_WORD), 'the word is the existing "off" word (one word per state)');

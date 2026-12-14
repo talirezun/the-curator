@@ -264,7 +264,7 @@ section('§7 the rail\'s figures');
 section('§8 the three new marker words are on the closed lists');
 {
   ok(MARKER_WORDS.ready.includes('Connected'), 'ready: "Connected"');
-  ok(MARKER_WORDS.waiting.includes('Update ready'), 'waiting: "Update ready"');
+  ok(MARKER_WORDS.update.includes('Update available'), 'update: "Update available"');
   ok(MARKER_WORDS.off.includes('Coming next'), 'off: "Coming next"');
 }
 
@@ -388,7 +388,7 @@ section('§12 carried over from the retired test-next-onboarding.js (re-pointed 
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§13 Agents\' brain: "Update ready" is an optional update, never ◆ (O6, §5.3–5.4)');
+section('§13 Agents\' brain: "Update available" is an optional update, never ◆ (O6, §5.3–5.4)');
 {
   const PM = await import('../src/public/next/views/projects/model.js');
   const PP = await import('../src/public/next/views/projects/page.js');
@@ -403,7 +403,7 @@ section('§13 Agents\' brain: "Update ready" is an optional update, never ◆ (O
   ok(u && u.files.join() === 'AGENTS.md,CLAUDE.md' && u.harnesses.join() === 'codex,claude-code' && u.count === 2, 'the row is read from collectProjectSetup().updates / counts.updateReady', u);
   ok(PM.updateReadyOf({ ...data, updates: [], counts: { updateReady: 0 } }) === null, 'no update → no row');
   const h = PP.updateReadyHtml(u);
-  ok(/Agent instructions · Update ready/.test(h) && /data-su-open="update"/.test(h) && /data-su-harnesses="codex,claude-code"/.test(h) && /Update…/.test(h), 'the row: its words and ONE press that opens the update in Setup');
+  ok(/data-su-open="update"/.test(h) && /data-su-harnesses="codex,claude-code"/.test(h) && />\s*Update…/.test(h) && !/Update ready|Agent instructions/.test(h), 'the press: ONE button that opens the update in Setup (the words are the files card\'s rows, said once)');
   ok(!/kit-mk-needs-you|data-state="needs-you"/.test(h), '…and no ◆ on it');
   const body = M.planBody({ mode: 'update', domain: 'early-computing', project: 'exhibit-site', updateHarnesses: ['codex', 'claude-code'] });
   ok(JSON.stringify(body) === JSON.stringify({ harnesses: ['codex', 'claude-code'], role: 'build', domain: 'early-computing', project: 'exhibit-site', parts: ['instructions'] }), 'the update plans the instructions part only, for the project\'s harnesses');
