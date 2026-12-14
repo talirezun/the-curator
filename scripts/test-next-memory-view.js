@@ -1053,6 +1053,9 @@ const EXPECTED_ROUTES = [
   // `capture`, and the preview is a POST because a proposed plan of up to 200
   // documents does not belong in a URL. Neither session-start route writes.
   ['patch', '/:domain/:project/reading/budget'],
+  // v4.18.0 — orchestration.
+  ['get', '/:domain/:project/tasks'],
+  ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],
   // TIER 0 (v3.59.0, extended v3.61.0). Four segments, so none can shadow — or

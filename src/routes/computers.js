@@ -91,7 +91,7 @@ async function allSaves() {
         let h = null;
         try { const n = normaliseHarness(hs[i] ?? pair.harness ?? ''); h = n && n.id ? n.id : null; } catch { h = null; }
         if (!h || !Number.isFinite(times[i])) continue;
-        out.push({ at: times[i], harnessId: h, label: hs[i] || pair.harness || h, domain: p.domain, project: p.project, machine: pair.machine });
+        out.push({ at: times[i], harnessId: h, label: hs[i] || pair.harness || h, domain: p.domain, project: p.project, machine: pair.machine, scope: pair.scope });
       }
     }
   }
@@ -370,6 +370,9 @@ export async function presencePayload(now = Date.now()) {
         || (saves.find((s) => s.project === lastNamed) ? { domain: saves.find((s) => s.project === lastNamed).domain, project: lastNamed } : { domain: null, project: lastNamed }))
       : (mine[0] || null);
     const extra = {
+      // v4.18.0 (§6 amendment): the agent `<scope>/<machine>` of this chip's
+      // newest save here, or null when it never saved here.
+      agent: mine[0] && mine[0].scope ? `${mine[0].scope}/${mine[0].machine}` : null,
       state: presenceState(u), openNow: u.openNow, openSince: u.openSince,
       place: id === CLAUDE_APP_ROW ? 'Code tab' : null,
       chat: id === CLAUDE_APP_ROW ? chat : null,
@@ -387,6 +390,30 @@ export async function presencePayload(now = Date.now()) {
   if (chat && !ids.has(CLAUDE_APP_ROW)) {
     idle.push({ id: CLAUDE_APP_ROW, label: labelOf(CLAUDE_APP_ROW), lastUsedAt: null, state: 'set-up-later', openNow: false, openSince: null, place: 'Code tab', chat });
   }
+  // v4.18.0 (CONTRACT-v4180 §6): each chip's orchestration role and task.
+  let orchFacts = { agents: new Map(), events: [] };
+  let laneFactForComputer = () => ({ route: 'backup', laneAt: null });
+  let harnessOfAgentId = () => null;
+  let presenceOrchHook = null;
+  try {
+    const ov = await import('../brain/orchestration-view.js');
+    const { harnessOfAgent } = await import('../brain/computers.js');
+    orchFacts = await ov.presenceOrchestration(now);
+    laneFactForComputer = ov.laneFactForComputer;
+    harnessOfAgentId = (agent) => harnessOfAgent(agent).id;
+    const chipFact = (harnessId, machines, project) => ov.agentForChip(orchFacts, { harnessId, machines, project }, harnessOfAgentId);
+    for (const row of hereRows) {
+      // The chip's own agent (its newest save here) first; else by harness.
+      const own = row.agent && orchFacts.agents.get(row.agent);
+      const f = own ? { agent: row.agent, ...own } : chipFact(row.id, comp.thisComputer.machineIds, row.project ? row.project.project : null);
+      row.role = f && f.role ? f.role : null;
+      row.task = f && f.task ? f.task : null;
+      if (f && f.agent) row.agent = f.agent;
+    }
+    presenceOrchHook = chipFact;
+  } catch { /* orchestration facts are optional; chips carry nulls */ }
+  for (const row of hereRows) { if (!('role' in row)) { row.role = null; row.task = null; } }
+  for (const row of idle) { if (!('agent' in row)) row.agent = null; }
   const rank = { 'in-use-now': 0, 'open-now': 1, used: 2, 'set-up-later': 3 };
   hereRows.sort((a, b) => (rank[a.state] - rank[b.state]) || Date.parse(b.lastUsedAt || 0) - Date.parse(a.lastUsedAt || 0));
   // Other computers: only what they saved.
@@ -406,13 +433,23 @@ export async function presencePayload(now = Date.now()) {
       .filter((t) => typeof t === 'string' && Number.isFinite(Date.parse(t)))
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
     const asOf = backupAt || (theirs[0] ? new Date(theirs[0].at).toISOString() : null);
+    const lane = laneFactForComputer(g.machineIds);
     others.push({
       key: g.key, name: n.name, asOf, asOfKind: backupAt ? 'backup' : 'saves',
+      // v4.18.0 (§6): how this computer's facts arrive — Backup, or the fast lane.
+      route: lane.route, laneAt: lane.laneAt,
       open: newestFile && Array.isArray(newestFile.open) ? newestFile.open.map((h) => ({ harnessId: h, label: labelOf(h) })) : [],
       autoBackup: anyFile && typeof anyFile.autoBackup === 'boolean' ? anyFile.autoBackup : null,
       // Fix round 2 (H1): its newer saves on GitHub, not here yet (Back up now brings them in).
       savesWaiting: other && Array.isArray(other.savesWaiting) ? other.savesWaiting.length : 0,
-      saves: newestPer.map((s) => ({ harnessId: s.harnessId, label: labelOf(s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project })),
+      saves: newestPer.map((s) => {
+        const agentId = s.scope ? `${s.scope}/${s.machine}` : null;
+        const own = agentId && orchFacts.agents.get(agentId);
+        const f = own ? { agent: agentId, ...own } : presenceOrchHook ? presenceOrchHook(s.harnessId, [s.machine], s.project) : null;
+        return { harnessId: s.harnessId, label: labelOf(s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project,
+          agent: agentId,
+          role: f && f.role ? f.role : null, task: f && f.task ? f.task : null };
+      }),
     });
   }
   // Pro's 24-hour strip.
@@ -454,13 +491,17 @@ export async function presencePayload(now = Date.now()) {
     others,
     activity: { from: new Date(from).toISOString(), bucketMs: HOUR, here: [...strips].map(([id, buckets]) => ({ id, buckets })), others: othersStrip },
     logCovers: { from: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null, full14d: Number.isFinite(oldest) && now - oldest >= USED_WINDOW_MS },
+    // v4.18.0 (§6): what moved in the last 2 minutes (Home's one authored motion).
+    events: orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id })),
   };
 }
 
 presenceRouter.get('/', async (req, res) => {
   try {
     const now = Date.now();
-    if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return res.json(_presenceCache.value);
+    // v4.18.0: an event fires ONCE — a cached answer is served without the
+    // events it already carried (never replayed).
+    if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return res.json({ ..._presenceCache.value, events: [] });
     const v = await presencePayload(now);
     _presenceCache = { at: now, value: v };
     res.json(v);

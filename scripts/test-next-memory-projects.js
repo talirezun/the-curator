@@ -548,6 +548,9 @@ const EXPECTED = [
   // `capture`, and the preview is a POST because a proposed plan of up to 200
   // documents does not belong in a URL. Neither session-start route writes.
   ['patch', '/:domain/:project/reading/budget'],
+  // v4.18.0 — orchestration: the Tasks tab's read and Setup's one write.
+  ['get', '/:domain/:project/tasks'],
+  ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],
   // TIER 0 (v3.59.0; the write rows v3.61.0). Four segments, so none can

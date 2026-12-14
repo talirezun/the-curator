@@ -245,3 +245,34 @@ export function noteBackupSucceeded(at) {
 export function __setSharedNeedsSummaryDeps(d) { _sharedDeps = d || null; _shared = null; }
 /** TEST-ONLY: drop the instance (the next read makes a fresh one). */
 export function __resetSharedNeedsSummary() { _shared = null; }
+
+/**
+ * v4.18.0 (CONTRACT-v4180 §6, GET /api/needs): one row per ORCHESTRATED
+ * project with ◆ tasks — a task Blocked (it waits on the owner, §2.4 rule 5)
+ * or In review with `merge: you`. Pure over `orchestrationOverview()` rows.
+ * Never snoozable: by rule it waits on you.
+ *   { kind: 'tasks', level: 'amber', title, detail, domain, project, ids, tasks: [{id, why}],
+ *     fix: { kind: 'page', label: 'Review…', target: { view, tab, task, domain, project } } }
+ */
+export function taskNeedsRows(projects) {
+  const out = [];
+  for (const p of Array.isArray(projects) ? projects : []) {
+    if (!p || !p.on || !p.board || !Array.isArray(p.board.tasks)) continue;
+    const ny = p.board.tasks.filter((t) => t.needsYou === 'merge' || t.needsYou === 'blocked');
+    if (!ny.length) continue;
+    const merge = ny.filter((t) => t.needsYou === 'merge').length;
+    const blocked = ny.length - merge;
+    const detail = [merge ? `${merge} need${merge === 1 ? 's' : ''} your review` : null, blocked ? `${blocked} blocked` : null]
+      .filter(Boolean).join(' · ');
+    out.push({
+      kind: 'tasks', level: 'amber', title: p.project, detail, domain: p.domain, project: p.project,
+      ids: ny.map((t) => t.id),
+      // Per task, why it waits on you: 'merge' (In review, `merge: you`) or
+      // 'blocked'. ('review' is reserved: an ordinary In review task is
+      // reviewed by an agent, never by the owner, so it is never a row.)
+      tasks: ny.map((t) => ({ id: t.id, why: t.needsYou === 'merge' ? 'merge' : 'blocked' })),
+      fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task: ny[0].id, domain: p.domain, project: p.project } },
+    });
+  }
+  return out;
+}

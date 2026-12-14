@@ -4065,6 +4065,27 @@ harness config, a skill folder, a repository file or a git ref; the two PUTs wri
 
 ---
 
+## Orchestration (v4.18.0)
+
+One person, one or several computers. The owner turns orchestration on for a project in **Setup › Orchestrate this project**; one agent (`<scope>/<machine>`) becomes the **orchestrator** and plans **Tasks** in `SPEC.md` (written only by the MCP tool `save_spec`); every other agent is a worker and reports with `tasks` on `save_working_state`. Files: `docs/spec/working-state-v1.md` §7c–§7d. Full contract: CONTRACT-v4180 §6 and its amendment.
+
+**`GET /api/memory/:domain/:project/tasks`** — read-only.
+
+- On: `{ ok, on: true, orchestration: { orchestrator: {agent, name, here}, agents: [{agent, name, harness, computer, here, role, lab, presence, lastSaved}], version, source, notice?, warnings }, spec: { present, version, saved, by, route: {route, via, from, at}, title, goal, decisions, warnings: [{line, text, reason}], sha256, newer? }, tasks: [{ id, title, state, needsYou, by, byAgent, pr: {label, url}|null, review, reviewAgent, needs, after, note, merge, since, source, givenBackBy?, reportNote?, otherReports, handoff: {saved, headline, agent, name, route}|null }], counts: {todo, in-progress, in-review, merged, blocked, canceled}, needsYou: [ids] }`.
+- Off: `{ ok, on: false, eligible, agents, version }` (`eligible`: 2 or more agents; `version` is the record's, 0 when never set — Setup sends it back as `expect`). A task's `handoff.agent` (`<scope>/<machine>`) and `saved` open its full text through `GET /api/memory/:domain/:project/handoff?stream=<scope>&computer=<machine>&at=<saved>`. An unreadable `project.json` adds `error: 'meta-unreadable'` and a `notice`: orchestration reads off, a role is never guessed.
+- A task's `state` is decided by one rule (`taskBoard`, `src/brain/spec.js`): the Spec is the base; Merged and Canceled come only from it; otherwise the assignee's newest report newer than the Spec wins (`released` reads To do, `givenBackBy`); another agent's report never moves a task (`otherReports`, for Pro); Blocked and In review with `merge: you` set `needsYou` (`blocked` / `merge`); a task waiting on another is To do with `after`.
+- `presence`: `in-use-now` (a save within 10 minutes), `used` (within 14 days) or null.
+
+**`POST /api/memory/:domain/:project/orchestration`** — Setup only. Body exactly `{on, orchestrator?, excluded?, expect}`; `expect` is the `orchestration.version` you read (0 when never set). → `{ ok: true, version, runId }`. `runId` is a Setup run (`kind: 'apply'`, one item `part: 'orchestration'`): Setup's Undo puts `project.json` back by compare-and-swap for 30 days on this computer; the previous bytes are copied first, and a failed copy stops the write. Refusals: `moved` (409, carries `current: {version, on, orchestrator}`), `config_unreadable` (409 — an unreadable `project.json` is never overwritten), `unknown-agent` (400 — not an agent with a save on this project, or the orchestrator listed as excluded), `readonly` (403), `unexpected_fields` (400). Turning it off keeps every file.
+
+**`GET /api/needs`** — the ◆ rows orchestration adds to Home's Needs you: `{ ok: true, rows: [{ kind: 'tasks', level: 'amber', title, detail: '1 needs your review · 1 blocked', domain, project, ids, tasks: [{id, why: 'merge'|'blocked'}], fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task, domain, project } } }] }`. Never snoozable.
+
+**`GET /api/presence`** gains: on every chip (`here`, `hereIdle`) and every other computer's save, `agent` (`<scope>/<machine>` of its newest save, or null), `role` (`'orchestrator'`|null) and `task` (`{project, id, title, state, as: 'build'|'review'}`|null); per other computer `route` (`'backup'`, or `'lane'` once the fast lane carries it) and `laneAt`; at the top `events: [{kind: 'task-moved'|'arrived', at, from, to, id}]` — `from`/`to` are agent ids, and each event is sent ONCE (a report or Spec change seen for the first time); a cached answer carries `events: []`.
+
+**`GET /api/setup/connect/travel`** gains `lane: {on, state}` and, per other computer, `via` (`'lane'`|`'backup'`) and `laneAt` (from the fast lane's read seam; `lane.on: false` until it is switched on).
+
+**`GET /api/setup/connect/overview`**: the `orchestrate` section lists one item per project with 2 or more agents, `orchestrate:<domain>/<project>`, state `off`|`ready`, summary "4 agents use this project" or "Claude Code plans · 3 agents build". Optional: never counted, never a Home row.
+
 ## Working state — Project context (`/api/memory`)
 
 Working state (`domains/<domain>/state/`, v3.17.0; **projects inside a domain since v3.48.0**) is
@@ -4096,6 +4117,8 @@ collision (see below the table).
 | `DELETE` | `/api/memory/:domain/projects/:project` | Delete a project — `{confirm}` |
 | `GET` | `/api/memory/:domain/:project/scopes/:scope/delete-preview` | **New in v3.75.0.** What deleting one work-stream would take — every computer's saved copy, read fresh. Read-only |
 | `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every computer's saved copy) to the trash — `{confirm}` |
+| `GET` | `/api/memory/:domain/:project/tasks` | **New in v4.18.0.** The Tasks tab and Setup's Orchestrate flow: orchestration, the Spec's head and its tasks with each one's state by the rule (see *Orchestration* below). Read-only |
+| `POST` | `/api/memory/:domain/:project/orchestration` | **New in v4.18.0.** Setup › Orchestrate this project only: turn orchestration on or off — `{on, orchestrator?, excluded?, expect}` → `{ok, version, runId}`; undoable 30 days on this computer |
 | `PATCH` | `/api/memory/:domain/:project/knowledge/domains` | **New in v3.65.0.** Which wikis this project's knowledge lives in — `{knowledgeDomains}`, a list or `null` |
 | `GET` | `/api/memory/:domain/:project/foundations/:slug` | One foundation, verbatim (v3.59.0; gains `?raw=1` in v3.61.0) |
 | `PUT` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.61.0.** Create or replace one kept (written/copied) document, whole — refused **per document** on a copied slug (`ownership-mismatch`, naming the read-only copy's source) **since v3.69.0**, rather than per project; a new slug always succeeds. Gains an optional, **tri-state** `readFirst` in v3.62.0 |

@@ -56,7 +56,7 @@ export const ALLOW = [
   { word: 'token', in: /token breakdown|Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro: tokens), the glossary’s "Token (model)"' },
   // — git's own verbs, and ordinary English —————————————————————————
   { word: 'push', in: /commit and push|push it|push here|git push/, why: 'git, about the project’s own repository (not Backup or a Shared Brain)' },
-  { word: 'pull', in: /git pull|pull there|pull the model that run is using/, why: 'git, or the plain verb for taking a model away; not Backup or a Shared Brain' },
+  { word: 'pull', in: /git pull|pull request|pull there|pull the model that run is using/, why: 'git (a pull request, v4.18.0 orchestration paragraphs), or the plain verb for taking a model away; not Backup or a Shared Brain' },
   { word: 'push', in: /somewhere to push to|unpushed work, push it/, why: 'git, about a repository the user owns' },
   // — "chat": the glossary's own term is "chat app" (an app that only reads the brain over MCP) ——
   { word: 'chat', in: /its chat/, file: /views\/home\/model\.js$/, why: 'the Claude app’s OWN Chat tab (Anthropic’s product), where its chats call the MCP — not The Curator’s Ask' },

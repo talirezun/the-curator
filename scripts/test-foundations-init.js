@@ -800,7 +800,7 @@ section('11. Nothing throws on hostile input');
 section('12. The MCP surface did not grow, and the definitions still fit');
 {
   const { tools } = await import('../mcp/tools/index.js');
-  assert(Array.isArray(tools) && tools.length === 24, `the MCP still holds 24 tools (got ${tools?.length})`);
+  assert(Array.isArray(tools) && tools.length === 25, `the MCP holds 25 tools (v4.18.0: + save_spec) (got ${tools?.length})`);
   const names = tools.map((t) => t.definition.name);
   assert(!names.includes('init_foundations') && !names.includes('scan_repo') && !names.includes('repo_scan'),
     'no init/scan tool was added — those are app routes (D11)', jstr(names.filter((n) => /init|scan_repo/.test(n))));
@@ -822,7 +822,7 @@ section('12. The MCP surface did not grow, and the definitions still fit');
     const src = readFileSync(path.join(REPO, 'mcp/tools', f), 'utf8');
     mutators += (src.match(/await refuseIfReadonly\(/g) || []).length;
   }
-  assert(mutators === 7, `the refuseIfReadonly census is still 7 mutators (got ${mutators}) — this release adds no write tool`);
+  assert(mutators === 8, `the refuseIfReadonly census is 8 mutators (got ${mutators}) — v4.18.0 added save_spec`);
 }
 
 console.log(`\n${'═'.repeat(60)}`);

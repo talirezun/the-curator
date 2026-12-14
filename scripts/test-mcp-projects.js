@@ -156,8 +156,9 @@ ok(wireNames.includes('save_project_brief'), 'tools/list carries save_project_br
 
 const { tools: registry } = await import(pathToFileURL(path.join(REPO_ROOT, 'mcp/tools/index.js')).href);
 // v3.59.0: 22 → 24 (get_project_context, save_foundation).
-ok(wireNames.length === registry.length && wireNames.length === 24,
-  `the wire holds all ${registry.length} registered tools, and that is 24 (got ${wireNames.length})`);
+// v4.18.0: 24 → 25 (save_spec).
+ok(wireNames.length === registry.length && wireNames.length === 25,
+  `the wire holds all ${registry.length} registered tools, and that is 25 (got ${wireNames.length})`);
 ok(JSON.stringify(wireNames.slice().sort()) === JSON.stringify(registry.map((t) => t.definition.name).sort()),
   'the wire NAME SET === the `tools` array in mcp/tools/index.js');
 

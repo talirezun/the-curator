@@ -283,8 +283,9 @@ ok(JSON.stringify(wireNames) === JSON.stringify(srcNames),
 // The count is a separate, weaker check kept only because CLAUDE.md and the
 // /next wizard both quote a number at users; if it moves, those must move too.
 // v3.59.0: 22 → 24 (get_project_context, save_foundation).
-ok(srcNames.length === 24,
-  `registry holds 24 tools (got ${srcNames.length}) — if this moves, CLAUDE.md and the /next MCP wizard copy must move with it`);
+// v4.18.0: 24 → 25 (save_spec).
+ok(srcNames.length === 25,
+  `registry holds 25 tools (got ${srcNames.length}) — if this moves, CLAUDE.md and the /next MCP wizard copy must move with it`);
 
 // ─────────────────────────────────────────────────────────────────────────────
 section('§3  Every read tool answers over the wire');
