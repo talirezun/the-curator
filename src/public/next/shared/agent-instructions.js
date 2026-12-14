@@ -130,7 +130,7 @@
 // a19c9f24… (1141 B) -> 61225b46… (1168 B), whole composition 9110ec0f… ->
 // 5222a06c…, paragraph 2 98588ba5… -> e9d8f536…, paragraph 4 907c7d9a… ->
 // cd7a422a…. The previous text is the last entry of KNOWN_BLOCKS below, so a
-// file that still carries it reads "Update ready", not "Instructions old".
+// file that still carries it reads "Update available", not "Instructions old".
 //
 // Re-measured 2026-12-11 on the 2026-09-26 two-turn protocol: Claude Code
 // 2.1.301 headless, API-key auth, an isolated store and config dir, both skills,

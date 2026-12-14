@@ -2720,5 +2720,20 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   }
 }
 
+
+// v4.18.0 (owner: never show the same information twice): an older Curator section is said ONCE.
+section('v4.18.0 the instruction update is said once (Agent harnesses tab)');
+{
+  const upd = { domain: 'd', project: 'p', counts: { toFix: 0, updateReady: 2 },
+    updates: [{ kind: 'block-update-ready', file: 'AGENTS.md', tool: 'codex' }, { kind: 'block-update-ready', file: 'CLAUDE.md', tool: 'claude-code' }] };
+  const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => ({ name, kind: 'update', word: 'Update available · still works' }));
+  for (const pro of [false, true]) {
+    const html = P.agentsPanel({ ...agentsModel(pro), files, filesDoor: null, update: M.updateReadyOf(upd) });
+    ok((html.match(/Update available/g) || []).length === 2, (pro ? 'Pro' : 'Simple') + ': one "Update available" per file, said once');
+    ok(!/Update ready|Agent instructions/.test(html) && !/prj-update-ready/.test(html), '… and no second card');
+    ok((html.match(/data-su-open="update"/g) || []).length === 1 && /kit-files-act">\s*<button[^>]*data-su-open="update"/.test(html), '… and ONE Update… control, in the files card\'s action column');
+  }
+}
+
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -132,7 +132,7 @@ export const STATES = Object.freeze({
   UNMEASURED: 'unmeasured',
   NONE: 'none',
   // v4.16.0: something the person MAY do and nothing is wrong without it — a
-  // block that is an exact EARLIER shipped text ("Update ready"). Never a
+  // block that is an exact EARLIER shipped text ("Update available"). Never a
   // to-fix line, never counted as a need.
   OPTIONAL: 'optional',
 });
@@ -2069,7 +2069,7 @@ export function collectProjectSetup(o) {
     ...commitFixes(name, message),
   ];
   const toFix = [];
-  // v4.16.0: optional updates ("Update ready") — shown, never counted as a need.
+  // v4.16.0: optional updates ("Update available") — shown, never counted as a need.
   const updates = [];
   const custom = new Map((Array.isArray(o.customTools) ? o.customTools : [])
     .filter((c) => c && typeof c.id === 'string' && c.id && !adapterFor(c.id))
@@ -2344,7 +2344,7 @@ export function collectProjectSetup(o) {
         // agent harness reads instructions that worked when they shipped.
         // An optional update, never a to-fix line and never a need
         // (`updates`, not `toFix`; `counts.updateReady`, not `counts.toFix`).
-        Object.assign(row.block, { state: STATES.OPTIONAL, word: 'Update ready', note: best.name, updateReady: true, knownBlock: best.knownBlock });
+        Object.assign(row.block, { state: STATES.OPTIONAL, word: 'Update available', note: best.name, updateReady: true, knownBlock: best.knownBlock });
         updates.push(item({ ...at, kind: 'block-update-ready', file: best.name, knownBlock: best.knownBlock,
           text: `${best.name} in ${repoDisplay} has an earlier version of The Curator’s instructions. An update is ready.`,
           simpleText: `An update to the agent instructions in ${best.name} is ready. Nothing is wrong without it.`,

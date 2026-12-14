@@ -1179,7 +1179,7 @@ section('S11 -- v4.16.0: every earlier shipped composition is KNOWN, so "old" is
 // ═══════════════════════════════════════════════════════════════════════════
 //
 // The Setup release changed the words of all four paragraphs. A file that
-// carries the previous text is "Update ready" (src/brain/setup-check.js,
+// carries the previous text is "Update available" (src/brain/setup-check.js,
 // matchKnownBlock), not wrong and not edited. That only works if KNOWN_BLOCKS
 // holds EVERY text this repository ever pasted, byte for byte. Three witnesses:
 // a sha256 per entry (below), the git-history fixture a different suite owns

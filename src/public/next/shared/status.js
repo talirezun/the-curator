@@ -203,7 +203,7 @@ export const MARKER_WORDS = Object.freeze({
   // forms ("Backed up 2 h ago", "14 changes waiting") are composed by
   // views/sync/page.js stateMark in the same markup.
   // The Setup release (S4, contract §1.2): 'Connected' (Setup's Connect
-  // section), 'Update ready' (an earlier known block: optional, never ◆),
+  // section), 'Update available' (an earlier known block: optional, never ◆),
   // 'Coming next' (a section that is not built yet: Orchestrate).
   // v4.18.0 (P15): 'Changed' — the Claude app's account skills match no shipped
   // version: changed by the person (or newer). They work; never downgraded, never ◆.
@@ -244,7 +244,7 @@ export const MARKER_WORDS = Object.freeze({
   // inUseNowMark() below: the neutral ●, never a brain accent, never amber.
   // v4.15.1 (UX1): 'step left' / 'steps left' — Setup's Connect head in the
   // count form ("1 step left"), so it follows its checklist rows.
-  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'Update ready', 'step left', 'steps left',
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'step left', 'steps left',
     // v4.17.0 (§3.7): a harness connected here that has not saved yet.
     'Waiting for its first handoff',
     // v4.18.0 (contract §1.1): a task whose work is there, nothing wrong.

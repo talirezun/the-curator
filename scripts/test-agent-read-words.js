@@ -22,7 +22,7 @@
  *   §3 `matchKnownBlock`: an EXACT earlier shipped text is recognised, whitespace
  *      aside; one word, one added sentence, another project, or an older text
  *      under a name that needs the domain is not;
- *   §4 "Update ready" (setup-check): an earlier shipped block is an optional
+ *   §4 "Update available" (setup-check): an earlier shipped block is an optional
  *      row — its own state, word and marker, an `updates` entry — and NEVER a
  *      to-fix line, a count or a need; an edited or older-but-not-exact block
  *      stays a to-fix line, as before (M8);
@@ -152,7 +152,7 @@ section('§3  matchKnownBlock: an EXACT earlier text, nothing else');
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-section('§4  "Update ready": optional, never a need');
+section('§4  "Update available": optional, never a need');
 {
   const pairs = [{ scope: 'claude-code', harness: 'Claude Code', machine: 'here-mac', writtenAt: new Date().toISOString() }];
   const base = { domain: 'projects', project: 'harbor', pairs, machine: { ids: ['here-mac'] }, machineRows: [], home: HOME,
@@ -169,7 +169,7 @@ section('§4  "Update ready": optional, never a need');
   ok(cur.t.block.state === S.STATES.OK && cur.r.updates.length === 0 && cur.r.counts.updateReady === 0, 'the current block: OK, nothing offered');
   for (const id of ['v3.76.1', 'v3.76.0', 'v3.76.0 W1', 'v3.62.0', 'v3.61.x', 'v3.61.0', 'v3.59.0', 'v3.52.0']) {
     const v = view('Intro line.\n\n' + placed(earlier(id)) + '\n# Notes\n\nmine\n');
-    ok(v.t.block.state === S.STATES.OPTIONAL && v.t.block.word === 'Update ready' && v.t.block.knownBlock === id, `${id}: the row is optional and says "Update ready"`, v.t.block);
+    ok(v.t.block.state === S.STATES.OPTIONAL && v.t.block.word === 'Update available' && v.t.block.knownBlock === id, `${id}: the row is optional and says "Update available"`, v.t.block);
     ok(S.cellMarker({ ...v.t.block }).marker === 'optional', `${id}: its marker is Optional, not needs-you`);
     ok(v.r.toFix.filter((f) => /^block-/.test(f.kind || '')).length === 0 && v.r.counts.toFix === v.r.toFix.length, `${id}: no block to-fix line (M8: never a need, never counted)`);
     ok(v.r.updates.length === 1 && v.r.updates[0].kind === 'block-update-ready' && v.r.updates[0].knownBlock === id && v.r.updates[0].file === 'CLAUDE.md' && v.r.counts.updateReady === 1, `${id}: one update entry, counted apart`);
@@ -178,8 +178,8 @@ section('§4  "Update ready": optional, never a need');
   }
   const edited = view(placed(earlier('v3.76.1')).replace('save under another tool', 'save under yet another tool'));
   // v4.17.1 (B1): a word INSERTED into an earlier text (every word still there): an earlier text with additions —
-  // "Update ready", the addition listed for the preview, never a need.
-  ok(edited.t.block.state === S.STATES.OPTIONAL && edited.r.updates.length === 1 && edited.file.diff && edited.file.diff.added.some((x) => x.text === 'yet'), 'an earlier text with a word inserted: "Update ready", the added word listed', edited.t.block);
+  // "Update available", the addition listed for the preview, never a need.
+  ok(edited.t.block.state === S.STATES.OPTIONAL && edited.r.updates.length === 1 && edited.file.diff && edited.file.diff.added.some((x) => x.text === 'yet'), 'an earlier text with a word inserted: "Update available", the added word listed', edited.t.block);
   const noted = view(placed(earlier('v3.76.1')).replace('a save overwrites', 'a save overwrites. Team note: keep it short'));
   // v4.17.1 (R1): a word of the earlier text CHANGED or removed is the person's — never a need the app could not resolve without overwriting it.
   ok(noted.t.block.state === S.STATES.OK && noted.t.block.word === 'changed by you' && !noted.r.toFix.some((f) => /^block-/.test(f.kind || '')) && noted.r.updates.length === 0, 'an earlier text with a word changed (",” → ".") and a sentence added: "changed by you", never a need', noted.t.block);
@@ -215,7 +215,7 @@ section('§4b  an older block that holds the sentence Antigravity refuses: an up
     const e = AI.KNOWN_BLOCKS.find((x) => x.id === id);
     const c = run('CLAUDE.md', placed(e));
     const cc = c.row.find((x) => x.t.id === 'claude-code');
-    ok(cc && cc.t.block.state === S.STATES.OPTIONAL && cc.t.block.word === 'Update ready', `${id} in CLAUDE.md: still only "Update ready"`, cc && cc.t.block);
+    ok(cc && cc.t.block.state === S.STATES.OPTIONAL && cc.t.block.word === 'Update available', `${id} in CLAUDE.md: still only "Update available"`, cc && cc.t.block);
     ok(c.r.updates.length === 1 && !c.r.toFix.some((f) => f.reason === 'blocks-antigravity'), `${id} in CLAUDE.md: an update entry, no need`);
     for (const file of ['AGENTS.md', 'GEMINI.md']) {
       const v = run(file, placed(e));

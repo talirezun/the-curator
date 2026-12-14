@@ -153,7 +153,7 @@ section('§3  THE VOCABULARY ADDITIONS (§3.7) and the `curator` glyph');
   ok(MARKER_WORDS.waiting.includes('Waiting for its first handoff'), 'waiting: "Waiting for its first handoff"');
   ok(MARKER_WORDS.ready.includes('Connected · settings entry') && MARKER_WORDS.ready.includes('Connected · extension') && MARKER_WORDS.ready.includes('Can continue'), 'ready: "Connected · settings entry", "Connected · extension", "Can continue"');
   ok(MARKER_WORDS.unknown.includes('Not checked here') && MARKER_WORDS.unknown.includes('Checking…'), 'unknown: "Not checked here", "Checking…"');
-  ok(MARKER_WORDS.off.includes('Not yet') && MARKER_WORDS.off.includes('Coming next') && MARKER_WORDS.waiting.includes('Update ready'), 'the existing "Not yet", "Coming next" and "Update ready" stay');
+  ok(MARKER_WORDS.off.includes('Not yet') && MARKER_WORDS.off.includes('Coming next'), 'the existing "Not yet" and "Coming next" stay');
   ok(!NEEDS_REASONS.includes('Skills old') && !MARKER_WORDS['needs-you'].includes('Skills old'), '"Skills old" is gone from the needs-you words (A9)');
   for (const [k, w] of [['update', 'Update available'], ['info', 'Not committed yet'], ['info', 'Older here'], ['waiting', 'Waiting for its first handoff']]) {
     const h = marker(k, { word: w });
