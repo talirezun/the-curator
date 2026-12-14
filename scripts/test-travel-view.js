@@ -55,7 +55,10 @@ section('§1  ROUTE MARK — three routes, one neutral look, always words');
     const mark = d.querySelector('.kit-route');
     ok(mark && mark.getAttribute('data-route') === route && d.querySelector('svg') && d.querySelector('svg').getAttribute('data-icon') === glyph[route], route + ': its own glyph (' + glyph[route] + ') and data-route');
     ok(d.textContent.replace(/\s+/g, ' ').trim() === r.words.simple, route + ': the Simple words are on screen — "' + r.words.simple + '"');
-    ok(mark.getAttribute('title') === r.words.pro || r.words.pro === r.words.simple, route + ': the Pro words are the title (both layouts carry both)');
+    // v4.18.0 P6 (owner D4): no tooltip over text, and never the Pro words (an ISO time) in Simple.
+    // Each layout says its own words; Pro's are checked on the Pro render below.
+    ok(!mark.hasAttribute('title') && (r.words.pro === r.words.simple || !routeMarkHtml(r).includes(r.words.pro)), route + ': Simple carries no tooltip and never the Pro words (P6, D4)', routeMarkHtml(r));
+    ok(!parse(routeMarkHtml(r, { pro: true })).querySelector('.kit-route').hasAttribute('title'), route + ': Pro carries no tooltip over its text either');
     ok(parse(routeMarkHtml(r, { pro: true })).textContent.replace(/\s+/g, ' ').trim() === r.words.pro, route + ': Pro says the Pro words');
     const compact = parse(routeMarkHtml(r, { compact: true })).querySelector('.kit-route');
     ok(compact && compact.getAttribute('aria-label') === r.words.simple && compact.getAttribute('role') === 'img' && !compact.textContent.trim(), route + ': compact is the glyph alone, the words its accessible name');
