@@ -679,7 +679,7 @@ box cannot:
 > *"Compile everything we just figured out and save it as a research summary in my business
 > domain."*
 
-**Seventeen of the twenty-four never change anything on disk.**
+**Seventeen of the twenty-five never change anything on disk.**
 
 **Guarantees around it.** Every response is size-capped (a few hundred kilobytes, roughly a
 hundred thousand tokens) so one tool call cannot saturate a model's context window — the
@@ -1729,11 +1729,11 @@ looked at. → [AI Health Guide](ai-health.md)
 ### Querying it with a frontier model
 
 Building a brain is rewarding. Querying it with a frontier model is the moment it becomes
-irreplaceable. The **My Curator** MCP server exposes **twenty-four tools** — fourteen that read
+irreplaceable. The **My Curator** MCP server exposes **twenty-five tools** — fourteen that read
 (search, pages, tags, backlinks, multi-hop traversal, cross-domain search, topology overview, the
 original source document behind a summary, your projects, prior working state, and the one-call
-project bootstrap that opens a session) and ten health/authoring tools, of which seven actually
-change anything on disk. By capability rather than grouping: **seventeen read, seven write.** That
+project bootstrap that opens a session) and eleven health/authoring tools, of which eight actually
+change anything on disk. By capability rather than grouping: **seventeen read, eight write.** That
 lets a model ask things a search bar cannot:
 
 > *"What ideas in my AI domain have I never explicitly connected to my business strategy domain?"*
