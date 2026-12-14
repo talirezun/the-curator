@@ -1,6 +1,6 @@
 // scripts/fixtures/real-states/spawn-counter.mjs — preloaded into the server
 // (`node --import …/spawn-counter.mjs src/server.js`) by e2e-real-computer.mjs
-// (v4.17.1 GATE, owner rule R2: never overload the computer).
+// (release GATE, owner rule R2: never overload the computer).
 //
 // Appends one line per child process the server starts to the file named by
 // CURATOR_GATE_SPAWN_LOG: {"t": ms, "file": "git", "sub": "rev-parse"} — the
