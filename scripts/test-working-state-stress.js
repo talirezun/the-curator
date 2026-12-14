@@ -913,6 +913,7 @@ section('6. Budget and the D1 protection guard, at the boundaries');
     observations: fat.map(s => ({ statement: s, observedAt: '2026-01-01T00:00:00Z', recheck: 'npm test' })),
     // v3.59.0's seventh section, so "no section vanishes" covers it too.
     foundationsRead: { 'architecture.md': 'a'.repeat(64) },
+    tasks: [{ id: 'T-001', state: 'in-progress' }],   // v4.18.0's section
   });
   assert(over.ok, 'a save far over MAX_STATE_BYTES is TRIMMED, never refused', over.message);
   assert(over.bytes <= MAX_STATE_BYTES,
@@ -1043,6 +1044,7 @@ section('7. Round-trip fidelity at size and in seven scripts');
     observations: [{ statement: CORPUS.cjk, observedAt: '2026-08-01T09:00:00Z', recheck: 'npm test' }],
     // v3.59.0's seventh section; its content is validated hex, not prose.
     foundationsRead: { 'architecture.md': 'b'.repeat(64) },
+    tasks: [{ id: 'T-002', state: 'in-review', pr: '#7' }],   // v4.18.0's section
   });
   assert(r.ok, 'a full seven-section multilingual handoff saves', r.message);
   assert(r.sectionsWritten.length === STATE_SECTIONS.length,

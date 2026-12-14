@@ -295,6 +295,8 @@ const HOSTILE = {
   // v3.59.0's seventh section. Its content is a validated slug and hex, so
   // the hostile-corpus assertions above it are untouched by its presence.
   foundationsRead: { 'architecture.md': 'c'.repeat(64) },
+  // v4.18.0's section (orchestrated projects): validated records only.
+  tasks: [{ id: 'T-001', state: 'in-progress' }],
   harness: 'claude-code',
   model: 'claude-opus-5',
 };
@@ -1318,8 +1320,9 @@ section('21. D4 — negative constraints render BEFORE the action list');
   // original keys are unchanged; test-foundations.js pins the new one's
   // position and round-trip.
   const keys = STATE_SECTIONS.map(s => s.key).sort().join(',');
-  assert(keys === 'decisions,foundationsRead,nextSteps,nowState,observations,openQuestions,traps',
-    'the section KEYS are the six originals plus foundationsRead — only the order of the six moved', keys);
+  // v4.18.0 added `tasks` (orchestrated projects), before foundationsRead.
+  assert(keys === 'decisions,foundationsRead,nextSteps,nowState,observations,openQuestions,tasks,traps',
+    'the section KEYS are the six originals plus foundationsRead and tasks — only the order of the six moved', keys);
   assert(STATE_SECTIONS[STATE_SECTIONS.length - 1].key === 'foundationsRead',
     'foundationsRead renders LAST, after every section a human acts on');
 }

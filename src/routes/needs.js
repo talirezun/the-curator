@@ -69,6 +69,20 @@ async function writeSnoozes(items) {
 
 const bad = (res, code, error, status = 400) => res.status(status).json({ ok: false, code, error });
 
+// v4.18.0 (CONTRACT-v4180 §6): GET /api/needs — the ◆ rows orchestration
+// adds to Home's Needs you: one per orchestrated project whose tasks wait on
+// the owner (Blocked, or In review with `merge: you`). Read-only.
+router.get('/', async (req, res) => {
+  try {
+    const { orchestrationOverview } = await import('../brain/orchestration-view.js');
+    const { taskNeedsRows } = await import('../brain/needs-summary.js');
+    const projects = await orchestrationOverview({ withBoards: true, onlyOn: true });
+    res.json({ ok: true, rows: taskNeedsRows(projects) });
+  } catch {
+    res.status(500).json({ ok: false, code: 'needs-failed', error: 'The Curator could not read what needs you.' });
+  }
+});
+
 router.get('/snooze', async (req, res) => {
   const now = clock();
   try {

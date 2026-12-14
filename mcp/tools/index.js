@@ -38,6 +38,7 @@ import { getProjectContextDefinition,        getProjectContextHandler }        f
 import { saveWorkingStateDefinition,         saveWorkingStateHandler }         from './working-state.js';
 import { saveProjectBriefDefinition,         saveProjectBriefHandler }         from './working-state.js';
 import { saveFoundationDefinition,           saveFoundationHandler }           from './working-state.js';
+import { saveSpecDefinition,                 saveSpecHandler }                 from './working-state.js';
 
 // v3.60.0 — the tool-usage log. Content-free (tool, domain, outcome, duration),
 // local-only, best-effort: it never throws to a caller and is never awaited.
@@ -107,6 +108,8 @@ export const tools = [
   // census. It does NOT call invalidateGraph: state/ is outside the graph
   // cache, exactly as the other two state writers are.
   { definition: saveFoundationDefinition,         handler: saveFoundationHandler },
+  // v4.18.0 — the orchestrator's one write (CONTRACT-v4180 §3.1): 24 → 25.
+  { definition: saveSpecDefinition,               handler: saveSpecHandler },
 ];
 
 // Response size cap. 1 MB of JSON is ~250 000 tokens — alone it would saturate

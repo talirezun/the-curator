@@ -190,6 +190,8 @@ ok(PRE_EXISTING.every((n) => wireNames.includes(n)),
 const WORKING_STATE_TOOLS = [
   'get_working_state', 'list_projects', 'get_project_context',
   'save_working_state', 'save_project_brief', 'save_foundation',
+  // v4.18.0 — the orchestrator's one write (CONTRACT-v4180 §3.1).
+  'save_spec',
 ];
 ok(WORKING_STATE_TOOLS.every((n) => wireNames.includes(n)),
   `all ${WORKING_STATE_TOOLS.length} working-state tools are registered`);

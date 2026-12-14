@@ -762,9 +762,15 @@ export async function buildOverview({ agentsOnly = false } = {}) {
       summary: al === true ? W('Messages (AgentLink) are connected', 'agentlink entry found') : al === false ? W('Not set up', 'agentlink entry not found') : W('Not checked', 'No agent harness file could be read') })],
     nowYouCan: al === true ? W('Now your agents can message each other\'s agents.', 'AgentLink entry present.') : null,
   });
+  // v4.18.0 (CONTRACT-v4180 §6): one item per ELIGIBLE project (2 or more
+  // agents), off or ready. Optional: never counted, never a Home row.
+  const orchItems = await orchestrateItems();
+  const orchOn = orchItems.filter((i) => i.state === 'ready').length;
   const sOrch = mkSection('orchestrate', 'Orchestrate', {
-    state: 'coming', summary: W('Coming next'),
-    items: [mkItem({ id: 'coming', kind: 'coming', state: 'coming', title: 'Orchestrate', summary: W('Coming next', 'Orchestration is not built yet.') })],
+    state: orchOn ? 'ready' : 'off',
+    summary: !orchItems.length ? W('No project has two agents yet', 'no project with 2 or more agents')
+      : orchOn ? W(plural(orchOn, 'project orchestrated', 'projects orchestrated')) : W('Not turned on', plural(orchItems.length, 'project could be orchestrated', 'projects could be orchestrated')),
+    items: orchItems,
   });
 
   const sections = placeSections([sGet, sBrain, sTeam, sConnect, sAgents, sBackup, sMsg, sOrch], { goals: goals.chosen, backupCount: bk.count });
@@ -778,6 +784,39 @@ export async function buildOverview({ agentsOnly = false } = {}) {
     counted: head.counted, ready: head.ready, next: head.next,
     agentsOnly, keptAt: null, stale: false, sections,
   };
+}
+
+/**
+ * v4.18.0 — the Orchestrate section's items: one per project with 2 or more
+ * agents, `orchestrate:<domain>/<project>`, state off|ready. Read-only; a
+ * failure lists none (never a guess). Summary: "4 agents use this project"
+ * (off) or "Claude Code plans · 3 agents build" (on).
+ */
+export async function orchestrateItems() {
+  let rows = [];
+  let view;
+  try {
+    view = await import('../brain/orchestration-view.js');
+    rows = (await view.orchestrationOverview({ withBoards: false })).filter((r) => r.on || r.eligible);
+  } catch { return []; }
+  const out = [];
+  for (const r of rows) {
+    const id = `orchestrate:${r.domain}/${r.project}`;
+    const workers = r.agents.filter((a) => a.agent !== r.orch.orchestrator && !r.orch.excluded.includes(a.agent)).length;
+    let summary;
+    if (r.on) {
+      let lead = 'The orchestrator';
+      try { const n = (await view.namesFor(r.agents)).get(r.orch.orchestrator); if (n) lead = n.harnessLabel; } catch { /* keep */ }
+      summary = W(`${lead} plans · ${plural(workers, 'agent builds', 'agents build')}`, `orchestrator ${r.orch.orchestrator} · ${workers} worker(s) · version ${r.orch.version}`);
+    } else {
+      summary = W(`${plural(r.agents.length, 'agent uses', 'agents use')} this project`, `${r.agents.length} agents · orchestration off`);
+    }
+    out.push(mkItem({
+      id, kind: 'orchestrate', state: r.on ? 'ready' : 'off', title: W(r.project, r.project + ' · ' + r.domain), summary,
+      act: { words: W(r.on ? 'Change…' : 'Orchestrate this project…'), target: tgt('orchestrate', id, 'orchestrate', { domain: r.domain, project: r.project }) },
+    }));
+  }
+  return out;
 }
 
 // v4.17.1 (E5, package CPU): SINGLE FLIGHT — requests that arrive while an
@@ -860,6 +899,9 @@ export function parseItemId(id) {
   if (m) return SLUG_RE.test(m[1]) && SLUG_RE.test(m[2]) ? { kind: 'project', domain: m[1], project: m[2] } : null;
   m = /^harness:(custom:)?([^/:]+)$/.exec(id);
   if (m) return SLUG_RE.test(m[2]) ? { kind: 'harness', harnessId: m[2], custom: !!m[1] } : null;
+  // v4.18.0 — Setup › Orchestrate's items.
+  m = /^orchestrate:([^/:]+)\/([^/:]+)$/.exec(id);
+  if (m) return SLUG_RE.test(m[1]) && SLUG_RE.test(m[2]) ? { kind: 'orchestrate', domain: m[1], project: m[2] } : null;
   return null;
 }
 
