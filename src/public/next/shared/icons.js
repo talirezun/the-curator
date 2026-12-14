@@ -75,6 +75,9 @@ const BODIES = {
   search: '<path d="M16 16l4 4"/><circle cx="11" cy="11" r="6.5"/>',
   // Amendment 7 (owner Q2, 2026-12-06): ONE entry — a loop with its rope; used only where a count selects pages and for the map's Select tool
   lasso: '<ellipse cx="12" cy="9.5" rx="8.4" ry="5.4"/><path d="M9.4 14.6c-.9 2.1-.3 4.1 2 5.1 1.5.6 3 .1 3.7-1"/>',
+  // A33 (v4.17.1): the Setup panel's ONE width toggle — arrows out (make it wide), arrows in to a bar (make it narrow again)
+  widen: '<path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+  narrow: '<path d="M12 4v16M2.5 12h6.5M5 8l4 4-4 4M21.5 12H15M19 8l-4 4 4 4"/>',
 };
 
 /** The closed set, in the order the kit page shows it. */
@@ -89,6 +92,7 @@ export const ICON_MEANS = Object.freeze({
   send: 'send', pull: 'pull', chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo',
   link: 'link', info: 'info', chev: 'opens', down: 'expand', more: 'more', x: 'close', plus: 'add',
   copy: 'copy', ext: 'external', clock: 'time', search: 'search', lasso: 'select pages',
+  widen: 'make wider', narrow: 'make narrower',
 });
 
 function escapeHtml(s) {

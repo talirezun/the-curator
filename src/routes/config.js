@@ -6,7 +6,7 @@ import { promisify } from 'util';
 import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
-import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
+import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 // v3.65.2 — the GitHub read-only token's TEST route. The read client is the
 // one implementation of GET-only GitHub plumbing (v3.63.0); this route reuses
@@ -710,6 +710,45 @@ router.post('/ui-detail', (req, res) => {
     const r = setUiDetail(v);
     if (!r.ok) return res.status(400).json({ code: 'invalid-ui-detail', error: 'Unknown value.' });
     return res.status(200).json({ uiDetail: r.uiDetail });
+  } catch (err) {
+    if (err && err.code === 'config_unreadable') {
+      return res.status(409).json({ ok: false, code: 'config_unreadable', error: scrubPaths(err.message || '') });
+    }
+    return res.status(500).json({ error: scrubPaths((err && err.message) || 'The setting could not be saved.') });
+  }
+});
+
+// ── The Setup panel's width (A33, v4.17.1) ─────────────────────────────────
+//
+//   GET  /api/config/setup-dock → 200 {"setupDock":"normal"|"wide"}. NEVER fails:
+//        a damaged or missing settings file reads as "normal".
+//   POST /api/config/setup-dock, body EXACTLY {"setupDock":"normal"|"wide"}
+//        → 200 {"setupDock":…} | 400 {"code":"invalid-setup-dock"}
+//        | 409 {"code":"config_unreadable"} when the settings file is damaged.
+//
+// This computer only (.curator-config.json), the ui-detail pattern: not behind
+// guardConcurrent (nothing on a write path reads it); the cross-origin and Host
+// guards in server.js apply; the strict body bounds the write to one key, two
+// literal values.
+router.get('/setup-dock', (_req, res) => {
+  let setupDock = 'normal';
+  try { setupDock = getSetupDock() === 'wide' ? 'wide' : 'normal'; } catch { setupDock = 'normal'; }
+  res.status(200).json({ setupDock });
+});
+
+router.post('/setup-dock', (req, res) => {
+  const b = req.body;
+  const v = (b && typeof b === 'object' && !Array.isArray(b)
+    && Object.keys(b).length === 1 && Object.prototype.hasOwnProperty.call(b, 'setupDock'))
+    ? b.setupDock : undefined;
+  if (v !== 'normal' && v !== 'wide') {
+    return res.status(400).json({ code: 'invalid-setup-dock',
+      error: 'The request body must be exactly {"setupDock":"normal"} or {"setupDock":"wide"}.' });
+  }
+  try {
+    const r = setSetupDock(v);
+    if (!r.ok) return res.status(400).json({ code: 'invalid-setup-dock', error: 'Unknown value.' });
+    return res.status(200).json({ setupDock: r.setupDock });
   } catch (err) {
     if (err && err.code === 'config_unreadable') {
       return res.status(409).json({ ok: false, code: 'config_unreadable', error: scrubPaths(err.message || '') });
