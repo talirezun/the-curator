@@ -20,7 +20,7 @@ Every section opens with a status line:
 
 ## 1. The goal
 
-**Status: Planned (the direction); its parts are marked below.**
+**Status: Shipped for one person in v4.18.0 (several harnesses, several computers, orchestration and the fast lane); teams are Planned for v4.19.0. Each part is marked below.**
 
 One person often has several frontier subscriptions, from different labs, and more than one computer. The
 goal is to let that person point all of them at ONE project: an agent harness on the main computer plans

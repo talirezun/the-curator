@@ -38,6 +38,7 @@ Each row links straight to that section.
 
 | Section | What you find there | Link |
 |---|---|---|
+| Start here: The Curator in five minutes | One picture, the three brains, the routes things travel by, and three paths to pick | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#start-here-the-curator-in-five-minutes |
 | 1. What is this app? | Plain-language description of the product | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#1-what-is-this-app |
 | 1b. Who this is for | Reader profiles the guide serves | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#1b-who-this-is-for |
 | 1c. Nothing here is locked to one AI, one tool, or one company | Portability across models and tools | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#1c-nothing-here-is-locked-to-one-ai-one-tool-or-one-company |
@@ -66,6 +67,9 @@ Each row links straight to that section.
 | 13d. Several agent harnesses and several computers | Routes, a day with two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist |
 | 13d. What travels between your computers | Backup versus the project's git versus per-computer setup, a day on two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how |
 | 13e. Connecting an agent harness in the app | What a project's Agent harnesses tab shows (state only; Fix in Setup does the rest) | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-connecting-an-agent-harness-in-the-app |
+| 13f. Orchestrate a project | One agent plans Tasks, the others build; the six task states; the Tasks tab | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan |
+| 5b. Remove from this computer | Connect in reverse, with a preview and Undo for 30 days | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#remove-from-this-computer-v4180 |
+| 15. The fast lane | Handoffs and Tasks to your other computer in about 2 minutes, beside Backup | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180 |
 | 14. Daily workflow | A suggested routine for regulars | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#14-daily-workflow |
 | 15. Backup across computers | GitHub backup across your own computers | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15-backup-across-computers |
 | 15b. Shared Brain | Building a wiki with others | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15b-shared-brain |

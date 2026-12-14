@@ -285,21 +285,7 @@ Add a new scope when a new session starts under a per-session rule, when a genui
 
 ## Claude Code reads CLAUDE.md and Antigravity reads AGENTS.md or GEMINI.md. Do I need both files?
 
-Yes. Claude Code loads `CLAUDE.md`. Antigravity reads `GEMINI.md` and `AGENTS.md`, walked up from the working folder to the repository root, and not `CLAUDE.md`. That comes from Antigravity's own documentation, and on 25 September 2026 an Antigravity session with the pointer in `AGENTS.md` read the project's state unprompted. In practice use `CLAUDE.md` and `AGENTS.md` with identical text; `AGENTS.md` also serves Codex, opencode and Cursor. Keep the working-state rules in one place: the brief, which lives in The Curator rather than in either tool and is returned by `get_project_context` to any tool that connects. Each instruction file then carries the same short pointer:
-
-```markdown
-## Working state
-
-This repository's working state lives in The Curator (project `acme/lumina`, see
-`.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "lumina" and read the brief before acting.
-Open and save the scope the brief's scope rule gives you; never save under another
-agent's scope. SAVE with `save_working_state` under project "lumina" after every material
-decision and at least every ten tool calls, and ALWAYS before you stop; a save
-overwrites, so send the complete state each time.
-```
-
-Setup writes the agent instructions into the instruction file for you. Since version 3.76.0, as written, it calls `get_project_context`, reads the newest handoff, and saves under a scope named for the tool that reads it, which fits several tools on one computer (and, for one tool, is one stream under that tool's name); for a brief-set pattern such as one scope per session, edit the scope wording in the pasted copy to defer to the brief, as above. The app's copy is frozen because it is the measured text (2026-09-25, Claude Code with the v3.76.0 default scope: Sonnet 5 saved in 8 of 8 runs, all in its own scope; Haiku 4.5 saved in 5 of 8, 3 of those in its own scope); an edited pointer is unmeasured. Since 4.10.1 the connection steps read an edited copy that still has every word of the current block as "current, with your edits" (Ready, your additions listed), not outdated. When the project's name is in more than one domain, the copy names the domain at both calls (a call without it is refused as ambiguous); that wording is unmeasured.
+Yes, when both kinds of harness work in the folder. Claude Code loads `CLAUDE.md`. Antigravity reads `GEMINI.md` and `AGENTS.md`, walked up from the working folder to the repository root, and never `CLAUDE.md`; `AGENTS.md` also serves Codex, OpenCode and Cursor. Both files carry the same short Working state section (shown under "What is Copy agent instructions" below), and the rules themselves live in the brief and in the agent instructions `get_project_context` returns, so they reach every harness that connects. Setup writes the section for you and prefers adding to an existing file over creating a second one, because a new `AGENTS.md` can switch OpenCode off a `CLAUDE.md` it was reading.
 
 One `.curator-project` file, holding `domain/project`, serves every tool: the continuity skill and the `my-curator` command read it. The MCP server does not read it, which is why the pointer also names the project.
 
@@ -421,7 +407,7 @@ Six of the MCP server's tools are the working-state tools:
 | `save_project_brief` | Replaces one project's brief and records who wrote it. For use on your explicit instruction only |
 | `save_foundation` | Writes or replaces one foundation. For use on your explicit instruction only — it is refused without a flag saying you commissioned it |
 
-The bridge exposes 24 tools in total: 17 that read and 7 that write. The other 18 are about your wiki — search, pages, tags, backlinks, multi-hop traversal, cross-domain search, topology, the original source behind a summary, compiling a conversation into pages, and wiki health.
+The bridge exposes 25 tools in total: 17 that read and 8 that write. The other 18 are about your wiki — search, pages, tags, backlinks, multi-hop traversal, cross-domain search, topology, the original source behind a summary, compiling a conversation into pages, and wiki health.
 
 Every read and every save reports where it landed — the domain, the project, and how the name was resolved. A call that resolved a bare name by searching across domains made a choice on your behalf, and a response that does not say so leaves you unable to tell a confirmed project from an inferred one.
 
@@ -697,7 +683,13 @@ A save is refused in a few cases, and a refusal is returned as a result rather t
 
 ## How do several agents on one project work from one plan?
 
-Orchestration, since version 4.18.0, is optional and for one person. In Setup, **Orchestrate this project** takes two steps: choose **one agent to plan** (the orchestrator), then who builds (every other agent, already ticked). The plan is the **Spec**, a file `SPEC.md` of **Tasks**, written only by the orchestrator through the MCP tool `save_spec`. Workers report on their own tasks with the `tasks` field of `save_working_state` (`in-progress`, `in-review`, `blocked` or `released`); a report from an agent a task is not assigned to never moves it. The six task states are To do, In progress, In review, Merged, Blocked and Canceled; Merged and Canceled come only from the plan, and Blocked always waits on you. With orchestration on, the task, not the person, is the unit of continuity: `get_project_context` with your own scope returns each of your open tasks with the newest handoff tagged with it, whoever saved it. The orchestrator merges ordinary pull requests after an agent from another lab reviews them; anything touching money, security or your data waits for you. Nothing wakes a running agent, and pull request states are not read from GitHub. The Tasks tab and Home show the result: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
+Orchestration, since version 4.18.0, is optional and for one person. In Setup, **Orchestrate this project** takes two steps: choose **one agent to plan** (the orchestrator), then who builds (every other agent, already ticked). The app writes one setting, never the plan. The plan is the **Spec**, a file `SPEC.md` of **Tasks**, one line each (`- [ ] T-012 Title | status: todo | by: <scope>/<machine> | pr: #… | needs: T-010 | review: <scope>/<machine> | merge: you`); a task is never deleted or renumbered, only set to `canceled`.
+
+- **save_spec** (the 25th MCP tool) is the orchestrator's only way to change it: the WHOLE Spec with `base_version` set to the version it last read. `spec-moved` means it changed since (read it again and merge); any other agent is refused `not-orchestrator`.
+- **tasks** on `save_working_state` is how a worker reports: up to 20 `{id, state, pr?, note?}`, state `in-progress`, `in-review` (with `pr`), `blocked` (a one-line question in `note`, up to 200 characters) or `released`. A report moves a task only when the Spec assigns it to that agent; otherwise it stays in the handoff and is named in the reply's `task_report`.
+- **The check-in rule.** Nothing wakes a running agent, so after every finished step a worker calls `get_project_context` with its project, its own `scope`, `include: "index"` and the `seen_hashes` it holds. An unchanged Spec answers `spec: {version, sha256, unchanged: true}` and the task states only, so a check-in is cheap.
+
+The six task states are To do, In progress, In review, Merged, Blocked and Canceled; Merged and Canceled come only from the Spec, and Blocked shows as Needs you at once. With orchestration on, the task is the unit of continuity: `get_project_context` with your own scope returns `orchestration` (your role, the Spec, `your_tasks`), each open task with the newest handoff tagged with it by its assignee, the orchestrator, or an earlier assignee. The orchestrator assigns each review to an agent from a different lab and merges ordinary pull requests after it; anything touching money, security or your data (`merge: you`) waits for you. The Spec is delegated work: the brief and the owner outrank it. Pull request states are not read from GitHub. The Tasks tab and Home show the result: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
 
 ## Does it work across two computers?
 
