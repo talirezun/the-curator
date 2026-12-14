@@ -113,6 +113,15 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Not now · back in 3 days | Snoozing an optional need | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
 | Pro · Simple | The two layouts. Simple has no name on screen. Pro is a free view: "Pro view: more detail and controls. Free." | "upgrade"; "unlock"; "Pro feature" |
+| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). Not on screen in Simple; Pro shows the file name and its version. Its changes are the orchestrator's saves, shown under Save history. | "plan" (for the Spec); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
+| Tasks | The units of work the orchestrator plans for a project, one line each | "stories"; "items" (for tasks) |
+| Board | The Pro view of Tasks and their states | "Task board"; "Kanban board" |
+| To do · In progress · In review · Merged · Blocked · Canceled | The six task states, drawn as markers. "To do" has ONE meaning, a task state; it stays retired for Setup's states (Setup says Needs you). | "Building"; "Dropped" |
+| Orchestrator | The one agent that plans the Tasks, assigns them and reviews the work. One neutral tag on that agent's row, never a marker or a colour. | "manager"; "lead" |
+| Worker | Every agent that is not the orchestrator. Docs, skill and MCP only; no tag on screen. | "seat"; "helper" |
+| Orchestrate this project | The Setup flow that turns orchestration on; also the item's title | — |
+| kept in step | Arrived by the fast lane (Pro only calls it the fast lane) | "synced" |
+| Keep your computers in step | The fast lane's one consent card, in Setup › Add this computer | — |
 
 ## Coming next
 
@@ -121,13 +130,6 @@ words when they arrive. Until then, do not expect them to appear.
 
 | Term | Meaning | Never say |
 |---|---|---|
-| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md) | "plan" (for the Spec); "Brief" (for the Spec) |
-| Tasks | Units of work in the Spec | "stories"; "items" (for tasks) |
-| Task board | The screen that shows the Tasks and their states | "Kanban board" |
-| Task states | To do · In progress · In review · Merged · Blocked · Canceled | "Building"; "Dropped" |
-| Activity | Who changed what in the Spec, in order | "Changelog" (for the Spec) |
-| Orchestrator | The agent that plans the Spec and assigns Tasks | "manager"; "lead" |
-| Worker | An agent that carries out one Task | "seat"; "helper" |
 | Team project | As above: a project several people work on, running on a Shared Brain | "Shared project" |
 | Copy message for ‹person› | As above | "Send to ‹person›" |
 | Messages (AgentLink) | As above | "Connect messaging" |

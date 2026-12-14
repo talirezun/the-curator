@@ -102,6 +102,17 @@ export const API_KEY = 'API key';
 export const ALWAYS_READ = 'Always read';
 export const WHEN_NEEDED = 'When needed';
 export const HIDDEN = 'Hidden';
+// v4.18.0 (contract §1): orchestration words. Spec and Worker are not on screen
+// in Simple; "To do" has ONE meaning, a task state (retired for Setup's states).
+export const SPEC = 'Spec';
+export const TASKS = 'Tasks';
+export const BOARD = 'Board';
+export const ORCHESTRATOR = 'Orchestrator';
+export const WORKER = 'Worker';
+export const ORCHESTRATE_THIS_PROJECT = 'Orchestrate this project';
+export const KEPT_IN_STEP = 'kept in step';
+export const KEEP_COMPUTERS_IN_STEP = 'Keep your computers in step';
+export const TASK_STATES = Object.freeze(['To do', 'In progress', 'In review', 'Merged', 'Blocked', 'Canceled']);
 
 // ── Pro is a free VIEW, never a plan (v4.15.1, the cold gate on Setup) ────
 // A newcomer read the rail's PRO tile and Home's "More in Pro · Turn on Pro"
