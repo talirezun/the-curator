@@ -17,6 +17,10 @@
  *     Next session with focus in its needs home (C-14);
  *   · no layout shift once painted (CLS by PerformanceObserver), and no
  *     sideways scroll at 375 px (p1).
+ *   · v4.18.0 (contract §7, §8): each agent's task line, ONE Orchestrator tag,
+ *     "kept in step", one Needs-you row per orchestrated project, ONE token per
+ *     real event (never replayed by the 30 s re-read), no layout shift while it
+ *     travels, and under reduced motion no token at all.
  * Fix round 1: every reading is the REAL route's, over the one consistent
  * world of scripts/fixtures/world-v412/ (no shim, no `force`).
  *
@@ -315,6 +319,79 @@ try {
   await home();
   step('p1: 375 px — no sideways scroll, the presence picture stacks', await noSideways());
   await shot('p1-home-375');
+  // ── v4.18.0 ALIVE (contract §6, §7, §8): the §6 presence fields, layered onto the REAL
+  // readings in the page (the store's routes land in a parallel package; the shape is §6's).
+  // Checks the task lines, the ONE Orchestrator tag, kept in step, the Needs-you row per
+  // project, the one motion (once, on a real event, no layout shift) and reduced motion.
+  {
+    const ALIVE = `(() => {
+      window.__tokens = [];
+      new MutationObserver((rs) => { for (const r of rs) for (const n of r.addedNodes) if (n.nodeType === 1 && n.classList.contains('hm-pc-token')) {
+        let path = ''; try { const a = n.getAnimations()[0]; path = a ? String(a.effect.getKeyframes()[0].offsetPath || '') : ''; } catch (e) { path = 'err'; }
+        window.__tokens.push({ id: n.getAttribute('data-pc-token'), path, at: performance.now() }); } }).observe(document, { childList: true, subtree: true });
+      const of = window.fetch;
+      const at = new Date(Date.now() - 3000).toISOString();
+      window.fetch = async (u, o) => {
+        const r = await of(u, o);
+        const url = String(u && u.url ? u.url : u);
+        if (!r.ok) return r;
+        if (/\\/api\\/presence(\\?|$)/.test(url)) {
+          const j = await r.clone().json();
+          const hs = (j.here || []).filter((h) => h.kind !== 'chat-app');
+          if (hs[0]) Object.assign(hs[0], { agent: hs[0].id + '/here-m', role: 'orchestrator', task: { project: 'exhibit-site', id: 'T-006', title: 'Filter chips', state: 'in-review', as: 'review' } });
+          if (hs[1]) Object.assign(hs[1], { agent: hs[1].id + '/here-m', role: null, task: { project: 'exhibit-site', id: 'T-004', title: 'Results page', state: 'in-progress' } });
+          const oc = (j.others || [])[0];
+          if (oc) { oc.route = 'lane'; oc.laneAt = new Date(Date.now() - 60000).toISOString(); const s = (oc.saves || [])[0]; if (s) Object.assign(s, { agent: s.harnessId + '/there-m', role: null, task: { project: 'exhibit-site', id: 'T-009', title: 'Highlight matches', state: 'in-progress' } }); }
+          const s0 = oc && (oc.saves || [])[0];
+          j.events = s0 && hs[0] ? [{ kind: 'task-moved', at, from: s0.harnessId + '/there-m', to: hs[0].id + '/here-m', id: 'T-006' }] : [];
+          return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (/\\/api\\/memory\\/projects\\/needs-summary/.test(url)) {
+          const j = await r.clone().json();
+          j.tasks = [{ kind: 'tasks', level: 'amber', domain: '${DOMAIN}', project: 'exhibit-site', title: 'exhibit-site', tasks: [{ id: 'T-007', why: 'merge' }, { id: 'T-005', why: 'blocked' }],
+            fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task: 'T-007', domain: '${DOMAIN}', project: 'exhibit-site' } } }];
+          return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return r;
+      };
+    })();`;
+    await page.setViewport(1440, 1000, 1);
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: ALIVE });
+    await home();
+    await delay(1600);
+    const a = await page.evaluate(() => ({
+      tasks: [...document.querySelectorAll('.hm-pc-task')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
+      tags: document.querySelectorAll('[data-pc-orch]').length,
+      orchRow: (document.querySelector('[data-pc-orch]') || { closest: () => null }).closest('[data-pc-agent]') ? document.querySelector('[data-pc-orch]').closest('[data-pc-agent]').getAttribute('data-pc-agent') : '',
+      instep: [...document.querySelectorAll('.hm-pc-instep .hm-pc-asof')].map((x) => x.textContent),
+      wires: document.querySelectorAll('.hm-pc-wires path').length,
+      tokens: window.__tokens, left: document.querySelectorAll('.hm-pc-token').length,
+      landed: !!document.querySelector('.hm-pc-task.is-landed[data-task="T-006"]'),
+      need: [...document.querySelectorAll('.hm-need[data-need^="tasks:"]')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
+      ring: (() => { const m = document.querySelector('.hm-pc-chip.is-live .hm-pc-mono'); return m ? getComputedStyle(m, '::after').animationName : ''; })(),
+      cls: window.__cls,
+      sentence: (document.querySelector('.hm-page') || {}).textContent || '',
+    }));
+    step('v4.18: each agent shows its task (T-006 reviewing Filter chips · T-004 Results page · T-009 on the other computer)', a.tasks.some((t) => /T-006\s*reviewing Filter chips\s*In review/.test(t)) && a.tasks.some((t) => /T-004\s*Results page\s*In progress/.test(t)) && a.tasks.some((t) => /T-009\s*Highlight matches/.test(t)), JSON.stringify(a.tasks));
+    step('v4.18: ONE Orchestrator tag, on the orchestrator\'s row', a.tags === 1 && /\/here-m$/.test(a.orchRow), JSON.stringify(a));
+    step('v4.18: the other computer reads "kept in step · 1 min ago"; the wires are laid', a.instep.some((t) => /kept in step · 1 min ago|kept in step · just now/.test(t)) && a.wires >= 2, JSON.stringify(a));
+    step('v4.18: the real event sent ONE token T-006 along an offset-path, and it has landed (gone, the line washed)', a.tokens.length === 1 && a.tokens[0].id === 'T-006' && /^path\(["']M/.test(a.tokens[0].path) && a.left === 0, JSON.stringify(a.tokens));
+    step('v4.18: Needs you has ONE row for the project: "T-007 waits for your merge · T-005 asks you a question", Review…', a.need.length === 1 && /T-007 waits for your merge · T-005 asks you a question/.test(a.need[0]) && /Review…/.test(a.need[0]), JSON.stringify(a.need));
+    step('v4.18: the sentence above the map says who works on what ("… agents are working on exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
+    step('v4.18: in use now breathes (the one loop)', a.ring === 'hm-pc-breathe', a.ring);
+    step('v4.18: the motion moves no box (CLS ' + Number(a.cls).toFixed(3) + ' ≤ 0.1)', a.cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
+    await delay(31500);
+    step('v4.18: the 30 s re-read of presence never replays the same event (still one token)', await page.evaluate(() => window.__tokens.length) === 1, JSON.stringify(await page.evaluate(() => window.__tokens)));
+    await shot('v418-home-alive');
+    // Reduced motion: the end state only — no token is ever made, the ring is still.
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await home();
+    await delay(1600);
+    const r = await page.evaluate(() => ({ tokens: window.__tokens.length, tasks: document.querySelectorAll('.hm-pc-task').length,
+      ring: (() => { const m = document.querySelector('.hm-pc-chip.is-live .hm-pc-mono'); return m ? getComputedStyle(m, '::after').animationName : ''; })() }));
+    step('v4.18 reduced motion: no token, no offset-path animation; the lines say the end state; the ring is still', r.tokens === 0 && r.tasks >= 3 && r.ring === 'none', JSON.stringify(r));
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));
