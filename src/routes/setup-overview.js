@@ -36,7 +36,7 @@ import { STATES, inspectInstructionFile, skillsStatus } from '../brain/setup-che
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns } from '../brain/setup-install/runs.js';
-import { projectUseOf, sessionsFromUsage, harnessOfSession } from '../brain/in-use.js';
+import { projectUseOf, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere } from '../brain/in-use.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
@@ -533,7 +533,7 @@ async function connectFacts(rows, now) {
   const ids = new Set();
   for (const r of rows) {
     const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
-    const seenAt = Math.max(stamps.started && stamps.started[r.id] ? Date.parse(stamps.started[r.id]) || 0 : 0, stamps.used && stamps.used[r.id] ? Date.parse(stamps.used[r.id]) || 0 : 0) || null;
+    const seenAt = lastCallMsOf(stamps, r.id);
     // On this computer: connected, an entry that needs fixing, files or
     // skills of its own here, or used here within 14 days. (The login-shell
     // detection of /harnesses is NOT run on this polled read.)
@@ -544,12 +544,19 @@ async function connectFacts(rows, now) {
     // group) is listed only when it is actually connected or used here.
     const ownFileHere = (r.files || []).some((f) => f && f.present === true && f.via === 'own');
     const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
-    const usedHere = !!(seenAt && now - seenAt <= 14 * 24 * 3600 * 1000);
+    const usedHere = !!(seenAt && now - seenAt <= USED_WINDOW_MS);
+    // v4.17.1 (owner A32): its entry not found here — quiet ONLY while it
+    // still calls The Curator (in-use.js stillCallsHere, 3 days); after that
+    // it LOST its connection: a need whose Reconnect opens its Connect flow.
+    const noEntry = !bridgeOk && !entryBroken;
+    const entryQuiet = noEntry && stillCallsHere(seenAt, now);
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
     const manual = !isAutomatic(r.id, platformNow());
+    // A32 + R1: a need only where Setup can reconnect it by itself (a manual one stays a quiet line).
+    const lost = noEntry && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
     if (!bridgeOk && !entryBroken && !usedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
@@ -565,8 +572,10 @@ async function connectFacts(rows, now) {
     let state; let summary;
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
-    if (!bridgeOk && !entryBroken && !usedHere) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
-    else if (!bridgeOk) { state = 'needs-you'; summary = entryBroken ? W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`) : W('Found on this computer · not connected', `${r.id} · no my-curator entry`); }
+    if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `${r.id} · no my-curator entry found · last call ${new Date(seenAt).toISOString()}`); }
+    else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `${r.id} · no my-curator entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
+    else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
+    else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`); }
     else if (ready) { state = 'ready'; summary = W('Connected · settings entry', `${r.id} · settings entry · a session was seen · skills found`); }
     else if (sessionSeen) { state = 'waiting'; summary = W('Connected · skills not found', `${r.id} · settings entry · skills missing`); }
     else { state = 'waiting'; summary = W('Waiting for it to start My Curator', `${r.id} · settings entry · no session yet`); }
@@ -574,12 +583,17 @@ async function connectFacts(rows, now) {
       id, kind: 'harness', state, title: W(label, r.id), summary,
       route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null),
       use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
-      act: state === 'ready' || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
+      act: state === 'ready' || entryQuiet || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
     harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && sessionSeen });
+    // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
+    if (entryQuiet) items[items.length - 1].entry = 'not-found';
+    if (lost) items[items.length - 1].lost = true;
   }
   return { items, proven, connected };
 }
+
+const ENTRY_QUIET_DAYS = Math.round(ENTRY_QUIET_MS / 86400000);
 
 /** The harnesses a quiet "can't be connected automatically yet" line may name (picture 09). */
 const MANUAL_LISTED = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);

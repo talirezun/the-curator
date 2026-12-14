@@ -393,7 +393,7 @@ const thisMachine = () => 'computer';
 // v4.17.0 (owner A8, storyboard s01–s08): "pages show, Setup does" — every
 // setup press on this page is ONE door into Setup (views/projects/doors.js),
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
-import { needFix, classOfNeed, projectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
+import { needFix, classOfNeed, projectTarget, harnessConnectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
@@ -4671,6 +4671,8 @@ function prjAgentsModel() {
     const t = data && (data.tools || []).find((x) => x && x.id === toolId);
     if (!t) return null;
     const st = harnessState(t, data, { machineWord: word });
+    // v4.17.1 (A32): lost its connection — the door is Setup › Connect › this harness (per computer).
+    if (st.lost) return harnessConnectTarget(toolId);
     if (st.kind !== 'needs-you' || toolInUse(t) === false) return null;
     const cls = classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word);
     // The folder is the PROJECT's one need: its door is the files line's, never a second one per harness.
@@ -5065,7 +5067,7 @@ function harnessDrawer(toolId) {
   const body = harnessDrawerBody({ ...dm, facts, word });
   const repo = data.repo && (data.repo.display || data.repo.path);
   const st = harnessState(t, data, { machineWord: word });
-  const door = st.kind === 'needs-you'
+  const door = st.lost ? harnessConnectTarget(toolId) : st.kind === 'needs-you'
     ? projectTarget(state.activeDomain, state.activeProject, classOfNeed({ id: 'save:' + toolId, tool: toolId }, st.word), { harness: toolId }) : null;
   return drawerContent({
     kicker: 'agent harness', brain: 'agents', title: dm.label,
