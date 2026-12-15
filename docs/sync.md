@@ -506,7 +506,7 @@ With two computers in use, **Back up now** has to run on both before a handoff r
 
 **When it runs.** Only while The Curator is open on that computer, on a tick of about 90 seconds, plus one send right after an agent's save through the MCP. A save therefore reaches another computer that is also open within about 2 minutes. It skips a tick while a Backup is running and is never started by a Backup. No other computer is told anything; each one fetches on its own tick.
 
-**The one consent.** After Backup is connected, **Setup › Add this computer**, step 1, asks once: **Keep your computers in step automatically?** (**Keep them in step** or **Not now**). It is per computer and stored as `laneOn` in that computer's `.curator-config.json`, never `.env`. **Undo** on that card turns it off. **Disconnect** on the Backup page turns it off too and clears what it received. Nothing turns it on by itself. The route is `GET`/`POST /api/sync/lane` ([api-reference.md](api-reference.md)).
+**The one consent, and where to find it.** After Backup is connected, the same card is reached three ways: **Home** (the Backup box carries **Keep computers in step…** while the lane is off and you have another computer), **Setup › Backup** (the line **Keep your computers in step**) and **Setup › Add this computer**, step 1. It asks once: **Keep your computers in step automatically?** (**Keep them in step** or **Not now**). It is per computer and stored as `laneOn` in that computer's `.curator-config.json`, never `.env`. **Undo** on that card turns it off. **Disconnect** on the Backup page turns it off too and clears what it received. Nothing turns it on by itself. The route is `GET`/`POST /api/sync/lane` ([api-reference.md](api-reference.md)).
 
 **What it never touches.** Your wiki pages, the brief and foundations, conversations, source files, your project's code, your `main` branch, your working copy and Backup's index. It does not change what **Back up now** does. On GitHub it adds one branch per computer, `curator-state/<computer>`, in the same private repository, holding only that computer's own files; on this computer it keeps what it received in a read-only cache **outside** your knowledge folder (`<user data>/.state-lane/cache`), never inside the git folder whose settings hold the GitHub token. It reads only computers that are listed in the backup's `.curator/computers/` records, within caps (64 computers, 5,000 files and 64 MB per branch).
 
@@ -514,7 +514,7 @@ With two computers in use, **Back up now** has to run on both before a handoff r
 
 **When it pauses, and says why.** GitHub refused the token (until a Back up now works); you are offline (it retries with a longer wait); this disk was copied from another computer (it never sends under another computer's name, and stays stopped until you turn it off and on); git older than 2.29 (it does not run); the sync folder is not the one Backup was connected with. A pause never changes Backup, and receiving continues where it can.
 
-**What it is not.** Not a replacement: wiki pages, the brief and foundations still travel only by **Back up now** (or the opt-in automatic send). It has been tested against local test repositories; it has not been verified on Windows or Linux.
+**What it is not.** Not a replacement: wiki pages, the brief and foundations still travel only by **Back up now** (or the opt-in automatic send). It has been tested against local test repositories and run once between two real Macs (2026-12-15); it has not been run on Windows or Linux.
 
 ---
 
