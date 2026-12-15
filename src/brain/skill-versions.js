@@ -72,7 +72,7 @@ export function classifySkillFiles(installed, current, versions) {
 /**
  * v4.18.0 (P15) — WHICH shipped version a SKILL.md alone is, by CONTENT.
  * The Claude app's local copy of the account's uploaded skills
- * (~/.claude/skills/synced/<account>/<skill>/) holds SKILL.md only, and an
+ * (the plugin place, rpm/<plugin>/skills/<skill>/, and the older ~/.claude/skills/synced/<account>/<skill>/ — see claudeAccountSkillsCopy) holds SKILL.md only, and an
  * upload may carry no stamp, so the copy is judged by its text: the sha256
  * of its bytes, and of the same text with a BOM removed and CRLF line ends
  * made LF (an upload's round trip may change only those), against the
@@ -133,4 +133,48 @@ export function compareSemver(a, b) {
   const pb = String(b).split('.').map(Number);
   for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0) ? -1 : 1;
   return 0;
+}
+
+/**
+ * v4.19.0 — the RELEASE this app's skills are, for words ("v4.18.0 here"): the
+ * newest known version whose SKILL.md equals this app's own. null when no
+ * release has it yet (an unreleased change is newer than every tag). Over
+ * several skills, the highest. `repoSkills` is repoSkillHashes' result. Pure.
+ */
+export function shippedSkillsVersion(repoSkills, known) {
+  let best = null;
+  for (const name of Object.keys(repoSkills || {})) {
+    const cur = repoSkills[name] && repoSkills[name]['SKILL.md'];
+    const curSha = typeof cur === 'string' ? cur : cur && cur.sha;
+    const list = known && Array.isArray(known[name]) ? known[name] : [];
+    if (!curSha) continue;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const f = list[i] && list[i].files && list[i].files['SKILL.md'];
+      if ((typeof f === 'string' ? f : f && f.sha) === curSha) {
+        const v = list[i].to || list[i].from || null;
+        if (v && (!best || compareSemver(String(v).replace(/^v/, ''), String(best).replace(/^v/, '')) > 0)) best = v;
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * v4.19.0 — the versions of some older copies in words: "v4.17.1", or
+ * "v4.14.2–v4.17.1" when they span releases. `items` are `{from, to}`. '' when
+ * none names a version. Pure.
+ */
+export function versionWords(items) {
+  let lo = null;
+  let hi = null;
+  const n = (v) => String(v).replace(/^v/, '');
+  for (const it of items || []) {
+    const f = it && (it.from || it.to);
+    const t = it && (it.to || it.from);
+    if (!f || !t) continue;
+    if (lo === null || compareSemver(n(f), n(lo)) < 0) lo = f;
+    if (hi === null || compareSemver(n(t), n(hi)) > 0) hi = t;
+  }
+  return lo === null ? '' : lo === hi ? lo : `${lo}–${hi}`;
 }

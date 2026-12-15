@@ -42,7 +42,7 @@ import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '..
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
-import { LANE_TROUBLE } from '../public/next/shared/words.js';
+import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT } from '../public/next/shared/words.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
@@ -1051,11 +1051,13 @@ function sAgentsMark(f, now, hereName, snoozed) {
 export function claudeAppSkillsRow(r) {
   const sk = (r && r.skills) || {};
   const per = (sk.accountCopy && Array.isArray(sk.accountCopy.skills) ? sk.accountCopy.skills : []).map((x) => x.skill + ': ' + x.status + (x.to ? ' (' + (x.from === x.to ? x.to : x.from + '–' + x.to) + ')' : '')).join(' · ');
+  // v4.19.0: the versions, said as on the project page ("v4.17.1 in your account · v4.18.0 here").
+  const vers = sk.have ? sk.have + ' in your account' + (sk.here ? ' · ' + sk.here + ' here' : '') : '';
   if (sk.source !== 'claude-account') {
-    return mkRow({ id: 'skills', state: 'unknown', words: W('can’t check here', 'in your Claude account; no local copy of them on this computer' + (sk.unverified ? ' (its place on this system is unverified)' : '')), route: hereFact() });
+    return mkRow({ id: 'skills', state: 'unknown', words: W('can’t check here', sk.unverified ? 'in your Claude account; its place on this system is unverified' : 'in your Claude account'), sub: W(CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORDS), route: hereFact() });
   }
   if (sk.state === STATES.OPTIONAL) {
-    return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + per), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
+    return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + (vers || per)), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
   }
   const changed = sk.word === CLAUDE_APP_SKILLS_WORDS.changed;
   return mkRow({ id: 'skills', state: 'ready', words: W((changed ? CLAUDE_APP_SKILLS_WORDS.changed : CLAUDE_APP_SKILLS_WORDS.current), (changed ? CLAUDE_APP_SKILLS_WORDS.changed + ' (changed, or newer than this app — left as it is)' : CLAUDE_APP_SKILLS_WORDS.current) + (per ? ' · ' + per : '')), route: hereFact() });

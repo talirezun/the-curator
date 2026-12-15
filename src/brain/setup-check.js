@@ -30,7 +30,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp } from './skill-versions.js';
+import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp, shippedSkillsVersion, versionWords } from './skill-versions.js';
 import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
@@ -602,55 +602,130 @@ function readSkillFolder(dir) {
 const OS_SKILL_FILES = Object.freeze(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
 
 /**
- * v4.18.0 (P15) — THE CLAUDE APP'S OWN SKILLS, from its local copy.
- * MEASURED on the owner's Macs (2026-12-14): the Claude app keeps a copy of
- * the skills uploaded to your Claude account at
- * ~/.claude/skills/synced/<account>/<skill>/SKILL.md (SKILL.md only, beside a
- * `manifest.json` and a hidden `.bucket-<account>` file); community guides
- * say Claude Code downloads account skills there at sign-in. `~/.claude/skills`
- * itself is Claude Code (terminal)'s folder; `synced/` is the account's.
+ * v4.18.0 (P15), corrected v4.19.0 — THE CLAUDE APP'S OWN SKILLS, from its
+ * local copy. TWO places on macOS, judged by the NEWEST real copy per skill.
  *
- * READ-ONLY: this never writes, creates or deletes anything there. The
- * account folder's name holds the account and organisation ids — it never
- * leaves this function (no path, no name in the result).
+ * MEASURED on the owner's MacBook (2026-12-15, SKILL.md hashes against every
+ * release tag): the OLD place, ~/.claude/skills/synced/<account>/<skill>/SKILL.md,
+ * STOPPED CHANGING in October 2026 (its my-curator is v3.82.1, its
+ * curator-continuity v4.14.2). The account's uploaded skills are now delivered
+ * as PLUGINS, and the live copy is
+ *   ~/Library/Application Support/Claude/local-agent-mode-sessions/<id>/<id>/rpm/<plugin_id>/skills/<skill>/SKILL.md
+ * beside rpm/manifest.json ({lastUpdated, plugins: [{id, name, updatedAt,
+ * marketplaceKind: "account_uploads", ...}]}; one plugin per skill, its name
+ * the skill's name). Both skills there matched v4.17.1, uploaded 14 December.
+ * (Until 2026-12-15 this comment called the synced folder the live copy,
+ * "measured on the owner's Macs" on 2026-12-14; that was true only of the
+ * time before October, and is not true of the Claude app today.)
  *
- * macOS only. The Windows location is UNVERIFIED (by the same rule it would be
- * %USERPROFILE%\.claude\skills\synced, but nothing documents it and it was
- * never measured), so off macOS this returns `{unverified: true}` and the row
- * keeps "can't check here".
+ * THE RULE. Every real copy is a candidate with a TIME: a plugin copy's is the
+ * manifest's `updatedAt` (its file's time when that is missing, unparsable or
+ * more than a day in the future); a synced copy's is its file's time. Per
+ * skill the candidate with the LATEST time wins, whatever it says — an old
+ * leftover never outvotes a newer copy, and one that is older in time is never
+ * reported as current for being "better looking". Equal times: the copy that
+ * says the most is out of date wins (the cautious reading). Several accounts or
+ * organisations are just more candidates. Only a plugin the manifest LISTS,
+ * with marketplaceKind "account_uploads" and the skill's own name, counts; a
+ * listed plugin whose folder or SKILL.md is missing is skipped (the manifest
+ * alone proves nothing about its text). A manifest over 1 MB, not JSON or
+ * with no `plugins` list yields no plugin candidates; links are never followed
+ * at any step; every SKILL.md is capped at 4 MB.
  *
- * → null (no synced folder, or no Curator skill in it: "can't check here"),
- *   or `{skills: [{skill, status: 'current'|'older'|'changed', from?, to?}], missing: [names]}`.
+ * READ-ONLY and BOUNDED: it never writes, creates or deletes anything. The
+ * sessions folder holds the person's private Claude work, so this reads ONLY
+ * rpm/manifest.json and the SKILL.md of our two skills, and lists nothing but
+ * the id folders (UUID-shaped names, at most 20 per level) to find rpm/. The
+ * ids in those names (account, organisation) and the plugin ids never leave
+ * this function: no path, no name in the result.
+ *
+ * macOS only. The Windows and Linux locations are UNVERIFIED (never measured),
+ * so off macOS this returns `{unverified: true}` and the row keeps "can't
+ * check here".
+ *
+ * → null (neither place holds a copy of a Curator skill: "can't check here"),
+ *   or `{skills: [{skill, status: 'current'|'older'|'changed', from?, to?}], missing: [names], here?: 'vX.Y.Z'}`
+ *   (`here`: the version of the skills THIS app ships, when it is a release).
  */
-export function claudeAccountSkillsCopy({ home, platform = setupPlatform(), repoSkills = null, known = knownSkillVersions() } = {}) {
+const ACCOUNT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PLUGIN_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+const SKILL_MD_MAX = 4 * 1024 * 1024;
+const MANIFEST_MAX = 1024 * 1024;
+const MAX_ID_FOLDERS = 20;
+const MAX_PLUGINS = 200;
+const dirIsPlain = (p) => { try { const st = lstatSync(p); return st.isDirectory() && !st.isSymbolicLink(); } catch { return false; } };
+/** A regular file (never a link) within `max` bytes → {buf, mtimeMs}, else null. */
+function readPlainFile(p, max) {
+  try {
+    const st = lstatSync(p);
+    if (!st.isFile() || st.size > max) return null;
+    return { buf: readFileSync(p), mtimeMs: st.mtimeMs };
+  } catch { return null; }
+}
+export function claudeAccountSkillsCopy({ home, platform = setupPlatform(), repoSkills = null, known = knownSkillVersions(), now = Date.now() } = {}) {
   if (platform !== 'darwin') return { unverified: true };
   if (!home || !repoSkills) return null;
-  const root = path.join(home, '.claude', 'skills', 'synced');
-  let accounts;
-  try {
-    if (!lstatSync(root).isDirectory()) return null;
-    accounts = readdirSync(root).filter((n) => !n.startsWith('.')).sort();
-  } catch { return null; }
-  const rank = { current: 3, changed: 2, older: 1 };
+  const cands = new Map(SKILL_NAMES.map((n) => [n, []]));
+  const judge = (name, buf) => {
+    const c = classifySkillMdText(buf, repoSkills[name] || null, (known && known[name]) || []);
+    return { status: c.status, ...(c.from ? { from: c.from, to: c.to } : {}) };
+  };
+  // 1 · THE PLUGINS (the live place): sessions/<id>/<id>/rpm/manifest.json
+  const sessions = path.join(home, 'Library', 'Application Support', 'Claude', 'local-agent-mode-sessions');
+  const idFolders = (dir) => { try { return readdirSync(dir).filter((n) => ACCOUNT_ID_RE.test(n)).sort().slice(0, MAX_ID_FOLDERS); } catch { return []; } };
+  if (dirIsPlain(sessions)) {
+    for (const a of idFolders(sessions)) {
+      if (!dirIsPlain(path.join(sessions, a))) continue;
+      for (const b of idFolders(path.join(sessions, a))) {
+        const rpm = path.join(sessions, a, b, 'rpm');
+        if (!dirIsPlain(path.join(sessions, a, b)) || !dirIsPlain(rpm)) continue;
+        const mf = readPlainFile(path.join(rpm, 'manifest.json'), MANIFEST_MAX);
+        let plugins = null;
+        try { plugins = JSON.parse(mf.buf.toString('utf8')).plugins; } catch { plugins = null; }
+        if (!Array.isArray(plugins)) continue;
+        for (const pl of plugins.slice(0, MAX_PLUGINS)) {
+          if (!pl || typeof pl !== 'object' || pl.marketplaceKind !== 'account_uploads') continue;
+          if (!SKILL_NAMES.includes(pl.name) || typeof pl.id !== 'string' || !PLUGIN_ID_RE.test(pl.id)) continue;
+          const pdir = path.join(rpm, pl.id);
+          if (!dirIsPlain(pdir) || !dirIsPlain(path.join(pdir, 'skills')) || !dirIsPlain(path.join(pdir, 'skills', pl.name))) continue;
+          const f = readPlainFile(path.join(pdir, 'skills', pl.name, 'SKILL.md'), SKILL_MD_MAX);
+          if (!f) continue;
+          const up = typeof pl.updatedAt === 'string' ? Date.parse(pl.updatedAt) : NaN;
+          const t = Number.isFinite(up) && up > 0 && up <= now + 86400000 ? up : f.mtimeMs;
+          cands.get(pl.name).push({ ...judge(pl.name, f.buf), t });
+        }
+      }
+    }
+  }
+  // 2 · THE OLD PLACE: ~/.claude/skills/synced/<account>/<skill>/SKILL.md
+  const synced = path.join(home, '.claude', 'skills', 'synced');
+  if (dirIsPlain(synced)) {
+    let accounts = [];
+    try { accounts = readdirSync(synced).filter((n) => !n.startsWith('.')).sort().slice(0, MAX_ID_FOLDERS); } catch { accounts = []; }
+    for (const acc of accounts) {
+      if (!dirIsPlain(path.join(synced, acc))) continue;
+      for (const name of SKILL_NAMES) {
+        if (!dirIsPlain(path.join(synced, acc, name))) continue;
+        const f = readPlainFile(path.join(synced, acc, name, 'SKILL.md'), SKILL_MD_MAX);
+        if (f) cands.get(name).push({ ...judge(name, f.buf), t: f.mtimeMs });
+      }
+    }
+  }
+  const rank = { older: 1, changed: 2, current: 3 };
   const best = new Map();
-  for (const acc of accounts) {
-    const dir = path.join(root, acc);
-    try { if (!lstatSync(dir).isDirectory()) continue; } catch { continue; }
-    for (const name of SKILL_NAMES) {
-      const md = path.join(dir, name, 'SKILL.md');
-      let st;
-      try { st = lstatSync(md); } catch { continue; }
-      if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
-      let text;
-      try { text = readFileSync(md); } catch { continue; }
-      const c = classifySkillMdText(text, repoSkills[name] || null, (known && known[name]) || []);
-      const rec = { skill: name, status: c.status, ...(c.from ? { from: c.from, to: c.to } : {}) };
-      const prev = best.get(name);
-      if (!prev || rank[rec.status] > rank[prev.status]) best.set(name, rec);
+  for (const [name, list] of cands) {
+    for (const c of list) {
+      const p = best.get(name);
+      if (!p || c.t > p.t || (c.t === p.t && rank[c.status] < rank[p.status])) best.set(name, c);
     }
   }
   if (!best.size) return null;
-  return { skills: SKILL_NAMES.filter((n) => best.has(n)).map((n) => best.get(n)), missing: SKILL_NAMES.filter((n) => !best.has(n)) };
+  const here = shippedSkillsVersion(repoSkills, known);
+  return {
+    skills: SKILL_NAMES.filter((n) => best.has(n)).map((n) => { const { t, ...rec } = best.get(n); return { skill: n, ...rec }; }),
+    missing: SKILL_NAMES.filter((n) => !best.has(n)),
+    ...(here ? { here } : {}),
+  };
 }
 
 /** v4.18.0 (P15): the Claude app's skills update — the one-line re-upload hint (the app reads the account, never a folder we write). */
@@ -669,7 +744,8 @@ export function claudeAppSkillsState(copy) {
   const of = (st) => copy.skills.filter((x) => x.status === st).map((x) => x.skill);
   const older = of('older');
   const changed = of('changed');
-  const base = { source: 'claude-account', canUpdate: false, ...(copy.missing && copy.missing.length ? { missing: copy.missing.slice() } : {}) };
+  const have = versionWords(copy.skills.filter((x) => x.status === 'older'));
+  const base = { source: 'claude-account', canUpdate: false, ...(copy.missing && copy.missing.length ? { missing: copy.missing.slice() } : {}), ...(have ? { have } : {}), ...(copy.here ? { here: copy.here } : {}) };
   if (older.length) return { state: STATES.OPTIONAL, word: CLAUDE_APP_SKILLS_WORDS.older, older, ...(changed.length ? { newer: changed } : {}), hint: CLAUDE_APP_REUPLOAD_HINT, ...base };
   if (changed.length) return { state: STATES.OK, word: CLAUDE_APP_SKILLS_WORDS.changed, newer: changed, ...base };
   return { state: STATES.OK, word: CLAUDE_APP_SKILLS_WORDS.current, ...base };
@@ -1891,6 +1967,13 @@ export function collectMachineSetup(o = {}) {
     // project's folder is set, so the evidence says which folder it skipped.
     skills.notLookedIn = repo ? [] : (a?.skillsTree?.roots || []).filter((r) => r && r.base === 'project').map(displayTemplate);
     skills.installed = installed;
+    // v4.19.0: which releases the older copies are and which this app ships, said the same on every surface ("v4.17.1 in this folder · v4.18.0 here").
+    if (skills.state === STATES.OPTIONAL && skills.source !== 'claude-account' && Array.isArray(skills.older)) {
+      const have = versionWords(installed.filter((i) => i.status === 'older' && skills.older.includes(i.skill)).map((i) => ({ from: i.knownFrom, to: i.knownTo })));
+      const here = shippedSkillsVersion(repoSkills, o.knownSkills || knownSkillVersions());
+      if (have) skills.have = have;
+      if (have && here) skills.here = here;
+    }
     if (accountCopy && !accountCopy.unverified) skills.accountCopy = accountCopy;
 
     // Hooks
@@ -2216,6 +2299,7 @@ export function collectProjectSetup(o) {
       // v4.17.0 (A9): which skills are older (an optional update) or newer than this
       // app, and whether the installer can write the folder (the door: Update the skills).
       ...(m.skills.older ? { older: m.skills.older.slice() } : {}), ...(m.skills.newer ? { newer: m.skills.newer.slice() } : {}),
+      ...(m.skills.have ? { have: m.skills.have } : {}), ...(m.skills.here ? { here: m.skills.here } : {}),
       canUpdate: m.skills.canUpdate === true } : { state: STATES.CANT, word: 'can’t check here' };
     // v4.13.0 (§1.5): the Claude app's skills live in your Claude account. A
     // marker and an ⓘ, never prose, never a fix — v4.18.0 (P15): unless its
@@ -2238,6 +2322,7 @@ export function collectProjectSetup(o) {
       // v4.18.0 (P15): the account copy, by skill — never its folder (the name holds account ids), never a reveal.
       if (appSkills) {
         const copy = m.skills.accountCopy;
+        if (appSkills.have) lines.push(`${appSkills.have} in your account${appSkills.here ? ` · ${appSkills.here} here` : ''}.`);
         for (const sk of copy.skills) lines.push(`${sk.skill} in the Claude app’s local copy of your Claude account’s skills: ${sk.status === 'current' ? 'the same as this app’s' : sk.status === 'older' ? `an earlier release’s${sk.to ? ` (${sk.from === sk.to ? sk.to : `${sk.from}–${sk.to}`})` : ''}, still works` : 'changed, or newer than this app — left as it is'}.`);
         for (const n of copy.missing || []) lines.push(`${n} is not in the Claude app’s local copy of your Claude account’s skills.`);
         if (appSkills.hint) lines.push(appSkills.hint);

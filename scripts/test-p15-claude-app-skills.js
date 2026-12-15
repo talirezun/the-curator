@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-p15-claude-app-skills.js — v4.18.0, the owner's finding P15.
+ * test-p15-claude-app-skills.js — v4.18.0, the owner's finding P15; §5-§6 v4.19.0 (the plugin place).
  * OFFLINE, temp homes only (never the real ~/.claude).
  *
  * The Claude app's skills read "~/.claude/skills · read by Claude app ·
@@ -21,7 +21,7 @@
  *   §4 privacy and safety: no account/org id in any payload; the synced
  *      folder is byte-identical (and no file added) after every read.
  */
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -72,10 +72,10 @@ function tree(dir) {
   walk(dir, '');
   return out;
 }
-const machine = (home) => SC.collectMachineSetup({ home, repo: '', skillsDir: null, repoSkills, domainsDir: path.join(TMP, 'domains') });
+const machine = (home, extra = {}) => SC.collectMachineSetup({ home, repo: '', skillsDir: null, repoSkills, domainsDir: path.join(TMP, 'domains'), ...extra });
 const appOf = (rows) => rows.find((r) => r.id === 'claude-desktop');
-const project = (home) => {
-  const machineRows = machine(home);
+const project = (home, extra) => {
+  const machineRows = machine(home, extra);
   return SC.collectProjectSetup({ domain: 'projects', project: 'p15', pairs: [], machine: { ids: ['sams-mac-mini-a1b2c3'] }, machineRows,
     repo: null, template: '', usedHere: ['claude-desktop', 'claude-code'], home, now: Date.parse('2026-12-14T13:00:00Z') });
 };
@@ -138,11 +138,11 @@ section('§3 the Pro skills rows: the Claude app’s own row, never ~/.claude/sk
   const rows = M.skillsFolders(d);
   const app = rows.find((r) => r.id === 'claude-app-skills');
   ok(app && app.folder === 'Claude app’s own skills' && app.kind === 'update' && app.word === 'Update available', 'the Claude app’s row: “Claude app’s own skills” · Update available', app);
-  ok(app && app.meta === 'from your Claude account, a local copy · still works · ' + SC.CLAUDE_APP_REUPLOAD_HINT, '…meta: from your Claude account, a local copy · still works · the hint', app && app.meta);
+  ok(app && /^v\d+\.\d+\.\d+(–v\d+\.\d+\.\d+)? in your account · v\d+\.\d+\.\d+ here$/.test(app.meta), '…meta: the version in your account · the version here (the hint is said once, in the skills step)', app && app.meta);
   ok(!rows.some((r) => r !== app && /Claude app/.test(r.meta)), 'no folder row says “read by Claude app”', rows.map((r) => r.folder + ' — ' + r.meta));
   ok(rows.filter((r) => /Claude app’s own skills/.test(r.folder)).length === 1, 'the Claude app’s skills are shown once');
   const none = M.skillsFolders(project(homeWith(null))).find((r) => r.id === 'claude-app-skills');
-  ok(none && none.kind === 'unknown' && none.word === 'Unknown' && /can’t check here/.test(none.meta) && none.folder === 'Claude app’s own skills', 'no local copy: its own row, “Unknown · can’t check here”', none);
+  ok(none && none.kind === 'unknown' && none.word === 'Unknown' && /holds no copy of your Claude account’s skills/.test(none.meta) && /counts for every computer on the same Claude account/.test(none.meta) && none.folder === 'Claude app’s own skills', 'no local copy: “Unknown”, said as no copy here and an upload counts everywhere (not a fault)', none);
   const cur = homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), appCopy(n)); });
   const r2 = M.skillsFolders(project(cur)).find((r) => r.id === 'claude-app-skills');
   ok(r2 && r2.kind === 'ready' && r2.word === 'Up to date' && r2.meta === 'from your Claude account, a local copy', 'current: “Up to date”', r2);
@@ -187,6 +187,190 @@ section('§4 privacy: no account or organisation id leaves the reader');
   const home = homeWith();
   const json = JSON.stringify(machine(home)) + JSON.stringify(project(home)) + JSON.stringify(M.skillsFolders(project(home)));
   ok(!json.includes('00000000-0000-4000') && !json.includes('11111111-1111-4111') && !/synced/.test(json), 'no id, no synced/ path in any payload');
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.19.0 — the account's skills now live in PLUGINS (rpm/<plugin>/skills/…);
+// the synced/ folder stopped changing. Synthetic ids and folders only.
+// ─────────────────────────────────────────────────────────────────────────
+const ACCT = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
+const ORG = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002';
+const ORG2 = 'cccccccc-cccc-4ccc-8ccc-000000000003';
+const NAMES = ['my-curator', 'curator-continuity'];
+const OLD = (n) => ownerCopy(n); // an earlier release's text (the owner's fixture)
+const NEW = (n) => appCopy(n);
+const DAY = 86400000;
+const T_OLD = Date.parse('2026-10-05T10:00:00Z');
+const T_MID = Date.parse('2026-12-01T10:00:00Z');
+const T_NEW = Date.parse('2026-12-14T13:04:25Z');
+const setTime = (p, ms) => utimesSync(p, new Date(ms), new Date(ms));
+/** ~/.claude/skills/synced/<acct>/<skill>/SKILL.md for each [name, text, mtime]. */
+function addSynced(home, rows) {
+  for (const [name, text, mtime] of rows) {
+    const d = path.join(home, '.claude', 'skills', 'synced', ACCT + '_' + ORG, name);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(path.join(d, 'SKILL.md'), text);
+    setTime(path.join(d, 'SKILL.md'), mtime);
+  }
+}
+/** sessions/<a>/<b>/rpm with a manifest listing `entries` and folders for those with `folder !== false`. */
+function addPlugins(home, entries, { a = ACCT, b = ORG, rawManifest = null, rpmLink = false } = {}) {
+  const rpm = path.join(home, 'Library', 'Application Support', 'Claude', 'local-agent-mode-sessions', a, b, 'rpm');
+  mkdirSync(rpm, { recursive: true });
+  const plugins = [];
+  entries.forEach((e, i) => {
+    const id = e.id || 'plugin_SYNTH' + a.slice(0, 2) + b.slice(0, 2) + i + e.name.replace(/[^a-z]/g, '').slice(0, 6);
+    if (e.listed !== false) plugins.push({ id, name: e.name, updatedAt: e.updatedAt, marketplaceKind: e.kind || 'account_uploads', marketplaceName: 'My Uploads', convertedSkill: true });
+    if (e.folder === false) return;
+    const dir = path.join(rpm, id.replace(/[^A-Za-z0-9_-]/g, '_'), 'skills', e.name);
+    mkdirSync(dir, { recursive: true });
+    const md = path.join(dir, 'SKILL.md');
+    if (e.link) { writeFileSync(path.join(TMP, 'target-' + i + '.md'), e.text); symlinkSync(path.join(TMP, 'target-' + i + '.md'), md); } else writeFileSync(md, e.text);
+    if (e.mtime) setTime(md, e.mtime);
+  });
+  writeFileSync(path.join(rpm, 'manifest.json'), rawManifest !== null ? rawManifest : JSON.stringify({ lastUpdated: '2026-12-14T13:04:44Z', plugins }));
+  return rpm;
+}
+const copyOf = (home, extra = {}) => SC.claudeAccountSkillsCopy({ home, platform: 'darwin', repoSkills, now: Date.parse('2026-12-15T10:00:00Z'), ...extra });
+const statusOf = (c, n) => c && c.skills && (c.skills.find((x) => x.skill === n) || {}).status;
+const bareHome = () => { const h = path.join(TMP, 'home' + (++homes)); mkdirSync(h, { recursive: true }); return h; };
+const iso = (ms) => new Date(ms).toISOString();
+
+section('§5 two places, newest real copy wins (v4.19.0)');
+{
+  // only the plugins (a Mac with no synced folder: the Mac mini)
+  let h = bareHome();
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_NEW), mtime: T_NEW })));
+  let c = copyOf(h);
+  ok(NAMES.every((n) => statusOf(c, n) === 'older') && c.missing.length === 0, 'only the plugin place: read, both older', c);
+  ok(/^v\d+\.\d+\.\d+$/.test((c && c.here) || ''), 'the version this app ships is named (“here”): ' + (c && c.here), c);
+  // only the old place
+  h = bareHome(); addSynced(h, NAMES.map((n) => [n, OLD(n), T_OLD]));
+  ok(NAMES.every((n) => statusOf(copyOf(h), n) === 'older'), 'only the synced folder: read as before');
+  // neither
+  ok(copyOf(bareHome()) === null, 'neither place: null (“no copy here”)');
+  // both: a stale synced copy that EQUALS this app's text must not outvote a newer, older-release plugin copy
+  h = bareHome();
+  addSynced(h, NAMES.map((n) => [n, NEW(n), T_OLD]));
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_NEW), mtime: T_NEW })));
+  c = copyOf(h);
+  ok(NAMES.every((n) => statusOf(c, n) === 'older'), 'both: the NEWER plugin copy (an earlier release) beats an old leftover that looks current', c);
+  // both, the other way: a newer synced copy beats an older plugin copy
+  h = bareHome();
+  addSynced(h, NAMES.map((n) => [n, NEW(n), T_NEW + DAY]));
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_MID), mtime: T_MID })));
+  ok(NAMES.every((n) => statusOf(copyOf(h), n) === 'current'), 'both: a newer synced copy beats an older plugin copy (time decides, not the place)');
+  // the owner's MacBook: synced = old releases (October), plugin = this app's text
+  h = bareHome();
+  addSynced(h, NAMES.map((n) => [n, OLD(n), T_OLD]));
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: NEW(n), updatedAt: iso(T_NEW), mtime: T_NEW })));
+  ok(NAMES.every((n) => statusOf(copyOf(h), n) === 'current'), 'the MacBook case: an old synced copy no longer says “Update available” once the account’s plugin copy is current');
+  // per skill: one skill newer in the plugin, the other only in synced
+  h = bareHome();
+  addSynced(h, NAMES.map((n) => [n, OLD(n), T_OLD]));
+  addPlugins(h, [{ name: 'my-curator', text: NEW('my-curator'), updatedAt: iso(T_NEW), mtime: T_NEW }]);
+  c = copyOf(h);
+  ok(statusOf(c, 'my-curator') === 'current' && statusOf(c, 'curator-continuity') === 'older', 'per skill: each judged by its own newest copy', c);
+  // several organisations: the newest wins whatever its folder order
+  h = bareHome();
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: NEW(n), updatedAt: iso(T_NEW), mtime: T_NEW })), { b: ORG });
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_MID), mtime: T_MID })), { b: ORG2 });
+  ok(NAMES.every((n) => statusOf(copyOf(h), n) === 'current'), 'two organisations: the newest copy wins');
+  h = bareHome();
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_NEW), mtime: T_NEW })), { b: ORG });
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: NEW(n), updatedAt: iso(T_MID), mtime: T_MID })), { b: ORG2 });
+  ok(NAMES.every((n) => statusOf(copyOf(h), n) === 'older'), '…and the newest wins in the other folder order too');
+  // equal times: the cautious reading
+  h = bareHome();
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: NEW(n), updatedAt: iso(T_NEW), mtime: T_NEW })), { b: ORG });
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_NEW), mtime: T_NEW })), { b: ORG2 });
+  ok(NAMES.every((n) => statusOf(copyOf(h), n) === 'older'), 'equal times: the copy that is out of date counts (never a stale copy called current)');
+}
+
+section('§5b what does NOT count');
+{
+  const one = (e, extra) => { const h = bareHome(); if (extra && extra.synced) addSynced(h, extra.synced); addPlugins(h, e, extra && extra.opts); return h; };
+  const base = { name: 'my-curator', text: NEW('my-curator'), updatedAt: iso(T_NEW), mtime: T_NEW };
+  const synOld = [['my-curator', OLD('my-curator'), T_OLD]];
+  const viaSynced = (e, opts) => statusOf(copyOf(one([e], { synced: synOld, opts })), 'my-curator');
+  ok(viaSynced(base) === 'current', 'control: a listed plugin copy counts');
+  ok(viaSynced({ ...base, listed: false }) === 'older', 'a plugin folder the manifest does not list is a leftover: ignored');
+  ok(viaSynced({ ...base, folder: false }) === 'older', 'a listed plugin whose folder is missing: skipped, never a fault');
+  ok(viaSynced({ ...base, kind: 'other_catalog' }) === 'older', 'a plugin from another catalogue: ignored');
+  ok(viaSynced({ ...base, name: 'something-else' }) === 'older', 'a plugin with another name: ignored');
+  ok(viaSynced({ ...base, id: '../escape' }) === 'older', 'a plugin id that is a path: ignored');
+  ok(viaSynced({ ...base, link: true }) === 'older', 'a SKILL.md that is a symlink: never followed');
+  ok(viaSynced(base, { rawManifest: '{ not json' }) === 'older', 'a malformed manifest: no plugin copy');
+  ok(viaSynced(base, { rawManifest: JSON.stringify({ plugins: 'nope' }) }) === 'older', 'a manifest whose plugins is not a list: no plugin copy');
+  ok(viaSynced(base, { rawManifest: JSON.stringify({ plugins: [], pad: 'x'.repeat(1100 * 1024) }) }) === 'older', 'a manifest over 1 MB: not read');
+  // a time that cannot be trusted falls back to the file's time
+  ok(viaSynced({ ...base, updatedAt: 'not a date' }) === 'current', 'an unparsable updatedAt: the file’s time is used');
+  ok(viaSynced({ ...base, updatedAt: iso(Date.parse('2027-06-01T00:00:00Z')), mtime: T_OLD - DAY }) === 'older', 'an updatedAt in the future: not trusted, the file’s (older) time is used');
+  // a symlinked id folder or rpm is never walked
+  const h = bareHome();
+  const real = path.join(TMP, 'elsewhere');
+  addPlugins(h, [base], { a: ACCT, b: ORG });
+  const sessions = path.join(h, 'Library', 'Application Support', 'Claude', 'local-agent-mode-sessions');
+  rmSync(path.join(sessions, ACCT), { recursive: true });
+  mkdirSync(real, { recursive: true });
+  symlinkSync(real, path.join(sessions, ACCT));
+  ok(copyOf(h) === null, 'a linked account folder: never followed');
+  // read-only + no ids out
+  const h2 = bareHome();
+  addSynced(h2, NAMES.map((n) => [n, OLD(n), T_OLD]));
+  addPlugins(h2, NAMES.map((n) => ({ name: n, text: NEW(n), updatedAt: iso(T_NEW), mtime: T_NEW })));
+  const before = JSON.stringify(tree(path.join(h2, 'Library'))) + JSON.stringify(tree(path.join(h2, '.claude')));
+  const c = copyOf(h2);
+  const out = JSON.stringify(c);
+  ok(!out.includes('aaaaaaaa') && !out.includes('bbbbbbbb') && !/plugin_|rpm|synced/.test(out), 'no account, organisation or plugin id, no path, in the result', out);
+  ok(JSON.stringify(tree(path.join(h2, 'Library'))) + JSON.stringify(tree(path.join(h2, '.claude'))) === before, 'READ-ONLY: both places byte-identical after the read');
+  ok(SC.claudeAccountSkillsCopy({ home: h2, platform: 'linux', repoSkills }).unverified === true, 'off macOS: unverified, nothing read');
+}
+
+section('§6 every surface says the same (v4.19.0)');
+{
+  const h = homeWith(null);
+  addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_NEW), mtime: T_NEW })));
+  const p = project(h);
+  const t = p.tools.find((x) => x.id === 'claude-desktop');
+  const WORDS = /^v\d+\.\d+\.\d+(–v\d+\.\d+\.\d+)? in your account · v\d+\.\d+\.\d+ here$/;
+  ok(t.skills.state === 'optional' && WORDS.test(SS.skillsVersionWords(t)), 'the project page reads the plugin copy: “' + SS.skillsVersionWords(t) + '”', t.skills);
+  const rows = M.skillsFolders(p);
+  const app = rows.find((r) => r.id === 'claude-app-skills');
+  ok(app.kind === 'update' && app.word === 'Update available' && WORDS.test(app.meta) && !/Customize/.test(app.meta), 'Pro row: ↑ Update available · the versions · no cut-off instruction', app);
+  const table = M.stepsTableModel(p, {});
+  const cell = table.rows.find((r) => r.tool === 'claude-desktop').cells.curator;
+  ok(cell.kind === 'update' && cell.text === 'Update available' && WORDS.test(cell.line), 'the table’s cell: the same marker, the same words, the same versions', cell);
+  const said = SS.claudeAppSkillsSentence(t);
+  ok(/earlier release/.test(said) && said.includes(SC.CLAUDE_APP_REUPLOAD_HINT), 'the step says how to update, in full', said);
+  const ev = (t.evidence || []).find((e) => e.heading === 'Skills');
+  ok(ev && ev.lines.some((l) => WORDS.test(l.replace(/\.$/, ''))), 'the evidence line carries the same versions', ev);
+  // a FOLDER's older copy: the same marker and words as the Claude app's row
+  const hf = homeWith(null);
+  for (const n of NAMES) { mkdirSync(path.join(hf, '.claude', 'skills', n), { recursive: true }); writeFileSync(path.join(hf, '.claude', 'skills', n, 'SKILL.md'), OLD(n)); }
+  // a synthetic list of releases (v4.17.1 = the fixture's text, v4.18.0 = this app's): a full older folder is then a KNOWN release
+  const synth = Object.fromEntries(NAMES.map((n) => [n, [{ from: 'v4.17.1', to: 'v4.17.1', files: { 'SKILL.md': sha(OLD(n)) } }, { from: 'v4.18.0', to: 'v4.18.0', files: Object.fromEntries(Object.entries(repoSkills[n]).map(([k, v]) => [k, typeof v === 'string' ? v : v.sha])) }]]));
+  const pf = project(hf, { knownSkills: synth });
+  const fold = M.skillsFolders(pf).find((r) => r.id !== 'claude-app-skills');
+  ok(fold && fold.kind === 'update' && fold.word === 'Update available' && /v\d+\.\d+\.\d+(–v\d+\.\d+\.\d+)? in this folder · v\d+\.\d+\.\d+ here/.test(fold.meta) && !/Works|still works/.test(fold.word + fold.meta), 'a skills folder with an older copy: ↑ Update available · versions, not “Works · update available · still works”', fold);
+  const tcell = M.stepsTableModel(pf, {}).rows.find((r) => r.tool === 'claude-code').cells.curator;
+  ok(tcell.kind === 'update' && tcell.text === 'Update available' && /in this folder · v/.test(tcell.line), 'its table cell says the same', tcell);
+  // no copy: not a fault, said once
+  const none = project(homeWith(null)).tools.find((x) => x.id === 'claude-desktop');
+  const nrow = M.claudeAppSkillsRow(none);
+  ok(nrow.kind === 'unknown' && /holds no copy of your Claude account’s skills/.test(nrow.meta) && /every computer on the same Claude account/.test(nrow.meta), 'no copy: “Unknown”, the account’s skills are not on this computer; an upload counts everywhere', nrow);
+  const SO = await import('../src/routes/setup-overview.js');
+  const row = SO.claudeAppSkillsRow(appOf(machine(h)));
+  ok(row.state === 'update' && WORDS.test((row.words.pro.split(' · ').slice(2).join(' · '))), 'Setup’s item: Pro carries the versions', row.words);
+  const row0 = SO.claudeAppSkillsRow(appOf(machine(homeWith(null))));
+  ok(row0.state === 'unknown' && /holds no copy/.test(row0.sub.simple) && /every computer on the same Claude account/.test(row0.sub.pro) && row0.sub.simple.length < row0.sub.pro.length, 'Setup’s item: no copy — short in Simple, the upload fact in Pro', row0.sub);
+  // the drawer's skills step: the account's, what was found, how to update; never "this computer only" + "can't read"
+  const g = (m) => (m.groups || []).find((x) => x.label === 'Skills');
+  const dm = M.harnessDrawerModel(t, p, { pro: true, machineWord: 'computer' });
+  const sg = g(dm);
+  ok(sg && sg.route === 'your Claude account' && sg.rows[0].title === 'Its skills, in your Claude account' && /Update available · v/.test(sg.rows[0].sub) && sg.rows[0].sub.includes(SC.CLAUDE_APP_REUPLOAD_HINT), 'the drawer’s Skills group: your Claude account, what was found, how to update', sg);
+  const dn = g(M.harnessDrawerModel(none, project(homeWith(null)), { pro: true, machineWord: 'computer' }));
+  ok(dn && dn.route === 'your Claude account' && /holds no copy/.test(dn.rows[0].sub) && !/can’t read/.test(JSON.stringify(dn)) && !/this computer only/.test(JSON.stringify(dn)), 'no copy: the drawer says so, never “this computer only” or “can’t read”', dn);
 }
 
 rmSync(TMP, { recursive: true, force: true });

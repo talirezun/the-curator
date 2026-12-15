@@ -24,7 +24,7 @@
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
-import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP } from '../../shared/words.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS } from '../../shared/words.js';
 import { newestArrival, asOfWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
@@ -39,7 +39,7 @@ import {
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
-  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, claudeAppSkillsSentence, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
+  skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, claudeAppSkillsSentence, skillsVersionWords, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
   firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, NOT_HERE_YET_WORD,
 } from '../setup-step.js';
 
@@ -1263,7 +1263,8 @@ export function agentChecklist(t, data, o = {}) {
         : fixActionOf(f, t, data, simple);
     } else if (x.state === 'cant') {
       // The line's state already says "can't check here" (audit minor 5: it was said twice).
-      reason = t.skillsTarget && t.skillsTarget.accountHeld ? label + ' keeps skills in your Claude account, which The Curator can’t read.' : 'The Curator did not read ' + label + '’s skills folder on this ' + word + '.';
+      reason = t.id === 'claude-desktop' && t.skillsTarget && t.skillsTarget.accountHeld ? CLAUDE_APP_NO_COPY_WORDS
+        : t.skillsTarget && t.skillsTarget.accountHeld ? label + ' keeps skills in your Claude account, which The Curator can’t read.' : 'The Curator did not read ' + label + '’s skills folder on this ' + word + '.';
       action = { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
     } else if (x.state === 'skip') {
       reason = label + ' has no skills support. The instructions carry what it needs.';
@@ -1277,7 +1278,7 @@ export function agentChecklist(t, data, o = {}) {
     const held = !!(t.skillsTarget && t.skillsTarget.accountHeld);
     items.push({ key: 'skills', title: itemTitle('skills', simple, word),
       // v4.18.0 (P15): the Claude app's skills are its Claude account's (a local copy here), never ~/.claude/skills (Claude Code's).
-      where: t.id === 'claude-desktop' ? (simple ? '2 skills, in your Claude account' : 'Claude account · ' + CLAUDE_APP_SKILLS_FROM.replace(/^from your Claude account, /, ''))
+      where: t.id === 'claude-desktop' ? '2 skills, in your Claude account'
         : held ? (simple ? '2 skills, in your Claude account or ' + label + '’s skills folder' : 'Claude account · ' + (skillsFolderOf(t) || tree || 'skills'))
         : simple ? '2 skills, in ' + label + '’s skills folder' : (skillsFolderOf(t) || tree || 'skills'),
       route: route('this-computer'), state: x.state, reason, action });
@@ -2342,7 +2343,9 @@ export function stepsRow(t, data, o = {}) {
       ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
         text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it saved from here.' : ''].filter(Boolean).join(' ') } })
       // v4.17.0 (A9): an older shipped copy is a ✓ with the quiet line, in both layouts.
-      : cellOf(by.skills, itemOf('skills'), skillsUpdateOf(t).optional ? { line: SKILLS_UPDATE_WORD.toLowerCase() } : {}, {}, 'curator'),
+      // v4.19.0: ONE marker and one wording for it on every surface — the quiet ↑ "Update available", the versions under it.
+      : skillsUpdateOf(t).optional && by.skills && by.skills.state === 'done' ? { kind: 'update', text: 'Update available', ...(skillsVersionWords(t) ? { line: skillsVersionWords(t) } : {}) }
+      : cellOf(by.skills, itemOf('skills'), {}, {}, 'curator'),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
       : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }, 'project'),
@@ -2483,7 +2486,7 @@ export function skillsFolders(data) {
     // the row's meta); a copy newer than this app works too.
     const up = skillsUpdateOf(t);
     const st = p.state === 'ok' ? { kind: 'ready', word: skillsNewerOf(t).length ? 'Works' : 'Up to date', ...(skillsNewerOf(t).length ? { note: 'newer than this app, or changed by you' } : {}) }
-      : up.optional ? { kind: 'ready', word: 'Works', note: SKILLS_UPDATE_WORD.toLowerCase() }
+      : up.optional ? { kind: 'update', word: 'Update available', ...(skillsVersionWords(t) ? { note: skillsVersionWords(t) } : {}) }
       : mine ? { kind: 'needs-you', word: reasonWordOfItem(mine) }
         // v4.17.1 (A14): Claude Code on macOS gets its skills from its plugin — say WHERE, never a bare "Unknown".
         : p.state === 'cant-check' && t.id === 'claude-code' ? { kind: 'unknown', word: 'Can’t be seen from here', note: 'Claude Code gets its skills from its plugin' }
@@ -2511,11 +2514,12 @@ export function claudeAppSkillsRow(t) {
   const sk = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
   const base = { id: 'claude-app-skills', folder: CLAUDE_APP_SKILLS_TITLE, tool: null };
   if (sk.source === 'claude-account') {
-    if (sk.state === 'optional') return { ...base, kind: 'update', word: 'Update available', meta: CLAUDE_APP_SKILLS_FROM + ' · still works' + (isStr(sk.hint) ? ' · ' + sk.hint : '') };
+    // The re-upload instruction is NOT in this row's meta (it was cut off): it is said in full where the person acts, the Claude app's skills step.
+    if (sk.state === 'optional') return { ...base, kind: 'update', word: 'Update available', meta: skillsVersionWords(t) || 'in your Claude account' };
     if (sk.word === 'Changed') return { ...base, kind: 'ready', word: 'Changed', meta: CLAUDE_APP_SKILLS_FROM + ' · changed, or newer than this app — left as it is' };
     return { ...base, kind: 'ready', word: 'Up to date', meta: CLAUDE_APP_SKILLS_FROM };
   }
-  return { ...base, kind: 'unknown', word: 'Unknown', meta: 'in your Claude account · can’t check here' + (sk.unverified ? ' (its local copy’s place on this system is unverified)' : '') };
+  return { ...base, kind: 'unknown', word: 'Unknown', meta: sk.unverified ? 'in your Claude account · its local copy’s place on this system is unverified' : CLAUDE_APP_NO_COPY_WORDS };
 }
 
 /** A checklist line's state → the marker kind its drawer line draws. */
@@ -2565,7 +2569,13 @@ export function harnessDrawerModel(t, data, o = {}) {
       : by.connect.provenUnknown
         ? lineFor(by.connect, 'Its settings file', 'not found here, so The Curator can’t confirm how it connects')
         : lineFor(by.connect, 'Its settings file', [target, by.connect.state === 'done' ? 'starts this copy of The Curator' : by.connect.reason].filter(Boolean).join(' · '))] },
-    { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
+    // v4.19.0: the Claude app's skills belong to the Claude account — never "this computer only", never "unreadable"; what was found here, or that no copy is here.
+    (t.id === 'claude-desktop' && t.skillsTarget && t.skillsTarget.accountHeld)
+      ? { label: 'Skills', route: 'your Claude account', rows: [lineFor(by.skills, 'Its skills, in your Claude account',
+        t.skills && t.skills.source === 'claude-account'
+          ? (skillsUpdateOf(t).optional ? ['Update available', skillsVersionWords(t), skillsUpdateLineOf(t)].filter(Boolean).join(' · ') : skillsNewerOf(t).length ? 'changed, or newer than this app — left as it is' : 'up to date')
+          : by.skills.reason)] }
+      : { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
     { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions, file + ' · ' + fileState,
       by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
       rec && rec.diff ? { diff: rec.current ? { ...rec.diff, missing: [] } : rec.diff, diffLabel: rec.current ? 'Your edits' : 'What changed', diffKey: 'prj-diff-' + t.id, diffOld: !rec.current } : {})] },

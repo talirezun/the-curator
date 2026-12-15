@@ -19,6 +19,13 @@
  * Claude app's Code tab are two places with two connections: every row that
  * names the terminal one says so. The Code tab is the Claude app's row.
  */
+/**
+ * v4.19.0: the Claude app's skills with NO copy on this computer — said once,
+ * the same on the Pro row, the drawer and Setup. Not a fault: the skills live
+ * in the account, and an upload counts for every computer on it.
+ */
+export const CLAUDE_APP_NO_COPY_WORDS = 'This computer holds no copy of your Claude account’s skills, so they can’t be checked here. An upload counts for every computer on the same Claude account.';
+export const CLAUDE_APP_NO_COPY_SHORT = 'This computer holds no copy of your Claude account’s skills.';
 export const CLAUDE_CODE_TERMINAL = 'Claude Code (terminal)';
 export const HANDOFF = 'handoff';
 export const LATEST_HANDOFF = 'Latest handoff';

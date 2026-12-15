@@ -184,7 +184,7 @@ for (const k of ['older', 'partial', 'unknown']) {
   const ag = P[k].tools.find((t) => t.id === 'antigravity');
   ok(`${k}: no to-fix line about skills`, !P[k].toFix.some((f) => f.kind === 'skills'), P[k].toFix.map((f) => f.kind));
   ok(`${k}: no need names skills ("Skills old" / "No skills")`, !JSON.stringify(N[k].needItems).match(/Skills old|No skills|skills are old|older than the copy|skill but not/) && !JSON.stringify(N[k].keptReasons).match(/Skills old|No skills|skills are old|older than the copy|skill but not/), N[k].keptReasons);
-  eq(`${k}: the harness's own marker is not "needs-you" for its skills`, M.stepsRow(ag, P[k], { machineWord: 'computer' }).cells.curator.kind, 'ready');
+  eq(`${k}: the harness's own marker is not "needs-you" for its skills`, M.stepsRow(ag, P[k], { machineWord: 'computer' }).cells.curator.kind, ['older', 'partial'].includes(k) ? 'update' : 'ready');
   eq(`${k}: the harness state equals current's`, M.harnessState(ag, P[k], { machineWord: 'computer' }).kind, M.harnessState(P.current.tools.find((t) => t.id === 'antigravity'), P.current, { machineWord: 'computer' }).kind);
 }
 // The control: a MISSING skill is one more need everywhere (dumb cross-check).
@@ -205,7 +205,7 @@ eq('the reason word of any skills item is "No skills"', [M.reasonWordOfItem({ ki
 {
   const sf = M.skillsFolders(P.older);
   const r = sf.find((x) => /\.gemini/.test(x.folder));
-  eq('Pro "Skills on this computer": an older copy is ✓ Works, with the quiet line', r && [r.kind, r.word, /update available · still works/.test(r.meta)], ['ready', 'Works', true]);
+  eq('Pro "Skills on this computer": an older copy is the quiet ↑ Update available (v4.19.0: one marker, one wording, never "Works")', r && [r.kind, r.word, /still works/.test(r.meta)], ['update', 'Update available', false]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────

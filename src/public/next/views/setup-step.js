@@ -1789,6 +1789,18 @@ export function claudeAppSkillsSentence(t) {
   if (Array.isArray(c.newer) && c.newer.length) return 'The skills in your Claude account are changed, or newer than this app; The Curator leaves them as they are.';
   return 'The skills in your Claude account are up to date.';
 }
+/**
+ * v4.19.0 — the versions in words, the SAME on every surface (the table's
+ * cell, the skills rows, the drawer, Setup): "v4.17.1 in your account · v4.18.0
+ * here" for the Claude app, "v4.17.1 in this folder · v4.18.0 here" for a
+ * folder. '' when the copy's release is not known (a changed copy, an
+ * unreleased app). Pure.
+ */
+export function skillsVersionWords(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  if (!isStr(c.have)) return '';
+  return c.have + ' in ' + (c.source === 'claude-account' ? 'your account' : 'this folder') + (isStr(c.here) ? ' · ' + c.here + ' here' : '');
+}
 /** The skills cell's update facts: {older: [names], canUpdate}. Pure. */
 export function skillsUpdateOf(t) {
   const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
