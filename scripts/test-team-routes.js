@@ -328,13 +328,19 @@ section('§9 the readings');
   ok(a[`/api/memory${A}/tasks`].spec.from === null, 'Ana\'s own words carry no from');
   const pa = a['/api/presence'].people;
   ok(pa.length === 1 && pa[0].name === 'Ben Ito' && pa[0].saves.length === 2 && pa[0].confirmation === 'confirmed', 'presence: Ben with his two agents; Cara is gone', pa);
+  ok(pa[0].saves.every((x) => x.task === null), '★ Ben was asked and has not answered: no agent of his is shown at work on it', pa[0].saves);
   const sent = b[`/api/team${B}/sent`];
   ok(sent.preview === false && sent.files.length > 1 && sent.files.every((f) => f.text && f.at && !f.path.includes('u100-')), 'what the team sees, word for word', sent.files && sent.files.map((f) => f.path));
   // A copy that waits for GitHub is said on the project, never as a need.
   gh.sw.activityDelayMs = 10 * 60 * 1000;
-  await on(ben, () => W.WS.saveWorkingState('work', { project: 'ticket-search', scope: 'codex', headline: 'more', nowState: 'More.', harness: 'codex', tasks: [{ id: 'T-009', state: 'in-progress' }] }));
-  later(11 * 60 * 1000); await tick(ben, ana);
+  later();
+  const q = await asked(ben, B, 'T-009');
+  const acc9 = await post(ben, `${B}/answer`, { task: 'T-009', kind: 'build', answer: 'accepted', text: q.text, agent: codexB });
+  ok(acc9.body.ok && acc9.body.sent, 'Ben accepts, and it is sent', acc9.body);
+  clock += 2000; await on(ana, () => T.teamCheck(REPO, { force: true }));
   const rows = (await get(ana, '/api/needs')).body.rows;
+  const pw = (await get(ana, `/api/team${A}`)).body.team.people.find((p) => p.name === 'Ben Ito');
+  ok(pw.confirmation === 'waiting' && pw.asOf, 'Ben\'s newest copy waits for GitHub; his last confirmed one stays', pw);
   ok(!rows.some((r) => /GitHub to confirm/.test(r.title + r.detail)), 'waiting for GitHub is never a need', rows.map((r) => r.kind));
 
   // Off: nothing is added.
