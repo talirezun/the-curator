@@ -103,7 +103,7 @@ belongs on.
 | **What it costs to run** | The software is free and open source. You pay only your model provider, and only for the features that actually call a model. |
 | **Where your data goes** | Outbound calls go to the AI provider you configured, and — when you back up or check for updates — to GitHub. There is no service of the project's anywhere in the picture and no account to create with it. |
 | **Platforms** | Mac (downloadable app, or a one-command installer that builds a Dock launcher), and Windows / Linux / Mac via a manual setup that runs the same server in your browser. The browser install is a first-class path, not a legacy one. |
-| **Licence** | MIT, with a documented exception: ten Shared Brain backend files are source-available under a separate enterprise licence. The GitHub-backed Shared Brain that exists today is free for everyone, organisations included. |
+| **Licence** | MIT, with a documented exception: thirteen Shared Brain backend files are source-available under a separate enterprise licence. The GitHub-backed Shared Brain that exists today is free for everyone, organisations included. |
 
 ### Portability as the product
 
