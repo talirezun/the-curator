@@ -234,7 +234,7 @@ section('§2 the header\'s one status sentence');
   // note, ‹age›." (its own computer unsaid), then the ◆ count; who needs a
   // step is said by the count, the picks and the rows.
   // Gate final #20: a harness resuming from its OWN note says "its own", never its name twice.
-  ok(s === 'Claude Code can continue from its handoff, 27 min ago.', 'some ready here: ONE line — the ready harness can continue from its own newest handoff, its age (this computer unsaid; v4.13.0 m3 words)', s);
+  ok(s === 'Claude Code can continue from its handoff of 27 min ago.', 'some ready here: ONE line — the ready harness can continue from its own newest handoff, its age (this computer unsaid; v4.13.0 m3 words)', s);
   ok(!/won’t until/.test(s), '…and no second sentence about who needs a step', s);
   const none = rows.map((r) => (r.kind === 'ready' ? { ...r, kind: 'needs-you' } : r));
   const sn = M.statusSentence({ read: read(), harnessRows: none, thisNames: new Set(['mac-a']), machineWord: 'Mac' });
@@ -249,7 +249,7 @@ section('§2 the header\'s one status sentence');
   // and the view adds the rail's "N of 3 steps done".
   ok(blank === 'No save yet.', 'no save: "No save yet." (the rail says the steps)', blank);
   const else_ = M.statusSentence({ read: { scopes: [read().scopes[1]] }, harnessRows: rows, thisNames: new Set(['mac-a']), machineWord: 'Mac', machineName: () => 'Studio' });
-  ok(/can continue from Cursor’s handoff, 3 days ago, on Studio\./.test(else_), 'a save from another computer names that computer', else_);
+  ok(/can continue from Cursor’s handoff of 3 days ago, on Studio\./.test(else_), 'a save from another computer names that computer', else_);
   ok(!/\bagents?\b(?! harness)/.test(s.replace(/agent harness(es)?/g, '')), 'the sentence says "agent harness", never a bare "agent" (P6-D0)', s);
   ok(M.statusSentence({ read: null }) === '', 'no read, no sentence (nothing is invented)');
   ok(s.split(/(?<=\.)\s/).length <= 3, 'one short status, never a paragraph', s);

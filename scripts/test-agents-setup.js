@@ -933,6 +933,7 @@ section('§RP "Can continue, proven by its save" (owner decision 2026-12-02): an
     const sentence = M.statusSentence({ read: { scopes: [{ scope: 'claude-code', machine: 'demo-mac-4d3e2f', savedAt: tool(d, 'claude-code').saved.at }] },
       harnessRows: M.harnessRows(d, o), thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
     ok(/^Claude Code can continue from /.test(sentence) && !/Antigravity/.test(sentence), '(a) the status sentence agrees: Claude Code resumes (Antigravity’s step is the ◆ count’s, not a second sentence)', sentence);
+    ok(/ handoff( of [^,]*)?\.$/.test(sentence) && !/handoff, /.test(sentence), '★ B7: the sentence ends "…handoff of 4 min ago.", no commas and no computer', sentence);
     // The window: 7 days back from the check, inclusive of 6.9 days, not 7.1.
     const aged = (days) => {
       const x = load('folder-not-set');
