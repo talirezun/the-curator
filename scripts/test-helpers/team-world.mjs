@@ -71,7 +71,7 @@ export async function makeTeamWorld(tag) {
       const cur = hub.branches[key];
       if (cur && cur.commit === commit) return { ...b, sent: false };
       hub.branches[key] = { files: Object.fromEntries(b.files.map((f) => [f.path, f.text])), commit, sentAt: new Date().toISOString() };
-      hub.says[key] = { verified: true, login: c.who.login };
+      hub.says[key] = { ...hub.says[key], verified: true, login: c.who.login };
       return { ...b, sent: true };
     });
   }
@@ -85,6 +85,8 @@ export async function makeTeamWorld(tag) {
     const branches = {};
     for (const [name, b] of Object.entries(hub.branches)) {
       const s = hub.says[name] || { verified: false, login: null };
+      // A removed person's copy stays the one of `removed[].until` (S-API §2.2).
+      if (s.frozen && prev[name]) { branches[name] = prev[name]; continue; }
       if (s.held) { if (prev[name]) branches[name] = { ...prev[name], held: s.held }; else branches[name] = { commit: null, verified: false, login: s.login, held: s.held }; continue; }
       const dir = path.join(root, 'cache', rk, ...name.split('/'));
       rmSync(dir, { recursive: true, force: true });

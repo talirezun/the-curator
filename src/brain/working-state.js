@@ -11375,8 +11375,8 @@ function teamTaskReport(view, me, records) {
     else if (asked && !(t.reviewAnswer === 'accepted' && t.review === me)) out.push(`${r.id} waits for your person to accept it in The Curator. Your report is kept here, moves nothing and is not sent.`);
     else if (t.reviewAnswer === 'accepted' && t.review === me) continue;
     else if (t.by !== me) {
-      const mv = view.moved.find((m) => m.task === r.id);
-      out.push(mv ? `${r.id} is no longer yours${mv.to ? `: ${mv.to.shown} has it now` : ''}. Your report is kept here as a note.` : `${r.id} is not yours in the Tasks, so your report does not move the task and is not sent.`);
+      const who = t.person && t.person !== view.me.id ? personRefName(view, t.person) : null;
+      out.push(`${r.id} is not yours in the Tasks${who ? `: ${who} has it now` : ''}. Your report is kept here as a note; it moves nothing and is not sent.`);
     } else if (t.state === 'merged' || t.state === 'canceled') out.push(`${r.id} is ${t.state} in the Tasks; only the orchestrator changes that.`);
   }
   return out;
