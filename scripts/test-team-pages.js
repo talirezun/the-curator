@@ -307,7 +307,9 @@ section('§6 accepted, given back, declined');
   ok(/Ana Kos asks your agent to review this\./.test(P.text()) && /Pull request #415/.test(P.text()), 'a review names what to review', P.text());
   {
     // The server's newer question while the page still has the old task: the drawer names the pull request that Accept would take.
-    const m = modelOf(P.st.resp, B); const x = m.team.asked.get('review:T-006'); const task = m.all.find((t) => t.id === 'T-006');
+    const m = modelOf(P.st.resp, B); const x = m.team.asked.get('review:T-006'); const row = m.all.find((t) => t.id === 'T-006');
+    // This world's project has no repository address; with one, the server gives the row this link.
+    const task = { ...row, pr: { ...row.pr, url: 'https://github.com/acme-demo/ticket-search/pull/415' } };
     const draw = (pr) => DR.drawerMarkup(DR.drawerContent(TM.offerDrawerParts(m.team, 'review:T-006', { changed: true, fresh: { ...x, pr } }, { task })));
     const [now, newer, foreign, none] = [draw(x.pr), draw({ label: '#500', url: null }), draw({ label: 'other-demo/elsewhere#7', url: null }), draw(null)];
     ok(task.pr.label === '#415' && /data-href="https:\/\/github\.com\/[^"]*\/pull\/415"/.test(now), 'control: the task’s own pull request has its link', [task.pr, words(now)]);
