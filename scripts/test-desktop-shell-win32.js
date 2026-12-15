@@ -55,14 +55,12 @@ function stripJsComments(src) {
   return src.replace(/^[ \t]*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-let sp, mode, winIcon, menu, trayMenu, trayModel, appVersion, png, contrast;
+let sp, mode, winIcon, menu, appVersion, png, contrast;
 try {
   sp = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'shell-platform.js')).href);
   mode = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'background-mode.js')).href);
   winIcon = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'tray-icon-win.js')).href);
   menu = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'menu.js')).href);
-  trayMenu = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'tray-menu.js')).href);
-  trayModel = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'tray-model.js')).href);
   appVersion = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'app-version.js')).href);
   png = await import(pathToFileURL(path.join(ROOT, 'scripts', 'visual', 'png.js')).href);
   contrast = await import(pathToFileURL(path.join(ROOT, 'scripts', 'visual', 'contrast.js')).href);
@@ -207,70 +205,18 @@ section('§4 which window a dialog attaches to');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§5 how the tray is driven');
 {
-  const mac = sp.trayInteraction('darwin');
-  eq({ ...mac }, {
-    templateImage: true, setContextMenu: true, popUpOnRightClick: false,
-    leftClick: 'menu', remoteCheckOnLeftClick: true, menuTheme: 'apple-interface-style',
-  }, 'darwin is exactly the pre-existing behaviour: template glyph, menu SET on the tray, either click opens it');
-  const win = sp.trayInteraction('win32');
-  eq(win.templateImage, false, 'win32: NOT a template image — Windows does not tint; the ink is chosen from the taskbar theme');
-  eq(win.iconTheme, 'system-integrated-ui', 'win32: the icon ink follows the SYSTEM (taskbar) theme, not the app theme boot() pins dark');
-  eq(win.setContextMenu, false, 'win32: the menu is never SET on the tray…');
-  eq([win.popUpOnLeftClick, win.popUpOnRightClick], [false, true], '…it is POPPED on a RIGHT click only, rebuilt immediately before it is shown (v4.1.0, owner D1)');
-  eq(win.leftClick, 'popover', 'win32: a LEFT click opens the tray POPOVER (v4.1.0, owner D1; v4.0.1 popped the menu on both clicks)');
-  eq(win.remoteCheckOnLeftClick, true, 'win32: a left-click IS a widget open, so it may ask GitHub, as on the Mac');
-
-  // EXECUTED: the very handlers main.js registers, driven with recording effects.
+  const mac = sp.trayInteraction('darwin'), win = sp.trayInteraction('win32');
+  eq([mac.templateImage, mac.leftClick], [true, 'menu'], 'the Mac: a template glyph, either click opens the native menu');
+  eq([win.templateImage, win.leftClick, win.iconTheme], [false, 'popover', 'system-integrated-ui'], 'Windows: the popover on a left click, the icon in the taskbar\'s ink');
+  // EXECUTED: the very handlers main.js registers.
   const drive = (platform) => {
     const log = [];
-    const h = sp.trayClickHandlers(platform, {
-      popMenu: () => log.push('pop'), refresh: () => log.push('refresh'), checkRemote: (t) => log.push('remote:' + t),
-      showPopover: () => log.push('popover'),
-    });
-    const out = {};
-    for (const ev of Object.keys(h)) { log.length = 0; h[ev](); out[ev] = log.slice(); }
-    return out;
+    const h = sp.trayClickHandlers(platform, { openMenu: () => log.push('menu'), showPopover: () => log.push('popover') });
+    for (const ev of ['click', 'right-click']) h[ev]();
+    return [Object.keys(h), log];
   };
-  eq(drive('darwin'), { click: ['refresh', 'remote:click'], 'right-click': ['refresh', 'remote:right-click'] },
-    'darwin: exactly the v3.x handlers — re-read, then the remote check; nothing popped (the menu is SET on the tray)');
-  eq(drive('win32'), { click: ['popover', 'refresh', 'remote:click'], 'right-click': ['pop', 'refresh', 'remote:right-click'] },
-    'win32: a LEFT click opens the popover FIRST, a RIGHT click pops the native menu FIRST (fresh from memory); each then re-reads and asks — no window reveal');
-  ok(!Object.keys(sp.trayClickHandlers('win32', { popMenu() {}, refresh() {}, checkRemote() {}, showPopover() {} })).includes('double-click'),
-    'win32: no double-click handler — the first click has already opened the popover, which takes the second');
-  let threw = false;
-  try { sp.trayClickHandlers('win32', { popMenu() {}, refresh() {} }); } catch { threw = true; }
-  ok(threw, 'a missing effect is refused when the handlers are BUILT, not when a click lands');
-  let threwPop = null;
-  try { sp.trayClickHandlers('win32', { popMenu() {}, refresh() {}, checkRemote() {} }); } catch (e) { threwPop = e.message; }
-  ok(threwPop && /showPopover/.test(threwPop), 'win32: building the clicks WITHOUT showPopover is refused (the left click could open nothing)');
-  {
-    const log = [];
-    const h = sp.trayClickHandlers('darwin', { popMenu: () => log.push('pop'), refresh: () => log.push('refresh'), checkRemote: () => log.push('remote'), showPopover: () => log.push('popover') });
-    h.click(); h['right-click']();
-    eq(log, ['refresh', 'remote', 'refresh', 'remote'], 'darwin: a showPopover handed over anyway is NEVER called (the Mac click path is v4.0.1\'s)');
-  }
-  ok(Object.isFrozen(mac) && Object.isFrozen(win), 'both plans are frozen');
-  // The remote-check allow-list must contain both triggers the Windows clicks
-  // pass — or the Windows menu would never ask about other machines.
-  const remote = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'tray-remote.js')).href);
-  ok(remote.REMOTE_CHECK_TRIGGERS.includes('click') && remote.REMOTE_CHECK_TRIGGERS.includes('right-click'),
-    'both triggers Windows passes are in tray-remote.js\'s allow-list');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§6 the Windows tray tooltip is clamped to 127 units');
-{
-  eq(sp.WIN_TOOLTIP_MAX, 127, 'the limit is NOTIFYICONDATA szTip (128 with the terminator)');
-  const long = 'The Curator — Last save: alpha · harness-one · 8 min ago · ' + 'a long brief sentence that keeps going '.repeat(5);
-  ok(long.length > 127, 'CONTROL — the fixture really is over the limit');
-  eq(sp.clampTrayToolTip(long, 'darwin'), long, 'darwin: untouched');
-  const w = sp.clampTrayToolTip(long, 'win32');
-  ok(w.length <= 127, `win32: within the limit (${w.length})`);
-  ok(w.endsWith('…'), 'win32: says it was shortened');
-  ok(long.startsWith(w.slice(0, -1)), 'win32: a prefix of the real text, nothing invented');
-  ok(!/\s…$/.test(w), 'win32: no dangling space before the ellipsis');
-  eq(sp.clampTrayToolTip('The Curator', 'win32'), 'The Curator', 'win32: a short tooltip is untouched');
-  eq(sp.clampTrayToolTip(undefined, 'win32'), '', 'win32: garbage becomes empty, never a throw');
+  eq(drive('darwin'), [['click', 'right-click'], ['menu', 'menu']], 'the Mac: the menu on both clicks, never a popover');
+  eq(drive('win32'), [['click', 'right-click'], ['popover', 'menu']], 'Windows: left the popover, right the native menu, and no double-click handler');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -342,7 +288,7 @@ section('§10 the Windows tray icon: the Mac glyph, its one bit, in the taskbar\
   const INK = { dark: [0xFF, 0xFF, 0xFF], light: [0x1F, 0x1F, 0x1F] };
   const TONES = [['dark', true], ['light', false]];
   for (const [tone, darkTaskbar] of TONES) {
-    for (const state of ['idle', 'live']) {
+    for (const state of ['idle', 'needs']) {
       const r = winIcon.winTrayIconPngs(state, { darkTaskbar });
       eq([r.template, r.tone], [false, tone], `${state}/${tone}: never a template, tone ${tone}`);
       eq(r.reps.map((x) => [x.scale, x.size]), [[1, 16], [1.5, 24], [2, 32]], `${state}/${tone}: 16, 24 and 32 px for 100/150/200 %`);
@@ -384,14 +330,14 @@ section('§10 the Windows tray icon: the Mac glyph, its one bit, in the taskbar\
     return { opaque, total, centre: pix(img, Math.floor(c), Math.floor(c)) };
   };
   for (const size of [16, 24, 32]) for (const [tone, d] of TONES) {
-    const idle = centreArea('idle', size, d), live = centreArea('live', size, d);
+    const idle = centreArea('idle', size, d), live = centreArea('needs', size, d);
     eq(idle.opaque, 0, `${size}px ${tone}: IDLE draws nothing in the centre (${idle.total} px checked) — an empty ring, as on the Mac`);
     ok(live.centre[3] === 255 && live.opaque >= live.total * 0.9, `${size}px ${tone}: LIVE fills the centre (${live.opaque}/${live.total} px) — the Mac's dot`);
   }
   // The one bit is the ONLY difference: outside the centre, both states agree.
   for (const [tone, d] of TONES) {
     const a = png.decodePng(winIcon.winTrayIconPngs('idle', { darkTaskbar: d }).reps[2].buffer);
-    const b = png.decodePng(winIcon.winTrayIconPngs('live', { darkTaskbar: d }).reps[2].buffer);
+    const b = png.decodePng(winIcon.winTrayIconPngs('needs', { darkTaskbar: d }).reps[2].buffer);
     let diffOutside = 0, diffInside = 0;
     const c = 16, rDot = 32 * 0.19 + 1;
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
@@ -421,232 +367,20 @@ section('§10 the Windows tray icon: the Mac glyph, its one bit, in the taskbar\
   // Unknown taskbar → dark (the Windows default), never a throw.
   eq(winIcon.winTrayIconPngs('idle').tone, 'dark', 'no taskbar reading → the dark-taskbar ink (the Windows 10/11 default)');
   eq(winIcon.winTrayIconPngs('idle', { darkTaskbar: null }).tone, 'dark', 'a null reading → dark');
-  eq(winIcon.winTrayIconPngs('weird').state, 'idle', 'an unknown state draws idle (never a false "live")');
+  eq(winIcon.winTrayIconPngs('weird').state, 'idle', 'an unknown state draws idle (never a false dot)');
   // The image key main.js compares before re-setting the icon.
-  eq(['idle', 'live'].map((g) => winIcon.trayIconKey('darwin', g, null)), ['idle', 'live'],
+  eq(['idle', 'needs'].map((g) => winIcon.trayIconKey('darwin', g, null)), ['idle', 'needs'],
     'darwin: the key IS the glyph state, exactly the v3.x comparison');
-  eq(winIcon.trayIconKey('darwin', 'live', false), 'live', 'darwin ignores any taskbar reading');
-  eq([winIcon.trayIconKey('win32', 'idle', true), winIcon.trayIconKey('win32', 'live', false), winIcon.trayIconKey('win32', 'idle')],
-    ['idle:dark', 'live:light', 'idle:dark'], 'win32: the state AND the taskbar tone, so either change redraws the icon');
+  eq(winIcon.trayIconKey('darwin', 'needs', false), 'needs', 'darwin ignores any taskbar reading');
+  eq([winIcon.trayIconKey('win32', 'idle', true), winIcon.trayIconKey('win32', 'needs', false), winIcon.trayIconKey('win32', 'idle')],
+    ['idle:dark', 'needs:light', 'idle:dark'], 'win32: the state AND the taskbar tone, so either change redraws the icon');
   // Wiring the state through on win32 — the trayImage → winTrayIconPngs call
   // and the key — can only be source-scanned (main.js does not run here).
   const src = stripJsComments(read(path.join(DESKTOP, 'main.js')));
-  ok(/const iconKey = trayIconKey\(process\.platform, model\.glyph, darkTaskbar\);\s*if \(iconKey !== trayGlyph\) \{\s*trayGlyph = iconKey;\s*tray\.setImage\(trayImage\(model\.glyph, darkTaskbar\)\);/.test(src),
-    'WEAK (source scan): every render re-keys on the model\'s glyph and the taskbar tone, and re-sets the image when either changes');
+  ok(/const key = trayIconKey\(process\.platform, state, darkTaskbar\);\s*if \(key !== trayGlyph\) \{\s*trayGlyph = key;\s*tray\.setImage\(trayImage\(state, darkTaskbar\)\);/.test(src),
+    'WEAK (source scan): the image is set again only when the state or the taskbar tone changed');
   ok(/winTrayIconPngs\(state, \{ darkTaskbar \}\)/.test(src), 'WEAK (source scan): win32 draws the requested STATE with the taskbar tone');
   ok(/shouldUseDarkColorsForSystemIntegratedUI !== false/.test(src), 'WEAK (source scan): the tone is the SYSTEM theme, not shouldUseDarkColors (pinned dark by boot())');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§11 the tray menu on Windows: every Mac-only field is moved, none lost');
-const NOOPS = { onOpenScope() {}, onOpenMemory() {}, onOpenApp() {}, onOpenSettings() {}, onRowAction() {} };
-const NOW = new Date('2026-08-31T14:32:00');
-const at = (sec) => new Date(NOW.getTime() - sec * 1000).toISOString();
-function fixture() {
-  // Every name INVENTED (public repo). Two machines, so the newer-elsewhere
-  // notice and machine tooltips exist; an `&` in a project name for the
-  // mnemonic case; an idle project for the Idle fold.
-  return {
-    ok: true, total: 4,
-    lastSave: { project: 'r&d', scope: 'main', writtenAt: at(60), ageSource: 'agent', harness: 'harness-one', model: 'demo-4-6' },
-    scopes: [
-      { project: 'r&d', scope: 'main', machine: 'laptop-a1b2c3', harness: 'harness-one', model: 'demo-4-6',
-        writtenAt: at(600), ageSource: 'agent', headline: 'wired the tray', isThisMachine: true, isThisHost: true },
-      { project: 'r&d', scope: 'other', machine: 'studio-9f8e7d', harness: 'harness-two', model: 'demo-4-6',
-        writtenAt: at(60), ageSource: 'agent', headline: 'second stream', isThisMachine: false, isThisHost: false },
-      { project: 'beta', scope: 'main', machine: 'laptop-a1b2c3', harness: 'harness-one', model: 'demo-4-6',
-        writtenAt: at(3 * 86400), ageSource: 'agent', headline: 'old work', isThisMachine: true, isThisHost: true },
-    ],
-    brief: null, remote: null, warnings: [],
-    // The widget's pictures: the save pulse (a top-level leaf with a legend
-    // tooltip) and the Knowledge submenu (leaves with tooltips inside a submenu).
-    domains: [
-      { domain: 'posts', index: 0, slot: 5, displayName: 'posts', pageCount: 687 },
-      { domain: 'work', index: 1, slot: 2, displayName: 'work', pageCount: 30 },
-    ],
-    pulse: {
-      windowSeconds: 604800, bucketSeconds: 21600, buckets: new Array(28).fill(0).map((_, i) => (i > 20 ? 1 : 0)),
-      events: 7, eventsOutsideWindow: 0, pairsCounted: 2, pairsTruncated: 0, clock: 'agent',
-      oldestEventAt: null, coversWholeWindow: true, firstKnownBucket: 0,
-    },
-  };
-}
-function walk(t, f, trail = []) {
-  for (const i of t || []) { if (!i || typeof i !== 'object') continue; f(i, trail); if (Array.isArray(i.submenu)) walk(i.submenu, f, [...trail, i]); }
-}
-{
-  const macModel = trayModel.buildTrayModel(fixture(), { now: NOW });
-  const mac = trayMenu.buildTrayMenuTemplate(macModel, NOOPS);
-  const macExplicit = trayMenu.buildTrayMenuTemplate(trayModel.buildTrayModel(fixture(), { now: NOW, platform: 'darwin' }), { ...NOOPS, platform: 'darwin' });
-  const ser = (t) => JSON.stringify(t, (k, v) => (typeof v === 'function' ? 'fn' : v));
-  eq(ser(macExplicit), ser(mac), 'darwin passed explicitly builds a menu identical to the pre-Windows call');
-
-  let subs = 0, tips = 0, headers = 0;
-  walk(mac, (i) => { if (i.sublabel) subs++; if (i.toolTip) tips++; if (i.type === trayMenu.MENU_HEADER_TYPE) headers++; });
-  ok(subs > 0 && tips > 0 && headers > 0, `CONTROL — the Mac menu really uses all three Mac-only fields (${subs} sublabels, ${tips} tooltips, ${headers} headers)`);
-
-  const winModel = trayModel.buildTrayModel(fixture(), { now: NOW, platform: 'win32' });
-  const win = trayMenu.buildTrayMenuTemplate(winModel, { ...NOOPS, platform: 'win32' });
-  let wSubs = 0, wTips = 0, wHeaders = 0;
-  const winLabels = [];
-  walk(win, (i) => {
-    if ('sublabel' in i) wSubs++; if ('toolTip' in i) wTips++; if (i.type === 'header') wHeaders++;
-    if (typeof i.label === 'string') winLabels.push(i.label);
-  });
-  eq([wSubs, wTips, wHeaders], [0, 0, 0], 'win32: no sublabel, no item tooltip, no header type survives — Windows draws none of them');
-
-  // NO FACT LOST. Every sublabel the Mac-shaped template carries is inside
-  // some Windows label, and every tooltip line is a Windows item, both after
-  // mnemonic escaping. Compared against the template built from the SAME
-  // (Windows-worded) model before the adaptation pass, so the "this PC" noun
-  // is not mistaken for a lost fact.
-  const esc = (s) => s.replace(/&/g, '&&');
-  const pre = trayMenu.buildTrayMenuTemplate(winModel, NOOPS);
-  const macSubs = [], macTipLines = [];
-  walk(pre, (i) => {
-    if (i.sublabel) macSubs.push(i.sublabel.trim());
-    if (i.toolTip && i.toolTip.trim() !== (i.label || '').trim()) macTipLines.push(...i.toolTip.split('\n').map((l) => l.trim()).filter(Boolean));
-  });
-  ok(macSubs.every((s) => winLabels.some((l) => l.includes(esc(s)))),
-    `every Mac sublabel (${macSubs.length}) is on a Windows label`);
-  // Every Mac tooltip FACT is on the Windows menu: as an item of its own, inside
-  // a label (a row's second line), or — when a leaf restates its own label
-  // first — the rest of the line, shown once for the whole submenu.
-  const tipFacts = [];
-  walk(pre, (i) => {
-    if (!i.toolTip || i.toolTip.trim() === (i.label || '').trim()) return;
-    for (const l of i.toolTip.split('\n').map((x) => x.trim()).filter(Boolean)) tipFacts.push({ l, label: (i.label || '').trim() });
-  });
-  // A long line is wrapped (v4.0.2) into consecutive rows: joined with one space they read as the line.
-  const winText = winLabels.join(' ');
-  const missing = tipFacts.filter(({ l, label }) => !winLabels.includes(esc(l))
-    && !winLabels.some((w) => w.includes(esc(l)))
-    && !winText.includes(esc(l).replace(/\s+/g, ' '))
-    && !(label && l.startsWith(label + ' · ') && winLabels.includes(esc(l.slice(label.length + 3)))));
-  ok(tipFacts.length > 10, `CONTROL — the Mac menu carries real tooltip facts (${tipFacts.length} lines)`);
-  eq(missing.length, 0, `every Mac tooltip fact (${tipFacts.length}) is visible on the Windows menu${missing.length ? ' — missing: ' + missing.slice(0, 3).map((m) => m.l).join(' | ') : ''}`);
-
-  // THE MAC'S SHAPE (owner 2026-11-21: "a different design"): a leaf INSIDE a
-  // submenu stays a leaf on Windows — no extra arrow, no generic first item —
-  // with its own click and its own picture, exactly as on the Mac.
-  const byId = (t) => { const m = new Map(); walk(t, (i, trail) => { if (i.id) m.set(i.id, { i, depth: trail.length }); }); return m; };
-  const macIds = byId(mac), winIds = byId(win);
-  let innerLeaves = 0;
-  for (const [id, { i, depth }] of macIds) {
-    if (depth < 1 || Array.isArray(i.submenu) || i.type === trayMenu.MENU_HEADER_TYPE) continue;
-    innerLeaves++;
-    const w = winIds.get(id);
-    ok(!!w && !Array.isArray(w.i.submenu) && (typeof w.i.click === 'function') === (typeof i.click === 'function'),
-      `inner leaf ${id}: still a leaf on Windows, with ${typeof i.click === 'function' ? 'its own click' : 'no click'}`);
-  }
-  ok(innerLeaves >= 2, `CONTROL — inner leaves with tooltips were really compared (${innerLeaves})`);
-  const domainRows = [...winIds.values()].filter(({ i }) => /^tray-domain-/.test(i.id));
-  ok(domainRows.length === 2 && domainRows.every(({ i }) => !i.submenu && typeof i.click === 'function'),
-    'each domain row is a clickable leaf, as on the Mac (v4.0.0 made it a parent whose "Open in The Curator" opened Settings)');
-  const know = trayMenu.flattenTrayMenu(win).find((i) => i.id === trayMenu.ID_KNOWLEDGE);
-  const legend = know.submenu.filter((i) => typeof i.label === 'string' && i.label.startsWith('Bar: against the largest domain'));
-  eq(legend.length, 1, 'the bars\' shared sentence ("Bar: against the largest domain, …") is said ONCE, at the end of the Knowledge submenu');
-  // THE PICTURES: every image the Mac menu draws (pulse strip, freshness
-  // dots, domain bars) is on the same item on Windows, and none is a template
-  // image (Windows does not tint; a template would be drawn black).
-  {
-    const pics = (platform) => {
-      const m = trayModel.buildTrayModel(fixture(), { now: NOW, platform, dark: true });
-      const t = trayMenu.buildTrayMenuTemplate(m, { ...NOOPS, platform, makeIcon: (spec) => spec });
-      const out = new Map();
-      walk(t, (i) => { if (i.icon) out.set(i.id, i.icon); });
-      return out;
-    };
-    const macPics = pics('darwin'), winPics = pics('win32');
-    const kinds = new Set([...winPics.values()].map((sp2) => (sp2.kind === 'dot' ? 'dot' : 'frac' in sp2 ? 'bar' : 'strip')));
-    ok(macPics.size >= 5 && kinds.has('dot') && kinds.has('bar') && kinds.has('strip'),
-      `CONTROL — the fixture's Mac menu draws dots, bars and the pulse strip (${macPics.size} pictures)`);
-    eq([...winPics.keys()].sort(), [...macPics.keys()].sort(), 'win32: every picture sits on the same item as on the Mac, and no other');
-    ok([...winPics.values()].every((sp2) => sp2.template === false && Buffer.isBuffer(sp2.buffer) && Buffer.isBuffer(sp2.buffer2x)),
-      'win32: every picture is a colour image with a 1x and a 2x representation, never a template');
-  }
-  // The pulse, a TOP-LEVEL leaf with a legend, becomes a parent whose first
-  // item is its own action, worded for what it does.
-  const pulse = win.find((i) => i.id === trayMenu.ID_PULSE);
-  ok(!!pulse && Array.isArray(pulse.submenu), 'CONTROL — the fixture draws the save pulse, and on Windows its legend is a submenu');
-  eq(pulse.submenu[0].label, 'Open Projects…', 'the pulse\'s first item says what its click does (it opens Project Context, not "Open in The Curator")');
-
-  // The mnemonic.
-  ok(winLabels.some((l) => l.includes('r&&d')), 'an "&" in a project name is escaped to "&&", so Windows draws "r&d" and not "rd"');
-  ok(!winLabels.some((l) => /(^|[^&])&([^&]|$)/.test(l)), 'and no label carries a bare "&" that Windows would eat as a mnemonic');
-
-  // Nothing clickable stopped being clickable, and nothing gained a second action.
-  const clicks = (t) => { let n = 0; walk(t, (i) => { if (typeof i.click === 'function') n++; }); return n; };
-  eq(clicks(win), clicks(mac), `the same number of actions on both (${clicks(mac)})`);
-  // Same ids for every item that had one.
-  const ids = (t) => { const s = []; walk(t, (i) => { if (i.id) s.push(i.id); }); return s.sort(); };
-  eq(ids(win), ids(mac), 'every id the Mac menu carries is on the Windows menu, and no new ones');
-  // Quit stays a role with no handler (the path that fires before-quit).
-  const quit = trayMenu.flattenTrayMenu(win).find((i) => i.id === trayMenu.ID_QUIT);
-  ok(quit && quit.role === 'quit' && typeof quit.click !== 'function', 'Quit is still role:quit with no handler on Windows');
-  // Reveal is worded for Windows.
-  const reveal = trayMenu.flattenTrayMenu(win).find((i) => typeof i.id === 'string' && i.id.endsWith(':' + trayMenu.ID_ROW_REVEAL));
-  eq(reveal && reveal.label, 'Show current.md in File Explorer', 'the reveal action names File Explorer');
-  eq(trayMenu.rowActionsFor('darwin'), trayMenu.ROW_ACTIONS, 'darwin keeps ROW_ACTIONS itself');
-  eq(trayMenu.rowActionsFor('win32').map(([id]) => id), trayMenu.ROW_ACTIONS.map(([id]) => id), 'win32 changes words only, never ids or order');
-  // The input is not mutated.
-  const before = ser(mac);
-  (await import(pathToFileURL(path.join(DESKTOP, 'lib', 'tray-menu-win.js')).href)).adaptTrayMenuForWindows(mac);
-  eq(ser(mac), before, 'adaptTrayMenuForWindows does not mutate the Mac template');
-  // A disabled statement with a tooltip opens a submenu of facts, and stays a statement.
-  const tw = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'tray-menu-win.js')).href);
-  const [stmt] = tw.adaptTrayMenuForWindows([{ label: 'short', enabled: false, toolTip: 'the whole sentence\nsecond fact' }]);
-  ok(stmt.enabled === true && stmt.submenu.length === 2 && stmt.submenu.every((x) => x.enabled === false),
-    'a clipped statement becomes a parent whose submenu holds only its disabled detail lines');
-  let hit = 0;
-  const [act] = tw.adaptTrayMenuForWindows([{ label: 'collision', click: () => { hit++; }, toolTip: 'full text' }]);
-  eq(act.submenu[0].label, tw.WIN_OPEN_LABEL, 'an action with a tooltip keeps its action as the first submenu item');
-  act.submenu[0].click();
-  eq(hit, 1, 'and that item runs the original handler');
-  ok(typeof act.click !== 'function', 'the parent itself carries no handler (Windows opens the submenu)');
-  // A leaf inside a submenu stays a leaf; its lines join the end of that submenu,
-  // without repeating anything the submenu already shows.
-  let leafHit = 0;
-  const [parent] = tw.adaptTrayMenuForWindows([{ label: 'P', submenu: [
-    { label: 'Head', enabled: false },
-    { id: 'a', label: 'alpha · 3', click: () => { leafHit++; }, toolTip: 'alpha · 3 · same legend' },
-    { id: 'b', label: 'beta · 9', click: () => {}, toolTip: 'beta · 9 · same legend' },
-    { id: 'c', label: 'gamma', click: () => {}, toolTip: 'Head' },
-  ] }]);
-  const la = parent.submenu.find((i) => i.id === 'a');
-  ok(la && !la.submenu && typeof la.click === 'function', 'a leaf with a tooltip inside a submenu stays a clickable leaf');
-  la.click();
-  eq(leafHit, 1, '…running its own handler');
-  eq(parent.submenu.map((i) => i.type === 'separator' ? '—' : i.label), ['Head', 'alpha · 3', 'beta · 9', 'gamma', '—', 'same legend'],
-    'the leaves\' shared sentence once, under a separator; a line the submenu already shows ("Head") not repeated');
-  const [mixed] = tw.adaptTrayMenuForWindows([{ label: 'P', submenu: [
-    { label: 'x', click() {}, toolTip: 'x · one fact' }, { label: 'y', click() {}, toolTip: 'y · another fact' },
-  ] }]);
-  eq(mixed.submenu.slice(3).map((i) => i.label), ['x · one fact', 'y · another fact'],
-    'different sentences keep their leaf\'s name, so no fact loses what it is about');
-  const [pl] = tw.adaptTrayMenuForWindows([{ id: 'p1', label: 'pulse', click() {}, toolTip: 'legend' }], { actionLabels: { p1: 'Open Projects…' } });
-  eq(pl.submenu[0].label, 'Open Projects…', 'a top-level leaf\'s action takes the words it is given by id');
-  const [plain] = tw.adaptTrayMenuForWindows([{ label: 'same', toolTip: 'same' }]);
-  ok(!plain.submenu, 'a tooltip that only repeats the label adds nothing');
-  const many = tw.adaptTrayMenuForWindows([{ label: 'x', enabled: false, toolTip: Array.from({ length: 40 }, (_, k) => 'line ' + k).join('\n') }])[0];
-  eq(many.submenu.length, tw.WIN_DETAIL_LINES_MAX, 'a pathological tooltip is capped');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§12 the tray model\'s words');
-{
-  const mac = trayModel.buildTrayModel(fixture(), { now: NOW });
-  const win = trayModel.buildTrayModel(fixture(), { now: NOW, platform: 'win32' });
-  const macNotice = mac.notices.find((n) => n.kind === 'newer-elsewhere');
-  const winNotice = win.notices.find((n) => n.kind === 'newer-elsewhere');
-  ok(!!macNotice && /saved after this Mac$/.test(macNotice.text), `CONTROL — the Mac notice: "${macNotice && macNotice.text}"`);
-  ok(!!winNotice && /saved after this PC$/.test(winNotice.text), `win32: "${winNotice && winNotice.text}"`);
-  eq(trayModel.staleDocsFull('p', 0, 2), 'p: 2 could not be checked from this Mac (its source was not reachable, e.g. a GitHub foundation with no read token)',
-    'staleDocsFull with no host: the Mac text, byte-identical');
-  ok(/from this PC/.test(trayModel.staleDocsFull('p', 0, 2, 'this PC')), 'and with the PC noun on Windows');
-  const strip = (m) => JSON.stringify(m, (k, v) => (typeof v === 'function' ? 'fn' : v));
-  ok(!strip(win).includes('this Mac'), 'the whole Windows model never says "this Mac"');
-  eq(strip(trayModel.buildTrayModel(fixture(), { now: NOW, platform: 'darwin' })), strip(mac), 'darwin passed explicitly = the pre-Windows model');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -664,28 +398,17 @@ section('§13 main.js source scan — WEAK BY CONSTRUCTION, and labelled as such
   ok(/closeHidesToTray\(\{[\s\S]{0,200}trayActive: !!\(tray && !tray\.isDestroyed\(\)\)/.test(src),
     'the Windows close listener asks closeHidesToTray with a LIVE tray, not the setting');
   ok(/mainWindow\.on\('session-end'/.test(src), 'a Windows log-off lets every later close through');
-  ok(/if \(TRAY_UI\.setContextMenu\) tray\.setContextMenu\(menu\);\s*else trayMenu = menu;/.test(src),
-    'the menu is SET on the Mac tray and KEPT for popping on Windows');
-  ok(/tray\.popUpContextMenu\(trayMenu\)/.test(src), 'Windows pops the kept menu');
-  ok(/function popTrayMenu\(\)[\s\S]{0,120}renderTrayFromSnapshot\(\)/.test(src),
-    'and rebuilds it from the in-memory snapshot (no I/O) immediately before popping');
-  ok(/const clicks = trayClickHandlers\(process\.platform, \{\s*popMenu: popTrayMenu,\s*refresh: \(\) => \{ refreshTraySummary\(\); \},\s*checkRemote: \(trigger\) => \{ maybeCheckRemote\(trigger\); \},\s*\.\.\.\(TRAY_UI\.leftClick === 'popover' \? \{ showPopover: showTrayPopover \} : \{\}\),\s*\}\);\s*for \(const \[event, handler\] of Object\.entries\(clicks\)\) tray\.on\(event, handler\);/.test(src),
-    'the tray\'s clicks are EXACTLY the handlers §5 executes (trayClickHandlers), wired to popTrayMenu / refreshTraySummary / maybeCheckRemote, and showTrayPopover only where the plan says popover');
-  ok(/function showTrayPopover\(\)[\s\S]{0,200}popoverLeftClick\(\{\s*popover: trayPopover,\s*publish: publishPopover,\s*popMenu: popTrayMenu,/.test(src),
-    'the left click is lib/tray-popover-shell.js popoverLeftClick (executed by test-tray-popover-shell.js): publish, then toggle; no controller → the native menu');
+  ok(!/setContextMenu\(/.test(src) && /tray\.popUpContextMenu\(trayMenu\)/.test(src), 'the menu is never set on the tray, always popped after the reading');
+  ok(/trayClickHandlers\(process\.platform, \{ openMenu: popTrayMenu, showPopover: showTrayPopover \}\)/.test(src), 'the clicks are the handlers §5 executes');
+  ok(/popoverLeftClick\(\{\s*popover: trayPopover,\s*publish: publishPopover,\s*popMenu: popTrayMenu,\s*refresh: refreshPopover,/.test(src), 'the left click is popoverLeftClick (test-tray-popover-shell.js)');
   ok(/quit: \(\) => app\.quit\(\),/.test(src) && !/app\.exit\(/.test(src.slice(src.indexOf('createTrayPopover({'), src.indexOf('createTrayPopover({') + 2500)),
     'the popover\'s Quit is app.quit() (before-quit runs the write-status guard), never app.exit()');
   ok(/onFallback: popoverFallbackHandler\(\{ popMenu: popTrayMenu,/.test(src), 'the popover\'s fallback pops the native menu (popoverFallbackHandler)');
   ok(/mainWindow\.on\('focus', \(\) => \{ if \(trayPopover\) trayPopover\.mainWindowFocused\(\); \}\);/.test(src), 'the main window\'s focus hides the popover (mainWindowFocused)');
   ok(/function stopTray\(\) \{[\s\S]{0,80}destroyTrayPopover\(\);/.test(src) && /if \(quitAuthorised\) \{ destroyTrayPopover\(\); return; \}/.test(src),
     'the popover is destroyed in stopTray() and on the authorised quit');
-  ok(/dark = nativeTheme\.shouldUseDarkColorsForSystemIntegratedUI === true/.test(src) && /imageScales: POPOVER_IMAGE_SCALES/.test(src) && /theme: dark \? 'dark' : 'light'/.test(src),
-    'the popover\'s payload follows the SYSTEM mode (D3), with the popover\'s picture scales');
-  ok(/Menu\.buildFromTemplate\(buildTrayMenuTemplate\(model, \{\s*\.\.\.trayMenuHandlers\(\),/.test(src) && /buildTrayPopover\(model, \{[\s\S]{0,120}\.\.\.trayMenuHandlers\(\),/.test(src),
-    'the native menu and the popover get the SAME five handlers (trayMenuHandlers)');
-  ok(!/tray\.on\('(click|right-click|double-click)'/.test(src), 'and no click handler is registered beside them (no window reveal on a click)');
-  ok(/platform: process\.platform,\s*\}\)\);/.test(src) && /identityHex,\s*platform: process\.platform/.test(src),
-    'the platform is handed to the tray model and the tray menu');
+  ok(/widgetPopover\(rows, \{ theme: taskbarIsDark\(\) \? 'dark' : 'light', press: openPlace \}\)/.test(src) && /press: openPlace, icon:/.test(src),
+    'the popover follows the system mode (D3), and a press does the same in both');
   ok(/updaterSupported\(process\.platform, updateEngineModule\)/.test(src), 'the updater is gated on the platform adapter');
   ok(/onShowAbout:/.test(src) && /aboutDialogOptions\(/.test(src), 'Help › About is wired to the module-built dialog');
   ok(/getUserDefault\('AppleInterfaceStyle', 'string'\) === 'Dark'/.test(src),

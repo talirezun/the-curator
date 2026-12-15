@@ -19,6 +19,8 @@
  *                             anything else is.
  *   MAIN_FOCUS_GRACE_MS 500   the main window getting focus hides the popover, except right after a
  *                             show (P5 calls mainWindowFocused()).
+ *   HIDDEN_DESTROY_MS 60000   a window hidden this long is destroyed, so a closed widget holds no
+ *                             memory; the next press builds it again and paints the last reading.
  *   close only hides (unless isQuitting()); a crashed renderer is reloaded on the next show;
  *   every Ctrl/Alt/Meta key combination is swallowed (no reload, zoom or close accelerators).
  *
@@ -41,6 +43,7 @@ export const TOGGLE_GRACE_MS = 300;
 export const SHOW_BLUR_IGNORE_MS = 150;
 export const MAIN_FOCUS_GRACE_MS = 500;
 export const FIRST_PAINT_BACKSTOP_MS = 1000;
+export const HIDDEN_DESTROY_MS = 60000;
 export const MAX_FAILURES = 2;
 export const POPOVER_WIDTH = 360;
 /** Height before the page has reported its content height. */
@@ -203,6 +206,7 @@ export function createTrayPopover(deps) {
   let loadToken = 0;
   let failedToken = 0;
   let showsOnWindow = 0;     // show attempts on the current window (a cold first load is not a failure)
+  let idleTimer = null;      // destroys a window that stays hidden (HIDDEN_DESTROY_MS)
   let pending = null;        // { timer, attempt } while a show waits for the first paint
   let shownAt = -Infinity;
   let showCount = 0;
@@ -229,6 +233,7 @@ export function createTrayPopover(deps) {
     return win;
   };
   function resetWindow() {
+    keepWindow();
     win = null;
     loaded = false;
     painted = false;
@@ -236,6 +241,22 @@ export function createTrayPopover(deps) {
     showsOnWindow = 0;
     cancelPending();
   }
+  function keepWindow() {
+    if (idleTimer !== null) { safe(() => clearTimer(idleTimer)); idleTimer = null; }
+  }
+  /** The window is not on screen (any more): it goes for good when nobody opens it again. */
+  function letGo() {
+    keepWindow();
+    const w = win;
+    if (!w || destroyed) return;
+    idleTimer = safe(() => setTimer(() => {
+      idleTimer = null;
+      if (win !== w || pending || windowVisible()) return;
+      resetWindow();
+      safe(() => w.destroy());
+    }, HIDDEN_DESTROY_MS));
+  }
+  function hideWindow(w) { safe(() => w.hide()); letGo(); }
   function cancelPending() {
     if (pending) { safe(() => clearTimer(pending.timer)); pending = null; }
   }
@@ -246,6 +267,7 @@ export function createTrayPopover(deps) {
     failuresTotal += 1;
     log(`tray-popover: ${reason} (fallback to the native menu)`);
     if (duringClick) fallback(reason);
+    letGo();
     needsLoad = true;
     if (failures >= MAX_FAILURES && !off) {
       off = true;
@@ -303,12 +325,12 @@ export function createTrayPopover(deps) {
       if (win !== w) return;
       const during = !!pending;
       cancelPending();
-      safe(() => w.hide());
+      hideWindow(w);
       loaded = false;
       painted = false;
       fail('crashed', during);
     });
-    wc.on('unresponsive', () => { if (win === w) safe(() => w.hide()); });
+    wc.on('unresponsive', () => { if (win === w) hideWindow(w); });
     // Content counted, never logged: Chromium reports each load the page's CSP refused on the
     // console ("Refused to … because it violates the following Content Security Policy …").
     // Electron 43 hands a details object; older builds positional (event, level, message).
@@ -399,6 +421,7 @@ export function createTrayPopover(deps) {
   }
 
   function reveal(w) {
+    keepWindow();
     place(w);
     shownAt = now();
     showCount += 1;
@@ -425,7 +448,7 @@ export function createTrayPopover(deps) {
       safe(() => setTimer(() => recheckFocus(w, false, show), SHOW_BLUR_IGNORE_MS));
       return;
     }
-    safe(() => w.hide());
+    hideWindow(w);
   }
 
   function onBlur(w) {
@@ -436,7 +459,7 @@ export function createTrayPopover(deps) {
       safe(() => setTimer(() => recheckFocus(w, true, show), SHOW_BLUR_IGNORE_MS - since));
       return;
     }
-    safe(() => w.hide());
+    hideWindow(w);
     blurHiddenAt = pointerOnIcon() ? now() : -Infinity;
   }
 
@@ -461,6 +484,7 @@ export function createTrayPopover(deps) {
     if (!loaded && attempt === 1) {
       // A cold first load: this click gets the native menu, the window keeps loading.
       log('tray-popover: still loading at the first click (fallback to the native menu)');
+      letGo();
       fallback('slow-load');
       return;
     }
@@ -481,6 +505,7 @@ export function createTrayPopover(deps) {
     }
     if (windowVisible()) { place(w); safe(() => w.focus()); return true; }
     if (pending) return true;
+    keepWindow();
     // A warm window reveals at once — but only when its last paint is the newest payload sent,
     // so a person never sees the previous open's content first; otherwise it waits for that paint.
     if (!needsLoad && loaded && painted && lastPainted && lastPainted.gen >= sentGen) { reveal(w); return true; }
@@ -506,7 +531,8 @@ export function createTrayPopover(deps) {
     const wasPending = !!pending;
     cancelPending();
     const w = live();
-    if (w && windowVisible()) safe(() => w.hide());
+    if (w && windowVisible()) hideWindow(w);
+    else if (w && wasPending) letGo();
     if (wasPending && !QUIET_CAUSES.has(cause) && !destroyed) {
       log('tray-popover: a waiting show was cancelled (fallback to the native menu)');
       fallback('cancelled');
@@ -531,20 +557,6 @@ export function createTrayPopover(deps) {
     if (windowVisible() || pending) { hide('toggle'); return false; }
     if (now() - blurHiddenAt < TOGGLE_GRACE_MS) { blurHiddenAt = -Infinity; return false; }
     return show(trayBounds);
-  }
-
-  /**
-   * Creates the hidden window and loads the page ahead of the first click (main calls it when
-   * the tray starts), so that click only has to paint and reveal instead of falling back to the
-   * native menu at the 1 s backstop on a cold load. Nothing is shown. A load that fails here is
-   * not a click's failure (no fallback); the next show loads again.
-   */
-  function preload() {
-    if (destroyed || off || pending) return false;
-    let w;
-    try { w = ensure(); } catch { return false; }
-    if (needsLoad) load(w);
-    return true;
   }
 
   /** A new payload (gate.publish(...)'s result). Sent at once when the page is loaded. The SAME
@@ -604,7 +616,6 @@ export function createTrayPopover(deps) {
     show,
     hide,
     toggle,
-    preload,
     update,
     destroy,
     mainWindowFocused,

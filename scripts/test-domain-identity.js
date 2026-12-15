@@ -187,22 +187,6 @@ try {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  section('§4 — the widget reads the same slot');
-  // ═══════════════════════════════════════════════════════════════════════
-  {
-    const { getTraySummary } = await import('../src/brain/tray-summary.js');
-    const sum = await getTraySummary({});
-    const disk = await slotsNow();
-    ok(Array.isArray(sum.domains) && sum.domains.length === Object.keys(disk).length,
-      'getTraySummary lists every domain', JSON.stringify(sum.domains && sum.domains.map((d) => d.domain)));
-    ok(sum.domains.every((d) => d.slot === disk[d.domain]),
-      '★ each domains[] row carries `slot` — the recorded one the app paints, so the Knowledge submenu bar matches the app\'s dot',
-      JSON.stringify(sum.domains.map((d) => [d.domain, d.slot, d.index])));
-    ok(sum.domains.some((d) => d.slot !== d.index + 1),
-      'CONTROL: at least one domain\'s slot differs from its position here, so the check above can fail');
-    ok(!readdirSync(path.join(DOMAINS, 'ghost')).includes(ident.IDENTITY_FILE), 'the widget read wrote nothing');
-  }
-
   // ═══════════════════════════════════════════════════════════════════════
   section('§5 — the client loaders keep the recorded slot (lifted from the real views)');
   // ═══════════════════════════════════════════════════════════════════════

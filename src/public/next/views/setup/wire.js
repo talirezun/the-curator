@@ -41,7 +41,7 @@ import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, c
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
-import { TEAM_SETUP, refusalWords as plainRefusal } from '../../shared/words.js';
+import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../../shared/words.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
 import { connectHead, listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
@@ -553,7 +553,7 @@ async function go(t) {
   if (t.flow && FLOWS[t.flow]) {
     // Already done: the item is ready and the flow fixes it → the item, said.
     const hit = t.item ? findItem(S.overview, t.item) : null;
-    if (hit && hit.item.state === 'ready' && ['skills', 'instructions'].indexOf(t.flow) !== -1) {
+    if (hit && hit.item.state === 'ready' && ['skills', 'instructions'].indexOf(t.flow) !== -1 && !(t.flow === 'skills' && ['part', 'missing', 'older'].indexOf(hit.item.skills) !== -1)) {
       await openItem(t.item, { notice: FALLBACK_WORDS.done });
       return;
     }
@@ -1015,7 +1015,7 @@ function cardOutcome(f) {
   }
   // v4.18.0 (P8b, picture 03): the outcome line stays on the agent's own page, with its Undo.
   if (f.id === 'remove') return st.result && st.result.removed === false ? { text: label + ': nothing was removed', runIds, kind: 'error', stay: true } : { text: label + ' removed from this computer', runIds, stay: true };
-  if (f.id === 'skills') return st.outcome && st.outcome.kind === 'needs-you' ? { text: st.outcome.text, runIds, kind: 'error' } : { text: label + '’s skills updated', runIds };
+  if (f.id === 'skills') return st.outcome && st.outcome.kind === 'needs-you' ? { text: st.outcome.text, runIds, kind: 'error' } : { text: st.added ? SKILLS_BOTH_NOW(label) : label + '’s skills updated', runIds };
   if (f.id === 'instructions') {
     if (st.project) { S.seen = st.project; saveLocal(); }
     return st.outcome && st.outcome.kind === 'needs-you' ? { text: st.outcome.text, runIds, kind: 'error' } : { text: (st.project || label) + ' updated', runIds };

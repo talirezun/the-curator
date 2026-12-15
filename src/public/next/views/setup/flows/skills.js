@@ -22,6 +22,10 @@ function labelOf(list, id) {
   return h ? String(h.label).replace(/ \(chat\)$/, '') : id;
 }
 
+const KEPT = ['skills_newer_or_changed', 'skills_changed'];
+/** Does this plan only add what is missing? Pure. */
+const onlyAdds = (plan) => { const w = (plan && Array.isArray(plan.items) ? plan.items : []).filter((i) => i && (i.action === 'add' || i.action === 'update')); return w.length > 0 && w.every((i) => i.action === 'add'); };
+
 export const flow = {
   id: 'skills',
   steps: null,
@@ -49,7 +53,7 @@ export const flow = {
         pro, lines: changeLines(st.plan, pro),
         note: pm.writes ? 'Only a copy this app shipped is replaced; one that is newer, or that you changed, is left as it is. ' + pm.backup : '',
         nothing: pm.nothing ? st.label + '’s skills are already in place. Nothing would change.' : '',
-        verb: pm.canConnect ? { label: 'Update', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Updating…' } : null,
+        verb: pm.canConnect ? (onlyAdds(st.plan) ? { label: 'Add', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Adding…' } : { label: 'Update', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Updating…' }) : null,
         download: pm.uploads ? { label: 'Download the skills', act: 'download-skills' } : null,
         agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
         applyError: st.applyError, said: st.copied,
@@ -106,7 +110,9 @@ export const flow = {
       st.busy = false;
       if (!j || j.ok === false) { st.applyError = j && j.words ? j.words : { simple: 'Nothing was changed.' }; api.render(); return; }
       st.runId = j.runId || null;
-      const refusedRows = (Array.isArray(j.results) ? j.results : []).filter((x) => x && x.outcome === 'refused');
+      // A copy that is newer, or changed by the person, is LEFT AS IT IS on purpose (the preview said so): never "not done".
+      const refusedRows = (Array.isArray(j.results) ? j.results : []).filter((x) => x && x.outcome === 'refused' && KEPT.indexOf(x.reason) === -1);
+      st.added = onlyAdds(st.plan);
       const refused = refusedRows.length;
       // review m5: a part not done says WHICH and WHY (its own words), and the retry.
       st.outcome = refused ? { kind: 'needs-you', text: st.label + ': ' + refused + (refused === 1 ? ' part was' : ' parts were') + ' not done. Try again, or copy the prompt for your agent harness.',

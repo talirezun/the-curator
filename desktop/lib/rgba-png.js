@@ -33,8 +33,8 @@
  * bytes back with the same zlib the encoder used, and asserts the actual pixel
  * coverage."
  *
- * That is the whole reason `scripts/test-tray-paint.js` can say a colour is at
- * 4.29:1 against the menu background rather than that a constant was typed.
+ * That is the reason `scripts/test-tray-glance.js` can measure a colour against the
+ * menu background rather than that a constant was typed.
  *
  * ── THE DUPLICATED CRC32 AND CHUNK WRITER ───────────────────────────────────
  *
@@ -137,15 +137,6 @@ export function paintPixel(canvas, x, y, rgb, alpha) {
   canvas.data[p + 1] = clamp255(rgb[1]);
   canvas.data[p + 2] = clamp255(rgb[2]);
   canvas.data[p + 3] = a;
-}
-
-/** An axis-aligned opaque rectangle, in whole pixels. */
-export function fillRect(canvas, x, y, w, h, rgb) {
-  for (let py = Math.floor(y); py < Math.floor(y) + Math.floor(h); py++) {
-    for (let px = Math.floor(x); px < Math.floor(x) + Math.floor(w); px++) {
-      paintPixel(canvas, px, py, rgb, 255);
-    }
-  }
 }
 
 function clamp255(v) {

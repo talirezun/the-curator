@@ -245,6 +245,13 @@ function connectionOf(res, id) {
   return c;
 }
 
+/** The person's name, kept with the connection that has none yet: the next project need not ask again. Never replaces one. */
+function keepName(conn, name) {
+  const person = cleanPersonName(name);
+  if (!person || cleanPersonName(conn.fellow_display_name)) return;
+  try { const now = getSharedBrainWithToken(conn.id); if (now && !cleanPersonName(now.fellow_display_name)) saveSharedBrain({ ...now, fellow_display_name: person }); } catch { /* it is asked again */ }
+}
+
 /** The invitation to this Team project, or nulls when this build cannot make one. */
 function invitationOf(conn, { key, name, owner }) {
   try {
@@ -273,6 +280,7 @@ router.post('/start', gate, wrap(async (req, res) => {
   if (!who.ok) return refuseOut(res, who);
   const out = await press('start', p, TR.startTeam, { repo: repoOfConn(conn), me: { id: who.id, login: who.login, name: b.name }, name: p.project, planner: b.planner, handoffs: b.shareHandoffs !== false, expect: b.expect });
   if (!out.ok) return refuseOut(res, out);
+  keepName(conn, b.name);
   const told = await tell(repoOfConn(conn));
   res.json(done(out, told, invitationOf(conn, { key: out.key, name: p.project, owner: cleanPersonName(b.name) })));
 }));
@@ -456,6 +464,7 @@ router.post('/join', gate, wrap(async (req, res) => {
     if (!had) { try { await ws.deleteProject(p.domain, slug, { confirm: slug }); } catch { /* it stays, empty */ } }
     return refuseOut(res, out);
   }
+  keepName(conn, b.name);
   const told = await tell(repoOfConn(conn));
   res.json(done(out, told, { domain: p.domain, project: slug, existing: had }));
 }));

@@ -146,6 +146,18 @@ await on(ana, async () => {
   ok(n1 === n2 && n3 > n2, 'the dear parts are kept until something is written, then read again', [n1, n2, n3]);
 });
 
+section('§3b Home\'s reading tells the widget');
+await on(ana, async () => {
+  const S = await import(mod('src/brain/widget-signal.js')); const heard = [];
+  S.onWidgetSignal((k) => { heard.push(k); });
+  ok((await get('/api/needs')).ok && heard.join() === 'home', '★ GET /api/needs: one signal', heard);
+  await get('/api/glance'); await get('/api/needs/snooze');
+  ok(heard.length === 1, 'the widget\'s own reading never signals itself: no loop');
+  S.onWidgetSignal(() => { throw new Error('widget'); });
+  ok((await get('/api/needs')).ok, 'and its fault never reaches Home');
+  S.onWidgetSignal(null);
+});
+
 section('§4 the door, and a missing part');
 await on(ana, async () => {
   ok((await call('GET', '/api/glance', undefined, { 'sec-fetch-site': 'cross-site' })).status === 403, 'another site: refused');

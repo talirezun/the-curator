@@ -114,7 +114,7 @@ export function cardText(it) {
     if (it.level === 'red' && it.how === 'entry') return 'Its entry in ' + it.title + '’s settings is incomplete, so ' + it.title + ' can’t use your brain.';
     if (it.level === 'red') return 'The last connect did not finish, so ' + it.title + ' can’t use your brain.';
     if (it.group === 'skills' && it.word === 'Update available') return 'Its Curator skills are from an earlier version of The Curator. They still work.';
-    if (it.group === 'skills') return it.title + ' is connected, but its Curator skills were not found here.';
+    if (it.group === 'skills') return it.detail;
     return it.title + ' is on this computer but can’t use your brain yet.';
   }
   // v4.19.0 (F19): an old section that can stop an agent: what is wrong, never "its agents still work".

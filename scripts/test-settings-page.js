@@ -263,24 +263,5 @@ section('§7 words that must be true');
   ok(M.installFactsLine({ form: 'Mac app', version: '4.5.0', onDisk: '4.5.0', updateStyle: 'download-installer' }) === 'Mac app · v4.5.0 on disk and running · updates from the releases page', 'the install\'s facts line');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-section('§8 P5-D11: the tray says Projects');
-// ═══════════════════════════════════════════════════════════════════════════
-{
-  const menu = await import('../desktop/lib/tray-menu.js');
-  ok(menu.WIN_LEAF_ACTION_LABELS[Object.keys(menu.WIN_LEAF_ACTION_LABELS)[0]] === 'Open Projects…', 'the Windows leaf says "Open Projects…"');
-  const trayModel = await import('../desktop/lib/tray-model.js');
-  const noop = () => {};
-  let tpl = null;
-  try {
-    const m = trayModel.buildTrayModel({ ok: true, lastSave: null, scopes: [] }, { now: new Date('2026-11-29T12:00:00') });
-    tpl = menu.buildTrayMenuTemplate(m, { onOpenScope: noop, onOpenMemory: noop, onOpenApp: noop, onOpenSettings: noop, onRowAction: noop });
-  } catch (e) { tpl = null; console.log('    (tray build: ' + e.message + ')'); }
-  const labels = tpl && typeof menu.flattenTrayMenu === 'function' ? menu.flattenTrayMenu(tpl).map((i) => i.label || '') : [];
-  ok(labels.includes('Open Projects…'), 'the menu\'s open item says "Open Projects…"', labels.join(' | '));
-  const desk = readFileSync(join(ROOT, 'desktop/main.js'), 'utf8') + readFileSync(join(ROOT, 'desktop/lib/tray-menu.js'), 'utf8') + readFileSync(join(ROOT, 'desktop/lib/tray-model.js'), 'utf8');
-  ok(!/'[^'\n]*Project Context[^'\n]*'/.test(desk), 'no string the desktop app shows says "Project Context"');
-}
-
 console.log(`\n${fail ? '✗' : '✓'} test-settings-page: ${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

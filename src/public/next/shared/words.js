@@ -804,3 +804,24 @@ export const TEAM_SENT = Object.freeze({
   raw: 'The files as they were sent',
   now: 'plans now',
 });
+
+// ── Package D (v4.19.0): the menu-bar and tray widget, beside WIDGET_WORDS ──
+export const WIDGET_STATES = Object.freeze({
+  openForNeeds: 'Open The Curator to see what needs you',
+  openForAll: 'Open The Curator to see everything that needs you',
+  notRead: 'This could not be read just now',
+  reading: 'Reading…',
+  yourComputers: 'Your computers',
+  readAgo: (age) => 'Read ' + (age || 'earlier'),
+  partReadAgo: (age) => 'Some of this was read ' + (age || 'earlier'),
+  thisComputer: 'this computer',
+  tipNeeds: 'The Curator · something needs you',
+});
+
+// ── Package K (v4.19.0, F24): what Curator skills an agent has here — ONE set of words for every screen ──
+export const SKILLS_WORDS = Object.freeze({ current: 'Up to date', newer: 'Works', older: 'Update available', part: '1 of 2 skills', missing: 'No skills', 'not-checked': CLAUDE_APP_NO_COPY_WORD });
+/** What the one skill that is missing would teach; by its folder's name. */
+export const SKILL_TEACHES = Object.freeze({ 'my-curator': 'how to use your brain', 'curator-continuity': 'how to continue from a handoff' });
+export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator skills. The other one teaches it ' + (SKILL_TEACHES[missing] || 'the rest') + '.';
+export const SKILLS_NONE = (agent) => agent + ' is connected, but it has no Curator skills here.';
+export const SKILLS_BOTH_NOW = (agent) => agent + ' has both skills now';

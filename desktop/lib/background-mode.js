@@ -164,12 +164,6 @@ export function planModeTransition(from, to, { platform } = {}) {
     to: b.mode,
     createTray: !a.tray && b.tray,
     destroyTray: a.tray && !b.tray,
-    // The watch is the tray's only reason to exist. Turning the tray off must
-    // stop paying for it, or the feature keeps costing after it is switched off
-    // — which is exactly the kind of residue a user cannot see and cannot
-    // reason about.
-    startWatch: !a.tray && b.tray,
-    stopWatch: a.tray && !b.tray,
     showDock: a.hideDock && !b.hideDock,
     hideDock: !a.hideDock && b.hideDock,
     // Turning it OFF must never leave someone with no visible app. The window

@@ -22,6 +22,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { getNeedsSnoozePath } from '../brain/paths.js';
 import { writeFileAtomic } from '../brain/atomic-write.js';
+import { widgetSignal } from '../brain/widget-signal.js';
 import { SNOOZE_MS, SNOOZE_MAX_ITEMS, isSnoozable, isFingerprint } from '../public/next/shared/needs-snooze-rule.js';
 
 const router = Router();
@@ -78,6 +79,7 @@ router.get('/', async (req, res) => {
   try {
     const { readNeedsRows } = await import('../brain/needs-summary.js');
     res.json({ ok: true, rows: await readNeedsRows() });
+    widgetSignal('home');   // the menu-bar widget's dot follows what Home just read
   } catch {
     res.status(500).json({ ok: false, code: 'needs-failed', error: 'The Curator could not read what needs you.' });
   }

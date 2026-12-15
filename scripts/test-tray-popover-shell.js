@@ -2,7 +2,7 @@
  * test-tray-popover-shell.js — OFFLINE guard for the Windows tray popover's WIRING (v4.1.0, P5):
  * desktop/lib/tray-popover-shell.js, the pieces main.js hands its clicks, its fallback, its log
  * and the CI self-test to, EXECUTED against the REAL controller (desktop/lib/tray-popover.js), the
- * REAL gate and payload (tray-popover-model.js over tray-model.js), and the REAL click handlers
+ * REAL gate and payload (tray-popover-model.js over tray-glance.js), and the REAL click handlers
  * (shell-platform.js trayClickHandlers). Electron is never loaded: the window, webContents,
  * session, screen and ipcMain are recording fakes, with a fake "page" that loads, paints what it
  * is sent, and answers Esc the way views/tray-popover-paint.js does (curatorTray.dismiss()).
@@ -23,7 +23,8 @@ const imp = (f) => import(pathToFileURL(path.join(LIB, f)).href);
 const shell = await imp('tray-popover-shell.js');
 const ctl = await imp('tray-popover.js');
 const popModel = await imp('tray-popover-model.js');
-const trayModel = await imp('tray-model.js');
+const { glanceRows } = await imp('tray-glance.js');
+const words = await import('../src/public/next/shared/words.js');
 const sp = await imp('shell-platform.js');
 const { CHANNELS } = await imp('tray-popover-ipc.js');
 
@@ -38,7 +39,6 @@ const section = (t) => console.log(`\n${t}`);
 const PAGE = 'C:\\Program Files\\x\\resources\\app\\src\\public\\next\\tray-popover.html';
 const PAGE_URL = 'file:///C:/Program%20Files/x/resources/app/src/public/next/tray-popover.html';
 const PRELOAD = 'C:\\Program Files\\x\\resources\\app\\lib\\tray-popover-preload.js';
-const NOOPS = { onOpenScope() {}, onOpenMemory() {}, onOpenApp() {}, onOpenSettings() {}, onRowAction() {} };
 
 class Emitter {
   constructor() { this.l = new Map(); }
@@ -191,15 +191,13 @@ function makeRig(page = {}) {
   });
   r.publish = () => {
     effects.push('publish');
-    const m = trayModel.buildTrayModel(null, { dark: false, platform: 'win32', imageScales: popModel.POPOVER_IMAGE_SCALES });
-    r.popover.update(gate.publish(popModel.buildTrayPopover(m, { theme: 'light', appName: 'The Curator', ...NOOPS })));
+    const { rows } = glanceRows(null, { words, age: () => null, reading: true });
+    r.popover.update(gate.publish(popModel.widgetPopover(rows, { theme: 'light', press() {} })));
   };
   // The REAL click handlers main.js registers, with main's effects.
   r.clicks = sp.trayClickHandlers('win32', {
-    popMenu,
-    refresh: () => effects.push('refresh'),
-    checkRemote: (trig) => effects.push('remote:' + trig),
-    showPopover: () => shell.popoverLeftClick({ popover: r.popover, publish: r.publish, popMenu, trayBounds: () => r.trayBounds }),
+    openMenu: popMenu,
+    showPopover: () => shell.popoverLeftClick({ popover: r.popover, publish: r.publish, popMenu, refresh: () => effects.push('refresh'), trayBounds: () => r.trayBounds }),
   });
   return r;
 }
@@ -210,7 +208,7 @@ section('§1 the left click publishes, THEN toggles; the right click pops the na
   const r = makeRig();
   ok(r.windows.length === 0 && r.gate.gen === 0, 'CONTROL — nothing built before the first click (the window is created lazily)');
   r.clicks.click();
-  eq(r.effects, ['publish', 'refresh', 'remote:click'], 'win32 left click: publish, then (the popover opens), re-read, ask — no native menu');
+  eq(r.effects, ['publish', 'refresh'], 'win32 left click: the last reading, then (the popover opens) a new one — no native menu');
   const w = r.win();
   const firstModel = w && w.webContents.sent.find(([ch]) => ch === CHANNELS.model);
   ok(!!w && r.gate.gen === 1, 'the left click created the window and published generation 1 BEFORE the show');
@@ -220,26 +218,26 @@ section('§1 the left click publishes, THEN toggles; the right click pops the na
   r.effects.length = 0;
   r.clicks.click();
   ok(!r.popover.isVisible(), 'a second left click (pointer not in the toggle grace) closes it: toggle, not show');
-  eq(r.effects, ['publish', 'refresh', 'remote:click'], '…and still publishes first, then re-reads and asks');
+  eq(r.effects, [], '…and a click that closes reads nothing');
   r.effects.length = 0;
   r.clicks['right-click']();
-  eq(r.effects, ['menu', 'refresh', 'remote:right-click'], 'win32 right click: the native menu, then re-read, ask — no popover publish');
+  eq(r.effects, ['menu'], 'win32 right click: the native menu (it reads for itself), no popover publish');
 }
 {
   // ORDER, proved with a controller that records when it is called relative to publish.
   const calls = [];
-  const fake = { isEnabled: () => true, toggle: (b) => calls.push(['toggle', b]) };
-  const res = shell.popoverLeftClick({ popover: fake, publish: () => calls.push(['publish']), popMenu: () => calls.push(['menu']), trayBounds: () => ({ x: 1 }) });
-  eq([res, calls], ['popover', [['publish'], ['toggle', { x: 1 }]]], 'popoverLeftClick: publish first, then toggle at the tray bounds');
+  const fake = { isEnabled: () => true, toggle: (b) => { calls.push(['toggle', b]); return true; } };
+  const res = shell.popoverLeftClick({ popover: fake, publish: () => calls.push(['publish']), popMenu: () => calls.push(['menu']), refresh: () => calls.push(['refresh']), trayBounds: () => ({ x: 1 }) });
+  eq([res, calls], ['popover', [['publish'], ['toggle', { x: 1 }], ['refresh']]], 'popoverLeftClick: the last reading, toggle at the icon, then read');
   const off = []; const offCtl = { isEnabled: () => false, toggle: () => off.push('toggle') };
-  shell.popoverLeftClick({ popover: offCtl, publish: () => off.push('publish'), popMenu: () => off.push('menu'), trayBounds: () => null });
+  shell.popoverLeftClick({ popover: offCtl, publish: () => off.push('publish'), popMenu: () => off.push('menu'), refresh() {}, trayBounds: () => null });
   eq(off, ['toggle'], 'a controller OFF for the session gets no payload; its toggle() does the fallback itself');
   const none = [];
-  eq(shell.popoverLeftClick({ popover: null, publish: () => none.push('publish'), popMenu: () => none.push('menu'), trayBounds: () => null }), 'menu',
+  eq(shell.popoverLeftClick({ popover: null, publish: () => none.push('publish'), popMenu: () => none.push('menu'), refresh() {}, trayBounds: () => null }), 'menu',
     'no controller (it could not be created) → the native menu');
   eq(none, ['menu'], '…and nothing published');
   const thr = [];
-  shell.popoverLeftClick({ popover: { isEnabled: () => true, toggle: (b) => thr.push(b === undefined ? 'undefined' : b) }, publish() {}, popMenu() {}, trayBounds: () => { throw new Error('gone'); } });
+  shell.popoverLeftClick({ popover: { isEnabled: () => true, toggle: (b) => thr.push(b === undefined ? 'undefined' : b) }, publish() {}, popMenu() {}, refresh() {}, trayBounds: () => { throw new Error('gone'); } });
   eq(thr, ['undefined'], 'tray bounds that throw are handed over as unknown (the controller then uses the cursor)');
 }
 
@@ -270,7 +268,7 @@ section('§2 the fallback pops the native menu');
   r.effects.length = 0;
   const genBefore = r.gate.gen;
   r.clicks.click();
-  eq([r.effects, r.gate.gen], [['menu', 'refresh', 'remote:click'], genBefore], 'then every left click is the native menu at once, and nothing is published');
+  eq([r.effects, r.gate.gen], [['menu'], genBefore], 'then every left click is the native menu at once, and nothing is published');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -282,20 +280,20 @@ section('§3 Quit goes through app.quit(), never app.exit()');
   const w = r.win();
   const gen = r.gate.gen;
   const event = { sender: w.webContents, senderFrame: w.webContents.mainFrame };
-  const answer = await r.ipcMain.invoke(CHANNELS.act, event, { gen, id: 'tray-quit' });
+  const answer = await r.ipcMain.invoke(CHANNELS.act, event, { gen, id: 'quit' });
   eq([answer, r.app.quits, r.app.exits], [true, 1, 0], 'pressing "Quit The Curator" calls app.quit() once (before-quit and its write guard run) and app.exit() never');
-  const stale = await r.ipcMain.invoke(CHANNELS.act, event, { gen: gen - 1 || 999, id: 'tray-quit' });
+  const stale = await r.ipcMain.invoke(CHANNELS.act, event, { gen: gen - 1 || 999, id: 'quit' });
   eq([stale, r.app.quits], [false, 1], 'a stale generation is refused: no second quit');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§4 popoverWantsRepaint: a render repaints only a popover on screen or about to be');
+section('§4 popoverIsOpen: a new reading is painted only into a popover on screen or about to be');
 {
-  eq(shell.popoverWantsRepaint(null), false, 'no controller → no');
-  eq(shell.popoverWantsRepaint({ isVisible: () => false, stats: () => ({ waiting: false }) }), false, 'hidden → no (the next left click publishes)');
-  eq(shell.popoverWantsRepaint({ isVisible: () => true, stats: () => ({}) }), true, 'visible → yes');
-  eq(shell.popoverWantsRepaint({ isVisible: () => false, stats: () => ({ waiting: true }) }), true, 'waiting for its first paint → yes');
-  eq(shell.popoverWantsRepaint({ isVisible: () => { throw new Error('x'); } }), false, 'a throwing controller → no, never a throw');
+  eq(shell.popoverIsOpen(null), false, 'no controller → no');
+  eq(shell.popoverIsOpen({ isVisible: () => false, stats: () => ({ waiting: false }) }), false, 'hidden → no (the next left click publishes)');
+  eq(shell.popoverIsOpen({ isVisible: () => true, stats: () => ({}) }), true, 'visible → yes');
+  eq(shell.popoverIsOpen({ isVisible: () => false, stats: () => ({ waiting: true }) }), true, 'waiting for its first paint → yes');
+  eq(shell.popoverIsOpen({ isVisible: () => { throw new Error('x'); } }), false, 'a throwing controller → no, never a throw');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

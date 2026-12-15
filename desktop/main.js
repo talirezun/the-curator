@@ -43,7 +43,7 @@
  * request. The whole app would load and do nothing. Do not go there.
  */
 
-import { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell, systemPreferences } from 'electron';
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, watch as fsWatch } from 'node:fs';
 import path from 'node:path';
@@ -61,7 +61,7 @@ import { createPickFolder } from './lib/folder-dialog.js';
 import { runCommandWith } from './lib/run-command.js';
 import {
   appUserModelIdFor, singleInstanceMessage, closeHidesToTray, attachDialogToWindow,
-  trayInteraction, trayClickHandlers, clampTrayToolTip, aboutDialogOptions, updaterSupported, afterStartNotice,
+  trayInteraction, trayClickHandlers, aboutDialogOptions, updaterSupported, afterStartNotice,
   closeAsksQuitFirst, appFilesIncompleteBox,
 } from './lib/shell-platform.js';
 import { winTrayIconPngs, trayIconKey } from './lib/tray-icon-win.js';
@@ -79,23 +79,20 @@ import {
   MIN_WIDTH, MIN_HEIGHT,
   sanitizeWindowState, serializeWindowState, readWindowState, writeWindowState,
 } from './lib/window-state.js';
-import { buildTrayModel, liveExpiresInMs, TRAY_FETCH_ROWS } from './lib/tray-model.js';
-import { buildTrayMenuTemplate, trayToolTip, ID_ROW_RESUME, ID_ROW_HANDOFF, ID_ROW_REVEAL } from './lib/tray-menu.js';
+import { glanceRows } from './lib/tray-glance.js';
+import { createGlanceReader, createMenuOpener, tickBroughtNews } from './lib/tray-reader.js';
+import { placeScript } from './lib/tray-place.js';
+import { widgetMenuTemplate } from './lib/tray-menu.js';
+import { menuMark } from './lib/menu-marks.js';
 import { createTrayPopover } from './lib/tray-popover.js';
-import {
-  buildTrayPopover, createPopoverActionGate, createPopoverImageCache, POPOVER_IMAGE_SCALES,
-} from './lib/tray-popover-model.js';
+import { widgetPopover, createPopoverActionGate } from './lib/tray-popover-model.js';
 import {
   appendDesktopLogLine, popoverSelfTestRequested, runTrayPopoverSelfTest,
-  popoverLeftClick, popoverWantsRepaint, popoverFallbackHandler,
+  popoverLeftClick, popoverIsOpen, popoverFallbackHandler,
 } from './lib/tray-popover-shell.js';
-import { composeResumePrompt, composeHandoffMarkdown, stateRelPath } from './lib/resume-prompt.js';
-import { decideRemoteCheck, remoteAnswerIsRenderable } from './lib/tray-remote.js';
 import { trayIconPngs } from './lib/tray-icon.js';
 import { resolveBackgroundMode, resolveTrayPlan, planModeTransition } from './lib/background-mode.js';
-import {
-  createStateWatcher, createExpiryTimer, isConfigEvent, FALLBACK_POLL_MS,
-} from './lib/state-watch.js';
+import { createConfigWatcher } from './lib/state-watch.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -163,68 +160,32 @@ let logsDir = null;
 // ── Menubar widget state (see §2c) ───────────────────────────────────────────
 /** The `Tray`, or null in `window` mode. */
 let tray = null;
-/** Which glyph the tray is currently showing, so an unchanged one is never
- *  re-set — replacing a tray image is not free and, more importantly, it is
- *  not silent on every macOS version. */
-let themeNotificationId = null;
+/** Which glyph the tray is showing, so an unchanged one is never set again. */
 let trayGlyph = null;
-/** The last `getTraySummary()` result. Rendering from this costs no I/O, which
- *  is what makes hovering the icon free and opening it instant. */
-let traySnapshot = null;
-/** The filesystem watch + fallback poll. Null while the tray is off — turning
- *  the feature off must stop paying for it. */
-let stateWatcher = null;
-/** One-shot corrector for the `live` glyph. Never a repeating tick. */
-let glyphExpiry = null;
 /** The mode currently APPLIED, so a config re-read that changes nothing does
  *  nothing. See planModeTransition() for why idempotence matters here. */
 let appliedMode = 'window';
 /** Watches `.curator-config.json`'s directory so a Settings flip takes effect
  *  without a restart. Runs in every mode — it is what NOTICES the mode. */
 let configWatcher = null;
-/** The data layer's `getTraySummary`, resolved once in boot(). Null means the
- *  function is not available, which the menu SAYS rather than hides. */
-let getTraySummary = null;
-/** The store's sanitised handoff reader, for the row submenu's clipboard
- *  actions. Null on a build whose store does not export one. */
-let getHandoffMarkdown = null;
-let traySummaryError = null;
-/** The kit's `identityHex(index, theme)` from src/brain/identity-palette.js —
- *  the ONE palette and mapping the app's identity dots use — handed to
- *  buildTrayModel so the widget's per-domain bars wear the same colour as the
- *  domain everywhere else (design rule 5). Null: the bars are drawn neutral. */
-let identityHex = null;
-/** The two halves of the multi-machine signal, resolved once in boot():
- *  `getRemoteStatus` from brain/sync.js (the check) and `noteRemoteStatus`
- *  from brain/tray-summary.js (where the answer is parked for the next read).
- *  Null when either is unavailable, in which case the remote line simply never
- *  appears — which is exactly what it did before, so a failed resolve degrades
- *  to the old behaviour rather than to an error. */
-let getRemoteStatus = null;
-let noteRemoteStatus = null;
-/** When a remote check was last STARTED, and whether one is running. Reset by
- *  stopTray(), so turning the tray off also forgets it paid anything. */
-let remoteCheckLastAttemptMs = null;
-let remoteCheckInFlight = false;
-/** The domains folder, resolved in boot() from the app's own path module. */
-let domainsDirForWatch = null;
+/** The widget's one source, resolved once in boot(): glance() and the app's words.
+ *  Null (a damaged install): a click on the icon only opens the window. */
+let widgetSource = null;
+/** The reader and the native menu's opener (lib/tray-reader.js); null while the widget is off. */
+let glanceReader = null;
+let openTrayMenu = null;
+/** The native menu last shown: kept, so it is not collected while it is open. */
+let trayMenu = null;
 
 // ── Windows-only shell state ─────────────────────────────────────────────────
 /** How the tray is driven on this platform (lib/shell-platform.js). On darwin
- *  this is the pre-existing behaviour, and every darwin line below that reads
- *  it takes the branch that was there before. */
+ *  either click opens the native menu. */
 const TRAY_UI = trayInteraction(process.platform);
-/** Windows: the tray menu is POPPED on a click rather than set on the
- *  tray, so the freshest build is kept here. Unused on darwin. */
-let trayMenu = null;
 /** Windows (v4.1.0): the tray POPOVER (lib/tray-popover.js) a left click
  *  opens, and the action gate its payloads are published through. Both null
  *  on darwin, and whenever the tray is off. */
 let trayPopover = null;
 let trayPopoverGate = null;
-/** The popover's pictures, encoded once per (picture, scale, theme) — a
- *  repeat publish encodes nothing (lib/tray-popover-model.js). */
-let trayPopoverImages = null;
 /** The CI self-test runs once per process (lib/tray-popover-shell.js)… */
 let trayPopoverSelfTestStarted = false;
 /** …and holds back the native-menu fallback only WHILE it runs. */
@@ -434,18 +395,10 @@ async function boot() {
   try {
     const paths = await import(
       pathToFileURL(path.join(APP_ROOT, 'src', 'brain', 'paths.js')).href);
-    const cfg = await import(
-      pathToFileURL(path.join(APP_ROOT, 'src', 'brain', 'config.js')).href);
-    domainsDirForWatch = typeof cfg.getDomainsDir === 'function' ? cfg.getDomainsDir() : null;
     const configFile = typeof paths.getCuratorConfigFile === 'function'
       ? paths.getCuratorConfigFile()
       : null;
-    const resolved = await resolveTraySummary();
-    getTraySummary = resolved.fn;
-    getHandoffMarkdown = resolved.handoff;
-    traySummaryError = resolved.error;
-    await resolveRemoteCheck();
-    await resolveIdentityPalette();
+    widgetSource = await resolveWidgetSource();
     startConfigWatch(configFile);
     applyBackgroundMode(await readBackgroundMode());
   } catch { /* the app runs; the menu bar icon simply does not appear */ }
@@ -1017,191 +970,36 @@ async function runMenuInstall(action) {
 //
 // Same split, and the same reason, as the application menu above: Electron is
 // not an offline-suite dependency, so nothing in this file can be EXECUTED by
-// `npm test`. The row model, the menu template, the glyph pixels, the mode
-// resolution and every timing decision therefore live in lib/, where
-// scripts/test-tray-shell.js runs them for real. What is left here is the
-// handful of Electron calls that cannot be anywhere else.
+// `npm test`. The rows, the marks, when to read, where a press leads and the mode
+// live in lib/, where scripts/test-tray-*.js run them for real. What is left here
+// is the handful of Electron calls that cannot be anywhere else.
 //
 // ── THE TRAY IS CREATED IN THE MAIN PROCESS, NEVER A HELPER ─────────────────
 //
-// Not a style preference. Apple DTS documents apps whose status item never
-// appeared AND never showed up in macOS 26's "Allow in the Menu Bar" list at
-// all, because the item was owned by a second bare executable inside
-// Contents/MacOS/ rather than the main one. Apple's guidance is to own the
-// status item from the main executable, and `new Tray()` here is that.
+// Apple documents apps whose status item never appeared because a second bare
+// executable inside Contents/MacOS/ owned it. `new Tray()` here is the main one.
 //
-// ── NOTHING IN THIS SECTION HAS EVER BEEN RENDERED ──────────────────────────
+// ── IT HAS NO WORK OF ITS OWN (v4.19.0) ─────────────────────────────────────
 //
-// Stated here rather than left to be assumed: no tray icon has been created on
-// any machine. Electron cannot be run by the suite and the maintainer is at his
-// own computer, so every claim below about how macOS behaves comes from
-// Electron's and Apple's documentation, and the parts that ARE proven are
-// proven as data — the template, the model, the pixels, the transitions.
-// desktop/README.md carries the same statement.
+// No timer, no file watch, no request. It reads when it is opened, and once when
+// the app says something happened: Home was read, or the app's own tick brought or
+// sent something (src/brain/widget-signal.js).
 
 /**
- * The row limit asked of the data layer. THE FETCH, AND ONLY THE FETCH.
- *
- * It WAS `MAX_ROWS` — exactly what the menu displays — and grouping by project
- * (v3.48.0) makes that wrong: the summary's slice is newest-first across ALL
- * projects, so asking for five hands back five rows of whichever project saved
- * most recently and every other project is invisible to the model. The model
- * cannot group what it was never given. `TRAY_FETCH_ROWS` is the data layer's
- * own ceiling; the cost is an array rather than I/O, because the same journals
- * are read for the same pairs whatever the limit is. See its docblock.
- *
- * ── AND IT MUST NEVER BE HANDED TO `buildTrayModel` ────────────────────────
- *
- * v3.50.0 passed this same 40 as the model's `maxRows`, which is the DISPLAY
- * cap, and the tray rendered 23 rows across three groups on the maintainer's
- * own machine. The model owns that number (`MAX_ROWS` = 5, with the group
- * arithmetic beside it) and now clamps to it whatever it is handed, so this
- * constant is passed to `getTraySummary` and nowhere else.
+ * The widget's source: `glance()` and the app's words, from the server's own module
+ * instances (one realm, the same APP_ROOT specifiers, so no HTTP hop).
  */
-const TRAY_ROW_LIMIT = TRAY_FETCH_ROWS;
-
-/**
- * Resolve the data layer's `getTraySummary`.
- *
- * ONE FUNCTION, IMPORTED DIRECTLY. The shell and the server share a Node realm
- * — `boot()` above did `await import(SERVER_ENTRY)` — so this is a plain call
- * with no HTTP hop and no IPC, and the specifier is derived from the same
- * APP_ROOT as everything else so it is the same module instance the rest of the
- * app is using rather than a second copy.
- *
- * TWO CANDIDATE HOMES ARE TRIED, and that is a coordination hedge rather than a
- * fallback of the kind desktop-host.js forbids: both resolve to the SAME
- * function if it exists, so there is no half-working second behaviour. If
- * neither is present the shell records WHY and the menu says "Agent memory
- * could not be read" — loud, recoverable, and never a tray that silently shows
- * an empty store to someone whose store is full.
- */
-async function resolveTraySummary() {
-  const candidates = [
-    ['brain', 'tray-summary.js'],
-    ['brain', 'working-state.js'],
-  ];
-  const tried = [];
-  for (const rel of candidates) {
-    const spec = pathToFileURL(path.join(APP_ROOT, 'src', ...rel)).href;
-    try {
-      const mod = await import(spec);
-      if (typeof mod.getTraySummary === 'function') {
-        return {
-          fn: mod.getTraySummary,
-          // Taken from the SAME module object, so the shell can never end up
-          // with a summary from one build and a handoff reader from another.
-          // Optional: a build whose store predates the submenu keeps its tray
-          // and loses one clipboard action, which `runRowAction` reports.
-          handoff: typeof mod.getHandoffMarkdown === 'function' ? mod.getHandoffMarkdown : null,
-          error: null,
-        };
-      }
-      tried.push(`${rel.join('/')}: loaded, no getTraySummary export`);
-    } catch (err) {
-      tried.push(`${rel.join('/')}: ${(err && err.message) || String(err)}`);
-    }
-  }
-  return { fn: null, handoff: null, error: tried.join('; ') };
-}
-
-/**
- * Resolve the two functions the multi-machine signal needs.
- *
- * SAME REALM, SAME MODULE INSTANCE, NO HTTP HOP — the same argument as
- * `resolveTraySummary()` above: `boot()` already did `await
- * import(SERVER_ENTRY)`, so these resolve to the very objects the server is
- * using. That matters more here than it does for the summary: `getRemoteStatus`
- * carries a repo-keyed TTL cache, an in-flight memo and — through
- * `gitFetch()` — the process-wide fetch gate, and every one of those bounds is
- * per-MODULE-INSTANCE. A second copy of `sync.js` would have its own gate, its
- * own cache, and would be precisely the "second fetch site" the v3.9.1
- * incident is about. Importing by the same APP_ROOT-derived specifier is what
- * makes this ONE more caller of an existing bounded thing, rather than a new
- * unbounded one.
- *
- * A failure is not fatal and is not reported anywhere: with these null the
- * tray simply never runs a check, which is the behaviour that shipped.
- */
-async function resolveRemoteCheck() {
+async function resolveWidgetSource() {
+  const load = (...rel) => import(pathToFileURL(path.join(APP_ROOT, 'src', ...rel)).href);
   try {
-    const sync = await import(
-      pathToFileURL(path.join(APP_ROOT, 'src', 'brain', 'sync.js')).href);
-    const summary = await import(
-      pathToFileURL(path.join(APP_ROOT, 'src', 'brain', 'tray-summary.js')).href);
-    if (typeof sync.getRemoteStatus === 'function' && typeof summary.noteRemoteStatus === 'function') {
-      getRemoteStatus = sync.getRemoteStatus;
-      noteRemoteStatus = summary.noteRemoteStatus;
-    }
-  } catch {
-    getRemoteStatus = null;
-    noteRemoteStatus = null;
-  }
-}
-
-/** Resolve the identity palette's mapping (v3.66.0). Same realm, same
- *  APP_ROOT-derived specifier as everything above; pure data, so it cannot
- *  fail for any reason but a missing file, and then the bars go neutral. */
-async function resolveIdentityPalette() {
-  try {
-    const mod = await import(
-      pathToFileURL(path.join(APP_ROOT, 'src', 'brain', 'identity-palette.js')).href);
-    identityHex = typeof mod.identityHex === 'function' ? mod.identityHex : null;
-  } catch {
-    identityHex = null;
-  }
-}
-
-/**
- * Ask GitHub whether another machine has pushed — ON A MENU OPEN AND NOWHERE
- * ELSE.
- *
- * `lib/tray-remote.js` owns the WHEN and explains at length why this is a
- * check on open rather than a timer, what was verified about the fetch gate,
- * and what could not be. This function owns only the doing.
- *
- * IT NEVER BLOCKS THE MENU. Electron shows the context menu that was already
- * set, synchronously, so there is nothing to await into: the check lands, the
- * observation is parked, and the menu is rebuilt for the next open. That is
- * the identical latency contract the index re-read on click already has, and
- * the absolute "Updated HH:MM" stamp is what keeps it honest.
- *
- * NOTHING HERE THROWS. `getRemoteStatus()` already converts a failed check
- * into a well-formed "unknown" payload, and the catch covers the rest, because
- * an unhandled rejection in a tray event handler is a crash in a process whose
- * whole purpose is to still be running.
- */
-async function maybeCheckRemote(trigger) {
-  if (!tray || tray.isDestroyed()) return;
-  if (!getRemoteStatus || !noteRemoteStatus) return;
-
-  const decision = decideRemoteCheck({
-    trigger,
-    nowMs: Date.now(),
-    lastAttemptMs: remoteCheckLastAttemptMs,
-    inFlight: remoteCheckInFlight,
-  });
-  if (!decision.check) return;
-
-  // Stamped BEFORE the await, not after. The floor has to bound ATTEMPTS: a
-  // check that takes thirty seconds and then fails must not leave the window
-  // wide open for every click made while it was running.
-  remoteCheckLastAttemptMs = Date.now();
-  remoteCheckInFlight = true;
-  try {
-    const payload = await getRemoteStatus();
-    if (!remoteAnswerIsRenderable(payload)) return;
-    noteRemoteStatus(payload);
-    // Re-render rather than re-read: the observation is the only thing that
-    // changed, and `getTraySummary()` picks it up from the module-level store
-    // on its next call anyway. Going through refreshTraySummary() here would
-    // spend a disk walk to deliver a fact that did not come from the disk.
-    await refreshTraySummary();
-  } catch {
-    /* A failed check is already an "unknown" payload; anything past that is
-       not something a menu bar can act on. */
-  } finally {
-    remoteCheckInFlight = false;
+    const [{ glance }, words, { fmtAge }, { onWidgetSignal }] = await Promise.all([
+      load('brain', 'glance.js'), load('public', 'next', 'shared', 'words.js'),
+      load('public', 'next', 'shared', 'format.js'), load('brain', 'widget-signal.js'),
+    ]);
+    return { glance, words, age: (iso) => fmtAge(iso, Date.now()), onWidgetSignal };
+  } catch (err) {
+    trayLog('tray: the widget has no source: ' + ((err && err.message) || String(err)));
+    return null;
   }
 }
 
@@ -1222,14 +1020,13 @@ async function readBackgroundMode() {
   return resolveBackgroundMode(null);
 }
 
-/** Build the tray menu from the snapshot already in memory. NO I/O, no network
- *  — which is what makes it safe to do on hover. */
 /**
  * Is the SYSTEM menu bar in dark appearance?
  *
  * Deliberately NOT `nativeTheme.shouldUseDarkColors`, which this app pins to
- * `dark` for its own window — see the measurement table at the buildTrayModel
- * call below. Reads the system default, which that override cannot reach.
+ * `dark` for its own window (measured on Electron 43.5.0: that setter makes both
+ * shouldUseDarkColors and getEffectiveAppearance() say dark on a light Mac). Reads
+ * the system default, which that override cannot reach.
  * Absent or empty means light, which is macOS's own encoding.
  */
 function menuAppearanceIsDark() {
@@ -1251,121 +1048,73 @@ function menuAppearanceIsDark() {
   }
 }
 
-function renderTrayFromSnapshot() {
-  if (!tray || tray.isDestroyed()) return;
-  // `dark` is READ HERE and passed in, because lib/tray-model.js must stay
-  // importable by `npm test`, where Electron does not exist. It is the same
-  // split as `makeIcon` below, for the same reason.
-  //
-  // ── IT MUST NOT BE `shouldUseDarkColors`, AND THIS WAS MEASURED ───────
-  //
-  // boot() sets `nativeTheme.themeSource = 'dark'` so the window's real title
-  // bar matches the app's near-black theme. That setter is exactly what
-  // `shouldUseDarkColors` reports, so it reads TRUE on every Mac regardless of
-  // the system appearance — and the menu it would paint is drawn by AppKit
-  // against the SYSTEM menu bar, not against this app's window.
-  //
-  // Measured on a light-appearance Mac by running Electron 43.5.0 and reading
-  // all three values before and after the override:
-  //
-  //                                  system default    after themeSource='dark'
-  //     shouldUseDarkColors                 false                        TRUE
-  //     getEffectiveAppearance()            light                        dark
-  //     getUserDefault('AppleInterfaceStyle')  light                     light
-  //
-  // So `getEffectiveAppearance()` follows the override too and is no better.
-  // `AppleInterfaceStyle` is the only one immune to it, and it is the one that
-  // answers the question actually being asked. This is NOT two opinions about
-  // one fact: `themeSource` is a fact about THIS APP'S WINDOW, and
-  // AppleInterfaceStyle is a fact about THE SYSTEM MENU BAR. They are
-  // different questions and they are allowed to disagree.
-  //
-  // The subscription below is `AppleInterfaceThemeChangedNotification` rather
-  // than `nativeTheme.on('updated')` for the same reason: with themeSource
-  // pinned, `updated` does not fire for a system appearance change.
-  // NO `maxRows`: the display cap is the model's own `MAX_ROWS`, and handing
-  // this call the FETCH limit is what put 23 rows on the menu in v3.50.0.
-  const model = buildTrayModel(traySnapshot, {
-    dark: menuAppearanceIsDark(),
-    identityHex,
-    platform: process.platform,
-  });
-
-  // darwin: the key IS the glyph state, as before. win32: the state and the
-  // taskbar's tone, so a light/dark taskbar switch redraws the icon as well.
-  const darkTaskbar = taskbarIsDark();
-  const iconKey = trayIconKey(process.platform, model.glyph, darkTaskbar);
-  if (iconKey !== trayGlyph) {
-    trayGlyph = iconKey;
-    tray.setImage(trayImage(model.glyph, darkTaskbar));
-  }
-  // Clamped on Windows only (127 units, at a word); darwin: unchanged.
-  tray.setToolTip(clampTrayToolTip(trayToolTip(model), process.platform));
-  const menu = Menu.buildFromTemplate(buildTrayMenuTemplate(model, {
-    ...trayMenuHandlers(),
-    makeIcon: menuImage,
-    platform: process.platform,
-  }));
-  // macOS: the menu is SET on the tray, as it always was. Windows: it is kept
-  // and POPPED on a left or right click (startTray), so it is rebuilt
-  // immediately before it is shown — see trayInteraction() for why it is
-  // never set there.
-  if (TRAY_UI.setContextMenu) tray.setContextMenu(menu);
-  else trayMenu = menu;
-  // Windows: a popover on screen (or about to be) is repainted from the same
-  // snapshot, so a save or a refresh shows in it at once. A hidden one is not
-  // rebuilt on every render: the left click publishes before it shows.
-  if (popoverWantsRepaint(trayPopover)) publishPopover();
-
-  // THE ONE-SHOT CORRECTOR, NOT A TICK. `liveExpiresInMs` is null unless the
-  // glyph is `live`, so in the state the process is in almost all of the time
-  // this arms nothing at all. When it does fire it re-renders from this same
-  // snapshot — no index read, no filesystem, no network.
-  if (glyphExpiry) glyphExpiry.arm(liveExpiresInMs(model));
+/** The rows for the last reading. `stale`: it was not read for this press, so it says its age. */
+function widgetRows(reading, { stale = false, reading: onItsWay = false } = {}) {
+  return glanceRows(reading, { words: widgetSource.words, age: widgetSource.age, stale, reading: onItsWay }).rows;
 }
 
-/** The five handlers the tray widget's items run — the SAME functions for the
- *  native menu (every platform) and the Windows popover, so a press in either
- *  does exactly the same thing. */
-function trayMenuHandlers() {
-  return {
-    onOpenScope: openScopeInApp,
-    onOpenSetup: openSetupInApp,
-    onOpenMemory: () => openMemoryView(null),
-    onOpenApp: () => revealWindow(),
-    onOpenSettings: () => { openSettingsView(); },
-    onRowAction: (row, action) => { void runRowAction(row, action); },
-  };
+/** The icon: the ring, with a dot while something needs you. Set again only when it changed. */
+function paintTrayIcon() {
+  if (!tray || tray.isDestroyed()) return;
+  const reading = glanceReader && glanceReader.last();
+  const needsYou = !!(reading && reading.needs && reading.needs.length);
+  const darkTaskbar = taskbarIsDark();
+  const state = needsYou ? 'needs' : 'idle';
+  const key = trayIconKey(process.platform, state, darkTaskbar);
+  if (key !== trayGlyph) {
+    trayGlyph = key;
+    tray.setImage(trayImage(state, darkTaskbar));
+  }
+  tray.setToolTip(needsYou ? widgetSource.words.WIDGET_STATES.tipNeeds : 'The Curator');
+}
+
+/** After every reading: the dot, and an open popover in place. */
+function onGlance() {
+  paintTrayIcon();
+  if (popoverIsOpen(trayPopover)) publishPopover();
+}
+
+/** Something happened that this app did anyway (src/brain/widget-signal.js). */
+const tickSeen = {};
+function onWidgetEvent(kind, data) {
+  if (!glanceReader) return;
+  if (kind === 'home' || (kind === 'travel' && tickBroughtNews(data, tickSeen))) glanceReader.news();
+}
+
+/** Show the native menu: the Mac's widget; on Windows the right click and the popover's fallback. */
+function showNativeMenu(reading, fresh) {
+  if (!tray || tray.isDestroyed()) return;
+  const dark = menuAppearanceIsDark();
+  trayMenu = Menu.buildFromTemplate(widgetMenuTemplate(widgetRows(reading, { stale: !fresh }), {
+    platform: process.platform, press: openPlace, icon: (mark) => menuImage(menuMark(mark, dark)),
+  }));
+  tray.popUpContextMenu(trayMenu);
 }
 
 /**
- * Windows: build the popover's payload from the snapshot in memory (no I/O)
- * and hand it to the controller. The pictures and the page are drawn for the
- * SYSTEM mode (owner D3) — `shouldUseDarkColorsForSystemIntegratedUI`, as
- * Windows' own tray flyouts follow it — never `menuAppearanceIsDark()`, which
- * reads the app's pinned dark on win32.
+ * Windows: the last reading into the popover (no I/O). Its marks and its page follow
+ * the SYSTEM mode, as Windows' own flyouts do (owner D3), never the app's pinned dark.
  */
 function publishPopover() {
   if (!trayPopover || !trayPopoverGate) return;
-  let dark = false;
-  try { dark = nativeTheme.shouldUseDarkColorsForSystemIntegratedUI === true; } catch { dark = false; }
   try {
-    const model = buildTrayModel(traySnapshot, {
-      dark,
-      identityHex,
-      platform: process.platform,
-      imageScales: POPOVER_IMAGE_SCALES,
-      ...(trayPopoverImages ? trayPopoverImages.renderers : {}),
-    });
-    const built = buildTrayPopover(model, {
-      theme: dark ? 'dark' : 'light',
-      appName: 'The Curator',
-      ...trayMenuHandlers(),
-    });
-    trayPopover.update(trayPopoverGate.publish(built));
+    const reading = glanceReader.last();
+    const old = !!reading && Date.now() - Date.parse(reading.readAt) > 60000;
+    const rows = widgetRows(reading, { stale: old || (!!reading && glanceFailed), reading: !reading && !glanceFailed });
+    trayPopover.update(trayPopoverGate.publish(widgetPopover(rows, { theme: taskbarIsDark() ? 'dark' : 'light', press: openPlace })));
   } catch (err) {
     trayLog('tray-popover: the payload could not be built: ' + ((err && err.message) || String(err)));
   }
+}
+
+/** Read for an open popover. No answer: the earlier lines stay with their time, or it says it could not read. */
+let glanceFailed = false;
+function refreshPopover() {
+  glanceFailed = false;
+  glanceReader.refresh().then((r) => {
+    glanceFailed = !r;
+    if (!r && popoverIsOpen(trayPopover)) publishPopover();
+  });
 }
 
 /** Windows, a LEFT click: publish, then open or close the popover at the icon. */
@@ -1375,6 +1124,7 @@ function showTrayPopover() {
     popover: trayPopover,
     publish: publishPopover,
     popMenu: popTrayMenu,
+    refresh: refreshPopover,
     trayBounds: () => tray.getBounds(),
   });
 }
@@ -1398,68 +1148,12 @@ function maybeRunPopoverSelfTest() {
   }).then((r) => trayLog(r.line)).finally(() => { trayPopoverSelfTestRunning = false; });
 }
 
-/** Re-read the index, then render. This is the only thing here that touches
- *  the disk, and it happens on a real save, on the 5-minute fallback, on boot,
- *  and on a deliberate click — never on a timer while the menu is closed. */
-async function refreshTraySummary() {
-  if (!tray || tray.isDestroyed()) return;
-  if (!getTraySummary) {
-    traySnapshot = {
-      ok: false, scopes: [], warnings: [
-        'Project context is unavailable in this build' + (traySummaryError ? ': ' + traySummaryError : ''),
-      ],
-    };
-    renderTrayFromSnapshot();
-    return;
-  }
-  try {
-    // `sessionStart: false` (v3.74.0, D7): the widget no longer draws a
-    // Session start line — that reading lives in the Context view's step ④ —
-    // and computing it ran the whole `get_project_context` handler on every
-    // tray refresh. The field arrives null, which the model renders as no line.
-    traySnapshot = await getTraySummary({ limit: TRAY_ROW_LIMIT, sessionStart: false });
-  } catch (err) {
-    // A throw here must not take the tray down: a menubar app that vanished is
-    // indistinguishable from one that was never installed.
-    traySnapshot = {
-      ok: false, scopes: [],
-      warnings: ['Could not read project context. ' + dialogText('', err, dialogSanitizer).trim()],
-    };
-  }
-  renderTrayFromSnapshot();
-}
-
-/**
- * One drawn image spec as a nativeImage — WIRING ONLY.
- *
- * Every decision about the pictures (their geometry, their cell vocabulary,
- * their words, their palette, whether there is one at all) is in
- * lib/pulse-strip.js, lib/menu-dots.js and lib/tray-model.js, where the offline
- * suite executes them. main.js cannot be imported, evaluated or run by
- * `npm test` — Electron is not an offline dependency — so anything put here can
- * only ever be source-scanned, which is the reason there is as little of it as
- * possible.
- *
- * ── `spec.template` IS OBEYED, NOT DECIDED ─────────────────────────────────
- *
- * A TEMPLATE image is tinted by macOS for the current bar and inverts with a
- * highlighted row; that is mandatory for the tray glyph and it is what the
- * pulse strip wants. A MENU ITEM ICON, by contrast, renders in full colour, so
- * a coloured recency dot must NOT be marked as a template or macOS will flatten
- * it to a monochrome blob. The renderer knows which it drew; this function
- * reads the field and never guesses, so no colour decision lives in the one
- * file no test can run.
- *
- * Returns null on anything unexpected: a menu item that throws while being
- * BUILT takes the whole menu with it, and a missing picture must never cost the
- * reading beside it.
- */
+/** A colour mark (lib/menu-marks.js) as a menu item's image. A missing one never costs the row. */
 function menuImage(spec) {
-  if (!spec || !spec.buffer) return null;
+  if (!spec) return null;
   try {
-    const img = nativeImage.createFromBuffer(spec.buffer, { scaleFactor: 1 });
-    if (spec.buffer2x) img.addRepresentation({ scaleFactor: 2, buffer: spec.buffer2x });
-    img.setTemplateImage(spec.template === true);
+    const img = nativeImage.createFromBuffer(spec.at(1), { scaleFactor: 1 });
+    for (const scaleFactor of [1.5, 2, 3]) img.addRepresentation({ scaleFactor, buffer: spec.at(scaleFactor) });
     return img;
   } catch {
     return null;
@@ -1482,7 +1176,7 @@ function taskbarIsDark() {
 /** The template image for a glyph state. Generated, not shipped — see
  *  lib/tray-icon.js for why, and for why it is greyscale+alpha. */
 function trayImage(state, darkTaskbar) {
-  // WINDOWS: the Mac glyph — an EMPTY ring idle, a filled centre live — drawn
+  // WINDOWS: the Mac glyph — an EMPTY ring, a filled centre when something needs you — drawn
   // in the taskbar's ink (lib/tray-icon-win.js), at 16/24/32 px, and NEVER a
   // template: Windows does not tint, so the ink is chosen there instead.
   if (!TRAY_UI.templateImage) {
@@ -1503,183 +1197,18 @@ function trayImage(state, darkTaskbar) {
   return img;
 }
 
-/**
- * Open the app on a row's PROJECT. There is NO second reader in the shell.
- *
- * `row.route` is `<domain>/<project>` and is built in `lib/tray-model.js`, which
- * the offline suite executes — this file cannot be imported by `npm test`, so a
- * route composed here could only ever be source-scanned. The fallback to the
- * bare project name is what makes a row from a model that predates `route`
- * still land somewhere rather than nowhere.
- */
-/**
- * v4.17.0 (owner A8): the menu bar's "Fix in Setup" — the app's window, then
- * Setup at the target, through the page's own door (`curator:open-setup`,
- * contract §3.8). The target is the tray model's (a fixed grammar), passed as
- * JSON data, never as code.
- */
-async function openSetupInApp(target) {
+/** A press in the widget: the window, then the row's own place (lib/tray-place.js). Null: just the window. */
+async function openPlace(target) {
   revealWindow();
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!target || !mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.webContents.isLoading()) await waitForLoad(mainWindow.webContents);
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  const t = target && typeof target === 'object' ? target : { section: 'agents-brain' };
-  const js = '(() => { document.dispatchEvent(new CustomEvent("curator:open-setup", { detail: JSON.parse(' + JSON.stringify(JSON.stringify(t)) + ') })); return "ok"; })()';
-  try { await mainWindow.webContents.executeJavaScript(js, true); } catch { /* the window is gone; nothing to say */ }
-}
-
-async function openScopeInApp(row) {
-  const route = row && (row.route || row.project) ? (row.route || row.project) : null;
-  await openMemoryView(route);
-}
-
-/**
- * A row's submenu action — WIRING ONLY.
- *
- * Three Electron calls (`clipboard.writeText`, `shell.showItemInFolder`) and
- * nothing else. Every decision — what the prompt says, what the document
- * contains, how a path is built, what is disclosed — is in
- * `lib/resume-prompt.js` and `src/brain/tray-summary.js`, both of which the
- * offline suite executes for real. `main.js` cannot be imported by `npm test`,
- * so anything put here can only ever be source-scanned; that is the reason
- * there is as little of it as possible.
- *
- * THERE IS NO SECOND READER HERE. The handoff text comes from the store's own
- * `getHandoffMarkdown`, which delegates to `readWorkingState` and therefore
- * carries the read-side sanitiser. `readFile` on `current.md` would be four
- * obvious lines and would put unsanitised text on a clipboard.
- *
- * Never throws: this is a menu handler, and an unhandled rejection in one is a
- * crash in a process whose whole job is to be quietly present.
- */
-async function runRowAction(row, action) {
-  try {
-    if (action === ID_ROW_RESUME) {
-      clipboard.writeText(composeResumePrompt(row, { domainsDir: await domainsDirOrNull() }));
-      return;
-    }
-    if (action === ID_ROW_HANDOFF) {
-      // FOUR ARGUMENTS SINCE v3.48.0: the store's first argument used to be
-      // called `project` and held the DOMAIN, because a domain had one state
-      // tree. It takes both now, and the store's own adapter collapses the call
-      // back to the old shape on a store that does not know about projects.
-      const doc = getHandoffMarkdown
-        ? await getHandoffMarkdown(row.domain, row.project, row.scope, row.machine) : null;
-      const text = doc && doc.ok ? composeHandoffMarkdown(doc) : null;
-      // A refusal is SAID, not swallowed: a Copy that quietly does nothing is
-      // indistinguishable from a Copy that worked, and the user finds out by
-      // pasting the previous contents of their clipboard into a model.
-      if (!text) {
-        dialog.showErrorBox('Nothing to copy',
-          'No handoff has been saved yet, or it could not be read.');
-        return;
-      }
-      clipboard.writeText(text);
-      return;
-    }
-    if (action === ID_ROW_REVEAL) {
-      const root = await domainsDirOrNull();
-      if (!root || !row.machine) return;
-      // THE PATH IS COMPOSED BY `stateRelPath`, NOT HERE, and that is the whole
-      // point: v3.48.0 has two on-disk layouts live at once (a project segment,
-      // or a legacy tree with none), the resume prompt PRINTS a path and this
-      // OPENS one, and a menu that printed one path and opened another would be
-      // the worst kind of wrong. One pure function, executed by the suite,
-      // answers for both.
-      shell.showItemInFolder(path.join(root, ...stateRelPath(row).split('/')));
-    }
-  } catch { /* a menu handler must not take the process with it */ }
-}
-
-/** The knowledge folder, from the app's OWN config module. Resolved per call
- *  for the same reason `paths.js` forbids a top-level getter: the user can move
- *  it from Settings while the app is running. */
-async function domainsDirOrNull() {
-  try {
-    const cfg = await import(
-      pathToFileURL(path.join(APP_ROOT, 'src', 'brain', 'config.js')).href);
-    return typeof cfg.getDomainsDir === 'function' ? cfg.getDomainsDir() : null;
-  } catch {
-    return null;
+  try { await mainWindow.webContents.executeJavaScript(placeScript(target), true); } catch (err) {
+    trayLog('tray: the place could not be opened: ' + ((err && err.message) || String(err)));
   }
 }
 
-/**
- * Reveal the window on the Agent memory view, optionally on one project.
- *
- * ── THE HONEST LIMIT, AND IT IS A LIMIT ────────────────────────────────────
- *
- * This lands on the VIEW and on the PROJECT. It does NOT select the scope: the
- * scope picker is internal to the memory view and has no routing attribute to
- * address, whereas `data-view` and `data-mem-project` are the app's own
- * dispatch attributes — what the rail's click handler reads and what
- * `memory.js`'s own row handler matches on. Coupling to those two is the same
- * coupling `lib/menu.js` already accepts for Settings, with the same property
- * that makes it acceptable: `executeJavaScript` RESOLVES WITH A VALUE, so the
- * shell learns when the coupling has rotted and says so, instead of offering a
- * menu item that silently does nothing.
- *
- * ── THE ROUTE IS `<domain>/<project>`, AND IT TRIES THE BARE NAME TOO ──────
- *
- * v3.48.0 puts many projects inside one domain, so a project name alone stops
- * identifying a row: two domains may each hold a `main`. The shell therefore
- * emits `<domain>/<project>` — `row.route`, composed in `lib/tray-model.js` —
- * and the memory view's `data-mem-project` carries the same pair.
- *
- * IT ALSO ACCEPTS THE BARE PROJECT NAME, and that is deliberate rather than
- * defensive. The two halves of this coupling ship in one release but are not
- * one file: a window that has not been reloaded since an update, or a view
- * still emitting the pre-v3.48.0 attribute, would otherwise take the "no such
- * row" exit and land the user on an unfiltered view with no explanation. The
- * fallback is tried SECOND, so an exact `<domain>/<project>` match always wins
- * and the bare name can never select the wrong domain's project while the right
- * one is on screen.
- *
- * Both forms are passed as JSON strings and compared against
- * `dataset.memProject` — never interpolated into a selector. A project name is
- * user-supplied text, and building a CSS selector out of it would be an
- * injection into code running in the app's own origin.
- */
-async function openMemoryView(project) {
-  revealWindow();
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (mainWindow.webContents.isLoading()) await waitForLoad(mainWindow.webContents);
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-
-  // The bare project name, for the fallback comparison. Derived HERE rather than
-  // inside the injected script: the split is a string operation on a value this
-  // process owns, and doing it in the page would put one more line of logic
-  // somewhere no test can execute it.
-  const route = project === null ? '' : String(project);
-  const bare = route.includes('/') ? route.slice(route.indexOf('/') + 1) : route;
-  const js =
-    '(() => { const rail = document.querySelector("[data-view=\\"memory\\"]");' +
-    ' if (!rail) return "no-view";' +
-    ' rail.click();' +
-    ' const want = ' + JSON.stringify(route) + ';' +
-    ' const alt = ' + JSON.stringify(bare) + ';' +
-    ' if (!want) return "view";' +
-    ' const rows = Array.from(document.querySelectorAll(".mem-row[data-mem-project]"));' +
-    ' const hit = rows.find((el) => el.dataset.memProject === want)' +
-    '   || (alt && alt !== want ? rows.find((el) => el.dataset.memProject === alt) : null);' +
-    ' if (!hit) return "view";' +
-    ' hit.click(); return "project"; })()';
-
-  let landed = 'error';
-  try {
-    landed = await mainWindow.webContents.executeJavaScript(js, true);
-  } catch {
-    landed = 'error';
-  }
-  if (landed === 'project' || landed === 'view') return;
-  dialog.showErrorBox(
-    'Could not open Projects',
-    'The Curator’s window did not respond to the menu bar.\n\n' +
-    'Open it with the Projects button in the left-hand rail.'
-  );
-}
-
-/** Create the tray icon and everything that keeps it current. */
+/** Create the tray icon. It reads nothing until it is opened or the app says something happened. */
 function startTray() {
   if (tray) return;
   const darkTaskbarAtStart = taskbarIsDark();
@@ -1687,66 +1216,19 @@ function startTray() {
   tray = new Tray(trayImage('idle', darkTaskbarAtStart));
   tray.setToolTip('The Curator');
 
-  glyphExpiry = createExpiryTimer({ onExpire: renderTrayFromSnapshot });
+  if (!widgetSource) {
+    for (const event of ['click', 'right-click']) tray.on(event, () => revealWindow());
+    return;
+  }
+  glanceReader = createGlanceReader({ read: () => widgetSource.glance(), onReading: onGlance });
+  openTrayMenu = createMenuOpener({ reader: glanceReader, show: showNativeMenu });
+  widgetSource.onWidgetSignal(onWidgetEvent);
 
-  // HOVER RE-RENDERS FROM MEMORY; A CLICK RE-READS THE INDEX.
-  //
-  // The reason for the split is the one thing a menu cannot do: there is no
-  // "menu will open" event on a Tray, so a menu built ten minutes ago would
-  // still say "just now". `mouse-enter` fires before the click, costs nothing
-  // (no I/O, no network — it renders the snapshot already held), and makes the
-  // ages exact at the moment the menu is about to appear. The click is a
-  // DELIBERATE act, so that is where the index read belongs — and it is the
-  // only place anything expensive is allowed to happen, because it is the only
-  // moment a human has asked for it.
-  //
-  // Correct even if neither event ever fires: the menu is also rebuilt on every
-  // real save and on the fallback tick, and it carries an absolute "Updated
-  // HH:MM" stamp so a stale reading is visible AS stale rather than confidently
-  // wrong.
-  //
-  // A MENU OPEN ALSO ASKS ABOUT THE OTHER MACHINES, and that is the ONLY
-  // trigger that does. `mouse-enter` deliberately stays free — see
-  // lib/tray-remote.js for the whole argument, including what was and was not
-  // verified about racing the user's own pull. Both calls are fire-and-forget
-  // because Electron shows the already-built menu synchronously; there is
-  // nothing here to await into.
-  tray.on('mouse-enter', renderTrayFromSnapshot);
-
-  // ── A THEME CHANGE REDRAWS THE PICTURES, AND NOTHING ELSE ──────────────
-  //
-  // The strip and the recency dots are PNG bytes chosen for a light or a dark
-  // menu, and lib/tray-model.js is a pure module that cannot notice the switch —
-  // it is handed `dark` and has no way to ask again. Without this, a Mac moving
-  // to dark mode at sunset leaves the menu carrying images drawn for the light
-  // one, which is the case where a dot is closest to invisible.
-  //
-  // It re-renders FROM THE SNAPSHOT: no index read, no filesystem, no network —
-  // the same no-I/O path `mouse-enter` uses. `nativeTheme` is a process-level
-  // singleton, so the listener is removed in stopTray() rather than left to
-  // accumulate one per tray the user toggles on.
-  // `updated` does not fire for a system appearance change while themeSource is
-  // pinned, so the system notification is the one that actually reaches us.
-  // Both are wired: the notification is the real signal, `updated` is a belt.
-  nativeTheme.on('updated', renderTrayFromSnapshot);
-  try {
-    themeNotificationId = systemPreferences.subscribeNotification(
-      'AppleInterfaceThemeChangedNotification', () => renderTrayFromSnapshot());
-  } catch { themeNotificationId = null; }
-  // THE CLICKS. Built by lib/shell-platform.js trayClickHandlers(), where the
-  // suite executes them. macOS, unchanged: either click re-reads the index and
-  // asks about the other machines; the menu that is SET on the tray opens by
-  // itself. WINDOWS (owner, 2026-11-21): either click POPS the menu, rebuilt
-  // from the snapshot in memory first so every age in it is exact when it
-  // appears, then re-reads the index and asks about the other machines for
-  // the next open — the latency contract the Mac menu has.
-  //
-  // WINDOWS (v4.1.0, owner D1): a LEFT click publishes the popover's payload
-  // from memory and toggles it at the icon; a RIGHT click pops the native
-  // menu. Each then re-reads the index and asks about the other machines.
+  // Windows: the icon is drawn in the taskbar's ink, so a theme switch draws it
+  // again. macOS tints the template itself, and a menu is built at each press.
+  nativeTheme.on('updated', paintTrayIcon);
   if (TRAY_UI.leftClick === 'popover') {
     trayPopoverGate = createPopoverActionGate();
-    trayPopoverImages = createPopoverImageCache();
     try {
       trayPopover = createTrayPopover({
         BrowserWindow, screen, session, ipcMain,
@@ -1759,7 +1241,7 @@ function startTray() {
         quit: () => app.quit(),
         // A log-off closes every window: the popover must not hold it open.
         isQuitting: () => quitAuthorised || sessionEnding,
-        // This click gets the v4.0.1 native menu instead — except during the
+        // This click gets the native menu instead — except during the
         // CI self-test, where a popped native menu would block the runner.
         onFallback: popoverFallbackHandler({ popMenu: popTrayMenu, selfTestRunning: () => trayPopoverSelfTestRunning }),
         log: trayLog,
@@ -1770,40 +1252,18 @@ function startTray() {
       trayLog('tray-popover: could not be created (the left click opens the native menu): ' + ((err && err.message) || String(err)));
     }
   }
-  const clicks = trayClickHandlers(process.platform, {
-    popMenu: popTrayMenu,
-    refresh: () => { refreshTraySummary(); },
-    checkRemote: (trigger) => { maybeCheckRemote(trigger); },
-    ...(TRAY_UI.leftClick === 'popover' ? { showPopover: showTrayPopover } : {}),
-  });
+  const clicks = trayClickHandlers(process.platform, { openMenu: popTrayMenu, showPopover: showTrayPopover });
   for (const [event, handler] of Object.entries(clicks)) tray.on(event, handler);
-
-  stateWatcher = createStateWatcher({
-    roots: trayWatchRoots(),
-    watch: fsWatch,
-    onRefresh: () => { refreshTraySummary(); },
-    fallbackMs: FALLBACK_POLL_MS,
-    onWatchError: () => { /* the fallback poll covers it; never fatal */ },
-  });
-  stateWatcher.start();
-
-  // Windows: the popover's hidden window is created and its page loaded NOW,
-  // so the first left click only paints and reveals it — on a cold load it
-  // would fall back to the native menu at the 1 s backstop instead.
-  if (trayPopover) { try { trayPopover.preload(); } catch { /* the first click loads it */ } }
-  if (trayPopover) refreshTraySummary().then(maybeRunPopoverSelfTest, () => {});
-  else refreshTraySummary();
+  if (trayPopover) maybeRunPopoverSelfTest();
 }
 
-/** Windows: rebuild the menu from memory (no I/O) and pop it at the cursor. */
+/** Open the native menu (both platforms). A tray handler must not take the process with it. */
 function popTrayMenu() {
-  if (!tray || tray.isDestroyed()) return;
-  // 'menu': this click's answer IS the menu, so a waiting show is cancelled
+  if (!tray || tray.isDestroyed() || !openTrayMenu) return;
+  // 'menu': this click's answer IS the menu, so a waiting popover is cancelled
   // without a second fallback menu.
   if (trayPopover) trayPopover.hide('menu');
-  renderTrayFromSnapshot();
-  if (!trayMenu) return;
-  try { tray.popUpContextMenu(trayMenu); } catch { /* a tray handler must not take the process with it */ }
+  openTrayMenu().catch((err) => trayLog('tray: the menu could not be shown: ' + ((err && err.message) || String(err))));
 }
 
 /** Windows: close the popover's window and its IPC for good. */
@@ -1811,40 +1271,19 @@ function destroyTrayPopover() {
   if (trayPopover) { try { trayPopover.destroy(); } catch { /* best effort */ } }
   trayPopover = null;
   trayPopoverGate = null;
-  trayPopoverImages = null;
 }
 
-/** Tear the tray down, including everything it was paying for. */
+/** Tear the tray down. */
 function stopTray() {
-  trayMenu = null;
   destroyTrayPopover();
-  nativeTheme.removeListener('updated', renderTrayFromSnapshot);
-  if (themeNotificationId !== null && themeNotificationId !== undefined) {
-    try { systemPreferences.unsubscribeNotification(themeNotificationId); } catch { /* best effort */ }
-    themeNotificationId = null;
-  }
-  if (stateWatcher) { stateWatcher.stop(); stateWatcher = null; }
-  if (glyphExpiry) { glyphExpiry.cancel(); glyphExpiry = null; }
+  nativeTheme.removeListener('updated', paintTrayIcon);
+  if (widgetSource) widgetSource.onWidgetSignal(null);
+  if (glanceReader) { glanceReader.stop(); glanceReader = null; }
+  openTrayMenu = null;
+  trayMenu = null;
   if (tray && !tray.isDestroyed()) tray.destroy();
   tray = null;
   trayGlyph = null;
-  traySnapshot = null;
-  // Turning the feature off must stop paying for it, and that includes the
-  // rate-limit state: a tray turned back on is a fresh decision, not one
-  // still serving a floor armed by the previous one. `remoteCheckInFlight` is
-  // deliberately NOT cleared — a check started before the tray was destroyed
-  // is still running, and its own `finally` owns that flag; clearing it here
-  // would let a second check start alongside the first.
-  remoteCheckLastAttemptMs = null;
-}
-
-/** Where the working-state files live. Resolved in boot() through the app's
- *  OWN resolver, never re-derived here — two copies of a path is how they
- *  drift, and this one has to be the same folder the MCP writes into or the
- *  watch is pointed at nothing and the tray only ever updates on the fallback
- *  tick. An empty list is survivable and is exactly that degraded state. */
-function trayWatchRoots() {
-  return domainsDirForWatch ? [domainsDirForWatch] : [];
 }
 
 /**
@@ -1883,19 +1322,11 @@ function applyBackgroundMode(next) {
  */
 function startConfigWatch(configFile) {
   if (configWatcher || !configFile) return;
-  const dir = path.dirname(configFile);
-  const base = path.basename(configFile);
-  configWatcher = createStateWatcher({
-    roots: [dir],
+  configWatcher = createConfigWatcher({
+    dir: path.dirname(configFile),
+    basename: path.basename(configFile),
     watch: fsWatch,
-    recursive: false,
-    filter: (name) => isConfigEvent(name, base),
-    // No fallback poll: an unnoticed mode change costs the user one restart,
-    // and a poll for a setting that changes twice a year is exactly the
-    // permanent cost this design refuses to pay.
-    fallbackMs: 0,
-    onRefresh: async () => { applyBackgroundMode(await readBackgroundMode()); },
-    onWatchError: () => { /* the setting then needs a restart; nothing breaks */ },
+    onChange: async () => { applyBackgroundMode(await readBackgroundMode()); },
   });
   configWatcher.start();
 }

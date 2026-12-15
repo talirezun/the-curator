@@ -37,7 +37,6 @@ const P = await import('../src/public/next/views/projects/page.js');
 const DR = await import('../src/public/next/views/projects/doors.js');
 const HM = await import('../src/public/next/views/home/model.js');
 const HP = await import('../src/public/next/views/home/page.js');
-const TM = await import('../desktop/lib/tray-menu.js');
 
 let pass = 0;
 let fail = 0;
@@ -214,26 +213,15 @@ section('§5 Home — no Setup chip; a Setup section that needs you is a Needs-y
   ok(fresh.length === 0, 'a project never saved anywhere is "waiting for its first handoff" — no ◆ row on Home, as the sidebar shows ○ (projectMark)');
 }
 
-section('§6 the menu bar — a notice whose cure is a setup gets ONE "Fix in Setup"');
+section('§6 the menu bar — a setup need on the widget opens Setup at that flow');
 {
-  // v4.17.0 review M1: the collision notice's cure is a message (save under
-  // your own name), which Setup has no step for — the REAL model gives it no door.
-  const TMOD = await import('../desktop/lib/tray-model.js');
-  const real = TMOD.buildTrayModel({ ok: true, projects: [], streams: [] });
-  ok(Array.isArray(real.notices) ? real.notices.every((n) => !n.setupTarget) : true, 'the real tray model names no Setup target for any notice');
-  const TSRC = readFileSync(join(ROOT, 'desktop', 'lib', 'tray-model.js'), 'utf8');
-  ok(/setupTarget: null,/.test(TSRC.slice(TSRC.indexOf('function collisionNotice'), TSRC.indexOf('function collisionNotices'))), '★ M1: the collision notice carries no "Fix in Setup" (no dead end)');
-  const model = { rows: [], notices: [{ kind: 'collision', domain: D0, project: P0, scope: 'main', route: D0 + '/' + P0, text: 'Two harnesses save as main', setupTarget: { section: 'agents-brain', item: 'project:' + D0 + '/' + P0 } }] };
-  const calls = [];
-  const tpl = TM.buildTrayMenuTemplate(model, { onOpenScope: () => {}, onOpenMemory: () => {}, onOpenApp: () => {}, onOpenSettings: () => {}, onRowAction: () => {}, onOpenSetup: (t) => calls.push(t) });
-  const doors = tpl.filter((x) => x && typeof x.label === 'string' && x.label.trim() === TM.FIX_IN_SETUP);
-  ok(doors.length === 1 && doors[0].enabled === true, 'ONE "Fix in Setup" under the collision notice');
-  doors[0].click();
-  ok(calls.length === 1 && DR.validTarget(calls[0]) && calls[0].item === 'project:' + D0 + '/' + P0, 'its press hands the shell a valid Setup target', JSON.stringify(calls));
-  const noShell = TM.buildTrayMenuTemplate(model, { onOpenScope: () => {}, onOpenMemory: () => {}, onOpenApp: () => {}, onOpenSettings: () => {}, onRowAction: () => {} });
-  ok(!noShell.some((x) => x && typeof x.label === 'string' && x.label.trim() === TM.FIX_IN_SETUP), 'a shell that cannot open Setup draws no door (never a dead item)');
+  // The widget shows Home's own rows (test-tray-glance.js); here only the shell's side.
+  const { vetPlace } = await import('../desktop/lib/tray-place.js');
+  const target = { section: 'agents-brain', item: 'project:' + D0 + '/' + P0, flow: 'skills', args: { harness: 'codex', domain: D0, project: P0 } };
+  const { view, ...placed } = vetPlace({ view: 'setup', ...target });
+  ok(view === 'setup' && DR.validTarget(placed) && JSON.stringify(placed.args) === JSON.stringify(target.args) && placed.item === target.item && placed.flow === 'skills', 'a need\'s door arrives whole, and is a valid Setup target', JSON.stringify(placed));
   const main = readFileSync(join(ROOT, 'desktop', 'main.js'), 'utf8');
-  ok(/onOpenSetup: openSetupInApp/.test(main) && /openPath: async \(absPath\)/.test(main), 'desktop/main.js hands the tray its Setup door and registers the openPath hook (desktop-host.js)');
+  ok(/openPath: async \(absPath\)/.test(main), 'desktop/main.js registers the openPath hook (desktop-host.js)');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

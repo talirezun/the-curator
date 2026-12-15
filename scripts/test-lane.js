@@ -208,6 +208,9 @@ try {
   for (let i = 0; i < 3; i++) ok((await lane.runLaneOnce()).outcome === 'nothing', 'idle');
   const c1 = (await lane.laneContractStatus()).connection;
   ok(laneStamp() === s0, 'three idle ticks write no file: no lock, no send record, no status');
+  // The widget's mark: from the walk the lane makes anyway.
+  const m1 = (await lane.runTravelOnce()).own; const m2 = (await lane.runTravelOnce()).own;
+  ok(typeof m1 === 'string' && m1 === m2 && laneStamp() === s0, 'a tick says the mark of this computer\'s own saves; the same while nobody saves, and still no write', [m1, m2]);
   ok(c1.state === 'ok' && c1.checkedAt > c0.checkedAt && c1.arrivedAt, 'and the last check that worked is known, from memory', [c0, c1]);
   // No lane commit in main; main carries no lane path.
   const laneTip = W.git(['rev-parse', `refs/heads/curator-state/${A.machine}`], { gitDir: remote }).trim();
