@@ -26,6 +26,8 @@
 import { mkdtemp, mkdir, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 let passed = 0, failed = 0;
 function ok(cond, label, detail) {
@@ -35,9 +37,9 @@ function ok(cond, label, detail) {
 const eq = (a, b, label) => ok(a === b, label, `got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`);
 const section = (t) => console.log(`\n${t}`);
 
-const ROOT = await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-'));
+const ROOT = removeOnExit(await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-')));
 process.env.CURATOR_TEST_DOMAINS_DIR = ROOT;
-process.env.CURATOR_TEST_USER_DATA_DIR = await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-ud-'));
+process.env.CURATOR_TEST_USER_DATA_DIR = removeOnExit(await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-ud-')));
 process.env.CURATOR_NO_OPEN = '1';
 
 const { createStorageAdapter } = await import('../mcp/storage/local.js');

@@ -125,7 +125,17 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites make real
                     # when its key is absent, so this is safe to run without
                     # keys — it just skips the paid parts. Costs a few cents
                     # when keys are present.
+
+node scripts/run-tests.js test-paths.js [other-suite.js ...]
+                    # ONE or a few named suites, one at a time, through the same
+                    # private temp folder as a full run: it is deleted after each
+                    # suite, also on failure or Ctrl-C, and the runner prints how many
+                    # files the suite left behind. An unknown name exits 2.
 ```
+
+A suite that makes its own temp folders should register them with `removeOnExit()` from
+[scripts/test-helpers/own-temp.cjs](scripts/test-helpers/own-temp.cjs), so they are deleted on a
+failure or Ctrl-C too, even when the suite is run by plain `node`.
 
 **Safety net:** in the default (offline) mode the runner spawns each child suite
 with `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` / `GITHUB_TEST_*` **stripped from its

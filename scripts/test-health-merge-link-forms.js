@@ -26,9 +26,11 @@ import os from 'os';
 import path from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'curator-link-forms-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-link-forms-')));
 const DOMAINS = path.join(TMP, 'domains');
 mkdirSync(DOMAINS, { recursive: true });
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'user-data');
