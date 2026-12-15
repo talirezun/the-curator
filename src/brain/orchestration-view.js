@@ -19,7 +19,7 @@ import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName } from './config.js';
 import { prOf } from './spec.js';
 import { loadLaneView, readLaneStatusFile } from './lane-read.js';
-import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey } from './team-view.js';
+import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath } from './team-view.js';
 import { getSharedBrains } from './sharedbrain-config.js';
 
 // ── v4.19.0: THE ONE DOOR TO THE TEAM TRANSPORT ──────────────────────────
@@ -315,6 +315,12 @@ export function brainOfRepo(repo) {
   } catch { return null; }
 }
 
+/** What this project's handoffs left unsent (a credential-shaped file): { tasks: [task ids], count }. The same rule as the needs list. Pure. */
+export function notSentOf(view, status) {
+  const hits = (status && Array.isArray(status.notSent) ? status.notSent : []).map((x) => matchTeamPath(String((x && x.path) || ''))).filter((m) => m && m.key === view.key);
+  return { count: hits.length, tasks: [...new Set(hits.map((m) => m.task).filter(Boolean))] };
+}
+
 /** The team's part of every answer. Pure but for brainOfRepo. `status` = teamStatusOf(). */
 export function teamFacts(view, { state = 'active', status = null } = {}) {
   const o = view.orchestrator;
@@ -331,7 +337,7 @@ export function teamFacts(view, { state = 'active', status = null } = {}) {
     asked: view.asked.map(askedWire),
     moved: view.moved.map((m) => ({ task: m.task, to: m.to ? m.to.shown : null, since: iso2(m.since) })),
     held: heldOf(view, status),
-    connection: status ? { state: status.state, reason: status.reason || null, checkedAt: iso2(status.checkedAt), sentAt: iso2(status.sentAt), secondWriter: status.secondWriter === true, waitingLong: (status.waiting || []).some((w) => w && w.long === true) } : null,
+    connection: status ? { state: status.state, reason: status.reason || null, checkedAt: iso2(status.checkedAt), sentAt: iso2(status.sentAt), secondWriter: status.secondWriter === true, message: typeof status.message === 'string' && status.message ? status.message : null, notSent: notSentOf(view, status), waitingLong: (status.waiting || []).some((w) => w && w.long === true) } : null,
     notices: view.notices.slice(0, 20),
     // The same by code, with the person's name as a field: a screen builds its sentence from these.
     noticeItems: (Array.isArray(view.noticeItems) ? view.noticeItems : []).slice(0, 20).map((n) => ({ code: n.code, person: isPersonId(n.person) ? personOf(view, n.person) : null, task: n.task || null, text: n.text })),

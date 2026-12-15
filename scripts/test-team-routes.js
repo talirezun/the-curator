@@ -350,6 +350,12 @@ section('§9 the readings');
   const own = 'https://github.com/acme-demo/code';
   ok(teamPr('#7', own).url === `${own}/pull/7` && teamPr(`${own}/pull/7`, own).url === `${own}/pull/7` && teamPr('https://github.com/evil/x/pull/1', own).url === null && teamPr(`${own}/pull/7`, null).url === null && teamPr('https://github.com/acme-demo/code-x/pull/1', own).url === null, '★ a pull request is a link only on the project\'s own repository');
   ok(a[`/api/memory${A}/tasks`].spec.from === null, 'Ana\'s own words carry no from');
+  // U2 3: the connection carries the transport's own sentence and what was not sent, for THIS project only
+  const { notSentOf } = await import(mod('src/brain/orchestration-view.js'));
+  const nsv = notSentOf({ key: 'u100-7f3c9a21' }, { notSent: [{ path: 'projects/u100-7f3c9a21/tasks/T-004.md' }, { path: 'projects/u100-7f3c9a21/tasks/T-004.md' }, { path: 'projects/u200-11111111/tasks/T-009.md' }, { path: 'nonsense' }] });
+  ok(nsv.count === 2 && nsv.tasks.join() === 'T-004' && notSentOf({ key: 'u100-7f3c9a21' }, null).count === 0, '★ notSent: this project\'s unsent handoffs only, each task once');
+  const shown = a['/api/team' + A] && a['/api/team' + A].team && a['/api/team' + A].team.connection;
+  ok(!shown || ('message' in shown && shown.notSent && Array.isArray(shown.notSent.tasks)), 'the team facts connection has message and notSent');
   const pa = a['/api/presence'].people;
   ok(pa.length === 1 && pa[0].name === 'Ben Ito' && pa[0].saves.length === 2 && pa[0].confirmation === 'confirmed', 'presence: Ben with his two agents; Cara is gone', pa);
   ok(pa[0].saves.every((x) => x.task === null), '★ Ben was asked and has not answered: no agent of his is shown at work on it', pa[0].saves);
