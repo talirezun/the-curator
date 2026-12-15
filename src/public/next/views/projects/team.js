@@ -221,10 +221,11 @@ export function agentPickHtml(agents, on, label, now) {
   })).join('') + '</div>';
 }
 
+const noteHtml = (n) => '<div class="prj-team-lead">' + notice(n) + '</div>';
 /** A refusal, in the route's words: what happened and the way forward; Pro adds the code. */
 export function refusalHtml(words, pro) {
   if (!words) return '';
-  return notice({ tone: 'attention', title: (pro && words.pro) || words.simple || 'That did not work, so nothing was changed.', line: words.act || '' });
+  return noteHtml({ tone: 'attention', title: (pro && words.pro) || words.simple || 'That did not work, so nothing was changed.', line: words.act || '' });
 }
 /** The live line a refused press answers in ("Read the text to its end first."). */
 const SAY = '<p class="prj-team-say" id="prj-team-say" aria-live="polite"></p>';
@@ -245,7 +246,7 @@ export function offerDrawerParts(tm, key, st = {}, o = {}) {
   const on = tm.agents.some((a) => a.agent === st.agent) ? st.agent : (tm.agents[0] || {}).agent || null;
   const back = x.state === 'declined' || x.state === 'given-back';
   const body = [];
-  if (st.changed) body.push(notice({ tone: 'attention', title: REFUSAL_WORDS.changed().simple, line: REFUSAL_WORDS.changed().act }));
+  if (st.changed) body.push(noteHtml({ tone: 'attention', title: REFUSAL_WORDS.changed().simple, line: REFUSAL_WORDS.changed().act }));
   else if (st.refusal) body.push(refusalHtml(st.refusal, o.pro));
   else if (x.again) body.push(infoLine(TEAM_PAGE.askedAgain));
   body.push(quoteHtml(tm, x));

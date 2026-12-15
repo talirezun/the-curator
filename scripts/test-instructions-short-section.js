@@ -228,12 +228,12 @@ try {
     const t = d.tools.find((x) => x.id === 'antigravity');
     ok(!(t.saved && t.saved.at), 'SETUP: antigravity has never saved this project');
     const st = M.harnessState(t, d);
-    ok(st.kind === 'off' && st.word === 'Not on this project', 'only its first save left, never saved here or anywhere: "Not on this project", off', st);
+    ok(st.kind === 'off' && st.word === 'Ready to start', 'nothing missing, never saved here or anywhere: "Ready to start", off (v4.19.0 §10)', st);
     ok(!M.needsItems(d).some((it) => (it.tools || []).includes('antigravity')), '…and it names no need (Home, the sidebar and Setup count needsItems)', M.needsItems(d).map((x) => x.reason));
     const d2 = fxd('saved-only-elsewhere.json');
     const t2 = d2.tools.find((x) => x.id === 'antigravity');
-    // v4.18.0 (P12): saved on another computer only — "Not here yet", a quiet line, never a need here.
-    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'Not here yet' && M.harnessState(t2, d2).kind === 'off', 'P12: a harness that saved this project on another computer only: "Not here yet", not a need here');
+    // v4.18.0 (P12): saved on another computer only — "Ready to start" (v4.19.0 §10), a quiet line, never a need here.
+    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'Ready to start' && M.harnessState(t2, d2).kind === 'off', 'P12: a harness that saved this project on another computer only: "Ready to start", not a need here');
     // v4.17.1 FIX1 (B7 on the owner's real folder): the same rule for the
     // instructions step, and an earlier section that still works is never
     // "its instructions don't mention this project yet".
