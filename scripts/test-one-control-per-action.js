@@ -267,6 +267,28 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
   }
 }
 
+// v4.19.0 (package U1): Work with other people and Join a Team project. Every step of both is pressed in test-setup-team.js (with
+// the same check on each screen); here their controls take part in the app-wide one-label-one-type rule (G2) and the one primary (G7).
+{
+  const { flow: team } = await import('../src/public/next/views/setup/flows/team.js');
+  const { flow: join } = await import('../src/public/next/views/setup/flows/team-join.js');
+  const base = { ...team.init({ args: { domain: 'code', project: 'ticket-search' } }), planner: { agent: 'codex/mac-1', name: 'Codex · Mac mini' }, agents: [{ agent: 'codex/mac-1', name: 'Codex · Mac mini' }] };
+  const opts = { ok: true, brains: [{ id: 'b1', label: 'Platform team', repo: 'acme-demo/search-team', canWrite: true }], sees: { name: 'Ana Kos', computer: 'MacBook Pro' }, version: 0 };
+  const off = { data: { ok: true, on: false, state: 'none' }, opts, name: 'Ana Kos', known: true };
+  const person = (id, name, x) => ({ person: id, name, asOf: new Date(Date.now() - 840000).toISOString(), confirmation: 'confirmed', state: 'joined', here: false, owner: false, agents: [], ...x });
+  const teamOn = { owner: 'Ana Kos', you: 'Ana Kos', youAreOwner: true, brain: { id: 'b1', label: 'Platform team' }, people: [person(100, 'Ana Kos', { here: true, owner: true }), person(200, 'Ben Ito'), person(300, 'Cara Lund')], unconfirmed: [], planner: { name: 'Ana Kos', here: true }, plannerOffer: null, noticeItems: [], connection: { state: 'stopped', reason: 'team-token-refused' } };
+  const on = { data: { ok: true, on: true, state: 'active', version: 3, shareHandoffs: true, repo: 'acme-demo/search-team', team: teamOn }, connection: 'b1' };
+  const place = { repo: 'acme-demo/search-team', owner: 'acme-demo', name: 'search-team', ownerKind: 'organization' };
+  const inv = { invitation: { message: 'm', repo: place.repo }, place };
+  const J = { ...join.init({}), place };
+  for (const [name, flow, st] of [['start, one step', team, { ...base, ...off, who: 'b1' }], ['start, new people', team, { ...base, ...off, who: 'new' }], ['GitHub token', team, { ...base, ...off, who: 'new', step: 2, place }],
+    ['started', team, { ...base, ...off, started: true, runId: 'r', ...inv }], ['started, new people', team, { ...base, ...off, started: true, newPeople: true, runId: 'r', ...inv }], ['how it stands, stopped', team, { ...base, ...on }],
+    ['who plans', team, { ...base, ...on, page: 'planner', agent: 'person:200' }], ['remove', team, { ...base, ...on, page: 'remove', person: { id: 300, name: 'Cara Lund', label: 'Cara' }, open: ['T-007', 'T-008'] }], ['leave', team, { ...base, ...on, page: 'leave', open: ['T-009'] }], ['stop', team, { ...base, ...on, page: 'stop' }],
+    ['join, invitation', join, J], ['join, no access', join, { ...J, step: 2, blocked: { reason: 'no-access', login: 'ben-demo' } }]]) {
+    for (const pro of [false, true]) screen('Setup · Team project · ' + name + ' · ' + (pro ? 'Pro' : 'Simple'), () => '<div class="su-panel">' + LVL.crumbHtml(flow.titleOf ? flow.titleOf(st) : flow.title) + '<div class="su-flow">' + flow.html(st, { pro, overview: null }) + '</div></div>', pro);
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every line\'s card, Simple and Pro');
 {

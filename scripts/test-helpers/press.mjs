@@ -54,7 +54,7 @@ export async function pageAlive(page, ms = 8000) {
 const { evalSafe, pressSel, pressPoint, key, reload, settled, setUiDetail, couldNotDraw, signature, enumerate, pointForKey } = kit;
 
 /** Setup's own flows (views/setup/flows/index.js FLOWS); every other flow id is a page door. */
-export const PANEL_FLOWS = Object.freeze(['folder', 'connect', 'harness', 'chat-app', 'skills', 'instructions', 'custom', 'extension', 'goals', 'add-computer', 'backup-connect']);
+export const PANEL_FLOWS = Object.freeze(['folder', 'connect', 'harness', 'chat-app', 'skills', 'instructions', 'custom', 'extension', 'goals', 'add-computer', 'backup-connect', 'lane', 'orchestrate', 'team', 'team-join', 'team-leave']);
 
 /**
  * A page from press-kit with one more record: every request the page sends,
@@ -292,7 +292,7 @@ export async function setupState(page) {
       back: !!(open && d.querySelector('#su-level-back')),
       section: sec ? sec.getAttribute('data-su-sec') : null,
       flow: sec && sec.querySelector('.su-flow[data-su-flow]') ? sec.querySelector('.su-flow[data-su-flow]').getAttribute('data-su-flow') : null,
-      drill: !!(sec && sec.querySelector('#su-back-list')) && !(sec && sec.querySelector('.su-flow')),
+      drill: !!sec && sec.getAttribute('data-su-view') === 'item',
       refusal: sec && sec.querySelector('.su-refusal') ? sec.querySelector('.su-refusal').textContent.replace(/\s+/g, ' ').trim() : null,
       notice: sec && sec.querySelector('[data-su-notice]') ? sec.querySelector('[data-su-notice]').textContent.replace(/\s+/g, ' ').trim() : null,
       focusInPanel: !!(open && ae && d.contains(ae)),
@@ -328,7 +328,8 @@ export function judgeDoor(target, before, after) {
   // line's own card at level 2, with Back; the commit row opens its card; Setup's own two
   // sections without an item open level 1 (the next card and the lines).
   const focusWhy = () => (after.focusOnBody ? 'focus fell to <body>' : !after.focusInPanel ? 'focus is not in Setup (' + (after.focusId || '?') + ')' : null);
-  if (target.left === 'commit' || (target.item && /^(project|harness):/.test(target.item))) {
+  // v4.19.0: Work with other people is a page of its own, never the project's card.
+  if (target.left === 'commit' || (!/^team(-leave)?$/.test(target.flow || '') && target.item && /^(project|harness):/.test(target.item))) {
     const want = target.left === 'commit' ? 'commit' : target.item;
     if (after.card !== want || after.level !== '2' || !after.back) return { ok: false, why: `Setup shows ${after.card ? 'the card ' + after.card : after.section ? 'the section ' + after.section : 'level ' + (after.level || '?')}, the door names ${want} (its card at level 2, with Back)` };
     const fw = focusWhy();

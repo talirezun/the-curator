@@ -241,5 +241,22 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   ok(V.cardText(sec) === '1 step needs you.' && !/agent|instructions/i.test(V.cardText(sec)), 'a section card says its own summary ("1 step needs you."), never another kind\'s sentence', V.cardText(sec));
 }
 
+// v4.19.0 (F19): an old section that can really stop an agent. The server says so (`stops`, `stopsWords`); the sidebar and the
+// project page are amber, so Setup's list, its card and Home are amber too. One that still works stays grey.
+{
+  const stop = (o) => Object.assign(proj('harbor-notes'), { needs: [{ cls: 'instructions-old' }] }, o);
+  const ov = (o) => ({ ok: true, v: 2, sections: [{ id: 'connect', items: [] }, { id: 'agents-brain', items: [stop(o)] }] });
+  const said = 'An old Curator section can stop an agent from working here';
+  const plan = { projects: [{ domain: 'projects', project: 'harbor-notes', files: [{ name: 'CLAUDE.md', state: 'older' }] }] };
+  const bad = L.leftModel(ov({ stops: true, stopsWords: W(said) }), { plan });
+  ok(bad.amber === 1 && bad.grey === 0 && bad.projects[0].word === 'Needs you' && bad.projects[0].markKind === 'needs-you' && bad.items[0].detail === said, '★ F19: it stops an agent → amber “Needs you” in Setup, with the sentence that says why', bad.items);
+  const lv = HM.homeLevels([], bad);
+  ok(lv.amber.some((r) => r.title === 'harbor-notes') && !lv.grey.some((r) => r.title === 'harbor-notes'), '…and amber on Home', lv);
+  const card = V.cardText(bad.items[0]);
+  ok(card === said + '.' && !/still work/.test(card), '…and its card never says “its agents still work”', card);
+  const fine = L.leftModel(ov({}), { plan });
+  ok(fine.amber === 0 && fine.grey === 1 && fine.projects[0].word === 'Update available', 'control: an old section that still works stays grey', fine.items);
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-left: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

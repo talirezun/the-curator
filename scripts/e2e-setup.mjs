@@ -49,6 +49,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { buildWorld, SERVER_PRELOAD } from './fixtures/world-v412/world.mjs';
+import { makeFakeGithub } from './fixtures/fake-github.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -316,7 +317,10 @@ try {
   // ════════════════════════════════════════════════════════════════════════
   console.log('\nB · an existing person, Connect Codex with a fake vendor binary');
   const envB = { ...cleanEnv(), ...W.env, PATH: fakeBin + path.delimiter + (process.env.PATH || '') };
-  srvB = await startServer({ ...envB, CURATOR_E2E_FAKE_CODEX: path.join(fakeBin, 'codex') }, ['--import', path.join(REPO, 'scripts', 'fixtures', 'setup-e2e-preload.mjs')]);
+  // v4.19.0: a Team project is started against a fake GitHub on this computer (loopback only).
+  const gh = makeFakeGithub(); const anaGh = gh.account(100, 'ana-demo'); const ghToken = gh.token(anaGh); const strangerToken = gh.token(gh.account(300, 'cara-demo'));
+  gh.repo('acme-demo/search-team', { people: { 100: 'admin' }, empty: true }); gh.repo('acme-demo/open-place', { people: { 100: 'admin' }, isPrivate: false, empty: false });
+  srvB = await startServer({ ...envB, CURATOR_TEST_GITHUB_API: await gh.listen(), CURATOR_E2E_FAKE_CODEX: path.join(fakeBin, 'codex') }, ['--import', path.join(REPO, 'scripts', 'fixtures', 'setup-e2e-preload.mjs')]);
   const O = srvB.origin;
   await page.navigate(O + '/api/version');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark'); localStorage.setItem('curator-next-view', 'home'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
@@ -674,6 +678,45 @@ try {
     const uh = await until('the Claude app line', () => { const l = document.getElementById('su-li-harness-claude-desktop'); return l ? { word: (l.querySelector('.su-li-word') || {}).textContent || '', ready: !!l.querySelector('.kit-mk-ready, [data-state="ready"]') } : null; }, null, 10000).catch(() => null);
     step('UX1-2: after Undo, Back to level 1: the Claude app\'s line says "Not connected", never a green "Connected"', !!uh && uh.word === 'Not connected' && !uh.ready, JSON.stringify(uh));
     await shot('ux1-after-undo');
+  }
+  // ── v4.19.0 (package U1): Work with other people, Join a Team project, one Back, Backup's page ─
+  {
+    const D = () => page.evaluate(() => document.getElementById('setup-dock').innerText.replace(/\s+/g, ' ').trim());
+    const oneBack = async (where) => { const n = await page.evaluate(() => [...document.querySelectorAll('#setup-dock button')].filter((b) => b.getClientRects().length && /^(‹ ?)?back\b/i.test(b.innerText.trim())).length); step('F5: ONE Back · ' + where, n === 1, n); };
+    const typeIn = async (sel, v) => { await page.evaluate((s) => { const e = document.querySelector(s); e.focus(); e.select(); }, sel); await page.send('Input.insertText', { text: v }); await delay(250); };
+    const inSight = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 10)); return !!h && (h === e || e.contains(h)); }, sel);
+    // The first project on this computer that an agent has saved.
+    const at = await page.evaluate(async () => { const ov = await (await fetch('/api/setup/connect/overview')).json(); const s = ov.sections.find((x) => x.id === 'agents-brain'); for (const i of s.items.concat((s.fold && s.fold.items) || [])) { const [d, p] = i.id.slice(8).split('/'); const o = await (await fetch('/api/team/options?domain=' + d + '&project=' + p)).json(); if (o.ok && o.planner) return { d, p }; } return null; });
+    if (step('a project with an agent to start from', !!at)) {
+      await page.evaluate((x) => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain', item: 'project:' + x.d + '/' + x.p } })), at);
+      const line = `#su-li-team-${at.d}-${at.p}`.replace(/[^#A-Za-z0-9_-]/g, '-');
+      await until('the line', (s) => !!document.querySelector(s), line);
+      await pressAt(line); await until('step 1', () => !!document.getElementById('su-team-repo')); await oneBack('place on GitHub'); await shot('u1-03a');
+      await pressAt('#su-team-next'); await until('the refusal', () => /not a GitHub repository/.test(document.getElementById('setup-dock').innerText));
+      step('the refusal stands in sight above the press, focus in the field', await inSight('#setup-dock .su-refusal') && (await active()) === 'su-team-repo', await active());
+      await typeIn('#su-team-repo', 'acme-demo/open-place'); await pressAt('#su-team-next'); await until('step 2', () => !!document.getElementById('su-team-token')); await oneBack('GitHub token');
+      await typeIn('#su-team-token', ghToken); await pressAt('#su-team-check'); await until('public refused', () => /Everyone on the internet/.test(document.getElementById('setup-dock').innerText));
+      step('what was typed stays, as dots only', await page.evaluate((t) => { const e = document.getElementById('su-team-token'); return e.type === 'password' && e.value === t && !document.documentElement.outerHTML.includes(t); }, ghToken));
+      await pressAt('#su-level-back'); await until('back to step 1', () => !!document.getElementById('su-team-repo'));
+      await typeIn('#su-team-repo', 'acme-demo/search-team'); await pressAt('#su-team-next'); await until('step 2 again', () => !!document.getElementById('su-team-token'));
+      await typeIn('#su-team-token', strangerToken); await pressAt('#su-team-check'); await until('no access', () => /GitHub did not open this repository/.test(document.getElementById('setup-dock').innerText));
+      await typeIn('#su-team-token', ghToken); await pressAt('#su-team-check'); await until('step 3', () => !!document.getElementById('su-team-go'));
+      step('accepted: the GitHub token is nowhere in the page', await page.evaluate((t) => !document.getElementById('su-team-token') && !document.documentElement.outerHTML.includes(t) && ![...document.querySelectorAll('input')].some((i) => i.value === t) && !JSON.stringify(localStorage).includes(t), ghToken));
+      await oneBack('what you share'); await typeIn('#su-team-name', 'Ana Kos'); await shot('u1-02');
+      await pressAt('#su-team-go'); await until('started', () => /This is now a Team project/.test(document.getElementById('setup-dock').innerText)); await oneBack('started'); await shot('u1-02c');
+      await pressAt('#su-team-copy'); await delay(300); step('“Copied ✓” is readable on the primary', await page.evaluate(() => { const b = document.getElementById('su-team-copy'); const c = getComputedStyle(b); return c.color !== c.backgroundColor && /Copied/.test(b.innerText); }));
+      await pressAt('#su-level-back'); await pressAt(line); await until('how it stands', () => !!document.getElementById('su-team-share'));
+      await pressAt('#su-team-share'); await until('the switch', () => /no longer go to the team/.test(document.getElementById('setup-dock').innerText)); step('the switch keeps the focus', (await active()) === 'su-team-share', await active());
+      await pressAt('#su-team-sent'); await until('the exact text', () => /plans the tasks/.test(document.getElementById('setup-dock').innerText)); await oneBack('what the team sees');
+      await pressAt('#su-level-back'); await pressAt('#su-team-end'); await until('stop', () => !!document.getElementById('su-team-stop')); await pressAt('#su-team-stop'); await until('stopped', () => /is stopped/.test(document.getElementById('setup-dock').innerText));
+      await pressAt('#su-level-back'); await pressAt('#su-level-back'); await pressAt('#su-level-back'); await pressAt('#su-li-recent'); await until('Recent changes', () => /Stopped the Team project/.test(document.getElementById('setup-dock').innerText));
+      await pressAt('#setup-dock [data-su-act="undo-run"]'); await until('put back', () => /Put back as it was/.test(document.getElementById('setup-dock').innerText)); step('Recent changes: a Team project’s press is put back', true);
+    }
+    await pressAt('#su-level-back'); await pressAt('#su-li-team-join'); await until('join', () => !!document.getElementById('su-team-code')); await typeIn('#su-team-code', 'sbi_' + 'A'.repeat(60));
+    await until('a broken code', () => /invite code is not complete/.test(document.getElementById('setup-dock').innerText)); await oneBack('join'); await shot('u1-04a');
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'backup' } })));
+    await until('Backup', () => /On this computer/i.test(document.getElementById('setup-dock').innerText)); await oneBack('Backup');
+    const bk2 = await D(); step('F4, F5: Backup in plain words: no raw time, no “state ok”, nothing twice', !/\d{4}-\d\d-\d\dT|state ok/.test(bk2) && (bk2.match(/last backup/gi) || []).length <= 1 + (bk2.match(/Your other computers/i) ? 5 : 0), bk2.slice(0, 400)); await shot('u1-01c');
   }
   // ── Pro: the rail tile (Settings has no switch of its own since v4.17.0) ─
   await pressAt('#rail-pro-switch');
