@@ -133,8 +133,9 @@
   -webkit-user-select: none;
 }
 .cur-sb-fix:hover { background: var(--mat-row-hover); }
-.cur-sb-fix:hover .kit-mk-word { text-decoration: underline; text-underline-offset: 3px; }
 .cur-sb-fix:active { background: var(--mat-row-active); }
+/* The marker's word (the marker's last child) underlines on hover. Written without the kit's class name: the kit is the only stylesheet that names a `kit-` class (v4.19.0). */
+.cur-sb-fix:hover [data-state] > span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 
 /* PRESS. A row in a vertical stack nudges along the axis it does NOT scroll
    in — a 1px vertical shift inside a 2px-gap list reads as the list breathing

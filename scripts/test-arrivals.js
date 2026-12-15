@@ -85,7 +85,7 @@ section('§3 no mark on a computer or a person; check and change never swapped')
   ok(r.others.length === 4 && ![...keys].some((k) => /mark|icon|tick|dot|state|ok|kind-of-status|status/i.test(k) && k !== 'kind'), 'others carry no mark of any kind', [...keys].join());
   ok(r.others[0].words === 'last change 9 min ago' && r.others[0].name === 'Mac mini', 'a computer says its last change ("last change 9 min ago")');
   ok(r.others[1].name === 'Unnamed computer' && r.others[1].words === 'last change 6 hr ago', 'a computer without a name is "Unnamed computer"');
-  ok(r.others[2].words === 'as of their last sync, 14 min ago' && r.others[3].words === 'as of their last sync, 3 days ago', 'a person says "as of their last sync, 14 min ago"');
+  ok(r.others[2].words === 'as of their last update, 14 min ago' && r.others[3].words === 'as of their last update, 3 days ago', 'a person says "as of their last update, 14 min ago"');
   ok(!r.others.some((o) => /kept in step|in step|checked|live/.test(o.words)), 'a computer or person is never "in step", never "checked", never "live"');
   ok(/checked 1 min ago/.test(r.connection.words) && !/last change/.test(r.connection.words), 'the connection says checked, never last change');
   // swap test: moving the check must move only the connection; moving the change must move only the computer
@@ -106,9 +106,9 @@ section('§4 Amendment O1: what GitHub has not confirmed is not followed');
 {
   const lane = { ...base, sentAt: ago(20), checkedAt: ago(1), arrivedAt: ago(9) };
   const r = A(lane, { people: [{ name: 'Ben Ito', asOf: ago(14), confirmation: 'waiting' }, { name: 'Cara Lund', confirmation: 'never' }, { name: 'Dan', asOf: ago(5), confirmation: 'confirmed' }] });
-  ok(r.others[0].words === 'as of their last sync, 14 min ago · waiting for GitHub to confirm' && r.others[0].waiting === true, 'a changed copy not yet confirmed: the last confirmed time and the quiet sentence');
+  ok(r.others[0].words === 'as of their last update, 14 min ago · waiting for GitHub to confirm' && r.others[0].waiting === true, 'a changed copy not yet confirmed: the last confirmed time and the quiet sentence');
   ok(r.others[1].words === '' && r.others[1].changeAt === null && r.others[1].name === 'Cara Lund', 'a first copy never confirmed shows the name and nothing else');
-  ok(r.others[2].waiting === undefined && r.others[2].words === 'as of their last sync, 5 min ago', 'a confirmed person is plain');
+  ok(r.others[2].waiting === undefined && r.others[2].words === 'as of their last update, 5 min ago', 'a confirmed person is plain');
   ok(!r.others.some((o) => /warn|held|wrong|refus|fail|not checked/i.test(o.words)), 'never a warning word');
 }
 

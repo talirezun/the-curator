@@ -318,7 +318,7 @@ export const possessive = (label) => cleanName(label) + '’s';
 
 // ── 1.2 Terms ─────────────────────────────────────────────────────────────
 export const TEAM_PROJECT = 'Team project';
-export const AS_OF_THEIR_LAST_SYNC = 'as of their last sync';
+export const AS_OF_THEIR_LAST_SYNC = 'as of their last update';
 export const READY_TO_START = 'Ready to start';
 export const UNNAMED_COMPUTER = 'Unnamed computer';
 export const OPEN_TO_NAME_IT = 'open The Curator there to name it';
@@ -351,7 +351,7 @@ export const TEAM_START = Object.freeze({
   ]),
   seesIdentityTitle: 'Your name, your agents and your computers',
   seesIdentityDetail: (name, computers) => cleanName(name) + ' · ' + (Array.isArray(computers) ? computers.map(cleanName).join(', ') : ''),
-  stays: 'Stays private: your brief, your full handoffs, your wiki and your keys.',
+  stays: 'Stays private: your brief, your full handoffs, your pages and your keys.',
   planner: (agent) => 'Your agent ' + cleanName(agent) + ', on this computer, writes the tasks and gives them out. You can change this later.',
   /** `warns`: the last sentence only if the live test passes (§15). */
   trust: ({ newPeople = false, warns = true } = {}) => 'Only for people you trust: everyone ' + (newPeople ? 'you invite' : 'in this Shared Brain') +
@@ -361,7 +361,7 @@ export const TEAM_START = Object.freeze({
   undo: 'Undo',
   next: 'Next: invite people. They join in The Curator on their own computer.',
   copyInvitation: 'Copy the invitation',
-  pasteIt: 'Paste it into an email or a chat. It contains no password.',
+  pasteIt: 'Paste it into an email or a message. It contains no password.',
   inviteMore: 'Invite more people',
   // New people only (02c, 02d): two numbered cards.
   step1Head: '1. Give each person access on GitHub',
@@ -371,7 +371,7 @@ export const TEAM_START = Object.freeze({
   personalButton: 'Add people on GitHub',
   personalNote: (repo) => 'Add them as collaborators of the ' + repoQ(repo) + '.',
   step2Head: '2. Send them the invitation',
-  step2Body: 'Paste it into an email or a chat. It contains no password.',
+  step2Body: 'Paste it into an email or a message. It contains no password.',
 });
 
 /** The invitation itself (the copied text). `owner` is a person's full name. */
@@ -393,12 +393,12 @@ export const TEAM_PLACE = Object.freeze({
   bestOrg: 'Best: create it in a free GitHub organization, not in your personal account. Then nobody has to give The Curator access to anything else.',
   tokenWhat: 'A GitHub token is a password that GitHub makes for one app. With it, The Curator opens the team’s folder on GitHub in your name. It stays on this computer.',
   tokenChoose: (org, repo) => 'On GitHub, choose: the ' + orgQ(org) + ', only the ' + repoQ(repo) + ', and “Contents: Read and write”.',
-  createToken: 'Create the token on GitHub',
-  pasteToken: 'Paste the token',
+  createToken: 'Create the GitHub token',
+  pasteToken: 'Paste the GitHub token',
   checkContinue: 'Check and continue',
-  broadHead: 'This token opens all your repositories.',
-  broadBody: (repo) => 'The ' + repoQ(repo) + ' is in a personal account. For that, GitHub has only the older kind of token (“classic”, with “repo” ticked). Give it an end date, and delete it on GitHub when you leave the team.',
-  mustApprove: (org) => 'The owner of the ' + orgQ(org) + ' must approve your token on GitHub first. Ask them, then press Check and continue.',
+  broadHead: 'This GitHub token opens all your repositories.',
+  broadBody: (repo) => 'The ' + repoQ(repo) + ' is in a personal account. For that, GitHub has only the older kind of GitHub token (“classic”, with “repo” ticked). Give it an end date, and delete it on GitHub when you leave the team.',
+  mustApprove: (org) => 'The owner of the ' + orgQ(org) + ' must approve your GitHub token first. Ask them, then press Check and continue.',
 });
 
 // ── 04a, 04b · join ───────────────────────────────────────────────────────
@@ -428,8 +428,8 @@ export const TEAM_NO_ACCESS = Object.freeze({
   calm: 'Nothing is wrong on your computer.',
   accept: Object.freeze({ title: 'Accept the invitation', detail: 'It is in an email from GitHub.' }),
   noEmail: Object.freeze({ title: 'No email, or has it expired?', detail: 'Ask the person who invited you to give you access on GitHub.' }),
-  alreadyAccepted: (org) => Object.freeze({ title: 'Already accepted?', detail: 'Create the token again. The ' + orgQ(org) + ' may have to approve it.' }),
-  tokenKept: 'Your token is kept. You do not need a new one.',
+  alreadyAccepted: (org) => Object.freeze({ title: 'Already accepted?', detail: 'Create the GitHub token again. The ' + orgQ(org) + ' may have to approve it.' }),
+  tokenKept: 'Your GitHub token is kept. You do not need a new one.',
   tryAgain: 'Try again',
   copyMessage: 'Copy a message to ask for access',
   messageNote: (login) => 'The message contains your GitHub username, ' + cleanName(login) + '.',
@@ -443,8 +443,8 @@ export const TEAM_TASKS = Object.freeze({
   plansMine: (agent, others) => 'Your ' + cleanName(agent) + ' plans the tasks · ' + joinList(others) + ' work with you.',
   /** "Ana’s Claude Code plans the tasks · you and Cara work with Ana." (`ownerLabel` from personLabel) */
   plansTheirs: (ownerLabel, agent, others) => possessive(ownerLabel) + ' ' + cleanName(agent) + ' plans the tasks · ' + joinList(['you'].concat(others || [])) + ' work with ' + cleanName(ownerLabel) + '.',
-  /** "As of their last sync: Ben 14 min ago · Cara 3 days ago" (`list`: [{label, age}]) */
-  asOfLine: (list) => 'As of their last sync: ' + (Array.isArray(list) ? list.map((p) => cleanName(p.label) + ' ' + (p.age || 'a time not known')).join(' · ') : ''),
+  /** "As of their last update: Ben 14 min ago · Cara 3 days ago" (`list`: [{label, age}]) */
+  asOfLine: (list) => 'As of their last update: ' + (Array.isArray(list) ? list.map((p) => cleanName(p.label) + ' ' + (p.age || 'a time not known')).join(' · ') : ''),
   line: (person, harness, computer) => [person, harness, computer].filter((x) => typeof x === 'string' && x).map(cleanName).join(' · '),
   reviewPerson: (name) => 'review: ' + cleanName(name),
   reviewYours: (agent) => 'review: your ' + cleanName(agent),
@@ -474,7 +474,7 @@ export const TEAM_LEAVE = Object.freeze({
   sentLabel: 'What you sent to the team:',
   deleteSent: 'Delete it from GitHub · others may keep copies',
   button: 'Leave the project',
-  lastStep: 'Last step: delete the token on GitHub.',
+  lastStep: 'Last step: delete the GitHub token.',
 });
 
 // ── 08b · remove ──────────────────────────────────────────────────────────
@@ -525,7 +525,6 @@ export const READY_WORDS = Object.freeze({
   savedAgo: (age) => 'saved ' + (age || 'earlier'),
   sayContinue: 'say “continue” in it',
   nothingToFix: 'Nothing to fix. Start it once on this computer.',
-  alreadyDone: 'Already done',
   sayContinueLong: 'Say “continue” in it. Once it has read the project, it shows Can continue.',
   noSaveHere: 'No save from here yet. It saves when it has something to hand over.',
   noSaveThere: 'no save from there yet',
@@ -543,7 +542,7 @@ export const WIDGET_WORDS = Object.freeze({
   connection: 'Your computers are kept in step',
   connectionDetail: (checkedAge, computer, changeAge) => 'checked ' + (checkedAge || 'earlier') + (computer ? ' · ' + cleanName(computer) + ' changed ' + (changeAge || 'a time not known') : ''),
   peopleLine: (list) => (Array.isArray(list) ? list.map((p) => cleanName(p.name) + ' ' + (p.age || 'a time not known')).join(' · ') : ''),
-  peopleDetail: 'your team, as of their last sync',
+  peopleDetail: 'your team, as of their last update',
   laneOffTitle: (computer) => cleanName(computer),
   laneOffDetail: (age) => AS_OF_BACKUP(age || 'earlier') + ' · keep in step…',
   open: 'Open The Curator',
@@ -565,7 +564,7 @@ const N = (v, d) => cleanName(v) || d;
 export const REFUSAL_WORDS = Object.freeze({
   // the contract's own words (§6)
   'team-needs-write': () => ({ simple: 'This GitHub token can only read. Working in a team needs one that can also write.', act: 'Create a GitHub token that can also write.' }),
-  'token-waiting': () => ({ simple: 'The organization’s owner must approve this token on GitHub first.', act: 'Ask them, then try again.' }),
+  'token-waiting': () => ({ simple: 'The organization’s owner must approve this GitHub token first.', act: 'Ask them, then try again.' }),
   'not-owner': (c) => ({ simple: 'Only ' + N(c.owner, 'the owner') + ' can change that.', act: 'Ask ' + N(c.owner, 'the owner') + ' to do it.' }),
   removed: (c) => ({ simple: N(c.owner, 'The owner') + ' removed you from this project. Your copy stays on this computer.', act: 'Ask ' + N(c.owner, 'the owner') + ' if you should be back in.' }),
   'team-newer': (c) => ({ simple: N(c.person, 'Someone') + ' uses a newer version. Update The Curator to see ' + (c.person ? 'their' : 'the') + ' work.', act: 'Update The Curator.' }),

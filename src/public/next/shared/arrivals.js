@@ -8,7 +8,7 @@
  * TWO FACTS, NEVER MIXED
  *   the CONNECTION  our own last check that worked (`lane.checkedAt`)      "kept in step · checked 1 min ago"
  *   a COMPUTER      when its newest change was SENT (`sentAt`)               "last change 9 min ago"
- *   a PERSON        the same, in the owner's words                           "as of their last sync, 14 min ago"
+ *   a PERSON        the same, in the owner's words                           "as of their last update, 14 min ago"
  * The connection may carry a mark (✓ only when the check is at most 5 minutes old
  * AND something has arrived at least once; otherwise a grey dot). A computer or
  * a person NEVER carries a mark.

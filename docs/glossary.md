@@ -56,7 +56,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Invitation | What the owner copies and sends: an invite code and two lines of help. A person joins with it in Setup › Join a Team project. | "invite link" |
 | Accept · Decline | The person's own press on a task offered to them. Nothing is accepted automatically. | "Take"; "Claim"; "Assign to me" |
 | waits for ‹person› to accept | A line on a task, never a state: the task is To do. Code and docs may say "offered". | "Pending"; "Offered" (on screen) |
-| as of their last sync | Another person's time: when their newest change was sent. The one place "sync" stays, because it is the owner's approved phrase. Never "live", never "in step". | "live"; "online"; "in step" (for a person) |
+| as of their last update | Another person's time: when their newest change was sent. Never "live", never "in step". | "live"; "online"; "in step" (for a person) |
 | last change ‹age› | A computer's time: when its newest change was sent. Never carries a mark. | "last seen"; "last active" |
 | kept in step · checked ‹age› | The connection's time: our own last check that worked. A ✓ only when that check is 5 minutes old or less and something has arrived at least once; otherwise a grey dot. Never "kept in step" without an arrival. | "synced"; "in step" with nothing arrived |
 | Unnamed computer | A computer whose name is not known here yet. Setup says "open The Curator there to name it". | "Another computer" (as a name) |

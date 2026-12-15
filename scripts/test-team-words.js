@@ -26,7 +26,7 @@ section('§1 the approved sentences');
 {
   eq(W.TEAM_START.title, 'Work with other people', 'start: title');
   eq(W.TEAM_START.intro, 'This becomes a Team project: one list of tasks, and everyone works with their own agents.', 'start: intro');
-  eq(W.TEAM_START.stays, 'Stays private: your brief, your full handoffs, your wiki and your keys.', 'start: what stays private');
+  eq(W.TEAM_START.stays, 'Stays private: your brief, your full handoffs, your pages and your keys.', 'start: what stays private');
   eq(W.TEAM_START.planner('Claude Code'), 'Your agent Claude Code, on this computer, writes the tasks and gives them out. You can change this later.', 'start: the planner');
   eq(W.TEAM_START.trust(), 'Only for people you trust: everyone in this Shared Brain can read all of this, and could change it. The Curator warns you if someone changes another person’s part.', 'start: trust');
   eq(W.TEAM_START.trust({ newPeople: true }), 'Only for people you trust: everyone you invite can read all of this, and could change it. The Curator warns you if someone changes another person’s part.', 'start: trust, new people');
@@ -39,18 +39,18 @@ section('§1 the approved sentences');
     'Ana Kos invites you to work on the project “ticket-search” with The Curator.\n1. You need The Curator 4.19 or later: D\n2. Open Setup, choose Join a Team project, and paste this invite code: sbi_x\nIf you are new to the team, GitHub also sends you an email. Accept that invitation first.', 'the invitation');
   eq(W.TEAM_PLACE.tokenWhat, 'A GitHub token is a password that GitHub makes for one app. With it, The Curator opens the team’s folder on GitHub in your name. It stays on this computer.', 'place: what a token is');
   eq(W.TEAM_PLACE.tokenChoose('acme-demo', 'search-team'), 'On GitHub, choose: the organization “acme-demo”, only the repository “search-team”, and “Contents: Read and write”.', 'place: which token');
-  eq(W.TEAM_PLACE.broadBody('search-team'), 'The repository “search-team” is in a personal account. For that, GitHub has only the older kind of token (“classic”, with “repo” ticked). Give it an end date, and delete it on GitHub when you leave the team.', 'place: the broad token');
-  eq(W.TEAM_PLACE.mustApprove('acme-demo'), 'The owner of the organization “acme-demo” must approve your token on GitHub first. Ask them, then press Check and continue.', 'place: waits for approval');
+  eq(W.TEAM_PLACE.broadBody('search-team'), 'The repository “search-team” is in a personal account. For that, GitHub has only the older kind of GitHub token (“classic”, with “repo” ticked). Give it an end date, and delete it on GitHub when you leave the team.', 'place: the broad token');
+  eq(W.TEAM_PLACE.mustApprove('acme-demo'), 'The owner of the organization “acme-demo” must approve your GitHub token first. Ask them, then press Check and continue.', 'place: waits for approval');
   eq(W.TEAM_JOIN.emailNote, 'GitHub also sent you an email. Accept that invitation first. No email? Ask the person who invited you.', 'join: the email');
   eq(W.TEAM_JOIN.agentDetail('Codex', 'ThinkPad'), 'Codex on ThinkPad, and how far your tasks are', 'join: agent and computer');
   eq(W.TEAM_JOIN.noWork, 'Joining starts no work. You accept each task yourself.', 'join: no work');
   eq(W.TEAM_NO_ACCESS.head, 'GitHub does not let you in yet.', 'no access: head');
-  eq(W.TEAM_NO_ACCESS.alreadyAccepted('acme-demo').detail, 'Create the token again. The organization “acme-demo” may have to approve it.', 'no access: organization only');
+  eq(W.TEAM_NO_ACCESS.alreadyAccepted('acme-demo').detail, 'Create the GitHub token again. The organization “acme-demo” may have to approve it.', 'no access: organization only');
   eq(W.TEAM_NO_ACCESS.messageNote('ben-demo'), 'The message contains your GitHub username, ben-demo.', 'no access: the note');
   eq(W.TEAM_NO_ACCESS.noWrite, 'You can read the team’s folder, but not write to it. Ask the person who invited you for the role “Write”.', 'no access: read but not write');
   eq(W.TEAM_TASKS.plansMine('Claude Code', ['Ben', 'Cara']), 'Your Claude Code plans the tasks · Ben and Cara work with you.', 'tasks: yours');
   eq(W.TEAM_TASKS.plansTheirs('Ana', 'Claude Code', ['Cara']), 'Ana’s Claude Code plans the tasks · you and Cara work with Ana.', 'tasks: theirs');
-  eq(W.TEAM_TASKS.asOfLine([{ label: 'Ben', age: '14 min ago' }, { label: 'Cara', age: '3 days ago' }]), 'As of their last sync: Ben 14 min ago · Cara 3 days ago', 'tasks: as of their last sync');
+  eq(W.TEAM_TASKS.asOfLine([{ label: 'Ben', age: '14 min ago' }, { label: 'Cara', age: '3 days ago' }]), 'As of their last update: Ben 14 min ago · Cara 3 days ago', 'tasks: as of their last update');
   eq(W.TEAM_TASKS.line('Ben', 'Codex', 'ThinkPad'), 'Ben · Codex · ThinkPad', 'tasks: person · agent harness · computer');
   eq(W.TEAM_TASKS.line('', 'Codex', 'ThinkPad'), 'Codex · ThinkPad', 'tasks: your own agents without a person');
   eq(W.TEAM_TASKS.reviewPerson('Ben Ito'), 'review: Ben Ito', 'tasks: review by a person');
@@ -65,7 +65,7 @@ section('§1 the approved sentences');
   eq(W.TEAM_LEAVE.givenDetail(['T-009']), 'T-009, with your last handoff, so someone can go on', 'leave: given back, detail');
   eq(W.TEAM_LEAVE.staysInTitle('Platform team'), 'You stay in the Shared Brain “Platform team”', 'leave: stays in the Shared Brain');
   eq(W.TEAM_LEAVE.deleteSent, 'Delete it from GitHub · others may keep copies', 'leave: delete what you sent');
-  eq(W.TEAM_LEAVE.lastStep, 'Last step: delete the token on GitHub.', 'leave: last step');
+  eq(W.TEAM_LEAVE.lastStep, 'Last step: delete the GitHub token.', 'leave: last step');
   eq(W.TEAM_REMOVE.title('Cara Lund'), 'Remove Cara Lund from the project', 'remove: title');
   eq(W.TEAM_REMOVE.comeBackDetail('Cara', ['T-007', 'T-008']), 'T-007 and T-008, with Cara’s last handoffs', 'remove: tasks come back');
   eq(W.TEAM_REMOVE.stillRead('Cara'), 'Cara can still read the project on GitHub.', 'remove: can still read');
@@ -85,7 +85,7 @@ section('§1 the approved sentences');
   eq(W.WIDGET_WORDS.connection, 'Your computers are kept in step', 'widget: the connection');
   eq(W.WIDGET_WORDS.connectionDetail('1 min ago', 'Mac mini', '9 min ago'), 'checked 1 min ago · Mac mini changed 9 min ago', 'widget: checked · changed');
   eq(W.WIDGET_WORDS.peopleLine([{ name: 'Ben Ito', age: '14 min ago' }, { name: 'Cara Lund', age: '3 days ago' }]), 'Ben Ito 14 min ago · Cara Lund 3 days ago', 'widget: people');
-  eq(W.WIDGET_WORDS.peopleDetail, 'your team, as of their last sync', 'widget: people, detail');
+  eq(W.WIDGET_WORDS.peopleDetail, 'your team, as of their last update', 'widget: people, detail');
   eq(W.WIDGET_WORDS.laneOffDetail('20 hr ago'), 'as of its backup 20 hr ago · keep in step…', 'widget: lane off');
   eq(W.WIDGET_WORDS.moreInHome(2), '2 more in Home', 'widget: more in Home');
   eq(W.TEAM_GLOSS.pullRequest, 'A pull request is a finished change that waits on GitHub. Merging it puts it into the project.', 'gloss: pull request, merge');
@@ -121,7 +121,7 @@ section('§2 refusals: a sentence and a way forward, never a code in Simple');
   }
   ok(bad.length === 0, 'each: a sentence, a way forward, no code in Simple, the code in Pro', bad);
   eq(W.refusalWords('team-needs-write').simple, 'This GitHub token can only read. Working in a team needs one that can also write.', 'the contract’s own words: team-needs-write');
-  eq(W.refusalWords('token-waiting').simple, 'The organization’s owner must approve this token on GitHub first.', 'the contract’s own words: token-waiting');
+  eq(W.refusalWords('token-waiting').simple, 'The organization’s owner must approve this GitHub token first.', 'the contract’s own words: token-waiting');
   eq(W.refusalWords('not-owner', { owner: 'Ana Kos' }).simple, 'Only Ana Kos can change that.', 'the contract’s own words: not-owner');
   eq(W.refusalWords('removed', { owner: 'Ana Kos' }).simple, 'Ana Kos removed you from this project. Your copy stays on this computer.', 'the contract’s own words: removed');
   eq(W.refusalWords('team-newer', { person: 'Ben' }).simple, 'Ben uses a newer version. Update The Curator to see their work.', 'the contract’s own words: team-newer');
@@ -147,7 +147,7 @@ section('§3 the marker vocabulary');
 section('§4 the glossary');
 {
   const g = readFileSync(path.join(ROOT, 'docs/glossary.md'), 'utf8');
-  for (const t of ['Owner', 'Invitation', 'Accept · Decline', 'waits for ‹person› to accept', 'as of their last sync', 'last change ‹age›', 'kept in step · checked ‹age›', 'Unnamed computer', 'Ready to start', 'waiting for GitHub to confirm', 'Repository', 'Pull request · Merge']) {
+  for (const t of ['Owner', 'Invitation', 'Accept · Decline', 'waits for ‹person› to accept', 'as of their last update', 'last change ‹age›', 'kept in step · checked ‹age›', 'Unnamed computer', 'Ready to start', 'waiting for GitHub to confirm', 'Repository', 'Pull request · Merge']) {
     const n = g.split('\n').filter((l) => l.startsWith('| ' + t + ' |')).length;
     ok(n === 1, 'the glossary names "' + t + '" once');
   }

@@ -54,12 +54,6 @@ export const ALLOW = [
   { word: 'token', in: /mount token|Every caller must pass the token/, file: /^app\.js$/, why: 'a developer console warning, never drawn' },
   { word: 'token', in: /Unexpected token/, file: /user-errors\.js$/, why: 'the text of a browser JSON error the sentence catalogue recognises' },
   { word: 'token', in: /token breakdown|Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro: tokens), the glossary’s "Token (model)"' },
-  // — v4.19.0 (contract §1.1, §1.2: the owner's approved sentences of Team projects) ——————————
-  { word: 'sync', in: /as of their last sync/i, optional: true, why: 'the owner’s approved words for another person’s time (contract §1.2): never “live”, never “in step”' },
-  { word: 'token', in: /^(Create the token on GitHub$|Paste the token$|Create the token again\. The organization|This token opens all your repositories\.)/, optional: true, why: 'the owner’s approved sentences: the GitHub token was named and explained one line above (contract §1.3, §1.4: explained once, where first met)' },
-  { word: 'token', in: /^A GitHub token is a password|^The Curator cannot open|older kind of token|must approve your token on GitHub|Your token is kept|delete the token on GitHub|approve this token on GitHub first/, optional: true, why: 'the owner’s approved sentences about the GitHub token, said where it is first met (contract §1.3)' },
-  { word: 'chat', in: /Paste it into an email or a chat/, optional: true, why: 'ordinary English: how a person sends the invitation (contract §1.3)' },
-  { word: 'your wiki', in: /Stays private: your brief, your full handoffs, your wiki and your keys/, optional: true, why: 'the owner’s approved sentence (contract §1.3): the wiki is the person’s own and is not sent' },
   // — git's own verbs, and ordinary English —————————————————————————
   { word: 'push', in: /commit and push|push it|push here|git push/, why: 'git, about the project’s own repository (not Backup or a Shared Brain)' },
   { word: 'pull', in: /pull requests?\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 Tasks: "pull request #418", the §9 merge rule)' },
