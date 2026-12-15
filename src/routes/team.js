@@ -70,6 +70,7 @@ export const DOWNLOAD_URL = 'https://github.com/talirezun/the-curator/releases';
 /** A press waits this long for GitHub; after that the tick carries it and the answer says `queued`. */
 export const SEND_WAIT_MS = 6000;
 const GITHUB_MS = 8000;
+const CONNECT_AGAIN_MS = 1500;
 const SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const TASK_RE = /^T-\d{3,6}$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
@@ -87,7 +88,7 @@ const STATUS = new Map([
   ...['readonly', 'not-owner', 'team-no-access', 'no-access', 'no-write', 'team-needs-write'].map((r) => [r, 403]),
   ...['unknown-project', 'unknown-state-project', 'unknown-domain', 'run-not-found', 'unknown-person'].map((r) => [r, 404]),
   ...['io', 'backup_failed', 'failed'].map((r) => [r, 500]),
-  ...['team-offline', 'team-github-trouble', 'github-offline', 'github-trouble'].map((r) => [r, 502]),
+  ...['team-offline', 'team-github-trouble', 'team-not-yet', 'github-offline', 'github-trouble'].map((r) => [r, 502]),
   ['team-rate-limited', 429], ['github-busy', 429],
 ]);
 /** Codes of this file that shared/words.js does not know (asked of W in R-API.md). */
@@ -347,7 +348,10 @@ router.post('/connect', gate, wrap(async (req, res) => {
     clash = connectionClash(conn, getSharedBrains(), null);
   }
   if (clash) return refuse(res, 'already-connected', { connection: clash.clash && clash.clash.id ? clash.clash.id : null });
-  const place = await github(`/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`, token);
+  const look = () => github(`/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`, token);
+  let place = await look();
+  // An invitation accepted a second ago may not be known everywhere at GitHub: asked once more, then said.
+  if (place.status === 403 || place.status === 404) { await new Promise((ok) => setTimeout(ok, CONNECT_AGAIN_MS)); place = await look(); }
   if (place.status === 0) return refuse(res, 'github-offline');
   if (place.status === 429) return refuse(res, 'github-busy');
   if (place.status === 401) return refuse(res, 'token-refused');
@@ -412,13 +416,15 @@ router.post('/join/preview', gate, wrap(async (req, res) => {
   let owner = null;
   let name = w.name;
   let seen = null;
+  let r = null;
   if (w.conn) {
-    const r = await findIn(w.conn.id);
+    r = await findIn(w.conn.id);
     const hit = r.ok ? r.projects.find((x) => x.key === w.key) : null;
     seen = r.ok ? !!hit : null;
     if (hit) { owner = hit.owner; name = hit.name || name; }
   }
-  if (!name) return refuse(res, 'invalid-key');
+  // No name because GitHub did not answer is not a wrong code.
+  if (!name) return r && !r.ok ? refuseOut(res, r) : refuse(res, 'invalid-key');
   const slug = ws.slugSegment(name);
   const domains = await ownDomains();
   let existing = null;
@@ -447,7 +453,7 @@ router.post('/join', gate, wrap(async (req, res) => {
   const hit = r.ok ? r.projects.find((x) => x.key === w.key) : null;
   const name = (hit && hit.name) || w.name;
   const slug = ws.slugSegment(name || '');
-  if (!slug) return refuse(res, 'invalid-key');
+  if (!slug) return r.ok ? refuse(res, 'invalid-key') : refuseOut(res, r);
   const p = await projectOf(res, b.domain, slug, { exists: false });
   if (!p) return;
   const had = await existingIn(p.domain, slug);
