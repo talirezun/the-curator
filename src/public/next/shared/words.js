@@ -601,6 +601,7 @@ export const REFUSAL_WORDS = Object.freeze({
   stopped: () => ({ simple: 'This Team project has been stopped.', act: 'Your copy stays. Anyone can start a new Team project from it.' }),
   // tasks
   'not-offered': () => ({ simple: 'That task is no longer offered to you.', act: 'Open Tasks to see what is open now.' }),
+  'already-answered': () => ({ simple: 'You already answered this request to plan the tasks.', act: 'If you changed your mind, the person who started the project can ask you again.' }),
   changed: () => ({ simple: 'The task changed while you were reading it.', act: 'Read it again, then accept.' }),
   'invalid-answer': () => ({ simple: 'That answer cannot be used.', act: 'Choose Accept or Decline.' }),
   'unknown-project': () => ({ simple: 'The Curator does not know that project.', act: 'Pick a project from the list.' }),

@@ -296,6 +296,8 @@ export async function stopTeam(domain, project, input = {}) {
 export async function answerOrchestrator(domain, project, input = {}) {
   return change(domain, project, input, 'team-orchestrator-answer', async ({ t, cur, raw, now, target }) => {
     const o = t.view.orchestratorOffer;
+    // One answer to one request: a no stays in the owner's record to be read, and nobody may turn it into a yes behind it.
+    if (cur.orchestrates && cur.orchestrates.offer === input.offer) return refuse('already-answered', 'You already answered this request to plan the tasks.');
     if (!o || o.person.id !== cur.me.id || o.number !== input.offer) return refuse('not-offered', 'Nobody is asking you to plan the tasks now. It may have changed; look again.');
     if (input.answer !== 'accepted' && input.answer !== 'declined') return refuse('invalid-answer', 'Accept or decline.');
     if (input.answer === 'declined') return { team: { ...raw.team, orchestrates: { offer: o.number, answer: 'declined' } } };

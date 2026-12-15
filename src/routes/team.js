@@ -85,7 +85,7 @@ export function __setTeamRoutesForTest(o) { seams = o || {}; }
 
 const STATUS = new Map([
   ...['moved', 'changed', 'config_unreadable', 'locked', 'team-exists', 'key-in-use', 'own-project', 'project-exists', 'team-newer', 'stopped', 'removed', 'team-off',
-    'not-offered', 'no-change', 'owner-cannot-leave', 'already-connected', 'wrong-repository', 'undone', 'undo-expired', 'invalid-backup'].map((r) => [r, 409]),
+    'not-offered', 'already-answered', 'no-change', 'owner-cannot-leave', 'already-connected', 'wrong-repository', 'undone', 'undo-expired', 'invalid-backup'].map((r) => [r, 409]),
   ...['readonly', 'not-owner', 'team-no-access', 'no-access', 'no-write', 'team-needs-write'].map((r) => [r, 403]),
   ...['unknown-project', 'unknown-state-project', 'unknown-domain', 'run-not-found', 'unknown-person'].map((r) => [r, 404]),
   ...['io', 'backup_failed', 'failed'].map((r) => [r, 500]),

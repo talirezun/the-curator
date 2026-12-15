@@ -100,7 +100,7 @@ section('§2 refusals: a sentence and a way forward, never a code in Simple');
   // The codes of S-API.md §3 and CONTRACT §6 (written out here on purpose: a code dropped from words.js is red).
   const codes = ['team-needs-write', 'token-waiting', 'not-owner', 'removed', 'team-newer', 'config_unreadable',
     'team-exists', 'invalid-repo', 'invalid-person', 'invalid-name', 'unknown-agent', 'own-project', 'other-account', 'invalid-key', 'key-in-use', 'team-off',
-    'owner-cannot-leave', 'unknown-person', 'cannot-remove-yourself', 'no-change', 'not-offered', 'changed', 'invalid-answer',
+    'owner-cannot-leave', 'unknown-person', 'cannot-remove-yourself', 'no-change', 'not-offered', 'already-answered', 'changed', 'invalid-answer',
     'invalid-project', 'unknown-project', 'unknown-state-project', 'readonly', 'invalid-expect', 'moved', 'stopped', 'locked',
     'backup_failed', 'io', 'unsafe-path', 'invalid-backup', 'team-project', 'team-bad-path', 'team-over-cap', 'no-team-project',
     'invalid-computer', 'machine-unavailable', 'wrong-harness', 'not-orchestrator', 'spec-newer', 'spec-unreadable', 'unexpected_fields', 'no-access', 'no-write'];

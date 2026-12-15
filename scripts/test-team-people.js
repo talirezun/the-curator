@@ -291,6 +291,10 @@ section('a no to planning reaches the one who asked');
   const o = (await view(ana, A)).orchestratorOffer;
   ok(o && o.person.id === 300 && o.declined === true && (await view(ana, A)).orchestrator.person === 100, 'after the app settled it Ana can still read that Cara declined; she plans on herself', o);
   ok(!(await view(car, C)).orchestratorOffer.toYou, 'and Cara is not asked a second time');
+  for (const [ans, extra] of [['accepted', { agent: C.anti }], ['declined', {}]]) {
+    const twice = await press(car, C, 'answerOrchestrator', { offer: ask.offer, answer: ans, ...extra });
+    ok(!twice.ok && twice.reason === 'already-answered' && (await view(car, C)).orchestrator.person === 100, `the answered request takes no second answer (${ans})`, twice);
+  }
   const next = await press(ana, A, 'offerOrchestrator', { person: 300 });
   await W.round();
   ok(next.ok && next.offer > ask.offer && (await view(car, C)).orchestratorOffer.toYou === true && (await view(ana, A)).orchestratorOffer.declined === false, 'asked again, it is a new question', next);
@@ -329,6 +333,7 @@ section('a plan from an earlier turn does not come back when the team ends');
   for (const [c, o, scope, agent, id] of [[b1, Y.B, 'codex', Y.B.codex, 200], [c1, Y.C, 'antigravity', Y.C.anti, 300]]) {
     const ask = await go(a1, Y.A, 'offerOrchestrator', { person: id }); await V.round();
     ok(ask.ok && (await go(c, o, 'answerOrchestrator', { offer: ask.offer, answer: 'accepted', agent })).ok, `${c.who.name} plans`);
+    const twice = await go(c, o, 'answerOrchestrator', { offer: ask.offer, answer: 'declined' }); ok(!twice.ok && twice.reason === 'already-answered', 'a yes is not turned into a no by a second answer', twice);
     const s2 = await plan(c, o, scope, text(agent)); ok(s2.ok, 'and writes a task for the own agent', s2);
     await V.round(); await V.on(a1, () => V.TR.settleTeam(Y.A.d, Y.A.p)); await V.round();
   }
