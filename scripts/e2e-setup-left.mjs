@@ -335,9 +335,11 @@ try {
     ag.length === 5 && ag.find((a) => a.title === 'OpenCode').word === 'Failed' && ag.find((a) => a.title === 'Codex').word === 'Update available' && ag.every((a) => a.btns === 1), JSON.stringify(ag));
   await shot('07a-agents-page-simple-light-1440');
   const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => ({ p: r.getAttribute('data-mem-project'), word: [...(r.closest('.cur-sb-pair') || r).querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).join('|') })));
-  const want = { 'exhibit-site': 'Ready', 'lecture-series': 'Folder not set' };
+  // v4.19.0 (F18): a need only the project's own page can answer raises its word over Setup's calm one, so exhibit-site's word is
+  // compared with its own tab in §6b (an amber count on the tab beside a calm word in the sidebar was the owner's finding).
+  const want = { 'exhibit-site': '', 'lecture-series': 'Folder not set' };
   const bad6 = Object.entries(want).filter(([p, w]) => { const r = side.find((x) => x.p === p); return !r || !r.word.includes(w); });
-  step('the project sidebar says Setup\'s ONE word per project (exhibit-site Ready, lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
+  step('the project sidebar says Setup\'s ONE word per project (lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && side.every((x) => /^(Ready|Needs you|Update available|Folder not set|Not committed yet)(\||$)/.test(x.word)) && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
   step('no "need a step" anywhere on Agents\' brain or Home (C3/C5)', !(await page.evaluate(() => /needs? a step/.test(document.body.innerText))));
   await pressAt('.prj-agents-page [data-kit-row-open="here:opencode"]');
   await until('OpenCode\'s card in Setup', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'OpenCode', null, 20000);
@@ -365,6 +367,9 @@ try {
       await delay(300);
       await pressAt(ROW('exhibit-site'));
       await until('exhibit-site', () => !!document.querySelector('#mem-row-early-computing--exhibit-site[aria-current="true"]') && !!document.getElementById('prj-setup'), null, 20000);
+      const f18 = await page.evaluate((s) => { const r = document.querySelector(s); const t = document.getElementById('prj-tab-now');
+        return { word: [...(r.closest('.cur-sb-pair') || r).querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).join('|'), tabNeeds: !!(t && t.querySelector('.kit-count-need')), tab: t ? t.textContent : '' }; }, ROW('exhibit-site'));
+      step(mode + ': the sidebar and the project agree: exhibit-site is “Needs you” exactly when its first tab counts a need', !!f18.tab && /Needs you/.test(f18.word) === f18.tabNeeds, JSON.stringify(f18));
       await pressAt('#prj-setup');
       await until('its setup', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'exhibit-site', null, 20000);
       const y0 = await page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top, ROW('lecture-series'));
@@ -384,7 +389,8 @@ try {
       const b = await now();
       step(mode + ': “Folder not set” in the sidebar selects the project and opens its folder step, focus in Setup', b.crumb === 'lecture-series' && await page.evaluate((s) => document.querySelector(s).getAttribute('aria-current') === 'true' && document.getElementById('setup-dock').contains(document.activeElement), ROW('lecture-series')), JSON.stringify(b));
       await shot('f18-folder-step-' + mode.toLowerCase());
-      if (await page.evaluate(() => { const f = document.getElementById('su-folder-path'); return !f.offsetParent; })) await pressAt('#setup-dock .su-fold summary');
+      // A closed fold's field still has an offsetParent (Chrome hides it by content-visibility): ask the fold itself.
+      if (await page.evaluate(() => !!document.getElementById('su-folder-path').closest('details:not([open])'))) await pressAt('#setup-dock .su-fold summary');
       await delay(250);
       await pressAt('#su-folder-path');
       await page.send('Input.insertText', { text: '/tmp/typed-not-applied' });
