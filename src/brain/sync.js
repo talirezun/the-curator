@@ -526,10 +526,10 @@ export function enableStatusCache(on = true) {
 // there a HEAD, an origin/main, which commits GitHub lacks, the recorded folder and last backup) is
 // made ONLY of files refsFingerprint() covers, so with the same fingerprint it has the same answer.
 // A reading that expired, or that a save dropped, therefore asks 2 questions, not 7. Kept only when
-// git really answered (`whole`: a failure is never kept as "none") and nothing moved meanwhile. Only
+// git really answered (a failure throws, or `whole` says so: never kept as "none") and nothing moved meanwhile. Only
 // in the app's server (_statusCacheOn); the sync operations' own checks never come through here.
 const _byRefs = new Map();   // question → { fp, value }
-async function keptByRefs(question, read, whole) {
+async function keptByRefs(question, read, whole = () => true) {
   if (!_statusCacheOn) return read();
   const gitDir = currentGitDir();
   const fp = refsFingerprint(gitDir);
@@ -2915,11 +2915,13 @@ async function recordSyncSuccess(gitDir) {
 }
 
 async function readLastSyncStamp() {
-  try {
-    const { stdout } = await git(['config', '--get', LAST_SYNC_KEY]);
-    const v = stdout.trim();
-    return v && Number.isFinite(Date.parse(v)) ? v : null;
-  } catch { return null; /* exit 1 = never recorded */ }
+  try { return await askLastSyncStamp(); } catch { return null; }
+}
+/** The same, but a git that did not answer throws: null is only "never recorded" (exit 1). */
+async function askLastSyncStamp() {
+  const { stdout } = await gitArgv(['config', '--get', LAST_SYNC_KEY], { okCodes: [1] });
+  const v = stdout.trim();
+  return v && Number.isFinite(Date.parse(v)) ? v : null;
 }
 
 const zList = (out) => String(out || '').split('\0').map((s) => s.trim()).filter(Boolean);
@@ -3029,13 +3031,13 @@ async function computeStatus() {
   try {
     const up = await readUp();
     const pending = await countNotOnGitHub(up);
-    const lastSync = await keptByRefs('last-sync', readLastSyncStamp, (v) => v !== null);
+    const lastSync = await keptByRefs('last-sync', askLastSyncStamp).catch(() => null);
     // The folder this backup is bound to (the Sync page's Connection tab,
     // phase 5): the recorded curator.workTree, as recorded, plus a `~/...`
     // spelling for the screen. Null when nothing is recorded yet (an install
     // before v4.1.2 until its first sync) or the record cannot be read.
     let workTree = null;
-    try { workTree = await keptByRefs('folder', readRecordedFolder, (v) => v !== null); } catch { workTree = null; }
+    try { workTree = await keptByRefs('folder', readRecordedFolder); } catch { workTree = null; }
 
     return {
       configured: true,

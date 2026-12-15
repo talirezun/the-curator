@@ -265,11 +265,10 @@ try {
       const said = ({ needs, needsCount, ...x }) => JSON.stringify(x);   // the needs carry times of now
       const whole = async () => { sync.__resetStatusCache(); return sync.getStatus(); };
       const again = async () => { L.noteWrite(); const n = spawned(); const v = await sync.getStatus(); return { v, n: spawned() - n }; };
-      shg(gitDir, domains, ['config', 'curator.workTree', domains]); shg(gitDir, domains, ['config', 'curator.lastSyncAt', '2026-12-15T08:00:00.000Z']);   // as after any backup
       await whole();
       await writeFile(path.join(domains, 'alpha', 'wiki', 'concepts', 'c5.md'), '# c5\n');
       const a = await again();
-      ok(a.n === 2 && a.v.changesCount === 3, `after a save: ${a.n} git children, and the save is counted`, [a.n, a.v.changesCount]);
+      ok(a.n === 2 && a.v.changesCount === 3, `after a save: ${a.n} git children, and the save is counted (no backup recorded yet: that answer is kept too)`, [a.n, a.v.changesCount]);
       ok(said(a.v) === said(await whole()), 'and it says what a reading that kept nothing says');
       shg(gitDir, domains, ['add', 'alpha/wiki/concepts/c5.md']); shg(gitDir, domains, ['commit', '-q', '-m', 'five']);
       const b = await again();
