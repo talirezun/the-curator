@@ -12,6 +12,8 @@
  *     onClearMap() — "Clear the map" was pressed (the answer is cleared; the host's band follows),
  *     // integration (2026-12-05): a host that draws its OWN head band
  *     head: false, obstacles() → [Element] (the host's panels labels avoid),
+ *     onWait({ card, part }) — the map is not (all) there yet (wait.js): card = the stage
+ *     says it itself, part = { missing, total, state } for the host's band; null = all drawn,
  *     card() → bool (Pro's hover card on a numbered page) });
  *   stage.showBrain() · beginAnswer({domain, question, readCount?}) · read(pages) ·
  *   cite(n, ref) · settle({cited}) → { unlinked } · connect(steps | {steps, bridgeAt}) ·
@@ -86,6 +88,7 @@ import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sa
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, onlyType, typesOn, typesOff, KIND_OF_TYPE, maskOf, bit, hasBit, kindCode, isFaint, PINNED, FAINT_ALPHA, scopeCounts, scopePages, LEGEND_LINE2, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
 import { selectCardHtml } from './select-card.js';
 import { layersPanelHtml } from './layers-panel.js';
+import { waitOf, partWait, waitDelay, waitCardHtml } from './wait.js';
 import { segmented, wireSegmented } from '../tabs.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
 import { IDENTITY_PALETTE } from '../identity-palette.js';
@@ -266,6 +269,7 @@ export async function mountStage(el, o) {
       '<div class="cst-lasso-label" aria-hidden="true" hidden></div>' +
       '<div class="cst-badges"></div>' +
       '<p class="cst-live" role="status" aria-live="polite"></p>' +
+      '<div class="cst-waithost">' + waitCardHtml({ state: 'opening' }) + '</div>' +
     '</div>' +
     '<nav class="cst-nav" aria-label="' + esc(W.NAV.where) + '" hidden><div class="cst-tools" role="toolbar" aria-label="' + esc(W.TOOLS.label) + '"></div><ol class="cst-crumbs"></ol></nav>' +
     '<header class="cst-head">' +
@@ -292,6 +296,7 @@ export async function mountStage(el, o) {
   const navLabelsEl = $('.cst-navlabels'); const marksEl = $('.cst-marks'); const liveEl = $('.cst-live');
   const navEl = $('.cst-nav'); const crumbsEl = $('.cst-crumbs'); const hovCardEl = $('.cst-hovcard'); const selCardEl = $('.cst-selcard');
   const toolsEl = $('.cst-tools'); const lassoEl = $('.cst-lasso'); const lassoLabelEl = $('.cst-lasso-label');
+  const waitEl = $('.cst-waithost');
   const selBoxEl = $('.cst-selbox'); const layersEl = $('.cst-layers');
   const measureCtx = document.createElement('canvas').getContext('2d');
   if (measureCtx) measureCtx.font = LABEL_FONT;
@@ -323,7 +328,7 @@ export async function mountStage(el, o) {
     read: [], readRefs: [], readCount: 0, quoted: new Map(), // n → { ref, title, gi, linked }
     unlinked: new Set(), steps: [], bridgeAt: [], fullScreen: null,
   };
-  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), rank: null, kc: new Uint8Array(0), kindBy: [], others: false, ready: false };
+  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), rank: null, kc: new Uint8Array(0), kindBy: [], others: false, ready: false, failed: false, sceneFailed: false };
   // CN-23: moving around. sel = the selected page (CN-24's one-page selection),
   // nbrs its links; hover = the dot under the cursor; focusPage = the page
   // flown to; kdom = a domain reached by the arrow keys (zoomed out);
@@ -430,7 +435,7 @@ export async function mountStage(el, o) {
         (typeof opts.onOpenSettings === 'function' ? button({ kind: 'secondary', size: 'sm', icon: 'gear', label: ex.action, attrs: { 'data-cst-act': 'settings' } }) : '');
     } else popEl.hidden = true;
     const arranging = (st.view !== 'brain' && st.domain && !domainReady(st.domain)) || (st.view === 'brain' && D.domains.length > 0 && !D.domains.some((d) => d.nodes)) || (st.view === 'brain' && !D.domains.length && D.ready);
-    arrangingEl.hidden = !arranging;
+    arrangingEl.hidden = !arranging || !!waitNow().card; // the card in the middle says it (wait.js)
     drawActions();
   }
 
@@ -555,27 +560,30 @@ export async function mountStage(el, o) {
     const before = D.domains.map((d) => d.domain + '=' + (LAYOUT_CACHE.get(d.domain) || {}).etag).join();
     let domains = null;
     try { domains = await fetchDomains(); } finally { refreshing = false; }
-    if (destroyed || !domains) return;
+    if (destroyed || !domains) { paint(); return; }
     const after = domains.map((d) => d.domain + '=' + (LAYOUT_CACHE.get(d.domain) || {}).etag).join();
     needsRefresh = domains.some((d) => !d.ready || d.stale);
-    if (before === after) return;
+    if (before === after && D.ready) { syncWaits(domains); paint(); return; }
     // an answer lit meanwhile: keep the picture it is drawn on; next quiet
     // moment — unless it was drawn with no map at all (its domain had none)
     const wasMissing = st.view !== 'brain' && ((st.domain && !domainReady(st.domain)) || st.steps.some((x) => !domainReady(x.domain)));
     // …unless a page given to markNew() is waiting for it (the page just saved joins the map)
     const wantNew = [...marks.newKeys].some((k) => !D.refIndex.has(k));
     if (!wasMissing && !wantNew && st.view !== 'brain' && (st.read.length || st.quoted.size || st.steps.length)) { lastLoad = 0; return; }
+    // asked for again on a timer (F23), so a person may be looking: their view is kept, as a theme change keeps it
+    const moved = nav.explored; const hadPages = D.N > 0;
     const keepSel = selRefsNow(); const keepFocus = nav.sel != null ? refOfG(nav.sel) : null;
     buildIndex(domains);
     resolveSel(keepSel);
     reresolve();
     if (keepFocus) { const g = giOf(keepFocus); if (g != null) { nav.sel = g; nav.nbrs = neighbourhood(g, D.adj).nbrs; } }
     notifyPlaced();
-    if (G) disposeScene();
-    await ensureScene();
+    await buildScene(G ? disposeScene(true) : undefined);
     if (G) {
       applyLit(-1);
       if (wasMissing) frameShown(true);
+      else if (st.view === 'brain' && hadPages && !moved) flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, 1400);
+      nav.explored = moved;
     }
     paint();
   }
@@ -583,28 +591,80 @@ export async function mountStage(el, o) {
   function refresh() { needsRefresh = true; lastLoad = 0; return refreshIfStale(); }
   async function loadData() {
     const domains = await fetchDomains();
-    if (destroyed || !domains) return;
+    if (destroyed) return;
+    if (!domains) { needsRefresh = true; return; }
     needsRefresh = domains.some((d) => !d.ready || d.stale);
     buildIndex(domains);
   }
+  // The map is not (all) there (F23, wait.js): asked for again by itself until it is.
+  // Never while the window is hidden; a lit answer keeps the picture it is drawn on.
+  let waitTimer = 0; let waitTries = 0; let againNow = false; let lastWaitKey = '';
+  const waitList = () => D.domains.map((d) => ({ count: d.count, drawn: !!d.nodes, state: d.wait ? d.wait.state : 'queued', waitingFor: d.wait ? d.wait.waitingFor : null }));
+  function waitNow() {
+    const list = waitList();
+    // the still drawing needs no scene; an answer drawn still (its domain missing) is a picture of its own
+    const scene = G || tier === 'still' ? 'drawn' : D.sceneFailed ? 'failed' : 'none';
+    let card = tier === null ? null : waitOf({ load: D.failed ? 'failed' : D.ready ? 'ready' : 'loading', scene, domains: list });
+    if (card && st.view !== 'brain' && D.ready && (st.quoted.size || st.steps.length)) card = null;
+    return { card, part: card ? null : partWait(list) };
+  }
+  /** The states of the domains that are still not drawn, as the last ask answered them. */
+  function syncWaits(domains) { for (const n of domains) { const d = domainOf(n.domain); if (d) { d.wait = n.wait; d.count = n.count; } } }
+  function drawWait() {
+    const w = waitNow();
+    const key = JSON.stringify(w);
+    if (key !== lastWaitKey) {
+      lastWaitKey = key;
+      const h = waitCardHtml(w.card);
+      if (waitEl.innerHTML !== h) waitEl.innerHTML = h;
+      root.toggleAttribute('data-waiting', !!w.card);
+      if (typeof opts.onWait === 'function') try { opts.onWait(w.card || w.part ? w : null); } catch { /* the host's problem */ }
+    }
+    const asks = !!(w.card || w.part);
+    if (!asks || !readyCalled) { if (!asks) { clearTimeout(waitTimer); waitTimer = 0; waitTries = 0; } return; }
+    if (waitTimer || destroyed || refreshing) return;
+    waitTimer = setTimeout(() => {
+      waitTimer = 0;
+      if (destroyed) return;
+      if (document.hidden) { drawWait(); return; }
+      waitTries++;
+      refresh().catch(() => { /* asked again */ }).then(() => { if (!destroyed) drawWait(); });
+    }, waitDelay(waitTries, !w.card || w.card.state === 'empty'));
+  }
+  /** Try again: a failed layout, a scene that did not build or a map that did not load, from the start. */
+  async function retry() {
+    againNow = true; D.failed = false; D.sceneFailed = false; waitTries = 0; clearTimeout(waitTimer); waitTimer = 0;
+    for (const d of D.domains) if (d.wait && d.wait.state === 'failed') d.wait = { state: 'queued' };
+    drawWait();
+    await refresh();
+    if (!destroyed && !G && D.N) { await buildScene(); if (G) { applyLit(-1); if (st.view !== 'brain') frameShown(true); } }
+    if (!destroyed) paint();
+  }
+  waitEl.addEventListener('click', (e) => { if (e.target.closest('[data-map-again]')) { space.focus({ preventScroll: true }); retry(); } });
   async function fetchDomains() {
     lastLoad = Date.now();
+    const again = againNow; againNow = false;
     const lm = await getJson(fetchFn, API + '/landmarks');
-    if (destroyed) return;
-    const list = lm.status === 200 && lm.data && Array.isArray(lm.data.domains) ? lm.data.domains : [];
+    if (destroyed) return null;
+    // no answer is not "no domains": what is drawn stays, and it is asked for again
+    if (lm.status !== 200 || !lm.data || !Array.isArray(lm.data.domains)) { D.failed = true; return null; }
+    D.failed = false;
+    const list = lm.data.domains;
     const domains = list.map((d, k) => {
       const c = d.centre || { x: 0, y: 0, z: 0 };
       return { domain: String(d.domain), label: String(d.label || d.domain), slot: d.identitySlot, hex: hexOf(d.identitySlot, k), mirror: !!d.mirror, count: +d.count || 0, centre: [+c.x || 0, +c.y || 0, +c.z || 0], radius: +d.radius || 1, ready: d.ready !== false, nodes: null, edges: null, bridges: [] };
     });
+    // nothing to draw yet: each domain is asked for (which puts it first in the queue) and says why it is missing
+    const none = !domains.some((d) => d.ready && d.count > 0);
     await Promise.all(domains.map(async (d) => {
-      if (!d.ready) return;
+      if (!d.ready && !none) return;
       const cached = LAYOUT_CACHE.get(d.domain);
-      const r = await getJson(fetchFn, API + '/' + encodeURIComponent(d.domain) + '/layout', cached ? cached.etag : null);
+      const r = await getJson(fetchFn, API + '/' + encodeURIComponent(d.domain) + '/layout' + (again ? '?again=1' : ''), cached ? cached.etag : null);
       let data = null;
       if (r.status === 304 && cached) data = cached.data;
       else if (r.status === 200 && r.data && r.data.ready === true && Array.isArray(r.data.nodes)) { data = r.data; LAYOUT_CACHE.set(d.domain, { etag: r.etag || null, data }); }
-      if (data) { d.nodes = data.nodes; d.edges = Array.isArray(data.edges) ? data.edges : []; d.bridges = Array.isArray(data.bridges) ? data.bridges : []; d.stale = data.state === 'stale'; }
-      else d.ready = false;
+      if (data) { d.nodes = data.nodes; d.edges = Array.isArray(data.edges) ? data.edges : []; d.bridges = Array.isArray(data.bridges) ? data.bridges : []; d.stale = data.state === 'stale'; d.ready = true; }
+      else { d.ready = false; d.wait = r.status === 202 && r.data ? { state: r.data.state, waitingFor: r.data.waitingFor || null } : { state: 'failed' }; }
     }));
     return destroyed ? null : domains;
   }
@@ -2760,7 +2820,7 @@ export async function mountStage(el, o) {
     root.toggleAttribute('data-streaming', st.streaming);
     canvas.hidden = tier === 'still' || tier === null;
     syncFocus();
-    drawHead(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
+    drawHead(); drawWait(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
     if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
     driver.wake();
   }
@@ -2914,7 +2974,7 @@ export async function mountStage(el, o) {
     if (newTimer || destroyed) return;
     newTries = 0;
     newTimer = setInterval(() => {
-      if (doc.hidden) return;   // a hidden window asks for nothing (and spends none of its tries)
+      if (document.hidden) return;   // a hidden window asks for nothing (and spends none of its tries)
       if (destroyed || ![...marks.newKeys].some((k) => !D.refIndex.has(k)) || ++newTries > 40) { clearInterval(newTimer); newTimer = 0; return; }
       refresh();
     }, 15000);
@@ -3047,6 +3107,7 @@ export async function mountStage(el, o) {
     destroyed = true;
     pageKeysOff();
     if (newTimer) { clearInterval(newTimer); newTimer = 0; }
+    clearTimeout(waitTimer);
     driver.destroy();
     if (ro) ro.disconnect();
     if (headRo) headRo.disconnect();
@@ -3185,7 +3246,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, fitAnswer, destroy, pageList, refresh, refreshCard, openTip,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, fitAnswer, destroy, pageList, refresh, retry, refreshCard, openTip,
     // CN-24 · CN-25 (Amendment 5 §3.7)
     setSelection: (refs, o) => { setSelectionRefs(refs, o); return getSelection(); },
     getSelection: () => getSelection(),
@@ -3229,6 +3290,7 @@ export async function mountStage(el, o) {
           off: () => { if (G) { G.U.uDenseMin.value = 1; paint(); } }, on: () => { if (G) { G.U.uDenseMin.value = DENSITY.min; paint(); } }, domains: D.domains.map((d, k) => ({ domain: d.domain, pages: d.nodes ? d.nodes.length : 0, rw: Math.round(d.rw * 10) / 10, links: G.domDens[k] ? G.domDens[k].links : 0 })) } : null,
         // the small brain's gain (FEW): `off()` / `on()` draw the same camera without and with it, one paint
         few: G ? { gain: G.U.uFew.value, link: G.U.uFewLink.value, all: G.U.uFewAll.value, off: () => { fewOff = true; syncFew(true); paint(); }, on: () => { fewOff = false; syncFew(false); paint(); } } : null,
+        wait: waitNow(),
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
         titleFont: titleCtx ? titleCtx.font : null,
@@ -3259,14 +3321,17 @@ export async function mountStage(el, o) {
   // real Ask page): the stage's own API on its root, not enumerable, nothing reads it
   Object.defineProperty(root, '__cstStage', { value: stage, configurable: true });
   paint();
+  /** The scene, or a word that it could not be built (three.js did not load): never an empty stage. */
+  async function buildScene(kept) { try { await ensureScene(kept); D.sceneFailed = false; } catch { D.sceneFailed = true; } }
   loadData().then(async () => {
     if (destroyed) return;
-    await ensureScene();
+    await buildScene();
     if (destroyed) return;
     reresolve();
     if (G) { applyLit(-1); if (!reducedNow() && st.view === 'brain') timing.turnUntil = performance.now() + 8000; if (st.view !== 'brain') frameShown(true); }
     paint();
     if (!readyCalled) { readyCalled = true; if (typeof opts.onReady === 'function') try { opts.onReady(); } catch { /* host */ } }
+    drawWait(); // from here on it is asked for again by itself
     // the probe after the first settled view (the wide view has no flight)
     if (!probed && st.view === 'brain') { probed = true; probeLater(); }
   });

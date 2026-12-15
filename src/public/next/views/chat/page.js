@@ -27,6 +27,7 @@ import { linkButton, iconButton, button, infoTip } from '../../shared/button.js'
 import { markerShape } from '../../shared/status.js';
 import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
 import * as W from '../../shared/constellation/model.js';
+import { waitCardHtml } from '../../shared/constellation/wait.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -277,7 +278,11 @@ export function mapHeadHtml(o) {
   const saidWords = [saidSel, x.stateSaid].filter((t) => typeof t === 'string' && t);
   const saidHtml = saidWords.map((t) => '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(t) + '</span>').join('') +
     (Number.isInteger(x.notOnMap) && x.notOnMap > 0 ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(W.notOnMapYet(x.notOnMap)) + '</span>' : '');
-  const arranging = x.arranging ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.ARRANGING_LINE) + '</span></p>' : '';
+  // v4.19.0 (F23): `waiting` = what of the map is still missing, in one line (model.js waitLine);
+  // '' while the stage's own card says it
+  const waitState = x.arranging ? { state: 'arranging' } : x.waiting;
+  const arranging = waitState ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.waitLine(waitState)) + '</span>' +
+    (waitState.state === 'failed' ? button({ kind: 'secondary', size: 'sm', label: W.TRY_AGAIN, attrs: { 'data-map-again': '' } }) : '') + '</p>' : '';
   const ex = W.tierExplain({ tier: x.tier, reason: x.tierReason });
   const tier = tierLineShown(x.mode, x.tier)
     ? '<p class="chp-map-tier" data-never-pro>' + markerShape('off', 14) + '<span>' + escapeHtml(MAP_WORDS.tierLine) + '</span>' +
@@ -410,7 +415,13 @@ export function panelFootHtml(costLineHtml) {
 
 /** The map could not load here: said in both modes; Ask is unaffected. */
 export function mapFailedHtml() {
-  return '<div class="chp-map-failed">' + notice({ tone: 'info', title: MAP_WORDS.loadFailed, line: MAP_WORDS.loadFailedLine }) + '</div>';
+  return '<div class="chp-map-failed">' + notice({ tone: 'info', title: MAP_WORDS.loadFailed, line: MAP_WORDS.loadFailedLine,
+    actions: [{ label: W.TRY_AGAIN, attrs: { 'data-map-reload': '' } }] }) + '</div>';
+}
+
+/** Where the map will be, before its code has loaded: the stage's own waiting card (v4.19.0, F23). */
+export function mapOpeningHtml() {
+  return '<div class="cst chp-map-opening"><div class="cst-waithost">' + waitCardHtml({ state: 'opening' }) + '</div></div>';
 }
 
 // ── SELECT AND ASK (CN-24) · KEEP YOUR RESEARCH (CN-26) ─────────────────────

@@ -118,6 +118,26 @@
 .cst-leaders line { stroke: var(--cst-lead); stroke-opacity: 0.55; stroke-width: 1; }
 .cst-leaders .cst-via-dot { fill: var(--cst-lead); fill-opacity: 0.8; }
 
+/* the map is not there yet (wait.js, v4.19.0 F23): one card in the middle that
+   says so, in the stage's own ink; it goes by itself. The stage draws it, and
+   Ask draws the same one before the stage has loaded. */
+.cst-waithost { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.cst-waithost:empty { display: none; }
+.cst-wait {
+  pointer-events: auto; box-sizing: border-box; max-width: min(380px, calc(100% - 2 * var(--space-4))); padding: var(--space-4) var(--space-6);
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center;
+  border-radius: var(--radius-md); background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 12%, transparent);
+  font-family: var(--font-sans); color: var(--cst-ink-2);
+}
+.cst-wait p { margin: 0; }
+.cst-wait-title { font-size: var(--text-base); line-height: 22px; font-weight: var(--weight-semibold); color: var(--cst-ink); }
+.cst-wait-line { font-size: var(--text-sm); line-height: 20px; }
+.cst-wait .btn { margin-top: var(--space-2); }
+.cst-wait-mark { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--cst-ink-2); animation: cst-wait-breathe 1.6s ease-in-out infinite; }
+@keyframes cst-wait-breathe { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .cst-wait-mark { animation: none; } }
+.cst[data-waiting] .cst-still { visibility: hidden; }
+
 /* the numbers: real buttons in Sources order (never canvas text) */
 .cst-badge {
   position: absolute; left: 0; top: 0;
