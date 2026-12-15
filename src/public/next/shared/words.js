@@ -310,9 +310,8 @@ export function personLabel(fullName, people) {
   const full = cleanName(fullName);
   const first = full.split(' ')[0] || full;
   const same = (Array.isArray(people) ? people : []).map(cleanName).filter((p) => (p.split(' ')[0] || p).toLowerCase() === first.toLowerCase());
-  const distinct = new Set(same.map((p) => p.toLowerCase()));
-  // two people with the SAME full name are told apart by their GitHub login: the caller passes that as the name
-  return distinct.size > 1 ? full : first;
+  // Two people with one first name (or the same full name, told apart by the login the caller passes as the name): the full name.
+  return same.length > 1 ? full : first;
 }
 /** "Ana’s". */
 export const possessive = (label) => cleanName(label) + '’s';
@@ -565,7 +564,7 @@ export const TEAM_GLOSS = Object.freeze({
 const N = (v, d) => cleanName(v) || d;
 export const REFUSAL_WORDS = Object.freeze({
   // the contract's own words (§6)
-  'team-needs-write': () => ({ simple: 'This GitHub token can only read. Working in a team needs one that can also write.', act: 'Create a token that can also write.' }),
+  'team-needs-write': () => ({ simple: 'This GitHub token can only read. Working in a team needs one that can also write.', act: 'Create a GitHub token that can also write.' }),
   'token-waiting': () => ({ simple: 'The organization’s owner must approve this token on GitHub first.', act: 'Ask them, then try again.' }),
   'not-owner': (c) => ({ simple: 'Only ' + N(c.owner, 'the owner') + ' can change that.', act: 'Ask ' + N(c.owner, 'the owner') + ' to do it.' }),
   removed: (c) => ({ simple: N(c.owner, 'The owner') + ' removed you from this project. Your copy stays on this computer.', act: 'Ask ' + N(c.owner, 'the owner') + ' if you should be back in.' }),
@@ -573,8 +572,8 @@ export const REFUSAL_WORDS = Object.freeze({
   config_unreadable: () => ({ simple: 'The Curator cannot read its settings file, so it changed nothing.', act: 'Open Settings and choose Start fresh, or ask for help.' }),
   // starting, joining, leaving
   'team-exists': () => ({ simple: 'This project already works with other people.', act: 'Open the project’s Setup page to see who is in it.' }),
-  'invalid-repo': () => ({ simple: 'That address is not a GitHub repository.', act: 'Paste the address as owner/name, for example acme-demo/search-team.' }),
-  'invalid-person': () => ({ simple: 'The Curator could not tell which GitHub account you are.', act: 'Check the token and try again.' }),
+  'invalid-repo': () => ({ simple: 'That address is not a GitHub repository.', act: 'Paste the address as owner/name, for example acme/search.' }),
+  'invalid-person': () => ({ simple: 'The Curator could not tell which GitHub account you are.', act: 'Check the GitHub token and try again.' }),
   'invalid-name': () => ({ simple: 'That name cannot be used.', act: 'Use a short name, without special characters.' }),
   'unknown-agent': () => ({ simple: 'That agent is not connected on this computer.', act: 'Pick one of your connected agents.' }),
   'own-project': () => ({ simple: 'This is your own project: you started it.', act: 'Open it from the project list.' }),

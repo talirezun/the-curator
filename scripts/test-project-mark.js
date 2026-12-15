@@ -111,7 +111,7 @@ section('§5 — v4.17.0 the idle rule: a project NOT in use here never needs a 
   const idle = PM.projectMark({ ...base, inUse: false, needs: here }, { now: NOW });
   ok(idle.kind === 'ready' && idle.count === 0, '★ idle: its folder, skills, connect and first save here are never counted (no ◆, no status word)', idle);
   const used = PM.projectMark({ ...base, inUse: true, needs: here }, { now: NOW });
-  ok(used.kind === 'needs' && used.count === 4, 'control: the same four needs count when the project IS in use here', used);
+  ok(used.kind === 'needs' && used.count === 3, 'control: the folder, skills and connect count when the project IS in use here (the fourth, first save, is retired in v4.19.0)', used);
   const every = PM.projectMark({ ...base, inUse: false, needs: [...here, { needId: 'instructions' }, { needId: 'sync-incoming' }] }, { now: NOW });
   ok(every.kind === 'needs' && every.count === 2 && every.first.needId === 'instructions', '★ idle: a need real for EVERY computer (its instruction file, newer handoffs waiting) still counts', every);
   ok(PM.THIS_COMPUTER_CLASSES.join() === 'folder,skills,connect,first-save', 'the this-computer classes, named once');
@@ -139,6 +139,27 @@ section('§6 — v4.17.0 one word per state, one name per computer');
     '★ #13: a computer the names list has not named yet keeps the setup reading\'s recorded name ("Travel MacBook")');
   ok(PJ.friendlyGroupName({ thisComputer: false, installs: [] }, null) === 'Another computer' && PJ.friendlyGroupName({ thisComputer: true, installs: [] }, null) === 'This computer',
     '#13: with no name anywhere: "Another computer" (or "This computer") — never a raw id');
+}
+
+section('§7 — v4.19.0 (contract §10): a read is enough; "first save" is retired')
+{
+  const now = Date.parse('2026-12-15T12:00:00Z');
+  const base = { domain: 'code', project: 'ticket-search', checkedAt: new Date(now - 60000).toISOString(), inUse: true, knowledgeOnly: false };
+  const firstSave = { needId: 'first-save', tool: 'codex', reason: 'No save yet', title: 'Codex · No save yet' };
+  const folder = { needId: 'folder', reason: 'Folder not set', title: 'Folder not set' };
+  const a = PM.projectMark({ ...base, savedAnywhere: true, needRows: [firstSave] }, { now });
+  ok(a.kind === 'ready' && a.count === 0 && a.word.simple === 'Can continue', '★ a "No save yet" row is no longer a need: the project reads Can continue', a);
+  const b = PM.projectMark({ ...base, savedAnywhere: true, needRows: [firstSave, folder] }, { now });
+  ok(b.kind === 'needs' && b.count === 1 && b.first && b.first.needId === 'folder', '…and it never counts beside a real need (1: the folder)', b);
+  const c = PM.projectMark({ ...base, savedAnywhere: false, needRows: [] }, { now });
+  ok(c.kind === 'waiting' && c.word.simple === 'Waiting for its first handoff', 'nobody read or saved it: "Waiting for its first handoff" stays');
+  const d = PM.projectMark({ ...base, savedAnywhere: false, readHereAt: new Date(now - 300000).toISOString(), needRows: [] }, { now });
+  ok(d.kind === 'ready' && d.word.simple === 'Can continue', '★ read here, never saved: Can continue, not "Waiting for its first handoff"', d);
+  const e = PM.projectMark({ ...base, savedAnywhere: false, readHereAt: new Date(now - 300000).toISOString(), needRows: [folder] }, { now });
+  ok(e.kind === 'needs' && e.count === 1, 'a read never hides a missing part: the folder is still a need');
+  const f = PM.projectMark({ ...base, savedAnywhere: false, readHereAt: 'not a time', needRows: [] }, { now });
+  ok(f.kind === 'waiting', 'an unreadable read time proves nothing');
+  ok(PM.RETIRED_NEED_CLASSES.join() === 'first-save', 'RETIRED_NEED_CLASSES names the class the Setup views drop (W-API.md)');
 }
 
 console.log(`\n${fail ? '✗' : '✓'} test-project-mark: ${pass} passed, ${fail} failed`);
