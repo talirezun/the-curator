@@ -9,7 +9,7 @@
 // Opening an item never leaves the panel: its drill-in is GET /item's rows,
 // each a drawer line with ≤ 1 action (a SetupTarget) and its route mark.
 
-import { KEEP_COMPUTERS_IN_STEP, OPEN_TO_NAME_IT, UNNAMED_COMPUTER } from '../../shared/words.js';
+import { KEEP_COMPUTERS_IN_STEP, OPEN_TO_NAME_IT, SKILLS_WORDS, UNNAMED_COMPUTER } from '../../shared/words.js';
 import { fmtAgeSkew } from '../../shared/format.js';
 import { kindOfState, wordsOf, allItems } from './model.js';
 import { routeOf } from '../../shared/route.js';
@@ -106,6 +106,7 @@ const ROW_TITLES = Object.freeze({
   automatic: 'Automatic backup', computers: 'Computers', 'add-computer': 'Use The Curator on another computer', lane: KEEP_COMPUTERS_IN_STEP,
 });
 
+const SHORT_SKILLS = Object.freeze([SKILLS_WORDS.part, SKILLS_WORDS.missing]);
 /** Split "Claude Code · Can continue, 2 h ago" into a title and the rest. */
 function splitDot(t) {
   const s = String(t || '');
@@ -135,7 +136,7 @@ export function detailRow(r, o) {
   return {
     id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
     // v4.18.0: the lane switch says its own state word (On / Off), never "Done".
-    word: id === 'lane' && r.state !== 'needs-you' ? (r.state === 'off' ? 'Off' : 'On') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : r.state === 'ready' ? 'Done' : undefined,
+    word: id === 'lane' && r.state !== 'needs-you' ? (r.state === 'off' ? 'Off' : 'On') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? (id === 'skills' && SHORT_SKILLS.indexOf(wordsOf(r.words, false)) !== -1 ? wordsOf(r.words, false) : 'Update available') : r.state === 'ready' ? 'Done' : undefined,
     act: r.act && r.act.words ? { words: wordsOf(r.act.words, false), target: r.act.target || null, copy: r.act.copy || null, lane: r.act.lane === 'off' ? 'off' : null } : null,
     route, never: r.never_pro === true,
     facts: r.facts && typeof r.facts === 'object' ? r.facts : null,

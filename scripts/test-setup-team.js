@@ -266,7 +266,9 @@ section('§4b a personal account: the broad token, said before it is made (03c, 
   await type('su-team-repo', 'ana-demo/search-team'); await press('su-team-next', '03c-classic-token');
   ok(/This GitHub token opens all your repositories\./.test(body()) && /The repository “search-team” is in a personal account/.test(body()) && el('su-team-token').getAttribute('placeholder') === 'ghp_…', '03c: the breadth of the token, before it is made', body());
   await press('su-team-create'); ok(opened.pop().startsWith('https://github.com/settings/tokens/new?scopes=repo'), '…and GitHub’s page for that kind');
-  await type('su-team-token', tokens[100]); await press('su-team-check'); await type('su-team-name', 'Ana Kos'); await press('su-team-go', '02d-new-people-personal');
+  await type('su-team-token', tokens[100]); await press('su-team-check');
+  ok(!el('su-team-name') && /Ana Kos · /.test(body()), 'her name is known from her first Team project: not asked again', body());
+  await press('su-team-go', '02d-new-people-personal');
   ok(/Add people on GitHub/.test(body()) && /Add them as collaborators of the repository “search-team”\./.test(body()), '02d: collaborators', body());
   await press('su-team-people'); ok(opened.pop() === 'https://github.com/ana-demo/search-team/settings/access', '…on the repository’s own page');
   await press('su-team-copy'); const code = clip;
@@ -398,7 +400,7 @@ ok(/Work with other people Off/.test(text(el(line('work', 'ticket-search')))), '
 await press('su-level-back'); await press('su-li-recent', 'recent');
 ok(/Left the Team project Project ticket-search · Undo works for 30 days/.test(body()) && /Joined the Team project/.test(body()), 'Recent changes names the press and the project', body());
 const undo = dock().querySelectorAll('[data-su-act="undo-run"]')[0]; const n0 = sent.length; await press(undo.id, 'recent-undone');
-ok(sent.slice(n0).some(([m, u]) => m === 'POST' && u === '/api/team/work/ticket-search/undo') && !sent.slice(n0).some(([, u]) => /connect\/undo/.test(u)) && /Put back as it was/.test(body()), '★ a Team project’s press is undone by its own route, never by Setup’s', sent.slice(n0).map((x) => x.slice(0, 2)));
+ok(sent.slice(n0).filter(([m, u]) => m === 'POST' && u === '/api/team/work/ticket-search/undo').length === 1 && !sent.slice(n0).some(([, u]) => /connect\/undo/.test(u)) && /Put back as it was/.test(body()), '★ a Team project’s press is undone by its own route, never by Setup’s', sent.slice(n0).map((x) => x.slice(0, 2)));
 ok((await asMe(ben, () => W.WS.readTeam('work', 'ticket-search'))).on === true && /put back/.test(body()) && dock().querySelectorAll('[data-su-act="undo-run"]').length >= 1, 'Ben is in again, and the line says “put back”', body());
 const older = dock().querySelectorAll('[data-su-act="undo-run"]').pop(); await press(older.id);
 ok(/Someone changed this just now, so nothing was changed/.test(body()), 'an older press with a newer decision after it: refused in plain words', body());

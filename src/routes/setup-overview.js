@@ -1124,6 +1124,11 @@ export function claudeAppSkillsRow(r) {
   if (sk.source !== 'claude-account') {
     return mkRow({ id: 'skills', state: 'unknown', words: W(CLAUDE_APP_NO_COPY_WORD, sk.unverified ? 'in your Claude account; its place on this system is unverified' : 'in your Claude account'), sub: W(CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORDS), route: hereFact() });
   }
+  const ans = skillsAnswerOf({ id: 'claude-desktop', skills: sk });
+  // One of the two in the account (F24): the same words as everywhere, and the same way forward, an upload.
+  if (ans.status === 'part') {
+    return mkRow({ id: 'skills', state: 'update', words: W(ans.word, ans.word + ' · missing: ' + ans.missing.join(', ')), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
+  }
   if (sk.state === STATES.OPTIONAL) {
     return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + (vers || per)), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
   }
