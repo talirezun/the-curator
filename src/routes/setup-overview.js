@@ -492,10 +492,11 @@ async function snoozeEntries(now) {
   try { const { readSnoozes } = await import('./needs.js'); return await readSnoozes(now); } catch { return []; }
 }
 
-function needsReading() {
+/** `peek`: what is kept, without starting a check (the widget's reading, which writes nothing). */
+function needsReading(peek = false) {
   const seamed = dep('needs');
   if (seamed !== undefined) return seamed && Array.isArray(seamed.projects) ? seamed : { ok: true, computing: false, projects: [] };
-  try { return sharedNeedsSummary().read(); } catch { return { ok: true, computing: false, projects: [] }; }
+  try { return peek ? sharedNeedsSummary().peek() : sharedNeedsSummary().read(); } catch { return { ok: true, computing: false, projects: [] }; }
 }
 
 async function listProjectsRows() {
@@ -711,7 +712,7 @@ function folderSetOf(domain, project) {
 // GET /overview (v2)
 // ─────────────────────────────────────────────────────────────────────────
 
-export async function buildOverview({ agentsOnly = false } = {}) {
+export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const now = dep('now') ? dep('now') : Date.now();
   const { home } = target();
   const computer = await computerFacts();
@@ -798,7 +799,7 @@ export async function buildOverview({ agentsOnly = false } = {}) {
   // Connect your AI agent
   const rows = machineRowsFor(home, '');
   // The projects first: their saves from this computer prove a harness's session (F17).
-  const reading = needsReading();
+  const reading = needsReading(peek);
   const entries = Array.isArray(reading.projects) ? reading.projects : [];
   const projects = await projectFacts({ now, entries });
   const cf = await connectFacts(rows, now, savesOf(projects));
@@ -1247,8 +1248,7 @@ export async function laneSwitchRow(bk, now = Date.now()) {
   // v4.18.0 audit M4: a lane that is ON but not running says so, in both
   // layouts, with plain words and the one press that resolves it — never a
   // ✓ "within about 2 minutes" over a stopped lane, never a code in Simple.
-  const trouble = on && typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off' ? laneTrouble(st)
-    : conn && conn.state === 'stopped' ? laneTrouble({ ...st, state: conn.trouble }) : null;
+  const trouble = conn && conn.state === 'stopped' ? laneTrouble({ ...st, state: conn.trouble }) : null;
   if (trouble) {
     return mkRow({ id: 'lane', state: 'needs-you', words: W(trouble.simple, trouble.simple + (st.detail && typeof st.detail.why === 'string' && st.detail.why && !trouble.simple.includes(st.detail.why) ? ' ' + st.detail.why : '')),
       act: { words: W(trouble.act), target: tgt('backup', 'backup', 'lane', {}) }, never_pro: true });

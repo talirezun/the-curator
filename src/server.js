@@ -22,6 +22,8 @@ import rawNamesRouter from './routes/raw-names.js';
 import publishedDatesRouter from './routes/published-dates.js';
 import computersRouter, { presenceRouter } from './routes/computers.js';
 import needsRouter from './routes/needs.js';
+import teamRouter, { settleAfterCheck } from './routes/team.js';
+import glanceRouter from './routes/glance.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -269,6 +271,16 @@ app.use('/api/published-dates', publishedDatesRouter);
 app.use('/api/computers', computersRouter);
 app.use('/api/presence', presenceRouter);
 app.use('/api/needs', needsRouter);
+// v4.19.0: Team projects (the presses of a person; the one door to team-record.js)
+// and the widget's one reading.
+app.use('/api/team', teamRouter);
+app.use('/api/glance', glanceRouter);
+// Get updates can bring what a Team project needs: when one ends, the app's one
+// travel tick looks at once instead of at its next turn.
+app.use('/api/sharedbrain', (req, res, next) => {
+  if (req.method === 'POST' && /^\/[^/]+\/pull$/.test(req.path)) res.on('finish', () => { import('./brain/lane.js').then((m) => m.wakeTravel()).catch(() => {}); });
+  next();
+});
 // v3.85.0 — "My Curator in your tools": writes OTHER tools' MCP configs, so its
 // POSTs carry their own stricter gate (Origin REQUIRED) — see the router.
 app.use('/api/mcp/install', mcpInstallRouter);
@@ -552,7 +564,20 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     import('./brain/auto-backup.js').then((m) => m.startAutoBackup()).catch(() => {});
     // v4.18.0: the fast lane's tick (~90 s; each tick checks the per-computer
     // setting, OFF by default; never in a test world unless CURATOR_LANE_TIMER=1).
-    import('./brain/lane.js').then((m) => m.startFastLane()).catch(() => {});
+    import('./brain/lane.js').then(async (m) => {
+      // v4.19.0: the same tick carries a Team project. What it brought is settled by
+      // the APP (an accepted role enters the owner's record), never by the transport,
+      // which an agent's process loads too. A backup can bring a Team project.
+      m.onTravel(async ({ team } = {}) => {
+        await settleAfterCheck((team && team.changed) || []);
+        if (team && team.changed && team.changed.length) (await import('./brain/project-reads.js')).keepProjectReads();
+      });
+      (await import('./brain/needs-summary.js')).onBackupSucceeded(() => m.wakeTravel());
+      return m.startFastLane();
+    }).catch(() => {});
+    // v4.19.0 (F14): keep the proof of every read already in the usage log, so it
+    // outlives the log. Once at start; later by each background needs run.
+    import('./brain/project-reads.js').then((m) => m.keepProjectReads()).catch(() => {});
     // Retired-model migration (2026-10-08): move a stored build pick that names
     // a model the catalogue retired FORWARD to its successor, once, and record
     // the one-time note — before the first provider resolution below logs it.

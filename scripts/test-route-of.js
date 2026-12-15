@@ -99,6 +99,14 @@ section('§3 — the travel payload');
   ok(off.lanes[0].state === 'off' && off.others.length === 0 && off.header.simple === 'not between computers yet', 'Backup not connected: the lane is off and says so', off.header);
   const lane = fx('travel-lane.json');
   ok(lane.lane && lane.lane.state === 'ok' && lane.lanes[0].via === 'lane' && R.routeOf(null, { route: 'curator', via: lane.lanes[0].via, at: lane.lanes[0].moved.at }, { now: NOW }).words.simple === lane.lanes[0].moved.what.simple, 'the future lane fixture renders with routeOf (test only; nothing in v4.17.0 produces it)');
+  // v4.19.0 (F12): with the fast lane on, what is kept in step and what Backup carries are two lines, each with its own time.
+  const conn = (state, words) => ({ connection: { state, words } });
+  const step = RF.travelPayload({ backup: bk, lane: conn('ok', 'kept in step · checked 1 min ago'), now: NOW });
+  ok(step.lanes.map((l) => l.id || l.route).join() === 'lane,backup,git,here' && step.lanes[0].words.simple === 'kept in step · checked 1 min ago' && /^last backup /.test(step.lanes[1].words.simple) && !step.lanes[1].carries.includes('handoffs'), '★ F12: lane on → Kept in step and Backup, each once', step.lanes.slice(0, 2));
+  ok(!/Backup only/.test(step.header.simple + step.header.pro), '★ F12: the header never says “by Backup only” beside a lane that is on', step.header);
+  const halted = RF.travelPayload({ backup: bk, lane: conn('stopped', 'Paused.'), now: NOW });
+  ok(halted.lanes[0].state === 'broken' && halted.lanes[0].fix.flow === 'lane' && halted.lanes[1].state === 'ok', 'a stopped lane is broken with its own door; Backup is not', halted.lanes[0]);
+  ok(JSON.stringify(RF.travelPayload({ backup: bk, lane: null, now: NOW })) === JSON.stringify(RF.travelPayload({ backup: bk, now: NOW })), 'lane off: as before');
   ok(t.lane === null && !/"via":"lane"/.test(JSON.stringify([t, quiet, broken, off])), '★ nothing live says via lane (the fast lane is out of scope)');
 }
 

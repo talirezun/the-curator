@@ -52,14 +52,16 @@ import {
 } from '../brain/orchestration-view.js';
 import { getSharedBrains, getSharedBrainWithToken, saveSharedBrain, newUuid, connectionClash } from '../brain/sharedbrain-config.js';
 import { getSharedBrainEnabled, setSharedBrainEnabled } from '../brain/config.js';
-import { GITHUB_API, githubReadHeaders, parseGitHubRemote, isValidOwner, isValidRepo } from '../brain/github-read-client.js';
+import { GITHUB_API, githubReadHeaders, rateLimitReading, parseGitHubRemote, isValidOwner, isValidRepo } from '../brain/github-read-client.js';
 import { sharedBrainGithubFetch } from '../brain/sharedbrain-storage-factory.js';
 import { isDomainActive } from '../brain/write-registry.js';
 import { newRunId, backupBytes, defaultIO, RUN_ID_RE, UNDO_DAYS } from '../brain/setup-install/common.js';
 import { readRuns, runDirFor, writeRun } from '../brain/setup-install/runs.js';
 import { refusalWords, invitationText } from '../public/next/shared/words.js';
 import { gate, sameSiteOnly } from './setup-connect.js';
-import { encodeInviteToken, decodeInviteToken, repoPushReading } from './sharedbrain.js';
+import { encodeInviteToken, decodeInviteToken } from './sharedbrain.js';
+import { githubTokenKind } from '../brain/sharedbrain-token.js';
+import { wakeTravel } from '../brain/lane.js';
 import { computerFacts } from './setup-overview.js';
 import { invalidatePresence } from './computers.js';
 
@@ -74,10 +76,8 @@ const SHA_RE = /^[0-9a-f]{64}$/;
 const COMMIT_RE = /^[0-9a-f]{40,64}$/;
 
 let seams = {};
-/** TEST-ONLY: { encode, decode, push, fetch, wake }. null restores. */
+/** TEST-ONLY: { fetch, wake }. null restores. */
 export function __setTeamRoutesForTest(o) { seams = o || {}; }
-const decode = (t) => (seams.decode || decodeInviteToken)(t);
-const encode = (m) => (seams.encode || encodeInviteToken)(m);
 
 // ── refusals ─────────────────────────────────────────────────────────────
 
@@ -88,7 +88,7 @@ const STATUS = new Map([
   ...['unknown-project', 'unknown-state-project', 'unknown-domain', 'run-not-found', 'unknown-person'].map((r) => [r, 404]),
   ...['io', 'backup_failed', 'failed'].map((r) => [r, 500]),
   ...['team-offline', 'team-github-trouble', 'github-offline', 'github-trouble'].map((r) => [r, 502]),
-  ['team-rate-limited', 429],
+  ['team-rate-limited', 429], ['github-busy', 429],
 ]);
 /** Codes of this file that shared/words.js does not know (asked of W in R-API.md). */
 const OWN_WORDS = Object.freeze({
@@ -102,6 +102,8 @@ const OWN_WORDS = Object.freeze({
   'invalid-token': 'That does not look like a GitHub token. Copy the whole token from GitHub.',
   'github-offline': 'GitHub could not be reached. Check your internet connection, then try again.',
   'github-trouble': 'GitHub did not answer as expected. Try again in a moment.',
+  'github-busy': 'GitHub asks The Curator to wait. Try again in a few minutes.',
+  'team-not-private': 'Everyone on the internet can open that repository. Make it private on GitHub, then try again.',
   'unknown-owner': 'GitHub does not know that organization or person.',
   'run-not-found': 'That change is not on this computer’s list.',
   undone: 'That change was already put back.',
@@ -167,7 +169,7 @@ const ctxOf = (t) => (t && t.view ? { owner: t.view.owner.shown } : {});
 /** Send now, waiting a little; what is not out by then goes with the app's next tick. */
 async function tell(repo, opts = {}) {
   invalidatePresence();
-  try { const wake = seams.wake || (await import('../brain/lane.js')).wakeTravel; if (typeof wake === 'function') await wake(); } catch { /* the next start of the app */ }
+  try { await (seams.wake || wakeTravel)(); } catch { /* the next start of the app */ }
   let timer = null;
   const r = await Promise.race([teamNet.teamSend(repo, opts), new Promise((resolve) => { timer = setTimeout(() => resolve(null), SEND_WAIT_MS); if (timer.unref) timer.unref(); })]);
   clearTimeout(timer);
@@ -247,11 +249,10 @@ function connectionOf(res, id) {
 /** The invitation to this Team project, or nulls when this build cannot make one. */
 function invitationOf(conn, { key, name, owner }) {
   try {
-    const invite = encode({
+    const invite = encodeInviteToken({
       repo: repoOfConn(conn), name: conn.label, shared_domain: conn.shared_domain, branch: conn.github_branch || 'main',
       data_handling_terms: conn.data_handling_terms || 'contributor_retains', team_project: key, team_project_name: name,
     });
-    if (teamOfInvite(decode(invite)).key !== key) return { invite: null, message: null };
     return { invite, message: invitationText({ owner, project: name, download: DOWNLOAD_URL, code: invite }) };
   } catch { return { invite: null, message: null }; }
 }
@@ -282,7 +283,9 @@ async function github(pathname, token = null) {
     const r = await (seams.fetch || sharedBrainGithubFetch())(`${GITHUB_API}${pathname}`, { method: 'GET', headers: githubReadHeaders(token ? { token } : {}), signal: AbortSignal.timeout(GITHUB_MS) });
     let body = null;
     try { body = await r.json(); } catch { body = null; }
-    return { status: r.status, body };
+    const said = body && typeof body.message === 'string' ? body.message : '';
+    const limited = r.status === 429 || rateLimitReading(r).exhausted || (r.status === 403 && /rate limit/i.test(said));
+    return { status: limited ? 429 : r.status, body };
   } catch { return { status: 0, body: null }; }
 }
 function repoInput(v) {
@@ -319,7 +322,7 @@ router.post('/connect', gate, wrap(async (req, res) => {
   if (!/^[A-Za-z0-9_]{20,400}$/.test(token)) return refuse(res, 'invalid-token');
   let meta = null;
   if (b.invite !== undefined) {
-    try { meta = decode(b.invite); } catch { return refuse(res, 'invalid-key'); }
+    try { meta = decodeInviteToken(b.invite); } catch { return refuse(res, 'invalid-key'); }
     if (teamRepoKey(meta.repo) !== teamRepoKey(`${repo.owner}/${repo.name}`)) return refuse(res, 'wrong-repository');
     repo = { owner: meta.repo.split('/')[0], name: meta.repo.split('/')[1] };
   }
@@ -330,21 +333,30 @@ router.post('/connect', gate, wrap(async (req, res) => {
     fellow_id: newUuid(), fellow_display_name: person || '', shared_domain: meta ? meta.shared_domain : slug, shared_brain_slug: slug,
     local_domains: [], read_only: false, attribute_by_name: false, data_handling_terms: (meta && meta.data_handling_terms) || 'contributor_retains', pending_retry: {}, permanent_skip: [],
   };
-  const clash = connectionClash(conn, getSharedBrains(), null);
+  let clash = connectionClash(conn, getSharedBrains(), null);
+  if (clash && clash.kind === 'mirror') {
+    // Another place that happens to have the same name here: ours gets a name of its own.
+    conn.shared_brain_slug = `${slug}-${conn.id.slice(0, 4)}`;
+    clash = connectionClash(conn, getSharedBrains(), null);
+  }
   if (clash) return refuse(res, 'already-connected', { connection: clash.clash && clash.clash.id ? clash.clash.id : null });
-  const reading = await (seams.push || repoPushReading)(conn);
-  if (!reading || reading.error) return refuse(res, reading && reading.error === 'rate-limited' ? 'team-rate-limited' : reading && reading.error === 'network' ? 'github-offline' : 'github-trouble', { message: 'GitHub asks The Curator to wait. Try again in a few minutes.' });
-  if (reading.status === 401) return refuse(res, 'token-refused');
+  const place = await github(`/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`, token);
+  if (place.status === 0) return refuse(res, 'github-offline');
+  if (place.status === 429) return refuse(res, 'github-busy');
+  if (place.status === 401) return refuse(res, 'token-refused');
   const user = await github('/user', token);
   const login = user.status === 200 && user.body && /^[A-Za-z0-9-]{1,39}$/.test(String(user.body.login)) ? user.body.login : null;
   // GitHub says the same for "not invited", "not accepted" and "the token waits for approval": so do we.
-  if (reading.status) return refuse(res, reading.status === 403 || reading.status === 404 ? 'no-access' : 'github-trouble', { login });
-  if (reading.push !== true) return refuse(res, 'no-write', { login });
+  if (place.status === 403 || place.status === 404) return refuse(res, 'no-access', { login });
+  if (place.status !== 200 || !place.body || !place.body.permissions) return refuse(res, 'github-trouble');
+  // Names, tasks and handoffs would be open to everyone on the internet.
+  if (place.body.private !== true) return refuse(res, 'team-not-private');
+  if (place.body.permissions.push !== true) return refuse(res, 'no-write', { login });
   try { saveSharedBrain(conn); } catch (err) {
     return refuse(res, err && (err.code === 'config_unreadable' || /cannot be read|unreadable/i.test(String(err.message))) ? 'config_unreadable' : 'failed');
   }
   if (!getSharedBrainEnabled()) { try { setSharedBrainEnabled(true); } catch { /* the page Team's brain offers it */ } }
-  res.json({ ok: true, connection: conn.id, login, label, repo: repoOfConn(conn) });
+  res.json({ ok: true, connection: conn.id, login, label, repo: repoOfConn(conn), tokenKind: githubTokenKind(token) });
 }));
 
 /** Who started which project there, for somebody who may not have joined. Asks GitHub. */
@@ -373,7 +385,7 @@ function wanted(res, b) {
   if ((b.invite === undefined) === (b.key === undefined)) { refuse(res, 'unexpected_fields', { missing: ['invite'] }); return null; }
   if (b.invite !== undefined) {
     let meta;
-    try { meta = decode(b.invite); } catch { refuse(res, 'invalid-key'); return null; }
+    try { meta = decodeInviteToken(b.invite); } catch { refuse(res, 'invalid-key'); return null; }
     const t = teamOfInvite(meta);
     if (!t.key) { refuse(res, 'invalid-key'); return null; }
     const conn = githubBrains().find((c) => teamRepoKey(repoOfConn(c)) === teamRepoKey(meta.repo)) || null;
@@ -515,7 +527,10 @@ function teamPress(route, op, fields, read, fn, { after = null, send = () => ({}
 const isOffer = (v) => Number.isInteger(v) && v > 0;
 teamPress('share', 'share', ['handoffs'], (b) => (typeof b.handoffs === 'boolean' ? { handoffs: b.handoffs } : null), TR.setTeamShare);
 teamPress('leave', 'leave', ['deleteSent'], (b) => (typeof b.deleteSent === 'boolean' ? { deleteSent: b.deleteSent } : null), TR.leaveTeam, { send: (b) => (b.deleteSent ? { erase: true } : {}) });
-teamPress('remove', 'remove', ['person'], (b) => (isPersonId(b.person) ? { person: b.person } : null), TR.removePerson);
+// Ignored from now on, on everyone's computers. What stays: their part of the folder on GitHub (The Curator never
+// deletes another person's), and their access, which only GitHub's own page can end.
+teamPress('remove', 'remove', ['person'], (b) => (isPersonId(b.person) ? { person: b.person } : null), TR.removePerson,
+  { after: (out, t) => ({ stays: { partOnGitHub: true, canStillRead: true, peopleUrl: `https://github.com/${t.view.repo}/settings/access` } }) });
 teamPress('stop', 'stop', [], () => ({}), TR.stopTeam);
 teamPress('orchestrator', 'orchestrator', ['person', 'agent?'],
   (b) => ((b.person === null || isPersonId(b.person)) && (b.agent === undefined || b.agent === null || typeof b.agent === 'string') ? { person: b.person, agent: b.agent || undefined } : null),

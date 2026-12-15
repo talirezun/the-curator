@@ -22,20 +22,18 @@ import { getSharedBrains } from './sharedbrain-config.js';
 
 // ── v4.19.0: THE ONE DOOR TO THE TEAM TRANSPORT ──────────────────────────
 //
-// sharedbrain-team.js (package T) carries a Team project's files over GitHub.
-// Everything the app's routes ask of it goes through this object, so a suite
-// can replace it and a build without it answers "not connected" instead of
-// failing. Every function answers { ok, … } and never throws.
+// sharedbrain-team.js carries a Team project's files over GitHub. It is loaded
+// at the first use (a computer without a Team project never needs it), and a
+// suite can replace its functions here. Every answer is { ok, … }; none throws.
 const NET_FUNCTIONS = ['teamAccount', 'teamComputer', 'teamSend', 'teamCheck', 'teamStatus', 'teamSent', 'findTeamProjects', 'heldChange', 'decideHeld', 'restartTeamComputer'];
 let _net = null;
 /** TEST-ONLY: replace some of the transport's functions; null restores. */
 export function __setTeamNetForTest(o) { _net = o || null; }
 export const teamNet = Object.freeze(Object.fromEntries(NET_FUNCTIONS.map((name) => [name, async (...args) => {
-  const none = name === 'teamStatus' ? { ok: true, repos: [] } : { ok: false, reason: 'team-no-connection', message: 'This computer has no connection to the team’s folder.' };
   try {
-    const m = _net || await import('./sharedbrain-team.js');
-    return typeof m[name] === 'function' ? await m[name](...args) : none;
-  } catch { return none; }
+    const real = await import('./sharedbrain-team.js');
+    return await ((_net && _net[name]) || real[name])(...args);
+  } catch { return name === 'teamStatus' ? { ok: true, repos: [] } : { ok: false, reason: 'team-io', message: 'The team’s files could not be read on this computer.' }; }
 }])));
 
 /** An agent counts as in use now when it saved within this window. */
@@ -277,7 +275,20 @@ function confirmationOf(p, status) {
   return status && Array.isArray(status.waiting) && status.waiting.some((w) => w && w.person === p.id) ? 'waiting' : 'confirmed';
 }
 /** A person as shared/arrivals.js takes them: { name, asOf, confirmation }, plus the number a press needs. */
-export const arrivalOf = (p, status) => ({ person: p.id, name: p.shown, asOf: confirmationOf(p, status) === 'never' ? null : iso2(p.asOf), confirmation: confirmationOf(p, status) });
+export function arrivalOf(p, status) {
+  const confirmation = confirmationOf(p, status);
+  // Amendment O1: of a first copy GitHub never confirmed, only GitHub's own name of the account is shown.
+  return confirmation === 'never' ? { person: p.id, name: p.login || 'Someone', asOf: null, confirmation } : { person: p.id, name: p.shown, asOf: iso2(p.asOf), confirmation };
+}
+/** People whose first copy waits for GitHub and who are not in the view yet: their GitHub name and nothing else. */
+export function unconfirmedOf(view, status) {
+  const out = [];
+  for (const w of (status && Array.isArray(status.waiting) ? status.waiting : [])) {
+    const login = w && typeof w.login === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(w.login) ? w.login : null;
+    if (login && !view.people.some((p) => p.id === w.person) && !out.some((x) => x.name === login)) out.push({ name: login, asOf: null, confirmation: 'never', long: w.long === true });
+  }
+  return out;
+}
 
 /** The Shared Brain a repository belongs to on this computer: { id, label } or null. Never a token. */
 export function brainOfRepo(repo) {
@@ -293,7 +304,8 @@ export function teamFacts(view, { state = 'active', status = null } = {}) {
   const o = view.orchestrator;
   return {
     state, owner: view.owner.shown, you: view.me.shown, youAreOwner: view.owner.id === view.me.id, brain: brainOfRepo(view.repo),
-    people: view.people.map((p) => ({
+    unconfirmed: unconfirmedOf(view, status),
+    people: view.people.map((p) => (confirmationOf(p, status) === 'never' ? { ...arrivalOf(p, status), login: p.login || null, here: false, state: 'waiting', owner: p.id === view.owner.id, agents: [], computers: [] } : {
       ...arrivalOf(p, status), login: p.login || null, here: p.here, state: p.state, owner: p.id === view.owner.id,
       agents: (p.agents || []).map((a) => ({ id: a.id, label: a.label, computer: a.computer || null, lastSaved: iso2(a.lastSaved) })),
       computers: (p.computers || []).map((c) => ({ name: c.name || null, asOf: iso2(c.asOf) })),
@@ -308,22 +320,21 @@ export function teamFacts(view, { state = 'active', status = null } = {}) {
   };
 }
 
-/** Every Team project on this computer, for the needs, presence and the widget. [] without one. Never throws. */
-export async function teamOverview() {
+/**
+ * The Team projects among orchestrationOverview()'s rows, each with the
+ * transport's status, for the needs and presence. A Team project that is on is
+ * always one of those rows, so nothing is read twice. [] without one, and then
+ * the transport is not even loaded. Never throws.
+ */
+export async function teamsOf(projects) {
   const out = [];
-  try {
-    for (const p of await ws.listTeamProjects()) {
-      if (p.state !== 'active') continue;
-      const t = await ws.readTeam(p.domain, p.project);
-      if (t.on && t.view) out.push({ domain: p.domain, project: p.project, state: t.state, view: t.view, status: await teamStatusOf(t.view.repo) });
-    }
-  } catch { /* what was read so far */ }
+  for (const p of projects || []) if (p && p.team) out.push({ domain: p.domain, project: p.project, view: p.team, status: await teamStatusOf(p.team.repo) });
   return out;
 }
 
 /**
  * GET /api/presence's `people`: the others, with what each of their agents last
- * did. One row per person over every shared project. Pure over teamOverview().
+ * did. One row per person over every shared project. Pure over teamsOf().
  */
 export function peopleFrom(teams) {
   const by = new Map();
@@ -399,8 +410,10 @@ const newestIso = (...list) => list.filter((x) => typeof x === 'string' && Numbe
  *   st     lane.js laneContractStatus(), or null
  *   facts  laneFacts(): a copy already here proves an arrival after a restart too
  *
- * `st.connection` (T, v4.19.0) is read first. Without it, the last check counts
- * only while nothing has failed since.
+ * `st.state` still answers "ok" of a lane that never received anything, so it is
+ * read for trouble only. Whether a quiet lane merely slept or has stopped is
+ * lane.js's own verdict (`connection.state`): the hour rule of arrivals() is for
+ * a caller that does not have it.
  */
 export function laneInput(st, facts = null, { openSince = new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString() } = {}) {
   if (!st || st.on !== true) return { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince };
@@ -408,12 +421,13 @@ export function laneInput(st, facts = null, { openSince = new Date(Date.now() - 
   const d = st.detail && typeof st.detail === 'object' ? st.detail : {};
   const copies = facts && facts.machines ? Object.values(facts.machines).map((m) => m && m.receivedAt) : [];
   const bad = typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off';
+  const stopped = c && c.state === 'stopped';
   return {
-    on: true, trouble: bad ? st.state : null,
+    on: true, trouble: c ? (stopped ? (bad ? st.state : 'refused') : null) : bad ? st.state : null,
     sentAt: newestIso(c ? c.sentAt : null, st.lastSent),
     checkedAt: c ? newestIso(c.checkedAt) : d.lastError ? null : newestIso(d.lastCheckedAt),
     arrivedAt: newestIso(c ? c.arrivedAt : null, st.lastReceived, ...copies),
-    openSince,
+    openSince: c ? null : openSince,
   };
 }
 

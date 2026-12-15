@@ -92,7 +92,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     for (const r of ordered) {
       const key = `${r.domain}/${r.project}`;
       const entry = await checkOne(r.domain, r.project, inUse.has(key), ctx, reads);
-      if (entry) next.set(key, entry);
+      if (entry) next.set(key, { ...entry, lastWriteAt: r.lastWriteAt || null });
       else if (kept.has(key)) next.set(key, { ...kept.get(key), inUse: inUse.has(key) });   // a failed check keeps the last answer
     }
     // A refresh that landed while this run was going is newer than anything it read.
@@ -131,6 +131,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     const entry = await checkOne(domain, project, inUse, {}, reads);
     if (!entry) return null;
     entry.refreshedAt = now();
+    entry.lastWriteAt = kept.has(key) ? kept.get(key).lastWriteAt || null : null;
     kept.set(key, entry);
     return entry;
   }
@@ -158,18 +159,22 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
 
   function read() { return answer(poke()); }
   /** The same answer without starting a check: for a reading that may not write or wait (the widget, brain/glance.js). */
-  function peek() { return { ...answer(!!(running || waiting)), known: kept.size > 0 || lastRunAt !== -Infinity }; }
+  function peek() {
+    const at = new Map([...kept.values()].map((e) => [`${e.domain}/${e.slug}`, e.lastWriteAt || null]));
+    const a = answer(!!(running || waiting));
+    return { ...a, known: kept.size > 0 || lastRunAt !== -Infinity, projects: a.projects.map((e) => ({ ...e, lastWriteAt: at.get(`${e.domain}/${e.slug}`) })) };
+  }
   function answer(computing) {
     // The answer's shape is unchanged (+ `inUse`, + `lastSyncAt`); `refreshedAt` stays inside.
     return { ok: true, computing, lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
-      projects: [...kept.values()].map(({ refreshedAt, ...e }) => fresh({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
+      projects: [...kept.values()].map(({ refreshedAt, lastWriteAt, ...e }) => fresh({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
   }
 
   /** The kept entry of one project (no run started), or null. */
   function entryOf(domain, project) {
     const e = kept.get(`${domain}/${project}`);
     if (!e) return null;
-    const { refreshedAt, ...rest } = e;   // eslint-disable-line no-unused-vars
+    const { refreshedAt, lastWriteAt, ...rest } = e;   // eslint-disable-line no-unused-vars
     return fresh({ ...rest, inUse: rest.inUse === true });
   }
 
@@ -254,7 +259,11 @@ export function sharedNeedsSummary() {
  * Never throws; writes nothing (stdout stays clean for the MCP).
  */
 let _lastSynced = null;
+let _onBackup = null;
+/** The app's one listener (server.js): a backup can bring a Team project or a first handoff, so the travel tick wakes. */
+export function onBackupSucceeded(fn) { _onBackup = typeof fn === 'function' ? fn : null; }
 export function noteBackupSucceeded(at) {
+  try { if (_onBackup) Promise.resolve(_onBackup()).catch(() => {}); } catch { /* never fails a backup */ }
   try {
     const ms = typeof at === 'string' ? Date.parse(at) : at;
     if (!Number.isFinite(ms)) return;
@@ -301,7 +310,7 @@ export function taskNeedsRows(projects) {
 
 /**
  * v4.19.0 (contract v4190 §6, §13): what a TEAM adds to Needs you, over
- * orchestration-view.js teamOverview(). Pure; [] without a Team project. A
+ * orchestration-view.js teamsOf(). Pure; [] without a Team project. A
  * merge or a question that waits for the person who started the project is the
  * `tasks` row above, and only on their computers (the store decides it).
  *
@@ -361,6 +370,7 @@ export function teamNeedsRows(teams, now = Date.now()) {
 
 /** GET /api/needs' rows, the one list for Home's route and the widget. */
 export async function readNeedsRows(now = Date.now()) {
-  const { orchestrationOverview, teamOverview } = await import('./orchestration-view.js');
-  return [...taskNeedsRows(await orchestrationOverview({ withBoards: true, onlyOn: true })), ...teamNeedsRows(await teamOverview(), now)];
+  const { orchestrationOverview, teamsOf } = await import('./orchestration-view.js');
+  const projects = await orchestrationOverview({ withBoards: true, onlyOn: true });
+  return [...taskNeedsRows(projects), ...teamNeedsRows(await teamsOf(projects), now)];
 }

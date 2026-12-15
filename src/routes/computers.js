@@ -431,7 +431,7 @@ export async function presencePayload(now = Date.now()) {
     const { harnessOfAgent } = await import('../brain/computers.js');
     orchFacts = await ov.presenceOrchestration(now);
     laneFactsIn = await ov.readLaneInput(orchFacts.lane);
-    people = ov.peopleFrom(await ov.teamOverview());
+    people = ov.peopleFrom(await ov.teamsOf(orchFacts.projects));
     laneFactForComputer = ov.laneFactForComputer;
     harnessOfAgentId = (agent) => harnessOfAgent(agent).id;
     const chipFact = (harnessId, machines, project) => ov.agentForChip(orchFacts, { harnessId, machines, project }, harnessOfAgentId);
