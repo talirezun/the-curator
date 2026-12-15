@@ -592,25 +592,28 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     // group) is listed only when it is actually connected or used here.
     const ownFileHere = (r.files || []).some((f) => f && f.present === true && f.via === 'own');
     const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
-    const usedHere = !!(seenAt && now - seenAt <= USED_WINDOW_MS);
+    // v4.19.0 (F17): calls without a name of their own (Antigravity's) are proven by its save from here; the project page asks the same.
+    const proof = proofOf(r.id);
+    const callsHere = stillCallsHere(proof.lastAt, now);
+    const usedHere = callsHere || !!(seenAt && now - seenAt <= USED_WINDOW_MS);
     // v4.17.1 (owner A32): its entry not found here — quiet ONLY while it
     // still calls The Curator (in-use.js stillCallsHere, 3 days); after that
     // it LOST its connection: a need whose Reconnect opens its Connect flow.
     const noEntry = !bridgeOk && !entryBroken;
     // v4.18.0 (P8b): removed here and still no entry — the quiet not-connected line, never a need.
     const removedHere = noEntry && removedSet.has(r.id);
-    const entryQuiet = noEntry && !removedHere && stillCallsHere(seenAt, now);
+    const entryQuiet = noEntry && !removedHere && callsHere;
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere && !removedHere) continue;
     // v4.18.0 (P7): Claude Code in the TERMINAL, not connected and never used on
     // this computer, is not a "when you have time" row (the never-used rule, P5):
     // people who use Claude Code in the Claude app's Code tab are not asked to set up a CLI they never run.
-    if (r.id === 'claude-code' && !bridgeOk && !entryBroken && !seenAt && !removedHere) continue;
+    if (r.id === 'claude-code' && !bridgeOk && !entryBroken && !seenAt && !callsHere && !removedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
     const manual = !isAutomatic(r.id, platformNow());
     // A32 + R1: a need only where Setup can reconnect it by itself (a manual one stays a quiet line).
-    const lost = noEntry && !removedHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
+    const lost = noEntry && !removedHere && !callsHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
     if (!bridgeOk && !entryBroken && !usedHere && !removedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
@@ -621,7 +624,6 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     // v4.19.0 (F17): the same proof as the project page's "can continue": a session
     // here since Setup last wrote the entry, or a save from here (unless the last
     // connect failed: then only what came after it counts).
-    const proof = proofOf(r.id);
     const seenSince = !!proof.lastAt && (wroteAt === null || proof.lastAt > wroteAt);
     const sessionSeen = seenSince || (proof.savedAt !== null && lastConnect(r.id).failed !== true);
     // One of two still works; none is said (the Claude app's, and a folder nobody could read, are not known to be missing).
@@ -637,7 +639,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
     if (removedHere) { state = 'off'; summary = W('Not connected here', 'Removed from this computer in Setup'); }
-    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `No settings entry found · it last called The Curator ${fmtAge(seenAt, now) || 'earlier'}`); }
+    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `No settings entry found · it last called The Curator ${fmtAge(proof.lastAt, now) || 'earlier'}`); }
     else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `No settings entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
     else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', 'Its settings file has no entry for The Curator'); }
     else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', 'Its settings entry for The Curator needs a fix'); }
