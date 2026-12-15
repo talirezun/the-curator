@@ -448,6 +448,11 @@ export function saveSharedBrain(conn) {
   const refusal = connectionClash(conn, raw.connections, { skipMirrorFor: idx === -1 ? null : raw.connections[idx] });
   if (refusal) throw new Error(refusal.message);
 
+  // v4.19.0: whose token it is holds for that token only.
+  if (idx !== -1 && conn.github_user && conn.github_pat !== raw.connections[idx].github_pat) {
+    conn = { ...conn };
+    delete conn.github_user;
+  }
   if (idx === -1) {
     raw.connections.push(conn);
   } else {
@@ -455,6 +460,35 @@ export function saveSharedBrain(conn) {
   }
   writeRaw(raw);
   return maskTokens(conn);
+}
+
+/**
+ * v4.19.0 (Team projects): the connection whose token opens `repo` ("owner/name",
+ * case ignored), with its FULL token, or null. Internal use only, like
+ * getSharedBrainWithToken. Two brains can live in one repository: the one that
+ * can write is taken first, then the order of the file.
+ */
+export function getGithubConnectionForRepo(repo) {
+  const want = typeof repo === 'string' ? repo.toLowerCase() : '';
+  const all = readRaw().connections.filter((c) => c && c.storage_type === 'github' && c.enabled !== false
+    && typeof c.github_pat === 'string' && `${c.github_repo_owner}/${c.github_repo_name}`.toLowerCase() === want);
+  return all.find((c) => c.read_only !== true) || all[0] || null;
+}
+
+/**
+ * v4.19.0: keep whose token a connection has ({ id, login }, GitHub's answer to
+ * GET /user) beside it, so GitHub is asked once per token. Written only while the
+ * connection still has the token that was asked about. Returns true when kept.
+ */
+export function keepGithubUser(id, pat, user) {
+  if (!isUuid(id) || !user || !Number.isSafeInteger(user.id) || user.id < 1 || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/.test(String(user.login))) return false;
+  const raw = readRaw();
+  const cur = raw.connections.find((c) => c && c.id === id);
+  if (!cur || cur.github_pat !== pat) return false;
+  if (cur.github_user && cur.github_user.id === user.id && cur.github_user.login === user.login) return true;
+  cur.github_user = { id: user.id, login: user.login };
+  writeRaw(raw);
+  return true;
 }
 
 /**
@@ -489,6 +523,8 @@ export function replaceSharedBrainPat(id, pat, expectedIdentity) {
     throw new Error('SharedBrain connection: it changed while the token was checked');
   }
   raw.connections[idx] = { ...cur, github_pat: pat };
+  // v4.19.0: whose token it is was a fact about the OLD token.
+  delete raw.connections[idx].github_user;
   writeRaw(raw);
 }
 
