@@ -80,9 +80,10 @@ export function levelHead(m, o) {
   const opts = o || {};
   const sentence = opts.sentence || leftSentence(m);
   return '<header class="su-head su-head-left">' +
-    '<div class="su-head-text"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(leftTitle(m)) + '</h2>' +
-    '<p class="su-next su-next-line" data-never-pro><span>' + esc(sentence) + '</span>' +
-      '<span class="su-checking' + (opts.checking ? '' : ' is-off') + '" aria-hidden="' + (opts.checking ? 'false' : 'true') + '">' + marker('working', { word: LEVEL_TEXT.checking }) + '</span></p></div>' +
+    // B12: "Checking…" sits beside the title, reserved when quiet: an invisible mark at the end of the sentence wrapped onto a line of its own.
+    '<div class="su-head-text"><div class="su-title-line"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(leftTitle(m)) + '</h2>' +
+      '<span class="su-checking' + (opts.checking ? '' : ' is-off') + '" aria-hidden="' + (opts.checking ? 'false' : 'true') + '">' + marker('working', { word: LEVEL_TEXT.checking }) + '</span></div>' +
+    '<p class="su-next su-next-line" data-never-pro><span>' + esc(sentence) + '</span></p></div>' +
     headTools({ wide: opts.wide, closeLabel: LEVEL_TEXT.close }) +
   '</header>';
 }
