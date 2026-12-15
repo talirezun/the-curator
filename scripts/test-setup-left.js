@@ -99,6 +99,16 @@ const active = [
   { key: 'you:projects', brain: 'you', name: 'Projects', choices: 3, title: '3 choices wait in Projects', fix: { kind: 'review', label: 'Review…', target: 'projects' }, snoozable: true },
   { key: 'you:lectures', brain: 'you', name: 'Lectures', choices: 2, title: '2 choices wait in Lectures', fix: { kind: 'review', label: 'Review…', target: 'lectures' } },
 ];
+// Owner Q1: the head's sentence says "your agents work" only when it is true.
+{
+  const ag = (o) => ({ kind: 'agent', markKind: 'ready', word: 'Connected', facts: { lastAsked: '2 hr ago' }, ...o });
+  const S = (agents, count, red = 0) => L.leftSentence({ known: true, count, red, agents });
+  ok(S([ag({}), ag({})], 4) === 'Your agents work. 4 things are left.', '★ nothing red, agents connected and used: "Your agents work. 4 things are left."', S([ag({}), ag({})], 4));
+  ok(S([ag({})], 1) === 'Your agent works. 1 thing is left.', '…singular for one agent and one thing', S([ag({})], 1));
+  ok(/^No agent is connected on this computer yet\. 2 things are left\.$/.test(S([ag({ markKind: 'off', word: 'Not connected' })], 2)), '…no agent connected: it says that, never "work"', S([ag({ markKind: 'off' })], 2));
+  ok(/connected, but none has worked here yet\. 3 things are left\.$/.test(S([ag({ facts: { lastAsked: '' } })], 3)) && !/work\./.test(S([ag({ facts: { lastAsked: '' } })], 3).replace('has worked', '')), '…connected but never used here: it says so', S([ag({ facts: {} })], 3));
+  ok(S([ag({})], 2, 1) === '1 stops an agent from working.' && L.leftSentence({ known: true, count: 0 }) === 'Everything is set up on this computer.', '…red and nothing-left sentences as before');
+}
 const lv = HM.homeLevels(active, m);
 const opensSetup = [...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup);
 ok(opensSetup.length === m.count && lv.setupRows === m.count, 'Home\'s rows that open Setup == Setup\'s head (7)', opensSetup.length);

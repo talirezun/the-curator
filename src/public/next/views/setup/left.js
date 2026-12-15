@@ -336,7 +336,14 @@ export function leftTitle(m) {
 export function leftSentence(m) {
   if (!m || !m.known) return 'Setup could not be read just now.';
   if (!m.count) return 'Everything is set up on this computer.';
-  return m.red ? m.red + (m.red === 1 ? ' stops an agent from working.' : ' stop agents from working.') : 'Nothing stops an agent.';
+  if (m.red) return m.red + (m.red === 1 ? ' stops an agent from working.' : ' stop agents from working.');
+  // Nothing is red. That is "your agents work" only when one is connected and has worked here (owner, second review Q1).
+  const left = m.count === 1 ? '1 thing is left.' : m.count + ' things are left.';
+  const connected = (Array.isArray(m.agents) ? m.agents : []).filter((a) => a && a.kind === 'agent' && a.markKind === 'ready' && a.removed !== true);
+  const worked = connected.filter((a) => a.facts && str(a.facts.lastAsked));
+  if (!connected.length) return 'No agent is connected on this computer yet. ' + left;
+  if (!worked.length) return (connected.length === 1 ? 'Your agent is connected' : 'Your agents are connected') + ', but none has worked here yet. ' + left;
+  return (worked.length === 1 ? 'Your agent works.' : 'Your agents work.') + ' ' + left;
 }
 
 /**
