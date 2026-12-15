@@ -24,7 +24,7 @@
  *     (test-helpers/press.mjs), Simple mode, 1440 px.
  *
  * It asserts, per finding id (FINDINGS-v4171):
- *   R2  page load ≤ 80 git children; idle on Home with Setup closed ≤ 1 git
+ *   R2  page load ≤ 60 git children; idle on Home with Setup closed ≤ 1 git
  *       child per minute (measured over --idle minutes, default 3)
  *   C1  Home's Needs you: one row per project (never one per harness per file)
  *   C5  one word per state: never both words of a pair on one screen
@@ -192,7 +192,7 @@ try {
   const load = gitIn(tLoad, Date.now());
   report.spawns.pageLoad = { git: load.length, bySub: tally(load.map((s) => s.sub)) };
   console.log(`  page load (until settled + 10 s): ${load.length} git children ${JSON.stringify(report.spawns.pageLoad.bySub)}`);
-  check('R2', load.length <= 80, 'page load: at most 80 git children', load.length);
+  check('R2', load.length <= 60, 'page load: at most 60 git children', load.length);   // v4.19.0: 59 → 52 measured on the fixture computer (resource-gate.mjs)
   if (process.env.CURATOR_GATE_SPAWN_WHERE === '1') await printSites(server.origin, 'page load');
   doing = `idling on Home for ${IDLE_MIN} min`;
   const tIdle = Date.now();

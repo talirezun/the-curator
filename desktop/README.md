@@ -93,6 +93,7 @@ names out of both files rather than from a hardcoded list.
 | `preload.js` | Deliberately exposes nothing. The reason is written in the file. |
 | `electron-builder.yml` | Build config. `asar: false`, unsigned, `publish: null`. |
 | `lib/port.js` | Picks a free loopback port; builds the app URL. Pure enough to test. |
+| `lib/browser-cache.js` | v4.19.0: no web cache on disk (`--disable-http-cache`, set before `ready`; no script cache for the window), and the removal of the one earlier versions filled, by name, in batches, 30 s after the start. |
 | `lib/write-status.js` | Asks `GET /api/write-status`. Never rejects. |
 | `lib/quit-decision.js` | Turns that answer into `quit` / `ask`. Pure; the suite executes it. |
 | `lib/window-state.js` | Remembers the window's size and position; refuses an off-screen restore. |

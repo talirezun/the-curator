@@ -452,10 +452,6 @@ async function boot() {
 
   createWindow();
 
-  // The disk cache earlier versions filled (hundreds of MB): removed quietly,
-  // well after the start. Cookies and local storage are never touched.
-  scheduleCacheCleanup({ userDataDir: app.getPath('sessionData'), session: session.defaultSession, log: trayLog });
-
   // ONCE per start, after the window exists (F API). On Windows the update
   // helper recorded how the last update went; when it did not land, the
   // reopened app says so in the helper's own sentence. darwin: a no-op.
@@ -470,6 +466,10 @@ async function boot() {
       console.error('[The Curator] after-update check failed:', err && err.message ? err.message : err);
     });
   }
+
+  // The disk cache earlier versions filled (hundreds of MB): removed quietly,
+  // well after the start. Cookies and local storage are never touched.
+  scheduleCacheCleanup({ userDataDir: app.getPath('sessionData'), session: session.defaultSession, log: trayLog });
 }
 
 // ── 2a. The in-app updater ───────────────────────────────────────────────────

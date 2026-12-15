@@ -87,7 +87,7 @@ try {
     const a = await s.sample();
     // The 10-minute check of GitHub is measured once and counted six times an hour: a short window would miss it or count it twenty times.
     const polls = state === 'none' ? [] : (state === 'home' ? I.HOME_POLLS : I.SETUP_POLLS).filter(([every]) => every < 600_000);
-    await idle(s, polls, MINUTES * 60_000);
+    await idle(s, polls, MINUTES * 60_000 + 5000);   // + 5 s: the last round of a whole-minute timer lands inside
     const b = await s.sample();
     const d = I.delta(a, b);
     const sizeAfter = I.folderSize(world.userData);
