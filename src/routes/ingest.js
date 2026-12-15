@@ -263,7 +263,7 @@ router.post('/', upload.single('file'), async (req, res) => {
     // ── Switch to Server-Sent Events streaming ───────────────────────────────
     // All validation passed — from here on we stream progress events to the client.
     res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders(); // Send headers immediately so the client opens the stream
 

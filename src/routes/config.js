@@ -3640,7 +3640,7 @@ router.post('/openrouter/qualify', guardConcurrent('test a model on your knowled
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   const send = (event) => {
@@ -5053,7 +5053,7 @@ async function installerUpdateApply(res, deps) {
   beginUpdate();
 
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   const send = (event) => {

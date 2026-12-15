@@ -202,7 +202,7 @@ router.get('/:domain/layout', async (req, res) => {
     const bridges = await bridgesFor(domain);
     const tag = s.cache.key + '.' + createHash('sha256').update(JSON.stringify(bridges)).digest('hex').slice(0, 12);
     res.setHeader('ETag', '"' + tag + '"');
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-store');
     if (stripEtag(req.headers['if-none-match']).includes(tag)) return res.status(304).end();
     const c = s.cache;
     res.json({
@@ -246,7 +246,7 @@ router.get('/:domain/facts', async (req, res) => {
       factsMemo.set(idx, hit);
     }
     res.setHeader('ETag', '"' + hit.key + '"');
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-store');
     if (stripEtag(req.headers['if-none-match']).includes(hit.key)) return res.status(304).end();
     res.json({ domain, key: hit.key, ...hit.facts });
   } catch (err) {
