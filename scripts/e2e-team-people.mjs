@@ -110,7 +110,8 @@ async function readAll(c) {
   const list = await page.evaluate(() => ({
     needs: [...document.querySelectorAll('[id^="prj-task-fix-T-"]')].map((b) => b.id.replace('prj-task-fix-', '')),
     rows: Object.fromEntries([...document.querySelectorAll('.prj-task[data-task]')].map((r) => [r.getAttribute('data-task'), r.getAttribute('data-task-state')])),
-    text: ((document.querySelector('.prj-tasks') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 1500),
+    // Who plans is the header's one sentence, above the tabs.
+    plans: ((document.querySelector('#main .prj-page') || {}).innerText || '').replace(/\s+/g, ' ').match(/(?:Your|\S+’s) [^.·]{1,60} plans the tasks · [^.]*\./g) || [],
   }));
   await TC.openTeamPage(page, W, c);
   const setup = await TC.dockText(page);
@@ -140,7 +141,7 @@ function verdicts(c, want, r) {
       { want: want.people, server: peopleOf(r.team.team), home: r.home.people, agent: (r.agent.people || []).map((p) => p.name + ':' + p.state), setup: r.setup.slice(0, 500) }],
     ['who plans is the same for the project page and the agent',
       !!planner && !!r.agent.orchestrator && r.agent.orchestrator.here === planner.here && (planner.here || r.agent.orchestrator.person === planner.name)
-        && r.list.text.includes(planner.here ? 'Your ' : planner.name.split(' ')[0]), { planner, agent: r.agent.orchestrator, page: r.list.text.slice(0, 300) }],
+        && r.list.plans.length === 1 && r.list.plans[0].includes(planner.here ? 'Your ' : planner.name.split(' ')[0] + '’s '), { planner, agent: r.agent.orchestrator, page: r.list.plans }],
     ['every task is drawn in the state the server says', drawn.length > 0 && drawn.every(([id, s]) => states[id] === s), { drawn, states }],
   ];
 }
@@ -340,9 +341,9 @@ try {
     // The other computer gets its own token on the screen made for it: the project's line in Setup says so, the token step takes it.
     await TC.visit(page, W, a2, 'home');
     await page.evaluate((x) => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain', item: 'project:' + x.domain + '/' + x.project } })), a2.at);
-    const seatLine = `#su-li-team-${a2.at.domain}-${a2.at.project}`.replace(/[^#A-Za-z0-9_-]/g, '-');
-    await TC.until(page, 'the line of the Team project', (s) => !!document.querySelector(s), seatLine);
-    await pressSel(page, seatLine);
+    // The card is the ONE door to it (no second line "Team project" under Optional).
+    await TC.until(page, 'the card that asks for the token', () => /needs your GitHub token/.test((document.getElementById('su-card-2') || {}).textContent || ''));
+    await pressSel(page, '#su-card-2-go');
     await TC.until(page, 'the token step', () => !!document.getElementById('su-team-token'));
     await TC.typeIn(page, '#su-team-token', W.tokens.ana);
     await pressSel(page, '#su-team-check');
@@ -374,12 +375,13 @@ try {
   });
 
   await phase(12, 'Ben is away for a week', [9], async () => {
+    await page.send('Page.navigate', { url: 'about:blank' });   // a page left open would ask a computer that is switched off
     for (const c of [a, a2, ben, cara, dan]) await W.stop(c);
     W.later(7 * 24 * 3600_000);
     await W.start(a);
     await TC.pressPlanner(page, W, a, `claude-code/${a.machine}`);
     step('Ana’s agent plans again', !!await sees(a, (x) => x.team.planner && x.team.planner.here));
-    const r = await a.agent.plan(spec({ by10: `claude-code/${a.machine}`, s11: 'canceled', by11: `claude-code/${a.machine}`, n9: 'Use the rule of the kit, and show the carry in blue.', more: '- [ ] T-013 Print the plate | status: todo | by: @ben-demo | note: On plain paper.\n' }));
+    const r = await a.agent.plan(spec({ by10: `claude-code/${a.machine}`, s11: 'canceled', by11: `claude-code/${a.machine}`, n9: 'Use the rule of the kit, and show the carry in blue.', more: `- [ ] T-012 Check the numbers | status: todo | by: claude-code/${a.machine}\n` + '- [ ] T-013 Print the plate | status: todo | by: @ben-demo | note: On plain paper.\n' }));
     step('and writes new tasks', r.ok === true, r);
     await TC.visit(page, W, a, 'home');
     const asOf = await page.evaluate(() => [...document.querySelectorAll('[data-person]')].map((n) => n.textContent.replace(/\s+/g, ' ')).join(' | '));
