@@ -493,6 +493,8 @@ function ensureFolderWatch() {
   } catch { _watch.ok = false; }
   return _watch.ok;
 }
+/** Watch the knowledge folder (the one watcher; a no-op when it is on). True when it is watched. */
+export function watchKnowledgeFolder() { return ensureFolderWatch(); }
 /** Is the knowledge folder watched (so the long lifetime applies)? */
 export function folderWatched() { return _watch.ok === true; }
 

@@ -403,7 +403,20 @@ try {
       const e0 = logsAt(); const r0 = spawned();
       L.noteWrite();
       const again = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
-      ok(spawned() - r0 >= 4 && logsAt() === e0 && JSON.stringify(again) === JSON.stringify(ga), `after a write the repository is read again, its files' dates are not (${spawned() - r0} children, ${logsAt() - e0} dates)`, L.spawnStats().bySite);
+      ok(spawned() - r0 === 2 && logsAt() === e0 && JSON.stringify(again) === JSON.stringify(ga), `after a write that changed no file here, git status is asked again and nothing else (${spawned() - r0} children, ${logsAt() - e0} dates)`, L.spawnStats().bySite);
+      // CONTROL: what the fingerprint does not cover is the reason it is asked: an ignore rule from outside the repository.
+      const outside = path.join(await tmp('cpu-excl-'), 'ignore');
+      fs.writeFileSync(path.join(proj, 'LATER.md'), '# untracked\n');
+      const u0 = (await GF.gitFacts(proj, ['LATER.md'])).files['LATER.md'];
+      fs.writeFileSync(outside, 'LATER.md\n');
+      const cfgBefore = process.env.XDG_CONFIG_HOME;
+      process.env.XDG_CONFIG_HOME = path.dirname(outside);
+      fs.mkdirSync(path.join(path.dirname(outside), 'git')); fs.copyFileSync(outside, path.join(path.dirname(outside), 'git', 'ignore'));
+      L.noteWrite();
+      const u1 = (await GF.gitFacts(proj, ['LATER.md'])).files['LATER.md'];
+      if (cfgBefore === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = cfgBefore;
+      ok(u0.untracked === true && u1.ignored === true, 'CONTROL: a rule in the person\'s own ignore file is seen by the next reading', [u0, u1]);
+      fs.rmSync(path.join(proj, 'LATER.md'));
       const name = ['CLAUDE.md', 'AGENTS.md'].find((n) => ga.files[n].tracked);
       fs.writeFileSync(path.join(proj, name), '# dated again\n');
       spawnSync('git', ['add', '-f', name], { cwd: proj });

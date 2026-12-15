@@ -34,7 +34,7 @@ const TIMEOUT_MS = 5000;
 
 let _exec = null;
 /** TEST-ONLY: observe or replace the runner `(file, args, opts) → Promise<{code, stdout}>`. null → the real one. */
-export function __setGitRunnerForTest(fn) { _exec = typeof fn === 'function' ? fn : null; repoMemo.clear(); dateKept.clear(); }
+export function __setGitRunnerForTest(fn) { _exec = typeof fn === 'function' ? fn : null; repoMemo.clear(); dateKept.clear(); stable.clear(); }
 
 function realRun(file, args, opts) {
   return new Promise((resolve) => {
@@ -184,7 +184,7 @@ const literal = (n) => ':(literal)' + n;
 //   only when ahead > 0:  log --name-only @{u}..HEAD   (repoFileFacts: a commit not pushed touched it)
 //                         diff --name-only @{u}...HEAD (gitFacts: differs from the merge base)
 //   only when behind > 0: diff --name-only HEAD...@{u}
-// → 4 children cold for a repository level with its upstream, + 1 per tracked file gitFacts
+// → 4 children cold (2 when asked again with the same fingerprint, v4.19.0) for a repository level with its upstream, + 1 per tracked file gitFacts
 // dates (was ~26 for gitFacts and 6 more for repoFileFacts), 0 warm.
 // The old per-command answers are the suite's cross-check (test-cpu-v4171 §3b).
 
@@ -226,9 +226,18 @@ export function parsePorcelainV2(out) {
 
 const zset = (r) => new Set(r && r.code === 0 ? r.stdout.split('\0').map((x) => x.replace(/^\n+/, '').trim()).filter(Boolean) : []);
 
+const stable = new Map();   // repository + names → { fp, rp, ls }
 async function readRepoUncached(repo, names) {
   try { if (!statSync(repo).isDirectory()) return { ok: false, reason: 'not_a_folder' }; } catch { return { ok: false, reason: 'not_a_folder' }; }
-  const rp = await gitRead(repo, ['rev-parse', '--is-inside-work-tree', '--show-prefix', '--git-path', 'FETCH_HEAD', '--short', 'HEAD']);
+  // v4.19.0: what `rev-parse` and `ls-files` answer is made only of files the fingerprint covers
+  // (HEAD, its ref, the index, config, FETCH_HEAD). The one-minute lifetime exists for what it does
+  // NOT cover (a person's global ignore file), and that can only change `status`. So a reading asked
+  // again with the same fingerprint asks `status` again and keeps these two: 2 processes, not 4.
+  const fp = repoFingerprint(repo, names);
+  const key = [repo, ...names].join('\0');
+  const old = fp !== null ? stable.get(key) : null;
+  const again = old && old.fp === fp ? old : null;
+  const rp = again ? again.rp : await gitRead(repo, ['rev-parse', '--is-inside-work-tree', '--show-prefix', '--git-path', 'FETCH_HEAD', '--short', 'HEAD']);
   if (rp.code === -1) return { ok: false, reason: 'git_missing' };
   const lines = String(rp.stdout || '').split('\n');
   if ((lines[0] || '').trim() !== 'true') return { ok: true, repo: false };
@@ -237,10 +246,20 @@ async function readRepoUncached(repo, names) {
   const commit = rp.code === 0 ? ((lines[3] || '').trim() || null) : null;
   const specs = names.map(literal);
   const st = await gitRead(repo, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all', '--ignored=matching', '--', ...specs]);
-  if (st.code === -1) return { ok: false, reason: 'timeout' };
+  if (st.code === -1) { stable.delete(key); return { ok: false, reason: 'timeout' }; }
+  // git no longer answers for this folder (its owner, `safe.directory`): ask everything again.
+  if (again && st.code !== 0) { stable.delete(key); return readRepoUncached(repo, names); }
   const s = st.code === 0 ? parsePorcelainV2(st.stdout) : null;
-  const ls = await gitRead(repo, ['ls-files', '-z', '--', ...specs]);
+  const ls = again ? again.ls : await gitRead(repo, ['ls-files', '-z', '--', ...specs]);
   if (ls.code === -1) return { ok: false, reason: 'timeout' };
+  // Kept only when nothing moved while they were read, and only whole answers.
+  if (!again) {
+    stable.delete(key);
+    if (fp !== null && rp.code === 0 && ls.code === 0 && st.code === 0 && repoFingerprint(repo, names) === fp) {
+      stable.set(key, { fp, rp, ls });
+      if (stable.size > 256) stable.delete(stable.keys().next().value);
+    }
+  }
   const tracked = ls.code === 0 ? new Set(ls.stdout.split('\0').filter(Boolean)) : null;
   const branch = s && s.head && s.head !== '(detached)' ? s.head : null;
   const upstream = s && s.ab && s.upstream ? s.upstream.slice(0, 200) : null;

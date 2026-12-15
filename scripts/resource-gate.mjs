@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+/**
+ * resource-gate.mjs — THE RESOURCE GATE (v4.19.0). What does The Curator cost while nobody uses it?
+ *
+ *   node scripts/resource-gate.mjs [--minutes 5] [--state none|home|setup|all] [--slow] [--json <file>] [--where]
+ *
+ * A RELEASE GATE, not part of `npm test`: it waits in real time (three states × --minutes, plus about
+ * a minute). The short half that runs on every commit is scripts/test-resource-budget.js. Budgets:
+ * scripts/fixtures/resource-budget.mjs. Exit 1 when one is exceeded.
+ *
+ * It starts the app's REAL server (src/server.js) on a computer built in the temp folder — 12
+ * projects, 7 project repositories, Backup connected to a local bare repository, the background jobs
+ * ON as in a real install — and measures, per state:
+ *   none    no window: the server alone
+ *   home    Home open and visible: the page's load, then its timers, at their real intervals
+ *   setup   Setup open over Home: the same, and the overview read every minute
+ * Measured: CPU seconds of the server process, bytes its code wrote (by call site), git processes
+ * started, resident memory, growth of the app's data folder, and what a browser could have stored on disk.
+ *
+ * --slow runs the server as on a slow computer: macOS background priority on the efficiency cores with
+ * throttled disk (taskpolicy -b); Linux one core at the lowest priority. Windows has no such command:
+ * the option is refused there.
+ *
+ * WHAT IT CANNOT SEE, and nothing here may be read as covering it:
+ *   · the Electron processes: the window, the GPU and the network process, the tray. Most of the app's
+ *     memory is there. They are read from the packaged app, by hand, in the gate window.
+ *   · the browser's cache folder itself: only that no reply of /api may be stored.
+ *   · the page's own work (layout, animation): the page is replayed as its requests, with no browser.
+ *   · CPU of the git processes: only how many there were. And what git itself writes.
+ *   · connected agents' MCP processes after they loaded a wiki (the short suite reads one at start).
+ */
+import fs from 'node:fs';
+import * as I from './test-helpers/idle-server.mjs';
+import { PAGE_LOAD, PER_IDLE_HOUR, SLOW_CPU_FACTOR } from './fixtures/resource-budget.mjs';
+
+const argv = process.argv.slice(2);
+const opt = (n, d) => { const i = argv.indexOf('--' + n); return i < 0 ? d : argv[i + 1]; };
+const MINUTES = Number(opt('minutes', '5'));
+const STATE = opt('state', 'all');
+const SLOW = argv.includes('--slow');
+const WHERE = argv.includes('--where');
+const STATES = STATE === 'all' ? ['none', 'home', 'setup'] : [STATE];
+if (!(MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|home|setup|all] [--slow] [--json file] [--where]'); process.exit(2); }
+if (SLOW && !I.slowPrefix()) { console.error('--slow: this system has no command that slows one process down.'); process.exit(2); }
+
+const MB = 1048576;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let fails = 0;
+const report = { minutes: MINUTES, slow: SLOW, platform: process.platform, states: {} };
+const check = (name, value, budget, unit, show = (x) => x.toFixed(1)) => {
+  const good = value <= budget;
+  if (!good) fails++;
+  console.log(`  ${good ? '✓' : '✗'} ${name}: ${show(value)} ${unit} (budget ${show(budget)})`);
+};
+
+async function idle(s, polls, ms) {
+  const timers = polls.map(([every, ask]) => setInterval(() => { ask(s).catch(() => {}); }, every));
+  await wait(ms);
+  timers.forEach(clearInterval);
+  await wait(500);
+}
+
+const base = I.RW.tempBase('resource-gate');
+let s = null;
+const stop = async () => { if (s) { const x = s; s = null; await x.stop(); } };
+for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { stop().finally(() => { I.RW.removeBase(base); process.exit(130); }); });
+try {
+  const world = await I.buildIdleWorld(base);
+  console.log(`The resource gate — ${MINUTES} min per state${SLOW ? ', on a slowed-down computer' : ''}`);
+  for (const state of STATES) {
+    s = await I.startMeasured(world, { background: true, slow: SLOW });
+    console.log(`\n${state === 'none' ? 'No window' : state === 'home' ? 'Home open' : 'Setup open'} (started in ${s.startMs} ms)`);
+    const first = await s.sample();
+    const out = report.states[state] = { startMs: s.startMs };
+    if (state !== 'none') {
+      const t = Date.now();
+      await I.openHome(s);
+      const load = I.delta(first, await s.sample());
+      out.load = { ms: Date.now() - t, cpuMs: load.cpuMs, git: load.git, bytes: load.bytes, children: load.children };
+      console.log(`  page load: ${((out.load.ms) / 1000).toFixed(1)} s, ${load.cpuMs.toFixed(0)} ms CPU`);
+      check('page load, git processes', load.git, PAGE_LOAD.git, '', (x) => String(x));
+      check('page load, written', load.bytes / 1024, PAGE_LOAD.bytes / 1024, 'KB');
+      if (WHERE) load.where.forEach(([k, n]) => console.log(`      ${n} ${k}`));
+    }
+    await wait(20_000);   // the start's own work: the first background jobs, the needs check
+    const sizeBefore = I.folderSize(world.userData);
+    const a = await s.sample();
+    // The 10-minute check of GitHub is measured once and counted six times an hour: a short window would miss it or count it twenty times.
+    const polls = state === 'none' ? [] : (state === 'home' ? I.HOME_POLLS : I.SETUP_POLLS).filter(([every]) => every < 600_000);
+    await idle(s, polls, MINUTES * 60_000);
+    const b = await s.sample();
+    const d = I.delta(a, b);
+    const sizeAfter = I.folderSize(world.userData);
+    let remote = { cpuMs: 0, git: 0, bytes: 0 };
+    if (state !== 'none') { await s.get('/api/sync/remote-status'); await s.get('/api/sync/status'); remote = I.delta(b, await s.sample()); }
+    const hours = d.ms / 3600_000;
+    const per = (f) => f(d) / hours + 6 * f(remote);
+    const B = PER_IDLE_HOUR[state];
+    Object.assign(out, {
+      cpuS: per((x) => x.cpuMs) / 1000, git: per((x) => x.git), bytes: per((x) => x.bytes), rss: b.rss,
+      growthMB: (sizeAfter.bytes - sizeBefore.bytes) / MB / hours, newFiles: sizeAfter.files - sizeBefore.files,
+      children: d.children, writes: d.writes.slice(0, 12),
+      storable: s.seen.filter((x) => x.storable).map((x) => x.url), requests: s.seen.length,
+    });
+    console.log('  per idle hour:');
+    check('CPU', out.cpuS, B.cpuS * (SLOW ? SLOW_CPU_FACTOR : 1), 's');
+    check('git processes', out.git, B.git, '', (x) => x.toFixed(0));
+    check('written', out.bytes / 1024, B.bytes / 1024, 'KB');
+    check('growth of the app\'s data folder', out.growthMB, B.growthMB, 'MB', (x) => x.toFixed(2));
+    check('memory (now)', b.rss / MB, B.rss / MB, 'MB', (x) => x.toFixed(0));
+    check('replies a browser could store', out.storable.length, 0, `of ${out.requests}`, (x) => String(x));
+    if (WHERE || fails) { d.where.slice(0, 12).forEach(([k, n]) => console.log(`      ${n} ${k}`)); d.writes.slice(0, 8).forEach((w) => console.log(`      ${w.bytes} B ${w.path} <- ${w.site}`)); }
+    await stop();
+  }
+  console.log('\nNot covered: the window, GPU and tray processes of the desktop app, and the page\'s own drawing. See the header.');
+} catch (err) {
+  fails++;
+  console.error('✗ the gate could not finish:', err && err.message);
+  if (s) console.error(s.log().slice(-1500));
+} finally {
+  await stop();
+  I.RW.removeBase(base);
+}
+const file = opt('json', null);
+if (file) fs.writeFileSync(file, JSON.stringify(report, null, 2) + '\n');
+console.log(fails ? `\n✗ ${fails} over budget` : '\n✓ within budget');
+process.exit(fails ? 1 : 0);
