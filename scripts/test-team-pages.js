@@ -395,6 +395,7 @@ section('§11 who plans');
   ok(P.env.teamPage.arrive({ plan: true }) === true && P.env.drawer().kind === 'plan' && P.env.drawer().back === 'prj-task-fix-team-plan', 'Home’s “Answer…” opens the request to plan');
   P.$('reader-root').innerHTML = ''; await P.press('prj-task-fix-team-plan');
   ok(/That work runs on your AI plan\./.test(P.text()) && !gateOpen(P), 'what it costs him is said, and must be seen', P.text());
+  ok(P.text().indexOf('Which of your agents should plan?') < P.text().indexOf('Accept: this agent writes the tasks'), '★ B10: the choice of agent comes first, then what Accept does; the gate still waits for the text', P.text());
   await P.readIt(); await P.press('prj-team-accept'); await wait(400);
   ok(P.st.toasts.at(-1).title === 'Your agent plans the tasks now' && /orchestrator\/answer$/.test(sentOut.at(-1).url) && sentOut.at(-1).body.offer === offered.offer, 'accepted', [P.st.toasts.at(-1), sentOut.at(-1)]);
   const n = P.st.opened.length;
@@ -407,6 +408,16 @@ section('§11 who plans');
   const got = new Function('"use strict"; let pendingProject = null; let pendingNeedsFocus = null; ' + functionSource(MEM, 'requestProject') + '; return (o) => { requestProject("code", "ticket-search", o); return pendingNeedsFocus; };')();
   ok(got({ needs: true, held: '200-1a2b3c4d', plan: false, task: '' }).held === '200-1a2b3c4d' && got({ needs: true, plan: true, held: '', task: '' }).plan === true && got({ needs: true, task: 'T-009', plan: false, held: '' }).task === 'T-009', 'Home’s press carries { held }, { plan } and { task }');
   ok(!('held' in got({ needs: true, held: '../x' })) && !('plan' in got({ needs: true, plan: 'yes' })), 'and nothing else');
+}
+
+section('§11b a comparison reads words (B3)');
+{
+  const before = JSON.stringify({ tasks: [{ task: 'T-009', state: 'todo', note: 'Use the index.' }] });
+  const after = JSON.stringify({ tasks: [{ task: 'T-009', state: 'in-review', note: 'Use the new index.' }] });
+  const d = TM.lineDiff(TM.comparable('me.json', before), TM.comparable('me.json', after));
+  const all = d.added.concat(d.missing).map((x) => x.text).join(' | ');
+  ok(/T-009 · ?[^|]*: In review/.test(all) || /T-009: In review/.test(all), '★ a state is its word: "T-009: In review"', all);
+  ok(!/in-review|state:/.test(all) && /T-009, note: Use the new index\./.test(all), '…never the code, and a note is named by its task', all);
 }
 
 section('§12 deleting a live Team project');

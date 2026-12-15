@@ -275,6 +275,18 @@ section('§4b a personal account: the broad token, said before it is made (03c, 
   await be(car); await open({ section: 'agents-brain' }); await press('su-li-team-join'); await type('su-team-code', code); await press('su-team-next');
   await type('su-team-token', tokens[300]); await press('su-team-check', '04d-no-access-personal');
   ok(/Your GitHub token is kept\. You do not need a new one\./.test(body()) && !/Already accepted/.test(body()), '04d: the older kind of token works as soon as she is let in', body());
+  // B1 (the screens review): "kept" is true only while the token is in the open panel; the server stores nothing GitHub refused.
+  const inHidden = (id) => { for (let n = el(id); n; n = n.parentNode) if (n.hasAttribute && n.hasAttribute('hidden')) return true; return false; };
+  const stored = () => asMe(car, () => CFG.getSharedBrains().length);
+  const was = await stored(); const sends = posts('/connect').length;
+  ok(inHidden('su-team-token') && el('su-team-token').value === tokens[300] && !dock().innerHTML.includes(tokens[300]) && !body().includes(tokens[300]) && await stored() === was, '★ B1: the sentence says kept, the field is out of sight with the token still in it; never drawn as text; the server stored nothing it was refused', body());
+  await press('su-team-check');
+  ok(posts('/connect').length === sends + 1 && lastBody('/connect').token === tokens[300] && /Your GitHub token is kept/.test(body()), '★ B1: Try again without typing sends that same token and still says so');
+  el('su-team-token').value = '';
+  await press('su-team-check');
+  ok(posts('/connect').length === sends + 1 && !inHidden('su-team-token') && !/Your GitHub token is kept/.test(body()) && doc.activeElement.id === 'su-team-token', '★ B1: the field was emptied (panel reopened): nothing is sent, the field is shown, the sentence is gone', body());
+  await type('su-team-token', 'ghp_' + 'x'.repeat(36)); await press('su-team-check');
+  ok(!inHidden('su-team-token') && !/Your GitHub token is kept/.test(body()) && !dock().innerHTML.includes('ghp_' + 'x'.repeat(36)) && await stored() === was, '★ B1: a refused token shows the field, not the sentence, and is stored nowhere', body());
   ok(own.name === 'ana-demo/search-team', 'control: that place is a person’s');
 }
 
@@ -292,7 +304,7 @@ await press('su-team-sent', 'what-the-team-sees');
 ok(crumb() === 'What the team sees' && /Nothing is left out\./.test(body()) && /ticket-search/.test(body()) && !/anabook|a1a1a1a1|\{|"|T\d\d:\d\d/.test(body()) && !dock().querySelector('pre'), '★ “What the team sees”: read as plain words, no file, no raw time, no hostname or install id', body());
 await press('su-level-back'); ok(crumb() === 'Work with other people' && /People/.test(body()), 'Back to how it stands');
 await press('su-team-plan', 'planner');
-ok(/Who plans the tasks\?/.test(body()) && /Ben Ito another person, who has to accept first/.test(body()) && el('su-team-plan-go').disabled && dock().querySelectorAll('.su-opt.is-on').length === 1 && /plans now/.test(text(dock().querySelector('.su-opt.is-on'))), '★ who plans: the one who plans now is marked and chosen, so there is nothing to change yet', body());
+ok(crumb() === 'Who plans the tasks' && !/Who plans the tasks\?/.test(body()) && dock().innerHTML.includes('aria-label="Who plans the tasks?"') && /Ben Ito another person, who has to accept first/.test(body()) && el('su-team-plan-go').disabled && dock().querySelectorAll('.su-opt.is-on').length === 1 && /plans now/.test(text(dock().querySelector('.su-opt.is-on'))), '★ who plans: the one who plans now is marked and chosen, so there is nothing to change yet', body());
 await press('su-team-a-person-200'); ok(/Ask Ben/.test(text(el('su-team-plan-go'))), 'another person is asked, by name');
 await press('su-team-plan-go', 'planner-asked');
 ok(/Ben Ito was asked to plan the tasks\. Nothing changes until Ben Ito accepts\./.test(body()) && !!el('su-team-plan-back'), 'an offer, and the way to take it back', body());
@@ -384,7 +396,7 @@ section('§5b “What the team sees”: every value that was sent has its line')
 section('§6 remove, leave, stop, and Undo');
 // The page is open since the last block.
 await press('su-team-rm-200', '08b-ana-removes-ben');
-ok(crumb() === 'Remove Ben Ito from the project' && /Ben’s open tasks come back to you T-009, with Ben’s last handoffs/.test(body()) && /What Ben sends from now on is ignored/.test(body()) && /Ben can still read the project on GitHub\. To stop that, remove Ben on GitHub too\./.test(body()) && /Remove Ben/.test(text(el('su-team-remove'))) && !posts('/remove').length, '08b: what the app can do, and what only GitHub can do, before the press', body());
+ok(crumb() === 'Remove Ben Ito from the project' && /Ben’s open task comes back to you T-009, with Ben’s last handoff(?!s)/.test(body()) && /What Ben sends from now on is ignored/.test(body()) && /Ben can still read the project on GitHub\. To stop that, remove Ben on GitHub too\./.test(body()) && /Remove Ben/.test(text(el('su-team-remove'))) && !posts('/remove').length, '08b: what the app can do, and what only GitHub can do, before the press', body());
 await press('su-team-list'); ok(opened.pop() === `https://github.com/${REPO}/settings/access`, 'the list of people on GitHub');
 await press('su-team-remove', 'removed');
 ok(/Ben Ito is removed from the project\./.test(body()) && lastBody('/remove').person === 200 && !!el('su-team-undo') && /can still read/.test(body()), 'removed; what stays open is still said', body());

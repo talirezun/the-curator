@@ -92,7 +92,7 @@ async function home() {
   const lv = HM.homeLevels(active, leftModel(ov, { plan, settled: new Set() }));
   const m = HM.presenceModel(presence);
   const page = homePageHtml({ pro: false, loading: false, needs: active, levels: lv, cards: HM.homeCards({ projects, taskNeeds: needs.rows }), sentence: 'x', folder: '', presence: m, backupLink: { where: 'GitHub · a/b' } });
-  return { presence, page, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.name, sentAt: o.sentAt, backupAt: o.backupAt })), people: presence.people || [], now: Date.now() }) };
+  return { presence, page, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.name, sentAt: o.sentAt, backupAt: o.backupAt, backupKind: o.backupKind || null })), people: presence.people || [], now: Date.now() }) };
 }
 
 section('§1 Home and the widget agree');
@@ -130,6 +130,7 @@ await on(ana, async () => {
   const save = mini.saves.map((x) => x.at).sort().pop();
   // Mac mini's file says its last backup was 20 minutes ago; a save of it from a moment ago is here.
   ok(Date.parse(save) > Date.parse(seen) && mini.backupAt === save, '★ P14: a computer is never "as of its backup" with a time older than its newest save here', { seen, save, backupAt: mini.backupAt });
+  ok(mini.backupKind === 'save', 'and it says what that time is: its newest save', mini.backupKind);
   const g = await get('/api/glance'); const m = HM.presenceModel(p); const M = await import(mod('src/public/next/views/projects/model.js'));
   const grid = M.otherAsOf({ at: save }, { lastBackupKnown: true, lastBackupAt: seen });
   ok(grid.at === mini.backupAt && m.others[0].asOf === g.heard.find((x) => x.name === 'Mac mini').words && !/20 min/.test(m.others[0].asOf), '★ the same time on the project page, on Home and in the widget', { grid, home: m.others[0].asOf, widget: g.heard });

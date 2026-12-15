@@ -161,7 +161,7 @@
 .hm-pc-auto { padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
 /* The legend: each live word once, with its meaning (quiet, one line). */
 .hm-pc-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: 0; padding: var(--space-5) var(--space-4) 0; border-top: 1px solid var(--border-subtle); color: var(--text-3); font-size: var(--text-xs); }
-.hm-pc-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hm-pc-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .hm-pc-legend-item > strong { color: var(--text-2); font-weight: 600; }
 .hm-pc-legend-item > svg { flex: none; color: var(--text-2); }
 /* Not now sits beside the row's one fix (a quiet press, never a second primary). */
@@ -289,9 +289,10 @@
   .hm-pc-wires path { transition: none; }
 }
 /* With task lines the map needs more room per computer: it stacks below 1000 px of column (was 760). */
+/* B2: every map stacks below 1000 px, not only one with task lines: at 900 the door made the middle box 260 px wide and squeezed this computer's card. */
 @container (max-width: 1000px) {
-  .hm-pc-map.has-tasks { grid-template-columns: minmax(0, 1fr); }
-  .hm-pc-map.has-tasks .hm-pc-routes, .hm-pc-map.has-tasks .hm-pc-route { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
-  .hm-pc-map.has-tasks .hm-pc-others { grid-column: auto; }
-  .hm-pc-map.has-tasks .hm-pc-link { justify-content: flex-start; }
+  .hm-pc-map { grid-template-columns: minmax(0, 1fr); }
+  .hm-pc-map .hm-pc-routes, .hm-pc-map .hm-pc-route { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+  .hm-pc-map .hm-pc-others { grid-column: auto; }
+  .hm-pc-map .hm-pc-link { justify-content: flex-start; }
 }

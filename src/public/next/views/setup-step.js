@@ -55,7 +55,7 @@ import { freshnessTier } from '../shared/age.js';
 // (import-free, DOM-free — the suite still imports this module in Node).
 import { listRowBodyHtml } from '../shared/model-row.js';
 import { machineWord as thisMachine, browserPlatform } from '../shared/platform.js';
-import { READY_WORDS, SKILLS_WORDS } from '../shared/words.js';
+import { READY_WORDS, SKILLS_WORDS, SKILLS_PART } from '../shared/words.js';
 import { shortMachineNames } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
@@ -1974,6 +1974,12 @@ export function toolGuideSteps(t, data) {
       ({ html, doors } = fromItems(got));
       // v4.2 (audit bug 5): what a skill is, said where one is asked for.
       html = p(SKILL_GLOSS) + html;
+      // v4.19.0 (K): one skill of the two is here: the app's own sentence and the one-press door in Setup, never the server's line.
+      const ans = t.skills && t.skills.answer && typeof t.skills.answer === 'object' ? t.skills.answer : null;
+      if (ans && ans.status === 'part') {
+        html = p(SKILL_GLOSS) + p(SKILLS_PART(label, Array.isArray(ans.missing) ? ans.missing[0] : null));
+        doors = skillsUpdateButton(t, 'Add the missing skill');
+      }
     } else if (parts.skills.state === 'optional') {
       // v4.17.0 (owner rule A9): an EARLIER shipped copy still works — the
       // step is done, never a need; an update is offered quietly. Where the

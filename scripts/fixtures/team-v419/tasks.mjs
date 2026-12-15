@@ -54,7 +54,7 @@ export function teamTasks(o = {}) {
       planner: { person: 100, name: 'Ana Kos', agent: 'Claude Code', computer: 'MacBook Pro', here: !ben, gone: false },
       plannerOffer: o.plan ? { person: 200, name: 'Ben Ito', number: 9, toYou: ben, declined: false } : null,
       asked, moved: [], held: o.held ? [{ id: '200-1a2b3c4d', name: 'Ben Ito', by: 'Cara Lund', at: ago(5) }] : [],
-      connection: { state: 'ok', reason: null, checkedAt: ago(1), sentAt: ago(1), secondWriter: false, waitingLong: false }, notices: [], noticeItems: [],
+      connection: { state: 'ok', reason: null, checkedAt: ago(1), sentAt: ago(1), secondWriter: false, message: null, notSent: { count: 0, tasks: [] }, waitingLong: false }, notices: [], noticeItems: [],
     },
   };
 }

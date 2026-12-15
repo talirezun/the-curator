@@ -207,7 +207,7 @@ function plannerHtml(st) {
   const others = othersOf(t).filter((p) => p.confirmation !== 'never' && p.state !== 'waiting');
   const now = plannerNow(st);
   const to = /^person:/.test(st.agent || '') ? others.find((p) => 'person:' + p.person === st.agent) : null;
-  return stack('<div class="su-pick" role="radiogroup" aria-label="' + esc(TEAM_SETUP.planChoice) + '"><p class="su-ph">' + esc(TEAM_SETUP.planChoice) + '</p>' +
+  return stack('<div class="su-pick" role="radiogroup" aria-label="' + esc(TEAM_SETUP.planChoice) + '">' +
       arr(st.agents).map((a) => agentOption(a.agent, a.name, a.agent === now ? TEAM_SENT.now : '', st.agent === a.agent)).join('') +
       others.map((p) => agentOption('person:' + p.person, p.name, 'person:' + p.person === now ? [t.planner.agent, TEAM_SENT.now].filter(Boolean).join(' · ') : TEAM_SETUP.planOther, st.agent === 'person:' + p.person)).join('') + '</div>' + errorHtml(st) +
     mainActs({ label: st.busy ? 'Saving…' : to ? TEAM_SETUP.planAsk(to.name, namesOf(t)) : TEAM_SETUP.planLet, id: 'su-team-plan-go', disabled: !!st.busy || !st.agent || st.agent === now, attrs: { 'data-su-act': 'team-plan-go' } }));
@@ -255,7 +255,7 @@ function removeHtml(st) {
   if (st.ended) return stack(outcomeHtml('ready', TEAM_SETUP.removed(p.name)) + undoBtn(st) + errorHtml(st) + later(st) + still + list);
   const open = arr(st.open);
   return stack(drawerGroup({ label: 'What happens', rows: [
-    { icon: 'undo', title: open.length ? TEAM_REMOVE.comeBackTitle(l) : TEAM_SETUP.noOpenTaskOf(l), sub: open.length ? TEAM_REMOVE.comeBackDetail(l, open) : TEAM_SETUP.noOpenTaskDetail },
+    { icon: 'undo', title: open.length ? TEAM_REMOVE.comeBackTitle(l, open.length) : TEAM_SETUP.noOpenTaskOf(l), sub: open.length ? TEAM_REMOVE.comeBackDetail(l, open) : TEAM_SETUP.noOpenTaskDetail },
     { icon: 'x', title: TEAM_REMOVE.ignoredTitle(l), sub: TEAM_REMOVE.ignoredDetail }] }) + still + errorHtml(st) +
     '<p class="su-acts su-acts-main">' + button({ kind: 'destructive', label: st.busy ? 'Removing…' : 'Remove ' + l, id: 'su-team-remove', disabled: !!st.busy, attrs: { 'data-su-act': 'team-remove' } }) + '</p>' + list);
 }

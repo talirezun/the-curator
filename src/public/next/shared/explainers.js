@@ -65,7 +65,7 @@ const E = {
     points: [
       { icon: 'harness', text: 'The connection and skills are set up on each computer.' },
       { icon: 'folder', text: 'The instruction file travels in the project’s git.' },
-      { icon: 'check', text: 'The first save from a computer is the proof.' },
+      { icon: 'check', text: 'A read or a save from a computer is the proof.' },
     ],
     guide: { key: 'context.setup', heading: 'Connect an agent harness: what it needs, and what you do' },
   },

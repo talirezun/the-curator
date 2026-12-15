@@ -537,7 +537,7 @@ export function statusSentence(o) {
       // Gate final #20: one harness resuming from its OWN note says so
       // ("Claude Code resumes from its own note"), never its name twice.
       const own = ready.length === 1 && ready[0].label === n.who;
-      parts.push(namesList(ready.map((r) => r.label)) + ' can continue from ' + (own ? 'its' : n.who + '’s') + ' handoff' + tail);
+      parts.push(namesList(ready.map((r) => r.label)) + ' can continue from ' + (own ? 'its' : n.who + '’s') + ' handoff' + (n.age ? ' of ' + n.age : '') + (n.where && here !== true ? ', ' + n.where : '') + '.');
       // Round 3 (mockups a, b): ONE line; who needs a step is said by the ◆ count,
       // the picks and the rows, never a second sentence here.
     } else {

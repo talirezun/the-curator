@@ -167,6 +167,12 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 .answer-src-notes > span { min-width: 0; }
 .answer-src-notes > span:last-child { flex: 0 1 auto; overflow: hidden; }
 .answer-src-note-t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* F29: the companion note is a fixed, short sentence ("quoted from its Key
+   Facts"): it is never cut. Its cell takes the room it needs and the TITLE
+   (which ellipsizes and has its words in the row) gives way instead. */
+.answer-src-notes:has(.answer-src-companion) { max-width: none; flex: 0 0 auto; overflow: visible; }
+.answer-src-notes:has(.answer-src-companion) > span { flex: none; overflow: visible; }
+.answer-src-companion .answer-src-note-t { overflow: visible; text-overflow: clip; }
 .answer-src-n {
   display: inline-grid;
   place-items: center;
