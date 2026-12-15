@@ -51,7 +51,8 @@
 // in one of two shapes, each priced (the EXISTING compile, deps.keepCompile),
 // Save this view (PUT …/views, free) and Copy as Markdown (free, here).
 
-import { mapButtonHtml, mapHeadHtml, mapPanelHtml, hideListButtonHtml, panelFootHtml, mapFailedHtml, mapOpeningHtml, mapConnectPanelHtml,
+import { mapOpeningHtml } from '../../shared/constellation/wait.js';
+import { mapButtonHtml, mapHeadHtml, mapPanelHtml, hideListButtonHtml, panelFootHtml, mapFailedHtml, mapConnectPanelHtml,
   selectionTopHtml, selectionSuggestHtml, selectionLineHtml, userChipHtml, keepOutcomeHtml } from './page.js';
 import * as SM from './selection-model.js';
 import * as KM from './keep-model.js';
@@ -749,7 +750,7 @@ export function createMapController(deps) {
     const host = el.querySelector('.chp-map-stage');
     failed = false;
     stageWait = null;
-    if (host && !host.querySelector('.chp-map-opening')) host.innerHTML = mapOpeningHtml();
+    if (host && !host.querySelector('[data-map-opening]')) host.innerHTML = mapOpeningHtml();
     const mine = stagePromise = Promise.resolve()
       .then(() => importStage())
       .then((mod) => { if (host) host.innerHTML = ''; return mod; }) // the opening card gives way to the stage's own

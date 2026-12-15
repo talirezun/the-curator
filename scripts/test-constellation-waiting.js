@@ -62,7 +62,7 @@ section('§1 the states and their words');
   ok(is({ load: 'failed', scene: 'drawn', domains: [dom({ drawn: true })] }, null), 'a drawn map is not covered when one ask goes unanswered');
   for (const state of ['opening', 'arranging', 'queued', 'failed', 'empty']) {
     const h = waitCardHtml({ state }); const t = words(h);
-    ok(/role="status"/.test(h) && /data-never-pro/.test(h) && t.length > 30 && !W.screenWordFaults(t).length && /Try again/.test(t) === (state === 'failed'), state + ': "' + t + '"', h);
+    ok(/aria-live="polite"/.test(h) && /data-never-pro/.test(h) && t.length > 30 && !W.screenWordFaults(t).length && /Try again/.test(t) === (state === 'failed'), state + ': "' + t + '"', h);
   }
   ok(['opening', 'arranging', 'queued'].every((state) => /appears here by itself/.test(words(waitCardHtml({ state })))), 'the three that move say it appears by itself');
   const fors = ['ingest', 'backup', 'update', 'wiki-write', 'ai-comparison', 'health-scan'].map((waitingFor) => W.waitWords({ state: 'queued', waitingFor }).line);

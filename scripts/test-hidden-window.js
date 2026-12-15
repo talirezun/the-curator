@@ -118,7 +118,7 @@ const unknown = [...found.keys()].filter((k) => !(k in KNOWN));
 const gone = Object.keys(KNOWN).filter((k) => !found.has(k));
 ok(unknown.length === 0, `${found.size} timers, each one decided`, unknown);
 ok(gone.length === 0, 'and the list names none that is gone', gone);
-const seen = /IfVisible|whileVisible\(|doc\.hidden|visible\(\)|rereadPresence|tickAges/;
+const seen = /IfVisible|whileVisible\(|\bdoc(?:ument)?\.hidden|visible\(\)|rereadPresence|tickAges/;
 const blind = Object.keys(KNOWN).filter((k) => KNOWN[k] === 'aware' && found.has(k) && !seen.test(found.get(k)));
 ok(blind.length === 0, 'each one called aware does look', blind);
 

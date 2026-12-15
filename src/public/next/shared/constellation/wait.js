@@ -57,8 +57,13 @@ export function waitCardHtml(w) {
   if (!w) return '';
   const t = W.waitWords(w);
   const moving = w.state === 'opening' || w.state === 'arranging' || w.state === 'queued';
-  return '<div class="cst-wait" role="status" data-wait="' + esc(w.state) + '" data-never-pro>' +
+  return '<div class="cst-wait" aria-live="polite" data-wait="' + esc(w.state) + '" data-never-pro>' +
     (moving ? '<i class="cst-wait-mark" aria-hidden="true"></i>' : '') +
     '<p class="cst-wait-title">' + esc(t.title) + '</p><p class="cst-wait-line">' + esc(t.line) + '</p>' +
     (t.action ? button({ kind: 'secondary', size: 'sm', icon: 'sync', label: t.action, attrs: { 'data-map-again': '' } }) : '') + '</div>';
+}
+
+/** Where the map will be, before the stage's code has loaded: the same card (Ask, views/chat/map.js). */
+export function mapOpeningHtml() {
+  return '<div class="cst" data-map-opening><div class="cst-waithost">' + waitCardHtml({ state: 'opening' }) + '</div></div>';
 }
