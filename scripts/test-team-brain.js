@@ -474,7 +474,7 @@ section('§4d v4.19.0 — the projects that use a Shared Brain, and the Team pro
   const t = words(h);
   ok(t.includes('Used by your projects notes and docs-site') && t.includes('Ana Kos works on the project “ticket-search” with this team Join…'), 'one row says which projects use it; one per Team project to join', t.slice(-400));
   const doors = [...h.matchAll(/data-setup-door="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"')));
-  ok(doors.length === 1 && doors[0].flow === 'team' && doors[0].args.key === 'u100-7f3c9a21' && doors[0].args.connection === 'c-lab', 'ONE Join, a door into Setup with the project’s key and this connection', doors);
+  ok(doors.length === 1 && doors[0].flow === 'team-join' && doors[0].section === 'team' && doors[0].args.key === 'u100-7f3c9a21' && doors[0].args.connection === 'c-lab', 'ONE Join, a door into Setup with the project’s key and this connection', doors);
   ok(h.startsWith(none.slice(0, none.indexOf('tb-conn-card'))) , 'it stands below everything that was there: nothing above it moves when it arrives');
   eq(primaryCount(h), 1, 'and Join is never a primary');
   ok(withP({ found: FOUND, readers: [] }, { pro: true }).includes('Join…'), 'Pro and Simple alike');

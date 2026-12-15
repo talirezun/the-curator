@@ -397,7 +397,7 @@ export function projectRows(connId, o = {}) {
   for (const p of found) {
     if (p.joined === true) continue;
     const [title, label] = TEAM_PROJECTS.found(p.owner, p.name);
-    rows.push({ key: p.key, title, join: { label, target: { section: 'agents-brain', flow: 'team', step: 1, args: { key: p.key, connection: connId } } } });
+    rows.push({ key: p.key, title, join: { label, target: { section: 'team', flow: 'team-join', step: 1, args: { key: p.key, connection: connId } } } });
   }
   return rows;
 }
