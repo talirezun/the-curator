@@ -534,7 +534,7 @@ could stop working because of a project created somewhere else entirely.
 
 An agent that starts in that folder reads the marker instead of asking you. The Projects list in
 the app has a **Copy marker line** button that gives you the exact line for a project, and the
-menu-bar widget's **Copy resume prompt** names the same line for the same project — one rule, so
+the project page's **Copy “continue” prompt** names the same line for the same project — one rule, so
 the two can never hand you different answers.
 
 **This is a convention, not a route.** **No server code and no MCP tool reads that file** — that
@@ -2181,28 +2181,9 @@ in front of it are the user's own — given by hand, or commissioned deliberatel
 earlier session's notes. See
 [§4](#tier-1-is-not-tier-2-the-brief-is-the-owners).
 
-### A second read surface: the menu bar widget (Mac app, off by default)
+### A second read surface: the menu bar widget (Mac and Windows app, off by default)
 
-The Mac app can put a small icon in the macOS menu bar that shows the same store — which
-project you were last working on, the most recent work-streams **grouped under their project**,
-a seven-day **save pulse**, and the brief's age — without opening the window. **It is off unless you turn it on** (Settings › General › Menu bar icon), and it is a
-*reader*, under exactly the same rule as the in-app view: it never writes, and there is still
-one writer.
-
-It is also deliberately **not a second reader of the handoff**. It shows rows, ages and the
-agent's own one-line headline; clicking a row opens the app. The document itself is rendered in
-one place only. The full behaviour is in
-[user-guide.md § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app).
-
-Two facts it surfaces are ones nothing else on the screen would show you:
-
-- **Which clock an age came from.** A handoff that arrived over Backup carries the
-  moment of the *pull* as its file timestamp, because git rewrites mtime on checkout. The
-  widget shows the agent's own clock where the journal recorded one, and where it cannot it
-  says *"changed 4 min ago"* rather than presenting the file's time as a written time.
-- **Two agent tools writing one work-stream**, which is [§2](#why-machine-is-in-the-path)'s
-  collision. It names the scope and stops there; the remedy — a separate scope per tool — is
-  yours.
+The app can put a small icon in the menu bar (a tray icon on Windows). Since v4.19.0 it shows Home's three answers (what needs you, who is working where, when the others were last heard from) rather than the store's saves, and it is a *reader*, under the same rule as the in-app view: it never writes, and there is still one writer. Who is working where counts an agent that saved or called The Curator in the last 24 hours. The full behaviour is in [user-guide.md § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app). Two agent tools writing one work-stream ([§2](#why-machine-is-in-the-path)) is still shown on the project page, not in the widget; the remedy, a separate scope per tool, is yours.
 
 Recorded plainly, so nothing else here is read as a promise:
 

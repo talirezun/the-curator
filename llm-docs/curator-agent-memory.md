@@ -332,7 +332,7 @@ Resume project "lumina" (domain "acme"), latest scope.
 
 "Where did we leave off", "continue" and "catch me up on this project" work too. With the section in the entry file, the agent reads state at the start of every session unprompted. What comes back carries the computer and time each part was written.
 
-The menu bar icon's row submenu has **Copy resume prompt** (names the MCP call, with the file path as a fallback) and **Copy handoff as Markdown** for an assistant that can reach neither.
+The project page's **Copy “continue” prompt** gives you that line to paste into an assistant that can reach the MCP server.
 
 ## Why doesn't my agent save anything?
 
@@ -558,7 +558,7 @@ In **Agents' brain → Projects**. One sentence: *a project is a notebook your a
 
 Reason words, a closed list: Not connected · No skills · No instructions · Instructions old · Saves under another name · No save yet · Folder not set · Not connected here. When nothing needs you, Copy "continue" prompt is the page's one primary button.
 
-A harness **can continue** only where all four checks hold on that computer, or where the only one left can't be checked (the project's folder is not set) and it saved there under its own name in the last 7 days. A save under another harness's name or `main` reads "Saves under another name"; another computer's is a notice, never a needs-you row. The app cannot see another computer's setup.
+A harness **can continue** only where all four checks hold on that computer and it has read the project or saved it from there (since 4.19.0 a read is enough; until then it is **Ready to start**), or where the only one left can't be checked (the project's folder is not set) and it saved there under its own name in the last 7 days. A save under another harness's name or `main` reads "Saves under another name"; another computer's is a notice, never a needs-you row. The app cannot see another computer's setup.
 
 The **Pro** switch (rail, above Settings) changes the layout, not the data: a warning, cost, refusal or result is never Pro-only. **When guiding someone, ask first whether Pro is on**; a control marked (Pro) appears only then. **Fix in Setup** is the one door to connecting a harness; Settings has no Agents tab. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows
 
@@ -578,19 +578,7 @@ The page is read-only apart from the brief and foundations: a browser write into
 
 ## Can I see it without opening the app?
 
-Yes. The Mac app can show a menu bar icon (the Windows app a tray icon, with the same facts) answering one question: has your agent written the handoff, and how long ago. Turn it on in Settings → General → Menu bar. The menu shows, in order:
-
-- **A pulse row** — "7 days · at least N saves · N tools", with **Saves by tool** (e.g. "Claude Code · 200 saves", "Antigravity · none · last seen 1 Sep").
-- **Active · last 24 h** — one row per project × harness that saved: "`<project>` · `<Harness>` · `<age>`" with a freshness dot, then "`<model>` — `<headline>`"; up to five rows, then "+N more active projects."
-- **Notices, only when true** — stale copied documents, two tools writing one scope, handoffs waiting on GitHub, another computer having saved after this one.
-- **Idle · N projects** and **Knowledge · N domains** (each domain's page-count bar), as folds.
-- **Open Projects…**, **Open The Curator**, **Settings…**, **Updated HH:MM**, **Quit**.
-
-A row's submenu offers Open in The Curator, Copy resume prompt, Copy handoff as Markdown, and Reveal the handoff file in Finder. It reads the same files and never writes; clicking a row opens the app. Nothing leaves your computer.
-
-## What does "· docs stale" mean in the menu bar?
-
-A copied foundation no longer matches the source it was copied from: the project's header gains `· docs stale` (or `· N docs stale`). A document written rather than copied never triggers it. A source that could not be reached from this computer (for example a GitHub document with no read token) shows `· 1 doc not checked` instead. Fix: refresh the copy on a computer that can reach the source.
+Yes. The Mac app can show a menu bar icon (the Windows app a tray icon, with the same rows). Turn it on in Settings → General → Menu bar icon. It answers three questions: **Needs you** (Home's rows, at most three), **Who is working where** (agents that saved or read in the last day, here, on your other computers and, in a Team project, other people's; at most five) and **Last heard from** (your computers, and each person's last update). A press opens The Curator at that place. It reads and never writes. It no longer shows a save pulse, per-project rows, submenus or Copy actions (until 4.18.1 it did).
 
 ## Does carrying state actually change the answers?
 

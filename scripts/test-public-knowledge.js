@@ -411,11 +411,11 @@ ok(slugify('Activation: put the discipline where the harness cannot skip it')
   'a colon is dropped');
 {
   // Duplicate headings get -1, -2 … and explicit <a id> anchors count. Proven
-  // against the real user guide, which carries three of them.
+  // against the real user guide, which carries many of them.
   const ug = path.join(REPO, 'docs/user-guide.md');
   if (existsSync(ug)) {
     const a = anchorsOf(ug);
-    ok(a.has('what-a-row-can-do'), "an explicit <a id> anchor is found (docs/user-guide.md 'what-a-row-can-do')");
+    ok(a.has('two-ways-in'), "an explicit <a id> anchor is found (docs/user-guide.md 'two-ways-in')");
     ok(a.has('19-api-keys-cost--free-tier'), 'a real heading anchor is found in docs/user-guide.md');
   } else {
     ok(false, 'docs/user-guide.md is present to pin the anchor rules against');
