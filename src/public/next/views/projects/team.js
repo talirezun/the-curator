@@ -301,7 +301,8 @@ export function planDrawerParts(tm, st = {}, o = {}) {
 
 /** A JSON value as plain lines, "computer · name: ThinkPad": a person compares words, not brackets. */
 function flat(v, at, out) {
-  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) flat(x, at.concat(Array.isArray(v) ? String(Number(k) + 1) : k), out);
+  // One entry of a list is named by its task where it has one ("T-009 · state: in-review").
+  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k !== 'task' || !at.includes(String(x))) flat(x, at.concat(!Array.isArray(v) ? k : x && typeof x.task === 'string' ? x.task : String(Number(k) + 1)), out); }
   else out.push((at.length ? at.join(' · ') + ': ' : '') + String(v));
   return out;
 }

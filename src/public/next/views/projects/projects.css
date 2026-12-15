@@ -495,3 +495,7 @@
 .prj-team-say:empty { display: none; }
 .prj-held-all { display: grid; gap: var(--space-8); }
 .prj-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; }
+/* The shell's reader gives every paragraph its reading margin; these two parts bring their own. */
+.reader-body .su-pick .su-ph { margin: 0; color: var(--text-3); font: var(--type-eyebrow); }
+.reader-body .kit-drawer-body > .kit-notice p { margin: 0; }
+.reader-body .prj-quote-text p { margin: 0; color: var(--text); }
