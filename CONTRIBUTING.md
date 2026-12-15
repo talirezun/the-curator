@@ -103,7 +103,7 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (626 suites total — 571 OFFLINE
+The Curator has an extensive battle-test suite (627 suites total — 572 OFFLINE
 + 15 LIVE_CI + 40 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
@@ -125,7 +125,17 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites make real
                     # when its key is absent, so this is safe to run without
                     # keys — it just skips the paid parts. Costs a few cents
                     # when keys are present.
+
+node scripts/run-tests.js test-paths.js [other-suite.js ...]
+                    # ONE or a few named suites, one at a time, through the same
+                    # private temp folder as a full run: it is deleted after each
+                    # suite, also on failure or Ctrl-C, and the runner prints how many
+                    # files the suite left behind. An unknown name exits 2.
 ```
+
+A suite that makes its own temp folders should register them with `removeOnExit()` from
+[scripts/test-helpers/own-temp.cjs](scripts/test-helpers/own-temp.cjs), so they are deleted on a
+failure or Ctrl-C too, even when the suite is run by plain `node`.
 
 **Safety net:** in the default (offline) mode the runner spawns each child suite
 with `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` / `GITHUB_TEST_*` **stripped from its

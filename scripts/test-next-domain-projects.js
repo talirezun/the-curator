@@ -1907,7 +1907,7 @@ function parsePanel(html) {
 const WRITABLE = () => freshState({
   projects: {
     slug: 'alpha', loading: false, error: null,
-    rows: [ROW({ project: 'lumina' }), ROW({ project: 'field-notes' }), ROW({ project: 'curator' })],
+    rows: [ROW({ project: 'lumina' }), ROW({ project: 'cedar-notes' }), ROW({ project: 'curator' })],
     truncated: false, canWrite: true, readonly: false,
   },
 });

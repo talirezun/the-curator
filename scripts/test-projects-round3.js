@@ -43,6 +43,8 @@ import { wordDiff } from '../src/public/next/shared/diff.js';
 import { stepsTable } from '../src/public/next/shared/steps-table.js';
 import { handoff } from '../src/public/next/shared/handoff.js';
 import { button } from '../src/public/next/shared/button.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // v4.13.0: the kit tab is P4's What they read (read-page.js imports listbox/markdown, which import app.js: stubbed as test-what-they-read does).
@@ -339,7 +341,7 @@ section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§8 S3 — the last-known reading: content-free, 0600, its own pair, never stale');
 {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'curator-setup-readings-'));
+  const dir = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-setup-readings-')));
   const paths = await import('../src/brain/paths.js');
   paths.__setUserDataDirOverride(dir);
   const R = await import('../src/brain/setup-readings.js');

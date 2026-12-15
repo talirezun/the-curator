@@ -120,7 +120,7 @@ F.mixed = envelope([
   doc('roadmap.md', { source: { kind: 'repo', path: 'docs/roadmap.md', group: 's1' }, freshness: 'stale' }),
   doc('lumina-architecture.md', { role: 'architecture', source: { kind: 'repo', path: 'docs/architecture.md', group: 's2' },
     freshness: 'unreachable' }),
-  doc('field-notes.md', { source: { kind: 'repo', path: 'field-notes.md', group: 's3' }, freshness: 'unreachable' }),
+  doc('cedar-notes.md', { source: { kind: 'repo', path: 'cedar-notes.md', group: 's3' }, freshness: 'unreachable' }),
   doc('notes.md', { authoredBy: { kind: 'agent', tool: 'save_foundation' } }),
   doc('dev-arch.md', { copiedFrom: 'dev' }),
   doc('conventions.md', { role: 'conventions', skeleton: true }),
@@ -128,7 +128,7 @@ F.mixed = envelope([
   group('s1', { documentCount: 2, remote: { owner: 'talirezun', repo: 'second-brain', ref: null, path: null } }),
   group('s2', { kind: 'github', label: 'acme/lumina', reachableHere: false,
     remote: { owner: 'acme', repo: 'lumina', ref: 'main', path: null }, lastRefreshAt: null, documentCount: 1 }),
-  group('s3', { label: 'field-notes', reachableHere: false, documentCount: 1, lastRefreshAt: null }),
+  group('s3', { label: 'cedar-notes', reachableHere: false, documentCount: 1, lastRefreshAt: null }),
 ] });
 // A repo-scan listing with a COLLISION (§4.3, §4.5).
 const SCAN = {
@@ -204,7 +204,7 @@ section('§2 — every document\'s kind, and a dumb cross-check of the counts');
   const S = FSRC.sourcesOf(F.mixed);
   const kinds = F.mixed.documents.map((d) => d.slug + '=' + FSRC.rowKind(d, S)).join(' ');
   eq('the four kinds, per document', kinds,
-    'decisions-agents.md=folder roadmap.md=folder lumina-architecture.md=github field-notes.md=folder '
+    'decisions-agents.md=folder roadmap.md=folder lumina-architecture.md=github cedar-notes.md=folder '
     + 'notes.md=written dev-arch.md=copied conventions.md=written');
   // THE DUMB CROSS-CHECK: counted by hand from the fixture, not by the function.
   const f = facts(F.mixed);
@@ -224,7 +224,7 @@ section('§3 — the per-row words (§3.4), from each row\'s OWN group');
   eq('...with the dot', w('decisions-agents.md').tier, 'recent');
   eq('folder group, reachable, stale', w('roadmap.md').word, 'stale');
   eq('github group → GitHub · not checked', w('lumina-architecture.md').word, 'GitHub · not checked');
-  eq('folder group NOT here, no remote → source not here', w('field-notes.md').word, 'source not here');
+  eq('folder group NOT here, no remote → source not here', w('cedar-notes.md').word, 'source not here');
   const notHereWithRemote = FSRC.rowFreshWord({ ...F.mixed.documents[0], freshness: 'unreachable' },
     S.map((g) => (g.id === 's1' ? { ...g, reachableHere: false } : g)));
   eq('folder group NOT here, remote recorded → GitHub · not checked', notHereWithRemote.word, 'GitHub · not checked');
@@ -241,8 +241,8 @@ section('§3 — the per-row words (§3.4), from each row\'s OWN group');
   // Retired v4.13.0 (What they read → read-wire.js): the painted rows (fndRowHtml) saying those words — deleted; P4's documents drawer is read-model.js docRowsModel's.
   const why = V.foundationsUncheckedWhy(facts(F.mixed), 'lumina-architecture.md');
   ok('...and its "why?" names THAT row\'s repository', /acme\/lumina/.test(why.title), JSON.stringify(why));
-  const why3 = V.foundationsUncheckedWhy(facts(F.mixed), 'field-notes.md');
-  ok('...while the folder row\'s names ITS folder', /field-notes is not on this computer/.test(why3.title), JSON.stringify(why3));
+  const why3 = V.foundationsUncheckedWhy(facts(F.mixed), 'cedar-notes.md');
+  ok('...while the folder row\'s names ITS folder', /cedar-notes is not on this computer/.test(why3.title), JSON.stringify(why3));
   // Retired v4.13.0 (What they read → read-wire.js): foundationsWord's summary word — deleted with the fold summary.
 }
 
@@ -277,10 +277,10 @@ section('§5 — ONE delete sentence per kind (§5.2), escaped, exactly');
     /<b>roadmap\.md<\/b>/.test(c('roadmap.md').html) && /<b>second-brain<\/b>/.test(c('roadmap.md').html)
     && /will <b>not<\/b> bring/.test(c('roadmap.md').html));
   ok('no read-only copy sentence says a refresh brings it back',
-    ['roadmap.md', 'lumina-architecture.md', 'field-notes.md'].every((s) => !/refresh (will )?(bring|restore)s? it back(?! )/i
+    ['roadmap.md', 'lumina-architecture.md', 'cedar-notes.md'].every((s) => !/refresh (will )?(bring|restore)s? it back(?! )/i
       .test(text(c(s).html).replace('A refresh will not bring it back', ''))));
   ok('every sentence that has an original says only THIS project\'s copy goes and the original is not touched',
-    ['dev-arch.md', 'roadmap.md', 'lumina-architecture.md', 'field-notes.md']
+    ['dev-arch.md', 'roadmap.md', 'lumina-architecture.md', 'cedar-notes.md']
       .every((s) => /Only this project’s copy is removed/.test(c(s).html) && /is not touched/.test(c(s).html)));
   const hostile = FSRC.deleteConfirmCopy({ slug: '<img src=x onerror=1>.md', source: { kind: 'repo', path: '"><script>', group: 'h' } },
     [{ id: 'h', kind: 'github', label: '<b>x</b>', remote: { owner: '<o>', repo: 'r"', ref: null, path: null }, documentCount: 2 }]);

@@ -57,10 +57,12 @@ import * as DP from '../src/public/next/views/domain/page.js';
 import * as MI from '../src/public/next/views/mcp-install.js';
 import { primaryCount } from '../src/public/next/shared/bands.js';
 import { drawerContent } from '../src/public/next/shared/drawer.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-process.env.CURATOR_TEST_INSTALL_HOME = process.env.CURATOR_TEST_INSTALL_HOME || mkdtempSync(path.join(os.tmpdir(), 'hd-home-'));
+process.env.CURATOR_TEST_INSTALL_HOME = process.env.CURATOR_TEST_INSTALL_HOME || removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-home-')));
 // §12 reads the REAL install status over fake homes: never the real user data.
-process.env.CURATOR_TEST_USER_DATA_DIR = process.env.CURATOR_TEST_USER_DATA_DIR || mkdtempSync(path.join(os.tmpdir(), 'hd-ud-'));
+process.env.CURATOR_TEST_USER_DATA_DIR = process.env.CURATOR_TEST_USER_DATA_DIR || removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-ud-')));
 const R = await import('../src/routes/mcp-install.js');
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -331,7 +333,7 @@ section('§7 D2 — the two doors');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§8 D10 — per-surface detection: read-only, names only, null is "can\'t tell"');
 {
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'hd-apps-'));
+  const tmp = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-apps-')));
   mkdirSync(path.join(tmp, 'Claude.app'));
   const reads = [];
   const deps = {
@@ -573,7 +575,7 @@ section('§12 P — the Claude app and the Claude Code CLI are TWO products (rea
   const platformBefore = process.env.CURATOR_TEST_INSTALL_PLATFORM;
   process.env.CURATOR_TEST_INSTALL_PLATFORM = 'darwin';
   for (const [name, wv] of Object.entries(worlds)) {
-    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-p-'));
+    const home = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-p-')));
     const launcher = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
     mkdirSync(path.dirname(launcher), { recursive: true });
     writeFileSync(launcher, '#!/bin/sh\n', { mode: 0o755 });
@@ -658,7 +660,7 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
   ];
   const serverJs = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'mcp', 'server.js');
   for (const [name, d, c, want] of worlds) {
-    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-a1-'));
+    const home = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-a1-')));
     const L = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
     mkdirSync(path.dirname(L), { recursive: true });
     writeFileSync(L, '#!/bin/sh\n', { mode: 0o755 });
@@ -710,7 +712,7 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     ['cursor // comment + working entry', (L) => '// mine\n' + entry(L) + '}'],
     ['cursor trailing comma + working entry', (L) => '{"mcpServers":{"my-curator":{"command":' + JSON.stringify(L) + '},},}'],
   ]) {
-    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-m5-'));
+    const home = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-m5-')));
     const L = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
     mkdirSync(path.dirname(L), { recursive: true });
     writeFileSync(L, '#!/bin/sh\n', { mode: 0o755 });
@@ -749,7 +751,7 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
   {
     // A-6 control: Cursor's commented file whose entry launches a MISSING
     // file is a broken own entry — to fix on both, never the neutral line.
-    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-a6-'));
+    const home = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-a6-')));
     const L = path.join(home, 'Library/Application Support/The Curator/bin/gone-mcp');
     mkdirSync(path.join(home, '.cursor'), { recursive: true });
     writeFileSync(path.join(home, '.cursor/mcp.json'), '// mine\n' + entry(L) + '}');
@@ -764,7 +766,7 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
   }
   {
     // The strict branch, same file text in the Claude app's file: ◆ "not valid JSON", no note.
-    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-m5s-'));
+    const home = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'hd-m5s-')));
     const L = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
     mkdirSync(path.dirname(L), { recursive: true });
     writeFileSync(L, '#!/bin/sh\n', { mode: 0o755 });

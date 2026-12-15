@@ -108,7 +108,7 @@ const old = () => ({
 
 // ── THE v3.78.0 SHAPE — the maintainer's own state (contract §2–§6): ONE
 // MacBook with two installs (the Mac app and a source checkout, the latter
-// also saved as mac-17d23c), repository not set, one folder found. ────────
+// also saved as mac-c04d6b), repository not set, one folder found. ────────
 const maint = () => ({
   ok: true, domain: 'projects', project: 'curator', checkedAt: iso(2 * 60e3),
   repo: null,
@@ -116,7 +116,7 @@ const maint = () => ({
   repoSuggestions: [{ root: '/Users/t/second-brain', rootDisplay: '~/second-brain', reachable: true, inGit: true }],
   tools: [
     { id: 'claude-code', label: 'Claude Code', status: 'partly',
-      saved: { state: 'ok', at: iso(2 * 60e3), scope: 'claude-code', machine: 'talis-macbook-pro-acb035', thisMachine: true },
+      saved: { state: 'ok', at: iso(2 * 60e3), scope: 'claude-code', machine: 'pat-macbook-pro-3e8f1d', thisMachine: true },
       parts: { mcp: { state: 'ok', word: 'configured' }, skills: { state: 'cant-check', word: 'can’t check here' },
         block: { state: 'not-checked', word: 'not checked' }, hooks: { state: 'none', word: 'not wired, optional' } },
       evidence: [{ heading: 'MCP', lines: ['~/.claude.json names my-curator for ~/second-brain'], reveal: '/Users/t/.claude.json' }] },
@@ -126,12 +126,12 @@ const maint = () => ({
       evidence: [{ heading: 'MCP', lines: ['~/.gemini/antigravity/mcp_config.json is empty — another file names my-curator'] }] },
   ],
   computers: [
-    { key: 'acb035', names: ['talis-macbook-pro-acb035'], primary: 'talis-macbook-pro-acb035', aliases: [], thisComputer: true, installKind: 'app', tools: ['Claude Code'], newestSaveAt: iso(2 * 60e3), curatorVersion: '3.78.0' },
-    { key: '17d23c', names: ['talis-macbook-pro-17d23c', 'mac-17d23c'], primary: 'talis-macbook-pro-17d23c', aliases: ['mac-17d23c'], thisComputer: true, installKind: 'source', tools: ['Antigravity', 'Claude Code'], newestSaveAt: iso(21 * 864e5), curatorVersion: null },
+    { key: '3e8f1d', names: ['pat-macbook-pro-3e8f1d'], primary: 'pat-macbook-pro-3e8f1d', aliases: [], thisComputer: true, installKind: 'app', tools: ['Claude Code'], newestSaveAt: iso(2 * 60e3), curatorVersion: '3.78.0' },
+    { key: 'c04d6b', names: ['pat-macbook-pro-c04d6b', 'mac-c04d6b'], primary: 'pat-macbook-pro-c04d6b', aliases: ['mac-c04d6b'], thisComputer: true, installKind: 'source', tools: ['Antigravity', 'Claude Code'], newestSaveAt: iso(21 * 864e5), curatorVersion: null },
   ],
   physical: [{ thisComputer: true, installs: [
-    { key: 'acb035', names: ['talis-macbook-pro-acb035'], primary: 'talis-macbook-pro-acb035', aliases: [], thisComputer: true, installKind: 'app', tools: ['Claude Code'], newestSaveAt: iso(2 * 60e3), curatorVersion: '3.78.0' },
-    { key: '17d23c', names: ['talis-macbook-pro-17d23c', 'mac-17d23c'], primary: 'talis-macbook-pro-17d23c', aliases: ['mac-17d23c'], thisComputer: true, installKind: 'source', tools: ['Antigravity', 'Claude Code'], newestSaveAt: iso(21 * 864e5), curatorVersion: null },
+    { key: '3e8f1d', names: ['pat-macbook-pro-3e8f1d'], primary: 'pat-macbook-pro-3e8f1d', aliases: [], thisComputer: true, installKind: 'app', tools: ['Claude Code'], newestSaveAt: iso(2 * 60e3), curatorVersion: '3.78.0' },
+    { key: 'c04d6b', names: ['pat-macbook-pro-c04d6b', 'mac-c04d6b'], primary: 'pat-macbook-pro-c04d6b', aliases: ['mac-c04d6b'], thisComputer: true, installKind: 'source', tools: ['Antigravity', 'Claude Code'], newestSaveAt: iso(21 * 864e5), curatorVersion: null },
   ] }],
   counts: { toFix: 0, tools: 2, computers: 1, installs: 2, machineNames: 3 },
   sync: { configured: true, scope: 'all-domains', lastSync: iso(6 * 60e3), pending: 5, incoming: [], incomingCheckedAt: iso(4 * 60e3), incomingCapped: false },
@@ -142,7 +142,7 @@ const maint = () => ({
     { id: 'dsh', label: 'DeepSeek Harness', group: 'other', detail: 'MCP · AGENTS.md', measured: false },
     { id: '__custom', label: 'Custom tool…', group: 'other' },
   ],
-  machine: { ids: ['talis-macbook-pro-acb035', 'talis-macbook-pro-17d23c', 'mac-17d23c'], split: true },
+  machine: { ids: ['pat-macbook-pro-3e8f1d', 'pat-macbook-pro-c04d6b', 'mac-c04d6b'], split: true },
 });
 
 /** Every <details …>…</details> span, so position claims are about real markup. */
@@ -340,7 +340,7 @@ section('§7  the Tools table');
   ok(/cur-setup-st-q">partly checked</.test(body) && /cur-setup-st-none">no save from here</.test(body), 'status words from the payload: partly checked, no save from here');
   // v4.2.0 fix (e2e A, confusion 7): the computer's NAME, never its folder id —
   // two installs share the host part here, so each carries a short tag.
-  ok(/>talis-macbook-pro·acb0<\/span><span class="mem-ws-mine">this computer</.test(body) && !/talis-macbook-pro-acb035</.test(body), 'saved from this computer: the computer\'s NAME (not its folder id) and the chip');
+  ok(/>pat-macbook-pro·3e8f<\/span><span class="mem-ws-mine">this computer</.test(body) && !/pat-macbook-pro-3e8f1d</.test(body), 'saved from this computer: the computer\'s NAME (not its folder id) and the chip');
   ok(/data-setup-act="tool-open" data-tool="claude-code"/.test(body), 'a row opens the tool\'s evidence (in the reader)');
   ok(/<span class="cur-setup-st cur-setup-st-ok">MCP<span class="visually-hidden"> configured<\/span>/.test(body), 'a part that is fine: its name, the word only for a screen reader');
   ok(metaOf(html, 'setup-tools') === '2 agent harnesses', 'fold meta with nothing to fix: "2 agent harnesses"', metaOf(html, 'setup-tools'));
@@ -366,8 +366,8 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
   const rows = [...body.matchAll(/<tr class="mem-ws-row mem-setup-row"/g)];
   ok(rows.length === 1, 'the maintainer\'s MacBook: ONE row, not two', rows.length);
   ok(metaOf(html, 'setup-computers') === '1 computer · 2 installs', 'fold meta: "1 computer · 2 installs"', metaOf(html, 'setup-computers'));
-  ok(/>talis-macbook-pro·acb0<\/span><span class="mem-ws-mine">this computer<\/span>/.test(body), 'named by its newest install (its NAME, not the folder id), with the "this computer" chip');
-  ok(/<span class="mem-setup-sub">Mac app · source checkout talis-macbook-pro·17d2 \(also saved as mac-17d23c\)<\/span>/.test(body),
+  ok(/>pat-macbook-pro·3e8f<\/span><span class="mem-ws-mine">this computer<\/span>/.test(body), 'named by its newest install (its NAME, not the folder id), with the "this computer" chip');
+  ok(/<span class="mem-setup-sub">Mac app · source checkout pat-macbook-pro·c04d \(also saved as mac-c04d6b\)<\/span>/.test(body),
     'its installs on a secondary line, with the second computer name', (body.match(/mem-setup-sub">[^<]*/) || [''])[0]);
   ok(/Computer<\/th><th scope="col">Harnesses that saved<\/th><th scope="col">Newest save<\/th><th scope="col">Curator<\/th><th scope="col">Backup/.test(body), 'columns COMPUTER · HARNESSES THAT SAVED · NEWEST SAVE · CURATOR · BACKUP');
   ok(/Antigravity, Claude Code/.test(body) && /3\.78\.0/.test(body), 'tools from every install; the newest install\'s Curator version');
@@ -746,7 +746,7 @@ section('§18 a computer, in the reader (contract §C)');
   ok(!/mem-setup-here/.test(there.bodyHtml), '…and it is not "this computer"');
   // A v3.78.0 server: no saves[].
   const o = S.computerReaderContent(maint(), 0);
-  ok(!!o && /<h3 class="mem-setup-ev-h">Saves<\/h3>/.test(o.bodyHtml) && /Antigravity, Claude Code saved this project here; newest/.test(textOf(o.bodyHtml)) && /also saved as mac-17d23c/.test(o.bodyHtml),
+  ok(!!o && /<h3 class="mem-setup-ev-h">Saves<\/h3>/.test(o.bodyHtml) && /Antigravity, Claude Code saved this project here; newest/.test(textOf(o.bodyHtml)) && /also saved as mac-c04d6b/.test(o.bodyHtml),
     'v3.78.0 shape (no saves[]): the tools that saved and the newest save, from the row', o && textOf(o.bodyHtml));
   ok(S.computerReaderContent(d, 9) === null && S.computerReaderContent(null, 0) === null, 'no such row: nothing opens');
   const ev = v379();

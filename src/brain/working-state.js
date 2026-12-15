@@ -3835,7 +3835,7 @@ export async function saveWorkingState(project, input = {}) {
   }
   // ── v3.74.0: ANOTHER TOOL'S HANDOFF IS ABOUT TO BE REPLACED ─────────────
   //
-  // Measured live (2026-09-25, conduit): Antigravity saved to `main` and
+  // Measured live (2026-09-25, sluice): Antigravity saved to `main` and
   // replaced Claude Code's 3.8 KB handoff with its own 2.4 KB one. Neither
   // guard fired, correctly by their own rules — the destructive guard needs a
   // near-empty incoming body, and `harnessShared` needs two SWITCHES (one

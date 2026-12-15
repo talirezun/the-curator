@@ -41,8 +41,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from
 import path from 'node:path';
 import os from 'node:os';
 import { loadAnswerModules } from './test-helpers/answer-modules.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'ask-links-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'ask-links-')));
 const UD = path.join(TMP, 'ud');
 const DOM = path.join(TMP, 'domains');
 for (const d of [UD, DOM, path.join(TMP, 'home')]) mkdirSync(d, { recursive: true });

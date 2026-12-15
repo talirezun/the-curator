@@ -43,6 +43,9 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites hit real
                     # not a failure. See ci-flake.js + CONTRIBUTING.md.
 # Manifest of which suites are offline vs live lives in scripts/run-tests.js.
 
+# THE LIVE GITHUB CHECK FOR TEAM PROJECTS (a person runs it; two tokens, asked there, never in a chat; an empty private repository you delete after):
+node scripts/live-team-check.mjs        # who pushed? GitHub must name the real account; round 2 = a repository in a personal account (NOT yet run)
+
 # THE RESOURCE GATE (before a release; no browser, $0; about 3 x the minutes):
 node scripts/resource-gate.mjs --minutes 5         # an idle hour of the app's server: no window, Home, Setup
 node scripts/resource-gate.mjs --minutes 5 --slow  # the same on a slowed-down computer (macOS, Linux)

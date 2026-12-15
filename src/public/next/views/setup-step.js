@@ -996,7 +996,7 @@ function repoMeta(data) {
 
 const KIND_WORD = { app: 'Mac app', source: 'source checkout' };
 
-/** "Mac app · source checkout talis-…-17d23c (also saved as mac-17d23c)". Pure. */
+/** "Mac app · source checkout demo-…-c04d6b (also saved as mac-c04d6b)". Pure. */
 export function installsLine(group) {
   const parts = group.installs.map((i, idx) => {
     // The first install's name IS the row's name, so only its kind is said.
@@ -1219,7 +1219,7 @@ export function agentKind(t, data) {
  * sidebar, Setup's count (all from needsItems) and the project page
  * (harnessRow / agentKind / hereCell / toFixNotices) ask this ONE function.
  * (v4.17.1's B7 quieted only a harness whose steps left were its first save
- * and instructions; the owner's emerald-shield showed Codex still counted.)
+ * and instructions; the owner's silver-harbor showed Codex still counted.)
  */
 export const NOT_USED_HERE_WORD = 'Not on this project'; // shared/status.js MARKER_WORDS.off — one word per state
 export function notOnProject(t, data) {

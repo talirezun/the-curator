@@ -265,6 +265,7 @@ const OFFLINE = [
   'test-your-brain-add.js',          // "Your brain" › Add (B-9, Y-S6): per-file prices on staging (perFile sums to the total), ONE AI-paid button with the rows' sum, no primary when nothing staged, the press uploads first (no estimate awaited), progress patched in the row, Added recently from log.md (+ enrichment) opening the report drawer, notes on the row in both modes, Simple ≡ Pro
   'test-recent-new-pages.js',         // Ask after writing: an ingest records which pages it created outside domains/; the duplicate scan compares them first, ordered above findSemanticCandidatePairs; the result's one line; a lost record is today's order; targeted pass cross-checked against the full pass
   'test-ingest-fold-keeps-text.js',  // Stage 1 of stopping duplicates at ingest. A page written onto an existing one under a name the model did not choose composes through page-merge.js, so every line of the kept page survives (property test over 8 routes, the MCP over stdio included); only a spelling variant folds; digits and single letters count; a single-pass reply loses no body; ordinary reuse is pinned unchanged; the batch prefix stays byte-identical.
+  'test-compile-to-wiki-keeps-rules.js',  // Text an agent saves with compile_to_wiki is left out only when the page holds it word for word (24 invented rules, pairs one word apart, numbered and nested lists, a resend adds 0); ingest and the app's compile keep the mostly-new rule to the byte.
   'test-tidy-links-skip-fences.js',  // ingest/compile's post-write link tidy (tidyWrittenLinks) leaves code fences (backtick, tilde, indented, unclosed) and YAML frontmatter byte-identical, still tidies the body, and its dedup never lets a fenced or frontmatter bullet drop a body bullet. Expected pages typed out by hand; 7 mutations red.
   'test-merge-keeps-all-text.js',    // A merge that deletes a page never loses text: kept page is the base, the rest goes under `## Merged from`. Property test through every deleting path, a typed-out page, preview = disk, idempotence.
   'test-health-undo.js',             // Wiki health's Undo (owner's decision 2026-11-07, src/brain/health-undo.js). Random merges and repairs on 60 generated wikis through the real exported actions, then Undo: the WHOLE wiki tree byte-identical (so a write the recorder missed is a difference), chains undone newest first, a batch of 6 as one change. A page changed since (edit, delete, re-creation, a later Health change) refuses and writes nothing; a copy that cannot be saved blocks the action; a SIGKILLed child mid-undo leaves a record the next start finishes (and the crash is proven mid-way); a crashed merge is undoable; 30-day expiry and a cap that never deletes the newest; the routes over real Express; the MCP over real stdio (reply names the change, no undo tool); records bound to their folder. Isolated with CURATOR_TEST_USER_DATA_DIR + a domains override.
@@ -1027,8 +1028,36 @@ const runLive = args.includes('--live') || process.env.RUN_LIVE === '1';
 // real local data, special secrets, or have flaky LLM-quality thresholds.
 const isCI = process.env.CI === 'true' || process.env.CI === '1';
 
+// Named suites (F26): `node scripts/run-tests.js test-paths.js [other.js ...]` runs just those, one at
+// a time, through the same private temp root and cleanup as a full run, and says how many files each
+// left behind. Names may be given with or without `scripts/`. An unknown name is an error, never a pass.
+const namedSuites = args.filter((a) => !a.startsWith('-')).map((a) => a.replace(/^(\.\/)?scripts\//, ''));
+const knownSuites = new Set([...OFFLINE, ...LIVE_CI, ...LIVE_LOCAL]);
+if (namedSuites.length && !process.env.RUN_TESTS_LIVE_ONLY) {
+  const unknown = namedSuites.filter((n) => !knownSuites.has(n));
+  if (unknown.length) {
+    console.error(`\n  Unknown suite${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}\n  Use a file name from the manifest in scripts/run-tests.js (for example test-paths.js).\n`);
+    process.exit(2);
+  }
+}
+const showLeftovers = namedSuites.length > 0;
+
+function countFiles(dir) {
+  let n = 0;
+  let entries = [];
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+  for (const e of entries) {
+    if (dir === _tempRoot && e.name === '.owner-pid') continue;
+    n += 1;
+    if (e.isDirectory()) n += countFiles(path.join(dir, e.name));
+  }
+  return n;
+}
+
 let suites;
-if (!runLive) {
+if (namedSuites.length) {
+  suites = [...new Set(namedSuites)];
+} else if (!runLive) {
   suites = [...OFFLINE];
 } else if (isCI) {
   suites = [...OFFLINE, ...LIVE_CI];
@@ -1098,13 +1127,15 @@ function runSuite(file, { stripCreds, timeoutMs }) {
 
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
+      const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root);
-      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out });
+      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out, left });
     }, timeoutMs);
 
     child.on('close', (code) => {
       clearTimeout(timer);
       _currentChild = null;
+      const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root); // delete whatever the suite left behind
       const ms = Date.now() - started;
       // Failure markers (CASE-SENSITIVE on purpose). Two summary styles exist:
@@ -1185,7 +1216,7 @@ function runSuite(file, { stripCreds, timeoutMs }) {
         || /^[^\n]*\b\d+\s+passed\b/m.test(out);
       const skipped = announcesSkip && !reportedAssertions;
       const ok = code === 0 && !failMarker;
-      resolve({ file, ok, ms, code, skipped, out });
+      resolve({ file, ok, ms, code, skipped, out, left });
     });
   });
 }
@@ -1290,6 +1321,7 @@ function tail(out, n = 12) {
         ? (r.skipped ? '\x1b[33m⏭ skip\x1b[0m' : '\x1b[32m✓ pass\x1b[0m')
         : '\x1b[31m✗ FAIL\x1b[0m';
     console.log(`  ${label}  ${file.padEnd(38)} ${(r.ms + 'ms').padStart(7)}${isLive ? '  (live)' : ''}`);
+    if (showLeftovers && r.left != null) console.log(`         left behind: ${r.left} file${r.left === 1 ? '' : 's'} (deleted)${r.left > 0 ? '  \x1b[33m<- this suite does not clean up after itself; register its temp folders with removeOnExit() (scripts/test-helpers/own-temp.cjs)\x1b[0m' : ''}`);
     if (r.inconclusive && r.variance) {
       console.log(`         ⚠ inconclusive — model variance: the code did its job and the model chose the outcome. NOT counted as a failure.`);
       for (const l of String(r.out || '').split('\n').filter((x) => /INCONCLUSIVE \(model variance\)/.test(x)).slice(0, 6)) console.log('           ' + l.trim().slice(0, 300));

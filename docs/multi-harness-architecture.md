@@ -432,7 +432,7 @@ project from the same facts. Words follow [the glossary](glossary.md).
 
 ## 9. Orchestration, then Team projects and messages
 
-**Status: Orchestration for one person: Shipped in v4.18.0. Team projects: Planned for v4.19.0. Messages (AgentLink signals): Planned.** The glossary's "Coming next" lists the words not built yet.
+**Status: Orchestration for one person: Shipped in v4.18.0. Team projects: Shipped in v4.19.0 (not yet tested with two real people). Messages (AgentLink signals): Planned.** The glossary's "Coming next" lists the words not built yet.
 
 - **Multi-harness orchestration.** An **Agent** is one agent harness on one computer, run by one person. A
   **Spec** (`SPEC.md`) says what is being built and who does which part; it is markdown, written only by the
@@ -454,9 +454,14 @@ project from the same facts. Words follow [the glossary](glossary.md).
   state of its own); there is no self-claiming of tasks and no editing of tasks in the app; the plan reaches
   another computer by the fast lane or Backup, so the lane's limits apply (not verified on Windows or Linux).
   Format: `docs/spec/working-state-v1.md` §7c–§7d.
-- **Team projects** run on the Shared Brain transport and guards: one shared GitHub repository, **each person
-  with their own GitHub token**, invite codes that carry metadata only, each person's reports in their own
-  folder (identity comes from the storage path), and another person's text is data, never instructions.
+- **Team projects** (v4.19.0) run on the Shared Brain's GitHub repository, **each person with their own GitHub
+  token**: one branch per person and computer (`curator-team/u<account number>/<computer>`), a copy of another
+  person's part used only after GitHub names the account that pushed it, invite codes that carry metadata only,
+  and another person's text is data, never instructions: a task they offer starts only after its person reads it
+  and presses Accept. The owner's agent plans; the team sees tasks, names and a short handoff, never the brief,
+  full handoffs or pages. For people who trust each other: everyone in the repository can read it all. The
+  decisions are in [dev/decisions-knowledge.md](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed),
+  the format in `docs/spec/working-state-v1.md` §7e, the user's view in [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190).
 - **Messages (AgentLink)** carry signals with pointers ("task 7 is yours"), never the work.
 
 ---
@@ -506,4 +511,4 @@ the fix and is never minted automatically.
 | One control per action per screen; one control type per label; kit-adoption ratchet | v4.17.0 | The same action appeared twice on one screen, green in every suite | `test-one-control-per-action.js`, `test-kit-adoption.js` |
 | Fast lane: own branch per computer, parented history, lease, private ref, cache outside the knowledge folder; one explicit press per computer | v4.18.0 | Automatic backup sends only, which stalls with two active computers | `lane.js`, `lane-read.js`; `test-lane.js`, `test-lane-safety.js` |
 | The Spec is markdown with one writer, the orchestrator; with orchestration on, the task is the unit of continuity | v4.18.0 | Brief and foundations would splice; parallel agents opened each other's handoffs | `spec.js`, `save_spec`; `test-save-spec.js` |
-| Team project runs on the Shared Brain transport; only for different people | designed (v4.19.0) | Backup is one person's private repository | Not built |
+| Team project runs on the Shared Brain's repository, one branch per person and computer; a copy is followed only when GitHub confirms who pushed it; for people who trust each other | v4.19.0 | Backup is one person's private repository | `sharedbrain-team.js`, `team-record.js`, `team-view.js`; `test-team-*.js`; two live runs on an organization, none with two real people |

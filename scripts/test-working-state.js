@@ -1773,7 +1773,7 @@ section('29. D11 — an identity file that appears LATER must be adopted');
   //
   // WHAT WAS OBSERVED on the maintainer's disk: two folders again for one
   // scope, `mac-9f3c1a` and `alices-macbook-pro-9f3c1a`, with a correct
-  // `.curator-machine-id` sitting beside them holding the talis name.
+  // `.curator-machine-id` sitting beside them holding the computer name.
   //
   // WHAT IT WAS NOT: a durable NEGATIVE cache in `persistedMachineId`. That
   // was the proposed diagnosis and it does not reproduce — `machineId()`

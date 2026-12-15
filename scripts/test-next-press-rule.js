@@ -17,6 +17,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createScrollFloor } from '../src/public/next/shared/row-motion.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VIEW = readFileSync(path.join(REPO, 'src/public/next/views/domains.js'), 'utf8');
@@ -235,9 +237,9 @@ section('§1d A page writing one link twice is one row');
 {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
   const os = await import('node:os');
-  const root = mkdtempSync(path.join(os.default.tmpdir(), 'press-rule-'));
+  const root = removeOnExit(mkdtempSync(path.join(os.default.tmpdir(), 'press-rule-')));
   process.env.CURATOR_TEST_DOMAINS_DIR = root;
-  process.env.CURATOR_TEST_USER_DATA_DIR = mkdtempSync(path.join(os.default.tmpdir(), 'press-rule-u-'));
+  process.env.CURATOR_TEST_USER_DATA_DIR = removeOnExit(mkdtempSync(path.join(os.default.tmpdir(), 'press-rule-u-')));
   const wiki = path.join(root, 'd', 'wiki');
   for (const f of ['entities', 'concepts', 'summaries']) mkdirSync(path.join(wiki, f), { recursive: true });
   writeFileSync(path.join(root, 'd', 'CLAUDE.md'), '# d\n');

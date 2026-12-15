@@ -47,7 +47,7 @@ const MIN = 60e3;
 const HR = 60 * MIN;
 const iso = (ago) => new Date(NOW - ago).toISOString();
 const A = 'sams-mac-mini-a1b2c3';
-const B = 'talis-macbook-pro-d4e5f6';
+const B = 'pat-macbook-pro-d4e5f6';
 
 const emptyHome = path.join(TMP, 'home');
 mkdirSync(emptyHome, { recursive: true });
@@ -61,7 +61,7 @@ const rowOfPair = (connected) => (p) => IU.rowOfSave(
 
 function setup(pairs, connected = ['claude-desktop']) {
   return SC.collectProjectSetup({
-    domain: 'projects', project: 'field-notes', pairs, machine: { ids: [A] }, machineRows,
+    domain: 'projects', project: 'cedar-notes', pairs, machine: { ids: [A] }, machineRows,
     repo: null, template: '', usedHere: ['claude-desktop', 'antigravity'], rowOfPair: rowOfPair(connected), now: NOW,
   });
 }
@@ -127,7 +127,7 @@ section('§4 a terminal Claude Code save stays Claude Code’s (the same rule, o
 {
   // Neither Claude row connected here: rowOfSave credits Claude Code.
   const d = SC.collectProjectSetup({
-    domain: 'projects', project: 'field-notes', pairs: PAIRS, machine: { ids: [A] }, machineRows,
+    domain: 'projects', project: 'cedar-notes', pairs: PAIRS, machine: { ids: [A] }, machineRows,
     repo: null, template: '', usedHere: ['claude-code', 'antigravity'], rowOfPair: rowOfPair([]), now: NOW,
   });
   const cc = d.tools.find((t) => t.id === 'claude-code');

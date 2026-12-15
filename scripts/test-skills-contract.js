@@ -34,6 +34,8 @@ import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..');
@@ -42,7 +44,7 @@ const SKILLS_DIR = path.join(REPO, 'skills');
 // Isolate anything the imported MCP modules might resolve. They are not
 // expected to touch user data on import, and this makes that a guarantee
 // rather than an expectation.
-process.env.CURATOR_TEST_USER_DATA_DIR = mkdtempSync(path.join(tmpdir(), 'skills-contract-'));
+process.env.CURATOR_TEST_USER_DATA_DIR = removeOnExit(mkdtempSync(path.join(tmpdir(), 'skills-contract-')));
 
 let passed = 0, failed = 0;
 function ok(cond, label) {

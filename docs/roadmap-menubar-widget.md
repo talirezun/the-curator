@@ -1,5 +1,7 @@
 # Roadmap — menubar widget: background running + a live view of agent memory (Phase 1 SHIPPED; Phase 3 PARTLY; Phase 2 not built)
 
+> **Superseded in v4.19.0.** The widget this file designs (a save pulse, one row per project and tool, submenus, Copy handoff, the popover's pages) was replaced by three answers on one level: what needs you, who is working where, and when the others were last heard from. What this file says about the widget's rows, pulse and submenus describes v3.35.0 to v4.18.1 and is design history. The current widget is [user guide § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app).
+
 > **A name, since v4.3.0.** The in-app page this file calls *Project context* (rail caption
 > *Context*, the "Context view") is the **Projects** page since v4.3.0 — same view id `memory`, same
 > routes and files ([user guide §7](user-guide.md#project-context--what-the-screen-shows)). The names

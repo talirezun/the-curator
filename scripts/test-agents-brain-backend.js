@@ -11,8 +11,10 @@
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'agents-back-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'agents-back-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'ud');
 process.env.CURATOR_NO_OPEN = '1';
 process.env.HOME = path.join(TMP, 'home');

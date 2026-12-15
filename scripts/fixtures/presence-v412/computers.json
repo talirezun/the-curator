@@ -1,13 +1,13 @@
 {
   "ok": true,
   "thisComputer": {
-    "key": "install:f8d40a",
+    "key": "install:7b2c90",
     "name": "Mac mini", "nameSource": "default",
     "osName": "Sam’s Mac mini",
     "defaultName": "Mac mini",
     "platform": "darwin",
-    "installIds": ["f8d40a"],
-    "machineIds": ["sams-mac-mini-f8d40a"],
+    "installIds": ["7b2c90"],
+    "machineIds": ["sams-mac-mini-7b2c90"],
     "publishable": true, "reason": null,
     "published": { "state": "current", "updatedAt": "2026-12-04T09:12:03.000Z" },
     "lastBackupAt": "2026-12-04T09:00:00.000Z"

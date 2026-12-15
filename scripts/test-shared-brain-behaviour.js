@@ -111,7 +111,7 @@ const appEscape = extract(APP, 'escapeHtml');
 function sandbox() {
   const env = {
     pro: false, busy: new Set(), mirrorPages: 418, fetches: [], renders: 0, cohortLoads: [], wizard: [], ls: new Map(), invites: [], copies: [],
-    describe: (s) => ({ slot: ({ articles: 3, 'shared-emerald': 9, notes: 5 })[s] || null, pages: s === 'shared-emerald' ? env.mirrorPages : null,
+    describe: (s) => ({ slot: ({ articles: 3, 'shared-silver': 9, notes: 5 })[s] || null, pages: s === 'shared-silver' ? env.mirrorPages : null,
       name: ({ articles: 'Articles', notes: 'Notes', work: 'Work' })[s] || null }),
     fetchImpl: null,
   };
@@ -162,8 +162,8 @@ const NOW = Date.now();
 const ago = (h) => new Date(NOW - h * 3600 * 1000).toISOString();
 const FELLOW = 'bf356d1e-0000-4000-8000-000000000000';
 const base = {
-  id: 'c1', label: 'Emerald Shield', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'emerald',
-  github_branch: 'main', shared_domain: 'emerald', shared_brain_slug: 'emerald', local_domains: ['articles', 'work'],
+  id: 'c1', label: 'Silver Harbor', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'silver',
+  github_branch: 'main', shared_domain: 'silver', shared_brain_slug: 'silver', local_domains: ['articles', 'work'],
   has_admin_token: true, read_only: false, pending_pages: 33, pending_retry_pages: 0, permanent_skip: [],
   last_push_at: null, last_pull_at: null, last_synthesis_at: null, fellow_id: FELLOW, data_handling_terms: 'contributor_retains',
 };
@@ -218,17 +218,17 @@ S.orphan = both('orphaned read-only copy', { connections: [base], domain: 'share
 ok(/This read-only copy has no connection in this copy of The Curator\./.test(S.orphan.sw) && /Join with an invite…/.test(S.orphan.sw), 'an orphaned shared-* read-only copy says so and offers Join');
 S.admin = both('new admin brain', { connections: [base], mirrorPages: null });
 ok(/You have 33 pages ready to send\. You have not combined yet, so the shared wiki is empty until you do\./.test(S.admin.sw), 'admin: the ONE status sentence', S.admin.sw.slice(0, 300));
-ok(/33 to send/.test(S.admin.sw) && /admin/.test(S.admin.sw) && /acme\/emerald/.test(S.admin.sw), 'admin: the identity row (role, "N to send", repo)');
+ok(/33 to send/.test(S.admin.sw) && /admin/.test(S.admin.sw) && /acme\/silver/.test(S.admin.sw), 'admin: the identity row (role, "N to send", repo)');
 S.member = both('member', { connections: [{ ...base, has_admin_token: false, pending_pages: 0, last_push_at: ago(30), last_contribution_at: ago(30), last_pull_at: ago(72) }] });
 ok(!/Combine…|data-sb-item="synth"|Admin token|Invite your group/.test(S.member.pw), 'a member sees no admin tools, in either mode');
 const ro = { ...base, id: 'r1', has_admin_token: false, read_only: true, local_domains: [], pending_pages: null };
-S.readOnly = both('read-only member on the read-only copy', { connections: [ro], domain: 'shared-emerald' });
+S.readOnly = both('read-only member on the read-only copy', { connections: [ro], domain: 'shared-silver' });
 ok(/Get the group’s updates/.test(S.readOnly.sw) && /data-sb-action="pull"/.test(S.readOnly.simple), 'read-only member, on the read-only copy: Get updates is here (its one task)');
 ok(!/data-sb-action="push-open"|synthesize-open/.test(S.readOnly.simple + S.readOnly.pro), '…and no Send, no synthesis');
 ok(/data-sb-action="token-replace-open"/.test(S.readOnly.simple) && /data-sb-action="leave-open"/.test(S.readOnly.simple),
   '…Replace token and Leave are reachable from the read-only copy (no other page carries this brain)');
 ok(!/Next steps/.test(S.readOnly.sw), '…and no checklist for a read-only member');
-S.mirror = both('a member\'s read-only copy page', { connections: [base], domain: 'shared-emerald' });
+S.mirror = both('a member\'s read-only copy page', { connections: [base], domain: 'shared-silver' });
 ok(/This is the group’s shared wiki, read-only on this computer\. The shared wiki has 418 pages/.test(S.mirror.sw), 'the read-only copy page: its sentence from the local page count');
 ok(!/data-sb-action="push-open"/.test(S.mirror.simple) && /data-sb-action="pull"/.test(S.mirror.simple), 'the read-only copy page carries Get updates, not Send');
 ok(Object.values(S).every((x) => x.simple !== x.pro || x === S.loading), '(control) Simple and Pro are different renders of the same states');
@@ -259,14 +259,14 @@ section('§B the never-hide list, in Simple');
   ok(/GitHub rejected the stored token\./.test(rejected.sw) && /Technical detail \(for support\): listMembers: … 401 \(code: github-token-rejected\)/.test(rejected.sw),
     'a failing token check is a notice with its support line (detail + code)', rejected.sw);
   ok(/data-sb-token-input="c1"/.test(rejected.simple), '…and Replace token opens under it');
-  const passed = both('a passing token check', { connections: [base], cards: { c1: { tokenCheck: { kind: 'ok', message: 'The stored token reached acme/emerald just now.' } } } });
+  const passed = both('a passing token check', { connections: [base], cards: { c1: { tokenCheck: { kind: 'ok', message: 'The stored token reached acme/silver just now.' } } } });
   ok(!/kit-notice-error|kit-notice-attention/.test(passed.simple) && /Checked just now: it works/.test(passed.sw), 'a passing check is no notice: the row says it works');
   ok(/When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning\./.test(S.admin.sw), 'the token\'s expiry consequence is printed, unfolded');
-  const held = both('another write running', { connections: [base], busy: ['shared-emerald'] });
+  const held = both('another write running', { connections: [base], busy: ['shared-silver'] });
   ok(/Another write is already running\./.test(held.sw) && /aria-disabled="true" data-sb-action="pull"|data-sb-action="pull"[^>]*aria-disabled="true"/.test(held.simple),
     'another write running: said, and Get updates is aria-disabled (focus stays on it)', held.simple.match(/<button[^>]*data-sb-action="pull"[^>]*>/));
   const leave = both('the leave confirm', { connections: [base], cards: { c1: { leaveConfirmOpen: true } } });
-  ok(/Leave Emerald Shield\?/.test(leave.sw) && /33 pages not yet sent stay unsent/.test(leave.sw) && /your admin code is removed from this computer/.test(leave.sw),
+  ok(/Leave Silver Harbor\?/.test(leave.sw) && /33 pages not yet sent stay unsent/.test(leave.sw) && /your admin code is removed from this computer/.test(leave.sw),
     'Leave\'s consequences are on the confirm, in Simple', leave.sw);
   const once = both('the shown-once admin code', { connections: [base], cards: { c1: { shownAdminToken: 'sbat_SHOWN_ONCE_value_123' } } });
   ok(/sbat_SHOWN_ONCE_value_123/.test(once.sw) && /shown once/.test(once.sw), 'the shown-once admin code, LOUD in Simple');
@@ -292,8 +292,8 @@ section('§B the never-hide list, in Simple');
   ok(/Combine the new sends now\?/.test(words(synConfirm)) && /about \$0\.0005 for each such pair/.test(words(synConfirm)),
     'a synthesis confirm opened in Pro stays in Simple, and the CONFIRM itself says the price per pair', words(synConfirm));
   ok(/Next steps/.test(S.admin.sw) && /Next steps/.test(S.admin.pw), 'the checklist is drawn in both modes');
-  const left = both('a Leave that finished', { connections: [], domain: 'articles', state: { leftOutcome: { label: 'Emerald Shield' } } });
-  ok(/You left Emerald Shield\./.test(left.sw), 'Leave\'s outcome is said on the tab after the connection is gone');
+  const left = both('a Leave that finished', { connections: [], domain: 'articles', state: { leftOutcome: { label: 'Silver Harbor' } } });
+  ok(/You left Silver Harbor\./.test(left.sw), 'Leave\'s outcome is said on the tab after the connection is gone');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
