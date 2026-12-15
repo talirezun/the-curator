@@ -512,6 +512,7 @@ src/brain/backup-needs.js      — C-10: Backup's needs as data (pure)
 src/brain/time-machine.js      — C-9: tmutil read-only line
 src/brain/raw-names.js         — C-12: garbled original names (detect, plan, apply)
 src/brain/quiet-tick.js          — v4.19.0: the two once-a-minute background looks rest until something changed
+src/brain/team-merge.js         : v4.19.0 one person's `team` record after presses on two of their computers (pure; called by sync-records.js)
 src/brain/team-view.js          : v4.19.0 Team projects: formats, limits, validators, the offer hash, the one rule that turns branches into a view (pure)
 src/brain/team-record.js        : Team projects: EVERY press of a person (start, join, answer, orchestrator, share, leave, remove, stop, undo, settle). Routes and the app only; never mcp/, src/cli/ or the transport
 src/brain/sharedbrain-team.js   : Team projects: the transport over GitHub's REST API (no git process): one branch per person and computer; Enterprise-licensed like the other Shared Brain files

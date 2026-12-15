@@ -615,7 +615,7 @@ If you forget to **Back up now** on one computer and then do new work on another
 
 Read precisely, because the scope matters:
 
-- **Record files keep both computers' records.** Adding record (`wiki/.raw-manifest.jsonl`), Health dismissals, `wiki/log.md` and working-state journals are merged record by record: something added on either computer is kept, and something removed on either computer (an undismissed Health row) stays removed. Before this, one computer's new lines were dropped.
+- **Record files keep both computers' records.** Adding record (`wiki/.raw-manifest.jsonl`), Health dismissals, `wiki/log.md` and working-state journals are merged record by record: something added on either computer is kept, and something removed on either computer (an undismissed Health row) stays removed. Before this, one computer's new lines were dropped. In a Team project (v4.19.0) what you decided on two computers is joined the same way: a person you removed on either stays removed, a project you stopped on either stays stopped, and the project says what was combined.
 - This affects **only genuinely conflicting sections** of a page edited on both computers since the last back up. Everything else from both sides merges normally.
 - **Your local version is not destroyed.** The auto-save commit runs *before* the merge, so the pre-merge content is still in the local git history and can be recovered.
 - To recover it, look at the auto-save commit for that page:

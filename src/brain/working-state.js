@@ -217,9 +217,9 @@ import {
 import {
   normaliseTeam, buildTeamView, parseAnswers, parseComputerLines, parseTaskHandoff, renderTaskHandoff, matchTeamPath, parseTeamBranch,
   teamFileCap, teamRepoKey, isTeamRepo, isProjectKey, isComputerId, isPersonId, composeMember, composeTeamProject, vetTeamTree, publicAgent,
-  planTextFor, TEAM_LIMITS, MAX_TEAM_HANDOFF_CHARS,
+  planTextFor, prIsOwn, prInWords, TEAM_LIMITS, MAX_TEAM_HANDOFF_CHARS,
 } from './team-view.js';
-import { TEAM_CONTEXT_NOTE, TEAM_TASKS_NOTE, TEAM_HANDOFF_NOTE, TEAM_WAITING_NOTE, TEAM_REPORT_NOTE, TEAM_PR_NOTE } from './context-framing.js';
+import { TEAM_CONTEXT_NOTE, TEAM_TASKS_NOTE, TEAM_HANDOFF_NOTE, TEAM_WAITING_NOTE, TEAM_REPORT_NOTE, TEAM_PR_NOTE, TEAM_PR_ELSEWHERE_NOTE } from './context-framing.js';
 
 export const STATE_DIRNAME = 'state';
 export const BRIEF_FILENAME = 'project.md';
@@ -11626,15 +11626,28 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   // and so is a question or a pull request that arrived.
   const sha = sha256Hex(Buffer.from(JSON.stringify([...(said.length ? [said.map(([id, x]) => [id, x.pr && x.pr.link, x.note && x.note.text, x.team_handoff && x.team_handoff.text])] : []),
     p ? p.version : 0, text, remote ? [v.spec.goal, v.spec.decisions, others] : null,
-    yours.map((y) => [y.t.id, y.kind, y.t.title, y.t.note])]), 'utf8'));
+    yours.map((y) => [y.t.id, y.kind, y.t.title, y.t.note, ...(y.t.pr ? [y.t.pr] : [])])]), 'utf8'));
   const seenSpec = seenRaw && typeof seenRaw === 'object' && !Array.isArray(seenRaw) ? seenRaw[SPEC_FILENAME] : null;
   const unchanged = !!(p && include === 'index' && typeof seenSpec === 'string' && seenSpec.toLowerCase() === sha);
+  // A pull request another person named for your task is handed on as one only
+  // on the project's OWN repository; anywhere else it is text, with its label.
+  let repoUrl = null;
+  if (!unchanged && yours.some(({ t }) => t.prFrom && /^https:/.test(t.pr))) {
+    const f = await listFoundations(domain, project, {}).catch(() => null);
+    const r = f && f.repo && f.repo.remote;
+    if (r && r.owner && r.repo) repoUrl = `https://github.com/${r.owner}/${r.repo}`;
+  }
+  const prFor = (t) => {
+    if (!t.prFrom || prIsOwn(t.pr, repoUrl)) return { pr: t.pr };
+    const words = prInWords(t.pr);
+    return { pr: null, ...(words ? { pr_elsewhere: { from: t.prFrom, authority_note: TEAM_PR_ELSEWHERE_NOTE, text: words } } : {}) };
+  };
   const yourTasks = [];
   for (const { t, kind, asked } of yours) {
     if (unchanged) { yourTasks.push({ id: t.id, kind, state: t.state }); continue; }
     const th = t.teamHandoff;
     yourTasks.push({
-      id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, pr: t.pr, review: kind === 'review' ? you : t.review,
+      id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, ...prFor(t), review: kind === 'review' ? you : t.review,
       merge: t.merge, note: t.note, handoff: await handoffFor(t),
       ...(asked ? { accepted: true, from: v.spec.from, ...((t.removed || []).length ? { removed: t.removed } : {}) } : {}),
       ...(th ? { team_handoff: { from: th.from, saved: th.saved, authority_note: TEAM_HANDOFF_NOTE, text: th.text, ...(th.removed.length ? { removed: th.removed } : {}) } } : {}),
