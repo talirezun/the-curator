@@ -129,6 +129,11 @@ jobs:
         run: node scripts/test-desktop-shell-win32.js
       - name: Windows app, paths
         run: node scripts/test-paths-win32.js
+      # v4.19.0: no suite of this job read a wiki page, so `entities\x.md` reached
+      # people (Ask found no cited page, no page had a backlink). This one asks,
+      # cites, scans and dismisses on real Windows paths.
+      - name: Windows app, pages, citations and backlinks
+        run: node scripts/test-page-path.js
       - name: Windows app, subprocess environment and git plan
         run: node scripts/test-subprocess-env.js
       # The bundled git, for real: the pinned MinGit (re-checked against its

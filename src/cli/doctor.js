@@ -241,7 +241,7 @@ export async function collectDoctor(opts = {}) {
   const mine = whichAll('my-curator');
   const short = whichAll('curator');
   let selfPath = null;
-  try { selfPath = path.resolve(new URL('../../bin/curator.js', import.meta.url).pathname); } catch { selfPath = null; }
+  try { selfPath = fileURLToPath(new URL('../../bin/curator.js', import.meta.url)); } catch { selfPath = null; }
   report.binaries = {
     myCurator: mine,
     curator: short,

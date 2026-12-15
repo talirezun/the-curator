@@ -10,6 +10,7 @@ import { moveToTrash, countFiles } from './trash.js';
 import { composeMergedPage, composeReusedPage, findLostLines } from './page-merge.js';
 import { isWindowsReservedName } from './reserved-names.js';
 import { PUBLISHED_VALUE_RE } from './published-date.js';
+import { relPathOf, readSavedAnswer } from './page-path.js';
 
 // v3.0.1-beta.8: every wiki write goes through writeFileAtomic so a
 // process-kill mid-write (e.g. /api/restart killing the old process while
@@ -213,8 +214,8 @@ async function collectMarkdown(baseDir, dir, pages) {
       await collectMarkdown(baseDir, full, pages);
     } else if (entry.name.endsWith('.md')) {
       const content = await readFile(full, 'utf8');
-      const relativePath = path.relative(baseDir, full);
-      pages.push({ path: relativePath, content });
+      // The page's identity: `/` on every system (page-path.js).
+      pages.push({ path: relPathOf(baseDir, full), content });
     }
   }
 }
@@ -2269,7 +2270,10 @@ export async function listAllConversations(opts = {}) {
 export async function readConversation(domain, id) {
   const file = path.join(conversationsPath(domain), `${id}.json`);
   if (!existsSync(file)) return null;
-  return JSON.parse(await readFile(file, 'utf8'));
+  const conversation = JSON.parse(await readFile(file, 'utf8'));
+  // An answer saved on Windows up to v4.18.1 holds `entities\x.md` (page-path.js).
+  if (conversation && Array.isArray(conversation.messages)) conversation.messages = conversation.messages.map(readSavedAnswer);
+  return conversation;
 }
 
 export async function writeConversation(domain, conversation) {

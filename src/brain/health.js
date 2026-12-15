@@ -47,6 +47,7 @@ import {
 // not re-implemented: this module and wiki-read.js each had their own copy,
 // and only one of them ever got hardened (v3.2.0 audit finding H1).
 import { resolveInsideWiki } from './wiki-read.js';
+import { relPathOf } from './page-path.js';
 // The lexical-variant gate, IMPORTED rather than re-implemented (v3.9.1). It
 // used to run only in the planner, so `applyBrokenLinkFixes` — which takes its
 // plan from the client — applied whatever retarget it was handed. A second
@@ -437,7 +438,7 @@ async function computeWikiSignature(wikiDir) {
   const pass1 = [];
   for (const full of allFiles) {
     pass1.push((async () => {
-      const rel = path.relative(wikiDir, full).split(path.sep).join('/');
+      const rel = relPathOf(wikiDir, full);
       if (rel === 'index.md' || rel === 'log.md') return;
       let st = null;
       try { st = await stat(full, { bigint: true }); } catch { st = null; }
@@ -486,7 +487,7 @@ async function computeWikiSignature(wikiDir) {
       let st = null;
       try { st = await stat(abs, { bigint: true }); } catch { st = null; }
       if (st) {
-        const rel = path.relative(wikiDir, abs).split(path.sep).join('/');
+        const rel = relPathOf(wikiDir, abs);
         seen.set(abs, `${rel}:${st.mtimeNs}:${st.size}`);
       }
     }
@@ -597,7 +598,7 @@ async function scanWikiUncached(domain) {
   const allFiles = await walkMdFiles(wikiDir);
 
   for (const full of allFiles) {
-    const relPath = path.relative(wikiDir, full);
+    const relPath = relPathOf(wikiDir, full);
     if (relPath === 'index.md' || relPath === 'log.md') continue;
 
     const content = await readFile(full, 'utf8');
@@ -607,12 +608,11 @@ async function scanWikiUncached(domain) {
     // summary's two link sections? Uses the content this loop already read and
     // the slug sets built above, so it costs no extra I/O. Top-level summaries
     // only (the folder listing's set), the same pages the fix can address.
-    const relPosix = relPath.split(path.sep).join('/');
-    if (relPosix.startsWith('summaries/') && relPosix.indexOf('/', 10) === -1 && summarySlugs.has(relPosix.slice(10, -3))) {
+    if (relPath.startsWith('summaries/') && relPath.indexOf('/', 10) === -1 && summarySlugs.has(relPath.slice(10, -3))) {
       const tidy = tidySummaryLinkSections(content, { entitySlugs, conceptSlugs });
       if (tidy.changed) {
         summaryLinkSections.push({
-          summary: relPosix,
+          summary: relPath,
           duplicateLines: tidy.stats.duplicateLines,
           conceptsToMove: tidy.stats.conceptsToMove,
           entitiesToMove: tidy.stats.entitiesToMove,
@@ -1250,7 +1250,7 @@ function splitWikiRef(rel) {
 async function repointInboundLinks(wikiDir, retired, keepSlug, keepFolder) {
   const none = { files: 0, links: 0, anchors: 0, anchorsUnresolved: 0 };
   const allFiles = await walkMdFiles(wikiDir);
-  const existing = new Set(allFiles.map((x) => path.relative(wikiDir, x).split(path.sep).join('/')));
+  const existing = new Set(allFiles.map((x) => relPathOf(wikiDir, x)));
   const rewriter = retiredLinkRewriter(retired, keepSlug, keepFolder, { existing, wikiDir });
   if (!rewriter) return none;
 
@@ -1266,11 +1266,11 @@ async function repointInboundLinks(wikiDir, retired, keepSlug, keepFolder) {
   const out = { ...none };
   const anchors = [];
   for (const full of allFiles) {
-    const rel = path.relative(wikiDir, full);
+    const rel = relPathOf(wikiDir, full);
     if (rel === 'index.md' || rel === 'log.md') continue;
     if (doomed.some((d) => path.resolve(d) === path.resolve(full))) continue;
     const content = await readFile(full, 'utf8');
-    const result = rewriter.apply(content, rel.split(path.sep).join('/'));
+    const result = rewriter.apply(content, rel);
     out.links += result.links;
     anchors.push(...result.anchors);
     if (result.text !== content) {
@@ -1283,7 +1283,7 @@ async function repointInboundLinks(wikiDir, retired, keepSlug, keepFolder) {
   const canvasFiles = await walkMdFiles(wikiDir, '.canvas');
   for (const full of canvasFiles) {
     const content = await readFile(full, 'utf8');
-    const result = rewriter.applyCanvas(content, path.relative(wikiDir, full).split(path.sep).join('/'));
+    const result = rewriter.applyCanvas(content, relPathOf(wikiDir, full));
     out.links += result.links;
     anchors.push(...result.anchors);
     if (result.text !== content) {
@@ -2508,7 +2508,7 @@ export async function countLinksToSlug(domain, slug) {
   let files = 0;
   let links = 0;
   for (const full of allFiles) {
-    const rel = path.relative(wikiDir, full);
+    const rel = relPathOf(wikiDir, full);
     if (rel === 'index.md' || rel === 'log.md') continue;
     const content = await readFile(full, 'utf8');
     const matches = content.match(re);
@@ -2617,9 +2617,9 @@ export async function previewSemanticDuplicateMerge(domain, issue, opts = {}) {
     throw err;
   }
   const allFiles = await walkMdFiles(wikiDir);
-  const existing = new Set(allFiles.map((x) => path.relative(wikiDir, x).split(path.sep).join('/')));
-  const keepRel = path.relative(wikiDir, keepPath).split(path.sep).join('/');
-  const removeRel = path.relative(wikiDir, removePath).split(path.sep).join('/');
+  const existing = new Set(allFiles.map((x) => relPathOf(wikiDir, x)));
+  const keepRel = relPathOf(wikiDir, keepPath);
+  const removeRel = relPathOf(wikiDir, removePath);
   const rewriter = retiredLinkRewriter([{ folder: removeFolder, slug: removeSlug }], keepSlug, keepFolder, { existing, wikiDir });
   const merged = rewriter.apply(composed, keepRel).text;
 
@@ -2631,7 +2631,7 @@ export async function previewSemanticDuplicateMerge(domain, issue, opts = {}) {
   const linksIn = { keep: { counter: counter(keepSlug, keepFolder), own: keepRel, files: [], links: 0 },
     remove: { counter: counter(removeSlug, removeFolder), own: removeRel, files: [], links: 0 } };
   for (const full of allFiles) {
-    const rel = path.relative(wikiDir, full).split(path.sep).join('/');
+    const rel = relPathOf(wikiDir, full);
     if (rel === 'index.md' || rel === 'log.md') continue;
     const content = await readFile(full, 'utf8');
     const linkCount = rel === removeRel ? 0 : rewriter.apply(content, rel).links;
@@ -2646,7 +2646,7 @@ export async function previewSemanticDuplicateMerge(domain, issue, opts = {}) {
   }
   const canvasFiles = await walkMdFiles(wikiDir, '.canvas');
   for (const full of canvasFiles) {
-    const rel = path.relative(wikiDir, full).split(path.sep).join('/');
+    const rel = relPathOf(wikiDir, full);
     const linkCount = rewriter.applyCanvas(await readFile(full, 'utf8'), rel).links;
     if (linkCount > 0) affectedFiles.push({ path: rel, linkCount });
   }
@@ -2681,8 +2681,8 @@ export async function previewSemanticDuplicateMerge(domain, issue, opts = {}) {
     basis: semanticBasisOf(resolved, keepContent, removeContent),
     nameRelation: nameRelation(keepSlug, removeSlug),
     ...comparison,
-    keepPath: path.relative(wikiDir, keepPath),
-    removePath: path.relative(wikiDir, removePath),
+    keepPath: relPathOf(wikiDir, keepPath),
+    removePath: relPathOf(wikiDir, removePath),
     mergedPreview: merged.slice(0, MERGED_PREVIEW_CAP_CHARS), // cap for UI
     mergedPreviewCap: MERGED_PREVIEW_CAP_CHARS,
     mergedLength: merged.length,
@@ -2961,7 +2961,7 @@ async function applyBrokenLinkFixesNow(domain, plan, onProgress) {
   let retargeted = 0, stripped = 0, filesChanged = 0, occurrencesReplaced = 0, processed = 0;
 
   for (const full of allFiles) {
-    const rel = path.relative(wikiDir, full);
+    const rel = relPathOf(wikiDir, full);
     if (rel === 'index.md' || rel === 'log.md') { processed++; continue; }
     const before = await readFile(full, 'utf8');
     let changedHere = 0;

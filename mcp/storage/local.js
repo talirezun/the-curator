@@ -95,6 +95,7 @@ import { assertWindowsAppKnowledgeFolder } from '../../src/brain/knowledge-folde
 // no new import weight and no new JSON-RPC-stream risk. It is a leaf edge:
 // nothing under src/brain/ imports this adapter, so no cycle is created.
 import { resolveInsideWiki as resolveInsideRoot } from '../../src/brain/wiki-read.js';
+import { relPathOf } from '../../src/brain/page-path.js';
 
 export function createStorageAdapter({ domainsPath } = {}) {
   const resolveDomainsPath = () => {
@@ -260,7 +261,7 @@ export function createStorageAdapter({ domainsPath } = {}) {
           if (entry.isDirectory()) {
             await walk(full);
           } else if (entry.name.endsWith('.md')) {
-            const rel = path.relative(wikiRoot, full).split(path.sep).join('/');
+            const rel = relPathOf(wikiRoot, full);
             let content = '';
             try { content = await fs.readFile(full, 'utf8'); } catch {}
             files.push({ path: rel, content });
