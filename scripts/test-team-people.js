@@ -280,6 +280,23 @@ section('undo is a new number, never the old bytes');
   ok(!bad.ok && bad.reason === 'invalid-backup', 'a damaged copy changes nothing');
 }
 
+section('a no to planning reaches the one who asked');
+{
+  const ask = await press(ana, A, 'offerOrchestrator', { person: 300 });
+  await W.round();
+  ok(ask.ok && (await press(car, C, 'answerOrchestrator', { offer: ask.offer, answer: 'declined' })).ok, 'Ana asks Cara to plan; Cara declines', ask);
+  await W.round();
+  // The app settles after every check that brought something, so before any screen can be opened.
+  await W.on(ana, () => TR.settleTeam(A.d, A.p));
+  const o = (await view(ana, A)).orchestratorOffer;
+  ok(o && o.person.id === 300 && o.declined === true && (await view(ana, A)).orchestrator.person === 100, 'after the app settled it Ana can still read that Cara declined; she plans on herself', o);
+  ok(!(await view(car, C)).orchestratorOffer.toYou, 'and Cara is not asked a second time');
+  const next = await press(ana, A, 'offerOrchestrator', { person: 300 });
+  await W.round();
+  ok(next.ok && next.offer > ask.offer && (await view(car, C)).orchestratorOffer.toYou === true && (await view(ana, A)).orchestratorOffer.declined === false, 'asked again, it is a new question', next);
+  ok((await press(ana, A, 'offerOrchestrator', { person: null })).ok && (await view(ana, A)).orchestratorOffer === null, 'taken back, nothing is open');
+}
+
 section('stop');
 {
   ok((await press(ana, A, 'stopTeam')).ok, 'Ana stops the Team project');

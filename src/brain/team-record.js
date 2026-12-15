@@ -185,8 +185,12 @@ export async function setTeamShare(domain, project, input = {}) {
 
 // ── the owner's decisions ────────────────────────────────────────────────
 
-/** What the others' own answers already decided about who plans. Null when nothing. */
-function settled({ t, cur, raw, version }) {
+/**
+ * What the others' own answers already decided about who plans. Null when nothing.
+ * A no changes nothing about who plans: `keepNo` leaves the declined offer in the
+ * record, so that the owner can read it; the owner's next press clears it.
+ */
+function settled({ t, cur, raw, version }, { keepNo = false } = {}) {
   const v = t.view;
   let { orchestrator, previous, next } = cur;
   let touched = false;
@@ -194,7 +198,7 @@ function settled({ t, cur, raw, version }) {
     previous = [{ person: orchestrator.person, since: orchestrator.since }, ...previous];
     orchestrator = { person: next.person, agent: (v.orchestrator && v.orchestrator.person === next.person && /^u\d+:([^@]+)@/.exec(v.orchestrator.agent || '') || [])[1] || 'agent', since: next.offer };
     next = null; touched = true;
-  } else if (next && v.orchestratorOffer && v.orchestratorOffer.declined) { next = null; touched = true; }
+  } else if (next && v.orchestratorOffer && v.orchestratorOffer.declined && !keepNo) { next = null; touched = true; }
   // The person who planned LEFT (they said so; a copy that is merely missing is
   // not that): the role comes back to the owner, whose agent builds on the plan.
   const p = v.people.find((x) => x.id === orchestrator.person);
@@ -211,7 +215,7 @@ const notOwner = (t) => refuse('not-owner', 'Only the person who started this pr
 export async function settleTeam(domain, project) {
   return change(domain, project, {}, 'team-settle', async (c) => {
     if (c.cur.role !== 'owner') return null;
-    const s = settled(c);
+    const s = settled(c, { keepNo: true });
     if (!s.touched) return null;
     return { team: { ...c.raw.team, orchestrator: s.orchestrator, previous: s.previous, next: s.next } };
   }, { live: true }).then((r) => (r.ok || !['team-off', 'stopped', 'removed'].includes(r.reason) ? r : { ok: true, changed: false, version: 0 }));
