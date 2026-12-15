@@ -6861,7 +6861,7 @@ If GitHub for a moment answers that it does not know the project (it sometimes d
 
 **Where the team's repository lives.** It is the private repository of a [Shared Brain](#15b-shared-brain); a new place on GitHub is made in the same flow. **A free GitHub organization is suggested**: there, each person's GitHub token can open only that one repository. In a personal account GitHub offers invited people only the older "classic" token, which opens **all** their repositories. The Curator allows it, says so first, and asks you to give the token an end date and delete it on GitHub when you leave.
 
-> **Check the organization's base permission.** If an organization's **Base permissions** (on GitHub: the organization's **Settings › Member privileges › Base permissions**) are **Write** or **Admin**, then **every member of the organization can send to the project's repository**, not only the people you meant. In the 2026-12-15 live test a member's token could open and send at once, with no role given; the base permission was the likely cause, but nobody looked. For a team inside a bigger organization, set it to **Read** or **No permission** and give the Write role to the repository's people.
+> **Check the organization's base permission.** If an organization's **Base permissions** (on GitHub: the organization's **Settings › Member privileges › Base permissions**) are **Write** or **Admin**, then **every member of the organization can send to the project's repository**, not only the people you meant. In the 2026-12-15 live test a member's token could open and send at once, with no role given; the base permission was the likely cause, but nobody looked. For a team inside a bigger organization, set it to **Read** or **No permission** and give the Write role to the repository's people. Whoever can send can also join the project by themselves, and The Curator does not know whom you invited, so it cannot mark them: look at the list of people on the project now and then.
 
 ### Start, join, and a task
 
@@ -6874,7 +6874,11 @@ If GitHub for a moment answers that it does not know the project (it sometimes d
 | **Remove** a person (owner) | Their open tasks come back to the owner, and what they send from then on is ignored on everyone's computers. **They can still read the project on GitHub**: remove them there too, which also removes them from the Shared Brain. The owner cannot leave; the owner **stops** the project instead and everyone keeps their own copy |
 | **Change who plans** (owner) | An offer to another person; it takes effect when they accept it |
 
-Only the person who started the project can remove people or stop it. Another person's text is always shown with their name, and an agent receives it with the same label; text from other people never steers your agents until you have accepted it.
+Only the person who started the project can remove people or stop it. Another person's text is always shown with their name, and an agent receives it with the same label; only a task you accepted becomes your agent's work. What you accept is the title, the note and the goal, and for a review also the pull request: if one of them changes, you are asked again.
+
+**What these rules do not do.** What your agent writes for the team (a short handoff, a note on a task) is sent within about a minute, and nobody looks at it first: The Curator takes out folder paths and computer names and holds back what looks like a password or key, nothing else. To send no short handoffs, switch **A short handoff for each task** off in Setup › the project › **Work with other people**; the state of a task, its one-line note and its pull request still go. And Accept is a rule inside The Curator: an agent that can change files on your computer could change The Curator's own files too, so give file access only to agents you trust.
+
+**If you press on two of your own computers before Backup has run on both,** both changes count: a person you removed stays removed, a stopped project stays stopped, and the project says what was combined.
 
 ### How it travels, and your own computers
 

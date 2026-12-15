@@ -19,7 +19,7 @@ import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName } from './config.js';
 import { prOf } from './spec.js';
 import { loadLaneView, readLaneStatusFile } from './lane-read.js';
-import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath } from './team-view.js';
+import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath, prIsOwn } from './team-view.js';
 import { getSharedBrains } from './sharedbrain-config.js';
 
 // ── v4.19.0: THE ONE DOOR TO THE TEAM TRANSPORT ──────────────────────────
@@ -238,17 +238,18 @@ function refNames(view) {
   return out;
 }
 
-/** A pull request somebody names is a link only on the project's OWN repository; anywhere else it is text. Pure. */
+/** A pull request somebody names is a link only on the project's OWN repository; anywhere else it is text that names the other one. Pure. */
 export function teamPr(v, repoUrl) {
   const p = prOf(v, repoUrl);
   if (!p || !p.url) return p;
-  const own = typeof repoUrl === 'string' && repoUrl ? `${repoUrl.replace(/\/+$/, '')}/pull/`.toLowerCase() : null;
-  return own && p.url.toLowerCase().startsWith(own) && /^\d+$/.test(p.url.slice(own.length)) ? p : { label: p.label, url: null };
+  if (prIsOwn(p.url, repoUrl)) return p;
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(p.url);
+  return { label: m ? `${m[1]}#${m[2]}` : p.label, url: null };
 }
 /** What the store's one cleaning took out of a text (S-API §7): the accept screen says so before the button. */
 const removedWire = (v) => (Array.isArray(v) ? v.filter((x) => x === 'hidden-characters' || x === 'long-gaps') : []);
 /** A task somebody asks this person to take, as the screens get it. `text` is the hash that goes back with the answer. */
-export const askedWire = (a) => ({ task: a.task, kind: a.kind, title: a.title, note: a.note || null, goal: a.goal || null, text: a.text, state: a.state || 'waiting', again: a.again === true, removed: removedWire(a.removed), at: iso2(a.at), from: fromWire(a.from) });
+export const askedWire = (a) => ({ task: a.task, kind: a.kind, title: a.title, note: a.note || null, goal: a.goal || null, text: a.text, state: a.state || 'waiting', again: a.again === true, ...(a.kind === 'review' ? { pr: teamPr(a.pr, null) } : {}), removed: removedWire(a.removed), at: iso2(a.at), from: fromWire(a.from) });
 
 /** What a task row gains in a Team project. */
 function teamTask(view, t, repoUrl) {

@@ -1034,7 +1034,7 @@ async function reconcileRecordFiles(preMergeHead, opts = {}) {
     let current = null;
     try { current = await readFile(abs); } catch { /* removed since */ }
     if (!current || !current.equals(committed)) continue;   // changed since the merge: not ours to touch
-    const merged = mergeRecordFile(kind, base ? await showBlob(base, p, opts) : null, o, t);
+    const merged = mergeRecordFile(kind, base ? await showBlob(base, p, opts) : null, o, t, committed);
     if (merged.equals(committed)) continue;
     await writeFileAtomic(abs, merged);
     await gitArgv(['--literal-pathspecs', 'add', '--', p], opts);
