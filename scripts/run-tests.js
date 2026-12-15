@@ -842,6 +842,8 @@ const LIVE_LOCAL = [
   'test-real-states-vendor-cli.js',
   // e2e-real-computer.mjs (v4.17.1 GATE, G3/G4 — THE REAL-COMPUTER GATE): a COPY of this computer's user data (no keys, no Shared Brain) + knowledge folder + clones of its project folders, HOME a sandbox from the real-state fixtures, a spawn-counting preload; Home in Simple at 1440 with real pointer presses: R2 page load ≤ 80 git children and idle ≤ 1/min, C1 one row per project, C5 one word per state, D4 no codes/ids/ISO times, R1 every need resolved by the app and D1 in ≤ 3 presses. Self-skips (⊘) without The Curator's user data or a browser. Ratchet as above; REAL_STATES_STRICT=1 for the release.
   'e2e-real-computer.mjs',
+  // e2e-team-people.mjs (v4.19.0): four invented people on five isolated computers around a fake GitHub (scripts/test-helpers/team-computers.mjs): start, join (refused first; a short 404), offer, accept, a text changed after Accept, give back, leave, hand the planning over, a change by the wrong person, a removal on one of the owner's two computers while the other asks that person to plan, a week away, stop. Real pointer presses; after each step the page, Home, Setup, the widget's reading and the agent's reply are one answer.
+  'e2e-team-people.mjs',
 ];
 
 // All live suites, for labelling.
@@ -1021,6 +1023,7 @@ const LIVE_SUITE_TIMEOUT_MS = {
   'e2e-setup-world.mjs': 15_600_000,        // 260 min: a DRIVER of 10 shards run one at a time, each its own process under a 22-min wall clock (killed at 25)
   'e2e-computers-agree.mjs': 1_800_000,     // 30 min
   'e2e-real-computer.mjs': 1_500_000,       // 25 min: its own wall clock is 20 min (a 3-min idle measure + the press walk)
+  'e2e-team-people.mjs': 4_800_000,         // 80 min: its own wall clock is 75 min (sends wait for their real minute)
 };
 
 // ── Args ────────────────────────────────────────────────────────────────────
