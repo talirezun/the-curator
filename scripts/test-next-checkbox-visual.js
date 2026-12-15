@@ -594,16 +594,28 @@ try {
     document.getElementById('cbx-rig')?.remove();
   }, PORT);
 
+  // Ask has no rail button since the three-brain rail (2026-12-02): a person
+  // opens it with the Ask button on Home.
+  const openAsk = async (p) => {
+    await p.evaluate(function (port) {
+      if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
+      document.querySelector('#rail .rail-btn[data-view="home"]').click();
+    }, PORT);
+    for (let i = 0; i < 40; i++) {
+      const there = await p.evaluate(function () { const b = document.getElementById('hm-ask'); if (b) b.click(); return !!b; });
+      if (there) return;
+      await new Promise(r => setTimeout(r, 250));
+    }
+    throw new Error('Home drew no Ask button');
+  };
   const realSites = [];
   for (const view of ['chat']) {
     const res = await page.evaluate(function (port, v) {
       if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-      const btn = document.querySelector(`#rail .rail-btn[data-view="${v}"]`);
-      if (!btn) return { ok: false, reason: 'no rail button' };
-      btn.click();
       return { ok: true };
     }, PORT, view);
     if (!res.ok) continue;
+    await openAsk(page);
     await new Promise(r => setTimeout(r, 900));
     // Chat draws a per-row checkbox only in Select mode (v3.72.0: the Select
     // MODE of views/chat-list.js); before that press the list has none.
@@ -636,41 +648,29 @@ try {
   // The Shared Brain view is behind a per-install feature flag, off in a fresh
   // fixture. Enabling it writes ONLY into the throwaway user-data dir and only
   // turns the UI on; it creates no connection and contributes nothing.
-  // Shared Brain has no rail button any more (v3.65.3 / v3.72.x: it is a section
-  // of the domain page). Its section says "off on this install" and offers one
-  // door, "Open Shared Brain", which navigates to the full view that hosts the
-  // enable button and the wizard CTAs. Enter that way, as a user does.
+  // Team's brain is on the rail (2026-12-02). On a computer without a Shared Brain
+  // it shows two doors; Join turns the install flag on and opens the wizard in place.
   await page.evaluate(function (port) {
     if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-    document.querySelector('#rail .rail-btn[data-view="domains"]')?.click();
+    document.querySelector('#rail .rail-btn[data-view="shared"]').click();
   }, PORT);
-  await new Promise(r => setTimeout(r, 1500));
-  await page.evaluate(function (port) {
-    if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-    // v4.7.0 (P5-D8): the domain page's Shared Brain tab opens the wizard IN
-    // PLACE — Join with an invite… turns the install flag on in the same press.
-    (document.getElementById('sbp-join') || document.getElementById('btn-sb-open-view'))?.click();
-  }, PORT);
-  await new Promise(r => setTimeout(r, 1200));
-  await page.evaluate(async function (port) {
-    if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-    const btn = document.getElementById('btn-sb-enable');
-    if (btn) { btn.click(); return 'clicked'; }
-    return 'no enable button';
-  }, PORT);
-  await new Promise(r => setTimeout(r, 1400));
+  for (let i = 0, pressed = false; i < 60; i++) {
+    const there = await page.evaluate(function (done) {
+      if (document.getElementById('sbw-panel-step-5')) return 'wizard';
+      const door = document.querySelector('#main [data-tb-act="door-join"]');
+      if (door && !done) { door.click(); return 'pressed'; }
+      return null;
+    }, pressed);
+    if (there === 'wizard') break;
+    if (there === 'pressed') pressed = true;
+    await new Promise(r => setTimeout(r, 250));
+  }
 
   const gate = await page.evaluate(function (port) {
     if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-    if (!document.getElementById('sbw-panel-step-5')) {
-      const cta = [...document.querySelectorAll('button')]
-        .find(b => /join|connect|create/i.test(b.textContent || '') && !b.disabled);
-      if (!cta) return { ok: false, reason: 'no Shared Brain CTA on screen',
-                          buttons: [...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).slice(0, 12) };
-      cta.click();
-    }
     const panel = document.getElementById('sbw-panel-step-5');
-    if (!panel) return { ok: false, reason: 'wizard did not render step 5' };
+    if (!panel) return { ok: false, reason: 'the door Join did not open the wizard',
+                         buttons: [...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).slice(0, 20) };
     panel.classList.remove('sbw-hidden');
     const el = document.getElementById('sbw-consent');
     if (!el) return { ok: false, reason: 'no #sbw-consent in the DOM' };
@@ -736,10 +736,7 @@ try {
      nothing else in the tree would notice. */
   // §7 ended on the Shared Brain view with the wizard open. Go back to Chat,
   // where this site lives, before measuring it.
-  await page.evaluate(function (port) {
-    if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-    document.querySelector('#rail .rail-btn[data-view="chat"]')?.click();
-  }, PORT);
+  await openAsk(page);
   await new Promise(r => setTimeout(r, 1300));
   // Select mode again: the row checkbox exists only while it is on.
   await page.evaluate(function (port) {
