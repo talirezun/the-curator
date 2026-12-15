@@ -29,6 +29,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let passed = 0, failed = 0;
@@ -40,7 +42,7 @@ function ok(cond, label, extra) {
 
 // Isolation BEFORE sync.js is imported (it reads no user data, but a suite
 // never points a brain module at the real folders).
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'curator-error-catalogue-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-error-catalogue-')));
 mkdirSync(path.join(TMP, 'domains'), { recursive: true });
 mkdirSync(path.join(TMP, 'userdata'), { recursive: true });
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'userdata');

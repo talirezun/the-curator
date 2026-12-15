@@ -26,6 +26,8 @@ import os from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const M = await import('../src/public/next/views/projects/model.js');
@@ -268,7 +270,7 @@ section('§6 M4 the History window; m8 one monogram; M5 one short needs line');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answers a good one');
 {
-  const base = mkdtempSync(join(os.tmpdir(), 'curator-last-'));
+  const base = removeOnExit(mkdtempSync(join(os.tmpdir(), 'curator-last-')));
   const domains = join(base, 'domains'); mkdirSync(join(domains, 'work', 'wiki'), { recursive: true });
   writeFileSync(join(domains, 'work', 'CLAUDE.md'), '# work\n');
   process.env.CURATOR_TEST_DOMAINS_DIR = domains;

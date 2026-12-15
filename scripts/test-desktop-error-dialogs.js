@@ -12,6 +12,8 @@ import { readFileSync, appendFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -80,7 +82,7 @@ clean(dialogText(FATAL_MAIN, stacky(), s4), 'import succeeded');
 const main = readFileSync(path.join(ROOT, 'desktop/main.js'), 'utf8');
 const m = main.match(/\nfunction fatal\(err\) \{[\s\S]*?\n\}\n/);
 ok(!!m, 'fatal() found in main.js');
-const LOG_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-fatal-log-'));
+const LOG_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-fatal-log-')));
 function runFatal(err, sanitizer, { logsDir = LOG_DIR, writeFatalLog = mod.writeFatalLog } = {}) {
   const shown = []; const logged = []; let exited = null; const order = [];
   const spyAppend = (...a) => { order.push('log'); return appendFileSync(...a); };

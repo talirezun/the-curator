@@ -1320,7 +1320,7 @@ function tail(out, n = 12) {
         ? (r.skipped ? '\x1b[33m⏭ skip\x1b[0m' : '\x1b[32m✓ pass\x1b[0m')
         : '\x1b[31m✗ FAIL\x1b[0m';
     console.log(`  ${label}  ${file.padEnd(38)} ${(r.ms + 'ms').padStart(7)}${isLive ? '  (live)' : ''}`);
-    if (showLeftovers && r.left != null) console.log(`         left behind: ${r.left} file${r.left === 1 ? '' : 's'} (deleted)`);
+    if (showLeftovers && r.left != null) console.log(`         left behind: ${r.left} file${r.left === 1 ? '' : 's'} (deleted)${r.left > 0 ? '  \x1b[33m<- this suite does not clean up after itself; register its temp folders with removeOnExit() (scripts/test-helpers/own-temp.cjs)\x1b[0m' : ''}`);
     if (r.inconclusive && r.variance) {
       console.log(`         ⚠ inconclusive — model variance: the code did its job and the model chose the outcome. NOT counted as a failure.`);
       for (const l of String(r.out || '').split('\n').filter((x) => /INCONCLUSIVE \(model variance\)/.test(x)).slice(0, 6)) console.log('           ' + l.trim().slice(0, 300));
