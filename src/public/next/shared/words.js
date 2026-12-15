@@ -667,6 +667,7 @@ export const WIDGET_STATES = Object.freeze({
   reading: 'Reading…',
   yourComputers: 'Your computers',
   readAgo: (age) => 'Read ' + (age || 'earlier'),
+  partReadAgo: (age) => 'Some of this was read ' + (age || 'earlier'),
   thisComputer: 'this computer',
   tipNeeds: 'The Curator · something needs you',
 });

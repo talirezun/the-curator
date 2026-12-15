@@ -329,6 +329,18 @@ const reordered = () => { const p = payload(8); const rows = p.pages.root.rows; 
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+section('§9c the focus ring: only once a key is used');
+{
+  const css = readFileSync(path.join(ROOT, 'src/public/next/views/tray-popover.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]*\.pop-row:focus-visible)\s*\{/g)].map((m) => m[1].trim());
+  ok(rules.length === 2 && rules.every((r) => r === ":root[data-input='key'] .pop-row:focus-visible"), 'both ring rules ask for the keyboard', rules);
+  const ring = (src) => { const t = load(src); const at = () => t.doc.documentElement.getAttribute('data-input'); t.send(payload()); const open = [at(), !!t.doc.activeElement]; t.doc.key('ArrowDown'); const key = at(); t.fireWin('blur'); return JSON.stringify([open, key, at()]); };
+  const want = JSON.stringify([['pointer', true], 'key', 'pointer']);
+  ok(ring(SRC) === want, 'opened: the first line has the focus and no ring; a key: the ring; closed and opened again: none', ring(SRC));
+  ok(ring(SRC.replace("by('key'); pop.onKey", 'pop.onKey')) !== want && ring(SRC.replace("    by('pointer');\n    api.onModel", '    api.onModel')) !== want, 'MUTATION: either half removed → red');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 section('§10 size() and painted()');
 {
   const t = load();

@@ -410,7 +410,8 @@ async function lookForWork({ own, st, domainsDir, maySend }) {
   const deletions = await readOwnDeletions();
   const delText = deletions.length ? deletions.map((r) => JSON.stringify(r)).join('\n') + '\n' : '';
   const none = !files.length && !delText && !st.lastPushed;
-  const same = none || (st.lastPushed && !st.pendings.length && st.fingerprint === fingerprintOf(files, delText));
+  ownSeen = fingerprintOf(files, delText);
+  const same = none || (st.lastPushed && !st.pendings.length && st.fingerprint === ownSeen);
   if (maySend && !same) return null;
   const plan = await remotePlan({ own, st, domainsDir });
   if (plan.ownMoved || plan.changed.length || plan.gone.length || !existsSync(path.join(laneCacheDir(), LANE_INDEX_FILE))) return null;
@@ -872,7 +873,9 @@ export async function runLaneOnce() {
 // ── THE ONE TICK FOR EVERYTHING THAT TRAVELS (v4.19.0) ─────────────────────
 
 /** `team`: this computer has a Team project, as the last look said. `hook`: the app's, after each tick. */
-const travel = { started: false, team: false, hook: null, since: 0 };
+const travel = { started: false, team: false, hook: null, wantsOwn: null, since: 0 };
+/** The fingerprint of this computer's own saves, from the walk this tick made anyway (names, sizes, times; memory only). */
+let ownSeen = null;
 let teamModule = () => import('./sharedbrain-team.js');
 /** TEST-ONLY: replace the Team projects' transport; null restores it. */
 export function __setTeamModuleForTest(fn) { teamModule = fn || (() => import('./sharedbrain-team.js')); }
@@ -889,17 +892,36 @@ async function lookForTeam() {
 
 /** One tick: the fast lane if it is on, then the Team projects if there are any. Never throws. */
 export async function runTravelOnce() {
-  const out = { lane: null, team: null };
+  const out = { lane: null, team: null, own: null };
+  ownSeen = null;
   try { if (deps.enabled()) out.lane = await runLaneOnce(); } catch { /* runLaneOnce never throws */ }
   const projects = await lookForTeam();
   if (projects) {
     try { out.team = await (await teamModule()).teamTick({ projects }); } catch { out.team = null; }
   }
+  // An agent's own process may have sent its save already, so the app compares what it
+  // last SAW here, not what it sent. With the lane off a Team project's tick looks once
+  // itself, and only while somebody asks: no git, no write, no request.
+  if (!ownSeen && projects && travel.hook && travel.wantsOwn && travel.wantsOwn()) ownSeen = await lookAtOwn();
+  out.own = ownSeen;
   if (travel.hook) { try { await travel.hook(out); } catch { /* the app's own */ } }
   return out;
 }
-/** The app registers ONE function here; it runs after each tick with { lane, team }. The MCP process never does. */
-export function onTravel(fn) { travel.hook = typeof fn === 'function' ? fn : null; }
+async function lookAtOwn() {
+  try {
+    const id = await deps.identity();
+    if (!id.ok) return null;
+    const { files } = await collectOwnState(getDomainsDir(), id.own);
+    const deletions = await readOwnDeletions();
+    return fingerprintOf(files, deletions.length ? deletions.map((r) => JSON.stringify(r)).join('\n') + '\n' : '');
+  } catch { return null; }
+}
+/**
+ * The app registers ONE function here; it runs after each tick with { lane, team, own }.
+ * `own` changes when an agent on this computer saved; null when nothing looked.
+ * `wantsOwn()`: does anyone need it when only a Team project travels? The MCP process never registers.
+ */
+export function onTravel(fn, { wantsOwn = null } = {}) { travel.hook = typeof fn === 'function' ? fn : null; travel.wantsOwn = travel.hook ? wantsOwn : null; }
 
 function schedule() {
   if (status.timer) clearTimeout(status.timer);

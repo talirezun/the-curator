@@ -198,19 +198,62 @@ section('§4 when the widget reads');
   R.tickBroughtNews(quiet, seen);
   const bad = { ...quiet, lane: { outcome: 'failed', code: 'lane-offline' } };
   ok(R.tickBroughtNews(bad, seen) && !R.tickBroughtNews(bad, seen) && R.tickBroughtNews(quiet, seen), 'the lane stopped: once, and once when it works again');
-  const own = (x) => ({ ...quiet, lane: { ...quiet.lane, own: x } });
+  const own = (x) => ({ ...quiet, own: x });
   R.tickBroughtNews(own('a'), seen);
   ok(R.tickBroughtNews(own('b'), seen) && !R.tickBroughtNews(own('b'), seen), 'a save the agent\'s own process already sent is noticed by this computer\'s own mark');
 }
 
+section('§4b news: at most one reading in 30 seconds, and the last one always happens');
+{
+  const turn = () => new Promise((res) => setImmediate(res));
+  let t = 0, reads = 0; const timers = [];
+  const tick = async (ms) => { t += ms; for (const x of [...timers]) if (x.at <= t) { timers.splice(timers.indexOf(x), 1); x.fn(); } await turn(); await turn(); };
+  const reader = R.createGlanceReader({ read: async () => { reads++; return { ok: true, n: reads }; }, now: () => t, setTimer: (fn, ms) => { const x = { at: t + ms, fn }; timers.push(x); return x; }, clearTimer: (x) => { const i = timers.indexOf(x); if (i >= 0) timers.splice(i, 1); } });
+  reader.news(); await tick(0);
+  ok(reads === 1 && timers.length === 0, 'the first news is read at once, and leaves no timer');
+  for (let i = 0; i < 20; i++) { reader.news(); await tick(1000); }
+  ok(reads === 1 && timers.length === 1, '★ twenty more in twenty seconds: none yet, one timer');
+  await tick(10000);
+  ok(reads === 2 && timers.length === 0, '★ …and exactly one when the 30 seconds are over');
+  await tick(600000); ok(reads === 2, 'nothing new: nothing read, for ever');
+  reader.news(); await tick(0); await tick(5000); reader.news(); await reader.refresh(); await tick(60000);
+  ok(reads === 4, 'a press in between reads everything up to then: the waiting one is dropped', reads);
+  reader.news(); await tick(0); reader.news(); const had = timers.length; reader.stop(); const left = timers.length; await tick(60000);
+  ok(had === 1 && left === 0 && reads === 5, '★ switched off: the waiting reading never happens', reads);
+  reader.news(); await tick(60000); ok(reads === 5, 'and news is nothing while the widget is off');
+}
+
+section('§4c what an earlier reading knew is never hidden');
+{
+  const n = (key) => ({ key, title: key });
+  const A = { ok: true, readAt: 'T1', setup: { known: true }, missing: [], needs: [n('tasks:a/b'), n('agents:a/b:0'), n('team:c')], working: [{ agent: 'Codex' }], lastWorking: null, heard: [{ name: 'Mac mini' }], connection: { state: 'ok' }, inStep: true, alone: false };
+  const B = { ok: true, readAt: 'T2', setup: { known: true }, missing: ['tasks', 'working'], needs: [n('new:1')], working: [], lastWorking: null, heard: [], connection: { state: 'off' }, inStep: false, alone: true };
+  const c = R.keepKnown(B, A);
+  ok(c.needs.map((x) => x.key).join() === 'new:1,tasks:a/b,agents:a/b:0' && c.keptFrom === 'T1', '★ the needs of the parts that could not be read stay, with their time', c);
+  ok(c.working.length === 1 && c.heard.length === 1 && c.alone === false && !c.missing.includes('working') && c.missing.length === 2, '★ so do who is working and who was heard; “Nothing needs you” stays impossible', c.missing);
+  ok(!c.needs.some((x) => x.key === 'team:c'), 'a need whose own part was read and that is gone is solved');
+  const d = R.keepKnown({ ...B, readAt: 'T3' }, c);
+  ok(d.keptFrom === 'T1' && d.needs.some((x) => x.key === 'tasks:a/b'), 'a second failure keeps the first time, not a newer one');
+  const e = R.keepKnown({ ...A, readAt: 'T4', needs: [] }, d);
+  ok(e.needs.length === 0 && !e.keptFrom, 'everything read again: only what is true now');
+  const answers = [A, B]; const painted = []; const reader = R.createGlanceReader({ read: async () => answers.shift(), onReading: (r) => painted.push(r.needs.length) });
+  await reader.refresh(); await reader.refresh();
+  ok(painted.join() === '3,3' && reader.last().keptFrom === 'T1', '★ through the reader: the icon and the lines get the kept needs');
+  ok(R.keepKnown({ ...B, missing: [], setup: { known: false } }, A).needs.some((x) => x.key === 'agents:a/b:0'), 'the projects\' check not known any more: the same');
+}
+
 section('§5 the signal');
 {
+  ok(S.widgetListens() === false, 'the widget is off: nobody listens');
   S.widgetSignal('home');
   const got = []; S.onWidgetSignal((k, x) => { got.push([k, x]); throw new Error('widget'); });
   S.widgetSignal('travel', { lane: null }); S.onWidgetSignal(() => Promise.reject(new Error('later'))); S.widgetSignal('home');
   await new Promise((res) => setImmediate(res));
   ok(got.length === 1 && got[0][0] === 'travel', 'one listener; its fault never reaches the caller; with none it is nothing');
+  ok(S.widgetListens() === true, 'on: somebody does');
   S.onWidgetSignal(null);
+  const server = read('src/server.js');
+  ok(/widgetSignal\('travel', \{ lane, team, own \}\);\s*\}, \{ wantsOwn: widgetListens \}\)/.test(server) && server.indexOf('await settleAfterCheck((team') < server.indexOf("widgetSignal('travel'"), 'WEAK (source scan): the app\'s tick signals last, after what it brought is settled');
 }
 
 section('§6 main.js — SOURCE SCAN, weak by nature');

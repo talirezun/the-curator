@@ -1078,7 +1078,7 @@ function onGlance() {
 const tickSeen = {};
 function onWidgetEvent(kind, data) {
   if (!glanceReader) return;
-  if (kind === 'home' || (kind === 'travel' && tickBroughtNews(data, tickSeen))) glanceReader.refresh();
+  if (kind === 'home' || (kind === 'travel' && tickBroughtNews(data, tickSeen))) glanceReader.news();
 }
 
 /** Show the native menu: the Mac's widget; on Windows the right click and the popover's fallback. */
@@ -1100,14 +1100,14 @@ function publishPopover() {
   try {
     const reading = glanceReader.last();
     const old = !!reading && Date.now() - Date.parse(reading.readAt) > 60000;
-    const rows = widgetRows(reading, { stale: old, reading: !reading && !glanceFailed });
+    const rows = widgetRows(reading, { stale: old || (!!reading && glanceFailed), reading: !reading && !glanceFailed });
     trayPopover.update(trayPopoverGate.publish(widgetPopover(rows, { theme: taskbarIsDark() ? 'dark' : 'light', press: openPlace })));
   } catch (err) {
     trayLog('tray-popover: the payload could not be built: ' + ((err && err.message) || String(err)));
   }
 }
 
-/** Read for an open popover. With nothing to show and no answer, it says so. */
+/** Read for an open popover. No answer: the earlier lines stay with their time, or it says it could not read. */
 let glanceFailed = false;
 function refreshPopover() {
   glanceFailed = false;

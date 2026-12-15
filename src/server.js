@@ -568,10 +568,13 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
       // v4.19.0: the same tick carries a Team project. What it brought is settled by
       // the APP (an accepted role enters the owner's record), never by the transport,
       // which an agent's process loads too. A backup can bring a Team project.
-      m.onTravel(async ({ team } = {}) => {
+      const { widgetSignal, widgetListens } = await import('./brain/widget-signal.js');
+      m.onTravel(async ({ lane, team, own } = {}) => {
         await settleAfterCheck((team && team.changed) || []);
         if (team && team.changed && team.changed.length) (await import('./brain/project-reads.js')).keepProjectReads();
-      });
+        // Last: what the tick brought is settled, so the widget's one reading sees it.
+        widgetSignal('travel', { lane, team, own });
+      }, { wantsOwn: widgetListens });
       (await import('./brain/needs-summary.js')).onBackupSucceeded(() => m.wakeTravel());
       return m.startFastLane();
     }).catch(() => {});

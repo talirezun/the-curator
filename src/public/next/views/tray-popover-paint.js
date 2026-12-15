@@ -348,8 +348,13 @@
       document: doc, api: api, window: w, host: host,
       appName: 'The Curator',
     });
-    doc.addEventListener('keydown', function (ev) { pop.onKey(ev); });
+    // The first line has the focus at once, but its ring is drawn only once a key is used.
+    var by = function (how) { doc.documentElement.setAttribute('data-input', how); };
+    doc.addEventListener('keydown', function (ev) { by('key'); pop.onKey(ev); });
+    doc.addEventListener('pointerdown', function () { by('pointer'); });
     if (typeof w.addEventListener === 'function') w.addEventListener('focus', function () { pop.onWindowFocus(); });
+    if (typeof w.addEventListener === 'function') w.addEventListener('blur', function () { by('pointer'); });
+    by('pointer');
     api.onModel(function (payload) { pop.render(payload); });
     return pop;
   }

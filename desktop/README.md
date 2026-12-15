@@ -360,9 +360,11 @@ Off by default. Three answers, the same as Home's, from one function call in the
 level; every line opens The Curator at its own place; nothing is set up in it. There is no desktop app
 for Linux, so no widget there: Home in the browser gives the same three answers.
 
-**It has no work of its own**: no timer, no file watch, no request. It reads when it is opened. The dot in
+**It has no work of its own**: no poll, no file watch, no request. It reads when it is opened. The dot in
 the icon means "something needs you"; it follows the widget's readings and the app's signals
-(`src/brain/widget-signal.js`: Home was read, or the travel tick brought or sent something).
+(`src/brain/widget-signal.js`: Home was read, or the travel tick brought or sent something). News makes at
+most one reading in 30 seconds, and the last one always happens (one timer, once, only after news). A part that
+could not be read never hides an earlier need: its rows stay, with their time.
 
 **Opening.** An open native menu cannot change its rows (Electron's `Menu` has no adding or removing of
 items), so the menu is popped after the reading: 300 ms at most, then the last reading appears with its

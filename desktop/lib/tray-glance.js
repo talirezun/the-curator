@@ -65,7 +65,8 @@ export function glanceRows(reading, o) {
   const header = (label) => rows.push({ kind: 'header', label });
   const statement = (label, mark = null) => rows.push({ kind: 'statement', mark, ...text(label) });
   const end = (needsYou) => {
-    if (o.stale && reading && reading.readAt) statement(S.readAgo(age(reading.readAt)));
+    if (o.stale && reading && reading.readAt) statement(S.readAgo(age(reading.keptFrom || reading.readAt)));
+    else if (reading && reading.keptFrom) statement(S.partReadAgo(age(reading.keptFrom)));
     rows.push({ kind: 'separator' }, { kind: 'row', id: 'open', mark: null, label: W.open, detail: null, target: null }, { kind: 'quit', id: 'quit', label: W.quit });
     return { rows, needsYou };
   };

@@ -270,6 +270,17 @@ const put = (files, ref = benRef, actor = N.accounts[200]) => gh.commitTo(N.repo
   N.later(); await save(ben, N.B, 'kilo'); await N.send(ben); N.later();
   const tr = await N.at(ana, () => lane.runTravelOnce());
   ok(tr.lane === null && tr.team.changed[0].project === N.A.p && seen.length === 1, 'one tick: the team half alone with the lane off; the app hears what changed', tr);
+  // The widget's mark of this computer's own saves, with the lane off.
+  ok(tr.own === null, 'nobody asks for it: nothing looked at');
+  let wants = true; lane.onTravel((x) => { seen.push(x); }, { wantsOwn: () => wants });
+  N.later(); const o1 = await N.at(ana, () => lane.runTravelOnce()); N.later(); await N.at(ana, () => lane.runTravelOnce());
+  gh.since(); const disk = stamps(ana.ud) + stamps(ana.dom); N.later();
+  const o2 = await N.at(ana, () => lane.runTravelOnce());
+  const asked = quiet(gh.since());
+  ok(typeof o1.own === 'string' && o2.own === o1.own && stamps(ana.ud) + stamps(ana.dom) === disk && asked.length === 1 && asked[0] === `${LIST} 304`, '★ asked for: the same mark on a quiet tick, not one write, only the usual request', [o1.own, o2.own, asked]);
+  await save(ana, N.A); await N.send(ana); N.later();
+  ok((await N.at(ana, () => lane.runTravelOnce())).own !== o1.own && seen.at(-1).own !== o1.own, '★ a save the agent already sent itself still changes the mark');
+  wants = false; N.later(); ok((await N.at(ana, () => lane.runTravelOnce())).own === null, 'the widget switched off: no look');
   lane.onTravel(null); lane.stopFastLane();
   ok((await lane.wakeTravel()) === false, 'stopped stays stopped');
   // teamFresh
