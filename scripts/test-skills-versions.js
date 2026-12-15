@@ -114,6 +114,7 @@ const KNOWN = { 'my-curator': [{ from: 'v1.0.0', to: 'v1.2.0', files: hashes(OLD
 function setMyCurator(state) {
   rmSync(AG_ROOT, { recursive: true, force: true });
   mkdirSync(AG_ROOT, { recursive: true });
+  if (state === 'none') return;     // neither skill is there
   cpSync(path.join(SRC, 'curator-continuity'), path.join(AG_ROOT, 'curator-continuity'), { recursive: true });
   const at = path.join(AG_ROOT, 'my-curator');
   if (state === 'missing') return;
@@ -175,7 +176,7 @@ const counts = (d) => {
   const home = HM.homeNeeds({ now: NOW, projects: [{ domain: 'projects', project: 'ott', needs: kept.reasons, needRows: kept.rows, keptAt: new Date(NOW - 60000).toISOString(), lastWriteAt: null }] });
   return { needs: needs.length, kept: kept.count, home: HM.needsCount ? HM.needsCount(home) : home.length, needItems: needs, keptReasons: kept.reasons };
 };
-const P = { current: payload('current'), older: payload('older'), partial: payload('partial'), unknown: payload('unknown'), missing: payload('missing') };
+const P = { current: payload('current'), older: payload('older'), partial: payload('partial'), unknown: payload('unknown'), missing: payload('missing'), none: payload('none') };
 const N = Object.fromEntries(Object.entries(P).map(([k, d]) => [k, counts(d)]));
 for (const k of ['older', 'partial', 'unknown']) {
   eq(`${k}: the project page's needs = current's (${N.current.needs})`, N[k].needs, N.current.needs);
@@ -192,7 +193,10 @@ eq('CONTROL missing: the project page has one more need', N.missing.needs, N.cur
 eq('CONTROL missing: the sidebar has one more', N.missing.kept, N.current.kept + 1);
 eq('CONTROL missing: Home has one more ◆', N.missing.home, N.current.home + 1);
 ok('CONTROL missing: the need says which skill is missing', JSON.stringify(N.missing.keptReasons).includes('but not my-curator'), JSON.stringify(N.missing.keptReasons));
-ok('CONTROL missing: its reason word is "No skills"', M.harnessState(P.missing.tools.find((t) => t.id === 'antigravity'), P.missing, { machineWord: 'computer' }).word === 'No skills', JSON.stringify(M.harnessState(P.missing.tools.find((t) => t.id === 'antigravity'), P.missing, { machineWord: 'computer' })));
+const wordOf = (k) => M.harnessState(P[k].tools.find((t) => t.id === 'antigravity'), P[k], { machineWord: 'computer' }).word;
+// F24: one of the two skills is "1 of 2 skills"; "No skills" only when neither is there.
+eq('CONTROL missing: my-curator gone, curator-continuity there → "1 of 2 skills"', wordOf('missing'), '1 of 2 skills');
+eq('CONTROL none: neither skill there → "No skills"', wordOf('none'), 'No skills');
 // Setup's Connect section reads `skills.installed` names (setup-connect.js): an older copy is found.
 {
   setMyCurator('older');
