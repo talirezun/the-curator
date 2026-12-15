@@ -1180,6 +1180,8 @@ It is a **local web app** — a small Express server runs on your computer and r
 
 *Mac app, and the Windows app as a **tray icon**. The browser install has no menu bar presence: the setting is still shown there, and says so.*
 
+<a id="the-one-question-it-answers"></a><a id="what-you-see-when-you-click-it--layout-a-v3740"></a><a id="how-to-read-a-row"></a><a id="the-freshness-mark"></a><a id="what-a-row-can-do"></a><a id="reading-the-save-pulse"></a><a id="the-knowledge-fold"></a><a id="ways-to-use-it"></a><a id="scenario-1--two-agent-tools-on-one-computer"></a><a id="scenario-2--two-or-three-computers-one-private-github-repo"></a><a id="scenario-3--running-low-on-context"></a><a id="scenario-4--have-we-actually-been-saving-or-did-the-habit-quietly-die"></a><a id="scenarios-this-does-not-serve"></a><a id="automatic-sync-is-not-built"></a>
+
 The widget answers three questions without opening the window. It is **off by default** and it **reads, never writes**: nothing in it saves, backs up or changes a file.
 
 | Section | What it says | Where a press goes |
@@ -1198,16 +1200,16 @@ flowchart LR
     C --> D["A dot on the icon<br/>when something needs you"]
 ```
 
-- **Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**), in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
-- **The icon.** A small mark; a dot on it means something needs you. There is no count, no animation and no text beside it.
-- **What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer, no file watch and no request of its own. It reads when you open it, when you have just read Home, and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
+- <a id="turning-it-on"></a>**Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**), in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
+- <a id="the-icon-itself"></a>**The icon.** A small mark; a dot on it means something needs you. There is no count, no animation and no text beside it.
+- <a id="what-it-costs-to-leave-on"></a>**What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer, no file watch and no request of its own. It reads when you open it, when you have just read Home, and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
 - **What can be late.** A question from an agent on this computer while **Keep your computers in step** is off, and things that are not about tasks, such as a failed backup, can wait until you open the widget or the app. A reading that could not be completed says so, with its time, instead of saying *Nothing needs you*.
 - **Windows.** A left click opens a small panel above the clock (the popover) with the same rows; a right click shows the same rows as a native menu. Arrow keys and Enter move through it (Win+B reaches the icon); Esc closes it. If the panel cannot open, the click opens the native menu.
 - **Mac.** The same rows as a native menu; its colours follow the system appearance, not the app's theme.
 
-**Not tested.** The widget has not been run in the real Mac app or on a real Windows computer: its rows, order and wording are covered by suites against the same reading Home uses, and its painting by suites that draw them without Electron. The first real launch is the first real test. The Windows popover, at 125 and 150 % scaling and with a screen reader, has never been seen.
+<a id="what-is-not-finished-and-what-has-never-been-seen"></a>**Not tested.** The widget has not been run in the real Mac app or on a real Windows computer: its rows, order and wording are covered by suites against the same reading Home uses, and its painting by suites that draw them without Electron. The first real launch is the first real test. The Windows popover, at 125 and 150 % scaling and with a screen reader, has never been seen.
 
-**If the icon does not appear.** Three things can hide a new menu bar icon, and macOS gives an app no way to tell which: it may sit behind the notch on a narrow screen (quit another menu bar app and look again); a menu bar organiser such as Bartender or Ice may have filed it away; or the *menu bar items* permission in System Settings › Privacy & Security may withhold it. On Windows, the icon may be under the **^** arrow beside the clock: drag it onto the taskbar.
+<a id="if-the-icon-does-not-appear"></a>**If the icon does not appear.** Three things can hide a new menu bar icon, and macOS gives an app no way to tell which: it may sit behind the notch on a narrow screen (quit another menu bar app and look again); a menu bar organiser such as Bartender or Ice may have filed it away; or the *menu bar items* permission in System Settings › Privacy & Security may withhold it. On Windows, the icon may be under the **^** arrow beside the clock: drag it onto the taskbar.
 
 ---
 
