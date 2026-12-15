@@ -203,19 +203,20 @@ When a compile does not fit in ten pages, in order of preference:
 
 ### Step 6 — If you are UPDATING an existing page, read it first
 
-A write to an existing page is **not** fully non-destructive, and this is the single easiest way to
-lose the user's work.
+A write to an existing page only adds: no line already there is replaced or removed. What you can get
+wrong is repeating what the page says, or having prose left out.
 
 | Section kind | What happens on merge |
 |---|---|
-| Bullet sections — Key Facts, Key Ideas, Key Points, Key Takeaways, Applications, Examples | Existing bullets are kept. Yours are added under the same test, so a rewording is left out. In Related, Entities Mentioned and Concepts Introduced or Referenced a link is added once per target. |
-| Prose sections — Definition, Summary, Why It Matters, Overview, anything else | **Nothing is replaced.** The existing text stays first; your wording goes below it only if at least half its content words are new to the page or it holds a new number. The rest is left out and named in `warnings`. |
+| List items (bulleted or numbered) in any section, and any text in a section the page does not have | Added below what is there, unless the page already has it word for word. A **reworded** item is added beside the old one, so do not send rewordings. In Related, Entities Mentioned and Concepts Introduced or Referenced a link is added once per target. |
+| Prose in a section the page has — Definition, Summary, Why It Matters, Overview, anything else | **Nothing is replaced.** The existing text stays first; your wording goes below it only if at least half its content words are new to the page or it holds a new number. The rest is left out. |
 
 So when a page in `additional_pages` already exists:
 
-- **Adding facts?** Send only the bullet sections. This is the safe default.
-- **Adding to the prose?** Call `get_node(domain, slug)` first and send only what is new. Check
-  `warnings` in the reply: a point stated in the page's own words can be left out as a rewording.
+- **Adding facts or rules?** Send them as list items, only the new ones. This is the safe default.
+- **Adding to the prose?** Call `get_node(domain, slug)` first and send only what is new. A
+  point stated in the page's own words can be left out as a rewording.
+- **Afterwards**, read `warnings` in the reply: it names what was left out, and why.
 - **Correcting the prose?** This tool cannot. Tell the user which file to edit.
 - **Not sure whether the page exists?** It was in the list from step 2 — check.
 
