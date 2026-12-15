@@ -34,7 +34,9 @@ import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillS
 import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
 import { CLAUDE_APP_NO_COPY_WORD } from '../public/next/shared/words.js';
-import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
+import { shortMachineNames, groupComputers2 } from '../public/next/shared/machine-name.js';
+import { namedComputers } from './computers.js';
+import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
@@ -2125,7 +2127,7 @@ export function collectProjectSetup(o) {
   // v4.17.0 (SIMPLIFY #13, one computer, one name): the machines whose saves
   // only WAIT in the backup are resolved too, so a computer known here only by
   // its incoming handoffs is named by the same rule (its recorded name, else
-  // "Another computer") — never its raw machine id.
+  // "Unnamed computer") — never its raw machine id.
   const incomingMachines = (Array.isArray(o.sync && o.sync.incoming) ? o.sync.incoming : []).map((f) => incomingMachine(f, o.domain, o.project)).filter(Boolean);
   const resolved = resolveComputers({ machines: [...pairs.map((p) => p && p.machine), ...incomingMachines], files: computerFiles, hereInstalls, isHere, hereName });
   const machineRows = Array.isArray(o.machineRows) ? o.machineRows : [];
@@ -2704,14 +2706,15 @@ export function collectProjectSetup(o) {
     if (!waiting) continue;
     const c = g.installs.find((x) => x.waiting) || g.installs[0];
     const newest = g.installs.map((x) => x.newestSaveAt).filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
-    // SIMPLIFY #13: the computer's recorded name, else "Another computer" — never a raw machine id.
-    const name = g.name || 'Another computer';
+    // SIMPLIFY #13: the computer's recorded name, else "Unnamed computer" (v4.19.0, F7) — never a raw machine id.
+    const name = g.name || UNNAMED_COMPUTER;
+    const says = g.named === false && name.startsWith(UNNAMED_COMPUTER) ? `An ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name;
     toFix.push(item({
       kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting,
       ...(newest ? { at: newest } : {}),
-      computer: g.key, computerName: name,
-      text: `${name} saved a newer handoff; it’s waiting in your backup on GitHub.`,
-      simpleText: `${name} saved newer handoffs; they’re waiting in your backup on GitHub.`,
+      computer: g.key, computerName: name, ...(g.named === false && name.startsWith(UNNAMED_COMPUTER) ? { unnamed: true } : {}),
+      text: `${says} saved a newer handoff; it’s waiting in your backup on GitHub.`,
+      simpleText: `${says} saved newer handoffs; they’re waiting in your backup on GitHub.`,
       detail: 'Back up now before you start the agent.',
     }, [FIX.sync()]));
   }
@@ -3136,7 +3139,7 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
   const where = s.thisMachine ? thisMachineText() : (s.machine || 'another computer');
   // Simple names the computer as the app does everywhere (travel-air, not
   // travel-air-9a8b7c) and never the agent's internal id (audit minor 4).
-  const whereSimple = s.thisMachine ? thisMachineText() : (machineShort || 'another computer');
+  const whereSimple = s.thisMachine ? thisMachineText() : machineShort && machineShort.startsWith(UNNAMED_COMPUTER) ? `an ${machineShort.charAt(0).toLowerCase()}${machineShort.slice(1)}` : (machineShort || 'another computer');
   const simpleText = `${label}’s last save (${when ? `${when}, ` : ''}on ${whereSimple}) went under “${s.scope}”, not under its own name.`;
   const fields = { tool: id, at: s.at, machine: s.machine || null, thisMachine: !!s.thisMachine, scope: s.scope };
   if (blockItem) {
@@ -3384,7 +3387,7 @@ export function resolveComputers({ machines = [], files = [], hereInstalls = [],
     };
     groups = [merged, ...groups.filter((g) => !g.here)];
   }
-  const names = computerNames(groups, { hereName });
+  const names = namedComputers(groups, { hereName });
   const groupOf = (machine) => {
     if (typeof machine !== 'string' || !machine) return null;
     const i = installIdOf(machine);

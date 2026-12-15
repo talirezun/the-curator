@@ -12,7 +12,8 @@
  * reachable from mcp/ (no stdout rule applies, but it logs nothing anyway).
  */
 import * as ws from './working-state.js';
-import { agentNames } from './computers.js';
+import { agentNames, knownComputerFiles } from './computers.js';
+import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName } from './config.js';
 import { prOf } from './spec.js';
 import { loadLaneView, readLaneStatusFile } from './lane-read.js';
@@ -35,7 +36,9 @@ export async function namesFor(agentRows) {
   let setting = null;
   try { setting = getComputerName(); } catch { setting = null; }
   try {
-    return await agentNames({ domainsDir: getDomainsDir(), agents: agentRows, setting, ...hereIds() });
+    const here = hereIds();
+    const ids = (agentRows || []).map((a) => installIdOfMachine(String((a && a.agent) || '').split('/')[1] || '')).filter((id) => id && !here.installIdsHere.includes(id));
+    return await agentNames({ domainsDir: getDomainsDir(), agents: agentRows, setting, files: await knownComputerFiles(getDomainsDir(), ids), ...here });
   } catch { return new Map(); }
 }
 
@@ -211,6 +214,42 @@ export async function laneFacts() {
     }
     return { on: true, machines };
   } catch { return { on: false, machines: {} }; }
+}
+
+const newestIso = (...list) => list.filter((x) => typeof x === 'string' && Number.isFinite(Date.parse(x))).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
+
+/**
+ * v4.19.0 (F4, contract v4190 §9.1): the facts shared/arrivals.js needs to say
+ * how the CONNECTION stands, the one shape for Home, Setup, How it travels and
+ * the widget: { on, trouble, sentAt, checkedAt, arrivedAt, openSince }.
+ * `checkedAt` is the last check that WORKED: a failed one is not a check. Pure.
+ *   st     lane.js laneContractStatus(), or null
+ *   facts  laneFacts(): a copy already here proves an arrival after a restart too
+ *
+ * `st.connection` (T, v4.19.0) is read first. Without it, the last check counts
+ * only while nothing has failed since.
+ */
+export function laneInput(st, facts = null, { openSince = new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString() } = {}) {
+  if (!st || st.on !== true) return { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince };
+  const c = st.connection && typeof st.connection === 'object' ? st.connection : null;
+  const d = st.detail && typeof st.detail === 'object' ? st.detail : {};
+  const copies = facts && facts.machines ? Object.values(facts.machines).map((m) => m && m.receivedAt) : [];
+  const bad = typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off';
+  return {
+    on: true, trouble: bad ? st.state : null,
+    sentAt: newestIso(c ? c.sentAt : null, st.lastSent),
+    checkedAt: c ? newestIso(c.checkedAt) : d.lastError ? null : newestIso(d.lastCheckedAt),
+    arrivedAt: newestIso(c ? c.arrivedAt : null, st.lastReceived, ...copies),
+    openSince,
+  };
+}
+
+/** laneInput read on this computer. Files and memory only: no git, no request, no write. Never throws. */
+export async function readLaneInput(facts = undefined) {
+  try {
+    const { laneContractStatus } = await import('./lane.js');
+    return laneInput(await laneContractStatus(), facts === undefined ? await laneFacts() : facts);
+  } catch { return laneInput(null); }
 }
 
 /**

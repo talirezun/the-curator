@@ -735,8 +735,8 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     // Agents setup fix round (audit minor 4): Simple names the computer as the
     // app does (mac-b, not its folder id mac-b-222222) and never the agent's id.
     // Fix round 1 (G3): a raw hostname ("mac-b") is never a name either: a
-    // computer with no computer file reads "Another computer".
-    ok(ws && ws.simpleText === 'Antigravity’s last save (25 Sep, on Another computer) went under “main”, not under its own name.' && !/mac-b|“antigravity”/.test(`${ws.simpleText} ${ws.simpleDetail}`),
+    // computer with no computer file reads "Unnamed computer" (v4.19.0, F7).
+    ok(ws && ws.simpleText === 'Antigravity’s last save (25 Sep, on an unnamed computer) went under “main”, not under its own name.' && !/mac-b|“antigravity”/.test(`${ws.simpleText} ${ws.simpleDetail}`),
       '…its Simple twin says the computer\'s name, not its folder id, and not the agent\'s internal id', ws && ws.simpleText);
     const unpushed = run({ pairs: agSave('mac-b-222222', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, instructionGit: { 'AGENTS.md': { committed: false, pushed: null } } });
     const wu = unpushed.toFix.find((f) => f.kind === 'wrong-scope');
@@ -858,8 +858,8 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const r = run({ pairs, machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, marker: { present: true, namesThis: true, line: 'projects/ott', git: { repo: false } },
       sync: { configured: true, incoming: ['projects/state/ott/main/mac-b-222222/current.md'] } });
     const si = r.toFix.find((f) => f.kind === 'sync-incoming');
-    ok(si && si.text === 'Another computer saved a newer handoff; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
-      'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (G3: "Another computer" until its file names it), one line per computer', si);
+    ok(si && si.text === 'An unnamed computer saved a newer handoff; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
+      'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (F7: "Unnamed computer" until its file names it), one line per computer', si);
     const t = r.tools.find((x) => x.id === 'claude-code');
     ok(t.parts.mcp.travels === 'this-computer' && t.parts.skills.travels === 'this-computer' && t.parts.hooks.travels === 'this-computer' && t.parts.block.travels === 'project-git', 'tool parts: mcp/skills/hooks travel nowhere (this computer), the block by the project\'s git', t.parts);
     ok(t.block.files.length && t.block.files.every((f) => f.travels === 'project-git'), 'repository file rows (block.files) carry travels: project-git');
@@ -1171,8 +1171,8 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   ok(rec.length === 1 && rec[0].computerName === 'Travel MacBook' && /^Travel MacBook saved newer handoffs;/.test(rec[0].simpleText) && rec[0].machine === 'qz-7b2e20',
     '#13: an incoming-only computer is named by its recorded name ("Travel MacBook"); machine keeps the raw id', rec);
   const anon = onlyIncoming([], 'qz-7b2e20');
-  ok(anon.length === 1 && anon[0].computerName === 'Another computer' && /^Another computer saved newer handoffs;/.test(anon[0].simpleText),
-    '#13: with no recorded name it is "Another computer"', anon.map((f) => f.simpleText));
+  ok(anon.length === 1 && anon[0].computerName === 'Unnamed computer' && anon[0].unnamed === true && /^An unnamed computer saved newer handoffs;/.test(anon[0].simpleText),
+    '#13: with no recorded name it is "Unnamed computer" (F7), never "Another computer"', anon.map((f) => f.simpleText));
   ok(![...rec, ...anon].some((f) => /qz|7b2e20/.test(f.text + ' ' + f.simpleText + ' ' + f.computerName)), '#13: never the raw machine id in its words', [...rec, ...anon].map((f) => f.simpleText));
 }
 

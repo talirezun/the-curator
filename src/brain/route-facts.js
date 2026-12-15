@@ -15,6 +15,7 @@
  *   · No network, no write. The app answering IS "live".
  */
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
+import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 
 export const CARRIES = Object.freeze({
   curator: Object.freeze(['brief', 'foundations', 'pages', 'handoffs']),
@@ -84,13 +85,16 @@ export function movedFromJob(last) {
  *   backup     { configured, lastBackupAt, tokenRefused, computers: [{name, here, lastBackupAt}] }
  *   moved      movedFromJob(...) or null
  *   git        null (no project, or no folder here) or { state: RouteFact.state } for the project
+ *   lane       v4.19.0 (F12): null, or { connection } — arrivals().connection while the fast lane is ON.
+ *              The Curator's lane is then TWO: what is kept in step, and what Backup carries,
+ *              each with its own time. `null` (off): one lane, as before.
  *   now        ms
  */
-export function travelPayload({ hereName = '', backup = {}, moved = null, git = null, now = Date.now() } = {}) {
+export function travelPayload({ hereName = '', backup = {}, moved = null, git = null, lane = null, now = Date.now() } = {}) {
   const b = backup && typeof backup === 'object' ? backup : {};
   const configured = b.configured === true;
   const others = (Array.isArray(b.computers) ? b.computers : []).filter((c) => c && !c.here && isoOrNull(c.lastBackupAt))
-    .map((c) => ({ name: str(c.name) || 'A computer', asOf: c.lastBackupAt, via: 'backup' }));
+    .map((c) => ({ name: str(c.name) || UNNAMED_COMPUTER, asOf: c.lastBackupAt, via: 'backup' }));
   const broken = configured && b.tokenRefused === true;
   const curator = {
     route: 'curator', through: 'GitHub', carries: [...CARRIES.curator],
@@ -102,15 +106,28 @@ export function travelPayload({ hereName = '', backup = {}, moved = null, git = 
     curator.words = W('GitHub token refused · Fix in Setup', 'GitHub refused the saved GitHub token for Backup · Fix in Setup');
   }
   if (!configured) curator.words = W('Backup is not connected · nothing travels between computers yet');
+  const conn = configured && lane && lane.connection && lane.connection.state !== 'off' ? lane.connection : null;
+  const lastAge = configured && isoOrNull(b.lastBackupAt) ? fmtAge(b.lastBackupAt, now) : null;
+  const inStep = conn ? {
+    route: 'curator', id: 'lane', title: W('Kept in step'), through: 'GitHub', carries: ['handoffs', 'Tasks'],
+    state: conn.state === 'stopped' ? 'broken' : 'ok', connection: conn.state, moved: null, words: W(conn.words),
+    ...(conn.state === 'stopped' ? { fix: { section: 'backup', item: 'backup', flow: 'lane', step: 1, args: {} } } : {}),
+  } : null;
+  if (conn) {
+    Object.assign(curator, { id: 'backup', title: W('Backup'), carries: CARRIES.curator.filter((x) => x !== 'handoffs') });
+    if (!curator.words) curator.words = W(lastAge ? 'last backup ' + lastAge : 'not backed up yet');
+  }
   const gitState = git && typeof git.state === 'string' ? git.state : 'ok';
   const lanes = [
+    ...(inStep ? [inStep] : []),
     curator,
     { route: 'git', through: 'git pull', carries: [...CARRIES.git], state: gitState, moved: null },
     { route: 'here', carries: [...CARRIES.here], state: 'ok', moved: null },
   ];
-  const lastAge = configured && isoOrNull(b.lastBackupAt) ? fmtAge(b.lastBackupAt, now) : null;
+  // The header never speaks for Backup alone while the fast lane is on (F12): it says the connection's own words.
   const header = !configured
     ? W('not between computers yet', 'Backup is not connected · each computer keeps its own')
+    : conn ? W(conn.words)
     : W('by Backup only', 'by Backup only' + (lastAge ? ' · last backup ' + lastAge : ' · not backed up yet'));
   // Honest liveness: the app carries changes only while it is open; a computer
   // quiet for more than a day is named with its last backup.

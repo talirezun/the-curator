@@ -270,6 +270,78 @@ export function computerFactsEqual(a, b) {
 // name here is the one Home and Backup already show.
 import { groupComputers2, computerNames, installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { normaliseHarness, harnessRowLabel } from './harness-names.js';
+import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
+
+// ── v4.19.0 (F7): A NAME, OR NONE ────────────────────────────────────────
+//
+// "Another computer" was used as a NAME, and nobody could tell which one was
+// meant. A computer's name file reaches this computer with Back up now, while
+// "newer handoffs wait" is read from GitHub, so a computer could be known and
+// not named. Now its file is read from the copy of GitHub this computer has
+// already fetched; with no name anywhere the computer is "Unnamed computer",
+// `named: false`, on every server answer.
+
+/** computerNames (shared/machine-name.js), where a computer nobody named says so. Pure. */
+export function namedComputers(groups, opts = {}) {
+  let n = 0;
+  return new Map([...computerNames(groups, opts)].map(([k, v]) => {
+    if (v.named || !/^(Another|Unnamed) computer( · \d+)?$/.test(v.name)) return [k, v];
+    n++;
+    return [k, { name: n > 1 ? `${UNNAMED_COMPUTER} · ${n}` : UNNAMED_COMPUTER, named: false }];
+  }));
+}
+
+/** `git grep -z -e ''` over the fetched files → the valid ones. Pure. */
+export function parseFetchedComputers(stdout) {
+  const texts = new Map();
+  for (const line of String(stdout || '').split('\n')) {
+    const m = /^[^\0]*:\.curator\/computers\/([0-9a-f]{4,16})\.json\0([\s\S]*)$/.exec(line);
+    if (m) texts.set(m[1], `${texts.get(m[1]) || ''}${m[2]}\n`);
+  }
+  const out = [];
+  for (const [id, text] of texts) {
+    if (Buffer.byteLength(text) > COMPUTER_FILE_MAX_BYTES) continue;
+    try { const v = validateComputerFile(JSON.parse(text), id); if (v) out.push(v); } catch { /* skipped */ }
+  }
+  return out;
+}
+
+let _fetched = { key: null, value: null };
+/**
+ * The computer files in the copy of the backup this computer last fetched. One
+ * local `git grep`, no network, through git-limit.js, kept until a ref moves.
+ * Never throws: [] when there is none.
+ */
+export async function readFetchedComputerFiles() {
+  try {
+    const sync = await import('./sync.js');
+    if (!sync.isConfigured()) return [];
+    const { gitDir } = await sync.laneContext();
+    const key = sync.syncGitFingerprint(gitDir);
+    if (_fetched.key === key) return await _fetched.value;
+    const { runLimited } = await import('./git-limit.js');
+    const value = runLimited(() => new Promise((resolve) => {
+      execFile('git', [`--git-dir=${gitDir}`, 'grep', '-z', '-e', '', 'refs/remotes/origin/main', '--', '.curator/computers'],
+        { timeout: 5000, maxBuffer: 1024 * 1024, windowsHide: true }, (err, stdout) => resolve(err ? '' : String(stdout)));
+    }), { site: 'computers.js:readFetchedComputerFiles', sub: 'grep' }).then(parseFetchedComputers, () => []);
+    _fetched = { key, value };
+    return await value;
+  } catch { return []; }
+}
+
+/**
+ * The computer files known here: the local ones and, ONLY when one of the
+ * install ids asked for has no local file, the fetched ones for what is
+ * missing. With every computer named nothing more is read.
+ */
+export async function knownComputerFiles(domainsDir, installIds = []) {
+  const files = await readComputerFiles(domainsDir);
+  const have = new Set(files.map((f) => f.id));
+  const missing = new Set((installIds || []).filter((id) => typeof id === 'string' && INSTALL_ID_RE.test(id) && !have.has(id)));
+  if (!missing.size) return files;
+  const more = (await readFetchedComputerFiles()).filter((f) => missing.has(f.id));
+  return more.length ? [...files, ...more] : files;
+}
 
 /** The lab behind a harness, when the harness has one (its own models). */
 export const HARNESS_LAB = Object.freeze({
@@ -308,13 +380,13 @@ export function harnessOfAgent(agent, rawLabel = null) {
 export function agentNamesFrom({ agents = [], files = [], installIdsHere = [], machinesHere = [], hereName = null } = {}) {
   const machines = [...new Set(agents.map((a) => String(a.agent || '').split('/')[1]).filter(Boolean))];
   const groups = groupComputers2({ files, installIdsHere, machinesSeen: [...machinesHere, ...machines] });
-  const names = computerNames(groups, { hereName });
+  const names = namedComputers(groups, { hereName });
   const out = new Map();
   for (const a of agents) {
     const [, machine] = String(a.agent || '').split('/');
     const g = groups.find((x) => (x.machineIds || []).includes(machine) || (x.installIds || []).includes(installIdOfMachine(machine)));
     const here = machinesHere.includes(machine) || !!(g && g.here);
-    const computer = here && hereName ? hereName : (g && names.get(g.key) ? names.get(g.key).name : 'A computer');
+    const computer = here && hereName ? hereName : (g && names.get(g.key) ? names.get(g.key).name : UNNAMED_COMPUTER);
     const h = harnessOfAgent(a.agent, a.harness);
     out.set(a.agent, {
       agent: a.agent, name: `${h.label} · ${computer}`, harness: h.id, harnessLabel: h.label, computer, here,
@@ -329,9 +401,9 @@ export function agentNamesFrom({ agents = [], files = [], installIdsHere = [], m
  * name). For the MCP and the routes. Never throws.
  * @param {{ domainsDir, agents, installIdsHere?, machinesHere?, setting? }} p
  */
-export async function agentNames({ domainsDir, agents = [], installIdsHere = [], machinesHere = [], setting = null } = {}) {
-  let files = [];
-  try { files = await readComputerFiles(domainsDir); } catch { files = []; }
+export async function agentNames({ domainsDir, agents = [], installIdsHere = [], machinesHere = [], setting = null, files: given = null } = {}) {
+  let files = Array.isArray(given) ? given : [];
+  if (!Array.isArray(given)) { try { files = await readComputerFiles(domainsDir); } catch { files = []; } }
   let hereName = null;
   try { hereName = resolveOwnName({ setting, platform: process.platform, osName: (await osComputerName()) || '' }).name; } catch { hereName = null; }
   return agentNamesFrom({ agents, files, installIdsHere, machinesHere, hereName });

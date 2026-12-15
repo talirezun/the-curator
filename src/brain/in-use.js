@@ -123,6 +123,10 @@ export const CLIENT_TO_HARNESS = Object.freeze({
 });
 
 export const SAVE_TOOL = 'save_working_state';
+/** v4.19.0 (contract v4190 §10): the calls that READ a project (the two the session meter calls a read). */
+export const READ_TOOLS = Object.freeze(['get_project_context', 'get_working_state']);
+/** The app's own test run (mcp-usage.js VIA_SELF_TEST): it is nobody's use. */
+const SELF_TEST = 'self-test';
 
 /** The adapter id a client label maps to, or null (unknown, other, or a chat app). */
 export function harnessOfClient(client) {
@@ -149,9 +153,12 @@ export const CLAUDE_CODE_ROW = 'claude-code';
  * the bridge's parent `app` (both already allow-listed): (1) a canonical
  * client → its harness (the chat → null, never a harness); (2) the parent app
  * → its row (`claude-desktop` = the Claude app row); `other`/absent → null.
+ * v4.19.0 (§10): Claude Code INSIDE the Claude app is the app's Code tab, so
+ * for that one client the parent app is asked first.
  */
 export function harnessOfClientApp(client, app) {
   if (isChatAppClient(client)) return null;
+  if (client === CLAUDE_CODE_ROW && app === CLAUDE_APP_ROW) return CLAUDE_APP_ROW;
   const direct = harnessOfClient(client);
   if (direct) return direct;
   if (typeof app === 'string' && app && app !== 'other') return app;
@@ -159,32 +166,75 @@ export function harnessOfClientApp(client, app) {
 }
 
 /**
- * Raw usage-log records → sessions `{ sid, client, app, pid, firstAt, lastAt, projects, saveAts }`
- * (ms). Pure. Tool lines carry {ts, tool, sid, project}; a session line {ev:'session', sid, client, app}.
+ * Raw usage-log records → sessions `{ sid, client, app, pid, firstAt, lastAt,
+ * projects, lastProject, lastDomain, saveAts, calls, touches, proofs, mixed }` (ms). Pure.
+ * Tool lines carry {ts, tool, domain, ok, sid, project, via}; a session line
+ * {ev:'session', sid, client, app}.
+ *
+ * v4.19.0 (contract v4190 §10), three repairs: a call that FAILED or was
+ * refused (`ok: false`) is not a use — the log names the project somebody asked
+ * for even when the answer was no; the app's own test run is not a use; and the
+ * `domain` is kept, so a project of the same name in another domain is another
+ * project.
+ *   touches  [{domain|null, project, at}]  the newest good call per project
+ *   proofs   [{domain, project, at}]       the newest successful READ per project (`ok: true`, both names known).
+ *            A save needs none: the project's own journal proves it, longer than the log does (attributeSaves).
+ *   mixed    two different clients said they are this session: nobody is credited
  */
 export function sessionsFromUsage(records) {
   const list = Array.isArray(records) ? records : (records && records.records) || [];
   const by = new Map();
+  const newest = (map, domain, project, at) => {
+    const k = `${String(domain || '').toLowerCase()}/${project.toLowerCase()}`;
+    const e = map.get(k);
+    if (!e || at > e.at) map.set(k, { domain: domain || null, project, at });
+  };
   for (const r of list) {
-    if (!r || typeof r !== 'object' || typeof r.sid !== 'string') continue;
+    if (!r || typeof r !== 'object' || typeof r.sid !== 'string' || r.via === SELF_TEST) continue;
     const at = Date.parse(r.ts);
     if (!Number.isFinite(at)) continue;
     let s = by.get(r.sid);
-    if (!s) { s = { sid: r.sid, client: null, app: null, pid: null, firstAt: at, lastAt: at, projects: new Set(), lastProject: null, saveAts: [], calls: 0 }; by.set(r.sid, s); }
+    if (!s) { s = { sid: r.sid, client: null, app: null, pid: null, firstAt: at, lastAt: at, projects: new Set(), lastProject: null, lastDomain: null, saveAts: [], calls: 0, touches: new Map(), proofs: new Map(), mixed: false }; by.set(r.sid, s); }
     if (r.ev === 'session') {
-      if (typeof r.client === 'string' && r.client) s.client = r.client;
+      if (typeof r.client === 'string' && r.client) { if (s.client && s.client !== r.client) s.mixed = true; s.client = r.client; }
       if (typeof r.app === 'string' && r.app) s.app = r.app;
       if (Number.isInteger(r.pid)) s.pid = r.pid;
       continue;
     }
-    if (typeof r.tool !== 'string') continue;
+    if (typeof r.tool !== 'string' || r.ok === false) continue;
     s.calls++;
     if (at < s.firstAt) s.firstAt = at;
     if (at > s.lastAt) s.lastAt = at;
-    if (typeof r.project === 'string' && r.project) { s.projects.add(r.project); s.lastProject = r.project; }
+    if (typeof r.project === 'string' && r.project) {
+      const domain = typeof r.domain === 'string' && r.domain ? r.domain : null;
+      s.projects.add(r.project); s.lastProject = r.project; s.lastDomain = domain;
+      newest(s.touches, domain, r.project, at);
+      if (r.ok === true && domain && READ_TOOLS.includes(r.tool)) newest(s.proofs, domain, r.project, at);
+    }
     if (r.tool === SAVE_TOOL) s.saveAts.push(at);
   }
-  return [...by.values()].filter((s) => s.calls > 0).map((s) => ({ ...s, projects: [...s.projects] }));
+  return [...by.values()].filter((s) => s.calls > 0).map((s) => ({ ...s, projects: [...s.projects], touches: [...s.touches.values()], proofs: [...s.proofs.values()] }));
+}
+
+/**
+ * v4.19.0 (contract v4190 §10): WHO IS CREDITED with reading a project here.
+ * Stricter than harnessOfSession (which only labels): a wrong credit would say
+ * "Can continue" of an agent harness that never read the project, so every
+ * unclear case credits nobody. `connected` = the Claude rows connected here.
+ */
+export function readRowOf(session, { connected = [] } = {}) {
+  if (!session || session.mixed === true || isChatAppClient(session.client)) return null;
+  const { client, app } = session;
+  if (client === CLAUDE_CODE_ROW) {
+    if (app === CLAUDE_APP_ROW) return CLAUDE_APP_ROW;
+    if (typeof app === 'string' && app) return CLAUDE_CODE_ROW;   // a parent was found, and it is not the Claude app
+    const two = [CLAUDE_CODE_ROW, CLAUDE_APP_ROW].filter((id) => (connected || []).includes(id));
+    return two.length === 1 ? two[0] : null;
+  }
+  const direct = harnessOfClient(client);
+  if (direct) return direct;
+  // `other`: its parent app names it (the Claude app's Code tab; Antigravity). No parent, or no client name at all: nobody.
+  return client === 'other' && typeof app === 'string' && app && app !== 'other' ? app : null;
 }
 
 /**
@@ -256,9 +306,18 @@ const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
  * M6: did this session name this project? A session's `projects` are the
  * project names its calls carried. With no project asked for, every session
  * counts (the per-computer reading); with one, only a session that named it.
+ * v4.19.0: `{domain, project}` asks about that project in THAT domain; a call
+ * whose domain the log does not know still counts for either.
  */
 export function sessionTouchesProject(session, project) {
-  if (project && typeof project === 'object') project = project.project;
+  if (project && typeof project === 'object') {
+    const { domain } = project;
+    if (domain && session && Array.isArray(session.touches)) {
+      const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+      return session.touches.some((t) => same(t.project, project.project) && (!t.domain || same(t.domain, domain)));
+    }
+    project = project.project;
+  }
   if (project === null || project === undefined || project === '') return true;
   const names = session && Array.isArray(session.projects) ? session.projects : [];
   return names.some((n) => String(n).toLowerCase() === String(project).toLowerCase());
@@ -298,6 +357,48 @@ export function projectUseOf(sessions, { now, harnessOf = () => null } = {}) {
   return res;
 }
 
+/** When this session last used that project (ms): its own newest call there when the log says, else the session's last call. */
+function lastAtOn(session, project) {
+  if (project && typeof project === 'object' && project.domain && Array.isArray(session.touches) && session.touches.length) {
+    const low = (x) => String(x).toLowerCase();
+    const ats = session.touches.filter((t) => low(t.project) === low(project.project) && (!t.domain || low(t.domain) === low(project.domain))).map((t) => t.at);
+    if (ats.length) return Math.max(...ats);
+  }
+  return session.lastAt;
+}
+
+/**
+ * v4.19.0: projectUseOf, told apart BY DOMAIN: two projects of one name are
+ * two projects. Pure. Map `<domain>/<project>` (lowercase; the domain is empty
+ * when the log does not say it) → { domain|null, project, lastUsedAt, inUseNow, harnesses }.
+ */
+export function projectUseByDomain(sessions, { now, harnessOf = () => null } = {}) {
+  const nowMs = typeof now === 'number' ? now : Date.now();
+  const by = new Map();
+  for (const s of sessions || []) {
+    if (!s) continue;
+    const touches = Array.isArray(s.touches) && s.touches.length ? s.touches : (Array.isArray(s.projects) ? s.projects : []).map((project) => ({ domain: null, project, at: s.lastAt }));
+    const h = harnessOf(s);
+    for (const t of touches) {
+      const key = `${String(t.domain || '').toLowerCase()}/${String(t.project).toLowerCase()}`;
+      let e = by.get(key);
+      if (!e) { e = { domain: t.domain || null, project: t.project, at: -Infinity, harnesses: new Map() }; by.set(key, e); }
+      if (t.at > e.at) e.at = t.at;
+      if (h && !(e.harnesses.get(h) >= t.at)) e.harnesses.set(h, t.at);
+    }
+  }
+  const out = new Map();
+  for (const [key, e] of by) {
+    if (!Number.isFinite(e.at)) continue;
+    out.set(key, {
+      domain: e.domain, project: e.project, lastUsedAt: iso(e.at), inUseNow: nowMs - e.at <= IN_USE_NOW_MS,
+      harnesses: [...e.harnesses].map(([id, at]) => ({ id, lastUsedAt: iso(at), inUseNow: nowMs - at <= IN_USE_NOW_MS }))
+        .sort((a, b) => Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt)),
+    });
+  }
+  return out;
+}
+
 /**
  * @param openBridges  the open-bridges reading's `bridges` ([{harnessId, startedAt}])
  * @returns {{ inUse, why, inUseNow, openNow, openSince, lastUsedAt, lastSavedAt }}
@@ -313,7 +414,8 @@ export function inUseOf({ harnessId, project = null, now, sessions = [], savesHe
   for (const s of sessions || []) {
     if (!sessionTouchesProject(s, project)) continue;
     if (harnessOfSession(s, savesHereAnyProject) !== harnessId) continue;
-    if (s.lastAt > lastUsed) lastUsed = s.lastAt;
+    const at = lastAtOn(s, project);
+    if (at > lastUsed) lastUsed = at;
   }
   let lastSaved = -Infinity;
   for (const sv of savesHere || []) {

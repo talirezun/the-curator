@@ -147,7 +147,7 @@ try {
     const b = (await item('backup')).body;
     // v4.18.0: the fast lane's row ("Keep your computers in step") sits right after automatic backup —
     // both say how things move without a press — and before the computers it moves things between.
-    ok(b.ok && b.rows.map((r) => r.id).join() === 'repository,last-backup,automatic,lane,computers,add-computer' && b.rows.every(rowShape), '★ backup rows: repository · last-backup · automatic · lane · computers · add-computer', b.rows.map((r) => r.id));
+    ok(b.ok && b.rows.map((r) => r.id).join() === 'repository,last-backup,automatic,lane,computers' && b.rows.every(rowShape), '★ backup rows: repository · last-backup · automatic · lane · computers (no “add a computer” once Backup knows two: v4.19.0 F6)', b.rows.map((r) => r.id));
     const laneRow = b.rows.find((r) => r.id === 'lane');
     ok(laneRow && laneRow.state === 'off' && laneRow.act && laneRow.act.target && laneRow.act.target.flow === 'lane', 'the lane row is present while Backup is connected; off → Turn on… opens the lane flow', laneRow);
     const comps = b.rows.find((r) => r.id === 'computers');

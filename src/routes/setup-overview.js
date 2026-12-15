@@ -36,14 +36,16 @@ import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
-import { projectUseOf, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
+import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
 import { normaliseHarness } from '../brain/harness-names.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtAgeSkew, fmtCount } from '../public/next/shared/format.js';
-import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD } from '../public/next/shared/words.js';
+import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD, UNNAMED_COMPUTER, READY_WORDS } from '../public/next/shared/words.js';
+import { arrivals } from '../public/next/shared/arrivals.js';
+import { laneInput, laneFacts } from '../brain/orchestration-view.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
@@ -260,7 +262,7 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
     const e = p.entry && typeof p.entry === 'object' ? p.entry : null;
     const mark = projectMark({
       domain: p.domain, project: p.project, needs: e && Array.isArray(e.needs) ? e.needs : null,
-      checkedAt: e ? e.checkedAt : null, inUse, savedAnywhere: p.savedAnywhere !== false, knowledgeOnly: p.knowledgeOnly === true,
+      checkedAt: e ? e.checkedAt : null, inUse, savedAnywhere: p.savedAnywhere !== false, knowledgeOnly: p.knowledgeOnly === true, readHereAt: p.readHereAt,
     }, { snoozed, now, hereName });
     const id = `project:${p.domain}/${p.project}`;
     const checking = inUse && (mark.kind === 'unknown' || mark.kind === 'open-to-check');
@@ -385,7 +387,7 @@ export async function projectInUseHere(domain, project, { sessions, pairs, now, 
     const ids = Array.isArray(machineIds) ? machineIds : await machineIdsHere();
     const { attachInUse } = await import('./setup.js');
     const result = { tools: [...new Set([...listHarnesses(), 'claude-desktop', 'claude-code'])].map((id) => ({ id })), toFix: [] };
-    await attachInUse({ project, pairs, machineIds: ids, result, facts: { sessions: sessions || [], open: [], connected: [] }, now });
+    await attachInUse({ domain, project, pairs, machineIds: ids, result, facts: { sessions: sessions || [], open: [], connected: [] }, now });
     return !!(result.projectUse && result.projectUse.inUse);
   } catch { return null; }
 }
@@ -506,8 +508,9 @@ function labelOfHarness(id) {
   return L[id] || id;
 }
 
-function useWordsOf(useByName, project, now) {
-  const u = useByName && useByName.get(String(project).toLowerCase());
+function useWordsOf(useBy, domain, project, now) {
+  // A call that named no domain counts for the name (older lines of the log).
+  const u = useBy && (useBy.get(`${domain}/${project}`.toLowerCase()) || useBy.get(`/${String(project).toLowerCase()}`));
   if (!u || !u.lastUsedAt) return null;
   const h = Array.isArray(u.harnesses) && u.harnesses[0] ? u.harnesses[0].id : null;
   const age = u.inUseNow ? 'now' : (fmtAge(u.lastUsedAt, now) || 'earlier');
@@ -538,25 +541,32 @@ export async function lastProofHere(harnessId, { domain = null, project = null, 
   } catch { return lastCallMsOf(stamps, harnessId); }
 }
 
+/** v4.19.0 (F14): when an agent harness last read each project here. Null when it cannot be told. */
+async function readsHere(sessions) {
+  try { return await (await import('../brain/project-reads.js')).projectReadsHere({ sessions }); } catch { return null; }
+}
+
 /** The projects with every fact Agents' brain needs (also used by /item). */
 async function projectFacts({ now, entries }) {
   const rows = await listProjectsRows();
   if (!rows.length) return [];
   const sessions = await sessionsOfThisComputer();
   const ids = await machineIdsHere();
-  const useByName = projectUseOf(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s); } catch { return null; } } });
+  const reads = await readsHere(sessions);
+  const useBy = projectUseByDomain(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s); } catch { return null; } } });
   const out = [];
   for (const r of rows) {
     const pairs = await pairsOf(r.domain, r.project);
     const savedAnywhere = !!(r.lastWriteAt || r.writtenAt) || pairs.some((p) => Date.parse(p && (p.writtenAt || p.lastWriteAt)));
     const knowledgeOnly = (() => { try { return workingState.isDefaultProject(r.domain, r.project); } catch { return false; } })();
     const inUse = savedAnywhere ? await projectInUseHere(r.domain, r.project, { sessions, pairs, now, machineIds: ids }) : true;
-    const u = useWordsOf(useByName, r.project, now);
+    const u = useWordsOf(useBy, r.domain, r.project, now);
     const entry = entries.find((e) => e && e.domain === r.domain && (e.slug === r.project || e.project === r.project)) || null;
     out.push({
       domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs, folderSet: folderSetOf(r.domain, r.project),
       saves: savesFromPairs(pairs, ids, harnessIdOf),
       lastUsedAt: u ? u.lastUsedAt : null, lastWriteAt: r.lastWriteAt || null, use: u ? u.words : null, entry,
+      readHereAt: reads ? reads.newest(r.domain, r.project) : null,
     });
   }
   return out;
@@ -981,6 +991,7 @@ export function parseItemId(id) {
 }
 
 /** An age that stands alone under its row's title ("Last backup" · "2 hr ago"): said once, shared/format.js's words. */
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const sentenceAge = (t, now = Date.now()) => { const a = fmtAge(t, now) || 'earlier'; return a.charAt(0).toUpperCase() + a.slice(1); };
 
 /** One DetailRow (§3.4). */
@@ -1072,10 +1083,11 @@ async function projectItem(p, now) {
   // first handoff (route The Curator)
   const lastSave = f.pairs.map((x) => x && (x.writtenAt || x.lastWriteAt)).filter((v) => Number.isFinite(Date.parse(v))).sort().pop() || f.lastWriteAt || null;
   out.push(mkRow({
-    id: 'first-handoff', state: f.savedAnywhere ? 'ready' : 'waiting',
-    words: f.savedAnywhere ? W('First handoff saved') : W('Waiting for its first handoff'),
+    // v4.19.0 (F14): reading is enough; a save comes when there is something to hand over.
+    id: 'first-handoff', state: f.savedAnywhere || f.readHereAt ? 'ready' : 'waiting',
+    words: f.savedAnywhere ? W('First handoff saved') : f.readHereAt ? W(cap(READY_WORDS.readAgo(fmtAge(f.readHereAt, now)))) : W('Waiting for its first handoff'),
     route: f.savedAnywhere ? localFact(lastSave) : null,
-    act: f.savedAnywhere ? null : { words: W('Copy the start prompt'), target: tgt('agents-brain', id, null, { domain: p.domain, project: p.project }), copy: 'start-prompt' },
+    act: f.savedAnywhere || f.readHereAt ? null : { words: W('Copy the start prompt'), target: tgt('agents-brain', id, null, { domain: p.domain, project: p.project }), copy: 'start-prompt' },
   }));
   // brief (info only, never a need)
   let brief = false;
@@ -1092,7 +1104,7 @@ async function projectItem(p, now) {
 
 function sAgentsMark(f, now, hereName, snoozed) {
   const e = f.entry;
-  return projectMark({ domain: f.domain, project: f.project, needs: e && Array.isArray(e.needs) ? e.needs : null, checkedAt: e ? e.checkedAt : null, inUse: f.savedAnywhere === false ? true : f.inUse === true, savedAnywhere: f.savedAnywhere !== false, knowledgeOnly: f.knowledgeOnly }, { snoozed, now, hereName });
+  return projectMark({ domain: f.domain, project: f.project, needs: e && Array.isArray(e.needs) ? e.needs : null, checkedAt: e ? e.checkedAt : null, inUse: f.savedAnywhere === false ? true : f.inUse === true, savedAnywhere: f.savedAnywhere !== false, knowledgeOnly: f.knowledgeOnly, readHereAt: f.readHereAt }, { snoozed, now, hereName });
 }
 
 /**
@@ -1214,7 +1226,7 @@ async function sharedBrainItem(p) {
  * (LANE_CARD), never a silent switch-on. No other lane control exists (G1).
  * Only with Backup connected (the route refuses on:true without it).
  */
-export async function laneSwitchRow(bk) {
+export async function laneSwitchRow(bk, now = Date.now()) {
   if (!bk || !bk.configured) return null;
   let st = dep('laneStatus');
   if (st === undefined) {
@@ -1222,16 +1234,22 @@ export async function laneSwitchRow(bk) {
   }
   if (!st || typeof st.on !== 'boolean') return null;
   const on = st.on === true;
+  const conn = on ? arrivals({ lane: laneInput(st, dep('laneFacts') || await laneFacts()), now }).connection : null;
   // v4.18.0 audit M4: a lane that is ON but not running says so, in both
   // layouts, with plain words and the one press that resolves it — never a
   // ✓ "within about 2 minutes" over a stopped lane, never a code in Simple.
-  const trouble = on && typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off' ? laneTrouble(st) : null;
+  const trouble = on && typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off' ? laneTrouble(st)
+    : conn && conn.state === 'stopped' ? laneTrouble({ ...st, state: conn.trouble }) : null;
   if (trouble) {
-    return mkRow({ id: 'lane', state: 'needs-you', words: W(trouble.simple, 'Fast lane on · state ' + st.state + (st.words && st.words.pro ? ' · ' + st.words.pro : '')),
+    return mkRow({ id: 'lane', state: 'needs-you', words: W(trouble.simple, trouble.simple + (st.detail && typeof st.detail.why === 'string' && st.detail.why && !trouble.simple.includes(st.detail.why) ? ' ' + st.detail.why : '')),
       act: { words: W(trouble.act), target: tgt('backup', 'backup', 'lane', {}) }, never_pro: true });
   }
-  return mkRow({ id: 'lane', state: on ? 'ready' : 'off', words: W(on ? 'Handoffs and Tasks reach your other computers within about 2 minutes' : 'Handoffs and Tasks travel with Back up now',
-    (on ? 'Fast lane on' : 'Fast lane off') + ' · state ' + (typeof st.state === 'string' ? st.state : 'unknown')),
+  // v4.19.0 (F4): ✓ only when a check worked lately AND something has arrived; before that it is
+  // on and waiting, in the words every other screen uses (shared/arrivals.js). Never a code.
+  const times = conn && conn.state === 'ok' && st.lastSent ? ' · sent ' + (fmtAge(st.lastSent, now) || 'earlier') : '';
+  return mkRow({ id: 'lane', state: !on ? 'off' : conn.state === 'ok' ? 'ready' : 'waiting',
+    words: on ? W(cap(conn.words), cap(conn.words) + times) : W('Handoffs and Tasks travel with Back up now'),
+    ...(on ? { sub: W('Handoffs and Tasks reach your other computers within about 2 minutes'), facts: { connection: conn.state } } : {}),
     act: on ? { words: W('Turn off'), lane: 'off' } : { words: W('Turn on…'), target: tgt('backup', 'backup', 'lane', {}) } });
 }
 
@@ -1249,8 +1267,8 @@ export function laneTrouble(st) {
 
 async function backupItem(now) {
   const bk = await backupFacts();
-  const lane = await laneSwitchRow(bk);
-  const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || 'A computer', here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
+  const lane = await laneSwitchRow(bk, now);
+  const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || UNNAMED_COMPUTER, here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
   return {
     ok: true, id: 'backup', kind: 'backup', title: W('Backup'),
     rows: [
@@ -1259,7 +1277,8 @@ async function backupItem(now) {
       mkRow({ id: 'automatic', state: bk.autoBackup ? 'ready' : 'off', words: W(bk.autoBackup ? 'Automatic backup is on' : 'Automatic backup is off') }),
       ...(lane ? [lane] : []),
       mkRow({ id: 'computers', state: computers.length ? 'ready' : 'off', words: computers.length ? W(plural(computers.length, 'computer', 'computers') + ' seen by Backup', computers.map((c) => c.name + (c.here ? ' (this one)' : ' · as of its backup ' + (fmtAgeSkew(c.lastBackupAt, now) || 'not known'))).join(' · ')) : W('No computer has backed up yet'), facts: { computers } }),
-      mkRow({ id: 'add-computer', state: 'off', words: W('Using The Curator on another computer too?'), act: { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) } }),
+      // F6: offered only while Backup knows one computer.
+      ...(computers.length > 1 ? [] : [mkRow({ id: 'add-computer', state: 'off', words: W('Using The Curator on another computer too?'), act: { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) } })]),
     ],
     actions: [{ id: 'open-page', words: W('Open the page'), href: '#/sync' }],
     checkedAt: new Date(now).toISOString(),
@@ -1305,7 +1324,7 @@ router.get('/item', sameSiteOnly, async (req, res) => {
  * `{on: false, state: 'off', byName: {}}` when the lane is off or unreadable.
  */
 export async function laneTravelSeam() {
-  const off = { on: false, state: 'off', byName: {} };
+  const off = { on: false, state: 'off', byName: {}, changeAt: {}, input: null };
   if (dep('laneTravel') !== undefined) return dep('laneTravel');
   try {
     const { laneContractStatus } = await import('../brain/lane.js');
@@ -1316,13 +1335,16 @@ export async function laneTravelSeam() {
     const machines = Object.keys(lf.machines || {});
     const names = machines.length ? await namesFor(machines.map((m) => ({ agent: `lane/${m}` }))) : new Map();
     const byName = {};
+    const changeAt = {};   // when that computer last SENT a change, beside when it arrived here
     for (const m of machines) {
       const n = names.get(`lane/${m}`);
       const at = lf.machines[m].receivedAt || lf.machines[m].sentAt;
       if (!n || n.here || !at) continue;
       if (!byName[n.computer] || Date.parse(at) > Date.parse(byName[n.computer])) byName[n.computer] = at;
+      const sent = lf.machines[m].sentAt;
+      if (sent && (!changeAt[n.computer] || Date.parse(sent) > Date.parse(changeAt[n.computer]))) changeAt[n.computer] = sent;
     }
-    return { on: true, state: st.state, byName };
+    return { on: true, state: st.state, byName, changeAt, input: laneInput(st, lf) };
   } catch { return off; }
 }
 
@@ -1334,9 +1356,10 @@ export function withLaneTravel(payload, lane) {
     ...payload,
     others: (payload.others || []).map((o) => {
       const at = l.on && typeof by[o.name] === 'string' ? by[o.name] : null;
-      return { ...o, via: at ? 'lane' : (o.via || 'backup'), laneAt: at };
+      const change = l.on && l.changeAt && typeof l.changeAt[o.name] === 'string' ? l.changeAt[o.name] : null;
+      return { ...o, via: at ? 'lane' : (o.via || 'backup'), laneAt: at, ...(change ? { changeAt: change } : {}) };
     }),
-    lane: { on: l.on === true, state: typeof l.state === 'string' ? l.state : 'off' },
+    lane: { on: l.on === true, state: typeof l.state === 'string' ? l.state : 'off', ...(l.connection ? { connection: l.connection } : {}) },
   };
 }
 
@@ -1366,7 +1389,9 @@ router.get('/travel', sameSiteOnly, async (req, res) => {
         git = { state: present.length ? order.find((x) => present.includes(x)) : 'ok' };
       }
     }
-    res.json(withLaneTravel(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, now }), await laneTravelSeam()));
+    const lane = await laneTravelSeam();
+    if (lane.on && lane.input) lane.connection = arrivals({ lane: lane.input, now }).connection;
+    res.json(withLaneTravel(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, lane: lane.connection ? { connection: lane.connection } : null, now }), lane));
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }

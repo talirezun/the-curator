@@ -59,7 +59,15 @@ function drillOf(rows, pro) { return IT.drillModel({ ok: true, id: 'backup', kin
 
 section('§1 the server row');
 {
-  const on = await rowFor({ on: true, state: 'ok' });
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const on = await rowFor({ on: true, state: 'ok', lastSent: ago(2), lastReceived: ago(40), detail: { lastCheckedAt: ago(1) } });
+  // v4.19.0 (F4): never ✓ and never "in step" before something arrived; one time per fact; no code on screen, Pro included.
+  ok(/^Kept in step · checked 1 min ago$/.test(on.words.simple) && /sent 2 min ago/.test(on.words.pro) && !/state|\d{4}-\d\d/.test(on.words.pro), '★ F4: after an arrival and a fresh check it is kept in step, with the check’s own time', on.words);
+  const fresh = await rowFor({ on: true, state: 'ok' });
+  const sent = await rowFor({ on: true, state: 'ok', lastSent: ago(1), detail: { lastCheckedAt: ago(1) } });
+  ok(fresh.state === 'waiting' && sent.state === 'waiting' && !/in step/i.test(fresh.words.simple + sent.words.simple) && /nothing has arrived yet/.test(sent.words.simple), '★ F4: just turned on, or sent and nothing arrived: waiting, never “in step”', [fresh.words, sent.words]);
+  const failing = await rowFor({ on: true, state: 'ok', lastSent: ago(9), lastReceived: ago(40), detail: { lastCheckedAt: ago(1), lastError: { code: 'x' } } });
+  ok(failing.state !== 'ready', 'F4: a check that failed is not a check', failing.words);
   ok(on && on.id === 'lane' && on.state === 'ready' && on.act && on.act.lane === 'off' && on.act.words.simple === 'Turn off' && !on.act.target, 'on: a ready line whose act is “Turn off” (acts here, no flow)', on);
   const off = await rowFor({ on: false, state: 'off' });
   ok(off && off.state === 'off' && off.act && off.act.words.simple === 'Turn on…' && off.act.target && off.act.target.flow === 'lane' && !off.act.lane, 'off: “Turn on…” opens the lane flow (consent first)', off);

@@ -387,7 +387,10 @@ async function useFactsHere(machineRows = null) {
   // A32: the harnesses with their OWN settings file here (Setup's presence rule).
   const ownFile = (Array.isArray(machineRows) ? machineRows : [])
     .filter((r) => r && (r.files || []).some((x) => x && x.present === true && x.via === 'own')).map((r) => r.id);
-  return { sessions, open, connected, stamps, ownFile };
+  // v4.19.0 (F14): when each harness last read each project here (the log joined with what the app kept of it).
+  let reads = null;
+  try { reads = await (await import('../brain/project-reads.js')).projectReadsHere({ sessions, connected }); } catch { reads = null; }
+  return { sessions, open, connected, stamps, ownFile, reads };
 }
 
 /**
@@ -410,7 +413,9 @@ export function harnessesUsedHere(facts, project, nowMs) {
  * toFix[i].inUse = its tool's (an item with no tool — a project-wide need —
  * stays true: it is never demoted to Set up later). Never throws.
  */
-export async function attachInUse({ project, pairs, machineIds, result, facts = null, now: nowArg = null }) {
+export async function attachInUse({ domain = null, project: name, pairs, machineIds, result, facts = null, now: nowArg = null }) {
+  // v4.19.0: the project in ITS domain (validated by the route): one name in two domains is two projects.
+  const project = domain ? { domain, project: name } : name;
   const f = facts || await useFactsHere();
   const sessions = f.sessions;
   const norm = (h) => { try { const n = normaliseHarness(h); return n && n.id ? n.id : null; } catch { return null; } };
@@ -451,6 +456,7 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     if (removedHere.has(t.id) && !(t.bridge && (t.bridge.state === 'ok' || t.bridge.state === 'fix'))) {
       t.use = { ...t.use, inUse: false, removedHere: true, lost: false, callsHere: false };
     }
+    if (f.reads && domain) t.readHereAt = f.reads.at(domain, name, t.id);
     byTool.set(t.id, t.use.inUse);
   }
   // v4.14.2: is the PROJECT in use here — by its own evidence only (a call that
@@ -462,6 +468,7 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     if (u.inUse) { projectWhy = u.why; break; }
   }
   result.projectUse = { inUse: projectWhy !== null, why: projectWhy };
+  if (f.reads && domain) result.readHereAt = f.reads.newest(domain, name);
   for (const f of result.toFix || []) {
     f.inUse = typeof f.tool === 'string' && byTool.has(f.tool) ? byTool.get(f.tool) : true;
   }
@@ -600,7 +607,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), harnessId: CLAUDE_CODE_ROW },
       { sessions: p && hereIds.has(p.machine) ? facts.sessions : [], connected: facts.connected },
     );
-    const usedHere = harnessesUsedHere(facts, project, Date.now());
+    const usedHere = harnessesUsedHere(facts, { domain, project }, Date.now());
     const usedElsewhere = [...harnessesUsedHere(facts, null, Date.now())].filter((h) => !usedHere.has(h));
     const result = collectProjectSetup({
       domain, project, pairs, machine: mf, machineRows, home: home(),
@@ -612,7 +619,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
     // (in-use.js), served on each tool and each fix. Display only; additive.
-    await attachInUse({ project, pairs, machineIds: mf.ids, result, facts });
+    await attachInUse({ domain, project, pairs, machineIds: mf.ids, result, facts });
     // Copyable entries and skill links on each row (v3.78.0).
     const launch = launchLine();
     const zips = skillsDir() ? SKILL_NAMES.map((n) => ({ name: n, href: `/api/setup/skills/${n}.zip` })) : [];

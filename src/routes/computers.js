@@ -18,9 +18,10 @@ import { Router } from 'express';
 import { newestArrival } from '../public/next/shared/as-of.js';
 import { getDomainsDir, getComputerName, setComputerName, getSetupTools } from '../brain/config.js';
 import {
-  readComputerFiles, readOwnComputerFile, resolveOwnName, defaultComputerName, osComputerName,
+  knownComputerFiles, namedComputers, readOwnComputerFile, resolveOwnName, defaultComputerName, osComputerName,
 } from '../brain/computers.js';
-import { groupComputers2, computerNames, installIdOfMachine } from '../public/next/shared/machine-name.js';
+import { groupComputers2, installIdOfMachine } from '../public/next/shared/machine-name.js';
+import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import {
   inUseOf, projectUseOf, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
   CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
@@ -104,12 +105,16 @@ function groupsFor({ files, here, trailers, machinesSeen, hereName }) {
     files, installIdsHere: here.installIds, machinesSeen: [...here.machineIds, ...machinesSeen],
     installIdsSeen: Object.keys((trailers && trailers.lastBackupAt) || {}),
   });
-  return { groups, names: computerNames(groups, { hereName }) };
+  return { groups, names: namedComputers(groups, { hereName }) };
 }
 
 async function computersPayload({ machinesSeen = [] } = {}) {
   const domainsDir = getDomainsDir();
-  const [files, here, sf, osName] = await Promise.all([readComputerFiles(domainsDir), hereFacts(), syncFacts(), osComputerName()]);
+  const [here, sf, osName] = await Promise.all([hereFacts(), syncFacts(), osComputerName()]);
+  // F7: a computer with no name file here yet is named from the fetched copy.
+  const ids = [...machinesSeen.map((m) => installIdOfMachine(m)), ...Object.keys((sf.trailers && sf.trailers.lastBackupAt) || {})]
+    .filter((id) => id && !here.installIds.includes(id));
+  const files = await knownComputerFiles(domainsDir, ids);
   let setting = null;
   try { setting = getComputerName(); } catch { setting = null; }
   const own = resolveOwnName({ setting, platform: process.platform, osName: osName || '' });
@@ -148,7 +153,7 @@ async function computersPayload({ machinesSeen = [] } = {}) {
   } catch { lane = null; }
   const others = [];
   for (const g of groups.filter((x) => !x.here)) {
-    const n = names.get(g.key) || { name: 'A computer', named: false };
+    const n = names.get(g.key) || { name: UNNAMED_COMPUTER, named: false };
     const last = lastOf(g);
     const lf = laneOf(g.machineIds, lane);
     const platform = (g.files.find((f) => f.platform) || {}).platform || null;
@@ -262,8 +267,8 @@ export function backupComputersFrom({ groups = [], names = new Map(), trailers =
     for (const id of g.installIds || []) { const t = trailers[id]; if (t && (!best || Date.parse(t) > Date.parse(best))) best = t; }
     if (g.here && !best && thisComputer.lastBackupAt) best = thisComputer.lastBackupAt;
     if (!best) continue;
-    const n = g.here ? { name: thisComputer.name } : ((names && names.get(g.key)) || { name: 'A computer' });
-    out.push({ key: g.key, name: n.name || 'A computer', here: !!g.here, lastBackupAt: best });
+    const n = g.here ? { name: thisComputer.name } : ((names && names.get(g.key)) || { name: UNNAMED_COMPUTER });
+    out.push({ key: g.key, name: n.name || UNNAMED_COMPUTER, here: !!g.here, lastBackupAt: best });
   }
   out.sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0) || (Date.parse(b.lastBackupAt) || 0) - (Date.parse(a.lastBackupAt) || 0));
   return { configured: true, count: out.length, computers: out };
@@ -433,7 +438,7 @@ export async function presencePayload(now = Date.now()) {
   // Other computers: only what they saved.
   const others = [];
   for (const g of comp._groups.filter((x) => !x.here)) {
-    const n = comp._names.get(g.key) || { name: 'A computer' };
+    const n = comp._names.get(g.key) || { name: UNNAMED_COMPUTER };
     // v4.18.0 (P14): each save credited to ONE row by the project page's rule
     // (setup-check.js creditedRowOf ← in-use.js rowOfSave; another computer's
     // save has no session here, so `connected` decides) — one answer on every screen.
