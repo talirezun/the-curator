@@ -40,6 +40,7 @@
  * Isolated: CURATOR_TEST_USER_DATA_DIR / CURATOR_TEST_DOMAINS_DIR per computer,
  * HOME in a temp folder, GIT_CONFIG_GLOBAL=/dev/null.
  */
+import { readdirSync, statSync } from 'node:fs';
 import * as W from './test-helpers/lane-world.mjs';
 
 let passed = 0, failed = 0;
@@ -181,6 +182,14 @@ try {
   const idle1 = await W.tick(A); const idle2 = await W.tick(B);
   ok(idle1.outcome === 'nothing' && idle2.outcome === 'nothing', 'an idle tick sends and receives nothing', [idle1.outcome, idle2.outcome]);
   ok(idle1.sent && idle1.sent.gitCalls === 0, 'an idle send runs no git at all');
+  // v4.19.0: an idle tick writes NOTHING: not a byte, not an inode, not a folder time.
+  W.activate(A);
+  const laneStamp = () => { const out = []; const walk = (d) => { for (const n of readdirSync(d).sort()) { const f = W.path.join(d, n); const s = statSync(f, { bigint: true }); out.push(`${f} ${s.ino} ${s.mtimeNs} ${s.ctimeNs}`); if (s.isDirectory()) walk(f); } }; walk(A.userData); const top = statSync(W.path.join(A.userData, '.state-lane'), { bigint: true }); return [...out, String(top.mtimeNs)].join('\n'); };
+  const s0 = laneStamp(); const c0 = (await lane.laneContractStatus()).connection;
+  for (let i = 0; i < 3; i++) ok((await lane.runLaneOnce()).outcome === 'nothing', 'idle');
+  const c1 = (await lane.laneContractStatus()).connection;
+  ok(laneStamp() === s0, 'three idle ticks write no file: no lock, no send record, no status');
+  ok(c1.state === 'ok' && c1.checkedAt > c0.checkedAt && c1.arrivedAt, 'and the last check that worked is known, from memory', [c0, c1]);
   // No lane commit in main; main carries no lane path.
   const laneTip = W.git(['rev-parse', `refs/heads/curator-state/${A.machine}`], { gitDir: remote }).trim();
   W.activate(A); await W.sync.sync(); W.activate(B); await W.sync.sync();
