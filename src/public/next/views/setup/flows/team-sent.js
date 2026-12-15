@@ -9,6 +9,7 @@
 // written by an agent are shown word for word. The files themselves are Pro's.
 
 import { fmtAge } from '../../../shared/format.js';
+import { monogram } from '../../projects/model.js';
 import { TASK_STATES, TEAM_SETUP, TEAM_SENT as S, cleanName, joinList } from '../../../shared/words.js';
 
 const STATE = { todo: 'To do', 'in-progress': 'In progress', 'in-review': 'In review', merged: 'Merged', blocked: 'Blocked', canceled: 'Canceled' };
@@ -40,16 +41,18 @@ function frontOf(text) {
 /**
  * @param files  [{ kind, path, task?, text }]
  * @param team   the project's team facts (names for GitHub's numbers)
- * @returns { groups: [{ label, rows: [{ icon, title, sub }], texts: [{ label, text }] }], missing: [{ where, field, value }] }
+ * @returns { you: { title, rest, rows }, project: { name, rows }, numbers: [{ k, v }], missing: [{ where, field, value }] }
+ *   rows are shared/drawer.js drawerCard's. `numbers` are codes and counters: one sentence in Simple, the table in Pro.
  */
 export function sentModel(files, team, now = Date.now()) {
   const list = Array.isArray(files) ? files : [];
   const missing = [];
   const numbers = [];
-  const number = (label, value) => { if (value !== undefined && value !== '') numbers.push({ icon: 'page', title: label, sub: String(value) }); };
+  const number = (label, value) => { if (value !== undefined && value !== '') numbers.push({ k: label, v: String(value) }); };
   const left = (where, t) => { for (const [field, value] of t.rest()) missing.push({ where, field, value }); };
   const age = (t) => (t ? fmtAge(t, now) || S.unknownTime : '');
   const people = team && Array.isArray(team.people) ? team.people : [];
+  const isMe = (id) => people.some((x) => x.here && x.person === Number(id));
   const person = (id) => { const p = people.find((x) => x.person === Number(id)); return p ? p.name : S.account(id); };
   const login = (l) => { const p = people.find((x) => x.login === l); return p ? p.name : '@' + l; };
   const labels = new Map(); const computers = new Map();
@@ -62,7 +65,7 @@ export function sentModel(files, team, now = Date.now()) {
   const agent = (id) => (id === 'agent' ? S.anAgent : cleanName(labels.get(id) || id));
   const ref = (r) => { const v = String(r); if (v[0] === '@') return login(v.slice(1)); const m = /^([^@]+)@(.+)$/.exec(v); return m ? agent(m[1]) + ' · ' + (computers.get(m[2]) || S.otherComputer) : v; };
 
-  const you = []; const project = []; const goals = [];
+  const you = []; const project = []; const goals = []; const head = { name: '', computer: '', times: [] }; let projectName = '';
   const tasks = new Map();
   const task = (id) => { if (!tasks.has(id)) tasks.set(id, { title: '', rows: [], texts: [] }); return tasks.get(id); };
 
@@ -72,26 +75,31 @@ export function sentModel(files, team, now = Date.now()) {
     if (doc === undefined || (Array.isArray(doc) && doc.indexOf(undefined) !== -1) || (doc && !TEAM_SETUP.files[f.kind])) { missing.push({ where: name, field: f.path, value: f.text }); continue; }
     const t = taker(doc);
     if (f.kind === 'format') {
-      const app = t.take('app'); if (app) you.push({ icon: 'curator', title: 'The Curator ' + app, sub: S.appSub });
+      const app = t.take('app'); number(S.app, app);
       number(S.format, t.take('v'));
     } else if (f.kind === 'member') {
-      you.unshift({ icon: 'person', title: String(t.take('name') || ''), sub: S.nameSub }, { icon: 'computer', title: String(t.take('computer.name') || ''), sub: S.computerSub });
+      head.name = String(t.take('name') || ''); head.computer = String(t.take('computer.name') || '');
       number(S.computerNumber, t.take('computer.id'));
     } else if (f.kind === 'me') {
       const joined = t.take('joinedAt'); const gone = t.take('leftAt');
-      if (joined || gone) you.push({ icon: 'clock', title: gone ? S.left(age(gone)) : S.joined(age(joined)), sub: gone && joined ? S.joined(age(joined)) : '' });
-      for (let i = 0, n = t.count('agents'); i < n; i++) { const id = t.take('agents.' + i + '.id'); const label = t.take('agents.' + i + '.label'); const at = t.take('agents.' + i + '.lastSaved'); you.push({ icon: 'harness', title: String(label || id), sub: at ? S.lastSave(age(at)) : S.noSave }); }
+      if (joined) head.times.push(S.joined(age(joined))); if (gone) head.times.push(S.left(age(gone)));
+      for (let i = 0, n = t.count('agents'); i < n; i++) { const id = t.take('agents.' + i + '.id'); const label = t.take('agents.' + i + '.label'); const at = t.take('agents.' + i + '.lastSaved'); you.push({ mono: monogram(id, label), title: String(label || id), end: at ? S.lastSave(age(at)) : S.noSave }); }
       t.take('agents');
       const share = t.take('share.handoffs'); if (share !== undefined) you.push({ icon: 'handoff', title: share ? S.handoffsOn : S.handoffsOff, sub: '' });
       const yes = t.take('orchestrates'); const who = t.take('orchestratesAgent'); const no = t.take('declined');
       if (yes !== undefined) { you.push({ icon: 'choice', title: S.plansYes, sub: who ? agent(who) : '' }); number(S.request, yes); }
       if (no !== undefined) { you.push({ icon: 'choice', title: S.plansNo, sub: '' }); number(S.request, no); }
     } else if (f.kind === 'team') {
-      project.push({ icon: 'project', title: String(t.take('name') || ''), sub: S.projectSub });
+      projectName = String(t.take('name') || '');
       const p = t.take('orchestrator.person'); const a = t.take('orchestrator.agent');
-      project.push({ icon: 'choice', title: S.plans(person(p)), sub: a ? agent(a) : '' });
+      project.push({ ...(a ? { mono: monogram(a, agent(a)) } : { icon: 'choice' }), title: isMe(p) ? S.plansYours(a ? agent(a) : '') : S.plans(person(p), a ? agent(a) : '') });
       number(S.plansSince, t.take('orchestrator.since'));
-      for (let i = 0, n = t.count('previous'); i < n; i++) { project.push({ icon: 'choice', title: S.plannedBefore(person(t.take('previous.' + i + '.person'))), sub: '' }); number(S.plannedSince, t.take('previous.' + i + '.since')); }
+      for (let i = 0, n = t.count('previous'); i < n; i++) {
+        // Who planned before is a line only when it is somebody else than who plans now; the change it began with is always a number.
+        const was = t.take('previous.' + i + '.person'); const title = S.plannedBefore(isMe(was) ? 'You' : person(was));
+        if (was !== p && !project.some((x) => x.title === title)) project.push({ icon: 'choice', title });
+        number(S.plannedSince(isMe(was) ? S.you2 : person(was)), t.take('previous.' + i + '.since'));
+      }
       const next = t.take('next.person'); if (next !== undefined) { project.push({ icon: 'choice', title: S.askedToPlan(person(next)), sub: '' }); number(S.request, t.take('next.offer')); }
       for (let i = 0, n = t.count('removed'); i < n; i++) {
         const who = person(t.take('removed.' + i + '.person')); project.push({ icon: 'x', title: S.removed(who), sub: age(t.take('removed.' + i + '.at')) });
@@ -152,10 +160,9 @@ export function sentModel(files, team, now = Date.now()) {
   }
   // Two files may say one number (the project's, the format's): once is enough.
   const seen = new Set();
-  const once = numbers.filter((r) => { const k = r.title + '\n' + r.sub; return !seen.has(k) && seen.add(k); });
-  const groups = [{ label: S.you, rows: you, texts: [] }, { label: S.project, rows: project, texts: goals }]
-    .concat([...tasks].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, x]) => ({ label: (id + ' ' + x.title).trim(), rows: x.rows, texts: x.texts })),
-      [{ label: S.also, rows: missing.map((m) => ({ icon: 'page', title: m.where + ' · ' + m.field, sub: typeof m.value === 'string' ? m.value : JSON.stringify(m.value) })), texts: [] }, { label: S.numbers, note: S.numbersWhy, rows: once, texts: [] }])
-    .filter((g) => g.rows.length || g.texts.length);
-  return { groups, missing };
+  const once = numbers.filter((r) => { const k = r.k + '\n' + r.v; return !seen.has(k) && seen.add(k); });
+  for (const g of goals) project.push({ icon: g.label === S.goal ? 'project' : 'choice', title: g.label, texts: [{ text: g.text }] });
+  // One line per task: how it stands and who has it, then its notes and short handoffs, whole.
+  for (const [id, x] of [...tasks].sort(([a], [b]) => (a < b ? -1 : 1))) project.push({ icon: 'markdown', title: (id + ' ' + x.title).trim(), sub: x.rows.map((r) => [r.title, r.sub].filter(Boolean).join(' · ')), texts: x.texts });
+  return { you: { title: head.name ? TEAM_SETUP.you(head.name) : S.you, rest: [head.computer, ...head.times].filter(Boolean).join(' · '), rows: you }, project: { name: projectName || (team && team.name) || '', rows: project }, numbers: once, missing };
 }

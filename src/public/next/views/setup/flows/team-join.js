@@ -12,13 +12,13 @@
 // Writes: POST /api/team/connect, /join, and /:domain/:project/undo.
 
 import { button } from '../../../shared/button.js';
-import { drawerGroup } from '../../../shared/drawer.js';
+import { drawerCard, drawerCards } from '../../../shared/drawer.js';
 import { notice } from '../../../shared/notice.js';
 import { icon } from '../../../shared/icons.js';
 import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { TEAM_JOIN, TEAM_NO_ACCESS, TEAM_SETUP, TEAM_START, joinList } from '../../../shared/words.js';
 import { esc, fieldHtml, mainActs, optionButton, outcomeHtml, railHtml } from './common.js';
-import { stack, lead, line, note, acts, PRIVATE, TOKEN_FIELD, str, arr, refusal, errorHtml, tokenStepHtml, checkPlace, sendToken, nameField, accountRow, sharedPress, followField } from './team-parts.js';
+import { stack, lead, line, note, acts, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, tokenStepHtml, checkPlace, sendToken, nameField, accountRow, sharedPress, followField } from './team-parts.js';
 
 const CODE_RE = /sbi_[A-Za-z0-9_-]+/;
 /** The invite code in what was pasted: the code alone, or the whole message around it. Pure. */
@@ -78,18 +78,18 @@ function step3(st, ctx) {
   if (!f) return st.error ? errorHtml(st) + mainActs({ label: TEAM_NO_ACCESS.tryAgain, id: 'su-team-again', attrs: { 'data-su-act': 'team-again' } }) : '<p class="su-lead" aria-busy="true">Reading the project…</p>';
   if (f.joined) return stack(notice({ tone: 'info', title: TEAM_SETUP.alreadyIn })) + openProject();
   const here = hereFacts(ctx && ctx.overview);
-  const rows = [{ icon: 'harness', title: TEAM_JOIN.agentTitle, sub: TEAM_JOIN.agentDetail(here.agents, here.computer) },
-    { icon: 'handoff', title: TEAM_JOIN.handoffTitle, sub: st.handoffs ? TEAM_JOIN.handoffDetail : TEAM_SETUP.notSentNow,
-      action: { kind: 'quiet', label: st.handoffs ? TEAM_JOIN.dontSend : TEAM_SETUP.sendAgain, id: 'su-team-share', attrs: { 'data-su-act': 'team-share' } } }];
-  const own = [{ icon: 'domain', title: TEAM_JOIN.copyTitle, sub: st.domain ? TEAM_JOIN.copyDetail(st.domain) : TEAM_SETUP.noDomain,
-    action: st.domain ? { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-domain', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'domain' } } : { kind: 'secondary', label: TEAM_SETUP.newDomain, id: 'su-team-new-domain', attrs: { 'data-su-act': 'team-new-domain' } } }, accountRow(st)].filter(Boolean);
+  // EVERYTHING that leaves, before the press (composeMember and composeTeamProject in src/brain/team-view.js); Simple and Pro alike.
+  const goes = [{ icon: 'harness', title: TEAM_JOIN.agentTitle(here.agents, here.computer), sub: TEAM_JOIN.agentDetail },
+    { icon: 'markdown', title: TEAM_JOIN.tasksTitle, sub: TEAM_JOIN.tasksDetail }, handoffRow(st.handoffs), accountRow(st), { icon: 'page', title: TEAM_JOIN.numbersTitle, sub: TEAM_JOIN.numbersDetail }];
+  const stays = [{ icon: 'markdown', title: TEAM_JOIN.privateTitle }, { icon: 'domain', title: TEAM_JOIN.copyTitle, sub: st.domain ? TEAM_JOIN.copyDetail(st.domain) : TEAM_SETUP.noDomain,
+    action: st.domain ? { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-domain', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'domain' } } : { kind: 'secondary', label: TEAM_SETUP.newDomain, id: 'su-team-new-domain', attrs: { 'data-su-act': 'team-new-domain' } } }];
   const pick = st.picking ? '<div class="su-pick" role="radiogroup" aria-label="' + esc(TEAM_SETUP.whichDomain) + '"><p class="su-ph">' + esc(TEAM_SETUP.whichDomain) + '</p>' +
     arr(f.domains).map((d) => optionButton({ cls: 'su-opt', radio: true, on: d === st.domain, id: 'su-team-d-' + d.replace(/[^A-Za-z0-9_-]/g, '-'), act: 'team-domain', value: d, inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('domain', { size: 16 }) + '<b>' + esc(d) + '</b>' })).join('') + '</div>' : '';
   const same = took(st) ? '<div class="su-pick" role="group" aria-label="' + esc(TEAM_SETUP.sameName) + '"><p class="su-ph">' + esc(TEAM_SETUP.sameName) + '</p><label class="su-opt su-opt-stack"><input type="checkbox" class="cur-check" id="su-team-use" data-su-act="team-use"' + (st.useExisting ? ' checked' : '') + '>' +
     '<span class="su-opt-text"><b>' + esc(TEAM_SETUP.useIt) + '</b><span>' + esc(TEAM_SETUP.useItDetail) + '</span></span></label></div>' : '';
   const gone = f.seen === false ? notice({ tone: 'attention', title: TEAM_SETUP.notFound(f.project.name), line: TEAM_SETUP.notFoundLine }) + acts(button({ kind: 'secondary', size: 'sm', label: CHECK_AGAIN, id: 'su-team-again', attrs: { 'data-su-act': 'team-again' } })) : '';
-  return stack((st.code ? '' : lead(TEAM_JOIN.found(f.project.name, f.brain.label).replace(/^✓ /, '') + '.')) + gone + nameField(st) + drawerGroup({ label: TEAM_START.seesHead, rows }) + PRIVATE() + note('info', TEAM_START.trust()) +
-    drawerGroup({ label: 'On this computer', rows: own }) + pick + same + note('info', TEAM_JOIN.noWork) + errorHtml(st) +
+  return stack((st.code ? '' : lead(TEAM_JOIN.found(f.project.name, f.brain.label).replace(/^✓ /, '') + '.')) + gone + drawerCards(drawerCard({ brain: 'team', title: TEAM_JOIN.goesHead, bodyHtml: nameField(st), rows: goes }) +
+      drawerCard({ icon: 'lock', title: TEAM_JOIN.privateHead, rest: TEAM_JOIN.privateRest, rows: stays })) + pick + same + note('info', TEAM_START.trust()) + note('info', TEAM_JOIN.noWork) + errorHtml(st) +
     (st.domain ? mainActs({ label: st.busy ? 'Joining…' : TEAM_JOIN.button, id: 'su-team-go', disabled: !!st.busy, attrs: { 'data-su-act': 'team-go' } })
       : acts(button({ kind: 'secondary', size: 'sm', label: CHECK_AGAIN, id: 'su-team-recheck', attrs: { 'data-su-act': 'team-again' } }))));
 }

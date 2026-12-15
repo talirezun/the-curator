@@ -15,7 +15,7 @@ import { button } from '../../../shared/button.js';
 import { notice } from '../../../shared/notice.js';
 import { drawerGroup } from '../../../shared/drawer.js';
 import { markerShape } from '../../../shared/status.js';
-import { TEAM_PLACE, TEAM_JOIN, TEAM_NO_ACCESS, TEAM_SETUP, TEAM_START, refusalWords } from '../../../shared/words.js';
+import { TEAM_PLACE, TEAM_JOIN, TEAM_NO_ACCESS, TEAM_SENT, TEAM_SETUP, TEAM_START, refusalWords } from '../../../shared/words.js';
 import { copyButton } from '../level.js';
 import { esc, fieldHtml, mainActs, refusalHtml } from './common.js';
 
@@ -32,6 +32,9 @@ export const acts = (html) => '<p class="su-acts">' + html + '</p>';
 /** A button that opens a page on GitHub (the wire lets nothing else through). */
 export const github = (label, path, id, o) => button(Object.assign({ kind: 'secondary', label, icon: 'ext', id, attrs: { 'data-su-act': 'team-github', 'data-su-value': 'https://github.com/' + path } }, o || {}));
 export const question = (t) => '<p class="su-ph su-ask">' + esc(t) + '</p>';
+/** The switch of the short handoffs, as one line of your card: what it is, or that they are not sent. */
+export const handoffRow = (on) => ({ icon: 'handoff', title: on ? TEAM_JOIN.handoffTitle : TEAM_SENT.handoffsOff, sub: on ? TEAM_JOIN.handoffDetail : TEAM_SETUP.notSentNow,
+  action: { kind: 'quiet', label: on ? TEAM_JOIN.dontSend : TEAM_SETUP.sendAgain, id: 'su-team-share', attrs: { 'data-su-act': 'team-share' } } });
 export const PRIVATE = () => note('lock', TEAM_START.stays);
 
 /** A refused answer as ONE sentence that says what happened and what to do. Pure. */

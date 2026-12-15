@@ -301,7 +301,10 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
   const place = { repo: 'acme-demo/search-team', owner: 'acme-demo', name: 'search-team', ownerKind: 'organization' };
   const inv = { invitation: { message: 'm', repo: place.repo }, place };
   const J = { ...join.init({}), place };
-  for (const [name, flow, st] of [['start, one step', team, { ...base, ...off, who: 'b1' }], ['start, new people', team, { ...base, ...off, who: 'new' }], ['GitHub token', team, { ...base, ...off, who: 'new', step: 2, place }],
+  const found = { ok: true, connected: 'b1', project: { name: 'ticket-search' }, brain: { label: 'Platform team', repo: place.repo }, domains: ['work'], domain: 'work' };
+  const asked = { ...on, data: { ...on.data, team: { ...teamOn, youAreOwner: false, connection: null, plannerOffer: { person: 100, name: 'Ana Kos', number: 3, toYou: true, declined: false } } } };
+  const sent = { sentAt: new Date().toISOString(), files: [{ kind: 'member', path: 'member.json', text: JSON.stringify({ name: 'Ana Kos', computer: { id: '9256112a', name: 'MacBook Pro' } }) }] };
+  for (const [name, flow, st] of [['join, what you share', join, { ...J, code: 'x', step: 3, found, domain: 'work', login: 'ben-demo' }], ['asked to plan', team, { ...base, ...asked }], ['what the team sees', team, { ...base, ...on, page: 'sent', sent }], ['start, one step', team, { ...base, ...off, who: 'b1' }], ['start, new people', team, { ...base, ...off, who: 'new' }], ['GitHub token', team, { ...base, ...off, who: 'new', step: 2, place }],
     ['started', team, { ...base, ...off, started: true, runId: 'r', ...inv }], ['started, new people', team, { ...base, ...off, started: true, newPeople: true, runId: 'r', ...inv }], ['how it stands, stopped', team, { ...base, ...on }],
     ['who plans', team, { ...base, ...on, page: 'planner', agent: 'person:200' }], ['remove', team, { ...base, ...on, page: 'remove', person: { id: 300, name: 'Cara Lund', label: 'Cara' }, open: ['T-007', 'T-008'] }], ['leave', team, { ...base, ...on, page: 'leave', open: ['T-009'] }], ['stop', team, { ...base, ...on, page: 'stop' }],
     ['join, invitation', join, J], ['join, no access', join, { ...J, step: 2, blocked: { reason: 'no-access', login: 'ben-demo' } }]]) {

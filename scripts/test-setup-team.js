@@ -37,7 +37,7 @@ const section = (t) => console.log('\n' + t);
 const APP = `globalThis.__pages = []; export const navigate = (v) => globalThis.__pages.push(v); export const afterViewMount = () => {}; export const requestDomain = () => {}; export const requestDomainFold = () => {};
 export const ADD_SOURCES_FOLD = 'x'; export const requestSettingsSection = () => {}; export const currentMountToken = () => 1; export const closeReader = () => {};
 export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
-const MEM = `export const VIEWED_PROJECT = 'curator:viewed-project'; export const viewedProject = () => globalThis.__viewed; export const requestProject = (d, p) => globalThis.__pages.push(d + '/' + p);`;
+const MEM = `export const VIEWED_PROJECT = 'curator:viewed-project'; export const viewedProject = () => globalThis.__viewed; export const requestProject = (d, p, o) => { globalThis.__asked = [d, p, o]; globalThis.__pages.push(d + '/' + p); };`;
 const SHARED = `export const goToTeamBrain = (id, o) => globalThis.__pages.push('team:' + (id || '') + (o ? ':' + o.chosen : ''));`;
 register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ const own = c.parentURL && c.parentURL.includes("/src/public/next/views/setup/");'
   + 'const front = c.parentURL && c.parentURL.includes("/src/public/next/"); const to = (t) => ({ url: "data:text/javascript," + encodeURIComponent(t), shortCircuit: true });'
@@ -208,7 +208,7 @@ ok(/Put back as it was\./.test(body()) && /Start the Team project/.test(body()) 
 await press('su-level-back');
 ok(crumb() === 'ticket-search' && /Work with other people Off/.test(body()), 'Back leads to the project’s own page', crumb());
 await press(line('code', 'ticket-search'), '02-start-one-step');
-ok(!/Place on GitHub/.test(body()) && /Who do you want to work with\?/.test(body()) && /People you already share with in your Shared Brain “search-team”/.test(body()) && /everyone in this Shared Brain can read all of this/.test(body()) && /Ana Kos · /.test(body()) && !el('su-team-name'), '★ 02: with a Shared Brain it is ONE step', body());
+ok(!/Place on GitHub/.test(body()) && /Who do you want to work with\?/.test(body()) && /People you already share with in your Shared Brain “search-team”/.test(body()) && /everyone in this Shared Brain can read all of this/.test(body()) && /Ana Kos \(you\) · MacBook Pro/.test(body()) && /Project “ticket-search”/.test(body()) && /Your (Codex|Claude Code) plans the tasks/.test(body()) && !el('su-team-name'), '★ 02: with a Shared Brain it is ONE step', body());
 await press('su-team-who-new', '02-new-people-chosen');
 ok(/Place on GitHub/.test(body()) && !!el('su-team-who-new') && doc.activeElement.id === 'su-team-who-new', '“New people”: the place is asked, the press keeps its focus', doc.activeElement.id);
 await type('su-team-repo', REPO.toUpperCase()); await press('su-team-next');
@@ -246,10 +246,18 @@ ok(el('su-team-token').value === tokens[200], 'the GitHub token stays in its fie
 repo.people[200] = 'read'; await press('su-team-check', 'no-write');
 ok(/You can read the team’s folder, but not write to it\. Ask the person who invited you for the role “Write”\./.test(body()) && !!el('su-team-check'), 'access without the right to write: what to ask for, and Try again', body());
 repo.people[200] = 'write'; await tick(ana); await press('su-team-check', '04b-join-share');
-ok(/Your name, as the team sees it/.test(body()) && /Codex on ThinkPad, and how far your tasks are/.test(body()) && /is kept in your domain “work”/.test(body()) && /Joining starts no work\. You accept each task yourself\./.test(body()) && !el('su-team-token') && /Your GitHub account ben-demo/.test(body()) && !/was not found/.test(body()), '★ 04b: let in with the same token; exactly what leaves this computer', body());
+ok(/Your name, as the team sees it/.test(body()) && /Codex on ThinkPad/.test(body()) && /is kept in your domain “work”/.test(body()) && /Joining starts no work\. You accept each task yourself\./.test(body()) && !el('su-team-token') && /Your GitHub account ben-demo/.test(body()) && !/was not found/.test(body()), '★ 04b: let in with the same token; exactly what leaves this computer', body());
+{
+  // Everything that leaves, before the press that shares, in Simple: one card for what goes, another for what stays.
+  const cards = dock().querySelectorAll('.kit-drawer-card'); const goes = text(cards[0]); const stays = text(cards[1]); const h = dock().innerHTML;
+  const LEAVES = [/Your name, as the team sees it/, /Codex on ThinkPad/, /last saved/, /when you joined/, /Your answers to tasks/, /how far each task is/, /pull request/, /agent’s note/, /A short handoff for each task/, /Your GitHub account ben-demo/, /app’s version/, /numbers/, /accounts, computers and changes/];
+  ok(cards.length === 2 && cards[0].getAttribute('data-brain') === 'team' && !cards[1].getAttribute('data-brain') && /^Goes to the team/.test(goes) && LEAVES.every((x) => x.test(goes)), '★ Join: everything that leaves is in the first card, in Simple', LEAVES.filter((x) => !x.test(goes)).map(String).concat(goes));
+  ok(/^Stays private · the team does not see it/.test(stays) && /Your brief, your full handoffs, your pages and your keys/.test(stays) && /Your copy of the project/.test(stays) && !LEAVES.some((x) => x.test(stays)), '★ …what stays is in the second, and nothing is in both', stays);
+  ok(h.lastIndexOf('kit-drawer-card"') < h.indexOf('id="su-team-go"') && h.indexOf('everyone in this Shared Brain') < h.indexOf('id="su-team-go"') && !h.includes('data-pro-more') && !/<details/.test(h), '★ …all of it stands above the button that shares; nothing behind a chevron or in Pro');
+}
 await press('su-team-go'); ok(/Write your name/.test(body()) && !posts('/join').length, 'the name first');
 await type('su-team-name', 'Ben Ito');
-await press('su-team-share'); ok(/Not sent\. The team still sees how far your tasks are\./.test(body()) && el('su-team-name').value === 'Ben Ito', '“Don’t send”: said on its line; the name stays', body());
+await press('su-team-share'); ok(/Your short handoffs are not sent The team still sees how far your tasks are/.test(body()) && el('su-team-name').value === 'Ben Ito', '“Don’t send”: said on its line; the name stays', body());
 await press('su-team-share'); await press('su-team-go', 'joined');
 ok(/You joined the Team project\./.test(body()) && lastBody('/join').shareHandoffs === true && lastBody('/join').domain === 'work' && !('useExisting' in lastBody('/join')), 'Ben is in', body());
 await press('su-team-open');
@@ -267,7 +275,7 @@ section('§4b a personal account: the broad token, said before it is made (03c, 
   ok(/This GitHub token opens all your repositories\./.test(body()) && /The repository “search-team” is in a personal account/.test(body()) && el('su-team-token').getAttribute('placeholder') === 'ghp_…', '03c: the breadth of the token, before it is made', body());
   await press('su-team-create'); ok(opened.pop().startsWith('https://github.com/settings/tokens/new?scopes=repo'), '…and GitHub’s page for that kind');
   await type('su-team-token', tokens[100]); await press('su-team-check');
-  ok(!el('su-team-name') && /Ana Kos · /.test(body()), 'her name is known from her first Team project: not asked again', body());
+  ok(!el('su-team-name') && /Ana Kos \(you\) · /.test(body()), 'her name is known from her first Team project: not asked again', body());
   await press('su-team-go', '02d-new-people-personal');
   ok(/Add people on GitHub/.test(body()) && /Add them as collaborators of the repository “search-team”\./.test(body()), '02d: collaborators', body());
   await press('su-team-people'); ok(opened.pop() === 'https://github.com/ana-demo/search-team/settings/access', '…on the repository’s own page');
@@ -295,14 +303,14 @@ await tick(ana, ben);
 await be(ana); await page('code', 'ticket-search');
 ok(/Team project 2 people/.test(text(el(line('code', 'ticket-search')))), 'the line counts the people', text(el(line('code', 'ticket-search'))));
 await press(line('code', 'ticket-search'), 'stands-owner');
-ok(/Ana Kos \(you\) started this project/.test(body()) && /Ben Ito as of their last update, /.test(body()) && /Remove Ben…/.test(body()) && /Who plans the tasks (Claude Code|Codex) · /.test(body()) && !!el('su-team-invite'), 'the people, as of their last update; who plans; Invite more people behind one press', body());
+ok(/Ana Kos \(you\) · started this project/.test(body()) && /Ben Ito as of their last update, /.test(body()) && /Remove Ben…/.test(body()) && /Project “ticket-search” Your (Claude Code|Codex) plans the tasks/.test(body()) && dock().querySelectorAll('.kit-drawer-card').map((c) => c.getAttribute('data-brain')).join() === 'team,agents,team' && !!el('su-team-invite'), 'the people, as of their last update; who plans; Invite more people behind one press', body());
 const v0 = (await asMe(ana, () => W.WS.readTeam('code', 'ticket-search'))).version;
 await press('su-team-share', 'share-off');
 ok(lastBody('/share').handoffs === false && lastBody('/share').expect === v0 && /The short handoffs no longer go to the team\./.test(body()) && !!el('su-team-undo') && doc.activeElement.id === 'su-team-share', 'the switch: one press with the version that was on screen, its outcome, Undo, and the focus stays', body());
 await press('su-team-undo'); ok(/Put back as it was\./.test(body()) && /Don’t send/.test(body()), 'Undo puts the switch back', body());
 await press('su-team-sent', 'what-the-team-sees');
-ok(crumb() === 'What the team sees' && /Nothing is left out\./.test(body()) && /ticket-search/.test(body()) && !/anabook|a1a1a1a1|\{|"|T\d\d:\d\d/.test(body()) && !dock().querySelector('pre'), '★ “What the team sees”: read as plain words, no file, no raw time, no hostname or install id', body());
-await press('su-level-back'); ok(crumb() === 'Work with other people' && /People/.test(body()), 'Back to how it stands');
+ok(crumb() === 'What the team sees' && /Nothing is left out\./.test(body()) && /ticket-search/.test(body()) && !/anabook|a1a1a1a1|\{|"|T\d\d:\d\d/.test(body()) && !dock().querySelector('pre') && /Also the app’s version, and a few numbers/.test(body()) && /More in Pro: the numbers and the files as sent/.test(body()) && !/d2c60e21|since change/.test(body()), '★ “What the team sees”: read as plain words, no file, no raw time, no hostname or install id', body());
+await press('su-level-back'); ok(crumb() === 'Work with other people' && /Other people/.test(body()), 'Back to how it stands');
 await press('su-team-plan', 'planner');
 ok(crumb() === 'Who plans the tasks' && !/Who plans the tasks\?/.test(body()) && dock().innerHTML.includes('aria-label="Who plans the tasks?"') && /Ben Ito another person, who has to accept first/.test(body()) && el('su-team-plan-go').disabled && dock().querySelectorAll('.su-opt.is-on').length === 1 && /plans now/.test(text(dock().querySelector('.su-opt.is-on'))), '★ who plans: the one who plans now is marked and chosen, so there is nothing to change yet', body());
 await press('su-team-a-person-200'); ok(/Ask Ben/.test(text(el('su-team-plan-go'))), 'another person is asked, by name');
@@ -312,9 +320,11 @@ await tick(ana, ben);
 await be(ben); await page('work', 'ticket-search');
 ok(/Ana Kos asks you to plan the tasks\. Needs you/.test(text(el(line('work', 'ticket-search')))), 'Ben’s line says what waits for him', text(el(line('work', 'ticket-search'))));
 await press(line('work', 'ticket-search'), 'plan-asked');
-ok(/Which of your agents should plan\?/.test(body()) && !!el('su-team-plan-yes') && !!el('su-team-plan-no'), 'Ben is asked, with his own agents', body());
-await press('su-team-plan-yes', 'plan-accepted');
-ok(/Your Codex plans the tasks now\./.test(body()) && lastBody('/orchestrator/answer').agent.startsWith('codex/'), 'he accepts for one of his agents', body());
+ok(/Ana Kos asks you to plan the tasks\./.test(body()) && !/Which of your agents|AI plan/.test(body()) && !dock().querySelector('[data-su-act="team-plan-answer"]') && !dock().querySelector('.su-opt') && text(el('su-team-plan-door')) === 'Answer…', '★ Setup says who asks and has the door; it is neither accepted nor declined here', body());
+globalThis.__asked = null; const answers = posts('/orchestrator/answer').length; await press('su-team-plan-door');
+ok(JSON.stringify(globalThis.__asked) === '["work","ticket-search",{"needs":true,"plan":true}]' && globalThis.__pages.includes('work/ticket-search') && posts('/orchestrator/answer').length === answers, '★ the door opens the request on that project’s own page, and answers nothing', globalThis.__asked);
+// He accepts there (the drawer itself: test-team-pages.js §11).
+{ const t = await asMe(ben, () => W.WS.readTeam('work', 'ticket-search')); await asMe(ben, () => raw('POST', '/api/team/work/ticket-search/orchestrator/answer', JSON.stringify({ offer: t.view.orchestratorOffer.number, answer: 'accepted', agent: `codex/${ben.machine}`, expect: t.version }))); }
 await tick(ben, ana);
 await be(ana); await page('code', 'ticket-search'); await press(line('code', 'ticket-search')); await press('su-team-plan');
 const mine = dock().querySelectorAll('.su-opt').find((b) => /Claude Code/.test(text(b))); await press(mine.id);
@@ -357,9 +367,18 @@ section('§5b “What the team sees”: every value that was sent has its line')
   const sentOf = async (c, d) => { const r = await asMe(c, () => raw('GET', `/api/team/${d}/ticket-search/sent`)); const t = await asMe(c, () => raw('GET', `/api/team/${d}/ticket-search`)); return { files: JSON.parse(r.text).files, team: JSON.parse(t.text).team }; };
   await tick(ben, ana);
   // A second check that knows nothing of the page's own code: every single value of every file, looked for in the words on the page.
+  // What is read is the DRAWN page: in Pro everything but the raw files' fold, in Simple everything there is.
+  const T1 = await import('../src/public/next/views/setup/flows/team.js');
+  const drawn = (files, team, pro) => T1.flow.html({ ...T1.flow.init({ args: { domain: 'code', project: 'ticket-search' } }), page: 'sent', sent: { sentAt: new Date().toISOString(), files }, data: { ok: true, on: true, team } }, { pro });
+  const plain = (h) => h.replace(/<details[^]*<\/details>/, '').replace(/<[^>]+>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const codes = (h) => [...h.matchAll(/<dt>([^]*?)<\/dt>/g)].map((x) => x[1]);
   const check = (files, team, who) => {
     const m = SENT.sentModel(files, team); const now = Date.now();
-    const page = m.groups.map((g) => [g.label, ...g.rows.flatMap((r) => [r.title, r.sub]), ...g.texts.flatMap((t) => [t.label, t.text])].join('\n')).join('\n');
+    const page = plain(drawn(files, team, true)); const simple = drawn(files, team, false);
+    ok(codes(drawn(files, team, true)).length === m.numbers.length && m.numbers.length > 0 && !codes(simple).length && /data-pro-more/.test(simple) && /Also the app’s version, and a few numbers/.test(plain(simple)), '★ ' + who + ': the codes are named in one sentence in Simple, with the door to every one of them in Pro');
+    // Apart from that table, Simple says all that Pro says.
+    const proOnly = plain(drawn(files, team, true).replace(/<dl[^]*<\/dl>/, '')).split('\n').filter((l) => l.trim() && !plain(simple).includes(l));
+    ok(!proOnly.length, '★ ' + who + ': nothing but the codes is Pro-only', proOnly);
     const lost = [];
     const person = (v) => (team.people.find((p) => p.person === v) || {}).name;
     const WORDS = { true: 'are sent', false: 'are not sent', build: 'the task', review: 'the review', accepted: 'accepted', declined: 'declined', 'given-back': 'gave back', 'in-review': 'In review', 'in-progress': 'In progress', todo: 'To do', merged: 'Merged', agent: 'an agent' };
@@ -376,19 +395,24 @@ section('§5b “What the team sees”: every value that was sent has its line')
   const b = await sentOf(ben, 'work'); const pb = check(b.files, b.team, 'Ben');
   ok(/Ben Ito[^]*last save about[^]*You accepted the task[^]*/.test(pb) && pb.includes('Your agent says: In review') && pb.includes('Uses the new index.') && pb.includes('The slow part is the first search.\n\nNext: measure it again.') && !/private/.test(pb), 'his name, his agent, his task with its state, note and short handoff word for word', pb);
   const a = await sentOf(ana, 'code'); const pa = check(a.files, a.team, 'Ana');
-  ok(pa.includes('Ana Kos plans the tasks') && pa.includes('Highlight matches') && pa.includes('Keep it fast.') && pa.includes('Fast search.') && pa.includes('Ben Ito'), 'the tasks, whose they are, the goal, who plans', pa);
+  ok(pa.includes('Your Claude Code plans the tasks') && pa.includes('Highlight matches') && pa.includes('Keep it fast.') && pa.includes('Fast search.') && pa.includes('Ben Ito'), 'the tasks, whose they are, the goal, who plans', pa);
   // Everything the composer can write at once: an open request, earlier planners, a removed person, a stop.
   const TV = await import(mod('src/brain/team-view.js'));
   const rec = { v: 1, repo: REPO, key: 'u100-7f3c9a21', role: 'owner', version: 9, name: 'ticket-search', me: { id: 100, login: 'ana-demo', name: 'Ana Kos' }, share: { handoffs: true }, joinedAt: '2026-12-01T10:00:00.000Z', leftAt: '2026-12-10T10:00:00.000Z',
     orchestrates: { offer: 4, answer: 'accepted' }, orchestrator: { person: 200, agent: 'codex', since: 5 }, previous: [{ person: 100, since: 1 }], next: { person: 300, offer: 8 }, removed: [{ person: 400, until: { '1a2b3c4d': 'c'.repeat(40) }, at: '2026-12-09T10:00:00.000Z' }], stopped: '2026-12-11T10:00:00.000Z' };
-  const team = { people: [{ person: 100, name: 'Ana Kos', agents: [{ id: 'codex', label: 'Codex' }] }, { person: 200, name: 'Ben Ito', agents: [] }, { person: 300, name: 'Cara Lund', agents: [] }] };
+  const team = { people: [{ person: 100, here: true, name: 'Ana Kos', agents: [{ id: 'codex', label: 'Codex' }] }, { person: 200, name: 'Ben Ito', agents: [] }, { person: 300, name: 'Cara Lund', agents: [] }] };
   const kinds = (l) => l.map((f) => ({ ...TV.matchTeamPath(f.path), path: f.path.replace(/^projects\/[^/]+\//, ''), text: f.text }));
   for (const answer of ['accepted', 'declined']) check(kinds([...TV.composeMember({ name: 'Ana Kos', computer: { id: '9256112a', name: 'MacBook Pro' }, appVersion: '4.19.0' }),
     ...TV.composeTeamProject({ rec: { ...rec, orchestrates: { offer: 4, answer } }, view: { orchestrator: null, tasks: [], mine: [], plan: null }, machine: 'm-1a2b3c4d', computerOf: () => '9256112a' })]), team, 'the whole record, ' + answer);
   // A field a later version adds is shown by its own name, and turns the checks above red.
   const more = SENT.sentModel([{ kind: 'member', path: 'member.json', text: '{"name":"Ana Kos","computer":{"id":"9256112a","name":"Mac"},"mood":"calm"}' }, { kind: 'new', path: 'new.txt', text: 'hello' }], team);
-  ok(more.missing.length === 2 && more.groups.some((g) => g.label === 'Also sent' && g.rows.some((r) => /mood/.test(r.title) && r.sub === 'calm') && g.rows.some((r) => r.sub === 'hello')), 'nothing sent can stay unsaid: an unknown field or file stands under “Also sent”', more.missing);
-  const T1 = await import('../src/public/next/views/setup/flows/team.js');
+  ok(more.missing.length === 2 && /Also sent[^]*mood[^]*calm[^]*hello/.test(plain(drawn([{ kind: 'member', path: 'member.json', text: '{"name":"Ana Kos","computer":{"id":"9256112a","name":"Mac"},"mood":"calm"}' }, { kind: 'new', path: 'new.txt', text: 'hello' }], team, false))), '★ nothing sent can stay unsaid: an unknown field or file stands under “Also sent”, in Simple too', more.missing);
+  // Who planned before: a line only when it is somebody else than who plans now.
+  const plan = (now, before) => { const files = [{ kind: 'team', path: 'team.json', text: JSON.stringify({ name: 'ticket-search', orchestrator: { person: now, agent: 'codex', since: 3 }, previous: before.map((person, i) => ({ person, since: i })) }) }]; return { s: plain(drawn(files, team, false)).replace(/\s+/g, ' '), p: plain(drawn(files, team, true)).replace(/\s+/g, ' ') }; };
+  const self = plan(100, [100]); const other = plan(100, [200, 200]); const you = plan(200, [100]);
+  ok(/Your Codex plans the tasks/.test(self.s) && !/planned the tasks before/.test(self.s) && /Who planned before: you, since change 0/.test(self.p), '★ you plan and planned before: said once; the earlier change is in the codes', self);
+  ok((other.s.match(/Ben Ito planned the tasks before/g) || []).length === 1 && /Who planned before: Ben Ito, since change 0/.test(other.p), '★ somebody else planned before: one line, however often', other);
+  ok(/Ben Ito plans the tasks, with Codex/.test(you.s) && /You planned the tasks before/.test(you.s), '★ somebody else plans now and you did before: said', you);
   const st = { ...T1.flow.init({ args: { domain: 'code', project: 'ticket-search' } }), page: 'sent', sent: { sentAt: new Date().toISOString(), files: a.files }, data: { ok: true, on: true, team: a.team } };
   ok(!/<pre/.test(T1.flow.html(st, { pro: false })) && (T1.flow.html(st, { pro: true }).match(/<details/g) || []).length === 1 && T1.flow.html(st, { pro: true }).includes('&quot;computer&quot;'), 'the files themselves: Pro only, behind one fold');
 }
@@ -463,7 +487,7 @@ section('§7b the panel and the project beside it');
 section('§7c the doors of Team’s brain and of the question before deleting');
 await be(ana); await open({ section: 'agents-brain', item: 'project:code/ticket-search', flow: 'team-leave', args: { domain: 'code', project: 'ticket-search' } });
 ok(crumb() === 'Stop this Team project' && !!el('su-team-stop') && posts('/stop').length < 3, 'team-leave for the one who started it: Stop, not pressed', body());
-await press('su-level-back'); ok(crumb() === 'Work with other people' && /People/.test(body()), 'Back: how it stands', body());
+await press('su-level-back'); ok(crumb() === 'Work with other people' && /Other people/.test(body()), 'Back: how it stands', body());
 await open({ section: 'agents-brain', flow: 'team-leave', args: { domain: 'code', project: 'empty-one' } });
 ok(/This project does not work with other people\./.test(body()) && !el('su-team-go'), 'no Team project: said, and no offer to start one', body());
 await be(ben); await open({ section: 'agents-brain', item: 'project:work/ticket-search', flow: 'team-leave', args: { domain: 'work', project: 'ticket-search' } });

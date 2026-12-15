@@ -760,7 +760,7 @@ function pageDoor(door) {
       else m.goToTeamBrain(door.id || null);
     }).catch(() => navigate('shared')); return;
     case 'backup': navigate('sync'); return;
-    case 'project': requestProject(door.domain, door.project); navigate('memory'); return;
+    case 'project': requestProject(door.domain, door.project, door.plan === true ? { needs: true, plan: true } : undefined); navigate('memory'); return;
     default: return;
   }
 }

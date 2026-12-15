@@ -15,7 +15,8 @@
 // person is drawn except as text.
 
 import { button } from '../../../shared/button.js';
-import { drawerGroup } from '../../../shared/drawer.js';
+import { drawerCard, drawerCards, drawerFacts, drawerGroup } from '../../../shared/drawer.js';
+import { moreInProLine } from '../../../shared/pro.js';
 import { notice } from '../../../shared/notice.js';
 import { renderFoldRow } from '../../../shared/section.js';
 import { sentModel } from './team-sent.js';
@@ -24,7 +25,7 @@ import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { PERSON_AS_OF, WAITING_FOR_GITHUB, TEAM_JOIN, TEAM_LEAVE, TEAM_NO_ACCESS, TEAM_PLACE, TEAM_PROJECT, TEAM_REMOVE, TEAM_SENT, TEAM_SETUP, TEAM_START, TEAM_TOKEN_REASONS, personLabel, refusalWords, repoQ, teamTrouble } from '../../../shared/words.js';
 import { copyButton } from '../level.js';
 import { choiceCard, esc, fieldHtml, mainActs, optionButton, outcomeHtml, railHtml, refusalHtml } from './common.js';
-import { stack, lead, line, note, acts, github, question, PRIVATE, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, checkPlace, sendToken, nameField, accountRow, sharedPress, followField } from './team-parts.js';
+import { stack, lead, line, note, acts, github, question, PRIVATE, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, checkPlace, sendToken, nameField, accountRow, sharedPress, followField } from './team-parts.js';
 
 const url = (st, rest) => '/api/team/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project) + (rest ? '/' + rest : '');
 const idOf = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '-');
@@ -112,12 +113,13 @@ function whoHtml(st, o) {
 function shareHtml(st, o) {
   const sees = o.sees || {};
   const ask = !st.known || st.naming;
-  const rows = [{ icon: 'markdown', title: TEAM_START.sees[0].title, sub: TEAM_START.sees[0].detail }, { icon: 'handoff', title: TEAM_START.sees[1].title, sub: TEAM_START.sees[1].detail },
-    { icon: 'computer', title: TEAM_START.seesIdentityTitle, sub: ask ? str(sees.computer) : TEAM_START.seesIdentityDetail(st.name, [sees.computer]),
-      action: ask ? undefined : { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-rename', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'name' } } }];
-  const acc = accountRow(st);
-  return (ask ? nameField(st) : '') + drawerGroup({ label: TEAM_START.seesHead, rows }) + PRIVATE() + note('choice', TEAM_START.planner(harnessOf(st.planner.name))) +
-    note('info', TEAM_START.trust({ newPeople: st.who === NEW })) + (acc ? drawerGroup({ label: 'On this computer', rows: [acc] }) : '') + errorHtml(st) +
+  return drawerCards(
+      drawerCard({ brain: 'team', icon: 'person', title: ask ? TEAM_SENT.you : TEAM_SETUP.you(st.name), rest: str(sees.computer), bodyHtml: ask ? nameField(st) : '',
+        action: ask ? undefined : { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-rename', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'name' } },
+        rows: [{ icon: 'harness', title: TEAM_START.seesAgents }, { icon: 'handoff', title: TEAM_START.sees[1].title, sub: TEAM_START.sees[1].detail }, accountRow(st)] }) +
+      drawerCard({ brain: 'agents', title: TEAM_START.projectHead(st.project), rows: [{ icon: 'markdown', title: TEAM_START.sees[0].title, sub: TEAM_START.sees[0].detail },
+        { icon: 'choice', title: TEAM_START.plannerTitle(harnessOf(st.planner.name)), sub: TEAM_START.plannerDetail }] })) + PRIVATE() +
+    note('info', TEAM_START.trust({ newPeople: st.who === NEW })) + errorHtml(st) +
     mainActs({ label: st.busy ? 'Starting…' : TEAM_START.button, id: 'su-team-go', disabled: !!st.busy, attrs: { 'data-su-act': 'team-start' } });
 }
 function startHtml(st) {
@@ -148,10 +150,20 @@ function startedHtml(st) {
 
 function personRow(p, st) {
   const t = st.data.team;
-  const own = p.owner ? ' · ' + TEAM_SETUP.started : '';
   const asOf = p.confirmation === 'never' ? WAITING_FOR_GITHUB : PERSON_AS_OF(p.asOf ? fmtAge(p.asOf) : null) + (p.confirmation === 'waiting' ? ' · ' + WAITING_FOR_GITHUB : '');
-  return { icon: 'person', title: p.here ? TEAM_SETUP.you(p.name) : p.name, sub: p.here ? (p.owner ? TEAM_SETUP.started : arr(p.agents).map((a) => a.label).filter((x, i, l) => l.indexOf(x) === i).join(', ')) : asOf + own,
-    action: t.youAreOwner && !p.here && p.confirmation !== 'never' ? { kind: 'destructive', label: 'Remove ' + label(t, p.name) + '…', id: 'su-team-rm-' + p.person, attrs: { 'data-su-act': 'team-page', 'data-su-value': 'remove:' + p.person } } : undefined };
+  return { icon: 'person', title: p.name, sub: asOf + (p.owner ? ' · ' + TEAM_SETUP.started : ''),
+    action: t.youAreOwner && p.confirmation !== 'never' ? { kind: 'destructive', label: 'Remove ' + label(t, p.name) + '…', id: 'su-team-rm-' + p.person, attrs: { 'data-su-act': 'team-page', 'data-su-value': 'remove:' + p.person } } : undefined };
+}
+/** Who plans the tasks, with your own agent by its name; an open request stands on its own line. */
+function plannerRows(t, st) {
+  const p = t.planner && !t.planner.gone ? t.planner : null;
+  const o = t.youAreOwner ? t.plannerOffer : null;
+  const mine = p && p.here ? str(st.planner && st.planner.name).split(' · ') : [];
+  const open = !!o && !o.declined;
+  const back = { kind: 'secondary', label: TEAM_SETUP.takeBack, id: 'su-team-plan-back', attrs: { 'data-su-act': 'team-plan-back' } };
+  const change = { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-plan', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'planner' } };
+  return [{ icon: 'choice', title: !p ? TEAM_SETUP.plansNobody : p.here ? TEAM_SENT.plansYours(mine[0] || p.agent) : TEAM_SENT.plans(p.name, p.agent), sub: (p && p.here ? mine[1] : p && p.computer) || '', action: t.youAreOwner && !open ? change : undefined },
+    o ? { icon: 'person', title: open ? TEAM_SETUP.asked(o.name) : TEAM_SETUP.saidNo(o.name), action: open ? back : undefined } : null];
 }
 function troubleHtml(st) {
   const c = st.data.team.connection;
@@ -167,33 +179,25 @@ function troubleHtml(st) {
 function standsHtml(st) {
   const d = st.data;
   const t = d.team;
-  const people = arr(t.people).filter((p) => p.here || othersOf(t).indexOf(p) !== -1);
-  const nobody = !othersOf(t).length && !arr(t.unconfirmed).length;
+  const me = arr(t.people).find((p) => p.here) || { name: t.you, agents: [] };
+  const others = othersOf(t).map((p) => personRow(p, st)).concat(arr(t.unconfirmed).map((u) => ({ icon: 'person', title: u.name, sub: WAITING_FOR_GITHUB })));
   const o = t.plannerOffer;
-  const ask = o && o.toYou && !o.declined ? notice({ tone: 'attention', title: TEAM_SETUP.planToYou(t.owner), line: TEAM_SETUP.planToYouLine }) + agentPick(st, TEAM_SETUP.planWhich) +
-    '<p class="su-acts su-acts-main">' + button({ kind: 'primary', label: TEAM_SETUP.accept, id: 'su-team-plan-yes', disabled: !!st.busy || !st.agent, attrs: { 'data-su-act': 'team-plan-answer', 'data-su-value': 'accepted' } }) +
-      button({ kind: 'secondary', label: 'Decline', id: 'su-team-plan-no', disabled: !!st.busy, attrs: { 'data-su-act': 'team-plan-answer', 'data-su-value': 'declined' } }) + '</p>' : '';
-  // Your own agent by the name your screens use; another person's with the person first.
-  const who = !t.planner || t.planner.gone ? '' : t.planner.here ? (st.planner && st.planner.name) || t.planner.agent || t.planner.name : [t.planner.name, t.planner.agent, t.planner.computer].filter(Boolean).join(' · ');
-  const plans = { icon: 'choice', title: who || TEAM_SETUP.plansNobody };
-  plans.sub = t.youAreOwner && o ? (o.declined ? TEAM_SETUP.saidNo(o.name) : TEAM_SETUP.asked(o.name)) : '';
-  if (t.youAreOwner) plans.action = o && !o.declined ? { kind: 'secondary', label: TEAM_SETUP.takeBack, id: 'su-team-plan-back', attrs: { 'data-su-act': 'team-plan-back' } } : { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-plan', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'planner' } };
-  const sees = [{ icon: 'handoff', title: TEAM_JOIN.handoffTitle, sub: d.shareHandoffs ? TEAM_JOIN.handoffDetail : TEAM_SETUP.notSentNow, action: { kind: 'quiet', label: d.shareHandoffs ? TEAM_JOIN.dontSend : TEAM_SETUP.sendAgain, id: 'su-team-share', attrs: { 'data-su-act': 'team-share' } } },
-    { icon: 'markdown', title: TEAM_SETUP.exactTitle, sub: TEAM_SETUP.exactSub, action: { kind: 'secondary', label: TEAM_SETUP.read, id: 'su-team-sent', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'sent' } } }];
+  // The request to plan is answered in ONE place, the project page's own drawer, which also says whose AI plan pays for it.
+  const ask = o && o.toYou && !o.declined ? notice({ tone: 'attention', title: TEAM_SETUP.planToYou(t.owner) }) + acts(button({ kind: 'secondary', size: 'sm', label: 'Answer…', id: 'su-team-plan-door', attrs: { 'data-su-act': 'team-plan-door' } })) : '';
   const waiting = d.noticeItem ? note('info', d.notice || '') : '';
+  const agents = arr(me.agents).map((a) => a.label).filter((x, i, l) => l.indexOf(x) === i).join(', ');
   return stack((st.said ? outcomeHtml('ready', st.said) + undoBtn(st) + later(st) : '') + errorHtml(st) + troubleHtml(st) + ask + waiting +
-    arr(t.noticeItems).map((n) => note('info', n.text)).join('') +
-    drawerGroup({ label: TEAM_SETUP.peopleHead, rows: people.map((p) => personRow(p, st)).concat(arr(t.unconfirmed).map((u) => ({ icon: 'person', title: u.name, sub: WAITING_FOR_GITHUB }))) }) +
-    (t.youAreOwner ? (nobody && st.invitation ? lead(TEAM_SETUP.people(1) + '.') + inviteCards(st) : nobody ? '' : acts(button({ kind: 'secondary', size: 'sm', label: TEAM_START.inviteMore, icon: 'invite', id: 'su-team-invite', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'invite' } }))) : '') +
-    drawerGroup({ label: TEAM_SETUP.plansHead, rows: [plans] }) + drawerGroup({ label: TEAM_START.seesHead, rows: sees }) + PRIVATE() +
+    arr(t.noticeItems).map((n) => note('info', n.text)).join('') + drawerCards(
+      drawerCard({ brain: 'team', icon: 'person', title: TEAM_SETUP.you(me.name), rest: me.owner ? TEAM_SETUP.started : agents, rows: [handoffRow(d.shareHandoffs),
+        { icon: 'markdown', title: TEAM_SETUP.exactTitle, action: { kind: 'secondary', label: TEAM_SETUP.read, id: 'su-team-sent', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'sent' } } }] }) +
+      drawerCard({ brain: 'agents', title: TEAM_START.projectHead(st.project), rows: plannerRows(t, st) }) +
+      (others.length ? drawerCard({ brain: 'team', title: TEAM_SETUP.othersHead, rows: others,
+        action: t.youAreOwner ? { kind: 'secondary', label: TEAM_START.inviteMore, icon: 'invite', id: 'su-team-invite', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'invite' } } : undefined }) : '')) +
+    (t.youAreOwner && !others.length && st.invitation ? lead(TEAM_SETUP.people(1) + '.') + inviteCards(st) : '') + PRIVATE() +
     acts(button({ kind: 'destructive', size: 'sm', label: t.youAreOwner ? TEAM_SETUP.stopButton : TEAM_LEAVE.button, asks: true, id: 'su-team-end', attrs: { 'data-su-act': 'team-page', 'data-su-value': t.youAreOwner ? 'stop' : 'leave' } })));
 }
 
-/** One of your own agents of this project. */
-function agentPick(st, head) {
-  return '<div class="su-pick" role="radiogroup" aria-label="' + esc(head) + '"><p class="su-ph">' + esc(head) + '</p>' + arr(st.agents).map((a) => agentOption(a.agent, a.name, '', st.agent === a.agent)).join('') +
-    (arr(st.agents).length ? '' : '<p class="su-lead su-pad">' + esc(TEAM_SETUP.noAgentTitle) + '</p>') + '</div>';
-}
+/** One of the choices of who plans. */
 const agentOption = (value, title, sub, on) => optionButton({ cls: 'su-opt', radio: true, on, id: 'su-team-a-' + idOf(value), act: 'team-agent', value,
   inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') });
 
@@ -218,9 +222,12 @@ function sentHtml(st, pro) {
   const s = st.sent;
   if (!s) return errorHtml(st) || '<p class="su-lead" aria-busy="true">Reading what was sent…</p>';
   const m = sentModel(s.files, st.data.team);
-  const text = (t) => '<div class="su-sent"><p class="su-group-h">' + esc(t.label) + '</p><p class="su-sent-text">' + esc(t.text) + '</p></div>';
-  return stack(lead(s.preview ? TEAM_SETUP.exactPreview : TEAM_SETUP.exactSent(fmtAge(s.sentAt))) +
-    m.groups.map((g) => (g.rows.length ? drawerGroup({ label: g.label, rows: g.rows }) : '') + (g.note ? line(g.note) : '') + g.texts.map(text).join('')).join('') +
+  return stack(lead(s.preview ? TEAM_SETUP.exactPreview : TEAM_SETUP.exactSent(fmtAge(s.sentAt))) + drawerCards(
+      drawerCard({ brain: 'team', icon: 'person', title: m.you.title, rest: m.you.rest, rows: m.you.rows }) +
+      (m.project.rows.length ? drawerCard({ brain: 'agents', title: TEAM_START.projectHead(m.project.name || st.project), rows: m.project.rows }) : '') +
+      // Something the app has no words for yet is never only in Pro.
+      (m.missing.length ? drawerCard({ title: TEAM_SENT.also, rows: m.missing.map((x) => ({ icon: 'page', title: x.where + ' · ' + x.field, sub: typeof x.value === 'string' ? x.value : JSON.stringify(x.value) })) }) : '')) +
+    (m.numbers.length ? '<div class="su-nums">' + note('page', TEAM_SENT.numbersWhy) + (pro ? drawerFacts(m.numbers, { codes: true }) : moreInProLine(TEAM_SENT.numbersDoor)) + '</div>' : '') +
     (pro ? renderFoldRow({ key: 'su-sent-raw', label: TEAM_SENT.raw, hostClass: 'su-fold', bodyHtml: arr(s.files).map((f) => '<p class="su-group-h">' + esc(f.path) + '</p><pre class="su-pre" tabindex="0">' + esc(f.text) + '</pre>').join('') }) : ''));
 }
 
@@ -308,7 +315,6 @@ async function readStands(st, api) {
   const o = await api.get('/api/team/options?domain=' + encodeURIComponent(st.domain) + '&project=' + encodeURIComponent(st.project)).catch(() => null);
   st.agents = o && o.ok === true ? arr(o.agents) : [];
   st.planner = (o && o.ok === true && o.planner) || null;
-  if (t.plannerOffer && t.plannerOffer.toYou && !st.agent) st.agent = st.agents[0] ? st.agents[0].agent : '';
   if (t.youAreOwner && !othersOf(t).length && !st.invitation) await readInvitation(st, api);
 }
 
@@ -366,6 +372,7 @@ export const flow = {
     }
     if (act === 'team-reread') { st.error = null; await readStands(st, api); api.render(); return; }
     if (act === 'team-connect') { api.open({ section: 'connect', flow: 'connect', args: { role: 'build', domain: st.domain, project: st.project } }, { returnTo: true }); return; }
+    if (act === 'team-plan-door') { api.page('project', { domain: st.domain, project: st.project, plan: true }); return; }
     if (act === 'team-page') { await openPage(st, api, v); return; }
     if (act === 'team-invite-again') { await readInvitation(st, api); api.render(); return; }
     if (act === 'team-next') {
@@ -414,13 +421,6 @@ export const flow = {
       const name = to ? (arr(st.data.team.people).find((p) => String(p.person) === to[1]) || {}).name : (arr(st.agents).find((a) => a.agent === st.agent) || {}).name;
       const j = await send(st, api, 'orchestrator', to ? { person: Number(to[1]), expect: version(st) } : { person: me && me.person, agent: st.agent, expect: version(st) });
       if (j) { st.page = ''; await done(j, to ? TEAM_SETUP.asked(name) : TEAM_SETUP.planNow(harnessOf(name))); api.focus('su-team-plan-back') || api.focus('su-team-plan'); }
-      return;
-    }
-    if (act === 'team-plan-answer') {
-      const o = st.data.team.plannerOffer;
-      const name = (arr(st.agents).find((a) => a.agent === st.agent) || {}).name;
-      const j = await send(st, api, 'orchestrator/answer', Object.assign({ offer: o && o.number, answer: v, expect: version(st) }, v === 'accepted' ? { agent: st.agent } : {}));
-      if (j) { await done(j, v === 'accepted' ? TEAM_SETUP.planNow(harnessOf(name)) : TEAM_SETUP.planDeclined); api.focus('su-level-back'); }
       return;
     }
     if (act === 'team-check' || act === 'team-restart') {
