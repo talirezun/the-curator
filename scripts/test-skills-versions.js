@@ -288,6 +288,9 @@ section('§6 known-skills.json carries this app\'s skills');
     const listed = (K[name] || []).some((v) => JSON.stringify(Object.keys(v.files).sort().map((k) => [k, v.files[k]])) === JSON.stringify(Object.keys(cur).sort().map((k) => [k, cur[k]])));
     ok(`${name}: this app's copy is a listed version (a copy from the release that shipped it reads current, never unknown)`, listed);
   }
+  const stamps = ['my-curator', 'curator-continuity'].map((n) => (/<!-- curator-skill (\d+\.\d+\.\d+) -->\n$/.exec(readFileSync(path.join(SRC, n, 'SKILL.md'), 'utf8')) || [])[1]);
+  const last = ['my-curator', 'curator-continuity'].map((n) => K[n][K[n].length - 1].to);
+  ok('both SKILL.md carry one stamp, the version of the newest listed copy', stamps[0] && stamps[0] === stamps[1] && last.every((v) => v === `v${stamps[0]}`), { stamps, last });
   const cc = (K['curator-continuity'] || []).map((v) => v.from);
   ok('curator-continuity lists the v4.16.0 version (d56c07b changed SKILL.md and examples.md)', cc.includes('v4.16.0'), cc);
 }
