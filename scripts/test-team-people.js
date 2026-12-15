@@ -135,6 +135,15 @@ section('an author is where the text was stored');
   ok(v.people.find((p) => p.id === 200).name === 'Ana Kos' && v.people.find((p) => p.id === 200).shown === 'ben-demo' && v.people.find((p) => p.id === 100).shown === 'ana-demo', 'two people called Ana Kos: both are shown by their GitHub name', v.people.map((p) => p.shown));
   ok(!JSON.stringify(v.tasks).includes('FORGEDHANDOFF') && !JSON.stringify(await ctx(car, C, 'antigravity')).includes('FORGED'), 'a handoff for a task the Tasks never gave him is not shown');
   bb.files = keep;
+  // A branch in Ben's name that GitHub never confirmed, while his real one was: not read at all.
+  W.hub.branches['u200/0badc0de'] = { commit: 'c'.repeat(40), sentAt: new Date().toISOString(), files: { ...keep, 'member.json': '{"name":"NEVERCONFIRMED"}', [`${P}me.json`]: JSON.stringify({ leftAt: '2099-01-01T00:00:00Z' }) } };
+  W.hub.says['u200/0badc0de'] = { verified: false, login: 'ben-demo' };
+  W.receive(car);
+  const nb = (await view(car, C)).people.find((p) => p.id === 200);
+  ok(nb.state === 'joined' && nb.name === 'Ben Ito' && nb.computers.length === 1, 'a new branch in Ben\'s name that GitHub never confirmed cannot speak for him', nb);
+  W.hub.says[`u200/${ben.id}`].verified = false; W.receive(car);
+  ok((await view(car, C)).people.find((p) => p.id === 200).verified === false && (await view(car, C)).people.find((p) => p.id === 200).name === 'Ben Ito', 'his known branch goes on when GitHub cannot be asked, and says it was not checked');
+  W.hub.says[`u200/${ben.id}`].verified = true; delete W.hub.branches['u200/0badc0de'];
   // Held back: GitHub says somebody else pushed. The last copy stays, and it is said.
   W.receive(car);
   W.hub.says[`u200/${ben.id}`].held = { commit: 'd'.repeat(40), at: new Date().toISOString(), by: { id: 300, login: 'cara-demo' } };

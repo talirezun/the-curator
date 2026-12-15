@@ -132,7 +132,8 @@ section('§5 only one\'s own files accept');
       [`projects/${key}/answers.jsonl`]: `${JSON.stringify({ task: 'T-009', kind: 'build', answer: 'accepted', text: off.text, agent: B.codex.replace('/', '@'), at: new Date().toISOString() })}\n${JSON.stringify({ task: 'T-009', kind: 'build', answer: 'accepted', text: off.text, agent: `codex@${ben.id}`, at: new Date().toISOString() })}\n`,
     },
   };
-  W.hub.says[forged] = { verified: false, login: 'ben-demo' };
+  // The worst case: the check itself was fooled.
+  W.hub.says[forged] = { verified: true, login: 'ben-demo' };
   W.receive(ben); W.receive(ana);
   const v = await view(ben, B);
   ok(v.offers.length === 1 && v.mine.length === 0 && (await ctx(ben, B, 'codex')).your_tasks.length === 0, 'an acceptance in a copy of Ben\'s own branch gives his agent nothing', v.mine);

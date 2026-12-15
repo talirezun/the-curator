@@ -5562,6 +5562,11 @@ async function writeProjectMetaField(domain, target, abs, op, mutate, after) {
   return withFoundationsLock(domain, op, async () => {
     let existing = {};
     const r = await readCapped(abs, MAX_PROJECT_META_BYTES);
+    // v4.19.0: a file that cannot be read but holds a team record is not
+    // replaced: the record says who may plan and who was removed.
+    if (r && r.text.includes('"team"') && (await readMetaExact(domain, target.project)).state === 'unreadable') {
+      return { ok: false, reason: 'config_unreadable', status: 409, message: `${PROJECT_META_FILENAME} cannot be read and holds a team record. It is never overwritten: repair it or set it aside, then try again.` };
+    }
     if (r && !r.truncated) {
       try {
         const parsed = JSON.parse(r.text);
@@ -11176,7 +11181,7 @@ async function plainDir(abs) {
  * writes. WHO wrote a copy is its FOLDER (`u<id>/<computer>`), which the
  * transport named after the branch it fetched; nothing inside is asked. Only
  * the closed list of paths is opened, no link is followed, every size is capped.
- *   { ok, checkedAt, error: null|'index-unreadable', copies: [{ person, computer, commit, verified, login, sentAt, receivedAt, newer, held, files }] }
+ *   { ok, checkedAt, error: null|'index-unreadable', copies: [{ person, computer, commit, verified, everVerified, login, sentAt, receivedAt, newer, held, files }] }
  */
 export async function readTeamCopies(repo, { key = null } = {}) {
   const out = { ok: true, checkedAt: null, error: null, copies: [] };
@@ -11222,7 +11227,7 @@ export async function readTeamCopies(repo, { key = null } = {}) {
       }
     }
     out.copies.push({
-      ...id, commit: typeof b.commit === 'string' ? b.commit : null, verified: b.verified === true, login: typeof b.login === 'string' ? b.login : null,
+      ...id, commit: typeof b.commit === 'string' ? b.commit : null, verified: b.verified === true, everVerified: b.everVerified === true, login: typeof b.login === 'string' ? b.login : null,
       sentAt: typeof b.sentAt === 'string' ? b.sentAt : null, receivedAt: typeof b.receivedAt === 'string' ? b.receivedAt : null,
       newer: b.newer === true, held: b.held && typeof b.held === 'object' ? b.held : null, files,
     });

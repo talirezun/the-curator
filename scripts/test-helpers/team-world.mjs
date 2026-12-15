@@ -91,7 +91,7 @@ export async function makeTeamWorld(tag) {
       const dir = path.join(root, 'cache', rk, ...name.split('/'));
       rmSync(dir, { recursive: true, force: true });
       for (const [rel, text] of Object.entries(b.files)) { const f = path.join(dir, ...rel.split('/')); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, text); }
-      branches[name] = { commit: b.commit, verified: s.verified, login: s.login, sentAt: b.sentAt, receivedAt: new Date().toISOString(), newer: s.newer === true, held: null };
+      branches[name] = { commit: b.commit, verified: s.verified, everVerified: s.verified || (prev[name] || {}).everVerified === true, login: s.login, sentAt: b.sentAt, receivedAt: new Date().toISOString(), newer: s.newer === true, held: null };
     }
     mkdirSync(root, { recursive: true });
     writeFileSync(idxFile, JSON.stringify({ v: 1, repos: { [rk]: { repo: REPO, checkedAt: new Date().toISOString(), branches } } }));

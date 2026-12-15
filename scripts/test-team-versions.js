@@ -121,6 +121,13 @@ for (const [what, team, reason, state] of [
   writeFileSync(metaB, good);
 }
 {
+  const good = readFileSync(metaB);
+  writeFileSync(metaB, '{ "team": broken');
+  const r = await W.on(ben, () => WS.setReadingBudget(B.d, B.p, 16384));
+  ok(!r.ok && r.reason === 'config_unreadable' && readFileSync(metaB, 'utf8') === '{ "team": broken', 'a damaged file that holds a team record is not replaced by another setting either', r);
+  writeFileSync(metaB, good);
+}
+{
   const j = JSON.parse(readFileSync(metaB, 'utf8'));
   j.team.later = { kept: true }; writeFileSync(metaB, JSON.stringify(j, null, 2));
   const r = await W.on(ben, () => TR.setTeamShare(B.d, B.p, { handoffs: false, expect: 1 }));

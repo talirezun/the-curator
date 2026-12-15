@@ -396,7 +396,7 @@ export function effectiveOrchestrator(R, acceptedOffer) {
 /**
  * @param {object} p
  *   rec         normaliseTeam().rec
- *   copies      [{ person, computer, commit, verified, login, sentAt, newer, held, files: {path: text} }] — the transport's
+ *   copies      [{ person, computer, commit, verified, everVerified, login, sentAt, newer, held, files: {path: text} }] — the transport's
  *   checkedAt   ISO | null
  *   clean       REQUIRED: neutraliseProtocol
  *   localSpecs  [{ agent, parsed, version, saved, … }]   this person's own genuine SPEC.md files
@@ -414,7 +414,12 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   const all = copies.filter((c) => c && isPersonId(c.person) && isComputerId(c.computer) && c.files && typeof c.files === 'object');
   const held = all.filter((c) => c.held).map((c) => ({ person: c.person, computer: c.computer, at: iso(c.held.at), by: { id: isPersonId(c.held.by && c.held.by.id) ? c.held.by.id : null, login: isLogin(c.held.by && c.held.by.login) ? c.held.by.login : null } }));
   const formatOf = (c) => { const o = json(c.files['format.json']); return o && Number.isInteger(o.v) ? o.v : null; };
-  const readable = all.filter((c) => formatOf(c) === TEAM_FORMAT);
+  // A branch GitHub never confirmed, of a person who has one it did confirm, is
+  // not read at all: otherwise a new branch in somebody's name, made while
+  // GitHub cannot be asked, could answer or plan for them.
+  const proven = (c) => c.verified === true || c.everVerified === true;
+  const provenPeople = new Set(all.filter(proven).map((c) => c.person));
+  const readable = all.filter((c) => formatOf(c) === TEAM_FORMAT && (proven(c) || !provenPeople.has(c.person)));
 
   // ── the owner's record: project.json here, or the owner's own branches ──
   let R = null; let conflict = false;
@@ -453,7 +458,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   };
   ensure(ownerId); ensure(me);
   for (const c of all) {
-    const mj = formatOf(c) === TEAM_FORMAT ? parseMe(c.files[`${P}me.json`]) : null;
+    const mj = readable.includes(c) ? parseMe(c.files[`${P}me.json`]) : null;
     if (!mj) { if (c.newer && people.has(c.person)) people.get(c.person).state = 'newer'; continue; }
     const p = ensure(c.person);
     const mb = parseMember(c.files['member.json']);
@@ -697,7 +702,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     const agent = own ? localOrchestrator : front.orchestratorRef && plan.person === eff.person ? agentRef(eff.person, ...front.orchestratorRef.split('@')) : personRef(eff.person);
     const id = own ? null : (front.orchestratorRef && plan.person === eff.person ? front.orchestratorRef.split('@')[0] : eff.fromOffer ? (meOf.get(eff.person) || {}).orchestratesAgent || 'agent' : R.orchestrator.agent);
     const comp = !own && front.orchestratorRef && plan.person === eff.person ? front.orchestratorRef.split('@')[1] : null;
-    const pc = comp && people.get(eff.person).computers.find((c) => c.id === comp);
+    const pc = comp && people.has(eff.person) && people.get(eff.person).computers.find((c) => c.id === comp);
     orchestrator = {
       person: eff.person, agent, name: person(eff.person).shown, label: own ? null : agentLabel(eff.person, id, comp),
       computer: pc ? pc.name : null, here: own, gone: gone(eff.person), since: eff.since,
