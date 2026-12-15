@@ -12,9 +12,11 @@ import { mkdtempSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TMP = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'curator-tray-')));
+const TMP = realpathSync(removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-tray-'))));
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'ud');
 process.env.CURATOR_TEST_DOMAINS_DIR = path.join(TMP, 'domains');
 let passed = 0, failed = 0;

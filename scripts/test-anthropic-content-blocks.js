@@ -50,8 +50,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-process.env.CURATOR_TEST_USER_DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-anthropic-blocks-'));
+process.env.CURATOR_TEST_USER_DATA_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-anthropic-blocks-')));
 // A dummy key is enough: the client constructor is replaced by the seam, so the
 // value is never sent anywhere. getEffectiveKey reads config → env, and the
 // isolated (empty) user-data dir above guarantees only this env var is found.

@@ -1027,8 +1027,36 @@ const runLive = args.includes('--live') || process.env.RUN_LIVE === '1';
 // real local data, special secrets, or have flaky LLM-quality thresholds.
 const isCI = process.env.CI === 'true' || process.env.CI === '1';
 
+// Named suites (F26): `node scripts/run-tests.js test-paths.js [other.js ...]` runs just those, one at
+// a time, through the same private temp root and cleanup as a full run, and says how many files each
+// left behind. Names may be given with or without `scripts/`. An unknown name is an error, never a pass.
+const namedSuites = args.filter((a) => !a.startsWith('-')).map((a) => a.replace(/^(\.\/)?scripts\//, ''));
+const knownSuites = new Set([...OFFLINE, ...LIVE_CI, ...LIVE_LOCAL]);
+if (namedSuites.length && !process.env.RUN_TESTS_LIVE_ONLY) {
+  const unknown = namedSuites.filter((n) => !knownSuites.has(n));
+  if (unknown.length) {
+    console.error(`\n  Unknown suite${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}\n  Use a file name from the manifest in scripts/run-tests.js (for example test-paths.js).\n`);
+    process.exit(2);
+  }
+}
+const showLeftovers = namedSuites.length > 0;
+
+function countFiles(dir) {
+  let n = 0;
+  let entries = [];
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+  for (const e of entries) {
+    if (dir === _tempRoot && e.name === '.owner-pid') continue;
+    n += 1;
+    if (e.isDirectory()) n += countFiles(path.join(dir, e.name));
+  }
+  return n;
+}
+
 let suites;
-if (!runLive) {
+if (namedSuites.length) {
+  suites = [...new Set(namedSuites)];
+} else if (!runLive) {
   suites = [...OFFLINE];
 } else if (isCI) {
   suites = [...OFFLINE, ...LIVE_CI];
@@ -1098,13 +1126,15 @@ function runSuite(file, { stripCreds, timeoutMs }) {
 
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
+      const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root);
-      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out });
+      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out, left });
     }, timeoutMs);
 
     child.on('close', (code) => {
       clearTimeout(timer);
       _currentChild = null;
+      const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root); // delete whatever the suite left behind
       const ms = Date.now() - started;
       // Failure markers (CASE-SENSITIVE on purpose). Two summary styles exist:
@@ -1185,7 +1215,7 @@ function runSuite(file, { stripCreds, timeoutMs }) {
         || /^[^\n]*\b\d+\s+passed\b/m.test(out);
       const skipped = announcesSkip && !reportedAssertions;
       const ok = code === 0 && !failMarker;
-      resolve({ file, ok, ms, code, skipped, out });
+      resolve({ file, ok, ms, code, skipped, out, left });
     });
   });
 }
@@ -1290,6 +1320,7 @@ function tail(out, n = 12) {
         ? (r.skipped ? '\x1b[33m⏭ skip\x1b[0m' : '\x1b[32m✓ pass\x1b[0m')
         : '\x1b[31m✗ FAIL\x1b[0m';
     console.log(`  ${label}  ${file.padEnd(38)} ${(r.ms + 'ms').padStart(7)}${isLive ? '  (live)' : ''}`);
+    if (showLeftovers && r.left != null) console.log(`         left behind: ${r.left} file${r.left === 1 ? '' : 's'} (deleted)${r.left > 0 ? '  \x1b[33m<- this suite does not clean up after itself; register its temp folders with removeOnExit() (scripts/test-helpers/own-temp.cjs)\x1b[0m' : ''}`);
     if (r.inconclusive && r.variance) {
       console.log(`         ⚠ inconclusive — model variance: the code did its job and the model chose the outcome. NOT counted as a failure.`);
       for (const l of String(r.out || '').split('\n').filter((x) => /INCONCLUSIVE \(model variance\)/.test(x)).slice(0, 6)) console.log('           ' + l.trim().slice(0, 300));

@@ -54,12 +54,14 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 // Isolate credential resolution BEFORE anything reads it — getUserDataDir() and
 // getEffectiveKey() both resolve per call, so an env var set here is honoured
 // even though ES imports hoist above the module body. Without this the suite
 // would read the developer's real .curator-config.json.
-process.env.CURATOR_TEST_USER_DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-llm-streaming-'));
+process.env.CURATOR_TEST_USER_DATA_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-llm-streaming-')));
 // Dummy keys. Both client constructors are replaced by test seams, so no value
 // here is ever sent anywhere; they exist only so getEffectiveKey resolves.
 process.env.ANTHROPIC_API_KEY = 'sk-ant-test-not-a-real-key';

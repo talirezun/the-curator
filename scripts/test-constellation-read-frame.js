@@ -21,8 +21,10 @@ import express from 'express';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'cst-read-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'cst-read-')));
 const UD = path.join(TMP, 'ud');
 const DOM = path.join(TMP, 'domains');
 for (const d of [UD, DOM, path.join(TMP, 'home')]) mkdirSync(d, { recursive: true });
