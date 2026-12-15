@@ -152,7 +152,7 @@ section('§2  TRAVEL — motion only from a real event; honest; neutral');
 section('§3  THE VOCABULARY ADDITIONS (§3.7) and the `curator` glyph');
 {
   ok(MARKER_KINDS.includes('update') && MARKER_KINDS.includes('info'), 'two new quiet kinds: update, info');
-  ok(MARKER_WORDS.update.join() === 'Update available' && MARKER_WORDS.info.join() === 'Not committed yet,Older here', 'update says "Update available"; info says "Not committed yet" · "Older here"');
+  ok(MARKER_WORDS.update.join() === 'Update available,1 of 2 skills,No skills' && MARKER_WORDS.info.join() === 'Not committed yet,Older here', 'update says "Update available"; info says "Not committed yet" · "Older here"');
   ok(MARKER_WORDS.waiting.includes('Waiting for its first handoff'), 'waiting: "Waiting for its first handoff"');
   ok(MARKER_WORDS.ready.includes('Connected · settings entry') && MARKER_WORDS.ready.includes('Connected · extension') && MARKER_WORDS.ready.includes('Can continue'), 'ready: "Connected · settings entry", "Connected · extension", "Can continue"');
   ok(MARKER_WORDS.unknown.includes('Not checked here') && MARKER_WORDS.unknown.includes('Checking…'), 'unknown: "Not checked here", "Checking…"');
