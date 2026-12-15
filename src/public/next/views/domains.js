@@ -6229,7 +6229,6 @@ function renderLifecycleCard() {
     if (Array.isArray(f.teams) && f.teams.length) {
       return '<div class="dm-lc-card dm-lc-danger" data-dm-team="1">' +
         '<div class="dm-lc-title">Delete “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
-        '<div class="dm-lc-body">' + escapeHtml(DELETE_TEAM.title) + '.</div>' +
         '<ul class="dm-lc-teams">' + f.teams.map((t) => {
           const owner = t.role === 'owner';
           return '<li><span><strong>' + escapeHtml(projectRowTitle(t.project)) + '</strong><span>' + escapeHtml(owner ? DELETE_TEAM.stop : DELETE_TEAM.leave) + '</span></span>' +

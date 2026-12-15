@@ -680,9 +680,8 @@ export const TEAM_PROJECTS = Object.freeze({
 });
 /** Deleting a domain that holds a live Team project: leave or stop it first (one line per project). */
 export const DELETE_TEAM = Object.freeze({
-  title: 'Other people work in this domain',
   leave: 'This is a Team project. Leave it first, then delete the domain.',
-  stop: 'Other people work on this project with you. Stop the Team project first, then delete the domain.',
+  stop: 'This is a Team project. Stop it first, then delete the domain.',
   leaveDoor: 'Leave it in Setup',
   stopDoor: 'Stop it in Setup',
   unread: 'The Curator could not check whether other people work in this domain.',
