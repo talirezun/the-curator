@@ -4613,6 +4613,9 @@ function prjNowModel(read) {
   // drawn too — under the rail, whose pending step keeps the primary.
   if (!m.hasSave) { m.rail = prjFirstRail(data); m.needs = prjNeeds(read); return m; }
   m.needs = prjNeeds(read);
+  // Owner Q2: "Folder not set" is a quiet line, not a need: out of the list and out of the count, its door stays.
+  m.folderQuiet = m.needs.find((n) => n && n.rawId === 'folder') || null;
+  if (m.folderQuiet) m.needs = m.needs.filter((n) => n !== m.folderQuiet);
   m.snoozedHtml = prjSnoozedLineHtml();
   m.primary = primaryByState({ hasSave: true, needs: m.needs.length });
   const openIsNewest = !d || (newest && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
@@ -5054,6 +5057,8 @@ function renderProjectsPage() {
   let needs = [];
   if (read) {
     try { needs = prjNeeds(read); } catch (err) { needs = []; console.warn('[projects] the needs-you list could not be drawn', err); }
+    // Owner Q2: once something was saved, "Folder not set" is a quiet line of the page, not one of the rows counted here.
+    if (Array.isArray(read.scopes) && read.scopes.length) needs = needs.filter((n) => !(n && n.rawId === 'folder'));
   }
   const domain = String(state.activeDomain || '');
   const project = String(state.activeProject || '');

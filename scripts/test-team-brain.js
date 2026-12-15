@@ -136,7 +136,7 @@ section('§3 B-12 — the list: one action per row; the first need is the one pr
   ok(rows[3].readOnly && rows[3].send.kind === 'none' && rows[3].from.length === 0, 'a read-only row sends nothing and draws "—"');
   eq(TM.sendState({ ...LAB, pending_pages: null }).kind, 'unknown', 'a pending count that could not be taken is "Not counted", never "All sent"');
   eq(TM.sendState({ ...LAB, pending_pages: 0, last_contribution_at: null }).kind, 'off', 'nothing sent yet and nothing waiting: "Nothing to send yet"');
-  ok(TM.rowMeta({ people: 0, pages: null }) === 'nobody has sent yet', 'zero people reads "nobody has sent yet", never "0 people" (gate F10)');
+  ok(TM.rowMeta({ people: 0, pages: null }) === 'nobody has sent pages yet', 'zero people reads "nobody has sent pages yet", never "0 people" (gate F10)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -396,7 +396,7 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
   const empty = { 'c-lab': { members: [], self: 'f-you', at: ago(48) } };
   const L = both('list, empty old reading', { connections: [LAB], people: empty });
   const P = both('page, empty old reading', { connections: [LAB], open: 'c-lab', people: empty });
-  ok(!/nobody has sent yet/.test(L.sw) && !/nobody has sent yet/.test(P.sw), 'the list and the page agree: neither says "nobody has sent yet" after this computer sent');
+  ok(!/nobody has sent/.test(L.sw) && !/nobody has sent/.test(P.sw), 'the list and the page agree: neither says "nobody has sent yet" after this computer sent');
   // Audit survivor m22: the Combine confirm keeps its cost sentence.
   const C = both('Combine confirm open', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { synthesizeConfirmOpen: true } } });
   const confirmSrc = C.simple.slice(C.simple.indexOf('Combine the new sends now?'));
