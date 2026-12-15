@@ -6901,7 +6901,7 @@ Your own copy moves between **your** computers by the three routes of [§13d](#w
 
 A Team project is checked by the same once-a-while check that keeps your computers in step; with that off and a Team project live, only the team part runs. Another person's time is always **as of their last update**, never *live*. Home's **Needs you** shows an offered task, a change waiting for your decision, a handoff not sent and a stopped exchange, each with a way forward.
 
-**Not tested.** Team projects have been run against a simulated GitHub in the test suites and the GitHub rule about who pushed has been measured on a real **organization** with two accounts (two runs on 2026-12-15, GitHub named the pushing account in every check). They have **not** been run with two real people. A repository in a **personal** GitHub account, a member without the Write role, a fine-grained token for the second person, and a person who was invited but had not yet accepted were **not tested**.
+**Not tested.** Team projects have been run against a simulated GitHub in the test suites and the GitHub rule about who pushed has been measured on a real **organization** with two accounts (two runs on 2026-12-15, GitHub named the pushing account in every check) and in a **personal** GitHub account with two accounts (a third run, the same result; invited but not yet accepted, GitHub answered 404 for open and send, and the same token worked at once after accepting). They have **not** been run with two real people. A member without the Write role and a **fine-grained** token for the second person were **not tested**.
 
 ---
 
