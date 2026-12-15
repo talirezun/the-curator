@@ -226,7 +226,7 @@ function drillHtml(sec, v, ctx) {
   const acts = d.actions.filter((a) => a.target).map((a) => button({ kind: 'secondary', size: 'sm', label: a.words, id: 'su-dact-' + idOf(a.id || 'a'), attrs: actAttrs(a) })).join('');
   const page = d.actions.filter((a) => a.href && !a.target).map((a) => '<button type="button" class="kit-link" data-kit-link data-su-act="href" data-su-href="' + esc(a.href) + '" id="su-open-page">' + esc(a.words) + '<span aria-hidden="true">›</span></button>').join('');
   // v4.19.0 (F5, picture 01c): Backup's page has two lists, this computer and the others.
-  const body = Array.isArray(d.groups) ? d.groups.map((g) => drawerGroup({ label: g.label, rows: lines(g.rows) })).join('')
+  const body = Array.isArray(d.groups) ? '<div class="su-stack">' + d.groups.map((g) => drawerGroup({ label: g.label, rows: lines(g.rows) })).join('') + '</div>'
     : drawerGroup({ label: d.title, route: pro && d.proTitle && d.proTitle !== d.title ? d.proTitle : '', rows: lines(d.rows) });
   return out + body + idle + folderWhy +
     (acts ? '<p class="su-acts">' + acts + '</p>' : '') + (page ? '<p class="su-acts">' + page + '</p>' : '');

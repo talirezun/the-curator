@@ -46,19 +46,19 @@
       "id": "skills:curator-continuity:~/.agents/skills",
       "part": "skills",
       "method": "dir-copy",
-      "action": "add",
+      "action": "none",
       "harness": "codex",
       "harnesses": [
         "codex"
       ],
-      "outcome": "created",
+      "outcome": "unchanged",
       "reason": null,
       "detail": null,
       "display": "~/.agents/skills/curator-continuity",
       "backedUp": false,
       "words": {
-        "simple": "Skills — add curator-continuity",
-        "pro": "~/.agents/skills/curator-continuity — add (copy of the shipped skill)"
+        "simple": "Skills — curator-continuity already there",
+        "pro": "~/.agents/skills/curator-continuity — already the shipped version"
       }
     },
     {

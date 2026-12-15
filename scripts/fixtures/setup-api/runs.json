@@ -65,6 +65,19 @@
             "simple": "Skills — add my-curator",
             "pro": "~/.agents/skills/my-curator — add (copy of the shipped skill)"
           }
+        },
+        {
+          "id": "skills:curator-continuity:~/.agents/skills",
+          "part": "skills",
+          "method": "dir-copy",
+          "action": "add",
+          "outcome": "created",
+          "reason": null,
+          "display": "~/.agents/skills/curator-continuity",
+          "words": {
+            "simple": "Skills — add curator-continuity",
+            "pro": "~/.agents/skills/curator-continuity — add (copy of the shipped skill)"
+          }
         }
       ]
     }

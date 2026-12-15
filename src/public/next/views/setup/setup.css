@@ -340,7 +340,7 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-stack { display: flex; flex-direction: column; gap: var(--space-6); }
 /* Here a refusal stands right above the press: the press scrolls with it and never covers it. */
 .su-sec.is-open.is-page .su-stack .su-acts-main { position: static; padding-bottom: 0; }
-.su-stack > .kit-drawer-grp, .su-stack > .kit-drawer-grp + .kit-drawer-grp, .su-stack > .kit-notice { margin: 0; }
+.su-panel .su-stack > section, .su-panel .su-stack > section + section, .su-panel .su-stack > div[role] { margin: 0; }
 /* A fact line with its leading mark; a question above its choice cards. */
 .su-note { display: flex; align-items: flex-start; gap: var(--space-3); }
 .su-note > svg { flex: none; margin-top: 2px; color: var(--text-2); }
@@ -348,13 +348,13 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-ask { margin: 0 0 calc(-1 * var(--space-3)); }
 /* A numbered card of an outcome: a plain surface, no recommendation tint. */
 .su-nextcard.is-step { margin: 0; border-color: var(--border); background: var(--surface); }
-.su-card-s .kit-link { display: inline; font-size: inherit; }
+.su-card-s > button { display: inline; font-size: inherit; }
 /* Names wrap in Setup, they are never cut. */
-.su-stack .kit-drawer-row-title, .su-stack .kit-drawer-row-sub, .su-stack .kit-notice, .su-card-text > span { overflow-wrap: anywhere; white-space: normal; }
+.su-stack { overflow-wrap: anywhere; }
 /* The sentence that says why the panel stayed is in sight wherever the panel is scrolled. */
 .su-held { position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-5); padding: var(--space-3) 0; background: var(--surface-overlay); }
 /* "Copied ✓" on a primary keeps the primary's own ink (the kit's green is for a quiet face). */
-.su-panel .btn-primary.kit-copied { color: var(--text-on-accent); }
+.su-panel .btn-primary[class*="copied"] { color: var(--text-on-accent); }
 /* What the team sees: an agent's text, word for word, read as text. */
 .su-sent .su-group-h { margin-bottom: var(--space-2); }
 .su-sent-text { margin: 0; color: var(--text-2); font: var(--type-body-sm); white-space: pre-wrap; overflow-wrap: anywhere; }

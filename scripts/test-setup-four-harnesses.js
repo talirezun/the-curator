@@ -88,7 +88,7 @@ section('§2 Cursor and every other harness are custom');
   const sk = cu.items.find((i) => i.part === 'skills');
   eq('custom: skills by press into ~/.agents/skills', [sk.action, sk.display], ['add', '~/.agents/skills/my-curator']);
   const res = await I.applySetup({ harness: 'custom', role: 'knowledge', parts: ['mcp', 'skills'], platform: 'darwin', home: W.HOME, env: {}, launch: LAUNCH, skillsSource: SRC }, {}, { expectBasis: cu.basis });
-  eq('…and written (the MCP part refused, the skill created)', res.results.map((r) => [r.part, r.outcome]), [['mcp', 'refused'], ['skills', 'created']]);
+  eq('…and written (the MCP part refused, the skill this source has created; the other has no source here)', res.results.map((r) => [r.part, r.outcome, r.reason || '']), [['mcp', 'refused', 'no_writer'], ['skills', 'created', ''], ['skills', 'refused', 'skills_source_missing']]);
   ok('custom: no settings file of any harness was touched', !existsSync(path.join(W.HOME, '.cursor')));
 }
 

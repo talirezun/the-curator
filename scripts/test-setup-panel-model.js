@@ -522,7 +522,7 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
     { id: 'm', part: 'mcp', action: 'add', words: { simple: 'The Claude app’s settings — add My Curator, The Curator’s MCP server', pro: 'x' } },
     { id: 's', part: 'skills', action: 'refuse', reason: 'upload_only', words: { simple: 'The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', pro: 'x' } }] };
   const s2 = panelHtml(OV, { open: 'connect', connect: { step: 2, harnesses: HARN, harness: 'claude-desktop', role: 'knowledge', label: 'Claude app', plan: PLAN_APP } });
-  ok(/data-su-act="download-skills"[^>]*data-su-skills="my-curator"/.test(s2) && s2.includes('>' + DOWNLOAD_SKILL + '<'), 'step 2 (Knowledge): the upload row offers "Download the skill" (my-curator)');
+  ok(/data-su-act="download-skills"[^>]*data-su-skills="my-curator,curator-continuity"/.test(s2) && s2.includes('>Download the skills<'), 'step 2 (Knowledge): the upload row offers both skills (v4.19.0, F24)');
   ok(!/the setup prompt does it/.test(visible(s2)), 'step 2: no false "the setup prompt does it" for an upload');
   // Step 3's outcome: the refused upload is one line titled by its part, said once, with no second Download.
   const APPLY_APP = { ok: true, runId: 'r', results: [{ id: 'm', part: 'mcp', outcome: 'written', words: { simple: 'x' } },
