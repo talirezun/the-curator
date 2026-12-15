@@ -11,15 +11,12 @@
  *   views/memory.css   .mem-save-pip-s0…s4   five steps, BRAND VIOLET
  *   views/ingest.css   .ing-fresh-s0…s3      four day-resolution steps, violet
  *   views/domains.css  .dm-fresh-s0…s3       a byte-identical copy of that
- *   desktop/lib/menu-dots.js                 teal / amber / neutral
  *
  * Violet in this app means IDENTITY and PRIMARY ACTION (tokens/color.css's
  * header says so), and the domains sidebar drew its identity dots from the
  * same family, so the freshness mark and the identity mark were two 8px dots
  * in one colour space two centimetres apart. Meanwhile `s2` meant "hours" in
  * one file and "this week" in the other two — the same numeral for two facts.
- * And the menubar tray, which the same person sees in the same glance, used
- * a third palette entirely.
  *
  * ── WHAT IS ENFORCED HERE ───────────────────────────────────────────────
  *  §1  THE BANDS. `freshnessTier` changes exactly where `formatAge`'s unit

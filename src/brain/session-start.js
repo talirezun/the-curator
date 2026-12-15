@@ -1,14 +1,11 @@
 /**
  * src/brain/session-start.js — WHAT AN AGENT RECEIVES AT SESSION START,
- * MEASURED. The one measurement behind three consumers (v3.70.0):
+ * MEASURED. The one measurement behind both readers (v3.70.0):
  *
  *   · GET  /api/memory/:d/:p/session-start          (the Context view, step ④)
  *   · POST /api/memory/:d/:p/session-start/preview  (a what-if; writes nothing)
- *   · getTraySummary().sessionStart                 (the menubar widget)
  *
- * Moved here from src/routes/memory.js (v3.67.0's `sessionStartReport`) so the
- * tray, which lives in src/brain/, can call the SAME function — a brain module
- * may not import a route. The route is a thin wrapper now.
+ * It lives in src/brain/; the route is a thin wrapper.
  *
  * ── MEASURED, NEVER ESTIMATED — EXCEPT THE ONE ESTIMATE THAT SAYS SO ──────
  * The MCP figure is the REAL `get_project_context` handler's reply, called
@@ -21,7 +18,7 @@
  *
  * Tokens now ride on the wire BESIDE the bytes (v3.70.0 made tokens the
  * primary unit on screen). Every `tokens` field is `estimateTokens(bytes)` —
- * the store's ONE estimator, four bytes a token — so the app, the widget and
+ * the store's ONE estimator, four bytes a token — so the app and
  * the kit cannot each round differently. The view still prefixes "≈".
  *
  * ── WHY THE HANDLER IS A DYNAMIC IMPORT ───────────────────────────────────
@@ -29,8 +26,7 @@
  * exists to keep that direction). This module MEASURES that door's reply, so
  * it has to reach it; it does so lazily, exactly as the route did, and the
  * handler's own static graph reaches no `sync.js` and no `child_process`
- * (scripts/test-session-start.js walks it, so the tray's no-network
- * guarantee survives this module joining its graph).
+ * (scripts/test-session-start.js walks it).
  *
  * ── IT IS A READ ─────────────────────────────────────────────────────────
  * Nothing is written anywhere: no state file, no manifest, no usage-log line,
@@ -356,29 +352,5 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
     chat: { ceilingChars: SESSION_CHAT_CEILING_CHARS,
       effectiveChars: Math.min(budgetBytes, SESSION_CHAT_CEILING_CHARS) },
     notes,
-  };
-}
-
-/**
- * The widget's projection of a report — the SAME numbers the app shows, and
- * nothing the app does not (the parity rule). No per-preset table, no hook
- * figure: the widget draws neither, and the tray asks the report for neither.
- */
-export function sessionStartBrief(report) {
-  if (!report || report.ok !== true) return null;
-  return {
-    domain: report.domain, project: report.project,
-    planned: report.planned,
-    bytes: report.bytes.mcp, tokens: report.tokens.mcp,
-    layers: report.layers.map((l) => ({ key: l.key, label: l.label, bytes: l.bytes, tokens: l.tokens })),
-    budget: {
-      bytes: report.budget.bytes, tokens: report.budget.tokens, source: report.budget.source,
-      preset: report.budget.preset, custom: report.budget.custom, nearest: report.budget.nearest,
-    },
-    onDemand: { documents: report.onDemand.documents, tokens: report.onDemand.tokens },
-    delivery: { replies: report.delivery.replies, paged: report.delivery.paged, pageTokens: report.delivery.pageTokens },
-    window: { tokens: report.window.tokens, set: report.window.set },
-    harness: { tokens: report.harness.tokens, set: report.harness.set },
-    meter: report.meter,
   };
 }

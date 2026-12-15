@@ -140,26 +140,26 @@ export async function runTrayPopoverSelfTest(deps) {
   }
 }
 
-// ── The clicks main.js wires (executed by the suite with the real controller) ─
+// ── The click main.js wires (executed by the suite with the real controller) ──
 
 /**
- * Windows, a LEFT click on the tray icon: publish the payload from memory, then toggle the
- * popover at the icon. No controller (it could not be created) → the native menu. A controller
- * that is off for the session gets no payload; its toggle() falls back to the native menu itself.
- * @returns {'popover'|'menu'}
+ * Windows, a LEFT click: put the last reading into the popover, open or close it at
+ * the icon, and read again; the new reading is painted in place (`refresh` leads to
+ * publish). No controller → the native menu. A click that closes it reads nothing.
+ * @returns {'popover'|'menu'|'closed'}
  */
-export function popoverLeftClick({ popover, publish, popMenu, trayBounds }) {
+export function popoverLeftClick({ popover, publish, popMenu, refresh, trayBounds }) {
   if (!popover) { popMenu(); return 'menu'; }
-  if (popover.isEnabled()) publish();
+  if (popover.isEnabled() && !popoverIsOpen(popover)) publish();
   let bounds;
   try { bounds = trayBounds(); } catch { bounds = undefined; }
-  popover.toggle(bounds);
+  if (!popover.toggle(bounds)) return 'closed';
+  refresh();
   return 'popover';
 }
 
-/** Should a tray render also repaint the popover? Only while it is on screen or about to be:
- *  a hidden one is rebuilt by the next left click, not on every save. */
-export function popoverWantsRepaint(popover) {
+/** Is the popover on screen, or about to be? Only then is a new reading painted into it. */
+export function popoverIsOpen(popover) {
   if (!popover) return false;
   try { return popover.isVisible() === true || (popover.stats() || {}).waiting === true; } catch { return false; }
 }

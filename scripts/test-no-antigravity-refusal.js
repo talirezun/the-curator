@@ -126,7 +126,7 @@ section('§3  every text an agent reads, as a file');
     ...walk('skills').filter(textual),
     ...walk('mcp').filter(textual),
     ...walk('src/brain/setup-install').filter(textual),
-    'src/public/next/shared/setup-prompt.js', 'desktop/lib/resume-prompt.js', 'src/brain/context-markdown.js',
+    'src/public/next/shared/setup-prompt.js', 'src/brain/context-markdown.js',
     'AGENTS.md', 'CLAUDE.md', 'llm-docs/curator-agent-memory.md', 'docs/working-state.md',
   ];
   ok(files.length > 30 && files.some((f) => f.startsWith('skills/my-curator/')) && files.some((f) => f.startsWith('skills/curator-continuity/')) && files.some((f) => f.startsWith('mcp/tools/')), `${files.length} files scanned, including both skills and the MCP tools`);

@@ -658,3 +658,15 @@ export function namedSentences(n = {}) {
 
 /** Words that left the screens in v4.19.0 (glossary "Never say"). Merge into RETIRED_WORDS when the views stop using them: see W-API.md. */
 export const RETIRED_WORDS_V419 = Object.freeze(['Not here yet', 'Another computer', 'first-save', 'its first save', 'Shared project']);
+
+// ── Package D (v4.19.0): the menu-bar and tray widget, beside WIDGET_WORDS ──
+export const WIDGET_STATES = Object.freeze({
+  openForNeeds: 'Open The Curator to see what needs you',
+  openForAll: 'Open The Curator to see everything that needs you',
+  notRead: 'This could not be read just now',
+  reading: 'Reading…',
+  yourComputers: 'Your computers',
+  readAgo: (age) => 'Read ' + (age || 'earlier'),
+  thisComputer: 'this computer',
+  tipNeeds: 'The Curator · something needs you',
+});

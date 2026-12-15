@@ -840,24 +840,7 @@ section('10  THE TRAY IS A CONSUMER TOO — and it has dropped a field already')
     { withSaveTimes: true }).previousHarness === null,
     'a single save claims no handover either — there is nothing to compare it to');
 
-  // ── AND NONE OF IT IS DROPPED BY THE TRAY'S OWN PROJECTION ────────────
-  const sum = await TSmod.getTraySummary({ limit: 20 });
-  const srow = sum.scopes.find((r) => r.project === P_TRAY && r.scope === 'handover');
-  ok(!!srow, 'PRECONDITION: getTraySummary lists it too', JSON.stringify(sum.scopes.map((r) => r.scope)));
-  ok(srow.model === 'demo-model-4-6', 'the producer forwards `model` — the field it dropped for two releases', String(srow.model));
-  ok(srow.previousHarness === 'harness-one', 'and `previousHarness`', String(srow.previousHarness));
-  ok(typeof srow.kind === 'string', '`kind` (the save verdict) survives as a string', String(srow.kind));
-  ok(typeof srow.isThisHost === 'boolean', 'and `isThisHost` as a boolean, not as an absence', String(srow.isThisHost));
-
-  // The pulse's two derived facts, which exist only because saveHarnesses does.
-  ok(Array.isArray(sum.pulse?.harnessChanges) && sum.pulse.harnessChanges.length === sum.pulse.buckets.length,
-    'the pulse carries one handover flag per bucket, the same length as the counts themselves',
-    JSON.stringify([sum.pulse?.harnessChanges?.length, sum.pulse?.buckets?.length]));
-  ok(sum.pulse.harnessChanges.some((v) => v === true),
-    'and this store really did change hands, so the flag is not uniformly false', JSON.stringify(sum.pulse.harnessChanges));
-  ok(sum.pulse.harnessCount === 2, 'two distinct tools wrote inside the window', String(sum.pulse?.harnessCount));
-
-  // ── A THROW INSIDE THE PULSE COSTS THE PICTURE, NEVER THE SUMMARY ────
+  // ── A THROW INSIDE THE PULSE COSTS THE PICTURE, NEVER THE ANSWER ────
   //
   // FOUND BY A MUTATION THAT REDDENED BY CRASHING rather than by a named
   // assertion — this project's recorded v3.24.1 shape. `getTraySummary`
@@ -875,7 +858,7 @@ section('10  THE TRAY IS A CONSUMER TOO — and it has dropped a field already')
   let safe = 'the guard rethrew';
   try { safe = TSmod.safePulse([poison], Date.now(), guarded); } catch { /* recorded below */ }
   ok(safe !== 'the guard rethrew',
-    'the guard CATCHES — it does not rethrow, which would escape getTraySummary and take the menubar with it');
+    'the guard CATCHES — it does not rethrow, which would take the whole answer with it');
   ok(safe === null,
     'the guard returns NULL — not an empty strip, which would be a confident claim that nothing was saved this week');
   ok(guarded.length === 1 && guarded[0].code === 'pulse-unavailable',
@@ -886,21 +869,6 @@ section('10  THE TRAY IS A CONSUMER TOO — and it has dropped a field already')
   ok(TSmod.safePulse([{ saveTimes: [Date.now()] }], Date.now(), fine) !== null && fine.length === 0,
     'CONTROL — an ordinary pair still produces a pulse and no warning, so the guard is not swallowing the happy path');
 
-  // ── THEN THE ROW MODEL, WHICH IS A THIRD PLACE IT COULD BE LOST ──────
-  const { buildTrayModel } = await import('../desktop/lib/tray-model.js');
-  const trayRow = buildTrayModel(sum).rows.find((r) => r.project === P_TRAY && r.scope === 'handover');
-  ok(!!trayRow, 'PRECONDITION: the row survives into the menu model');
-  ok(trayRow.model === 'demo-model-4-6', 'the ROW carries the model', String(trayRow.model));
-  ok(trayRow.previousHarness === 'harness-one', 'and the previous harness', String(trayRow.previousHarness));
-  ok(typeof trayRow.kind === 'string', 'and the save verdict', String(trayRow.kind));
-  ok(typeof trayRow.isThisHost === 'boolean', 'and the host fact', String(trayRow.isThisHost));
-  // AND IT REACHES A SURFACE. A field forwarded to a row nobody renders is the
-  // same defect one layer further on — which is exactly how `isThisHost` came
-  // to exist with one reference in the whole repository: its own definition.
-  ok(trayRow.sublabel.includes('harness-two') && trayRow.sublabel.includes('harness-one'),
-    'and the handover is DRAWN — `harness-two ← harness-one` on the row itself', trayRow.sublabel);
-  ok(trayRow.toolTip.includes('model: demo-model-4-6'),
-    'with the exact model string in the tooltip', trayRow.toolTip);
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -1150,45 +1118,6 @@ function findDroppedDeep(storeObj, payloadObj, prefix = '') {
     'CONTROL: …and a shortened nested array');
   ok(findDroppedDeep(probe, { a: 1, nested: { b: 2, list: [1, 2] } }).length === 0,
     'CONTROL: …and reports nothing on a faithful copy');
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-section('12  v3.66.0 — the tray’s `documents` reading drops none of the store’s budget readings');
-// ═════════════════════════════════════════════════════════════════════════
-// `documentsReading` in tray-summary.js reduces `listFoundations` by EXPLICIT
-// assignment — the construction this suite exists for. Every budget reading
-// the store computes under the same name must arrive unchanged, on the row
-// AND on `lastSave` (the widget's "open project"), or the widget's third bar
-// is drawn from a figure the store never said.
-{
-  const { getTraySummary } = await import('../src/brain/tray-summary.js');
-  const { saveFoundation, setFoundationReadFirst, listFoundations } = WS;
-  const P_DOCS = 'zz-tray-docs';
-  mkDomain(P_DOCS);
-  const who = { kind: 'agent', harness: 'h', model: 'm', instructedBy: 'user' };
-  await saveFoundation(P_DOCS, P_DOCS, { slug: 'architecture', role: 'architecture', text: '# Architecture\n\n' + 'x'.repeat(3000) + '\n', authoredBy: who });
-  await saveFoundation(P_DOCS, P_DOCS, { slug: 'decisions', role: 'decisions', text: '# Decisions\n\n' + 'y'.repeat(2000) + '\n', authoredBy: who });
-  await setFoundationReadFirst(P_DOCS, P_DOCS, 'architecture', true);
-  await saveWorkingState(P_DOCS, { scope: 'main', headline: 'newest save in the fixture', nowState: 'n', harness: 'h', model: 'm' });
-  const store = await listFoundations(P_DOCS, P_DOCS);
-  ok(store.ok === true && store.readFirstCount === 1, 'PRECONDITION: two documents, one flagged, through the real store', JSON.stringify(store.readFirstCount));
-  const tray = await getTraySummary({ limit: 40 });
-  const row = tray.scopes.find((r) => r.domain === P_DOCS);
-  const docs = row ? row.documents : null;
-  const NAMED = ['count', 'totalBytes', 'budgetBytes', 'budgetExceeded', 'readFirstCount', 'readFirstBytes',
-    'readFirstBudgetBytes', 'readFirstBudgetExceeded'];
-  const dropped = NAMED.filter((k) => !docs || !(k in docs) || docs[k] !== store[k]);
-  ok(dropped.length === 0, 'every budget reading listFoundations computed arrives on the row, unchanged', JSON.stringify(dropped));
-  ok(docs && docs.basis === 'read-first' && docs.amountBytes === store.readFirstBytes
-    && docs.applicableBudgetBytes === store.readFirstBudgetBytes,
-    'the bar’s basis/amount/denominator are the store’s read-first figures (one flagged → the 120 KB rule)');
-  const tp = (tray.projects || []).find((p) => p.domain === P_DOCS) || {};
-  ok(tp.documents === docs, 'projects[] carries the SAME object the rows do');
-  if (tray.lastSave && tray.lastSave.domain === P_DOCS) {
-    ok(tray.lastSave.documents === docs, 'lastSave carries it too (explicit projection, not dropped)');
-  } else {
-    ok(false, 'CONTROL: the fixture’s newest save must be this project for the lastSave check to mean anything', JSON.stringify(tray.lastSave && tray.lastSave.domain));
-  }
 }
 
 console.log(`\n${'═'.repeat(60)}`);

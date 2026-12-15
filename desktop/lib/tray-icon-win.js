@@ -6,11 +6,10 @@
  * ║  THE SAME GLYPH, THE SAME ONE BIT                                         ║
  * ╚═══════════════════════════════════════════════════════════════════════════╝
  *
- * The Mac glyph carries ONE bit, by one rule (`buildTrayModel().glyph`):
+ * The Mac glyph carries ONE bit:
  *
- *   idle   ○   an EMPTY ring — The Curator is running
- *   live   ◉   the ring with a filled centre — an agent saved working state
- *              on THIS computer within LIVE_WINDOW_SECONDS (lib/tray-model.js)
+ *   idle    ○   an EMPTY ring — The Curator is running
+ *   needs   ◉   the ring with a filled centre — something needs you
  *
  * The v3.66.0 parity rule: no widget fact may exist on one platform and not
  * the other, and it must READ the same. So Windows draws the very same alpha
@@ -21,8 +20,8 @@
  *
  * v4.0.0 put the mark on a filled violet DISC. The idle ring then had violet
  * on both sides of it — and a violet centre inside a white ring is, at 16 px,
- * a filled dot. Idle and live differed only in the colour of that centre, so
- * the icon looked "live" all the time. There is no disc any more: idle is
+ * a filled dot. The two states differed only in the colour of that centre, so
+ * the dot seemed to be there all the time. There is no disc any more: idle is
  * transparent inside the ring, exactly as on the Mac.
  *
  * ── THE INK: WHAT macOS DOES WITH A TEMPLATE IMAGE, DONE BY HAND ───────────
@@ -67,12 +66,12 @@ export function winTrayTone(darkTaskbar) {
  * taskbar's ink.
  *
  * @param {number} size  pixels
- * @param {'idle'|'live'} state
+ * @param {'idle'|'needs'} state
  * @param {boolean} [darkTaskbar]
  */
 export function winTrayCanvas(size, state, darkTaskbar) {
   const n = Math.max(1, Math.round(size));
-  const alpha = glyphMatrix(n, state === 'live' ? 'live' : 'idle');
+  const alpha = glyphMatrix(n, state === 'needs' ? 'needs' : 'idle');
   const ink = hexToRgb(WIN_TRAY_INK[winTrayTone(darkTaskbar)]);
   const canvas = createCanvas(n, n);
   for (let y = 0; y < n; y++) {
@@ -94,13 +93,13 @@ export function winTrayCanvas(size, state, darkTaskbar) {
  * `nativeImage.createFromBuffer(reps[0].buffer, {scaleFactor: reps[0].scale})`
  * plus `addRepresentation` for the rest.
  *
- * @param {'idle'|'live'} state
+ * @param {'idle'|'needs'} state
  * @param {{darkTaskbar?: boolean}} [opts]
- * @returns {{state:'idle'|'live', tone:'dark'|'light', points:number, template:false,
+ * @returns {{state:'idle'|'needs', tone:'dark'|'light', points:number, template:false,
  *            reps:Array<{scale:number, size:number, buffer:Buffer}>}}
  */
 export function winTrayIconPngs(state, opts = {}) {
-  const s = state === 'live' ? 'live' : 'idle';
+  const s = state === 'needs' ? 'needs' : 'idle';
   const darkTaskbar = opts && opts.darkTaskbar;
   return {
     state: s,
@@ -122,7 +121,7 @@ export function winTrayIconPngs(state, opts = {}) {
  * taskbar redraws the icon too.
  */
 export function trayIconKey(platform, glyph, darkTaskbar) {
-  const g = glyph === 'live' ? 'live' : 'idle';
+  const g = glyph === 'needs' ? 'needs' : 'idle';
   if (platform !== 'win32') return glyph;
   return g + ':' + winTrayTone(darkTaskbar);
 }
