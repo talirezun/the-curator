@@ -4027,7 +4027,15 @@ function prjOpenNeedCount(needs) {
   let mk0 = null;
   try { mk0 = p ? prjMarkOf(p) : null; } catch { mk0 = null; }
   if (mk0 && mk0.kind === 'waiting') return 0;
-  return Array.isArray(needs) ? needs.length : 0;
+  const n = Array.isArray(needs) ? needs.length : 0;
+  // Owner A9: nothing drawn but an optional update ("Update available"): the tab keeps its QUIET mark (the sidebar's), a 1 that is never
+  // amber (prjOpenNeedQuiet) and never added to a figure of rows. "Folder not set" alone is no figure at all.
+  if (n === 0) {
+    let sl = null;
+    try { sl = p ? prjSetupLine(p) : null; } catch { sl = null; }
+    return sl && sl.markKind === 'update' ? 1 : 0;
+  }
+  return n;
 }
 
 /** v4.19.0 (A9): is that figure only Setup's optional update? Then it is a quiet count, as the sidebar's "Update available" (the same rule: raisesProject). */
@@ -5085,7 +5093,8 @@ function renderProjectsPage() {
     // (shared/project-mark.js, the sidebar's own answer for the open project):
     // a project waiting for its first handoff carries no ◆, a need of another
     // class rule (Skills old, idle) is not counted — the list below still says each.
-    needs: prjOpenNeedCount(needs) + taskNeedN,
+    // The amber figure is the rows DRAWN under Needs you (the page's and the Tasks tab's own), nothing else; a lone optional update is the quiet 1.
+    needs: taskNeedN ? needs.length + taskNeedN : prjOpenNeedCount(needs),
     needsQuiet: taskNeedN === 0 && prjOpenNeedQuiet(needs) === true,
     // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
     subline: thisComputerLineHtml(computersRead, 'prj', true),

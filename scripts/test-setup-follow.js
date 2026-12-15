@@ -273,12 +273,12 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
   const PG = await import('../src/public/next/views/projects/page.js');
   const HM = await import('../src/public/next/views/home/model.js');
   // What each place says for one project with these needs (the real tab strip, over memory.js's own figure).
-  const at7 = async (name, needs) => {
+  const at7 = async (name, needs, drawn = needs) => {
     await fresh(); side.needs = { [name]: needs };
     globalThis.__viewed = { domain: 'early-computing', project: name };
     Object.assign(state, { projects: [{ domain: 'early-computing', project: name }], activeDomain: 'early-computing', activeProject: name });
     paint();
-    const html = PG.renderProjectsPage({ pro: false, tab: 'now', title: name, domain: 'early-computing', project: name, panelHtml: '', needs: mem.prjOpenNeedCount(needs), needsQuiet: mem.prjOpenNeedQuiet(needs) });
+    const html = PG.renderProjectsPage({ pro: false, tab: 'now', title: name, domain: 'early-computing', project: name, panelHtml: '', needs: mem.prjOpenNeedCount(drawn), needsQuiet: mem.prjOpenNeedQuiet(drawn) });
     const strip = /<button[^>]*data-kit-tab="now"[\s\S]*?<\/button>/.exec(html)[0];
     const row = word(name) || rowBtn(name);
     return { side: /data-state="needs-you"/.test(row.outerHTML) ? 'amber' : /data-state="update"/.test(row.outerHTML) ? 'quiet' : 'none',
@@ -287,18 +287,21 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
   const lone = await at7('exhibit-site', []);
   ok(lone.side === 'quiet' && lone.tab === 'quiet' && lone.n === 1 && /update available/.test(lone.strip), '★ a lone optional update: quiet in the sidebar AND on the Handoffs tab, never an amber 1', lone);
   const lv = HM.homeLevels([], SU.setupLeftNow());
-  ok(lv.grey.some((r) => r.title === 'exhibit-site') && !lv.amber.some((r) => r.title === 'exhibit-site') && lv.badge === lv.red.length + lv.amber.length && lv.tone === null, '…grey on Home, not in the rail’s Home figure', [lv.badge, lv.tone]);
+  ok(lv.grey.some((r) => r.title === 'Project exhibit-site') && !lv.amber.some((r) => r.title === 'Project exhibit-site') && lv.badge === lv.red.length + lv.amber.length && lv.tone === null, '…grey on Home, not in the rail’s Home figure', [lv.badge, lv.tone]);
   ok(SU.setupLeftFigure().red === 0 && !/needs-you/.test((dock().innerHTML || '')), '…and no need on Setup’s head or rail', SU.setupLeftFigure());
   const other = { reason: 'Saves under another name', tool: 'codex' };
   const both = await at7('exhibit-site', [other]);
-  ok(both.side === 'amber' && both.tab === 'amber' && both.n === 2 && !word('exhibit-site') && /Needs you/.test(text(rowBtn('exhibit-site'))), '★ the update plus a save under another name: 2, amber in both; plain, its fix is on the project’s page', both);
+  ok(both.side === 'amber' && both.tab === 'amber' && both.n === 1 && !word('exhibit-site') && /Needs you/.test(text(rowBtn('exhibit-site'))), '★ the update plus one need drawn: amber 1 in both, no second number (the update is never added); plain, its fix is on the project’s page', both);
   const broken = await at7('exhibit-site', [{ needId: 'instructions-old' }]);
   ok(broken.side === 'amber' && broken.tab === 'amber' && broken.n === 1 && JSON.parse(word('exhibit-site').getAttribute('data-setup-door')).flow === 'instructions', 'an old section the server lists as a NEED (it no longer works): amber in both, its press leads to the update', broken);
   const copy = await at7('exhibit-site', [{ needId: 'copy:1' }]);
   ok(copy.side === 'amber' && JSON.parse(word('exhibit-site').getAttribute('data-setup-door')).flow === 'folder', 'another copy of the project: “Needs you” leads to its folder step', copy.side);
+  // Owner rules, second review 2 + A9: the amber figure is exactly the rows drawn under Needs you; a lone update is the quiet mark; Folder not set alone is no figure.
+  const three = await at7('exhibit-site', [other], [other, { reason: 'Instructions old', tool: 'claude-code' }, { reason: 'Not connected', tool: 'cursor' }]);
+  ok(three.tab === 'amber' && three.n === 3, '★ rule 1: the figure on the tab is the number of rows drawn (3), nothing else', three);
   const ready = await at7('ticket-search', []);
   ok(ready.side === 'none' && ready.tab === 'none', 'control: a ready project: neither', ready);
-  const nofolder = await at7('tide-tables', [other]);
+  const nofolder = await at7('tide-tables', [other], []);
   ok(nofolder.side === 'none' && nofolder.tab === 'none' && /Folder not set/.test(text(word('tide-tables'))), 'no folder here: “Folder not set”, and no figure on the tab', nofolder);
 }
 

@@ -148,11 +148,13 @@ section('§2 one count source — the open project’s sidebar mark is the heade
   for (const { name } of PAYLOADS) {
     const d = payload(name);
     const g = glue(d, READ);
-    const n = g.api.prjNeeds(READ).length;
+    // owner Q2: "Folder not set" is a quiet line, not one of the rows counted
+    const n = g.api.prjNeeds(READ).filter((x) => !(x && x.rawId === 'folder')).length;
     g.api.renderProjectsPage();
     const mark = g.api.prjSidebarMark({ domain: 'early-computing', project: 'exhibit-site', scopeCount: 1 });
     const got = (/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1];
-    ok(n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
+    // (with Setup absent, as here, the sidebar still counts the folder row; with Setup it says Setup's quiet word. The page's tab never counts it.)
+    ok(name === 'folder-not-set' ? g.calls.page.needs === 0 : n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
   }
 }
 
