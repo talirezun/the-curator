@@ -16,10 +16,12 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { execFileSync, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./own-temp.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '..', '..');
-export const ROOT_TMP = mkdtempSync(path.join(tmpdir(), 'curator-lane-'));
+export const ROOT_TMP = removeOnExit(mkdtempSync(path.join(tmpdir(), 'curator-lane-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(ROOT_TMP, 'boot-user-data');
 process.env.CURATOR_TEST_DOMAINS_DIR = path.join(ROOT_TMP, 'boot-domains');
 process.env.CURATOR_NO_OPEN = '1';

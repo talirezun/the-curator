@@ -27,8 +27,10 @@ import { Worker } from 'node:worker_threads';
 import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'cst-worker-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'cst-worker-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'ud');
 process.env.HOME = path.join(TMP, 'home');
 process.env.CURATOR_NO_OPEN = '1';

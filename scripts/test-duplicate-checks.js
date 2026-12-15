@@ -40,10 +40,12 @@ import { createHash } from 'crypto';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USER_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-dupchecks-user-'));
-const DOMAINS_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-dupchecks-domains-'));
+const USER_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-dupchecks-user-')));
+const DOMAINS_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-dupchecks-domains-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = USER_DIR;
 process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS_DIR;
 process.env.GEMINI_API_KEY = 'fake-key-never-sent';

@@ -68,8 +68,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 
 import os from 'os';
 import path from 'path';
 import { __setDomainsDirOverride } from '../src/brain/config.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const ROOT = mkdtempSync(path.join(os.tmpdir(), 'curator-beta16-'));
+const ROOT = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-beta16-')));
 __setDomainsDirOverride(ROOT);
 
 const { __testing, isLexicalVariant: isLexicalVariantExported } = await import('../src/brain/health-ai.js');

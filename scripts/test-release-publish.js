@@ -98,6 +98,8 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { Transform } from 'node:stream';
 import { pathToFileURL } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -106,7 +108,7 @@ const WIN_CLI = path.join(__dirname, 'publish-win-assets.js');
 const CI_CLI = path.join(__dirname, 'ci-win-app.mjs');
 // The REAL route module (the picker and installerAssetsFor). Isolated first:
 // importing it resolves user-data paths.
-process.env.CURATOR_TEST_USER_DATA_DIR = process.env.CURATOR_TEST_USER_DATA_DIR || mkdtempSync(path.join(tmpdir(), 'curator-publish-ud-'));
+process.env.CURATOR_TEST_USER_DATA_DIR = process.env.CURATOR_TEST_USER_DATA_DIR || removeOnExit(mkdtempSync(path.join(tmpdir(), 'curator-publish-ud-')));
 process.env.CURATOR_TEST_DOMAINS_DIR = process.env.CURATOR_TEST_DOMAINS_DIR || path.join(process.env.CURATOR_TEST_USER_DATA_DIR, 'domains');
 const cfgMod = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'routes', 'config.js')).href);
 const DMG_WORKFLOW = path.join(ROOT, '.github', 'workflows', 'desktop-dmg.yml');
@@ -189,7 +191,7 @@ const RAW_X64 = `The Curator-${V}.dmg`;
 
 const tmps = [];
 function tmp() {
-  const d = mkdtempSync(path.join(tmpdir(), 'curator-publish-'));
+  const d = removeOnExit(mkdtempSync(path.join(tmpdir(), 'curator-publish-')));
   tmps.push(d);
   return d;
 }
@@ -1632,7 +1634,7 @@ section('§13  The publish steps — PARSED, then their shell EXECUTED against a
   function runStep(step, { exists, assetsJson, env }) {
     rmSync(notes, { recursive: true, force: true }); mkdirSync(notes);
     writeFileSync(log, '');
-    const rt = mkdtempSync(path.join(top, 'rt-'));
+    const rt = removeOnExit(mkdtempSync(path.join(top, 'rt-')));
     const r = spawnSync('bash', ['-c', shim + (step.run || 'exit 99')], {
       cwd: ROOT, encoding: 'utf8',
       env: {
@@ -1705,7 +1707,7 @@ section('§13  The publish steps — PARSED, then their shell EXECUTED against a
   const copyCheckLine = ((wck.run || '').match(/node scripts\/release-downloads\.js check [^\n]*?(?= &&)/) || [''])[0];
   ok(copyCheckLine.length > 0, 'harness: the copy check line is extracted from the Windows check step');
   const runLine = (assetsFile) => spawnSync('bash', ['-c', `cp "${assetsFile}" "$RUNNER_TEMP/release-assets.json" && ${copyCheckLine}`], {
-    cwd: ROOT, encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: mkdtempSync(path.join(top, 'rt-')), ...winEnv },
+    cwd: ROOT, encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: removeOnExit(mkdtempSync(path.join(top, 'rt-'))), ...winEnv },
   });
   eq(runLine(fullRel).status, 0, 'Windows check (the copy line, executed): passes with the setup and its copy');
   writeFileSync(path.join(top, 'nowin.json'), JSON.stringify(relJson(fullAssets.filter((e) => e[0] !== 'TheCurator-Windows-Setup.exe'))));

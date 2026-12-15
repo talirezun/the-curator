@@ -28,9 +28,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'published-date-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'published-date-')));
 const DOMAINS = path.join(TMP, 'domains');
 mkdirSync(DOMAINS, { recursive: true });
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'user-data');
