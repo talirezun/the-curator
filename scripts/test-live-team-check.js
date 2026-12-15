@@ -45,7 +45,7 @@ const answer = (x, q) => (x.rows.find(([k]) => k.startsWith(q)) || [])[1];
   const w = world();
   w.gh.sw.activityDelayMs = 4000;
   w.hook = (q) => {
-    if (/already open/.test(q)) return 'no';
+    if (/already open|already accept/.test(q)) return 'no';
     if (/accept the invitation/.test(q)) w.r.people[200] = 'read';
     if (/role "Write"/.test(q)) w.r.people[200] = 'write';
   };
@@ -61,6 +61,12 @@ const answer = (x, q) => (x.rows.find(([k]) => k.startsWith(q)) || [])[1];
   ok(/GitHub answers 304, and does not count it/.test(answer(x, 'Asking again')), 'the conditional request is measured');
   ok(/after [45]/.test(answer(x, 'The first account makes a branch')), 'how soon the list shows a push is measured', answer(x, 'The first account makes a branch'));
   ok(w.gh.log.every((e) => e.path.startsWith('/user') || e.path.startsWith(`/repos/${REPO}`)), 'only the named repository is ever opened');
+}
+{ // a step that could not be tested says so
+  const w = world({ kindB: 'classic' });
+  w.hook = (q) => { if (/already open/.test(q)) return 'no'; if (/already accept/.test(q)) { w.r.people[200] = 'write'; return 'yes'; } };
+  const x = await w.run();
+  ok(x.verdict === 'yes' && /NOT TESTED/.test(answer(x, 'Invited, not accepted yet')) && /NOT TESTED .*Base permissions/.test(answer(x, 'A member without the role Write')) && /NOT TESTED/.test(answer(x, 'A fine-grained token')), 'accepted too early, could write at once, older token: each is named as not tested', x.rows);
 }
 { // §2
   const w = world({ people: { 100: 'admin', 200: 'write' }, ownerType: 'User', kindB: 'classic' });

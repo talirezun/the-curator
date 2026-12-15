@@ -169,13 +169,24 @@ export async function runLiveTest(io) {
     io.say('\n2 of 4. What the second person can do, step by step');
     const has = /^y/i.test((await io.ask('Can the second account already open this repository? (yes/no): ')).trim());
     let now;
+    const skipped = (what, why) => row(what, `NOT TESTED (${why})`);
     if (!has) {
       await access('Before the invitation');
       await io.ask(`On GitHub, invite the second account to the ${org ? 'organization' : 'repository'}. Do NOT accept it yet. Then press Enter. `);
-      await access('Invited, not accepted yet');
-      await io.ask('Now accept the invitation with the second account. Then press Enter. ');
+      const early = /^y/i.test((await io.ask('Did the second account already accept the invitation? (yes/no): ')).trim());
+      if (early) skipped('Invited, not accepted yet', 'it was already accepted');
+      else {
+        await access('Invited, not accepted yet');
+        await io.ask('Now accept the invitation with the second account. Then press Enter. ');
+      }
       now = await access('Accepted, same token as before', { patient: true });
-    } else now = await access('Access given before this test', { patient: true });
+    } else {
+      skipped('Before the invitation, and before accepting it', 'the second account had access already');
+      now = await access('Access given before this test', { patient: true });
+    }
+    if (!org) skipped('A person who may only read', 'a personal account gives everyone you add the right to write');
+    else if (now.sends) skipped('A member without the role Write', 'this member could send at once: look at the organization’s Settings, Member privileges, Base permissions');
+    else if (now.opens) row('A member without the role Write', 'can open the repository, cannot send');
     if (!now.sends && org) {
       await io.ask('On GitHub, give the second account the role "Write" on this repository. Then press Enter. ');
       now = await access('With the role Write, same token', { patient: true });
@@ -187,6 +198,7 @@ export async function runLiveTest(io) {
       B = nb;
       now = await access(`With a new token, ${B.kind}`, { patient: true });
     }
+    if (!/^new/.test(B.kind)) skipped('A fine-grained token of the second person', 'this run used the older kind');
     if (!now.sends) throw new Stop('The second account cannot send yet, so the main question could not be tested.');
 
     io.say('\n3 of 4. Who does GitHub name? Every commit here claims to be from the OTHER account.');

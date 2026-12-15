@@ -59,8 +59,9 @@ export async function makeTeamNet(tag, { cara = false, empty = false } = {}) {
   }
   Object.assign(N, { ana, ben });
   N.send = (c, o) => N.at(c, () => N.T.teamSend(REPO, o));
-  N.check = (c, o) => N.at(c, () => N.T.teamCheck(REPO, o));
-  N.tick = (c) => N.at(c, () => N.T.teamTick());
+  // GitHub lists a push about a second after it happened (measured), so a moment passes first.
+  N.check = (c, o) => { N.clock += 2000; return N.at(c, () => N.T.teamCheck(REPO, o)); };
+  N.tick = (c) => { N.clock += 2000; return N.at(c, () => N.T.teamTick()); };
   N.later = (ms = 61000) => { N.clock += ms; };
   /** Everybody's tick, twice: who sends first is read by the others in the second round. */
   N.round = async () => { N.later(); const cs = [ana, ben, N.cara].filter(Boolean); for (const c of cs) await N.tick(c); for (const c of cs) await N.check(c); };

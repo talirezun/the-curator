@@ -44,7 +44,7 @@ const team = (c) => path.join(c.ud, '.team');
 { // §1
   const s = await N.send(ana);
   ok(s.ok && s.sent, 'the first send', s);
-  ok(quiet(gh.since()).join('|') === 'POST /git/trees 409|PUT /contents/README.md 201|POST /git/trees 201|POST /git/commits 201|POST /git/refs 201', 'an empty repository: one README first, then the branch');
+  ok(quiet(gh.since()).join('|') === 'GET  200|POST /git/trees 409|PUT /contents/README.md 201|POST /git/trees 201|POST /git/commits 201|POST /git/refs 201', 'an empty repository: private? may I write? then one README, then the branch', gh.log.slice(0, 8).map((e) => e.path));
   ok(gh.filesAt(N.repo, 'refs/heads/main')['README.md'].length > 20 && Object.keys(gh.filesAt(N.repo, 'refs/heads/main')).length === 1, 'the wiki’s branch holds the README and nothing of the team');
   const main = N.repo.refs.get('refs/heads/main');
   N.later(); await touch(ana, N.A);
@@ -67,7 +67,7 @@ const team = (c) => path.join(c.ud, '.team');
   await N.tick(ben); await N.tick(cara); await N.check(ana); gh.since();
   await N.at(ana, () => {}); N.later();
   await save(ben, N.B, 'opencode'); await N.send(ben); gh.since();
-  await N.at(ana, async () => { await T.teamCheck(REPO); });
+  N.clock += 2000; await N.at(ana, async () => { await T.teamCheck(REPO); });
   const got = quiet(gh.since());
   ok(got.length === 4 && got[0] === `${LIST} 200` && /activity\?ref=.*u200.* 200/.test(got[1]) && /git\/trees\/.* 200/.test(got[2]) && /git\/blobs\/.* 200/.test(got[3]), 'a change of one file: the list, who pushed, the file list, that ONE file', got);
   ok(gh.log.filter((e) => e.method !== 'GET' && e.account === 100).every((e) => !e.path.includes('/u200/')), 'Ana’s computer never writes to another person’s branch');
@@ -195,12 +195,13 @@ const put = (files, ref = benRef, actor = N.accounts[200]) => gh.commitTo(N.repo
   const all = [...N.repo.blobs.values()].map(String).join('\n') + JSON.stringify([...N.repo.commits.values()]);
   ok(!tk.some((t) => all.includes(t)), 'never in anything sent');
   // GitHub, or something between, answers with the token in its text; the network layer throws with it.
+  await N.at(ana, () => T.teamAccount(ana.conn));      // so that the failures below come from the repository's own requests
   const rest = [];
   const real = globalThis.fetch; const t = N.tokens[100];
   for (const f of [async () => new Response(JSON.stringify({ message: `bad ${t}` }), { status: 422 }), async () => new Response(`<html>${t}`, { status: 502 }), async () => { throw new Error(`socket ${t}`, { cause: new Error(t) }); }, async () => new Response(t, { status: 200 })]) {
     globalThis.fetch = f;
     await save(ana, N.A, `s${rest.length}`); N.later();
-    rest.push(await N.at(ana, () => T.teamSend(REPO), { restart: true }), await N.check(ana, { force: true }), await state(ana), await N.at(ana, () => T.teamAccount(ana.conn)), await N.at(ana, () => T.findTeamProjects(ana.conn)), await N.at(ana, () => T.heldChange({ repo: REPO, person: 200, computer: '1a2b3c4d' })));
+    rest.push(await N.at(ana, () => T.teamSend(REPO), { restart: true }), await N.at(ana, () => T.teamCheck(REPO), { restart: true }), await N.check(ana, { force: true }), await state(ana), await N.at(ana, () => T.teamAccount(ana.conn)), await N.at(ana, () => T.findTeamProjects(ana.conn)), await N.at(ana, () => T.heldChange({ repo: REPO, person: 200, computer: '1a2b3c4d' })));
   }
   globalThis.fetch = real;
   ok(rest.some((x) => x.reason === 'team-offline') && rest.some((x) => x.reason === 'team-github-trouble'), '(the failures happened)', rest.map((x) => x.reason));
@@ -218,7 +219,7 @@ const put = (files, ref = benRef, actor = N.accounts[200]) => gh.commitTo(N.repo
   ok(T.looksSecret(`a ${N.tokens[100]} b`, N.tokens[100]), 'the person’s own token, whatever its shape');
 }
 { // §7
-  const rights = N.repo.people;
+  const rights = N.repo.people; const zed = cara;
   await N.round(); N.later(3600e3);
   rights[300] = 'read'; await save(cara, N.C, 'zed'); await save(ben, N.B, 'zed'); await N.send(ben);
   let t = await N.tick(cara); const plain = await state(cara);
@@ -231,6 +232,9 @@ const put = (files, ref = benRef, actor = N.accounts[200]) => gh.commitTo(N.repo
   gh.since(); const again = await N.check(ana, { force: true });
   ok(t.reason === 'team-rate-limited' && again.reason === 'team-rate-limited' && gh.since().length === 0, 'told to wait: nothing is asked before the time GitHub named, not even by a press');
   N.later(1801e3); ok((await N.check(ana)).ok, 'then it goes on');
+  // A repository that is not private: nothing of a new person leaves.
+  N.repo.private = false; await W.on(zed, () => rmSync(path.join(zed.ud, '.team'), { recursive: true, force: true })); gh.since();
+  const pub = await N.send(zed); ok(pub.reason === 'team-not-private' && !gh.since().some((x) => x.startsWith('P')), 'a repository that is not private gets nothing', pub); N.repo.private = true;
   gh.sw.offline = true; N.later(); ok((await N.check(ana)).reason === 'team-offline', 'offline'); const q = gh.log.length; await N.check(ana); ok(gh.log.length === q, 'backs off'); gh.sw.offline = false;
   for (let i = 0; i < 3; i++) N.later(60e3); ok((await N.check(ana)).ok && (await state(ana)).state === 'ok', 'and comes back by itself');
   gh.revoke(N.tokens[300]); N.later(); t = await N.check(cara); gh.since(); await N.check(cara); await N.send(cara);

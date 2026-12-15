@@ -263,6 +263,21 @@ for (const st of ['local', 'cloudflare-r2']) {
     `a "${st}" invite is refused at step 1, so the member never reaches PAT creation`);
 }
 
+// ── 6. v4.19.0: an invitation to a Team project ────────────────────────────
+section('6. A Team project in the invite: two optional fields, still version 1');
+{
+  const P = { team_project: 'u100-7f3c9a21', team_project_name: 'ticket-search' };
+  const d = decodeInviteToken(encodeInviteToken({ ...BASE, ...P }));
+  assert(d.v === 1 && d.team_project === P.team_project && d.team_project_name === P.team_project_name, 'the project travels in a version 1 invite');
+  assert(!('team_project' in decodeInviteToken(encodeInviteToken(BASE))), 'an invite without a project has no such field');
+  for (const [label, x] of [['a key that is none', { ...P, team_project: 'u0-7f3c9a21' }], ['no name', { team_project: P.team_project }], ['no key', { team_project_name: 'x' }], ['two lines', { ...P, team_project_name: 'a\nb' }], ['a turned direction', { ...P, team_project_name: 'a\u202eb' }], ['too long', { ...P, team_project_name: 'x'.repeat(65) }]]) {
+    assertThrows(() => encodeInviteToken({ ...BASE, ...x }), 'encodeInviteToken', `not minted: ${label}`);
+    assertThrows(() => decodeInviteToken(mintRawToken({ ...BASE, v: 1, ...x })), 'project in it is not valid', `refused: ${label}`);
+  }
+  const { parseSetupInvite } = await import('../src/routes/setup-connect.js');
+  assert(parseSetupInvite(encodeInviteToken({ ...BASE, ...P })).project === null, 'Setup\u2019s Join a team (the same code as in 4.18) still reads it as a Shared Brain invite');
+}
+
 // ── Summary ────────────────────────────────────────────────────────────────
 console.log('\n' + '='.repeat(70));
 console.log(`Passed: ${passed}   Failed: ${failed}`);

@@ -85,6 +85,7 @@ export const TEAM_REASONS = Object.freeze({
   'team-token-refused': 'GitHub did not accept the token for the team’s folder. Replace the GitHub token.',
   'team-no-access': 'GitHub does not let you into the team’s folder. Accept the invitation, or ask the person who invited you.',
   'team-needs-write': 'You can read the team’s folder, but not write to it. Ask the person who invited you for the role “Write”.',
+  'team-not-private': 'The team’s folder on GitHub is not private: everyone could read it. Nothing is sent. Make the repository private on GitHub.',
   'team-wrong-account': 'The GitHub token on this computer belongs to another GitHub account than the one that joined this project.',
   'team-rate-limited': 'GitHub asks The Curator to wait. It tries again by itself.',
   'team-offline': 'GitHub could not be reached. The Curator tries again by itself.',
@@ -102,7 +103,7 @@ export const TEAM_REASONS = Object.freeze({
   'invalid-repo': 'That is not a GitHub repository.',
 });
 /** These end only by something a person does; the others are tried again. */
-const HARD = new Set(['team-no-connection', 'team-token-refused', 'team-no-access', 'team-needs-write', 'team-wrong-account', 'team-second-writer', 'team-overwritten', 'team-index-newer', 'team-too-many-branches']);
+const HARD = new Set(['team-not-private', 'team-no-connection', 'team-token-refused', 'team-no-access', 'team-needs-write', 'team-wrong-account', 'team-second-writer', 'team-overwritten', 'team-index-newer', 'team-too-many-branches']);
 
 class TeamError extends Error {
   constructor(code, { until = 0 } = {}) { super(code); this.code = code; this.until = until; }
@@ -232,7 +233,7 @@ async function writeIndex(idx, before, rk) {
   await writeFileAtomic(indexFile(), JSON.stringify(idx, null, 1), { mode: 0o600 });
   return true;
 }
-const freshSent = (person) => ({ v: 1, person, computer: null, lastSent: null, tree: null, digest: null, sentAt: null, pendings: [], refused: null, adoptedAt: null, heals: [], recreatedAt: null, noted: [], notSent: [], closed: false });
+const freshSent = (person) => ({ v: 1, person, computer: null, lastSent: null, before: null, tree: null, digest: null, sentAt: null, pendings: [], refused: null, adoptedAt: null, heals: [], recreatedAt: null, noted: [], notSent: [], closed: false });
 async function readSent(rk, person) {
   let s = null;
   try { s = JSON.parse(await readFile(sentFile(rk), 'utf8')); } catch { s = null; }
@@ -387,8 +388,9 @@ async function writeTree(cx, files) {
     if (r.status === 201 && SHA_RE.test(String(r.json.sha))) return r.json.sha;
     if (r.status !== 409 || i >= 3) throw new TeamError('team-push-refused');
     // "Git Repository is empty": the first file of all. Somebody else may be faster; that is fine.
+    // Measured 2026-12-15: the direct write then works after about half a second.
     if (i === 0) await ask(cx, 'PUT', '/contents/README.md', { body: { message: 'The Curator: first file', content: Buffer.from(README).toString('base64') } });
-    else await deps.sleep(1000);
+    await deps.sleep(i === 0 ? 700 : 1500);
   }
 }
 async function writeCommit(cx, tree, parents) {
@@ -490,6 +492,12 @@ async function sendRepo(cx, { erase = false } = {}) {
       const vet = vetTeamTree(c.files.map((f) => ({ path: f.path, size: Buffer.byteLength(f.text) })));
       if (!vet.ok) throw new TeamError(vet.reason);
 
+      if (!sent.lastSent) {
+        // Once, before anything of this person's leaves: private, and may I write?
+        const repo = await ask(cx, 'GET', '');
+        if (repo.status !== 200 || repo.json.private !== true) throw new TeamError(repo.status === 200 ? 'team-not-private' : 'team-github-trouble');
+        if (!plain(repo.json.permissions) || repo.json.permissions.push !== true) throw new TeamError('team-needs-write');
+      }
       const tree = await writeTree(cx, c.files);
       if (erase && sent.lastSent && await tipOf(cx, b) !== sent.lastSent) throw new TeamError('team-second-writer');
       let parent = erase || gone ? null : sent.lastSent;
@@ -511,7 +519,7 @@ async function sendRepo(cx, { erase = false } = {}) {
         create = parent === null;
       }
       if (gone) sent.recreatedAt = isoNow();
-      Object.assign(sent, { lastSent: commit, tree, digest: c.digest, sentAt: isoNow(), pendings: [], refused: null, closed: !cx.active.length });
+      Object.assign(sent, { lastSent: commit, before: erase ? null : sent.lastSent, tree, digest: c.digest, sentAt: isoNow(), pendings: [], refused: null, closed: !cx.active.length });
       cx.m.ownGone = false;
       await writeSent(cx.rk, sent);
       await writeCopy(cx.rk, b, c.files);
@@ -645,6 +653,7 @@ function chosen(names, rep, cx, own) {
   }
   return out;
 }
+const justSent = (s) => deps.now() - Date.parse(s.sentAt || '') < MINUTE;
 /** What differs between GitHub's list and what is kept here. Pure. */
 function workOf(cx, rep, tips, sent, removed) {
   const now = deps.now();
@@ -653,8 +662,9 @@ function workOf(cx, rep, tips, sent, removed) {
   const names = chosen(tips.keys(), rep, cx, own);
   for (const n of names) {
     const e = rep.branches[n]; const tip = tips.get(n);
-    // A push of ours whose answer was lost: the next send settles it.
-    if (n === own && sent.pendings.includes(tip)) continue;
+    // A push of ours whose answer was lost: the next send settles it. The one before
+    // our last: GitHub's list is a moment behind.
+    if (n === own && (sent.pendings.includes(tip) || (tip === sent.before && justSent(sent)))) continue;
     const due = e && e.waiting && now >= (cx.m.nextAsk.get(n) || 0);
     const lost = e && e.commit && !existsSync(copyDir(cx.rk, parseTeamBranch(n)));
     const back = e && e.frozen && !removed.has(parseTeamBranch(n).person);
@@ -694,7 +704,7 @@ async function checkRepo(cx) {
   let rep = plain(idx.repos[cx.rk]) && plain(idx.repos[cx.rk].branches) ? idx.repos[cx.rk] : { etag: null, branches: {} };
   let sent = await readSent(cx.rk, cx.me.id);
   const tips = await listTips(cx, rep);
-  cx.m.ownGone = !!(sent.lastSent && sent.computer && !tips.has(`u${cx.me.id}/${sent.computer}`));
+  cx.m.ownGone = !!(sent.lastSent && sent.computer && !justSent(sent) && !tips.has(`u${cx.me.id}/${sent.computer}`));
   const idle = (w) => !w.look.length && !w.gone.length && !w.drop.length;
   const tally = (r) => ({ waiting: Object.values(r.branches).filter((e) => e.waiting).length, held: Object.values(r.branches).filter((e) => e.held).length });
   const frozen = (x) => Object.values(x.branches).some((e) => e.frozen);

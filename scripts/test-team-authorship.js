@@ -47,6 +47,7 @@ const benRef = await N.refOf(N.ben); const caraActor = N.accounts[300]; const be
 const forge = (ref, files, { claim = BEN, force = true, actor = caraActor } = {}) => gh.commitTo(N.repo, ref, files, { actor, author: { name: claim.login, email: `${claim.id}+${claim.login}@users.noreply.github.com` }, force });
 const state = async (c) => (await N.at(c, () => N.T.teamStatus(REPO))).repos[0];
 
+const save2 = () => W.on(N.ben, () => W.WS.saveWorkingState(N.B.d, { project: N.B.p, scope: 'moment', headline: 'x', nowState: 'Ready.', harness: 'moment' }));
 await N.round(); await N.spec(SPEC('Find things fast')); await N.round();
 { // §2
   ok((await N.view(N.ben, N.B)).offers.length === 1, 'Ben is asked to do T-001 (the world works)');
@@ -104,6 +105,12 @@ await N.round(); await N.spec(SPEC('Find things fast')); await N.round();
   N.later(25 * HOUR);
   ok((await N.send(N.ben)).sent, 'and goes on the next day');
   await N.round();
+}
+{ // the second in which GitHub does not list a push yet (measured: 0.3 to 1.2 s)
+  N.later(); await save2(); const s = await N.send(N.ben); const was = (await N.entry(N.ana, N.ben)).commit;
+  await N.at(N.ana, () => N.T.teamCheck(REPO));
+  const e = await N.entry(N.ana, N.ben); ok(s.sent && e.commit === was && e.waiting && !e.held, 'asked in the same second: the copy in use stays, nobody is accused', e);
+  await N.check(N.ana); ok((await N.entry(N.ana, N.ben)).commit === s.commit, 'the next check confirms it');
 }
 { // §4
   const fake = 'refs/heads/curator-team/u200/0badcafe';

@@ -12,6 +12,14 @@
  * GitHub does the same is what scripts/live-team-check.mjs is for; a switch
  * here (`actorFrom: 'author'`) plays a GitHub that does not.
  *
+ * MEASURED on the real GitHub, in an organization, 2026-12-15 (that script): the
+ * account was right in five pushes out of five; a push is listed after 0.3 to
+ * 1.2 s; an empty repository answers 409 to listing branches and to a direct
+ * write, until about 0.5 s after its first file; 404 without access; 304 is not
+ * counted; a push that would drop a newer one is refused with 422. The defaults
+ * below are those. NOT measured yet: a personal account, a member who may only
+ * read (403 here), a fine-grained token of the second person.
+ *
  * Use: const gh = makeFakeGithub(); const ana = gh.account(100, 'ana-demo');
  *      const t = gh.token(ana); gh.repo('acme-demo/brain', { ownerType: 'Organization', people: { 100: 'write' } });
  *      gh.fetch(url, init)            in this process
@@ -31,7 +39,8 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
   const repos = new Map();      // lower name → repo
   const log = [];               // { method, path, status, account, conditional } — never a token
   const sw = {
-    activityDelayMs: 0,         // an entry is listed this long after it happened
+    activityDelayMs: 1200,      // an entry is listed this long after it happened (measured: 300 to 1200)
+    emptyLagMs: 500,            // a repository still counts as empty this long after its first file (measured)
     actorMissing: false,        // actor: null
     actorFrom: 'token',         // 'author' plays a GitHub that believes the commit
     activityStatus: 0,          // e.g. 403 or 500 for every activity request
@@ -130,7 +139,7 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
     const write = method !== 'GET';
     if (write && role < 2) return counted(tk.kind === 'classic' ? J(404, { message: 'Not Found' }) : J(403, { message: 'Resource not accessible by personal access token' }));
     const input = body ? JSON.parse(body) : {};
-    const empty = r.refs.size === 0;
+    const empty = r.refs.size === 0 || (r.firstAt && now() - r.firstAt < sw.emptyLagMs);
     const EMPTY = () => counted(J(409, { message: 'Git Repository is empty.' }));
 
     if (!rest && !write) return cached({ id: r.id, full_name: r.name, private: r.private, size: empty ? 0 : 1, archived: false, fork: false, default_branch: r.defaultBranch, owner: { login: r.name.split('/')[0], id: 1, type: r.ownerType }, permissions: { pull: role >= 1, push: role >= 2, admin: role >= 3 } });
@@ -152,6 +161,8 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
       if (!r.trees.has(input.tree)) return counted(J(422, { message: 'Tree SHA does not exist' }));
       return counted(J(201, { sha: putCommit(r, { tree: input.tree, parents: input.parents || [], message: input.message, author: input.author }, me), tree: { sha: input.tree } }));
     }
+    x = /^\/git\/commits\/([0-9a-f]{40})$/.exec(rest);
+    if (x && !write) { const c = r.commits.get(x[1]); return c ? cached({ sha: x[1], author: c.author, tree: { sha: c.tree }, parents: c.parents.map((sha) => ({ sha })) }) : counted(J(404, { message: 'Not Found' })); }
     const actorOf = (sha) => (sw.actorFrom === 'author' ? [...accounts.values()].find((a) => a.login === ((r.commits.get(sha) || {}).author || {}).name) || me : me);
     if (rest === '/git/refs' && method === 'POST') {
       if (empty) return EMPTY();
@@ -206,6 +217,7 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
       if (files.has(x[1]) && input.sha !== files.get(x[1]).sha) return counted(J(input.sha ? 409 : 422, { message: '"sha" wasn\'t supplied.' }));
       if (method === 'DELETE') files.delete(x[1]); else files.set(x[1], { sha: putBlob(r, Buffer.from(input.content, 'base64')), mode: '100644' });
       const c = putCommit(r, { tree: putTree(r, files), parents: cur ? [cur] : [], message: input.message }, me);
+      if (!r.refs.size) r.firstAt = now();
       move(r, ref, c, cur ? 'push' : 'branch_creation', me);
       return counted(J(method === 'DELETE' ? 200 : 201, { content: method === 'DELETE' ? null : { path: x[1], sha: files.get(x[1]).sha }, commit: { sha: c } }));
     }
