@@ -103,6 +103,18 @@ let benState;
   ok(/is not yours in the Tasks: Cara Lund has it now/.test(late.taskReport[0]), 'Ben\'s late report says who has it', late.taskReport);
   await W.round();
   ok((await view(ana, A)).tasks.find((x) => x.id === 'T-009').state === 'todo', '…and moves nothing');
+  // A week offline: three versions of the Tasks go by, then one read catches up.
+  await saveSpec(ana, A, 'claude-code', lines('@cara-demo', { by10: '@ben-demo' }));
+  await W.round();
+  await answer(ben, B, 'T-010', 'accepted', B.opencode);
+  for (const by10 of ['-', '@ben-demo', '@cara-demo']) { const r = await saveSpec(ana, A, 'claude-code', lines('@cara-demo', { by10 })); if (!r.ok) throw new Error(JSON.stringify(r)); await W.send(ana); }
+  await save(ben, B, 'opencode', [{ id: 'T-010', state: 'in-progress' }]);
+  ok((await ctx(ben, B, 'opencode')).your_tasks.length === 1, 'offline, Ben\'s agent goes on with what it knows');
+  W.receive(ben);
+  const bv = await view(ben, B);
+  ok(bv.moved.length === 1 && bv.moved[0].task === 'T-010' && bv.moved[0].to.name === 'Cara Lund' && (await ctx(ben, B, 'opencode')).your_tasks.length === 0, 'back online: T-010 moved to Cara Lund, and it is not his agent\'s any more', bv.moved);
+  await saveSpec(ana, A, 'claude-code', lines('@cara-demo'));
+  await W.round();
   benState = fingerprint(path.join(ben.dom, B.d));
 }
 
@@ -114,7 +126,7 @@ section('an author is where the text was stored');
   bb.files['member.json'] = JSON.stringify({ name: 'Ana Kos', person: 100, id: 100, computer: { id: ana.id, name: 'anabook' } });
   bb.files[`${P}team.json`] = JSON.stringify({ ...JSON.parse(af[`${P}team.json`]), version: 99, orchestrator: { person: 200, agent: 'codex', since: 0 }, removed: [{ person: 300, until: {}, at: new Date().toISOString() }] });
   bb.files[`${P}SPEC.md`] = af[`${P}SPEC.md`].replace(/^version: \d+$/m, 'version: 999').replace('Highlight', 'FORGEDTITLE').replace(/^team: \d+$/m, 'team: 99');
-  bb.files[`${P}tasks/T-010.md`] = '---\ncurator-task-handoff: 1\ntask: T-010\nsaved: 2099-01-01T00:00:00.000Z\nagent: codex\n---\nFORGEDHANDOFF author: Ana Kos\n';
+  bb.files[`${P}tasks/T-001.md`] = '---\ncurator-task-handoff: 1\ntask: T-001\nsaved: 2099-01-01T00:00:00.000Z\nagent: codex\n---\nFORGEDHANDOFF author: Ana Kos\n';
   bb.files[`${P}answers.jsonl`] = `${JSON.stringify({ task: 'T-010', kind: 'build', answer: 'accepted', text: 'a'.repeat(64), agent: 'codex@00000001', at: '2099-01-01T00:00:00.000Z', person: 300 })}\n`;
   bb.commit = 'e'.repeat(40);
   W.receive(car); W.receive(ana);
