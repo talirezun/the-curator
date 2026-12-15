@@ -1814,9 +1814,11 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
   const later = [];
   if (!home) return out;
   const usable = (p) => {
-    if (typeof p !== 'string' || !p.startsWith('/') || p.length > 1024 || p.includes('\0')) return null;
+    if (typeof p !== 'string' || !path.isAbsolute(p) || p.length > 1024 || p.includes('\0')) return null;
     const r = path.resolve(p);
-    if (!r.startsWith(`${home}/`)) return null;
+    // Under home, on Windows too (a `/` was asked of every path: none was offered there).
+    const rel = path.relative(home, r);
+    if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
     try { if (!statSync(r).isDirectory()) return null; } catch { return null; }
     return r;
   };
@@ -1827,7 +1829,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
     seen.add(p);
     if (typeof exclude === 'function' && exclude(p)) continue;
     const mk = readMarkerLine(p, { domain, project });
-    if (mk.namesThis) out.push({ path: p, display: tildeUnder(home, p), why: s.why, whyText: REPO_WHY_TEXT[s.why] || '' });
+    if (mk.namesThis) out.push({ path: p, display: setupDisplay(home, p), why: s.why, whyText: REPO_WHY_TEXT[s.why] || '' });
     else if (!mk.present && remotes.size) later.push(p);
   }
   // A folder with NO marker whose origin is the mirrored repository. One with
@@ -1835,7 +1837,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
   for (const p of later) {
     if (out.length >= REPO_CANDIDATE_MAX) break;
     const o = originRepoOf(p);
-    if (o && remotes.has(o)) out.push({ path: p, display: tildeUnder(home, p), why: 'git-remote', whyText: REPO_WHY_TEXT['git-remote'] });
+    if (o && remotes.has(o)) out.push({ path: p, display: setupDisplay(home, p), why: 'git-remote', whyText: REPO_WHY_TEXT['git-remote'] });
   }
   return out;
 }
@@ -2897,7 +2899,7 @@ export const FIX = Object.freeze({
   copyBlock: (file) => ({ kind: 'copy-block', label: 'Copy instructions', ...(file ? { file } : {}) }),
   command: (command, label, cwd, home) => ({
     kind: 'copy-command', command, label,
-    ...(cwd ? { cwd, cwdDisplay: tildeUnder(home, cwd) } : {}),
+    ...(cwd ? { cwd, cwdDisplay: setupDisplay(home, cwd) } : {}),
   }),
   copyMarker: () => ({ kind: 'copy-marker', label: 'Copy marker line', simpleLabel: 'Copy the project line' }),
   copySnippet: (tool) => ({ kind: 'copy-snippet', tool, label: 'Copy MCP entry', simpleLabel: 'Copy the setup text' }),
@@ -3083,8 +3085,8 @@ function skillsItem(id, label, skills, home) {
   if (!missing.length || !installed.length) return null;
   const folder = path.dirname(installed[0].dir);
   const hasLine = have.length ? `${label} has the ${have.join(' and ')} skill but not ${missing.join(' or ')}` : `${label}’s ${missing.join(' and ')} skill folder${missing.length === 1 ? ' is' : 's are'} there but cannot be loaded (no SKILL.md)`;
-  return item({ tool: id, kind: 'skills', reason: 'missing', word: skillsAnswer(skills).word, skills: missing, folder, folderDisplay: tildeUnder(home, folder),
-    text: `${hasLine} (in ${tildeUnder(home, folder)}).`,
+  return item({ tool: id, kind: 'skills', reason: 'missing', word: skillsAnswer(skills).word, skills: missing, folder, folderDisplay: setupDisplay(home, folder),
+    text: `${hasLine} (in ${setupDisplay(home, folder)}).`,
     detail: `Download it and unzip it beside the other one, then start a new ${label} session.`,
     simpleText: `${hasLine}.`,
     simpleDetail: `Get it and unzip it beside the other one, then start a new ${label} session.`,

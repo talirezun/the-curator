@@ -73,6 +73,7 @@ import { readFile, readdir, stat, open } from 'fs/promises';
 import { existsSync, lstatSync, realpathSync } from 'fs';
 import path from 'path';
 import { wikiPath } from './files.js';
+import { relPathOf } from './page-path.js';
 // listWikiInventory() below reuses health.js's listMd — the SAME gated,
 // symlink-aware directory listing scanWiki() uses to build its page
 // inventory — rather than a third hand-rolled readdir. See listWikiInventory's
@@ -245,7 +246,7 @@ export function canonicalRelPath(wikiDir, absPath) {
   if (!realRoot || !real) return null;
   const rel = path.relative(realRoot, real);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
-  return rel.split(path.sep).join('/');
+  return relPathOf(realRoot, real);
 }
 
 /**
@@ -486,7 +487,7 @@ async function computeCheapSignature(wikiDir) {
   let sumMtimeMs = 0;
   let sumSizeBytes = 0;
   for (const abs of absFiles) {
-    const relPath = path.relative(wikiDir, abs);
+    const relPath = relPathOf(wikiDir, abs);
     if (isAppManagedRootFile(relPath)) continue;
     let s;
     try { s = await stat(abs); } catch { continue; }
@@ -504,7 +505,7 @@ async function buildLinkIndex(wikiDir) {
   let sumSizeBytes = 0;
   const entries = [];
   for (const abs of absFiles) {
-    const relPath = path.relative(wikiDir, abs);
+    const relPath = relPathOf(wikiDir, abs);
     if (isAppManagedRootFile(relPath)) continue;
 
     let s;

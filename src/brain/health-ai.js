@@ -23,6 +23,7 @@ import { createHash } from 'crypto';
 import path from 'path';
 import { jsonrepair } from 'jsonrepair';
 import { wikiPath } from './files.js';
+import { relPathOf } from './page-path.js';
 import { generateText, getProviderInfo, getModelPrice, isFreeModel, estimateRates, TIER_ESTIMATE_MARGIN } from './llm.js';
 import { findSemanticCandidatePairs, candidatePairsTouching, SEMANTIC_DUPE_DEFAULT_CAP, scanWiki, listMd, walkMdFiles } from './health.js';
 import { loadRecentNewPages, pruneRecentNewPages } from './recent-new-pages.js';
@@ -1403,7 +1404,7 @@ export async function semanticFamilyFacts(domain, pageList, { textOf = null } = 
   const links = new Map(wanted.map((page) => [page, 0]));
   const linkRe = /\[\[(?:entities\/|concepts\/|summaries\/)?([^\]|]+)(?:\|[^\]]+)?\]\]/g;
   for (const full of await walkMdFiles(wikiDir)) {
-    const rel = path.relative(wikiDir, full).split(path.sep).join('/');
+    const rel = relPathOf(wikiDir, full);
     if (rel === 'index.md' || rel === 'log.md') continue;
     let content = '';
     try { content = await readFile(full, 'utf8'); } catch { continue; }

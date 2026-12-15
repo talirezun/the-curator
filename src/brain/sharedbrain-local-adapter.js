@@ -133,7 +133,7 @@ export class LocalFolderStorageAdapter extends SharedBrainStorageAdapter {
     const entries = await readdir(absDir, { withFileTypes: true });
     for (const entry of entries) {
       const childAbs = path.join(absDir, entry.name);
-      const childRel = prefix ? path.join(prefix, entry.name) : entry.name;
+      const childRel = prefix ? `${prefix}/${entry.name}` : entry.name;   // a page path: `/` on every system
       if (entry.isDirectory()) {
         const sub = await this._listDirRecursive(childAbs, childRel);
         out.push(...sub);
@@ -170,7 +170,7 @@ export class LocalFolderStorageAdapter extends SharedBrainStorageAdapter {
     if (!baseWithPrefix) return [];
     const items = await this._listDirRecursive(baseWithPrefix);
     // Return paths relative to wiki/ (re-include the prefix the caller asked about).
-    return prefix ? items.map(p => path.join(prefix, p)) : items;
+    return prefix ? items.map(p => path.posix.join(prefix.split(path.sep).join('/'), p)) : items;
   }
 
   // ── Meta operations ─────────────────────────────────────────────────────

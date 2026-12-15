@@ -22,6 +22,7 @@ import { readFile, writeFile, mkdir, readdir } from 'fs/promises';
 import path from 'path';
 import { wikiPath } from './files.js';
 import { writeFileAtomic } from './atomic-write.js';
+import { readSavedPagePath } from './page-path.js';
 
 const DISMISSED_FILENAME = '.health-dismissed.jsonl';
 
@@ -95,7 +96,11 @@ async function readRecords(domain) {
     if (!trimmed) continue;
     try {
       const obj = JSON.parse(trimmed);
-      if (obj && typeof obj === 'object' && obj.type) records.push(obj);
+      if (!obj || typeof obj !== 'object' || !obj.type) continue;
+      // Written on Windows up to v4.18.1, the page is `entities\x.md`. Read as it
+      // was, no page has that name: the answer was pruned as out of date.
+      const at = readSavedPagePath(obj.sourceFile);
+      records.push(at === obj.sourceFile ? obj : { ...obj, sourceFile: at });
     } catch { /* skip malformed line */ }
   }
   return records;

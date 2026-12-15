@@ -45,6 +45,7 @@ import {
   getSetupCustomTools, setSetupCustomTools, SETUP_CUSTOM_TOOL_RE, SETUP_CUSTOM_TOOLS_MAX,
 } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
+import { relPathOf } from '../brain/page-path.js';
 import { repoPlaceRefusal, reasonWords as setupReasonWords, defaultIO as setupDefaultIO } from '../brain/setup-install/index.js';
 import { installHome } from '../brain/mcp-install.js';
 import * as workingState from '../brain/working-state.js';
@@ -779,7 +780,8 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
     if (!rel || rel.startsWith(`..${path.sep}`) || rel === '..' || path.isAbsolute(rel)) {
       return refuse(403, 'outside_folder', 'That file is outside the project’s folder.');
     }
-    if (!allowed.has(rel) && !allowed.has(path.basename(realFile))) {
+    const relName = relPathOf(realRepo, realFile);   // `.github/…`, as the allow-list and git write it
+    if (!allowed.has(relName) && !allowed.has(path.basename(realFile))) {
       return refuse(403, 'not_allowed', 'That name points at a file that is not an instruction file.');
     }
     let fd = null;
@@ -850,7 +852,7 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
       }
       out.cap = { ...cap, at };
     }
-    out.git = await inspectGitFile(realRepo, rel).then((g) => ({ committed: g.committed ?? null, pushed: g.pushed ?? null, gitRepo: !!g.repo }));
+    out.git = await inspectGitFile(realRepo, relName).then((g) => ({ committed: g.committed ?? null, pushed: g.pushed ?? null, gitRepo: !!g.repo }));
     res.json(out);
   } catch (err) {
     console.error('Setup file read error:', err);
