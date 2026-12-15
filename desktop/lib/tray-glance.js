@@ -37,6 +37,14 @@ export function oneLine(text, max) {
   return chars.length <= max ? s : chars.slice(0, max - 1).join('').trimEnd() + '…';
 }
 
+/** A detail that is too long keeps its first whole sentences; the place behind the press has the rest. */
+export function shorten(text, max) {
+  const s = oneLine(text, Infinity);
+  if (Array.from(s).length <= max) return s;
+  const head = s.slice(0, max + 1).match(/^.*[.!?](?=\s)/);
+  return head ? head[0] : oneLine(s, max);
+}
+
 const list = (x) => (Array.isArray(x) ? x.filter((r) => r && typeof r === 'object') : []);
 const ms = (x) => { const t = Date.parse(x || ''); return Number.isFinite(t) ? t : -Infinity; };
 const newestFirst = (key) => (a, b) => ms(b[key]) - ms(a[key]);
@@ -52,7 +60,7 @@ export function glanceRows(reading, o) {
   const W = words.WIDGET_WORDS, S = words.WIDGET_STATES;
   const rows = [];
   let n = 0;
-  const text = (label, detail) => ({ label: oneLine(label, MAX_LABEL_CHARS), detail: detail ? oneLine(detail, MAX_DETAIL_CHARS) : null });
+  const text = (label, detail) => ({ label: oneLine(label, MAX_LABEL_CHARS), detail: detail ? shorten(detail, MAX_DETAIL_CHARS) : null });
   const row = (id, mark, label, detail, target) => rows.push({ kind: 'row', id: id + ':' + n++, mark, ...text(label, detail), target: target || HOME });
   const header = (label) => rows.push({ kind: 'header', label });
   const statement = (label, mark = null) => rows.push({ kind: 'statement', mark, ...text(label) });

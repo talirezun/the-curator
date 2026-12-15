@@ -103,6 +103,7 @@ section('§4 text from other people');
   ok(rows.every((r) => !/[\u0000-\u001f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/.test((r.label || '') + (r.detail || ''))), '★ one line, no hidden or direction characters');
   ok(rows.filter((r) => r.id).every((r) => /^([a-z-]+:\d+|open|quit)$/.test(r.id)), '★ an id is the row\'s own number, never from a text', rows.map((r) => r.id));
   ok(new Set(rows.filter((r) => r.id).map((r) => r.id)).size === rows.filter((r) => r.id).length, 'and no two are equal');
+  ok(G.shorten('It stopped. ' + 'Why '.repeat(40), 96) === 'It stopped.' && G.shorten('w '.repeat(90), 20).endsWith('…'), 'a long warning ends at a sentence, not in the middle of one');
   ok(G.oneLine('a👩🏽b', 10) === 'a👩🏽b' && G.oneLine('“Platform team”', 20) === '“Platform team”', 'ordinary text is left as it is');
 }
 
@@ -160,7 +161,7 @@ section('§7 a real computer');
       const g = await glance(); const real = Date.now();
       const rows = G.glanceRows(g, { words, age: (x) => fmtAge(x, real) }).rows;
       const shown = rows.filter((r) => r.id && r.id.startsWith('need:')).map((r) => [r.label, r.detail]);
-      ok(g.needs.length > 0 && JSON.stringify(shown) === JSON.stringify(g.needs.slice(0, 3).map((x) => [x.title, x.detail || null])), `★ ${who}: every title and detail is Home's`, { shown, home: g.needs });
+      ok(g.needs.length > 0 && shown.length === Math.min(3, g.needs.length) && shown.every(([t, d], i) => t === g.needs[i].title && (d === (g.needs[i].detail || null) || (g.needs[i].detail.length > G.MAX_DETAIL_CHARS && g.needs[i].detail.startsWith(d) && /[.!?]$/.test(d)))), `★ ${who}: every title and detail is Home's (a long one keeps its first sentences)`, { shown, home: g.needs });
       ok(rows.filter((r) => r.id && r.id.startsWith('need:')).every((r, i) => P.vetPlace(r.target).view === g.needs[i].target.view), `${who}: every place is one the widget can open`, g.needs.map((x) => x.target));
     });
   }
