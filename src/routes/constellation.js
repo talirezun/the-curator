@@ -5,7 +5,10 @@
  *   GET /api/constellation/:domain/layout   one domain's arranged map
  *       200 { domain, ready: true, key, version, count, state, nodes:[{id,path,title,kind,
  *             degree,linksIn?,hub,x,y,z}], edges:[[i,j]], bridges:[{title,a,b}] }  (ETag = key; 304)
- *       202 { domain, ready: false, state: 'arranging'|'queued'|'off', since }
+ *       202 { domain, ready: false, state: 'arranging'|'queued'|'failed'|'off', since,
+ *             waitingFor? }   waitingFor (queued): what it waits for, constellation-jobs.js
+ *             busyReason ('ingest', 'backup', 'update', 'wiki-write', …)
+ *       ?again=1: Try again after 'failed' (the hour of rest ends; nothing is written by it)
  *       404 { code: 'unknown-domain' }
  *   GET /api/constellation/landmarks        every domain (mirrors too) on one ring
  *   GET /api/constellation/path?from=&to=   Connect (free, local, deterministic)
@@ -14,7 +17,9 @@
  * THE UI PATH NEVER AWAITS A LAYOUT: a missing or stale layout asks the
  * background job for one (constellation-jobs.js requestLayout — a nudge, not a
  * wait) and answers at once from the cache (202 while none exists, the last
- * arranged map while it is stale). Host/Origin guards apply as to every route.
+ * arranged map while it is stale). ONE exception, v4.19.0 (F23): a domain of at most
+ * TINY_PAGES pages is arranged on the spot (milliseconds; constellation-jobs.js
+ * arrangeTiny), so a new, small brain never waits for its first map. Host/Origin guards apply as to every route.
  */
 import { Router } from 'express';
 import { readFile } from 'fs/promises';
@@ -25,7 +30,7 @@ import { identityMap } from '../brain/domain-identity.js';
 import { getConstellationSettings } from '../brain/config.js';
 import { buildDomainGraph as buildDomainGraphNow, buildAllGraphs as buildAllGraphsNow, bridgesFromGraphs, compareCodeUnits } from '../brain/constellation-graph.js';
 import { readLayoutCache } from '../brain/constellation-cache.js';
-import { requestLayout, jobStateFor } from '../brain/constellation-jobs.js';
+import { requestLayout, jobStateFor, layoutFailed, arrangeTiny, busyReason } from '../brain/constellation-jobs.js';
 import { combineGraphs, connect, parsePageRef } from '../brain/constellation-path.js';
 import { readWikiLinkIndex } from '../brain/wiki-read.js';
 import { factsFromEntries } from '../brain/constellation-facts.js';
@@ -73,17 +78,29 @@ async function bridgesFor(domain) {
   }
 }
 
-/** One domain's state for the map: 'ready' | 'stale' | 'arranging' | 'queued' | 'off'. */
+/** One domain's layout as it can be drawn now: the kept one; a tiny domain's is brought up to date
+ *  on the spot. A layout with no page for a domain that has some is no map: null. */
+async function layoutNow(domain, off) {
+  let cache = await readLayoutCache(domain);
+  let graph = null;
+  try { graph = await buildDomainGraph(domain); } catch { return { cache, key: null }; }
+  if (!off && (!cache || cache.key !== graph.key)) {
+    try { cache = (await arrangeTiny(domain, graph, cache)) || cache; } catch { /* the job's way */ }
+  }
+  if (cache && !cache.nodes.length && graph.nodes.length) cache = null;
+  return { cache, key: graph.key, count: graph.nodes.length };
+}
+
+/** One domain's state for the map: 'ready' | 'stale' | 'arranging' | 'queued' | 'failed' | 'off'. */
 async function domainState(domain) {
   const off = getConstellationSettings().mode === 'off';
-  const cache = await readLayoutCache(domain);
-  let key = null;
-  try { key = (await buildDomainGraph(domain)).key; } catch { key = null; }
+  const { cache, key } = await layoutNow(domain, off);
   const running = jobStateFor(domain);
   let state;
   if (off) state = 'off';
   else if (cache && key && cache.key === key) state = 'ready';
   else if (running) state = 'arranging';
+  else if (!cache && layoutFailed(domain)) state = 'failed';
   else if (cache) state = 'stale';
   else state = 'queued';
   return { domain, state, key: cache ? cache.key : null, updatedAt: cache ? cache.updatedAt : null, cache, currentKey: key };
@@ -126,14 +143,13 @@ router.get('/landmarks', async (_req, res) => {
     const domains = [...await listDomains()].sort(compareCodeUnits);
     const identity = await identityMap(domains);
     const entries = [];
+    const off = getConstellationSettings().mode === 'off';
     for (const d of domains) {
       let label = d;
       try { label = extractDomainDisplayName(await readFile(path.join(domainPath(d), 'CLAUDE.md'), 'utf8'), d); } catch { label = d; }
       let readonly = false;
       try { readonly = await isDomainReadonly(d); } catch { readonly = false; }
-      let count = 0;
-      try { count = (await buildDomainGraph(d)).nodes.length; } catch { count = 0; }
-      const cache = await readLayoutCache(d);
+      const { cache, count = 0 } = await layoutNow(d, off);
       entries.push({ domain: d, label, identitySlot: identity[d] ?? null, mirror: d.startsWith('shared-') || readonly, count, ready: !!cache });
     }
     const ring = ringLayout(entries);
@@ -191,8 +207,11 @@ router.get('/:domain/layout', async (req, res) => {
     if (s.state === 'off') return res.status(202).json({ domain, ready: false, state: 'off', since: null });
     if (!s.cache) {
       if (!since.has(domain)) since.set(domain, new Date().toISOString());
-      requestLayout(domain);
-      return res.status(202).json({ domain, ready: false, state: s.state === 'arranging' ? 'arranging' : 'queued', since: since.get(domain) });
+      const again = req.query.again === '1';
+      if (s.state !== 'failed' || again) requestLayout(domain, { again });
+      const state = s.state === 'arranging' || (s.state === 'failed' && !again) ? s.state : 'queued';
+      const waitingFor = state === 'queued' ? await busyReason(domain) : null;
+      return res.status(202).json({ domain, ready: false, state, since: since.get(domain), ...(waitingFor ? { waitingFor } : {}) });
     }
     since.delete(domain);
     if (s.state !== 'ready') requestLayout(domain);
