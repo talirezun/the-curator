@@ -6855,6 +6855,8 @@ A person who has been invited but whom GitHub has not yet confirmed shows *waiti
 
 If GitHub for a moment answers that it does not know the project (it sometimes does, just after someone is let in), the project says *GitHub does not answer for this project yet. The Curator tries again by itself.* and nothing stops. A real loss of access is said after a few minutes, not at the first refusal.
 
+After you remove a person, let Backup run on both of your computers: teammates may see the removal only then. To take someone's access away for good, also remove them from the repository on GitHub.
+
 ### Only for people you trust
 
 > **Everyone in the team's repository can read everything in it, and could change other people's parts with other tools. The Curator cannot prevent that.** It does check who really pushed each change: GitHub names the account that pushed, and The Curator uses a copy of someone's part only when GitHub confirms that account pushed it. If GitHub reports that a different person changed it, The Curator keeps that change away from all agents and says so (**Use this change** or **Keep ignoring it**). Until GitHub confirms a new copy, the last confirmed one stays in use, and the screen says *waiting for GitHub to confirm*.
