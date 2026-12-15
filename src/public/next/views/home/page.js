@@ -252,7 +252,7 @@ export function presenceHtml(m, o = {}) {
   // computers in step. While it is stopped its sentence is the Needs-you row's, so the node only says that it is.
   const c0 = m.connection;
   const link = m.backupConnected || o.link
-    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
+    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) + (o.link.when ? line(o.link.when) : '') : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
       + (c0.door ? '<span class="hm-pc-door">' + setupDoor({ section: c0.door.section, item: c0.door.item, flow: c0.door.flow }, { id: 'hm-keep-in-step', label: c0.door.label }) + '</span>' : ''), ' data-pc-connection="' + esc(c0.state) + '"') : '';
   const route = (linkHtml, nodes) => '<div class="hm-pc-route">' + linkHtml + '<div class="hm-pc-others">' + nodes + '</div></div>';
   let at = 0;
