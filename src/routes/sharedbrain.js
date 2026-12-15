@@ -414,7 +414,10 @@ router.post('/enable-flag', (_req, res) => {
 
 // ── List, save, remove ───────────────────────────────────────────────────
 
-router.get('/list', gate, async (_req, res) => {
+// Read by Home on every load, also before anybody uses a Shared Brain: off is an
+// answer here (no connections), not a failed request. Every other route keeps the gate.
+router.get('/list', async (_req, res) => {
+  if (!getSharedBrainEnabled()) return res.json({ enabled: false, connections: [] });
   try {
     const connections = getSharedBrains();
     // v3.0.4 (M14): cheap local pending-push count per connection —
@@ -450,7 +453,7 @@ router.get('/list', gate, async (_req, res) => {
         c.estimate = estimateSharedBrain({ pages: Number.isInteger(c.pending_pages) ? c.pending_pages : 0 });
       } catch { c.estimate = null; }
     }));
-    res.json({ connections });
+    res.json({ enabled: true, connections });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

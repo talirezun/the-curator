@@ -185,8 +185,12 @@ export async function setTeamShare(domain, project, input = {}) {
 
 // ── the owner's decisions ────────────────────────────────────────────────
 
-/** What the others' own answers already decided about who plans. Null when nothing. */
-function settled({ t, cur, raw, version }) {
+/**
+ * What the others' own answers already decided about who plans. Null when nothing.
+ * A no changes nothing about who plans: `keepNo` leaves the declined offer in the
+ * record, so that the owner can read it; the owner's next press clears it.
+ */
+function settled({ t, cur, raw, version }, { keepNo = false } = {}) {
   const v = t.view;
   let { orchestrator, previous, next } = cur;
   let touched = false;
@@ -194,7 +198,7 @@ function settled({ t, cur, raw, version }) {
     previous = [{ person: orchestrator.person, since: orchestrator.since }, ...previous];
     orchestrator = { person: next.person, agent: (v.orchestrator && v.orchestrator.person === next.person && /^u\d+:([^@]+)@/.exec(v.orchestrator.agent || '') || [])[1] || 'agent', since: next.offer };
     next = null; touched = true;
-  } else if (next && v.orchestratorOffer && v.orchestratorOffer.declined) { next = null; touched = true; }
+  } else if (next && v.orchestratorOffer && v.orchestratorOffer.declined && !keepNo) { next = null; touched = true; }
   // The person who planned LEFT (they said so; a copy that is merely missing is
   // not that): the role comes back to the owner, whose agent builds on the plan.
   const p = v.people.find((x) => x.id === orchestrator.person);
@@ -211,7 +215,7 @@ const notOwner = (t) => refuse('not-owner', 'Only the person who started this pr
 export async function settleTeam(domain, project) {
   return change(domain, project, {}, 'team-settle', async (c) => {
     if (c.cur.role !== 'owner') return null;
-    const s = settled(c);
+    const s = settled(c, { keepNo: true });
     if (!s.touched) return null;
     return { team: { ...c.raw.team, orchestrator: s.orchestrator, previous: s.previous, next: s.next } };
   }, { live: true }).then((r) => (r.ok || !['team-off', 'stopped', 'removed'].includes(r.reason) ? r : { ok: true, changed: false, version: 0 }));
@@ -292,6 +296,8 @@ export async function stopTeam(domain, project, input = {}) {
 export async function answerOrchestrator(domain, project, input = {}) {
   return change(domain, project, input, 'team-orchestrator-answer', async ({ t, cur, raw, now, target }) => {
     const o = t.view.orchestratorOffer;
+    // One answer to one request: a no stays in the owner's record to be read, and nobody may turn it into a yes behind it.
+    if (cur.orchestrates && cur.orchestrates.offer === input.offer) return refuse('already-answered', 'You already answered this request to plan the tasks.');
     if (!o || o.person.id !== cur.me.id || o.number !== input.offer) return refuse('not-offered', 'Nobody is asking you to plan the tasks now. It may have changed; look again.');
     if (input.answer !== 'accepted' && input.answer !== 'declined') return refuse('invalid-answer', 'Accept or decline.');
     if (input.answer === 'declined') return { team: { ...raw.team, orchestrates: { offer: o.number, answer: 'declined' } } };
@@ -303,9 +309,11 @@ export async function answerOrchestrator(domain, project, input = {}) {
 
 /** Leave: every task goes back (leaving beats any answer); the project stays as one's own. */
 export async function leaveTeam(domain, project, input = {}) {
-  return change(domain, project, input, 'team-leave', async ({ cur, raw, now }) => {
+  return change(domain, project, input, 'team-leave', async ({ t, cur, raw, now }) => {
     if (cur.role === 'owner') return refuse('owner-cannot-leave', 'You started this project. You can stop it, not leave it.');
-    return { team: { ...raw.team, leftAt: now, deleteSent: input.deleteSent === true } };
+    // The others' copies go after this press, so who planned last is known only now.
+    const orchestration = t.stalePlan ? { ...raw.orchestration, on: false, version: t.orch.version + 1 } : undefined;
+    return { team: { ...raw.team, leftAt: now, deleteSent: input.deleteSent === true }, orchestration };
   });
 }
 

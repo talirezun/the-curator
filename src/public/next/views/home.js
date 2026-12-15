@@ -5,7 +5,7 @@
 // views/home/model.js's, the markup views/home/page.js's. Every read is a
 // LOCAL one the app already answers elsewhere — nothing new over the network:
 //   GET /api/domains/stats      (Your brain: pages, last addition, last Health scan)
-//   GET /api/sharedbrain/list   (Team's brain: pages waiting, last pull; 404 = off)
+//   GET /api/sharedbrain/list   (Team's brain: pages waiting, last pull; `enabled: false` = off)
 //   GET /api/memory             (Agents' brain: the projects)
 //   GET /api/setup/projects/:d/:p/last  (each project's KEPT reading on this
 //                                computer — never the check itself)
@@ -199,8 +199,8 @@ export async function readHome() {
   // each optional: a server without them draws Home as before.
   const [stats, team, memory, sync, config, presence, background, computers, needsSummary, taskNeeds] = await Promise.all([
     getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; }),
-    getJson('/api/sharedbrain/list').then((d) => ({ enabled: true, connections: Array.isArray(d.connections) ? d.connections : [] }))
-      .catch((e) => (e && e.status === 404 ? { enabled: false, connections: [] } : (missing.push('team'), null))),
+    getJson('/api/sharedbrain/list').then((d) => ({ enabled: d.enabled !== false, connections: Array.isArray(d.connections) ? d.connections : [] }))
+      .catch(() => { missing.push('team'); return null; }),
     getJson('/api/memory').catch(() => { missing.push('agents'); return null; }),
     // v4.12.1 (F1): the ONE status reading (it repaints the rail too).
     readSyncStatus({ origin: 'home' }).then((r) => (r && r.ok && r.data ? r.data : null)).catch(() => null),

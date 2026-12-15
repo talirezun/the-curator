@@ -305,7 +305,7 @@ export function createTeamPage(d) {
     if (!out) return;
     const still = () => d.current() === w || (d.current() && w && d.current().kind === w.kind && d.current().key === w.key);
     if (out.refused) {
-      if (out.refused === 'changed' || out.refused === 'not-offered') { const read = await d.refresh(); const st = desk.current(); if (read && st) st.fresh = null; }
+      if (['changed', 'not-offered', 'already-answered'].includes(out.refused)) { const read = await d.refresh(); const st = desk.current(); if (read && st) st.fresh = null; }
       if (!still()) { const st = desk.current(); if (st && st.refusal) d.toast({ key: 'prj-team', tone: 'danger', title: st.refusal.simple, lines: [st.refusal.act].filter(Boolean) }); return; }
       d.open(d.current());
       d.focus(out.refused === 'changed' || out.refused === 'moved' ? ['kit-drawer-title'] : ['prj-team-accept', 'prj-team-decline', 'kit-drawer-title']);

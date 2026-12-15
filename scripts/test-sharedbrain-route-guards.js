@@ -85,7 +85,7 @@ const { default: sharedBrainRouter, __testing: routesT } =
   await import('../src/routes/sharedbrain.js');
 const { default: domainsRouter } = await import('../src/routes/domains.js');
 const { default: chatRouter } = await import('../src/routes/chat.js');
-const { __setDomainsDirOverride } = await import('../src/brain/config.js');
+const { __setDomainsDirOverride, setSharedBrainEnabled } = await import('../src/brain/config.js');
 const { getSharedBrainWithToken, getSharedBrains, saveSharedBrain, __testing: cfgT } =
   await import('../src/brain/sharedbrain-config.js');
 const { getLogsDir, __setLogDirOverride } = await import('../src/brain/paths.js');
@@ -255,6 +255,15 @@ section('1. F-01 CRITICAL — rotate requires proof of possession');
   eq(memberRow.has_admin_token, false, 'GET /list reports has_admin_token:false for a plain member');
   ok(typeof adminRow.admin_token === 'string' && adminRow.admin_token.endsWith('…'),
     'and the token itself is still MASKED in the listing');
+
+  // (i) Home reads the list on every load, also on a computer without a Shared Brain: off is an answer, not a failed request.
+  setSharedBrainEnabled(false);
+  const off = await req('GET', '/api/sharedbrain/list');
+  ok(off.status === 200 && off.body.enabled === false && Array.isArray(off.body.connections) && off.body.connections.length === 0,
+    'GET /list with Shared Brain off: 200, enabled:false, and no connection', off);
+  eq((await req('GET', `/api/sharedbrain/${MEMBER_ID}/members`)).status, 404, 'every other route keeps its gate');
+  setSharedBrainEnabled(true);
+  eq((await req('GET', '/api/sharedbrain/list')).body.enabled, true, 'and on again it says so');
 }
 
 // ═══ §2 — F-15: one brain, one membership ═════════════════════════════════
