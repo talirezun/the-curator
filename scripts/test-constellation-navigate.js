@@ -15,9 +15,11 @@
  *     reserved rect or another titled dot, stay inside the stage and the budget;
  *   · neighbourhood = exactly the pages one link away; the arrow keys; the
  *     breadcrumb; the card never under the cursor or on its own dot;
+ *   · A SMALL BRAIN (v4.19.0, F22): the size rule's table, continuous, falling
+ *     with the pages, and exactly the old drawing from 500 pages up;
  *   · a page's first line; every new word passes the screen-word guard.
  */
-import { NAV, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, labelAllowance, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from '../src/public/next/shared/constellation/navigate.js';
+import { NAV, FEW, fewGain, fewShare, fewLift, fewDotPx, roomAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, labelAllowance, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from '../src/public/next/shared/constellation/navigate.js';
 import { placeNavLabels, navLabelFaults, rectsOverlap } from '../src/public/next/shared/constellation/labels.js';
 import * as W from '../src/public/next/shared/constellation/model.js';
 
@@ -204,6 +206,39 @@ section('6 · the card\'s first line and the words');
   ok(words.includes(W.NAV.ask) && words.includes(W.NAV.wholeBrain) && words.includes(W.announceDomain('Fermentation', 1500)), 'the new words are in the guarded list');
   const bad = words.filter((t) => W.screenWordFaults(t).length);
   ok(bad.length === 0, 'no screen word says Constellation, Flat, hub or dimmed', bad);
+}
+
+section('7 · a small brain (v4.19.0, F22): fewer pages, each one drawn larger');
+{
+  // the opening view of one domain on a 1250 px high stage: uScale / depth, a page of 4 links
+  const k = (1250 * 0.9) / 2043; const world = 2.1 * (1 + 0.32 * Math.log2(5)) * 1.15; const px = world * k;
+  const at = (n, o = {}) => fewDotPx({ px, gain: fewGain(n), floor: 1.6, ratio: 1, lit: 0, was: Math.min(Math.max(px, 1.6), 16), ...o });
+  const table = [[1, 16], [5, 16], [16, 12.9], [50, 7.3], [150, 4.2], [499, 2.3], [500, 2.3], [3500, 2.3]];
+  ok(table.every(([n, want]) => Math.abs(at(n) - want) < 0.06), 'the table: a page of 4 links at the opening view, px', table.map(([n]) => [n, Math.round(at(n) * 10) / 10]));
+  ok(at(16) >= 5 * px, 'PRECONDITION of the finding: 16 pages draw ≥ 5 × the old fixed size (' + px.toFixed(1) + ' px)');
+  let jump = 0; let rise = 0; let lift = 0;
+  for (let n = 1; n < 1200; n++) { const a = at(n); const b = at(n + 1); if (b > a + 1e-9) rise++; if (n >= 20 && a / b > 1.03) jump++; if (fewLift(fewGain(n), 0.13, FEW.linkRest) / fewLift(fewGain(n + 1), 0.13, FEW.linkRest) > 1.03 && n >= 20) lift++; }
+  ok(rise === 0 && jump === 0 && lift === 0, 'one page more never makes a disc larger, and (from 20 pages) never changes it or a link by more than 3 %', { rise, jump, lift });
+  let same = 0; let all = 0;
+  for (const n of [500, 501, 620, 3500, 20000]) for (const p of [0.2, 1.6, 2.3, 9, 16, 40, 300]) for (const lit of [0, 0.3, 0.75, 1]) for (const rest of [1, 1.6]) for (const ratio of [1, 1.5, 2]) {
+    const was = Math.min(Math.max(p * (1.15 + lit * 1.6) / 1.15, 1.6 * rest), 16 + 74 * lit); all++;
+    if (fewDotPx({ px: p, gain: fewGain(n), floor: 1.6, ratio, lit, was }) === was) same++;
+  }
+  ok(same === all && all === 840, 'from 500 pages up the size is exactly what it was, at every zoom, light and screen', { same, all });
+  ok([500, 501, 9000].every((n) => fewGain(n) === 1 && fewShare(n) === 0 && fewLift(fewGain(n), 0.13, 0.55) === 1 && roomAllowance(900, 10, n) === 0), 'and so are the links, the names and the opening camera');
+  ok(fewGain(0) === 1 && fewShare(0) === 0 && fewGain(undefined) === 1, 'an empty map asks for nothing');
+  const rest = fewDotPx({ px: 7, gain: fewGain(16), floor: 1.6, ratio: 1, lit: 0, was: 7 }); const lit = fewDotPx({ px: 7, gain: fewGain(16), floor: 1.6, ratio: 1, lit: 1, was: 16.7 });
+  ok(lit >= 1.5 * rest, 'an answer\'s page stays ≥ 1.5 × its resting neighbours', { rest, lit });
+  ok(fewDotPx({ px, gain: fewGain(16), floor: 1.6, ratio: 2, was: px }) / 2 > 6, 'a sharp screen draws it as wide in CSS px as it needs (≥ 6)');
+  let prev = 0; let shrink = 0; for (let z = 0.5; z < 60; z *= 1.05) { const v = fewDotPx({ px: z, gain: fewGain(16), floor: 1.6, was: Math.min(Math.max(z, 1.6), 16) }); if (v < prev - 1e-9 || (prev && v > prev * 1.0501)) shrink++; prev = v; }
+  ok(shrink === 0, 'zooming in never shrinks a disc, nor grows it faster than the zoom', shrink);
+  ok(roomAllowance(590, 16, 16) > 0.95 && roomAllowance(590, 150, 150) > 0.2 && roomAllowance(590, 150, 150) < 0.5 && roomAllowance(100, 60, 150) < 0.05, 'names follow the room: nearly all of 16, a part of 150, few in a small cloud');
+  const grid = { N: 16, sx: Float32Array.from({ length: 16 }, (_, i) => 200 + (i % 4) * 300), sy: Float32Array.from({ length: 16 }, (_, i) => 200 + Math.floor(i / 4) * 200), depth: new Float32Array(16).fill(2000), rank: Int32Array.from({ length: 16 }, (_, i) => i), dom: new Uint16Array(16), count: [16], pxRadius: () => 590, width: 1400, height: 1000 };
+  const cands = semanticCandidates({ ...grid, total: 16 }); const before = semanticCandidates(grid);
+  ok(cands.length === 16 && before.length < 6, '16 pages may all carry their name at the opening view (they were ' + before.length + ')', cands.length);
+  const pl = placeNavLabels({ cands: cands.map((c) => ({ id: c.g, x: c.x, y: c.y, w: 110, h: 20 })), reserved: [], width: 1400, height: 1000, budget: 70, prev: {} });
+  ok(pl.placed.length === 16 && navLabelFaults(pl.placed, []).length === 0, 'and all 16 are placed without an overlap', pl.placed.length);
+  ok(semanticCandidates({ ...grid, total: 16, allowanceScale: 0 }).length === 0, 'the Titles layer off, or an answer on the map: no other page\'s name');
 }
 
 console.log('\n' + '─'.repeat(60));
