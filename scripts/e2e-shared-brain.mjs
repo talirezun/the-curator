@@ -553,6 +553,25 @@ try {
   await until('the drawer again', () => { const b = document.querySelector('#reader-root [data-tb-act="invite-copy"]'); return b && b.getAttribute('aria-disabled') !== 'true' && !b.disabled; }, null, 10000);
   step('Invite again: the same drawer, the invite code ready to copy at once (it is kept)', /Invite someone to Reading Group/.test(await drawerWords()));
 
+  // ── 3b. v4.19.0 (U3): the Team projects in this brain's repository, with Join… ──
+  await key('Escape', 'Escape', 27); await delay(400);
+  await page.evaluate(() => { const of = window.fetch; window.__finds = 0; window.__findOf = of;
+    window.fetch = async (u, o) => (String(u) === '/api/team/find' ? (window.__finds++, new Response(JSON.stringify({ ok: true, projects: [{ key: 'u100-7f3c9a21', name: 'ticket-search', owner: 'Ana Kos', joined: false }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) : of(u, o)); });
+  await press('#tb-crumb-list');
+  await until('the list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 10000);
+  step('the list asks for no Team project', await page.evaluate(() => window.__finds) === 0);
+  await press('#tb-open-' + SB_IDS.reading);
+  await until('Join…', () => !!document.getElementById('tb-join-u100-7f3c9a21'), null, 10000);
+  step('opening the page asks once; the row says who works on what, with one Join…', await page.evaluate(() => window.__finds === 1 && /Ana Kos works on the project “ticket-search” with this team/.test(document.querySelector('[data-tb-rowkey="project-u100-7f3c9a21"]').textContent) && document.querySelectorAll('[id^="tb-join-"]').length === 1));
+  await delay(3000);
+  step('…and never again by itself', await page.evaluate(() => window.__finds) === 1);
+  await press('#tb-join-u100-7f3c9a21');
+  await until('Setup', () => !!document.querySelector('.su-dock'), null, 10000);
+  step('Join… opens Setup beside the page; focus never on body', await notBody());
+  await page.evaluate(() => { const b = document.querySelector('.su-dock [aria-label="Close Setup"]'); if (b) b.setAttribute('data-e2e-close', '1'); });
+  await press('[data-e2e-close="1"]'); await delay(400);
+  await page.evaluate(() => { window.fetch = window.__findOf; });
+
   // ── 4. 375 px ──────────────────────────────────────────────────────────
   // Retired at the integration: "minor 8: at 375 px 'What leaves this computer'
   // is not cut off" — that row is gone; every row title of the page is held to

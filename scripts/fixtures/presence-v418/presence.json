@@ -1,6 +1,7 @@
 {
   "ok": true,
   "now": "2026-12-14T09:41:00.000Z",
+  "lane": { "on": true, "trouble": null, "sentAt": "2026-12-14T09:39:00.000Z", "checkedAt": "2026-12-14T09:40:00.000Z", "arrivedAt": "2026-12-14T09:40:00.000Z", "openSince": null, "backupConnected": true },
   "thisComputer": { "key": "install:862f5b", "name": "MacBook Pro", "live": true },
   "here": [
     { "id": "claude-code", "label": "Claude Code", "kind": "harness", "inUseNow": true, "state": "in-use-now",
@@ -19,6 +20,7 @@
   "others": [
     { "key": "install:4b1e00", "name": "Mac mini", "asOf": "2026-12-14T06:40:00.000Z", "asOfKind": "backup",
       "route": "lane", "laneAt": "2026-12-14T09:40:00.000Z",
+      "sentAt": "2026-12-14T09:40:00.000Z", "backupAt": "2026-12-14T06:40:00.000Z", "named": true,
       "saves": [
         { "harnessId": "opencode", "label": "OpenCode", "at": "2026-12-14T09:40:00.000Z", "domain": "work", "project": "ticket-search",
           "agent": "opencode/mac-mini-4b1e", "role": null,

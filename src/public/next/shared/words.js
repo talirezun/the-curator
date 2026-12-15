@@ -739,3 +739,32 @@ export const TEAM_PAGE = Object.freeze({
   leaveButton: 'Leave the Team project…',
   stopButton: 'Stop the Team project…',
 });
+
+// ═══ U3 (Home and Team's brain, v4.19.0): the sentences §1.3 leaves open ═══
+const lowerProjects = (names) => { const t = projectsRow(names); return t.charAt(0).toLowerCase() + t.slice(1); };
+export const HOME_U3 = Object.freeze({
+  /** "project ticket-search" · "projects a and b" · "3 projects" */
+  onProjects: (names) => (names.length > 2 ? names.length + ' projects' : lowerProjects(names)),
+  /** "Three people work on project ticket-search" (`n` as a word) */
+  peopleWork: (n, names) => n + ' people work on ' + HOME_U3.onProjects(names),
+  /** The one-project sentence is HOME_WORDS.usedBy; this one takes several. */
+  usedBy: (names) => (names.length === 1 ? HOME_WORDS.usedBy(names[0]) : 'used by your ' + lowerProjects(names)),
+  nodeStopped: 'not kept in step right now',
+  newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
+});
+/** Team's brain › one Shared Brain › Projects: who reads it, and the Team projects to join. */
+export const TEAM_PROJECTS = Object.freeze({
+  head: 'Projects',
+  usedBy: (names) => { const t = HOME_U3.usedBy(names); return t.charAt(0).toUpperCase() + t.slice(1); },
+  /** HOME_WORDS.foundJoin as a row and its button: [sentence, "Join…"]. */
+  found: (owner, project) => { const t = HOME_WORDS.foundJoin(owner || 'Someone', project); const i = t.lastIndexOf(' · '); return [t.slice(0, i), t.slice(i + 3)]; },
+});
+/** Deleting a domain that holds a live Team project: leave or stop it first (one line per project). */
+export const DELETE_TEAM = Object.freeze({
+  leave: 'This is a Team project. Leave it first, then delete the domain.',
+  stop: 'This is a Team project. Stop it first, then delete the domain.',
+  leaveDoor: 'Leave it in Setup',
+  stopDoor: 'Stop it in Setup',
+  unread: 'The Curator could not check whether other people work in this domain. If they do, they will not be told, and your open tasks stay with you.',
+  unreadOk: 'Delete it anyway',
+});

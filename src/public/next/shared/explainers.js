@@ -1107,7 +1107,7 @@ const E = {
       { icon: 'agent', text: '**in use now**: it called The Curator here within ten minutes.' },
       // E2: the log's reach is this ⓘ's, never prose on the page.
       { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
-      { icon: 'computer', text: 'Other computers: what they saved and had open, as of their backup.' },
+      { icon: 'computer', text: 'Other computers: what they saved, as of their last change or backup.' },
     ],
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },
@@ -1118,7 +1118,7 @@ const E = {
     title: 'Another computer',
     lead: 'For other computers we only know what they saved — not their setup.',
     points: [
-      { icon: 'computer', text: 'What it saved arrives with its last backup.' },
+      { icon: 'computer', text: 'Saves arrive with its backup, or sooner when kept in step.' },
       { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
     ],
     guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
@@ -1178,6 +1178,18 @@ const E = {
   // ── Chat (views/chat.js) ─────────────────────────────────────────────────
   // `chat.project` (the PROJECT pin's ⓘ) is RETIRED in v3.72.0: the pin moved
   // onto the composer and its points folded into `chat.page`.
+
+  // ═══ U3 (Home and Team's brain, v4.19.0) ═══
+  'home.other-person': {
+    label: 'About another person',
+    title: 'Another person',
+    lead: 'What this person’s agents shared with your project, as of their last update. It is never live.',
+    points: [
+      { icon: 'clock', text: 'Their changes come while The Curator is open on both computers.' },
+      { icon: 'lock', text: 'Their brief, full handoffs and pages stay with them.' },
+    ],
+    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
+  },
 };
 
 /**

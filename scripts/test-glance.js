@@ -26,6 +26,8 @@ const NS = await import(mod('src/brain/needs-summary.js'));
 const G = await import(mod('src/brain/glance.js'));
 const C = await import(mod('src/routes/computers.js'));
 const HM = await import(mod('src/public/next/views/home/model.js'));
+const { homePageHtml } = await import(mod('src/public/next/views/home/page.js'));
+const { parseHtml, textOf } = await import('./test-helpers/pro-guard.js');
 const { leftModel } = await import(mod('src/public/next/views/setup/left.js'));
 const RULE = await import(mod('src/public/next/shared/needs-snooze-rule.js'));
 const { arrivals } = await import(mod('src/public/next/shared/arrivals.js'));
@@ -73,16 +75,24 @@ const plant = () => NS.__setSharedNeedsSummaryDeps({
   compute: async (d, p) => NEEDS[`${d}/${p}`] || [], inUseOf: async (rows) => new Map(rows.map((r) => [`${r.domain}/${r.project}`, true])), knowledgeOnlyOf: async () => false,
 });
 
+const cls = (html, re) => [...html.matchAll(re)].map((x) => textOf(parseHtml(x[1])).replace(/\s+/g, ' ').trim());
+/** The rendered page → the rows a person reads: [level, title, detail, the one press]. */
+const drawn = (page) => page.split('<li class="hm-need"').slice(1).map((li) => [/data-level="([a-z]+)"/.exec(li)[1], cls(li, /class="hm-need-title">([^]*?)<\/span>/g)[0], cls(li, /class="hm-need-detail">([^]*?)<\/span>/g)[0] || '', (li.split('</li>')[0].match(/<button /g) || []).length]).filter((x) => x[0] !== 'grey');
+/** The rendered map → [name, when it was last heard from]. */
+const drawnNodes = (page) => page.split('<article class="hm-pc-node"').slice(1).map((a) => [cls(a, /class="hm-pc-title">([^]*?)<\/strong>/g)[0], cls(a, /class="hm-pc-asof">([^]*?)<\/span>/g)[0] || '']);
+
 /** What Home shows, from Home's own requests (views/home.js readHome, splitNeeds, levelsOf). */
 async function home() {
   const [presence, needs, snooze, summary, memory, ov, plan] = [await get('/api/presence'), await get('/api/needs'), await get('/api/needs/snooze'), await get('/api/memory/projects/needs-summary'), await get('/api/memory'), await get('/api/setup/connect/overview'),
     (await call('POST', '/api/setup/instructions-all/plan', {})).body];
   memory.projects.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));   // readHome
   const projects = memory.projects.map((p) => HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt, needs: null, needRows: null, resumes: false, keptAt: null, inUse: undefined, savedAnywhere: p.scopeCount > 0 }, summary.projects.find((e) => e.domain === p.domain && e.slug === p.project)));
-  const list = HM.homeNeeds({ domains: [], team: { enabled: false, connections: [] }, projects, presence, sync: null, setup: ov, hereName: presence.thisComputer.name, taskNeeds: needs.rows.filter((r) => r.kind === 'tasks') });
-  const active = HM.applySnooze(list, { rule: RULE, items: snooze.items, now: Date.now() }).active.concat(needs.rows.filter((r) => r.kind !== 'tasks').map((r) => ({ ...r, brain: 'agents', cls: r.kind })));
+  const list = HM.homeNeeds({ domains: [], team: { enabled: false, connections: [] }, projects, presence, sync: null, setup: ov, hereName: presence.thisComputer.name, taskNeeds: needs.rows });
+  const active = HM.applySnooze(list, { rule: RULE, items: snooze.items, now: Date.now() }).active;
   const lv = HM.homeLevels(active, leftModel(ov, { plan, settled: new Set() }));
-  return { presence, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.named ? o.name : null, sentAt: o.sentAt, backupAt: o.backupAt })), people: presence.people || [], now: Date.now() }) };
+  const m = HM.presenceModel(presence);
+  const page = homePageHtml({ pro: false, loading: false, needs: active, levels: lv, cards: HM.homeCards({ projects, taskNeeds: needs.rows }), sentence: 'x', folder: '', presence: m, backupLink: { where: 'GitHub · a/b' } });
+  return { presence, page, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.name, sentAt: o.sentAt, backupAt: o.backupAt })), people: presence.people || [], now: Date.now() }) };
 }
 
 section('§1 Home and the widget agree');
@@ -96,6 +106,11 @@ await on(ana, async () => {
   ok(g.needs.length === h.badge, 'and as many as the rail\'s Home figure', [g.needs.length, h.badge]);
   ok(g.needs.every((x) => x.target && typeof x.target.view === 'string') && g.needs.find((x) => x.detail === 'T-007 waits for your merge').target.task === 'T-007', 'each row has its place in the app', g.needs.map((x) => x.target));
   ok(JSON.stringify(g.heard.map((x) => [x.kind, x.name, x.words])) === JSON.stringify(h.heard.others.map((x) => [x.kind, x.name, x.words])) && g.connection.words === h.heard.connection.words, '★ last heard from: the same words', { g: g.heard, h: h.heard.others });
+  // v4.19.0 (U3): the same over the RENDERED page: what a person reads on Home is what the widget gets.
+  ok(JSON.stringify(drawn(h.page).map((x) => x.slice(0, 3))) === JSON.stringify(rows) && drawn(h.page).every((x) => x[3] === 1), '★ the drawn rows: every title and detail, in order, one press each', { page: drawn(h.page), widget: rows });
+  const nodes = drawnNodes(h.page);
+  ok(g.heard.length === 3 && JSON.stringify(nodes) === JSON.stringify(g.heard.map((x) => [x.name, x.words])), '★ the drawn map: every computer and person, with the widget\'s own words', { nodes, heard: g.heard.map((x) => [x.name, x.words]) });
+  ok(textOf(parseHtml(h.page)).replace(/\s+/g, ' ').includes('Your backup GitHub · a/b ' + g.connection.node), 'the drawn backup node says the same connection', g.connection);
   const chips = HM.presenceModel(h.presence).chips.filter((c) => c.state !== 'chat').map((c) => c.label);
   ok(g.working.filter((x) => x.here).every((x) => chips.includes(x.agent)) && g.working.find((x) => x.agent === 'Codex' && x.here).now === true, 'who is working: Home\'s own chips, Codex now', g.working.map((x) => [x.agent, x.where, x.now]));
   // Not now: the rule and the file Home uses. (A row of this kind is Setup's while Setup's overview is known, so it is read without it.)
@@ -106,6 +121,23 @@ await on(ana, async () => {
   const was = await bare();
   const put = await call('PUT', '/api/needs/snooze', { key, fingerprint: RULE.fingerprintOf({ key, word: 'Instructions old' }) });
   ok(was === 1 && put.body.ok && await bare() === 0, '“Not now” in Home: gone from the widget too', { was, put: put.body });
+});
+
+section('§1b the owner\'s P14 and a name that is a name (v4.19.0)');
+await on(ana, async () => {
+  G.__resetGlance(); C.invalidatePresence();
+  const p = await get('/api/presence'); const mini = p.others.find((o) => o.name === 'Mac mini');
+  const save = mini.saves.map((x) => x.at).sort().pop();
+  // Mac mini's file says its last backup was 20 minutes ago; a save of it from a moment ago is here.
+  ok(Date.parse(save) > Date.parse(seen) && mini.backupAt === save, '★ P14: a computer is never "as of its backup" with a time older than its newest save here', { seen, save, backupAt: mini.backupAt });
+  const g = await get('/api/glance'); const m = HM.presenceModel(p); const M = await import(mod('src/public/next/views/projects/model.js'));
+  const grid = M.otherAsOf({ at: save }, { lastBackupKnown: true, lastBackupAt: seen });
+  ok(grid.at === mini.backupAt && m.others[0].asOf === g.heard.find((x) => x.name === 'Mac mini').words && !/20 min/.test(m.others[0].asOf), '★ the same time on the project page, on Home and in the widget', { grid, home: m.others[0].asOf, widget: g.heard });
+  const f = { now: Date.now(), presence: { lane: null, others: [{ name: 'MacBook Air', named: false, backupAt: seen }, { name: 'Unnamed computer · 2', named: false, backupAt: seen }] } };
+  ok(G.heardOf(f).others.map((x) => x.name).join() === 'MacBook Air,Unnamed computer · 2', '★ a tidied name is a name; two nobody named stay told apart', G.heardOf(f).others);
+  const codex = p.here.find((x) => x.id === 'codex');
+  ok(Math.abs(Date.parse(codex.lastSavedAt) - Date.now()) < 36e5 && !('lastSavedAt' in (p.here.find((x) => x.id !== 'codex' && !x.agent) || {})), 'this computer\'s row says when it last saved the project here', codex);
+  ok(JSON.stringify(p.teams.map((t) => [t.domain, t.project, t.repo])) === JSON.stringify([['code', 'ticket-search', 'acme-demo/search-team']]) && Date.parse(p.teams[0].checkedAt || 0) >= 0, 'presence names the Team project and where it travels', p.teams);
 });
 
 section('§2 who, and last heard from');
@@ -122,6 +154,9 @@ await on(ben, async () => {
   const g = await get('/api/glance');
   const row = g.needs.find((x) => x.key === 'offer:build:work/their-search');
   ok(row && row.title === 'Ana Kos asks you to do T-009 Highlight' && row.from.name === 'Ana Kos' && !g.needs.some((x) => /merge/.test(x.detail)), 'Ben: the task offered to him, with who asks; Ana\'s merge is not his need', g.needs);
+  const h = await home();
+  ok(JSON.stringify(drawn(h.page).map((x) => x.slice(0, 3))) === JSON.stringify(g.needs.map((x) => [x.level, x.title, x.detail])) && drawn(h.page).some((x) => x[1] === row.title && x[3] === 1), '★ his Home draws the offer with the widget\'s words, and one press', drawn(h.page));
+  ok(JSON.stringify(drawnNodes(h.page)) === JSON.stringify(g.heard.map((x) => [x.name, x.words])), 'and the same people, as of the same time', drawnNodes(h.page));
   ok(g.setup.known === false, 'the projects were not checked since the app started, and it says so', g.setup);
 });
 {

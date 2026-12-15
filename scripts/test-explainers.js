@@ -240,6 +240,8 @@ const REQUIRED = [
   'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.set-up-later',
   // v4.12.0 integration (screen note C6): another computer's ⓘ on Home.
   'home.other-computer',
+  // v4.19.0 (U3): another person's node on Home.
+  'home.other-person',
   // v4.15.1 (U2): the Agents' brain card's own ⓘ on Home (it was named "About Home").
   'home.agents-brain',
   'projects.cant-check',

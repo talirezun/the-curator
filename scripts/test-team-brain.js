@@ -464,6 +464,45 @@ section('§4c fix round A (audit M5) — model-read and user-read text names Tea
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+section('§4d v4.19.0 — the projects that use a Shared Brain, and the Team projects to join');
+{
+  const FOUND = [{ key: 'u100-7f3c9a21', name: 'ticket-search', owner: 'Ana Kos', joined: false }, { key: 'u100-00000001', name: 'docs-site', owner: 'Ana Kos', joined: true }];
+  const withP = (projects, o = {}) => { const v = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, ...o }); v.box.tb.projects = { 'c-lab': projects }; return v.box.teamMainHtml(); };
+  const none = withP(undefined);
+  ok(none === withP({ found: [], readers: [] }) && !/Projects<\/h2>/.test(none), '★ no Team project and no reader: the page is byte for byte the page it was');
+  const h = withP({ found: FOUND, readers: ['notes'] });
+  const t = words(h);
+  ok(t.includes('Used by your projects notes and docs-site') && t.includes('Ana Kos works on the project “ticket-search” with this team Join…'), 'one row says which projects use it; one per Team project to join', t.slice(-400));
+  const doors = [...h.matchAll(/data-setup-door="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"')));
+  ok(doors.length === 1 && doors[0].flow === 'team' && doors[0].args.key === 'u100-7f3c9a21' && doors[0].args.connection === 'c-lab', 'ONE Join, a door into Setup with the project’s key and this connection', doors);
+  ok(h.startsWith(none.slice(0, none.indexOf('tb-conn-card'))) , 'it stands below everything that was there: nothing above it moves when it arrives');
+  eq(primaryCount(h), 1, 'and Join is never a primary');
+  ok(withP({ found: FOUND, readers: [] }, { pro: true }).includes('Join…'), 'Pro and Simple alike');
+  const evil = withP({ found: [{ key: 'u1-00000001', name: '<img src=x>', owner: '<img src=y>', joined: false }], readers: [] });
+  ok(!/<img/.test(evil), 'a project’s and a person’s name are text');
+  ok(TM.projectRows('c', { found: [{ key: 'k', name: 'a · b', owner: null, joined: false }] })[0].title === 'Someone works on the project “a · b” with this team', 'a name with the separator in it stays whole');
+
+  // WHEN it asks: the real teamAskProjects over recorded requests.
+  const calls = []; let answer = { ok: true, projects: FOUND };
+  const st = { loading: false, connections: [LAB, STAR] };
+  const mk = new Function('state', 'findConnection', 'mirrorDomainFor', 'isCurrentMount', 'render', 'fetch', 'teamCache', 'let viewMounted = true; let tb = { openId: null, projects: {} };\n' + extract(SRC, 'teamAskProjects') + '\nreturn { ask: () => teamAskProjects(7), get tb() { return tb; } };');
+  let box = null;
+  box = mk(st, (id) => st.connections.find((c) => c.id === id), (c) => 'shared-' + c.shared_brain_slug, () => true, () => { box && box.ask(); },
+    (url, o) => { calls.push((o && o.method ? o.method + ' ' : '') + url); return Promise.resolve({ ok: !!answer || !/find/.test(url), json: async () => (/find/.test(url) ? answer : { projects: [{ domain: 'd', project: 'notes', knowledgeDomains: ['d', 'shared-lab-notes'] }, { domain: 'd', project: 'own' }, { domain: 'd', project: 'else', knowledgeDomains: ['d'] }] }) }); }, { projects: {} });
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); };
+  const finds = () => calls.filter((c) => c === 'POST /api/team/find').length;
+  box.ask(); await settle();
+  eq(calls.length, 0, 'the list asks nothing');
+  box.tb.openId = 'c-lab'; box.ask(); box.ask(); await settle(); box.ask(); await settle();
+  ok(finds() === 1 && box.tb.projects['c-lab'].found.length === 2 && box.tb.projects['c-lab'].readers.join() === 'notes', '★ opening the page asks GitHub once, however often it repaints; who reads it comes from one local request', calls);
+  eq(calls.join(' | '), 'POST /api/team/find | /api/memory', 'two requests in all, whatever the number of projects');
+  box.tb.projectsAsked = null; answer = null; box.ask(); await settle();
+  ok(finds() === 2 && box.tb.projects['c-lab'].found.length === 2, 'a failed ask keeps the last answer');
+  const wire = extract(SRC, 'wireTeam');
+  ok(/was === 'pull' && tb\.projectsAsked === id\) tb\.projectsAsked = null/.test(wire) && wire.indexOf('tb.projectsAsked = null') < wire.indexOf('teamAskProjects(token)') && !/setInterval|setTimeout/.test(extract(SRC, 'teamAskProjects')), 'after Get updates it asks again; there is no timer in it');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
 section('§5 the drawers');
 {
   const inv = TP.inviteDrawer({ name: 'Lab Notes', collaboratorsUrl: 'https://github.com/lab/lab-notes/settings/access', repoPath: 'lab/lab-notes', code: 'cur_inv_abc', loading: false });

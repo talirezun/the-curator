@@ -133,6 +133,7 @@ const FNS = [
   'closeLifecycle',
   'renderLifecycleCard',
   'deleteConfirmMatches',
+  'readDeleteTeams', 'teamsOfPreview',   // v4.19.0: a live Team project first
   'selectDomain',
   // Lifted from shared/chat-scope.js, not from domains.js — see the
   // CHAT_SCOPE_SRC note above. It is in this list because the sandbox's
@@ -186,15 +187,19 @@ function refreshDomainFigures(slug) {
 }
 // v3.73.0: GET …/delete-preview, answered from a per-test table the suite
 // sets through __setPreview (null = unreadable, the default).
+// v4.19.0: no row = a preview that says nothing more than itself; null in the table = unreadable.
 let previewFor = {};
 function loadDeletePreview(slug) {
-  return Promise.resolve(Object.prototype.hasOwnProperty.call(previewFor, slug) ? previewFor[slug] : null);
+  return Promise.resolve(Object.prototype.hasOwnProperty.call(previewFor, slug) ? previewFor[slug] : { slug });
 }
 `;
 
+const { DELETE_TEAM, projectRow } = await import('../src/public/next/shared/words.js');
+const { setupDoor, validTarget } = await import('../src/public/next/views/projects/doors.js');
+const { button } = await import('../src/public/next/shared/button.js');
 let sandbox;
 try {
-  sandbox = new Function(
+  sandbox = new Function('DELETE_TEAM', 'projectRowTitle', 'setupDoor', 'kitButton',
     PREAMBLE +
     CONSTS.map((c) => extractConst(src, c)).join('\n') + '\n' +
     FNS.map((n) => extractFunction(
@@ -207,7 +212,7 @@ try {
        __setEscape: (fn) => { escapeHtml = fn; },
        __setShell: (s) => { Object.keys(shell).forEach(k => delete shell[k]); Object.assign(shell, s); },
        __setPreview: (m) => { previewFor = m || {}; } };`
-  )();
+  )(DELETE_TEAM, projectRow, setupDoor, button);
 } catch (err) {
   console.log('FATAL: could not build the sandbox from domains.js — ' + err.message);
   process.exit(1);
@@ -442,6 +447,35 @@ console.log('\n=== 7c. v3.73.0 — the confirm states everything that goes, from
   __setPreview({});
 }
 
+console.log('\n=== 7g. v4.19.0 — a live Team project is left or stopped first ===');
+{
+  const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0)); };
+  const open = async (teams, o = {}) => { __setPreview({ alpha: teams === null ? null : { slug: 'alpha', ...(teams === 'unchecked' ? { teams: null } : teams.length ? { teams } : {}) } }); __setState(freshState()); openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' }); if (!o.early) await settle(); return __state().lifecycle; };
+  let f = await open([{ project: 'ticket-search', role: 'owner' }, { project: 'their-search', role: 'member' }]);
+  let card = renderLifecycleCard();
+  f.confirmText = 'alpha';
+  ok(!deleteConfirmMatches(f) && !/dm-lc-submit|dm-lc-confirm/.test(renderLifecycleCard()), 'no way to delete while one is live: no button, no field, and the typed word does not pass');
+  ok(/Project ticket-search/.test(card) && card.includes(DELETE_TEAM.stop) && /Project their-search/.test(card) && card.includes(DELETE_TEAM.leave) , 'each live one is named with what to do: Stop for the person who started it, Leave for the others');
+  const doors = [...card.matchAll(/data-setup-door="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"')));
+  ok(doors.length === 2 && doors[0].item === 'project:alpha/ticket-search' && doors.every((d) => d.section === 'agents-brain' && d.flow === 'team-leave' && d.args.domain === 'alpha') && /id="dm-lc-cancel"/.test(card), 'one press each, into Setup at that project; and Cancel', JSON.stringify(doors));
+  ok(validTarget({ ...doors[0], flow: undefined }), 'the target is well formed (the flow id is Setup’s to add)');
+  // The step in Setup is done: the form reads again and Delete comes back.
+  __setPreview({ alpha: { slug: 'alpha' } }); await sandbox.readDeleteTeams('alpha', 1); card = renderLifecycleCard();
+  ok(/id="dm-lc-confirm"/.test(card) && deleteConfirmMatches(__state().lifecycle), 'after leaving or stopping it, the ordinary typed confirmation is back, with what was typed');
+  f = await open([{ project: 'ticket-search', role: 'owner' }], { early: true }); f.confirmText = 'alpha';
+  ok(!deleteConfirmMatches(f), 'never before the projects are read');
+  await settle();
+  for (const how of [null, 'unchecked']) {
+    f = await open(how); f.confirmText = 'alpha'; card = renderLifecycleCard();
+    ok(card.includes(DELETE_TEAM.unread) && /id="dm-lc-teams-ok">/.test(card) && !deleteConfirmMatches(f) && /id="dm-lc-submit" disabled/.test(card), '★ ' + (how ? 'the check failed' : 'no preview at all') + ': the card warns, and the typed word alone does not delete');
+    f.teamsOk = true;
+    ok(deleteConfirmMatches(f) && /id="dm-lc-teams-ok" checked/.test(renderLifecycleCard()), '…the person ticks that they read it: possible');
+  }
+  f = await open([]);
+  ok(!/Team project|Other people/.test(renderLifecycleCard()), 'no Team project: the card as it was');
+  __setPreview({});
+}
+
 console.log('\n=== 7d. v3.73.0 — runDeleteDomain SENDS the confirmation, and never without it ===');
 {
   // runDeleteDomain lifted into its own sandbox with every collaborator
@@ -467,7 +501,19 @@ console.log('\n=== 7d. v3.73.0 — runDeleteDomain SENDS the confirmation, and n
   };
   const { runDeleteDomain } = mk(stubs);
 
-  stubs.state.lifecycle = { mode: 'delete', slug: 'alpha', displayName: 'Alpha', confirmText: 'Alpha', busy: false };
+  // v4.19.0: the word that the person read the warning travels only when there was one; what the server answers becomes the card.
+  stubs.state.lifecycle = { mode: 'delete', teams: null, teamsOk: true, slug: 'alpha', displayName: 'Alpha', confirmText: 'alpha', busy: false };
+  await runDeleteDomain();
+  ok(fetches.length === 1 && JSON.parse(fetches[0].opts.body).teamsUnchecked === true, 'ticked over a failed check: the request says so', JSON.stringify(fetches[0]));
+  fetches.length = 0;
+  { const was = stubs.fetchJSON; const form = () => ({ mode: 'delete', teams: [], slug: 'alpha', displayName: 'Alpha', confirmText: 'alpha', busy: false });
+    const mk409 = (body) => mk({ ...stubs, fetchJSON: async () => { throw Object.assign(new Error('x'), { status: 409, body }); } });
+    stubs.state.lifecycle = form(); await mk409({ reason: 'team-live', projects: [{ project: 'ticket-search', role: 'owner' }] }).runDeleteDomain();
+    ok(stubs.state.lifecycle.teams.length === 1, 'the server found one after the card was drawn: the card becomes the one that asks to stop it first');
+    stubs.state.lifecycle = form(); await mk409({ reason: 'team-unchecked' }).runDeleteDomain();
+    ok(stubs.state.lifecycle.teams === null && stubs.state.lifecycle.teamsOk === false, 'the server could not check: the card warns and asks');
+    void was; }
+  stubs.state.lifecycle = { mode: 'delete', teams: [], slug: 'alpha', displayName: 'Alpha', confirmText: 'Alpha', busy: false };
   await runDeleteDomain();
   ok(fetches.length === 0, 'a confirmation that does not match sends NO request at all');
 
@@ -512,7 +558,7 @@ console.log('\n=== 7e. v3.73.0 — typing flips the LIVE button, with no repaint
     const runCreateDomain = () => {}, runRenameDomain = () => {}, runDeleteDomain = () => {};
     ${['deleteConfirmMatches', 'bindLifecycleListeners'].map((n) => extractFunction(src, n)).join('\n\n')}
     return { bindLifecycleListeners };`);
-  const st = { lifecycle: { mode: 'delete', slug: 'alpha', displayName: 'Alpha', confirmText: '', busy: false } };
+  const st = { lifecycle: { mode: 'delete', slug: 'alpha', displayName: 'Alpha', confirmText: '', teams: [], busy: false } };
   mk({ state: st, document: doc, render: () => { renders++; } }).bindLifecycleListeners();
   const type = (v) => { els['dm-lc-confirm'].value = v; (els['dm-lc-confirm'].handlers.input || []).forEach((h) => h()); };
   ok((els['dm-lc-confirm'].handlers.input || []).length === 1, 'the confirmation input has exactly one input handler');

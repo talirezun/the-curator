@@ -26,6 +26,7 @@
 
 import { fmtCount, fmtPages, fmtAge } from '../../shared/format.js';
 import * as SBM from '../shared-brain/model.js';
+import { TEAM_PROJECTS } from '../../shared/words.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -380,6 +381,25 @@ export function flowModel(conn, o = {}) {
   // One verb for the pull everywhere: the button, the row and this edge (t6).
   edges.push({ from: 'wiki', to: 'copy', verb: 'flows into', label: 'get updates' });
   return { nodes, edges, label: 'How ' + name + ' moves' };
+}
+
+/**
+ * v4.19.0: a Shared Brain's PROJECTS. `readers` = your projects that read this
+ * brain's copy; `found` = POST /api/team/find's projects ([{ key, name, owner,
+ * joined }]). One row says which of your projects use it, and one per Team
+ * project not joined here offers Join. [] → nothing is drawn: without a Team
+ * project and without a reader the page looks as it did. PURE.
+ */
+export function projectRows(connId, o = {}) {
+  const found = (Array.isArray(o.found) ? o.found : []).filter((p) => p && str(p.key) && str(p.name));
+  const used = [...new Set((Array.isArray(o.readers) ? o.readers : []).filter(str).concat(found.filter((p) => p.joined === true).map((p) => p.name)))];
+  const rows = used.length ? [{ key: 'used', title: TEAM_PROJECTS.usedBy(used) }] : [];
+  for (const p of found) {
+    if (p.joined === true) continue;
+    const [title, label] = TEAM_PROJECTS.found(p.owner, p.name);
+    rows.push({ key: p.key, title, join: { label, target: { section: 'agents-brain', flow: 'team', step: 1, args: { key: p.key, connection: connId } } } });
+  }
+  return rows;
 }
 
 /** The Send row's words (t3): "23 pages from Early Computing are ready to send". */

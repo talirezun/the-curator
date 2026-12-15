@@ -4501,7 +4501,7 @@ async function onEnableFlag(token) {
 // people who sent are prefetched per Shared Brain from the server's cache.
 
 /** Kept across mounts (memory only): the last list, names and people read. */
-const teamCache = { connections: null, enabled: null, names: null, people: {} };
+const teamCache = { connections: null, enabled: null, names: null, people: {}, projects: {} };
 /** This mount's Team's brain state. */
 let tb = freshTeam();
 function freshTeam() {
@@ -4537,6 +4537,7 @@ function teamPrime() {
   tb = freshTeam();
   if (tbPendingOpen) { tb.openId = tbPendingOpen; tbPendingOpen = null; }
   for (const id of Object.keys(teamCache.people)) tb.people[id] = teamCache.people[id];
+  tb.projects = { ...teamCache.projects };
   // Cache first: a revisit draws the last list at once; loadAll revalidates.
   if (Array.isArray(teamCache.connections) && teamCache.enabled === true && state.loading) {
     state.connections = teamCache.connections;
@@ -4670,6 +4671,40 @@ function teamEnsurePeople(token) {
     if (cur === undefined) loadTeamPeople(token, id, false);
     else if (cur && Array.isArray(cur.members)) loadTeamPeople(token, id, false, true);
   }
+}
+
+/**
+ * v4.19.0: which projects use the open Shared Brain, and the Team projects in
+ * its repository. ONE ask per opening of its page and one after Get updates
+ * (`tb.projectsAsked` is cleared there); never on a timer, never for a brain
+ * that is not open. POST /api/team/find asks GitHub; the project
+ * list is local, one request. The last answer stays on screen until the new one,
+ * and stays when an ask fails (the page's own token line says why).
+ */
+function teamAskProjects(token) {
+  const id = tb.openId;
+  if (!id || !viewMounted || state.loading || tb.projectsAsked === id) return;
+  const conn = findConnection(id);
+  if (!conn) return;
+  tb.projectsAsked = id;
+  const mine = tb;
+  const put = (part) => {
+    if (mine !== tb) return;
+    const next = { ...((tb.projects || {})[id] || {}), ...part };
+    tb.projects = { ...(tb.projects || {}), [id]: next };
+    teamCache.projects[id] = next;
+    if (isCurrentMount(token) && viewMounted) render(token);
+  };
+  const json = (url, o) => fetch(url, o).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (conn.storage_type === 'github') {
+    json('/api/team/find', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ connection: id }) })
+      .then((j) => { if (j && j.ok === true && Array.isArray(j.projects)) put({ found: j.projects }); });
+  }
+  const mirror = mirrorDomainFor(conn);
+  if (!mirror) return;
+  json('/api/memory').then((j) => {
+    if (j && Array.isArray(j.projects)) put({ readers: j.projects.filter((p) => p && Array.isArray(p.knowledgeDomains) && p.knowledgeDomains.includes(mirror)).map((p) => p.project) });
+  });
 }
 
 /** Your copy by NAME (gate-3 #10): the mirror domain's display name once the
@@ -4959,6 +4994,7 @@ function teamBrainModel(conn) {
     shownTokenHtml: card.shownAdminToken ? SBP.shownTokenHtml({ value: card.shownAdminToken, brain: conn.label, keyCopy: sbKey(id, 'token-copy'), keyHide: sbKey(id, 'token-hide') }) : '',
     askDomain: teamMirrorHere(conn) ? mirror : '',
     canInvite: isAdmin && !readOnly && inviteAffordance(conn, card).show,
+    projects: TM.projectRows(id, tb.projects && tb.projects[id]),
     repoLine: (repo.url ? repo.url.replace(/^https:\/\//, '') : repo.label) + ' · plain markdown in a repository the group owns',
   };
 }
@@ -5247,6 +5283,7 @@ function teamPageAct(token, act, el) {
     case 'list': {
       const was = tb.openId;
       tb.openId = null;
+      tb.projectsAsked = null;
       render(token);
       try { const m = document.getElementById('main'); if (m) m.scrollTop = 0; } catch { /* no column */ }
       if (was) focusSoon('tb-open-' + was);
@@ -5322,10 +5359,12 @@ function wireTeam(token) {
       delete tb.people[id];
       // …and it is asked again (the once-per-mount guard must not hold it back).
       if (tb.peopleAsked) tb.peopleAsked.delete(id);
+      if (was === 'pull' && tb.projectsAsked === id) tb.projectsAsked = null;
     }
     tb.acting[id] = now;
   }
   teamEnsurePeople(token);
+  teamAskProjects(token);
   teamRestoreFocus();
 }
 
@@ -5387,4 +5426,15 @@ function teamRestoreFocus() {
 
 if (typeof onProChange === 'function') {
   onProChange(() => { if (!inSection() && viewMounted && isCurrentMount(myMountToken)) render(myMountToken); });
+}
+
+// v4.19.0: a Team project joined in Setup (the panel beside this page) while its
+// Join… is on screen: that press asks once more, so the row never offers it again.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('curator:setup-changed', () => {
+    const shown = tb.openId && tb.projects && tb.projects[tb.openId];
+    if (inSection() || !viewMounted || !isCurrentMount(myMountToken) || !shown || !(shown.found || []).some((p) => p && p.joined !== true)) return;
+    tb.projectsAsked = null;
+    teamAskProjects(myMountToken);
+  });
 }

@@ -112,7 +112,16 @@ import { cachedCatalogue, loadCatalogue, onCatalogue } from './harness-catalogue
 // button carrying `data-setup-door` (views/projects/doors.js); ONE document
 // listener hands its press to openSetupAt (views/projects/door-wire.js).
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
+import { setupDoor } from './projects/doors.js';
+import { DELETE_TEAM, projectRow as projectRowTitle } from '../shared/words.js';
 wireSetupDoors();
+// v4.19.0: a Team project left or stopped in Setup while the Delete form waits for it: the form reads again.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('curator:setup-changed', () => {
+    const f = state && state.lifecycle;
+    if (f && f.mode === 'delete' && Array.isArray(f.teams) && f.teams.length) readDeleteTeams(f.slug, myMountToken);
+  });
+}
 import { chatFootLine } from './connect-chat-model.js';
 
 // ── THE TWO PANELS THIS PAGE HOSTS (v3.64.0) ─────────────────────────────
@@ -2885,6 +2894,11 @@ function openLifecycle(mode, domain) {
       // states as `pages`: undefined = still reading, null = unreadable
       // (no figure quoted), an object = fresh.
       preview: undefined,
+      // v4.19.0: the live Team projects in it ({ project, role }), from the same
+      // preview. `undefined` = still reading (Delete waits); a list = each is left
+      // or stopped first; `null` = could not be checked: the card warns, and the
+      // person ticks that they read it (`teamsOk`). The route enforces all three.
+      teams: undefined, teamsOk: false,
     };
   }
   render(myMountToken);
@@ -2908,13 +2922,28 @@ function openLifecycle(mode, domain) {
       const f = stillOpen();
       if (!f) return;
       f.preview = preview && typeof preview === 'object' && preview.slug === slug ? preview : null;
+      f.teams = teamsOfPreview(f.preview);
       render(token);
     }).catch(reportAsyncActionFailure);
   }
 }
 
-/** GET …/delete-preview, or null when it cannot be read. A failure here must
- *  never block the delete — it only means fewer figures are quoted. */
+/** A preview's Team projects: a list, or null when they could not be checked (no preview is no check). */
+function teamsOfPreview(p) {
+  return !p || p.teams === null ? null : Array.isArray(p.teams) ? p.teams : [];
+}
+/** A step in Setup is done while the Delete form waits for it: the form reads again. */
+function readDeleteTeams(slug, token) {
+  return loadDeletePreview(slug).then((preview) => {
+    const f = state.lifecycle;
+    if (!isCurrentMount(token) || !f || f.mode !== 'delete' || f.slug !== slug || f.busy) return;
+    f.teams = teamsOfPreview(preview && preview.slug === slug ? preview : null);
+    render(token);
+  }).catch(reportAsyncActionFailure);
+}
+
+/** GET …/delete-preview, or null when it cannot be read: fewer figures are quoted,
+ *  and (v4.19.0) the card warns that the Team projects could not be checked. */
 async function loadDeletePreview(slug) {
   try {
     return await fetchJSON('/api/domains/' + encodeURIComponent(slug) + '/delete-preview');
@@ -2927,7 +2956,9 @@ async function loadDeletePreview(slug) {
  *  render, by the input handler that flips the button live, and by
  *  runDeleteDomain, so the three cannot disagree. Exact: no trim, no case. */
 function deleteConfirmMatches(f) {
-  return !!f && typeof f.confirmText === 'string' && f.confirmText === f.slug;
+  // v4.19.0: never before the Team projects are read, and never over a live one.
+  if (!f || f.teams === undefined || (Array.isArray(f.teams) && f.teams.length) || (f.teams === null && f.teamsOk !== true)) return false;
+  return typeof f.confirmText === 'string' && f.confirmText === f.slug;
 }
 
 function closeLifecycle() {
@@ -3036,7 +3067,7 @@ async function runDeleteDomain() {
     const result = await fetchJSON('/api/domains/' + encodeURIComponent(target), {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: form.confirmText }),
+      body: JSON.stringify({ confirm: form.confirmText, ...(form.teams === null && form.teamsOk === true ? { teamsUnchecked: true } : {}) }),
     });
     if (!isCurrentMount(token)) return;
     applyDeleteResult(target);
@@ -3051,7 +3082,12 @@ async function runDeleteDomain() {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     const c = classifyDomainError(err);
-    if (state.lifecycle) { state.lifecycle.error = c.error; state.lifecycle.refusal = c.refusal; }
+    if (state.lifecycle) {
+      state.lifecycle.error = c.error; state.lifecycle.refusal = c.refusal;
+      // v4.19.0: the server found a Team project (or could not look) after this card was drawn: the card becomes that one.
+      if (err.body && err.body.reason === 'team-live' && Array.isArray(err.body.projects)) state.lifecycle.teams = err.body.projects;
+      if (err.body && err.body.reason === 'team-unchecked') { state.lifecycle.teams = null; state.lifecycle.teamsOk = false; }
+    }
   } finally {
     releaseGate(); // unconditional
     if (state.lifecycle) state.lifecycle.busy = false;
@@ -6186,6 +6222,19 @@ function renderLifecycleCard() {
       : ', together with its projects’ context, its saved conversations and its original files';
     const trashDir = pv && typeof pv.trashDir === 'string' && pv.trashDir ? pv.trashDir : null;
     const matches = deleteConfirmMatches(f);
+    // v4.19.0: a live Team project is left or stopped FIRST (the server's rule for one project, memory.js
+    // `team-live`): deleted as it is, the others would see this person go silent with their tasks still on them.
+    if (Array.isArray(f.teams) && f.teams.length) {
+      return '<div class="dm-lc-card dm-lc-danger" data-dm-team="1">' +
+        '<div class="dm-lc-title">Delete “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
+        '<ul class="dm-lc-teams">' + f.teams.map((t) => {
+          const owner = t.role === 'owner';
+          return '<li><span><strong>' + escapeHtml(projectRowTitle(t.project)) + '</strong><span>' + escapeHtml(owner ? DELETE_TEAM.stop : DELETE_TEAM.leave) + '</span></span>' +
+            setupDoor({ section: 'agents-brain', item: 'project:' + f.slug + '/' + t.project, flow: 'team-leave', step: 1, args: { domain: f.slug, project: t.project } },
+              { id: 'dm-lc-team-' + t.project, label: owner ? DELETE_TEAM.stopDoor : DELETE_TEAM.leaveDoor }) + '</li>';
+        }).join('') + '</ul>' + messages +
+        '<div class="dm-lc-actions">' + kitButton({ kind: 'quiet', label: 'Cancel', id: 'dm-lc-cancel' }) + '</div></div>';
+    }
     return (
       '<div class="dm-lc-card dm-lc-danger">' +
         '<div class="dm-lc-title">Delete “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
@@ -6203,6 +6252,8 @@ function renderLifecycleCard() {
             : '') +
           (readonly ? ' This is a read-only copy of a Shared Brain — deleting it removes only your copy, and a future Get updates recreates it.' : '') +
         '</div>' +
+        (f.teams === null ? '<div class="dm-lc-body" data-dm-team="unread">' + escapeHtml(DELETE_TEAM.unread) + '</div>' +
+          '<label class="dm-lc-ack"><input type="checkbox" class="cur-check" id="dm-lc-teams-ok"' + (f.teamsOk ? ' checked' : '') + (busy ? ' disabled' : '') + '> ' + escapeHtml(DELETE_TEAM.unreadOk) + '</label>' : '') +
         '<label class="dm-lc-label" for="dm-lc-confirm">Type <span class="mono">' + escapeHtml(f.slug) +
           '</span> to confirm</label>' +
         '<input class="dm-lc-input mono" id="dm-lc-confirm" type="text" autocomplete="off" spellcheck="false" value="' +
@@ -6849,6 +6900,13 @@ function bindLifecycleListeners() {
   const confirmEl = document.getElementById('dm-lc-confirm');
   confirmEl?.addEventListener('input', () => {
     f.confirmText = confirmEl.value;
+    const gated = document.getElementById('dm-lc-submit');
+    if (gated) gated.disabled = !!f.busy || !deleteConfirmMatches(f);
+  });
+
+  const teamsOkEl = document.getElementById('dm-lc-teams-ok');
+  teamsOkEl?.addEventListener('change', () => {
+    f.teamsOk = teamsOkEl.checked === true;
     const gated = document.getElementById('dm-lc-submit');
     if (gated) gated.disabled = !!f.busy || !deleteConfirmMatches(f);
   });

@@ -251,7 +251,8 @@ export async function readHome() {
   }));
   return {
     // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
-    taskNeeds: taskRowsOf(taskNeeds),
+    // v4.19.0: and the rows a Team project adds, as the server words them (the model draws each kind).
+    taskNeeds: needRowsOf(taskNeeds),
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -263,10 +264,9 @@ export async function readHome() {
   };
 }
 
-/** GET /api/needs → its `rows` of kind "tasks" (A1: `{ok, rows}`); none when it cannot be read. */
-function taskRowsOf(j) {
-  if (!j || j.ok !== true || !Array.isArray(j.rows)) return [];
-  return j.rows.filter((r) => r && r.kind === 'tasks');
+/** GET /api/needs → its `rows` (`{ok, rows}`); none when it cannot be read. */
+function needRowsOf(j) {
+  return j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : [];
 }
 
 function modelOf(data) {
@@ -274,16 +274,15 @@ function modelOf(data) {
   const needs = split.active;
   const s = data.sync;
   const levels = levelsOf(data);
+  const presence = HM.presenceModel(data.presence);
   return {
     pro: isPro(), loading: false, needs, levels, snoozed: HM.snoozedLine(split),
-    presence: HM.presenceModel(data.presence),
+    presence,
     activity: HM.activityModel(data.presence),
-    // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
     backupLink: HM.backupLinkModel(s),
-    backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: (!levels.red.length && HM.aliveSentence(HM.presenceModel(data.presence))) || HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
+    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: (!levels.red.length && HM.aliveSentence(presence)) || HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -317,6 +316,7 @@ async function rereadPresence(token) {
   const p = await getJson('/api/presence').catch(() => null);
   if (!p || p.ok !== true || !homeCache || !isCurrentMount(token)) return;
   homeCache = { ...homeCache, presence: p };
+  paintBadge(homeCache);
   paint(token);
   animate(token);
 }
@@ -416,7 +416,9 @@ function onAct(token, el) {
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
     // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
-    case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '' }); navigate('memory'); return;
+    case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',
+      // v4.19.0: what a Team project's row names: the offered role of planning, or the change that is held back.
+      plan: el.hasAttribute('data-hm-plan'), held: el.getAttribute('data-hm-held') || '' }); navigate('memory'); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'backup': navigate('sync'); return;
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.

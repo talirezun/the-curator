@@ -387,6 +387,15 @@ section('§3 Home and Backup (Simple and Pro)');
     'backup waiting': { domains: DOMAINS, projects: PROJECTS, now: NOW, presence: PRES, folder: '~/Curator',
       sync: { configured: true, lastSync: ago(100), changesCount: 14, needsCount: 1, needs: [{ id: 'stale-changes' }] } },
   };
+  // v4.19.0: every need a Team project adds, at once, over a map with people and the one door (lane off).
+  {
+    const pg = (key, kind, title, label, target) => ({ key, kind, level: 'amber', title, detail: 'd ' + key, domain: 'projects', project: 'tidepool', fix: { kind: 'page', label, target: { view: 'projects', tab: 'now', domain: 'projects', project: 'tidepool', ...target } } });
+    const presence = { ...clone(PRES), teams: [{ domain: 'projects', project: 'tidepool', brain: { id: 'c1', label: 'Lab Notes' }, repo: 'a/team', checkedAt: PRES.now }], people: [{ person: 200, name: 'Ben Ito', asOf: PRES.now, confirmation: 'confirmed', saves: [{ harnessId: 'codex', label: 'Codex', computer: 'ThinkPad', at: PRES.now, domain: 'projects', project: 'tidepool', role: null, task: null }] }] };
+    worlds['a Team project'] = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, presence, folder: '~/Curator', sync: { configured: true, repoUrl: 'https://github.com/a/b', lastSync: ago(2), changesCount: 0, needsCount: 0 },
+      taskNeeds: [pg('offer:build:x', 'offer', 'Ana Kos asks you to do T-009 Highlight', 'Read the task…', { task: 'T-009' }), pg('offer:plan:x', 'offer', 'Ana Kos asks you to plan the tasks', 'Answer…', { plan: true }),
+        pg('held-back:x:1', 'held-back', 'Cara Lund changed something that belongs to Ben Ito', 'See what changed…', { held: '200-1a2b3c4d' }), pg('not-sent:x', 'not-sent', 'Project tidepool', 'Open Tasks…', { task: 'T-007' }),
+        { key: 'team-stopped:x', kind: 'team-stopped', level: 'amber', title: 'Project tidepool', detail: 'stopped', domain: 'projects', project: 'tidepool', fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain', item: 'project:projects/tidepool', flow: 'team' } } }] };
+  }
   for (const [w, DATA] of Object.entries(worlds)) {
     for (const pro of [false, true]) {
       // Composed as views/home.js modelOf composes it.
@@ -394,7 +403,7 @@ section('§3 Home and Backup (Simple and Pro)');
       screen('Home · ' + w + ' · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA),
         presence: DATA.presence ? HM.presenceModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.presenceModel(null),
         activity: DATA.presence ? HM.activityModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.activityModel(null),
-        backupLink: HM.backupLinkModel(s), backupLine: s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet',
+        backupLink: HM.backupLinkModel(s),
         chip: HM.backupChip(s), setupChip: HM.setupChip ? HM.setupChip({ sections: [] }) : null,
         cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
     }
@@ -408,7 +417,7 @@ section('§3 Home and Backup (Simple and Pro)');
     for (const pro of [false, true]) {
       const levels = HM.homeLevels(HM.homeNeeds(DATA), left);
       screen('Home · three levels · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA), levels,
-        presence: HM.presenceModel(null), activity: HM.activityModel(null), backupLink: HM.backupLinkModel(DATA.sync), backupLine: '', chip: HM.backupChip(DATA.sync),
+        presence: HM.presenceModel(null), activity: HM.activityModel(null), backupLink: HM.backupLinkModel(DATA.sync), chip: HM.backupChip(DATA.sync),
         cards: HM.homeCards(DATA), sentence: HM.homeSentence({ ...DATA, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
     }
   }
@@ -476,6 +485,8 @@ section('§3b Settings, the Domain page and Team\'s brain (v4.17.0, package P2; 
     'Lab Notes open': { connections: [TS.LAB, TS.STAR, TS.BOOK], people: TS.PEOPLE_LAB, open: 'c-lab' },
     'a read-only copy open': { connections: [TS.LAB, TS.STAR, TS.BOOK], people: TS.PEOPLE_LAB, open: 'c-book' },
     'no Shared Brain yet': { connections: [] },
+    // v4.19.0: two Team projects to join, one joined, and a project that reads it.
+    'Team projects to join': { connections: [TS.LAB], people: TS.PEOPLE_LAB, open: 'c-lab', projects: { 'c-lab': { readers: ['notes'], found: [{ key: 'u100-7f3c9a21', name: 'ticket-search', owner: 'Ana Kos', joined: false }, { key: 'u100-00000002', name: 'docs-site', owner: 'Ana Kos', joined: false }, { key: 'u100-00000001', name: 'atlas', owner: 'Ana Kos', joined: true }] } } },
   };
   for (const [w, o] of Object.entries(teamWorlds)) {
     for (const pro of [false, true]) screen('Team\'s brain · ' + w + ' · ' + (pro ? 'Pro' : 'Simple'), () => TS.view({ ...o, pro }).html, pro);
