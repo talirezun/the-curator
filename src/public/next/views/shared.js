@@ -4677,8 +4677,8 @@ function teamEnsurePeople(token) {
  * v4.19.0: which projects use the open Shared Brain, and the Team projects in
  * its repository. ONE ask per opening of its page and one after Get updates
  * (`tb.projectsAsked` is cleared there); never on a timer, never for a brain
- * that is not open. POST /api/team/find asks GitHub; the rest is local, read
- * one project at a time. The last answer stays on screen until the new one,
+ * that is not open. POST /api/team/find asks GitHub; the project
+ * list is local, one request. The last answer stays on screen until the new one,
  * and stays when an ask fails (the page's own token line says why).
  */
 function teamAskProjects(token) {
@@ -4702,15 +4702,8 @@ function teamAskProjects(token) {
   }
   const mirror = mirrorDomainFor(conn);
   if (!mirror) return;
-  json('/api/memory').then(async (j) => {
-    if (!j || !Array.isArray(j.projects)) return;
-    const readers = [];
-    for (const p of j.projects.slice(0, 60)) {
-      if (mine !== tb || tb.openId !== id) return;
-      const d = await json('/api/memory/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project));
-      if (d && d.knowledgeDomainsDefaulted !== true && Array.isArray(d.knowledgeDomains) && d.knowledgeDomains.includes(mirror)) readers.push(p.project);
-    }
-    put({ readers });
+  json('/api/memory').then((j) => {
+    if (j && Array.isArray(j.projects)) put({ readers: j.projects.filter((p) => p && Array.isArray(p.knowledgeDomains) && p.knowledgeDomains.includes(mirror)).map((p) => p.project) });
   });
 }
 

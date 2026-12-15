@@ -684,5 +684,6 @@ export const DELETE_TEAM = Object.freeze({
   stop: 'This is a Team project. Stop it first, then delete the domain.',
   leaveDoor: 'Leave it in Setup',
   stopDoor: 'Stop it in Setup',
-  unread: 'The Curator could not check whether other people work in this domain.',
+  unread: 'The Curator could not check whether other people work in this domain. If they do, they will not be told, and your open tasks stay with you.',
+  unreadOk: 'Delete it anyway',
 });

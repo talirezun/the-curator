@@ -606,7 +606,7 @@ export function homeCards(o = {}) {
   const conns = teamOn && Array.isArray(o.team.connections) ? o.team.connections : [];
   const team = conns.map((c) => {
     // v4.19.0 (picture 09): a Shared Brain your Team project lives in says which project that is.
-    const uses = (Array.isArray(o.teams) ? o.teams : []).filter((t) => t && t.brain && t.brain.id === c.id).map((t) => t.project);
+    const uses = ((o.presence && Array.isArray(o.presence.teams)) ? o.presence.teams : []).filter((t) => t && t.brain && t.brain.id === c.id).map((t) => t.project);
     const s = TM.sendState(c, now);
     const p = TM.pullState(c, now);
     const role = c && c.read_only === true ? 'reads only' : (c && c.has_admin_token === true ? 'admin' : 'member');
@@ -954,7 +954,7 @@ export function presenceModel(p, o = {}) {
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
   const tasks = chips.concat(...others.concat(people).map((c) => c.saves)).filter((c) => c.task);
   return { thisComputer: tc, chips, idleLine, idleCount: later.length, others, people,
-    connection: conn, backupConnected: !!(p.lane && p.lane.backupConnected === true), teamRoutes: teamRoutes(people, o.teams, now),
+    connection: conn, backupConnected: !!(p.lane && p.lane.backupConnected === true), teamRoutes: teamRoutes(people, p.teams, now),
     // The legend explains a task line with a REAL one, and "kept in step" only while it is said.
     lane: conn.state === 'ok' || conn.state === 'quiet', hasTasks: tasks.length > 0, legendTask: tasks.length ? tasks[0].task : null,
     events: presenceEvents(p, now),
@@ -971,8 +971,8 @@ function savedLine(sv, task, headAge, now) {
 
 /**
  * v4.19.0 (picture 09): the ways a team's work travels, ONE per Shared Brain,
- * each beside the people whose changes come by it. `teams` = the Team projects
- * Home read (GET /api/team/:domain/:project): [{ domain, project, brain, repo, checkedAt }].
+ * each beside the people whose changes come by it. `teams` = the
+ * presence answer's: [{ domain, project, brain, repo, checkedAt }].
  * A person belongs to the way of their newest save; one nobody can place stays
  * with the first. [] without other people. PURE.
  */

@@ -911,6 +911,7 @@
 .dm-lc-teams > li { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
 .dm-lc-teams > li > span { display: flex; flex-direction: column; gap: 2px; flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); }
 .dm-lc-teams strong { color: var(--text); }
+.dm-lc-ack { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-sm); color: var(--text); }
 .dm-lc-label {
   display: block;
   margin: 14px 0 5px;

@@ -370,9 +370,8 @@ section('§3 Home and Backup (Simple and Pro)');
   // v4.19.0: every need a Team project adds, at once, over a map with people and the one door (lane off).
   {
     const pg = (key, kind, title, label, target) => ({ key, kind, level: 'amber', title, detail: 'd ' + key, domain: 'projects', project: 'tidepool', fix: { kind: 'page', label, target: { view: 'projects', tab: 'now', domain: 'projects', project: 'tidepool', ...target } } });
-    const presence = { ...clone(PRES), people: [{ person: 200, name: 'Ben Ito', asOf: PRES.now, confirmation: 'confirmed', saves: [{ harnessId: 'codex', label: 'Codex', computer: 'ThinkPad', at: PRES.now, domain: 'projects', project: 'tidepool', role: null, task: null }] }] };
+    const presence = { ...clone(PRES), teams: [{ domain: 'projects', project: 'tidepool', brain: { id: 'c1', label: 'Lab Notes' }, repo: 'a/team', checkedAt: PRES.now }], people: [{ person: 200, name: 'Ben Ito', asOf: PRES.now, confirmation: 'confirmed', saves: [{ harnessId: 'codex', label: 'Codex', computer: 'ThinkPad', at: PRES.now, domain: 'projects', project: 'tidepool', role: null, task: null }] }] };
     worlds['a Team project'] = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, presence, folder: '~/Curator', sync: { configured: true, repoUrl: 'https://github.com/a/b', lastSync: ago(2), changesCount: 0, needsCount: 0 },
-      teams: [{ domain: 'projects', project: 'tidepool', brain: { id: 'c1', label: 'Lab Notes' }, repo: 'a/team', checkedAt: PRES.now }],
       taskNeeds: [pg('offer:build:x', 'offer', 'Ana Kos asks you to do T-009 Highlight', 'Read the task…', { task: 'T-009' }), pg('offer:plan:x', 'offer', 'Ana Kos asks you to plan the tasks', 'Answer…', { plan: true }),
         pg('held-back:x:1', 'held-back', 'Cara Lund changed something that belongs to Ben Ito', 'See what changed…', { held: '200-1a2b3c4d' }), pg('not-sent:x', 'not-sent', 'Project tidepool', 'Open Tasks…', { task: 'T-007' }),
         { key: 'team-stopped:x', kind: 'team-stopped', level: 'amber', title: 'Project tidepool', detail: 'stopped', domain: 'projects', project: 'tidepool', fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain', item: 'project:projects/tidepool', flow: 'team' } } }] };
@@ -382,7 +381,7 @@ section('§3 Home and Backup (Simple and Pro)');
       // Composed as views/home.js modelOf composes it.
       const s = DATA.sync;
       screen('Home · ' + w + ' · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA),
-        presence: DATA.presence ? HM.presenceModel(DATA.presence, { now: Date.parse(PRES.now), teams: DATA.teams }) : HM.presenceModel(null),
+        presence: DATA.presence ? HM.presenceModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.presenceModel(null),
         activity: DATA.presence ? HM.activityModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.activityModel(null),
         backupLink: HM.backupLinkModel(s),
         chip: HM.backupChip(s), setupChip: HM.setupChip ? HM.setupChip({ sections: [] }) : null,

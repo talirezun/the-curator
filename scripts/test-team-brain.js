@@ -488,13 +488,14 @@ section('§4d v4.19.0 — the projects that use a Shared Brain, and the Team pro
   const mk = new Function('state', 'findConnection', 'mirrorDomainFor', 'isCurrentMount', 'render', 'fetch', 'teamCache', 'let viewMounted = true; let tb = { openId: null, projects: {} };\n' + extract(SRC, 'teamAskProjects') + '\nreturn { ask: () => teamAskProjects(7), get tb() { return tb; } };');
   let box = null;
   box = mk(st, (id) => st.connections.find((c) => c.id === id), (c) => 'shared-' + c.shared_brain_slug, () => true, () => { box && box.ask(); },
-    (url, o) => { calls.push((o && o.method ? o.method + ' ' : '') + url); return Promise.resolve({ ok: !!answer || !/find/.test(url), json: async () => (/find/.test(url) ? answer : url === '/api/memory' ? { projects: [{ domain: 'd', project: 'notes' }, { domain: 'd', project: 'own' }] } : /notes$/.test(url) ? { knowledgeDomains: ['d', 'shared-lab-notes'], knowledgeDomainsDefaulted: false } : { knowledgeDomains: ['d'], knowledgeDomainsDefaulted: true }) }); }, { projects: {} });
+    (url, o) => { calls.push((o && o.method ? o.method + ' ' : '') + url); return Promise.resolve({ ok: !!answer || !/find/.test(url), json: async () => (/find/.test(url) ? answer : { projects: [{ domain: 'd', project: 'notes', knowledgeDomains: ['d', 'shared-lab-notes'] }, { domain: 'd', project: 'own' }, { domain: 'd', project: 'else', knowledgeDomains: ['d'] }] }) }); }, { projects: {} });
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); };
   const finds = () => calls.filter((c) => c === 'POST /api/team/find').length;
   box.ask(); await settle();
   eq(calls.length, 0, 'the list asks nothing');
   box.tb.openId = 'c-lab'; box.ask(); box.ask(); await settle(); box.ask(); await settle();
-  ok(finds() === 1 && box.tb.projects['c-lab'].found.length === 2 && box.tb.projects['c-lab'].readers.join() === 'notes', '★ opening the page asks GitHub once, however often it repaints; the readers are read here', calls);
+  ok(finds() === 1 && box.tb.projects['c-lab'].found.length === 2 && box.tb.projects['c-lab'].readers.join() === 'notes', '★ opening the page asks GitHub once, however often it repaints; who reads it comes from one local request', calls);
+  eq(calls.join(' | '), 'POST /api/team/find | /api/memory', 'two requests in all, whatever the number of projects');
   box.tb.projectsAsked = null; answer = null; box.ask(); await settle();
   ok(finds() === 2 && box.tb.projects['c-lab'].found.length === 2, 'a failed ask keeps the last answer');
   const wire = extract(SRC, 'wireTeam');

@@ -1107,7 +1107,7 @@ const E = {
       { icon: 'agent', text: '**in use now**: it called The Curator here within ten minutes.' },
       // E2: the log's reach is this ⓘ's, never prose on the page.
       { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
-      { icon: 'computer', text: 'Other computers: what they saved and had open, as of their backup.' },
+      { icon: 'computer', text: 'Other computers: what they saved, as of their last change or backup.' },
     ],
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },
@@ -1118,7 +1118,7 @@ const E = {
     title: 'Another computer',
     lead: 'For other computers we only know what they saved — not their setup.',
     points: [
-      { icon: 'computer', text: 'What it saved arrives with its last backup.' },
+      { icon: 'computer', text: 'Saves arrive with its backup, or sooner when kept in step.' },
       { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
     ],
     guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },

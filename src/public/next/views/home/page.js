@@ -22,7 +22,7 @@ import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { setupDoor } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
 import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES, ORCHESTRATOR_TAG } from './model.js';
-import { KEPT_IN_STEP, HOME_WORDS, HOME_U3 } from '../../shared/words.js';
+import { KEPT_IN_STEP, HOME_WORDS, HOME_U3, LAST_CHECK_HOW } from '../../shared/words.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -243,7 +243,8 @@ export function presenceHtml(m, o = {}) {
     // N-5: that computer's own setting, as of its backup — never "live".
     + (c.auto ? '<p class="hm-pc-idle hm-pc-auto" data-hm-auto-there="1">' + esc(c.auto) + '</p>' : '')
     + '</article>';
-  const computers = m.others.map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: 'computer', tip: infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) })).join('');
+  const computers = m.others.map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: 'computer', // While the lane is on its time is a last CHANGE, which can be old: the ⓘ says how it catches up.
+    tip: infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer', detail: m.connection.state === 'off' ? undefined : LAST_CHECK_HOW }) })).join('');
   const line = (t, mk) => '<span class="hm-pc-line' + (mk ? ' hm-pc-link-lane' : '') + '">' + (mk ? icon('curator', { size: 13 }) : '') + esc(t) + '</span>';
   const linkNode = (ic, title, lines, attr = '') => '<div class="hm-pc-link"' + attr + '><span class="hm-pc-link-node">' + icon(ic, { size: 14 }) + '<span><strong>' + esc(title) + '</strong>' + lines + '</span></span></div>';
   // v4.19.0 (pictures 01, 09): each way to travel stands beside what travels on it. Your backup: where it

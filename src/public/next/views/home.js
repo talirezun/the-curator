@@ -253,8 +253,6 @@ export async function readHome() {
     // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
     // v4.19.0: and the rows a Team project adds, as the server words them (the model draws each kind).
     taskNeeds: needRowsOf(taskNeeds),
-    // v4.19.0 (picture 09): the Team projects behind the people on the map. None → nothing is asked.
-    teams: await readTeams(presence, list),
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -271,34 +269,12 @@ function needRowsOf(j) {
   return j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : [];
 }
 
-/**
- * v4.19.0: which Shared Brain each Team project lives in, and when its
- * connection was last checked (GET /api/team/:domain/:project: local, no
- * request to GitHub). Asked only while the presence answer names other people:
- * for the projects their agents saved in, or, while nobody has saved yet, for
- * the listed ones once. [] without a Team project. Never throws.
- */
-let teamsKnown = [];
-async function readTeams(presence, list) {
-  const people = presence && presence.ok === true && Array.isArray(presence.people) ? presence.people : [];
-  if (!people.length) { teamsKnown = []; return []; }
-  const want = new Map();
-  const add = (d, p) => { if (d && p) want.set(d + '/' + p, { domain: d, project: p }); };
-  for (const x of people) for (const s of (Array.isArray(x.saves) ? x.saves : [])) add(s.domain, s.project);
-  for (const t of teamsKnown) add(t.domain, t.project);
-  if (!want.size) for (const p of (list || []).slice(0, HOME_PROJECT_CAP)) add(p.domain, p.project);
-  const out = await Promise.all([...want.values()].map((k) => getJson('/api/team/' + encodeURIComponent(k.domain) + '/' + encodeURIComponent(k.project))
-    .then((j) => (j && j.ok === true && j.on === true && j.team ? { ...k, brain: j.team.brain || null, repo: j.repo || null, checkedAt: j.team.connection ? j.team.connection.checkedAt : null } : null)).catch(() => null)));
-  teamsKnown = out.filter(Boolean);
-  return teamsKnown;
-}
-
 function modelOf(data) {
   const split = splitNeeds(data);
   const needs = split.active;
   const s = data.sync;
   const levels = levelsOf(data);
-  const presence = HM.presenceModel(data.presence, { teams: data.teams });
+  const presence = HM.presenceModel(data.presence);
   return {
     pro: isPro(), loading: false, needs, levels, snoozed: HM.snoozedLine(split),
     presence,
@@ -327,7 +303,7 @@ function mapEl() {
 }
 function animate(token) {
   if (!homeCache || !isCurrentMount(token)) return;
-  const m = HM.presenceModel(homeCache.presence, { teams: homeCache.teams });
+  const m = HM.presenceModel(homeCache.presence);
   const plan = HM.motionPlan(m, { seen: seenEvents, reduced: prefersReducedMotion() });
   for (const step of plan) seenEvents.add(step.key);
   if (!plan.length) return;
@@ -339,9 +315,7 @@ async function rereadPresence(token) {
   if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
   const p = await getJson('/api/presence').catch(() => null);
   if (!p || p.ok !== true || !homeCache || !isCurrentMount(token)) return;
-  const teams = await readTeams(p, homeCache.projects);
-  if (!homeCache || !isCurrentMount(token)) return;
-  homeCache = { ...homeCache, presence: p, teams };
+  homeCache = { ...homeCache, presence: p };
   paintBadge(homeCache);
   paint(token);
   animate(token);

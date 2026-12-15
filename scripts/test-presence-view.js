@@ -465,7 +465,7 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   const OFF = { on: false, trouble: null, backupConnected: true };
   const ON = { on: true, trouble: null, sentAt: ago(3), checkedAt: ago(1), arrivedAt: ago(9), backupConnected: true };
   const link = { where: 'GitHub · demo/knowledge-folder' };
-  const draw = (p, o = {}) => HP.presenceHtml(HM.presenceModel(p, { now: N, teams: o.teams }), { link, pro: o.pro });
+  const draw = (p, o = {}) => HP.presenceHtml(HM.presenceModel(o.teams ? { ...p, teams: o.teams } : p, { now: N }), { link, pro: o.pro });
   const doors = (h) => [...h.matchAll(/data-setup-door="([^"]*)"/g)].map((x) => JSON.parse(x[1].replace(/&quot;/g, '"')));
   const nodeOf = (h, name) => nodes(h).find((n) => n.includes('>' + name + '</strong>')) || '';
 
@@ -481,6 +481,7 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
     const t = text(draw(p, { pro }));
     ok(!/backed up|this computer: live|newer handoff|every 2 min/.test(t) && !/hm-sec-aside/.test(draw(p, { pro })), k + (pro ? ' (Pro)' : '') + ': none of the three removed lines');
   }
+  ok(text(nodeOf(draw({ ...base, lane: ON }), 'Mac mini')).includes(W.LAST_CHECK_HOW) && !text(nodeOf(h0, 'Mac mini')).includes(W.LAST_CHECK_HOW), 'the lane on: another computer’s ⓘ says when its changes come; off, they come with its backup');
   // Every state: the node’s words are arrivals()’ own.
   const say = (lane) => text(draw({ ...base, lane }));
   ok(say(ON).includes('kept in step · checked 1 min ago') && say(ON).includes('Mac mini last change 9 min ago'), 'in step: the connection says its check, the computer its last change');
@@ -514,14 +515,14 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   const dan = nodeOf(h9, 'dan-demo');
   ok(text(dan).trim() === 'dan-demo' && !/data-tx-info|hm-pc-empty/.test(dan), 'never confirmed: the name, and nothing else', text(dan));
   ok(!/acme-demo/.test(t9) && /GitHub · acme-demo\/platform-brain/.test(text(draw(P9, { teams, pro: true }))), 'the repository is Pro’s');
-  ok(HM.aliveSentence(HM.presenceModel(P9, { now: N, teams })) === 'Three people work on project ticket-search', 'the sentence counts you and the people who saved there', HM.aliveSentence(HM.presenceModel(P9, { now: N, teams })));
+  ok(HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })) === 'Three people work on project ticket-search', 'the sentence counts you and the people who saved there', HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })));
   ok(HM.homeNeeds({ presence: P9, now: N }).length === 0, 'people waiting for GitHub are never a need');
   // The same words as the widget’s list.
   const heard = arrivals({ lane: ON, computers: base.others, people, now: N }).others;
   ok(heard.every((x) => text(nodeOf(h9, x.name)).includes((x.name + ' ' + x.words).trim())), 'every head is arrivals()’ own words', heard);
   // Two Shared Brains, and a project whose Shared Brain is not known.
   const two = { ...P9, people: [people[0], { ...people[1], saves: [{ ...people[1].saves[0], project: 'docs-site' }] }] };
-  const m2 = HM.presenceModel(two, { now: N, teams: [...teams, { domain: 'work', project: 'docs-site', brain: { id: 'c2', label: 'Docs' }, repo: 'a/b', checkedAt: null }] });
+  const m2 = HM.presenceModel({ ...two, teams: [...teams, { domain: 'work', project: 'docs-site', brain: { id: 'c2', label: 'Docs' }, repo: 'a/b', checkedAt: null }] }, { now: N });
   ok(m2.teamRoutes.length === 2 && m2.teamRoutes[1].title === 'Shared Brain “Docs”' && m2.teamRoutes[1].checked === '' && m2.teamRoutes[1].people[0].name === 'Cara Lund', 'two Shared Brains: two nodes; a check that never was is not invented', m2.teamRoutes);
   ok(HM.presenceModel(P9, { now: N }).teamRoutes[0].known === false && !/hm-pc-link[^>]*data-pc-team/.test(draw(P9)) && /Ben Ito/.test(text(draw(P9))), 'the Shared Brain could not be read: the people stay, no node is guessed');
   ok(draw({ ...base, lane: OFF, people: [] }) === draw({ ...base, lane: OFF }) && !/hm-pc-team|data-person/.test(h0), '★ no Team project: byte for byte the same map');
@@ -533,7 +534,7 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   ok(HM.taskLineOf(task('T-1', 'x', 'blocked')) === null && /asks you/.test(HM.taskLineOf(task('T-010', 'x', 'blocked')).word) && HM.taskLineOf(task('T-010', 'x', 'blocked', { person: 100, name: 'Ana Kos' })).word === 'Blocked', '"asks you" only when you plan');
   // Motion: a real event of a person travels by the team’s node; nothing is invented for one who is not drawn.
   const ev = (from, to, kind = 'task-moved') => ({ kind, at: ago(0.5), from, to, id: 'T-009' });
-  const plan = (e, o) => HM.motionPlan(HM.presenceModel({ ...P9, events: [e] }, { now: N, teams }), o);
+  const plan = (e, o) => HM.motionPlan(HM.presenceModel({ ...P9, teams, events: [e] }, { now: N }), o);
   ok(plan(ev('u200:codex@1a2b3c4d', 'claude-code/mbp'))[0].from.where === 'person:200' && plan(ev('u200:codex@1a2b3c4d', 'claude-code/mbp'))[0].kind === 'travel', 'Ben’s report: from his node to the agent here');
   ok(plan(ev('u999:codex@1a2b3c4d', 'claude-code/mbp', 'arrived'))[0].kind === 'update' && plan(ev('u400', 'claude-code/mbp'))[0].kind === 'update', '★ a person who is not drawn, or not confirmed, sends nothing across the map (never the first computer instead)');
   ok(plan(ev('u200', 'claude-code/mbp'), { reduced: true })[0].kind === 'update' && plan(ev('u200', 'claude-code/mbp'), { seen: new Set(plan(ev('u200', 'claude-code/mbp')).map((x) => x.key)) }).length === 0, 'reduced motion: no travel; played once');

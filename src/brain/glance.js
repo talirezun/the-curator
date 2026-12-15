@@ -143,7 +143,7 @@ export function heardOf(f) {
   const shown = p && Array.isArray(p.people) ? p.people : [];
   return arrivals({
     lane: (p && p.lane) || null,
-    computers: ((p && p.others) || []).map((o) => ({ name: o.named === false ? null : o.name, sentAt: o.sentAt || null, backupAt: o.backupAt || null })),
+    computers: ((p && p.others) || []).map((o) => ({ name: o.name || null, sentAt: o.sentAt || null, backupAt: o.backupAt || null })),
     people: shown.map(({ name, asOf, confirmation }) => ({ name, asOf, confirmation })),
     now: f.now,
   });

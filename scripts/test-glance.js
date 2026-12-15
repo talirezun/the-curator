@@ -35,7 +35,7 @@ const { noteWrite } = await import(mod('src/brain/git-limit.js'));
 const SUP = await import(mod('src/routes/setup.js')); SUP.__setSetupHomeOverride(HOME);
 const express = (await import('express')).default;
 const app = express(); app.use(express.json());
-for (const [at, file, name] of [['/api/needs', 'needs'], ['/api/presence', 'computers', 'presenceRouter'], ['/api/memory', 'memory'], ['/api/setup/connect', 'setup-overview'], ['/api/setup/instructions-all', 'setup-instructions-all'], ['/api/glance', 'glance'], ['/api/domains', 'domains'], ['/api/team', 'team']]) {
+for (const [at, file, name] of [['/api/needs', 'needs'], ['/api/presence', 'computers', 'presenceRouter'], ['/api/memory', 'memory'], ['/api/setup/connect', 'setup-overview'], ['/api/setup/instructions-all', 'setup-instructions-all'], ['/api/glance', 'glance'], ['/api/domains', 'domains']]) {
   const m = await import(mod(`src/routes/${file}.js`)); app.use(at, name ? m[name] : m.default);
 }
 const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
@@ -75,11 +75,6 @@ const plant = () => NS.__setSharedNeedsSummaryDeps({
   compute: async (d, p) => NEEDS[`${d}/${p}`] || [], inUseOf: async (rows) => new Map(rows.map((r) => [`${r.domain}/${r.project}`, true])), knowledgeOnlyOf: async () => false,
 });
 
-/** views/home.js readTeams: the Team projects behind the people. */
-async function teamsOf(p) {
-  const want = [...new Set((p.people || []).flatMap((x) => x.saves.map((s) => s.domain + '/' + s.project)))];
-  return (await Promise.all(want.map(async (k) => { const j = await get('/api/team/' + k); const [domain, project] = k.split('/'); return j && j.on ? { domain, project, brain: j.team.brain, repo: j.repo, checkedAt: j.team.connection && j.team.connection.checkedAt } : null; }))).filter(Boolean);
-}
 const cls = (html, re) => [...html.matchAll(re)].map((x) => textOf(parseHtml(x[1])).replace(/\s+/g, ' ').trim());
 /** The rendered page → the rows a person reads: [level, title, detail, the one press]. */
 const drawn = (page) => page.split('<li class="hm-need"').slice(1).map((li) => [/data-level="([a-z]+)"/.exec(li)[1], cls(li, /class="hm-need-title">([^]*?)<\/span>/g)[0], cls(li, /class="hm-need-detail">([^]*?)<\/span>/g)[0] || '', (li.split('</li>')[0].match(/<button /g) || []).length]).filter((x) => x[0] !== 'grey');
@@ -95,9 +90,9 @@ async function home() {
   const list = HM.homeNeeds({ domains: [], team: { enabled: false, connections: [] }, projects, presence, sync: null, setup: ov, hereName: presence.thisComputer.name, taskNeeds: needs.rows });
   const active = HM.applySnooze(list, { rule: RULE, items: snooze.items, now: Date.now() }).active;
   const lv = HM.homeLevels(active, leftModel(ov, { plan, settled: new Set() }));
-  const m = HM.presenceModel(presence, { teams: await teamsOf(presence) });
+  const m = HM.presenceModel(presence);
   const page = homePageHtml({ pro: false, loading: false, needs: active, levels: lv, cards: HM.homeCards({ projects, taskNeeds: needs.rows }), sentence: 'x', folder: '', presence: m, backupLink: { where: 'GitHub · a/b' } });
-  return { presence, page, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.named ? o.name : null, sentAt: o.sentAt, backupAt: o.backupAt })), people: presence.people || [], now: Date.now() }) };
+  return { presence, page, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.name, sentAt: o.sentAt, backupAt: o.backupAt })), people: presence.people || [], now: Date.now() }) };
 }
 
 section('§1 Home and the widget agree');
@@ -126,6 +121,23 @@ await on(ana, async () => {
   const was = await bare();
   const put = await call('PUT', '/api/needs/snooze', { key, fingerprint: RULE.fingerprintOf({ key, word: 'Instructions old' }) });
   ok(was === 1 && put.body.ok && await bare() === 0, '“Not now” in Home: gone from the widget too', { was, put: put.body });
+});
+
+section('§1b the owner\'s P14 and a name that is a name (v4.19.0)');
+await on(ana, async () => {
+  G.__resetGlance(); C.invalidatePresence();
+  const p = await get('/api/presence'); const mini = p.others.find((o) => o.name === 'Mac mini');
+  const save = mini.saves.map((x) => x.at).sort().pop();
+  // Mac mini's file says its last backup was 20 minutes ago; a save of it from a moment ago is here.
+  ok(Date.parse(save) > Date.parse(seen) && mini.backupAt === save, '★ P14: a computer is never "as of its backup" with a time older than its newest save here', { seen, save, backupAt: mini.backupAt });
+  const g = await get('/api/glance'); const m = HM.presenceModel(p); const M = await import(mod('src/public/next/views/projects/model.js'));
+  const grid = M.otherAsOf({ at: save }, { lastBackupKnown: true, lastBackupAt: seen });
+  ok(grid.at === mini.backupAt && m.others[0].asOf === g.heard.find((x) => x.name === 'Mac mini').words && !/20 min/.test(m.others[0].asOf), '★ the same time on the project page, on Home and in the widget', { grid, home: m.others[0].asOf, widget: g.heard });
+  const f = { now: Date.now(), presence: { lane: null, others: [{ name: 'MacBook Air', named: false, backupAt: seen }, { name: 'Unnamed computer · 2', named: false, backupAt: seen }] } };
+  ok(G.heardOf(f).others.map((x) => x.name).join() === 'MacBook Air,Unnamed computer · 2', '★ a tidied name is a name; two nobody named stay told apart', G.heardOf(f).others);
+  const codex = p.here.find((x) => x.id === 'codex');
+  ok(Math.abs(Date.parse(codex.lastSavedAt) - Date.now()) < 36e5 && !('lastSavedAt' in (p.here.find((x) => x.id !== 'codex' && !x.agent) || {})), 'this computer\'s row says when it last saved the project here', codex);
+  ok(JSON.stringify(p.teams.map((t) => [t.domain, t.project, t.repo])) === JSON.stringify([['code', 'ticket-search', 'acme-demo/search-team']]) && Date.parse(p.teams[0].checkedAt || 0) >= 0, 'presence names the Team project and where it travels', p.teams);
 });
 
 section('§2 who, and last heard from');

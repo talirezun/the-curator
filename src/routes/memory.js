@@ -774,6 +774,23 @@ async function withReads(store, rows) {
 }
 
 /**
+ * v4.19.0 — `knowledgeDomains`: the domains the owner CHOSE for this project
+ * to read, so Team's brain can say which projects use a Shared Brain from one
+ * answer. Absent while nothing was chosen (it then reads its own domain), so
+ * such a row is what it was.
+ */
+async function withKnowledge(store, rows) {
+  if (typeof store.readProjectMeta !== 'function') return rows;
+  const out = [];
+  for (const r of rows) {
+    let m = null;
+    try { m = await store.readProjectMeta(r.domain, r.project); } catch { m = null; }
+    out.push(m && m.knowledgeDomainsDefaulted === false && Array.isArray(m.knowledgeDomains) ? { ...r, knowledgeDomains: m.knowledgeDomains } : r);
+  }
+  return out;
+}
+
+/**
  * Every project in one domain, newest first.
  *
  * `total` is the STORE's, which it takes before its own cap, so a truncated
@@ -812,7 +829,7 @@ async function allProjects(store) {
   return {
     // ENRICHED AFTER THE CAP, never before: the per-row work is bounded by
     // what is actually returned.
-    projects: await withReads(store, await withNameFacts(store, await withScopeFacts(store, rows.slice(0, MAX_PROJECTS)))),
+    projects: await withKnowledge(store, await withReads(store, await withNameFacts(store, await withScopeFacts(store, rows.slice(0, MAX_PROJECTS))))),
     total,
     truncated: rows.length > MAX_PROJECTS || !!(out && out.truncated),
     layoutWarning: (out && out.layoutWarning) || null,
