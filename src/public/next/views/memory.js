@@ -430,8 +430,7 @@ import {
   // v4.16.1: what the last save really lost (the red banner only for content).
   saveLoss, savedNotedLine,
 } from './projects/model.js';
-import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
-import { asOfWords } from '../shared/as-of.js';
+import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, KEPT_IN_STEP, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
 // view hands it the kit panel's slot and the shell's primitives; it owns its
 // fetches, drawers, re-read and selection (views/projects/read-wire.js).
@@ -4737,7 +4736,8 @@ function prjAgentsModel() {
     grid.rows = grid.rows.map((r) => ({ ...r, door: doorOf(r.id) }));
     // r1: another computer's column says how its facts came — via Backup, or
     // kept in step by the fast lane — as of the newest arrival (v4.18.0 P14, model.js otherAsOf).
-    const via = (c) => (c.asOfKind === 'lane' ? asOfWords('lane', fmtAge(c.asOf)) : 'via Backup · as of ' + (fmtAge(c.asOf) || 'earlier'));
+    // v4.19.0 (F12): the header above already says when, so the mark says only the way.
+    const via = (c) => (c.asOfKind === 'lane' ? KEPT_IN_STEP : 'via Backup');
     grid.computers = (grid.computers || []).map((c) => (c.here || !c.asOf ? c
       : { ...c, routeHtml: routeMarkHtml({ route: 'curator', words: { simple: via(c), pro: via(c) } }, { pro }) }));
   }
@@ -5147,7 +5147,9 @@ function harnessDrawer(toolId) {
       // v4.17.0 (A8): "I use it" and "Remove from this computer's list" moved
       // into Setup › Connect › the harness; the drawer keeps what only reads,
       // and ONE door when this harness needs you here.
-      end: (repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
+      // v4.19.0 (12b, 12c): with nothing missing, the one press opens the project in it (the primary until it started once).
+      end: (dm.inPlace ? [{ kind: dm.inPlace.start ? 'primary' : 'secondary', label: 'Open this project in ' + dm.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': toolId } }]
+        : repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
         .concat(door ? [{ kind: 'secondary', label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(door) } }] : []),
     },
     returnFocusTo: 'mem-setup-tool-' + toolId,

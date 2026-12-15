@@ -49,7 +49,7 @@ import { repoPlaceRefusal, reasonWords as setupReasonWords, defaultIO as setupDe
 import { installHome } from '../brain/mcp-install.js';
 import * as workingState from '../brain/working-state.js';
 import {
-  analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
+  analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, incomingMachine, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
@@ -481,12 +481,16 @@ export async function attachInUse({ domain = null, project: name, pairs, machine
  * else the default — never the raw OS name, which stays on /api/computers).
  * Never throws: with nothing readable the check names computers by host part.
  */
-export async function computerNamingFacts() {
+export async function computerNamingFacts(machines = []) {
   let computerFiles = [];
   let thisComputerName = null;
   try {
     const C = await import('../brain/computers.js');
-    try { computerFiles = await C.readComputerFiles(getDomainsDir()); } catch { computerFiles = []; }
+    // v4.19.0 (F7): a computer whose name file is still on GitHub is named from the copy this computer
+    // already fetched (knownComputerFiles: one local read, only when a save's computer has no file here).
+    const { installIdOfMachine } = await import('../public/next/shared/machine-name.js');
+    const ids = [...new Set((machines || []).map((m) => installIdOfMachine(String(m || ''))).filter(Boolean))];
+    try { computerFiles = await C.knownComputerFiles(getDomainsDir(), ids); } catch { computerFiles = []; }
     let setting = null;
     try { const { getComputerName } = await import('../brain/config.js'); setting = getComputerName(); } catch { setting = null; }
     let osName = '';
@@ -598,7 +602,10 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     // v4.12.0 (C-1 · C-2): the computer files and this computer's own name,
     // so the check groups sibling installs into one computer and its
     // sentences name computers as people named them. Reads only.
-    const { computerFiles, thisComputerName } = await computerNamingFacts();
+    // v4.19.0 (F7): the computers of this project's saves, and of the handoffs that wait on GitHub.
+    const own = new Set(mf.ids || []);
+    const { computerFiles, thisComputerName } = await computerNamingFacts(pairs.map((p) => p && p.machine)
+      .concat((Array.isArray(sync.incoming) ? sync.incoming : []).map((f) => incomingMachine(f, domain, project))).filter((m) => m && !own.has(m)));
     // v4.13.0 (N-6, §1.5, §6-2): which Claude row each Claude Code save is
     // credited to, and which harnesses were used or are open here.
     const facts = await useFactsHere(machineRows);

@@ -898,8 +898,8 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
   const d = { ...maint(), tools: [ws], addedTools: ['windsurf'] };
   const g = S.toolGuideSteps(ws, d);
   ok(JSON.stringify(g.steps.map((x) => x.key)) === '["mcp","skills","block","save"]', 'four steps, in the order they are done');
-  ok(JSON.stringify(g.steps.map((x) => x.state)) === '["todo","optional","optional","todo"]',
-    'Windsurf: connect (to do) · skills not known (optional) · no instruction file (optional) · save (to do)', JSON.stringify(g.steps.map((x) => x.state)));
+  ok(JSON.stringify(g.steps.map((x) => x.state)) === '["todo","optional","optional","start"]',
+    'Windsurf: connect (to do) · skills not known (optional) · no instruction file (optional) · nothing to do for the first read or save', JSON.stringify(g.steps.map((x) => x.state)));
   const html = S.toolReaderContent(d, 'windsurf').bodyHtml;
   const text = stripTags(html);
   // RETIRED BY NAME (Agents setup, 2026-11-30, owner decision 3 and mockup (b)):
@@ -907,9 +907,9 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
   // no longer numbers the four steps in setup order: the ONE step left leads
   // (the to-do box), the other steps left follow under "Then", the settled
   // ones under "Done on this Mac", and the first save is the proof, not step 4.
-  ok(/class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-mcp"/.test(html) && html.indexOf('mem-setup-todo') < html.indexOf('aria-label="Then"')
-    && html.indexOf('aria-label="Then"') < html.indexOf('mem-setup-done"') && !/settings-block-num/.test(html),
-    'the one step left leads (to-do box), then "Then", then "Done on this Mac" — no setup-order numerals');
+  ok(/class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-mcp"/.test(html) && html.indexOf('mem-setup-todo') < html.indexOf('mem-setup-done"')
+    && !/aria-label="Then"/.test(html) && !/settings-block-num/.test(html),
+    'the one step left leads (to-do box), then "Done on this Mac" — a missing first save is no step under "Then" (v4.19.0 §10)');
   ok(html.indexOf('mem-setup-guide') > 0 && html.indexOf('mem-setup-guide') < html.indexOf('mem-setup-ev"'), 'the guide sits ABOVE the evidence');
   ok(/Add this entry to ~\/\.codeium\/windsurf\/mcp_config\.json \(JSON\) — create the file if it isn’t there, then restart Windsurf \/ Devin Desktop\./.test(text),
     'step 1 names the exact file and its format', text.slice(0, 500));
@@ -920,10 +920,10 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
   ok(/Whether Windsurf \/ Devin Desktop reads skills is not known/.test(text) && /my-curator\.zip/.test(html), 'step 2: not known → optional, with the .zip files');
   ok(/reads no instruction file The Curator knows — it keeps its own rules/.test(text) && /data-guide-step="block"[\s\S]*data-setup-act="copy-block"/.test(html),
     'step 3: no instruction file → paste into its rules, or skip');
-  ok(/Open a new conversation in Windsurf \/ Devin Desktop in your project’s folder and give it a task\. It turns ready once it saves this project from this computer under its own name, “windsurf”\./.test(text),
-    'step 4 says exactly what makes it ready', text);
+  ok(/Say “continue” in it\. Once it has read the project, it shows Can continue\./.test(stripTags(g.steps[3].html)),
+    'the fourth says exactly what starts it: a read is enough', g.steps[3].html);
   // The count is the reader's first line now (one tally, guideTally).
-  ok(/^2 steps left on this (Mac|computer|PC)\./.test(text.trim()), 'the reader says how many steps are left, first', text.slice(0, 300));
+  ok(/^1 step left on this (Mac|computer|PC)\./.test(text.trim()), 'the reader says how many steps are left, first', text.slice(0, 300));
   // A known tool whose check found things: states from the evidence, to-fix lines INSIDE their steps.
   const ag = { id: 'antigravity', label: 'Antigravity', status: 'to-fix', saved: { state: 'none', at: null }, reads: ['AGENTS.md', 'GEMINI.md'],
     skillsTarget: { path: '~/.gemini/config/plugins/<plugin>/skills/', verified: true },
@@ -935,7 +935,7 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
         command: 'git add -- AGENTS.md && git commit -m x -- AGENTS.md && git push', cwdDisplay: '~/code/ott' }] }] };
   const agh = S.toolReaderContent(agd, 'antigravity').bodyHtml;
   const ags = S.toolGuideSteps(ag, agd).steps;
-  ok(JSON.stringify(ags.map((x) => x.state)) === '["done","todo","fix","todo"]', 'Antigravity: MCP done · skills to do · instructions to fix · save to do', JSON.stringify(ags.map((x) => x.state)));
+  ok(JSON.stringify(ags.map((x) => x.state)) === '["done","todo","fix","start"]', 'Antigravity: MCP done · skills to do · instructions to fix · the first save is nothing to do', JSON.stringify(ags.map((x) => x.state)));
   // v4.11.2 (audit A12): ONE name per thing — the agent door's skills step is
   // "Add the skill", as the chat door's (connect-chat-model CHAT_STEPS).
   const skillStep = ags.find((x) => x.key === 'skills');
@@ -968,7 +968,7 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
   const sv = S.toolGuideSteps({ ...ag, saved: { state: 'ok', at: iso(60e3), thisMachine: true, scope: 'antigravity', wrongScope: false } }, agd).steps[3];
   ok(sv.state === 'done' && /data-age-at=/.test(sv.html), 'saved from here under its own name: step 4 done, with the age');
   const elsewhere = S.toolGuideSteps({ ...ag, saved: { state: 'ok', at: iso(60e3), thisMachine: false, machine: 'mac-b', scope: 'antigravity' } }, agd).steps[3];
-  ok(elsewhere.state === 'todo' && /saved this project from mac-b, not from this one yet/.test(elsewhere.html), 'saved only from another computer: still to do here, and says so');
+  ok(elsewhere.state === 'start' && /saved this project from mac-b/.test(elsewhere.html), 'saved only from another computer: ready to start here, and says where it saved');
   const ev = S.toolReaderContent({ ...d, tools: [{ ...ws, label: '<img src=x onerror=1>' }] }, 'windsurf').bodyHtml;
   ok(!/<img/.test(ev), 'a hostile label never reaches the guide raw');
 }

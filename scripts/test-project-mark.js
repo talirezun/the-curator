@@ -137,8 +137,8 @@ section('§6 — v4.17.0 one word per state, one name per computer');
   const PJ = await import('../src/public/next/views/projects/model.js');
   ok(PJ.friendlyGroupName({ thisComputer: false, name: 'Travel MacBook', installs: [] }, null) === 'Travel MacBook',
     '★ #13: a computer the names list has not named yet keeps the setup reading\'s recorded name ("Travel MacBook")');
-  ok(PJ.friendlyGroupName({ thisComputer: false, installs: [] }, null) === 'Another computer' && PJ.friendlyGroupName({ thisComputer: true, installs: [] }, null) === 'This computer',
-    '#13: with no name anywhere: "Another computer" (or "This computer") — never a raw id');
+  ok(PJ.friendlyGroupName({ thisComputer: false, installs: [] }, null) === 'Unnamed computer' && PJ.friendlyGroupName({ thisComputer: true, installs: [] }, null) === 'This computer',
+    '#13: with no name anywhere: "Unnamed computer" (v4.19.0, F7) (or "This computer") — never a raw id');
 }
 
 section('§7 — v4.19.0 (contract §10): a read is enough; "first save" is retired')

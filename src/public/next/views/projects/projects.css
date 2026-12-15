@@ -272,6 +272,7 @@
 .prj-relay-floor { margin: var(--space-3) 0 0; }
 .prj-latest-part + .prj-latest-part { margin-top: var(--space-6); }
 /* The drawer's own small parts. */
+.prj-drawer-say { margin: 0; max-width: 60ch; color: var(--text-2); font: var(--type-body); }
 .prj-drawer-links { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .prj-drawer-list { margin: 0; padding-left: var(--space-8); display: grid; gap: var(--space-3); color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); }
 .prj-drawer-steps { border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }

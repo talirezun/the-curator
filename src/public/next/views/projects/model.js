@@ -24,8 +24,8 @@
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
-import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW } from '../../shared/words.js';
-import { newestArrival, asOfWords } from '../../shared/as-of.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER } from '../../shared/words.js';
+import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
 import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
@@ -40,7 +40,7 @@ import {
   repoCandidatesOf,
   connectionProvenHere, entryNotFoundReason, connectionLostHere, LOST_WORD, lostReason,
   skillsUpdateOf, skillsNewerOf, skillsUpdateAttrs, skillsUpdateLineOf, claudeAppSkillsSentence, skillsVersionWords, SKILLS_UPDATE_WORD, SKILLS_UPDATE_LINE, SKILLS_NEWER_LINE,
-  firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, NOT_HERE_YET_WORD,
+  firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, projectProof, proofTimes,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -169,7 +169,7 @@ export function harnessRow(t, data, o = {}) {
   // v4.18.0 (P5): a harness that has never saved this project (on any
   // computer) is not on it — off, not a need, whatever steps it has left.
   const notUsedHere = rawKind === 'needs-you' && !idleFolder && notOnProject(t, data);
-  // v4.18.0 (P12): saved on another computer only — a quiet line here, not a need.
+  // v4.18.0 (P12): saved on another computer only, and a part is missing here — a quiet line, not a need.
   const elsewhereOnly = rawKind === 'needs-you' && !idleFolder && !notUsedHere && notHereYet(t, data);
   const kind = idleFolder || notUsedHere || elsewhereOnly ? 'off' : rawKind;
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
@@ -207,7 +207,7 @@ export function harnessRow(t, data, o = {}) {
         .concat(lines.map((l) => rest(l.replace(/^Next: [^·]*·\s*/, ''))).filter(Boolean))
       : lines)).join(' · ');
   let action = fixLines ? null : (buttonSpecs(m.action)[0] || null);
-  if (!action && !fixLines && m.status !== 'ready') {
+  if (!action && !fixLines && m.status !== 'ready' && m.status !== 'start') {
     action = { label: 'Open its steps', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id } };
   }
   return {
@@ -330,7 +330,7 @@ export function toFixNotices(data, pro, o = {}) {
     // the raw machine id the server's sentence may carry ("travel-macbook-7b2e20").
     if (f.kind === 'sync-incoming' && isStr(f.computerName) && text0.indexOf(f.computerName) === 0) {
       const known = computerLabel(f.machine, o.names || null, null);
-      const said = known || (simple ? 'Another computer' : f.computerName);
+      const said = known || (simple ? UNNAMED_COMPUTER : f.computerName);
       text0 = said + text0.slice(f.computerName.length);
     }
     // Fix round B (gate #2): a row's TITLE is never a file path. When the
@@ -824,7 +824,8 @@ export function connectChecklist(o) {
       line: 'One paste into your project’s instruction file.',
       done: told, action: told ? null : { label: 'Copy agent instructions', attrs: { 'data-setup-act': 'copy-block' } } },
     { key: 'save', title: 'Open your agent harness and say “save where we are”',
-      line: 'The first handoff appears here.', done: false },
+      // v4.19.0 (§10): read here and nothing saved yet — said quietly, never as a fault.
+      line: x.setup && isStr(x.setup.readHereAt) ? READY_WORDS.noSaveHere : 'The first handoff appears here.', done: false },
   ];
 }
 
@@ -1174,9 +1175,9 @@ export function agentReason(t, data, o = {}) {
   }
   const next = nextGuideStep(steps);
   if (next) return guideStepReason(next, t, { word, data }) + '.';
-  const hereAt = ownSaveHereAt(t, data);
+  const proof = projectProof(t, data);
   const tally = guideTally(steps);
-  return [hereAt ? 'Saved ' + fmtAge(hereAt) + ' from this ' + word + '.' : '',
+  return [proof.state === 'ready' ? READY_WORDS.nothingToFix : proof.by === 'read' ? 'It ' + READY_WORDS.readAgo(fmtAge(proof.at)) + '.' : proof.at ? 'Saved ' + fmtAge(proof.at) + ' from this ' + word + '.' : '',
     tally.cantWords ? tally.cantWords.charAt(0).toUpperCase() + tally.cantWords.slice(1) + '.' : ''].filter(Boolean).join(' ');
 }
 
@@ -1325,13 +1326,13 @@ export function agentChecklist(t, data, o = {}) {
   {
     const x = by.save;
     const f = itemOf('save');
-    const sv = t.saved && isStr(t.saved.at) ? t.saved : null;
     const connected = by.mcp.state === 'done' || items.some((i) => i.key === 'connect' && i.provenUnknown);
     let reason;
     let action = { label: 'Copy the first message', attrs: { 'data-setup-act': 'copy-first-task', 'data-tool': t.id, 'data-prompt': firstTaskPrompt(data) }, primary: next === x };
     if (x.state === 'done') {
-      // THIS computer's own save (v4.6.0 final round 2), not the newest anywhere.
-      reason = 'Saved ' + fmtAge(ownSaveHereAt(t, data) || sv.at) + ' from this ' + word + '.';
+      // THIS computer's own read or save (v4.6.0 final round 2; v4.19.0 §10), not the newest anywhere.
+      const p = proofTimes(t, data);
+      reason = p.by === 'read' ? 'It ' + READY_WORDS.readAgo(fmtAge(p.at)) + '.' + (ownSaveHereAt(t, data) ? '' : ' ' + READY_WORDS.noSaveHere) : 'Saved ' + fmtAge(p.at) + ' from this ' + word + '.';
       action = null;
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
@@ -1340,7 +1341,7 @@ export function agentChecklist(t, data, o = {}) {
       reason = 'After it is connected: open ' + (repoWord || 'the project’s folder') + ' in ' + label + ' and give it a task.';
     } else {
       // Where it last saved is the card's reason, said once.
-      reason = 'Open ' + (repoWord || 'the project’s folder') + ' in ' + label + ' on this ' + word + ' and give it a task. It turns Ready after its first save.';
+      reason = READY_WORDS.sayContinueLong;
     }
     items.push({ key: 'save', title: itemTitle('save', simple, word), where: 'its handoff, in your knowledge folder', proof: true,
       route: route('personal-sync'), state: x.state, reason, action });
@@ -1356,7 +1357,7 @@ export function agentChecklist(t, data, o = {}) {
   // with its pair (Show the file opens the set-the-folder prompt).
   const fold = ready && !items.some((it) => it.noFolder);
   const tickWord = (it) => ({
-    connect: 'Connected', skills: 'Skills', instructions: 'Knows this project · ' + file, save: 'Saved from this ' + word,
+    connect: 'Connected', skills: 'Skills', instructions: 'Knows this project · ' + file, save: itemTitle('save', false, word),
   }[it.key]);
   return {
     id: t.id,
@@ -1442,13 +1443,13 @@ export function agentByComputer(t, data, o = {}) {
   const word = o.machineWord || 'computer';
   const parts = toolParts(t);
   const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
-  const hereAt = ownSaveHereAt(t, data);
+  const proof = proofTimes(t, data);
   const others = otherComputersOf(t, data);
   const here = {
     connection: partWord(parts.mcp),
     skills: partWord(parts.skills),
     instructions: partWord(parts.block),
-    saved: hereAt ? fmtAge(hereAt) : 'not yet',
+    saved: proof.at ? (proof.by === 'read' ? 'read ' : 'saved ') + fmtAge(proof.at) : 'not yet',
     folder: repo ? (repo.display || repo.path) : 'not set',
   };
   const cols = others.map((c) => ({
@@ -1467,7 +1468,7 @@ export function agentByComputer(t, data, o = {}) {
       { key: 'connection', what: 'Connection', here: here.connection, others: cols.map((c) => c.connection), travels: 'no — set up on each' },
       { key: 'skills', what: 'Skills', here: here.skills, others: cols.map((c) => c.skills), travels: 'no — set up on each' },
       { key: 'instructions', what: 'Instructions', here: here.instructions, others: cols.map((c) => c.instructions), travels: 'yes — git pull' },
-      { key: 'saved', what: 'Saved from here (the proof)', here: here.saved, others: cols.map((c) => c.saved), travels: 'the handoff — Back up now' },
+      { key: 'saved', what: 'Last read or save', here: here.saved, others: cols.map((c) => c.saved), travels: 'the handoff — Back up now' },
       { key: 'folder', what: 'Project folder', here: here.folder, others: cols.map((c) => c.folder), travels: 'no — set on each' },
     ],
     computers: cols.map((c) => c.name),
@@ -1662,14 +1663,14 @@ export function whoResumes(data, o = {}) {
   return harnessRows(data, o).map((h) => ({ id: h.id, name: h.label, kind: h.kind, word: kindWord(h.kind, h.connected) }));
 }
 
-const PIP_OF = { done: 'done', fix: 'needs-you', todo: 'off', wait: 'unknown', cant: 'unknown', optional: 'unknown', skip: 'unknown', unknown: 'unknown' };
+const PIP_OF = { done: 'done', fix: 'needs-you', todo: 'off', start: 'off', wait: 'unknown', cant: 'unknown', optional: 'unknown', skip: 'unknown', unknown: 'unknown' };
 const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: 'saved' };
 
 /**
  * THIS COMPUTER'S CELL for one harness, from the guide's four steps. The
  * cell's derived state (viz.js cellState) agrees with agentKind: the step
  * the user is on is marked needs-you when the harness needs a step from you
- * (v4.9.0 decision 2: only the first save left still says Needs you).
+ * (v4.19.0 §10: a missing first save is never one).
  */
 /**
  * v4.14.2: a harness whose ONLY step left is the project's folder, on a project
@@ -1678,7 +1679,7 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * with them the Connect drawer's line and the grid all ask this ONE function.
  */
 // v4.17.1 (B7): the rule lives in setup-step.js (agentKind asks it too, so every view agrees).
-export { firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, NOT_HERE_YET_WORD };
+export { firstSaveOnlyNeverUsed, notOnProject, notHereYet, quietHere, NOT_USED_HERE_WORD, projectProof };
 
 export function folderOnlyOnIdleProject(t, data) {
   if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;
@@ -1765,9 +1766,9 @@ export function harnessListRows(data, o = {}) {
   const word = o.machineWord || 'computer';
   return tools.map((t) => {
     const h = harnessRow(t, data, o);
-    const hereAt = ownSaveHereAt(t, data);
+    const proof = proofTimes(t, data);
     const where = [];
-    if (hereAt) where.push((o.hereName || 'this ' + word) + ' · ' + withAge('saved', fmtAge(hereAt)));
+    if (proof.at) where.push((o.hereName || 'this ' + word) + ' · ' + (proof.by === 'read' ? READY_WORDS.readAgo : READY_WORDS.savedAgo)(fmtAge(proof.at)));
     const reason = h.kind === 'ready' ? '' : agentReason(t, data, o);
     // m3 (audit 2026-12-01): a reason that already says where and when it
     // last saved ("— it last saved 2 months ago on travel-air") is not
@@ -1788,7 +1789,7 @@ export function harnessListRows(data, o = {}) {
       title: h.label,
       meta: [reason, where.join(' · ')].filter(Boolean).join(' — ') || (h.kind === 'ready' ? 'Ready on this ' + word : ''),
       kind: st.kind === 'unknown' ? 'unknown' : h.kind,
-      word: st.kind === 'unknown' ? st.word : kindWord(h.kind, h.connected),
+      word: st.kind === 'unknown' || st.start === true ? st.word : kindWord(h.kind, h.connected),
       reason,
       // v4.17.0 (A8): connecting is Setup's — a pick has no "Connect…" of its
       // own; its row opens the harness's drawer, whose ONE door is Setup.
@@ -1872,7 +1873,7 @@ export function needHeadline(it, data, now = Date.now()) {
  * fix. Built from the SAME to-fix lines the v4.9.0 notices said (every
  * warning keeps its words — never-hide), another copy of the project, the
  * project's folder when it is not set, and a harness whose only step left is
- * its first save (v4.9.0 decision 2), plus the page's own (`o.extra`, e.g.
+ * (v4.19.0 §10) — never a missing first save — plus the page's own (`o.extra`, e.g.
  * the read-first documents over budget).
  *   · A line with no press of its own gets "Open its steps" (its drawer); a
  *     line with neither stays a notice on its tab (`o.rest` collects it).
@@ -2185,7 +2186,7 @@ export function reasonWordOfItem(f) {
 }
 
 /** The step a harness is on → its reason word, when no to-fix item names one. */
-const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', block: 'No instructions', save: 'No save yet' });
+const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', block: 'No instructions' });
 
 /**
  * ONE harness's state on THIS computer, said as a marker: { kind, word }.
@@ -2193,7 +2194,8 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
  *               kind, from setup-step.js agentKindOf — ONE place)
  *   needs-you → a reason word (the to-fix item of the step it is on, else the
  *               step's own word; the folder not set → Folder not set)
- *   off       → Not connected here / Not set up
+ *   off       → Ready to start (v4.19.0 §10: nothing missing, not read or
+ *               saved here yet) / Not connected here / Not set up
  *   unknown   → Connected · entry not found (v4.13.0, owner T1): no settings
  *               entry found, but the connection is PROVEN here
  *               (connectionProvenHere) — never "Not connected here", never ◆
@@ -2206,7 +2208,12 @@ export function harnessState(t, data, o = {}) {
   // Connect › this harness). On every project, like Setup (per computer).
   // v4.18.0 (P5): not on this project comes first — no connection or skills notice for it here.
   if (h.notUsedHere || (connectionLostHere(t) && notOnProject(t, data))) return { kind: 'off', word: NOT_USED_HERE_WORD };
-  if (h.elsewhereOnly) return { kind: 'off', word: NOT_HERE_YET_WORD };
+  if (h.status === 'start') return { kind: 'off', word: READY_WORDS.state, start: true };
+  // Used on another computer only, and a part is missing here: that part's word, never ◆ (P12).
+  if (h.elsewhereOnly) {
+    const nx = nextGuideStep(toolGuideSteps(t, data).steps);
+    return { kind: 'off', word: nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder') ? 'Folder not set' : nx && nx.key === 'mcp' ? 'Not connected here' : 'Not set up' };
+  }
   if (connectionLostHere(t)) return { kind: 'needs-you', word: LOST_WORD, lost: true };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
   if (h.kind === 'off') {
@@ -2236,6 +2243,18 @@ export function isAppOnly(t) {
   return !!(b && typeof b === 'object' && (b.appOnly === true || b.word === 'connected in the Claude app only'));
 }
 
+/**
+ * v4.19.0 (contract §10, pictures 12 to 12c): the ONE line under a harness that
+ * lacks nothing here — the newer of "read the project 5 min ago" and "saved
+ * 20 min ago", or what starts it. '' when a part is missing. Pure.
+ */
+export function proofLine(t, data, now = Date.now()) {
+  const p = projectProof(t, data);
+  if (p.state === 'ready') return READY_WORDS.sayContinue;
+  if (p.state !== 'can-continue' || !p.at) return '';
+  return (p.by === 'read' ? READY_WORDS.readAgo : READY_WORDS.savedAgo)(fmtAge(p.at, now));
+}
+
 /** "12 min ago" → "12 min" (a cell's figure; the column says what it is). */
 const shortAge = (at) => String(fmtAge(at) || '').replace(/ ago$/, '');
 
@@ -2252,16 +2271,13 @@ export function harnessPicks(data, o = {}) {
   return tools.map((t) => {
     const st = harnessState(t, data, o);
     const use = t.use && typeof t.use === 'object' ? t.use : null;
-    const parts = toolParts(t);
-    const hereAt = ownSaveHereAt(t, data);
-    const connectable = st.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
     return {
       id: t.id,
       mono: monogram(t.id, rowLabelOf(t)),
       name: rowLabelOf(t),
       // v4.13.0 (m3): the same presence word in both modes — "open now",
       // "used ‹age›"; "in use now" is the live mark (one meaning per word).
-      sub: (use && use.inUseNow === true) ? '' : presenceWord(use, Date.now()),
+      sub: (use && use.inUseNow === true) ? '' : proofLine(t, data) || presenceWord(use, Date.now()),
       kind: st.kind,
       word: st.word,
       tip: st.tip || null,
@@ -2282,7 +2298,7 @@ export const STEP_COLUMNS = Object.freeze([
   Object.freeze({ id: 'connected', label: 'Connected', sub: 'its settings file' }),
   Object.freeze({ id: 'curator', label: 'Knows The Curator', sub: 'skills folder' }),
   Object.freeze({ id: 'project', label: 'Knows this project', sub: 'its instruction file' }),
-  Object.freeze({ id: 'saved', label: 'Saved from here', sub: 'the proof' }),
+  Object.freeze({ id: 'saved', label: 'Last read or save', sub: 'of this project, here' }),
 ]);
 
 /** An instruction file's word (current · current + your edits · old · …). */
@@ -2331,7 +2347,7 @@ export function stepsRow(t, data, o = {}) {
   const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
   const fw = fileWord(rec);
   const sf = itemOf('save');
-  const hereAt = ownSaveHereAt(t, data);
+  const proof = proofTimes(t, data);
   const cells = {
     connected: cellOf(by.mcp, itemOf('mcp'), {}, {}, 'connected'),
     // H10 (fix round 2): "can't check here" says why — and, when the harness
@@ -2342,7 +2358,7 @@ export function stepsRow(t, data, o = {}) {
     // in the cell — the marker says "can’t check here", the ⓘ the sentence.
     curator: by.skills && by.skills.state === 'cant'
       ? cellOf(by.skills, itemOf('skills'), {}, { ...(t.id === 'claude-desktop' && t.skillsTarget && t.skillsTarget.accountHeld ? { text: CLAUDE_APP_NO_COPY_WORD.toLowerCase() } : {}), tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
-        text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it saved from here.' : ''].filter(Boolean).join(' ') } })
+        text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it ' + (proof.by === 'read' ? 'read the project' : 'saved from') + ' here.' : ''].filter(Boolean).join(' ') } })
       // v4.17.0 (A9): an older shipped copy is a ✓ with the quiet line, in both layouts.
       // v4.19.0: ONE marker and one wording for it on every surface — the quiet ↑ "Update available", the versions under it.
       : skillsUpdateOf(t).optional && by.skills && by.skills.state === 'done' ? { kind: 'update', text: 'Update available', ...(skillsVersionWords(t) ? { line: skillsVersionWords(t) } : {}) }
@@ -2352,7 +2368,7 @@ export function stepsRow(t, data, o = {}) {
       : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }, 'project'),
     saved: by.save && by.save.state === 'fix' && sf
       ? { kind: 'needs-you', text: 'another name', line: [isStr(sf.at) ? shortAge(sf.at) + ' ago' : '', isStr(sf.scope) ? 'under “' + sf.scope + '”' : ''].filter(Boolean).join(', ') }
-      : by.save && by.save.state === 'done' && hereAt ? { kind: 'ready', text: shortAge(hereAt) }
+      : by.save && by.save.state === 'done' && proof.at ? { kind: 'ready', text: shortAge(proof.at), line: proof.by === 'read' ? 'read' : 'saved' }
         : cellOf(by.save, sf, {}, {}, 'saved'),
   };
   // T1: a connection proven here with no entry found — the Connected cell
@@ -2364,7 +2380,7 @@ export function stepsRow(t, data, o = {}) {
   // harness that needs you never shows its outcome amber over grey cells.
   if (st.kind === 'needs-you' && !Object.values(cells).some((c) => c.kind === 'needs-you')) {
     const nx = nextGuideStep(steps);
-    const col = nx ? { mcp: 'connected', skills: 'curator', block: 'project', save: 'saved' }[nx.key] : null;
+    const col = nx ? { mcp: 'connected', skills: 'curator', block: 'project' }[nx.key] : null;
     if (col) cells[col] = { ...cells[col], kind: 'needs-you', unseen: false, text: String(st.word || 'needs you').toLowerCase() };
   }
   // v4.17.0 (Pro's table INSTEAD of the grid): a harness not in use here is
@@ -2580,15 +2596,15 @@ export function harnessDrawerModel(t, data, o = {}) {
     { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions, file + ' · ' + fileState,
       by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
       rec && rec.diff ? { diff: rec.current ? { ...rec.diff, missing: [] } : rec.diff, diffLabel: rec.current ? 'Your edits' : 'What changed', diffKey: 'prj-diff-' + t.id, diffOld: !rec.current } : {})] },
-    { label: 'The proof', route: 'this computer', rows: [lineFor(by.save,
-      by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved under another name' : 'No save from this ' + word + ' yet',
-      by.save.state === 'done' ? 'under its own name, “' + t.id + '”' : by.save.reason)] },
+    { label: 'Last read or save', route: 'this computer', rows: [lineFor(by.save,
+      by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved under another name' : 'Not read or saved here yet',
+      by.save.state === 'done' ? '' : by.save.reason)] },
   ];
   const checks = [
     { kind: sr.cells.connected.kind, label: 'Connected', unseen: sr.cells.connected.unseen },
     { kind: sr.cells.curator.kind, label: 'Knows The Curator', unseen: sr.cells.curator.unseen },
     { kind: sr.cells.project.kind, label: 'Knows this project', unseen: sr.cells.project.unseen },
-    { kind: sr.cells.saved.kind, label: 'Saved from here', unseen: sr.cells.saved.unseen },
+    { kind: sr.cells.saved.kind, label: 'Last read or save', unseen: sr.cells.saved.unseen },
   ];
   // V-1 (a): the step you are on is `now` (a ring), never ◆; ONE at most —
   // the first step to fix, else the next one.
@@ -2601,11 +2617,16 @@ export function harnessDrawerModel(t, data, o = {}) {
     line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.')
       // R1 (fix round 2): a drawer says WHY a time reads "just now" or "time not known".
       + (clockAheadNote(c.at) ? ' (' + clockAheadNote(c.at) + ')' : '') }));
+  // v4.19.0 (pictures 12b, 12c): nothing is missing → what is in place, ONE
+  // sentence, and the press that opens it. No checks, no rail, no "to do".
+  const proof = projectProof(t, data);
+  const start = proof.state === 'ready';
+  const inPlace = proof.state === 'missing' || st.kind === 'needs-you' ? null : inPlaceModel({ t, data, by, rec, file, groups, proof, pro });
   const model = {
-    id: t.id, label: card.label, file, pro,
+    id: t.id, label: card.label, file, pro, inPlace,
     kind: st.kind, word: st.word,
     // The drawer's ONE line beside its marker: where, and why (the card's reason).
-    line: 'this ' + word + (st.kind === 'ready' ? ''
+    line: inPlace ? (start ? READY_WORDS.nothingToFix : 'It ' + proofLine(t, data) + '.') : 'this ' + word + (st.kind === 'ready' ? ''
       : st.tip === 'projects.entry-not-found' ? ' · ' + entryNotFoundReason(word)
         : ' · ' + (card.reason || '')),
     tip: st.tip || null,
@@ -2617,6 +2638,28 @@ export function harnessDrawerModel(t, data, o = {}) {
     openIn: { tool: t.id, label: card.label },
   };
   return nameThisComputer(model, o.hereName);
+}
+
+/**
+ * "Already done" (pictures 12b, 12c): Connection, the instructions and — only
+ * when it says something, or in Pro — the skills, from the drawer's own rows.
+ * What could not be read here stands apart (`unchecked`), never as done.
+ * `note` is the one quiet sentence; `start` makes the open press the primary.
+ */
+function inPlaceModel({ t, data, by, rec, file, groups, proof, pro }) {
+  const rowOf = (label) => (groups.find((g) => g.label === label) || { rows: [] }).rows[0];
+  const conn = rowOf('Connection'); const skills = rowOf('Skills'); const instr = rowOf('Instructions');
+  const fw = fileWord(rec);
+  const plain = by.connect.state === 'done' && !by.connect.provenBySave;
+  const rows = [{ ...conn, title: 'Connection', sub: plain && !pro ? 'Connected on this computer' : [plain ? '' : conn.title, conn.sub].filter(Boolean).join(' · '), action: pro ? conn.action : undefined }];
+  if (pro || by.skills.state !== 'done' || skillsUpdateOf(t).optional) rows.push({ ...skills, title: 'Skills', action: pro ? skills.action : undefined, ...(by.skills.state === 'done' && skillsUpdateOf(t).optional ? { kind: 'update', sub: skillsUpdateLineOf(t) } : {}) });
+  rows.push(by.instructions.state === 'done'
+    ? { ...instr, title: 'Agent instructions', action: undefined, kind: fw.kind === 'update' ? 'update' : instr.kind,
+      sub: (fw.kind === 'update' ? fw.word : fw.word === 'current + your edits' ? 'Up to date, with your edits,' : fw.word === 'your own instructions' ? 'Your own instructions' : 'Up to date') + ' in ' + file }
+    : { ...instr, title: 'Agent instructions', action: undefined });
+  const seen = (r) => r.kind === 'ready' || r.kind === 'update';
+  return { rows: rows.filter(seen), unchecked: rows.filter((r) => !seen(r)), start: proof.state === 'ready',
+    note: proof.state === 'ready' ? READY_WORDS.sayContinueLong : proof.by === 'read' && !ownSaveHereAt(t, data) ? READY_WORDS.noSaveHere : '' };
 }
 
 /**
@@ -2799,7 +2842,7 @@ export const WORDS = Object.freeze({
   iUseIt: 'I use it',
   fixInNext: FIX_IT_IN_HANDOFFS,
   openNow: OPEN_NOW,
-  noSaveThere: 'No save there',
+  noSaveThere: READY_WORDS.noSaveThere,
 });
 
 const INSTALL_TAIL = /-([0-9a-f]{4,16})$/;
@@ -2821,7 +2864,8 @@ export function computerNameMap(resp) {
     const v = { key: isStr(c.key) ? c.key : '', name: c.name, here, lastBackupAt: isStr(c.lastBackupAt) ? c.lastBackupAt : null,
       lastBackupKnown: here ? true : c.lastBackupKnown === true,
       // v4.18.0 (P14): its copy's newest arrival by the fast lane, when the lane is on here.
-      laneAt: !here && c.route === 'lane' && isStr(c.laneAt) && Number.isFinite(Date.parse(c.laneAt)) ? c.laneAt : null };
+      laneAt: !here && c.route === 'lane' && isStr(c.laneAt) && Number.isFinite(Date.parse(c.laneAt)) ? c.laneAt : null,
+      sentAt: !here && isStr(c.sentAt) ? c.sentAt : null };
     for (const m of Array.isArray(c.machineIds) ? c.machineIds : []) if (isStr(m)) byMachine.set(m, v);
     for (const i of Array.isArray(c.installIds) ? c.installIds : []) if (isStr(i)) byInstall.set(i, v);
     return v;
@@ -2849,7 +2893,7 @@ export function computerLabel(machineId, names, fallback, o = {}) {
 }
 
 /** H5 (fix round 2): a group's name on screen — its friendly name (C-1), or
- *  "Another computer"; NEVER the raw host part ("sams-macbook-pro"). */
+ *  "Unnamed computer" (v4.19.0, F7); NEVER the raw host part ("sams-macbook-pro"). */
 export function friendlyGroupName(g, names) {
   const c = computerOfGroup(g, names);
   if (c && isStr(c.name)) return c.name;
@@ -2857,7 +2901,7 @@ export function friendlyGroupName(g, names) {
   // name for the group (setup-check.js resolveComputers — the same rule and
   // computer files as GET /api/computers) when that list has not named it yet.
   if (g && isStr(g.name) && g.name.trim()) return g.name;
-  return g && g.thisComputer ? 'This computer' : 'Another computer';
+  return g && g.thisComputer ? 'This computer' : UNNAMED_COMPUTER;
 }
 
 /** A setup group (setup-step.js physicalOf) → its computer, by any install. */
@@ -2890,8 +2934,14 @@ export function useWords(use, now = Date.now()) {
  * → `{at, kind: 'lane'|'save'|'backup'}` or null. Pure.
  */
 export function otherAsOf(g, c) {
+  // v4.19.0 (contract §9.1): kept in step, a computer says when its newest CHANGE
+  // was made there ("last change 9 min ago"), never when the copy arrived here.
+  if (c && isStr(c.laneAt)) {
+    const at = [g && g.at, c.sentAt].filter((x) => isStr(x) && Number.isFinite(Date.parse(x))).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    return { at: at || c.laneAt, kind: 'lane' };
+  }
   return newestArrival({
-    laneAt: c && isStr(c.laneAt) ? c.laneAt : null,
+    laneAt: null,
     saveAt: g && isStr(g.at) ? g.at : null,
     backupAt: c && c.lastBackupKnown && isStr(c.lastBackupAt) ? c.lastBackupAt : null,
   });
@@ -2920,8 +2970,8 @@ export function harnessGrid(data, o = {}) {
     const c = computerOfGroup(g, names);
     const a = otherAsOf(g, c);
     const age = a ? fmtAge(a.at, now) || 'earlier' : '';
-    const sub = !a ? (c ? WORDS.backupNotKnown : '') : asOfWords(a.kind, age);
-    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub,
+    const sub = !a ? (c ? WORDS.backupNotKnown : '') : a.kind === 'lane' ? lastChangeWords(age) : asOfWords(a.kind, age);
+    computers.push({ id: 'c' + i, name: c ? c.name : UNNAMED_COMPUTER, here: false, sub,
       // v4.17.0 (r1): when its facts came in, for the column's route mark (v4.18.0 P14: the newest arrival).
       asOf: a ? a.at : null, asOfKind: a ? a.kind : null });
   });
@@ -2930,7 +2980,7 @@ export function harnessGrid(data, o = {}) {
     const st = harnessState(t, data, o);
     const use = t.use && typeof t.use === 'object' ? t.use : null;
     const live = !!(use && use.inUseNow === true);
-    const quiet = live ? '' : presenceWord(use, now);
+    const quiet = live ? '' : proofLine(t, data, now) || presenceWord(use, now);
     let here;
     if (inUse === false) {
       here = { kind: 'off', text: WORDS.setUpLater + (st.kind === 'needs-you' && st.word ? ' · ' + st.word : ''), later: true, quiet, live: false };
@@ -2952,7 +3002,8 @@ export function harnessGrid(data, o = {}) {
         return;
       }
       cells['c' + i] = !c ? { kind: 'off', text: WORDS.noSaveThere, quiet: '' }
-        : c.own ? { kind: 'ready', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier'), quiet: WORDS.setupNotKnown, at: c.at }
+        // v4.19.0 (§10): there only a save proves it, and a save does.
+        : c.own ? { kind: 'ready', text: READY_WORDS.canContinue, quiet: READY_WORDS.savedAgo(fmtAge(c.at, now)), at: c.at }
           // Screen note C2 (v4.12.0): no scope name in Simple — "under
           // another name"; Pro (and the session drawer) name the scope.
           : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + (o.pro === true && isStr(c.scope) ? ' under the name “' + c.scope + '”' : ' under another name'), quiet: WORDS.setupNotKnown, at: c.at };
@@ -3150,7 +3201,7 @@ export function saveDrawerModel(pick, bundle, one, o = {}) {
   const s = pick || {};
   const here = typeof o.isHere === 'function' && isStr(s.machine) ? !!o.isHere(s.machine) : false;
   const comp = here ? (isStr(o.hereName) ? o.hereName : 'This computer') + ' · this computer'
-    : (typeof o.machineName === 'function' && isStr(s.machine) ? o.machineName(s.machine) : s.machine) || 'Another computer';
+    : (typeof o.machineName === 'function' && isStr(s.machine) ? o.machineName(s.machine) : s.machine) || UNNAMED_COMPUTER;
   const kept = (one && one.ok === true && isStr(one.kept) ? one.kept : s.kept) === 'full' ? 'full' : 'headline';
   const list = Array.isArray(bundle) ? bundle : [s];
   const idx = list.indexOf(s);

@@ -658,3 +658,68 @@ export function namedSentences(n = {}) {
 
 /** Words that left the screens in v4.19.0 (glossary "Never say"). Merge into RETIRED_WORDS when the views stop using them: see W-API.md. */
 export const RETIRED_WORDS_V419 = Object.freeze(['Not here yet', 'Another computer', 'first-save', 'its first save', 'Shared project']);
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  v4.19.0 · PACKAGE U2 · THE PROJECT PAGES
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// What the pictures 05 to 08c and 12 needed and package W had no sentence for.
+// `label` is personLabel()'s answer (a first name, or the full name when two
+// people share one). A person's own text is never an argument here.
+
+/** The group head of a harness's drawer when nothing is missing (12b, 12c). */
+export const ALREADY_DONE = 'Already done';
+
+export const TEAM_PAGE = Object.freeze({
+  nobodyYet: (agent) => 'Your ' + cleanName(agent) + ' plans the tasks · nobody has joined yet.',
+  nobodyPlans: 'Nobody plans the tasks now.',
+  // on a task's line
+  declinedBy: (person) => cleanName(person) + ' declined it',
+  gaveBack: (person) => cleanName(person) + ' gave it back',
+  youDeclined: 'you declined it',
+  youGaveBack: 'you gave it back',
+  movedTo: (person, age) => (person ? 'moved to ' + cleanName(person) : 'taken back') + (age ? ' ' + age : ''),
+  waitingLine: (names) => joinList((names || []).map(cleanName)) + ': ' + WAITING_FOR_GITHUB,
+  longWaitTitle: 'GitHub has not confirmed some changes for more than a day.',
+  longWaitLine: 'Your agents keep using the last confirmed version of each person’s part.',
+  stopped: 'The team’s tasks are not exchanged right now.',
+  notSent: (tasks) => (tasks && tasks.length ? 'The handoff for ' + joinList(tasks) : 'A change') + ' was not sent to the team: it seems to contain a password or key.',
+  // the accept drawer (07b)
+  askedAgain: 'The text changed since you accepted it, so you are asked again.',
+  goalHead: 'Goal of the project',
+  noNote: 'Nothing more was written than the title.',
+  removedHidden: 'We removed hidden characters from this text. Your agent gets exactly what you see here.',
+  removedGaps: 'We removed long empty gaps from this text. Your agent gets exactly what you see here.',
+  removedBoth: 'We removed hidden characters and long empty gaps from this text. Your agent gets exactly what you see here.',
+  readToEnd: 'Read the text to its end first.',
+  noAgent: 'None of your agents has saved this project yet. Say “continue” in one, ask it to save, then accept.',
+  backWith: (label) => 'The task is back with ' + cleanName(label) + '. You can still accept it.',
+  accepted: (task) => 'You took ' + task,
+  acceptedLine: (agent) => 'Say “continue” in ' + cleanName(agent) + ' to start it.',
+  wentBack: (task, label) => task + ' goes back to ' + cleanName(label),
+  withHandoff: 'Your last handoff goes with it.',
+  giveBack: (task) => 'Give ' + task + ' back',
+  seenLater: (label) => cleanName(label) + ' sees it as soon as GitHub can be reached.',
+  // who plans
+  planAsked: (person) => cleanName(person) + ' asks you to plan the tasks',
+  planLine: (label) => 'Until you accept, ' + cleanName(label) + ' plans them.',
+  planWhich: 'Which of your agents should plan?',
+  planExplain: 'Accept: this agent writes the tasks, gives them out and may merge finished changes. That work runs on your AI plan. Decline: nothing changes.',
+  planAccept: 'Accept the planning',
+  planTaken: 'Your agent plans the tasks now',
+  planKept: (label) => cleanName(label) + ' keeps planning the tasks',
+  // a change by the wrong person (08c)
+  fileOf: Object.freeze({ team: 'Who is in the project', spec: 'The tasks', me: 'Their part in the project', member: 'Their name and computer', answers: 'Their answers to tasks', reports: 'How far their tasks are', format: 'Version' }),
+  handoffOf: (task) => 'Short handoff for ' + task,
+  theirOwn: (label) => possessive(label) + ' own',
+  theChange: (label) => possessive(label) + ' change',
+  sameWords: 'The words are the same. Only their order or the spacing changed.',
+  moreProjects: 'The same change also touches another project of this team.',
+  heldUsed: (label) => 'Your agents use ' + possessive(label) + ' change now',
+  heldKept: (label) => 'Your agents keep ' + possessive(label) + ' own version',
+  // deleting a project that is a live Team project
+  leaveFirst: 'This is a Team project. Leave it first. Your open tasks go back, and then you can delete your copy.',
+  stopFirst: 'Other people work on this Team project with you. Stop it first. Everyone keeps their own copy, and then you can delete yours.',
+  leaveButton: 'Leave the Team project…',
+  stopButton: 'Stop the Team project…',
+});

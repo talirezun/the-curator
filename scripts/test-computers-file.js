@@ -493,6 +493,10 @@ section('§8 v4.19.0 (F7) a computer is named from the copy of the backup alread
   ok(two.map((f) => f.name).join() === 'Reading room,Mac mini', '★ the missing name comes from the fetched copy; a file that is not valid there gives none', two);
   await comp.knownComputerFiles(dom, ['bb22bb22']); await comp.knownComputerFiles(dom, ['dd44dd44']);
   ok(spawns() === n0 + 1, 'one local git read, kept until a ref moves', spawns() - n0);
+  // The project page's own reading (routes/setup.js): it asks for the computers of the saves it shows.
+  const { computerNamingFacts } = await import('../src/routes/setup.js');
+  const none = await computerNamingFacts(); const some = await computerNamingFacts(['travel-box-bb22bb22', 'no-id', null]);
+  ok(none.computerFiles.map((f) => f.name).join() === 'Reading room' && some.computerFiles.map((f) => f.name).join() === 'Reading room,Mac mini', '★ the project page names the computer of a save whose name file is still on GitHub', [none, some]);
   const names = comp.namedComputers([{ key: 'a', files: [], machineIds: ['old-box'], here: false }, { key: 'b', files: [], machineIds: ['x-9z'], here: false }, { key: 'c', files: [{ name: 'Mac mini', nameSource: 'user', updatedAt: '2026-12-01T08:00:00Z' }], machineIds: [], here: false }]);
   ok([...names.values()].map((x) => `${x.name}/${x.named}`).join() === 'Unnamed computer/false,Unnamed computer · 2/false,Mac mini/true', '★ no name anywhere: “Unnamed computer”, never “Another computer”, never a hostname', [...names.values()]);
   __setSyncTestOverrides({});
