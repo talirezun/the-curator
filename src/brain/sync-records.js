@@ -16,7 +16,7 @@
  * under it. Both are fixed by merging RECORDS rather than lines of text:
  *
  *   'lines'  each non-blank line is one record (JSONL). Manifest, Health
- *            dismissals, working-state journals.
+ *            dismissals, working-state journals, a person's answers to a team.
  *   'log'    each `## ` heading outside a code fence starts one entry block,
  *            kept whole. log.md.
  *
@@ -48,6 +48,9 @@ export function recordKind(p) {
     return null;
   }
   if (s.length >= 4 && s[1] === 'state' && s[s.length - 1] === 'journal.jsonl') return 'lines';
+  // v4.19.0: a person's answers to a team, one file per computer of theirs,
+  // beside the project's project.json (the domain's own project: `state/`).
+  if ((s.length === 3 || s.length === 4) && s[1] === 'state' && /^team-answers\.[a-z0-9][a-z0-9._-]*\.jsonl$/i.test(s[s.length - 1])) return 'lines';
   return null;
 }
 

@@ -1,0 +1,845 @@
+/**
+ * src/brain/team-view.js — v4.19.0: what a Team project IS, as pure rules.
+ *
+ * Formats, limits, validators, the hash a person's acceptance is bound to, and
+ * the ONE rule that turns the owner's record, the Tasks and everybody's answers
+ * into a view (CONTRACT-v4190 §0, §2, §3, §5, §7.5). No I/O, no clock, no
+ * stdout: it is reachable from mcp/. It WRITES nothing and decides nothing for a
+ * person; a person's presses live in team-record.js, which mcp/ cannot load.
+ *
+ * ── THE FOUR RULES EVERYTHING HERE SERVES ────────────────────────────────
+ * 1. WHO WROTE IT IS WHERE IT WAS STORED. `copies[].person` and `.computer` are
+ *    the branch's name, handed in by the transport. No field inside a file is
+ *    ever read as the author.
+ * 2. ANOTHER PERSON'S TEXT IS DATA. It passes `clean` (neutraliseProtocol), a
+ *    size cap and a `from`; a task becomes work only by an answer found in this
+ *    person's OWN state folder. A copy of their own branch does not count: if
+ *    GitHub could not be asked, that copy may be somebody else's.
+ * 3. WHAT IS SENT IS COMPOSED, never filtered: composeTeamProject() names every
+ *    field that leaves. Nothing copies a local file into a branch.
+ * 4. NOTHING REMOTE IS EVER A PATH. Another person's agent is written
+ *    `u200:codex@1a2b3c4d`, which isAgent() refuses.
+ */
+import { createHash, randomBytes } from 'crypto';
+import { cleanComputerName } from './computer-name-rule.js';
+import { normaliseHarness } from './harness-names.js';
+import {
+  parseSpec, serialiseSpec, taskBoard, isAgent, TASK_ID_RE, REPORT_STATES, MAX_TASK_NOTE_CHARS,
+  SPEC_MAX_BYTES, PUBLISHED_AGENT_RE,
+} from './spec.js';
+
+export const TEAM_FORMAT = 1;
+export const TEAM_LIMITS = Object.freeze({
+  jsonBytes: 64 * 1024, specBytes: SPEC_MAX_BYTES, handoffBytes: 8 * 1024,
+  files: 200, branchBytes: 2 * 1024 * 1024, branches: 64, nameChars: 40, projectNameChars: 64,
+});
+export const MAX_TEAM_HANDOFF_CHARS = 4000;
+/** Stands in a published copy for an agent whose computer has no number here yet. */
+export const UNKNOWN_COMPUTER = '00000000';
+
+const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
+const SHA256_RE = /^[0-9a-f]{64}$/;
+const COMMIT_RE = /^[0-9a-f]{40,64}$/;
+const COMPUTER_RE = /^[0-9a-f]{8}$/;
+const KEY_RE = /^u([1-9][0-9]{0,11})-[0-9a-f]{8}$/;
+const BRANCH_RE = /^u([1-9][0-9]{0,11})\/([0-9a-f]{8})$/;
+const REPO_RE = /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9._-]{1,100}$/i;
+const LOGIN_RE = /^[a-z0-9][a-z0-9_-]{0,38}$/i;
+const AGENT_ID_RE = /^[a-z0-9][a-z0-9._-]{0,39}$/;
+
+// ── identities ───────────────────────────────────────────────────────────
+
+export const isPersonId = (n) => Number.isSafeInteger(n) && n > 0 && n < 1e12;
+export const isComputerId = (s) => typeof s === 'string' && COMPUTER_RE.test(s) && s !== UNKNOWN_COMPUTER;
+export const isProjectKey = (s) => typeof s === 'string' && KEY_RE.test(s);
+export const isTeamRepo = (s) => typeof s === 'string' && REPO_RE.test(s) && !/\/\.{1,2}$/.test(s);
+export const isLogin = (s) => typeof s === 'string' && LOGIN_RE.test(s);
+export const ownerOfKey = (key) => (isProjectKey(key) ? Number(KEY_RE.exec(key)[1]) : null);
+export const newProjectKey = (ownerId) => (isPersonId(ownerId) ? `u${ownerId}-${randomBytes(4).toString('hex')}` : null);
+export function newComputerId() {
+  let id = UNKNOWN_COMPUTER;
+  while (id === UNKNOWN_COMPUTER) id = randomBytes(4).toString('hex');
+  return id;
+}
+/** The folder and file name that stands for a repository (GitHub names ignore case). */
+export const teamRepoKey = (repo) => (isTeamRepo(repo) ? sha256(`github:${repo.toLowerCase()}`).slice(0, 12) : null);
+/** `u200/1a2b3c4d` → { person, computer }, or null. The ONLY place a person's identity comes from. */
+export function parseTeamBranch(name) {
+  const m = typeof name === 'string' ? BRANCH_RE.exec(name) : null;
+  return m && isComputerId(m[2]) ? { person: Number(m[1]), computer: m[2] } : null;
+}
+/** A person's name, under the computer-name rule (≤ 40, no control or direction characters), or null. */
+export const cleanPersonName = (s) => cleanComputerName(s);
+
+/** One path of a branch against the CLOSED list (§0). Null for anything else. */
+export function matchTeamPath(rel) {
+  if (rel === 'format.json') return { kind: 'format' };
+  if (rel === 'member.json') return { kind: 'member' };
+  const m = typeof rel === 'string' ? /^projects\/(u[0-9]+-[0-9a-f]{8})\/(.+)$/.exec(rel) : null;
+  if (!m || !isProjectKey(m[1])) return null;
+  const key = m[1];
+  const named = { 'team.json': 'team', 'SPEC.md': 'spec', 'me.json': 'me', 'answers.jsonl': 'answers', 'reports.json': 'reports' };
+  if (Object.prototype.hasOwnProperty.call(named, m[2])) return { kind: named[m[2]], key };
+  const t = /^tasks\/(T-\d{3,9})\.md$/.exec(m[2]);
+  return t ? { kind: 'handoff', key, task: t[1] } : null;
+}
+export function teamFileCap(kind) {
+  return kind === 'handoff' ? TEAM_LIMITS.handoffBytes : kind === 'spec' ? TEAM_LIMITS.specBytes : TEAM_LIMITS.jsonBytes;
+}
+/** A branch's file list: every path known, every size and the whole within the caps. */
+export function vetTeamTree(entries) {
+  const list = Array.isArray(entries) ? entries : [];
+  if (list.length > TEAM_LIMITS.files) return { ok: false, reason: 'team-over-cap', path: null };
+  let total = 0;
+  const seen = new Set();
+  for (const e of list) {
+    const p = e && e.path;
+    const k = matchTeamPath(p);
+    if (!k || seen.has(p)) return { ok: false, reason: 'team-bad-path', path: String(p).slice(0, 120) };
+    seen.add(p);
+    const size = Number(e.size);
+    if (!Number.isInteger(size) || size < 0 || size > teamFileCap(k.kind)) return { ok: false, reason: 'team-over-cap', path: p };
+    total += size;
+  }
+  return total > TEAM_LIMITS.branchBytes ? { ok: false, reason: 'team-over-cap', path: null } : { ok: true };
+}
+
+/** `codex/<machine>` → what the team sees of that agent: its harness, never its scope or machine. */
+export function publicAgent(harness) {
+  const h = normaliseHarness(harness);
+  const id = h ? String(h.id).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 40) : '';
+  const label = h ? cleanPersonName(h.label) : null;
+  return id && AGENT_ID_RE.test(id) && label ? { id, label } : { id: 'agent', label: 'Agent' };
+}
+export const personRef = (id) => `u${id}`;
+export const agentRef = (person, agentId, computer) => `u${person}:${agentId}@${computer}`;
+
+// ── text ─────────────────────────────────────────────────────────────────
+
+function oneLine(v, max, clean) {
+  if (typeof v !== 'string') return '';
+  // Cleaned LAST: folding whitespace can complete a marker that the raw text hid.
+  const t = clean(v.slice(0, max * 8).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim());
+  const cp = [...t];
+  return cp.length > max ? `${cp.slice(0, max - 1).join('')}…` : t;
+}
+const iso = (v) => (typeof v === 'string' && v.length <= 40 && Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null);
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const GENERIC_HOSTS = new Set(['mac', 'macbook', 'macbook-pro', 'macbook-air', 'mac-mini', 'mac-studio', 'imac', 'laptop', 'desktop', 'computer',
+  'windows', 'linux', 'ubuntu', 'debian', 'fedora', 'server', 'localhost', 'home', 'work', 'agent']);
+const PATH_HEAD = String.raw`(?:~[\\/]|/(?:Users|home|root|private|Volumes|mnt|media|tmp|var|opt|srv|usr|workspaces?)/|[A-Za-z]:[\\/](?!/)|\\\\)`;
+const QUOTED_PATH_RE = new RegExp(String.raw`(['"${'`'}])${PATH_HEAD}[^'"${'`'}\n]*\1`, 'g');
+const BARE_PATH_RE = new RegExp(String.raw`(?<![A-Za-z0-9._~-])${PATH_HEAD}[^\s'"${'`'}<>|,;()\[\]{}]*`, 'g');
+/**
+ * A SECOND net under rule 3, for the free text an agent wrote for the team:
+ * machine names (`<hostname>-<install id>`), install ids, hostnames and folder
+ * paths on a computer become a neutral word. Deterministic in (text, machines).
+ */
+export function scrubTeamText(text, machines = []) {
+  let t = typeof text === 'string' ? text : '';
+  if (!t) return '';
+  t = t.replace(QUOTED_PATH_RE, '(a folder on my computer)').replace(BARE_PATH_RE, '(a folder on my computer)');
+  const words = new Set();
+  for (const m of machines) {
+    if (typeof m !== 'string' || m.length < 4) continue;
+    words.add(m);
+    const tail = /^(.*)-([0-9a-f]{4,16})$/i.exec(m);
+    const host = tail ? tail[1] : m;
+    if (tail && tail[2].length >= 6) words.add(tail[2]);
+    if (host.length >= 4 && !GENERIC_HOSTS.has(host.toLowerCase())) words.add(host);
+  }
+  for (const w of [...words].sort((a, b) => b.length - a.length || (a < b ? -1 : 1))) {
+    if (GENERIC_HOSTS.has(w.toLowerCase())) continue;
+    t = t.replace(new RegExp(`(?<![A-Za-z0-9])${esc(w)}(?![A-Za-z0-9])`, 'gi'), '(my computer)');
+  }
+  return t;
+}
+
+/** Only `#12` and a pull request address on github.com leave or enter. Everything else is dropped. */
+export function safePr(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.trim().replace(/^https\[:\]\/\//i, 'https://');
+  if (/^#?\d{1,9}$/.test(s)) return `#${s.replace('#', '')}`;
+  return /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/pull\/\d{1,9}$/.test(s) ? s : null;
+}
+
+// ── the record in project.json (`team`) ──────────────────────────────────
+
+function removedList(v) {
+  const out = [];
+  for (const r of Array.isArray(v) ? v.slice(0, 64) : []) {
+    if (!r || typeof r !== 'object' || !isPersonId(r.person) || out.some((x) => x.person === r.person)) continue;
+    const until = {};
+    if (r.until && typeof r.until === 'object' && !Array.isArray(r.until)) {
+      for (const [c, k] of Object.entries(r.until).slice(0, 64)) if (isComputerId(c) && typeof k === 'string' && COMMIT_RE.test(k)) until[c] = k;
+    }
+    out.push({ person: r.person, until, at: iso(r.at) });
+  }
+  return out;
+}
+const num = (v) => (Number.isInteger(v) && v >= 0 && v < 1e9 ? v : null);
+const agentId = (v) => (typeof v === 'string' && AGENT_ID_RE.test(v) ? v : 'agent');
+/** The part of a record only the owner decides, from project.json or from the owner's published team.json. */
+function ownerPart(o, ownerId) {
+  const oc = o.orchestrator && typeof o.orchestrator === 'object' ? o.orchestrator : {};
+  const nx = o.next && typeof o.next === 'object' ? o.next : null;
+  const prev = [];
+  for (const p of Array.isArray(o.previous) ? o.previous.slice(0, 8) : []) {
+    if (p && isPersonId(p.person) && num(p.since) !== null) prev.push({ person: p.person, since: p.since });
+  }
+  return {
+    orchestrator: isPersonId(oc.person) ? { person: oc.person, agent: agentId(oc.agent), since: num(oc.since) ?? 0 } : { person: ownerId, agent: 'agent', since: 0 },
+    previous: prev,
+    next: nx && isPersonId(nx.person) && num(nx.offer) ? { person: nx.person, offer: nx.offer } : null,
+    removed: removedList(o.removed).filter((r) => r.person !== ownerId),
+    stopped: iso(o.stopped),
+  };
+}
+
+/**
+ * `project.json`'s `team` → { state, rec }. `none`: no such key. `newer`: a
+ * later version wrote it (read as newer, never rewritten). `unreadable`: there
+ * is something, and it is not a record — a role is never guessed from it.
+ */
+export function normaliseTeam(o) {
+  if (o === undefined) return { state: 'none', rec: null };
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { state: 'unreadable', rec: null };
+  if (Number.isInteger(o.v) && o.v > TEAM_FORMAT) return { state: 'newer', rec: null };
+  const me = o.me && typeof o.me === 'object' ? o.me : {};
+  const owner = ownerOfKey(o.key);
+  const bad = o.v !== TEAM_FORMAT || !owner || !isTeamRepo(o.repo) || !isPersonId(me.id)
+    || (o.role !== 'owner' && o.role !== 'member') || !num(o.version) || (o.role === 'owner') !== (owner === me.id);
+  if (bad) return { state: 'unreadable', rec: null };
+  const orch = o.orchestrates && typeof o.orchestrates === 'object' ? o.orchestrates : null;
+  return {
+    state: 'ok',
+    rec: {
+      v: TEAM_FORMAT, repo: o.repo, key: o.key, owner, role: o.role, version: o.version,
+      name: typeof o.name === 'string' ? [...o.name.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()].slice(0, TEAM_LIMITS.projectNameChars).join('') : '',
+      ownerName: cleanPersonName(o.ownerName),
+      me: { id: me.id, login: isLogin(me.login) ? me.login : null, name: cleanPersonName(me.name) },
+      share: { handoffs: !(o.share && o.share.handoffs === false) },
+      joinedAt: iso(o.joinedAt), leftAt: iso(o.leftAt), deleteSent: o.deleteSent === true,
+      orchestrates: orch && num(orch.offer) ? { offer: orch.offer, answer: orch.answer === 'accepted' ? 'accepted' : 'declined' } : null,
+      ...(o.role === 'owner' ? ownerPart(o, owner) : {}),
+    },
+  };
+}
+
+// ── reading a branch (every field re-validated; unknown fields ignored) ──
+
+function json(text) {
+  try { const o = JSON.parse(text); return o && typeof o === 'object' ? o : null; } catch { return null; }
+}
+export function parseMember(text) {
+  const o = json(text) || {};
+  return { name: cleanPersonName(o.name), computerName: cleanPersonName(o.computer && o.computer.name) };
+}
+export function parseMe(text) {
+  const o = json(text);
+  if (!o || Array.isArray(o)) return null;
+  const agents = [];
+  for (const a of Array.isArray(o.agents) ? o.agents.slice(0, 32) : []) {
+    if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !AGENT_ID_RE.test(a.id)) continue;
+    agents.push({ id: a.id, label: cleanPersonName(a.label) || a.id, lastSaved: iso(a.lastSaved) });
+  }
+  return {
+    joinedAt: iso(o.joinedAt), leftAt: iso(o.leftAt), share: { handoffs: !(o.share && o.share.handoffs === false) }, agents,
+    orchestrates: num(o.orchestrates) || null, orchestratesAgent: agentId(o.orchestratesAgent), declined: num(o.declined) || null,
+  };
+}
+/** The owner's published record. `key` must be the folder's, so a record cannot be moved to another project. */
+export function parseTeamRecord(text, key) {
+  const o = json(text);
+  if (!o || Array.isArray(o) || o.v !== TEAM_FORMAT || o.key !== key || !num(o.version)) return null;
+  return { version: o.version, name: typeof o.name === 'string' ? o.name : '', ...ownerPart(o, ownerOfKey(key)) };
+}
+export const ANSWERS = Object.freeze(['accepted', 'declined', 'given-back']);
+export const ANSWER_KINDS = Object.freeze(['build', 'review']);
+/** Answer lines, local or published. Anything that is not exactly an answer is skipped. */
+export function parseAnswers(text, { local = false } = {}) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    if (!line.trim() || line.length > 2000) continue;
+    const a = json(line);
+    if (!a || Array.isArray(a) || !TASK_ID_RE.test(a.task || '') || !ANSWER_KINDS.includes(a.kind) || !ANSWERS.includes(a.answer)) continue;
+    const at = iso(a.at);
+    if (!at || !SHA256_RE.test(a.text || '')) continue;
+    if (local ? !(isAgent(a.agent) || a.answer !== 'accepted') || !isProjectKey(a.key) : !(PUBLISHED_AGENT_RE.test(a.agent || '') || a.answer !== 'accepted')) continue;
+    out.push({ task: a.task, kind: a.kind, answer: a.answer, text: a.text, agent: typeof a.agent === 'string' ? a.agent.slice(0, 140) : null, at, ...(local ? { key: a.key } : {}) });
+  }
+  return out;
+}
+/** `{kind:'computer'}` lines of one's own answers files: which number stands for which machine, per repository. */
+export function parseComputerLines(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const a = line.includes('"computer"') ? json(line) : null;
+    if (a && a.kind === 'computer' && isComputerId(a.id) && typeof a.repo === 'string') out.push({ repo: a.repo, id: a.id });
+  }
+  return out;
+}
+export function parseReports(text, clean) {
+  const arr = json(text);
+  const out = [];
+  const seen = new Set();
+  for (const r of Array.isArray(arr) ? arr.slice(0, 200) : []) {
+    if (!r || typeof r !== 'object' || !TASK_ID_RE.test(r.task || '') || !REPORT_STATES.includes(r.state) || seen.has(r.task)) continue;
+    const at = iso(r.at);
+    if (!at) continue;
+    seen.add(r.task);
+    const note = oneLine(r.note, MAX_TASK_NOTE_CHARS, clean);
+    const pr = safePr(r.pr);
+    out.push({ id: r.task, agent: agentId(r.agent), state: r.state, at, ...(pr ? { pr } : {}), ...(note ? { note } : {}) });
+  }
+  return out;
+}
+
+/** A short handoff's file, local (`task-T-009.md`) or published (`tasks/T-009.md`). */
+export function renderTaskHandoff({ task, saved, agent, text }) {
+  return `---\ncurator-task-handoff: 1\ntask: ${task}\nsaved: ${saved}\nagent: ${agent}\n---\n${text.trim()}\n`;
+}
+export function parseTaskHandoff(raw, task, clean) {
+  const m = /^---\n([\s\S]{0,600}?)\n---\n([\s\S]*)$/.exec(String(raw || '').replace(/\r\n/g, '\n'));
+  if (!m) return null;
+  const f = {};
+  for (const l of m[1].split('\n')) { const p = /^([a-z-]+): (.*)$/.exec(l); if (p) f[p[1]] = p[2].trim(); }
+  const saved = iso(f.saved);
+  if (f['curator-task-handoff'] !== '1' || f.task !== task || !saved) return null;
+  const text = clean(m[2]).trim();
+  return text ? { task, saved, agent: agentId(f.agent), text: [...text].slice(0, MAX_TEAM_HANDOFF_CHARS + 60).join('') } : null;
+}
+
+// ── the offer a person answers ───────────────────────────────────────────
+
+/**
+ * What an acceptance is bound to: this project, this task, this person, the
+ * text they read (title, note, goal) and the NUMBER of the offer (the Tasks
+ * version that gave it to them). One changed character, or the same task given
+ * away and back, is another offer, and nothing accepted before covers it.
+ */
+export function offerHash({ key, task, kind, person, offer, title, note, goal }) {
+  return sha256(JSON.stringify(['curator-team-offer', 1, key, task, kind, person, offer || 0, title || '', note || '', goal || '']));
+}
+
+/** The newest answer per (task, kind), by its own time. */
+function newestAnswers(list) {
+  const m = new Map();
+  for (const a of list) {
+    const k = `${a.task}/${a.kind}`;
+    const cur = m.get(k);
+    // A tie is settled towards NOT working.
+    if (!cur || a.at > cur.at || (a.at === cur.at && cur.answer === 'accepted')) m.set(k, a);
+  }
+  return m;
+}
+
+// ── the Tasks as they travel ─────────────────────────────────────────────
+
+/** Every machine name a Spec's own text proves it knows: the same on every computer that holds the file. */
+function machinesOf(parsed) {
+  const f = (parsed && parsed.front) || {};
+  const all = [f.orchestrator, ...(f.agents || [])];
+  for (const t of parsed.tasks) all.push(t.by, t.review);
+  return [...new Set(all.filter(isAgent).map((a) => a.split('/')[1]))].sort();
+}
+/** A spec's free text as the team reads it: one definition for the sender's file AND the sender's own screens. */
+function publicTexts(parsed) {
+  const mc = machinesOf(parsed);
+  // A half character (a title cut inside an emoji) becomes U+FFFD on disk, so it
+  // must be that here too, or the sender and the reader hash different text.
+  const s = (v) => scrubTeamText(v || '', mc).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd');
+  return {
+    title: s(parsed.title), goal: s(parsed.goal).trim(), decisions: s(parsed.decisions).trim(),
+    tasks: new Map(parsed.tasks.map((t) => [t.id, {
+      title: s(t.title).replace(/\|/g, '/').trim().slice(0, 200).trim() || t.id,
+      note: t.note ? s(t.note).replace(/\|/g, '/').trim().slice(0, MAX_TASK_NOTE_CHARS).trim() : '',
+    }])),
+  };
+}
+
+/**
+ * The orchestrator's SPEC.md, composed for the branch from what was READ out of
+ * the local one: title, goal, decisions and the readable task lines. The
+ * changelog, other sections and lines nobody could read stay here.
+ */
+export function publishSpec({ parsed, key, team, refOf }) {
+  const x = publicTexts(parsed);
+  const f = parsed.front || {};
+  const who = (v) => (!v ? null : isAgent(v) ? refOf(v) : v);
+  const lines = parsed.tasks.map((t) => {
+    const p = x.tasks.get(t.id);
+    const pr = safePr(t.pr);
+    const parts = [
+      `status: ${t.status}`, t.by ? `by: ${who(t.by)}` : null, pr ? `pr: ${pr}` : null, t.needs.length ? `needs: ${t.needs.join(', ')}` : null,
+      t.review ? `review: ${who(t.review)}` : null, t.merge === 'you' ? 'merge: you' : null, p.note ? `note: ${p.note}` : null,
+    ].filter(Boolean);
+    return `- [${t.status === 'merged' ? 'x' : ' '}] ${t.id} ${p.title} | ${parts.join(' | ')}`;
+  });
+  const body = [`# ${x.title || 'Tasks'}`, '', '## Goal', x.goal, '', '## Decisions', x.decisions, '', '## Tasks', ...lines, ''].join('\n');
+  return serialiseSpec({
+    project: key, version: f.version || 0, orchestrator: f.orchestrator ? refOf(f.orchestrator) : '', agents: [], saved: f.saved,
+    team, people: f.people, offers: f.offers, earlier: f.earlier,
+  }, body);
+}
+
+// ── THE VIEW ─────────────────────────────────────────────────────────────
+
+/** Who plans now: the owner's choice, or the person it was offered to once THEY accepted that very offer. */
+export function effectiveOrchestrator(R, acceptedOffer) {
+  if (R.next && acceptedOffer(R.next.person) === R.next.offer) {
+    return { person: R.next.person, since: R.next.offer, previous: [{ person: R.orchestrator.person, since: R.orchestrator.since }, ...R.previous], fromOffer: true };
+  }
+  return { person: R.orchestrator.person, since: R.orchestrator.since, previous: R.previous, fromOffer: false };
+}
+
+/**
+ * @param {object} p
+ *   rec         normaliseTeam().rec
+ *   copies      [{ person, computer, commit, verified, login, sentAt, newer, held, files: {path: text} }] — the transport's
+ *   checkedAt   ISO | null
+ *   clean       REQUIRED: neutraliseProtocol
+ *   localSpecs  [{ agent, parsed, version, saved, … }]   this person's own genuine SPEC.md files
+ *   localOrchestrator  '<scope>/<machine>' | null        which of my agents plans, when I do
+ *   answers     parseAnswers(local) of EVERY own computer's file
+ *   reports     collectTaskReports()                      own agents only
+ * @returns the view of S-API.md §4, plus `plan` and `internal` for the store.
+ */
+export function buildTeamView({ rec, copies = [], checkedAt = null, clean, localSpecs = [], localOrchestrator = null, answers = [], reports = [] }) {
+  if (typeof clean !== 'function') throw new TypeError('buildTeamView needs clean');
+  const { key } = rec; const me = rec.me.id; const ownerId = rec.owner;
+  const P = `projects/${key}/`;
+  const notices = [];
+  // Identity is the branch's name; one entry per (person, computer).
+  const all = copies.filter((c) => c && isPersonId(c.person) && isComputerId(c.computer) && c.files && typeof c.files === 'object');
+  const held = all.filter((c) => c.held).map((c) => ({ person: c.person, computer: c.computer, at: iso(c.held.at), by: { id: isPersonId(c.held.by && c.held.by.id) ? c.held.by.id : null, login: isLogin(c.held.by && c.held.by.login) ? c.held.by.login : null } }));
+  const formatOf = (c) => { const o = json(c.files['format.json']); return o && Number.isInteger(o.v) ? o.v : null; };
+  const readable = all.filter((c) => formatOf(c) === TEAM_FORMAT);
+
+  // ── the owner's record: project.json here, or the owner's own branches ──
+  let R = null; let conflict = false;
+  if (rec.role === 'owner') {
+    R = { version: rec.version, name: rec.name, orchestrator: rec.orchestrator, previous: rec.previous, next: rec.next, removed: rec.removed, stopped: rec.stopped };
+  } else {
+    let cand = readable.filter((c) => c.person === ownerId)
+      .map((c) => ({ c, r: parseTeamRecord(c.files[`${P}team.json`], key) })).filter((x) => x.r);
+    if (cand.some((x) => x.c.verified === true)) cand = cand.filter((x) => x.c.verified === true);
+    cand.sort((a, b) => b.r.version - a.r.version || (a.c.computer < b.c.computer ? -1 : 1));
+    if (cand.length) {
+      R = cand[0].r;
+      const tie = cand.filter((x) => x.r.version === R.version);
+      if (tie.some((x) => JSON.stringify(x.r) !== JSON.stringify(R))) {
+        // A tie is a notice, never a guess: everyone either copy removed stays
+        // removed, and where the copies differ nobody newly plans.
+        conflict = true;
+        const removed = [];
+        for (const x of tie) for (const r of x.r.removed) if (!removed.some((y) => y.person === r.person)) removed.push(r);
+        const same = tie.every((x) => JSON.stringify(x.r.orchestrator) === JSON.stringify(R.orchestrator));
+        R = { ...R, removed, next: null, stopped: tie.every((x) => x.r.stopped) ? R.stopped : null, ...(same ? {} : { orchestrator: null }) };
+        notices.push('Two computers of the person who started this project say different things. Nothing new is taken from them until they agree.');
+      }
+    }
+  }
+  const removedOf = (id) => (R ? R.removed.find((r) => r.person === id) : null);
+  // Nothing new from a removed person is read: only the exact commit in use when they were removed.
+  const usable = readable.filter((c) => { const r = removedOf(c.person); return !r || r.until[c.computer] === c.commit; });
+
+  // ── people ──
+  const meOf = new Map();       // person → merged me.json
+  const people = new Map();
+  const ensure = (id) => {
+    if (!people.has(id)) people.set(id, { id, name: null, login: null, here: id === me, asOf: null, checkedAt, verified: null, state: 'joined', share: { handoffs: true }, agents: [], computers: [] });
+    return people.get(id);
+  };
+  ensure(ownerId); ensure(me);
+  for (const c of all) {
+    const mj = formatOf(c) === TEAM_FORMAT ? parseMe(c.files[`${P}me.json`]) : null;
+    if (!mj) { if (c.newer && people.has(c.person)) people.get(c.person).state = 'newer'; continue; }
+    const p = ensure(c.person);
+    const mb = parseMember(c.files['member.json']);
+    const sentAt = iso(c.sentAt);
+    const newest = !p.asOf || (sentAt && sentAt > p.asOf);
+    if (newest) { p.asOf = sentAt; if (mb.name) p.name = mb.name; }
+    if (isLogin(c.login)) p.login = c.login;
+    if (c.newer) p.state = 'newer';
+    p.verified = p.verified === false ? false : c.verified === true;
+    p.computers.push({ id: c.computer, name: mb.computerName, asOf: sentAt, verified: c.verified === true });
+    for (const a of mj.agents) p.agents.push({ ...a, computer: mb.computerName, computerId: c.computer });
+    const cur = meOf.get(c.person) || { joinedAt: null, leftAt: null, share: { handoffs: true }, orchestrates: null, orchestratesAgent: 'agent', declined: null };
+    if (mj.joinedAt && (!cur.joinedAt || mj.joinedAt > cur.joinedAt)) cur.joinedAt = mj.joinedAt;
+    if (mj.leftAt && (!cur.leftAt || mj.leftAt > cur.leftAt)) cur.leftAt = mj.leftAt;
+    if (newest) cur.share = mj.share;
+    if ((mj.orchestrates || 0) > (cur.orchestrates || 0)) { cur.orchestrates = mj.orchestrates; cur.orchestratesAgent = mj.orchestratesAgent; }
+    if ((mj.declined || 0) > (cur.declined || 0)) cur.declined = mj.declined;
+    meOf.set(c.person, cur);
+  }
+  // About MYSELF only this computer's own record counts, never a copy.
+  const mine = people.get(me);
+  mine.name = rec.me.name; mine.login = rec.me.login || mine.login; mine.share = rec.share; mine.state = rec.leftAt ? 'left' : 'joined';
+  if (!people.get(ownerId).name) people.get(ownerId).name = rec.ownerName;
+  for (const [id, m] of meOf) {
+    if (id === me) continue;
+    const p = people.get(id);
+    p.share = m.share;
+    if (m.leftAt && (!m.joinedAt || m.leftAt >= m.joinedAt)) p.state = 'left';
+  }
+  if (R) for (const r of R.removed) if (people.has(r.person)) people.get(r.person).state = 'removed';
+  const names = [...people.values()].map((p) => (p.name || '').toLowerCase());
+  for (const p of people.values()) {
+    const twice = p.name && names.filter((n) => n === p.name.toLowerCase()).length > 1;
+    p.shown = p.name && !twice ? p.name : p.login || (p.name ? `${p.name} (${p.id})` : `GitHub account ${p.id}`);
+  }
+  const person = (id) => { const p = people.get(id); return p ? { id, name: p.name, login: p.login, shown: p.shown, here: p.here } : { id, name: null, login: null, shown: `GitHub account ${id}`, here: id === me }; };
+  const present = (id) => { const p = people.get(id); return !!p && (p.state === 'joined' || p.state === 'newer') && (id === me || id === ownerId || meOf.has(id)); };
+  const gone = (id) => { const p = people.get(id); return !!p && (p.state === 'left' || p.state === 'removed'); };
+  const fromOf = (c, agent) => ({
+    person: c.person, name: person(c.person).shown, agent: agentLabel(c.person, agent, c.computer), computer: parseMember(c.files['member.json']).computerName,
+    as_of: iso(c.sentAt), verified: c.verified === true,
+  });
+  function agentLabel(id, agent, computer) {
+    const p = people.get(id);
+    const a = p && p.agents.find((x) => x.id === agent && (!computer || x.computerId === computer));
+    return a ? a.label : publicAgent(agent === 'agent' ? null : agent).label;
+  }
+
+  // ── who plans, and the plan ──
+  const acceptedOffer = (id) => {
+    if (id === me) return rec.orchestrates && rec.orchestrates.answer === 'accepted' && !rec.leftAt ? rec.orchestrates.offer : null;
+    const m = meOf.get(id);
+    return m && present(id) ? m.orchestrates : null;
+  };
+  const eff = R && R.orchestrator ? effectiveOrchestrator(R, acceptedOffer) : null;
+  let plan = null;
+  if (eff) {
+    for (const term of [{ person: eff.person, since: eff.since }, ...eff.previous]) {
+      if (term.person === me) {
+        const own = localSpecs.filter((s) => ((s.parsed.front && s.parsed.front.team) || 0) >= term.since)
+          .sort((a, b) => b.version - a.version || String(b.saved).localeCompare(String(a.saved)))[0];
+        if (own) plan = { source: 'own', person: me, local: own, parsed: own.parsed, version: own.version, saved: own.saved, copy: null };
+      } else {
+        let cs = usable.filter((c) => c.person === term.person && c.files[`${P}SPEC.md`])
+          .map((c) => ({ c, s: parseSpec(clean(c.files[`${P}SPEC.md`]), { requireFront: true, team: true }) }))
+          .filter((x) => x.s.ok && x.s.front.project === key && x.s.front.team !== null && x.s.front.team !== undefined && x.s.front.team >= term.since && x.s.front.version);
+        if (cs.some((x) => x.c.verified === true)) cs = cs.filter((x) => x.c.verified === true);
+        cs.sort((a, b) => b.s.front.version - a.s.front.version || String(b.s.front.saved).localeCompare(String(a.s.front.saved)));
+        if (cs.length) plan = { source: 'team', person: term.person, local: null, parsed: cs[0].s, version: cs[0].s.front.version, saved: cs[0].s.front.saved, copy: cs[0].c };
+      }
+      if (plan) { plan.inherited = term.person !== eff.person; break; }
+    }
+  }
+
+  // ── the tasks ──
+  const front = (plan && plan.parsed.front) || {};
+  const pmap = front.people || new Map();
+  const loginNow = new Map([...people.values()].filter((p) => p.login).map((p) => [p.login.toLowerCase(), p.id]));
+  /** An assignee as written → { person, agent? (own, local), ref? (another's) } or null. */
+  const resolve = (v) => {
+    if (!v || !plan) return null;
+    if (v[0] === '@') {
+      const id = v[1] === '#' ? Number(v.slice(2)) : (pmap.get(v.slice(1).toLowerCase()) ?? loginNow.get(v.slice(1).toLowerCase()));
+      return isPersonId(id) ? { person: id } : null;
+    }
+    // A machine path counts only in a Spec of one's own; an `agent@computer` only as its author's.
+    if (isAgent(v)) return plan.source === 'own' ? { person: me, agent: v } : null;
+    if (PUBLISHED_AGENT_RE.test(v) && plan.source === 'team') {
+      const [a, comp] = v.split('@');
+      return { person: plan.person, ref: agentRef(plan.person, a, comp) };
+    }
+    return null;
+  };
+  const texts = plan ? publicTexts(plan.parsed) : null;
+  const myAnswers = newestAnswers(answers.filter((a) => a.key === key && (!rec.joinedAt || a.at >= rec.joinedAt)));
+  const theirs = new Map();
+  for (const c of usable) {
+    if (c.person === me) continue;
+    const m = meOf.get(c.person);
+    const since = m && m.joinedAt;
+    if (!theirs.has(c.person)) theirs.set(c.person, []);
+    theirs.get(c.person).push(...parseAnswers(c.files[`${P}answers.jsonl`]).filter((a) => !since || a.at >= since));
+  }
+  for (const [k, v] of theirs) theirs.set(k, newestAnswers(v));
+
+  // `asked`: every open assignment that names ME, whatever I answered.
+  const asked = [];
+  const offers = []; const mineNow = []; const moved = [];
+  const orchFrom = () => (plan && plan.copy ? fromOf(plan.copy, String(front.orchestratorRef || '').split('@')[0] || (R && R.orchestrator ? R.orchestrator.agent : 'agent')) : null);
+  if (plan && plan.source === 'team') {
+    const raw = /^orchestrator: ([a-z0-9][a-z0-9._-]{0,39}@[0-9a-f]{8})$/m.exec(String(plan.copy.files[`${P}SPEC.md`]).slice(0, 4000));
+    front.orchestratorRef = raw ? raw[1] : null;
+  }
+  const from = orchFrom();
+  const answerFor = (t, kind, who) => {
+    // { answer, agent, at, text } of one person for one assignment.
+    const tx = texts.tasks.get(t.id);
+    const offer = (front.offers && front.offers.get(kind === 'review' ? `${t.id}r` : t.id)) || 0;
+    const text = offerHash({ key, task: t.id, kind, person: who, offer, title: tx.title, note: tx.note, goal: texts.goal });
+    const book = who === me ? myAnswers : theirs.get(who) || new Map();
+    const a = book.get(`${t.id}/${kind}`);
+    const state = !a ? 'waiting' : a.text === text ? a.answer : 'waiting';
+    return { state, again: !!a && a.text !== text && a.answer === 'accepted', agent: a ? a.agent : null, at: a ? a.at : null, text };
+  };
+  const extra = new Map();
+  const specTasks = []; const bars = new Map();
+  for (const t of plan ? plan.parsed.tasks : []) {
+    const final = t.status === 'merged' || t.status === 'canceled';
+    const by = resolve(t.by); const rv = resolve(t.review);
+    const tx = texts.tasks.get(t.id);
+    const e = { person: by ? by.person : null, answer: null, offeredTo: null, offeredReview: null, declinedBy: null, backFrom: null, reviewPerson: rv ? rv.person : null };
+    let rowBy = null; let status = t.status; let bar = Date.parse(plan.saved || '') || null;
+    if (t.by && !by) notices.push(`${t.id} names someone who is not in this project.`);
+    if (by && (by.agent || by.ref)) rowBy = by.agent || by.ref;
+    else if (by) {
+      rowBy = personRef(by.person);
+      const a = answerFor(t, 'build', by.person);
+      e.answer = a.state;
+      if (by.person === me && !final) asked.push({ task: t.id, kind: 'build', title: tx.title, note: tx.note || null, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from });
+      // Only someone who LEFT or was removed is gone; a copy that has not
+      // arrived yet is not an answer.
+      if (gone(by.person)) { e.answer = 'gone'; e.backFrom = by.person; }
+      else if (a.state === 'accepted') {
+        if (by.person === me) rowBy = a.agent;
+        // While the orchestrator has not moved the task itself, what its person
+        // reported since accepting stands, also when a newer Spec was saved
+        // before that report had arrived.
+        if (t.status === 'todo') bar = Date.parse(a.at) - 1;
+        if (by.person === me && !final) mineNow.push({ task: t.id, kind: 'build', agent: a.agent, text: a.text });
+      } else if (!final) {
+        if (a.state === 'declined') e.declinedBy = by.person;
+        else if (a.state === 'given-back') e.backFrom = by.person;
+        else {
+          e.offeredTo = by.person;
+          if (by.person === me) offers.push({ task: t.id, kind: 'build', title: tx.title, note: tx.note || null, goal: texts.goal, text: a.text, again: a.again, from });
+        }
+      }
+      // Nobody works on it: To do, whatever the line says — except a pull
+      // request that already waits for a review.
+      if (e.answer !== 'accepted' && !final && status !== 'in-review') status = 'todo';
+    }
+    extra.set(t.id, e);
+    bars.set(t.id, bar);
+    specTasks.push({
+      ...t, title: tx.title, note: tx.note || null, pr: plan.source === 'team' ? safePr(t.pr) : t.pr, by: rowBy, status, extra: {},
+      review: rv ? rv.agent || rv.ref || personRef(rv.person) : null,
+    });
+  }
+  // Reports. A person's own agents are read here; another's come from their branch.
+  const rs = [];
+  for (const r of reports) {
+    for (const k of r.tasks) {
+      const e = extra.get(k.id);
+      // A report made before (or without) the acceptance never moves the task.
+      const early = e && e.person === me && e.answer !== null && (e.answer !== 'accepted' || r.at < (Date.parse((myAnswers.get(`${k.id}/build`) || {}).at || '') || 0));
+      rs.push({ agent: early ? `${personRef(me)}:${publicAgent(null).id}@${UNKNOWN_COMPUTER}` : r.agent, at: r.at, tasks: [k] });
+    }
+  }
+  for (const c of usable) {
+    if (c.person === me) continue;
+    for (const k of parseReports(c.files[`${P}reports.json`], clean)) {
+      const ref = agentRef(c.person, k.agent, c.computer);
+      const e = extra.get(k.id);
+      // A person task: their report counts as theirs once they accepted. An
+      // orchestrator's own agent: only that very agent.
+      const asPerson = e && e.person === c.person && e.answer === 'accepted' && Date.parse(k.at) >= (Date.parse((theirs.get(c.person).get(`${k.id}/build`) || {}).at || '') || 0);
+      rs.push({ agent: asPerson ? personRef(c.person) : ref, at: Date.parse(k.at), tasks: [k] });
+    }
+  }
+  const board = plan ? taskBoard({
+    spec: { tasks: specTasks }, specSavedMs: Date.parse(plan.saved || '') || null, reports: rs, newerThan: (t) => bars.get(t.id),
+  }) : { tasks: [], counts: taskBoard({}).counts, needsYou: [] };
+  const needsYou = [];
+  const handoffOf = (id, e) => {
+    const t = plan.parsed.tasks.find((x) => x.id === id);
+    // Only someone the Tasks gave this task to may hand it on: the person who
+    // has it or reviews it, and those who had it before. Never just anybody.
+    const allowed = new Set([e.person, e.reviewPerson, ...((front.earlier && front.earlier.get(t.id)) || [])].filter((x) => x && x !== me));
+    let best = null;
+    for (const c of usable) {
+      if (!allowed.has(c.person)) continue;
+      const raw = c.files[`${P}tasks/${id}.md`];
+      const h = raw ? parseTaskHandoff(raw, id, clean) : null;
+      if (h && (!best || h.saved > best.saved)) best = { from: fromOf(c, h.agent), saved: h.saved, text: h.text };
+    }
+    return best;
+  };
+  for (const row of board.tasks) {
+    const e = extra.get(row.id);
+    row.person = e.person; row.answer = e.answer; row.offeredTo = e.offeredTo; row.declinedBy = e.declinedBy;
+    if (e.backFrom && row.state === 'todo') row.givenBackBy = personRef(e.backFrom);
+    row.reviewPerson = e.reviewPerson;
+    const t = plan.parsed.tasks.find((x) => x.id === row.id);
+    // A review is asked of a person once there is something to review.
+    if (row.state === 'in-review' && t.review && t.review[0] === '@' && e.reviewPerson && !gone(e.reviewPerson)) {
+      const a = answerFor(t, 'review', e.reviewPerson);
+      if (e.reviewPerson === me) asked.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from });
+      row.reviewAnswer = a.state;
+      if (a.state === 'waiting') {
+        row.offeredReview = e.reviewPerson;
+        if (e.reviewPerson === me) offers.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, again: a.again, from });
+      } else if (a.state === 'accepted' && e.reviewPerson === me) { row.review = a.agent; mineNow.push({ task: t.id, kind: 'review', agent: a.agent, text: a.text }); }
+    } else row.offeredReview = null;
+    // Merge and Blocked wait for ONE named person: the owner.
+    row.waitsFor = row.needsYou ? ownerId : null;
+    if (row.needsYou && me !== ownerId) row.needsYou = null;
+    if (!row.needsYou && offers.some((o) => o.task === row.id)) row.needsYou = 'accept';
+    if (row.needsYou) needsYou.push(row.id);
+    row.teamHandoff = handoffOf(row.id, e);
+  }
+  for (const a of myAnswers.values()) {
+    if (a.answer !== 'accepted' || a.kind !== 'build' || !plan) continue;
+    const e = extra.get(a.task);
+    const t = plan.parsed.tasks.find((x) => x.id === a.task);
+    if (t && e.person !== me && t.status !== 'merged' && t.status !== 'canceled') moved.push({ task: a.task, to: e.person ? person(e.person) : null, since: plan.saved });
+  }
+
+  let orchestrator = null;
+  if (eff) {
+    const own = eff.person === me;
+    const agent = own ? localOrchestrator : front.orchestratorRef && plan.person === eff.person ? agentRef(eff.person, ...front.orchestratorRef.split('@')) : personRef(eff.person);
+    const id = own ? null : (front.orchestratorRef && plan.person === eff.person ? front.orchestratorRef.split('@')[0] : eff.fromOffer ? (meOf.get(eff.person) || {}).orchestratesAgent || 'agent' : R.orchestrator.agent);
+    const comp = !own && front.orchestratorRef && plan.person === eff.person ? front.orchestratorRef.split('@')[1] : null;
+    const pc = comp && people.get(eff.person).computers.find((c) => c.id === comp);
+    orchestrator = {
+      person: eff.person, agent, name: person(eff.person).shown, label: own ? null : agentLabel(eff.person, id, comp),
+      computer: pc ? pc.name : null, here: own, gone: gone(eff.person), since: eff.since,
+    };
+    if (orchestrator.gone) notices.push(`${orchestrator.name} planned the tasks and is no longer in this project. ${person(ownerId).shown} chooses who plans next.`);
+  }
+  const offerTo = R && R.next && !eff.fromOffer ? R.next : null;
+  return {
+    key, repo: rec.repo, name: oneLine((R && R.name) || rec.name, TEAM_LIMITS.projectNameChars, clean), owner: person(ownerId), me: person(me),
+    record: R ? { version: R.version, conflict, stopped: R.stopped, removed: R.removed.map((r) => r.person) } : null,
+    orchestrator,
+    orchestratorOffer: offerTo ? {
+      person: person(offerTo.person), number: offerTo.offer, toYou: offerTo.person === me && !(rec.orchestrates && rec.orchestrates.offer === offerTo.offer),
+      declined: offerTo.person === me ? !!(rec.orchestrates && rec.orchestrates.offer === offerTo.offer && rec.orchestrates.answer === 'declined') : (meOf.get(offerTo.person) || {}).declined === offerTo.offer,
+    } : null,
+    people: [...people.values()].filter((p) => p.id === me || p.id === ownerId || meOf.has(p.id)),
+    held,
+    spec: plan ? {
+      present: true, version: plan.version, saved: plan.saved, title: oneLine(texts.title, 200, clean), goal: clean(texts.goal), decisions: clean(texts.decisions),
+      warnings: plan.parsed.warnings, from, inherited: plan.inherited,
+    } : { present: false },
+    tasks: board.tasks, counts: board.counts, needsYou, offers, asked, mine: mineNow, moved, notices: [...new Set(notices)].slice(0, 20),
+    plan, effective: eff, removedMe: !!(R && removedOf(me)), hasRecord: !!R, present, acceptedOffer, resolve,
+  };
+}
+
+/**
+ * The plan another person wrote, for the agent that takes over planning: the
+ * same tasks, named the way save_spec accepts them from HERE (the earlier
+ * orchestrator's own agents become that person; tasks this person's agents have
+ * name those agents).
+ */
+export function planTextFor(view) {
+  if (!view || !view.plan) return '';
+  const who = (id) => { const p = view.people.find((x) => x.id === id); return p && p.login ? `@${p.login}` : `@#${id}`; };
+  const lines = view.tasks.map((t) => {
+    const src = view.plan.parsed.tasks.find((x) => x.id === t.id);
+    const rv = view.resolve(src.review);
+    const parts = [`status: ${src.status}`, `by: ${isAgent(t.by) ? t.by : t.person ? who(t.person) : '-'}`, src.pr && safePr(src.pr) ? `pr: ${safePr(src.pr)}` : null,
+      t.needs.length ? `needs: ${t.needs.join(', ')}` : null, rv ? `review: ${isAgent(t.review) ? t.review : who(rv.person)}` : null,
+      t.merge === 'you' ? 'merge: you' : null, t.note ? `note: ${t.note}` : null].filter(Boolean);
+    return `- [${src.status === 'merged' ? 'x' : ' '}] ${t.id} ${t.title} | ${parts.join(' | ')}`;
+  });
+  return [`# Spec: ${view.spec.title || 'Tasks'}`, '', '## Goal', view.spec.goal, '', '## Decisions', view.spec.decisions, '', '## Tasks', ...lines, ''].join('\n');
+}
+
+// ── WHAT LEAVES THIS COMPUTER ────────────────────────────────────────────
+
+const pretty = (o) => `${JSON.stringify(o, null, 1)}\n`;
+const toTenMinutes = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? new Date(Math.floor(t / 600000) * 600000).toISOString() : null; };
+
+/** The files that are about the person and this computer, once per branch. */
+export function composeMember({ name, computer, appVersion }) {
+  return [
+    { path: 'format.json', text: pretty({ v: TEAM_FORMAT, app: typeof appVersion === 'string' && /^\d+\.\d+\.\d+$/.test(appVersion) ? appVersion : null }) },
+    { path: 'member.json', text: pretty({ name: cleanPersonName(name), computer: { id: computer.id, name: cleanPersonName(computer.name) } }) },
+  ];
+}
+
+/**
+ * One project's files in this computer's branch. THE ALLOW-LIST: every field
+ * that leaves is written out below; the caller hands over no handoff, brief,
+ * headline or path, because there is nowhere to put one.
+ *
+ *   view        buildTeamView() of the same project
+ *   machine     this computer's `<machine>` segment; computerOf(machine) → its number, or null
+ *   agents      [{ agent: '<scope>/<machine>', harness, lastSaved }]
+ *   ownAnswers  parseAnswers(local) of THIS computer's file only
+ *   handoffs    [{ task, agent, harness, saved, text }]  task handoffs of THIS computer's agents
+ *   hostnames   this computer's names, scrubbed from notes and handoffs
+ */
+export function composeTeamProject({ rec, view, machine, computerOf, agents = [], ownAnswers = [], reports = [], handoffs = [], hostnames = [] }) {
+  const P = `projects/${rec.key}/`;
+  const files = [];
+  const put = (rel, text) => files.push({ path: P + rel, text });
+  const here = agents.filter((a) => isAgent(a.agent) && a.agent.split('/')[1] === machine);
+  const harnessOf = new Map(agents.map((a) => [a.agent, a.harness]));
+  const refOf = (a) => `${publicAgent(harnessOf.get(a)).id}@${computerOf(a.split('/')[1]) || UNKNOWN_COMPUTER}`;
+  const scrub = (t) => scrubTeamText(t, [...new Set([...hostnames, machine, ...agents.map((a) => a.agent.split('/')[1])])].sort());
+  const over = !!rec.leftAt || !!rec.stopped;
+
+  if (rec.role === 'owner') {
+    put('team.json', pretty({
+      v: TEAM_FORMAT, key: rec.key, name: scrub(rec.name), version: rec.version,
+      orchestrator: rec.orchestrator, previous: rec.previous, next: rec.next, removed: rec.removed, stopped: rec.stopped,
+    }));
+  }
+  const shown = new Map();
+  for (const a of here) {
+    const p = publicAgent(a.harness); const at = toTenMinutes(a.lastSaved); const cur = shown.get(p.id);
+    if (!cur || (at && at > (cur.lastSaved || ''))) shown.set(p.id, { id: p.id, label: p.label, lastSaved: at });
+  }
+  const o = rec.orchestrates;
+  put('me.json', pretty({
+    joinedAt: rec.joinedAt, leftAt: rec.leftAt, share: { handoffs: rec.share.handoffs },
+    agents: rec.leftAt ? [] : [...shown.values()].sort((a, b) => (a.id < b.id ? -1 : 1)),
+    ...(o && o.answer === 'accepted' ? { orchestrates: o.offer, orchestratesAgent: view.orchestrator && view.orchestrator.here && isAgent(view.orchestrator.agent) ? publicAgent(harnessOf.get(view.orchestrator.agent)).id : 'agent' } : {}),
+    ...(o && o.answer === 'declined' ? { declined: o.offer } : {}),
+  }));
+  if (rec.stopped || (rec.leftAt && rec.deleteSent)) return files;
+
+  // The Tasks: only from the orchestrator's own computer, only its own plan.
+  const plan = view.plan;
+  if (!over && plan && plan.source === 'own' && view.effective.person === rec.me.id && plan.local.agent.split('/')[1] === machine) {
+    put('SPEC.md', publishSpec({ parsed: plan.parsed, key: rec.key, team: Math.max(view.record.version, view.effective.since), refOf }));
+  }
+  // This person's answers on this computer, the newest per task.
+  const kept = new Map();
+  for (const a of ownAnswers) if (a.key === rec.key && (!rec.joinedAt || a.at >= rec.joinedAt)) { const k = `${a.task}/${a.kind}`; if (!kept.has(k) || a.at >= kept.get(k).at) kept.set(k, a); }
+  const al = [...kept.values()].sort((a, b) => (a.task + a.kind < b.task + b.kind ? -1 : 1))
+    .map((a) => JSON.stringify({ task: a.task, kind: a.kind, answer: a.answer, text: a.text, agent: isAgent(a.agent) ? refOf(a.agent) : null, at: a.at }));
+  if (al.length) put('answers.jsonl', `${al.join('\n')}\n`);
+
+  // Reports: the tasks this computer's agents really have, nothing else.
+  const yours = new Map();   // task → agent
+  for (const t of view.tasks) if (isAgent(t.by) && t.by.split('/')[1] === machine) yours.set(t.id, t.by);
+  const out = [];
+  for (const [task, agent] of yours) {
+    const t = view.tasks.find((x) => x.id === task);
+    const acc = t.answer === 'accepted' ? Date.parse((kept.get(`${task}/build`) || {}).at || '') || 0 : 0;
+    const r = reports.filter((x) => x.agent === agent && x.at >= acc && x.tasks.some((k) => k.id === task)).sort((a, b) => b.at - a.at)[0];
+    if (!r) continue;
+    const k = r.tasks.find((x) => x.id === task);
+    const pr = safePr(k.pr);
+    const note = k.note ? scrub(k.note).slice(0, MAX_TASK_NOTE_CHARS) : null;
+    out.push({ task, agent: publicAgent(harnessOf.get(agent)).id, state: k.state, pr, note, at: new Date(r.at).toISOString() });
+  }
+  out.sort((a, b) => (a.task < b.task ? -1 : 1));
+  if (out.length) put('reports.json', pretty(out));
+
+  // The short handoffs: tasks this person has or had, when they share them.
+  if (rec.share.handoffs) {
+    const had = new Set([...yours.keys(), ...view.mine.map((m) => m.task)]);
+    for (const a of ownAnswers) if (a.key === rec.key && a.answer === 'accepted' && (!rec.joinedAt || a.at >= rec.joinedAt)) had.add(a.task);
+    const earlier = (plan && plan.parsed.front && plan.parsed.front.earlier) || new Map();
+    for (const [task, ids] of earlier) if (ids.includes(rec.me.id)) had.add(task);
+    const newest = new Map();
+    for (const h of handoffs) if (had.has(h.task) && TASK_ID_RE.test(h.task) && (!newest.has(h.task) || h.saved > newest.get(h.task).saved)) newest.set(h.task, h);
+    for (const h of [...newest.values()].sort((a, b) => (a.task < b.task ? -1 : 1))) {
+      const text = renderTaskHandoff({ task: h.task, saved: h.saved, agent: publicAgent(h.harness).id, text: scrub(h.text) });
+      if (Buffer.byteLength(text, 'utf8') <= TEAM_LIMITS.handoffBytes) put(`tasks/${h.task}.md`, text);
+    }
+  }
+  return files;
+}
