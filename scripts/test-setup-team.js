@@ -304,7 +304,7 @@ await press('su-team-sent', 'what-the-team-sees');
 ok(crumb() === 'What the team sees' && /Nothing is left out\./.test(body()) && /ticket-search/.test(body()) && !/anabook|a1a1a1a1|\{|"|T\d\d:\d\d/.test(body()) && !dock().querySelector('pre'), '★ “What the team sees”: read as plain words, no file, no raw time, no hostname or install id', body());
 await press('su-level-back'); ok(crumb() === 'Work with other people' && /People/.test(body()), 'Back to how it stands');
 await press('su-team-plan', 'planner');
-ok(/Who plans the tasks\?/.test(body()) && /Ben Ito another person, who has to accept first/.test(body()) && el('su-team-plan-go').disabled && dock().querySelectorAll('.su-opt.is-on').length === 1 && /plans now/.test(text(dock().querySelector('.su-opt.is-on'))), '★ who plans: the one who plans now is marked and chosen, so there is nothing to change yet', body());
+ok(crumb() === 'Who plans the tasks' && !/Who plans the tasks\?/.test(body()) && dock().innerHTML.includes('aria-label="Who plans the tasks?"') && /Ben Ito another person, who has to accept first/.test(body()) && el('su-team-plan-go').disabled && dock().querySelectorAll('.su-opt.is-on').length === 1 && /plans now/.test(text(dock().querySelector('.su-opt.is-on'))), '★ who plans: the one who plans now is marked and chosen, so there is nothing to change yet', body());
 await press('su-team-a-person-200'); ok(/Ask Ben/.test(text(el('su-team-plan-go'))), 'another person is asked, by name');
 await press('su-team-plan-go', 'planner-asked');
 ok(/Ben Ito was asked to plan the tasks\. Nothing changes until Ben Ito accepts\./.test(body()) && !!el('su-team-plan-back'), 'an offer, and the way to take it back', body());
@@ -396,7 +396,7 @@ section('§5b “What the team sees”: every value that was sent has its line')
 section('§6 remove, leave, stop, and Undo');
 // The page is open since the last block.
 await press('su-team-rm-200', '08b-ana-removes-ben');
-ok(crumb() === 'Remove Ben Ito from the project' && /Ben’s open tasks come back to you T-009, with Ben’s last handoffs/.test(body()) && /What Ben sends from now on is ignored/.test(body()) && /Ben can still read the project on GitHub\. To stop that, remove Ben on GitHub too\./.test(body()) && /Remove Ben/.test(text(el('su-team-remove'))) && !posts('/remove').length, '08b: what the app can do, and what only GitHub can do, before the press', body());
+ok(crumb() === 'Remove Ben Ito from the project' && /Ben’s open task comes back to you T-009, with Ben’s last handoff(?!s)/.test(body()) && /What Ben sends from now on is ignored/.test(body()) && /Ben can still read the project on GitHub\. To stop that, remove Ben on GitHub too\./.test(body()) && /Remove Ben/.test(text(el('su-team-remove'))) && !posts('/remove').length, '08b: what the app can do, and what only GitHub can do, before the press', body());
 await press('su-team-list'); ok(opened.pop() === `https://github.com/${REPO}/settings/access`, 'the list of people on GitHub');
 await press('su-team-remove', 'removed');
 ok(/Ben Ito is removed from the project\./.test(body()) && lastBody('/remove').person === 200 && !!el('su-team-undo') && /can still read/.test(body()), 'removed; what stays open is still said', body());

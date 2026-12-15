@@ -480,8 +480,8 @@ export const TEAM_LEAVE = Object.freeze({
 // ── 08b · remove ──────────────────────────────────────────────────────────
 export const TEAM_REMOVE = Object.freeze({
   title: (full) => 'Remove ' + cleanName(full) + ' from the project',
-  comeBackTitle: (label) => possessive(label) + ' open tasks come back to you',
-  comeBackDetail: (label, tasks) => joinList(tasks) + ', with ' + possessive(label) + ' last handoffs',
+  comeBackTitle: (label, n) => possessive(label) + (n === 1 ? ' open task comes' : ' open tasks come') + ' back to you',
+  comeBackDetail: (label, tasks) => joinList(tasks) + ', with ' + possessive(label) + (Array.isArray(tasks) && tasks.length === 1 ? ' last handoff' : ' last handoffs'),
   ignoredTitle: (label) => 'What ' + cleanName(label) + ' sends from now on is ignored',
   ignoredDetail: 'On everyone’s computers',
   stillRead: (label) => cleanName(label) + ' can still read the project on GitHub.',
