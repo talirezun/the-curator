@@ -75,6 +75,8 @@ domains/<domain>/state/                     ← the DOMAIN'S OWN project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  team-answers.<machine>.jsonl              ← Team projects only, §7e
+  <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
   foundations/manifest.json
   foundations/<slug>.md
 
@@ -84,6 +86,8 @@ domains/<domain>/state/<project>/           ← a NAMED project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  team-answers.<machine>.jsonl              ← Team projects only, §7e
+  <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
   foundations/manifest.json
   foundations/<slug>.md
 ```
@@ -451,9 +455,9 @@ in Setup — no MCP tool and no CLI command writes it):
 `<scope>/<machine>`, the two segments its state lives under; workers are implicit (every agent with
 a save, minus the orchestrator, minus `excluded`). Turning it off sets `on: false` and keeps the
 rest. A reader that cannot parse `project.json`, or the record, reads orchestration as **off** —
-a role is never guessed. Until `project.json` arrives on a computer (it travels by Backup), a
-`SPEC.md` is accepted only from the folder of the orchestrator its own front matter names;
-when both exist and disagree, `project.json` wins and the disagreement is a warning.
+a role is never guessed. A `SPEC.md` alone never turns it on: until `project.json` arrives on a
+computer (it travels by Backup) that computer reads **off**. When the Spec names another orchestrator
+than the record, `project.json` wins and the disagreement is a warning.
 
 **`SPEC.md`** lives in the orchestrator's own `<scope>/<machine>/` folder, beside its `current.md`,
 and has ONE writer: the orchestrator, through `save_spec`. At most 64 KiB and 200 task lines.
@@ -498,6 +502,68 @@ file. A save with no tasks writes neither, so every other handoff keeps its byte
 on screen is decided by one rule over the Spec and these reports (Merged and Canceled only from
 the Spec; otherwise the ASSIGNEE's newest report newer than the Spec; another agent's report never
 moves a task). `Foundations read` may also list `SPEC.md · <sha256>`, the Spec the session read.
+
+## 7e. Team projects (v4.19.0)
+
+Several people work on one project, each with their own copy of it. Only what this section names is
+ever exchanged; no handoff, journal, brief, document or wiki page is. A folder without a `team` key
+is written and read exactly as before.
+
+**`project.json` gains `team`** (§7b's file; written ONLY by the app, on a person's press):
+
+```json
+"team": {
+  "v": 1, "repo": "acme-demo/search-team", "key": "u100-7f3c9a21", "role": "owner", "name": "ticket-search",
+  "me": { "id": 100, "login": "ana-demo", "name": "Ana Kos" }, "share": { "handoffs": true }, "joinedAt": "…",
+  "orchestrator": { "person": 100, "agent": "claude-code", "since": 1 }, "previous": [ { "person": 100, "since": 0 } ],
+  "next": { "person": 200, "offer": 8 }, "removed": [ { "person": 300, "until": { "<computer>": "<commit>" }, "at": "…" } ],
+  "version": 8
+}
+```
+
+A **person** is a GitHub account number. `key` starts with the number of the person who started the
+project, so `role` is `owner` exactly when `me.id` is that number. `orchestrator`, `previous`, `next`
+and `removed` exist only for the owner. `version` is the compare-and-swap counter and never goes
+down, also not when something is undone. `since` is the version at which that person's turn to plan
+began. `next` is an open offer to plan; it takes effect when that person accepts offer number
+`next.offer`, and a member's record keeps their answer as `orchestrates: { "offer", "answer" }`.
+`leftAt` (a member) or `stopped` (the owner) ends it here: the project is then an ordinary one. A
+`team` with a higher `v` reads as *written by a newer version* and is never rewritten; one that
+cannot be read reads as off.
+
+**`team-answers.<machine>.jsonl`**, beside `project.json`: this person's own answers, appended by
+the app on that computer, one file per computer. It is a record file: two computers' additions both
+survive a sync.
+
+```json
+{"task":"T-009","kind":"build","answer":"accepted","text":"<sha256>","agent":"codex/thinkpad-862f5b","at":"…","key":"u100-7f3c9a21"}
+```
+
+`kind` is `build` or `review`; `answer` is `accepted`, `declined` or `given-back`; the newest per
+task and kind counts. `text` is the SHA-256 of the JSON array
+`["curator-team-offer", 1, key, task, kind, person, offer, title, note, goal]`: exactly what the
+person read. When any of it changes, the answer covers it no longer. A line
+`{"kind":"computer","repo","id","at"}` says which number stands for this computer in that repository.
+
+**`SPEC.md` in a Team project says `curator-spec: 2`**, so a reader that knows only format 1 shows it
+as written by a newer version and does not write over it. `by` and `review` also take a person:
+`@login`, or `@#200` (the account number). Four more front-matter lines, all written by the server:
+`team` (the record's version it was saved under; one from before the present orchestrator's `since`
+is not the plan), `people` (`login=number`, so a renamed login never moves a task), `offers`
+(`T-009=12`: the version that gave the task to its person; `T-009r` for a review) and `earlier`
+(`T-009=300`: who had the task before, whose short handoff may therefore be shown). After the Team
+project is stopped the next save writes format 1 again.
+
+**`task-T-009.md`**, in the agent's own `<scope>/<machine>/` folder: the short handoff that agent
+wrote **for the team** (`save_working_state` `tasks[].handoff`, at most 4,000 characters; trimmed and
+said, never refused). Front matter `curator-task-handoff: 1`, `task`, `saved`, `agent`. It is written
+only in a Team project and is never part of `current.md` or the journal.
+
+**What is sent** is composed field by field, never copied: an agent is its harness name plus the
+computer's number (`codex@1a2b3c4d`), never its scope or machine name; machine names, install ids
+and folder paths inside the team's texts are replaced. Received copies live in the app's user-data
+folder, never under `domains/`. Who wrote a copy is decided by the branch it came from, never by a
+field in it.
 
 ## 8. `foundations/` — canonical documents (tier 0)
 

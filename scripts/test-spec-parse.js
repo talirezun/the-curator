@@ -67,7 +67,7 @@ section('1 · front matter');
   ok(p.ok && p.front.format === 1 && p.front.version === 14 && p.front.orchestrator === 'claude-code/macbook-pro-862f5b', 'curator-spec 1, version, orchestrator read', p.front);
   ok(p.front.agents.length === 3 && p.front.saved === '2026-12-14T09:40:00.000Z', 'agents list and saved', p.front);
   ok(p.title === 'Fast ticket search' && /40,000/.test(p.goal) && /D1/.test(p.decisions), 'title, Goal and Decisions are free markdown', [p.title, p.goal]);
-  const newer = S.parseSpec(SPEC.replace('curator-spec: 1', 'curator-spec: 2'), { requireFront: true });
+  const newer = S.parseSpec(SPEC.replace('curator-spec: 1', 'curator-spec: 3'), { requireFront: true });
   ok(!newer.ok && newer.newer === true && newer.error === 'spec-newer', 'a higher curator-spec reads as newer (nothing written over it)');
   const none = S.parseSpec('# Spec\n\n## Tasks\n', { requireFront: true });
   ok(!none.ok && none.error === 'no-front-matter', 'a stored file without front matter is a defect');

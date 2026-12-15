@@ -21,8 +21,17 @@
  */
 
 export const SPEC_FILENAME = 'SPEC.md';
-/** The format this release writes and reads (`curator-spec: 1`). */
+/** The format of one person's project (`curator-spec: 1`). */
 export const SPEC_FORMAT = 1;
+/**
+ * v4.19.0 — the format of a Team project's Spec (`curator-spec: 2`): tasks may
+ * name a person (`by: @login`), and the server's front matter carries `team`
+ * (the number of the owner's record it was written under), `people`
+ * (login=account number, so a renamed login never moves a task), `offers` (the
+ * version each task was given to its person) and `earlier` (who had it before).
+ * An older reader shows it as written by a newer version and never writes over it.
+ */
+export const SPEC_FORMAT_TEAM = 2;
 export const SPEC_MAX_BYTES = 64 * 1024;
 export const SPEC_MAX_TASKS = 200;
 export const MAX_TASK_NOTE_CHARS = 200;
@@ -42,6 +51,11 @@ const TASK_LINE_RE = /^- \[( |x)\] (T-\d{3,}) (.+?)(?: \| (.*))?$/;
 const TASK_ID_ANY_RE = /\bT-\d{3,}\b/;
 const PAIR_RE = /^([a-z][a-z0-9_-]*):[ \t]*(.*)$/i;
 
+/** A person: `@login`, or `@#200` (the GitHub account number) when no login is known. */
+export const PERSON_REF_RE = /^@(?:[a-z0-9][a-z0-9_-]{0,38}|#[1-9][0-9]{0,11})$/i;
+/** In a PUBLISHED copy only: `<agent harness>@<computer>`, an agent of the copy's own author. Never a path. */
+export const PUBLISHED_AGENT_RE = /^[a-z0-9][a-z0-9._-]{0,39}@[0-9a-f]{8}$/;
+
 export function isAgent(s) {
   return typeof s === 'string' && AGENT_RE.test(s) && !s.split('/').some((p) => p.includes('..'));
 }
@@ -59,6 +73,38 @@ export function splitFrontMatter(text) {
   return { front, frontText: m[1], body: t.slice(m[0].length) };
 }
 
+const PERSON_ID_RE = /^[1-9][0-9]{0,11}$/;
+/** `ben-demo=200, cara=300` → Map(lowercase login → id). */
+export function parsePeopleMap(v) {
+  const out = new Map();
+  for (const part of String(v || '').split(',')) {
+    const m = /^([a-z0-9][a-z0-9_-]{0,38})=([1-9][0-9]{0,11})$/i.exec(part.trim());
+    if (m && out.size < 64 && !out.has(m[1].toLowerCase())) out.set(m[1].toLowerCase(), Number(m[2]));
+  }
+  return out;
+}
+/** `T-009=12, T-010r=13` → Map('T-009' | 'T-010r' → version). `r` marks a review. */
+export function parseOffersMap(v) {
+  const out = new Map();
+  for (const part of String(v || '').split(',')) {
+    const m = /^(T-\d{3,}r?)=(\d{1,9})$/.exec(part.trim());
+    if (m && out.size < SPEC_MAX_TASKS * 2) out.set(m[1], Number(m[2]));
+  }
+  return out;
+}
+/** `T-009=300+100` → Map(id → [person ids], newest first). */
+export function parseEarlierMap(v) {
+  const out = new Map();
+  for (const part of String(v || '').split(',')) {
+    const m = /^(T-\d{3,})=([0-9+]{1,80})$/.exec(part.trim());
+    if (!m || out.size >= SPEC_MAX_TASKS) continue;
+    const ids = m[2].split('+').filter((x) => PERSON_ID_RE.test(x)).map(Number).slice(0, 5);
+    if (ids.length) out.set(m[1], ids);
+  }
+  return out;
+}
+const mapLine = (m, join = (x) => x) => [...(m || new Map())].map(([k, v]) => `${k}=${join(v)}`).join(', ');
+
 function agentList(v) {
   if (typeof v !== 'string' || !v.trim()) return [];
   return [...new Set(v.split(',').map((x) => x.trim()).filter(isAgent))];
@@ -68,6 +114,9 @@ function agentList(v) {
  * Parse a Spec. Never throws. `opts.requireFront` (the stored file) makes a
  * missing or newer front matter a defect; a body an agent sends to save_spec
  * may come without one (the server writes it).
+ * `opts.team` (v4.19.0): read the assignees of a Team project (`@login`,
+ * `@#200`, and a published copy's `<agent>@<computer>`). A `curator-spec: 2`
+ * file turns it on by itself; without either, `@login` stays an unreadable line.
  *
  * @returns {{ ok, error?, newer?, front, title, goal, decisions, tasks, warnings, ids, taskLines, bytes }}
  *   tasks:    [{ id, title, checked, status, by, pr, needs, review, merge, note, extra, line }]
@@ -92,11 +141,18 @@ export function parseSpec(text, opts = {}) {
       agents: agentList(front.agents),
       saved: typeof front.saved === 'string' && Number.isFinite(Date.parse(front.saved)) ? new Date(Date.parse(front.saved)).toISOString() : null,
     };
+    if (out.front.format === SPEC_FORMAT_TEAM) {
+      out.front.team = /^\d{1,9}$/.test(front.team || '') ? Number(front.team) : null;
+      out.front.people = parsePeopleMap(front.people);
+      out.front.offers = parseOffersMap(front.offers);
+      out.front.earlier = parseEarlierMap(front.earlier);
+    }
     if (out.front.format === null) { out.ok = false; out.error = 'no-format'; }
-    else if (out.front.format > SPEC_FORMAT) { out.ok = false; out.newer = true; out.error = 'spec-newer'; }
+    else if (out.front.format > SPEC_FORMAT_TEAM) { out.ok = false; out.newer = true; out.error = 'spec-newer'; }
   } else if (opts.requireFront) {
     out.ok = false; out.error = 'no-front-matter';
   }
+  const team = opts.team === true || !!(out.front && out.front.format === SPEC_FORMAT_TEAM);
   const offset = frontText === null ? 0 : frontText.split(/\r?\n/).length + 2;
   const lines = body.split(/\r?\n/);
   let section = null;
@@ -128,7 +184,7 @@ export function parseSpec(text, opts = {}) {
     if (/^- \[/.test(line)) out.taskLines++;
     const idHit = TASK_ID_ANY_RE.exec(line);
     if (idHit) allIds.add(idHit[0]);
-    const r = parseTaskLine(line);
+    const r = parseTaskLine(line, { team });
     if (!r.ok) {
       out.warnings.push({ line: lineNo, text: line.slice(0, 300), reason: r.reason });
       last = null;
@@ -152,7 +208,7 @@ export function parseSpec(text, opts = {}) {
 }
 
 /** One task line → { ok, task } | { ok:false, reason }. Pure. */
-export function parseTaskLine(line) {
+export function parseTaskLine(line, { team = false } = {}) {
   const m = TASK_LINE_RE.exec(String(line || ''));
   if (!m) return { ok: false, reason: 'not a task line: "- [ ] T-012 Title | status: …"' };
   const task = {
@@ -171,6 +227,8 @@ export function parseTaskLine(line) {
         task.status = val;
       } else if (key === 'by' || key === 'review') {
         if (val === '-' || val === '') { task[key] = null; continue; }
+        if (team && (PERSON_REF_RE.test(val) || PUBLISHED_AGENT_RE.test(val))) { task[key] = val; continue; }
+        if (team && !isAgent(val)) return { ok: false, reason: `${key} "${val.slice(0, 60)}" is not @login, <scope>/<machine> or -` };
         if (!isAgent(val)) return { ok: false, reason: `${key} "${val.slice(0, 60)}" is not <scope>/<machine> or -` };
         task[key] = val;
       } else if (key === 'needs') {
@@ -197,14 +255,23 @@ export function parseTaskLine(line) {
  */
 export function serialiseSpec(front, body) {
   const f = front || {};
+  // v4.19.0: `team` (an integer) makes it a Team project's Spec; without it
+  // every byte is format 1's, as before.
+  const team = Number.isInteger(f.team);
   const lines = [
     '---',
-    `curator-spec: ${SPEC_FORMAT}`,
+    `curator-spec: ${team ? SPEC_FORMAT_TEAM : SPEC_FORMAT}`,
     `project: ${f.project || ''}`,
     `version: ${Number.isInteger(f.version) ? f.version : 0}`,
     `orchestrator: ${f.orchestrator || ''}`,
     `agents: ${(f.agents || []).join(', ')}`,
     `saved: ${f.saved || ''}`,
+    ...(team ? [
+      `team: ${f.team}`,
+      `people: ${mapLine(f.people)}`,
+      `offers: ${mapLine(f.offers)}`,
+      `earlier: ${mapLine(f.earlier, (v) => v.join('+'))}`,
+    ] : []),
     '---',
   ];
   const b = splitFrontMatter(typeof body === 'string' ? body : '').body.replace(/^\n+/, '');
@@ -286,6 +353,8 @@ export function readTaskReports(v) {
  * @param {object} p
  *   spec      parseSpec() result
  *   specSavedMs  the Spec's `saved` (ms) — a report counts only when newer
+ *   newerThan(t) v4.19.0, Team projects only: the time a report on THIS task
+ *             must be newer than (ms), instead of specSavedMs
  *   reports   [{ agent, at (ms), tasks: [{id, state, pr?, note?}], headline? }]
  *             every report of every agent, any order
  * @returns {{ tasks, counts, needsYou }}
@@ -293,7 +362,7 @@ export function readTaskReports(v) {
  *               since (ms|null), source: 'spec'|'report', givenBackBy,
  *               needsYou: 'blocked'|'merge'|null, otherReports: [{agent, state, at}] }
  */
-export function taskBoard({ spec, specSavedMs = null, reports = [] } = {}) {
+export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = null } = {}) {
   const tasks = [];
   const counts = Object.fromEntries(TASK_STATES.map((s) => [s, 0]));
   const needsYou = [];
@@ -321,7 +390,8 @@ export function taskBoard({ spec, specSavedMs = null, reports = [] } = {}) {
       }
       if (!mine) mine = { r, rec };
     }
-    if (!final && mine && (!Number.isFinite(specSavedMs) || mine.r.at > specSavedMs)) {
+    const bar = typeof newerThan === 'function' ? newerThan(t) : specSavedMs;
+    if (!final && mine && (!Number.isFinite(bar) || mine.r.at > bar)) {
       const st = mine.rec.state;
       row.source = 'report';
       row.since = mine.r.at;
