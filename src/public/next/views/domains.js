@@ -312,6 +312,7 @@ import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
+import { whileVisible } from '../shared/while-visible.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 
@@ -7623,7 +7624,7 @@ function watchCountProgress() {
   }
   if (countProgressTimer) return;
   const token = myMountToken;
-  countProgressTimer = setInterval(() => {
+  countProgressTimer = setInterval(whileVisible(() => {
     if (!isCurrentMount(token) || slug !== state.activeSlug) { clearInterval(countProgressTimer); countProgressTimer = null; return; }
     fetchJSON('/api/health/' + encodeURIComponent(slug) + '/semantic-dupes/progress').then((p) => {
       if (!p || !p.counting || slug !== state.activeSlug || !countProgressTimer) return;
@@ -7631,7 +7632,7 @@ function watchCountProgress() {
       state.countProgress = { slug, percent: Number(p.percent) || 0 };
       if (before !== state.countProgress.percent) render(token);
     }).catch(() => { /* progress is optional */ });
-  }, 1000);
+  }), 1000);
 }
 
 function afterHealthPaint() {

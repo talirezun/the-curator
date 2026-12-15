@@ -42,6 +42,7 @@ import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
 import { onSetupOverview, setupOverview, setupLeftNow, SETUP_CHANGED } from './setup/wire.js';
 import { retirementChecked } from '../shared/model-retirement.js';
+import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
 // v4.18.0 (contract §8): the ONE authored motion — planned by the model, drawn here.
@@ -342,7 +343,12 @@ function paint(token) {
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 
-let bgTimer = null;
+let cancelBg = null;   // the one waiting look-again (visibleTimeout: never asks while the window is hidden)
+function stopBg() { if (cancelBg) { cancelBg(); cancelBg = null; } }
+function lookAgain(token, ms, fn) {
+  stopBg();
+  cancelBg = visibleTimeout(() => { cancelBg = null; if (isCurrentMount(token)) fn(token).catch(() => {}); }, ms);
+}
 /** Fix round 1 (audit F3): NEWEST WINS on Home too — readHome took its status
  *  reading early and then waited on seven other reads; a reading that landed
  *  meanwhile (the rail's poll, a write or a run settling) is newer, and the
@@ -361,15 +367,15 @@ function refresh(token) {
     animate(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
-    if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
+    stopBg();
     const bg = data.background;
     // M5: the server is still checking the projects' setup; look again shortly.
     // v4.17.1 (E7): ask ONLY the needs answer while it computes (no git, no
     // other read); the whole of Home is read again once, when it is done.
     if (data.needsComputing === true && needsPolls < NEEDS_POLL_MAX && isCurrentMount(token)) {
-      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
+      lookAgain(token, NEEDS_POLL_MS, waitNeeds);
     } else if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
-      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 20000);
+      lookAgain(token, 20000, refresh);
     }
   });
 }
@@ -384,7 +390,7 @@ async function waitNeeds(token) {
   const j = await getJson('/api/memory/projects/needs-summary').catch(() => null);
   if (!isCurrentMount(token)) return;
   if (j && j.computing === true && needsPolls < NEEDS_POLL_MAX) {
-    bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
+    lookAgain(token, NEEDS_POLL_MS, waitNeeds);
     return;
   }
   await refresh(token);
@@ -457,7 +463,7 @@ registerView('home', {
     else paint(token);
     refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     startPresenceTick(token);
-    return () => { painted = false; paintHeld = false; stopPresenceTick(); if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
+    return () => { painted = false; paintHeld = false; stopPresenceTick(); stopBg(); };
   },
 });
 

@@ -476,7 +476,7 @@ router.post('/:domain/semantic-dupes/scan', async (req, res) => {
 
   // SSE headers
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
@@ -671,7 +671,7 @@ router.post('/:domain/broken-links/plan', async (req, res) => {
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   const send = (event) => { res.write(`event: ${event.type}\n`); res.write(`data: ${JSON.stringify(wireEvent(event))}\n\n`); };
@@ -724,7 +724,7 @@ router.post('/:domain/broken-links/apply', async (req, res) => {
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   const send = (event) => { res.write(`event: ${event.type}\n`); res.write(`data: ${JSON.stringify(wireEvent(event))}\n\n`); };
@@ -767,7 +767,7 @@ router.post('/:domain/orphans/plan', async (req, res) => {
     return res.status(err.status || 500).json({ error: err.message });
   }
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   const send = (event) => { res.write(`event: ${event.type}\n`); res.write(`data: ${JSON.stringify(wireEvent(event))}\n\n`); };
@@ -809,7 +809,7 @@ router.post('/:domain/orphans/apply', async (req, res) => {
     return res.status(409).json({ error: `Another process is already writing to "${domain}" (file lock held).`, conflict: 'file_lock' });
   }
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   const send = (event) => { res.write(`event: ${event.type}\n`); res.write(`data: ${JSON.stringify(wireEvent(event))}\n\n`); };
@@ -1001,7 +1001,7 @@ router.post('/:domain/semantic-dupes/merge-batch', async (req, res) => {
 
   // SSE headers
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
   const send = (event) => {

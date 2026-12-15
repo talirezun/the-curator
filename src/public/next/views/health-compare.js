@@ -20,6 +20,7 @@
  * from domains.js is in `deps`; the wiring is one block there.
  */
 import { userMessageFrom } from '../shared/net.js';
+import { visibleTimeout } from '../shared/while-visible.js';
 
 const POLL_MS = 2000;
 const ACTIVE = new Set(['running', 'pausing']);
@@ -130,7 +131,7 @@ export function createCompareAll(deps) {
   const quotes = new Map();  // slug → { est, failed? }: what the chip wears
   const acked = new Map();   // slug → the finishedAt of a job whose note has been superseded
   const quoting = new Set();
-  let pollTimer = null;
+  let cancelPoll = null;     // the waiting look-again (it never asks while the window is hidden)
   let pollSlug = null;
   let pressing = null;       // 'pause' | 'resume' | 'stop' while its request is out
   let pulling = false;
@@ -152,14 +153,14 @@ export function createCompareAll(deps) {
   }
 
   function schedule(slug) {
-    clearTimeout(pollTimer);
+    if (cancelPoll) cancelPoll();
     pollSlug = slug;
-    pollTimer = setTimeout(() => { tick(slug); }, deps.pollMs || POLL_MS);
+    cancelPoll = visibleTimeout(() => { tick(slug); }, deps.pollMs || POLL_MS);
   }
 
   function stopPolling() {
-    clearTimeout(pollTimer);
-    pollTimer = null;
+    if (cancelPoll) cancelPoll();
+    cancelPoll = null;
     pollSlug = null;
   }
 
@@ -206,7 +207,7 @@ export function createCompareAll(deps) {
   }
 
   async function tick(slug) {
-    pollTimer = null;
+    cancelPoll = null;
     if (slug !== deps.slug() || !deps.mounted()) { stopPolling(); return; }
     let job;
     try {
@@ -246,7 +247,7 @@ export function createCompareAll(deps) {
       if (moved) deps.render(); else patch(slug);
       // Pairs found while nobody was looking. Once per page, however often the panel is read.
       if (r.job && r.job.progress && r.job.progress.found > 0) pullPairs(slug, r.job);
-      if (ACTIVE.has(r.job.state)) { if (pollSlug !== slug || !pollTimer) schedule(slug); }
+      if (ACTIVE.has(r.job.state)) { if (pollSlug !== slug || !cancelPoll) schedule(slug); }
     } catch { /* free and optional: the row reads as usual without it */ }
   }
 

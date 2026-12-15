@@ -271,13 +271,20 @@ async function git(args, opts = {}) {
   // bumps the write epoch, so no kept status reading outlives it.
   const sub = subcommandOf(args);
   const site = callSite();
+  // v4.19.0: a fetch that moved no ref changed nothing a kept reading says, so
+  // it is not a write. Every page load asks GitHub once (and an open window
+  // every 10 minutes, the fast lane every 90 s): each used to drop every kept
+  // reading, and the Sync status was read twice per load. A fetch that FAILED,
+  // or moved a ref, still counts as a write.
+  const refsBefore = sub === 'fetch' ? refsFingerprint(opts.gitDir || currentGitDir()) : null;
+  const changed = (ok) => isWriteSubcommand(args) && !(ok && refsBefore !== null && refsFingerprint(opts.gitDir || currentGitDir()) === refsBefore);
   try {
     const { stdout, stderr } = await runLimited(() => execFileAsync('git', argv, {
       timeout: opts.timeout || 30000,
       cwd: ROOT,              // Explicit cwd prevents "getcwd: Operation not permitted" on macOS
       env: opts.env ? { ...GIT_ENV, ...opts.env } : GIT_ENV,
       windowsHide: true,
-    }), { site, sub }).finally(() => { if (isWriteSubcommand(args)) noteWrite(); });
+    }), { site, sub }).then((v) => { if (changed(true)) noteWrite(); return v; }, (e) => { if (changed(false)) noteWrite(); throw e; });
     return { stdout: stdout.trim(), stderr: stderr.trim() };
   } catch (err) {
     // exec's err.message includes stderr but NOT stdout. Git writes benign
@@ -411,9 +418,9 @@ async function gitReadWorktreeDiff(args) {
 // (single flight: concurrent callers share one reading) and is NEVER served
 // stale for anything that changed:
 //   · the fingerprint — stat-only (no child): the sync git dir's HEAD, index,
-//     refs, packed-refs, config (where lastSyncAt lives), FETCH_HEAD,
-//     MERGE_HEAD, the settings file and the folder — a commit, a fetch, a
-//     merge, a recorded sync, a connect or disconnect is a new key at once;
+//     refs, packed-refs, config (where lastSyncAt lives), MERGE_HEAD, the
+//     settings file and the folder — a commit, a fetch that brought something,
+//     a merge, a recorded sync, a connect or disconnect is a new key at once;
 //   · the write epoch — every mutating /api request (server.js), every git
 //     WRITE subcommand run here (isWriteSubcommand), and every change the
 //     knowledge-folder watcher sees (an agent's save over the MCP, an
@@ -447,18 +454,23 @@ export function isWriteSubcommand(args) {
 function statKey(p) {
   try { const st = statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; }
 }
-/** Stat-only fingerprint of a sync git dir (no child process). */
-export function syncGitFingerprint(gitDir = currentGitDir()) {
+/** Stat-only: everything in a git dir a Sync status reading is made from. FETCH_HEAD is NOT (v4.19.0):
+ *  every fetch rewrites it, also one that brought nothing; what a fetch brings is a moved ref. */
+function refsFingerprint(gitDir) {
   const g = gitDir || '';
   const parts = [g];
-  for (const f of ['HEAD', 'index', 'packed-refs', 'config', 'FETCH_HEAD', 'MERGE_HEAD', 'ORIG_HEAD',
+  for (const f of ['HEAD', 'index', 'packed-refs', 'config', 'MERGE_HEAD', 'ORIG_HEAD', 'shallow', 'reftable/tables.list',
     'refs/heads', 'refs/heads/main', 'refs/remotes/origin', 'refs/remotes/origin/main']) parts.push(statKey(path.join(g, f)));
   return parts.join('|');
+}
+/** Stat-only fingerprint of a sync git dir (no child process). */
+export function syncGitFingerprint(gitDir = currentGitDir()) {
+  return refsFingerprint(gitDir) + '|' + statKey(path.join(gitDir || '', 'FETCH_HEAD'));
 }
 function statusFingerprint() {
   let dir = '';
   try { dir = getDomainsDir(); } catch { dir = ''; }
-  return [syncGitFingerprint(), statKey(currentConfigFile()), dir, statKey(dir)].join('#');
+  return [refsFingerprint(currentGitDir()), statKey(currentConfigFile()), dir, statKey(dir)].join('#');
 }
 
 // The knowledge-folder watcher: any change in the folder bumps the epoch.
@@ -481,6 +493,8 @@ function ensureFolderWatch() {
   } catch { _watch.ok = false; }
   return _watch.ok;
 }
+/** Watch the knowledge folder (the one watcher; a no-op when it is on). True when it is watched. */
+export function watchKnowledgeFolder() { return ensureFolderWatch(); }
 /** Is the knowledge folder watched (so the long lifetime applies)? */
 export function folderWatched() { return _watch.ok === true; }
 

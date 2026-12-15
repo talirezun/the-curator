@@ -798,6 +798,7 @@ export function mountWhatTheyRead(el, ctx) {
   win.addEventListener('focus', onFocus);
   doc.addEventListener('visibilitychange', onFocus);
   tick = win.setInterval(() => {
+    if (doc.hidden) return;
     const m = el.querySelector('[data-rd-measured]');
     if (m && S.receivedAt) m.textContent = measuredWords(S.receivedAt, Date.now());
   }, 20000);

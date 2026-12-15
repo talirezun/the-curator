@@ -1520,6 +1520,7 @@ registerView('memory', {
     wakeHandler = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (!isCurrentMount(mountToken)) return;
+      tickAges();   // the clock stood still while the window was hidden
       revalidateReadings(mountToken);
       refreshIndex(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
     };
@@ -1714,6 +1715,7 @@ function schedulePoll(token) {
  */
 function tickAges() {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+  if (document.hidden) return;   // nobody sees it; the wake handler runs this once, first
   const now = Date.now();
   const nodes = document.querySelectorAll('[data-mem-age-at]');
   for (let i = 0; i < nodes.length; i++) {

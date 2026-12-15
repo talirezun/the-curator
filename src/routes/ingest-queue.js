@@ -283,7 +283,7 @@ router.get('/:jobId/stream', async (req, res) => {
   if (!job) return res.status(404).json({ error: 'Job not found.' });
 
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
 

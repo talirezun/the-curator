@@ -229,7 +229,7 @@ router.post('/conversation', async (req, res) => {
 
   // ── Switch to Server-Sent Events streaming ───────────────────────────────
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
 

@@ -12,7 +12,8 @@
  *   ended in the last 60 s; no wiki write registered (hasActiveWrites); no sync
  *   job; no running ingest-queue job; no app update; no compare-all run; no
  *   Health scan route in flight for that domain.
- * Cadence: a 60 s timer (unref'd); one domain per tick; ≥ 60 s after a scan;
+ * Cadence: a 60 s timer (unref'd; it skips a look when nothing changed since one
+ * that found nothing, quiet-tick.js); one domain per tick; ≥ 60 s after a scan;
  * never two at once; a scan that throws, or is not recorded, backs its domain
  * off for 1 h. No AI comparison may be running (duplicate-job.js).
  * Candidates: listDomains() minus mirrors, whose kept summary is missing,
@@ -25,6 +26,7 @@ import { listDomains, isDomainReadonly } from './files.js';
 import { readHealthSummaries, scanAndRecord, isScanInFlight } from './health-summary.js';
 import { hasActiveWrites, isUpdateInProgress } from './write-registry.js';
 import { getSyncJob } from './sync-job.js';
+import { quietTick } from './quiet-tick.js';
 
 export const BG_TICK_MS = 60 * 1000;
 export const BG_STARTUP_GRACE_MS = 120 * 1000;
@@ -196,7 +198,8 @@ export function healthBackgroundWanted(env = process.env) {
 export function startHealthBackground({ env = process.env } = {}) {
   if (state.timer || !healthBackgroundWanted(env)) return false;
   state.startedAt = signals.now();
-  state.timer = setInterval(() => { tick().catch(() => {}); }, BG_TICK_MS);
+  const look = quietTick(tick);
+  state.timer = setInterval(() => { look().catch(() => {}); }, BG_TICK_MS);
   if (typeof state.timer.unref === 'function') state.timer.unref();
   return true;
 }

@@ -87,7 +87,8 @@ src/
     setup-readings.js— Projects round 3 (P7-12): a project's LAST-KNOWN setup reading kept on THIS computer
                     (`<user data>/.setup-readings/<sha256(domain\nproject)[0:32]>.json`, 0600, atomic, outside
                     `domains/`, never synced; every `diff` — the owner's file text — stripped; a reading older
-                    than 30 days is not served). Written by GET /api/setup/projects/:d/:p, read by its `/last` twin.
+                    than 30 days is not served). Written by GET /api/setup/projects/:d/:p when the result CHANGED
+                    (v4.19.0; the time of an unchanged one in `<name>.at`), read by its `/last` twin.
     working-state.js— the memory layer STORE (v3.17.0; tier 0 `foundations/` v3.59.0): four tiers under domains/<project>/state/ —
                     project.md (standing brief, human-authored), <scope>/<machine>/current.md
                     (OVERWRITTEN each save), journal.jsonl (append-only). Deliberately NOT routed
@@ -506,6 +507,7 @@ src/brain/in-use.js            — C-3: inUseOf, CLIENT_TO_HARNESS (pure)
 src/brain/backup-needs.js      — C-10: Backup's needs as data (pure)
 src/brain/time-machine.js      — C-9: tmutil read-only line
 src/brain/raw-names.js         — C-12: garbled original names (detect, plan, apply)
+src/brain/quiet-tick.js          — v4.19.0: the two once-a-minute background looks rest until something changed
 src/brain/health-background.js — C-7: the idle background Health scan
 src/routes/computers.js        — /api/computers, PUT /this, /api/presence
 src/routes/raw-names.js        — /api/raw-names/preview, /fix

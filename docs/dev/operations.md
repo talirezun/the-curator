@@ -43,6 +43,12 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites hit real
                     # not a failure. See ci-flake.js + CONTRIBUTING.md.
 # Manifest of which suites are offline vs live lives in scripts/run-tests.js.
 
+# THE RESOURCE GATE (before a release; no browser, $0; about 3 x the minutes):
+node scripts/resource-gate.mjs --minutes 5         # an idle hour of the app's server: no window, Home, Setup
+node scripts/resource-gate.mjs --minutes 5 --slow  # the same on a slowed-down computer (macOS, Linux)
+                    # --state none|home|setup  --json <file>  --where (who wrote, who started git)
+                    # Budgets: scripts/fixtures/resource-budget.mjs. It does NOT see the Electron processes.
+
 # The verification harness (LIVE_LOCAL, a browser, $0; one heavy run at a time):
 node scripts/world-computers.mjs up --computers 2   # 2-3 isolated local "computers", one shared
 node scripts/world-computers.mjs down               # local bare Backup remote; prints the URLs

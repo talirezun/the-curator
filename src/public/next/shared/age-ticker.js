@@ -53,6 +53,7 @@
 // imports it in plain Node and drives `tickAges(root, now)` with a fake root.
 
 import { formatAge } from './age.js';
+import { whileVisible } from './while-visible.js';
 
 export const AGE_TICK_MS = 1000;
 
@@ -156,7 +157,7 @@ export function subscribeAgeTicker(opts) {
   subscribers++;
   if (!timer && typeof setInterval === 'function') {
     lastDay = localDayKey(Date.now());
-    timer = setInterval(pass, AGE_TICK_MS);
+    timer = setInterval(whileVisible(pass), AGE_TICK_MS);
     // A tab hidden overnight gets its interval throttled; the first visible
     // moment re-reads the clock at once instead of up to a second later.
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

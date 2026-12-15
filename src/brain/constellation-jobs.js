@@ -43,6 +43,7 @@ import {
 } from './health-background.js';
 import { hasActiveWrites, isUpdateInProgress } from './write-registry.js';
 import { getSyncJob } from './sync-job.js';
+import { quietTick } from './quiet-tick.js';
 import { isScanInFlight } from './health-summary.js';
 import { buildDomainGraph, compareCodeUnits } from './constellation-graph.js';
 import { changedFraction, FULL_RELAYOUT_FRACTION, DEFAULT_SEED } from './constellation-layout.js';
@@ -355,7 +356,8 @@ export function constellationJobsWanted(env = process.env) {
 export function startConstellationJobs({ env = process.env } = {}) {
   if (state.timer || !constellationJobsWanted(env)) return false;
   state.startedAt = signals.now();
-  state.timer = setInterval(() => { tick().catch(() => {}); }, timing(env).tick);
+  const look = quietTick(tick, { asked: () => state.requested.length > 0 });
+  state.timer = setInterval(() => { look().catch(() => {}); }, timing(env).tick);
   if (typeof state.timer.unref === 'function') state.timer.unref();
   return true;
 }

@@ -1,0 +1,147 @@
+// scripts/test-helpers/idle-server.mjs — one isolated server that can be asked what it costs.
+// Used by scripts/resource-gate.mjs (the release gate) and scripts/test-resource-budget.js
+// (the short offline check).
+//
+//   buildIdleWorld(base, { pages }) → real-world.mjs's computer (12 project folders, the owner's
+//        harness settings, scrubbed) + Backup connected to a bare repository in the same folder.
+//   startMeasured(world, { background, slow }) → the server with write-counter.mjs and
+//        resource-probe.mjs preloaded: { origin, sample(), stop(), get(), log() }
+//   openHome(server, projects) / homePolls / setupPolls — the REQUESTS the page makes, taken from
+//        src/public/next (app.js boot, views/home.js readHome, views/setup/wire.js readOverviewOnce).
+//        There is no browser: what the page itself costs is not in any figure here.
+//   delta(a, b) → what happened between two samples.
+import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as RW from './real-world.mjs';
+
+const FX = path.join(RW.REPO, 'scripts', 'fixtures');
+
+export async function buildIdleWorld(base, { pages = 40 } = {}) {
+  const world = await RW.buildRealWorld(base, { pagesPerDomain: pages });
+  const gitDir = path.join(base, 'knowledge-git');
+  const remote = path.join(base, 'knowledge-remote.git');
+  RW.git(['init', '-q', '--bare', '-b', 'main', remote]);
+  mkdirSync(gitDir, { recursive: true });
+  const g = (...a) => RW.git(['--git-dir', gitDir, '--work-tree', world.domains, ...a], { cwd: world.domains });
+  g('init', '-q', '-b', 'main');
+  for (const [k, v] of [['user.email', 'thecurator@local'], ['user.name', 'The Curator'], ['commit.gpgsign', 'false'], ['curator.workTree', world.domains]]) g('config', k, v);
+  g('remote', 'add', 'origin', remote);
+  g('add', '-A'); g('commit', '-q', '-m', 'one'); g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin');
+  writeFileSync(path.join(world.userData, '.sync-config.json'), JSON.stringify({ repoUrl: 'https://github.com/example/no-such-brain.git', token: '', gitDir }) + '\n', { mode: 0o600 });
+  return world;
+}
+
+/** A command that makes this computer slow for the server: background priority on the efficiency cores (macOS), the lowest priority elsewhere on POSIX. null where there is none (Windows). */
+export function slowPrefix(platform = process.platform) {
+  if (platform === 'darwin' && existsSync('/usr/sbin/taskpolicy')) return ['/usr/sbin/taskpolicy', '-b'];
+  if (platform === 'linux') {
+    try { execFileSync('taskset', ['--version'], { stdio: 'ignore' }); return ['nice', '-n', '19', 'taskset', '-c', '0']; } catch { return ['nice', '-n', '19']; }
+  }
+  return null;
+}
+
+export async function startMeasured(world, { background = false, slow = false, extraEnv = {} } = {}) {
+  const env = {
+    CURATOR_WRITE_COUNTER_OUT: path.join(world.base, 'writes.json'), CURATOR_WRITE_COUNTER_MS: String(24 * 3600 * 1000),
+    // The background jobs a real install runs are off in a test world; the release gate turns them on.
+    ...(background ? { CURATOR_NO_BG_HEALTH: '', CURATOR_BG_HEALTH: '1', CURATOR_BG_CONSTELLATION: '1', CURATOR_LANE_TIMER: '1' } : {}),
+    ...extraEnv,
+  };
+  const t0 = Date.now();
+  const server = await RW.startRealServer(world, {
+    preload: [pathToFileURL(path.join(FX, 'write-counter.mjs')).href, pathToFileURL(path.join(FX, 'resource-probe.mjs')).href],
+    extraEnv: env, ipc: true, prefix: slow ? slowPrefix() || [] : [],
+  });
+  const startMs = Date.now() - t0;
+  let n = 0;
+  const sample = () => new Promise((resolve, reject) => {
+    const id = ++n;
+    const t = setTimeout(() => { server.child.off('message', on); reject(new Error('the server did not answer a sample within 20 s')); }, 20_000);
+    const on = (m) => { if (m && m.sample === id) { clearTimeout(t); server.child.off('message', on); resolve(m); } };
+    server.child.on('message', on);
+    server.child.send({ sample: id });
+  });
+  /** One request as the page makes it. Records what a browser could have stored on disk. */
+  const seen = [];
+  const get = async (url, { method = 'GET', body } = {}) => {
+    const r = await fetch(server.origin + url, {
+      method, headers: { Origin: server.origin, 'Sec-Fetch-Site': 'same-origin', ...(body ? { 'content-type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const text = await r.text();
+    const cc = r.headers.get('cache-control') || '';
+    seen.push({ url, status: r.status, bytes: text.length, storable: method === 'GET' && !/no-store/.test(cc) });
+    try { return JSON.parse(text); } catch { return null; }
+  };
+  return { ...server, startMs, sample, get, seen, background };
+}
+
+const HOME_READS = ['/api/domains/stats', '/api/sharedbrain/list', '/api/memory', '/api/sync/status', '/api/config', '/api/presence',
+  '/api/health/background', '/api/computers', '/api/memory/projects/needs-summary', '/api/needs', '/api/needs/snooze'];
+const BOOT_READS = ['/api/config/ui-detail', '/api/config/ui-state', '/api/config/setup-dock', '/api/ingest-queue/active', '/api/sync/status', '/api/sync/remote-status',
+  '/api/config/instances', '/api/config/model-retirement', '/api/config/settings-files', '/api/setup/instructions-all/team-left'];
+
+export async function readOverview(s) {
+  await s.get('/api/setup/connect/overview');
+  await s.get('/api/setup/instructions-all/plan', { method: 'POST', body: {} });
+}
+async function readHome(s) {
+  const [, , memory] = await Promise.all(HOME_READS.map((u) => s.get(u)));
+  const list = ((memory && memory.projects) || []).slice().sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || ''))).slice(0, 12);
+  await Promise.all(list.map((p) => s.get('/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/last')));
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The requests of one page load that lands on Home, until the needs check is done (asked again every `pollMs`, as Home does). */
+export async function openHome(s, { pollMs = 4000, maxPolls = 15 } = {}) {
+  await Promise.all([Promise.all(BOOT_READS.map((u) => s.get(u))), readOverview(s), readHome(s)]);
+  for (let i = 0; i < maxPolls; i++) {
+    const j = await s.get('/api/memory/projects/needs-summary');
+    if (!j || j.computing !== true) break;
+    await wait(pollMs);
+  }
+  await readHome(s);
+}
+
+/** The timers of an open, visible window: [every ms, what it asks]. */
+export const HOME_POLLS = [
+  [30_000, (s) => s.get('/api/presence')],                    // views/home.js PRESENCE_EVERY_MS
+  [60_000, (s) => s.get('/api/sync/status')],                 // app.js SYNC_BADGE_REFRESH_MS
+  [600_000, (s) => s.get('/api/sync/remote-status')],         // app.js SYNC_REMOTE_REFRESH_MS
+];
+export const SETUP_POLLS = [...HOME_POLLS, [60_000, readOverview]];   // setup/model.js OVERVIEW_POLL_SLOW_MS: nothing changes while idle
+
+/** Files and bytes under a folder (links not followed). */
+export function folderSize(dir) {
+  const out = { files: 0, bytes: 0 };
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else { out.files += 1; try { out.bytes += lstatSync(p).size; } catch { /* gone */ } }
+    }
+  };
+  try { walk(dir); } catch { /* not there */ }
+  return out;
+}
+
+const sum = (rows, f) => (rows || []).reduce((n, r) => n + f(r), 0);
+export function delta(a, b) {
+  const diff = (x, y) => {
+    const m = new Map(x);
+    return y.map(([k, n]) => [k, n - (m.get(k) || 0)]).filter(([, n]) => n > 0).sort((p, q) => q[1] - p[1]);
+  };
+  const wk = (r) => r.path + ' <- ' + r.site;
+  const before = new Map((a.writes || []).map((r) => [wk(r), r.bytes]));
+  const writes = (b.writes || []).map((r) => ({ path: path.basename(r.path), site: r.site, bytes: r.bytes - (before.get(wk(r)) || 0) })).filter((r) => r.bytes > 0).sort((x, y) => y.bytes - x.bytes);
+  const children = diff(a.children, b.children);
+  return {
+    ms: b.at - a.at, cpuMs: b.cpuMs - a.cpuMs, rss: b.rss, rssGrowth: b.rss - a.rss,
+    bytes: sum(writes, (r) => r.bytes), writes,
+    git: sum(children.filter(([k]) => k.startsWith('git')), ([, n]) => n), otherChildren: children.filter(([k]) => !k.startsWith('git')),
+    children, where: diff(a.where, b.where),
+  };
+}
+export { RW };

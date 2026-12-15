@@ -50,6 +50,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { pickFreePort, appUrl } from './lib/port.js';
+import { disableHttpCache, scheduleCacheCleanup, MAIN_WINDOW_V8_CACHE } from './lib/browser-cache.js';
 // One engine per platform (lib/update-engine.js): the Mac engine on darwin,
 // the Windows engine on win32, null elsewhere (no hooks registered).
 import { createUpdateInstaller } from './lib/update-engine.js';
@@ -245,6 +246,13 @@ let aboutPanel = null;
   const aumid = appUserModelIdFor(process.platform);
   if (aumid) app.setAppUserModelId(aumid);
 }
+
+// ── 0b. No web cache on disk ─────────────────────────────────────────────────
+//
+// Before `ready`: Electron reads the switch when it builds the session. Every
+// launch has a new port, so nothing cached was ever used again, and it held the
+// person's own text. The whole argument is in lib/browser-cache.js.
+disableHttpCache(app);
 
 // ── 1. Single instance ───────────────────────────────────────────────────────
 //
@@ -458,6 +466,10 @@ async function boot() {
       console.error('[The Curator] after-update check failed:', err && err.message ? err.message : err);
     });
   }
+
+  // The disk cache earlier versions filled (hundreds of MB): removed quietly,
+  // well after the start. Cookies and local storage are never touched.
+  scheduleCacheCleanup({ userDataDir: app.getPath('sessionData'), session: session.defaultSession, log: trayLog });
 }
 
 // ── 2a. The in-app updater ───────────────────────────────────────────────────
@@ -1978,6 +1990,7 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
+      v8CacheOptions: MAIN_WINDOW_V8_CACHE,   // lib/browser-cache.js
       preload: path.join(__dirname, 'preload.js'),
     },
   });

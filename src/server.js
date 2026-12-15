@@ -136,6 +136,16 @@ recoverIngestQueueOnBoot()
 const app = express();
 const PORT = process.env.PORT || 3333;
 
+// No /api reply is ever kept by a browser: they carry the person's own text
+// (wiki pages, projects, chats), and a browser's disk cache is outside the
+// knowledge folder. Mounted before everything, so a refusal, an unreadable
+// request and a 404 carry it too; a route may only repeat it (the event
+// streams do). `no-cache` is NOT enough: it stores the reply and only asks
+// again before using it. The map's routes keep their ETag: the page sends
+// If-None-Match itself. Static files are not touched — `max-age=0` with an
+// ETag is what refreshes a browser tab after an update.
+app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+
 // Raised from the 100kb default so a large Health batch plan (the broken-link /
 // orphan apply endpoints POST the full plan as JSON — 1000+ entries on a mature
 // domain) doesn't get rejected with HTTP 413. This is a localhost app, so a
