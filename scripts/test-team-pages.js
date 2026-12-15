@@ -207,6 +207,9 @@ section('§3 closed until every piece was on screen for half a second');
   await P.press('prj-team-accept');
   ok(posts() === n && /Read the text to its end first\./.test(P.text()), 'a press on it answers, and sends nothing');
   const pieces = P.seen();
+  onScreen(pieces.slice(-1)); await wait(560);
+  ok(!gateOpen(P), '★ only the end was on screen: still closed');
+  onScreen(pieces.slice(-1), false); P.$('reader-root').innerHTML = ''; await P.press('prj-task-fix-T-009'); pieces.splice(0, pieces.length, ...P.seen());
   onScreen(pieces.slice(0, -1)); await wait(560);
   ok(!gateOpen(P), '★ one piece was never on screen: still closed');
   onScreen(pieces.slice(-1)); await wait(300); onScreen(pieces.slice(-1), false); await wait(300);
@@ -221,7 +224,8 @@ section('§4 presses that do not count');
 {
   const b = P.$('prj-team-accept'); const n = posts();
   P.fire(b, 'click', { detail: 2 }); await wait(30);
-  ok(posts() === n, '★ the second click of a double click');
+  P.fire(P.$('prj-team-decline'), 'click', { detail: 2 }); await wait(30);
+  ok(posts() === n, '★ the second click of a double click, on Accept and on Decline');
   P.fire(b, 'keydown', { key: 'Enter', repeat: true }); P.fire(b, 'click', { detail: 0 }); await wait(30);
   ok(posts() === n, '★ a key held down since another screen');
   // The drawer again: the pointer goes down before the text was read, and up after.
@@ -242,15 +246,27 @@ section('§5 the text changed meanwhile');
   const n = posts();
   await P.press('prj-team-accept'); await wait(400);
   const now = P.drawer().querySelector('[data-offer-text]').getAttribute('data-offer-text');
+  const focusThen = P.doc.activeElement.id; const textThen = P.text(); const openThen = gateOpen(P);
   ok(posts() === n + 1 && sentOut[sentOut.length - 1].body.text === old, 'the press sent the hash of what was on screen');
-  ok(now !== old && /Use the new index\./.test(P.text()) && /The task changed while you were reading it\./.test(P.text()), '★ the new text is shown, and said', P.text());
-  ok(!gateOpen(P) && P.doc.activeElement.id === 'kit-drawer-title', '★ Accept is closed again; focus is at the top of the new text, never on the page', P.doc.activeElement.id);
+  { // Even when the page already knows a newer text than the one that is drawn.
+    const x = P.st.resp.team.asked.find((a) => a.task === 'T-009'); const drawn = P.drawer().querySelector('[data-offer-text]').getAttribute('data-offer-text'); const was = x.text;
+    x.text = 'e'.repeat(64); await P.press('prj-team-decline'); x.text = was;
+    ok(sentOut.at(-1).body.text === drawn && sentOut.at(-1).body.answer === 'declined', '★ the hash is read from the block that shows the text', sentOut.at(-1).body.text);
+    await P.refresh(); P.$('reader-root').innerHTML = ''; await say({ note: 'Use the new index. Again.' }); await P.refresh(); await P.press('prj-task-fix-T-009');
+  }
+  ok(now !== old && /Use the new index\./.test(textThen) && /The task changed while you were reading it\./.test(textThen), '★ the new text is shown, and said', textThen);
+  ok(!openThen && focusThen === 'kit-drawer-title', '★ Accept is closed again; focus is at the top of the new text, never on the page', focusThen);
+  const n2 = posts(); await P.readIt();
   const st = (await read(ben, B)).team.asked.find((a) => a.task === 'T-009').state;
-  await P.readIt();
-  ok(st === 'waiting' && posts() === n + 1, '★ nothing is accepted by itself', st);
+  ok(st === 'waiting' && posts() === n2, '★ nothing is accepted by itself', st);
   // The same by the page's own tick, with the drawer open.
   await say({ note: 'Use the newest index.' }); await P.refresh();
   ok(/Use the newest index\./.test(P.text()) && /The task changed while you were reading it\./.test(P.text()) && !gateOpen(P), '★ a text the tick brought closes it too', P.text());
+  // A drawer that has seen no change yet, read and open, when the tick brings another text.
+  P.$('reader-root').innerHTML = ''; await P.press('prj-task-fix-T-009'); await P.readIt();
+  ok(gateOpen(P) && !/The task changed/.test(P.text()), 'control: opened anew, read, open');
+  await say({ note: 'Use the very newest index.' }); await P.refresh();
+  ok(!gateOpen(P) && /The task changed while you were reading it\./.test(P.text()) && /Use the very newest index\./.test(P.text()), '★ the tick’s text closes an open gate, and says so');
   const keep = P.drawer().querySelector('[data-offer-text]').getAttribute('data-offer-text');
   await P.readIt(); await P.refresh();
   ok(gateOpen(P) && P.drawer().querySelector('[data-offer-text]').getAttribute('data-offer-text') === keep, 'a repaint of the same text leaves it open');
