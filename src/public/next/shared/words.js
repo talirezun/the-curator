@@ -587,6 +587,7 @@ export const REFUSAL_WORDS = Object.freeze({
   'invalid-person': () => ({ simple: 'The Curator could not tell which GitHub account you are.', act: 'Check the GitHub token and try again.' }),
   'invalid-name': () => ({ simple: 'That name cannot be used.', act: 'Use a short name, without special characters.' }),
   'unknown-agent': () => ({ simple: 'That agent is not connected on this computer.', act: 'Pick one of your connected agents.' }),
+  'other-account': (c) => ({ simple: 'This GitHub token belongs to the account ' + (c.used || 'of somebody else') + '. You take part in this project as ' + (c.login || 'another account') + '. Nothing was saved.', act: 'Create the GitHub token as ' + (c.login || 'that account') + ', then paste it here.' }),
   'own-project': () => ({ simple: 'This is your own project: you started it.', act: 'Open it from the project list.' }),
   'invalid-key': () => ({ simple: 'This invite code is not complete.', act: 'Copy the whole invitation again and paste the code.' }),
   'key-in-use': () => ({ simple: 'This computer already has a project with that name from another team.', act: 'Choose another domain for your copy.' }),
@@ -656,6 +657,8 @@ export function namedSentences(n = {}) {
     ['join.found', TEAM_JOIN.found(p, b)],
     ['join.copyDetail', TEAM_JOIN.copyDetail(d)],
     ['start.projectHead', TEAM_START.projectHead(p)],
+    ['seat.needs', TEAM_SEAT.needs(p)],
+    ['seat.apartLine', TEAM_SEAT.apartLine(p)],
     ['noAccess.alreadyAccepted', TEAM_NO_ACCESS.alreadyAccepted(o).detail],
     ['noAccess.message', TEAM_NO_ACCESS.message(p, 'ben-demo')],
     ['leave.staysInTitle', TEAM_LEAVE.staysInTitle(b)],
@@ -772,7 +775,6 @@ export const TEAM_SETUP = Object.freeze({
 });
 /** Why the exchange stopped, as a person reads it (T-API §1 reasons). Anything else: The Curator tries again by itself. */
 const TEAM_TROUBLE = Object.freeze({
-  'team-no-connection': 'This computer has no GitHub token for the team’s folder.',
   'team-token-refused': 'GitHub did not accept your GitHub token for the team’s folder.',
   'team-no-access': 'GitHub does not let you into the team’s folder. Ask the person who invited you to give you access on GitHub.',
   'team-needs-write': TEAM_NO_ACCESS.noWrite,
@@ -783,6 +785,19 @@ const TEAM_TROUBLE = Object.freeze({
   'team-push-refused': 'GitHub did not take the change. A rule of the repository may not allow it.',
   'team-index-newer': 'A newer version of The Curator was used on this computer. Update The Curator.',
   'team-offline': 'GitHub could not be reached. The Curator tries again by itself.',
+});
+/**
+ * A person's OTHER computer: Backup brought the Team project, and GitHub tokens
+ * never travel. One sentence for Home, the project page, Setup and the widget.
+ */
+export const TEAM_SEAT = Object.freeze({
+  needs: (project) => 'This computer needs your GitHub token to take part in the ' + projectQ(project) + '.',
+  who: (login) => (login ? 'Use your GitHub account ' + login + ', the same as on your other computer.' : 'Use the same GitHub account as on your other computer.'),
+  sub: 'Team project · GitHub token',
+  add: 'Add the GitHub token',
+  now: 'This computer takes part now.',
+  apart: 'Not on this computer',
+  apartLine: (project) => 'This computer does not take part in the ' + projectQ(project) + '. Your other computers go on as before.',
 });
 export const teamTrouble = (reason) => TEAM_TROUBLE[reason] || 'GitHub did not answer as expected. The Curator tries again by itself.';
 /** The reasons a new GitHub token can solve. */

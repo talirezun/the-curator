@@ -22,7 +22,7 @@ import { renderFoldRow } from '../../../shared/section.js';
 import { sentModel } from './team-sent.js';
 import { fmtAge } from '../../../shared/format.js';
 import { CHECK_AGAIN } from '../../../shared/verbs.js';
-import { PERSON_AS_OF, WAITING_FOR_GITHUB, TEAM_JOIN, TEAM_LEAVE, TEAM_NO_ACCESS, TEAM_PLACE, TEAM_PROJECT, TEAM_REMOVE, TEAM_SENT, TEAM_SETUP, TEAM_START, TEAM_TOKEN_REASONS, personLabel, refusalWords, repoQ, teamTrouble } from '../../../shared/words.js';
+import { PERSON_AS_OF, WAITING_FOR_GITHUB, TEAM_JOIN, TEAM_LEAVE, TEAM_NO_ACCESS, TEAM_PLACE, TEAM_PROJECT, TEAM_REMOVE, TEAM_SEAT, TEAM_SENT, TEAM_SETUP, TEAM_START, TEAM_TOKEN_REASONS, personLabel, refusalWords, repoQ, teamTrouble } from '../../../shared/words.js';
 import { copyButton } from '../level.js';
 import { choiceCard, esc, fieldHtml, mainActs, optionButton, outcomeHtml, railHtml, refusalHtml } from './common.js';
 import { stack, lead, line, note, acts, github, question, PRIVATE, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, checkPlace, sendToken, nameField, restRows, sharedPress, followField } from './team-parts.js';
@@ -198,6 +198,15 @@ function standsHtml(st) {
     acts(button({ kind: 'destructive', size: 'sm', label: t.youAreOwner ? TEAM_SETUP.stopButton : TEAM_LEAVE.button, asks: true, id: 'su-team-end', attrs: { 'data-su-act': 'team-page', 'data-su-value': t.youAreOwner ? 'stop' : 'leave' } })));
 }
 
+/** This computer has the Team project from Backup and no GitHub token for it: the one step that is missing, or "not on this computer". */
+const noSeat = (st) => !!(st.data && st.data.on && st.data.team && st.data.team.connection && st.data.team.connection.reason === 'team-no-connection');
+function seatHtml(st) {
+  const apart = st.data.team.connection.apart === true;
+  if (apart && !st.adding) return stack(lead(TEAM_SEAT.apartLine(st.project)) + errorHtml(st) + acts(button({ kind: 'secondary', size: 'sm', label: TEAM_SEAT.add, id: 'su-team-seat', attrs: { 'data-su-act': 'team-seat' } })));
+  return stack(notice({ tone: 'attention', title: TEAM_SEAT.needs(st.project), line: TEAM_SEAT.who(st.data.team.login) }) + tokenStepHtml(st) +
+    (apart ? '' : acts(button({ kind: 'quiet', label: TEAM_SEAT.apart, id: 'su-team-apart', disabled: !!st.busy, attrs: { 'data-su-act': 'team-apart' } }))));
+}
+
 /** One of the choices of who plans. */
 const agentOption = (value, title, sub, on) => optionButton({ cls: 'su-opt', radio: true, on, id: 'su-team-a-' + idOf(value), act: 'team-agent', value,
   inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') });
@@ -316,7 +325,8 @@ async function readStands(st, api) {
   const o = await api.get('/api/team/options?domain=' + encodeURIComponent(st.domain) + '&project=' + encodeURIComponent(st.project)).catch(() => null);
   st.agents = o && o.ok === true ? arr(o.agents) : [];
   st.planner = (o && o.ok === true && o.planner) || null;
-  if (t.youAreOwner && !othersOf(t).length && !st.invitation) await readInvitation(st, api);
+  if (noSeat(st)) await whosePlace(st, api);
+  else if (t.youAreOwner && !othersOf(t).length && !st.invitation) await readInvitation(st, api);
 }
 
 export const flow = {
@@ -339,7 +349,7 @@ export const flow = {
   },
   async load(st, api) { await readStands(st, api); api.render(); },
   /** Nothing typed or chosen is open: another project may take the panel. */
-  idle: (st) => !st.busy && (st.started || st.ended || (!!st.data && st.data.on === true && !st.page)),
+  idle: (st) => !st.busy && (st.started || st.ended || (!!st.data && st.data.on === true && !st.page && !noSeat(st))),
   back(st) { return st.page ? 'team-home' : !st.started && st.data && !st.data.on && st.step > 1 ? 'team-prev' : null; },
   input(el, st) { followField(el, st, { 'su-team-name': 'name', 'su-team-repo': 'repo' }); },
   html(st, ctx) {
@@ -349,6 +359,7 @@ export const flow = {
     if (st.page === 'leave') return leaveHtml(st);
     if (st.page === 'remove') return removeHtml(st);
     if (st.page === 'stop') return stopHtml(st);
+    if (!st.page && noSeat(st)) return seatHtml(st);
     if (st.data.on) return st.page === 'planner' ? plannerHtml(st) : st.page === 'sent' ? sentHtml(st, !!(ctx && ctx.pro)) : st.page === 'invite' ? (st.invitation ? stack(inviteCards(st)) : '<p class="su-lead" aria-busy="true">Making the invitation…</p>') : standsHtml(st);
     // The door before deleting found no Team project: nothing to leave, and no offer to start one.
     if (st.ending) return stack(line(refusalWords('team-off').simple));
@@ -384,6 +395,17 @@ export const flow = {
       if (known) { st.connection = known.id; st.connectedRepo = st.place.repo; }
       st.step = st.connectedRepo === st.place.repo ? 3 : 2;
       api.render(); api.focus(st.step === 2 ? TOKEN_FIELD : 'su-team-go'); return;
+    }
+    if (act === 'team-seat') { st.adding = true; api.render(); api.focus(TOKEN_FIELD); return; }
+    if (act === 'team-token' && noSeat(st)) {
+      if (!(await sendToken(st, api, { domain: st.domain, project: st.project }))) return;
+      st.adding = false;
+      await send(st, api, 'check', {});
+      const trouble = st.error;
+      await readStands(st, api);
+      Object.assign(st, { said: TEAM_SEAT.now, error: trouble });
+      changed(st, api); api.render(); api.focus('su-level-back');
+      return;
     }
     if (act === 'team-token') { if (await sendToken(st, api)) { st.step = 3; api.render(); api.focus('su-team-name') || api.focus('su-team-go'); } return; }
     if (act === 'team-start') {
@@ -422,6 +444,10 @@ export const flow = {
       const name = to ? (arr(st.data.team.people).find((p) => String(p.person) === to[1]) || {}).name : (arr(st.agents).find((a) => a.agent === st.agent) || {}).name;
       const j = await send(st, api, 'orchestrator', to ? { person: Number(to[1]), expect: version(st) } : { person: me && me.person, agent: st.agent, expect: version(st) });
       if (j) { st.page = ''; await done(j, to ? TEAM_SETUP.asked(name) : TEAM_SETUP.planNow(harnessOf(name))); api.focus('su-team-plan-back') || api.focus('su-team-plan'); }
+      return;
+    }
+    if (act === 'team-apart') {
+      if (await send(st, api, 'apart', {})) { await readStands(st, api); changed(st, api); api.render(); api.focus('su-team-seat'); }
       return;
     }
     if (act === 'team-check' || act === 'team-restart') {

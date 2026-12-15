@@ -263,6 +263,18 @@ try {
     seam();
   }
   // ─────────────────────────────────────────────────────────────────────
+  section('§6b — v4.19.0: a Team project from Backup without its GitHub token here');
+  {
+    seam({ teamSeats: new Map([['harbor/harbor-app', 'missing'], ['atlas/atlas-maps', 'apart']]) });
+    const ov = (await overview()).body; const s = sec(ov, 'agents-brain'); const all = [...s.items, ...((s.fold && s.fold.items) || [])];
+    const { leftModel } = await import('../src/public/next/views/setup/left.js');
+    const of = (id) => all.find((i) => i.id === 'project:' + id) || {};
+    const items = leftModel(ov, {}).items.filter((i) => i.group === 'team-token');
+    ok(of('harbor/harbor-app').teamToken === 'missing' && of('atlas/atlas-maps').teamToken === 'apart' && !('teamToken' in of('exhibit/exhibit-site')), '★ the overview says which projects wait for a token, in use here or not', all.map((i) => [i.id, i.teamToken]));
+    ok(items.length === 1 && items[0].key === 'project:harbor/harbor-app' && items[0].target.flow === 'team', '★ one thing left in Setup; “Not on this computer” is none', items);
+    seam();
+  }
+  // ─────────────────────────────────────────────────────────────────────
   section('§7 — owner decision M8: an upgrading user who already works gets no new ◆');
   {
     seam({ envKey: false });

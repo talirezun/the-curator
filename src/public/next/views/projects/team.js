@@ -23,7 +23,7 @@ import { drawerGroup, drawerNote, drawerSection } from '../../shared/drawer.js';
 import { wordDiff } from '../../shared/diff.js';
 import { arrivals } from '../../shared/arrivals.js';
 import { fmtAge } from '../../shared/format.js';
-import { TEAM_TASKS, TEAM_PAGE, TEAM_WRONG_PERSON, TEAM_NO_ACCESS, WAITS_TO_ACCEPT, WAITS_FOR, REFUSAL_WORDS, personLabel, cleanName } from '../../shared/words.js';
+import { TEAM_TASKS, TEAM_PAGE, TEAM_SEAT, TEAM_WRONG_PERSON, TEAM_NO_ACCESS, WAITS_TO_ACCEPT, WAITS_FOR, REFUSAL_WORDS, personLabel, cleanName } from '../../shared/words.js';
 import { optionButton } from '../setup/page.js';
 import { projectTarget } from './doors.js';
 import { TASK_STATES } from './tasks.js';
@@ -104,14 +104,17 @@ export function teamModel(resp, o = {}) {
       fix: { label: TEAM_WRONG_PERSON.see, act: 'team-held', attrs: { 'data-held': h.id } } });
   }
   const c = T.connection || {};
-  if (c.state === 'stopped') {
+  const noToken = c.reason === 'team-no-connection';
+  if (c.state === 'stopped' && !(noToken && c.apart)) {
     const t = { ...projectTarget(o.domain, o.project), flow: 'team', step: 1, args: { domain: o.domain, project: o.project } };
-    needs.push({ id: 'team-stopped', dom: 'team-stopped', kind: 'stopped', icon: 'team', reason: TEAM_PAGE.stopped, detail: str(c.message),
+    needs.push({ id: 'team-stopped', dom: 'team-stopped', kind: 'stopped', icon: 'team', reason: noToken ? TEAM_SEAT.needs(o.project) : TEAM_PAGE.stopped, detail: noToken ? '' : str(c.message),
       fix: { label: 'Fix in Setup', act: '', attrs: { 'data-setup-door': JSON.stringify(t) } } });
   }
 
   // ── Things to know, quiet. A sentence that names a person is built here, from its code.
   const notices = [];
+  // What is shown here is what Backup brought; said once, quietly.
+  if (noToken && c.apart) notices.push({ tone: 'info', title: TEAM_SEAT.apartLine(o.project) });
   if (c.reason === 'team-not-yet') notices.push({ tone: 'info', title: str(c.message) });
   if (c.waitingLong === true) notices.push({ tone: 'info', title: TEAM_PAGE.longWaitTitle, line: TEAM_PAGE.longWaitLine, actions: [{ label: TEAM_NO_ACCESS.tryAgain, attrs: { 'data-prj-act': 'team-check' } }] });
   for (const n of arr(T.noticeItems)) if (n && str(n.text)) notices.push({ tone: 'info', title: n.text });

@@ -17,7 +17,7 @@
 //
 // Words are the glossary's (docs/glossary.md "Agents' brain, MCP and Setup").
 
-import { GLOSS_DOMAIN, GLOSS_AGENT_HARNESS, GLOSS_HANDOFF, GLOSS_MCP_SERVER, GLOSS_SKILLS, TEAM_PROJECT, TEAM_SETUP } from '../../shared/words.js';
+import { GLOSS_DOMAIN, GLOSS_AGENT_HARNESS, GLOSS_HANDOFF, GLOSS_MCP_SERVER, GLOSS_SKILLS, TEAM_PROJECT, TEAM_SEAT, TEAM_SETUP } from '../../shared/words.js';
 import { SECTION_IDS } from './target.js';
 
 export const SETUP_WORDS = Object.freeze({
@@ -671,6 +671,9 @@ export function teamLine(domain, project, team) {
   const base = { key: 'team:' + domain + '/' + project, kind: 'team', domain, project };
   if (t.on !== true) return Object.assign(base, { title: TEAM_SETUP.line, sub: '', word: TEAM_SETUP.off, markKind: 'off' });
   const f = t.team || {};
+  if (f.connection && f.connection.reason === 'team-no-connection') {
+    return Object.assign(base, f.connection.apart ? { title: TEAM_PROJECT, sub: TEAM_SEAT.apart, word: TEAM_SETUP.off, markKind: 'off' } : { title: TEAM_PROJECT, sub: TEAM_SEAT.needs(project), word: 'Needs you', markKind: 'needs-you' });
+  }
   const here = (Array.isArray(f.people) ? f.people : []).filter((p) => p && (p.state === 'joined' || p.state === 'newer')).length;
   const need = f.connection && f.connection.state === 'stopped' ? TEAM_SETUP.troubleTitle : f.plannerOffer && f.plannerOffer.toYou ? TEAM_SETUP.planToYou(f.owner) : '';
   return Object.assign(base, { title: TEAM_PROJECT, sub: need || (here > 1 ? '' : TEAM_SETUP.people(here)), word: need ? 'Needs you' : here > 1 ? TEAM_SETUP.people(here) : 'On', markKind: need ? 'needs-you' : 'ready' });

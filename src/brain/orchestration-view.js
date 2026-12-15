@@ -20,7 +20,8 @@ import { getDomainsDir, getComputerName } from './config.js';
 import { prOf } from './spec.js';
 import { loadLaneView, readLaneStatusFile } from './lane-read.js';
 import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath, prIsOwn } from './team-view.js';
-import { getSharedBrains } from './sharedbrain-config.js';
+import { getGithubConnectionForRepo, getSharedBrains } from './sharedbrain-config.js';
+import { readTeamApart } from './team-choices.js';
 
 // ── v4.19.0: THE ONE DOOR TO THE TEAM TRANSPORT ──────────────────────────
 //
@@ -178,7 +179,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     tasks,
     counts,
     needsYou: tb.board ? tb.board.needsYou : [],
-    ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), now }) } : {}),
+    ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), apart: isApart(domain, project) }) } : {}),
   };
 }
 
@@ -323,10 +324,10 @@ export function notSentOf(view, status) {
 }
 
 /** The team's part of every answer. Pure but for brainOfRepo. `status` = teamStatusOf(). */
-export function teamFacts(view, { state = 'active', status = null } = {}) {
+export function teamFacts(view, { state = 'active', status = null, apart = false } = {}) {
   const o = view.orchestrator;
   return {
-    state, owner: view.owner.shown, you: view.me.shown, youAreOwner: view.owner.id === view.me.id, brain: brainOfRepo(view.repo),
+    state, owner: view.owner.shown, you: view.me.shown, login: view.me.login || null, youAreOwner: view.owner.id === view.me.id, brain: brainOfRepo(view.repo),
     unconfirmed: unconfirmedOf(view, status),
     people: view.people.map((p) => (confirmationOf(p, status) === 'never' ? { ...arrivalOf(p, status), login: p.login || null, here: false, state: 'waiting', owner: p.id === view.owner.id, agents: [], computers: [] } : {
       ...arrivalOf(p, status), login: p.login || null, here: p.here, state: p.state, owner: p.id === view.owner.id,
@@ -338,7 +339,7 @@ export function teamFacts(view, { state = 'active', status = null } = {}) {
     asked: view.asked.map(askedWire),
     moved: view.moved.map((m) => ({ task: m.task, to: m.to ? m.to.shown : null, since: iso2(m.since) })),
     held: heldOf(view, status),
-    connection: status ? { state: status.state, reason: status.reason || null, checkedAt: iso2(status.checkedAt), sentAt: iso2(status.sentAt), secondWriter: status.secondWriter === true, message: typeof status.message === 'string' && status.message ? status.message : null, notSent: notSentOf(view, status), waitingLong: (status.waiting || []).some((w) => w && w.long === true) } : null,
+    connection: status ? { state: status.state, reason: status.reason || null, ...(status.reason === NO_TOKEN ? { apart } : {}), checkedAt: iso2(status.checkedAt), sentAt: iso2(status.sentAt), secondWriter: status.secondWriter === true, message: typeof status.message === 'string' && status.message ? status.message : null, notSent: notSentOf(view, status), waitingLong: (status.waiting || []).some((w) => w && w.long === true) } : null,
     notices: view.notices.slice(0, 20),
     // The same by code, with the person's name as a field: a screen builds its sentence from these.
     noticeItems: (Array.isArray(view.noticeItems) ? view.noticeItems : []).slice(0, 20).map((n) => ({ code: n.code, person: isPersonId(n.person) ? personOf(view, n.person) : null, task: n.task || null, text: n.text })),
@@ -353,7 +354,22 @@ export function teamFacts(view, { state = 'active', status = null } = {}) {
  */
 export async function teamsOf(projects) {
   const out = [];
-  for (const p of projects || []) if (p && p.team) out.push({ domain: p.domain, project: p.project, view: p.team, status: await teamStatusOf(p.team.repo) });
+  for (const p of projects || []) if (p && p.team) out.push({ domain: p.domain, project: p.project, view: p.team, status: await teamStatusOf(p.team.repo), apart: isApart(p.domain, p.project) });
+  return out;
+}
+
+/**
+ * v4.19.0: A PERSON'S OTHER COMPUTER. Backup brings the Team project; GitHub
+ * tokens never travel, so there is no connection for it here.
+ */
+export const NO_TOKEN = 'team-no-connection';
+const isApart = (domain, project) => readTeamApart().includes(`${domain}/${project}`);
+/** The Team projects on this computer without a GitHub token: Map "domain/project" → 'missing' | 'apart' (the person said: not on this computer). Local; never throws. */
+export async function teamSeats() {
+  const out = new Map();
+  try {
+    for (const p of await ws.listTeamProjects()) if (p.state === 'active' && p.repo && !getGithubConnectionForRepo(p.repo)) out.set(`${p.domain}/${p.project}`, isApart(p.domain, p.project) ? 'apart' : 'missing');
+  } catch { /* said nowhere rather than wrongly */ }
   return out;
 }
 

@@ -101,7 +101,7 @@ export async function sendToken(st, api, extra) {
   const j = await api.post('/api/team/connect', Object.assign({ repo: st.place.repo, name: str(st.name), token }, extra || {})).catch(() => null);
   st.busy = false;
   // Connected here before: that connection is the one to use.
-  const id = j && (j.ok === true || j.reason === 'already-connected') ? j.connection : null;
+  const id = j && (j.ok === true || (j.reason === 'already-connected' && !(extra && extra.project))) ? j.connection : null;
   if (id) { Object.assign(st, { connection: id, connectedRepo: st.place.repo, login: j.ok === true ? j.login || null : null, blocked: null, error: null }); return true; }
   if (j && (j.reason === 'no-access' || j.reason === 'no-write')) st.blocked = { reason: j.reason, login: typeof j.login === 'string' ? j.login : null };
   else st.error = Object.assign(refusal(j), { reason: j && j.reason });

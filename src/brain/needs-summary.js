@@ -19,7 +19,7 @@
 //     or exclude apply). Each kept entry carries `inUse: true|false`.
 
 import { isStaleIncoming } from '../public/next/shared/project-mark.js';
-import { TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, projectRow } from '../public/next/shared/words.js';
+import { TEAM_SEAT, TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, projectRow } from '../public/next/shared/words.js';
 import { fmtAge } from '../public/next/shared/format.js';
 import { matchTeamPath } from './team-view.js';
 import { fromWire, heldOf } from './orchestration-view.js';
@@ -326,7 +326,7 @@ export function taskNeedsRows(projects) {
  */
 export function teamNeedsRows(teams, now = Date.now()) {
   const out = [];
-  for (const { domain, project, view, status } of Array.isArray(teams) ? teams : []) {
+  for (const { domain, project, view, status, apart } of Array.isArray(teams) ? teams : []) {
     if (!view) continue;
     const at = `${domain}/${project}`;
     const base = { level: 'amber', domain, project };
@@ -359,9 +359,11 @@ export function teamNeedsRows(teams, now = Date.now()) {
         detail: tasks.length ? `The handoff for ${joinList(tasks)} was not sent: it seems to contain a password or key` : 'A change was not sent to the team: it seems to contain a password or key',
         ids: tasks, from: null, fix: page('Open Tasks…', tasks.length ? { task: tasks[0] } : {}) });
     }
-    if (status && status.state === 'stopped') {
+    const noToken = !!status && status.reason === 'team-no-connection';
+    // "Not on this computer" is an answer, not a need.
+    if (status && status.state === 'stopped' && !(noToken && apart)) {
       out.push({ ...base, key: `team-stopped:${at}`, kind: 'team-stopped', reason: status.reason || null, title: projectRow(project),
-        detail: typeof status.message === 'string' && status.message ? status.message : 'The team’s tasks are not exchanged right now.', ids: [], from: null,
+        detail: noToken ? TEAM_SEAT.needs(project) : typeof status.message === 'string' && status.message ? status.message : 'The team’s tasks are not exchanged right now.', ids: [], from: null,
         fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain', item: `project:${at}`, flow: 'team', step: 1, args: { domain, project } } } });
     }
   }
