@@ -392,6 +392,51 @@ try {
     step('v4.18 reduced motion: no token, no offset-path animation; the lines say the end state; the ring is still', r.tokens === 0 && r.tasks >= 3 && r.ring === 'none', JSON.stringify(r));
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   }
+  // ── v4.19.0 (U3; pictures 01, 09): the one door, then people. Layered onto the real readings as above.
+  {
+    const layer = (lane, people) => `(() => { const of = window.fetch; const ago = (m) => new Date(Date.now() - m * 60000).toISOString(); window.__teamAsked = 0;
+      const json = (v) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      window.fetch = async (u, o) => { const url = String(u && u.url ? u.url : u);
+        if (/\\/api\\/team\\//.test(url)) { window.__teamAsked++; return json({ ok: true, on: ${people}, repo: 'acme-demo/platform-brain', team: ${people} ? { brain: { id: 'c1', label: 'Platform team' }, connection: { checkedAt: ago(1) } } : null }); }
+        const r = await of(u, o);
+        if (/\\/api\\/presence(\\?|$)/.test(url) && r.ok) { const j = await r.clone().json();
+          j.lane = { on: ${lane}, trouble: null, sentAt: ago(3), checkedAt: ago(1), arrivedAt: ago(9), openSince: null, backupConnected: true }; j.events = [];
+          for (const c of j.others) { c.sentAt = ago(9); c.backupAt = c.backupAt || ago(1200); }
+          if (${people}) j.people = [{ person: 200, name: 'Ben Ito', asOf: ago(14), confirmation: 'confirmed', saves: [{ harnessId: 'codex', label: 'Codex', computer: 'ThinkPad', at: ago(20), domain: '${DOMAIN}', project: 'exhibit-site', role: null, task: null }] }];
+          return json(j); }
+        if (/\\/api\\/needs(\\?|$)/.test(url) && r.ok && ${people}) return json({ ok: true, rows: [{ key: 'offer:build:x', kind: 'offer', level: 'amber', domain: '${DOMAIN}', project: 'exhibit-site', title: 'Ana Kos asks you to do T-009 Highlight matches', detail: '14 min ago. Your agents do nothing until you accept.', ids: ['T-009'],
+          fix: { kind: 'page', label: 'Read the task…', target: { view: 'projects', tab: 'now', domain: '${DOMAIN}', project: 'exhibit-site', task: 'T-009' } } }] });
+        return r; }; })();`;
+    // One script at a time: each world replaces the one before it.
+    let last = null;
+    const world = async (lane, people) => { if (last) await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: last }); last = (await page.send('Page.addScriptToEvaluateOnNewDocument', { source: layer(lane, people) })).identifier; await home(); };
+    for (const w of [1440, 900, 600]) {
+      await page.setViewport(w, 1000, 1);
+      await world(false, false);
+      step('v4.19 ' + w + ': the backup node says why and holds the one door; no sideways scroll', await page.evaluate(() => { const d = [...document.querySelectorAll('#hm-keep-in-step')].filter((x) => x.getClientRects().length); return d.length === 1 && /handoffs travel only when you back up/.test(d[0].closest('.hm-pc-link').textContent); }) && await noSideways());
+    }
+    step('v4.19: no Team project: /api/team is never asked', await page.evaluate(() => window.__teamAsked) === 0);
+    await page.setViewport(1440, 1000, 1);
+    await world(false, false);
+    const top = await page.evaluate(() => document.querySelector('.hm-presence').getBoundingClientRect().top);
+    await pressAt('#hm-keep-in-step');
+    await until('Setup at the lane’s card', () => { const d = document.querySelector('.su-dock'); return d && /Keep your computers in step/.test(d.textContent); }, null, 15000);
+    step('v4.19: a real press on the door opens the existing card; nothing above moved; focus is not on body', await page.evaluate((t) => Math.abs(document.querySelector('.hm-presence').getBoundingClientRect().top - t) < 2 && document.activeElement !== document.body, top));
+    await page.evaluate(() => { const b = document.querySelector('.su-dock [aria-label="Close Setup"]'); if (b) b.setAttribute('data-e2e-close', '1'); });
+    await pressAt('[data-e2e-close="1"]'); await delay(400);
+    step('v4.19: closing Setup gives focus back to the door', await page.evaluate(() => document.activeElement && document.activeElement.id === 'hm-keep-in-step'));
+    for (const w of [1440, 900]) {
+      await page.setViewport(w, 1200, 1);
+      await world(true, true);
+      const p = await page.evaluate(() => ({ routes: [...document.querySelectorAll('.hm-pc-route')].map((r) => r.textContent.replace(/\s+/g, ' ')), wires: document.querySelectorAll('.hm-pc-wires path').length, cls: window.__cls }));
+      step('v4.19 ' + w + ': two ways to travel, each beside what travels on it, wired; no layout shift', p.routes.length === 2 && /Your backup.*kept in step · checked/.test(p.routes[0]) && /Shared Brain “Platform team”.*Ben Ito.*as of their last update, 14 min ago/.test(p.routes[1]) && p.wires >= 4 && p.cls <= 0.1, JSON.stringify(p));
+      step('v4.19 ' + w + ': no sideways scroll', await noSideways());
+      await shot('v419-home-people-' + w);
+    }
+    await pressAt('[data-need="offer:build:x"] [data-hm-act="tasks"]');
+    await until('the project', () => !!document.querySelector('.prj-page, [data-prj-panel]'), null, 15000).catch(() => null);
+    step('v4.19: Read the task… opens the project', await page.evaluate(() => /exhibit-site/.test((document.getElementById('view-root') || {}).textContent || '') && !document.querySelector('.hm-page')));
+  }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));

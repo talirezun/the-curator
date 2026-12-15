@@ -268,6 +268,7 @@ section('3. F1 — the Delete confirm quotes the count read when it opened');
     // v3.73.0: the confirm's OTHER figures (projects, conversations, raw) —
     // unreadable here, so only the page count is in play, as before.
     loadDeletePreview: () => Promise.resolve(null),
+    readDeleteTeams: () => Promise.resolve(),   // v4.19.0: pinned in test-next-domain-lifecycle §7e
     icon: () => '', escapeHtml, pluralize,
   });
   fns.openLifecycle('delete', state.domains[0]);

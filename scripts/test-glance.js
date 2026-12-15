@@ -142,6 +142,9 @@ await on(ben, async () => {
   const g = await get('/api/glance');
   const row = g.needs.find((x) => x.key === 'offer:build:work/their-search');
   ok(row && row.title === 'Ana Kos asks you to do T-009 Highlight' && row.from.name === 'Ana Kos' && !g.needs.some((x) => /merge/.test(x.detail)), 'Ben: the task offered to him, with who asks; Ana\'s merge is not his need', g.needs);
+  const h = await home();
+  ok(JSON.stringify(drawn(h.page).map((x) => x.slice(0, 3))) === JSON.stringify(g.needs.map((x) => [x.level, x.title, x.detail])) && drawn(h.page).some((x) => x[1] === row.title && x[3] === 1), '★ his Home draws the offer with the widget\'s words, and one press', drawn(h.page));
+  ok(JSON.stringify(drawnNodes(h.page)) === JSON.stringify(g.heard.map((x) => [x.name, x.words])), 'and the same people, as of the same time', drawnNodes(h.page));
   ok(g.setup.known === false, 'the projects were not checked since the app started, and it says so', g.setup);
 });
 {

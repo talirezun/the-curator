@@ -544,6 +544,56 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   eq(HM.presenceStateOf({ inUseNow: true }) + ' ' + HM.presenceStateOf({ openNow: true }) + ' ' + HM.presenceStateOf({}), 'in-use-now open-now used', 'derived states for an older server');
 }
 
+section('§13b v4.19.0 — what a Team project adds to Needs you, as the server words it');
+{
+  const NSUM = await import('../src/brain/needs-summary.js');
+  const from = { person: 100, name: 'Ana Kos', agent: 'Claude Code', computer: 'MacBook Pro', as_of: ago(0.25) };
+  const view = { key: 'u100-7f3c9a21', owner: { id: 100, shown: 'Ana Kos' }, me: { id: 200 }, people: [{ id: 200, name: 'Ben Ito', shown: 'Ben Ito' }, { id: 300, name: 'Cara Lund', shown: 'Cara Lund' }],
+    offers: [{ kind: 'build', task: 'T-009', title: '<b>Highlight</b>', from }], orchestratorOffer: { person: { id: 200 }, number: 3, toYou: true }, held: [] };
+  const status = { state: 'stopped', held: [{ person: 200, computer: '1a2b3c4d', by: { id: 300 }, at: ago(0.1) }], notSent: [{ path: 'projects/u100-7f3c9a21/tasks/T-007.md' }] };
+  const rows = NSUM.teamNeedsRows([{ domain: 'work', project: 'ticket-search', view, status }], NOW);
+  eq(rows.map((x) => x.kind).join(), 'offer,offer,held-back,not-sent,team-stopped', 'control: the server’s own rows, every kind');
+  const needs = HM.homeNeeds({ taskNeeds: rows, now: NOW });
+  ok(needs.length === 5 && needs.every((n, i) => n.key === rows[i].key && n.title === rows[i].title && n.detail === rows[i].detail && n.fix.label === rows[i].fix.label), '★ title, detail, key and button exactly as the server sends them', needs.map((n) => n.title));
+  const split = HM.applySnooze(needs, { rule: { isSnoozable: () => true, isSnoozed: () => false }, items: [], now: NOW });
+  const lv = HM.homeLevels(split.active, { known: true, items: [], projects: [], count: 0 });
+  ok(lv.amber.length === 5 && lv.badge === 5 && split.active.every((x) => !x.snoozable), 'each is amber, counted once, and never offered "Not now"');
+  const { levelsHtml } = await import('../src/public/next/views/home/page.js');
+  const html = levelsHtml(lv, null);
+  const lis = html.split('<li class="hm-need"').slice(1);
+  ok(lis.every((l) => (l.match(/<button /g) || []).length === 1), '★ one press for each');
+  ok(!/<b>Highlight/.test(html) && /&lt;b&gt;Highlight/.test(html), 'a task’s title is another person’s text: drawn as text');
+  ok(/data-hm-act="tasks"[^>]*data-hm-task="T-009"/.test(lis[0]) && /data-hm-plan="1"/.test(lis[1]) && /data-hm-held="200-1a2b3c4d"/.test(lis[2]) && /data-hm-task="T-007"/.test(lis[3]), 'the press says where: the task, the role offered, the change held back', lis.map((l) => (/<button [^>]*>/.exec(l) || [''])[0]));
+  ok(/data-setup-door="[^"]*&quot;flow&quot;:&quot;team&quot;/.test(lis[4]) && /Fix in Setup/.test(lis[4]), 'a team that stopped: its door into Setup');
+  ok(HM.teamNeedRows([{ ...rows[0], fix: null }, { ...rows[0], kind: 'else' }, rows[0], rows[0]]).length === 1, 'a row with no place to go, of a kind nobody knows, or twice: not drawn');
+  const card = HM.homeCards({ projects: [{ domain: 'work', project: 'ticket-search', needs: [], needRows: [], keptAt: ago(0.1), resumes: true }], taskNeeds: [rows[0]], now: NOW }).agents.rows[0];
+  ok(card.kind === 'needs-you', 'the Agents’ brain card says Needs you for that project too', card);
+  const T = (teams) => HM.homeCards({ team: { enabled: true, connections: [{ id: 'c1', label: 'Platform team', local_domains: [], last_pull_at: ago(2) }] }, teams, now: NOW }).team.rows[0].sub;
+  ok(T([{ project: 'ticket-search', brain: { id: 'c1' } }]) === 'used by your project ticket-search' && T([]) === 'member' && T([{ project: 'x', brain: { id: 'c2' } }]) === 'member', 'the Team’s brain card names the Team project that lives there (picture 09); without one, as it was');
+  // F7: one computer by its name, one nobody named or several by their number.
+  const inc = (names) => HM.homeNeeds({ sync: { configured: true, needs: [] }, now: NOW, projects: names.map((n, i) => ({ domain: 'work', project: 'p' + i, keptAt: ago(0.1), inUse: true, savedAnywhere: true, needs: ['x'], needRows: [{ title: 'newer', kind: 'sync-incoming', computerName: n, use: '' }] })) })[0];
+  eq(inc(['Mac mini']).title, 'Mac mini saved newer handoffs', 'one named computer: its name');
+  eq(inc([null]).title + ' | ' + inc(['Unnamed computer']).title, '1 computer saved newer handoffs | 1 computer saved newer handoffs', 'F7: one nobody named is counted, never a name that says nothing');
+  eq(inc(['Mac mini', 'Unnamed computer']).title + ' / ' + inc(['Mac mini', 'Unnamed computer']).detail, '2 computers saved newer handoffs / Projects p0 and p1 · Back up now brings them here', 'picture 01’s row');
+}
+
+section('§13c v4.19.0 — Home asks for a Team project only when there are other people');
+{
+  const { functionSource } = await import('./test-helpers/source-scan.js');
+  const SRC13 = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
+  const asked = [];
+  const answer = (u) => (/ticket-search$/.test(u) ? { ok: true, on: true, repo: 'a/b', team: { brain: { id: 'c1', label: 'Platform team' }, connection: { checkedAt: 'T' } } } : { ok: true, on: false, team: null });
+  const readTeams = new Function('getJson', 'HOME_PROJECT_CAP', 'let teamsKnown = [];\n' + functionSource(SRC13, 'readTeams') + '\nreturn readTeams;')(async (u) => { asked.push(u); return answer(u); }, 60);
+  const list = [{ domain: 'w', project: 'a' }, { domain: 'w', project: 'ticket-search' }];
+  ok((await readTeams({ ok: true }, list)).length === 0 && (await readTeams(null, list)).length === 0 && asked.length === 0, '★ no other people: not one request');
+  const P = (saves) => ({ ok: true, people: [{ person: 200, name: 'Ben Ito', saves }] });
+  const r = await readTeams(P([{ domain: 'w', project: 'ticket-search' }]), list);
+  ok(asked.join() === '/api/team/w/ticket-search' && JSON.stringify(r) === JSON.stringify([{ domain: 'w', project: 'ticket-search', brain: { id: 'c1', label: 'Platform team' }, repo: 'a/b', checkedAt: 'T' }]), 'only the projects their agents saved in', asked);
+  asked.length = 0; await readTeams({ ok: true }, list); await readTeams(P([]), list); const first = asked.length; asked.length = 0; await readTeams(P([]), list);
+  ok(first === 2 && asked.join() === '/api/team/w/ticket-search', 'nobody saved yet: the listed projects are looked at once, then only the Team project', [first, asked]);
+  ok(/^\/api\/team\/w\//.test(asked[0]) && !/find/.test(functionSource(SRC13, 'readTeams')), 'a local read: GitHub is never asked from Home');
+}
+
 section('§14 v4.13.0 the chip from v4.12.1 kept, with this computer’s automatic backup (N-5, §6-4)');
 {
   const s = { configured: true, lastSync: ago(2), changesCount: 20, needsCount: 0, needs: [] };

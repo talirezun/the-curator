@@ -126,7 +126,7 @@ function view(o) {
   const { box, env } = sandbox();
   box.state = Object.assign(box.fresh(), { loading: false, enabled: true }, o.state || {});
   box.state.connections = o.connections || [];
-  box.tb = Object.assign(box.freshTeam(), { stats: STATS, openId: o.open || null, people: o.people || {} });
+  box.tb = Object.assign(box.freshTeam(), { stats: STATS, openId: o.open || null, people: o.people || {}, projects: o.projects || {} });
   for (const [id, over] of Object.entries(o.cards || {})) Object.assign(box.ensureCard(id), over);
   env.pro = !!o.pro;
   for (const b of o.busy || []) env.busy.add(b);

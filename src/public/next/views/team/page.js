@@ -38,6 +38,8 @@
 // verdict is drawn in BOTH modes. Pro adds the people TABLE (times sent, first
 // and last sent) and the connection's facts grid; it removes nothing.
 
+import { setupDoor } from '../projects/doors.js';
+import { TEAM_PROJECTS } from '../../shared/words.js';
 import { button, infoTip, linkButton, iconButton } from '../../shared/button.js';
 import { markerShape, marker } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
@@ -287,7 +289,9 @@ export function brainPageHtml(m) {
       info: infoTip({ id: 'tb-who-info', key: 'team.who-wrote' }) }) +
     (m.revokeHtml || '') +
     '<div class="tb-card tb-conn-card">' + conn + '</div>' +
-    (m.panelsHtml || '');
+    (m.panelsHtml || '') +
+    // v4.19.0: last on the page, because it arrives after the first paint: nothing above it moves.
+    projectsHtml(m.projects);
   return page({
     kind: 'brain',
     kickerHtml: kicker('Shared Brains', true),
@@ -299,6 +303,13 @@ export function brainPageHtml(m) {
     body: '<div class="sb-card tb-brain" data-conn-id="' + esc(m.id) + '">' + (m.shownTokenHtml || '') + body + '</div>',
     after: quietLine({ path: m.repoLine || 'plain markdown in a repository the group owns', kind: 'git', proHint: proHint(pro) }),
   });
+}
+
+/** The projects that use this Shared Brain, and the Team projects to join (model projectRows). */
+function projectsHtml(rows) {
+  if (!Array.isArray(rows) || !rows.length) return '';
+  return section(TEAM_PROJECTS.head, '<div class="tb-card">' + rows.map((r) => brainRow({ key: 'project-' + r.key, icon: 'project', title: r.title,
+    actionHtml: r.join ? setupDoor(r.join.target, { id: 'tb-join-' + r.key, label: r.join.label }) : '' })).join('') + '</div>');
 }
 
 function peopleHtml(p, pro) {

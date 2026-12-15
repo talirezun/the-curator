@@ -22,7 +22,7 @@ import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { setupDoor } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
 import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES, ORCHESTRATOR_TAG } from './model.js';
-import { KEPT_IN_STEP, HOME_WORDS } from '../../shared/words.js';
+import { KEPT_IN_STEP, HOME_WORDS, HOME_U3 } from '../../shared/words.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -141,7 +141,7 @@ function card(brain, c, loading) {
   if (loading) return '<article class="hm-card" data-brain="' + brain + '" aria-busy="true">' + head + skeletonRows(3) + '</article>';
   const rows = c.rows.length
     ? c.rows.map((r) => '<div class="hm-row"><span class="hm-row-ic" aria-hidden="true">' + icon(brain === 'you' ? 'domain' : brain === 'team' ? 'team' : 'project', { size: 15 }) + '</span>' +
-        '<span class="hm-row-text"><span class="hm-row-title">' + esc(r.title) + '</span>' + (r.sub ? '<span class="hm-row-sub">' + esc(r.sub) + '</span>' : '') + '</span>' +
+        '<span class="hm-row-text"><span class="hm-row-title" title="' + esc(r.title) + '">' + esc(r.title) + '</span>' + (r.sub ? '<span class="hm-row-sub" title="' + esc(r.sub) + '">' + esc(r.sub) + '</span>' : '') + '</span>' +
         mark(r.kind, r.word) + '</div>').join('') + (c.more ? '<p class="hm-more">and ' + fmtCount(c.more) + ' more</p>' : '')
     : '<p class="hm-empty">' + esc(c.empty) + '</p>';
   return '<article class="hm-card" data-brain="' + brain + '">' + head + rows + '</article>';
@@ -248,10 +248,10 @@ export function presenceHtml(m, o = {}) {
   const linkNode = (ic, title, lines, attr = '') => '<div class="hm-pc-link"' + attr + '><span class="hm-pc-link-node">' + icon(ic, { size: 14 }) + '<span><strong>' + esc(title) + '</strong>' + lines + '</span></span></div>';
   // v4.19.0 (pictures 01, 09): each way to travel stands beside what travels on it. Your backup: where it
   // is, how the connection stands (shared/arrivals.js) and, while it is off, the ONE door to keeping the
-  // computers in step. While it is stopped its sentence is the Needs-you row's, so the node says one word.
+  // computers in step. While it is stopped its sentence is the Needs-you row's, so the node only says that it is.
   const c0 = m.connection;
   const link = m.backupConnected || o.link
-    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) : '') + line(c0.state === 'stopped' ? c0.node.split(':')[0] : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
+    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
       + (c0.door ? '<span class="hm-pc-door">' + setupDoor({ section: c0.door.section, item: c0.door.item, flow: c0.door.flow }, { id: 'hm-keep-in-step', label: c0.door.label }) + '</span>' : ''), ' data-pc-connection="' + esc(c0.state) + '"') : '';
   const route = (linkHtml, nodes) => '<div class="hm-pc-route">' + linkHtml + '<div class="hm-pc-others">' + nodes + '</div></div>';
   let at = 0;

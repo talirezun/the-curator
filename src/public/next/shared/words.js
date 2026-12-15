@@ -668,7 +668,15 @@ export const HOME_U3 = Object.freeze({
   peopleWork: (n, names) => n + ' people work on ' + HOME_U3.onProjects(names),
   /** The one-project sentence is HOME_WORDS.usedBy; this one takes several. */
   usedBy: (names) => (names.length === 1 ? HOME_WORDS.usedBy(names[0]) : 'used by your ' + lowerProjects(names)),
+  nodeStopped: 'not kept in step right now',
   newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
+});
+/** Team's brain › one Shared Brain › Projects: who reads it, and the Team projects to join. */
+export const TEAM_PROJECTS = Object.freeze({
+  head: 'Projects',
+  usedBy: (names) => { const t = HOME_U3.usedBy(names); return t.charAt(0).toUpperCase() + t.slice(1); },
+  /** HOME_WORDS.foundJoin as a row and its button: [sentence, "Join…"]. */
+  found: (owner, project) => { const t = HOME_WORDS.foundJoin(owner || 'Someone', project); const i = t.lastIndexOf(' · '); return [t.slice(0, i), t.slice(i + 3)]; },
 });
 /** Deleting a domain that holds a live Team project: leave or stop it first (one line per project). */
 export const DELETE_TEAM = Object.freeze({
