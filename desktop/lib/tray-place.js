@@ -5,7 +5,7 @@
  * The page side calls the very functions Home's own presses call.
  */
 const VIEWS = new Set(['home', 'projects', 'setup', 'team', 'sync']);
-const KEYS = { projects: ['domain', 'project', 'task', 'tab'], setup: ['section', 'item', 'flow', 'left'], team: ['connection'] };
+const KEYS = { projects: ['domain', 'project', 'task', 'held', 'tab'], setup: ['section', 'item', 'flow', 'left'], team: ['connection'] };
 const short = (x) => typeof x === 'string' && x.length > 0 && x.length <= 200 && !/[\u0000-\u001f]/.test(x);
 
 /** The place a target names, or Home. */
@@ -14,6 +14,8 @@ export function vetPlace(target) {
   if (!VIEWS.has(t.view)) return { view: 'home' };
   const out = { view: t.view };
   for (const k of KEYS[t.view] || []) if (short(t[k])) out[k] = t[k];
+  // A request to plan, or a change held back, is answered in that project's own drawer.
+  if (t.view === 'projects' && t.plan === true) out.plan = true;
   if (t.view === 'setup') {
     if (Number.isInteger(t.step)) out.step = t.step;
     out.args = Object.fromEntries(Object.entries(t.args && typeof t.args === 'object' ? t.args : {}).filter(([k, v]) => /^[a-z]{1,20}$/i.test(k) && short(v)));
@@ -30,7 +32,7 @@ export async function goInPage(place, load) {
     document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: target }));
   } else if (place.view === 'projects') {
     const { requestProject } = await load('/next/views/memory.js');
-    if (place.domain && place.project) requestProject(place.domain, place.project, place.tab || place.task ? { needs: true, tab: place.tab || 'now', task: place.task || '' } : undefined);
+    if (place.domain && place.project) requestProject(place.domain, place.project, place.tab || place.task || place.held || place.plan ? { needs: true, tab: place.tab || 'now', task: place.task || '', held: place.held || '', plan: place.plan === true } : undefined);
     navigate('memory');
   } else if (place.view === 'team') {
     const { goToTeamBrain } = await load('/next/views/shared.js');

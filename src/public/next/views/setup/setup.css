@@ -356,6 +356,8 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-held { position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-5); padding: var(--space-3) 0; background: var(--surface-overlay); }
 /* "Copied ✓" on a primary keeps the primary's own ink (the kit's green is for a quiet face). */
 .su-panel .btn-primary[class*="copied"] { color: var(--text-on-accent); }
-/* What the team sees: an agent's text, word for word, read as text. */
-.su-sent .su-group-h { margin-bottom: var(--space-2); }
-.su-sent-text { margin: 0; color: var(--text-2); font: var(--type-body-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.su-rail + .su-stack { margin-top: var(--space-6); }
+/* What the team sees: the app's version and the codes, neutral and last (one sentence in Simple, the table in Pro). */
+.su-nums { padding: var(--space-5) var(--space-7); border-radius: var(--radius-lg); background: var(--surface-sunken); }
+.su-nums .su-line { margin: 0; }
+.su-nums .pro-more { margin: var(--space-2) 0 0 11px; }

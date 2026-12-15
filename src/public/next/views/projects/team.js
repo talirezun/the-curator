@@ -253,9 +253,13 @@ export function offerDrawerParts(tm, key, st = {}, o = {}) {
   else if (x.again) body.push(infoLine(TEAM_PAGE.askedAgain));
   body.push(quoteHtml(tm, x));
   const t = o.task;
-  if (x.kind === 'review' && t && t.pr && str(t.pr.label)) {
-    body.push(drawerGroup({ label: 'What to review', rows: [{ icon: 'git', title: 'Pull request ' + t.pr.label, sub: str(t.who || t.by),
-      ...(/^https?:\/\//i.test(str(t.pr.url)) ? { action: { label: 'Open ' + t.pr.label, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': x.task, 'data-href': t.pr.url } } } : {}) }] }));
+  // The pull request of the QUESTION (it is in the hash that Accept sends back): after "the text changed" the task's own row is still the old one.
+  const pr = x.pr !== undefined ? x.pr : t && t.pr;
+  if (x.kind === 'review' && pr && str(pr.label)) {
+    // A link only when the task's row gives one for this very pull request: the server does that on the project's own repository alone.
+    const url = t && t.pr && t.pr.label === pr.label && /^https?:\/\//i.test(str(t.pr.url)) ? t.pr.url : '';
+    body.push('<div data-seen="1">' + drawerGroup({ label: 'What to review', rows: [{ icon: 'git', title: 'Pull request ' + pr.label, sub: str(t && (t.who || t.by)),
+      ...(url ? { action: { label: 'Open ' + pr.label, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': x.task, 'data-href': url } } } : {}) }] }) + '</div>');
   }
   if (tm.agents.length) body.push(agentPickHtml(tm.agents, on, TEAM_TASKS.whichAgent, tm.now), infoLine(TEAM_TASKS.acceptExplain(label)));
   else body.push(infoLine(TEAM_PAGE.noAgent));

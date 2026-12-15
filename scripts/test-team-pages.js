@@ -305,6 +305,17 @@ section('§6 accepted, given back, declined');
   // Declining needs no reading time, and is one press.
   await P.press('prj-task-fix-T-006-review');
   ok(/Ana Kos asks your agent to review this\./.test(P.text()) && /Pull request #415/.test(P.text()), 'a review names what to review', P.text());
+  {
+    // The server's newer question while the page still has the old task: the drawer names the pull request that Accept would take.
+    const m = modelOf(P.st.resp, B); const x = m.team.asked.get('review:T-006'); const row = m.all.find((t) => t.id === 'T-006');
+    // This world's project has no repository address; with one, the server gives the row this link.
+    const task = { ...row, pr: { ...row.pr, url: 'https://github.com/acme-demo/ticket-search/pull/415' } };
+    const draw = (pr) => DR.drawerMarkup(DR.drawerContent(TM.offerDrawerParts(m.team, 'review:T-006', { changed: true, fresh: { ...x, pr } }, { task })));
+    const [now, newer, foreign, none] = [draw(x.pr), draw({ label: '#500', url: null }), draw({ label: 'other-demo/elsewhere#7', url: null }), draw(null)];
+    ok(task.pr.label === '#415' && /data-href="https:\/\/github\.com\/[^"]*\/pull\/415"/.test(now), 'control: the task’s own pull request has its link', [task.pr, words(now)]);
+    ok(/Pull request #500/.test(words(newer)) && !/415/.test(newer) && !/task-open-pr/.test(newer) && newer.indexOf('#500') < newer.indexOf('id="prj-team-accept"') && /data-seen="1"><section[^>]*aria-label="What to review"/.test(newer), '★ the text changed: the new pull request, above Accept and part of what must be seen; the old one nowhere', words(newer));
+    ok(/Pull request other-demo\/elsewhere#7/.test(words(foreign)) && !/task-open-pr|data-href|<a /.test(foreign) && !/Pull request/.test(words(none)), '★ another repository’s pull request is plain text, never a link; none asked: none named', words(foreign));
+  }
   sendAnswer = { ok: false, reason: 'team-offline', message: 'x' };
   await P.press('prj-team-decline'); await wait(400);
   ok(sentOut.at(-1).body.answer === 'declined' && sentOut.at(-1).body.kind === 'review' && !('agent' in sentOut.at(-1).body) && /Ana sees it as soon as GitHub can be reached\./.test(P.st.toasts.at(-1).lines.join(' ')), 'declined; GitHub away: it says when Ana sees it', P.st.toasts.at(-1));
@@ -391,6 +402,13 @@ section('§10 another person’s text is text');
 
 section('§11 who plans');
 {
+  // Declining is as easy as accepting, in the same drawer: one press, no text to read first.
+  const first = await W.on(ana, async () => { const v = await W.WS.readTeam(A.d, A.p); return W.TR.offerOrchestrator(A.d, A.p, { person: 200, expect: v.version }); });
+  await W.round(); await P.refresh(); P.$('reader-root').innerHTML = '';
+  ok(P.env.teamPage.arrive({ plan: true }) === true && P.$('prj-team-decline') && !P.$('prj-team-decline').disabled && !gateOpen(P), 'the drawer opens with Decline ready, Accept closed until the text was seen', P.text());
+  await P.press('prj-team-decline'); await wait(400);
+  ok(sentOut.at(-1).body.answer === 'declined' && sentOut.at(-1).body.offer === first.offer && !('agent' in sentOut.at(-1).body) && /keeps planning the tasks/.test(P.st.toasts.at(-1).title), '★ Decline: one press', [sentOut.at(-1), P.st.toasts.at(-1)]);
+  await W.round(); P.$('reader-root').innerHTML = '';
   const offered = await W.on(ana, async () => { const v = await W.WS.readTeam(A.d, A.p); return W.TR.offerOrchestrator(A.d, A.p, { person: 200, expect: v.version }); });
   await W.round(); await P.refresh();
   ok(offered.ok && modelOf(P.st.resp, B).needs.some((n) => n.reason === 'Ana Kos asks you to plan the tasks' && n.detail === 'Until you accept, Ana plans them.'), 'Ben is asked to plan', modelOf(P.st.resp, B).needs.map((n) => n.reason));

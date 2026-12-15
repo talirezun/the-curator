@@ -197,6 +197,44 @@ export function drawerGroup(o) {
 }
 
 /**
+ * WHOSE THINGS THESE ARE (v4.19.0, picture 13): a card whose head names one
+ * person, one project or one place, in the colour that already stands for it:
+ * `brain: 'team'` (blue: a person, the team), `brain: 'agents'` (magenta: a
+ * project), none (grey: neither). ONE part for every Setup › Team screen.
+ *
+ *   title · rest?   the head's words ("Ana Kos (you)" · "MacBook Pro")
+ *   icon?           the head's glyph; without it the brain's own
+ *   action?         ONE button in the head; each row may have one too
+ *   bodyHtml?       TRUSTED kit markup above the rows (a field)
+ *   rows            [{ icon | mono, title, sub? (text or [texts]), end?, action?, texts?: [{label?, text}] }]
+ *                   `mono`: an agent harness's two letters; `end`: a short fact
+ *                   at the right; `texts`: shown whole, word for word, as text
+ */
+export function drawerCard(o) {
+  const opts = o || {};
+  const title = str(opts.title);
+  if (!title) throw new Error('drawer: a card needs a title');
+  const brain = opts.brain === undefined || opts.brain === null ? null : brainOf(opts.brain);
+  const tile = '<span class="kit-drawer-card-ic" aria-hidden="true">' + iconSvg(str(opts.icon) || (brain ? brain.glyph : 'page'), { size: 15 }) + '</span>';
+  const act = (a) => (a ? button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, icon: a.icon, attrs: a.attrs, id: a.id }) : '');
+  const rows = (Array.isArray(opts.rows) ? opts.rows : []).filter(Boolean);
+  return '<section class="kit-drawer-card"' + (brain ? ' data-brain="' + brain.id + '"' : '') + ' aria-label="' + escapeHtml(title) + '">' +
+    '<h3 class="kit-drawer-card-h">' + tile + '<span class="kit-drawer-card-name"><b>' + escapeHtml(title) + '</b>' + (str(opts.rest) ? ' · ' + escapeHtml(opts.rest) : '') + '</span>' + act(opts.action) + '</h3>' +
+    (typeof opts.bodyHtml === 'string' && opts.bodyHtml ? '<div class="kit-drawer-card-body">' + opts.bodyHtml + '</div>' : '') +
+    (rows.length ? '<ul class="kit-drawer-card-list">' + rows.map((r) => {
+      if (!str(r.title)) throw new Error('drawer: a line needs a title');
+      const mark = str(r.mono) ? '<span class="kit-ho-mono" aria-hidden="true">' + escapeHtml(r.mono) + '</span>' : iconSvg(r.icon, { size: 16 });
+      const subs = (Array.isArray(r.sub) ? r.sub : [r.sub]).filter(str);
+      const end = act(r.action) || (str(r.end) ? '<small>' + escapeHtml(r.end) + '</small>' : '');
+      return '<li class="kit-drawer-card-li' + (str(r.mono) ? ' is-mono' : '') + '">' + mark +
+        '<span class="kit-drawer-card-text">' + escapeHtml(r.title) + subs.map((s) => '<small>' + escapeHtml(s) + '</small>').join('') + '</span>' + end +
+        (Array.isArray(r.texts) ? r.texts : []).map((t) => '<div class="kit-drawer-card-long">' + (str(t.label) ? '<small>' + escapeHtml(t.label) + '</small>' : '') + '<p>' + escapeHtml(t.text) + '</p></div>').join('') + '</li>';
+    }).join('') + '</ul>' : '') + '</section>';
+}
+/** The cards of one screen: under each other, side by side where the panel is wide enough (by its own width, no rule for the wide panel). */
+export const drawerCards = (html) => '<div class="kit-drawer-cards">' + html + '</div>';
+
+/**
  * A PART OF A DOCUMENT shown in a drawer (P7-1: the latest note, by its own
  * parts): a route-label head ("NEXT STEPS · 3") over TRUSTED rendered
  * markdown (shared/markdown.js, escape-first). No head when `label` is empty.
@@ -216,10 +254,10 @@ export function drawerNote(words, linkHtml) {
 }
 
 /** A drawer's facts: [{ k, v }] as a definition list (text only, escaped). */
-export function drawerFacts(list) {
+export function drawerFacts(list, o) {
   const facts = (Array.isArray(list) ? list : []).filter((f) => f && str(String(f.k == null ? '' : f.k)));
   if (!facts.length) return '';
-  return '<dl class="kit-drawer-facts">' + facts.map((f) => '<dt>' + escapeHtml(f.k) + '</dt><dd>' + escapeHtml(f.v) + '</dd>').join('') + '</dl>';
+  return '<dl class="kit-drawer-facts' + (o && o.codes ? ' is-codes' : '') + '">' + facts.map((f) => '<dt>' + escapeHtml(f.k) + '</dt><dd>' + escapeHtml(f.v) + '</dd>').join('') + '</dl>';
 }
 
 /** The markup app.js draws for a drawer payload (pure, so a suite can render it). */
