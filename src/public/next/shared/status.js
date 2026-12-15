@@ -225,6 +225,9 @@ export const MARKER_WORDS = Object.freeze({
     // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
     // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
     'To do', 'Canceled',
+    // v4.19.0 (contract §1.2, §10): connected here, nothing to fix, has not read or saved
+    // this project here yet. The ring, never amber: it is not a need. Retires 'Not here yet'.
+    'Ready to start',
     // v4.16.2: a harness connected here whose project is idle on this computer and
     // has no folder set (v4.15.0 idleFolder): quiet, not ◆ — nothing to fix now.
     'Folder not set']),
@@ -248,7 +251,10 @@ export const MARKER_WORDS = Object.freeze({
     // v4.17.0 (§3.7): a harness connected here that has not saved yet.
     'Waiting for its first handoff',
     // v4.18.0 (contract §1.1): a task whose work is there, nothing wrong.
-    'In review']),
+    'In review',
+    // v4.19.0 (Amendment O1): another person's change that GitHub has not confirmed
+    // yet is not followed. Quiet grey, never a warning.
+    'Waiting for GitHub to confirm']),
   // v4.17.0 (§3.7, owner A9): an OPTIONAL update — quiet, never ◆, never red:
   // the older version still works.
   'update': Object.freeze(['Update available']),

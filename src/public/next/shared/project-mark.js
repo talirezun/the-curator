@@ -66,6 +66,14 @@ export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'ins
  * still works is an optional update, never a need: A9). ONE rule for the
  * sidebar's word and the Handoffs tab's colour.
  */
+/**
+ * v4.19.0 (contract §10): `first-save` is RETIRED. A project that was read here
+ * (`p.readHereAt`) is "Can continue" with no save; "no save yet" is never a need.
+ * projectMark() skips these classes; the constants stay until the Setup views
+ * stop using them (listed in W-API.md for removal).
+ */
+export const RETIRED_NEED_CLASSES = Object.freeze(['first-save']);
+
 export const raisesProject = (cls) => cls === 'instructions-old' || !SETUP_OWNED_CLASSES.includes(cls);
 
 /**
@@ -211,7 +219,9 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
     kind, count: 0, snoozed: 0, word, setupWord: kind === 'needs' ? W('Needs you') : W(word.simple), first: null, ...extra,
   });
   // A project never saved anywhere: the first-run walk (DESIGN §4).
-  if (q.savedAnywhere === false) return mark('waiting', W('Waiting for its first handoff'));
+  // v4.19.0 (§10): read here and never saved is not "waiting": it can continue.
+  const readHere = typeof q.readHereAt === 'string' ? Number.isFinite(Date.parse(q.readHereAt)) : Number.isFinite(q.readHereAt);
+  if (q.savedAnywhere === false && !readHere) return mark('waiting', W('Waiting for its first handoff'));
   const rows = needRowsOf(q);
   const at = typeof q.checkedAt === 'string' ? Date.parse(q.checkedAt) : (Number.isFinite(q.checkedAt) ? q.checkedAt : NaN);
   if (rows === null || !Number.isFinite(at)) return mark('unknown', W('Not checked here'));
@@ -225,6 +235,7 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   for (const row of rows) {
     if (isStaleIncoming(row, q.checkedAt, lastSyncAt)) continue;   // a later backup brought them in
     const cls = needClass(row);
+    if (RETIRED_NEED_CLASSES.includes(cls)) continue;   // v4.19.0 (§10): no such row
     if (!countsHere(cls, q)) continue;   // A9 · v4.14.2 · the idle rule (THIS_COMPUTER_CLASSES)
     if (isSnz(snoozeKeyOf(q, row), row)) { nSnoozed++; continue; }
     count++;

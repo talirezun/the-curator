@@ -232,3 +232,431 @@ export const RETIRED_AGENTS_WORDS = Object.freeze([
   'note', 'Next session', 'Recent sessions', 'Past sessions',
   'stream', 'run', 'Knowledge', 'Copy the drafting request', 'Suggest a reading plan',
 ]);
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  v4.19.0 · PACKAGE W · THE WORDS OF TEAM PROJECTS AND SHARED FACTS
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// Every sentence the owner approved on 2026-12-15 (CONTRACT-v4190 §1.3, §1.4,
+// §6 refusals, §9.1, §10, §13, Amendment O1), by screen. NOT YET USED BY ANY
+// VIEW: the view packages import from here. Where the contract differs inside
+// itself, §1 wins (see docs/glossary.md and W-API.md).
+//
+// THE OWNER'S RULE FOR NAMES (§1.1): the name of a Shared Brain, project,
+// repository, organization or domain is never alone. It is introduced by what
+// it is — in a sentence, in typographic quotes (the Shared Brain “Platform
+// team”); as a row's title, without quotes (Project ticket-search). A name
+// never goes on a button. People and task numbers may ("Remove Cara", "Accept
+// T-009"); two people with one first name show full names everywhere.
+// scripts/test-names-introduced.js renders every sentence below that takes a
+// name with a sentinel and fails when the sentinel stands alone.
+
+/** A name as text: no control or direction characters, one line, no double quote of its own. */
+export function cleanName(name) {
+  return String(name == null ? '' : name)
+    .replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, ' ')
+    .replace(/["“”]/g, '’')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The kinds of name that are always introduced. */
+export const NAME_KINDS = Object.freeze({
+  brain: 'Shared Brain', project: 'project', repository: 'repository', organization: 'organization', domain: 'domain',
+});
+const q = (name) => '“' + cleanName(name) + '”';
+const intro = (kind, name) => { const n = cleanName(name); return n ? kind + ' ' + q(n) : kind; };
+
+/** In a sentence, with quotes: Shared Brain “n” · project “n” · repository “n” · organization “n” · domain “n”. */
+export const brainQ = (name) => intro(NAME_KINDS.brain, name);
+export const projectQ = (name) => intro(NAME_KINDS.project, name);
+export const repoQ = (name) => intro(NAME_KINDS.repository, name);
+export const orgQ = (name) => intro(NAME_KINDS.organization, name);
+export const domainQ = (name) => intro(NAME_KINDS.domain, name);
+/** As a row's title, without quotes: Project ticket-search. */
+export const projectRow = (name) => { const n = cleanName(name); return n ? 'Project ' + n : 'Project'; };
+/** In a short line, without quotes: project docs-site · your project ticket-search. */
+export const projectPlain = (name) => { const n = cleanName(name); return n ? 'project ' + n : 'project'; };
+/** Several in one line: "Projects ticket-search and docs-site". */
+export function projectsRow(names) {
+  const list = (Array.isArray(names) ? names : []).map(cleanName).filter(Boolean);
+  return (list.length === 1 ? 'Project ' : 'Projects ') + joinList(list);
+}
+/** A Shared Brain as a row's title: Shared Brain “Platform team” (the kind is the introduction, the quotes keep it one thing). */
+export const brainRow = (name) => brainQ(name);
+
+/** For lists and cards ONLY (never Setup, drawers, the needs list, the link node): shorten, keep the full name for hover. */
+export function clipName(name, max = 28) {
+  const full = cleanName(name);
+  const n = Number.isFinite(max) && max > 3 ? Math.floor(max) : 28;
+  const chars = Array.from(full);
+  if (chars.length <= n) return { text: full, full, clipped: false };
+  return { text: chars.slice(0, n - 1).join('').trimEnd() + '…', full, clipped: true };
+}
+
+/** "Ben" · "Ben and Cara" · "Ben, Cara and Dan". */
+export function joinList(items) {
+  const a = (Array.isArray(items) ? items : []).filter((x) => typeof x === 'string' && x);
+  if (a.length <= 1) return a[0] || '';
+  return a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+}
+
+/**
+ * A person as the screens call them: the first name, unless another person of
+ * the same project has the same first name (then the full name, everywhere,
+ * buttons too). `people` = every person's full name on that project.
+ */
+export function personLabel(fullName, people) {
+  const full = cleanName(fullName);
+  const first = full.split(' ')[0] || full;
+  const same = (Array.isArray(people) ? people : []).map(cleanName).filter((p) => (p.split(' ')[0] || p).toLowerCase() === first.toLowerCase());
+  const distinct = new Set(same.map((p) => p.toLowerCase()));
+  // two people with the SAME full name are told apart by their GitHub login: the caller passes that as the name
+  return distinct.size > 1 ? full : first;
+}
+/** "Ana’s". */
+export const possessive = (label) => cleanName(label) + '’s';
+
+// ── 1.2 Terms ─────────────────────────────────────────────────────────────
+export const TEAM_PROJECT = 'Team project';
+export const AS_OF_THEIR_LAST_SYNC = 'as of their last sync';
+export const READY_TO_START = 'Ready to start';
+export const UNNAMED_COMPUTER = 'Unnamed computer';
+export const OPEN_TO_NAME_IT = 'open The Curator there to name it';
+export const LAST_CHANGE = (age) => 'last change ' + (age || 'not known');
+export const KEPT_IN_STEP_CHECKED = (age) => KEPT_IN_STEP + ' · checked ' + (age || 'earlier');
+export const KEPT_IN_STEP_LAST_CHECKED = (age) => KEPT_IN_STEP + ' · last checked ' + (age || 'earlier');
+export const PERSON_AS_OF = (age) => AS_OF_THEIR_LAST_SYNC + ', ' + (age || 'a time not known');
+/** A line on a task, never a state: the task is To do. */
+export const WAITS_TO_ACCEPT = (person) => 'waits for ' + cleanName(person) + ' to accept';
+export const WAITS_FOR = (person) => 'waits for ' + cleanName(person);
+/** Amendment O1: what GitHub has not confirmed is not followed. Quiet, never a warning. */
+export const WAITING_FOR_GITHUB = 'waiting for GitHub to confirm';
+export const LAST_CHECK_HOW = 'If The Curator is closed there, its changes come when it opens.';
+/** Words that never appear in Simple (§1.2 last line). */
+export const NEVER_IN_SIMPLE = Object.freeze(['Held back', 'held back', 'orchestrator', 'Orchestrator', 'activity', 'scope', 'branch', 'pushed']);
+
+// ── 1.3 Start (02, 02b, 02c, 02d) ─────────────────────────────────────────
+export const TEAM_START = Object.freeze({
+  title: 'Work with other people',
+  intro: 'This becomes a Team project: one list of tasks, and everyone works with their own agents.',
+  ask: 'Who do you want to work with?',
+  existingTitle: 'People you already share with',
+  existingDetail: (brain) => 'in your ' + brainQ(brain),
+  newTitle: 'New people',
+  newDetail: 'you send them an invitation.',
+  seesHead: 'What the team sees',
+  sees: Object.freeze([
+    Object.freeze({ title: 'The tasks of this project', detail: 'Who does what, and how far it is' }),
+    Object.freeze({ title: 'A short handoff for each task', detail: 'What the next person needs to know. Your agents write it.' }),
+  ]),
+  seesIdentityTitle: 'Your name, your agents and your computers',
+  seesIdentityDetail: (name, computers) => cleanName(name) + ' · ' + (Array.isArray(computers) ? computers.map(cleanName).join(', ') : ''),
+  stays: 'Stays private: your brief, your full handoffs, your wiki and your keys.',
+  planner: (agent) => 'Your agent ' + cleanName(agent) + ', on this computer, writes the tasks and gives them out. You can change this later.',
+  /** `warns`: the last sentence only if the live test passes (§15). */
+  trust: ({ newPeople = false, warns = true } = {}) => 'Only for people you trust: everyone ' + (newPeople ? 'you invite' : 'in this Shared Brain') +
+    ' can read all of this, and could change it.' + (warns ? ' The Curator warns you if someone changes another person’s part.' : ''),
+  button: 'Start the Team project',
+  done: 'This is now a Team project.',
+  undo: 'Undo',
+  next: 'Next: invite people. They join in The Curator on their own computer.',
+  copyInvitation: 'Copy the invitation',
+  pasteIt: 'Paste it into an email or a chat. It contains no password.',
+  inviteMore: 'Invite more people',
+  // New people only (02c, 02d): two numbered cards.
+  step1Head: '1. Give each person access on GitHub',
+  step1Body: 'The Curator cannot do this for you. Without it, they cannot open the team’s folder. Ask them for their GitHub username first.',
+  orgButton: 'Invite people on GitHub',
+  orgNote: (org) => 'Invite them as members of the ' + orgQ(org) + '. When they have accepted, give them the role “Write” in the repository’s settings.',
+  personalButton: 'Add people on GitHub',
+  personalNote: (repo) => 'Add them as collaborators of the ' + repoQ(repo) + '.',
+  step2Head: '2. Send them the invitation',
+  step2Body: 'Paste it into an email or a chat. It contains no password.',
+});
+
+/** The invitation itself (the copied text). `owner` is a person's full name. */
+export function invitationText({ owner, project, download, code } = {}) {
+  return [
+    cleanName(owner) + ' invites you to work on the ' + projectQ(project) + ' with The Curator.',
+    '1. You need The Curator 4.19 or later: ' + (download || ''),
+    '2. Open Setup, choose Join a Team project, and paste this invite code: ' + (code || ''),
+    'If you are new to the team, GitHub also sends you an email. Accept that invitation first.',
+  ].join('\n');
+}
+
+// ── 03a to 03c · a new place on GitHub ────────────────────────────────────
+export const TEAM_PLACE = Object.freeze({
+  steps: Object.freeze(['Place on GitHub', 'GitHub token', 'What you share']),
+  repoWhat: 'The team’s tasks are kept in a private repository: a folder on GitHub that only people you invite can open.',
+  createRepo: 'Create a repository on GitHub',
+  repoAddress: 'Address of the repository',
+  bestOrg: 'Best: create it in a free GitHub organization, not in your personal account. Then nobody has to give The Curator access to anything else.',
+  tokenWhat: 'A GitHub token is a password that GitHub makes for one app. With it, The Curator opens the team’s folder on GitHub in your name. It stays on this computer.',
+  tokenChoose: (org, repo) => 'On GitHub, choose: the ' + orgQ(org) + ', only the ' + repoQ(repo) + ', and “Contents: Read and write”.',
+  createToken: 'Create the token on GitHub',
+  pasteToken: 'Paste the token',
+  checkContinue: 'Check and continue',
+  broadHead: 'This token opens all your repositories.',
+  broadBody: (repo) => 'The ' + repoQ(repo) + ' is in a personal account. For that, GitHub has only the older kind of token (“classic”, with “repo” ticked). Give it an end date, and delete it on GitHub when you leave the team.',
+  mustApprove: (org) => 'The owner of the ' + orgQ(org) + ' must approve your token on GitHub first. Ask them, then press Check and continue.',
+});
+
+// ── 04a, 04b · join ───────────────────────────────────────────────────────
+export const TEAM_JOIN = Object.freeze({
+  title: 'Join a Team project',
+  steps: Object.freeze(['Invitation', 'GitHub token', 'What you share']),
+  pasteCode: 'Paste the invite code from the invitation you got.',
+  found: (project, brain) => '✓ Project ' + q(project) + ', in the ' + brainQ(brain),
+  emailNote: 'GitHub also sent you an email. Accept that invitation first. No email? Ask the person who invited you.',
+  nameLabel: 'Your name, as the team sees it',
+  agentTitle: 'Your agent and computer',
+  agentDetail: (agent, computer) => cleanName(agent) + ' on ' + cleanName(computer) + ', and how far your tasks are',
+  handoffTitle: 'A short handoff for each task',
+  handoffDetail: 'What the next person needs to know. Your agent writes it.',
+  dontSend: 'Don’t send',
+  onThisComputer: 'On this computer:',
+  copyTitle: 'Your copy of the project',
+  copyDetail: (domain) => 'is kept in your ' + domainQ(domain),
+  change: 'Change…',
+  noWork: 'Joining starts no work. You accept each task yourself.',
+  button: 'Join the project',
+});
+
+// ── 04c, 04d · no access yet ──────────────────────────────────────────────
+export const TEAM_NO_ACCESS = Object.freeze({
+  head: 'GitHub does not let you in yet.',
+  calm: 'Nothing is wrong on your computer.',
+  accept: Object.freeze({ title: 'Accept the invitation', detail: 'It is in an email from GitHub.' }),
+  noEmail: Object.freeze({ title: 'No email, or has it expired?', detail: 'Ask the person who invited you to give you access on GitHub.' }),
+  alreadyAccepted: (org) => Object.freeze({ title: 'Already accepted?', detail: 'Create the token again. The ' + orgQ(org) + ' may have to approve it.' }),
+  tokenKept: 'Your token is kept. You do not need a new one.',
+  tryAgain: 'Try again',
+  copyMessage: 'Copy a message to ask for access',
+  messageNote: (login) => 'The message contains your GitHub username, ' + cleanName(login) + '.',
+  message: (project, login) => 'I cannot open the ' + projectQ(project) + ' yet. Please give me access on GitHub. My GitHub username is ' + cleanName(login) + '.',
+  noWrite: 'You can read the team’s folder, but not write to it. Ask the person who invited you for the role “Write”.',
+});
+
+// ── 05, 06, 07a to 07c · Tasks ────────────────────────────────────────────
+export const TEAM_TASKS = Object.freeze({
+  /** "Your Claude Code plans the tasks · Ben and Cara work with you." (`others`: labels from personLabel) */
+  plansMine: (agent, others) => 'Your ' + cleanName(agent) + ' plans the tasks · ' + joinList(others) + ' work with you.',
+  /** "Ana’s Claude Code plans the tasks · you and Cara work with Ana." (`ownerLabel` from personLabel) */
+  plansTheirs: (ownerLabel, agent, others) => possessive(ownerLabel) + ' ' + cleanName(agent) + ' plans the tasks · ' + joinList(['you'].concat(others || [])) + ' work with ' + cleanName(ownerLabel) + '.',
+  /** "As of their last sync: Ben 14 min ago · Cara 3 days ago" (`list`: [{label, age}]) */
+  asOfLine: (list) => 'As of their last sync: ' + (Array.isArray(list) ? list.map((p) => cleanName(p.label) + ' ' + (p.age || 'a time not known')).join(' · ') : ''),
+  line: (person, harness, computer) => [person, harness, computer].filter((x) => typeof x === 'string' && x).map(cleanName).join(' · '),
+  reviewPerson: (name) => 'review: ' + cleanName(name),
+  reviewYours: (agent) => 'review: your ' + cleanName(agent),
+  waitsToAccept: WAITS_TO_ACCEPT,
+  askedTitle: (owner, task, title) => cleanName(owner) + ' asks you to do ' + task + ' ' + cleanName(title),
+  askedDetail: (age) => (age || 'a time not known') + '. Your agents do nothing until you accept.',
+  readTask: 'Read the task…',
+  drawerHead: (owner) => cleanName(owner) + ' asks you to do this.',
+  writtenBy: (ownerLabel, agent, age) => 'Written by ' + possessive(ownerLabel) + ' agent ' + cleanName(agent) + ', ' + (age || 'a time not known'),
+  whichAgent: 'Which of your agents should do it?',
+  acceptExplain: (ownerLabel) => 'Accept: this agent may work on the text above, and ' + cleanName(ownerLabel) + ' sees that you took the task. If the text changes, you are asked again. Decline: the task goes back to ' + cleanName(ownerLabel) + '.',
+  decline: 'Decline',
+  accept: (task) => 'Accept ' + task,
+  acceptAll: (n) => 'Accept all ' + n,
+  reviewAsked: (owner, task, title) => cleanName(owner) + ' asks your agent to review ' + task + ' ' + cleanName(title),
+});
+
+// ── 08a · leave ───────────────────────────────────────────────────────────
+export const TEAM_LEAVE = Object.freeze({
+  title: 'Leave this Team project',
+  givenTitle: (ownerLabel, n = 1) => (n === 1 ? 'Your open task goes back to ' : 'Your open tasks go back to ') + cleanName(ownerLabel),
+  givenDetail: (tasks) => joinList(tasks) + ', with your last handoff, so someone can go on',
+  copyStaysTitle: 'Your copy of the project stays',
+  copyStaysDetail: 'On this computer, and only for you',
+  staysInTitle: (brain) => 'You stay in the ' + brainQ(brain),
+  staysInDetail: 'You can leave it on the page Team’s brain',
+  sentLabel: 'What you sent to the team:',
+  deleteSent: 'Delete it from GitHub · others may keep copies',
+  button: 'Leave the project',
+  lastStep: 'Last step: delete the token on GitHub.',
+});
+
+// ── 08b · remove ──────────────────────────────────────────────────────────
+export const TEAM_REMOVE = Object.freeze({
+  title: (full) => 'Remove ' + cleanName(full) + ' from the project',
+  comeBackTitle: (label) => possessive(label) + ' open tasks come back to you',
+  comeBackDetail: (label, tasks) => joinList(tasks) + ', with ' + possessive(label) + ' last handoffs',
+  ignoredTitle: (label) => 'What ' + cleanName(label) + ' sends from now on is ignored',
+  ignoredDetail: 'On everyone’s computers',
+  stillRead: (label) => cleanName(label) + ' can still read the project on GitHub.',
+  stillReadBody: (label, brain) => 'To stop that, remove ' + cleanName(label) + ' on GitHub too. ' + cleanName(label) + ' then also loses the ' + brainQ(brain) + '.',
+  button: (person, people) => 'Remove ' + personLabel(person, people),
+  openList: 'Open the list of people on GitHub',
+});
+
+// ── 08c · a wrong person ─────────────────────────────────────────────────
+export const TEAM_WRONG_PERSON = Object.freeze({
+  title: (changer, owner) => cleanName(changer) + ' changed something that belongs to ' + cleanName(owner),
+  detail: (age, ownerLabel) => (age || 'a time not known') + ', GitHub reports. Your agents do not use this change; they keep ' + possessive(ownerLabel) + ' own version.',
+  see: 'See what changed…',
+  use: 'Use this change',
+  keep: 'Keep ignoring it',
+});
+
+// ── Home (01, 09) ─────────────────────────────────────────────────────────
+export const HOME_WORDS = Object.freeze({
+  backupOff: 'handoffs travel only when you back up',
+  door: 'Keep computers in step…',
+  nodeWaiting: 'on · waiting for your other computers',
+  nodeOk: KEPT_IN_STEP_CHECKED,
+  teamBoxTitle: (brain) => brainRow(brain),
+  teamBoxDetail: 'your team’s tasks come and go here',
+  teamBoxChecked: (age) => 'checked ' + (age || 'earlier'),
+  needsProject: (project) => projectRow(project),
+  waitsForMerge: (task) => task + ' waits for your merge',
+  newerSavedTitle: (n) => n + (n === 1 ? ' computer' : ' computers') + ' saved newer handoffs',
+  newerSavedDetail: (projects) => projectsRow(projects) + ' · Back up now brings them here',
+  usedBy: (project) => 'used by your ' + projectPlain(project),
+  foundJoin: (owner, project) => cleanName(owner) + ' works on the ' + projectQ(project) + ' with this team · Join…',
+  unnamedHint: OPEN_TO_NAME_IT,
+});
+
+// ── 12, 12b, 12c · Ready to start and Can continue ───────────────────────
+export const READY_WORDS = Object.freeze({
+  state: READY_TO_START,
+  canContinue: CAN_CONTINUE,
+  readAgo: (age) => 'read the project ' + (age || 'earlier'),
+  savedAgo: (age) => 'saved ' + (age || 'earlier'),
+  sayContinue: 'say “continue” in it',
+  nothingToFix: 'Nothing to fix. Start it once on this computer.',
+  alreadyDone: 'Already done',
+  sayContinueLong: 'Say “continue” in it. Once it has read the project, it shows Can continue.',
+  noSaveHere: 'No save from here yet. It saves when it has something to hand over.',
+  noSaveThere: 'no save from there yet',
+});
+
+// ── 10, 11 · the widget ──────────────────────────────────────────────────
+export const WIDGET_WORDS = Object.freeze({
+  needsHead: 'Needs you',
+  nothingNeeds: 'Nothing needs you',
+  moreInHome: (n) => n + ' more in Home',
+  workingHead: 'Who is working where',
+  noAgent: 'No agent is working now',
+  lastWorking: (agent, project, age) => 'last: ' + cleanName(agent) + ' on ' + projectPlain(project) + ', ' + (age || 'a time not known'),
+  heardHead: 'Last heard from',
+  connection: 'Your computers are kept in step',
+  connectionDetail: (checkedAge, computer, changeAge) => 'checked ' + (checkedAge || 'earlier') + (computer ? ' · ' + cleanName(computer) + ' changed ' + (changeAge || 'a time not known') : ''),
+  peopleLine: (list) => (Array.isArray(list) ? list.map((p) => cleanName(p.name) + ' ' + (p.age || 'a time not known')).join(' · ') : ''),
+  peopleDetail: 'your team, as of their last sync',
+  laneOffTitle: (computer) => cleanName(computer),
+  laneOffDetail: (age) => AS_OF_BACKUP(age || 'earlier') + ' · keep in step…',
+  open: 'Open The Curator',
+  quit: 'Quit The Curator',
+});
+
+// ── 1.4 Technical words, explained once (first use) ───────────────────────
+export const TEAM_GLOSS = Object.freeze({
+  repository: 'a folder on GitHub that only people you invite can open',
+  githubToken: 'a password that GitHub makes for one app',
+  pullRequest: 'A pull request is a finished change that waits on GitHub. Merging it puts it into the project.',
+  handoff: 'what the next person needs to know',
+});
+
+// ── Refusals (§6, S-API.md): a plain sentence and a way forward; no code on screen in Simple ──
+// Each: { simple, act } — `simple` says what happened, `act` is the way forward.
+// A sentence may take the context { person, owner, other, harness } (people's names only).
+const N = (v, d) => cleanName(v) || d;
+export const REFUSAL_WORDS = Object.freeze({
+  // the contract's own words (§6)
+  'team-needs-write': () => ({ simple: 'This GitHub token can only read. Working in a team needs one that can also write.', act: 'Create a token that can also write.' }),
+  'token-waiting': () => ({ simple: 'The organization’s owner must approve this token on GitHub first.', act: 'Ask them, then try again.' }),
+  'not-owner': (c) => ({ simple: 'Only ' + N(c.owner, 'the owner') + ' can change that.', act: 'Ask ' + N(c.owner, 'the owner') + ' to do it.' }),
+  removed: (c) => ({ simple: N(c.owner, 'The owner') + ' removed you from this project. Your copy stays on this computer.', act: 'Ask ' + N(c.owner, 'the owner') + ' if you should be back in.' }),
+  'team-newer': (c) => ({ simple: N(c.person, 'Someone') + ' uses a newer version. Update The Curator to see ' + (c.person ? 'their' : 'the') + ' work.', act: 'Update The Curator.' }),
+  config_unreadable: () => ({ simple: 'The Curator cannot read its settings file, so it changed nothing.', act: 'Open Settings and choose Start fresh, or ask for help.' }),
+  // starting, joining, leaving
+  'team-exists': () => ({ simple: 'This project already works with other people.', act: 'Open the project’s Setup page to see who is in it.' }),
+  'invalid-repo': () => ({ simple: 'That address is not a GitHub repository.', act: 'Paste the address as owner/name, for example acme-demo/search-team.' }),
+  'invalid-person': () => ({ simple: 'The Curator could not tell which GitHub account you are.', act: 'Check the token and try again.' }),
+  'invalid-name': () => ({ simple: 'That name cannot be used.', act: 'Use a short name, without special characters.' }),
+  'unknown-agent': () => ({ simple: 'That agent is not connected on this computer.', act: 'Pick one of your connected agents.' }),
+  'own-project': () => ({ simple: 'This is your own project: you started it.', act: 'Open it from the project list.' }),
+  'invalid-key': () => ({ simple: 'This invite code is not complete.', act: 'Copy the whole invitation again and paste the code.' }),
+  'key-in-use': () => ({ simple: 'This computer already has a project with that name from another team.', act: 'Choose another domain for your copy.' }),
+  'team-off': () => ({ simple: 'This project does not work with other people.', act: 'Start the Team project first.' }),
+  'owner-cannot-leave': () => ({ simple: 'The person who started the Team project cannot leave it.', act: 'Stop the Team project instead. Everyone keeps their own copy.' }),
+  'unknown-person': () => ({ simple: 'That person is not in this project.', act: 'Pick someone from the list.' }),
+  'cannot-remove-yourself': () => ({ simple: 'You cannot remove yourself.', act: 'Leave the project instead.' }),
+  'no-change': () => ({ simple: 'Nothing would change.', act: 'Pick something different.' }),
+  stopped: () => ({ simple: 'This Team project has been stopped.', act: 'Your copy stays. Anyone can start a new Team project from it.' }),
+  // tasks
+  'not-offered': () => ({ simple: 'That task is no longer offered to you.', act: 'Open Tasks to see what is open now.' }),
+  changed: () => ({ simple: 'The task changed while you were reading it.', act: 'Read it again, then accept.' }),
+  'invalid-answer': () => ({ simple: 'That answer cannot be used.', act: 'Choose Accept or Decline.' }),
+  'unknown-project': () => ({ simple: 'The Curator does not know that project.', act: 'Pick a project from the list.' }),
+  'unknown-state-project': () => ({ simple: 'That project has nothing saved yet.', act: 'Start it once in your agent harness.' }),
+  'invalid-project': () => ({ simple: 'That project name cannot be used.', act: 'Pick a project from the list.' }),
+  // the store
+  readonly: () => ({ simple: 'This is a read-only copy, so nothing was changed.', act: 'Make the change in your own domain.' }),
+  'invalid-expect': () => ({ simple: 'The page you are on is out of date, so nothing was changed.', act: 'Reload the page and try again.' }),
+  moved: () => ({ simple: 'Someone changed this just now, so nothing was changed.', act: 'Look at the new state, then try again.' }),
+  locked: () => ({ simple: 'The Curator is busy with this project.', act: 'Try again in a moment.' }),
+  backup_failed: () => ({ simple: 'The Curator could not keep a copy to undo with, so it changed nothing.', act: 'Check that there is free space on this computer, then try again.' }),
+  io: () => ({ simple: 'The Curator could not write to its folder.', act: 'Check that the folder exists and has free space, then try again.' }),
+  'unsafe-path': () => ({ simple: 'That file name cannot be used.', act: 'Pick another name.' }),
+  'invalid-backup': () => ({ simple: 'The saved copy to undo with cannot be read.', act: 'Make the change by hand instead.' }),
+  'team-project': () => ({ simple: 'This is a Team project, so this setting cannot change here.', act: 'Stop the Team project first, or change only what it allows.' }),
+  'team-bad-path': () => ({ simple: 'The team’s folder holds a file The Curator does not recognize, so it did not read it.', act: 'Ask the person who sent it to update The Curator.' }),
+  'team-over-cap': () => ({ simple: 'The team’s folder is bigger than The Curator allows.', act: 'Ask the person who sent it to share less.' }),
+  'no-team-project': () => ({ simple: 'This computer has no Team project.', act: 'Start or join one in Setup.' }),
+  'invalid-computer': () => ({ simple: 'This computer’s name for the team cannot be used.', act: 'Name this computer again in Setup.' }),
+  'machine-unavailable': () => ({ simple: 'The Curator could not tell which computer this is.', act: 'Name this computer in Setup, then try again.' }),
+  // Tasks written by an agent
+  'wrong-harness': (c) => ({ simple: 'Only the agent that plans this project can write its Tasks' + (c.harness ? ', and that is ' + cleanName(c.harness) : '') + '.', act: 'Ask that agent, or change who plans in Setup.' }),
+  'not-orchestrator': (c) => ({ simple: 'Another agent plans this project' + (c.other ? ': ' + cleanName(c.other) : '') + '.', act: 'Ask that agent, or change who plans in Setup.' }),
+  'spec-newer': () => ({ simple: 'The Tasks were written by a newer version of The Curator, so this copy did not change them.', act: 'Update The Curator.' }),
+  'spec-unreadable': () => ({ simple: 'The Tasks cannot be read.', act: 'Ask the agent that plans to write them again.' }),
+  // GitHub (04c and 04d)
+  'no-access': () => ({ simple: TEAM_NO_ACCESS.head, act: 'Accept the invitation from GitHub, or ask the person who invited you for access.' }),
+  'no-write': () => ({ simple: TEAM_NO_ACCESS.noWrite, act: 'Try again after you have the role.' }),
+  unexpected_fields: () => ({ simple: 'That did not work, so nothing was changed.', act: 'Reload the page and try again.' }),
+});
+/** Every code the store, the routes and the contract name (S-API.md, CONTRACT §6). */
+export const REFUSAL_CODES = Object.freeze(Object.keys(REFUSAL_WORDS));
+/** The sentence for a refusal, as the screen shows it. Simple never carries the code; Pro adds it in brackets. Total: an unknown code gets the plain fallback. */
+export function refusalWords(reason, ctx = {}) {
+  const f = Object.prototype.hasOwnProperty.call(REFUSAL_WORDS, reason) ? REFUSAL_WORDS[reason] : null;
+  const w = f ? f(ctx && typeof ctx === 'object' ? ctx : {}) : { simple: 'That did not work, so nothing was changed.', act: 'Try again.' };
+  const code = typeof reason === 'string' && /^[a-z_-]{2,40}$/i.test(reason) ? reason : '';
+  return { simple: w.simple, act: w.act, pro: code ? w.simple + ' (' + code + ')' : w.simple };
+}
+
+/**
+ * Every sentence above that takes a NAME, rendered with the names it is given,
+ * for scripts/test-names-introduced.js. A new named sentence is added here, or
+ * the guard cannot see it.
+ */
+export function namedSentences(n = {}) {
+  const b = n.brain, p = n.project, r = n.repo, o = n.org, d = n.domain;
+  return [
+    ['start.existingDetail', TEAM_START.existingDetail(b)],
+    ['start.orgNote', TEAM_START.orgNote(o)],
+    ['start.personalNote', TEAM_START.personalNote(r)],
+    ['invitation', invitationText({ owner: 'Ana Kos', project: p, download: 'x', code: 'sbi_x' })],
+    ['place.tokenChoose', TEAM_PLACE.tokenChoose(o, r)],
+    ['place.broadBody', TEAM_PLACE.broadBody(r)],
+    ['place.mustApprove', TEAM_PLACE.mustApprove(o)],
+    ['join.found', TEAM_JOIN.found(p, b)],
+    ['join.copyDetail', TEAM_JOIN.copyDetail(d)],
+    ['noAccess.alreadyAccepted', TEAM_NO_ACCESS.alreadyAccepted(o).detail],
+    ['noAccess.message', TEAM_NO_ACCESS.message(p, 'ben-demo')],
+    ['leave.staysInTitle', TEAM_LEAVE.staysInTitle(b)],
+    ['remove.stillReadBody', TEAM_REMOVE.stillReadBody('Cara', b)],
+    ['home.teamBoxTitle', HOME_WORDS.teamBoxTitle(b)],
+    ['home.needsProject', HOME_WORDS.needsProject(p)],
+    ['home.newerSavedDetail', HOME_WORDS.newerSavedDetail([p])],
+    ['home.usedBy', HOME_WORDS.usedBy(p)],
+    ['home.foundJoin', HOME_WORDS.foundJoin('Ana Kos', p)],
+    ['widget.lastWorking', WIDGET_WORDS.lastWorking('Codex', p, '3 hr ago')],
+  ];
+}
+
+/** Words that left the screens in v4.19.0 (glossary "Never say"). Merge into RETIRED_WORDS when the views stop using them: see W-API.md. */
+export const RETIRED_WORDS_V419 = Object.freeze(['Not here yet', 'Another computer', 'first-save', 'its first save', 'Shared project']);
