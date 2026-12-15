@@ -17,8 +17,11 @@
  * 1.2 s; an empty repository answers 409 to listing branches and to a direct
  * write, until about 0.5 s after its first file; 404 without access; 304 is not
  * counted; a push that would drop a newer one is refused with 422. The defaults
- * below are those. NOT measured yet: a personal account, a member who may only
- * read (403 here), a fine-grained token of the second person.
+ * below are those. In a personal account, the same day: invited but not accepted
+ * is 404; and once, right after accepting, a 404 for the PATCH of a branch one
+ * second old by a token that had just written a commit there. `flaky` plays such
+ * a moment. NOT measured yet: a member who may only read (403 here), a
+ * fine-grained token of the second person.
  *
  * Use: const gh = makeFakeGithub(); const ana = gh.account(100, 'ana-demo');
  *      const t = gh.token(ana); gh.repo('acme-demo/brain', { ownerType: 'Organization', people: { 100: 'write' } });
@@ -49,6 +52,8 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
     offline: false,             // fetch throws
     dropNextPatchAnswer: false, // the ref moves, the answer is lost
     before: null,               // async (req) => void   runs before each request
+    pageRefs: 0,                // n: the list of branches comes n at a time, with a Link header (not measured on the real one)
+    flaky: null,                // ({ method, path, account }) => status or 0: that answer instead of the real one, and nothing is done
     treeEntries: null,          // (entries, commit) => entries   a hostile tree listing
     blob: null,                 // (sha, buf) => buf   hostile blob bytes
   };
@@ -117,11 +122,13 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
     entry.account = me ? me.id : null;
     if (sw.rateLimited) return done(J(403, { message: 'API rate limit exceeded' }, { 'x-ratelimit-remaining': '0' }));
     const counted = (r) => { if (r.status !== 304) remaining--; return done(r); };
+    const odd = sw.flaky ? sw.flaky({ method, path: p, account: entry.account }) : 0;
+    if (odd) return counted(J(odd, { message: odd === 404 ? 'Not Found' : 'no' }));
     /** 200 with an etag, or 304 when the caller has it. */
-    const cached = (obj) => {
+    const cached = (obj, more = {}) => {
       const etag = `W/"${sha1(JSON.stringify(obj))}"`;
       if (headers['if-none-match']) entry.conditional = true;
-      return headers['if-none-match'] === etag ? counted({ status: 304, body: '', headers: { etag } }) : counted(J(200, obj, { etag }));
+      return headers['if-none-match'] === etag ? counted({ status: 304, body: '', headers: { etag, ...more } }) : counted(J(200, obj, { etag, ...more }));
     };
     if (p === '/user') return me ? cached(simple(me)) : counted(J(401, { message: 'Requires authentication' }));
     const um = /^\/user\/(\d+)$/.exec(p) || /^\/users\/([^/]+)$/.exec(p);
@@ -146,7 +153,11 @@ export function makeFakeGithub({ now = () => Date.now() } = {}) {
     let x = /^\/git\/matching-refs\/(.*)$/.exec(rest);
     if (x && !write) {
       if (empty) return EMPTY();
-      return cached([...r.refs.entries()].filter(([ref]) => ref.startsWith(`refs/${x[1]}`)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([ref, sha]) => ({ ref, node_id: 'n', object: { type: 'commit', sha } })));
+      const refs = [...r.refs.entries()].filter(([ref]) => ref.startsWith(`refs/${x[1]}`)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([ref, sha]) => ({ ref, node_id: 'n', object: { type: 'commit', sha } }));
+      if (!sw.pageRefs) return cached(refs);
+      const at = Number(u.searchParams.get('page')) || 1; const end = at * sw.pageRefs;
+      // As GitHub writes it: the address names the repository by its number.
+      return cached(refs.slice(end - sw.pageRefs, end), end < refs.length ? { link: `<https://api.github.com/repositories/${r.id}/git/matching-refs/${x[1]}?page=${at + 1}>; rel="next"` } : {});
     }
     x = /^\/git\/ref\/(.*)$/.exec(rest);
     if (x && !write) { if (empty) return EMPTY(); const s = r.refs.get(`refs/${x[1]}`); return s ? cached({ ref: `refs/${x[1]}`, object: { type: 'commit', sha: s } }) : counted(J(404, { message: 'Not Found' })); }

@@ -8,6 +8,8 @@
  *   §2 a GitHub that believes the commit's author → verdict no.
  *   §3 it refuses: public, not empty, read-only, one account twice, not an
  *      address, stopped half way (and still cleans up).
+ *   §5 a moment's 404, 409, 422: waited for and reported, by step and by call; one
+ *      that stays ends the test after two minutes; a wanted "no" is not waited for.
  *   §4 the terminal: a hidden answer is never echoed; nothing is taken from the
  *      command line, a pipe or the environment.
  */
@@ -39,6 +41,7 @@ function world({ ownerType = 'Organization', people = { 100: 'admin' }, isPrivat
 }
 const leaks = (w) => ['ana-demo', 'ben-demo', 'acme-demo', 'empty-test', w.ta, w.tb].filter((s) => w.text.includes(s));
 const left = (w) => [...w.r.refs.keys()].filter((x) => x.includes('curator-team'));
+let all1 = false;
 const answer = (x, q) => (x.rows.find(([k]) => k.startsWith(q)) || [])[1];
 
 { // §1
@@ -93,6 +96,39 @@ const answer = (x, q) => (x.rows.find(([k]) => k.startsWith(q)) || [])[1];
   ok(x.verdict === 'unknown' && x.cleaned && left(stop).length === 0 && !('README.md' in stop.gh.filesAt(stop.r, 'refs/heads/main')), 'stopped half way: cleaned up');
   const wild = world(); wild.io.fetch = async () => { throw new Error(`boom ${wild.ta}`); }; await wild.run();
   ok(leaks(wild).length === 0, 'an error text with a token in it is never printed');
+}
+{ // §5
+  const access = { people: { 100: 'admin', 200: 'write' }, ownerType: 'User', kindB: 'classic' };
+  const moment = async (o, flaky, people = access) => { const w = world(people); w.hook = (q) => (/already open/.test(q) ? 'yes' : undefined); let from = 0; w.gh.sw.flaky = (r) => flaky(r, () => { from = from || w.io.now(); return w.io.now() - from; }); w.x = await w.run(); return w; };
+  const push = (r) => r.method === 'PATCH' && r.account === 200;
+  const row = (w) => (w.x.rows.find(([k]) => k.startsWith('A moment at GitHub')) || [])[1] || '';
+  for (const status of [404, 409, 422]) {
+    const w = await moment({}, (r, age) => (push(r) && age() < 7000 ? status : 0));
+    ok(w.x.verdict === 'yes' && w.x.cleaned && new RegExp(`^${status}, then 200 after [78][0-9.]* s \\(worked\\); open the repository: 200; read the branch: 200; the first account reads it: 200$`).test(row(w)), `★ ${status} for 7 seconds at the push: the test goes on, and says how long and that only the push was refused`, [w.x.verdict, row(w)]);
+    ok(w.x.rows.some(([k]) => k === 'A moment at GitHub, second account: push over the branch') && leaks(w).length === 0, 'at which step and whose; no name, no token', leaks(w));
+  }
+  const all = await moment({}, (r, age) => (r.account === 200 && /\/git\/ref/.test(r.path) && !/matching/.test(r.path) && all0(r, age) ? 404 : 0));
+  function all0(r, age) { return push(r) || all1 ? ((all1 = true), age() < 4000) : false; }
+  ok(all.x.verdict === 'yes' && /read the branch: 404;/.test(row(all)) && /the first account reads it: 200/.test(row(all)), '★ the fresh branch not visible to one account is told apart', row(all));
+  const ever = await moment({}, (r) => (push(r) ? 404 : 0));
+  ok(ever.x.verdict === 'unknown' && ever.x.cleaned && left(ever).length === 0 && /did NOT work in 12\d/.test(row(ever)) && /GitHub answered 404 when the test tried to push over the branch/.test(ever.text), 'for good: stops after two minutes, says so, cleans up', [row(ever), ever.x.rows.at(-1)]);
+  const n = ever.gh.log.filter((e) => e.method === 'PATCH').length; ok(n > 5 && n < 30, `and no busy loop (${n} tries)`);
+  const calm = await moment({}, () => 0);
+  ok(answer(calm.x, 'A moment at GitHub') === 'none in this run' && calm.gh.log.filter((e) => e.method === 'PATCH').length === 4, 'nothing odd: said, and the refused push is tried once only', calm.gh.log.filter((e) => e.method === 'PATCH').length);
+  const send = await moment({}, (r, age) => (r.account === 200 && r.method === 'POST' && /git\/refs$/.test(r.path) && age() < 5000 ? 404 : 0));
+  ok(/^yes \(first 404\), after [5-9]/.test(answer(send.x, 'Access given before this test: send')) && send.x.verdict === 'yes', 'just after access was given: waited for, and how long', answer(send.x, 'Access given before this test: send'));
+  const many = (w) => answer(w.x, 'More than 30 branches');
+  ok(many(calm) === 'yes (35 of 35)' && calm.x.cleaned && left(calm).length === 0 && /about a minute and a half/.test(calm.text) && /one a second/.test(calm.text), '★ 35 branches in one answer: yes; said before it starts how long; all deleted', many(calm));
+  const paged = world(access); paged.gh.sw.pageRefs = 30; paged.hook = (q) => (/already open/.test(q) ? 'yes' : undefined); paged.x = await paged.run();
+  ok(/^no \(\d+ of 35; GitHub names a next page: yes\)$/.test(many(paged)) && paged.x.cleaned && left(paged).length === 0 && paged.x.verdict === 'yes', '★ GitHub answers in pages: no, and all deleted too', [many(paged), left(paged).length]);
+  const cut = world(access); cut.hook = paged.hook; let made = 0; const f = cut.io.fetch;
+  cut.io.fetch = async (u, i) => { if (!/Cleaning/.test(cut.said.join()) && i.method === 'POST' && /git\/refs$/.test(u) && ++made > 20) throw new Stop('You stopped the test.'); return f(u, i); };
+  cut.x = await cut.run(); ok(/You stopped/.test(cut.text) && made === 21 && cut.x.cleaned && left(cut).length === 0, 'stopped in the middle of them: all deleted', left(cut).length);
+  const gaps = calm.gh.log.length; ok(gaps < 400, `about ${gaps} requests in a whole run`);
+  const once = new Set(); const clean = await moment({}, (r) => (r.method === 'DELETE' && r.account === 100 && /refs/.test(r.path) && !once.has(r.path) && once.add(r.path) ? 404 : 0));
+  ok(once.size > 30 && clean.x.cleaned && left(clean).length === 0, '★ a 404 while cleaning up is not taken for “deleted”', left(clean));
+  const stay = await moment({}, (r) => (r.method === 'DELETE' && /refs/.test(r.path) && r.account === 100 ? 404 : 0));
+  ok(stay.x.cleaned === false && /could not be deleted/.test(stay.text), 'and what stays is said');
 }
 { // §4
   const input = new EventEmitter(); let raw = null;

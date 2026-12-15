@@ -73,9 +73,15 @@ const LONG_WAIT_MS = 24 * 60 * MINUTE;
 const GONE_KEEP_MS = 30 * 24 * 60 * MINUTE;
 /** New or waiting branches asked about in one check; the rest follow on the next. */
 const LOOKS_PER_CHECK = 24;
+/** GitHub's page names no pages for the list of branches; if it ever answers in pages, at most this many are read. */
+const LIST_PAGES = 20;
 const COMPUTERS_PER_PERSON = 8;
 const HEALS_PER_DAY = 3;
 const REQUEST_MS = 20 * 1000;
+/** "You may not" is believed after this many refused tries over this long, nothing good between. */
+const SETTLE_TRIES = 3;
+const SETTLE_MS = 4 * MINUTE;
+const AGAIN_MS = 1500;
 const ANSWER_CAP = 1024 * 1024;
 const README = 'This repository belongs to a team that works with The Curator.\nThe Curator keeps the files here. Please do not change them by hand.\n';
 
@@ -84,6 +90,7 @@ export const TEAM_REASONS = Object.freeze({
   'team-no-connection': 'This computer has no GitHub token for the team’s folder. Join the Shared Brain again on this computer.',
   'team-token-refused': 'GitHub did not accept the token for the team’s folder. Replace the GitHub token.',
   'team-no-access': 'GitHub does not let you into the team’s folder. Accept the invitation, or ask the person who invited you.',
+  'team-not-yet': 'GitHub does not answer for this project yet. The Curator tries again by itself.',
   'team-needs-write': 'You can read the team’s folder, but not write to it. Ask the person who invited you for the role “Write”.',
   'team-not-private': 'The team’s folder on GitHub is not private: everyone could read it. Nothing is sent. Make the repository private on GitHub.',
   'team-wrong-account': 'The GitHub token on this computer belongs to another GitHub account than the one that joined this project.',
@@ -106,7 +113,7 @@ export const TEAM_REASONS = Object.freeze({
 const HARD = new Set(['team-not-private', 'team-no-connection', 'team-token-refused', 'team-no-access', 'team-needs-write', 'team-wrong-account', 'team-second-writer', 'team-overwritten', 'team-index-newer', 'team-too-many-branches']);
 
 class TeamError extends Error {
-  constructor(code, { until = 0 } = {}) { super(code); this.code = code; this.until = until; }
+  constructor(code, { until = 0, sure = false } = {}) { super(code); this.code = code; this.until = until; this.sure = sure; }
 }
 const no = (reason, extra = {}) => ({ ok: false, reason, message: extra.message || TEAM_REASONS[reason] || 'The team’s files could not be exchanged.', ...extra });
 
@@ -122,13 +129,13 @@ const isoNow = () => new Date(deps.now()).toISOString();
 const memory = new Map();
 const flights = new Map();
 const later = new Map();
-const slot = () => ({ error: null, failures: 0, failingSince: 0, backoffUntil: 0 });
+const slot = () => ({ error: null, failures: 0, failingSince: 0, backoffUntil: 0, denials: 0, deniedSince: 0 });
 function memOf(rk) {
   if (!memory.has(rk)) {
     memory.set(rk, {
-      etag: null, tips: null, okAt: 0, limitedUntil: 0, stoppedFor: null, account: null, activity: new Map(), nextAsk: new Map(), ownGone: false,
+      pages: null, tips: null, okAt: 0, limitedUntil: 0, stoppedFor: null, account: null, activity: new Map(), nextAsk: new Map(), ownGone: false, ownMoved: null,
       // Sending and reading fail on their own: a person who may not write still reads.
-      send: slot(), check: slot(),
+      send: slot(), check: slot(), find: slot(),
     });
   }
   return memory.get(rk);
@@ -184,12 +191,21 @@ async function github(pat, method, url, { body = null, etag = null, cap = ANSWER
   if (s === 401) throw new TeamError('team-token-refused');
   if (s >= 500 || (s >= 300 && s < 400 && s !== 304)) throw new TeamError('team-github-trouble');
   if (s >= 200 && s < 300 && s !== 204 && json === null) throw new TeamError('team-github-trouble');
-  return { status: s, json, etag: res.headers.get('etag') };
+  return { status: s, json, etag: res.headers.get('etag'), link: res.headers.get('link') };
 }
-/** A request about the repository of `cx`. 403 and 404 there mean "you may not". */
+/**
+ * A request about the repository of `cx`. 403 and 404 there mean "you may not", or
+ * GitHub does not know yet that you may (measured 2026-12-15: a 404 for one write,
+ * a second after others by the same token worked). So it is asked once more, ONE
+ * time per run; what then remains is judged by settled(). Nothing was done by a
+ * refused request, so asking again is safe for a write too.
+ */
 async function ask(cx, method, p, opts = {}) {
-  const r = await github(cx.conn.github_pat, method, `/repos/${encodeURIComponent(cx.conn.github_repo_owner)}/${encodeURIComponent(cx.conn.github_repo_name)}${p}`, opts);
-  if ((r.status === 403 || r.status === 404) && !(opts.allow || []).includes(r.status)) throw new TeamError(method === 'GET' ? 'team-no-access' : 'team-needs-write');
+  const go = () => github(cx.conn.github_pat, method, `/repos/${encodeURIComponent(cx.conn.github_repo_owner)}/${encodeURIComponent(cx.conn.github_repo_name)}${p}`, opts);
+  const refused = (x) => (x.status === 403 || x.status === 404) && !(opts.allow || []).includes(x.status);
+  let r = await go();
+  if (refused(r) && !cx.again) { cx.again = true; await deps.sleep(AGAIN_MS); r = await go(); }
+  if (refused(r)) throw new TeamError(method === 'GET' ? 'team-no-access' : 'team-needs-write');
   return r;
 }
 
@@ -233,7 +249,7 @@ async function writeIndex(idx, before, rk) {
   await writeFileAtomic(indexFile(), JSON.stringify(idx, null, 1), { mode: 0o600 });
   return true;
 }
-const freshSent = (person) => ({ v: 1, person, computer: null, lastSent: null, before: null, tree: null, digest: null, sentAt: null, pendings: [], refused: null, adoptedAt: null, heals: [], recreatedAt: null, noted: [], notSent: [], closed: false });
+const freshSent = (person) => ({ v: 1, person, computer: null, lastSent: null, before: null, tree: null, digest: null, sentAt: null, pendings: [], refused: null, adoptedAt: null, heals: [], recreatedAt: null, erase: false, noted: [], notSent: [], closed: false });
 async function readSent(rk, person) {
   let s = null;
   try { s = JSON.parse(await readFile(sentFile(rk), 'utf8')); } catch { s = null; }
@@ -319,18 +335,31 @@ async function open(repo, { force = false, kind = 'check', all = null } = {}) {
   if (!own.length) throw new TeamError('team-wrong-account');
   return { rk, repo, conn, m, me, mine: own, active: own.filter((p) => p.state === 'active') };
 }
+/**
+ * The code to show for a failure. One refused request proves nothing about a
+ * person's access: until it has lasted, it is `team-not-yet`, which stops nothing.
+ */
+function settled(k, err) {
+  if (err.sure || !['team-no-access', 'team-needs-write'].includes(err.code)) return err.code;
+  const now = deps.now();
+  if (!k.denials) k.deniedSince = now;
+  k.denials++;
+  return k.denials >= SETTLE_TRIES && now - k.deniedSince >= SETTLE_MS ? err.code : 'team-not-yet';
+}
 /** Known without asking GitHub, so there is nothing to wait for. */
 const NO_BACKOFF = new Set(['team-no-connection', 'team-wrong-account', 'team-second-writer', 'team-index-newer']);
+/** Remember a failure; answers the code a person is told. */
 function failed(m, kind, err, conn) {
-  if (err.kept || err.code === 'team-busy' || err.code === 'no-team-project') return;
+  if (err.kept || err.code === 'team-busy' || err.code === 'no-team-project') return err.code;
   const now = deps.now(); const k = m[kind];
-  k.error = err.code;
-  if (err.code === 'team-rate-limited') { m.limitedUntil = Math.max(m.limitedUntil, err.until); return; }
-  if (err.code === 'team-token-refused' && conn) { m.stoppedFor = conn.github_pat; return; }
+  const code = k.error = settled(k, err);
+  if (err.code === 'team-rate-limited') { m.limitedUntil = Math.max(m.limitedUntil, err.until); return code; }
+  if (err.code === 'team-token-refused' && conn) { m.stoppedFor = conn.github_pat; return code; }
   if (!k.failingSince) k.failingSince = now;
-  if (NO_BACKOFF.has(err.code)) return;
+  if (NO_BACKOFF.has(err.code)) return code;
   k.failures = Math.min(k.failures + 1, 8);
   k.backoffUntil = now + Math.min(BACKOFF_MAX_MS, 90 * 1000 * 2 ** (k.failures - 1));
+  return code;
 }
 /** Run `fn(cx)`; a failure becomes a code and is remembered, a success forgets it. Never throws. */
 async function run(repo, opts, fn) {
@@ -343,8 +372,8 @@ async function run(repo, opts, fn) {
     return r;
   } catch (e) {
     const err = e instanceof TeamError ? e : new TeamError('team-io');
-    if (rk) failed(memOf(rk), kind, err, cx ? cx.conn : getGithubConnectionForRepo(repo));
-    return no(err.code, err.built ? { message: err.built.message, domain: err.built.domain, project: err.built.project } : {});
+    const code = rk ? failed(memOf(rk), kind, err, cx ? cx.conn : getGithubConnectionForRepo(repo)) : err.code;
+    return no(code, err.built ? { message: err.built.message, domain: err.built.domain, project: err.built.project } : {});
   }
 }
 
@@ -442,7 +471,7 @@ async function whereToBuild(cx, b, sent, files) {
   const now = deps.now();
   if (said.verdict === 'held') {
     sent.heals = sent.heals.filter((t) => now - Date.parse(t) < LONG_WAIT_MS);
-    if (sent.heals.length >= HEALS_PER_DAY) throw new TeamError('team-overwritten');
+    if (healsToday(sent) >= HEALS_PER_DAY) throw new TeamError('team-overwritten');
     sent.heals.push(isoNow());
     return tip;
   }
@@ -457,21 +486,28 @@ async function whereToBuild(cx, b, sent, files) {
   return tip;
 }
 
-async function sendRepo(cx, { erase = false } = {}) {
+const healsToday = (s) => s.heals.filter((t) => deps.now() - Date.parse(t) < LONG_WAIT_MS).length;
+async function sendRepo(cx, o = {}) {
   const look = await readSent(cx.rk, cx.me.id);
+  // "Delete it from GitHub" holds until it is done, however many tries that takes.
+  const erase = o.erase === true || look.erase === true;
   if (look.refused) throw new TeamError(look.refused.code);
   if (!look.lastSent && !cx.active.length) return { ok: true, sent: false, queued: false, commit: null, notSent: [] };
   // Our branch was deleted on GitHub: make it again, at most once an hour, and not for someone who was removed.
+  // Another account moved our branch (the last check saw GitHub name it): put it right although nothing changed here.
+  // Never for our own account (a second computer with this number is whereToBuild's question), and HEALS_PER_DAY at most.
+  const movedOn = (s) => !!s.lastSent && cx.active.length > 0 && !!cx.m.ownMoved && cx.m.ownMoved !== s.lastSent && !s.pendings.includes(cx.m.ownMoved);
+  if (movedOn(look) && !erase && healsToday(look) >= HEALS_PER_DAY) throw new TeamError('team-overwritten');
   const lostOn = (s, c) => cx.m.ownGone && !!s.lastSent && c.projects.length > 0 && !(deps.now() - Date.parse(s.recreatedAt || '') < 60 * MINUTE);
   if (look.computer && look.lastSent && !look.pendings.length && !erase) {
     const c = await composeNow(cx, look);
     const gone = lostOn(look, c);
-    const same = c.digest === look.digest;
+    const same = c.digest === look.digest && !movedOn(look);
     if (!gone && same && JSON.stringify(c.notSent) === JSON.stringify(look.notSent) && look.closed === !cx.active.length) return { ok: true, sent: false, queued: false, commit: look.lastSent, notSent: c.notSent };
     const wait = SEND_EVERY_MS - (deps.now() - Date.parse(look.sentAt));
     if (!gone && !same && wait > 0) return { ok: true, sent: false, queued: true, waitMs: wait, commit: look.lastSent, notSent: c.notSent };
   }
-  if (cx.conn.read_only === true) throw new TeamError('team-needs-write');
+  if (cx.conn.read_only === true) throw new TeamError('team-needs-write', { sure: true });
   return locked(async () => {
     const sent = await readSent(cx.rk, cx.me.id);
     const result = (o) => ({ ok: true, sent: false, queued: false, commit: sent.lastSent, notSent: sent.notSent, ...o });
@@ -487,7 +523,8 @@ async function sendRepo(cx, { erase = false } = {}) {
       sent.notSent = c.notSent;
       const b = { person: cx.me.id, computer: sent.computer };
       const gone = lostOn(sent, c);
-      if (c.digest === sent.digest && sent.lastSent && !sent.pendings.length && !erase && !gone) { sent.closed = !cx.active.length; return result({}); }
+      const moved = movedOn(sent);
+      if (c.digest === sent.digest && sent.lastSent && !sent.pendings.length && !erase && !gone && !moved) { sent.closed = !cx.active.length; return result({}); }
       // Only plain, known, small files leave, whatever the store answered.
       const vet = vetTeamTree(c.files.map((f) => ({ path: f.path, size: Buffer.byteLength(f.text) })));
       if (!vet.ok) throw new TeamError(vet.reason);
@@ -499,9 +536,9 @@ async function sendRepo(cx, { erase = false } = {}) {
         if (!plain(repo.json.permissions) || repo.json.permissions.push !== true) throw new TeamError('team-needs-write');
       }
       const tree = await writeTree(cx, c.files);
-      if (erase && sent.lastSent && await tipOf(cx, b) !== sent.lastSent) throw new TeamError('team-second-writer');
-      let parent = erase || gone ? null : sent.lastSent;
-      let create = !sent.lastSent || gone;
+      const at = sent.lastSent && (erase || moved) ? await whereToBuild(cx, b, sent, c.files) : sent.lastSent;
+      let parent = erase || gone ? null : at;
+      let create = !sent.lastSent || gone || at === null;      // no branch: nothing to move
       let commit = null;
       for (let i = 0; ; i++) {
         commit = await writeCommit(cx, tree, parent ? [parent] : []);
@@ -519,15 +556,15 @@ async function sendRepo(cx, { erase = false } = {}) {
         create = parent === null;
       }
       if (gone) sent.recreatedAt = isoNow();
-      Object.assign(sent, { lastSent: commit, before: erase ? null : sent.lastSent, tree, digest: c.digest, sentAt: isoNow(), pendings: [], refused: null, closed: !cx.active.length });
-      cx.m.ownGone = false;
+      Object.assign(sent, { lastSent: commit, before: erase ? null : sent.lastSent, tree, digest: c.digest, sentAt: isoNow(), pendings: [], refused: null, erase: false, closed: !cx.active.length });
+      cx.m.ownGone = false; cx.m.ownMoved = null;
       await writeSent(cx.rk, sent);
       await writeCopy(cx.rk, b, c.files);
       const idx = await readIndex(); const was = withoutTimes(idx);
       const rep = repoIn(idx, cx.rk, cx.repo);
       rep.branches[branchName(b)] = { commit, tip: commit, verified: true, everVerified: true, login: cx.me.login, sentAt: sent.sentAt, receivedAt: sent.sentAt, newer: false, held: null, waiting: null };
       rep.etag = null;
-      if (cx.m.tips) { cx.m.tips.set(branchName(b), commit); cx.m.etag = null; }
+      if (cx.m.tips) { cx.m.tips.set(branchName(b), commit); cx.m.pages = null; }
       await writeIndex(idx, was, cx.rk);
       return result({ sent: true, commit });
     } finally { await writeSent(cx.rk, sent); }
@@ -615,27 +652,46 @@ async function fetchBranch(cx, b, commit, have) {
 }
 const gitSha = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
 
-/** GitHub's list of the team's branches: Map name → commit. Conditional. */
+/**
+ * GitHub's list of the team's branches: Map name → commit. Conditional. When GitHub
+ * names a next page it is read too, each page with its own mark: a change on the
+ * second page does not change the first one's. Only the QUERY of GitHub's link is
+ * used, so the token never follows an address from an answer.
+ */
 async function listTips(cx, rep) {
   const { m } = cx;
-  const etag = m.tips ? m.etag : rep.etag;
-  let r;
-  try { r = await ask(cx, 'GET', '/git/matching-refs/heads/curator-team/', { etag }); } catch (err) { throw err.code === 'team-too-large' ? new TeamError('team-too-many-branches') : err; }
-  if (r.status === 304) {
-    if (!m.tips) { m.tips = new Map(Object.entries(rep.branches).filter(([, e]) => !e.gone && SHA_RE.test(String(e.tip))).map(([n, e]) => [n, e.tip])); m.etag = rep.etag; }
-    return m.tips;
+  const was = m.pages; const pages = []; let query = '';
+  for (;;) {
+    const kept = was && was[pages.length] && was[pages.length].query === query ? was[pages.length] : null;
+    const atStart = !pages.length && !m.tips ? rep.etag : null;
+    let r;
+    try { r = await ask(cx, 'GET', `/git/matching-refs/heads/curator-team/${query}`, { etag: kept ? kept.etag : atStart }); } catch (err) { throw err.code === 'team-too-large' ? new TeamError('team-too-many-branches') : err; }
+    if (r.status === 409 && !pages.length) { m.tips = new Map(); m.pages = null; return m.tips; }      // "Git Repository is empty"
+    if (r.status === 304 && kept) pages.push(kept);
+    else if (r.status === 304 && atStart) pages.push({ query, etag: atStart, next: null, tips: Object.entries(rep.branches).filter(([, e]) => !e.gone && SHA_RE.test(String(e.tip))).map(([n, e]) => [n, e.tip]) });
+    else {
+      if (r.status !== 200 || !Array.isArray(r.json)) throw new TeamError('team-github-trouble');
+      const tips = [];
+      for (const x of r.json) {
+        if (!plain(x) || typeof x.ref !== 'string' || !x.ref.startsWith(REF) || !plain(x.object) || x.object.type !== 'commit' || !SHA_RE.test(String(x.object.sha))) continue;
+        const name = x.ref.slice(REF.length);
+        if (parseTeamBranch(name)) tips.push([name, x.object.sha]);
+      }
+      pages.push({ query, etag: r.etag || null, next: nextQuery(r.link), tips });
+    }
+    query = pages.at(-1).next;
+    if (!query) break;
+    if (pages.length >= LIST_PAGES) throw new TeamError('team-too-many-branches');
   }
-  if (r.status === 409) { m.tips = new Map(); m.etag = null; return m.tips; }      // "Git Repository is empty"
-  if (r.status !== 200 || !Array.isArray(r.json)) throw new TeamError('team-github-trouble');
-  const tips = new Map();
-  for (const x of r.json) {
-    if (!plain(x) || typeof x.ref !== 'string' || !x.ref.startsWith(REF) || !plain(x.object) || x.object.type !== 'commit' || !SHA_RE.test(String(x.object.sha))) continue;
-    const name = x.ref.slice(REF.length);
-    if (parseTeamBranch(name)) tips.set(name, x.object.sha);
-  }
-  m.tips = tips; m.etag = r.etag || null;
+  const tips = new Map(pages.flatMap((p) => p.tips));
+  m.tips = tips; m.pages = pages;
   for (const map of [m.activity, m.nextAsk]) for (const n of map.keys()) if (!tips.has(n)) map.delete(n);
   return tips;
+}
+/** The query of the next page in a Link header, or null. */
+function nextQuery(link) {
+  const u = (/<([^<>]+)>\s*;\s*rel="next"/.exec(String(link || '')) || [])[1];
+  try { return u ? new URL(u).search || null : null; } catch { return null; }
 }
 /**
  * Which branches count, at most 64 and eight of one person: this computer's, then
@@ -708,7 +764,9 @@ async function checkRepo(cx) {
   const idle = (w) => !w.look.length && !w.gone.length && !w.drop.length;
   const tally = (r) => ({ waiting: Object.values(r.branches).filter((e) => e.waiting).length, held: Object.values(r.branches).filter((e) => e.held).length });
   const frozen = (x) => Object.values(x.branches).some((e) => e.frozen);
-  if (idle(workOf(cx, rep, tips, sent, frozen(rep) ? await removedPeople(cx) : new Set()))) return { ok: true, changed: [], ...tally(rep) };
+  const first = workOf(cx, rep, tips, sent, frozen(rep) ? await removedPeople(cx) : new Set());
+  noteMoved(cx, rep, tips, first.own);
+  if (idle(first)) return { ok: true, changed: [], ...tally(rep) };
   return locked(async () => {
     idx = await readIndex(); const was = withoutTimes(idx);
     rep = repoIn(idx, cx.rk, cx.repo);
@@ -738,11 +796,18 @@ async function checkRepo(cx) {
       }
     }
     for (const n of surplus(rep.branches, work.own)) { await rm(copyDir(cx.rk, parseTeamBranch(n)), { recursive: true, force: true }); delete rep.branches[n]; }
-    rep.etag = complete ? cx.m.etag : null;
+    rep.etag = complete && cx.m.pages && cx.m.pages.length === 1 ? cx.m.pages[0].etag : null;
+    noteMoved(cx, rep, tips, work.own);
     await writeIndex(idx, was, cx.rk);
     if (trouble) throw trouble;
     return { ok: true, changed: [...changed].sort(), ...tally(rep) };
   });
+}
+
+/** Did GitHub name another account for what lies on OUR branch now? The next send puts it right. */
+function noteMoved(cx, rep, tips, own) {
+  const e = own ? rep.branches[own] : null;
+  cx.m.ownMoved = e && e.held && e.held.commit === tips.get(own) ? e.held.commit : null;
 }
 
 /** One branch that moved, or that still waits. Changes the index entry `e`; returns whether a person would see a difference. */
@@ -795,7 +860,12 @@ function flight(key, fn) {
 
 /** `all`: listTeamProjects() of this very tick, when the caller has it. */
 export function teamSend(repo, { erase = false, all = null } = {}) {
-  return flight(`send ${teamRepoKey(repo)} ${erase}`, () => run(repo, { kind: 'send', all }, (cx) => sendRepo(cx, { erase })));
+  return flight(`send ${teamRepoKey(repo)} ${erase}`, async () => { if (erase) await wishErase(repo); return run(repo, { kind: 'send', all }, (cx) => sendRepo(cx, { erase })); });
+}
+/** Written before GitHub is asked, so that a refused or lost try does not forget it. */
+async function wishErase(repo) {
+  const rk = teamRepoKey(repo);
+  try { if (rk) await locked(async () => { const s = await readSent(rk, null); if (s.lastSent && !s.erase) await writeSent(rk, { ...s, erase: true }); }); } catch { /* busy: this try still carries it */ }
 }
 export function teamCheck(repo, { force = false, all = null } = {}) {
   return flight(`check ${teamRepoKey(repo)} ${force}`, () => run(repo, { force, all }, checkRepo));
@@ -958,13 +1028,14 @@ export async function findTeamProjects(connectionId) {
   const repo = `${conn.github_repo_owner}/${conn.github_repo_name}`; const rk = teamRepoKey(repo);
   return flight(`find ${rk}`, async () => {
     try {
-      const m = { etag: null, tips: null, account: null, activity: new Map(), nextAsk: new Map() };
+      const m = { pages: null, tips: null, account: null, activity: new Map(), nextAsk: new Map() };
       if (deps.now() < memOf(rk).limitedUntil) throw new TeamError('team-rate-limited');
       const me = await accountOf(conn, m);
       const here = new Set((await projectsOf(rk)).filter((p) => p.state === 'active').map((p) => p.key));
       const cx = { rk, repo, conn, m, me, mine: [], active: [] };
       const idx = await readIndex(); const kept = plain(idx.repos[rk]) && plain(idx.repos[rk].branches) ? idx.repos[rk].branches : {};
       const tips = await listTips(cx, { etag: null, branches: {} });
+      memOf(rk).find = slot();
       const found = new Map();
       for (const n of chosen(tips.keys(), { branches: kept }, cx, null).slice(0, LOOKS_PER_CHECK)) {
         const b = parseTeamBranch(n); const e = kept[n];
@@ -990,7 +1061,8 @@ export async function findTeamProjects(connectionId) {
       return { ok: true, projects: [...found.values()].filter((x) => !x.hide).map((x) => x.row) };
     } catch (err) {
       if (err instanceof TeamError && err.code === 'team-rate-limited') memOf(rk).limitedUntil = Math.max(memOf(rk).limitedUntil, err.until);
-      return no(err instanceof TeamError ? err.code : 'team-io');
+      const code = err instanceof TeamError ? settled(memOf(rk).find, err) : 'team-io';
+      return no(code, code === 'team-not-yet' ? { message: 'GitHub does not answer for this project yet. Try again in a moment.' } : {});
     }
   });
 }

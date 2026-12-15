@@ -112,6 +112,7 @@ export function teamModel(resp, o = {}) {
 
   // ── Things to know, quiet. A sentence that names a person is built here, from its code.
   const notices = [];
+  if (c.reason === 'team-not-yet') notices.push({ tone: 'info', title: str(c.message) });
   if (c.waitingLong === true) notices.push({ tone: 'info', title: TEAM_PAGE.longWaitTitle, line: TEAM_PAGE.longWaitLine, actions: [{ label: TEAM_NO_ACCESS.tryAgain, attrs: { 'data-prj-act': 'team-check' } }] });
   for (const n of arr(T.noticeItems)) if (n && str(n.text)) notices.push({ tone: 'info', title: n.text });
 

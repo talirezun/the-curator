@@ -15,9 +15,15 @@
  *   §6 the token: in no file but the connections file, no status, no error, no log,
  *      no address. A text that holds one is not sent.
  *   §7 no access, read-only, wrong account, refused token, rate limit, offline.
+ *   §7b a moment's 403, 404, 409 or 422 on every read and write (once, 10 s, for good):
+ *      never "no access", nothing lost; a real removal is said within 10 minutes; and
+ *      "Delete it from GitHub" is done however often GitHub refuses first.
+ *   §7c a branch another account moved is put right though nothing changed here, three
+ *      times a day at most, and never against the same person's other computer.
+ *   §7d the list of branches in pages: all read, each page conditional, bounded.
  *   §8 one tick (lane.js): no timer without something to carry; one with it; leaving
  *      sends the end and then nothing runs; teamFresh; what the team sees.
- * Mutation-proven: a truncated list accepted; the token in an error or a log.
+ * Mutation-proven: one 404 believed at once; a denial never believed; the wish to delete forgotten; a truncated list accepted; the token in an error or a log.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync, rmSync, mkdirSync, cpSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -36,6 +42,7 @@ const lane = await import(N.W.mod('src/brain/lane.js'));
 const quiet = (a) => a.filter((x) => !x.startsWith('GET /user'));       // whose token it is: once per process
 const state = async (c) => (await N.at(c, () => T.teamStatus(REPO))).repos[0];
 const save = (c, o, scope = 'codex', extra = {}) => W.on(c, () => W.WS.saveWorkingState(o.d, { project: o.p, scope, headline: 'x', nowState: 'Ready.', harness: scope, ...extra }));
+const ancestorsOf = (x) => { const out = new Set(); while (x && !out.has(x)) { out.add(x); x = N.repo.commits.get(x).parents[0]; } return out; };
 /** A change the team sees: a new agent harness saved here. */
 let nth = 0; const touch = (c, o) => save(c, o, `tool${++nth}`);
 const LIST = 'GET /git/matching-refs/heads/curator-team/';
@@ -222,10 +229,15 @@ const put = (files, ref = benRef, actor = N.accounts[200]) => gh.commitTo(N.repo
   const rights = N.repo.people; const zed = cara;
   await N.round(); N.later(3600e3);
   rights[300] = 'read'; await save(cara, N.C, 'zed'); await save(ben, N.B, 'zed'); await N.send(ben);
-  let t = await N.tick(cara); const plain = await state(cara);
+  let t = await N.tick(cara); ok(t.repos[0].reason === 'team-not-yet' && (await state(cara)).state !== 'stopped', 'one refusal is not the truth yet', t);
+  for (let i = 0; i < 4; i++) { N.later(90e3); t = await N.tick(cara); }
+  const plain = await state(cara);
   ok(t.repos[0].reason === 'team-needs-write' && (await N.entry(cara, ben)).commit === N.repo.refs.get(await N.refOf(ben)), 'may read, may not write: says so, and STILL receives', t);
   ok(plain.state === 'stopped' && /role “Write”/.test(plain.message), 'in plain words', plain);
-  rights[300] = 'none'; t = await N.check(cara, { force: true }); ok(t.reason === 'team-no-access', 'no access', t);
+  rights[300] = 'none'; t = await N.check(cara, { force: true });
+  ok(t.reason === 'team-not-yet' && /does not answer for this project yet/.test(t.message), 'no access, first try: not settled, and said so', t);
+  const t1 = N.clock; while (t.reason !== 'team-no-access' && N.clock - t1 < 3600e3) { N.later(90e3); t = await N.check(cara); }
+  ok(t.reason === 'team-no-access' && (await state(cara)).state === 'stopped' && N.clock - t1 <= 10 * 60e3, `★ a real removal is said after ${Math.round((N.clock - t1) / 60e3)} minutes`, t);
   gh.since(); await N.check(cara); ok(quiet(gh.since()).length === 0, 'and GitHub is not asked again at once');
   rights[300] = 'write'; N.later(3600e3); ok((await N.tick(cara)).repos[0].sent, 'with access again it goes on by itself, with the same token');
   gh.sw.rateLimited = true; N.later(); t = await N.check(ana, { force: true }); gh.sw.rateLimited = false;
@@ -248,6 +260,97 @@ const put = (files, ref = benRef, actor = N.accounts[200]) => gh.commitTo(N.repo
   ok(t.reason === 'team-wrong-account' && (await N.at(cara, () => T.teamAccount(cara.conn))).id === 200, 'another person’s token sends nothing under this one’s name', t);
   await W.on(cara, () => N.SB.removeSharedBrain(cara.conn)); ok((await N.check(cara)).reason === 'team-no-connection' && (await state(cara)).state === 'stopped', 'no connection any more');
   await N.connect(cara, { token: fresh }); ok((await N.check(cara)).ok, 'and with one again');
+}
+{ // §7b
+  const kinds = {
+    list: (r) => r.method === 'GET' && /matching-refs/.test(r.path), activity: (r) => /\/activity$/.test(r.path), tree: (r) => r.method === 'GET' && /git\/trees/.test(r.path), blob: (r) => /git\/blobs/.test(r.path),
+    'write the list': (r) => r.method === 'POST' && /git\/trees$/.test(r.path), 'write the commit': (r) => r.method === 'POST' && /git\/commits$/.test(r.path), 'move the branch': (r) => r.method === 'PATCH',
+  };
+  await N.round(); await N.round();
+  const settledDown = async () => { const e = await N.entry(ana, ben); const s = await state(ana); return !s.reason && s.state === 'ok' && !s.waiting.length && e.commit === N.repo.refs.get(await N.refOf(ben)) && (await N.send(ana)).commit === N.repo.refs.get(await N.refOf(ana)); };
+  for (const [what, m] of Object.entries(kinds)) for (const status of [404, 403, 409, 422]) for (const how of ['once', '10 s']) {
+    N.later(); await touch(ben, N.B); await N.send(ben); await touch(ana, N.A); N.later();
+    const people = (await N.view(ana, N.A)).people.length; const tip0 = N.repo.refs.get(await N.refOf(ana)); let n = 0; const from = N.clock;
+    gh.sw.flaky = (r) => (r.account === 100 && m(r) && (how === 'once' ? n === 0 : N.clock - from < 10000) ? (n++, status) : 0);
+    await N.tick(ana); const s = await state(ana); const v = await N.view(ana, N.A);
+    ok(n > 0 && s.state !== 'stopped' && !['team-no-access', 'team-needs-write', 'team-second-writer'].includes(s.reason) && v.people.length === people, `${status} ${how}, ${what}: nobody is told “no access”, nobody disappears`, [n, s.state, s.reason]);
+    if (how === 'once' && status <= 404 && what !== 'activity') ok(!s.reason && !s.waiting.length, `${status} once, ${what}: nobody sees anything`, [s.reason, s.waiting]);
+    gh.sw.flaky = (r) => (gh.sw.flaky && r.account === 100 && m(r) && how !== 'once' && N.clock - from < 10000 ? status : 0);
+    let ticks = 0; while (!(await settledDown()) && ticks < 9) { ticks++; N.later(90e3); await N.tick(ana); }
+    ok(await settledDown() && ancestorsOf(N.repo.refs.get(await N.refOf(ana))).has(tip0), `${status} ${how}, ${what}: everything sent and received by itself`, [ticks, await state(ana), await N.entry(ana, ben)]);
+    gh.sw.flaky = null;
+  }
+  // For good: no busy loop, and the copies stay.
+  gh.since(); const n0 = (await N.view(ana, N.A)).people.length;
+  gh.sw.flaky = (r) => (r.account === 100 && /^\/repos/.test(r.path) ? 404 : 0);
+  for (let i = 0; i < 40; i++) { N.later(88e3); await N.tick(ana); }
+  const asked = gh.since().length; const s = await state(ana);
+  ok(s.state === 'stopped' && s.reason === 'team-no-access' && asked <= 16 && (await N.view(ana, N.A)).people.length === n0, `for good, one hour: ${asked} requests, the truth is said, the others’ copies stay`, [asked, s]);
+  ok((await N.at(ana, () => T.findTeamProjects(ana.conn))).reason === 'team-not-yet', 'looking for projects: its own first try is not settled either');
+  gh.sw.flaky = null; ok((await N.check(ana, { force: true })).ok && (await state(ana)).state === 'ok', 'and one good answer ends it');
+  // A night asleep between two single refusals proves nothing.
+  gh.sw.flaky = () => 404; N.later(); await N.check(ana); N.later(9 * 3600e3); await N.check(ana); ok((await state(ana)).reason === 'team-not-yet', 'two refusals nine hours apart: still not settled');
+  gh.sw.flaky = null; N.later(3600e3); await N.tick(ana);
+  // "Delete it from GitHub": the wish holds.
+  for (const how of ['the branch cannot be read', 'the push is refused', 'the answer is lost', 'the branch is gone']) {
+    N.later(3600e3); await touch(ben, N.B); await N.send(ben); N.later(); const ref = await N.refOf(ben);
+    ok(N.repo.commits.get(N.repo.refs.get(ref)).parents.length === 1, 'CONTROL: there is a history');
+    if (how === 'the answer is lost') gh.sw.dropNextPatchAnswer = true;
+    else if (how === 'the branch is gone') gh.move(N.repo, ref, null, 'branch_deletion', N.accounts[100]);
+    else gh.sw.flaky = (r) => (r.account === 200 && (how === 'the push is refused' ? r.method === 'PATCH' : /git\/ref\//.test(r.path)) ? 404 : 0);
+    const first = await N.send(ben, { erase: true }); gh.sw.flaky = null;
+    ok(first.ok === (how === 'the branch is gone') && first.reason !== 'team-second-writer', `erase, ${how}: not blamed on another computer`, first);
+    N.later(200e3); await N.at(ben, () => T.teamTick(), { restart: true });
+    ok(N.repo.commits.get(N.repo.refs.get(ref)).parents.length === 0, `★ erase, ${how}: the next tick does it, also after a restart`);
+    const left = JSON.parse(readFileSync(path.join(team(ben), readdirSync(team(ben)).find((x) => x.startsWith('sent-'))), 'utf8')); ok(left.erase === false, 'and the wish is over');
+  }
+  await N.round();
+}
+{ // §7c  audit L2: another account moved somebody's branch, and nothing changed there
+  await N.round(); await N.round(); N.later(25 * 3600e3); await touch(ben, N.B); await N.send(ben); await N.round();
+  const ref = await N.refOf(ben); const mine = gh.filesAt(N.repo, ref); const tip = N.repo.refs.get(ref);
+  const heldHere = async () => (await state(ana)).held.length;
+  const same = () => JSON.stringify(gh.filesAt(N.repo, ref)) === JSON.stringify(mine);
+  const older = N.repo.commits.get(tip).parents[0];
+  ok(!!older, 'CONTROL: there is an older commit of his');
+  for (const [i, how] of ['something else on top', 'back to his own older commit', 'something else again'].entries()) {
+    N.later();
+    if (i === 1) gh.move(N.repo, ref, older, 'force_push', N.accounts[300]); else gh.commitTo(N.repo, ref, { ...mine, 'member.json': `{"name":"Not Ben ${i}"}` }, { actor: N.accounts[300] });
+    const foreign = N.repo.refs.get(ref);
+    await N.tick(ana); ok(await heldHere() === 1, `${how}: held at Ana’s`);
+    N.later(90e3); await N.tick(ben); N.later(90e3); await N.tick(ben);
+    ok(N.repo.refs.get(ref) !== foreign && same() && ancestorsOf(N.repo.refs.get(ref)).has(foreign), `★ ${how}: Ben’s own next checks put it right, nothing forced`);
+    await N.tick(ana); ok(await heldHere() === 0 && (await N.entry(ana, ben)).commit === N.repo.refs.get(ref), 'and the notice is gone at Ana’s', await state(ana));
+  }
+  // She keeps doing it.
+  N.later(); gh.commitTo(N.repo, ref, { ...mine, 'member.json': '{"name":"x"}' }, { actor: N.accounts[300] }); const stays = N.repo.refs.get(ref);
+  gh.since(); for (let i = 0; i < 20; i++) { N.later(90e3); await N.tick(ben); }
+  const asked = gh.since(); const sb = await state(ben);
+  ok(N.repo.refs.get(ref) === stays && !asked.some((x) => /^(POST|PATCH)/.test(x)) && asked.length <= 24 && sb.reason === 'team-overwritten', '★ the fourth time in a day: no tug of war, no write, and it is said', [asked.length, sb.reason]);
+  N.later(25 * 3600e3); await N.tick(ben); N.later(90e3); await N.tick(ben); ok(same(), 'the next day it is put right again');
+  // Two of Ben's own computers never move each other's branch, and quiet stays quiet.
+  N.later(); await N.tick(ben); gh.since(); for (let i = 0; i < 5; i++) { N.later(90e3); await N.tick(ben); }
+  const idle = gh.since(); ok(idle.length === 5 && idle.every((x) => x === `${LIST} 304`), 'afterwards five quiet ticks are five 304 again', idle);
+  // The same account pushed (a copied disk): not "moved by somebody else", so nothing is sent for it.
+  gh.commitTo(N.repo, ref, { ...mine, 'member.json': '{"name":"Ben, other disk"}' }, { actor: N.accounts[200] }); const own = N.repo.refs.get(ref);
+  gh.since(); for (let i = 0; i < 4; i++) { N.later(90e3); await N.tick(ben); }
+  ok(N.repo.refs.get(ref) === own && !gh.since().some((x) => /^(POST|PATCH)/.test(x)), '★ his own account moved it: no ping-pong between his computers');
+  N.later(25 * 3600e3); await touch(ben, N.B); await N.send(ben); await N.round();
+}
+{ // §7d  more than one page of branches
+  const names = []; for (let i = 0; i < 40; i++) { const r = `refs/heads/curator-team/u${5 + i}/${(0x20000000 + i).toString(16)}`; names.push(r); gh.commitTo(N.repo, r, { 'format.json': '{"v":1}' }, { actor: N.accounts[300] }); }
+  gh.sw.pageRefs = 10; N.later(); await N.at(ana, () => T.teamCheck(REPO), { restart: true }); for (let i = 0; i < 4; i++) { N.later(90e3); await N.check(ana); }
+  const br = Object.values(N.index(ana).repos)[0].branches;
+  ok(names.every((r) => br[r.slice(24)] && !br[r.slice(24)].gone) && !(await N.entry(ana, ben)).gone, '★ GitHub answers in pages: every branch is found, nobody counts as gone', Object.keys(br).length);
+  for (let i = 0; i < 2; i++) { N.later(90e3); await N.check(ana); }
+  gh.since(); N.later(90e3); await N.check(ana); const q = gh.since().filter((x) => /matching-refs/.test(x));
+  ok(q.length === 5 && q.every((x) => / 304$/.test(x)), 'a quiet check asks each page, all 304', q);
+  await touch(ben, N.B); await N.send(ben); N.later(); await N.check(ana);
+  ok((await N.entry(ana, ben)).commit === N.repo.refs.get(await N.refOf(ben)), '★ a change on a later page is seen, also when the first page says 304');
+  gh.sw.pageRefs = 1; N.later(); const t = await N.at(ana, () => T.teamCheck(REPO), { restart: true }); ok(t.reason === 'team-too-many-branches' && !(await N.entry(ana, ben)).gone, 'too many pages: stopped and said, nobody dropped', t);
+  ok(gh.log.every((e) => !/repositories/.test(e.path)), 'an address from an answer is never followed');
+  gh.sw.pageRefs = 0; for (const r of names) gh.move(N.repo, r, null, 'branch_deletion', N.accounts[300]);
+  await N.at(ana, () => T.teamCheck(REPO, { force: true }), { restart: true }); await N.round();
 }
 { // §8
   await N.round();
