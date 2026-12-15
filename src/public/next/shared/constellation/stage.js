@@ -12,6 +12,8 @@
  *     onClearMap() — "Clear the map" was pressed (the answer is cleared; the host's band follows),
  *     // integration (2026-12-05): a host that draws its OWN head band
  *     head: false, obstacles() → [Element] (the host's panels labels avoid),
+ *     onWait({ card, part }) — the map is not (all) there yet (wait.js): card = the stage
+ *     says it itself, part = { missing, total, state } for the host's band; null = all drawn,
  *     card() → bool (Pro's hover card on a numbered page) });
  *   stage.showBrain() · beginAnswer({domain, question, readCount?}) · read(pages) ·
  *   cite(n, ref) · settle({cited}) → { unlinked } · connect(steps | {steps, bridgeAt}) ·
@@ -79,13 +81,14 @@
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
 import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
-import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
+import { NAV, FEW, fewGain, fewShare, fewLift, roomAllowance, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
 import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, onlyType, typesOn, typesOff, KIND_OF_TYPE, maskOf, bit, hasBit, kindCode, isFaint, PINNED, FAINT_ALPHA, scopeCounts, scopePages, LEGEND_LINE2, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
 import { selectCardHtml } from './select-card.js';
 import { layersPanelHtml } from './layers-panel.js';
+import { waitOf, partWait, waitDelay, waitCardHtml } from './wait.js';
 import { segmented, wireSegmented } from '../tabs.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
 import { IDENTITY_PALETTE } from '../identity-palette.js';
@@ -129,6 +132,15 @@ const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
  *  scripts/e2e-constellation-density.mjs (3,500 pages, 17,864 links;
  *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged). */
 const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
+
+/** A SMALL BRAIN (v4.19.0, F22; navigate.js FEW has the rule and the why): the
+ *  opposite of the dense overview. Uniforms set from the number of pages on the
+ *  map — the size gain, the canvas's pixel ratio it may use, the lift of the
+ *  links at rest and with Links = All — so no upload and no frame of its own.
+ *  From FEW.pages pages up every one is 1 and the shaders compute what they
+ *  always did, pixel for pixel. A page the answer lights stays wider than its
+ *  resting neighbours, and is never smaller than it was. Measured with
+ *  scripts/e2e-constellation-small.mjs. */
 
 /** THE ANSWER FOCUS (owner, 2026-12-08: "the results must pop out … all the
  *  other second brains at the lowest brightness"). While an answer (or a
@@ -257,6 +269,7 @@ export async function mountStage(el, o) {
       '<div class="cst-lasso-label" aria-hidden="true" hidden></div>' +
       '<div class="cst-badges"></div>' +
       '<p class="cst-live" role="status" aria-live="polite"></p>' +
+      '<div class="cst-waithost">' + waitCardHtml({ state: 'opening' }) + '</div>' +
     '</div>' +
     '<nav class="cst-nav" aria-label="' + esc(W.NAV.where) + '" hidden><div class="cst-tools" role="toolbar" aria-label="' + esc(W.TOOLS.label) + '"></div><ol class="cst-crumbs"></ol></nav>' +
     '<header class="cst-head">' +
@@ -283,6 +296,7 @@ export async function mountStage(el, o) {
   const navLabelsEl = $('.cst-navlabels'); const marksEl = $('.cst-marks'); const liveEl = $('.cst-live');
   const navEl = $('.cst-nav'); const crumbsEl = $('.cst-crumbs'); const hovCardEl = $('.cst-hovcard'); const selCardEl = $('.cst-selcard');
   const toolsEl = $('.cst-tools'); const lassoEl = $('.cst-lasso'); const lassoLabelEl = $('.cst-lasso-label');
+  const waitEl = $('.cst-waithost');
   const selBoxEl = $('.cst-selbox'); const layersEl = $('.cst-layers');
   const measureCtx = document.createElement('canvas').getContext('2d');
   if (measureCtx) measureCtx.font = LABEL_FONT;
@@ -314,7 +328,7 @@ export async function mountStage(el, o) {
     read: [], readRefs: [], readCount: 0, quoted: new Map(), // n → { ref, title, gi, linked }
     unlinked: new Set(), steps: [], bridgeAt: [], fullScreen: null,
   };
-  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), rank: null, kc: new Uint8Array(0), kindBy: [], others: false, ready: false };
+  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), rank: null, kc: new Uint8Array(0), kindBy: [], others: false, ready: false, failed: false, sceneFailed: false };
   // CN-23: moving around. sel = the selected page (CN-24's one-page selection),
   // nbrs its links; hover = the dot under the cursor; focusPage = the page
   // flown to; kdom = a domain reached by the arrow keys (zoomed out);
@@ -421,7 +435,7 @@ export async function mountStage(el, o) {
         (typeof opts.onOpenSettings === 'function' ? button({ kind: 'secondary', size: 'sm', icon: 'gear', label: ex.action, attrs: { 'data-cst-act': 'settings' } }) : '');
     } else popEl.hidden = true;
     const arranging = (st.view !== 'brain' && st.domain && !domainReady(st.domain)) || (st.view === 'brain' && D.domains.length > 0 && !D.domains.some((d) => d.nodes)) || (st.view === 'brain' && !D.domains.length && D.ready);
-    arrangingEl.hidden = !arranging;
+    arrangingEl.hidden = !arranging || !!waitNow().card; // the card in the middle says it (wait.js)
     drawActions();
   }
 
@@ -546,27 +560,30 @@ export async function mountStage(el, o) {
     const before = D.domains.map((d) => d.domain + '=' + (LAYOUT_CACHE.get(d.domain) || {}).etag).join();
     let domains = null;
     try { domains = await fetchDomains(); } finally { refreshing = false; }
-    if (destroyed || !domains) return;
+    if (destroyed || !domains) { paint(); return; }
     const after = domains.map((d) => d.domain + '=' + (LAYOUT_CACHE.get(d.domain) || {}).etag).join();
     needsRefresh = domains.some((d) => !d.ready || d.stale);
-    if (before === after) return;
+    if (before === after && D.ready) { syncWaits(domains); paint(); return; }
     // an answer lit meanwhile: keep the picture it is drawn on; next quiet
     // moment — unless it was drawn with no map at all (its domain had none)
     const wasMissing = st.view !== 'brain' && ((st.domain && !domainReady(st.domain)) || st.steps.some((x) => !domainReady(x.domain)));
     // …unless a page given to markNew() is waiting for it (the page just saved joins the map)
     const wantNew = [...marks.newKeys].some((k) => !D.refIndex.has(k));
     if (!wasMissing && !wantNew && st.view !== 'brain' && (st.read.length || st.quoted.size || st.steps.length)) { lastLoad = 0; return; }
+    // asked for again on a timer (F23), so a person may be looking: their view is kept, as a theme change keeps it
+    const moved = nav.explored; const hadPages = D.N > 0;
     const keepSel = selRefsNow(); const keepFocus = nav.sel != null ? refOfG(nav.sel) : null;
     buildIndex(domains);
     resolveSel(keepSel);
     reresolve();
     if (keepFocus) { const g = giOf(keepFocus); if (g != null) { nav.sel = g; nav.nbrs = neighbourhood(g, D.adj).nbrs; } }
     notifyPlaced();
-    if (G) disposeScene();
-    await ensureScene();
+    await buildScene(G ? disposeScene(true) : undefined);
     if (G) {
       applyLit(-1);
       if (wasMissing) frameShown(true);
+      else if (st.view === 'brain' && hadPages && !moved) flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, 1400);
+      nav.explored = moved;
     }
     paint();
   }
@@ -574,28 +591,80 @@ export async function mountStage(el, o) {
   function refresh() { needsRefresh = true; lastLoad = 0; return refreshIfStale(); }
   async function loadData() {
     const domains = await fetchDomains();
-    if (destroyed || !domains) return;
+    if (destroyed) return;
+    if (!domains) { needsRefresh = true; return; }
     needsRefresh = domains.some((d) => !d.ready || d.stale);
     buildIndex(domains);
   }
+  // The map is not (all) there (F23, wait.js): asked for again by itself until it is.
+  // Never while the window is hidden; a lit answer keeps the picture it is drawn on.
+  let waitTimer = 0; let waitTries = 0; let againNow = false; let lastWaitKey = '';
+  const waitList = () => D.domains.map((d) => ({ count: d.count, drawn: !!d.nodes, state: d.wait ? d.wait.state : 'queued', waitingFor: d.wait ? d.wait.waitingFor : null }));
+  function waitNow() {
+    const list = waitList();
+    // the still drawing needs no scene; an answer drawn still (its domain missing) is a picture of its own
+    const scene = G || tier === 'still' ? 'drawn' : D.sceneFailed ? 'failed' : 'none';
+    let card = tier === null ? null : waitOf({ load: D.failed ? 'failed' : D.ready ? 'ready' : 'loading', scene, domains: list });
+    if (card && st.view !== 'brain' && D.ready && (st.quoted.size || st.steps.length)) card = null;
+    return { card, part: card ? null : partWait(list) };
+  }
+  /** The states of the domains that are still not drawn, as the last ask answered them. */
+  function syncWaits(domains) { for (const n of domains) { const d = domainOf(n.domain); if (d) { d.wait = n.wait; d.count = n.count; } } }
+  function drawWait() {
+    const w = waitNow();
+    const key = JSON.stringify(w);
+    if (key !== lastWaitKey) {
+      lastWaitKey = key;
+      const h = waitCardHtml(w.card);
+      if (waitEl.innerHTML !== h) waitEl.innerHTML = h;
+      root.toggleAttribute('data-waiting', !!w.card);
+      if (typeof opts.onWait === 'function') try { opts.onWait(w.card || w.part ? w : null); } catch { /* the host's problem */ }
+    }
+    const asks = !!(w.card || w.part);
+    if (!asks || !readyCalled) { if (!asks) { clearTimeout(waitTimer); waitTimer = 0; waitTries = 0; } return; }
+    if (waitTimer || destroyed || refreshing) return;
+    waitTimer = setTimeout(() => {
+      waitTimer = 0;
+      if (destroyed) return;
+      if (document.hidden) { drawWait(); return; }
+      waitTries++;
+      refresh().catch(() => { /* asked again */ }).then(() => { if (!destroyed) drawWait(); });
+    }, waitDelay(waitTries, !w.card || w.card.state === 'empty'));
+  }
+  /** Try again: a failed layout, a scene that did not build or a map that did not load, from the start. */
+  async function retry() {
+    againNow = true; D.failed = false; D.sceneFailed = false; waitTries = 0; clearTimeout(waitTimer); waitTimer = 0;
+    for (const d of D.domains) if (d.wait && d.wait.state === 'failed') d.wait = { state: 'queued' };
+    drawWait();
+    await refresh();
+    if (!destroyed && !G && D.N) { await buildScene(); if (G) { applyLit(-1); if (st.view !== 'brain') frameShown(true); } }
+    if (!destroyed) paint();
+  }
+  waitEl.addEventListener('click', (e) => { if (e.target.closest('[data-map-again]')) { space.focus({ preventScroll: true }); retry(); } });
   async function fetchDomains() {
     lastLoad = Date.now();
+    const again = againNow; againNow = false;
     const lm = await getJson(fetchFn, API + '/landmarks');
-    if (destroyed) return;
-    const list = lm.status === 200 && lm.data && Array.isArray(lm.data.domains) ? lm.data.domains : [];
+    if (destroyed) return null;
+    // no answer is not "no domains": what is drawn stays, and it is asked for again
+    if (lm.status !== 200 || !lm.data || !Array.isArray(lm.data.domains)) { D.failed = true; return null; }
+    D.failed = false;
+    const list = lm.data.domains;
     const domains = list.map((d, k) => {
       const c = d.centre || { x: 0, y: 0, z: 0 };
       return { domain: String(d.domain), label: String(d.label || d.domain), slot: d.identitySlot, hex: hexOf(d.identitySlot, k), mirror: !!d.mirror, count: +d.count || 0, centre: [+c.x || 0, +c.y || 0, +c.z || 0], radius: +d.radius || 1, ready: d.ready !== false, nodes: null, edges: null, bridges: [] };
     });
+    // nothing to draw yet: each domain is asked for (which puts it first in the queue) and says why it is missing
+    const none = !domains.some((d) => d.ready && d.count > 0);
     await Promise.all(domains.map(async (d) => {
-      if (!d.ready) return;
+      if (!d.ready && !none) return;
       const cached = LAYOUT_CACHE.get(d.domain);
-      const r = await getJson(fetchFn, API + '/' + encodeURIComponent(d.domain) + '/layout', cached ? cached.etag : null);
+      const r = await getJson(fetchFn, API + '/' + encodeURIComponent(d.domain) + '/layout' + (again ? '?again=1' : ''), cached ? cached.etag : null);
       let data = null;
       if (r.status === 304 && cached) data = cached.data;
       else if (r.status === 200 && r.data && r.data.ready === true && Array.isArray(r.data.nodes)) { data = r.data; LAYOUT_CACHE.set(d.domain, { etag: r.etag || null, data }); }
-      if (data) { d.nodes = data.nodes; d.edges = Array.isArray(data.edges) ? data.edges : []; d.bridges = Array.isArray(data.bridges) ? data.bridges : []; d.stale = data.state === 'stale'; }
-      else d.ready = false;
+      if (data) { d.nodes = data.nodes; d.edges = Array.isArray(data.edges) ? data.edges : []; d.bridges = Array.isArray(data.bridges) ? data.bridges : []; d.stale = data.state === 'stale'; d.ready = true; }
+      else { d.ready = false; d.wait = r.status === 202 && r.data ? { state: r.data.state, waitingFor: r.data.waitingFor || null } : { state: 'failed' }; }
     }));
     return destroyed ? null : domains;
   }
@@ -744,7 +813,8 @@ export async function mountStage(el, o) {
     const stageRgb = srgb(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#EFF1F7');
     const stageVec = stageRgb.r.toFixed(3) + ', ' + stageRgb.g.toFixed(3) + ', ' + stageRgb.b.toFixed(3);
     const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) }, uFocus: { value: focus.to },
-      uDenseKL: { value: DENSITY.links }, uDenseMin: { value: DENSITY.min } };
+      uDenseKL: { value: DENSITY.links }, uDenseMin: { value: DENSITY.min },
+      uFew: { value: fewGain(N) }, uFewR: { value: 1 }, uFewLink: { value: 1 }, uFewAll: { value: 1 } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
     const lit = new Float32Array(N); const flare = new Float32Array(N).fill(-100);
@@ -798,10 +868,10 @@ export async function mountStage(el, o) {
     // the light stage's disc: a crisp ink disc and a soft wash of the domain's
     // colour around it (the glow's place on a light ground: normal alpha)
     const fDisc = LS
-      ? ' float dr = clamp(3.0 / max(vPs, 1.0), 0.42, 0.95); float disc = 1.0 - smoothstep(dr * 0.8, dr, sd); float wash = (1.0 - smoothstep(dr * 0.7, 1.0, sd)) * ' + LIGHT_STAGE_WASH.toFixed(3) + ' * min(vA, 1.0) * (1.0 - vFaint) * vW;\n' +
+      ? ' float dr = mix(clamp(3.0 / max(vPs, 1.0), 0.42, 0.95), 0.88, vFew); float disc = 1.0 - smoothstep(dr * 0.8, dr, sd); float wash = (1.0 - smoothstep(dr * 0.7, 1.0, sd)) * ' + LIGHT_STAGE_WASH.toFixed(3) + ' * min(vA, 1.0) * (1.0 - vFaint) * vW;\n' +
         ' float a = max(disc * min(vA, 1.0), wash);\n'
       : ' float core = sd < 1.0 ? smoothstep(1.0, 0.0, sd) : 0.0;\n' +
-        ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, sd) * 0.6 * (1.0 - vFaint)) * vA;\n';   // faint: no glow
+        ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, sd) * 0.6 * (1.0 - vFaint)) * vA; a = max(a, (1.0 - smoothstep(0.74, 0.98, sd)) * vFew * min(vA, 1.0));\n';   // faint: no glow
     // the marks: white and grey light on the dark stage, ink and a darker grey MIXED on the light one
     const fMarks = LS
       ? ' w = clamp(w, 0.0, 1.0); g = clamp(g, 0.0, 1.0); col = mix(mix(col, vec3(' + LIGHT_STAGE_GREY + '), g), vec3(' + LIGHT_STAGE_INK + '), w); gl_FragColor = vec4(col, min(max(a, max(w, g)), 1.0)); }'
@@ -810,7 +880,7 @@ export async function mountStage(el, o) {
     const nMat = new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; attribute float size; attribute float lit; attribute float flare; attribute float flags; attribute float kind;\n' +
-        'uniform float uTime, uFade, uScale, uRestSize, uMask, uFocus; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
+        'uniform float uTime, uFade, uScale, uRestSize, uMask, uFocus, uFew, uFewR; varying float vFew; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         'float on(float b) { return bitOf(flags, b) * bitOf(uMask, b); }\n' +
         'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0);\n' +
@@ -821,6 +891,8 @@ export async function mountStage(el, o) {
         ' float rd = on(4.0) * (bitOf(flags, 1024.0) > 0.5 ? 0.06 : 0.16); float tonly = on(256.0);\n' +
         ' float L = clamp(max(max(lit, on(1.0)), max(max(rd, tonly * 0.16), on(8.0) * 0.3)), 0.0, 1.0) * keep;\n' +
         ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); float ps = clamp(s * uScale / -mv.z, ' + (LS ? LIGHT_STAGE_MIN_PX.toFixed(1) : '1.6') + ' * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
+        // a small brain (navigate.js fewDotPx): at uFew = 1 this is never over ps, so a large brain is untouched
+        ' float fpx = size * 1.15 * mix(uRestSize, 1.0, max(uFade, L)) * uScale / -mv.z; float cap = ' + FEW.capPx.toFixed(1) + ' * uFewR; ps = max(ps, max(min(fpx * uFew, cap) * (1.0 + ' + FEW.lit.toFixed(2) + ' * max(L, f)), min(' + (LS ? LIGHT_STAGE_MIN_PX.toFixed(1) : '1.6') + ' * uFew * uFewR, cap))); vFew = 1.0 - 1.0 / uFew;\n' +
         ' float sel = on(2.0); float most = on(16.0) * keep; float orph = on(32.0) * keep; float rec = max(on(64.0), on(128.0)) * keep; float nw = on(512.0);\n' +
         ' float ringed = max(max(sel, most), max(max(orph, rec), max(nw, tonly)));\n' +
         ' float full = ringed > 0.5 ? max(ps + 12.0, sel > 0.5 || nw > 0.5 ? 20.0 : rec > 0.5 ? 17.0 : 14.0) : ps;\n' +
@@ -835,7 +907,7 @@ export async function mountStage(el, o) {
         ' float ans = max(step(0.01, lit), max(' + pinExpr + ', max(on(4.0), tonly))); vFoc = uFocus * (1.0 - ans);' +
         ' vA = mix(vA, min(vA, ' + FAINT_ALPHA.toFixed(3) + '), vFoc);' +
         ' gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
+      fragmentShader: 'varying float vFew; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
         'float ringA(float d, float r, float w) { return 1.0 - smoothstep(0.0, w, abs(d - r)); }\n' +
         'float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a; vec2 ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
         'void main() { vec2 pc = gl_PointCoord - 0.5; float d = length(pc) * 2.0; if (d > 1.0) discard;\n' +
@@ -901,8 +973,8 @@ export async function mountStage(el, o) {
       // A link with a faint end (vF): not drawn under The answer's, drawn at FAINT_ALPHA of All's under All.
       // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
       fragmentShader: LS
-        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * fk * wf); return; } float a = mix(0.13 * uRest, 0.05, uFade); gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
-        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * fk * vG * wf * wf, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0) * vG * wf; gl_FragColor = vec4(vC * a, a); }' });
+        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * uFewAll * fk * wf); return; } float a = mix(0.13 * uRest, 0.05, uFade) * uFewLink; gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
+        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; uniform float uFewLink, uFewAll; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * uFewAll * fk * vG * wf * wf, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a * uFewLink, 1.0) * vG * wf; gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -962,6 +1034,16 @@ export async function mountStage(el, o) {
     kept.renderer.dispose();
   }
 
+  /** A small brain's uniforms (FEW): from the pages on the map and this tier's own link strengths. */
+  let fewOff = false; // a test's measuring stick (debug().few)
+  function syncFew(off) {
+    if (!G) return;
+    const gain = off ? 1 : fewGain(D.N); const U = G.U;
+    U.uFew.value = gain;
+    U.uFewLink.value = fewLift(gain, 0.13 * U.uRest.value, FEW.linkRest);
+    U.uFewAll.value = fewLift(gain, G.lightStage ? LIGHT_STAGE_ALL : tier === 'full' ? LINKS_ALL.full : LINKS_ALL.light, FEW.linkAll);
+    U.uFewR.value = Math.max(1, Math.min(G.renderer.getPixelRatio(), gain));
+  }
   function configureScene() {
     if (!G) return;
     // the light stage: no bloom and no stars — it renders directly, as Light does (LM-4)
@@ -980,6 +1062,7 @@ export async function mountStage(el, o) {
     // Light (no bloom): the resting network brighter and its dots larger, so it
     // reads at rest as Full's does (F3: was 0.25 / 18 against Full's 1.92 / 49)
     G.U.uRest.value = G.lightStage ? LIGHT_STAGE_REST.web : full ? 1 : LIGHT_REST.web; G.U.uRestSize.value = G.lightStage ? LIGHT_STAGE_REST.size : full ? 1 : LIGHT_REST.size;
+    syncFew(fewOff);
     resize();
   }
 
@@ -1026,12 +1109,32 @@ export async function mountStage(el, o) {
       }
       return true;
     };
-    if (fits(base)) return base;
-    let lo = base; let hi = base * 3;
-    if (!fits(hi)) { brainD = hi; return hi; }
-    for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
-    brainD = hi;
-    return hi;
+    const nearest = (test) => {
+      if (test(base)) return base;
+      let lo = base; let hi = base * 3;
+      if (!test(hi)) return hi;
+      for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (test(mid)) hi = mid; else lo = mid; }
+      return hi;
+    };
+    brainD = nearest(fits);
+    // A small brain (FEW): its few pages sit at the corners of their cloud, past
+    // the circle the fit above holds (3 of 16 opened outside the view), so the
+    // camera also holds every page, as far as fewShare says: 0 from FEW.pages up.
+    const share = fewShare(D.N);
+    if (share > 0) {
+      const M = 28; // px: a page's disc and its edge
+      const holds = (dist) => {
+        cam.position.copy(dir).multiplyScalar(dist); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+        for (let g = 0; g < D.N; g++) {
+          v.set(D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]).project(cam);
+          const x = (v.x + 1) / 2 * w; const y = (1 - v.y) / 2 * h;
+          if (v.z > 1 || x < M || x > w - M || y < top + M || y > h - M - 40) return false; // 40: the domain's name under its pages
+        }
+        return true;
+      };
+      brainD += (Math.max(brainD, nearest(holds)) - brainD) * share;
+    }
+    return brainD;
   }
   /** The whole-brain camera position. fresh: measure the stage again (a flight there); else the last measured distance. */
   const galaxyPos = (fresh) => {
@@ -1703,6 +1806,9 @@ export async function mountStage(el, o) {
     const oneKind = brightOn && brightOn.length === 1 ? KIND_OF_TYPE[typesOn(layers, { hasOthers: D.others })[0]] : null;
     const recentBy = layers.recent === 'month' ? marks.monthBy : marks.weekBy;
     let anyRecentLine = false;
+    // a small brain (FEW): a domain's name stands UNDER its pages, as a caption, not over them (the
+    // plate hid the one page of a one-page brain); it eases back to the middle as the pages grow many
+    const under = fewShare(D.N); const pr = under > 0 && layers.domains ? projectAll(cam, w, h) : null;
     if (layers.domains) for (const d of D.domains) {
       if (!d.nodes) continue;
       const v = new THREE.Vector3(d.cw[0], d.cw[1], d.cw[2]).project(cam);
@@ -1717,7 +1823,12 @@ export async function mountStage(el, o) {
       const bright = brightOn && D.kindBy[k] ? { count: brightOn.reduce((a, c) => a + D.kindBy[k][c], 0), kind: oneKind } : null;
       const count = counted ? W.domainCounts({ pages: d.count, recent: rec, added: rec && recentBy ? recentBy[k] || 0 : 0, bright }) : '';
       if (count && rec) anyRecentLine = true;
-      lm.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
+      let ly = (1 - v.y) / 2 * h;
+      if (pr) {
+        let low = -Infinity; for (let g = d.offset; g < d.offset + d.nodes.length; g++) if (pr.depth[g] > 0) low = Math.max(low, pr.sy[g]);
+        if (low > -Infinity) ly = Math.min(Math.max(ly, ly + (low + 32 - ly) * under), Math.max(ly, h - 26));
+      }
+      lm.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, y: ly, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, filter: !!bright, hex: d.hex });
     }
     if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); }
     // no number under any panel or card (F1): placeLabels moves it to the nearest free spot, a leader to its dot
@@ -1821,7 +1932,7 @@ export async function mountStage(el, o) {
       const scale = focus.to === 1 || !layers.titles || !(st.view === 'brain' || nav.explored) ? 0 : viewOf(layers) === 'everything' ? 1.4 : 1;
       const cands = semanticCandidates({
         N: D.N, sx: p.sx, sy: p.sy, depth: p.depth, rank: D.rank, dom: D.dom, count: D.domains.map((d) => (d.nodes ? d.nodes.length : 0)),
-        pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, always, selected: sel.set, allowanceScale: scale, skip, limit: 500,
+        pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, total: D.N, always, selected: sel.set, allowanceScale: scale, skip, limit: 500,
       }).map((c) => ({ id: c.g, x: c.x, y: c.y, w: navW(c.g), h: 20 }));
       const obs = obstacles().filter((o) => o.x1 - o.x0 > 0);
       const base = titleBudget(w, h);
@@ -1849,7 +1960,8 @@ export async function mountStage(el, o) {
     for (let k = placed.length; k < labelPool.length; k++) labelPool[k].hidden = true;
     // marks: the selected page's white ring, the keyboard's focus ring, the hover's ring
     const mk = (g, cls, r) => { if (g == null || !(p.depth[g] > 0)) return ''; return '<circle class="' + cls + '" cx="' + p.sx[g].toFixed(1) + '" cy="' + p.sy[g].toFixed(1) + '" r="' + r + '"/>'; };
-    svg += mk(nav.sel, 'cst-selring', 9) + (nav.kbd ? mk(nav.sel, 'cst-kring', 13) : '') + (nav.hover !== nav.sel ? mk(nav.hover, 'cst-hovring', 7) : '');
+    const ring = 1 + 0.45 * (1 - 1 / fewGain(D.N)); // around a small brain's wider disc (1 from FEW.pages up)
+    svg += mk(nav.sel, 'cst-selring', 9 * ring) + (nav.kbd ? mk(nav.sel, 'cst-kring', 13 * ring) : '') + (nav.hover !== nav.sel ? mk(nav.hover, 'cst-hovring', 7 * ring) : '');
     // the cards, beside their dots on a leader
     svg += placeCards(p, w, h, reserved);
     marksSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); marksSvg.innerHTML = svg;
@@ -2093,7 +2205,8 @@ export async function mountStage(el, o) {
     return (g) => !faintG(g) && drawnAboveDust(g, { // MAP-1: a faint page is never lassoed
       lit: (k) => G.lit[k] > 0 || ((G.flags[k] | 0) & m) !== 0,
       rank: (k) => D.rank[k], count: (k) => cnt[D.dom[k]],
-      allowance: (k) => (p.depth[k] > 0 ? Math.min(1, labelAllowance(D.domains[D.dom[k]].rw * h / (2 * p.depth[k] * tanH)) * (layers.titles ? (viewOf(layers) === 'everything' ? 1.4 : 1) : 1)) : 0),
+      // a small brain's pages are clear discs, named or not (FEW): its share of them is above the dust
+      allowance: (k) => (p.depth[k] > 0 ? Math.max(fewShare(D.N), Math.min(1, labelAllowance(D.domains[D.dom[k]].rw * h / (2 * p.depth[k] * tanH)) * (layers.titles ? (viewOf(layers) === 'everything' ? 1.4 : 1) : 1))) : 0),
     });
   }
   function lassoHitsNow(pts) {
@@ -2707,7 +2820,7 @@ export async function mountStage(el, o) {
     root.toggleAttribute('data-streaming', st.streaming);
     canvas.hidden = tier === 'still' || tier === null;
     syncFocus();
-    drawHead(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
+    drawHead(); drawWait(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
     if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
     driver.wake();
   }
@@ -2861,7 +2974,7 @@ export async function mountStage(el, o) {
     if (newTimer || destroyed) return;
     newTries = 0;
     newTimer = setInterval(() => {
-      if (doc.hidden) return;   // a hidden window asks for nothing (and spends none of its tries)
+      if (document.hidden) return;   // a hidden window asks for nothing (and spends none of its tries)
       if (destroyed || ![...marks.newKeys].some((k) => !D.refIndex.has(k)) || ++newTries > 40) { clearInterval(newTimer); newTimer = 0; return; }
       refresh();
     }, 15000);
@@ -2959,7 +3072,7 @@ export async function mountStage(el, o) {
       G.renderer.setPixelRatio(dpr); G.renderer.setSize(w, h, false);
       G.composer.setPixelRatio(dpr); G.composer.setSize(w, h);
       G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
-      G.U.uScale.value = h * dpr * 0.9;
+      G.U.uScale.value = h * dpr * 0.9; syncFew(fewOff);
     }
     drawStill(); drawNav();
     driver.wake();
@@ -2994,6 +3107,7 @@ export async function mountStage(el, o) {
     destroyed = true;
     pageKeysOff();
     if (newTimer) { clearInterval(newTimer); newTimer = 0; }
+    clearTimeout(waitTimer);
     driver.destroy();
     if (ro) ro.disconnect();
     if (headRo) headRo.disconnect();
@@ -3132,7 +3246,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, fitAnswer, destroy, pageList, refresh, refreshCard, openTip,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, fitAnswer, destroy, pageList, refresh, retry, refreshCard, openTip,
     // CN-24 · CN-25 (Amendment 5 §3.7)
     setSelection: (refs, o) => { setSelectionRefs(refs, o); return getSelection(); },
     getSelection: () => getSelection(),
@@ -3174,6 +3288,9 @@ export async function mountStage(el, o) {
         // the density suite's same-camera comparison; one uniform, one paint
         density: G ? { k: DENSITY, uScale: G.U.uScale.value, gainOn: G.U.uDenseMin.value < 1,
           off: () => { if (G) { G.U.uDenseMin.value = 1; paint(); } }, on: () => { if (G) { G.U.uDenseMin.value = DENSITY.min; paint(); } }, domains: D.domains.map((d, k) => ({ domain: d.domain, pages: d.nodes ? d.nodes.length : 0, rw: Math.round(d.rw * 10) / 10, links: G.domDens[k] ? G.domDens[k].links : 0 })) } : null,
+        // the small brain's gain (FEW): `off()` / `on()` draw the same camera without and with it, one paint
+        few: G ? { gain: G.U.uFew.value, link: G.U.uFewLink.value, all: G.U.uFewAll.value, off: () => { fewOff = true; syncFew(true); paint(); }, on: () => { fewOff = false; syncFew(false); paint(); } } : null,
+        wait: waitNow(),
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
         titleFont: titleCtx ? titleCtx.font : null,
@@ -3204,14 +3321,17 @@ export async function mountStage(el, o) {
   // real Ask page): the stage's own API on its root, not enumerable, nothing reads it
   Object.defineProperty(root, '__cstStage', { value: stage, configurable: true });
   paint();
+  /** The scene, or a word that it could not be built (three.js did not load): never an empty stage. */
+  async function buildScene(kept) { try { await ensureScene(kept); D.sceneFailed = false; } catch { D.sceneFailed = true; } }
   loadData().then(async () => {
     if (destroyed) return;
-    await ensureScene();
+    await buildScene();
     if (destroyed) return;
     reresolve();
     if (G) { applyLit(-1); if (!reducedNow() && st.view === 'brain') timing.turnUntil = performance.now() + 8000; if (st.view !== 'brain') frameShown(true); }
     paint();
     if (!readyCalled) { readyCalled = true; if (typeof opts.onReady === 'function') try { opts.onReady(); } catch { /* host */ } }
+    drawWait(); // from here on it is asked for again by itself
     // the probe after the first settled view (the wide view has no flight)
     if (!probed && st.view === 'brain') { probed = true; probeLater(); }
   });

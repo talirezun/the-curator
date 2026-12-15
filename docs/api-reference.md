@@ -1504,14 +1504,14 @@ Saved views of Save to wiki (CN-26). The body is the WHOLE list, `{ views: [ …
 
 ## The map (`/api/constellation`)
 
-The map beside Ask (Map). Every route is **read-only** and answers from the layout cache that the idle background job writes; no route awaits a layout. Full contract in the header of `src/routes/constellation.js`.
+The map beside Ask (Map). Every route is **read-only** and answers from the layout cache that the idle background job writes; no route awaits a layout, except that a domain of up to 64 pages is arranged on the spot (milliseconds). Full contract in the header of `src/routes/constellation.js`.
 
 | Route | Answers |
 |---|---|
-| `GET /api/constellation/:domain/layout` | `200 { domain, ready: true, key, version, count, state, nodes, edges, bridges }` with the ETag = the key (`304` when unchanged). `202 { ready: false, state: 'arranging' \| 'queued' \| 'off' }` while no layout exists. A stale layout is served at once while a new one is requested. `404 unknown-domain`. |
+| `GET /api/constellation/:domain/layout` | `200 { domain, ready: true, key, version, count, state, nodes, edges, bridges }` with the ETag = the key (`304` when unchanged). `202 { ready: false, state: 'arranging' \| 'queued' \| 'failed' \| 'off', waitingFor? }` while there is no map to draw (none yet, or one of no pages for a domain that has some); `waitingFor` names what a queued one waits for (`ingest`, `backup`, `update`, `wiki-write`, `ai-comparison`, `health-scan`). `?again=1` is Try again after `failed`. A stale layout is served at once while a new one is requested. `404 unknown-domain`. |
 | `GET /api/constellation/landmarks` | Every domain, Shared Brain read-only copies included, on one ring. |
 | `GET /api/constellation/path?from=&to=` | Connect: the shortest link path between two pages (free, local). |
-| `GET /api/constellation/status` | Per domain: `ready`, `arranging`, `queued`, `stale` or `off`. |
+| `GET /api/constellation/status` | Per domain: `ready`, `arranging`, `queued`, `failed`, `stale` or `off`. |
 
 Settings for the map are on this computer only (`.curator-config.json`, never backed up):
 

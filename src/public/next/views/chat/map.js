@@ -51,6 +51,7 @@
 // in one of two shapes, each priced (the EXISTING compile, deps.keepCompile),
 // Save this view (PUT …/views, free) and Copy as Markdown (free, here).
 
+import { mapOpeningHtml } from '../../shared/constellation/wait.js';
 import { mapButtonHtml, mapHeadHtml, mapPanelHtml, hideListButtonHtml, panelFootHtml, mapFailedHtml, mapConnectPanelHtml,
   selectionTopHtml, selectionSuggestHtml, selectionLineHtml, userChipHtml, keepOutcomeHtml } from './page.js';
 import * as SM from './selection-model.js';
@@ -164,6 +165,8 @@ export function createMapController(deps) {
   let lastHeadHtml = '';
   let unwireSeg = null;
   const layouts = new Map();        // domain → layout | null (not ready / none)
+  const waits = new Map();          // domain → { state, waitingFor } while its map is missing or stale (F23)
+  let stageWait = null;             // the stage's own word on what is not drawn (wait.js): { card, part } | null
   const layoutAsked = new Set();
   const readOf = new WeakMap();     // a live answer's message → the pages it read
   // The "and N more" folds the person left open, by conversation + answer: a
@@ -707,6 +710,7 @@ export function createMapController(deps) {
     if (stage) { try { stage.destroy(); } catch { /* already gone */ } }
     stage = null;
     stagePromise = null;
+    stageWait = null;
     failed = false;
     settledKey = null;
     view = 'answer';
@@ -745,8 +749,11 @@ export function createMapController(deps) {
     if (stage || stagePromise || !el) return;
     const host = el.querySelector('.chp-map-stage');
     failed = false;
+    stageWait = null;
+    if (host && !host.querySelector('[data-map-opening]')) host.innerHTML = mapOpeningHtml();
     const mine = stagePromise = Promise.resolve()
       .then(() => importStage())
+      .then((mod) => { if (host) host.innerHTML = ''; return mod; }) // the opening card gives way to the stage's own
       .then((mod) => mod.mountStage(host, {
         mode: setting.mode,
         rememberedTier: setting.tier,
@@ -777,6 +784,8 @@ export function createMapController(deps) {
         onLayersChange: (next) => onLayersChange(next),
         onSelectionChange: (s2) => onSelectionChange(s2),
         onNewPlaced: (ref) => onNewPlaced(ref),
+        // F23: what is not drawn yet; the stage's card or the band's one line says it, never both
+        onWait: (w) => { stageWait = w; paintHead(); },
         onTierChange: (t, why, info) => {
           tierReason = info && typeof info.reasonKey === 'string' ? info.reasonKey : tierReason;
           if (t === tier) { paintHead(); return; }
@@ -841,28 +850,38 @@ export function createMapController(deps) {
   const retryFirstMs = Number.isFinite(d.layoutRetryFirstMs) ? d.layoutRetryFirstMs : 3000;
   const retryMs = Number.isFinite(d.layoutRetryMs) ? d.layoutRetryMs : 30000;
   const retries = new Map(); // domain → { timer, n }
+  const waitAgain = new Set(); // Try again was pressed for this domain
   function clearRetries() { for (const r of retries.values()) clearTimeout(r.timer); retries.clear(); }
   function askLayout(domain, force) {
     if (!domain || (layoutAsked.has(domain) && !force)) return;
     layoutAsked.add(domain);
-    fetch('/api/constellation/' + encodeURIComponent(domain) + '/layout')
-      .then((r) => (r.status === 200 ? r.json() : null))
+    const again = waitAgain.delete(domain);
+    fetch('/api/constellation/' + encodeURIComponent(domain) + '/layout' + (again ? '?again=1' : ''))
+      .then(async (r) => {
+        if (r.status === 200) return r.json();
+        let b = null; try { b = r.status === 202 ? await r.json() : null; } catch { b = null; }
+        waits.set(domain, b && b.state ? { state: b.state, waitingFor: b.waitingFor || null } : { state: 'failed' });
+        return null;
+      })
+      .catch(() => { waits.set(domain, { state: 'failed' }); return null; }) // no answer: said, and asked again
       .then((lay) => {
         if (destroyed) return;
+        const before = waits.get(domain);
+        if (lay) { if (lay.state === 'stale') waits.set(domain, { state: 'stale' }); else waits.delete(domain); }
         const was = layouts.has(domain) ? layouts.get(domain) : undefined;
+        if (!lay && was) { waits.set(domain, { state: 'stale' }); lay = was; } // one ask went unanswered: what is known stays
         layouts.set(domain, lay && Array.isArray(lay.nodes) ? lay : null);
-        if (!lay) {
+        if (!lay || lay.state === 'stale') {
           const r = retries.get(domain) || { timer: 0, n: 0 };
           if (open && !r.timer) {
-            r.timer = setTimeout(() => { r.timer = 0; if (open && !destroyed) askLayout(domain, true); }, r.n === 0 ? retryFirstMs : retryMs);
+            r.timer = setTimeout(() => { r.timer = 0; if (open && !destroyed) askLayout(domain, true); }, lay ? retryMs : r.n === 0 ? retryFirstMs : r.n < 12 ? Math.min(retryMs, 5000) : retryMs);
             r.n++;
             retries.set(domain, r);
           }
           lastHeadHtml = ''; paintHead();
-          return;
-        }
-        if (retries.has(domain)) { clearTimeout(retries.get(domain).timer); retries.delete(domain); }
-        if (was === null) call('refresh');
+          if (!lay || was) return; // a stale map is drawn the first time, then only its words wait
+        } else if (retries.has(domain)) { clearTimeout(retries.get(domain).timer); retries.delete(domain); }
+        if (was === null || (before && before.state === 'stale' && lay.state !== 'stale')) call('refresh');
         lastHeadHtml = ''; paintHead();
         // Amendment 6 (§0.3): the Sources say "stands alone" with the map closed too
         if (d.repaintThread) d.repaintThread();
@@ -1088,6 +1107,23 @@ export function createMapController(deps) {
     const read = m ? readCountOf(m) : null;
     return { read, titleOnly: read !== null && q.length > read ? q.length - read : 0, atLeast: true };
   }
+  /** The band's one line on what is missing from the map, or null: nothing is, or the stage's own card
+   *  (and, before the stage, the opening card) says it. */
+  function waitingNow() {
+    if (!stage || (stageWait && stageWait.card)) return null;
+    const own = waits.get(domainNow());
+    if (own && own.state !== 'off') return own;
+    return stageWait && stageWait.part ? stageWait.part : null;
+  }
+  /** Try again, from the band: the asked domain and whatever else failed. */
+  function mapAgain() {
+    const dom = domainNow();
+    const r = retries.get(dom); if (r) { clearTimeout(r.timer); retries.delete(dom); }
+    if (waits.has(dom)) { waits.set(dom, { state: 'queued' }); waitAgain.add(dom); askLayout(dom, true); }
+    call('retry');
+    lastHeadHtml = ''; paintHead();
+    const b = document.getElementById('chat-map-full'); if (b) b.focus({ preventScroll: true });
+  }
   function headModel() {
     const dom = domainRow(domainNow());
     const streaming = !!(feed && feed.streaming && state.sending);
@@ -1099,7 +1135,7 @@ export function createMapController(deps) {
       streaming,
       hasAnswer: idx !== null,
       ...(streaming ? readFacts(null, feed.readPages, feed.shown) : readFacts(m, live, sources)),
-      arranging: layouts.has(domainNow()) && layouts.get(domainNow()) === null,
+      waiting: waitingNow(),
       notOnMap: notOnMapCount(streaming ? feed.shown : sources),
       quoted: streaming ? feed.shown.length : sources.length,
       domainName: dom ? (dom.displayName || dom.slug) : domainNow(),
@@ -1388,6 +1424,8 @@ export function createMapController(deps) {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
     if (t.closest('#chat-map-close')) { close({ focus: true }); return; }
+    if (t.closest('[data-map-reload]')) { mountStage(); return; }
+    if (t.closest('.chp-map-head [data-map-again]')) { mapAgain(); return; }
     if (t.closest('#chat-map-full')) { setFull(!full); return; }
     if (t.closest('#chat-map-clear')) { clearMap(); return; }
     if (t.closest('#chat-map-connect')) { enterConnect(); return; }

@@ -107,6 +107,58 @@ export function labelAllowance(pxRadius) {
   return Math.max(0.002, x * x);
 }
 
+/**
+ * A SMALL BRAIN (v4.19.0, owner finding F22: 16 pages in full screen drew as
+ * dots no larger than the background stars, the links as good as invisible).
+ * A page's size, a link's light and the share of titles were tuned on brains
+ * of hundreds of pages, where the SUM of many dots and links is the picture;
+ * with few pages there is no sum. This is the opposite of the dense overview's
+ * gain (stage.js DENSITY): fewer pages on the map, each one drawn larger.
+ *   fewGain(n)  = √(pages / n), never under 1: the discs together cover the
+ *                 share of the stage they cover at `pages` pages (a disc's area
+ *                 grows with the square of its width). 1 from `pages` up, so a
+ *                 brain of that size or more draws exactly as before;
+ *                 continuous everywhere, no threshold a person could see.
+ *   fewShare(n) = 1 − n / pages, never under 0: how far the opening view pulls
+ *                 back to hold every page, and how much of the free room goes
+ *                 to names.
+ * n = the pages on the whole map, not one domain's: a small domain beside
+ * large ones is drawn as it was.
+ */
+export const FEW = Object.freeze({
+  pages: 500,
+  /** the widest a resting page is drawn, px (the size it always stopped at, zoomed in) */
+  capPx: 16,
+  /** an answer's page is at least this much wider than its resting neighbours */
+  lit: 0.6,
+  /** the alpha a link is lifted to at most: at rest, and with Links = All */
+  linkRest: 0.55,
+  linkAll: 0.8,
+  /** stage area a name needs to read calmly, px² (twice the title budget's) */
+  pxPerName: 19000,
+});
+export function fewGain(n) { const k = +n || 0; return k > 0 ? Math.max(1, Math.sqrt(FEW.pages / k)) : 1; }
+export function fewShare(n) { const k = +n || 0; return k > 0 ? Math.max(0, 1 - k / FEW.pages) : 0; }
+/** How much brighter a link drawn at `alpha` is in a small brain: the gain,
+ *  but never past `to` (past it the web outshines its pages). */
+export function fewLift(gain, alpha, to) { return Math.max(1, Math.min(gain, to / alpha)); }
+/** The width of a page on the canvas, px — the size rule the stage's shader
+ *  computes (the same lines): px = its own resting size at this zoom, gain =
+ *  fewGain, floor = the stage's smallest dot, ratio = canvas px per CSS px,
+ *  lit = 0 at rest … 1 an answer's page, was = the size before this rule. At
+ *  gain 1 the answer is `was` for every input. */
+export function fewDotPx({ px, gain, floor, ratio = 1, lit = 0, was }) {
+  const r = Math.max(1, Math.min(ratio, gain));   // a sharp screen: the same width in CSS px, reached as the gain grows
+  const cap = FEW.capPx * r;
+  return Math.max(was, Math.min(px * gain, cap) * (1 + FEW.lit * lit), Math.min(floor * gain * r, cap));
+}
+/** The share of a domain's pages that may carry a name because there is ROOM:
+ *  its cloud on screen (pxRadius) over the area its names need, × fewShare. */
+export function roomAllowance(pxRadius, count, total) {
+  const r = Math.max(0, +pxRadius || 0); const c = Math.max(1, +count || 1);
+  return fewShare(total) * Math.min(1, (Math.PI * r * r) / (c * FEW.pxPerName));
+}
+
 /** The title budget for a stage of w × h px. */
 export function titleBudget(w, h) {
   return Math.max(NAV.titlesMin, Math.min(NAV.titlesMax, Math.floor((w * h) / NAV.pxPerTitle)));
@@ -136,6 +188,7 @@ export function rankWithin(domOf, score, N) {
  *   width, height, margin, always: Set of pages that are candidates whatever the zoom
  *   (the focus and its neighbours, the hover), skip: Set (pages with their own label),
  *   selected: Set (CN-24's selection: candidates whatever the zoom, ahead of `always`),
+ *   total: the pages on the whole map (roomAllowance: names where there is room),
  *   allowanceScale: × semantic zoom's allowance (Everything view puts more on a screen;
  *   0 = Titles off: only `selected` and `always`), limit }
  * A page is a candidate when it is on screen and its rank in its domain is
@@ -164,7 +217,8 @@ export function semanticCandidates(o) {
     const sel = selected.has(g);
     const forced = sel || always.has(g);
     if (!forced) {
-      const a = Math.min(1, labelAllowance(x.pxRadius(k, d)) * scale);
+      const r = x.pxRadius(k, d);
+      const a = Math.min(1, Math.max(labelAllowance(r), x.total ? roomAllowance(r, n, x.total) : 0) * scale);
       if (a <= 0) continue;
       if (x.rank[g] >= Math.max(1, Math.ceil(a * n))) continue;
     }

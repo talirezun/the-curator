@@ -31,6 +31,16 @@
  * already on the map keeps its place, new pages are placed near their links.
  * Same pages and links (the key matches) → nothing to do.
  *
+ * A TINY DOMAIN NEVER WAITS (v4.19.0, owner finding F23). Up to TINY_PAGES
+ * pages the whole layout is a few milliseconds of arithmetic, far less than
+ * starting the worker: `arrangeTiny` works it out at once, in the route that
+ * asked, whatever else is running. Measured before this: a domain mapped while
+ * it was still EMPTY and then filled with 16 pages showed an empty map, with no
+ * word about it, for 180 s — its (empty) layout counted as "stale", so it
+ * waited for the start-up grace and a quiet minute, and every write in the app
+ * started that minute again. `hardlyMapped` is the other half of the cure: a
+ * layout that holds under half of the pages is as urgent as none.
+ *
  * Started from server.js after listen(); not in tests unless
  * CURATOR_BG_CONSTELLATION=1; never with CURATOR_NO_BG_CONSTELLATION=1.
  * Never writes to stdout.
@@ -46,7 +56,7 @@ import { getSyncJob } from './sync-job.js';
 import { quietTick } from './quiet-tick.js';
 import { isScanInFlight } from './health-summary.js';
 import { buildDomainGraph, compareCodeUnits } from './constellation-graph.js';
-import { changedFraction, FULL_RELAYOUT_FRACTION, DEFAULT_SEED } from './constellation-layout.js';
+import { changedFraction, computeLayout, placeNew, FULL_RELAYOUT_FRACTION, DEFAULT_SEED } from './constellation-layout.js';
 import { readLayoutCache, writeLayoutCache, layoutRecord } from './constellation-cache.js';
 
 export const JOB_TICK_MS = 60 * 1000;
@@ -54,6 +64,13 @@ export const JOB_AFTER_MS = 10 * 1000;
 export const JOB_CHECK_MS = 1000;
 export const JOB_TIMEOUT_MS = 15 * 60 * 1000;
 export const JOB_BACKOFF_MS = 60 * 60 * 1000;
+/** A domain of at most this many pages is arranged at once (about 5 ms here; tens of ms on a slow computer). */
+export const TINY_PAGES = 64;
+
+/** The kept layout holds under half of the domain's pages (or none at all): to a person, no map yet. */
+export function hardlyMapped(cache, graph) {
+  return !cache || cache.nodes.length < graph.nodes.length / 2;
+}
 
 /** Test servers may ask for an immediate scheduler (no grace, no quiet wait). */
 function fastMode(env = process.env) {
@@ -74,6 +91,7 @@ const state = {
   backoff: new Map(),     // domain → ms until which it is skipped
   last: null,             // { domain, outcome, at }
   ticking: false,
+  askedAgain: false,      // a domain was asked for while a look or a job was under way
 };
 
 function spawnWorker(workerData) {
@@ -114,7 +132,7 @@ export function __setConstellationSignalsForTest(o) { signals = o ? { ...default
 /** TEST-ONLY: forget all state (terminates a running worker). */
 export function __resetConstellationJobsForTest() {
   stopConstellationJobs();
-  Object.assign(state, { startedAt: null, running: null, lastEndMs: 0, requested: [], last: null, ticking: false });
+  Object.assign(state, { startedAt: null, running: null, lastEndMs: 0, requested: [], last: null, ticking: false, askedAgain: false });
   state.backoff.clear();
 }
 /** TEST-ONLY: mark the scheduler as started at `ms` without a timer. */
@@ -179,15 +197,44 @@ export async function jobGate(domain, { urgent = false } = {}) {
   }
 }
 
-/** Mark a domain as wanted by the map and nudge the scheduler. Never awaits a layout. */
-export function requestLayout(domain) {
+function nudge() {
+  const h = setTimeout(() => { tick().catch(() => {}); }, 0);
+  if (typeof h.unref === 'function') h.unref();
+}
+
+/** Mark a domain as wanted by the map and nudge the scheduler. Never awaits a layout.
+ *  again: the person pressed Try again — a failed layout's hour of rest ends. */
+export function requestLayout(domain, { again = false } = {}) {
   if (typeof domain !== 'string' || !domain) return;
+  if (again) state.backoff.delete(domain);
   if (!state.requested.includes(domain)) state.requested.push(domain);
   if (state.requested.length > 64) state.requested.shift();
-  if (state.timer && !state.ticking && !state.running) {
-    const h = setTimeout(() => { tick().catch(() => {}); }, 0);
-    if (typeof h.unref === 'function') h.unref();
+  if (!state.timer) return;
+  // asked while a look or a job is under way: look again when it ends (the ask was lost, and the
+  // map waited for the next one, up to 30 s later)
+  if (state.ticking || state.running) state.askedAgain = true; else nudge();
+}
+
+/** The last try at this domain failed and it rests before the next one. */
+export function layoutFailed(domain) {
+  const until = state.backoff.get(domain);
+  return !!(until && until > signals.now());
+}
+
+/**
+ * A tiny domain's layout, worked out now → the record (written to the cache), or null: Off,
+ * too many pages, or the file could not be written (then the job's way, and its words, apply).
+ * The same full-or-place rule and seed as the job, so the picture is the same one.
+ */
+export async function arrangeTiny(domain, graph, cache) {
+  if (graph.nodes.length > TINY_PAGES || signals.mode() === 'off') return null;
+  const plan = planJob(graph, cache);
+  const positions = plan.mode === 'place' ? placeNew(cache, graph, { seed: DEFAULT_SEED }).positions : computeLayout(graph, { seed: DEFAULT_SEED });
+  const record = layoutRecord(domain, graph, positions, { kind: plan.mode === 'place' ? 'placed' : 'full', basisKey: plan.mode === 'place' ? (cache.basisKey || cache.key) : graph.key });
+  try { await writeLayoutCache(domain, record); } catch (err) {
+    process.stderr.write(`[constellation] ${domain}: the arranged map could not be kept (${err && err.code ? err.code : 'error'})\n`);
   }
+  return record;
 }
 
 /** 'arranging' while a worker runs for `domain`; else null. */
@@ -208,10 +255,10 @@ export async function jobCandidates() {
     try { graph = await buildDomainGraph(d); } catch { continue; }
     const cache = await readLayoutCache(d);
     if (cache && cache.key === graph.key) continue;
-    // asked for AND no layout at all first: a stale domain asked
+    // asked for AND no layout (or next to none) first: a stale domain asked
     // for earlier must never hold up the one the person is looking at, empty
     const asked = state.requested.includes(d);
-    out.push({ domain: d, graph, cache, rank: asked ? (cache ? 0 : -1) : (cache ? 2 : 1), req: state.requested.indexOf(d) });
+    out.push({ domain: d, graph, cache, rank: asked ? (hardlyMapped(cache, graph) ? -1 : 0) : (cache ? 2 : 1), req: state.requested.indexOf(d) });
   }
   out.sort((a, b) => a.rank - b.rank || (a.rank <= 0 ? a.req - b.req : compareCodeUnits(a.domain, b.domain)));
   return out;
@@ -306,7 +353,7 @@ export async function tick() {
   try {
     if (signals.mode() === 'off') return { domain: null, why: 'off' };
     const cands = await jobCandidates();
-    if (!cands.length) return { domain: null, why: 'nothing' };
+    if (!cands.length) { state.requested = []; return { domain: null, why: 'nothing' }; }
     const c = cands[0];
     const gate = await jobGate(c.domain, { urgent: c.rank === -1 });
     if (gate) return { domain: null, why: gate };
@@ -329,6 +376,7 @@ export async function tick() {
     return { domain: c.domain, ...r };
   } finally {
     state.ticking = false;
+    if (state.askedAgain) { state.askedAgain = false; if (state.timer) nudge(); }
   }
 }
 
