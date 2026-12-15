@@ -152,4 +152,15 @@ section('§5 no scope');
   ok(/Pass your own scope to get your tasks\./.test(r.report), 'report: pass your own scope');
 }
 
+section('§6 v4.19.0: without other people, nothing of a Team project');
+{
+  let asked = 0;
+  MCP.__setTeamFreshForTest(async () => { asked++; });
+  const r = await MCP.getProjectContextHandler({ domain: D, project: P, scope: 'codex' }, STORAGE);
+  MCP.__setTeamFreshForTest(null);
+  ok(asked === 0, 'the transport is not asked');
+  ok(r.orchestration.source !== 'team' && !['people', 'people_note', 'team_note', 'waiting_for_your_person', 'held_back'].some((k) => k in r.orchestration), 'no team field', Object.keys(r.orchestration));
+  ok(!/TEAM PROJECT/.test(r.report) && !/Other people work on this project/.test(r.agent_instructions.text), 'no team sentence');
+}
+
 done('context orchestration');
