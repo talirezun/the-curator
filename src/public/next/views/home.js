@@ -251,7 +251,10 @@ export async function readHome() {
   }));
   return {
     // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
-    taskNeeds: taskRowsOf(taskNeeds),
+    // v4.19.0: and the rows a Team project adds, as the server words them (the model draws each kind).
+    taskNeeds: needRowsOf(taskNeeds),
+    // v4.19.0 (picture 09): the Team projects behind the people on the map. None → nothing is asked.
+    teams: await readTeams(presence, list),
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -263,10 +266,31 @@ export async function readHome() {
   };
 }
 
-/** GET /api/needs → its `rows` of kind "tasks" (A1: `{ok, rows}`); none when it cannot be read. */
-function taskRowsOf(j) {
-  if (!j || j.ok !== true || !Array.isArray(j.rows)) return [];
-  return j.rows.filter((r) => r && r.kind === 'tasks');
+/** GET /api/needs → its `rows` (`{ok, rows}`); none when it cannot be read. */
+function needRowsOf(j) {
+  return j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : [];
+}
+
+/**
+ * v4.19.0: which Shared Brain each Team project lives in, and when its
+ * connection was last checked (GET /api/team/:domain/:project: local, no
+ * request to GitHub). Asked only while the presence answer names other people:
+ * for the projects their agents saved in, or, while nobody has saved yet, for
+ * the listed ones once. [] without a Team project. Never throws.
+ */
+let teamsKnown = [];
+async function readTeams(presence, list) {
+  const people = presence && presence.ok === true && Array.isArray(presence.people) ? presence.people : [];
+  if (!people.length) { teamsKnown = []; return []; }
+  const want = new Map();
+  const add = (d, p) => { if (d && p) want.set(d + '/' + p, { domain: d, project: p }); };
+  for (const x of people) for (const s of (Array.isArray(x.saves) ? x.saves : [])) add(s.domain, s.project);
+  for (const t of teamsKnown) add(t.domain, t.project);
+  if (!want.size) for (const p of (list || []).slice(0, HOME_PROJECT_CAP)) add(p.domain, p.project);
+  const out = await Promise.all([...want.values()].map((k) => getJson('/api/team/' + encodeURIComponent(k.domain) + '/' + encodeURIComponent(k.project))
+    .then((j) => (j && j.ok === true && j.on === true && j.team ? { ...k, brain: j.team.brain || null, repo: j.repo || null, checkedAt: j.team.connection ? j.team.connection.checkedAt : null } : null)).catch(() => null)));
+  teamsKnown = out.filter(Boolean);
+  return teamsKnown;
 }
 
 function modelOf(data) {
@@ -274,16 +298,15 @@ function modelOf(data) {
   const needs = split.active;
   const s = data.sync;
   const levels = levelsOf(data);
+  const presence = HM.presenceModel(data.presence, { teams: data.teams });
   return {
     pro: isPro(), loading: false, needs, levels, snoozed: HM.snoozedLine(split),
-    presence: HM.presenceModel(data.presence),
+    presence,
     activity: HM.activityModel(data.presence),
-    // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
     backupLink: HM.backupLinkModel(s),
-    backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: (!levels.red.length && HM.aliveSentence(HM.presenceModel(data.presence))) || HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
+    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: (!levels.red.length && HM.aliveSentence(presence)) || HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -304,7 +327,7 @@ function mapEl() {
 }
 function animate(token) {
   if (!homeCache || !isCurrentMount(token)) return;
-  const m = HM.presenceModel(homeCache.presence);
+  const m = HM.presenceModel(homeCache.presence, { teams: homeCache.teams });
   const plan = HM.motionPlan(m, { seen: seenEvents, reduced: prefersReducedMotion() });
   for (const step of plan) seenEvents.add(step.key);
   if (!plan.length) return;
@@ -316,7 +339,10 @@ async function rereadPresence(token) {
   if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
   const p = await getJson('/api/presence').catch(() => null);
   if (!p || p.ok !== true || !homeCache || !isCurrentMount(token)) return;
-  homeCache = { ...homeCache, presence: p };
+  const teams = await readTeams(p, homeCache.projects);
+  if (!homeCache || !isCurrentMount(token)) return;
+  homeCache = { ...homeCache, presence: p, teams };
+  paintBadge(homeCache);
   paint(token);
   animate(token);
 }
@@ -416,7 +442,9 @@ function onAct(token, el) {
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
     // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
-    case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '' }); navigate('memory'); return;
+    case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',
+      // v4.19.0: what a Team project's row names: the offered role of planning, or the change that is held back.
+      plan: el.hasAttribute('data-hm-plan'), held: el.getAttribute('data-hm-held') || '' }); navigate('memory'); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'backup': navigate('sync'); return;
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.

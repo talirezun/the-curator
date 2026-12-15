@@ -1178,6 +1178,18 @@ const E = {
   // ── Chat (views/chat.js) ─────────────────────────────────────────────────
   // `chat.project` (the PROJECT pin's ⓘ) is RETIRED in v3.72.0: the pin moved
   // onto the composer and its points folded into `chat.page`.
+
+  // ═══ U3 (Home and Team's brain, v4.19.0) ═══
+  'home.other-person': {
+    label: 'About another person',
+    title: 'Another person',
+    lead: 'What this person’s agents shared with your project, as of their last update. It is never live.',
+    points: [
+      { icon: 'clock', text: 'Their changes come while The Curator is open on both computers.' },
+      { icon: 'lock', text: 'Their brief, full handoffs and pages stay with them.' },
+    ],
+    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
+  },
 };
 
 /**

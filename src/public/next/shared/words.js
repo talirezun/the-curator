@@ -658,3 +658,24 @@ export function namedSentences(n = {}) {
 
 /** Words that left the screens in v4.19.0 (glossary "Never say"). Merge into RETIRED_WORDS when the views stop using them: see W-API.md. */
 export const RETIRED_WORDS_V419 = Object.freeze(['Not here yet', 'Another computer', 'first-save', 'its first save', 'Shared project']);
+
+// ═══ U3 (Home and Team's brain, v4.19.0): the sentences §1.3 leaves open ═══
+const lowerProjects = (names) => { const t = projectsRow(names); return t.charAt(0).toLowerCase() + t.slice(1); };
+export const HOME_U3 = Object.freeze({
+  /** "project ticket-search" · "projects a and b" · "3 projects" */
+  onProjects: (names) => (names.length > 2 ? names.length + ' projects' : lowerProjects(names)),
+  /** "Three people work on project ticket-search" (`n` as a word) */
+  peopleWork: (n, names) => n + ' people work on ' + HOME_U3.onProjects(names),
+  /** The one-project sentence is HOME_WORDS.usedBy; this one takes several. */
+  usedBy: (names) => (names.length === 1 ? HOME_WORDS.usedBy(names[0]) : 'used by your ' + lowerProjects(names)),
+  newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
+});
+/** Deleting a domain that holds a live Team project: leave or stop it first (one line per project). */
+export const DELETE_TEAM = Object.freeze({
+  title: 'Other people work in this domain',
+  leave: 'This is a Team project. Leave it first, then delete the domain.',
+  stop: 'Other people work on this project with you. Stop the Team project first, then delete the domain.',
+  leaveDoor: 'Leave it in Setup',
+  stopDoor: 'Stop it in Setup',
+  unread: 'The Curator could not check whether other people work in this domain.',
+});

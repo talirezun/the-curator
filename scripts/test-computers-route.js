@@ -78,7 +78,7 @@ ok(mbp && mbp.machineIds.includes('sams-macbook-pro-a1b2c3') && mbp17 && mbp17.m
 ok(byKey.has('host:old-box'), 'a bare hostname is its own computer');
 const names = mn.computerNames(g);
 ok(names.get(mbp.key).name === 'MacBook Pro', 'a user name beats a newer default');
-ok(names.get('host:old-box').name === 'Another computer' && names.get('host:old-box').named === false, 'G3: a raw hostname is never a name — "Another computer" (retired: "an unknown host part stays")');
+ok(names.get('host:old-box').name === 'Unnamed computer' && names.get('host:old-box').named === false, 'G3: a raw hostname is never a name — "Unnamed computer" (v4.19.0, F7; retired: "Another computer")');
 const air = g.find((x) => x.installIds.includes('bbbb01'));
 ok(names.get(air.key).name === 'MacBook Air', 'a host part is tidied ("anas-macbook-air" → "MacBook Air")');
 const studios = g.filter((x) => x.installIds.includes('eeee01') || x.installIds.includes('eeee02')).map((x) => names.get(x.key).name).sort();

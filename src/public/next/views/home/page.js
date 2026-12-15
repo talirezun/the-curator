@@ -22,7 +22,7 @@ import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { setupDoor } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
 import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES, ORCHESTRATOR_TAG } from './model.js';
-import { KEPT_IN_STEP } from '../../shared/words.js';
+import { KEPT_IN_STEP, HOME_WORDS } from '../../shared/words.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -40,12 +40,15 @@ function mark(kind, text) {
 function fixButton(it) {
   const f = it.fix;
   // v4.17.0 (A8, s05b): a door into Setup — secondary sm, one per need.
-  if (f.kind === 'door') return setupDoor(f.door, { id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-') });
-  const attrs = { 'data-hm-act': f.kind, 'data-hm-key': it.key };
+  if (f.kind === 'door') return setupDoor(f.door, { label: f.label, id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-') });
+  // v4.19.0: a Team project's row (`page`) opens the project's Tasks tab like a tasks row: at the task, the role offer or the change it names.
+  const attrs = { 'data-hm-act': f.kind === 'page' ? 'tasks' : f.kind, 'data-hm-key': it.key };
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);
-  if (f.kind === 'open' || f.kind === 'fix-next' || f.kind === 'tasks') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
+  if (f.kind === 'open' || f.kind === 'fix-next' || f.kind === 'tasks' || f.kind === 'page') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
   // v4.18.0: Review… opens the project's Tasks tab at the task that waits.
-  if (f.kind === 'tasks' && f.target.task) attrs['data-hm-task'] = f.target.task;
+  if ((f.kind === 'tasks' || f.kind === 'page') && f.target.task) attrs['data-hm-task'] = f.target.task;
+  if (f.kind === 'page' && f.target.plan) attrs['data-hm-plan'] = '1';
+  if (f.kind === 'page' && f.target.held) attrs['data-hm-held'] = f.target.held;
   return button({ kind: it.primary ? 'primary' : 'secondary', size: 'sm', label: f.label, paid: f.kind === 'send' && f.paid ? f.paid : undefined,
     id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs });
 }
@@ -95,8 +98,7 @@ function needsList(items, snoozed) {
  */
 const LEVEL_MARK = { red: 'error', amber: 'needs-you', grey: 'update' };
 function levelRowHtml(it, lv) {
-  const fix = it.fix && it.fix.kind === 'door' ? setupDoor(it.fix.door, { id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-') })
-    : fixButton({ ...it, primary: false });
+  const fix = fixButton({ ...it, primary: false });
   const tile = it.brain === 'setup' || it.brain === 'backup'
     ? '<span class="kit-brain-tile hm-backup-tile" aria-hidden="true">' + icon(it.brain === 'setup' ? 'key' : 'sync', { size: 15 }) + '</span>' : brainTile(it.brain);
   return '<li class="hm-need" data-state="' + (lv === 'red' ? 'error' : lv === 'amber' ? 'needs-you' : 'update') + '" data-level="' + lv + '" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' +
@@ -226,48 +228,50 @@ export function presenceHtml(m, o = {}) {
     + '</article>';
   // Screen note C6 (v4.12.0): "we only know what it saved" is the node's ⓘ
   // (home.other-computer), not a line of prose under it.
-  const others = m.others.map((c, i) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '"' + (c.lane ? ' data-pc-lane="1"' : '') + '>'
+  const savesHtml = (list) => '<ul class="hm-pc-chips">' + list.map((s) => '<li class="hm-pc-chip" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + agentAttr(s) + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
+    + '<span class="hm-pc-text">' + nameHtml(s) + '<span class="hm-pc-line">' + esc(s.line) + '</span>' + taskHtml(s.task) + '</span></li>').join('') + '</ul>';
+  // ONE node shape for a computer and a person (picture 09): its icon, its name, when it was last heard from.
+  const node = (c, o2) => '<article class="hm-pc-node" ' + o2.attr + ' aria-label="' + esc(c.name) + '">'
     // v4.12.1 (owner F2): the ⓘ is held WITH its "as of" words (one group that
     // does not break), so it never wraps onto a line of its own.
-    + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong>'
-    // v4.18.0: kept in step by the fast lane — the Curator mark leads its time.
-    + '<span class="hm-pc-asof-wrap' + (c.lane ? ' hm-pc-instep' : '') + '">' + (c.lane ? icon('curator', { size: 13 }) : '') + '<span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
-    + infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) + '</span></header>'
-    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + agentAttr(s) + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
-      + '<span class="hm-pc-text">' + nameHtml(s) + '<span class="hm-pc-line">' + esc(s.line) + '</span>' + taskHtml(s.task) + '</span></li>').join('') + '</ul>'
-      : '<p class="hm-pc-empty">No save from there yet.</p>')
-    + (c.waiting ? '<p class="hm-pc-idle hm-pc-waiting" data-hm-waiting>' + markerShape('waiting') + ' ' + esc(c.waiting) + '</p>' : '')
+    + '<header class="hm-pc-head">' + icon(o2.icon, { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong>'
+    + (c.asOf ? '<span class="hm-pc-asof-wrap' + (c.lane ? ' hm-pc-instep' : '') + '">' + (c.lane ? icon('curator', { size: 13 }) : '') + '<span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
+      + o2.tip + '</span>' : '') + '</header>'
+    + (c.saves.length ? savesHtml(c.saves) : c.known === false ? '' : '<p class="hm-pc-empty">' + esc(PRESENCE_WORDS.noSaveThere) + '</p>')
+    // v4.19.0 (F7): a computer nobody named says what to do about it.
+    + (c.hint ? '<p class="hm-pc-idle" data-hm-unnamed="1">' + esc(c.hint) + '</p>' : '')
     // N-5: that computer's own setting, as of its backup — never "live".
     + (c.auto ? '<p class="hm-pc-idle hm-pc-auto" data-hm-auto-there="1">' + esc(c.auto) + '</p>' : '')
-    + '</article>').join('');
-  // The backup node between the computers: where it is and what waits from here.
-  const b = o.link;
-  const link = m.others.length && (b || o.backup)
-    ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong>'
-      + (b ? '<span class="hm-pc-line">' + esc(b.where) + '</span>'
-        // v4.18.0: the lane rides your backup — said in its node, once.
-        + (m.lane ? '<span class="hm-pc-line hm-pc-link-lane" data-pc-lane-line="1">' + icon('curator', { size: 13 }) + esc(KEPT_IN_STEP) + ' · every 2 min</span>' : '')
-        // (picture 01: with the lane on, the node says where and kept in step — its backup time stays on the chip and Backup.)
-        + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : m.lane ? '' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
-        : '<span class="hm-pc-line">' + esc(o.backup) + '</span>')
-      + '</span></span></div>'
-    : '';
+    + '</article>';
+  const computers = m.others.map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: 'computer', tip: infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) })).join('');
+  const line = (t, mk) => '<span class="hm-pc-line' + (mk ? ' hm-pc-link-lane' : '') + '">' + (mk ? icon('curator', { size: 13 }) : '') + esc(t) + '</span>';
+  const linkNode = (ic, title, lines, attr = '') => '<div class="hm-pc-link"' + attr + '><span class="hm-pc-link-node">' + icon(ic, { size: 14 }) + '<span><strong>' + esc(title) + '</strong>' + lines + '</span></span></div>';
+  // v4.19.0 (pictures 01, 09): each way to travel stands beside what travels on it. Your backup: where it
+  // is, how the connection stands (shared/arrivals.js) and, while it is off, the ONE door to keeping the
+  // computers in step. While it is stopped its sentence is the Needs-you row's, so the node says one word.
+  const c0 = m.connection;
+  const link = m.backupConnected || o.link
+    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) : '') + line(c0.state === 'stopped' ? c0.node.split(':')[0] : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
+      + (c0.door ? '<span class="hm-pc-door">' + setupDoor({ section: c0.door.section, item: c0.door.item, flow: c0.door.flow }, { id: 'hm-keep-in-step', label: c0.door.label }) + '</span>' : ''), ' data-pc-connection="' + esc(c0.state) + '"') : '';
+  const route = (linkHtml, nodes) => '<div class="hm-pc-route">' + linkHtml + '<div class="hm-pc-others">' + nodes + '</div></div>';
+  let at = 0;
+  const routes = (computers ? route(link, computers) : '') + m.teamRoutes.map((t) => route(
+    t.known ? linkNode('team', t.title, line(HOME_WORDS.teamBoxDetail) + (o.pro && t.repo ? line('GitHub · ' + t.repo) : '') + (t.checked ? line(t.checked, true) : ''), ' data-pc-team="1"') : '',
+    t.people.map((x) => node(x, { attr: 'data-person="' + esc(x.key) + '"', icon: 'person', tip: infoTip({ id: 'hm-pp-info-' + at++, key: 'home.other-person' }) })).join(''))).join('');
   return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
-    // H11: one time window per card — the presence card keeps its own words
-    // in both modes; "last 24 hours" is the Activity card's alone.
-    + '<span class="hm-sec-aside">' + esc(m.aside || PRESENCE_WORDS.aside) + '</span></div>'
+    // v4.19.0 (F3): no line at the right: every head says "live", "as of …" or "last change …" itself.
+    + '</div>'
     // v4.18.0 (§7, §8): ONE wire layer under the nodes (drawn from the real boxes by
     // views/home/motion.js); a travelling task is a token over it, only on a real event.
-    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + (m.hasTasks ? ' has-tasks' : '') + '">'
-    + (m.others.length ? '<svg class="hm-pc-wires" aria-hidden="true" focusable="false"></svg>' : '')
-    + here + link + others + legendHtml(m) + '</div></section>';
+    + '<div class="hm-pc-map' + (routes ? '' : ' is-alone') + (m.hasTasks ? ' has-tasks' : '') + '">'
+    + (routes ? '<svg class="hm-pc-wires" aria-hidden="true" focusable="false"></svg>' : '')
+    + here + (routes ? '<div class="hm-pc-routes">' + routes + '</div>' : '') + legendHtml(m) + '</div></section>';
 }
 
 /** The presence picture's place while Home reads (no layout shift on arrival). */
 function presenceWait() {
-  return '<section class="hm-presence" aria-busy="true"><div class="hm-sec-bar"><h2 class="hm-sec-head">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
-    + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
+  return '<section class="hm-presence" aria-busy="true"><div class="hm-sec-bar"><h2 class="hm-sec-head">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info') + '</div>'
     + '<div class="hm-pc-map hm-pc-wait">' + skeletonRows(3) + '<span class="visually-hidden">Reading who is working where…</span>' + legendHtml(null) + '</div></section>';
 }
 
@@ -354,7 +358,7 @@ export function homePageHtml(m) {
       : (m.loading || m.sublineWait ? '<p class="cn-line hm-sub-wait" aria-hidden="true">' + icon('computer', { size: 14 }) + '<span class="cn-line-k">This computer:</span> <strong class="cn-line-name">Mac</strong> <span class="cn-line-rename">Rename</span></p>' : ''),
     // h1: the picture first (Who is working where), then Needs you, the cards.
     // While loading, its place is held by a skeleton of the same size.
-    body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, backup: m.backupLine, link: m.backupLink }) + (pro ? activityHtml(m.activity) : ''))
+    body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, link: m.backupLink }) + (pro ? activityHtml(m.activity) : ''))
       + loadingNeeds + missing + cards + flow + '</div>',
     after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown',
       // v4.15.1 (cold gate): "More in Pro · Turn on Pro" read as a paid upgrade;

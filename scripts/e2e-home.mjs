@@ -177,7 +177,7 @@ try {
   step('h1: an agent harness that saved here just now is never "Set up later" (Antigravity, C-3)', !/Set up later here:[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
   // v4.13.0 (N-5, words.js AS_OF_BACKUP): RETIRED BY NAME "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   step('m1: the other computer is "as of its backup ‹age›", shows only its save and the honesty ⓘ',
-    /MacBook Pro/.test(h1.other) && /as of its backup 20 min ago/.test(h1.other) && /last save exhibit-site 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
+    /MacBook Pro/.test(h1.other) && /as of its backup 20 min ago/.test(h1.other) && /exhibit-site · last save 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
     && !/\b(used|in use|Resumes|connected)\b/.test(h1.other), h1.other);
   step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(h1.subline), h1.subline);
   // Audit M1 (2026-12-10): Rename on Home was a dead button (no mount token). A REAL pointer press opens the drawer.
@@ -341,7 +341,7 @@ try {
           if (hs[0]) Object.assign(hs[0], { agent: hs[0].id + '/here-m', role: 'orchestrator', task: { project: 'exhibit-site', id: 'T-006', title: 'Filter chips', state: 'in-review', as: 'review' } });
           if (hs[1]) Object.assign(hs[1], { agent: hs[1].id + '/here-m', role: null, task: { project: 'exhibit-site', id: 'T-004', title: 'Results page', state: 'in-progress' } });
           const oc = (j.others || [])[0];
-          if (oc) { oc.route = 'lane'; oc.laneAt = new Date(Date.now() - 60000).toISOString(); const s = (oc.saves || [])[0]; if (s) Object.assign(s, { agent: s.harnessId + '/there-m', role: null, task: { project: 'exhibit-site', id: 'T-009', title: 'Highlight matches', state: 'in-progress' } }); }
+          if (oc) { oc.sentAt = new Date(Date.now() - 60000).toISOString(); j.lane = { on: true, trouble: null, sentAt: oc.sentAt, checkedAt: oc.sentAt, arrivedAt: oc.sentAt, openSince: null, backupConnected: true }; oc.route = 'lane'; oc.laneAt = new Date(Date.now() - 60000).toISOString(); const s = (oc.saves || [])[0]; if (s) Object.assign(s, { agent: s.harnessId + '/there-m', role: null, task: { project: 'exhibit-site', id: 'T-009', title: 'Highlight matches', state: 'in-progress' } }); }
           const s0 = oc && (oc.saves || [])[0];
           j.events = s0 && hs[0] ? [{ kind: 'task-moved', at, from: s0.harnessId + '/there-m', to: hs[0].id + '/here-m', id: 'T-006' }] : [];
           return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -374,10 +374,10 @@ try {
     }));
     step('v4.18: each agent shows its task (T-006 reviewing Filter chips · T-004 Results page · T-009 on the other computer)', a.tasks.some((t) => /T-006\s*reviewing Filter chips\s*In review/.test(t)) && a.tasks.some((t) => /T-004\s*Results page\s*In progress/.test(t)) && a.tasks.some((t) => /T-009\s*Highlight matches/.test(t)), JSON.stringify(a.tasks));
     step('v4.18: ONE Orchestrator tag, on the orchestrator\'s row', a.tags === 1 && /\/here-m$/.test(a.orchRow), JSON.stringify(a));
-    step('v4.18: the other computer reads "kept in step · 1 min ago"; the wires are laid', a.instep.some((t) => /kept in step · 1 min ago|kept in step · just now/.test(t)) && a.wires >= 2, JSON.stringify(a));
+    step('v4.18: the other computer reads "last change 1 min ago" (v4.19.0); the wires are laid', a.instep.some((t) => /last change (1 min ago|just now)/.test(t)) && a.wires >= 2, JSON.stringify(a));
     step('v4.18: the real event sent ONE token T-006 along an offset-path, and it has landed (gone, the line washed)', a.tokens.length === 1 && a.tokens[0].id === 'T-006' && /^path\(["']M/.test(a.tokens[0].path) && a.left === 0, JSON.stringify(a.tokens));
     step('v4.18: Needs you has ONE row for the project: "T-007 waits for your merge · T-005 asks you a question", Review…', a.need.length === 1 && /T-007 waits for your merge · T-005 asks you a question/.test(a.need[0]) && /Review…/.test(a.need[0]), JSON.stringify(a.need));
-    step('v4.18: the sentence above the map says who works on what ("… agents are working on exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
+    step('v4.18: the sentence above the map says who works on what ("… agents are working on project exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on project exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
     step('v4.18: in use now breathes (the one loop)', a.ring === 'hm-pc-breathe', a.ring);
     step('v4.18: the motion moves no box (CLS ' + Number(a.cls).toFixed(3) + ' ≤ 0.1)', a.cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
     await delay(31500);

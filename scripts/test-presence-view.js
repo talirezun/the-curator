@@ -35,7 +35,7 @@ const COMPUTERS = load('computers.json');
 const NOW = Date.parse(PRES.now);
 const text = (h) => textOf(parseHtml(h)).replace(/\s+/g, ' ');
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const homeHtml = (p, pro) => HP.presenceHtml(HM.presenceModel(p, { now: NOW }), { pro, backup: 'this computer backed up 12 min ago' });
+const homeHtml = (p, pro) => HP.presenceHtml(HM.presenceModel(p, { now: NOW }), { pro });
 const nodes = (h) => h.split('<article').slice(1).map((x) => '<article' + x.split('</article>')[0] + '</article>');
 
 // ── §1 "in use now" only from inUseNow ─────────────────────────────────────
@@ -76,7 +76,7 @@ console.log('\n§2 another computer says only what its saves prove');
   const t = text(other);
   // RETIRED BY NAME (v4.13.0, N-5 / words.js AS_OF_BACKUP): "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   ok(/as of its backup 20 min ago/.test(t), '"as of its backup 20 min ago"', t);
-  ok(/Claude Code last save exhibit-site 25 min ago/.test(t), 'its one save: "Claude Code · last save exhibit-site 25 min ago"', t);
+  ok(/Claude Code exhibit-site · last save 25 min ago/.test(t), 'its one save: "exhibit-site · last save 25 min ago" (its own age, because the head says another)', t);
   // RETIRED BY NAME (v4.12.0 integration, screen note C6): 'the honesty line is on the node' (prose).
   ok(/data-explainer="home\.other-computer"/.test(other) && /we only know what they saved — not their setup/.test(t) && !/hm-pc-honest/.test(other),
     'the honesty is the node\u2019s ⓘ (home.other-computer), not a prose line');
@@ -190,12 +190,11 @@ console.log('\n§6 friendly names from GET /api/computers');
 // ── §7 fix round 2 (H1, H5): a newer handoff waiting on GitHub; no raw host name ──
 console.log('\n§7 H1 a newer handoff waiting on GitHub · H5 friendly names only');
 {
+  // v4.19.0 (F3, picture 01): RETIRED BY NAME 'H1: Home’s other-computer node carries "1 newer handoff waiting on GitHub"':
+  // the Needs-you row says it, with its one press.
   const p = clone(PRES);
   p.others[0].savesWaiting = 1;
-  const m = HM.presenceModel(p, { now: NOW });
-  ok(m.others[0].waiting === '1 newer handoff waiting on GitHub · Back up now brings it in', 'H1: Home’s other-computer node carries "1 newer handoff waiting on GitHub · Back up now brings it in"', m.others[0].waiting);
-  ok(/data-hm-waiting[^>]*>[^]*1 newer handoff waiting on GitHub/.test(homeHtml(p, false)), 'H1: and draws it on that node (Simple)');
-  ok(HM.presenceModel(PRES, { now: NOW }).others[0].waiting === '', 'H1: nothing waiting → no line');
+  ok(!/newer handoff/.test(text(homeHtml(p, false))) && homeHtml(p, false) === homeHtml(PRES, false), 'H1 → F3: Home’s other-computer node never repeats what waits on GitHub');
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/saved-both.json'), 'utf8'));
   const names = M.computerNameMap(COMPUTERS);
   const other = (data.physical || []).find((g) => g && !g.thisComputer);
@@ -314,7 +313,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   const S = await import('../src/public/next/shared/status.js');
   const W = await import('../src/public/next/shared/words.js');
   const m = HM.presenceModel(P8, { now: NOW8 });
-  const h = HP.presenceHtml(m, { backup: 'x', link: { where: 'GitHub · demo/knowledge-folder', words: 'this computer: backed up 3 min ago' } });
+  const h = HP.presenceHtml(m, { link: { where: 'GitHub · demo/knowledge-folder' } });
   const chipText = (agent) => { const i = h.indexOf('data-pc-agent="' + agent + '"'); const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i)); return text(li); };
 
   // Task lines.
@@ -347,26 +346,23 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   // In use now + kept in step.
   ok(m.chips.filter((c) => c.live).length === 2 && (h.match(/hm-pc-chip is-live/g) || []).length === 2, 'in use now: the two chips the reading says (the breathing ring rides .is-live only)');
   const mini = nodes(h).find((x) => /Mac mini/.test(x));
-  ok(/kept in step · 1 min ago/.test(text(mini)) && /hm-pc-instep/.test(mini), 'the other computer reads "kept in step · 1 min ago" (route lane, laneAt)', text(mini));
-  ok(/this computer: live · Mac mini: kept in step/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'the aside and your backup\'s node say kept in step', text(h).slice(0, 200));
-  const pb = clone(P8); pb.others[0].route = 'backup';
-  // v4.18.0 (P14): without the lane, "as of" is the newest arrival — here a save 1 min ago over a 3 hr old backup.
+  // v4.19.0 (contract §9.1): RETIRED BY NAME '"kept in step · 1 min ago" on the computer', 'the aside … say kept in step' and
+  // '"kept in step · every 2 min"': a computer says its last change, the connection its last check, and the line at the right is gone.
+  ok(/last change 1 min ago/.test(text(mini)) && !/kept in step/.test(text(mini)) && /hm-pc-instep/.test(mini), 'the other computer reads "last change 1 min ago", never "kept in step"', text(mini));
+  ok(/Your backup GitHub · demo\/knowledge-folder kept in step · checked 1 min ago/.test(text(h)) && !/every 2 min|this computer: live/.test(text(h)), 'your backup\'s node says the connection: "kept in step · checked 1 min ago"', text(h).slice(0, 200));
+  const pb = clone(P8); pb.others[0].route = 'backup'; pb.lane = { on: false, backupConnected: true };
   { const tb = text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), {}));
-    ok(/as of its newest save, 1 min ago/.test(tb) && !/as of its backup 3 hr ago/.test(tb) && !/Mac mini kept in step ·/.test(tb), 'route backup → the newest arrival, "as of its newest save, 1 min ago" (never "kept in step" without the lane, never the older backup)', tb.slice(0, 300)); }
-  { const ps = clone(pb); for (const sv of ps.others[0].saves) sv.at = '2026-12-14T05:00:00.000Z';
-    ok(/as of its backup 3 hr ago/.test(text(HP.presenceHtml(HM.presenceModel(ps, { now: NOW8 }), {}))), 'route backup, saves older than the backup → "as of its backup 3 hr ago"'); }
+    ok(/Mac mini as of its backup 3 hr ago/.test(tb) && !/kept in step|last change/.test(tb), 'the lane off → "as of its backup 3 hr ago" (retired: "as of its newest save")', tb.slice(0, 300)); }
   ok(/T-006 the task an agent is on/.test(text(h)), 'the legend explains a task line with a REAL one on screen');
   const leg = text(h.slice(h.indexOf('<p class="hm-pc-legend"')));
   ok(/in use now/.test(leg) && /kept in step arrives/.test(leg) && !/open now|used 3 days ago/.test(leg), 'orchestration on: the legend is the picture\'s (in use now · the task · kept in step)', leg);
   ok(/open now connected/.test(text(HP.presenceHtml(HM.presenceModel(PRES, { now: NOW }), {}))), 'orchestration off: the legend is today\'s');
-  ok(!/backed up 3 min ago/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'lane on: your backup\'s node reads where + "kept in step · every 2 min" (picture 01)');
-  ok(/backed up 3 min ago/.test(text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), { link: { where: 'GitHub', words: 'this computer: backed up 3 min ago' } }))), 'lane off: the node reads as today');
-  ok(HM.aliveSentence(m) === 'Four agents are working on ticket-search', 'the sentence above the map: "Four agents are working on ticket-search"', HM.aliveSentence(m));
+  ok(HM.aliveSentence(m) === 'Four agents are working on project ticket-search', 'the sentence above the map: "Four agents are working on project ticket-search"', HM.aliveSentence(m));
   ok(HM.aliveSentence(HM.presenceModel(PRES, { now: NOW })) === null, 'no orchestration → no such sentence (Home keeps today\'s)');
 
   // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
   const rows = HM.taskNeedRows(N8.rows);
-  ok(rows.length === 2 && rows[0].title === 'ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
+  ok(rows.length === 2 && rows[0].title === 'Project ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
   ok(rows[1].detail === '1 blocked' && rows[1].fix.target.task === 'T-002', 'a row without task ids keeps the server\'s detail', rows[1]);
   const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.rows }), { known: true, items: [], count: 0, projects: [] });
   ok(lv.amber.length === 2 && lv.amber.every((x) => x.cls === 'tasks') && lv.badge === 2, 'they sit in the amber level (Needs you) and count once each on the rail', lv);

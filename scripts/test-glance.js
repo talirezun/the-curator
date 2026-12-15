@@ -26,6 +26,8 @@ const NS = await import(mod('src/brain/needs-summary.js'));
 const G = await import(mod('src/brain/glance.js'));
 const C = await import(mod('src/routes/computers.js'));
 const HM = await import(mod('src/public/next/views/home/model.js'));
+const { homePageHtml } = await import(mod('src/public/next/views/home/page.js'));
+const { parseHtml, textOf } = await import('./test-helpers/pro-guard.js');
 const { leftModel } = await import(mod('src/public/next/views/setup/left.js'));
 const RULE = await import(mod('src/public/next/shared/needs-snooze-rule.js'));
 const { arrivals } = await import(mod('src/public/next/shared/arrivals.js'));
@@ -33,7 +35,7 @@ const { noteWrite } = await import(mod('src/brain/git-limit.js'));
 const SUP = await import(mod('src/routes/setup.js')); SUP.__setSetupHomeOverride(HOME);
 const express = (await import('express')).default;
 const app = express(); app.use(express.json());
-for (const [at, file, name] of [['/api/needs', 'needs'], ['/api/presence', 'computers', 'presenceRouter'], ['/api/memory', 'memory'], ['/api/setup/connect', 'setup-overview'], ['/api/setup/instructions-all', 'setup-instructions-all'], ['/api/glance', 'glance'], ['/api/domains', 'domains']]) {
+for (const [at, file, name] of [['/api/needs', 'needs'], ['/api/presence', 'computers', 'presenceRouter'], ['/api/memory', 'memory'], ['/api/setup/connect', 'setup-overview'], ['/api/setup/instructions-all', 'setup-instructions-all'], ['/api/glance', 'glance'], ['/api/domains', 'domains'], ['/api/team', 'team']]) {
   const m = await import(mod(`src/routes/${file}.js`)); app.use(at, name ? m[name] : m.default);
 }
 const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
@@ -73,16 +75,29 @@ const plant = () => NS.__setSharedNeedsSummaryDeps({
   compute: async (d, p) => NEEDS[`${d}/${p}`] || [], inUseOf: async (rows) => new Map(rows.map((r) => [`${r.domain}/${r.project}`, true])), knowledgeOnlyOf: async () => false,
 });
 
+/** views/home.js readTeams: the Team projects behind the people. */
+async function teamsOf(p) {
+  const want = [...new Set((p.people || []).flatMap((x) => x.saves.map((s) => s.domain + '/' + s.project)))];
+  return (await Promise.all(want.map(async (k) => { const j = await get('/api/team/' + k); const [domain, project] = k.split('/'); return j && j.on ? { domain, project, brain: j.team.brain, repo: j.repo, checkedAt: j.team.connection && j.team.connection.checkedAt } : null; }))).filter(Boolean);
+}
+const cls = (html, re) => [...html.matchAll(re)].map((x) => textOf(parseHtml(x[1])).replace(/\s+/g, ' ').trim());
+/** The rendered page → the rows a person reads: [level, title, detail, the one press]. */
+const drawn = (page) => page.split('<li class="hm-need"').slice(1).map((li) => [/data-level="([a-z]+)"/.exec(li)[1], cls(li, /class="hm-need-title">([^]*?)<\/span>/g)[0], cls(li, /class="hm-need-detail">([^]*?)<\/span>/g)[0] || '', (li.split('</li>')[0].match(/<button /g) || []).length]).filter((x) => x[0] !== 'grey');
+/** The rendered map → [name, when it was last heard from]. */
+const drawnNodes = (page) => page.split('<article class="hm-pc-node"').slice(1).map((a) => [cls(a, /class="hm-pc-title">([^]*?)<\/strong>/g)[0], cls(a, /class="hm-pc-asof">([^]*?)<\/span>/g)[0] || '']);
+
 /** What Home shows, from Home's own requests (views/home.js readHome, splitNeeds, levelsOf). */
 async function home() {
   const [presence, needs, snooze, summary, memory, ov, plan] = [await get('/api/presence'), await get('/api/needs'), await get('/api/needs/snooze'), await get('/api/memory/projects/needs-summary'), await get('/api/memory'), await get('/api/setup/connect/overview'),
     (await call('POST', '/api/setup/instructions-all/plan', {})).body];
   memory.projects.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));   // readHome
   const projects = memory.projects.map((p) => HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt, needs: null, needRows: null, resumes: false, keptAt: null, inUse: undefined, savedAnywhere: p.scopeCount > 0 }, summary.projects.find((e) => e.domain === p.domain && e.slug === p.project)));
-  const list = HM.homeNeeds({ domains: [], team: { enabled: false, connections: [] }, projects, presence, sync: null, setup: ov, hereName: presence.thisComputer.name, taskNeeds: needs.rows.filter((r) => r.kind === 'tasks') });
-  const active = HM.applySnooze(list, { rule: RULE, items: snooze.items, now: Date.now() }).active.concat(needs.rows.filter((r) => r.kind !== 'tasks').map((r) => ({ ...r, brain: 'agents', cls: r.kind })));
+  const list = HM.homeNeeds({ domains: [], team: { enabled: false, connections: [] }, projects, presence, sync: null, setup: ov, hereName: presence.thisComputer.name, taskNeeds: needs.rows });
+  const active = HM.applySnooze(list, { rule: RULE, items: snooze.items, now: Date.now() }).active;
   const lv = HM.homeLevels(active, leftModel(ov, { plan, settled: new Set() }));
-  return { presence, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.named ? o.name : null, sentAt: o.sentAt, backupAt: o.backupAt })), people: presence.people || [], now: Date.now() }) };
+  const m = HM.presenceModel(presence, { teams: await teamsOf(presence) });
+  const page = homePageHtml({ pro: false, loading: false, needs: active, levels: lv, cards: HM.homeCards({ projects, taskNeeds: needs.rows }), sentence: 'x', folder: '', presence: m, backupLink: { where: 'GitHub · a/b' } });
+  return { presence, page, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.named ? o.name : null, sentAt: o.sentAt, backupAt: o.backupAt })), people: presence.people || [], now: Date.now() }) };
 }
 
 section('§1 Home and the widget agree');
@@ -96,6 +111,11 @@ await on(ana, async () => {
   ok(g.needs.length === h.badge, 'and as many as the rail\'s Home figure', [g.needs.length, h.badge]);
   ok(g.needs.every((x) => x.target && typeof x.target.view === 'string') && g.needs.find((x) => x.detail === 'T-007 waits for your merge').target.task === 'T-007', 'each row has its place in the app', g.needs.map((x) => x.target));
   ok(JSON.stringify(g.heard.map((x) => [x.kind, x.name, x.words])) === JSON.stringify(h.heard.others.map((x) => [x.kind, x.name, x.words])) && g.connection.words === h.heard.connection.words, '★ last heard from: the same words', { g: g.heard, h: h.heard.others });
+  // v4.19.0 (U3): the same over the RENDERED page: what a person reads on Home is what the widget gets.
+  ok(JSON.stringify(drawn(h.page).map((x) => x.slice(0, 3))) === JSON.stringify(rows) && drawn(h.page).every((x) => x[3] === 1), '★ the drawn rows: every title and detail, in order, one press each', { page: drawn(h.page), widget: rows });
+  const nodes = drawnNodes(h.page);
+  ok(g.heard.length === 3 && JSON.stringify(nodes) === JSON.stringify(g.heard.map((x) => [x.name, x.words])), '★ the drawn map: every computer and person, with the widget\'s own words', { nodes, heard: g.heard.map((x) => [x.name, x.words]) });
+  ok(textOf(parseHtml(h.page)).replace(/\s+/g, ' ').includes('Your backup GitHub · a/b ' + g.connection.node), 'the drawn backup node says the same connection', g.connection);
   const chips = HM.presenceModel(h.presence).chips.filter((c) => c.state !== 'chat').map((c) => c.label);
   ok(g.working.filter((x) => x.here).every((x) => chips.includes(x.agent)) && g.working.find((x) => x.agent === 'Codex' && x.here).now === true, 'who is working: Home\'s own chips, Codex now', g.working.map((x) => [x.agent, x.where, x.now]));
   // Not now: the rule and the file Home uses. (A row of this kind is Setup's while Setup's overview is known, so it is read without it.)
