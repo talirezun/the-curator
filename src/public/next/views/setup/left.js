@@ -99,6 +99,13 @@ export function instructionsNeed(needs, states) {
 const LABELS = Object.freeze({ 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
 export const labelOfHarness = (id) => LABELS[id] || str(id);
 
+/** What is wrong in a section, said by its first item that is not ready: "No pages yet · add a source", never the section's "1 domain" (second review 4). '' when none. */
+export function firstUnready(sec) {
+  const items = sec && Array.isArray(sec.items) ? sec.items.filter((i) => i && str(i.title)) : [];
+  const it = items.find((i) => i.state === 'needs-you') || items.find((i) => i.state !== 'ready' && i.state !== 'off' && i.state !== 'coming');
+  return it ? (W(it.summary) || str(it.title)) : '';
+}
+
 /** Every project item of the overview (in use first, then the idle fold). */
 export function projectItems(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'agents-brain') : null;
@@ -303,7 +310,7 @@ export function leftModel(ov, x) {
     const sum = W(sec.summary);
     const line = { key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: sum.trim().toLowerCase() === word.toLowerCase() ? '' : sum, word, markKind: kind, dim: !need && sec.state !== 'ready', counted: need };
     sections.push(line);
-    if (need) items.push({ key: line.key, kind: 'section', section: sec.id, level: 'amber', word, markKind: kind, title: line.title, detail: W(sec.summary) || 'Not set up yet', verb: 'Set up', group: 'section', target: { section: sec.id, item: null, flow: null, args: {} } });
+    if (need) items.push({ key: line.key, kind: 'section', section: sec.id, level: 'amber', word, markKind: kind, title: line.title, detail: firstUnready(sec) || 'Not set up yet', verb: 'Set up', group: 'section', target: { section: sec.id, item: null, flow: null, args: {} } });
   }
   items.sort((a, b) => (RANK[a.level] - RANK[b.level]) || (KIND_RANK[a.kind] - KIND_RANK[b.kind]));
   // Lines: what needs something first (in the items' order), then the rest as listed; quiet lines last.

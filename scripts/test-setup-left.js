@@ -104,7 +104,7 @@ const opensSetup = [...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup);
 ok(opensSetup.length === m.count && lv.setupRows === m.count, 'Home\'s rows that open Setup == Setup\'s head (7)', opensSetup.length);
 ok(!lv.amber.concat(lv.grey).some((r) => /Instructions old|No save yet|have no folder/.test(r.title)), 'the per-harness rows, the no-folder group and "No save yet" (B7) are gone from Home');
 ok(lv.grey.filter((r) => /^Your brain · /.test(r.title)).length === 2 && lv.grey.find((r) => r.title === 'Your brain · Projects').detail === '3 choices wait in Health', 'Health reviews are grey rows titled "Your brain · ‹domain›", never counted by Setup');
-ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'agentlink,silver-harbor', 'red: OpenCode · amber: agentlink, silver-harbor (picture 01b)');
+ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project agentlink,Project silver-harbor', 'red: OpenCode · amber: Project agentlink, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
 ok(lv.badge === 3 && lv.tone === 'error', 'the rail\'s Home badge counts red + amber (3) in the red tone');
 ok([...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup).every((r) => r.fix.kind === 'door' && r.fix.label === 'Fix in Setup' && r.fix.door.item === r.key.slice(5)), 'one landing: every Setup row\'s Fix in Setup opens THAT item (level 2)');
 const hp = HP.levelsHtml(lv, null);
@@ -251,7 +251,7 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   const bad = L.leftModel(ov({ stops: true, stopsWords: W(said) }), { plan });
   ok(bad.amber === 1 && bad.grey === 0 && bad.projects[0].word === 'Needs you' && bad.projects[0].markKind === 'needs-you' && bad.items[0].detail === said, '★ F19: it stops an agent → amber “Needs you” in Setup, with the sentence that says why', bad.items);
   const lv = HM.homeLevels([], bad);
-  ok(lv.amber.some((r) => r.title === 'harbor-notes') && !lv.grey.some((r) => r.title === 'harbor-notes'), '…and amber on Home', lv);
+  ok(lv.amber.some((r) => r.title === 'Project harbor-notes') && !lv.grey.some((r) => r.title === 'Project harbor-notes'), '…and amber on Home', lv);
   const card = V.cardText(bad.items[0]);
   ok(card === said + '.' && !/still work/.test(card), '…and its card never says “its agents still work”', card);
   const fine = L.leftModel(ov({}), { plan });

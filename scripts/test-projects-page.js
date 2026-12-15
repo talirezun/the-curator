@@ -2664,9 +2664,9 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   }
   // Never-hide: every warning Pro draws is in Simple too (one Spec line it could not read).
   {
-    const W = clone(ON); W.spec.warnings = [{ line: 23, text: '- [ ] T-013 Export | status: maybe' }];
+    const W = clone(ON); W.spec.warnings = [{ line: 23, text: '- [ ] T-013 Export | status: maybe', reason: 'status "maybe" is not one of todo, in-progress' }];
     const faults = pageParityFaults({ simpleTabs: { now: page(false, W) }, proTabs: { now: page(true, W) }, proOnly: [] });
-    ok(faults.length === 0 && /Line 23: - \[ \] T-013 Export/.test(words(page(false, W))), 'an unreadable Spec line is said verbatim in Simple and Pro (rule 4, never-hide)', faults.join(' | '));
+    ok(faults.length === 0 && /Line 23, T-013: status "maybe" is not one of todo, in-progress\. The agent that plans the tasks can correct it\./.test(words(page(false, W))) && !/- \[ \]/.test(words(page(false, W))) && /- \[ \] T-013 Export \| status: maybe/.test(words(page(true, W))), '★ second review 3: an unreadable Spec line is said in words in Simple (task, reason, who corrects it, never the raw line) and Pro adds the line (rule 4, never-hide)', faults.join(' | '));
     ok(/Codex · instructions old/.test(words(page(false, ON, { needs: PROJECT_NEED }))), 'the project\'s own needs stay on the Tasks tab (never hidden while on)');
   }
   // The bar: STATUS colours only — no domain/brain tone on a task.

@@ -498,6 +498,8 @@ section('§4d v4.19.0 — the projects that use a Shared Brain, and the Team pro
   eq(calls.join(' | '), 'POST /api/team/find | /api/memory', 'two requests in all, whatever the number of projects');
   box.tb.projectsAsked = null; answer = null; box.ask(); await settle();
   ok(finds() === 2 && box.tb.projects['c-lab'].found.length === 2, 'a failed ask keeps the last answer');
+  ok(box.tb.projects['c-lab'].findFailed === true && withP(box.tb.projects['c-lab']).includes('The Curator could not look for Team projects just now.'), '★ second review 11: a failed search says so in Projects (it never looks like "no Team projects"), and keeps the last answer');
+  ok(withP({ found: [], readers: [], findFailed: true }).includes('could not look for Team projects') && !withP({ found: [], readers: [] }).includes('could not look'), '…and a search that answered "none" does not');
   const wire = extract(SRC, 'wireTeam');
   ok(/was === 'pull' && tb\.projectsAsked === id\) tb\.projectsAsked = null/.test(wire) && wire.indexOf('tb.projectsAsked = null') < wire.indexOf('teamAskProjects(token)') && !/setInterval|setTimeout/.test(extract(SRC, 'teamAskProjects')), 'after Get updates it asks again; there is no timer in it');
 }

@@ -361,3 +361,6 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-nums { padding: var(--space-5) var(--space-7); border-radius: var(--radius-lg); background: var(--surface-sunken); }
 .su-nums .su-line { margin: 0; }
 .su-nums .pro-more { margin: var(--space-2) 0 0 11px; }
+
+/* Second review 19: the step box after a choice keeps room above it. */
+.su-cards + .su-rail, .su-question + .su-rail { margin-top: var(--space-8); }

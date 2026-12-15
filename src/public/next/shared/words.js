@@ -462,10 +462,12 @@ export const TEAM_TASKS = Object.freeze({
   askedTitle: (owner, task, title) => cleanName(owner) + ' asks you to do ' + task + ' ' + cleanName(title),
   askedDetail: (age) => (age || 'a time not known') + '. Your agents do nothing until you accept.',
   readTask: 'Read the task…',
+  readTasks: 'Read the tasks…',
   drawerHead: (owner) => cleanName(owner) + ' asks you to do this.',
   writtenBy: (ownerLabel, agent, age) => 'Written by ' + possessive(ownerLabel) + ' agent ' + cleanName(agent) + ', ' + (age || 'a time not known'),
   whichAgent: 'Which of your agents should do it?',
   acceptExplain: (ownerLabel) => 'Accept: this agent may work on the text above, and ' + cleanName(ownerLabel) + ' sees that you took the task. If the text changes, you are asked again. Decline: the task goes back to ' + cleanName(ownerLabel) + '.',
+  reviewExplain: (ownerLabel) => 'Accept: this agent may review the pull request above, and ' + cleanName(ownerLabel) + ' sees that you took the review. If the text changes, you are asked again. Decline: ' + cleanName(ownerLabel) + ' asks someone else.',
   decline: 'Decline',
   accept: (task) => 'Accept ' + task,
   acceptAll: (n) => 'Accept all ' + n,
@@ -849,6 +851,8 @@ export const SKILLS_WORDS = Object.freeze({ current: 'Up to date', newer: 'Works
 /** What the one skill that is missing would teach; by its folder's name. */
 export const SKILL_TEACHES = Object.freeze({ 'my-curator': 'how to use your brain', 'curator-continuity': 'how to continue from a handoff' });
 export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator skills. The other one teaches it ' + (SKILL_TEACHES[missing] || 'the rest') + '.';
+/** One of the two skills is here: the same three phrasings on the project page (title, line, Pro row) as everywhere. */
+export const SKILLS_PART_WORDS = Object.freeze({ title: (agent) => agent + ' has 1 of the 2 Curator skills', line: 'add the missing one', row: 'One of its two skills is missing' });
 export const SKILLS_NONE = (agent) => agent + ' is connected, but it has no Curator skills here.';
 export const SKILLS_BOTH_NOW = (agent) => agent + ' has both skills now';
 
@@ -938,13 +942,15 @@ export const HOME_U3 = Object.freeze({
     there: (n, c) => n + ' on your other ' + (c === 1 ? 'computer' : 'computers'),
     here: (n, k) => (k === 1 ? 'One agent' : n + ' agents') + ' here',
     noHere: 'No agent here',
-    people: (n) => 'and ' + n + ' other ' + (n === 1 ? 'person' : 'people') + ' on your Team projects',
+    people: (n) => 'and ' + n + ' other ' + (n === 1 || n === 'one' ? 'person' : 'people') + ' on your Team projects',
   }),
   newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
 });
 /** Team's brain › one Shared Brain › Projects: who reads it, and the Team projects to join. */
 export const TEAM_PROJECTS = Object.freeze({
   head: 'Projects',
+  /** The search for Team projects failed: never drawn as "none" (second review 11). */
+  searchFailed: 'The Curator could not look for Team projects just now.',
   usedBy: (names) => { const t = HOME_U3.usedBy(names); return t.charAt(0).toUpperCase() + t.slice(1); },
   /** HOME_WORDS.foundJoin as a row and its button: [sentence, "Join…"]. */
   found: (owner, project) => { const t = HOME_WORDS.foundJoin(owner || 'Someone', project); const i = t.lastIndexOf(' · '); return [t.slice(0, i), t.slice(i + 3)]; },

@@ -76,7 +76,7 @@ export function sentModel(files, team, now = Date.now()) {
     const t = taker(doc);
     if (f.kind === 'format') {
       const app = t.take('app'); number(S.app, app);
-      number(S.format, t.take('v'));
+      number(S.format + ' · ' + name, t.take('v'));
     } else if (f.kind === 'member') {
       head.name = String(t.take('name') || ''); head.computer = String(t.take('computer.name') || '');
       number(S.computerNumber, t.take('computer.id'));
@@ -108,7 +108,7 @@ export function sentModel(files, team, now = Date.now()) {
       }
       const stop = t.take('stopped'); if (stop) project.push({ icon: 'x', title: S.stopped(age(stop)), sub: '' });
       for (const k of ['previous', 'next', 'removed']) t.take(k);
-      number(S.projectNumber, t.take('key')); number(S.projectVersion, t.take('version')); number(S.format, t.take('v'));
+      number(S.projectNumber, t.take('key')); number(S.projectVersion, t.take('version')); number(S.format + ' · ' + name, t.take('v'));
     } else if (f.kind === 'reports') {
       for (let i = 0, n = doc.length; i < n; i++) {
         const g = (k) => t.take(i + '.' + k); const x = task(g('task')); const note = g('note'); const pr = g('pr');
@@ -124,7 +124,7 @@ export function sentModel(files, team, now = Date.now()) {
     } else if (f.kind === 'handoff') {
       const { front, body } = frontOf(f.text); const h = taker(front); const x = task(h.take('task') || f.task);
       x.texts.push({ label: S.handoffHead([agent(h.take('agent')), age(h.take('saved'))].filter(Boolean).join(', ')), text: body.trim() });
-      number(S.format, h.take('curator-task-handoff')); left(name, h);
+      number(S.format + ' · ' + name, h.take('curator-task-handoff')); left(name, h);
     } else if (f.kind === 'spec') {
       const { front, body } = frontOf(f.text); const h = taker(front);
       const by = h.take('orchestrator'); const saved = h.take('saved');
@@ -133,7 +133,7 @@ export function sentModel(files, team, now = Date.now()) {
       for (const pair of String(h.take('people') || '').split(', ').filter(Boolean)) { const [l, id] = pair.split('='); number(S.account(l) + (person(id) !== S.account(id) ? ' (' + person(id) + ')' : ''), id); }
       for (const pair of String(h.take('offers') || '').split(', ').filter(Boolean)) { const [id, v] = pair.split('='); number(S.givenIn(id), v); }
       for (const pair of String(h.take('earlier') || '').split(', ').filter(Boolean)) { const [id, who] = pair.split('='); task(id).rows.push({ icon: 'undo', title: S.hadBefore(joinList(String(who).split('+').map(person))), sub: '' }); }
-      number(S.tasksVersion, h.take('version')); number(S.projectVersion, h.take('team')); number(S.projectNumber, h.take('project')); number(S.format, h.take('curator-spec'));
+      number(S.tasksVersion, h.take('version')); number(S.projectVersion, h.take('team')); number(S.projectNumber, h.take('project')); number(S.format + ' · ' + name, h.take('curator-spec'));
       left(name, h);
       let at = '';
       const text = { title: [], '## Goal': [], '## Decisions': [] };
@@ -149,7 +149,7 @@ export function sentModel(files, team, now = Date.now()) {
           x.rows.unshift({ icon: 'markdown', title: stateWord(p.take('status')), sub: [owner ? ref(owner) : '', review ? S.review(ref(review)) : '', needs ? S.needs(needs) : '', pr ? S.pr(pr) : '', merge ? S.mergeYou : ''].filter(Boolean).join(' · ') });
           if (note) x.texts.unshift({ label: S.taskNote, text: note });
           left(name + ' · ' + m[1], p);
-        } else if (text[at]) text[at].push(l); else if (l.trim()) missing.push({ where: name, field: at || S.body, value: l });
+        } else if (text[at]) text[at].push(at === '## Goal' || at === '## Decisions' ? l.replace(/^(\s*)[-*] /, '$1') : l); else if (l.trim()) missing.push({ where: name, field: at || S.body, value: l });
       }
       tasksRow = { icon: 'markdown', title: text.title.join(' ') || S.tasks, sub: written };
       const goal = text['## Goal'].join('\n').trim(); const dec = text['## Decisions'].join('\n').trim();

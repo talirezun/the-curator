@@ -133,6 +133,11 @@ section('§4 the page\'s Handoffs ◆ is the open project\'s mark');
   ok(waiting === 0, '★ a project waiting for its first handoff: no ◆ on Handoffs, though its list holds a need', waiting);
   const needs = fn(st, () => PM.projectMark({ ...P, savedAnywhere: true, needs: [WRONG], checkedAt: iso(1), inUse: true }, { now: NOW }))([{}]);
   ok(needs === 1, 'a project that needs a step: its count', needs);
+  // second review 2: the tab says what the page DRAWS under "Needs you", whatever Setup counts (tab 6 over a list of 5)
+  const drawn = fn(st, () => PM.projectMark({ ...P, savedAnywhere: true, needs: [WRONG], checkedAt: iso(1), inUse: true }, { now: NOW }))([{}, {}, {}, {}, {}]);
+  ok(drawn === 5, '★ second review 2: the Handoffs tab counts the rows drawn (5), not Setup\'s one plus the rest', drawn);
+  const folder = fn(st, () => PM.projectMark({ ...P, savedAnywhere: true, needs: [{ needId: 'folder', title: 'This project’s folder is not set.' }], checkedAt: iso(1), inUse: true }, { now: NOW }))([{}, {}]);
+  ok(folder === 2, '…and a "Folder not set" row that is drawn is counted whatever the answer to its colour', folder);
   ok(fn({ ...st, projects: [] }, () => null)([1, 2]) === 2, 'no listed project (no mark): the list\'s length, as before');
 }
 

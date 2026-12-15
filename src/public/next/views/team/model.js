@@ -399,6 +399,8 @@ export function projectRows(connId, o = {}) {
     const [title, label] = TEAM_PROJECTS.found(p.owner, p.name);
     rows.push({ key: p.key, title, join: { label, target: { section: 'team', flow: 'team-join', step: 1, args: { key: p.key, connection: connId } } } });
   }
+  // A search that failed is not "no Team projects": one line says so (second review 11).
+  if (o.findFailed === true) rows.push({ key: 'find-failed', title: TEAM_PROJECTS.searchFailed });
   return rows;
 }
 

@@ -182,6 +182,29 @@ ok(r.body.others.every((o) => Array.isArray(o.saves) && !('setup' in o) && !('in
 ok(r.body.activity && r.body.activity.bucketMs === 3600000 && (r.body.activity.here.find((x) => x.id === 'codex') || {}).buckets?.reduce((a, b) => a + b, 0) === 1, 'the 24-h strip counts this computer’s calls');
 ok(r.body.logCovers && r.body.logCovers.full14d === false, 'a short log says it does not cover 14 days');
 
+section('§4b the lane switch drops the kept presence answer (second review 5)');
+{
+  // The presence answer is kept for 60 s. Prove the press drops it: a new use of an agent, written after the read, is
+  // invisible to a second read until something drops the answer; the lane press must be that something.
+  const syncRouter = (await import('../src/routes/sync.js')).default;
+  const app2 = express(); app2.use(express.json()); app2.use('/api/presence', mod.presenceRouter); app2.use('/api/sync', syncRouter);
+  const srv2 = await new Promise((rs) => { const s2 = app2.listen(0, '127.0.0.1', () => rs(s2)); });
+  const c2 = (method, p, body) => fetch(`http://127.0.0.1:${srv2.address().port}${p}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async (x) => ({ status: x.status, body: await x.json() }));
+  const used = (b) => (b.here || []).some((h) => h.id === 'opencode' && h.inUseNow === true);
+  const before = await c2('GET', '/api/presence');
+  const t = Date.now();
+  const more = [{ ts: new Date(t - 5000).toISOString(), ev: 'session', sid: 'cccccccccccc', client: 'opencode' }, { ts: new Date(t - 4000).toISOString(), tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 5, sid: 'cccccccccccc', project: 'curator' }];
+  const { appendFileSync } = await import('node:fs');
+  appendFileSync(logPath, more.map((x) => JSON.stringify(x)).join('\n') + '\n');
+  if (typeof __clearUsageCache === 'function') __clearUsageCache();
+  const stale = await c2('GET', '/api/presence');
+  ok(!used(before.body) && !used(stale.body), 'control: a second read inside the minute is the kept answer', JSON.stringify(stale.body.here.map((h) => h.id)));
+  const press = await c2('POST', '/api/sync/lane', { on: false });
+  const fresh = await c2('GET', '/api/presence');
+  ok(press.status === 200 && used(fresh.body), '★ the lane press drops the kept answer: Home shows the new state at once', JSON.stringify([press.status, fresh.body.here.map((h) => h.id)]));
+  await new Promise((rs) => srv2.close(rs));
+}
+
 section('§5 v4.13.0 presence: open now, the Claude app row, another computer as of its backup');
 {
   const { appPath } = await import('../src/brain/paths.js');

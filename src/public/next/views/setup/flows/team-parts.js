@@ -64,8 +64,10 @@ export function tokenStepHtml(st) {
     if (again) rows.push({ icon: 'key', title: again.title, sub: again.detail, action: { kind: 'secondary', label: TEAM_PLACE.createToken, id: 'su-team-create', attrs: { 'data-su-act': 'team-github', 'data-su-value': 'https://github.com/settings/personal-access-tokens/new?name=The%20Curator' } } });
     const read = st.blocked.reason === 'no-write';
     const kept = person && !read && !st.error && !st.needToken;
-    return stack(notice({ tone: 'attention', title: read ? TEAM_NO_ACCESS.noWrite.split('. ')[0] + '.' : TEAM_NO_ACCESS.head, line: read ? TEAM_NO_ACCESS.noWrite.split('. ').slice(1).join('. ') : TEAM_NO_ACCESS.calm }) +
-      (read ? '' : drawerGroup({ label: 'What to do', rows })) +
+    // Second review 13: while the token was refused, "Nothing is wrong on your computer" and "What to do" would contradict the refusal below: only the field and the error stand.
+    const refused = !!(st.error && (st.error.reason === 'invalid-token' || st.error.reason === 'token-refused'));
+    return stack((refused ? '' : notice({ tone: 'attention', title: read ? TEAM_NO_ACCESS.noWrite.split('. ')[0] + '.' : TEAM_NO_ACCESS.head, line: read ? TEAM_NO_ACCESS.noWrite.split('. ').slice(1).join('. ') : TEAM_NO_ACCESS.calm })) +
+      (read || refused ? '' : drawerGroup({ label: 'What to do', rows })) +
       // B1: "kept" is true only while the token is in the field of this open panel (the server stores nothing GitHub refused): the field then stays, unseen,
       // so Try again works without typing. When the field is empty, or the token was refused, the field is drawn and the sentence is not.
       (kept ? line(TEAM_NO_ACCESS.tokenKept) + '<div hidden>' + field(TEAM_PLACE.pasteToken) + '</div>' : field(TEAM_PLACE.pasteToken)) + errorHtml(st) +

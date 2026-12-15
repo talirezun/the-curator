@@ -218,7 +218,7 @@ await type('su-team-repo', REPO.toUpperCase()); await press('su-team-next');
 ok(!el('su-team-token') && /Start the Team project/.test(body()), '★ a place this computer is connected to: no second GitHub token', body());
 await press('su-level-back'); await press([...dock().querySelectorAll('.su-card')][0].id);
 await press('su-team-go', '02b-started');
-ok(/Next: invite people\. They join in The Curator on their own computer\./.test(body()) && /It contains no password\./.test(body()) && !/1\. Give each person/.test(body()), '02b: the people are in the Shared Brain already: one next thing', body());
+ok(/1\. Give each person access on GitHub/.test(body()) && /2\. Send them the invitation/.test(body()) && !!el('su-team-people') && !!el('su-team-copy'), '★ second review 7: coming back into Setup and choosing the place already connected, the step “Give each person access” is NOT skipped (both cards, as after a first start)', body());
 await press('su-team-copy'); const invitation = clip;
 await press('su-level-back');
 ok(/Team project Nobody has joined yet On/.test(text(el(line('code', 'ticket-search')))), 'the line says it is a Team project', text(el(line('code', 'ticket-search'))));

@@ -395,7 +395,7 @@ const thisMachine = () => 'computer';
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
 import { needFix, classOfNeed, projectTarget, harnessConnectTarget, setupDoor, FIX_IN_SETUP, projectRowState, statusDoor } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
-import { projectMark, needClass, SETUP_OWNED_CLASSES, raisesProject } from '../shared/project-mark.js';
+import { projectMark, needClass, raisesProject } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
@@ -4017,27 +4017,17 @@ function prjMarkOf(p) {
   return { ...mk, inUse };
 }
 
-/** The open project's ◆ figure: its projectMark count (0 unless it needs you). */
+/**
+ * The open project's ◆ figure on its tab: the rows the page DRAWS under "Needs you" (second review 2: the tab said 6
+ * over a list of 5 because it counted Setup as one and the rest by another rule). The one exception is the owner's
+ * own: a project waiting for its first handoff carries no ◆ (v4.17.0, contract §3.3), though its list may hold rows.
+ */
 function prjOpenNeedCount(needs) {
   const p = (state.projects || []).find((x) => x && x.domain === state.activeDomain && x.project === state.activeProject);
-  // v4.17.1 final gates (e2e-computers-agree): when Setup knows this project, the Handoffs ◆ says
-  // Setup's ONE answer — 1 when Setup counts it (one item per project, A31), plus the needs Setup
-  // does not own (a save under another name…); a project with no folder here is never a need (rule 4).
-  let sl = null;
-  try { sl = p ? prjSetupLine(p) : null; } catch { sl = null; }
-  // v4.17.0 (contract §3.3) first: a project never saved anywhere is Waiting, never a ◆.
   let mk0 = null;
   try { mk0 = p ? prjMarkOf(p) : null; } catch { mk0 = null; }
   if (mk0 && mk0.kind === 'waiting') return 0;
-  if (sl) {
-    if (sl.word === 'Folder not set') return 0;
-    const other = (Array.isArray(needs) ? needs : []).filter((n) => n && !SETUP_OWNED_CLASSES.includes(needClass(n))).length;
-    return (sl.counted ? 1 : 0) + other;
-  }
-  let mk = null;
-  try { mk = p ? prjMarkOf(p) : null; } catch { mk = null; }
-  if (!mk) return Array.isArray(needs) ? needs.length : 0;
-  return mk.kind === 'needs' ? mk.count : 0;
+  return Array.isArray(needs) ? needs.length : 0;
 }
 
 /** v4.19.0 (A9): is that figure only Setup's optional update? Then it is a quiet count, as the sidebar's "Update available" (the same rule: raisesProject). */

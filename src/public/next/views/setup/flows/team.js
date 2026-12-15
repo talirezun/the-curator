@@ -141,6 +141,7 @@ function startHtml(st) {
   }
   return rail + (st.step === 2 ? tokenStepHtml(st) : stack(shareHtml(st, o)));
 }
+/** After Start the step "Give each person access on GitHub" is ALWAYS shown while nobody has joined: the flow cannot know whether a Shared Brain already holds other people, and a skipped step meant an invited person was refused (second review 7). */
 function startedHtml(st) {
   const head = outcomeHtml('ready', TEAM_START.done) + undoBtn(st) + errorHtml(st) + later(st);
   return stack(st.newPeople ? head + inviteCards(st)
@@ -416,7 +417,7 @@ export const flow = {
       const j = await send(st, api, 'start', { domain: st.domain, project: st.project, connection: conn, name: str(st.name), planner: st.planner.agent, expect: version(st) });
       if (!j) { if (st.error && st.error.reason === 'invalid-name') { st.nameError = st.error.simple; st.error = null; st.naming = true; api.render(); } api.focus(st.nameError ? 'su-team-name' : 'su-team-go'); return; }
       const brain = arr(st.opts.brains).find((b) => b.id === conn);
-      Object.assign(st, { started: true, newPeople: st.who === NEW, runId: j.runId || null, invitation: { message: j.message || null, repo: st.place ? st.place.repo : brain && brain.repo } });
+      Object.assign(st, { started: true, newPeople: true, runId: j.runId || null, invitation: { message: j.message || null, repo: st.place ? st.place.repo : brain && brain.repo } });
       st.data = Object.assign({}, st.data, { repo: st.invitation.repo });
       changed(st, api); api.render(); api.focus('su-team-copy') || api.focus('su-title');
       return;

@@ -102,6 +102,11 @@ section('§3 no mark on a computer or a person; check and change never swapped')
   // U3: when that time is its newest SAVE (a save arrived with a backup), the words say save, as the project page does: one time, one wording
   const offSave = A({ on: false, backupConnected: true }, { computers: [{ name: 'Mac mini', backupAt: ago(2), backupKind: 'save' }] });
   ok(offSave.others[0].words === 'as of its newest save, 2 min ago', '★ lane off, the time is a save: "as of its newest save, 2 min ago", never "backup" over a save\'s time', offSave.others[0].words);
+  // second review 6: the lane is on but this computer has not sent yet: the known backup time stays, in the lane-off words
+  const noSent = A({ ...lane }, { computers: [{ name: 'Mac mini', backupAt: ago(31) }] });
+  ok(noSent.others[0].words === 'as of its backup 31 min ago' && noSent.others[0].changeAt, '★ lane on, no change time yet: "as of its backup 31 min ago", not "last change not known"', noSent.others[0].words);
+  ok(A({ ...lane }, { computers: [{ name: 'Mac mini', sentAt: ago(9), backupAt: ago(31) }] }).others[0].words === 'last change 9 min ago', '…and once it has sent, its last change wins');
+  ok(A({ ...lane }, { computers: [{ name: 'Mac mini' }] }).others[0].words === 'last change not known', '…"not known" only when both are missing');
   ok(A({ ...lane }, { computers: [{ name: 'X', sentAt: 'not a time' }] }).others[0].words === 'last change not known', 'an unreadable time is "not known", never invented');
 }
 
