@@ -2,7 +2,7 @@ import { execFile, execFileSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename, copyFile } from 'fs/promises';
-import { existsSync, readFileSync, realpathSync, lstatSync, statSync, watch as fsWatch } from 'fs';
+import { existsSync, readFileSync, realpathSync, lstatSync, statSync, rmSync, watch as fsWatch, constants as fsConstants } from 'fs';
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
@@ -314,22 +314,63 @@ function gitRead(args, opts = {}) {
  * byte-for-byte plain `git diff`'s, any refresh lands in the copy, and the
  * real index is never locked or written. If the copy cannot be made, the
  * plain read runs (the old behaviour: correct, only racier).
+ *
+ * v4.18.1 (idle disk writes): the copy is KEPT, not made per reading. The
+ * owner's Mac reported 8.6 GB written in 8 h by an idle app (macOS "disk
+ * writes", 293 KB/s against a 99 KB/s limit, every sample a libuv write):
+ * each reading copied the whole index (897 KB on the owner's knowledge
+ * folder) into a fresh temp folder and threw it away, many times a minute in
+ * v4.17.0 (once per project per needs run, twice per Setup overview), and
+ * still on every status refresh after it. Now ONE copy per real index, in one
+ * folder per process, made again only when the real index is a different
+ * file (inode, size or mtime: a commit, an add, a pull — git replaces the
+ * index by rename, so every change is a new inode). It is made as an APFS
+ * clone where the file system can (COPYFILE_FICLONE: no data written), into a
+ * temp name renamed over the old one, so a diff already reading it is never
+ * cut short. git's refresh lands in the kept copy once, and the next reading
+ * finds the stat data clean and writes nothing. Guarded by
+ * scripts/test-idle-writes.js (bytes per idle hour).
  */
+const _readIndex = { dir: null, copies: new Map() };   // real index path → { key, copy }
+let _readIndexCopiesMade = 0;
+function indexKey(p) {
+  try { const st = statSync(p, { bigint: true }); return `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`; } catch { return null; }
+}
+async function keptIndexCopy(real) {
+  const key = indexKey(real);
+  if (!key) return null;
+  if (_readIndex.dir && !existsSync(_readIndex.dir)) { _readIndex.dir = null; _readIndex.copies.clear(); }
+  const have = _readIndex.copies.get(real);
+  if (have && have.key === key && existsSync(have.copy)) return have.copy;
+  if (!_readIndex.dir) {
+    _readIndex.dir = await mkdtemp(path.join(tmpdir(), 'curator-read-index-'));
+    process.once('exit', () => { try { rmSync(_readIndex.dir, { recursive: true, force: true }); } catch { /* best effort */ } });
+  }
+  const name = createHash('sha256').update(real).digest('hex').slice(0, 16);
+  const copy = path.join(_readIndex.dir, name);
+  const part = `${copy}.${process.pid}.${Date.now().toString(36)}.part`;
+  try {
+    await copyFile(real, part, fsConstants.COPYFILE_FICLONE);
+    await rename(part, copy);
+  } catch (err) {
+    await rm(part, { force: true }).catch(() => {});
+    throw err;
+  }
+  _readIndexCopiesMade++;
+  // The real index moved while it was copied: keep the copy for this reading, re-copy next time.
+  _readIndex.copies.set(real, { key: indexKey(real) === key ? key : null, copy });
+  return copy;
+}
+/** TEST-ONLY: how many index copies this process has made, and where they live. */
+export function __readIndexCopyStats() { return { made: _readIndexCopiesMade, dir: _readIndex.dir }; }
+
 async function gitReadWorktreeDiff(args) {
   const real = path.join(currentGitDir(), 'index');
   if (!existsSync(real)) return gitRead(args);
-  let dir = null;
-  try {
-    dir = await mkdtemp(path.join(tmpdir(), 'curator-read-index-'));
-    const copy = path.join(dir, 'index');
-    await copyFile(real, copy);
-    return await gitRead(args, { env: { GIT_INDEX_FILE: copy } });
-  } catch (err) {
-    if (dir === null || !existsSync(path.join(dir, 'index'))) return gitRead(args);
-    throw err;
-  } finally {
-    if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
-  }
+  let copy = null;
+  try { copy = await keptIndexCopy(real); } catch { copy = null; }
+  if (!copy) return gitRead(args);
+  return gitRead(args, { env: { GIT_INDEX_FILE: copy } });
 }
 
 // ── v4.17.1 (E1 · E4, package CPU): one Sync status reading, shared ─────────
