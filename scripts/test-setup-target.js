@@ -102,5 +102,19 @@ section('§4 every target the server serves is a valid door target');
   ok(n > 20 && bad.length === 0, n + ' targets in the fixtures, every one valid', bad.slice(0, 3));
 }
 
+console.log('\n--- v4.19.0: the doors of Home, Team\'s brain, the project pages and the domain card name Setup\'s flows ---');
+{
+  const { SETUP_FLOWS, projectTarget } = await import('../src/public/next/views/projects/doors.js');
+  ok([...SETUP_FLOWS].every((f) => FLOW_IDS.includes(f)), 'every flow a door may name is a flow Setup has', SETUP_FLOWS.filter((f) => !FLOW_IDS.includes(f)));
+  for (const f of ['lane', 'team', 'team-join', 'team-leave']) ok(SETUP_FLOWS.includes(f) && FLOW_IDS.includes(f), f + ' is on both sides');
+  const doors = {
+    'team-join (Team\'s brain)': { section: 'team', flow: 'team-join', step: 1, args: { key: 'u100-7f3c9a21', connection: 'c-lab' } },
+    'team-leave (project page, domain card)': { ...projectTarget('alpha', 'ticket-search'), flow: 'team-leave', step: 1, args: { domain: 'alpha', project: 'ticket-search' } },
+    'team (project page: start)': { ...projectTarget('alpha', 'ticket-search'), flow: 'team', step: 1, args: { domain: 'alpha', project: 'ticket-search' } },
+    'lane (Home)': { section: 'backup', item: 'backup', flow: 'lane' },
+  };
+  for (const [name, d] of Object.entries(doors)) { const r = setupTarget(d); ok(r.valid && r.flow === d.flow, name + ': Setup reads the target as that flow', r); }
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
