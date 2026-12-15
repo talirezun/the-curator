@@ -234,7 +234,9 @@ export function planSetup(input) {
     for (const h of harnesses) {
       const loc = locate(locations, h === 'custom' ? CUSTOM_SKILLS_FROM : h, 'skills', { platform, home, env, forWrite: true });
       if (!loc.ok) {
-        const reason = h === 'claude-desktop' ? 'upload_only' : locReason(loc);
+        // The Claude app takes both skills by ONE step (download, then upload): one line, never the same sentence twice (v4.19.0).
+        if (h === 'claude-desktop') { push({ id: `skills:upload:${h}`, harness: h, part: 'skills', method: 'manual', action: 'refuse', reason: 'upload_only', basis: null, display: loc.display || null }); continue; }
+        const reason = locReason(loc);
         for (const name of names) push({ id: `skills:${name}:${h}`, harness: h, part: 'skills', method: 'manual', action: 'refuse', reason, basis: null, skillName: name, display: loc.display || null });
         continue;
       }

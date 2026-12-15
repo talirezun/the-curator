@@ -181,6 +181,7 @@ section('§6 the Claude app, Windows');
 {
   const p = planSetup(input({ harnesses: ['claude-desktop'], role: 'knowledge' }));
   eq('Claude app skills → upload_only (manual)', [p.items[0].method, p.items[0].reason], ['manual', 'upload_only']);
+  eq('…and ONE line for both skills, whatever the role: it is one step, said once (v4.19.0)', ['knowledge', 'build'].map((role) => planSetup(input({ harnesses: ['claude-desktop'], role })).items.filter((i) => i.reason === 'upload_only').length), [1, 1]);
   const w = planSetup(input({ platform: 'win32' }));
   ok('Windows skills folders are not verified → location_unverified', w.items.every((i) => i.reason === 'location_unverified'));
 }
