@@ -151,6 +151,9 @@ section('§3b the project page takes the one answer (v4.19.0, K request 1)');
   eq('…and with none of the two, “No skills” as before', PM.reasonWordOfItem({ kind: 'skills' }), 'No skills');
   const btn = String(SS.fixButtons(fix, null));
   ok('…its step offers the one press in Setup, not two downloads', /data-su-open="skills-update" data-su-harness="antigravity"/.test(btn) && !/\.zip/.test(btn), btn);
+  const tl = data.tools.find((x) => x.id === 'antigravity');
+  const stp = (SS.toolGuideSteps(tl, data).steps || []).find((x) => x.key === 'skills');
+  ok('★ K: the checklist step says “has 1 of the 2 Curator skills” and offers the one press in Setup, not the server’s line', !!stp && /has 1 of the 2 Curator skills\. The other one teaches it how to continue from a handoff\./.test(stp.html) && /data-su-open="skills-update"/.test(stp.doors) && !/\.zip/.test(stp.doors), stp && [stp.html, stp.doors]);
 }
 
 {
