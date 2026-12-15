@@ -17,7 +17,7 @@
 //
 // Words are the glossary's (docs/glossary.md "Agents' brain, MCP and Setup").
 
-import { GLOSS_DOMAIN, GLOSS_AGENT_HARNESS, GLOSS_HANDOFF, GLOSS_MCP_SERVER, GLOSS_SKILLS } from '../../shared/words.js';
+import { GLOSS_DOMAIN, GLOSS_AGENT_HARNESS, GLOSS_HANDOFF, GLOSS_MCP_SERVER, GLOSS_SKILLS, TEAM_PROJECT, TEAM_SETUP } from '../../shared/words.js';
 import { SECTION_IDS } from './target.js';
 
 export const SETUP_WORDS = Object.freeze({
@@ -658,4 +658,20 @@ export function orchestrateLine(domain, project, o) {
   const n = tasks && Array.isArray(tasks.agents) ? tasks.agents.length : 0;
   const sub = it ? wordsOf(it.summary, false) : on ? '' : n >= 2 ? n + ' agents use it: one could plan, the others build' : '';
   return { key: 'orchestrate:' + domain + '/' + project, kind: 'orchestrate', title: 'Orchestrate this project', sub, word: on ? 'On' : 'Off', markKind: on ? 'ready' : 'off', domain, project };
+}
+
+/**
+ * v4.19.0 (contract v4190 §14): the project's other Optional line, "Work with
+ * other people · Off ›", or "Team project · 3 people ›" once it is on. From
+ * GET /api/team/:domain/:project; null until that answered. Pure.
+ */
+export function teamLine(domain, project, team) {
+  const t = team && typeof team === 'object' ? team : null;
+  if (!t) return null;
+  const base = { key: 'team:' + domain + '/' + project, kind: 'team', domain, project };
+  if (t.on !== true) return Object.assign(base, { title: TEAM_SETUP.line, sub: '', word: TEAM_SETUP.off, markKind: 'off' });
+  const f = t.team || {};
+  const here = (Array.isArray(f.people) ? f.people : []).filter((p) => p && (p.state === 'joined' || p.state === 'newer')).length;
+  const need = f.connection && f.connection.state === 'stopped' ? TEAM_SETUP.troubleTitle : f.plannerOffer && f.plannerOffer.toYou ? TEAM_SETUP.planToYou(f.owner) : '';
+  return Object.assign(base, { title: TEAM_PROJECT, sub: need || (here > 1 ? '' : TEAM_SETUP.people(here)), word: need ? 'Needs you' : here > 1 ? TEAM_SETUP.people(here) : 'On', markKind: need ? 'needs-you' : 'ready' });
 }

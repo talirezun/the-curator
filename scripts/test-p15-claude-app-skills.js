@@ -125,8 +125,7 @@ section('§2 the server: the Claude app’s skills, from the local copy');
   ok(t5.skills.state === 'cant-check' && t5.skills.info === 'claude-app-skills', '…the project row keeps its marker and ⓘ', t5.skills);
   const empty = homeWith((acc) => { rmSync(path.join(acc, 'my-curator'), { recursive: true }); rmSync(path.join(acc, 'curator-continuity'), { recursive: true }); });
   ok(appOf(machine(empty)).skills.state === 'cant-check', 'a synced folder without The Curator’s skills: “can’t check here”');
-  const w = SC.claudeAccountSkillsCopy({ home, platform: 'win32', repoSkills });
-  ok(w && w.unverified === true && SC.claudeAppSkillsState(w) === null, 'off macOS the location is unverified: never read, “can’t check here”', w);
+  for (const platform of ['win32', 'linux']) { const w = SC.claudeAccountSkillsCopy({ home, platform, repoSkills, env: {} }); ok(w && w.unverified === true && SC.claudeAppSkillsState(w) === null, platform + ' without the measured folder: unverified, “Not checked here”', w); }
 }
 
 section('§3 the Pro skills rows: the Claude app’s own row, never ~/.claude/skills');
@@ -160,7 +159,7 @@ section('§3b one server fact on every screen: Setup’s item and the steps say 
   ];
   for (const [word, home, state, simple, sentence] of cases) {
     const r = appOf(machine(home));
-    ok(SO.skillsWordOf(r) === word, 'Setup’s left list: skillsWordOf = ' + word, SO.skillsWordOf(r));
+    ok(SO.skillsAnswerOf(r).status === word, 'Setup’s left list: the one answer = ' + word, SO.skillsAnswerOf(r));
     const row = SO.claudeAppSkillsRow(r);
     ok(row.state === state && row.words.simple === simple && !/synced|0000/.test(JSON.stringify(row)), 'Setup’s item row: ' + state + ' · “' + simple + '”', row);
     const line = IT.detailRow(row, { pro: false });
@@ -171,7 +170,7 @@ section('§3b one server fact on every screen: Setup’s item and the steps say 
     ok(sentence ? sentence.test(said || '') : said === null, 'the steps’ own sentence: ' + (said || '(can’t check: its own words stand)'), said);
     ok(!/Both skills are installed/.test(said || ''), '…never “Both skills are installed”');
   }
-  ok(SO.skillsWordOf({ id: 'codex', skills: { installed: [] } }) !== undefined, 'control: another harness still goes through its folder verdict');
+  ok(SO.skillsAnswerOf({ id: 'codex', skills: { installed: [] } }).status === 'missing', 'control: another harness still goes through its folder verdict');
   // The Claude app's Setup item (GET /api/setup/item?id=harness:claude-desktop) carries that row.
   const SCN = await import('../src/routes/setup-connect.js');
   const r0 = appOf(machine(cases[0][1]));
@@ -285,6 +284,37 @@ section('§5 two places, newest real copy wins (v4.19.0)');
   addPlugins(h, NAMES.map((n) => ({ name: n, text: NEW(n), updatedAt: iso(T_NEW), mtime: T_NEW })), { b: ORG });
   addPlugins(h, NAMES.map((n) => ({ name: n, text: OLD(n), updatedAt: iso(T_NEW), mtime: T_NEW })), { b: ORG2 });
   ok(NAMES.every((n) => statusOf(copyOf(h), n) === 'older'), 'equal times: the copy that is out of date counts (never a stale copy called current)');
+}
+
+section('§5w Windows: %APPDATA%\\Claude\\rpm\\<id>\\<id> (F25, measured 2026-12-15)');
+{
+  const winHome = (entries, o = {}) => {
+    const h = bareHome(); const a = o.a || ACCT; const b = o.b || ORG;
+    const roaming = o.roaming || path.join(h, 'AppData', 'Roaming');
+    const rpm = path.join(roaming, 'Claude', 'rpm', a, b); mkdirSync(rpm, { recursive: true });
+    const plugins = entries.map((e, i) => { const id = 'plugin_WINSECRET' + i; const dir = path.join(rpm, id, 'skills', e.name); mkdirSync(dir, { recursive: true });
+      const md = path.join(dir, 'SKILL.md'); if (e.link) { writeFileSync(path.join(TMP, 'win-target.md'), e.text); symlinkSync(path.join(TMP, 'win-target.md'), md); } else writeFileSync(md, e.text);
+      return { id, name: e.name, updatedAt: iso(T_NEW), marketplaceKind: e.kind || 'account_uploads' }; });
+    writeFileSync(path.join(rpm, 'manifest.json'), JSON.stringify({ plugins })); return h;
+  };
+  const win = (h, env = {}) => SC.claudeAccountSkillsCopy({ home: h, platform: 'win32', repoSkills, env, now: Date.parse('2026-12-15T10:00:00Z') });
+  const crlf = (b) => Buffer.from(String(b).replace(/\r?\n/g, '\r\n'));
+  let c = win(winHome(NAMES.map((n) => ({ name: n, text: NEW(n) }))));
+  ok(NAMES.every((n) => statusOf(c, n) === 'current') && !c.missing.length, '★ both skills are read there', c);
+  c = win(winHome(NAMES.map((n) => ({ name: n, text: crlf(NEW(n)) }))));
+  ok(NAMES.every((n) => statusOf(c, n) === 'current'), '★ Windows line endings do not make a copy “changed” (the comparison is by content, the stamp is not needed)', c);
+  c = win(winHome(NAMES.map((n) => ({ name: n, text: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), crlf(OLD(n))]) }))));
+  ok(NAMES.every((n) => statusOf(c, n) === 'older'), '…nor a byte-order mark: an earlier release is still that release', c);
+  const ids = JSON.stringify(c); ok(![ACCT, ORG, 'WINSECRET', 'rpm', 'AppData', TMP].some((x) => ids.includes(x)), '★ no id, plugin name or path leaves the function', ids);
+  c = win(winHome([{ name: 'my-curator', text: NEW('my-curator'), link: true }, { name: 'curator-continuity', text: NEW('curator-continuity') }]));
+  ok(statusOf(c, 'my-curator') === undefined && c.missing.join() === 'my-curator', '★ a link is never followed', c);
+  ok(SC.skillsAnswer(SC.claudeAppSkillsState(c)).word === '1 of 2 skills', 'one of the two there: “1 of 2 skills”, as for every agent');
+  ok(win(winHome(NAMES.map((n) => ({ name: n, text: NEW(n), kind: 'other' })))) === null, 'a plugin that is not your own upload does not count');
+  const linked = bareHome(); const real = winHome(NAMES.map((n) => ({ name: n, text: NEW(n) }))); mkdirSync(path.join(linked, 'AppData', 'Roaming', 'Claude'), { recursive: true }); symlinkSync(path.join(real, 'AppData', 'Roaming', 'Claude', 'rpm'), path.join(linked, 'AppData', 'Roaming', 'Claude', 'rpm'));
+  ok(win(linked).unverified === true, 'the rpm folder itself a link (a junction): not read', win(linked));
+  ok(win(bareHome(), { APPDATA: path.join(real, 'AppData', 'Roaming') }).unverified === true, 'an %APPDATA% outside this person’s folder is never read');
+  const moved = bareHome(); const other = path.join(moved, 'Profile', 'Roaming'); cpSync(path.join(real, 'AppData', 'Roaming'), other, { recursive: true });
+  ok(NAMES.every((n) => statusOf(win(moved, { APPDATA: other }), n) === 'current'), 'one inside it is');
 }
 
 section('§5b what does NOT count');

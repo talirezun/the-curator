@@ -32,7 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -228,25 +228,11 @@ export function failureReport({ label, harness, platform, version, f }) {
   ].filter(Boolean).join('\n');
 }
 
-/**
- * A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null.
- * The Claude app (v4.18.0 P15): its account skills as judged from their local
- * copy (setup-check.js claudeAppSkillsState, the same server fact as the
- * project page) — 'older' | 'current' | 'newer' (changed), 'not-checked' when
- * this computer holds no copy ("Not checked here", shared/words.js). Pure.
- */
-export function skillsWordOf(r, appVersion = null) {
+/** A harness row's skills: setup-check.js `skillsAnswer`, the one answer every screen gives (F24). null without a row. Pure. */
+export function skillsAnswerOf(r) {
   if (!r) return null;
-  if (r.id === 'claude-desktop') {
-    const sk = r.skills || {};
-    if (sk.source !== 'claude-account') return 'not-checked';
-    return sk.state === STATES.OPTIONAL ? 'older' : sk.word === CLAUDE_APP_SKILLS_WORDS.changed ? 'newer' : 'current';
-  }
-  const installed = r.skills && Array.isArray(r.skills.installed) ? r.skills.installed : [];
-  try {
-    const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need: ['my-curator'], appVersion });
-    return st.status === 'newer-or-changed' ? 'newer' : st.status;
-  } catch { return null; }
+  const sk = r.skills || {};
+  return sk.answer || skillsAnswer(r.id === 'claude-desktop' && sk.source !== 'claude-account' ? { state: STATES.CANT } : sk);
 }
 
 /**
@@ -570,6 +556,7 @@ async function projectFacts({ now, entries }) {
       saves: savesFromPairs(pairs, ids, harnessIdOf),
       lastUsedAt: u ? u.lastUsedAt : null, lastWriteAt: r.lastWriteAt || null, use: u ? u.words : null, entry,
       readHereAt: reads ? reads.newest(r.domain, r.project) : null,
+      readBy: reads ? MANUAL_LISTED.filter((h) => reads.at(r.domain, r.project, h)) : [],
     });
   }
   return out;
@@ -579,7 +566,7 @@ async function projectFacts({ now, entries }) {
  * Connect's rows: every harness with a my-curator entry here, or used here.
  * `saves` = savesOf(projectFacts): a save from this computer is proof of a session.
  */
-async function connectFacts(rows, now, saves = []) {
+async function connectFacts(rows, now, saves = [], readBy = new Set()) {
   const stamps = dep('usage') || await sessionStampsById();
   const proofOf = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves });
   const items = [];
@@ -626,7 +613,7 @@ async function connectFacts(rows, now, saves = []) {
     ids.add(r.id);
     // v4.18.0 (P7): the terminal Claude Code is named apart from the Claude app's Code tab.
     const label = r.id === 'claude-code' ? labelOfHarness(r.id) : r.label || labelOfHarness(r.id);
-    const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
+    const skills = skillsAnswerOf(r);
     const wroteAt = connectWrittenAt(r.id);
     // v4.19.0 (F17): the same proof as the project page's "can continue": a session
     // here since Setup last wrote the entry, or a save from here (unless the last
@@ -634,7 +621,8 @@ async function connectFacts(rows, now, saves = []) {
     const proof = proofOf(r.id);
     const seenSince = !!proof.lastAt && (wroteAt === null || proof.lastAt > wroteAt);
     const sessionSeen = seenSince || (proof.savedAt !== null && lastConnect(r.id).failed !== true);
-    const skillsOk = r.id === 'claude-desktop' ? true : names.has('my-curator');
+    // One of two still works; none is said (the Claude app's, and a folder nobody could read, are not known to be missing).
+    const skillsOk = skills.status !== 'missing';
     const ready = bridgeOk && sessionSeen && skillsOk;
     if (bridgeOk) connected++;
     if (ready && !proven) proven = { id: r.id, label };
@@ -642,8 +630,7 @@ async function connectFacts(rows, now, saves = []) {
     let state; let summary;
     // Pro's facts, each once and in words: never the harness's id beside its name, never a code.
     const sessionWords = proof.savedAt !== null && proof.savedAt === proof.lastAt ? 'it saved here' : 'a session was seen here';
-    const skillsWords = r.id !== 'claude-desktop' ? (skillsOk ? 'skills found' : 'skills not found')
-      : skillsWordOf(r) === 'not-checked' ? 'skills not checked here' : 'skills found';
+    const skillsWords = skills.status === 'not-checked' ? 'skills not checked here' : skills.status === 'part' || skills.status === 'missing' ? skills.word.toLowerCase() : 'skills found';
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
     if (removedHere) { state = 'off'; summary = W('Not connected here', 'Removed from this computer in Setup'); }
@@ -652,7 +639,7 @@ async function connectFacts(rows, now, saves = []) {
     else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', 'Its settings file has no entry for The Curator'); }
     else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', 'Its settings entry for The Curator needs a fix'); }
     else if (ready) { state = 'ready'; summary = W('Connected · settings entry', `Settings entry found · ${sessionWords} · ${skillsWords}`); }
-    else if (sessionSeen) { state = 'waiting'; summary = W('Connected · skills not found', `Settings entry found · ${sessionWords} · ${skillsWords}`); }
+    else if (sessionSeen) { state = 'waiting'; summary = W('Connected · ' + skills.word.toLowerCase(), `Settings entry found · ${sessionWords} · ${skillsWords}`); }
     else { state = 'waiting'; summary = W('Waiting for it to start My Curator', 'Settings entry found · no session here yet'); }
     items.push(mkItem({
       id, kind: 'harness', state, title: W(label, r.id), summary,
@@ -660,7 +647,7 @@ async function connectFacts(rows, now, saves = []) {
       use: proof.lastAt ? W(fmtAge(proof.lastAt, now) || 'earlier') : null,
       act: state === 'ready' || entryQuiet || removedHere || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
-    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && seenSince });
+    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && seenSince, onProject: proof.savedAt !== null || readBy.has(r.id) });
     // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
     if (entryQuiet) items[items.length - 1].entry = 'not-found';
     if (lost) items[items.length - 1].lost = true;
@@ -681,7 +668,7 @@ const ENTRY_QUIET_DAYS = Math.round(ENTRY_QUIET_MS / 86400000);
 const MANUAL_LISTED = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);
 
 /** v4.17.1 (package UI): what "left" needs to know about one harness item. */
-function harnessExtras(item, r, { entryBroken = false, manual = false, working = false } = {}) {
+function harnessExtras(item, r, { entryBroken = false, manual = false, working = false, onProject = false } = {}) {
   let appVersion = null;
   try { appVersion = appVersionNow(); } catch { appVersion = null; }
   // v4.17.1 (picture 08): a connect the agent did not confirm, and what happened, for "Copy what happened".
@@ -692,7 +679,12 @@ function harnessExtras(item, r, { entryBroken = false, manual = false, working =
     item.failure = entryBroken ? { how: 'entry', undone: false, report: '' }
       : { how: lc.how, undone: lc.undone === true, report: failureReport({ label: r.label || labelOfHarness(r.id), harness: r.id, platform: platformNow(), version: appVersion, f: lc }) };
   }
-  item.skills = skillsWordOf(r, appVersion);
+  // F24: the one answer; amber only for an agent that has read or saved a project here.
+  const skills = skillsAnswerOf(r);
+  item.skills = skills.status;
+  item.skillsWord = skills.word;
+  item.skillsMissing = skills.missing;
+  item.skillsNeeded = skillsNeedNow(skills, onProject);
   item.manual = manual === true;
   // v4.17.1 (picture 07b, Pro): where its settings live, which instruction file it reads.
   const files = Array.isArray(r.files) ? r.files : [];
@@ -802,7 +794,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const reading = needsReading(peek);
   const entries = Array.isArray(reading.projects) ? reading.projects : [];
   const projects = await projectFacts({ now, entries });
-  const cf = await connectFacts(rows, now, savesOf(projects));
+  const cf = await connectFacts(rows, now, savesOf(projects), new Set(projects.flatMap((p) => p.readBy || [])));
   // M8 (owner, 2026-12-13): an agent that already talks to The Curator here
   // (a session in this computer's usage log) means agents are connected —
   // "no agent connected" alone is never ◆ for someone whose agents work.
@@ -1132,6 +1124,11 @@ export function claudeAppSkillsRow(r) {
   if (sk.source !== 'claude-account') {
     return mkRow({ id: 'skills', state: 'unknown', words: W(CLAUDE_APP_NO_COPY_WORD, sk.unverified ? 'in your Claude account; its place on this system is unverified' : 'in your Claude account'), sub: W(CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORDS), route: hereFact() });
   }
+  const ans = skillsAnswerOf({ id: 'claude-desktop', skills: sk });
+  // One of the two in the account (F24): the same words as everywhere, and the same way forward, an upload.
+  if (ans.status === 'part') {
+    return mkRow({ id: 'skills', state: 'update', words: W(ans.word, ans.word + ' · missing: ' + ans.missing.join(', ')), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
+  }
   if (sk.state === STATES.OPTIONAL) {
     return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + (vers || per)), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
   }
@@ -1145,11 +1142,13 @@ export async function harnessItem(p, now) {
   const r = rows.find((x) => x && x.id === p.harnessId);
   const stamps = dep('usage') || await sessionStampsById();
   // v4.19.0 (F17): the same proof as the lists — a save from this computer is a call.
-  const lastCall = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves: savesOf(await projectFacts({ now, entries: [] })) })(p.harnessId).lastAt;
+  const projects = await projectFacts({ now, entries: [] });
+  const proof = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves: savesOf(projects) })(p.harnessId);
+  const lastCall = proof.lastAt;
+  const skills = skillsAnswerOf(r || { id: p.harnessId });
+  const short = skills.status === 'part' || skills.status === 'missing';
   if (!r && !lastCall) return null;
   const bridgeOk = !!(r && r.bridge && r.bridge.state === STATES.OK);
-  const names = new Set(((r && r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
-  const skillsOk = p.harnessId === 'claude-desktop' ? true : names.has('my-curator');
   const label = (r && r.label) || labelOfHarness(p.harnessId);
   const id = `harness:${p.custom ? 'custom:' : ''}${p.harnessId}`;
   const wroteAt = connectWrittenAt(p.harnessId);
@@ -1168,8 +1167,10 @@ export async function harnessItem(p, now) {
       // `extension` is the installer's reading (package I); null here until it is wired.
       facts: { where, settings: bridgeOk, extension: p.harnessId === 'claude-desktop' ? null : false } }),
     p.harnessId === 'claude-desktop' ? claudeAppSkillsRow(r)
-      : mkRow({ id: 'skills', state: skillsOk ? 'ready' : 'needs-you', words: skillsOk ? W('Skills installed') : W('No skills'),
-        route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
+      : mkRow({ id: 'skills', state: short ? (skillsNeedNow(skills, proof.savedAt !== null || projects.some((x) => (x.readBy || []).includes(p.harnessId))) ? 'needs-you' : 'update')
+        : skills.status === 'older' ? 'update' : skills.status === 'not-checked' ? 'unknown' : 'ready',
+      words: W(skills.word, skills.word + (skills.missing.length ? ' · missing: ' + skills.missing.join(', ') : '')),
+      route: hereFact(), act: short || skills.status === 'older' ? { words: W(skills.status === 'part' ? 'Add the missing skill…' : short ? 'Add the skills…' : 'Update the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } : null }),
     mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W(sentenceAge(lastCall, now)) : W('No call from it yet') }),
     mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
     // v4.17.0 review M4: the newest change Undo can still put back gets ONE

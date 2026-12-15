@@ -659,6 +659,152 @@ export function namedSentences(n = {}) {
 /** Words that left the screens in v4.19.0 (glossary "Never say"). Merge into RETIRED_WORDS when the views stop using them: see W-API.md. */
 export const RETIRED_WORDS_V419 = Object.freeze(['Not here yet', 'Another computer', 'first-save', 'its first save', 'Shared project']);
 
+// ── U1 · Setup › Work with other people (v4.19.0) ─────────────────────────
+// What the approved pictures leave open: the screen of a Team project that is on
+// (no picture), an invitation that does not fit, a press that waits for GitHub.
+export const TEAM_SETUP = Object.freeze({
+  // the project's line in Setup, and the first level's
+  line: TEAM_START.title,
+  off: 'Off',
+  people: (n) => (n > 1 ? n + ' people' : 'Nobody has joined yet'),
+  joinSub: 'With the invitation someone sent you',
+  // the place on GitHub
+  repoFiles: 'An empty repository is best. Files that are already in it stay as they are.',
+  makePrivate: 'Open the repository’s settings on GitHub',
+  notOpened: 'GitHub did not open this repository.',
+  notOpenedOrg: (repo, org) => 'Check the address, and that your GitHub token is for the ' + repoQ(repo) + '. The owner of the ' + orgQ(org) + ' may have to approve the GitHub token first.',
+  notOpenedPerson: (repo) => 'Check the address, and that your GitHub account may open the ' + repoQ(repo) + '.',
+  readOnlyBrain: (brain) => 'Not in this list: the ' + brainQ(brain) + '. Your GitHub token there can only read.',
+  replaceToken: 'Replace the GitHub token…',
+  // who you are, who plans
+  nameMissing: 'Write your name. The team sees it beside your tasks.',
+  account: 'Your GitHub account',
+  noAgentTitle: 'No agent has worked on this project on this computer yet.',
+  noAgentLine: 'A Team project needs an agent that writes the tasks. Connect one, say “continue” in it, and come back when it has saved its first handoff.',
+  connectAgent: 'Connect an agent harness',
+  later: 'It is saved on this computer. The Curator sends it to the team as soon as GitHub allows it.',
+  noInvitation: 'The invitation could not be made just now.',
+  // an invitation that does not fit
+  brainInvite: (brain) => 'This invite code is for the ' + brainQ(brain) + '.',
+  brainInviteAct: 'It does not open a Team project. Use it on the page Team’s brain, or ask for an invitation to the project.',
+  openTeamBrain: 'Join it on Team’s brain',
+  notFound: (project) => 'The ' + projectQ(project) + ' was not found on GitHub.',
+  notFoundLine: 'It may have been stopped, or it is so new that GitHub has not confirmed it yet. Try again in a minute, or ask for a new invitation.',
+  alreadyIn: 'You already work in this Team project on this computer.',
+  openProject: 'Open the project',
+  // where the copy goes
+  whichDomain: 'Which domain keeps your copy?',
+  noDomain: 'Your copy of the project needs a domain, and this computer has none yet.',
+  newDomain: 'New domain',
+  sameName: 'You already have a project with this name there',
+  useIt: 'Use it for the Team project',
+  useItDetail: 'Its brief and its full handoffs stay private.',
+  useItFirst: 'Tick the box to use your project, or choose another domain for your copy.',
+  joined: 'You joined the Team project.',
+  joinedNext: 'Next: open the project. Nothing starts until you accept a task there.',
+  // the screen of a Team project that is on
+  peopleHead: 'People',
+  you: (name) => cleanName(name) + ' (you)',
+  started: 'started this project',
+  plansHead: 'Who plans the tasks',
+  plansNobody: 'Nobody plans the tasks now',
+  asked: (name) => cleanName(name) + ' was asked to plan the tasks. Nothing changes until ' + cleanName(name) + ' accepts.',
+  saidNo: (name) => cleanName(name) + ' declined to plan the tasks.',
+  takeBack: 'Take it back',
+  planChoice: 'Who plans the tasks?',
+  planOther: 'another person, who has to accept first',
+  planLet: 'Let this agent plan',
+  planAsk: (person, people) => 'Ask ' + personLabel(person, people),
+  planNow: (agent) => 'Your ' + cleanName(agent) + ' plans the tasks now.',
+  planBack: 'You took it back. Who plans the tasks stays as it is.',
+  planToYou: (owner) => cleanName(owner) + ' asks you to plan the tasks.',
+  planToYouLine: 'One of your agents would write the tasks, give them out, and merge ordinary changes after a review.',
+  planWhich: 'Which of your agents should plan?',
+  planDeclined: 'You declined. Who plans the tasks stays as it is.',
+  accept: 'Accept',
+  sendAgain: 'Send it',
+  notSentNow: 'Not sent. The team still sees how far your tasks are.',
+  shareOn: 'The short handoffs go to the team again.',
+  shareOff: 'The short handoffs no longer go to the team.',
+  exactTitle: 'Everything that was sent',
+  exactSub: 'Line by line, as the team gets it',
+  read: 'Read it…',
+  exactPreview: 'Nothing was sent yet. This is what the team will get.',
+  exactSent: (age) => 'Sent ' + (age || 'earlier') + '. Nothing is left out.',
+  files: Object.freeze({
+    spec: 'The tasks', me: 'You in this project', member: 'Your name and this computer', team: 'The project and who plans it', answers: 'Your answers to tasks',
+    reports: 'How far your tasks are', format: 'The version of this exchange',
+  }),
+  fileHandoff: (task) => 'The short handoff for ' + task,
+  stopTitle: 'Stop this Team project',
+  stopCopies: 'Everyone keeps their own copy',
+  stopCopiesDetail: 'Anyone can start a new Team project from it',
+  stopTasks: 'No more tasks or short handoffs are sent',
+  stopTasksDetail: 'Your agents go on with the project on your computers',
+  stopStays: 'What was sent stays on GitHub',
+  stopStaysDetail: 'Until you delete it there',
+  stopButton: 'Stop the Team project',
+  stopped: 'This Team project is stopped.',
+  left: 'You left the Team project.',
+  leftToken: (brain) => TEAM_LEAVE.lastStep + ' Keep it if you still use the ' + brainQ(brain) + '.',
+  leftTokenOpen: 'Open your GitHub tokens',
+  noOpenTask: 'You have no open task',
+  noOpenTaskDetail: 'Nothing goes back',
+  noOpenTaskOf: (label) => cleanName(label) + ' has no open task',
+  removed: (full) => cleanName(full) + ' is removed from the project.',
+  putBack: 'Put back as it was.',
+  // the exchange with the team does not work
+  troubleTitle: 'The tasks are not exchanged with the team right now.',
+  longWait: 'GitHub has not confirmed the newest changes for more than a day.',
+  longWaitLine: 'The last confirmed tasks stay in use.',
+  newNumber: 'Go on with this computer',
+  checked: 'Checked just now.',
+  recentWhere: (project) => projectRow(project),
+  notListed: 'The project of this change is not on this computer any more.',
+});
+/** Why the exchange stopped, as a person reads it (T-API §1 reasons). Anything else: The Curator tries again by itself. */
+const TEAM_TROUBLE = Object.freeze({
+  'team-no-connection': 'This computer has no GitHub token for the team’s folder.',
+  'team-token-refused': 'GitHub did not accept your GitHub token for the team’s folder.',
+  'team-no-access': 'GitHub does not let you into the team’s folder. Ask the person who invited you to give you access on GitHub.',
+  'team-needs-write': TEAM_NO_ACCESS.noWrite,
+  'team-not-private': 'Everyone on the internet could read the team’s folder, so nothing is sent. Make the repository private on GitHub.',
+  'team-wrong-account': 'The GitHub token on this computer belongs to another person than the one who joined.',
+  'team-second-writer': 'Another computer sends changes as this one. Nothing was overwritten.',
+  'team-overwritten': 'Someone keeps changing your part of the team’s folder, so nothing more is sent today. Ask who it is.',
+  'team-push-refused': 'GitHub did not take the change. A rule of the repository may not allow it.',
+  'team-index-newer': 'A newer version of The Curator was used on this computer. Update The Curator.',
+  'team-offline': 'GitHub could not be reached. The Curator tries again by itself.',
+});
+export const teamTrouble = (reason) => TEAM_TROUBLE[reason] || 'GitHub did not answer as expected. The Curator tries again by itself.';
+/** The reasons a new GitHub token can solve. */
+export const TEAM_TOKEN_REASONS = Object.freeze(['team-no-connection', 'team-token-refused', 'team-no-access', 'team-needs-write', 'team-wrong-account', 'no-write']);
+
+/** "What the team sees", line by line (views/setup/flows/team-sent.js). */
+export const TEAM_SENT = Object.freeze({
+  you: 'You', project: 'The project', also: 'Also sent', numbers: 'Numbers', body: 'Text',
+  numbersWhy: 'The Curator uses these to tell computers, texts and changes apart.',
+  unknownTime: 'a time not known', anAgent: 'an agent', otherComputer: 'your other computer', account: (id) => 'GitHub account ' + id,
+  nameSub: 'your name', computerSub: 'this computer’s name', appSub: 'the version on this computer', projectSub: 'the project’s name',
+  joined: (age) => 'Joined ' + age, left: (age) => 'Left ' + age,
+  lastSave: (age) => 'last save about ' + age, noSave: 'no save yet',
+  handoffsOn: 'Your short handoffs are sent', handoffsOff: 'Your short handoffs are not sent',
+  plansYes: 'You agreed to plan the tasks', plansNo: 'You declined to plan the tasks',
+  plans: (name) => cleanName(name) + ' plans the tasks', plannedBefore: (name) => cleanName(name) + ' planned the tasks before',
+  askedToPlan: (name) => cleanName(name) + ' is asked to plan the tasks', removed: (name) => cleanName(name) + ' is removed', stopped: (age) => 'Stopped ' + age,
+  tasksBy: (who) => 'The tasks were written by ' + who, tasksTitle: 'the title of the tasks', agents: 'Agents', goal: 'Goal', decisions: 'Decisions',
+  taskNote: 'Note on the task', review: (who) => 'review: ' + who, needs: (ids) => 'after ' + ids, mergeYou: 'you merge it', pr: (pr) => 'pull request ' + pr,
+  hadBefore: (who) => who + ' had this task before',
+  report: (state) => 'Your agent says: ' + state, reportNote: 'Your agent’s note',
+  answer: (a, kind) => (a === 'accepted' ? 'You accepted' : a === 'declined' ? 'You declined' : a === 'given-back' ? 'You gave back' : 'You answered ' + a) + (kind === 'review' ? ' the review' : kind === 'build' ? ' the task' : ' (' + kind + ')'),
+  handoffHead: (by) => 'Short handoff, written by ' + by,
+  format: 'The format of these files', computerNumber: 'This computer', projectNumber: 'This project', projectVersion: 'Changes to this Team project', tasksVersion: 'Changes to the tasks',
+  request: 'The request to plan the tasks', plansSince: 'Who plans, since change', plannedSince: 'Who planned before, since change', lastOf: (name) => 'The last change used from ' + cleanName(name),
+  answerText: (task) => 'The text you answered for ' + task, givenIn: (task) => task + ' was given out in change',
+  raw: 'The files as they were sent',
+  now: 'plans now',
+});
+
 // ── Package D (v4.19.0): the menu-bar and tray widget, beside WIDGET_WORDS ──
 export const WIDGET_STATES = Object.freeze({
   openForNeeds: 'Open The Curator to see what needs you',
@@ -671,6 +817,14 @@ export const WIDGET_STATES = Object.freeze({
   thisComputer: 'this computer',
   tipNeeds: 'The Curator · something needs you',
 });
+
+// ── Package K (v4.19.0, F24): what Curator skills an agent has here — ONE set of words for every screen ──
+export const SKILLS_WORDS = Object.freeze({ current: 'Up to date', newer: 'Works', older: 'Update available', part: '1 of 2 skills', missing: 'No skills', 'not-checked': CLAUDE_APP_NO_COPY_WORD });
+/** What the one skill that is missing would teach; by its folder's name. */
+export const SKILL_TEACHES = Object.freeze({ 'my-curator': 'how to use your brain', 'curator-continuity': 'how to continue from a handoff' });
+export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator skills. The other one teaches it ' + (SKILL_TEACHES[missing] || 'the rest') + '.';
+export const SKILLS_NONE = (agent) => agent + ' is connected, but it has no Curator skills here.';
+export const SKILLS_BOTH_NOW = (agent) => agent + ' has both skills now';
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  v4.19.0 · PACKAGE U2 · THE PROJECT PAGES

@@ -1,0 +1,449 @@
+// views/setup/flows/team.js — WORK WITH OTHER PEOPLE (v4.19.0, contract v4190
+// §1.3, §6, §14; pictures 02–03c, 08a, 08b). One page of one project, opened
+// by its Setup line.
+//
+// The project is yours alone → START. One step when a Shared Brain is there
+// (who, what the team sees, Start); three at most without one: the place on
+// GitHub, your GitHub token, what you share. Then the invitation.
+// It is a Team project → HOW IT STANDS: the people, who plans, what the team
+// sees (the short handoff's switch, the exact text), invite, leave or stop.
+// Each decision is a small page with one press and the team's own Undo.
+//
+// Reads GET /api/team/options, /:d/:p, /invitation, /sent. Writes only the
+// presses of /api/team (compare-and-swap with `expect`; a refusal `moved`
+// reads again and says so). Nothing here writes a file, and no text of another
+// person is drawn except as text.
+
+import { button } from '../../../shared/button.js';
+import { drawerGroup } from '../../../shared/drawer.js';
+import { notice } from '../../../shared/notice.js';
+import { renderFoldRow } from '../../../shared/section.js';
+import { sentModel } from './team-sent.js';
+import { fmtAge } from '../../../shared/format.js';
+import { CHECK_AGAIN } from '../../../shared/verbs.js';
+import { PERSON_AS_OF, WAITING_FOR_GITHUB, TEAM_JOIN, TEAM_LEAVE, TEAM_NO_ACCESS, TEAM_PLACE, TEAM_PROJECT, TEAM_REMOVE, TEAM_SENT, TEAM_SETUP, TEAM_START, TEAM_TOKEN_REASONS, personLabel, refusalWords, repoQ, teamTrouble } from '../../../shared/words.js';
+import { copyButton } from '../level.js';
+import { choiceCard, esc, fieldHtml, mainActs, optionButton, outcomeHtml, railHtml, refusalHtml } from './common.js';
+import { stack, lead, line, note, acts, github, question, PRIVATE, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, checkPlace, sendToken, nameField, accountRow, sharedPress, followField } from './team-parts.js';
+
+const url = (st, rest) => '/api/team/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project) + (rest ? '/' + rest : '');
+const idOf = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '-');
+const harnessOf = (name) => str(name).split(' · ')[0];
+const NEW = 'new';
+
+// ── what is read ─────────────────────────────────────────────────────────
+
+/** The others who take part now (their names as shown). Pure. */
+export function othersOf(team) { return arr(team && team.people).filter((p) => p && !p.here && (p.state === 'joined' || p.state === 'newer' || p.state === 'waiting')); }
+const namesOf = (team) => arr(team && team.people).map((p) => p && p.name).filter(Boolean);
+const label = (team, name) => personLabel(name, namesOf(team));
+
+async function read(st, api) {
+  const j = await api.get(url(st)).catch(() => null);
+  if (!j || j.ok !== true) { st.data = { ok: false }; st.error = refusal(j); return; }
+  st.data = j;
+  if (!j.on) {
+    const o = await api.get('/api/team/options?domain=' + encodeURIComponent(st.domain) + '&project=' + encodeURIComponent(st.project)).catch(() => null);
+    if (!o || o.ok !== true) { st.data = { ok: false }; st.error = refusal(o); return; }
+    st.opts = o;
+    const can = arr(o.brains).filter((b) => b.canWrite);
+    if (!st.who || (st.who !== NEW && !can.some((b) => b.id === st.who))) st.who = can.length ? can[0].id : NEW;
+    // The name the team knows: the Shared Brain's, else the one this project had before.
+    const known = str(o.sees && o.sees.name) || str(j.team && j.team.you);
+    if (!st.name) st.name = known;
+    st.known = !!known;
+    st.planner = o.planner || null;
+  }
+}
+const version = (st) => (st.data && st.data.on ? st.data.version : st.opts ? st.opts.version : 0);
+
+/** One press. A refusal is said; `moved` also reads how it stands now. → the answer, or null. */
+async function send(st, api, rest, body) {
+  st.busy = true; st.error = null; st.said = ''; api.render();
+  const j = await api.post(rest === 'start' ? '/api/team/start' : url(st, rest), body).catch(() => null);
+  st.busy = false;
+  if (j && j.ok === true) { st.later = !!j.waitsFor; return j; }
+  const say = Object.assign(refusal(j), { reason: j && j.reason, replace: !!(j && TEAM_TOKEN_REASONS.indexOf(j.reason) !== -1) });
+  if (j && (j.reason === 'moved' || j.reason === 'team-exists')) await read(st, api);
+  st.error = say;
+  api.render();
+  return null;
+}
+const changed = (st, api) => api.changed({ section: 'agents-brain', item: 'project:' + st.domain + '/' + st.project, flow: 'team' });
+
+// ── parts ────────────────────────────────────────────────────────────────
+
+const undoBtn = (st) => (st.runId ? acts(button({ kind: 'secondary', size: 'sm', label: TEAM_START.undo, icon: 'undo', id: 'su-team-undo', disabled: !!st.busy, attrs: { 'data-su-act': 'team-undo' } })) : '');
+const later = (st) => (st.later ? line(TEAM_SETUP.later) : '');
+const copyInvitation = (st) => (st.invitation && st.invitation.message
+  ? copyButton({ id: 'su-team-copy', label: TEAM_START.copyInvitation, kind: 'primary', attrs: { 'data-su-act': 'team-copy' } })
+  : button({ kind: 'secondary', label: CHECK_AGAIN, id: 'su-team-invite-again', attrs: { 'data-su-act': 'team-invite-again' } }));
+const noInvite = (st) => (st.invitation && !st.invitation.message ? refusalHtml({ simple: TEAM_SETUP.noInvitation }, false) : '');
+
+/** 02c, 02d: the two numbered cards. Without knowing whose the repository is, its own page of people serves both. */
+function inviteCards(st) {
+  const p = st.place || {};
+  const org = p.ownerKind === 'organization';
+  const repo = p.repo || (st.invitation && st.invitation.repo) || '';
+  const settings = repo + '/settings/access';
+  const how = org ? TEAM_START.orgNote(p.owner) : p.ownerKind === 'person' ? TEAM_START.personalNote(p.name) : '';
+  const words = 'the repository’s settings';
+  const at = org ? how.indexOf(words) : -1;
+  const howHtml = at === -1 ? esc(how) : esc(how.slice(0, at)) + optionButton({ cls: 'kit-link', id: 'su-team-access', act: 'team-github', value: 'https://github.com/' + settings, extra: ' data-kit-link', inner: esc(words) }) + esc(how.slice(at + words.length));
+  const card = (head, body) => '<section class="su-nextcard is-step" aria-label="' + esc(head) + '"><p class="su-card-t">' + esc(head) + '</p>' + body + '</section>';
+  const s = (html) => '<p class="su-card-s">' + html + '</p>';
+  return card(TEAM_START.step1Head, s(esc(TEAM_START.step1Body)) + '<div class="su-card-acts">' +
+      github(org ? TEAM_START.orgButton : TEAM_START.personalButton, org ? 'orgs/' + p.owner + '/people' : settings, 'su-team-people') + '</div>' + (howHtml ? s(howHtml) : '')) +
+    card(TEAM_START.step2Head, s(esc(TEAM_START.step2Body)) + noInvite(st) + '<div class="su-card-acts">' + copyInvitation(st) + '</div>');
+}
+
+// ── START ────────────────────────────────────────────────────────────────
+
+const shareStep = (st) => (st.who === NEW ? 3 : 1);
+function whoHtml(st, o) {
+  const can = arr(o.brains).filter((b) => b.canWrite);
+  if (!can.length) return '';
+  const blocked = arr(o.brains).filter((b) => !b.canWrite);
+  return question(TEAM_START.ask) + '<div class="su-cards" role="radiogroup" aria-label="' + esc(TEAM_START.ask) + '">' +
+    can.map((b) => choiceCard({ id: 'su-team-who-' + idOf(b.id), act: 'team-who', value: b.id, on: st.who === b.id, title: TEAM_START.existingTitle, line: TEAM_START.existingDetail(b.label) + (can.filter((x) => x.label === b.label).length > 1 ? ' · ' + repoQ(b.repo) : '') })).join('') +
+    choiceCard({ id: 'su-team-who-new', act: 'team-who', value: NEW, on: st.who === NEW, title: TEAM_START.newTitle, line: TEAM_START.newDetail.replace(/\.$/, '') }) + '</div>' +
+    blocked.map((b) => line(TEAM_SETUP.readOnlyBrain(b.label))).join('');
+}
+function shareHtml(st, o) {
+  const sees = o.sees || {};
+  const ask = !st.known || st.naming;
+  const rows = [{ icon: 'markdown', title: TEAM_START.sees[0].title, sub: TEAM_START.sees[0].detail }, { icon: 'handoff', title: TEAM_START.sees[1].title, sub: TEAM_START.sees[1].detail },
+    { icon: 'computer', title: TEAM_START.seesIdentityTitle, sub: ask ? str(sees.computer) : TEAM_START.seesIdentityDetail(st.name, [sees.computer]),
+      action: ask ? undefined : { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-rename', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'name' } } }];
+  const acc = accountRow(st);
+  return (ask ? nameField(st) : '') + drawerGroup({ label: TEAM_START.seesHead, rows }) + PRIVATE() + note('choice', TEAM_START.planner(harnessOf(st.planner.name))) +
+    note('info', TEAM_START.trust({ newPeople: st.who === NEW })) + (acc ? drawerGroup({ label: 'On this computer', rows: [acc] }) : '') + errorHtml(st) +
+    mainActs({ label: st.busy ? 'Starting…' : TEAM_START.button, id: 'su-team-go', disabled: !!st.busy, attrs: { 'data-su-act': 'team-start' } });
+}
+function startHtml(st) {
+  const o = st.opts;
+  const before = st.said ? '' : st.data.state === 'removed' || st.data.state === 'stopped' ? note('info', st.data.state === 'removed' ? refusalWords('removed', { owner: st.data.team && st.data.team.owner }).simple : refusalWords('stopped').simple + ' ' + refusalWords('stopped').act) : '';
+  const said = st.said ? outcomeHtml('ready', st.said) + later(st) : '';
+  if (!st.planner) {
+    return stack(said + before + lead(TEAM_START.intro) + notice({ tone: 'attention', title: TEAM_SETUP.noAgentTitle, line: TEAM_SETUP.noAgentLine }) + errorHtml(st) +
+      acts(button({ kind: 'secondary', label: TEAM_SETUP.connectAgent, id: 'su-team-connect', attrs: { 'data-su-act': 'team-connect' } }) + button({ kind: 'secondary', label: CHECK_AGAIN, id: 'su-team-reread', disabled: !!st.busy, attrs: { 'data-su-act': 'team-reread' } })));
+  }
+  const rail = st.who === NEW ? railHtml(TEAM_PROJECT, TEAM_PLACE.steps, st.step, false) : '';
+  if (st.who !== NEW) return stack(said + before + lead(TEAM_START.intro) + whoHtml(st, o) + shareHtml(st, o));
+  if (st.step === 1) {
+    const who = whoHtml(st, o);
+    return (said || before || who ? stack(said + before + (who ? lead(TEAM_START.intro) + who : '')) : '') + rail + lead(TEAM_PLACE.repoWhat) + acts(github(TEAM_PLACE.createRepo, 'new', 'su-team-new-repo')) +
+      fieldHtml({ id: 'su-team-repo', label: TEAM_PLACE.repoAddress, value: st.repo, hint: TEAM_SETUP.repoFiles, busy: st.busy }) + note('info', TEAM_PLACE.bestOrg) + errorHtml(st) +
+      mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-team-next', disabled: !!st.busy, attrs: { 'data-su-act': 'team-next' } });
+  }
+  return rail + (st.step === 2 ? tokenStepHtml(st) : stack(shareHtml(st, o)));
+}
+function startedHtml(st) {
+  const head = outcomeHtml('ready', TEAM_START.done) + undoBtn(st) + errorHtml(st) + later(st);
+  return stack(st.newPeople ? head + inviteCards(st)
+    : head + lead(TEAM_START.next) + noInvite(st) + '<p class="su-acts su-acts-main">' + copyInvitation(st) + '</p>' + line(TEAM_START.pasteIt));
+}
+
+// ── HOW IT STANDS ────────────────────────────────────────────────────────
+
+function personRow(p, st) {
+  const t = st.data.team;
+  const own = p.owner ? ' · ' + TEAM_SETUP.started : '';
+  const asOf = p.confirmation === 'never' ? WAITING_FOR_GITHUB : PERSON_AS_OF(p.asOf ? fmtAge(p.asOf) : null) + (p.confirmation === 'waiting' ? ' · ' + WAITING_FOR_GITHUB : '');
+  return { icon: 'person', title: p.here ? TEAM_SETUP.you(p.name) : p.name, sub: p.here ? (p.owner ? TEAM_SETUP.started : arr(p.agents).map((a) => a.label).filter((x, i, l) => l.indexOf(x) === i).join(', ')) : asOf + own,
+    action: t.youAreOwner && !p.here && p.confirmation !== 'never' ? { kind: 'destructive', label: 'Remove ' + label(t, p.name) + '…', id: 'su-team-rm-' + p.person, attrs: { 'data-su-act': 'team-page', 'data-su-value': 'remove:' + p.person } } : undefined };
+}
+function troubleHtml(st) {
+  const c = st.data.team.connection;
+  const again = button({ kind: 'secondary', size: 'sm', label: st.busy ? 'Checking…' : TEAM_NO_ACCESS.tryAgain, id: 'su-team-try', disabled: !!st.busy, attrs: { 'data-su-act': 'team-check' } });
+  if (c && c.state === 'stopped') {
+    const own = c.secondWriter || c.reason === 'team-second-writer' ? button({ kind: 'secondary', size: 'sm', label: TEAM_SETUP.newNumber, id: 'su-team-restart', disabled: !!st.busy, attrs: { 'data-su-act': 'team-restart' } })
+      : TEAM_TOKEN_REASONS.indexOf(c.reason) !== -1 && st.connection ? replaceToken() : '';
+    return notice({ tone: 'attention', title: TEAM_SETUP.troubleTitle, line: teamTrouble(c.reason) }) + acts(again + own);
+  }
+  if (c && c.waitingLong) return notice({ tone: 'attention', title: TEAM_SETUP.longWait, line: TEAM_SETUP.longWaitLine }) + acts(again);
+  return '';
+}
+function standsHtml(st) {
+  const d = st.data;
+  const t = d.team;
+  const people = arr(t.people).filter((p) => p.here || othersOf(t).indexOf(p) !== -1);
+  const nobody = !othersOf(t).length && !arr(t.unconfirmed).length;
+  const o = t.plannerOffer;
+  const ask = o && o.toYou && !o.declined ? notice({ tone: 'attention', title: TEAM_SETUP.planToYou(t.owner), line: TEAM_SETUP.planToYouLine }) + agentPick(st, TEAM_SETUP.planWhich) +
+    '<p class="su-acts su-acts-main">' + button({ kind: 'primary', label: TEAM_SETUP.accept, id: 'su-team-plan-yes', disabled: !!st.busy || !st.agent, attrs: { 'data-su-act': 'team-plan-answer', 'data-su-value': 'accepted' } }) +
+      button({ kind: 'secondary', label: 'Decline', id: 'su-team-plan-no', disabled: !!st.busy, attrs: { 'data-su-act': 'team-plan-answer', 'data-su-value': 'declined' } }) + '</p>' : '';
+  // Your own agent by the name your screens use; another person's with the person first.
+  const who = !t.planner || t.planner.gone ? '' : t.planner.here ? (st.planner && st.planner.name) || t.planner.agent || t.planner.name : [t.planner.name, t.planner.agent, t.planner.computer].filter(Boolean).join(' · ');
+  const plans = { icon: 'choice', title: who || TEAM_SETUP.plansNobody };
+  plans.sub = t.youAreOwner && o ? (o.declined ? TEAM_SETUP.saidNo(o.name) : TEAM_SETUP.asked(o.name)) : '';
+  if (t.youAreOwner) plans.action = o && !o.declined ? { kind: 'secondary', label: TEAM_SETUP.takeBack, id: 'su-team-plan-back', attrs: { 'data-su-act': 'team-plan-back' } } : { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-plan', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'planner' } };
+  const sees = [{ icon: 'handoff', title: TEAM_JOIN.handoffTitle, sub: d.shareHandoffs ? TEAM_JOIN.handoffDetail : TEAM_SETUP.notSentNow, action: { kind: 'quiet', label: d.shareHandoffs ? TEAM_JOIN.dontSend : TEAM_SETUP.sendAgain, id: 'su-team-share', attrs: { 'data-su-act': 'team-share' } } },
+    { icon: 'markdown', title: TEAM_SETUP.exactTitle, sub: TEAM_SETUP.exactSub, action: { kind: 'secondary', label: TEAM_SETUP.read, id: 'su-team-sent', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'sent' } } }];
+  const waiting = d.noticeItem ? note('info', d.notice || '') : '';
+  return stack((st.said ? outcomeHtml('ready', st.said) + undoBtn(st) + later(st) : '') + errorHtml(st) + troubleHtml(st) + ask + waiting +
+    arr(t.noticeItems).map((n) => note('info', n.text)).join('') +
+    drawerGroup({ label: TEAM_SETUP.peopleHead, rows: people.map((p) => personRow(p, st)).concat(arr(t.unconfirmed).map((u) => ({ icon: 'person', title: u.name, sub: WAITING_FOR_GITHUB }))) }) +
+    (t.youAreOwner ? (nobody && st.invitation ? lead(TEAM_SETUP.people(1) + '.') + inviteCards(st) : nobody ? '' : acts(button({ kind: 'secondary', size: 'sm', label: TEAM_START.inviteMore, icon: 'invite', id: 'su-team-invite', attrs: { 'data-su-act': 'team-page', 'data-su-value': 'invite' } }))) : '') +
+    drawerGroup({ label: TEAM_SETUP.plansHead, rows: [plans] }) + drawerGroup({ label: TEAM_START.seesHead, rows: sees }) + PRIVATE() +
+    acts(button({ kind: 'destructive', size: 'sm', label: t.youAreOwner ? TEAM_SETUP.stopButton : TEAM_LEAVE.button, asks: true, id: 'su-team-end', attrs: { 'data-su-act': 'team-page', 'data-su-value': t.youAreOwner ? 'stop' : 'leave' } })));
+}
+
+/** One of your own agents of this project. */
+function agentPick(st, head) {
+  return '<div class="su-pick" role="radiogroup" aria-label="' + esc(head) + '"><p class="su-ph">' + esc(head) + '</p>' + arr(st.agents).map((a) => agentOption(a.agent, a.name, '', st.agent === a.agent)).join('') +
+    (arr(st.agents).length ? '' : '<p class="su-lead su-pad">' + esc(TEAM_SETUP.noAgentTitle) + '</p>') + '</div>';
+}
+const agentOption = (value, title, sub, on) => optionButton({ cls: 'su-opt', radio: true, on, id: 'su-team-a-' + idOf(value), act: 'team-agent', value,
+  inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') });
+
+/** Who plans now, as the list names them: one of your agents, or a person. '' when nobody does. */
+function plannerNow(st) {
+  const p = st.data.team.planner;
+  return !p || p.gone ? '' : p.here ? (st.planner && st.planner.agent) || '' : 'person:' + p.person;
+}
+function plannerHtml(st) {
+  const t = st.data.team;
+  const others = othersOf(t).filter((p) => p.confirmation !== 'never' && p.state !== 'waiting');
+  const now = plannerNow(st);
+  const to = /^person:/.test(st.agent || '') ? others.find((p) => 'person:' + p.person === st.agent) : null;
+  return stack('<div class="su-pick" role="radiogroup" aria-label="' + esc(TEAM_SETUP.planChoice) + '"><p class="su-ph">' + esc(TEAM_SETUP.planChoice) + '</p>' +
+      arr(st.agents).map((a) => agentOption(a.agent, a.name, a.agent === now ? TEAM_SENT.now : '', st.agent === a.agent)).join('') +
+      others.map((p) => agentOption('person:' + p.person, p.name, 'person:' + p.person === now ? [t.planner.agent, TEAM_SENT.now].filter(Boolean).join(' · ') : TEAM_SETUP.planOther, st.agent === 'person:' + p.person)).join('') + '</div>' + errorHtml(st) +
+    mainActs({ label: st.busy ? 'Saving…' : to ? TEAM_SETUP.planAsk(to.name, namesOf(t)) : TEAM_SETUP.planLet, id: 'su-team-plan-go', disabled: !!st.busy || !st.agent || st.agent === now, attrs: { 'data-su-act': 'team-plan-go' } }));
+}
+
+/** What the team sees: every value that was sent, as a person reads it; the files themselves in Pro, behind one fold. */
+function sentHtml(st, pro) {
+  const s = st.sent;
+  if (!s) return errorHtml(st) || '<p class="su-lead" aria-busy="true">Reading what was sent…</p>';
+  const m = sentModel(s.files, st.data.team);
+  const text = (t) => '<div class="su-sent"><p class="su-group-h">' + esc(t.label) + '</p><p class="su-sent-text">' + esc(t.text) + '</p></div>';
+  return stack(lead(s.preview ? TEAM_SETUP.exactPreview : TEAM_SETUP.exactSent(fmtAge(s.sentAt))) +
+    m.groups.map((g) => (g.rows.length ? drawerGroup({ label: g.label, rows: g.rows }) : '') + (g.note ? line(g.note) : '') + g.texts.map(text).join('')).join('') +
+    (pro ? renderFoldRow({ key: 'su-sent-raw', label: TEAM_SENT.raw, hostClass: 'su-fold', bodyHtml: arr(s.files).map((f) => '<p class="su-group-h">' + esc(f.path) + '</p><pre class="su-pre" tabindex="0">' + esc(f.text) + '</pre>').join('') }) : ''));
+}
+
+/** The tasks of one person that are still open, from GET /api/memory/…/tasks. Pure. */
+export function openTasksOf(tasks, personId) {
+  return arr(tasks && tasks.tasks).filter((t) => t && ['in-progress', 'in-review', 'blocked', 'todo'].indexOf(t.state) !== -1 && (personId === null ? t.answer === 'accepted' : t.person && t.person.person === personId && !t.offeredTo)).map((t) => t.id);
+}
+
+function leaveHtml(st) {
+  const t = st.data.team;
+  const brain = t.brain ? t.brain.label : '';
+  if (st.ended) {
+    const broad = st.place && st.place.ownerKind === 'person';
+    return stack(outcomeHtml('ready', TEAM_SETUP.left) + undoBtn(st) + errorHtml(st) + later(st) + (broad ? line(TEAM_SETUP.leftToken(brain)) + acts(github(TEAM_SETUP.leftTokenOpen, 'settings/tokens', 'su-team-tokens', { size: 'sm' })) : ''));
+  }
+  const own = label(t, t.owner);
+  const mine = arr(st.open);
+  return stack(drawerGroup({ label: 'What happens', rows: [
+    { icon: 'undo', title: mine.length ? TEAM_LEAVE.givenTitle(own, mine.length) : TEAM_SETUP.noOpenTask, sub: mine.length ? TEAM_LEAVE.givenDetail(mine) : TEAM_SETUP.noOpenTaskDetail },
+    { icon: 'project', title: TEAM_LEAVE.copyStaysTitle, sub: TEAM_LEAVE.copyStaysDetail }, { icon: 'team', title: TEAM_LEAVE.staysInTitle(brain), sub: TEAM_LEAVE.staysInDetail }] }) +
+    '<div class="su-pick" role="group" aria-label="' + esc(TEAM_LEAVE.sentLabel) + '"><p class="su-ph">' + esc(TEAM_LEAVE.sentLabel.replace(/:$/, '')) + '</p><label class="su-opt"><input type="checkbox" class="cur-check" id="su-team-erase" data-su-act="team-erase"' + (st.erase ? ' checked' : '') + '>' +
+      '<b>' + esc(TEAM_LEAVE.deleteSent.split(' · ')[0]) + '</b><span>' + esc(TEAM_LEAVE.deleteSent.split(' · ')[1]) + '</span></label></div>' + errorHtml(st) +
+    mainActs({ label: st.busy ? 'Leaving…' : TEAM_LEAVE.button, id: 'su-team-leave', disabled: !!st.busy, attrs: { 'data-su-act': 'team-leave' } }));
+}
+function removeHtml(st) {
+  const t = st.data.team;
+  const p = st.person;
+  const brain = t.brain ? t.brain.label : '';
+  const l = p.label;
+  const still = notice({ tone: 'attention', title: TEAM_REMOVE.stillRead(l), line: TEAM_REMOVE.stillReadBody(l, brain) });
+  const list = acts(github(TEAM_REMOVE.openList, (st.data.repo || '') + '/settings/access', 'su-team-list', { size: 'sm' }));
+  if (st.ended) return stack(outcomeHtml('ready', TEAM_SETUP.removed(p.name)) + undoBtn(st) + errorHtml(st) + later(st) + still + list);
+  const open = arr(st.open);
+  return stack(drawerGroup({ label: 'What happens', rows: [
+    { icon: 'undo', title: open.length ? TEAM_REMOVE.comeBackTitle(l) : TEAM_SETUP.noOpenTaskOf(l), sub: open.length ? TEAM_REMOVE.comeBackDetail(l, open) : TEAM_SETUP.noOpenTaskDetail },
+    { icon: 'x', title: TEAM_REMOVE.ignoredTitle(l), sub: TEAM_REMOVE.ignoredDetail }] }) + still + errorHtml(st) +
+    '<p class="su-acts su-acts-main">' + button({ kind: 'destructive', label: st.busy ? 'Removing…' : 'Remove ' + l, id: 'su-team-remove', disabled: !!st.busy, attrs: { 'data-su-act': 'team-remove' } }) + '</p>' + list);
+}
+function stopHtml(st) {
+  if (st.ended) return stack(outcomeHtml('ready', TEAM_SETUP.stopped) + undoBtn(st) + errorHtml(st) + later(st));
+  return stack(drawerGroup({ label: 'What happens', rows: [{ icon: 'project', title: TEAM_SETUP.stopCopies, sub: TEAM_SETUP.stopCopiesDetail }, { icon: 'x', title: TEAM_SETUP.stopTasks, sub: TEAM_SETUP.stopTasksDetail },
+    { icon: 'git', title: TEAM_SETUP.stopStays, sub: TEAM_SETUP.stopStaysDetail }] }) + errorHtml(st) +
+    '<p class="su-acts su-acts-main">' + button({ kind: 'destructive', label: st.busy ? 'Stopping…' : TEAM_SETUP.stopButton, id: 'su-team-stop', disabled: !!st.busy, attrs: { 'data-su-act': 'team-stop' } }) + '</p>');
+}
+
+async function openPage(st, api, page) {
+  const [name, id] = String(page || '').split(':');
+  Object.assign(st, { page: name, ended: false, error: null, said: '', runId: null, later: false, open: null, sent: null });
+  if (name === 'remove') {
+    const p = arr(st.data.team.people).find((x) => String(x.person) === id);
+    if (!p) { st.page = ''; api.render(); return; }
+    st.person = { id: p.person, name: p.name, label: label(st.data.team, p.name) };
+  }
+  // The list opens on the one who plans now, so a person sees what they are changing.
+  if (name === 'planner') st.agent = plannerNow(st);
+  api.render(); api.focus('su-level-back');
+  if (name === 'sent') {
+    const j = await api.get(url(st, 'sent')).catch(() => null);
+    if (j && j.ok === true) st.sent = j; else st.error = refusal(j);
+  } else if (name === 'invite') { await readInvitation(st, api); } else if (name === 'leave' || name === 'remove') {
+    const j = await api.get('/api/memory/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project) + '/tasks').catch(() => null);
+    st.open = openTasksOf(j, name === 'leave' ? null : st.person.id);
+    if (name === 'leave') await whosePlace(st, api);
+  } else return;
+  api.render();
+}
+/** Whose repository it is (an organization's or a person's): a public fact GitHub answers without a token. Unknown stays unknown. */
+async function whosePlace(st, api) {
+  const repo = st.data && st.data.repo;
+  if (!repo || (st.place && st.place.repo === repo)) return;
+  const j = await api.post('/api/team/repository/check', { repo }).catch(() => null);
+  const [owner, name] = repo.split('/');
+  st.place = j && j.ok === true ? { repo, owner: j.owner, name: j.name, ownerKind: j.ownerKind } : { repo, owner, name, ownerKind: null };
+}
+async function readInvitation(st, api) {
+  const j = await api.get(url(st, 'invitation')).catch(() => null);
+  st.invitation = j && j.ok === true ? j : { message: null, repo: st.data && st.data.repo };
+  await whosePlace(st, api);
+}
+async function readStands(st, api) {
+  await read(st, api);
+  if (!st.data.on) return;
+  const t = st.data.team;
+  st.connection = t.brain ? t.brain.id : null;
+  const o = await api.get('/api/team/options?domain=' + encodeURIComponent(st.domain) + '&project=' + encodeURIComponent(st.project)).catch(() => null);
+  st.agents = o && o.ok === true ? arr(o.agents) : [];
+  st.planner = (o && o.ok === true && o.planner) || null;
+  if (t.plannerOffer && t.plannerOffer.toYou && !st.agent) st.agent = st.agents[0] ? st.agents[0].agent : '';
+  if (t.youAreOwner && !othersOf(t).length && !st.invitation) await readInvitation(st, api);
+}
+
+export const flow = {
+  id: 'team',
+  title: TEAM_START.title,
+  titleOf(st) {
+    if (st.page === 'leave') return TEAM_LEAVE.title;
+    if (st.page === 'remove' && st.person) return TEAM_REMOVE.title(st.person.name);
+    if (st.page === 'stop') return TEAM_SETUP.stopTitle;
+    if (st.page === 'sent') return TEAM_START.seesHead;
+    if (st.page === 'planner') return TEAM_SETUP.plansHead;
+    if (st.page === 'invite') return TEAM_START.inviteMore;
+    return TEAM_START.title;
+  },
+  init(t) {
+    const a = (t && t.args) || {};
+    return { domain: a.domain || '', project: a.project || '', data: null, opts: null, step: 1, who: '', repo: '', place: null, connectedRepo: '', connection: null, login: null, blocked: null,
+      name: '', known: false, naming: false, nameError: '', planner: null, started: false, newPeople: false, invitation: null, page: '', ending: false, person: null, agent: '', agents: [], open: null, sent: null,
+      ended: false, erase: false, runId: null, later: false, said: '', busy: false, error: null };
+  },
+  async load(st, api) { await readStands(st, api); api.render(); },
+  /** Nothing typed or chosen is open: another project may take the panel. */
+  idle: (st) => !st.busy && (st.started || st.ended || (!!st.data && st.data.on === true && !st.page)),
+  back(st) { return st.page ? 'team-home' : !st.started && st.data && !st.data.on && st.step > 1 ? 'team-prev' : null; },
+  input(el, st) { followField(el, st, { 'su-team-name': 'name', 'su-team-repo': 'repo' }); },
+  html(st, ctx) {
+    if (!st.data) return '<p class="su-lead" aria-busy="true">Reading the project…</p>';
+    if (st.data.ok === false) return stack(errorHtml(st) + acts(button({ kind: 'secondary', label: CHECK_AGAIN, id: 'su-team-reread', attrs: { 'data-su-act': 'team-reread' } })));
+    if (st.started) return startedHtml(st);
+    if (st.page === 'leave') return leaveHtml(st);
+    if (st.page === 'remove') return removeHtml(st);
+    if (st.page === 'stop') return stopHtml(st);
+    if (st.data.on) return st.page === 'planner' ? plannerHtml(st) : st.page === 'sent' ? sentHtml(st, !!(ctx && ctx.pro)) : st.page === 'invite' ? (st.invitation ? stack(inviteCards(st)) : '<p class="su-lead" aria-busy="true">Making the invitation…</p>') : standsHtml(st);
+    // The door before deleting found no Team project: nothing to leave, and no offer to start one.
+    if (st.ending) return stack(line(refusalWords('team-off').simple));
+    if (st.data.state === 'newer' || st.data.state === 'unreadable') return refusalHtml(refusal({ reason: st.data.state === 'newer' ? 'team-newer' : 'config_unreadable' }), false);
+    return startHtml(st);
+  },
+  async press(act, el, st, api) {
+    if (sharedPress(act, el, st, api)) return;
+    const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';
+    if (act === 'team-copy') { await api.copy(st.invitation && st.invitation.message); return; }
+    if (act === 'team-erase') { st.erase = !!el.checked; return; }
+    if (act === 'team-agent') { st.agent = v; st.error = null; api.render(); return; }
+    if (act === 'team-change') { st.naming = true; api.render(); api.focus('su-team-name'); return; }
+    if (st.busy) return;
+    if (act === 'team-who') { st.who = v; st.step = 1; st.error = null; api.render(); return; }
+    if (act === 'team-prev') { st.error = null; st.step = st.step === 3 && st.connectedRepo !== (st.place && st.place.repo) ? 2 : 1; api.render(); return; }
+    if (act === 'team-home') {
+      const ended = st.ended;
+      Object.assign(st, { page: '', ending: false, ended: false, error: null, said: '', runId: null, later: false });
+      if (ended) { st.data = null; api.render(); await readStands(st, api); }
+      api.render(); return;
+    }
+    if (act === 'team-reread') { st.error = null; await readStands(st, api); api.render(); return; }
+    if (act === 'team-connect') { api.open({ section: 'connect', flow: 'connect', args: { role: 'build', domain: st.domain, project: st.project } }, { returnTo: true }); return; }
+    if (act === 'team-page') { await openPage(st, api, v); return; }
+    if (act === 'team-invite-again') { await readInvitation(st, api); api.render(); return; }
+    if (act === 'team-next') {
+      if (!str(st.repo)) { st.error = refusal({ reason: 'invalid-repo' }); api.render(); api.focus('su-team-repo'); return; }
+      if (!(await checkPlace(st, api, str(st.repo)))) { api.focus('su-team-repo'); return; }
+      // This computer is connected to that place already: no second GitHub token.
+      const known = arr(st.opts.brains).find((b) => b.canWrite && b.repo.toLowerCase() === st.place.repo.toLowerCase());
+      if (known) { st.connection = known.id; st.connectedRepo = st.place.repo; }
+      st.step = st.connectedRepo === st.place.repo ? 3 : 2;
+      api.render(); api.focus(st.step === 2 ? TOKEN_FIELD : 'su-team-go'); return;
+    }
+    if (act === 'team-token') { if (await sendToken(st, api)) { st.step = 3; api.render(); api.focus('su-team-name') || api.focus('su-team-go'); } return; }
+    if (act === 'team-start') {
+      st.nameError = str(st.name) ? '' : TEAM_SETUP.nameMissing;
+      if (st.nameError) { st.naming = true; api.render(); api.focus('su-team-name'); return; }
+      const conn = st.who === NEW ? st.connection : st.who;
+      if (st.who !== NEW) st.connection = conn;
+      const j = await send(st, api, 'start', { domain: st.domain, project: st.project, connection: conn, name: str(st.name), planner: st.planner.agent, expect: version(st) });
+      if (!j) { if (st.error && st.error.reason === 'invalid-name') { st.nameError = st.error.simple; st.error = null; st.naming = true; api.render(); } api.focus(st.nameError ? 'su-team-name' : 'su-team-go'); return; }
+      const brain = arr(st.opts.brains).find((b) => b.id === conn);
+      Object.assign(st, { started: true, newPeople: st.who === NEW, runId: j.runId || null, invitation: { message: j.message || null, repo: st.place ? st.place.repo : brain && brain.repo } });
+      st.data = Object.assign({}, st.data, { repo: st.invitation.repo });
+      changed(st, api); api.render(); api.focus('su-team-copy') || api.focus('su-title');
+      return;
+    }
+    const done = async (j, said) => { st.runId = j.runId || null; await readStands(st, api); st.said = said; changed(st, api); api.render(); };
+    if (act === 'team-undo') {
+      const j = await send(st, api, 'undo', { runId: st.runId });
+      if (!j) return;
+      Object.assign(st, { started: false, page: '', ended: false, runId: null, invitation: null, step: 1, who: '', naming: false });
+      await done({}, TEAM_SETUP.putBack);
+      api.focus('su-level-back');
+      return;
+    }
+    if (!st.data || (!st.data.on && !st.started)) return;
+    if (act === 'team-share') {
+      const on = !st.data.shareHandoffs;
+      const j = await send(st, api, 'share', { handoffs: on, expect: version(st) });
+      if (j) { await done(j, on ? TEAM_SETUP.shareOn : TEAM_SETUP.shareOff); api.focus('su-team-share'); }
+      return;
+    }
+    if (act === 'team-plan-back') { const j = await send(st, api, 'orchestrator', { person: null, expect: version(st) }); if (j) { await done(j, TEAM_SETUP.planBack); api.focus('su-team-plan'); } return; }
+    if (act === 'team-plan-go') {
+      const to = /^person:(\d+)$/.exec(st.agent || '');
+      const me = arr(st.data.team.people).find((p) => p.here);
+      const name = to ? (arr(st.data.team.people).find((p) => String(p.person) === to[1]) || {}).name : (arr(st.agents).find((a) => a.agent === st.agent) || {}).name;
+      const j = await send(st, api, 'orchestrator', to ? { person: Number(to[1]), expect: version(st) } : { person: me && me.person, agent: st.agent, expect: version(st) });
+      if (j) { st.page = ''; await done(j, to ? TEAM_SETUP.asked(name) : TEAM_SETUP.planNow(harnessOf(name))); api.focus('su-team-plan-back') || api.focus('su-team-plan'); }
+      return;
+    }
+    if (act === 'team-plan-answer') {
+      const o = st.data.team.plannerOffer;
+      const name = (arr(st.agents).find((a) => a.agent === st.agent) || {}).name;
+      const j = await send(st, api, 'orchestrator/answer', Object.assign({ offer: o && o.number, answer: v, expect: version(st) }, v === 'accepted' ? { agent: st.agent } : {}));
+      if (j) { await done(j, v === 'accepted' ? TEAM_SETUP.planNow(harnessOf(name)) : TEAM_SETUP.planDeclined); api.focus('su-level-back'); }
+      return;
+    }
+    if (act === 'team-check' || act === 'team-restart') {
+      const j = await send(st, api, act === 'team-check' ? 'check' : 'restart', {});
+      if (j) { await readStands(st, api); st.said = TEAM_SETUP.checked; changed(st, api); api.render(); api.focus('su-level-back'); }
+      return;
+    }
+    const ends = { 'team-leave': ['leave', { deleteSent: st.erase === true }], 'team-remove': ['remove', { person: st.person && st.person.id }], 'team-stop': ['stop', {}] }[act];
+    if (!ends) return;
+    const j = await send(st, api, ends[0], Object.assign(ends[1], { expect: version(st) }));
+    if (!j) { if (st.page && !st.data.on) st.page = ''; api.render(); return; }
+    st.ended = true; st.runId = j.runId || null;
+    changed(st, api); api.render(); api.focus('su-team-undo') || api.focus('su-level-back');
+  },
+};
+
+/** Leave or Stop, by the person's role, opened at once (the door before a project or its domain is deleted). */
+export const leaveFlow = Object.assign({}, flow, {
+  id: 'team-leave',
+  init(t) { return Object.assign(flow.init(t), { ending: true }); },
+  async load(st, api) {
+    await readStands(st, api);
+    if (st.data.on) await openPage(st, api, st.data.team.youAreOwner ? 'stop' : 'leave');
+    api.render();
+  },
+});

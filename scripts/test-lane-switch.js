@@ -137,7 +137,7 @@ section('§5 a stopped lane says so, in both layouts, with its fix (audit M4/M5)
     ok(r.act.words.simple === (state === 'identity-conflict' ? 'Check and restart…' : 'Try again…'), state + ': the press says what it does', r.act.words);
     for (const pro of [false, true]) {
       const h = drill([r], pro);
-      ok(/Needs you/.test(text(h)) && !/\bOn\b/.test(text(h).replace(/Turn on/g, '')), state + (pro ? ', Pro' : ', Simple') + ': the drawer says “Needs you”, never “On”', text(h));
+      ok(/Needs you/.test(text(h)) && !/\bOn\b/.test(text(h).replace(/Turn on/g, '').replace(/^\s*On this computer/, '')), state + (pro ? ', Pro' : ', Simple') + ': the drawer says “Needs you”, never “On”', text(h));
       ok(buttons(h).filter((b) => /Try again|Check and restart|Turn off/.test(b.label)).length === 1, state + (pro ? ', Pro' : ', Simple') + ': one lane control', buttons(h));
     }
   }

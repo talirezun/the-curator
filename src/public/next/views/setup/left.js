@@ -32,6 +32,8 @@
 //   x.commit  the last all-projects run's commit summary ({count, projects,
 //             prompt}) while its changes wait to be committed, or null.
 
+import { SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
+
 const str = (v) => (typeof v === 'string' && v ? v : '');
 const W = (w) => (w && typeof w === 'object' ? str(w.simple) : str(w));
 
@@ -45,7 +47,7 @@ export const LEFT_WORDS = Object.freeze({
   instructionsLine: 'Agent instructions',
   noInstructions: 'No Curator section yet · agent instructions',
   skills: 'Update available · Curator skills',
-  skillsMissing: 'Curator skills not found',
+  skillsMissing: 'Curator skills',
   failed: 'Failed · the last connect did not finish',
   unconfirmed: 'Failed · it didn’t confirm the connection',
   notConnected: 'Not connected',
@@ -151,6 +153,9 @@ function projectEntry(it, x) {
     const need = instructionsNeed(needs, pf ? pf.states : null);
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: need ? need.sentence : LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true,
       files: need ? need.files : pf ? pf.states : null, ...(need ? { file: need.file, need: need.sentence } : {}) };
+  } else if (it.stops === true) {
+    // v4.19.0 (F19): an old section that can really stop an agent is a need on every screen.
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: W(it.stopsWords), sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', stops: true };
   } else if ((pf && pf.older.length) || (!pf && has('instructions-old'))) {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.update, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions' };
   }
@@ -169,7 +174,7 @@ function agentEntry(it) {
   const name = W(it.title) || labelOfHarness(id);
   const line = { key: 'harness:' + id, kind: 'agent', harness: id, title: name, sub: '', word: 'Connected', markKind: 'ready', dim: false, counted: false,
     // The Pro table's facts (picture 07b) — read, never decided here.
-    facts: { settingsFile: str(it.settingsFile), reads: str(it.reads), skills: str(it.skills), lastAsked: W(it.use), summary: it.summary && typeof it.summary === 'object' ? str(it.summary.pro) : '' } };
+    facts: { settingsFile: str(it.settingsFile), reads: str(it.reads), skills: str(it.skills), skillsWord: str(it.skillsWord), skillsNeeded: it.skillsNeeded === true, lastAsked: W(it.use), summary: it.summary && typeof it.summary === 'object' ? str(it.summary.pro) : '' } };
   const target = (flow) => ({ section: 'connect', item: 'harness:' + id, flow, args: { harness: id } });
   let item = null;
   const f = it.failure && typeof it.failure === 'object' ? it.failure : null;
@@ -197,8 +202,13 @@ function agentEntry(it) {
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.lostLine, sub: LEFT_WORDS.lostLine, verb: 'Reconnect', group: 'connect', flow: 'harness', lost: true };
   } else if (it.state === 'needs-you' || it.state === 'off') {
     item = { level: 'grey', word: 'Not connected', markKind: 'off', detail: LEFT_WORDS.notConnected, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
-  } else if (it.skills === 'missing') {
-    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.skillsMissing, sub: LEFT_WORDS.skillsMissing, verb: 'Update', group: 'skills', flow: 'skills' };
+  } else if (it.skills === 'missing' || it.skills === 'part') {
+    // v4.19.0 (F24): the server's one answer and its one word. Amber only for an agent in use on a project; else quiet.
+    const need = it.skillsNeeded === true;
+    const word = str(it.skillsWord) || SKILLS_WORDS[it.skills];
+    const missing = Array.isArray(it.skillsMissing) ? it.skillsMissing : [];
+    item = { level: need ? 'amber' : 'grey', word: need ? 'Needs you' : word, markKind: need ? 'needs-you' : 'update', detail: it.skills === 'part' ? SKILLS_PART(name, missing[0]) : SKILLS_NONE(name),
+      sub: need ? word : LEFT_WORDS.skillsMissing, verb: 'Add', group: 'skills', flow: 'skills', adds: true };
   } else if (it.skills === 'older') {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.skills, sub: 'Curator skills', verb: 'Update', group: 'skills', flow: 'skills' };
   }

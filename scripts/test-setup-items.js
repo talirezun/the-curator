@@ -133,7 +133,7 @@ try {
     ok(h.ok && h.rows.map((r) => r.id).join() === 'mcp,skills,last-call,last-save,runs' && h.rows.every(rowShape), '★ harness rows: mcp · skills · last-call · last-save · runs', h.rows.map((r) => r.id));
     ok(h.rows[0].facts.where === 'settings' && h.rows[0].state === 'ready' && Array.isArray(h.rows[4].facts.runs), 'mcp says where (settings); runs are listed', h.rows[0].facts);
     const ag = (await item('harness:antigravity')).body;
-    ok(ag.rows[0].state === 'needs-you' && ag.rows[0].act.target.flow === 'harness' && ag.rows[1].state === 'needs-you', 'a harness found but not connected: To do, Connect Antigravity', ag.rows.slice(0, 2));
+    ok(ag.rows[0].state === 'needs-you' && ag.rows[0].act.target.flow === 'harness' && ag.rows[1].state === 'update' && ag.rows[1].words.simple === 'No skills' && ag.rows[1].act.target.flow === 'skills', 'a harness found but not connected: To do, Connect Antigravity', ag.rows.slice(0, 2));
 
     const d = (await item('domain:exhibit')).body;
     ok(d.ok && d.rows.map((r) => r.id).join() === 'pages,folder,backup,sources,projects' && d.rows.every(rowShape), '★ domain rows: pages · folder · backup · sources · projects', d.rows.map((r) => r.id));
@@ -184,7 +184,7 @@ try {
     must(await WS.saveWorkingState('exhibit', { project: 'exhibit-site', scope: 'antigravity', headline: 'h2', nowState: 'n'.repeat(120), harness: 'antigravity' }), 'antigravity save');
     R.__setSetupDeps({ ...base, now: Date.now() });
     const after = await factOf(true);
-    ok(after.kind === 'ready' && after.sub === 'Settings entry found · it saved here · skills found', '★ after its save from here: ready, on Setup’s project page', after);
+    ok(after.kind === 'ready' && after.sub === 'Settings entry found · it saved here · 1 of 2 skills', '★ after its save from here: ready, on Setup’s project page', after);
     ok((await agOf()).state === 'ready' && /just now/.test((await agOf()).use.simple), '★ …and in Setup’s list (“last asked just now”)', await agOf());
     const tool = { id: 'antigravity' };
     const pairs = (await WS.listWorkingScopes('exhibit', { project: 'exhibit-site', withSaveTimes: true })).scopes;

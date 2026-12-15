@@ -122,7 +122,7 @@ const CLASS_OF_REASON = Object.freeze({
   'Folder not set': 'folder',
   'No instructions': 'instructions', 'Instructions cut off': 'instructions',
   'Instructions old': 'instructions-old',
-  'No skills': 'skills', 'Skills old': 'skills-old',
+  'No skills': 'skills', '1 of 2 skills': 'skills', 'Skills old': 'skills-old',
   'Not connected': 'connect', 'Not connected here': 'connect',
   'Saves under another name': 'wrong-scope', 'Wrong project': 'wrong-scope',
   'No save yet': 'first-save',

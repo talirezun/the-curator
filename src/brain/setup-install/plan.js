@@ -84,12 +84,12 @@ export const INSTRUCTION_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md']);
 /** v4.17.1 (A11): the folder refusals that mean "this computer has no folder for the project yet". */
 export const FOLDER_NEEDED = new Set(['repo_not_set', 'repo_missing']);
 
-/** The skill folders a role needs (contract §2 "Needs by harness × role"). */
-export function skillsForRole(role, project) {
-  if (role === 'build') return ['my-curator', 'curator-continuity'];
-  if (role === 'team' && project) return ['my-curator', 'curator-continuity'];
-  return ['my-curator'];
-}
+/**
+ * The skill folders Setup installs: BOTH, whatever the agent is connected for
+ * (v4.19.0, F24). An agent connected "to ask your brain" joins a project later,
+ * and one skill of two read as a fault on one page and as fine on another.
+ */
+export function skillsForRole() { return SKILL_NAMES.slice(); }
 
 /** The parts a role needs, narrowed by `parts` when given. */
 export function partsForRole(role, project, parts) {

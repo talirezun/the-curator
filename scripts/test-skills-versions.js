@@ -258,7 +258,7 @@ const shipped = Object.fromEntries(readdirSync(path.join(SRC, 'my-curator')).map
   const res = await applySetup(input(), {}, { expectBasis: preview.basis });
   eq('…applying writes nothing there', sig(f), before);
   ok('…its words say it is newer or yours, and that replacing would put back THIS app\'s older copy', /newer than this app, or has your own changes/.test(preview.items[0].words.simple) && /put back this app’s older copy/.test(preview.items[0].words.simple), preview.items[0].words);
-  ok('…and the result is not a write', !(res.results || []).some((r) => r.outcome === 'written' || r.outcome === 'created'), res.results);
+  ok('…and nothing is written over it; the OTHER skill, absent here, is added (v4.19.0, F24: Setup installs both)', !(res.results || []).some((r) => /my-curator$/.test(String(r.display)) && (r.outcome === 'written' || r.outcome === 'created')) && (res.results || []).some((r) => /curator-continuity$/.test(String(r.display)) && r.outcome === 'created'), res.results.map((r) => [r.display, r.outcome, r.reason]));
 }
 {
   // (b) a copy equal to a known version listed AFTER this app's copy (a newer release).

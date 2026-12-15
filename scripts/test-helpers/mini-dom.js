@@ -95,6 +95,11 @@ class N {
     return this.childNodes.every((c, i) => c.isEqualNode(o.childNodes[i]));
   }
   get textContent() { return this.nodeType === 3 ? this.nodeValue : this.childNodes.map((c) => c.textContent).join(''); }
+  set textContent(v) {
+    if (this.nodeType === 3) { this.nodeValue = String(v); return; }
+    const t = new N(this.ownerDocument, 3, '#text'); t.nodeValue = String(v);
+    this.replaceChildren(...(String(v) ? [t] : []));
+  }
   get outerHTML() {
     if (this.nodeType === 3) return encode(this.nodeValue);
     const t = this.nodeName.toLowerCase();

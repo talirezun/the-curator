@@ -1117,7 +1117,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
 
     // 2 · Skills
     {
-      const need = role === 'knowledge' ? ['my-curator'] : ['my-curator', 'curator-continuity'];
+      const need = SKILL_NAMES.slice();   // both, whatever the role (F24)
       let r;
       if (harness === 'claude-desktop') {
         // v4.15.1 (cold gate, UX1 item 4): say where the skills come from (the
@@ -1139,7 +1139,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
         const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need, appVersion: appVersionNow() });
         r = st.status !== 'missing'
           ? { id: 'skills', state: 'ready', words: st.words, skills: st, ...(st.chip ? { chip: st.chip } : {}) }
-          : { id: 'skills', state: 'waiting', words: { simple: 'Not found yet', pro: st.words.pro }, skills: st, copyStep: { kind: 'command', text: cmd('skills') } };
+          : { id: 'skills', state: 'waiting', words: { simple: st.missing.length < need.length ? st.words.simple : 'Not found yet', pro: st.words.pro }, skills: st, copyStep: { kind: 'command', text: cmd('skills') } };
       }
       rows.push(r);
     }

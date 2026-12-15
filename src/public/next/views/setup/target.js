@@ -12,7 +12,8 @@
  * extension · skills {harness} · folder {domain, project} · instructions {domain, project} · add-computer ·
  * backup-connect · first-source {domain} · chat-app, and Tier 2: api-key · knowledge-folder · new-domain ·
  * new-project {domain?} · sb-join · sb-start · sb-invite {id} · sb-token {id} · sb-rotate {id} · sb-leave {id} ·
- * backup-token · backup-disconnect · read-token {domain, project} · orchestrate {domain, project} (v4.18.0).
+ * backup-token · backup-disconnect · read-token {domain, project} · orchestrate {domain, project} (v4.18.0) ·
+ * team {domain, project} or {connection, key} · team-join {connection?, key?} · team-leave {domain, project} (v4.19.0).
  * Unknown flow → the section (`fallback: 'section'`); an item that is gone → the section and "That project
  * is no longer listed" (`fallback: 'gone'`, decided by the wire against the overview, see `itemGone`).
  *
@@ -73,6 +74,12 @@ export const FLOW_ARGS = Object.freeze({
   remove: { args: { harness: 'harness' }, req: ['harness'] },
   // v4.18.0: the fast lane turned on again — opened only by Backup's "Keep your computers in step · Off".
   lane: { args: {}, req: [] },
+  // v4.19.0: "Work with other people" — start a Team project, or the one that is on (people, what the team sees, leave, stop);
+  // and taking part in one somebody else started (an invite code, or the project found in a Shared Brain).
+  team: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
+  'team-join': { args: { connection: 'slug', key: 'teamkey' }, req: [] },
+  // Leave or Stop, by the person's role: the door before a project or its domain is deleted.
+  'team-leave': { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
 });
 export const FLOW_IDS = Object.freeze(Object.keys(FLOW_ARGS));
 /** Tier-2 flows: the door is the page's own control until they move in. */
@@ -87,6 +94,7 @@ export const FLOW_SECTION = Object.freeze({
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
   'sb-token': 'team', 'sb-rotate': 'team', 'sb-leave': 'team', 'backup-token': 'backup', 'backup-disconnect': 'backup',
   'read-token': 'agents-brain', undo: 'connect', orchestrate: 'orchestrate', remove: 'connect', lane: 'backup',
+  team: 'agents-brain', 'team-join': 'team', 'team-leave': 'agents-brain',
 });
 
 /** The section an item id belongs to (contract §3.1 grammar). null when the id is not of the grammar. */
@@ -117,6 +125,7 @@ function cleanArg(kind, v) {
   if (kind === 'harness') return SLUG_RE.test(t) || CUSTOM_RE.test(t) ? t : null;
   if (kind === 'role') return ROLE_IDS.indexOf(t) !== -1 ? t : null;
   if (kind === 'run') return /^\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(t) ? t : null;
+  if (kind === 'teamkey') return /^u[0-9]{1,12}-[0-9a-f]{8}$/.test(t) ? t : null;
   if (kind === 'name') return t.length <= 60 && !/[\u0000-\u001f<>]/.test(t) ? t : null;
   return null;
 }
@@ -131,7 +140,9 @@ export function setupTarget(raw) {
   const from = typeof r.from === 'string' && ID_RE.test(r.from) ? r.from : null;
   const item = typeof r.item === 'string' && sectionOfItem(r.item) ? r.item : null;
   let section = typeof r.section === 'string' && SECTION_IDS.indexOf(r.section) !== -1 ? r.section : null;
-  const rawFlow = typeof r.flow === 'string' && r.flow ? r.flow : null;
+  let rawFlow = typeof r.flow === 'string' && r.flow ? r.flow : null;
+  // Join… on a Team project found in a Shared Brain: `team` with {key, connection} and no project of one's own.
+  if (rawFlow === 'team' && r.args && typeof r.args === 'object' && r.args.key !== undefined && r.args.connection !== undefined && r.args.domain === undefined && r.args.project === undefined) { rawFlow = 'team-join'; section = 'team'; }
   const known = rawFlow && Object.prototype.hasOwnProperty.call(FLOW_ARGS, rawFlow);
   if (!section) section = item ? sectionOfItem(item) : known ? FLOW_SECTION[rawFlow] : null;
   const base = { section: section || null, item, flow: null, step: 1, args: {}, valid: false, from };
@@ -147,7 +158,9 @@ export function setupTarget(raw) {
     const v = cleanArg(spec.args[k], inArgs[k]);
     if (v !== null) args[k] = v;
   }
-  if (spec.req.some((k) => !Object.prototype.hasOwnProperty.call(args, k))) return Object.assign(base, { valid: false, fallback: 'section' });
+  // A project found in a Shared Brain is both or neither: half of it, or a malformed one, opens the section.
+  const pair = rawFlow === 'team-join' && (inArgs.key !== undefined || inArgs.connection !== undefined) && !(args.key && args.connection);
+  if (pair || spec.req.some((k) => !Object.prototype.hasOwnProperty.call(args, k))) return Object.assign(base, { valid: false, fallback: 'section' });
   const n = Number(r.step);
   const step = Number.isInteger(n) && n >= 1 && n <= 3 ? n : 1;
   return Object.assign(base, { flow: rawFlow, step, args, valid: true });

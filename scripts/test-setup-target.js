@@ -30,9 +30,10 @@ section('§1 the allow-list (contract §3.8)');
     'undo',  // v4.17.0 review M4: the harness item's "Undo the last change…"
     'orchestrate',   // v4.18.0 (CONTRACT-v4180 §7): Orchestrate this project {domain, project}
     'remove',        // v4.18.0 (P8b): Remove from this computer {harness} — opened only by the agent's own Setup item
-    'lane'];         // v4.18.0: the fast lane turned on again (the consent card) — opened only by Backup's "Keep your computers in step · Off"
+    'lane',          // v4.18.0: the fast lane turned on again (the consent card) — opened only by Backup's "Keep your computers in step · Off"
+    'team', 'team-join', 'team-leave'];   // v4.19.0 (CONTRACT-v4190 §14): Work with other people {domain, project}; Join a Team project {connection?, key?}
   ok(want.every((f) => FLOW_IDS.includes(f)) && FLOW_IDS.length === want.length, 'exactly the contract\'s flow ids', FLOW_IDS.join());
-  const sample = { harness: 'codex', domain: 'exhibit', project: 'exhibit-site', id: 'harbor-team', role: 'build', name: 'Cursor', runId: '20261213T101500Z-a1b2c3' };
+  const sample = { harness: 'codex', domain: 'exhibit', project: 'exhibit-site', id: 'harbor-team', role: 'build', name: 'Cursor', runId: '20261213T101500Z-a1b2c3', connection: '5b1f8c1e-1111-4222-8333-944455556666', key: 'u100-7f3c9a21' };
   for (const f of FLOW_IDS) {
     const args = {};
     for (const k of Object.keys(FLOW_ARGS[f].args)) args[k] = sample[k];
@@ -48,6 +49,14 @@ section('§1 the allow-list (contract §3.8)');
 
 section('§2 unknown and malformed');
 {
+  // v4.19.0: the doors of Team's brain and of the question before deleting.
+  const K = { key: 'u100-7f3c9a21', connection: '5b1f8c1e-1111-4222-8333-944455556666' };
+  const found = setupTarget({ section: 'team', flow: 'team', args: K });
+  ok(found.valid && found.flow === 'team-join' && found.section === 'team' && found.args.key === K.key && found.args.connection === K.connection, 'team {key, connection}: join that project', found);
+  ok(setupTarget({ flow: 'team', args: { domain: 'code', project: 'x' } }).flow === 'team', 'team {domain, project}: that project’s own page');
+  for (const bad of [{ ...K, key: '../x' }, { ...K, connection: '<b>' }, { key: K.key, connection: '' }]) { const t = setupTarget({ flow: 'team', args: bad }); ok(!t.valid && t.flow === null && t.fallback === 'section', 'malformed (' + JSON.stringify(bad).slice(0, 40) + '…): the section, never a guess', t); }
+  ok(!setupTarget({ flow: 'team-join', args: { key: K.key } }).valid && setupTarget({ flow: 'team-join' }).valid, 'half a pair is refused; no args is the invite code');
+  ok(setupTarget({ flow: 'team-leave', args: { domain: 'code', project: 'x' } }).section === 'agents-brain' && !setupTarget({ flow: 'team-leave', args: { domain: '../etc', project: 'x' } }).valid, 'team-leave: checked like every other target');
   const u = setupTarget({ section: 'connect', flow: 'install-everything' });
   ok(!u.valid && u.fallback === 'section' && u.section === 'connect' && u.flow === null, 'an unknown flow → its section (fallback "section")', u);
   ok(setupTarget({ flow: 'install-everything' }).section === null, 'an unknown flow with no section → nothing to open');

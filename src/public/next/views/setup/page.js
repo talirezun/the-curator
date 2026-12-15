@@ -24,7 +24,7 @@ import { progressRingHtml } from '../../shared/progress-ring.js';
 import { renderFoldRow } from '../../shared/section.js';
 import { row } from '../../shared/row.js';
 import { SETUP_WORDS, FOLDER_WHY, panelModel, wordsOf } from './model.js';
-import { sectionList, BACK_WORDS } from './items.js';
+import { sectionList } from './items.js';
 import { MARKER_WORDS } from '../../shared/status.js';
 import { routeMarkHtml } from '../../shared/route-mark.js';
 
@@ -209,13 +209,12 @@ function noticeHtml(n) {
 function drillHtml(sec, v, ctx) {
   const pro = ctx.pro;
   const d = v.drill;
-  const back = '<p class="su-lead"><button type="button" class="kit-link" data-kit-link data-su-act="back-to-list" id="su-back-list">‹ ' + esc(BACK_WORDS[sec.id] || sec.title) + '</button></p>';
   const out = v.outcome ? '<p class="su-outcome" role="status" data-never-pro data-su-outcome="' + esc(v.outcome.kind || 'ready') + '">' +
     marker(v.outcome.kind === 'needs-you' ? 'needs-you' : v.outcome.kind === 'waiting' ? 'waiting' : 'ready', { word: v.outcome.kind === 'needs-you' ? 'Needs you' : v.outcome.kind === 'waiting' ? 'Waiting' : 'Done', solo: true }) +
     '<span>' + esc(v.outcome.text) + '</span></p>' : '';
-  if (!d || d.loading) return back + out + '<p class="su-lead" aria-busy="true">' + SETUP_WORDS.checking + '</p>';
-  if (d.gone || d.error) return back + '<p class="su-refusal" role="alert" data-never-pro>' + esc(d.words || (d.gone ? 'That is no longer listed here.' : 'This could not be read just now.')) + '</p>';
-  const rows = d.rows.map((r) => ({
+  if (!d || d.loading) return out + '<p class="su-lead" aria-busy="true">' + SETUP_WORDS.checking + '</p>';
+  if (d.gone || d.error) return '<p class="su-refusal" role="alert" data-never-pro>' + esc(d.words || (d.gone ? 'That is no longer listed here.' : 'This could not be read just now.')) + '</p>';
+  const lines = (list) => list.map((r) => ({
     kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word,
     extraHtml: r.route ? routeMarkHtml(r.route, { pro }) : '',
     // v4.18.0: the lane's "Turn off" is a quiet press that acts here (POST /api/sync/lane {on:false}).
@@ -226,13 +225,15 @@ function drillHtml(sec, v, ctx) {
   const folderWhy = d.kind === 'project' && d.rows.some((r) => r.id === 'folder' && r.state === 'needs-you') ? '<p class="su-gloss su-folder-why" data-never-pro>' + esc(FOLDER_WHY) + '</p>' : '';
   const acts = d.actions.filter((a) => a.target).map((a) => button({ kind: 'secondary', size: 'sm', label: a.words, id: 'su-dact-' + idOf(a.id || 'a'), attrs: actAttrs(a) })).join('');
   const page = d.actions.filter((a) => a.href && !a.target).map((a) => '<button type="button" class="kit-link" data-kit-link data-su-act="href" data-su-href="' + esc(a.href) + '" id="su-open-page">' + esc(a.words) + '<span aria-hidden="true">›</span></button>').join('');
-  return back + out + drawerGroup({ label: d.title, route: pro && d.proTitle && d.proTitle !== d.title ? d.proTitle : '', rows }) + idle + folderWhy +
+  // v4.19.0 (F5, picture 01c): Backup's page has two lists, this computer and the others.
+  const body = Array.isArray(d.groups) ? '<div class="su-stack">' + d.groups.map((g) => drawerGroup({ label: g.label, rows: lines(g.rows) })).join('') + '</div>'
+    : drawerGroup({ label: d.title, route: pro && d.proTitle && d.proTitle !== d.title ? d.proTitle : '', rows: lines(d.rows) });
+  return out + body + idle + folderWhy +
     (acts ? '<p class="su-acts">' + acts + '</p>' : '') + (page ? '<p class="su-acts">' + page + '</p>' : '');
 }
 
 function flowBodyHtml(sec, v) {
-  const back = '<p class="su-lead"><button type="button" class="kit-link" data-kit-link data-su-act="flow-close" id="su-flow-back">‹ ' + esc(v.backWords || BACK_WORDS[sec.id] || sec.title) + '</button></p>';
-  return back + (v.title ? '<p class="su-lead"><b>' + esc(v.title) + '</b></p>' : '') + '<div class="su-flow" data-su-flow="' + esc(v.flow) + '">' + (v.flowHtml || '') + '</div>';
+  return (v.title ? '<p class="su-lead"><b>' + esc(v.title) + '</b></p>' : '') + '<div class="su-flow" data-su-flow="' + esc(v.flow) + '">' + (v.flowHtml || '') + '</div>';
 }
 
 function sectionBody(sec, ctx) {
@@ -261,7 +262,7 @@ function sectionHtml(sec, open, ctx, quiet) {
  * The whole panel. `ov` the overview answer (or null while reading / on a
  * failure), `ui` = { open, pro, loading, door, view, filter, foldOpen,
  * agentsOnly, messaging, keyWhere, connectHead }.
- *   view = { section, kind: 'list'|'item'|'flow', notice?, outcome?, drill?, idle?, flow?, flowHtml?, title?, backWords? }
+ *   view = { section, kind: 'list'|'item'|'flow', notice?, outcome?, drill?, idle?, flow?, flowHtml?, title? }
  */
 export function panelHtml(ov, ui) {
   const u = ui || {};
@@ -318,7 +319,8 @@ export function miniRingHtml(o) {
 
 /**
  * v4.17.1 (package UI, D1): one of the other sections as a LEVEL-2 page —
- * its own body (list, item drill-in or flow) under a real Back button. The
+ * its own body (list, item drill-in or flow) under a real Back button, the
+ * ONE Back of the page (F5: no second link inside it). The
  * same `ui` as panelHtml; `id` the section. '' when the section is not listed.
  */
 export function sectionBodyHtml(ov, ui, id) {
@@ -329,5 +331,5 @@ export function sectionBodyHtml(ov, ui, id) {
   if (!sec) return '';
   const ctx = { pro, agentsOnly: u.agentsOnly === true || m.agentsOnly, messaging: u.messaging || null, keyWhere: u.keyWhere === true,
     view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null };
-  return '<section class="su-sec is-open" data-su-sec="' + esc(sec.id) + '" data-state="' + sec.marker.kind + '"><div class="su-sec-b" id="su-sec-' + idOf(sec.id) + '-b">' + sectionBody(sec, ctx) + '</div></section>';
+  return '<section class="su-sec is-open is-page" data-su-sec="' + esc(sec.id) + '" data-su-view="' + esc((ctx.view && ctx.view.section === sec.id && ctx.view.kind) || 'list') + '" data-state="' + sec.marker.kind + '"><div class="su-sec-b" id="su-sec-' + idOf(sec.id) + '-b">' + sectionBody(sec, ctx) + '</div></section>';
 }

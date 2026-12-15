@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as M from '../src/public/next/views/setup/model.js';
 import * as I from '../src/public/next/views/setup/items.js';
-import { panelHtml, homeChipHtml } from '../src/public/next/views/setup/page.js';
+import { panelHtml, homeChipHtml, sectionBodyHtml } from '../src/public/next/views/setup/page.js';
 import { setupTarget, sectionOfItem } from '../src/public/next/views/setup/target.js';
 import { setStrictVocab } from '../src/public/next/shared/status.js';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
@@ -129,7 +129,9 @@ for (const f of ITEMS) {
     const tag = f + ' · ' + (pro ? 'Pro' : 'Simple') + ': ';
     ok(!threw, tag + 'renders (strict)', threw);
     const body = secHtml(html, sec);
-    ok(/id="su-back-list"[^>]*>‹ /.test(body), tag + 'the "‹ All …" back link');
+    // v4.19.0 (F5): the crumb's Back is the one way back; nothing inside the page repeats it.
+    ok(!/‹|>\s*Back\b/.test(body), tag + 'no second way back inside the page');
+    if (ans.kind === 'backup') continue;   // its own two lists: §4b
     for (const r of ans.rows.filter((x) => pro || x.id !== 'read-token' || x.state === 'needs-you')) {
       const title = I.detailRow(r, { pro }).title;
       ok(body.includes(title.replace(/'/g, '&#39;').replace(/’/g, '’')), tag + 'row ' + r.id + ' ("' + title + '")');
@@ -148,6 +150,28 @@ for (const f of ITEMS) {
   ok(I.drillModel(ans, { pro: false }).rows.every((r) => r.id !== 'read-token'), 'Simple: the GitHub read token row is a Pro fact (S24) unless it needs the person');
   ok(I.drillModel(ans, { pro: true }).rows.some((r) => r.id === 'read-token'), 'Pro: …it is listed');
   ok(I.drillModel({ ok: false, reason: 'item_gone', words: { simple: 'That project is no longer listed', pro: 'x' } }).gone === true, 'item_gone → gone');
+}
+
+section('§4b Backup (v4.19.0, F4–F6, picture 01c): two lists, one plain time a line, nothing said twice');
+{
+  const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
+  const row = (id, state, simple, pro, extra) => Object.assign({ id, state, words: { simple, pro: pro || simple }, route: null, act: null }, extra || {});
+  const answer = (o = {}) => ({ ok: true, id: 'backup', kind: 'backup', title: { simple: 'Backup', pro: 'Backup' }, checkedAt: ago(0), actions: [{ id: 'open-page', words: { simple: 'Open the page' }, href: '#/sync' }],
+    rows: [row('repository', 'ready', 'Connected to a GitHub repository', 'https://github.com/demo/knowledge-folder.git'),
+      row('last-backup', o.never ? 'needs-you' : 'ready', o.never ? 'Not backed up yet' : '3 min ago', null, { route: { route: 'curator', via: 'backup', at: ago(3), from: null, state: 'ok', detail: {} } }),
+      row('automatic', 'ready', 'Automatic backup is on'),
+      row('lane', 'waiting', 'On · sent just now · nothing has arrived yet', null, { sub: { simple: 'Handoffs and Tasks reach your other computers within about 2 minutes', pro: '' }, facts: { connection: 'waiting' }, act: { words: { simple: 'Turn off' }, lane: 'off' } }),
+      row('computers', 'ready', '3 computers seen by Backup', 'x', { facts: { computers: o.alone ? [{ name: 'MacBook Pro', here: true, lastBackupAt: ago(3) }] : [{ name: 'MacBook Pro', here: true, lastBackupAt: ago(3) }, { name: 'Mac mini', here: false, lastBackupAt: ago(1200) }, { name: 'Unnamed computer', here: false, lastBackupAt: ago(4320) }] } })]
+      .concat(o.alone ? [row('add-computer', 'off', 'Using The Curator on another computer too?', null, { act: { words: { simple: 'Add this computer' }, target: { section: 'backup', item: 'backup', flow: 'add-computer', step: 1, args: {} } } })] : []) });
+  const page = (o, pro) => sectionBodyHtml(fx('overview-macmini'), { pro, view: { section: 'backup', kind: 'item', item: 'backup', drill: I.drillModel(answer(o), { pro }) } }, 'backup');
+  const said = (h) => h.replace(/<[^>]+>/g, '\n').split('\n').map((x) => x.trim()).filter(Boolean);
+  const pro = said(page({}, true));
+  ok(JSON.stringify(pro.filter((x) => x !== ': Done' && x !== ': Waiting' && x !== ': On')) === JSON.stringify(['On this computer', 'Connected to GitHub', 'repository demo/knowledge-folder', 'Automatic backup is on', 'last backup 3 min ago',
+    'Keep your computers in step', 'On · sent just now · nothing has arrived yet', 'Turn off', 'Your other computers', 'Mac mini', 'last backup 20 hr ago', 'Unnamed computer', 'last backup 3 days ago · open The Curator there to name it']), 'Pro reads exactly as picture 01c', pro);
+  ok(!/repository/.test(page({}, false)) && !/https?:|\d{4}-\d\d-\d\dT|state ok/.test(page({}, true)), 'Simple leaves the repository out; no address, raw time or code in either');
+  ok(/data-state="waiting"[^]*?Keep your computers in step/.test(page({}, true)), 'F4: on, with nothing arrived: the grey dot, never ✓');
+  ok(!/Add this computer|Another computer/.test(page({}, true)) && /Use The Curator on another computer/.test(page({ alone: true }, false)) && !/Your other computers/.test(page({ alone: true }, false)), 'F6: “another computer” is offered only while Backup knows one');
+  ok(/Last backup[^]*Not backed up yet/.test(page({ never: true }, false)) && /Open the page/.test(page({ never: true }, false)), 'nothing backed up yet: its own line, and the page where Back up now is');
 }
 
 section('§5 NEVER PRO-ONLY — every fixture, every section open in turn');

@@ -20,6 +20,8 @@ export function pageDoorOf(flowId, args) {
     case 'sb-invite': case 'sb-token': case 'sb-rotate': case 'sb-leave': return { page: 'team', id: a.id || null };
     case 'backup-token': case 'backup-disconnect': return { page: 'backup', drawer: 'connection' };
     case 'read-token': return { page: 'project', domain: a.domain, project: a.project };
+    // v4.19.0: a joined Team project's own page.
+    case 'project': return { page: 'project', domain: a.domain, project: a.project };
     default: return null;
   }
 }

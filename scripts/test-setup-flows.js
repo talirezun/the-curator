@@ -76,6 +76,8 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     if (id === 'orchestrate') { st.data = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-off.json'), 'utf8')); st.planner = st.data.agents[0].agent; }
     // v4.18.0 (P8b): Remove from this computer, after its read (one entry out, the skills shared).
     if (id === 'remove') st.plan = { ok: true, token: 't', writes: true, harness: 'claude-code', items: [{ part: 'mcp', action: 'remove', display: '~/.claude.json', others: ['github'], removedText: '"my-curator": {\n"command": "/x/node"\n}', words: { simple: 'Claude Code’s settings: The Curator’s entry comes out', pro: '~/.claude.json — remove the my-curator entry' } }] };
+    // v4.19.0: Work with other people, after its read (no Shared Brain yet: the place on GitHub comes first).
+    if (id === 'team' || id === 'team-leave') Object.assign(st, { ending: false }, { data: { ok: true, on: false, state: 'none' }, opts: { ok: true, state: 'none', brains: [], agents: [], sees: { name: null, computer: 'Mac mini', agents: [] }, version: 0 }, who: 'new', planner: { agent: 'codex/mac-mini-4b1e00', name: 'Codex · Mac mini' } });
     if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
     for (const pro of [false, true]) {
       let html = '', threw = null;

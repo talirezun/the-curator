@@ -173,9 +173,9 @@ section('§5 Connect: picker, preview, checklist, poll');
   ok(Object.keys(M.planBody({ harness: 'codex', role: 'build', domain: 'd', project: 'p' })).every((k) => ['harness', 'role', 'domain', 'project'].includes(k)), 'never a path in the body');
 
   const pm = M.planModel(PLAN_BUILD, 'Codex', false);
-  ok(pm.writes === 3 && pm.refused === 0 && pm.canConnect, 'build plan: 3 writes, connectable', pm);
+  ok(pm.writes === 2 && pm.refused === 0 && pm.canConnect, 'build plan: 2 writes (both skills came with the first connect, v4.19.0 F24), connectable', pm);
   ok(/A copy of each file is kept first/.test(pm.backup) && /does not commit/.test(pm.repo), 'the backup and repository lines are there');
-  ok(pm.rows.filter((r) => r.already).length === 2 && pm.rows.filter((r) => r.icon).length === 3, '"already there" is ✓, a change is a thing');
+  ok(pm.rows.filter((r) => r.already).length === 3 && pm.rows.filter((r) => r.icon).length === 2, '"already there" is ✓, a change is a thing');
   const pu = M.planModel(PLAN_UNVER, 'Cursor', false);
   ok(pu.refused === 1 && !pu.canConnect && pu.rows[0].unseen === true && /setup prompt/.test(pu.rows[0].sub), 'an unverified location is refused, said, and handed to the setup prompt');
   const pn = M.planModel(PLAN_NONE, 'Codex', false);
@@ -191,7 +191,7 @@ section('§5 Connect: picker, preview, checklist, poll');
   ok(!cw.proven && !cw.tryIt && /Waiting for Codex/.test(cw.rows[0].sub), 'waiting for the restart: not proven, no Try it');
   ok(M.pollDelay(0, 1000) === 3000 && M.pollDelay(0, 121000) === 15000, 'poll every 3 s, 15 s after two minutes');
   const om = M.outcomeModel(APPLY, false);
-  ok(om.kind === 'ready' && /Changed 3 things/.test(om.line) && om.changed === 3, 'the outcome says what changed', om.line);
+  ok(om.kind === 'ready' && /Changed 2 things/.test(om.line) && om.changed === 2, 'the outcome says what changed', om.line);
   ok(M.outcomeModel(fx('error-busy'), false).kind === 'error', 'a refusal is an outcome');
   const um = M.undoModel(UNDO_PLAN, false);
   ok(um.canUndo && /Undo puts back 1 thing/.test(um.line), 'the undo preview');
@@ -236,7 +236,7 @@ section('§6 NEVER PRO-ONLY — every step in Simple and in Pro');
   ok(/Connect Codex/.test(s2) && /Back/.test(s2) && /Connect it for me/.test(s2) && /Let my agent do it/.test(s2), 'Simple step 2: "Connect Codex", Back, and the two directions (A6)');
   ok(/has not checked where Cursor keeps this|setup prompt does/.test(visible(simpleTabs.step2refused)), 'Simple: the refusal is said, with its fallback');
   ok(/Another Setup change is running/.test(visible(simpleTabs.step2busy)), 'Simple: a busy refusal is said');
-  ok(/Codex: changed 3 things/.test(visible(simpleTabs.step3)) && /Now you can ask Codex/.test(visible(simpleTabs.step3)), 'Simple step 3: the outcome (naming the harness) and "Now you can…"');
+  ok(/Codex: changed 2 things/.test(visible(simpleTabs.step3)) && /Now you can ask Codex/.test(visible(simpleTabs.step3)), 'Simple step 3: the outcome (naming the harness) and "Now you can…"');
   ok(/Undo puts back 1 thing/.test(visible(simpleTabs.undo)), 'Simple: the undo preview');
   // Pro shows the paths, the added text and the command — and says nothing Simple hides.
   ok(/~\/\.codex\/config\.toml|my-curator entry/.test(proTabs.step2) && /my-curator setup --harness codex/.test(proTabs.step2), 'Pro step 2: paths and the command');
@@ -479,7 +479,7 @@ section('§15 UX1-2 the Connect head follows its rows; "changed" and "put back" 
   // Control: the section's own marker (no flow open) is still the server's.
   ok(/>Done</.test(headOf(panelHtml(OV, { open: 'connect' }))), 'control: with no flow open the head is the server\'s "Done"');
   // The counts name the harness and agree, or say why.
-  ok(M.outcomeModel(APPLY, false, 'Codex').line === 'Codex: changed 3 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, false, 'Codex').line);
+  ok(M.outcomeModel(APPLY, false, 'Codex').line === 'Codex: changed 2 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, false, 'Codex').line);
   ok(M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line === 'Claude app: undone. Put back 1 thing on this computer.', 'equal counts: the undo line names the harness and says no more', M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line);
   const diff = M.undoOutcomeLine(UNDO_RES, 'Codex', 3).line;
   ok(/Put back 1 thing/.test(diff) && /Connect changed 3; the other 2 were already as before\./.test(diff), 'different counts for one run: the line says why', diff);
@@ -522,7 +522,7 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
     { id: 'm', part: 'mcp', action: 'add', words: { simple: 'The Claude app’s settings — add My Curator, The Curator’s MCP server', pro: 'x' } },
     { id: 's', part: 'skills', action: 'refuse', reason: 'upload_only', words: { simple: 'The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', pro: 'x' } }] };
   const s2 = panelHtml(OV, { open: 'connect', connect: { step: 2, harnesses: HARN, harness: 'claude-desktop', role: 'knowledge', label: 'Claude app', plan: PLAN_APP } });
-  ok(/data-su-act="download-skills"[^>]*data-su-skills="my-curator"/.test(s2) && s2.includes('>' + DOWNLOAD_SKILL + '<'), 'step 2 (Knowledge): the upload row offers "Download the skill" (my-curator)');
+  ok(/data-su-act="download-skills"[^>]*data-su-skills="my-curator,curator-continuity"/.test(s2) && s2.includes('>Download the skills<'), 'step 2 (Knowledge): the upload row offers both skills (v4.19.0, F24)');
   ok(!/the setup prompt does it/.test(visible(s2)), 'step 2: no false "the setup prompt does it" for an upload');
   // Step 3's outcome: the refused upload is one line titled by its part, said once, with no second Download.
   const APPLY_APP = { ok: true, runId: 'r', results: [{ id: 'm', part: 'mcp', outcome: 'written', words: { simple: 'x' } },

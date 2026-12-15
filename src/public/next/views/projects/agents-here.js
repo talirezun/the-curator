@@ -19,7 +19,7 @@ import { row } from '../../shared/row.js';
 import { table } from '../../shared/table.js';
 import { marker } from '../../shared/status.js';
 import { setupDoor, FIX_IN_SETUP } from './doors.js';
-import { CLAUDE_APP_NO_COPY_WORD } from '../../shared/words.js';
+import { SKILLS_WORDS } from '../../shared/words.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -27,10 +27,9 @@ export const AGENTS_HERE_TITLE = 'Agent harnesses';
 /** The sidebar row's key (never a project: no domain/project pair carries it). */
 export const AGENTS_HERE_KEY = 'agents-here';
 
-const SKILLS_WORD = Object.freeze({ current: 'Up to date', newer: 'Up to date', older: 'Update available', missing: 'Needs you',
-  // v4.19.0 (F15): the Claude app with no copy of its account's skills on this computer.
-  'not-checked': CLAUDE_APP_NO_COPY_WORD });
-const SKILLS_KIND = Object.freeze({ current: 'ready', newer: 'ready', older: 'update', missing: 'needs-you', 'not-checked': 'unknown' });
+// v4.19.0 (F24): the WORD is the server's one answer (setup-check.js skillsAnswer); here only its mark.
+const SKILLS_KIND = Object.freeze({ current: 'ready', newer: 'ready', older: 'update', part: 'update', missing: 'update', 'not-checked': 'unknown' });
+const skillsKind = (f) => ((f.skills === 'part' || f.skills === 'missing') && f.skillsNeeded === true ? 'needs-you' : SKILLS_KIND[f.skills]);
 
 /** The Setup door for one agent line: Setup › Connect › that agent (its card at level 2). */
 export function agentTarget(harness) {
@@ -80,7 +79,7 @@ export function agentTableHtml(m) {
           conn: l.word === 'Failed' || l.word === 'Not connected' || l.kind === 'needs-you' && !sk ? cell(l.kind, l.word)
             : cell('ready', f.settingsFile ? 'Connected · settings entry' : 'Connected'),
           file: f.settingsFile ? { html: '<code>' + esc(f.settingsFile) + '</code>', text: f.settingsFile } : '—',
-          skills: sk && SKILLS_WORD[sk] ? cell(SKILLS_KIND[sk], SKILLS_WORD[sk]) : '—',
+          skills: sk && SKILLS_KIND[sk] ? cell(skillsKind(f), f.skillsWord || SKILLS_WORDS[sk]) : '—',
           reads: f.reads || '—',
           asked: f.lastAsked || 'never',
         },

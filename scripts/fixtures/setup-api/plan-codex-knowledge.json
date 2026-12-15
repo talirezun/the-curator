@@ -62,6 +62,33 @@
         "pro": "~/.agents/skills/my-curator — add (copy of the shipped skill)"
       },
       "restart": false
+    },
+    {
+      "id": "skills:curator-continuity:~/.agents/skills",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "add",
+      "basis": "absent",
+      "display": "~/.agents/skills/curator-continuity",
+      "skillName": "curator-continuity",
+      "replacingEdited": false,
+      "replacingNewer": false,
+      "installedVersion": null,
+      "appVersion": null,
+      "target": {
+        "abs": "/tmp/curator-world/home/.agents/skills/curator-continuity",
+        "display": "~/.agents/skills/curator-continuity",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "Skills — add curator-continuity",
+        "pro": "~/.agents/skills/curator-continuity — add (copy of the shipped skill)"
+      },
+      "restart": false
     }
   ],
   "refusals": [],
@@ -81,7 +108,7 @@
   "repoWords": null,
   "writes": true,
   "words": {
-    "simple": "The Curator changes 2 things on this computer.",
-    "pro": "2 to write, 0 unchanged, 0 refused."
+    "simple": "The Curator changes 3 things on this computer.",
+    "pro": "3 to write, 0 unchanged, 0 refused."
   }
 }

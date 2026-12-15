@@ -176,7 +176,7 @@ export function statusChip(kind, o) {
  */
 // v4.17.0 (owner rule A9): 'Skills old' RETIRED — an older shipped skill still
 // works, so it is never a need (Setup says "Update available · still works").
-export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'No instructions',
+export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', '1 of 2 skills', 'No instructions',
   'Instructions old', 'Saves under another name', 'No save yet', 'Folder not set', 'Not connected here',
   // Audit m5: two kinds whose truth no word above said.
   'Wrong project', 'Instructions cut off',
@@ -257,7 +257,8 @@ export const MARKER_WORDS = Object.freeze({
     'Waiting for GitHub to confirm']),
   // v4.17.0 (§3.7, owner A9): an OPTIONAL update — quiet, never ◆, never red:
   // the older version still works.
-  'update': Object.freeze(['Update available']),
+  // v4.19.0 (F24): skills that are not all here, for an agent that is on no project yet.
+  'update': Object.freeze(['Update available', '1 of 2 skills', 'No skills']),
   // v4.17.0 (§3.7): a fact about where a thing is, not a need — the project's
   // repository has it and this computer is behind or has not committed it.
   'info': Object.freeze(['Not committed yet', 'Older here']),
