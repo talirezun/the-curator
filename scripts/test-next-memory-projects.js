@@ -869,7 +869,7 @@ routerMod.__setWorkingStateStoreForTest(null);
   eq('...raw kept', lum.harness, 'claude-code');
 
   // ── v3.76.0 (truth audit F7): A TOOL WHOSE HANDOFF WAS OVERWRITTEN IS STILL NAMED ──
-  // Measured: conduit/main, Claude Code saved at 12:15Z, Antigravity saved over
+  // Measured: sluice/main, Claude Code saved at 12:15Z, Antigravity saved over
   // it at 13:28Z, and the rail named Antigravity alone — `tools[]` read current
   // copies only. The journal keeps both saves; the row must name both.
   const mk2 = await call('post', '/:domain/projects', { params: { domain: 'alpha' }, body: { project: 'overtaken' } });

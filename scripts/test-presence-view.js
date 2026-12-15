@@ -184,7 +184,7 @@ console.log('\n§6 friendly names from GET /api/computers');
   ok(names.here.name === 'Mac mini' && M.computerOfMachine('sams-macbook-pro-d4e5f6', names).name === 'MacBook Pro'
     && M.computerOfMachine('mac-d4e5f6', names).name === 'MacBook Pro', 'every computer id of a computer (both installs, the flapped host) → one name');
   ok(M.computerOfMachine('somehost-ffff00', names) === null && M.computerNameMap({ ok: false }) === null, 'unknown → null (the page keeps the host part)');
-  ok(M.computerLabel('sams-mac-mini-f8d40a', names, 'x', { hereSuffix: true }) === 'Mac mini · this computer', 'the relay lane: "Mac mini · this computer"');
+  ok(M.computerLabel('sams-mac-mini-7b2c90', names, 'x', { hereSuffix: true }) === 'Mac mini · this computer', 'the relay lane: "Mac mini · this computer"');
 }
 
 // ── §7 fix round 2 (H1, H5): a newer handoff waiting on GitHub; no raw host name ──
@@ -215,7 +215,7 @@ console.log('\n§7 H1 a newer handoff waiting on GitHub · H5 friendly names onl
     const tbl = M.stepsTableModel(d2, { machineWord: 'computer', pro: true, now: NOW, names });
     ok(!tbl.columns.some((c) => /^c\d/.test(c.id)), 'N-7: Pro’s steps table holds no column per other computer', tbl.columns.map((c) => c.label));
   } else ok(false, 'fixture saved-both.json has another computer and a harness');
-  const relay = { saves: [{ machine: 'sams-mac-mini-f8d40a', at: PRES.now, tool: 'codex', label: 'Codex' }], since: new Date(NOW - 7 * 864e5).toISOString(), windowDays: 7 };
+  const relay = { saves: [{ machine: 'sams-mac-mini-7b2c90', at: PRES.now, tool: 'codex', label: 'Codex' }], since: new Date(NOW - 7 * 864e5).toISOString(), windowDays: 7 };
   const r = M.relayModel(relay, { machineName: (x) => x, isHere: () => true, hereName: 'Mac mini', now: NOW, waiting: [{ name: 'MacBook Pro', count: 1 }] });
   const lane = r.lanes.find((l) => l.name === 'MacBook Pro');
   ok(lane && lane.sub === '1 newer handoff waiting' && lane.waiting === 1, 'H1: n2 — MacBook Pro’s lane says "1 newer handoff waiting" (its lane added when it has no save in the window)', r.lanes);

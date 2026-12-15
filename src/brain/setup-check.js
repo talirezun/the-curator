@@ -2181,7 +2181,7 @@ export function collectProjectSetup(o) {
   const hereInstalls = new Set(o.machine?.installIds || []);
   for (const id of hereIds) { const i = installIdOf(id); if (i) hereInstalls.add(i); }
   // THIS COMPUTER, by installation id as well as by exact name (v3.78.0):
-  // `mac-17d23c` and `talis-macbook-pro-17d23c` are one install (D10), and an
+  // `mac-c04d6b` and `pat-macbook-pro-c04d6b` are one install (D10), and an
   // exact-name comparison called one of them another computer. The id-less
   // guard is tray-summary's: a bare hostname has no install id and matches
   // only exactly.
@@ -3281,7 +3281,7 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
  *
  * A row is keyed by the installation id — the trailing id of
  * `<hostname-slug>-<install-id>` (`installIdOf`, tray-summary's rule, never a
- * copy). `mac-17d23c` and `talis-macbook-pro-17d23c` are the same install
+ * copy). `mac-c04d6b` and `pat-macbook-pro-c04d6b` are the same install
  * under two hostname spellings (working-state.js D10), so they are one row
  * with two names. A name with no install id (a pre-D9 bare hostname) is its
  * own row.
@@ -3385,9 +3385,9 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     // EXACT tie (two saves stamped in the same millisecond — the agent clock
     // is ISO with ms resolution), the name that is an install's CURRENT
     // machine id on this Mac wins (it carries today's hostname slug; an
-    // alias like `mac-17d23c` is a pre-D10 spelling), then plain lexical
+    // alias like `mac-c04d6b` is a pre-D10 spelling), then plain lexical
     // order. Before v3.79.0 a tie fell straight to lexical order, which puts
-    // `mac-…` ahead of `talis-macbook-pro-…` — the one way `test-setup-routes`
+    // `mac-…` ahead of `pat-macbook-pro-…` — the one way `test-setup-routes`
     // §9 could read the alias as primary.
     const cur = (n) => (currentIds.has(n) ? 1 : 0);
     const names = [...r.names.entries()]

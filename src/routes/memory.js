@@ -623,7 +623,7 @@ export function toolsOf(scopes) {
     // A handoff is ONE file per (scope, machine), so when a second tool saves
     // into the same pair the first tool's copy is replaced — and a list read
     // off current copies alone dropped that tool from the rail while it had
-    // saved minutes earlier (measured: conduit/main, Claude Code at 12:15Z,
+    // saved minutes earlier (measured: sluice/main, Claude Code at 12:15Z,
     // Antigravity over it at 13:28Z; the rail named Antigravity only). The
     // journal keeps every save with its own tool and its own clock
     // (`saveTimes` / `saveHarnesses`, index-aligned, the agent's `at` only —

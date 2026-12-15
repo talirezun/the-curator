@@ -49,9 +49,9 @@ const files = [
   { id: 'eeee01', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-01T00:00:00.000Z' },
   { id: 'eeee02', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-02T00:00:00.000Z' },
 ];
-const g = mn.groupComputers2({ files, installIdsHere: ['f8d40a', '9a9a9a'], machinesSeen: ['sams-mac-mini-f8d40a', 'sams-macbook-pro-a1b2c3', 'mac-d4e5f6', 'old-box', 'anas-macbook-air-bbbb01'] });
+const g = mn.groupComputers2({ files, installIdsHere: ['7b2c90', '9a9a9a'], machinesSeen: ['sams-mac-mini-7b2c90', 'sams-macbook-pro-a1b2c3', 'mac-d4e5f6', 'old-box', 'anas-macbook-air-bbbb01'] });
 const byKey = new Map(g.map((x) => [x.key, x]));
-ok(g[0].here && g[0].installIds.includes('f8d40a') && g[0].installIds.includes('9a9a9a'), 'this computer first, its installs one group', JSON.stringify(g[0]));
+ok(g[0].here && g[0].installIds.includes('7b2c90') && g[0].installIds.includes('9a9a9a'), 'this computer first, its installs one group', JSON.stringify(g[0]));
 const mbp = g.find((x) => x.installIds.includes('a1b2c3'));
 // Audit L2: when BOTH installs have a file, the edge needs both to declare it.
 ok(mbp && !mbp.installIds.includes('d4e5f6'), 'BOTH have a file, ONE side declares: no edge (a file cannot pull another computer in)', JSON.stringify(mbp));
@@ -60,17 +60,17 @@ ok(mbp && !mbp.installIds.includes('d4e5f6'), 'BOTH have a file, ONE side declar
   ok(both.some((x) => x.installIds.includes('a1b2c3') && x.installIds.includes('d4e5f6')), 'both declare it: one computer', JSON.stringify(both));
   const noFile = mn.groupComputers2({ files: [files[1]], installIdsHere: [], installIdsSeen: ['a1b2c3'] });
   ok(noFile.some((x) => x.installIds.includes('a1b2c3') && x.installIds.includes('d4e5f6')), 'the other install has NO file: one side’s word counts', JSON.stringify(noFile));
-  const hijack = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
-    { id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
+  const hijack = mn.groupComputers2({ files: [{ id: '7b2c90', name: 'Mac mini', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
+    { id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['7b2c90'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['7b2c90'] });
   ok(hijack[0].here && !hijack[0].installIds.includes('bad001') && mn.computerName(hijack[0]) === 'Mac mini', 'another file naming THIS computer as its sibling cannot rename it', JSON.stringify(hijack));
 }
 // R3 (fix round 2): the same hijack BEFORE this computer has its own file —
 // one-sided, so it never joins this computer's group.
 {
-  const early = mn.groupComputers2({ files: [{ id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
+  const early = mn.groupComputers2({ files: [{ id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['7b2c90'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['7b2c90'] });
   const h = early.find((x) => x.here);
   ok(h && !h.installIds.includes('bad001') && early.some((x) => !x.here && x.installIds.includes('bad001')), 'R3: another computer’s one-sided claim never joins THIS computer, also before this computer has its own file', JSON.stringify(early));
-  const own = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: ['cc22dd'], updatedAt: '2026-12-04T09:00:00.000Z' }], installIdsHere: ['f8d40a'], installIdsSeen: ['cc22dd'] });
+  const own = mn.groupComputers2({ files: [{ id: '7b2c90', name: 'Mac mini', nameSource: 'user', siblings: ['cc22dd'], updatedAt: '2026-12-04T09:00:00.000Z' }], installIdsHere: ['7b2c90'], installIdsSeen: ['cc22dd'] });
   ok(own.find((x) => x.here).installIds.includes('cc22dd'), 'R3 control (C-2): THIS computer’s own file naming a sibling with no file still joins it (the checkout that never backs up)', JSON.stringify(own));
 }
 const mbp17 = g.find((x) => x.installIds.includes('d4e5f6'));

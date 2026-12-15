@@ -261,10 +261,10 @@ try {
 
   section('§9  one computer, two installs, three names (v3.78.0)');
   {
-    // The maintainer's MacBook, 2026-09-28: the Mac app (acb035), a source
-    // checkout (17d23c) and that checkout's pre-D10 alias (mac-17d23c).
+    // The maintainer's MacBook, 2026-09-28: the Mac app (3e8f1d), a source
+    // checkout (c04d6b) and that checkout's pre-D10 alias (mac-c04d6b).
     await store.createProject(D, 'fleet', { brief: '# Project brief — fleet\n\n## Standing brief\n\nx\n' });
-    for (const [machine, harness, scope] of [['mac-17d23c', 'Antigravity', 'antigravity'], ['talis-macbook-pro-17d23c', 'Antigravity', 'antigravity'], ['talis-macbook-pro-acb035', 'Claude Code', 'claude-code']]) {
+    for (const [machine, harness, scope] of [['mac-c04d6b', 'Antigravity', 'antigravity'], ['pat-macbook-pro-c04d6b', 'Antigravity', 'antigravity'], ['pat-macbook-pro-3e8f1d', 'Claude Code', 'claude-code']]) {
       // DISTINCT agent timestamps (v3.79.0): the store stamps a save with the
       // wall clock in ms, and two saves ~2 ms apart can in principle share a
       // millisecond. The primary name is "newest save", so the fixture makes
@@ -276,14 +276,14 @@ try {
       if (!s.ok) throw new Error(`fixture save ${machine}: ${s.reason}`);
     }
     const SUPPORT = path.join(HOME, 'Library', 'Application Support', 'The Curator');
-    w(path.join(SUPPORT, '.curator-machine-id'), 'talis-macbook-pro-acb035\n');
-    w(path.join(SUPPORT, '.curator-install-id'), 'acb035\n');
+    w(path.join(SUPPORT, '.curator-machine-id'), 'pat-macbook-pro-3e8f1d\n');
+    w(path.join(SUPPORT, '.curator-install-id'), '3e8f1d\n');
     // The checkout is found through the install Claude Desktop's my-curator entry launches.
     const SRC = path.join(TMP, 'src-checkout');
     w(path.join(SRC, 'package.json'), JSON.stringify({ name: 'the-curator' }));
     w(path.join(SRC, 'bin', 'curator.js'), '');
-    w(path.join(SRC, '.curator-machine-id'), 'talis-macbook-pro-17d23c\n');
-    w(path.join(SRC, '.curator-install-id'), '17d23c\n');
+    w(path.join(SRC, '.curator-machine-id'), 'pat-macbook-pro-c04d6b\n');
+    w(path.join(SRC, '.curator-install-id'), 'c04d6b\n');
     w(path.join(HOME, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),
       JSON.stringify({ mcpServers: { 'my-curator': { command: '/bin/sh', args: [path.join(SRC, 'mcp', 'server.js'), '--domains-path', DOMAINS] }, zzother: { env: { K: SECRET } } } }));
     const r = await call('GET', `/api/setup/projects/${D}/fleet`);
@@ -291,14 +291,14 @@ try {
       '1 computer, 2 installs, 3 names', r.body.counts);
     const here = (r.body.physical || []).find((p) => p.thisComputer);
     ok(here && here.installs.length === 2 && here.installs.every((i) => i.thisComputer), 'both installs are in this Mac\'s one physical group', r.body.physical);
-    const src = r.body.computers.find((c) => c.key === 'install:17d23c');
+    const src = r.body.computers.find((c) => c.key === 'install:c04d6b');
     // Three separate checks (v3.79.0): one conjunction failed once and did not
     // say which part — each now names itself, with the evidence.
     ok(src && src.installKind === 'source', 'the checkout: kind source', { src, installs: r.body.machine?.installs });
-    ok(src && src.primary === 'talis-macbook-pro-17d23c', 'the checkout: its newest-saved name is primary', { names: src?.names, saves: src?.saves });
-    ok(src && src.aliases.join() === 'mac-17d23c', 'the checkout: the pre-D10 name is its alias', src?.aliases);
-    ok(r.body.computers.find((c) => c.key === 'install:acb035')?.installKind === 'app', 'the Mac app install: kind app');
-    ok(r.body.machine.installIds.includes('acb035') && r.body.machine.installIds.includes('17d23c'), 'the machine facts list both installation ids');
+    ok(src && src.primary === 'pat-macbook-pro-c04d6b', 'the checkout: its newest-saved name is primary', { names: src?.names, saves: src?.saves });
+    ok(src && src.aliases.join() === 'mac-c04d6b', 'the checkout: the pre-D10 name is its alias', src?.aliases);
+    ok(r.body.computers.find((c) => c.key === 'install:3e8f1d')?.installKind === 'app', 'the Mac app install: kind app');
+    ok(r.body.machine.installIds.includes('3e8f1d') && r.body.machine.installIds.includes('c04d6b'), 'the machine facts list both installation ids');
     ok(!JSON.stringify(r.body).includes(SECRET) && !JSON.stringify(r.body).includes('zzother'), 'no other server\'s name or secret');
   }
 
@@ -458,7 +458,7 @@ try {
     // repository candidate (no MCP entry points at it). Before the fix its
     // saves read as a second computer.
     await store.createProject(D, 'solo2', { brief: '# Project brief — solo2\n\n## Standing brief\n\nx\n' });
-    for (const [machine, harness, scope] of [['mac-5d5d5d', 'Antigravity', 'antigravity'], ['talis-macbook-pro-5d5d5d', 'Antigravity', 'antigravity'], ['talis-macbook-pro-acb035', 'Claude Code', 'claude-code']]) {
+    for (const [machine, harness, scope] of [['mac-5d5d5d', 'Antigravity', 'antigravity'], ['pat-macbook-pro-5d5d5d', 'Antigravity', 'antigravity'], ['pat-macbook-pro-3e8f1d', 'Claude Code', 'claude-code']]) {
       const s = await store.saveWorkingState(D, { project: 'solo2', scope, machine, harness, headline: machine, nowState: 'x', nextSteps: ['y'] });
       if (!s.ok) throw new Error(`fixture save ${machine}: ${s.reason}`);
     }
@@ -466,7 +466,7 @@ try {
     w(path.join(CO, '.curator-project'), `${D}/solo2\n`);
     w(path.join(CO, 'package.json'), JSON.stringify({ name: 'the-curator' }));
     w(path.join(CO, 'bin', 'curator.js'), '');
-    w(path.join(CO, '.curator-machine-id'), 'talis-macbook-pro-5d5d5d\n');
+    w(path.join(CO, '.curator-machine-id'), 'pat-macbook-pro-5d5d5d\n');
     w(path.join(CO, '.curator-install-id'), '5d5d5d\n');
     const cj = JSON.parse(readFileSync(path.join(HOME, '.claude.json'), 'utf8'));
     cj.projects[CO] = {};

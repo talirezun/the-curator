@@ -15,7 +15,7 @@
  *      whitespace forms → "known" (never "known-edited"), and the update leaves
  *      the text outside the section byte-identical: no kept words, no note.
  *   §2 the scrubbed real-state shapes: two-domain-note-committed-claude.md
- *      (built from the emerald-shield shape), domain-note-claude.md and the
+ *      (built from the silver-harbor shape), domain-note-claude.md and the
  *      real-states civic-shield CLAUDE.md → update, the note gone, the rest of
  *      the file byte for byte.
  *   §3 THE GUARD (section-write.js outsideKept): after an update the text
@@ -109,7 +109,7 @@ try {
     ok(kc.some((c) => NOTE_RE.test(c.text)), 'knownCompositions lists the domain-note rendering');
   }
 
-  section('§2  the scrubbed real-state shapes (emerald-shield, civic-shield)');
+  section('§2  the scrubbed real-state shapes (silver-harbor, civic-shield)');
   {
     const cases = [
       [path.join(FIX, 'two-domain-note-committed-claude.md'), 'tidal-shield', 'v4.16.0'],

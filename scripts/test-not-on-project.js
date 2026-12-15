@@ -10,7 +10,7 @@
  * on, a harness the orchestrator assigned a task to is on the project
  * (`assignedTools`, the server's setup-check.js assignedToolIds).
  *
- * The emerald-shield shape (the owner uses only one harness there): the
+ * The silver-harbor shape (the owner uses only one harness there): the
  * harness that saved is ready; Codex and Antigravity never saved, Codex has
  * "AGENTS.md is missing" and its skills missing, Antigravity's instructions
  * don't mention the project. Before the fix they counted in Needs you
@@ -46,8 +46,8 @@ const SC = await import('../src/brain/setup-check.js');
 
 const load = (n) => JSON.parse(readFileSync(path.join(HERE, 'fixtures', 'agents-setup', n + '.json'), 'utf8'));
 
-/** The emerald-shield shape, from the real ready payload. */
-function emerald() {
+/** The silver-harbor shape, from the real ready payload. */
+function silver() {
   const d = load('ready');
   const ag0 = d.tools.find((t) => t.id === 'antigravity');
   const now = Date.parse(d.checkedAt);
@@ -92,7 +92,7 @@ function surfaces(d) {
 
 section('§1 never saved here or anywhere → Not on this project, on every surface');
 {
-  const d = emerald();
+  const d = silver();
   const s = surfaces(d);
   ok(s.home === 0 && s.setupAndSidebar === 0 && s.page === 0, `Home ${s.home}, Setup/sidebar ${s.setupAndSidebar}, project page ${s.page}: all 0`, s.rows);
   for (const id of ['codex', 'opencode']) {
@@ -116,7 +116,7 @@ section('§1 never saved here or anywhere → Not on this project, on every surf
 
 section('§2 the row keeps a quiet way to set it up (its reader)');
 {
-  const d = emerald();
+  const d = silver();
   const g = M.harnessGrid(d, { machineWord: 'Mac' });
   const P = await import('../src/public/next/views/projects/page.js');
   const html = P.harnessGridHtml(g);
@@ -126,7 +126,7 @@ section('§2 the row keeps a quiet way to set it up (its reader)');
 
 section('§3 the orchestrator assigned it a task → on the project, the same on every surface');
 {
-  const d = { ...emerald(), assignedTools: ['codex'] };
+  const d = { ...silver(), assignedTools: ['codex'] };
   const s = surfaces(d);
   const t = d.tools.find((x) => x.id === 'codex');
   ok(SS.notOnProject(t, d) === false, 'codex: on the project (assigned)');
@@ -134,7 +134,7 @@ section('§3 the orchestrator assigned it a task → on the project, the same on
   ok(M.harnessRow(t, d, {}).kind === 'needs-you', 'codex: its row needs you');
   ok(SS.notOnProject(d.tools.find((x) => x.id === 'opencode'), d) === true, 'opencode (not assigned): still not on it');
   // And a save anywhere does the same (another computer's, lane copy included: the server folds it into `saved`).
-  const e = emerald();
+  const e = silver();
   e.tools[1].saved = { state: 'ok', at: e.checkedAt, scope: 'codex', machine: 'other-mac', thisMachine: false };
   ok(SS.notOnProject(e.tools[1], e) === false, 'a save on another computer puts it on the project');
   // …but not on THIS computer's list of needs (P12): quiet; a part is missing here, so its word (v4.19.0: "Not here yet" is retired).
@@ -150,7 +150,7 @@ section('§3b P12: a fact this computer cannot check is neutral on the drawer\'s
   const V = await import('../src/public/next/shared/viz.js');
   const html = V.stepsRail({ steps: [{ label: 'Connected', state: 'done' }, { label: 'Skills', state: 'unseen' }, { label: 'Saved', state: 'now' }] });
   ok(/data-step-state="unseen"/.test(html) && !/kit-steps-num[^<]*>2</.test(html) && /can’t be checked here/.test(html), 'the rail draws an unseen step with the neutral mark, no number, said as "can’t be checked here"');
-  const d = emerald();
+  const d = silver();
   const t = { ...d.tools[0], id: 'claude-desktop', label: 'Claude app', place: 'Code tab', reads: ['CLAUDE.md'], saved: { ...d.tools[0].saved, at: d.checkedAt, thisMachine: false, machine: 'other-mac' }, skills: { state: 'cant-check', word: 'can’t check here', info: 'claude-app-skills' }, skillsTarget: { accountHeld: true }, parts: undefined };
   d.tools[0] = t;
   const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac' });

@@ -277,11 +277,11 @@ try {
   step('…the link copied and the card stayed (no second screen)', await page.evaluate(() => !!document.querySelector('#su-card #su-card-do')));
   await pressAt('#su-card-do');
   await until('the outcome line', () => document.querySelectorAll('#setup-dock .su-done-line').length === 1, null, 20000);
-  await until('the next card', () => /field-notes/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
+  await until('the next card', () => /cedar-notes/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
   let dl = await doneLines();
   step('Connect → ONE outcome line "OpenCode connected" with its Undo, in place (' + (presses) + ' presses from the card)', dl.length === 1 && /OpenCode connected/.test(dl[0].text) && dl[0].undo, JSON.stringify(dl));
   card = await cardNow();
-  step('…and the next card appears: field-notes alone (the first instructions card is one project), Update available, 1 of 6', card.title === 'field-notes · agent instructions' && /Update available/.test(card.k) && /1 of 6/i.test(card.k), JSON.stringify(card));
+  step('…and the next card appears: cedar-notes alone (the first instructions card is one project), Update available, 1 of 6', card.title === 'cedar-notes · agent instructions' && /Update available/.test(card.k) && /1 of 6/i.test(card.k), JSON.stringify(card));
   await pressAt('#su-card-go');
   await until('the section diff', () => !!document.querySelector('#su-card .su-diff') && !!document.getElementById('su-ia-go'), null, 20000);
   const c3a = await page.evaluate(() => ({ go: document.getElementById('su-ia-go').textContent.trim(), primaries: document.querySelectorAll('#su-card .btn-primary').length, file: (document.querySelector('#su-card .su-card-file') || {}).textContent || '', list: document.querySelectorAll('#su-card .su-steps li').length, text: (document.querySelector('#su-card .su-card-s') || {}).textContent || '' }));
@@ -289,11 +289,11 @@ try {
   await shot('03a-card-what-changes-light-1440');
   await pressAt('#su-ia-go');
   await until('two outcome lines', () => document.querySelectorAll('#setup-dock .su-done-line').length === 2, null, 20000);
-  await until('the rest together', () => /lumina and conduit/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
+  await until('the rest together', () => /lumina and sluice/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
   dl = await doneLines();
   card = await cardNow();
-  step('03b: outcome lines stack newest first, each with Undo (field-notes updated · OpenCode connected)', dl.length === 2 && /field-notes updated/.test(dl[0].text) && /OpenCode connected/.test(dl[1].text) && dl.every((d) => d.undo), JSON.stringify(dl));
-  step('03b: the next card covers the rest together — "lumina and conduit · agent instructions", "The same update as field-notes…", the team repositories asked on it', card.title === 'lumina and conduit · agent instructions' && /The same update as field-notes/.test(card.text) && /agentlink and emerald-shield are shared with your team/.test(card.text), JSON.stringify(card));
+  step('03b: outcome lines stack newest first, each with Undo (cedar-notes updated · OpenCode connected)', dl.length === 2 && /cedar-notes updated/.test(dl[0].text) && /OpenCode connected/.test(dl[1].text) && dl.every((d) => d.undo), JSON.stringify(dl));
+  step('03b: the next card covers the rest together — "lumina and sluice · agent instructions", "The same update as cedar-notes…", the team repositories asked on it', card.title === 'lumina and sluice · agent instructions' && /The same update as cedar-notes/.test(card.text) && /agentlink and silver-harbor are shared with your team/.test(card.text), JSON.stringify(card));
   await shot('03b-card-done-undo-light-1440');
   await pressAt('#su-card-go');
   await until('the team choices', () => document.querySelectorAll('#su-card .su-pick').length === 2 && !!document.getElementById('su-ia-go'), null, 20000);
@@ -303,7 +303,7 @@ try {
   await delay(300);
   await shot('06a-migration-preview-light-1440-tall');
   await page.setViewport(1440, 900, 1);
-  // Undo in place: the field-notes line's own Undo.
+  // Undo in place: the cedar-notes line's own Undo.
   await pressAt('#setup-dock .su-done-line [data-su-act="undo-done"]');
   await until('put back', () => /put back/.test((document.querySelector('#setup-dock .su-done-line') || {}).textContent || ''), null, 20000);
   step('Undo on an outcome line puts it back, in place ("· put back")', true);
@@ -312,7 +312,7 @@ try {
   world = macWorld();
   await reload('light');
   const rows5 = await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-opens-setup="1"]')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hm-need-title').textContent, level: r.getAttribute('data-level') })));
-  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'field-notes,lumina,conduit,Codex', JSON.stringify(rows5));
+  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'cedar-notes,lumina,sluice,Codex', JSON.stringify(rows5));
   for (const r of rows5) {
     presses = 0;
     await pressAt('.hm-need[data-need="' + r.key + '"] [data-setup-door]');
@@ -479,7 +479,7 @@ try {
     const al = await page.evaluate(() => (document.querySelector('#setup-dock #su-li-project-projects-agentlink') || {}).textContent || '');
     step('a fresh browser profile: agentlink reads "Left as it is" (never asked again)', /Left as it is/.test(al), al);
     const card = await cardNow();
-    step('…and the team card asks only about emerald-shield', !!card && !/agentlink/.test(card.text), JSON.stringify(card));
+    step('…and the team card asks only about silver-harbor', !!card && !/agentlink/.test(card.text), JSON.stringify(card));
     await closeSetup();
     world = null;
     await page.send('Fetch.disable');
