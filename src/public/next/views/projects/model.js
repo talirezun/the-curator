@@ -24,7 +24,7 @@
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
-import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER } from '../../shared/words.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER, SKILLS_WORDS } from '../../shared/words.js';
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
@@ -2181,7 +2181,8 @@ export const REASON_OF_KIND = Object.freeze({
 });
 export function reasonWordOfItem(f) {
   const k = String((f && f.kind) || '');
-  if (k === 'skills') return 'No skills';
+  // v4.19.0 (F24): the word is the server's one answer (setup-check.js skillsAnswer), carried by the item; never worked out here.
+  if (k === 'skills') return f && isStr(f.word) && f.word ? f.word : SKILLS_WORDS.missing;
   return Object.prototype.hasOwnProperty.call(REASON_OF_KIND, k) ? REASON_OF_KIND[k] : null;
 }
 
@@ -2231,7 +2232,8 @@ export function harnessState(t, data, o = {}) {
   const w = f ? reasonWordOfItem(f) : null;
   if (w) return { kind: 'needs-you', word: w };
   if (nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder')) return { kind: 'needs-you', word: 'Folder not set' };
-  return { kind: 'needs-you', word: (nx && STEP_REASON[nx.key]) || 'Needs you' };
+  const sa = nx && nx.key === 'skills' && t && t.skills && t.skills.answer && isStr(t.skills.answer.word) ? t.skills.answer.word : null;
+  return { kind: 'needs-you', word: sa || (nx && STEP_REASON[nx.key]) || 'Needs you' };
 }
 
 /** T1: connectionProvenHere lives in setup-step.js (ONE test, re-exported here). */

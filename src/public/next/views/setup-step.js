@@ -55,7 +55,7 @@ import { freshnessTier } from '../shared/age.js';
 // (import-free, DOM-free — the suite still imports this module in Node).
 import { listRowBodyHtml } from '../shared/model-row.js';
 import { machineWord as thisMachine, browserPlatform } from '../shared/platform.js';
-import { READY_WORDS } from '../shared/words.js';
+import { READY_WORDS, SKILLS_WORDS } from '../shared/words.js';
 import { shortMachineNames } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
@@ -638,6 +638,8 @@ function fixButton(fx, f, repo, primary) {
       return isStr(tool) ? b('copy-snippet', label(simple ? 'Copy the setup text' : 'Copy MCP entry'), ' data-tool="' + escapeHtml(tool) + '"') : '';
     }
     case 'download-skill': {
+      // v4.19.0 (F24): one of the two is here: ONE press in Setup adds the other (no .zip to download).
+      if (isStr(f.tool) && f.word === SKILLS_WORDS.part) return skillsUpdateButton({ id: f.tool }, 'Add the missing skill');
       const href = isStr(fx.href) && SKILL_HREF_RE.test(fx.href) ? fx.href
         : (isStr(fx.skill) && SKILL_NAME_RE.test(fx.skill) ? '/api/setup/skills/' + fx.skill + '.zip' : null);
       if (!href) return '';
@@ -1851,9 +1853,9 @@ export function skillsNewerOf(t) {
 export function skillsUpdateAttrs(t) {
   return { 'data-su-open': 'skills-update', 'data-su-harness': String((t && t.id) || '') };
 }
-function skillsUpdateButton(t) {
+function skillsUpdateButton(t, label) {
   const a = skillsUpdateAttrs(t);
-  return '<button type="button" class="btn btn-secondary btn-xs" data-su-open="' + escapeHtml(a['data-su-open']) + '" data-su-harness="' + escapeHtml(a['data-su-harness']) + '">Update the skills</button>';
+  return '<button type="button" class="btn btn-secondary btn-xs" data-su-open="' + escapeHtml(a['data-su-open']) + '" data-su-harness="' + escapeHtml(a['data-su-harness']) + '">' + (label || 'Update the skills') + '</button>';
 }
 
 /** This app's own skill downloads for a tool (a payload href is data). */

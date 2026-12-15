@@ -42,6 +42,8 @@ const V = await import('../src/public/next/views/setup/level.js');
 const IT = await import('../src/public/next/views/setup/items.js');
 const AH = await import('../src/public/next/views/projects/agents-here.js');
 const HM = await import('../src/public/next/views/home/model.js');
+const PM = await import('../src/public/next/views/projects/model.js');
+const SS = await import('../src/public/next/views/setup-step.js');
 const { setStrictVocab } = await import('../src/public/next/shared/status.js');
 const { planSetup, skillsForRole } = await import('../src/brain/setup-install/plan.js');
 const { applySetup, planUndo, executeUndo } = await import('../src/brain/setup-install/execute.js');
@@ -136,6 +138,19 @@ section('§3 Setup installs both; a newer or changed copy is left alone');
   ok('the card’s one button says Add', /su-card-do[^]*?<span>Add<\/span>/.test(SK.flow.html(st, { pro: false })));
   await SK.flow.press('apply', null, st, { post: async () => ({ ok: true, runId: '20261215T100000Z-abcdef', results: [{ outcome: 'refused', reason: 'skills_newer_or_changed' }, { outcome: 'created' }] }), render() {}, changed() {}, focus() {}, finish() {} });
   ok('★ the copy that was left alone is not “1 part was not done”', st.outcome.kind === 'ready' && st.added === true, st.outcome);
+}
+
+section('§3b the project page takes the one answer (v4.19.0, K request 1)');
+{
+  put({ 'my-curator': 1 });
+  const rows = S.collectMachineSetup({ home: W.HOME, repo: '', skillsDir: SRC, domainsDir: DOM }).filter((r) => r.id === 'antigravity');
+  const data = S.collectProjectSetup({ domain: 'code', project: 'ticket-search', pairs: [], machine: { ids: ['desk-a1b2c3'] }, machineRows: rows, repo: null, template: '', usedHere: ['antigravity'], home: W.HOME, now: NOW });
+  const fix = data.toFix.find((f) => f.tool === 'antigravity' && f.kind === 'skills');
+  const folder = PM.skillsFolders(data).find((r) => /antigravity|gemini/i.test(r.folder + (r.meta || '')));
+  eq('★ the project page says “1 of 2 skills”: its reason word, its skills folder row', [PM.reasonWordOfItem(fix), folder && folder.word], ['1 of 2 skills', '1 of 2 skills']);
+  eq('…and with none of the two, “No skills” as before', PM.reasonWordOfItem({ kind: 'skills' }), 'No skills');
+  const btn = String(SS.fixButtons(fix, null));
+  ok('…its step offers the one press in Setup, not two downloads', /data-su-open="skills-update" data-su-harness="antigravity"/.test(btn) && !/\.zip/.test(btn), btn);
 }
 
 section('§4 the real home');
