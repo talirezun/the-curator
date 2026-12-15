@@ -34,7 +34,7 @@ const TIMEOUT_MS = 5000;
 
 let _exec = null;
 /** TEST-ONLY: observe or replace the runner `(file, args, opts) → Promise<{code, stdout}>`. null → the real one. */
-export function __setGitRunnerForTest(fn) { _exec = typeof fn === 'function' ? fn : null; repoMemo.clear(); dateMemo.clear(); }
+export function __setGitRunnerForTest(fn) { _exec = typeof fn === 'function' ? fn : null; repoMemo.clear(); dateKept.clear(); }
 
 function realRun(file, args, opts) {
   return new Promise((resolve) => {
@@ -180,7 +180,7 @@ const literal = (n) => ':(literal)' + n;
 //      id, upstream, ahead/behind, and each name's XY / untracked / ignored
 //   3. ls-files -z -- names                                         tracked
 //   (gitFacts only, per tracked file) log -1 --format=%cI -- name: its last
-//      commit time, exactly as before, kept by the same fingerprint (dateMemo)
+//      commit time, kept by the commit it was asked of (lastCommitDate)
 //   only when ahead > 0:  log --name-only @{u}..HEAD   (repoFileFacts: a commit not pushed touched it)
 //                         diff --name-only @{u}...HEAD (gitFacts: differs from the merge base)
 //   only when behind > 0: diff --name-only HEAD...@{u}
@@ -272,23 +272,37 @@ async function readRepoUncached(repo, names) {
       behind: behindDiff ? behindDiff.has(prefix + n) : false,
     };
   }
-  return { ok: true, repo: true, branch, commit, upstream, ahead, behind, fetchedAt, files };
+  const oid = s && /^[0-9a-f]{40,64}$/.test(s.oid || '') ? s.oid : null;
+  return { ok: true, repo: true, branch, commit, oid, upstream, ahead, behind, fetchedAt, files };
 }
 
-// Each file's last commit time, asked ONLY by gitFacts (the route marks' "when"), per file,
-// exactly as before (`log -1 -- name`: one walk for several names follows a merge's other
-// parent and can name a different commit — test-cpu-v4171 §3b found it). Kept by the same
-// fingerprint, so a page load asks it once per tracked instruction file and never again.
-const dateMemo = memo({
-  ttlMs: FACTS_TTL_MS,
-  compute: async (key) => {
-    const [repo, name] = key.split('\0');
-    const r = await gitRead(repo, ['log', '-1', '--format=%cI', '--', literal(name)]);
-    return r.code === -1 ? { ok: false } : { ok: true, at: iso(line(r)) };
-  },
-  keep: (v) => !!v && v.ok === true,
-  maxKeys: 512,
-});
+// Each file's last commit time, asked ONLY by gitFacts (the route marks' "when"), per file
+// (`log -1 -- name`: one walk for several names follows a merge's other parent and can name a
+// different commit — test-cpu-v4171 §3b found it).
+//
+// v4.19.0: kept by the COMMIT it is asked of, with no lifetime. "When did a commit at or before X
+// last touch this file?" has one answer for a given X, so nothing can make it stale: a new commit,
+// a checkout or a pull is another X and is asked again. The commit id is passed to git, so an
+// answer can never be kept under a commit it was not read from. What can change an answer for the
+// SAME commit is how much history git shows — a shallow clone deepened, a graft, a replaced
+// object — so those files' stat keys are in the key. Until v4.19.0 this had the one-minute
+// lifetime of the reading beside it: with Setup open, every file of every project once a minute.
+const dateKept = new Map();   // key → Promise<{ok, at}>
+const DATES_MAX = 512;
+function lastCommitDate(repo, oid, name) {
+  const g = findGitDirs(repo);
+  const history = g ? ['shallow', 'info/grafts', 'refs/replace'].map((f) => statKey(path.join(g.common, f))).join(':') : '-';
+  const key = [repo, oid, history, name].join('\0');
+  const hit = dateKept.get(key);
+  if (hit) return hit;
+  const p = gitRead(repo, ['log', '-1', '--format=%cI', oid, '--', literal(name)])
+    .then((r) => (r.code === 0 ? { ok: true, at: iso(line(r)) } : { ok: false }), () => ({ ok: false }));
+  dateKept.set(key, p);
+  if (dateKept.size > DATES_MAX) dateKept.delete(dateKept.keys().next().value);
+  // A git that did not answer is never kept.
+  p.then((v) => { if (!v.ok && dateKept.get(key) === p) dateKept.delete(key); });
+  return p;
+}
 
 const repoMemo = memo({
   ttlMs: FACTS_TTL_MS,
@@ -357,7 +371,7 @@ export async function gitFacts(repo, files = []) {
       const tracked = f.tracked === true;
       let lastCommitAt = null;
       if (tracked && r.commit) {
-        const d = await dateMemo.get([repo, name].join('\0'), repoFingerprint(repo, [name]));
+        const d = r.oid ? await lastCommitDate(repo, r.oid, name) : null;
         lastCommitAt = d && d.ok ? d.at : null;
       }
       const ignored = !!e && e.kind === '!';
