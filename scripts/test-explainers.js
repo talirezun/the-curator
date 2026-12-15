@@ -240,6 +240,8 @@ const REQUIRED = [
   'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.set-up-later',
   // v4.12.0 integration (screen note C6): another computer's ⓘ on Home.
   'home.other-computer',
+  // v4.19.0 (U3): another person's node on Home.
+  'home.other-person',
   // v4.15.1 (U2): the Agents' brain card's own ⓘ on Home (it was named "About Home").
   'home.agents-brain',
   'projects.cant-check',
@@ -252,6 +254,7 @@ const REQUIRED = [
   'backup.auto',
   // v4.18.0 (contract §10): the Tasks tab and a task's drawer.
   'projects.tasks',
+  'projects.task-list',      // v4.19.0 (package U2): the ⓘ beside Tasks in Simple
 ];
 for (const k of REQUIRED) ok(keys.includes(k), `COPY.md §2–§3 entry "${k}" is present`);
 ok(keys.every((k) => REQUIRED.includes(k)), `…and nothing else (${keys.length} entries) — a new entry is added here as well, on purpose`);

@@ -15,7 +15,7 @@
  *   §9 what Home, Tasks and the widget get; a GET writes nothing; Teams off adds nothing
  */
 import http from 'node:http';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { counter } from './test-helpers/orchestration-world.mjs';
 import { makeTeamWorld, ROOT, REPO, ANA, BEN, CARA, fingerprint, mod } from './test-helpers/team-world.mjs';
@@ -65,6 +65,7 @@ let wakes = 0;
 TEAM.__setTeamRoutesForTest({ wake: async () => { wakes++; } });
 const app = express(); app.use(express.json());
 app.use('/api/team', TEAM.default); app.use('/api/memory', MEMORY.default); app.use('/api/presence', presenceRouter); app.use('/api/needs', needsRouter);
+app.use('/api/domains', (await import(mod('src/routes/domains.js'))).default);
 const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
 const port = server.address().port;
 const replies = [];
@@ -290,6 +291,24 @@ section('§8 leave, remove, stop, delete');
   const del = (c, url, project) => on(c, () => raw('DELETE', `/api/memory${url}`, { confirm: project }, { origin }));
   const live = await del(ben, '/work/projects/ticket-search', 'ticket-search');
   ok(live.status === 409 && live.body.reason === 'team-live' && live.body.role === 'member' && /Leave it first/.test(live.body.error), '★ a live Team project is not deleted: leave first', live.body);
+  // v4.19.0: the whole domain: the server refuses, not only the screen.
+  const dd = (c, d, body) => on(c, () => raw('DELETE', `/api/domains/${d}`, { confirm: d, ...body }, { origin }));
+  // (These two answers name the trash folder on purpose, to the person whose computer it is: not part of the no-path rule below.)
+  const prev = async (c, d) => { const x = (await get(c, `/api/domains/${d}/delete-preview`)).body; replies.pop(); return x; };
+  const before = fingerprint(ben.dom);
+  const r1 = await dd(ben, 'work');
+  ok(r1.status === 409 && r1.body.reason === 'team-live' && JSON.stringify(r1.body.projects) === JSON.stringify([{ project: 'ticket-search', role: 'member' }]) && fingerprint(ben.dom) === before, '★ a domain with a live Team project is not deleted: which project, and the person\'s role', r1.body);
+  ok((await dd(ana, 'code')).body.projects[0].role === 'owner' && (await dd(ben, 'work', { teamsUnchecked: true })).status === 409, '★ the owner is told so too, and "unchecked" never passes over one that was found');
+  ok(JSON.stringify((await prev(ben, 'work')).teams) === JSON.stringify(r1.body.projects), 'the card is told the same before anything is pressed');
+  W.domain(ben, 'plain');
+  await on(ben, () => W.WS.createProject('plain', 'solo', {}));
+  ok(!('teams' in (await prev(ben, 'plain'))), 'a domain without one: the preview is what it was');
+  const meta = path.join(ben.dom, 'plain', 'state', 'solo', 'project.json'); writeFileSync(meta, '{ not json');
+  const r2 = await dd(ben, 'plain');
+  ok(r2.status === 409 && r2.body.reason === 'team-unchecked' && /could not be checked/.test(r2.body.error) && (await prev(ben, 'plain')).teams === null && existsSync(meta), '★ the check itself fails: refused, nothing deleted, and the card is told', r2.body);
+  ok((await dd(ben, 'plain', { teamsUnchecked: 'yes' })).status === 409, 'only a plain yes counts');
+  const r3 = await dd(ben, 'plain', { teamsUnchecked: true }); replies.pop();
+  ok(r3.status === 200 && r3.body.deleted === true && !existsSync(path.dirname(meta)), 'after the person said so: deleted, to the trash', r3.body);
   ok((await post(ana, `${A}/leave`, { deleteSent: false, expect: await version(ana, A) })).body.reason === 'owner-cannot-leave', 'Ana cannot leave');
   const rm = await post(ana, `${A}/remove`, { person: 300, expect: await version(ana, A) });
   ok(rm.body.ok && rm.body.stays.partOnGitHub && rm.body.stays.canStillRead && rm.body.stays.peopleUrl === `https://github.com/${REPO}/settings/access`, 'Cara removed, and what stays is said', rm.body);

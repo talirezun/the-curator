@@ -19,7 +19,7 @@
  *      fast lane's arrival when the lane is on.
  *   §3 Pro's table carries the same column words.
  *   §4 a terminal Claude Code save (credited to Claude Code) stays Claude Code's.
- *   §5 Home's computer node says the same "as of" (shared/as-of.js, one rule).
+ *   §5 Home's computer node says shared/arrivals.js' words (v4.19.0).
  */
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -92,10 +92,10 @@ const col = grid && grid.computers.find((c) => !c.here);
 const appRow = grid && grid.rows.find((r) => r.id === 'claude-desktop');
 const cell = appRow && col ? appRow.cells[col.id] : null;
 ok(col && col.name === 'MacBook Pro', 'the other column is “MacBook Pro”', col);
-ok(cell && cell.kind === 'ready' && cell.text === 'Saved 2 min ago', 'the Claude app’s MacBook Pro cell: “Saved 2 min ago” (was “No save there”)', cell);
+ok(cell && cell.kind === 'ready' && cell.text === 'Can continue' && cell.quiet === 'saved 2 min ago', 'the Claude app’s MacBook Pro cell: “Can continue”, saved 2 min ago (v4.19.0 §10: there a save proves it)', cell);
 ok(cell && cell.at === app.saved.at, '…the very save the row names', { cell, saved: app.saved });
 const agRow = grid && grid.rows.find((r) => r.id === 'antigravity');
-ok(agRow && agRow.cells[col.id].text === 'No save there', 'Antigravity never saved on B: “No save there” there', agRow && agRow.cells[col.id]);
+ok(agRow && agRow.cells[col.id].text === 'no save from there yet' && agRow.cells[col.id].kind === 'off', 'Antigravity never saved on B: “no save from there yet” there, never amber', agRow && agRow.cells[col.id]);
 
 section('§2 the header’s “as of” is the newest arrival from that computer');
 ok(col && col.sub === 'as of its newest save, 2 min ago' && col.asOf === iso(2 * MIN) && col.asOfKind === 'save',
@@ -107,8 +107,8 @@ ok(col && !/23 hr/.test(col.sub), '…the older computers-file time is not used'
   ok(c2.sub === 'as of its backup 1 min ago' && c2.asOfKind === 'backup', 'a backup newer than every save names the backup', c2);
   const g3 = M.harnessGrid(data, { now: NOW, names: M.computerNameMap(computersResp({ lane: iso(30e3) })) });
   const c3 = g3.computers.find((c) => !c.here);
-  ok(c3.sub === 'kept in step · just now' || /^kept in step · /.test(c3.sub), 'the lane on: “kept in step · ‹its arrival›”', c3);
-  ok(c3.asOfKind === 'lane' && c3.asOf === iso(30e3), '…timed by the lane’s arrival', c3);
+  ok(c3.sub === 'last change 2 min ago', 'the lane on: “last change ‹when it was made there›” (v4.19.0 §9.1), never the time its copy arrived', c3);
+  ok(c3.asOfKind === 'lane' && c3.asOf === iso(2 * MIN), '…timed by the change itself, not by the copy’s arrival 30 s ago', c3);
   const g4 = M.harnessGrid(data, { now: NOW, names: M.computerNameMap(computersResp({ backupAt: null })) });
   const c4 = g4.computers.find((c) => !c.here);
   ok(c4.sub === 'as of its newest save, 2 min ago', 'no backup known: the newest save still dates the column', c4);
@@ -120,7 +120,7 @@ section('§3 Pro’s table carries the same column');
   const pc = tbl.columns.find((c) => c.id === 'pc-' + col.id);
   ok(pc && pc.label === 'MacBook Pro' && pc.sub === 'as of its newest save, 2 min ago', 'Pro’s column header: “MacBook Pro · as of its newest save, 2 min ago”', pc);
   const r = tbl.rows.find((x) => x.tool === 'claude-desktop');
-  ok(r && r.cells['pc-' + col.id] && r.cells['pc-' + col.id].text === 'Saved 2 min ago', 'Pro’s Claude app cell: “Saved 2 min ago”', r && r.cells);
+  ok(r && r.cells['pc-' + col.id] && r.cells['pc-' + col.id].text === 'Can continue' && r.cells['pc-' + col.id].line === 'saved 2 min ago', 'Pro’s Claude app cell says the same', r && r.cells);
 }
 
 section('§4 a terminal Claude Code save stays Claude Code’s (the same rule, other answer)');
@@ -136,25 +136,23 @@ section('§4 a terminal Claude Code save stays Claude Code’s (the same rule, o
   const g = M.harnessGrid(d, { now: NOW, names: M.computerNameMap(computersResp()) });
   const c = g.computers.find((x) => !x.here);
   const row = g.rows.find((x) => x.id === 'claude-code');
-  ok(row && row.cells[c.id].text === 'Saved 2 min ago', 'Claude Code’s MacBook Pro cell: “Saved 2 min ago”', row && row.cells);
+  ok(row && row.cells[c.id].text === 'Can continue' && row.cells[c.id].quiet === 'saved 2 min ago', 'Claude Code’s MacBook Pro cell: “Can continue”, saved 2 min ago', row && row.cells);
   ok(!g.rows.some((x) => x.id === 'claude-desktop' && x.cells[c.id].kind === 'ready'), '…and the Claude app row has no save there', g.rows.map((x) => [x.id, x.cells[c.id]]));
 }
 
-section('§5 one answer on every screen: Home’s computer node says the column’s “as of”');
+section('§5 Home’s computer node says shared/arrivals.js’ words (v4.19.0, contract §9.1)');
 {
+  // RETIRED BY NAME (v4.19.0): 'Home = the project page’s column header', 'an older server’s backup-first asOf: Home still says the
+  // newest arrival' and 'the lane on: Home and the column both say “kept in step · ‹age›”'. A computer now says its LAST CHANGE
+  // while the lane is on, and its backup while it is off; arrivals() decides it for Home, the widget and (package U2) this column.
   const HM = await import('../src/public/next/views/home/model.js');
-  const AO = await import('../src/public/next/shared/as-of.js');
-  const home = (o) => HM.presenceModel({ ok: true, here: [], hereIdle: [], others: [{ key: 'install:d4e5f6', name: 'MacBook Pro', ...o,
-    saves: [{ harnessId: 'claude-desktop', wroteAs: 'claude-code', label: 'Claude app', at: iso(2 * MIN) }] }] }, { now: NOW }).others[0];
-  // The server's presence asOf is the same rule (routes/computers.js → shared/as-of.js newestArrival).
-  const a = AO.newestArrival({ saveAt: iso(2 * MIN), backupAt: iso(23 * HR) });
-  const h1 = home({ asOf: a.at, asOfKind: a.kind === 'save' ? 'saves' : a.kind, route: 'backup', laneAt: null });
-  ok(h1 && h1.asOf === col.sub, 'Home: “' + (h1 && h1.asOf) + '” = the project page’s column header', { home: h1 && h1.asOf, column: col.sub });
-  const h2 = home({ asOf: iso(23 * HR), asOfKind: 'backup', route: 'backup', laneAt: null });
-  ok(h2 && h2.asOf === col.sub, 'an older server’s backup-first asOf: Home still says the newest arrival', h2 && h2.asOf);
-  const g3 = M.harnessGrid(data, { now: NOW, names: M.computerNameMap(computersResp({ lane: iso(30e3) })) }).computers.find((c) => !c.here);
-  const h3 = home({ asOf: iso(23 * HR), asOfKind: 'backup', route: 'lane', laneAt: iso(30e3) });
-  ok(h3 && h3.asOf === g3.sub, 'the lane on: Home and the column both say “' + g3.sub + '”', { home: h3 && h3.asOf, column: g3.sub });
+  const { arrivals } = await import('../src/public/next/shared/arrivals.js');
+  for (const [on, want] of [[false, 'as of its backup 1 min ago'], [true, 'last change 2 min ago']]) {
+    const lane = { on, sentAt: iso(MIN), checkedAt: iso(MIN), arrivedAt: iso(MIN), backupConnected: true };
+    const c = { key: 'install:d4e5f6', name: 'MacBook Pro', sentAt: iso(2 * MIN), backupAt: iso(MIN) };
+    const h = HM.presenceModel({ ok: true, lane, here: [], hereIdle: [], others: [{ ...c, saves: [{ harnessId: 'claude-desktop', wroteAs: 'claude-code', label: 'Claude app', at: iso(2 * MIN) }] }] }, { now: NOW }).others[0];
+    ok(h.asOf === want && h.asOf === arrivals({ lane, computers: [c], now: NOW }).others[0].words, 'the lane ' + (on ? 'on' : 'off') + ': “' + want + '”', h.asOf);
+  }
 }
 
 rmSync(TMP, { recursive: true, force: true });

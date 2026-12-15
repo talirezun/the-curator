@@ -150,8 +150,8 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   // "can’t be seen from here", with the static glyph'.
   const g = M.harnessGrid(d, { ...MW, pro: false });
   const sGrid = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, grid: g, files: [], notices: [] });
-  ok(g.computers.length === 2 && text(sGrid).includes(g.computers[1].name) && /setup not known here/.test(text(sGrid)) && !/Other computers/.test(text(sGrid)),
-    'Simple (a1): the other computer is a column of the grid, its saved cell says "setup not known here"');
+  ok(g.computers.length === 2 && text(sGrid).includes(g.computers[1].name) && /no save from there yet|Can continue/.test(text(sGrid)) && !/Other computers/.test(text(sGrid)),
+    'Simple (a1): the other computer is a column of the grid, each cell what a save there proves (v4.19.0)');
   // v4.17.0 (SIMPLIFY #4): Pro draws the table INSTEAD of the grid, and the grid's other-computer column joins the table.
   const pGrid = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, grid: M.harnessGrid(d, { ...MW, pro: true }), files: [], notices: [] });
   ok(!/Other computers/.test(text(pGrid)) && !/data-harness="/.test(pGrid) && new RegExp('<th scope="col"[^>]*>' + g.computers[1].name).test(pGrid), 'Pro names it as a column of the table (no grid, not a second row)');
@@ -162,7 +162,7 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   ok(/<th scope="col"[^>]*>Connected<small>its settings file<\/small>/.test(h) && /<th scope="row"/.test(h), 'a real table: the columns head the checks, the harness heads its row');
   ok(!/<b>x<\/b>/.test(h) && /&lt;b&gt;x&lt;\/b&gt;/.test(h), 'the name is escaped');
   throws(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: {}, end: { kind: 'fine' } }] }), 'an unknown state THROWS');
-  ok(/data-label="Saved from here"/.test(stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'off', text: 'not yet' } }, end: { kind: 'off' } }] })), 'at phone width each cell carries its column’s name (the legend survives the stack)');
+  ok(/data-label="Last read or save"/.test(stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'off', text: 'not yet' } }, end: { kind: 'off' } }] })), 'at phone width each cell carries its column’s name (the legend survives the stack)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

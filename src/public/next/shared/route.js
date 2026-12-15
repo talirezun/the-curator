@@ -13,15 +13,16 @@
  * @typedef {{simple: string, pro: string}} Words
  * @typedef {Object} RouteFact
  * @property {'curator'|'git'|'here'} route
- * @property {('backup'|'lane'|'local'|null)} via   curator only; git and here: null
+ * @property {('backup'|'lane'|'local'|'team'|null)} via   curator only; git and here: null
  * @property {(string|null)} at                     WHEN, ISO UTC, or null
- * @property {(string|null)} from                   another computer's name, or null
+ * @property {(string|{name: string}|null)} from    another computer's name, or null; via 'team': the person
  * @property {('ok'|'uncommitted'|'unpushed'|'behind'|'untracked'|'unknown')} state  git only
  * @property {{branch?: string, commit?: string, fetchedAt?: string, file?: string}} detail
  *
  * Words (never "pulled … ago": git keeps no pull time; another computer's facts always "as of …"):
  *   curator/backup "via Backup · 4 days ago" · curator/local "saved on this computer · 2 hr ago" ·
  *   curator/lane "kept in step · 1 min ago" (Pro "fast lane: sent 1 min ago") ·
+ *   curator/team "from Ana Kos, as of their last update, 14 min ago" (v4.19.0: another PERSON's part) ·
  *   git ok "from the project's repository · changed today" · uncommitted "not committed yet · your other
  *   computers won't get it" · behind "older here · update it with git pull" (B amendment: the contract's
  *   "pull the project's repository" trips the glossary's retired bare "pull") · here "this computer only".
@@ -31,6 +32,7 @@
  * Ages come from the kit's ONE formatter (shared/format.js fmtAge).
  */
 import { fmtAge, withAge } from './format.js';
+import { PERSON_AS_OF, cleanName } from './words.js';
 
 export const ROUTES = Object.freeze(['curator', 'git', 'here']);
 export const ICON_OF_ROUTE = Object.freeze({ curator: 'curator', git: 'git', here: 'computer' });
@@ -48,7 +50,8 @@ const str = (v) => (typeof v === 'string' && v ? v : '');
 export function routeOf(thing, facts, { now = Date.now(), aged = false } = {}) { // eslint-disable-line no-unused-vars
   if (!facts || typeof facts !== 'object' || !ROUTES.includes(facts.route)) return null;
   const at = str(facts.at) && Number.isFinite(Date.parse(facts.at)) ? facts.at : null;
-  const from = str(facts.from);
+  // v4.19.0: a person's part names the person (a name, or the server's FROM), cleaned like every name.
+  const from = facts.via === 'team' ? cleanName(str(facts.from) || str(facts.from && facts.from.name)) || 'someone in the team' : str(facts.from);
   // Another computer's fact keeps its "as of": without it the mark would read as now.
   const age = at && !(aged && !from) ? fmtAge(at, now) : null;
   const d = facts.detail && typeof facts.detail === 'object' ? facts.detail : {};
@@ -57,8 +60,11 @@ export function routeOf(thing, facts, { now = Date.now(), aged = false } = {}) {
   let simple;
   let pro;
   if (facts.route === 'curator') {
-    const via = facts.via === 'lane' || facts.via === 'local' ? facts.via : 'backup';
-    if (via === 'lane') {
+    const via = facts.via === 'lane' || facts.via === 'local' || facts.via === 'team' ? facts.via : 'backup';
+    if (via === 'team') {
+      simple = 'from ' + from + ', ' + PERSON_AS_OF(age);
+      pro = simple;
+    } else if (via === 'lane') {
       simple = when(from ? 'kept in step from ' + from : 'kept in step');
       pro = from ? 'fast lane: sent by ' + from + ' · as of ' + (age || 'a time not known') : withAge('fast lane: sent', age);
     } else if (via === 'local') {

@@ -35,7 +35,7 @@ const COMPUTERS = load('computers.json');
 const NOW = Date.parse(PRES.now);
 const text = (h) => textOf(parseHtml(h)).replace(/\s+/g, ' ');
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const homeHtml = (p, pro) => HP.presenceHtml(HM.presenceModel(p, { now: NOW }), { pro, backup: 'this computer backed up 12 min ago' });
+const homeHtml = (p, pro) => HP.presenceHtml(HM.presenceModel(p, { now: NOW }), { pro });
 const nodes = (h) => h.split('<article').slice(1).map((x) => '<article' + x.split('</article>')[0] + '</article>');
 
 // ── §1 "in use now" only from inUseNow ─────────────────────────────────────
@@ -76,7 +76,7 @@ console.log('\n§2 another computer says only what its saves prove');
   const t = text(other);
   // RETIRED BY NAME (v4.13.0, N-5 / words.js AS_OF_BACKUP): "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   ok(/as of its backup 20 min ago/.test(t), '"as of its backup 20 min ago"', t);
-  ok(/Claude Code last save exhibit-site 25 min ago/.test(t), 'its one save: "Claude Code · last save exhibit-site 25 min ago"', t);
+  ok(/Claude Code exhibit-site · last save 25 min ago/.test(t), 'its one save: "exhibit-site · last save 25 min ago" (its own age, because the head says another)', t);
   // RETIRED BY NAME (v4.12.0 integration, screen note C6): 'the honesty line is on the node' (prose).
   ok(/data-explainer="home\.other-computer"/.test(other) && /we only know what they saved — not their setup/.test(t) && !/hm-pc-honest/.test(other),
     'the honesty is the node\u2019s ⓘ (home.other-computer), not a prose line');
@@ -84,8 +84,8 @@ console.log('\n§2 another computer says only what its saves prove');
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/saved-both.json'), 'utf8'));
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW });
   const otherCells = g.rows.map((r) => r.cells.c0).filter(Boolean);
-  ok(otherCells.length && otherCells.every((c) => /^(Saved |No save there)/.test(c.text) && (c.quiet === '' || c.quiet === 'setup not known here')),
-    'grid: another computer\'s cell is "Saved …" + "setup not known here", or "No save there"', otherCells);
+  ok(otherCells.length && otherCells.every((c) => (c.text === 'Can continue' && /^saved /.test(c.quiet)) || (c.text === 'no save from there yet' && c.quiet === '')),
+    'grid: another computer\'s cell is "Can continue" and when it saved, or "no save from there yet" (v4.19.0 §10)', otherCells);
   ok(/For other computers we only know what they saved — not their setup\./.test(text(P.harnessGridHtml(g))), 'grid: the honesty line under it');
 }
 
@@ -190,12 +190,11 @@ console.log('\n§6 friendly names from GET /api/computers');
 // ── §7 fix round 2 (H1, H5): a newer handoff waiting on GitHub; no raw host name ──
 console.log('\n§7 H1 a newer handoff waiting on GitHub · H5 friendly names only');
 {
+  // v4.19.0 (F3, picture 01): RETIRED BY NAME 'H1: Home’s other-computer node carries "1 newer handoff waiting on GitHub"':
+  // the Needs-you row says it, with its one press.
   const p = clone(PRES);
   p.others[0].savesWaiting = 1;
-  const m = HM.presenceModel(p, { now: NOW });
-  ok(m.others[0].waiting === '1 newer handoff waiting on GitHub · Back up now brings it in', 'H1: Home’s other-computer node carries "1 newer handoff waiting on GitHub · Back up now brings it in"', m.others[0].waiting);
-  ok(/data-hm-waiting[^>]*>[^]*1 newer handoff waiting on GitHub/.test(homeHtml(p, false)), 'H1: and draws it on that node (Simple)');
-  ok(HM.presenceModel(PRES, { now: NOW }).others[0].waiting === '', 'H1: nothing waiting → no line');
+  ok(!/newer handoff/.test(text(homeHtml(p, false))) && homeHtml(p, false) === homeHtml(PRES, false), 'H1 → F3: Home’s other-computer node never repeats what waits on GitHub');
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/saved-both.json'), 'utf8'));
   const names = M.computerNameMap(COMPUTERS);
   const other = (data.physical || []).find((g) => g && !g.thisComputer);
@@ -314,7 +313,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   const S = await import('../src/public/next/shared/status.js');
   const W = await import('../src/public/next/shared/words.js');
   const m = HM.presenceModel(P8, { now: NOW8 });
-  const h = HP.presenceHtml(m, { backup: 'x', link: { where: 'GitHub · demo/knowledge-folder', words: 'this computer: backed up 3 min ago' } });
+  const h = HP.presenceHtml(m, { link: { where: 'GitHub · demo/knowledge-folder' } });
   const chipText = (agent) => { const i = h.indexOf('data-pc-agent="' + agent + '"'); const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i)); return text(li); };
 
   // Task lines.
@@ -347,26 +346,23 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   // In use now + kept in step.
   ok(m.chips.filter((c) => c.live).length === 2 && (h.match(/hm-pc-chip is-live/g) || []).length === 2, 'in use now: the two chips the reading says (the breathing ring rides .is-live only)');
   const mini = nodes(h).find((x) => /Mac mini/.test(x));
-  ok(/kept in step · 1 min ago/.test(text(mini)) && /hm-pc-instep/.test(mini), 'the other computer reads "kept in step · 1 min ago" (route lane, laneAt)', text(mini));
-  ok(/this computer: live · Mac mini: kept in step/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'the aside and your backup\'s node say kept in step', text(h).slice(0, 200));
-  const pb = clone(P8); pb.others[0].route = 'backup';
-  // v4.18.0 (P14): without the lane, "as of" is the newest arrival — here a save 1 min ago over a 3 hr old backup.
+  // v4.19.0 (contract §9.1): RETIRED BY NAME '"kept in step · 1 min ago" on the computer', 'the aside … say kept in step' and
+  // '"kept in step · every 2 min"': a computer says its last change, the connection its last check, and the line at the right is gone.
+  ok(/last change 1 min ago/.test(text(mini)) && !/kept in step/.test(text(mini)) && /hm-pc-instep/.test(mini), 'the other computer reads "last change 1 min ago", never "kept in step"', text(mini));
+  ok(/Your backup GitHub · demo\/knowledge-folder kept in step · checked 1 min ago/.test(text(h)) && !/every 2 min|this computer: live/.test(text(h)), 'your backup\'s node says the connection: "kept in step · checked 1 min ago"', text(h).slice(0, 200));
+  const pb = clone(P8); pb.others[0].route = 'backup'; pb.lane = { on: false, backupConnected: true };
   { const tb = text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), {}));
-    ok(/as of its newest save, 1 min ago/.test(tb) && !/as of its backup 3 hr ago/.test(tb) && !/Mac mini kept in step ·/.test(tb), 'route backup → the newest arrival, "as of its newest save, 1 min ago" (never "kept in step" without the lane, never the older backup)', tb.slice(0, 300)); }
-  { const ps = clone(pb); for (const sv of ps.others[0].saves) sv.at = '2026-12-14T05:00:00.000Z';
-    ok(/as of its backup 3 hr ago/.test(text(HP.presenceHtml(HM.presenceModel(ps, { now: NOW8 }), {}))), 'route backup, saves older than the backup → "as of its backup 3 hr ago"'); }
+    ok(/Mac mini as of its backup 3 hr ago/.test(tb) && !/kept in step|last change/.test(tb), 'the lane off → "as of its backup 3 hr ago" (retired: "as of its newest save")', tb.slice(0, 300)); }
   ok(/T-006 the task an agent is on/.test(text(h)), 'the legend explains a task line with a REAL one on screen');
   const leg = text(h.slice(h.indexOf('<p class="hm-pc-legend"')));
   ok(/in use now/.test(leg) && /kept in step arrives/.test(leg) && !/open now|used 3 days ago/.test(leg), 'orchestration on: the legend is the picture\'s (in use now · the task · kept in step)', leg);
   ok(/open now connected/.test(text(HP.presenceHtml(HM.presenceModel(PRES, { now: NOW }), {}))), 'orchestration off: the legend is today\'s');
-  ok(!/backed up 3 min ago/.test(text(h)) && /kept in step · every 2 min/.test(text(h)), 'lane on: your backup\'s node reads where + "kept in step · every 2 min" (picture 01)');
-  ok(/backed up 3 min ago/.test(text(HP.presenceHtml(HM.presenceModel(pb, { now: NOW8 }), { link: { where: 'GitHub', words: 'this computer: backed up 3 min ago' } }))), 'lane off: the node reads as today');
-  ok(HM.aliveSentence(m) === 'Four agents are working on ticket-search', 'the sentence above the map: "Four agents are working on ticket-search"', HM.aliveSentence(m));
+  ok(HM.aliveSentence(m) === 'Four agents are working on project ticket-search', 'the sentence above the map: "Four agents are working on project ticket-search"', HM.aliveSentence(m));
   ok(HM.aliveSentence(HM.presenceModel(PRES, { now: NOW })) === null, 'no orchestration → no such sentence (Home keeps today\'s)');
 
   // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
   const rows = HM.taskNeedRows(N8.rows);
-  ok(rows.length === 2 && rows[0].title === 'ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
+  ok(rows.length === 2 && rows[0].title === 'Project ticket-search' && rows[0].detail === 'T-007 waits for your merge · T-005 asks you a question', 'one row per project ("T-007 waits for your merge · T-005 asks you a question"); a second row for it is dropped', rows.map((r) => r.title + ': ' + r.detail));
   ok(rows[1].detail === '1 blocked' && rows[1].fix.target.task === 'T-002', 'a row without task ids keeps the server\'s detail', rows[1]);
   const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.rows }), { known: true, items: [], count: 0, projects: [] });
   ok(lv.amber.length === 2 && lv.amber.every((x) => x.cls === 'tasks') && lv.badge === 2, 'they sit in the amber level (Needs you) and count once each on the rail', lv);
@@ -452,6 +448,104 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   made.length = 0;
   ok(await MO.playMotion(fakeMap(), [step]) === false && made.length === 0, 'a hidden page plays nothing (loops and travel stop when Home is not visible)');
   delete globalThis.document; delete globalThis.matchMedia;
+}
+
+// ── §14 v4.19.0 (contract §9; pictures 01, 09): the one door, other people, the ways to travel ──
+console.log('\n§14 v4.19.0 — the one door, other people, one node per way to travel');
+{
+  const { arrivals } = await import('../src/public/next/shared/arrivals.js');
+  const W = await import('../src/public/next/shared/words.js');
+  const N = Date.parse('2026-12-15T10:00:00.000Z');
+  const ago = (min) => new Date(N - min * 60000).toISOString();
+  const task = (id, title, state, from = null) => ({ project: 'ticket-search', id, title, state, as: 'build', from });
+  const sv = (id, label, min, o = {}) => ({ harnessId: id, label, at: ago(min), domain: 'work', project: 'ticket-search', ...o });
+  const base = { ok: true, now: ago(0), thisComputer: { name: 'MacBook Pro' }, hereIdle: [], events: [],
+    here: [{ id: 'claude-code', label: 'Claude Code', kind: 'harness', state: 'in-use-now', inUseNow: true, lastUsedAt: ago(1), lastReadAt: ago(2), project: { project: 'ticket-search' }, agent: 'claude-code/mbp', role: null, task: null }],
+    others: [{ key: 'm', name: 'Mac mini', named: true, sentAt: ago(9), backupAt: ago(1200), saves: [sv('opencode', 'OpenCode', 9, { agent: 'opencode/mini' })] }] };
+  const OFF = { on: false, trouble: null, backupConnected: true };
+  const ON = { on: true, trouble: null, sentAt: ago(3), checkedAt: ago(1), arrivedAt: ago(9), backupConnected: true };
+  const link = { where: 'GitHub · demo/knowledge-folder' };
+  const draw = (p, o = {}) => HP.presenceHtml(HM.presenceModel(o.teams ? { ...p, teams: o.teams } : p, { now: N }), { link, pro: o.pro });
+  const doors = (h) => [...h.matchAll(/data-setup-door="([^"]*)"/g)].map((x) => JSON.parse(x[1].replace(/&quot;/g, '"')));
+  const nodeOf = (h, name) => nodes(h).find((n) => n.includes('>' + name + '</strong>')) || '';
+
+  // The one door: Backup connected, another computer known, the lane off.
+  const h0 = draw({ ...base, lane: OFF });
+  ok(doors(h0).length === 1 && JSON.stringify(doors(h0)[0]) === JSON.stringify({ section: 'backup', item: 'backup', flow: 'lane' }) && text(h0).includes('handoffs travel only when you back up ' + W.HOME_WORDS.door), '★ off: the node says why, and holds the one door to the lane’s card in Setup', text(h0));
+  ok(doors(draw({ ...base, lane: { ...OFF, backupConnected: false } })).length === 0, 'Backup not connected: no door');
+  ok(doors(draw({ ...base, others: [], lane: OFF })).length === 0 && !/Your backup/.test(text(draw({ ...base, others: [], lane: OFF }))), 'one computer: no door, no node, nothing new');
+  ok(doors(draw({ ...base, lane: ON })).length === 0, 'the lane on: no door');
+  // Three lines that are gone, in every state of the connection.
+  for (const [k, lane] of Object.entries({ off: OFF, on: ON, waiting: { ...ON, arrivedAt: null }, quiet: { ...ON, checkedAt: ago(50) }, stopped: { ...ON, trouble: 'paused' } })) for (const pro of [false, true]) {
+    const p = clone({ ...base, lane }); p.others[0].savesWaiting = 2;
+    const t = text(draw(p, { pro }));
+    ok(!/backed up|this computer: live|newer handoff|every 2 min/.test(t) && !/hm-sec-aside/.test(draw(p, { pro })), k + (pro ? ' (Pro)' : '') + ': none of the three removed lines');
+  }
+  ok(text(nodeOf(draw({ ...base, lane: ON }), 'Mac mini')).includes(W.LAST_CHECK_HOW) && !text(nodeOf(h0, 'Mac mini')).includes(W.LAST_CHECK_HOW), 'the lane on: another computer’s ⓘ says when its changes come; off, they come with its backup');
+  // Every state: the node’s words are arrivals()’ own.
+  const say = (lane) => text(draw({ ...base, lane }));
+  ok(say(ON).includes('kept in step · checked 1 min ago') && say(ON).includes('Mac mini last change 9 min ago'), 'in step: the connection says its check, the computer its last change');
+  const w = say({ ...ON, arrivedAt: null });
+  ok(w.includes('on · waiting for your other computers') && !/kept in step/.test(w), '★ nothing has arrived yet: never "kept in step", not in the legend either', w);
+  ok(say({ ...ON, checkedAt: ago(50) }).includes('kept in step · last checked 50 min ago'), 'an old check says its age');
+  // Stopped: ONE need, with the one press; the node does not repeat the sentence.
+  const stop = { ...base, lane: { ...ON, trouble: 'paused' } };
+  const need = HM.homeNeeds({ presence: stop, now: N });
+  ok(need.length === 1 && need[0].detail === W.LANE_TROUBLE.paused.simple && need[0].fix.door.flow === 'lane' && !text(draw(stop)).includes(W.LANE_TROUBLE.paused.simple) && text(draw(stop)).includes(W.HOME_U3.nodeStopped), 'stopped: one Needs-you row says why and opens the lane’s card; the node only says that it is', need);
+  ok(HM.homeNeeds({ presence: { ...base, lane: ON }, now: N }).length === 0 && HM.homeNeeds({ presence: { ...base, lane: { ...ON, checkedAt: ago(50) } }, now: N }).length === 0, 'in step or merely quiet: no need');
+  // A computer nobody named.
+  const un = clone({ ...base, lane: OFF }); un.others.push({ key: 'u', name: 'Unnamed computer', named: false, backupAt: ago(4320), saves: [sv('codex', 'Codex', 4320)] });
+  ok(/Unnamed computer as of its backup 3 days ago/.test(text(draw(un))) && text(nodeOf(draw(un), 'Unnamed computer')).includes('Open The Curator there to name it.') && !/to name it/.test(text(nodeOf(draw(un), 'Mac mini'))), 'an unnamed computer says what to do about it; a named one does not');
+  // This computer: the newer of its last save and its last read; never a missing save.
+  const line = (o) => HM.presenceModel({ ...base, here: [{ ...base.here[0], ...o }] }, { now: N }).chips[0].line;
+  ok(line({}) === 'ticket-search · last read 2 min ago' && line({ lastSavedAt: ago(1) }) === 'ticket-search · last save 1 min ago' && line({ lastSavedAt: null, lastReadAt: undefined }) === 'ticket-search', 'last read or last save, the newer; nothing about a save that is missing');
+  ok(line({ state: 'used', inUseNow: false, lastUsedAt: ago(60), lastReadAt: ago(60) }) === 'ticket-search', 'a read as old as "used 1 hr ago" is not said twice');
+
+  // Other people.
+  const people = [{ person: 200, name: 'Ben Ito', asOf: ago(14), confirmation: 'confirmed', saves: [sv('codex', 'Codex', 20, { computer: 'ThinkPad', task: task('T-009', 'Highlight matches', 'in-progress') })] },
+    { person: 300, name: 'Cara Lund', asOf: ago(4320), confirmation: 'waiting', saves: [sv('antigravity', 'Antigravity', 4320, { computer: 'Studio PC' })] },
+    { person: 400, name: 'dan-demo', asOf: null, confirmation: 'never', saves: [] }];
+  const teams = [{ domain: 'work', project: 'ticket-search', brain: { id: 'c1', label: 'Platform team' }, repo: 'acme-demo/platform-brain', checkedAt: ago(1) }];
+  const P9 = { ...base, lane: ON, people };
+  const h9 = draw(P9, { teams }); const t9 = text(h9);
+  const routes = h9.split('<div class="hm-pc-route">').slice(1);
+  ok(routes.length === 2 && /Your backup/.test(text(routes[0])) && /Mac mini/.test(text(routes[0])) && !/Ben Ito/.test(text(routes[0])) && text(routes[1]).includes('Shared Brain “Platform team” your team’s tasks come and go here checked 1 min ago') && /Ben Ito[^]*Cara Lund/.test(text(routes[1])) && !/Mac mini/.test(text(routes[1])), '★ one node per way to travel, each beside what travels on it', routes.map(text));
+  ok(t9.includes('Ben Ito as of their last update, 14 min ago') && /Codex ThinkPad · ticket-search T-009 Highlight matches In progress/.test(t9) && !/(Ben|Cara)[^.]{0,60}(live|in use now|kept in step)/.test(t9), '★ a person is as of their last update, never live, never in step', t9);
+  ok(t9.includes('as of their last update, 3 days ago · waiting for GitHub to confirm'), 'a copy GitHub has not confirmed yet: the last confirmed one, said quietly');
+  const dan = nodeOf(h9, 'dan-demo');
+  ok(text(dan).trim() === 'dan-demo' && !/data-tx-info|hm-pc-empty/.test(dan), 'never confirmed: the name, and nothing else', text(dan));
+  ok(!/acme-demo/.test(t9) && /GitHub · acme-demo\/platform-brain/.test(text(draw(P9, { teams, pro: true }))), 'the repository is Pro’s');
+  ok(HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })) === 'Three people work on project ticket-search', 'the sentence counts you and the people who saved there', HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })));
+  ok(HM.homeNeeds({ presence: P9, now: N }).length === 0, 'people waiting for GitHub are never a need');
+  // The same words as the widget’s list.
+  const heard = arrivals({ lane: ON, computers: base.others, people, now: N }).others;
+  ok(heard.every((x) => text(nodeOf(h9, x.name)).includes((x.name + ' ' + x.words).trim())), 'every head is arrivals()’ own words', heard);
+  // Two Shared Brains, and a project whose Shared Brain is not known.
+  const two = { ...P9, people: [people[0], { ...people[1], saves: [{ ...people[1].saves[0], project: 'docs-site' }] }] };
+  const m2 = HM.presenceModel({ ...two, teams: [...teams, { domain: 'work', project: 'docs-site', brain: { id: 'c2', label: 'Docs' }, repo: 'a/b', checkedAt: null }] }, { now: N });
+  ok(m2.teamRoutes.length === 2 && m2.teamRoutes[1].title === 'Shared Brain “Docs”' && m2.teamRoutes[1].checked === '' && m2.teamRoutes[1].people[0].name === 'Cara Lund', 'two Shared Brains: two nodes; a check that never was is not invented', m2.teamRoutes);
+  ok(HM.presenceModel(P9, { now: N }).teamRoutes[0].known === false && !/hm-pc-link[^>]*data-pc-team/.test(draw(P9)) && /Ben Ito/.test(text(draw(P9))), 'the Shared Brain could not be read: the people stay, no node is guessed');
+  ok(draw({ ...base, lane: OFF, people: [] }) === draw({ ...base, lane: OFF }) && !/hm-pc-team|data-person/.test(h0), '★ no Team project: byte for byte the same map');
+  // Another person’s text is text.
+  const evil = '<img src=x onerror=alert(1)>';
+  const hx = draw({ ...P9, people: [{ ...people[0], name: evil, saves: [{ ...people[0].saves[0], label: evil, computer: evil, project: evil, task: { ...task('T-009', evil, 'in-progress') } }] }] }, { teams: [{ ...teams[0], brain: { id: 'c1', label: evil } }], pro: true });
+  ok(!/<img/.test(hx) && (hx.match(/&lt;img/g) || []).length >= 5, 'a name, agent, computer, project, task title and Shared Brain are escaped');
+  // A question on a task somebody else plans is theirs to answer.
+  ok(HM.taskLineOf(task('T-1', 'x', 'blocked')) === null && /asks you/.test(HM.taskLineOf(task('T-010', 'x', 'blocked')).word) && HM.taskLineOf(task('T-010', 'x', 'blocked', { person: 100, name: 'Ana Kos' })).word === 'Blocked', '"asks you" only when you plan');
+  // Motion: a real event of a person travels by the team’s node; nothing is invented for one who is not drawn.
+  const ev = (from, to, kind = 'task-moved') => ({ kind, at: ago(0.5), from, to, id: 'T-009' });
+  const plan = (e, o) => HM.motionPlan(HM.presenceModel({ ...P9, teams, events: [e] }, { now: N }), o);
+  ok(plan(ev('u200:codex@1a2b3c4d', 'claude-code/mbp'))[0].from.where === 'person:200' && plan(ev('u200:codex@1a2b3c4d', 'claude-code/mbp'))[0].kind === 'travel', 'Ben’s report: from his node to the agent here');
+  ok(plan(ev('u999:codex@1a2b3c4d', 'claude-code/mbp', 'arrived'))[0].kind === 'update' && plan(ev('u400', 'claude-code/mbp'))[0].kind === 'update', '★ a person who is not drawn, or not confirmed, sends nothing across the map (never the first computer instead)');
+  ok(plan(ev('u200', 'claude-code/mbp'), { reduced: true })[0].kind === 'update' && plan(ev('u200', 'claude-code/mbp'), { seen: new Set(plan(ev('u200', 'claude-code/mbp')).map((x) => x.key)) }).length === 0, 'reduced motion: no travel; played once');
+}
+
+// ── §15 v4.19.0: the wires and the token over the real markup ──
+console.log('\n§15 v4.19.0 — the wires follow the routes');
+{
+  const css = readFileSync(join(ROOT, 'src/public/next/views/home/home.css'), 'utf8');
+  ok(!/\.hm-pc-link \{ display: none/.test(css), 'the door’s node is never hidden on a narrow screen');
+  ok(!/hm-sec-aside|hm-pc-waiting/.test(css + readFileSync(join(ROOT, 'src/public/next/views/home/page.js'), 'utf8')), 'what left the page left the code');
 }
 
 console.log('\n' + '─'.repeat(60));

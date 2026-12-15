@@ -825,3 +825,100 @@ export const SKILL_TEACHES = Object.freeze({ 'my-curator': 'how to use your brai
 export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator skills. The other one teaches it ' + (SKILL_TEACHES[missing] || 'the rest') + '.';
 export const SKILLS_NONE = (agent) => agent + ' is connected, but it has no Curator skills here.';
 export const SKILLS_BOTH_NOW = (agent) => agent + ' has both skills now';
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  v4.19.0 · PACKAGE U2 · THE PROJECT PAGES
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// What the pictures 05 to 08c and 12 needed and package W had no sentence for.
+// `label` is personLabel()'s answer (a first name, or the full name when two
+// people share one). A person's own text is never an argument here.
+
+/** The group head of a harness's drawer when nothing is missing (12b, 12c). */
+export const ALREADY_DONE = 'Already done';
+
+export const TEAM_PAGE = Object.freeze({
+  nobodyYet: (agent) => 'Your ' + cleanName(agent) + ' plans the tasks · nobody has joined yet.',
+  nobodyPlans: 'Nobody plans the tasks now.',
+  // on a task's line
+  declinedBy: (person) => cleanName(person) + ' declined it',
+  gaveBack: (person) => cleanName(person) + ' gave it back',
+  youDeclined: 'you declined it',
+  youGaveBack: 'you gave it back',
+  movedTo: (person, age) => (person ? 'moved to ' + cleanName(person) : 'taken back') + (age ? ' ' + age : ''),
+  waitingLine: (names) => joinList((names || []).map(cleanName)) + ': ' + WAITING_FOR_GITHUB,
+  longWaitTitle: 'GitHub has not confirmed some changes for more than a day.',
+  longWaitLine: 'Your agents keep using the last confirmed version of each person’s part.',
+  stopped: 'The team’s tasks are not exchanged right now.',
+  notSent: (tasks) => (tasks && tasks.length ? 'The handoff for ' + joinList(tasks) : 'A change') + ' was not sent to the team: it seems to contain a password or key.',
+  // the accept drawer (07b)
+  askedAgain: 'The text changed since you accepted it, so you are asked again.',
+  reviewHead: (person) => cleanName(person) + ' asks your agent to review this.',
+  goalHead: 'Goal of the project',
+  noNote: 'Nothing more was written than the title.',
+  removedHidden: 'We removed hidden characters from this text. Your agent gets exactly what you see here.',
+  removedGaps: 'We removed long empty gaps from this text. Your agent gets exactly what you see here.',
+  removedBoth: 'We removed hidden characters and long empty gaps from this text. Your agent gets exactly what you see here.',
+  readToEnd: 'Read the text to its end first.',
+  noAgent: 'None of your agents has saved this project yet. Say “continue” in one, ask it to save, then accept.',
+  backWith: (label) => 'The task is back with ' + cleanName(label) + '. You can still accept it.',
+  accepted: (task) => 'You took ' + task,
+  acceptedLine: (agent) => 'Say “continue” in ' + cleanName(agent) + ' to start it.',
+  wentBack: (task, label) => task + ' goes back to ' + cleanName(label),
+  withHandoff: 'Your last handoff goes with it.',
+  giveBack: (task) => 'Give ' + task + ' back',
+  seenLater: (label) => cleanName(label) + ' sees it as soon as GitHub can be reached.',
+  // who plans
+  planAsked: (person) => cleanName(person) + ' asks you to plan the tasks',
+  planLine: (label) => 'Until you accept, ' + cleanName(label) + ' plans them.',
+  planWhich: 'Which of your agents should plan?',
+  planExplain: 'Accept: this agent writes the tasks, gives them out and may merge finished changes. That work runs on your AI plan. Decline: nothing changes.',
+  planAccept: 'Accept the planning',
+  planTaken: 'Your agent plans the tasks now',
+  planKept: (label) => cleanName(label) + ' keeps planning the tasks',
+  // somebody came from Home for something that was settled meanwhile
+  arrivalGone: 'That is settled by now. These are the tasks as they are.',
+  // a change by the wrong person (08c)
+  fileOf: Object.freeze({ team: 'Who is in the project', spec: 'The tasks', me: 'Their part in the project', member: 'Their name and computer', answers: 'Their answers to tasks', reports: 'How far their tasks are', format: 'Version' }),
+  handoffOf: (task) => 'Short handoff for ' + task,
+  theirOwn: (label) => possessive(label) + ' own',
+  theChange: (label) => possessive(label) + ' change',
+  sameWords: 'The words are the same. Only their order or the spacing changed.',
+  moreProjects: 'The same change also touches another project of this team.',
+  heldUsed: (label) => 'Your agents use ' + possessive(label) + ' change now',
+  heldKept: (label) => 'Your agents keep ' + possessive(label) + ' own version',
+  // deleting a project that is a live Team project
+  leaveFirst: 'This is a Team project. Leave it first. Your open tasks go back, and then you can delete your copy.',
+  stopFirst: 'Other people work on this Team project with you. Stop it first. Everyone keeps their own copy, and then you can delete yours.',
+  leaveButton: 'Leave the Team project…',
+  stopButton: 'Stop the Team project…',
+});
+
+// ═══ U3 (Home and Team's brain, v4.19.0): the sentences §1.3 leaves open ═══
+const lowerProjects = (names) => { const t = projectsRow(names); return t.charAt(0).toLowerCase() + t.slice(1); };
+export const HOME_U3 = Object.freeze({
+  /** "project ticket-search" · "projects a and b" · "3 projects" */
+  onProjects: (names) => (names.length > 2 ? names.length + ' projects' : lowerProjects(names)),
+  /** "Three people work on project ticket-search" (`n` as a word) */
+  peopleWork: (n, names) => n + ' people work on ' + HOME_U3.onProjects(names),
+  /** The one-project sentence is HOME_WORDS.usedBy; this one takes several. */
+  usedBy: (names) => (names.length === 1 ? HOME_WORDS.usedBy(names[0]) : 'used by your ' + lowerProjects(names)),
+  nodeStopped: 'not kept in step right now',
+  newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
+});
+/** Team's brain › one Shared Brain › Projects: who reads it, and the Team projects to join. */
+export const TEAM_PROJECTS = Object.freeze({
+  head: 'Projects',
+  usedBy: (names) => { const t = HOME_U3.usedBy(names); return t.charAt(0).toUpperCase() + t.slice(1); },
+  /** HOME_WORDS.foundJoin as a row and its button: [sentence, "Join…"]. */
+  found: (owner, project) => { const t = HOME_WORDS.foundJoin(owner || 'Someone', project); const i = t.lastIndexOf(' · '); return [t.slice(0, i), t.slice(i + 3)]; },
+});
+/** Deleting a domain that holds a live Team project: leave or stop it first (one line per project). */
+export const DELETE_TEAM = Object.freeze({
+  leave: 'This is a Team project. Leave it first, then delete the domain.',
+  stop: 'This is a Team project. Stop it first, then delete the domain.',
+  leaveDoor: 'Leave it in Setup',
+  stopDoor: 'Stop it in Setup',
+  unread: 'The Curator could not check whether other people work in this domain. If they do, they will not be told, and your open tasks stay with you.',
+  unreadOk: 'Delete it anyway',
+});

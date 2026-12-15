@@ -11,6 +11,8 @@
  * and names agents through computers.js. It writes nothing, anywhere. Not
  * reachable from mcp/ (no stdout rule applies, but it logs nothing anyway).
  */
+import path from 'node:path';
+import { readdir } from 'node:fs/promises';
 import * as ws from './working-state.js';
 import { agentNames, knownComputerFiles } from './computers.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
@@ -346,6 +348,32 @@ export async function teamsOf(projects) {
   const out = [];
   for (const p of projects || []) if (p && p.team) out.push({ domain: p.domain, project: p.project, view: p.team, status: await teamStatusOf(p.team.repo) });
   return out;
+}
+
+/** GET /api/presence's `teams`: where each Team project's work travels, and when that was last checked. Local; pure but for brainOfRepo. */
+export function teamPlacesOf(teams) {
+  return (teams || []).filter((t) => t && t.view).map(({ domain, project, view, status }) => ({ domain, project, brain: brainOfRepo(view.repo), repo: view.repo, checkedAt: status ? iso2(status.checkedAt) : null }));
+}
+
+/**
+ * The Team projects of one domain that are on, for the two places that delete
+ * it or ask before: { ok: true, teams: [{ project, role }] }. `{ ok: false }`
+ * when that cannot be told: the folder, or a project's own record, cannot be
+ * read, or was written by a newer version. "Could not look" is never "none".
+ */
+export async function liveTeamsIn(domain) {
+  try {
+    try { await readdir(path.join(getDomainsDir(), domain, 'state')); } catch (err) { if (err && err.code === 'ENOENT') return { ok: true, teams: [] }; throw err; }
+    const listed = await ws.listProjects(domain, { namesOnly: true });
+    if (!listed || listed.ok !== true || listed.truncated) return { ok: false };
+    const teams = [];
+    for (const project of new Set([domain, ...listed.projects.map((p) => p.project)])) {
+      const t = await ws.readTeam(domain, project);
+      if (!t.ok || t.error) return { ok: false };
+      if (t.on) teams.push({ project, role: t.role === 'owner' ? 'owner' : 'member' });
+    }
+    return { ok: true, teams };
+  } catch { return { ok: false }; }
 }
 
 /**

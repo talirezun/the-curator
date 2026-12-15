@@ -15,12 +15,12 @@
  *    at all. The dot runs once, never loops, and is still under
  *    prefers-reduced-motion. The view never polls (the page re-reads it on
  *    `curator:setup-changed`, when a Backup run finishes, and on a re-render).
- *  · v4.18.0 (contract §7, picture 05b): the `lane` field (the fast lane,
- *    reserved in v4.17.0) is READ: when it is `{ on: true }`, another
- *    computer whose tile says `via: 'lane'` (or `route: 'lane'`) reads
- *    "kept in step · 1 min ago" (its `laneAt`, else its `asOf`) instead of
- *    "as of …". Anything else in `lane` — or `lane: null`, or `on` not true —
- *    draws byte-identically to v4.17.0.
+ *  · v4.19.0 (F12, picture 12): EACH WAY SAYS ITS OWN TIME ONCE. With the fast
+ *    lane on there are two ways through GitHub, each with its own `title` and
+ *    words: "Kept in step" says its last check, "Backup" the last backup. A
+ *    computer that is kept in step (`via: 'lane'`) says its newest change
+ *    ("last change 4 min ago": `changeAt`, else `laneAt`), never a check.
+ *    The head carries no second sentence about any of them.
  *  · The app-closed note is ALWAYS drawn ("The Curator carries changes while
  *    it is open."): the page never lets a person believe a closed app keeps
  *    computers in step. If the model carries none, the default is drawn.
@@ -39,6 +39,7 @@ import { fmtAgeSkew } from './format.js';
 import { linkButton } from './button.js';
 import { ROUTES, ICON_OF_ROUTE } from './route.js';
 import { vocabFault } from './status.js';
+import { LAST_CHANGE, KEPT_IN_STEP, KEEP_COMPUTERS_IN_STEP } from './words.js';
 
 export const APP_CLOSED_DEFAULT = 'The Curator carries changes while it is open.';
 /** What a lane is called, by route (the page says the same three names everywhere). */
@@ -64,17 +65,24 @@ function computerHtml(c, other, now, laneOn) {
     return '<div class="kit-travel-pc" data-travel-computer="here"><b>' + glyph + '<span>' + escapeHtml(name) + '</span></b>' +
       '<span>this computer' + (c && c.live === false ? '' : ' · live') + '</span></div>';
   }
-  // v4.18.0: kept in step by the fast lane — its last arrival, never "as of a backup".
+  // Kept in step by the fast lane: when its newest change was made, never "as of a backup".
   if (laneOn && c && (c.via === 'lane' || c.route === 'lane')) {
-    const at = c.laneAt || c.asOf;
+    const at = c.changeAt || c.laneAt || c.asOf;
     const lage = at ? fmtAgeSkew(at, now) : null;
     return '<div class="kit-travel-pc is-other" data-travel-computer="other" data-travel-lane="1"><b><span>' + escapeHtml(name) + '</span>' + glyph + '</b>' +
-      '<span>' + escapeHtml(lage ? 'kept in step · ' + lage : 'kept in step') + '</span></div>';
+      '<span>' + escapeHtml(LAST_CHANGE(lage)) + '</span></div>';
   }
   const age = c && c.asOf ? fmtAgeSkew(c.asOf, now) : null;
   const via = c && c.via === 'backup' ? ' · via Backup' : '';
   return '<div class="kit-travel-pc is-other" data-travel-computer="other"><b><span>' + escapeHtml(name) + '</span>' + glyph + '</b>' +
     '<span>' + escapeHtml(age ? 'as of ' + age : 'as of a time not known') + via + '</span></div>';
+}
+
+/** A way's name: its own (`title`), else its route's. Nothing is "kept in step" before something arrived (F4). */
+function laneTitle(l, pro) {
+  const t = l.title ? words(l.title, pro) : '';
+  if (l.id === 'lane' && l.connection && l.connection !== 'ok' && l.connection !== 'quiet') return KEEP_COMPUTERS_IN_STEP;
+  return t || LANE_TITLES[l.route];
 }
 
 function laneHtml(l, pro, now, i) {
@@ -94,7 +102,10 @@ function laneHtml(l, pro, now, i) {
   else if (through) track += '<span class="kit-lane-hub">' + escapeHtml(through) + '</span>';
   // A dot moves ONLY from a real event, once, and rests at the far end.
   if (m && !broken) track += '<span class="kit-lane-pulse" data-travel-moved="1"></span>';
-  const status = l.words ? words(l.words, pro) : '';
+  const title = laneTitle(l, pro);
+  const said = l.words ? words(l.words, pro) : '';
+  // "Kept in step" heads the line, so the line below does not say it again.
+  const status = title.toLowerCase() === KEPT_IN_STEP && said.indexOf(KEPT_IN_STEP + ' · ') === 0 ? said.slice(KEPT_IN_STEP.length + 3) : said;
   let problem = '';
   if (status) {
     const fixable = broken && l.fix && typeof l.fix === 'object';
@@ -108,7 +119,7 @@ function laneHtml(l, pro, now, i) {
       (m.at ? '<span>' + escapeHtml(fmtAgeSkew(m.at, now) || '') + '</span>' : '') + '</p>'
     : '';
   return '<div class="kit-lane' + (route === 'here' ? ' is-local' : '') + (broken ? ' is-broken' : '') + (off ? ' is-off' : '') + '" data-lane="' + route + '" data-lane-state="' + escapeHtml(str(l.state) || 'ok') + '">' +
-    '<div class="kit-lane-h"><span class="kit-route" data-route="' + route + '">' + icon(ICON_OF_ROUTE[route], { size: 14 }) + '<b>' + escapeHtml(LANE_TITLES[route]) + '</b></span>' +
+    '<div class="kit-lane-h"><span class="kit-route" data-route="' + route + '">' + icon(ICON_OF_ROUTE[route], { size: 14 }) + '<b>' + escapeHtml(title) + '</b></span>' +
     '<span class="kit-lane-what">' + escapeHtml(carries.join(' · ')) + '</span></div>' +
     '<div class="kit-lane-track" aria-hidden="true">' + track + '</div>' + movedLine + problem + '</div>';
 }
@@ -124,14 +135,13 @@ export function travelHtml(model, o = {}) {
   const now = Number.isFinite(o.now) ? o.now : Date.now();
   const others = Array.isArray(m.others) ? m.others : [];
   const lanes = Array.isArray(m.lanes) ? m.lanes : [];
-  const header = words(m.header, pro);
   const note = words(m.appClosedNote, pro) || APP_CLOSED_DEFAULT;
   // The grid is "this computer" and one tile per other computer (none → none).
-  // v4.18.0: the fast lane is read only when it is on (else byte-identical to v4.17.0).
+  // The fast lane is read only when it is on.
   const laneOn = !!(m.lane && typeof m.lane === 'object' && m.lane.on === true);
   const pcs = computerHtml(m.here, false, now, false) + others.map((c) => computerHtml(c, true, now, laneOn)).join('');
   return '<section class="kit-travel" data-travel aria-label="How this travels">' +
-    '<div class="kit-travel-h"><span>How it travels</span>' + (header ? '<span class="kit-travel-live">' + escapeHtml(header) + '</span>' : '') + '</div>' +
+    '<div class="kit-travel-h"><span>How it travels</span></div>' +
     '<div class="kit-travel-pcs' + (others.length ? '' : ' is-alone') + '">' + pcs + '</div>' +
     lanes.map((l, i) => laneHtml(l, pro, now, i)).join('') +
     '<p class="kit-travel-note" data-travel-closed-note="1">' + escapeHtml(note) + '</p>' +

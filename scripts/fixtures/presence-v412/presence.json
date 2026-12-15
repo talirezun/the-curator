@@ -1,6 +1,7 @@
 {
   "ok": true,
   "now": "2026-12-04T09:12:00.000Z",
+  "lane": { "on": false, "trouble": null, "sentAt": null, "checkedAt": null, "arrivedAt": null, "openSince": "2026-12-04T08:00:00.000Z", "backupConnected": true },
   "thisComputer": { "key": "install:f8d40a", "name": "Mac mini", "live": true },
   "here": [
     { "id": "codex", "label": "Codex", "kind": "harness", "inUseNow": true,
@@ -14,7 +15,7 @@
   ],
   "hereIdle": [ { "id": "antigravity", "label": "Antigravity", "lastUsedAt": "2026-09-29T10:00:00.000Z" } ],
   "others": [
-    { "key": "install:a1b2c3", "name": "MacBook Pro", "asOf": "2026-12-04T08:52:00.000Z", "asOfKind": "backup",
+    { "key": "install:a1b2c3", "name": "MacBook Pro", "asOf": "2026-12-04T08:52:00.000Z", "asOfKind": "backup", "sentAt": "2026-12-04T08:47:00.000Z", "backupAt": "2026-12-04T08:52:00.000Z", "named": true,
       "saves": [ { "harnessId": "claude-code", "label": "Claude Code", "at": "2026-12-04T08:47:00.000Z",
                    "domain": "projects", "project": "exhibit-site" } ] }
   ],

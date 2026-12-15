@@ -272,6 +272,7 @@
 .prj-relay-floor { margin: var(--space-3) 0 0; }
 .prj-latest-part + .prj-latest-part { margin-top: var(--space-6); }
 /* The drawer's own small parts. */
+.prj-drawer-say { margin: 0; max-width: 60ch; color: var(--text-2); font: var(--type-body); }
 .prj-drawer-links { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .prj-drawer-list { margin: 0; padding-left: var(--space-8); display: grid; gap: var(--space-3); color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); }
 .prj-drawer-steps { border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
@@ -443,6 +444,9 @@
 .prj-tasks-goal > span:first-child { color: var(--text-3); margin-right: var(--space-3); }
 .prj-tasks-bar { max-width: 560px; }
 .prj-tasks-legend, .prj-tasks-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: 0; color: var(--text-3); font-size: var(--text-xs); }
+/* v4.19.0: other people's times, one line (picture 05); GitHub's confirmation beside them, quiet. */
+.prj-team-line { display: inline-flex; align-items: flex-start; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.prj-team-line > svg { flex: none; margin-top: 2px; }
 .prj-tasks-key { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-2); }
 .prj-tasks-spec code { font: var(--text-xs)/1 var(--font-mono); color: var(--text-2); }
 .prj-tasks-sec { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
@@ -477,3 +481,21 @@
 .prj-board-more { margin: 0; padding: var(--space-2) var(--space-2) 0; color: var(--text-3); font-size: var(--text-xs); }
 @container (max-width: 760px) { .prj-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .prj-board { grid-template-columns: minmax(0, 1fr); } .prj-task { padding-left: var(--space-6); grid-template-columns: 48px minmax(0, 1fr); } }
+
+/* ── v4.19.0 · a Team project's drawers (pictures 07b, 08c) ──────────────────
+   Another person's text, quoted: exactly as it came, its line breaks kept. */
+.prj-quote { margin: 0; padding: var(--space-6) var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); color: var(--text); }
+.prj-quote-text { font: var(--type-body); }
+.prj-quote-text p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prj-quote-h { margin: var(--space-6) 0 var(--space-2); color: var(--text-3); font: var(--weight-medium) var(--text-xs)/1.35 var(--font-sans); }
+.prj-quote footer { margin-top: var(--space-5); color: var(--text-3); font-size: var(--text-xs); }
+.prj-drawer-fact { display: flex; align-items: flex-start; gap: var(--space-3); margin: 0; color: var(--text-2); font: var(--type-body-sm); }
+.prj-drawer-fact > svg { flex: none; margin-top: 2px; }
+.prj-team-say { margin: 0; color: var(--text-2); font: var(--type-body-sm); }
+.prj-team-say:empty { display: none; }
+.prj-held-all { display: grid; gap: var(--space-8); }
+.prj-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; }
+/* The shell's reader gives every paragraph its reading margin; these two parts bring their own. */
+.reader-body .su-pick .su-ph { margin: 0; color: var(--text-3); font: var(--type-eyebrow); }
+.reader-body .prj-team-lead p { margin: 0; }
+.reader-body .prj-quote-text p { margin: 0; color: var(--text); }

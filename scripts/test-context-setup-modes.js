@@ -166,8 +166,8 @@ section('§2 each harness\'s status and its one action (the demo payload)');
   ok(/^<a class="btn btn-secondary btn-xs" href="\/api\/setup\/skills\/my-curator\.zip" download>Get the new my-curator skill \(\.zip\)<\/a>$/.test(act('antigravity')),
     '...its ONE action is the fix\'s first button, named by its outcome', act('antigravity'));
   ok(rowOf(h, 'antigravity').all.includes('Antigravity’s my-curator skill is older than the copy this app carries'), '...and the fix\'s sentence, IN FULL, on the row');
-  ok(/^4 steps left$/.test(status('codex')) && /data-setup-act="tool-open" data-tool="codex" data-step="mcp">Continue setup</.test(act('codex')),
-    'Codex (nothing done): "4 steps left" · Continue setup, at its first open step', status('codex') + ' | ' + act('codex'));
+  ok(/^3 steps left$/.test(status('codex')) && /data-setup-act="tool-open" data-tool="codex" data-step="mcp">Continue setup</.test(act('codex')),
+    'Codex (nothing done): "3 steps left" (v4.19.0: a first save is never one) · Continue setup, at its first open step', status('codex') + ' | ' + act('codex'));
   ok(/Next: connect it to The Curator/.test(rowOf(h, 'codex').all), '...its second line names the next step');
   ok(status('opencode') === 'Not on this computer' && /data-step="mcp">Set up here</.test(act('opencode')) && /on studio-mac/.test(rowOf(h, 'opencode').all),
     'OpenCode (saved on the other computer only): Not on this computer · Set up here · saved … on studio-mac');

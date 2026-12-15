@@ -395,6 +395,7 @@ export async function presencePayload(now = Date.now()) {
       ? (mine.find(same)
         || (saves.find(same) ? { domain: saves.find(same).domain, project: lastNamed } : { domain: lastDomain, project: lastNamed }))
       : (mine[0] || null);
+    const savedHere = proj ? mine.find((s) => s.project === proj.project && s.domain === proj.domain) : null;
     const readAt = proj && proj.domain && reads ? reads.at(proj.domain, proj.project, id) : null;
     const extra = {
       // v4.18.0 (§6 amendment): the agent `<scope>/<machine>` of this chip's
@@ -405,6 +406,8 @@ export async function presencePayload(now = Date.now()) {
       chat: id === CLAUDE_APP_ROW ? chat : null,
       // F14: when it last read that project here (absent when it never did).
       ...(readAt ? { lastReadAt: readAt } : {}),
+      // …and when it last saved it here (absent when it never did).
+      ...(savedHere ? { lastSavedAt: new Date(savedHere.at).toISOString() } : {}),
     };
     if (u.inUse) {
       hereRows.push({ id, label: labelOf(id), kind: 'harness', inUseNow: u.inUseNow, lastUsedAt: u.lastUsedAt,
@@ -426,12 +429,15 @@ export async function presencePayload(now = Date.now()) {
   let presenceOrchHook = null;
   let laneFactsIn = null;
   let people = [];
+  let teams = [];
   try {
     const ov = await import('../brain/orchestration-view.js');
     const { harnessOfAgent } = await import('../brain/computers.js');
     orchFacts = await ov.presenceOrchestration(now);
     laneFactsIn = await ov.readLaneInput(orchFacts.lane);
-    people = ov.peopleFrom(await ov.teamsOf(orchFacts.projects));
+    const shared = await ov.teamsOf(orchFacts.projects);
+    people = ov.peopleFrom(shared);
+    teams = ov.teamPlacesOf(shared);
     laneFactForComputer = ov.laneFactForComputer;
     harnessOfAgentId = (agent) => harnessOfAgent(agent).id;
     const chipFact = (harnessId, machines, project) => ov.agentForChip(orchFacts, { harnessId, machines, project }, harnessOfAgentId);
@@ -471,15 +477,18 @@ export async function presencePayload(now = Date.now()) {
     const lane = laneFactForComputer(g.machineIds, orchFacts.lane);
     // v4.18.0 (P14): "as of" is the NEWEST arrival (shared/as-of.js — the
     // project page's column rule): lane, newest save, backup.
-    const arrival = newestArrival({ laneAt: lane.route === 'lane' ? lane.laneAt : null, saveAt: theirs[0] ? new Date(theirs[0].at).toISOString() : null, backupAt });
+    const saveAt = theirs[0] ? new Date(theirs[0].at).toISOString() : null;
+    const arrival = newestArrival({ laneAt: lane.route === 'lane' ? lane.laneAt : null, saveAt, backupAt });
     const asOf = arrival ? arrival.at : null;
     others.push({
       key: g.key, name: n.name, asOf, asOfKind: !arrival ? 'backup' : arrival.kind === 'save' ? 'saves' : arrival.kind,
       // v4.18.0 (§6): how this computer's facts arrive — Backup, or the fast lane.
       route: lane.route, laneAt: lane.laneAt,
       // v4.19.0 (F4, contract §9.1): when its newest change was SENT, and its backup: what shared/arrivals.js takes.
-      sentAt: newestOf(lane.route === 'lane' ? g.machineIds.map((m) => ((orchFacts.lane && orchFacts.lane.machines[m]) || {}).sentAt) : [], theirs[0] ? new Date(theirs[0].at).toISOString() : null),
-      backupAt, named: n.named === true,
+      sentAt: newestOf(lane.route === 'lane' ? g.machineIds.map((m) => ((orchFacts.lane && orchFacts.lane.machines[m]) || {}).sentAt) : [], saveAt),
+      // P14 (owner, v4.18.0), the project page's own rule (as-of.js newestArrival): a save that is here came
+      // with a backup, so that computer is never "as of its backup" with a time OLDER than its newest save.
+      backupAt: (newestArrival({ saveAt, backupAt }) || {}).at || null, named: n.named === true,
       open: newestFile && Array.isArray(newestFile.open) ? newestFile.open.map((h) => ({ harnessId: h, label: labelOf(h) })) : [],
       autoBackup: anyFile && typeof anyFile.autoBackup === 'boolean' ? anyFile.autoBackup : null,
       // Fix round 2 (H1): its newer saves on GitHub, not here yet (Back up now brings them in).
@@ -540,6 +549,8 @@ export async function presencePayload(now = Date.now()) {
     // one door "Keep computers in step" are decided in one place.
     lane: { ...(laneFactsIn || { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince: null }), backupConnected: comp.syncConfigured === true },
     ...(people.length ? { people } : {}),
+    // v4.19.0: Home's node per way to travel; absent without a Team project.
+    ...(teams.length ? { teams } : {}),
   };
 }
 

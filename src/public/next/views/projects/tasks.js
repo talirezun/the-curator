@@ -37,9 +37,10 @@ import { drawerGroup, drawerSection, drawerNote } from '../../shared/drawer.js';
 import { routeOf } from '../../shared/route.js';
 import { routeMarkHtml } from '../../shared/route-mark.js';
 import { fmtAgeSkew, fmtCount } from '../../shared/format.js';
-import { TASKS, BOARD, ORCHESTRATOR } from '../../shared/words.js';
+import { TASKS, BOARD, ORCHESTRATOR, WAITS_FOR } from '../../shared/words.js';
 import { tag } from '../../shared/labels.js';
 import { monogram } from './model.js';
+import { teamModel, whoLine, reviewLine, teamExtras, teamLineHtml, teamNoticesHtml, teamTaskExtras } from './team.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -70,6 +71,8 @@ const stateOf = (s) => (Object.prototype.hasOwnProperty.call(TASK_STATES, s) ? s
 export function taskMark(t) {
   const s = stateOf(t && t.state);
   if (s === 'in-review' && t && t.needsYou === 'merge') return { kind: 'needs-you', word: 'Needs you' };
+  // v4.19.0: somebody asks THIS person to take it, or to review it.
+  if (t && t.needsYou === 'accept') return { kind: 'needs-you', word: 'Needs you' };
   return TASK_STATES[s];
 }
 
@@ -110,6 +113,9 @@ function andList(list) {
  * "Claude Code plans on MacBook Pro · Codex, Antigravity and OpenCode build."
  */
 export function tasksSentence(resp) {
+  // v4.19.0: several people → who plans and who works with whom (picture 05).
+  const tm = teamModel(resp);
+  if (tm) return tm.sentence;
   const o = resp && resp.orchestration ? resp.orchestration : null;
   if (!o || !o.orchestrator) return '';
   const orchName = str(o.orchestrator.name) || str(o.orchestrator.agent);
@@ -133,14 +139,16 @@ function monoOf(resp, t) {
   return monogram(a && a.harness, a ? a.name : t.by);
 }
 
-/** The line under a task's title: who · review · PR · after. */
-export function taskMetaParts(t) {
+/** The line under a task's title: who · review · PR · after. `tm` = the team (team.js), or null. */
+export function taskMetaParts(t, tm = null) {
   const parts = [];
-  if (str(t.by)) parts.push({ text: t.by });
-  if (stateOf(t.state) === 'in-review' && str(t.review)) parts.push({ text: 'review: ' + t.review });
+  const who = tm ? whoLine(tm, t).who : str(t.by);
+  if (who) parts.push({ text: who });
+  if (stateOf(t.state) === 'in-review' && str(t.review)) parts.push({ text: tm ? reviewLine(t) : 'review: ' + t.review });
   if (t.pr && str(t.pr.label) && stateOf(t.state) !== 'todo') parts.push({ text: t.pr.label, mono: true });
   const after = arr(t.after).length ? arr(t.after) : stateOf(t.state) === 'todo' ? arr(t.needs) : [];
   if (after.length) parts.push({ text: 'after ' + after.join(', ') });
+  if (tm) for (const x of teamExtras(tm, t)) parts.push({ text: x });
   return parts;
 }
 
@@ -155,8 +163,13 @@ export function taskNeeds(resp, o = {}) {
   const orch = resp && resp.orchestration && resp.orchestration.orchestrator ? resp.orchestration.orchestrator : null;
   const orchHarness = harnessHalf(orch && orch.name) || 'the orchestrator';
   const byId = new Map(tasks.map((t) => [t && t.id, t]));
-  // The route's order first; a ◆ task the list forgot is never left out.
-  const ids = order.filter((id) => byId.has(id)).concat(tasks.filter((t) => t && taskMark(t).kind === 'needs-you' && order.indexOf(t.id) === -1).map((t) => t.id));
+  const tm = o.team || null;
+  // The route's order first; a ◆ task the list forgot is never left out. A task
+  // somebody asks this person to take is the team's need (team.js), not one of these.
+  const ids = order.filter((id) => byId.has(id)).concat(tasks.filter((t) => t && taskMark(t).kind === 'needs-you' && order.indexOf(t.id) === -1).map((t) => t.id))
+    .filter((id) => byId.get(id).needsYou !== 'accept');
+  // In a Team project a note may be another person's words: they stand in quotation marks.
+  const said = (t, text) => (tm && ((t.person && !t.person.here) || tm.planner === null || !tm.planner.here) ? '“' + text + '”' : text);
   return ids.map((id) => {
     const t = byId.get(id);
     const s = stateOf(t.state);
@@ -164,14 +177,16 @@ export function taskNeeds(resp, o = {}) {
       const q = str(t.note);
       return { id: t.id, kind: 'blocked', icon: 'choice',
         reason: t.id + ' ' + str(t.title) + ' · Blocked',
-        detail: (str(t.by) || 'Its agent') + (q ? ' asks: ' + q : ' is blocked and waits for your answer.'),
+        detail: ((tm ? whoLine(tm, t).who : str(t.by)) || 'Its agent') + (q ? ' asks: ' + said(t, q) : ' is blocked and waits for your answer.'),
         fix: { label: 'Copy a reply for ' + orchHarness, act: 'task-copy-reply', copy: replyPrompt(t, { domain: o.domain, project: o.project, orchestrator: orchHarness }) } };
     }
     const pr = t.pr && str(t.pr.label) ? t.pr : null;
-    const why = str(t.note) ? 'You merge this one: it ' + t.note.replace(/[.]$/, '') + '.' : 'You merge this one.';
+    const why = !str(t.note) ? 'You merge this one.' : tm && !(tm.planner && tm.planner.here) ? 'You merge this one: “' + t.note + '”.' : 'You merge this one: it ' + t.note.replace(/[.]$/, '') + '.';
+    // A person who was asked for the review and has not taken it has not reviewed it.
+    const reviewed = str(t.review) && !(tm && t.reviewAnswer && t.reviewAnswer !== 'accepted') ? ' ' + (tm && t.reviewPerson && !t.reviewPerson.here ? t.reviewPerson.name : t.review) + ' reviewed it.' : '';
     return { id: t.id, kind: 'merge', icon: 'merge',
       reason: t.id + ' ' + str(t.title) + (pr ? ' · pull request ' + pr.label : ''),
-      detail: why + (str(t.review) ? ' ' + t.review + ' reviewed it.' : ''),
+      detail: why + reviewed,
       fix: pr && /^https?:\/\//i.test(str(pr.url))
         ? { label: 'Open ' + pr.label, act: 'task-open-pr', url: pr.url, icon: 'ext' }
         : { label: 'Open ' + t.id, act: 'task-open', icon: undefined } };
@@ -205,7 +220,9 @@ export function tasksModel(resp, o = {}) {
   for (const t of tasks) counts[stateOf(t.state)]++;
   // The route's counts win when it sends them (it counted every line).
   if (r.counts && typeof r.counts === 'object') for (const s of STATE_ORDER) if (Number.isInteger(r.counts[s]) && r.counts[s] >= 0) counts[s] = r.counts[s];
-  const needs = taskNeeds(r, o);
+  const tm = teamModel(r, { ...o, now });
+  const needs = taskNeeds(r, { ...o, team: tm }).concat(tm ? tm.needs : []);
+  // What somebody asks of this person is said once, above (07a): its row leaves the list.
   const needIds = new Set(needs.map((n) => n.id));
   const mergeWaits = tasks.filter((t) => t.needsYou === 'merge' && stateOf(t.state) === 'in-review').length;
   // The list (Simple): what needs you is said ONCE, above; the list holds the
@@ -216,9 +233,15 @@ export function tasksModel(resp, o = {}) {
   const merged = tasks.filter((t) => stateOf(t.state) === 'merged').sort((a, b) => String(b.id).localeCompare(String(a.id)));
   const canceled = tasks.filter((t) => stateOf(t.state) === 'canceled');
   const route = spec.route && typeof spec.route === 'object' ? routeOf(null, spec.route, { now }) : null;
+  const initials = (t) => {
+    if (!tm) return monoOf(r, t);
+    const w = whoLine(tm, t);
+    return w.agentId ? monogram(w.agentId, w.initials) : w.initials ? monogram(null, w.initials) : monoOf(r, t);
+  };
   const live = (t) => { const a = agentOf(r, t.byAgent); return !!(a && a.presence === 'in-use-now' && stateOf(t.state) === 'in-progress'); };
-  const view = (t) => ({ ...t, state: stateOf(t.state), mark: taskMark(t), mono: monoOf(r, t), live: live(t),
-    meta: taskMetaParts(t), age: str(t.since) ? fmtAgeSkew(t.since, now) : '' });
+  const view = (t) => ({ ...t, state: stateOf(t.state), mark: taskMark(t), mono: initials(t), live: live(t),
+    ...(tm ? { who: whoLine(tm, t).who, reviewWords: reviewLine(t), extras: teamExtras(tm, t) } : {}),
+    meta: taskMetaParts(t, tm), age: str(t.since) ? fmtAgeSkew(t.since, now) : '' });
   const orch = r.orchestration && r.orchestration.orchestrator ? r.orchestration.orchestrator : null;
   return {
     on: true,
@@ -237,6 +260,7 @@ export function tasksModel(resp, o = {}) {
     merged: merged.map(view),
     canceled: canceled.map(view),
     all: tasks.map(view),
+    ...(tm ? { team: tm } : {}),
   };
 }
 
@@ -275,11 +299,12 @@ export function stateBarHtml(m) {
 /** Goal · the bar · its legend · where the Spec came from (Pro: `SPEC.md · version N`). */
 export function goalHtml(m, pro) {
   const goal = '<p class="prj-tasks-goal"><span>Goal</span>' + esc(m.goal || 'Not written yet.') + '</p>';
-  const route = m.route ? routeMarkHtml(m.route, { pro: !!pro }) : '';
+  // v4.19.0: in a Team project the line of people's times below says when the Tasks came.
+  const route = m.route && !m.team ? routeMarkHtml(m.route, { pro: !!pro }) : '';
   const spec = pro && m.spec.present && m.spec.version !== null
     ? '<span class="prj-tasks-spec"><code>SPEC.md</code> · version ' + esc(String(m.spec.version)) + (m.spec.by ? ' · ' + esc(m.spec.by) : '') + '</span>' : '';
   const meta = route || spec ? '<p class="prj-tasks-meta">' + route + spec + '</p>' : '';
-  return '<div class="prj-tasks-head">' + goal + (m.total ? stateBarHtml(m) + legendHtml(m) : '') + meta + '</div>';
+  return '<div class="prj-tasks-head">' + goal + (m.total ? stateBarHtml(m) + legendHtml(m) : '') + meta + (m.team ? teamLineHtml(m.team) : '') + '</div>';
 }
 
 /** The warnings the Spec carries: said verbatim, in BOTH layouts (rule 4). */
@@ -291,15 +316,16 @@ export function warningsHtml(m) {
       line: m.warnings.slice(0, 5).map((w) => (Number.isInteger(w.line) ? 'Line ' + w.line + ': ' : '') + str(w.text)).join(' · ')
         + (m.warnings.length > 5 ? ' · and ' + fmtCount(m.warnings.length - 5) + ' more' : '') }));
   }
+  if (m.team) out.push(teamNoticesHtml(m.team));
   return out.join('');
 }
 
 /** The fix button of one need (`primary` for the view's first). */
 export function needFixHtml(n, primary) {
-  const attrs = { 'data-prj-act': n.fix.act, 'data-task': n.id };
+  const attrs = { ...(n.fix.act ? { 'data-prj-act': n.fix.act } : {}), 'data-task': n.id, ...(n.fix.attrs || {}) };
   if (n.fix.url) attrs['data-href'] = n.fix.url;
   const copy = n.fix.act === 'task-copy-reply';
-  return button({ kind: primary ? 'primary' : 'secondary', size: 'sm', label: n.fix.label, attrs, id: 'prj-task-fix-' + idOf(n.id), icon: copy ? 'copy' : n.fix.icon });
+  return button({ kind: primary ? 'primary' : 'secondary', size: 'sm', label: n.fix.label, attrs, id: 'prj-task-fix-' + idOf(n.dom || n.id), icon: copy ? 'copy' : n.fix.icon });
 }
 
 /**
@@ -311,8 +337,11 @@ export function needFixHtml(n, primary) {
 export function tasksNeedsHtml(m, extra, o = {}) {
   // The › opens the task's drawer — only where the task is not drawn again
   // below (Pro's Board shows every task: its card is then the one door, G1).
-  const own = m.needs.map((n, i) => ({ key: 'task:' + n.id, reason: n.reason, detail: n.detail, icon: n.icon, fix: needFixHtml(n, i === 0),
-    opens: o.opens === false ? undefined : { id: 'task:' + n.id, label: 'Open ' + n.id, elId: 'prj-task-need-' + idOf(n.id) } }));
+  // A team need's one press IS its drawer, so it has no ›; a change by the wrong
+  // person or a stopped exchange is never the view's one violet next thing.
+  const team = new Set(m.team ? m.team.needs : []);
+  const own = m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), reason: n.reason, detail: n.detail, icon: n.icon, fix: needFixHtml(n, i === 0 && (!team.has(n) || n.lead === true)),
+    opens: o.opens === false || team.has(n) ? undefined : { id: 'task:' + n.id, label: 'Open ' + n.id, elId: 'prj-task-need-' + idOf(n.id) } }));
   const items = own.concat(arr(extra));
   if (!items.length) return '';
   return needsHome({ label: 'Needs you', items });
@@ -347,7 +376,7 @@ export function doneFoldHtml(m, open) {
 /** Simple's ONE list. */
 export function taskListHtml(m, o = {}) {
   const rows = m.open.map(taskRowHtml).join('');
-  return '<section class="prj-tasks-sec" aria-label="' + esc(TASKS) + '"><h2 class="prj-eyebrow">' + esc(TASKS) + '</h2>'
+  return '<section class="prj-tasks-sec" aria-label="' + esc(TASKS) + '"><h2 class="prj-eyebrow">' + esc(TASKS) + infoTip({ id: 'prj-tasks-info', key: 'projects.task-list' }) + '</h2>'
     + (rows ? '<div class="prj-card"><div class="prj-tasklist">' + rows + '</div></div>' : '')
     + doneFoldHtml(m, o.doneOpen) + '</section>';
 }
@@ -358,13 +387,16 @@ export function boardCardHtml(t, col) {
   const meta = [];
   if (t.pr && str(t.pr.label) && t.state !== 'todo') meta.push('<span class="prj-task-pr">' + esc(t.pr.label) + '</span>');
   if (t.age && t.state !== 'merged') meta.push('<span>' + esc(t.age) + '</span>');
-  if (t.state === 'in-review' && str(t.review)) meta.push('<span>' + esc('review: ' + harnessHalf(t.review)) + '</span>');
+  if (t.state === 'in-review' && str(t.review)) meta.push('<span>' + esc(t.reviewWords || 'review: ' + harnessHalf(t.review)) + '</span>');
   if (t.needsYou === 'merge') meta.push('<span>you merge</span>');
   const after = arr(t.after).length ? arr(t.after) : t.state === 'todo' ? arr(t.needs) : [];
   if (after.length) meta.push('<span>' + esc('after ' + after.join(', ')) + '</span>');
+  for (const x of t.extras || []) meta.push('<span>' + esc(x) + '</span>');
+  // Its one door is "Read the task…" in Needs you, so the card opens nothing (G1).
+  const asked = t.needsYou === 'accept';
   return '<div class="prj-tcard' + (need ? ' is-need' : '') + (t.state === 'merged' ? ' is-merged' : '') + '" data-task="' + esc(t.id) + '" data-col="' + esc(col) + '">'
     + '<p class="prj-tcard-top"><span class="prj-task-id">' + esc(t.id) + '</span>' + (t.live ? inUseNowMark() : '') + marker(t.mark.kind, { word: t.mark.word }) + '</p>'
-    + row({ id: 'task:' + t.id, title: t.title, metaHtml: '<span class="prj-task-mono" aria-hidden="true">' + esc(t.mono) + '</span><span>' + esc(t.by || '—') + '</span>', opens: true, targetId: 'prj-tcard-' + idOf(t.id) })
+    + row({ id: 'task:' + t.id, title: t.title, metaHtml: '<span class="prj-task-mono" aria-hidden="true">' + esc(t.mono) + '</span><span>' + esc(t.who || t.by || '—') + '</span>', opens: !asked, targetId: 'prj-tcard-' + idOf(t.id) })
     + (meta.length ? '<p class="prj-tcard-meta">' + meta.join('') + '</p>' : '')
     + '</div>';
 }
@@ -422,19 +454,27 @@ export function taskDrawerParts(m, id, o = {}) {
   if (!t) return null;
   const pro = !!o.pro;
   const orchName = m.orchestrator ? m.orchestrator.name : '';
+  const tm = m.team || null;
+  const by = tm ? t.who : str(t.by);
+  // Another person's words stand in quotation marks, never inside a sentence of ours.
+  const note = !str(t.note) ? '' : tm && !(tm.planner && tm.planner.here) ? '“' + t.note + '”' : t.note;
+  const reviewer = tm && t.reviewPerson && !t.reviewPerson.here ? t.reviewPerson.name : str(t.review);
+  const notTaken = tm && (t.offeredTo || t.declinedBy || str(t.givenBackBy));
   let line = '';
-  if (t.state === 'in-review') line = (str(t.review) ? t.review + ' reviews ' : 'Waiting for a review of ') + (t.pr && str(t.pr.label) ? 'pull request ' + t.pr.label : 'the work') + '.';
-  else if (t.state === 'blocked') line = (str(t.by) || 'Its agent') + (str(t.note) ? ' asks: ' + t.note : ' is blocked.');
-  else if (t.state === 'in-progress') line = (str(t.by) || 'An agent') + ' is on it.';
+  if (notTaken && t.state === 'todo') line = by.charAt(0).toUpperCase() + by.slice(1) + '.';
+  else if (t.state === 'in-review') line = (reviewer ? reviewer + ' reviews ' : 'Waiting for a review of ') + (t.pr && str(t.pr.label) ? 'pull request ' + t.pr.label : 'the work') + '.';
+  else if (t.state === 'blocked') line = (by || 'Its agent') + (note ? ' asks: ' + note : ' is blocked.');
+  else if (t.state === 'in-progress') line = (by || 'An agent') + ' is on it.';
   else if (t.state === 'todo') line = arr(t.after).length || arr(t.needs).length ? 'Starts after ' + (arr(t.after).length ? t.after : t.needs).join(', ') + '.' : 'Not started yet.';
   else if (t.state === 'merged') line = 'Done.';
   else line = 'Stopped on purpose.';
-  if (t.needsYou === 'merge') line = 'You merge this one' + (str(t.note) ? ': it ' + t.note.replace(/[.]$/, '') : '') + '.';
+  if (t.needsYou === 'merge') line = 'You merge this one' + (!note ? '' : note !== t.note ? ': ' + note : ': it ' + note.replace(/[.]$/, '')) + '.';
+  else if (tm && str(t.waitsFor)) line = 'It ' + WAITS_FOR(t.waitsFor) + '.';
   const facts = [];
   const reported = t.source === 'report' && t.age ? 'reported ' + TASK_STATES[t.state].word + ' ' + t.age : t.age ? 'since ' + t.age : '';
   const a = agentOf(o.resp, t.byAgent);
-  facts.push({ icon: 'harness', title: (t.state === 'todo' ? 'Assigned to ' : 'Built by ') + (str(t.by) || '—'), sub: [a && a.lab ? a.lab : '', reported].filter(Boolean).join(' · ') });
-  if (t.pr && str(t.pr.label)) facts.push({ icon: 'git', title: 'Pull request ' + t.pr.label, sub: str(t.review) ? 'review by ' + t.review : t.needsYou === 'merge' ? 'you merge it' : '' });
+  facts.push({ icon: 'harness', title: notTaken && t.state === 'todo' ? 'Asked of ' + str(t.by).split(' · ')[0] : (t.state === 'todo' ? 'Assigned to ' : 'Built by ') + (by || '—'), sub: [a && a.lab ? a.lab : '', reported].filter(Boolean).join(' · ') });
+  if (t.pr && str(t.pr.label)) facts.push({ icon: 'git', title: 'Pull request ' + t.pr.label, sub: reviewer ? 'review by ' + reviewer : t.needsYou === 'merge' ? 'you merge it' : '' });
   if (arr(t.needs).length) facts.push({ icon: 'clock', title: 'After ' + t.needs.join(', '), sub: 'It starts when those are merged' });
   const h = o.handoff || (t.handoff ? { headline: t.handoff.headline, when: t.handoff.saved } : null);
   if (h && h.route) facts.push({ icon: 'curator', title: 'Its handoff', sub: h.route.words ? (pro ? h.route.words.pro : h.route.words.simple) : '' });
@@ -446,11 +486,13 @@ export function taskDrawerParts(m, id, o = {}) {
       + (h.textHtml ? '<div class="prj-save-text">' + h.textHtml + '</div>' : h.waiting ? '<p class="prj-wait" aria-busy="true">Reading the handoff…</p>' : '')
       + '<p class="prj-sub">' + esc([h.who, h.when ? fmtAgeSkew(h.when, Number.isFinite(o.now) ? o.now : Date.now()) : ''].filter(Boolean).join(' · ')) + '</p></div>' }));
     body.push(drawerNote('If the orchestrator gives ' + t.id + ' to another agent, that agent starts from this handoff.'));
-  } else {
+  } else if (!(tm && t.teamHandoff)) {
     body.push(drawerNote('No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.'));
   }
-  const end = [];
-  const need = m.needs.find((n) => n.id === t.id);
+  const extra = tm ? teamTaskExtras(tm, t, o.md) : { body: '', end: [] };
+  if (extra.body) body.push(extra.body);
+  const end = extra.end.slice();
+  const need = m.needs.find((n) => n.id === t.id && (n.kind === 'merge' || n.kind === 'blocked'));
   if (need) end.push({ kind: 'primary', label: need.fix.label, attrs: Object.assign({ 'data-prj-act': need.fix.act, 'data-task': t.id }, need.fix.url ? { 'data-href': need.fix.url } : {}) });
   else if (t.pr && /^https?:\/\//i.test(str(t.pr.url))) end.push({ kind: 'secondary', label: 'Open ' + t.pr.label, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': t.id, 'data-href': t.pr.url } });
   return {

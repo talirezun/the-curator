@@ -16,6 +16,8 @@
 // DOM-free (imported by src/brain/setup-check.js for its sentences, and by the
 // views); pure.
 
+import { UNNAMED_COMPUTER } from './words.js';
+
 /** The host part of a machine folder name, or the name as it is. */
 export function hostPart(machine) {
   if (typeof machine !== 'string' || !machine) return null;
@@ -179,14 +181,14 @@ function baseComputerName(group) {
   if (any) return { name: any.name, named: true };
   // A host part becomes a name ONLY when it tidies to a model ("MacBook
   // Air"); a raw hostname ("demo-studio") is never shown where a friendly
-  // name belongs (G3) — that computer reads "Another computer" until its
+  // name belongs (G3) — that computer reads "Unnamed computer" (v4.19.0, F7) until its
   // own computer file names it.
   for (const m of (group && group.machineIds) || []) {
     const host = hostPart(m);
     const tidy = host ? tidyHostPart(host) : null;
     if (tidy && tidy !== host) return { name: tidy, named: false };
   }
-  return { name: 'Another computer', named: false };
+  return { name: UNNAMED_COMPUTER, named: false };
 }
 
 /** A group's display name (before " · 2"). */
@@ -199,8 +201,8 @@ export function computerNames(groups, { hereName = null } = {}) {
   for (const g of groups || []) {
     // This computer's own name is its setting (or default), not its files'.
     let { name, named } = g.here && typeof hereName === 'string' && hereName ? { name: hereName, named: true } : baseComputerName(g);
-    // This computer is never "Another computer" (G3's fallback is for others).
-    if (g.here && !named && name === 'Another computer') name = 'This computer';
+    // This computer is never unnamed (G3's fallback is for others).
+    if (g.here && !named && name === UNNAMED_COMPUTER) name = 'This computer';
     const n = (count.get(name) || 0) + 1;
     count.set(name, n);
     out.set(g.key, { name: n > 1 ? `${name} · ${n}` : name, named });
