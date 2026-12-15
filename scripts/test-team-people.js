@@ -316,4 +316,31 @@ section('nothing another person wrote is under domains/');
   mkdirSync(path.join(W.TMP, 'x'), { recursive: true });
 }
 
+section('a plan from an earlier turn does not come back when the team ends');
+{
+  const Y = await anaAndBen('team-turns', { cara: true });
+  const { W: V, ana: a1, ben: b1, car: c1 } = Y;
+  const go = (c, o, fn, input = {}) => V.on(c, async () => V.TR[fn](o.d, o.p, { expect: (await V.WS.readTeam(o.d, o.p)).version, ...input }));
+  const plan = (c, o, scope, text) => V.on(c, async () => { const r = await V.WS.readOrchestration(o.d, o.p); return V.WS.saveSpec(o.d, o.p, { scope, harness: scope, baseVersion: r.spec ? r.spec.version : 0, text }); });
+  const read = (c, o) => V.on(c, () => V.WS.readOrchestration(o.d, o.p));
+  const text = (by) => `## Tasks\n- [ ] T-001 Index | status: todo | by: ${by}\n`;
+  ok((await plan(a1, Y.A, 'claude-code', text('-'))).ok, 'Ana plans'); await V.round();
+  // Ben plans for a while, then Cara, then Ana again.
+  for (const [c, o, scope, agent, id] of [[b1, Y.B, 'codex', Y.B.codex, 200], [c1, Y.C, 'antigravity', Y.C.anti, 300]]) {
+    const ask = await go(a1, Y.A, 'offerOrchestrator', { person: id }); await V.round();
+    ok(ask.ok && (await go(c, o, 'answerOrchestrator', { offer: ask.offer, answer: 'accepted', agent })).ok, `${c.who.name} plans`);
+    const s2 = await plan(c, o, scope, text(agent)); ok(s2.ok, 'and writes a task for the own agent', s2);
+    await V.round(); await V.on(a1, () => V.TR.settleTeam(Y.A.d, Y.A.p)); await V.round();
+  }
+  ok((await go(a1, Y.A, 'offerOrchestrator', { person: 100, agent: Y.A.plan })).ok && (await plan(a1, Y.A, 'claude-code', text('-'))).ok, 'Ana plans again'); await V.round();
+  ok((await go(c1, Y.C, 'leaveTeam', { deleteSent: false })).ok && (await read(c1, Y.C)).on === false, 'Cara leaves: her old list is not today\'s work', await read(c1, Y.C));
+  ok((await go(a1, Y.A, 'stopTeam')).ok, 'Ana stops'); await V.round();
+  const bo = await read(b1, Y.B);
+  ok((await V.on(b1, () => V.WS.readTeam(Y.B.d, Y.B.p))).state === 'stopped' && bo.on === false && !bo.spec, 'stopped: neither is Ben\'s', { on: bo.on, spec: !!bo.spec });
+  ok((await read(a1, Y.A)).on === true, 'Ana, who planned last, goes on alone with the list as it stands');
+  const on = await V.on(b1, () => V.WS.setOrchestration(Y.B.d, Y.B.p, { on: true, orchestrator: Y.B.codex, expect: bo.version }));
+  const again = await read(b1, Y.B);
+  ok(on.ok && again.on && again.orchestrator === Y.B.codex && !again.team, 'Ben can orchestrate his own copy by his own press', on);
+}
+
 done('team people');

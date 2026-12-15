@@ -307,9 +307,11 @@ export async function answerOrchestrator(domain, project, input = {}) {
 
 /** Leave: every task goes back (leaving beats any answer); the project stays as one's own. */
 export async function leaveTeam(domain, project, input = {}) {
-  return change(domain, project, input, 'team-leave', async ({ cur, raw, now }) => {
+  return change(domain, project, input, 'team-leave', async ({ t, cur, raw, now }) => {
     if (cur.role === 'owner') return refuse('owner-cannot-leave', 'You started this project. You can stop it, not leave it.');
-    return { team: { ...raw.team, leftAt: now, deleteSent: input.deleteSent === true } };
+    // The others' copies go after this press, so who planned last is known only now.
+    const orchestration = t.stalePlan ? { ...raw.orchestration, on: false, version: t.orch.version + 1 } : undefined;
+    return { team: { ...raw.team, leftAt: now, deleteSent: input.deleteSent === true }, orchestration };
   });
 }
 

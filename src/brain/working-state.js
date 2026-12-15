@@ -10736,7 +10736,9 @@ export async function readOrchestration(domain, project) {
     const t = await teamStateOf(domain, inner, prefix, meta);
     if (t.on) return teamOrchestrationOf(t, rec);
     if (t.error) return off({ error: t.error === 'newer' ? 'team-newer' : 'meta-unreadable', notice: t.notice });
-    // Left, removed or stopped: this person's own copy, an ordinary project.
+    // Left, removed or stopped: this person's own copy, an ordinary project. A plan
+    // their agent wrote as the team's planner, before somebody else planned, is over.
+    if (rec && rec.on && t.stalePlan && t.state !== 'left') return off({ source: 'project', version: rec.version, orchestrator: rec.orchestrator, excluded: rec.excluded, since: rec.since, by: rec.by });
   }
   // No owner's record (or the record says off): off, and no Spec is shown.
   if (!rec) return off();
@@ -10913,9 +10915,12 @@ export async function setOrchestration(domain, project, input = {}) {
     }
     // v4.19.0 — in a Team project who plans is agreed between people
     // (team-record.js); here only `excluded` may change.
+    let stale = false;
     if (meta.state === 'ok' && meta.obj.team !== undefined) {
-      const tm = normaliseTeam(meta.obj.team);
-      const live = tm.state !== 'ok' || (!tm.rec.leftAt && !tm.rec.stopped);
+      // Over is over for everybody: a member's own record does not say that the owner stopped it.
+      const t = await teamStateOf(domain, target.project, target.prefix, meta);
+      const live = !['left', 'removed', 'stopped'].includes(t.state);
+      stale = t.stalePlan === true;
       if (live && !(cur && cur.on && i.on && i.orchestrator === cur.orchestrator)) {
         return { ok: false, reason: 'team-project', message: 'This is a Team project. Who plans the tasks is chosen under Work with other people.' };
       }
@@ -10951,7 +10956,7 @@ export async function setOrchestration(domain, project, input = {}) {
       on: i.on,
       ...(orchestrator ? { orchestrator: agentPair(orchestrator) } : {}),
       excluded: excluded.map(agentPair),
-      since: i.on ? (cur && cur.on && cur.orchestrator === orchestrator && cur.since ? cur.since : now) : (cur && cur.since) || now,
+      since: i.on ? (cur && cur.on && cur.orchestrator === orchestrator && cur.since && !stale ? cur.since : now) : (cur && cur.since) || now,
       by: machineId() || null,
       version,
     };
@@ -11296,6 +11301,11 @@ async function teamStateOf(domain, project, prefix, meta) {
     const text = 'What the others sent cannot be read on this computer right now. Their parts are missing until the next check.';
     view.notices.push(text); view.noticeItems.push({ code: 'copies-unreadable', text });
   }
+  // This person planned for the team once, and at the end somebody else did: turned on
+  // before that last own list, the record must not bring it back as today's tasks.
+  const last = specs.slice().sort((a, b) => b.version - a.version)[0];
+  const stalePlan = !!(orch && orch.on && view.orchestrator && view.orchestrator.person !== rec.me.id
+    && last && Number.isInteger(last.parsed.front.team) && !(Date.parse(orch.since || '') > Date.parse(last.saved || '')));
   let state = 'active';
   if (rec.leftAt) state = 'left';
   else if (rec.role === 'owner' ? rec.stopped : view.record && view.record.stopped) state = 'stopped';
@@ -11306,7 +11316,7 @@ async function teamStateOf(domain, project, prefix, meta) {
     : state === 'newer' ? 'The person who started this project uses a newer version. Update The Curator to see the tasks.'
       : state === 'removed' ? 'The person who started this project removed you from it. Your copy stays on this computer.'
         : state === 'stopped' ? 'This Team project was stopped. Your copy stays on this computer.' : null;
-  return { ...base, on: state === 'active' || state === 'waiting', state, version: rec.version, role: rec.role, share: rec.share, notice, noticeItem: notice ? { code: state, person: view.owner.id } : null, rec, view, files, reports, orch };
+  return { ...base, on: state === 'active' || state === 'waiting', state, version: rec.version, role: rec.role, share: rec.share, notice, noticeItem: notice ? { code: state, person: view.owner.id } : null, rec, view, files, reports, orch, stalePlan };
 }
 
 /** S-API §4. Never throws, never writes. */
