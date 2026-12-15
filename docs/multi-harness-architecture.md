@@ -420,7 +420,7 @@ Every travelling thing carries a small **route mark** and a "when" (`shared/rout
 |---|---|---|
 | Backup | "via Backup · 4 days ago"; from another computer, "from ‹computer› via Backup · as of …" | The backup's own record |
 | This computer's own save | "saved on this computer · 2 hr ago" | Its usage log, live |
-| The project's own git | "from the project's repository · changed today"; "not committed yet · your other computers won't get it"; "not pushed yet …"; "older here · update it with git pull" | The last commit; git keeps no pull time, so none is shown |
+| The project's own git | "from the project's repository · changed today"; "not committed yet · your other computers won't get it"; "not pushed yet …"; "older here · update it with git pull" | The last commit, as an age (Pro adds the branch and the commit); git keeps no pull time, so none is shown. One time per mark |
 | This computer only | "this computer only" | — |
 | The fast lane | "kept in step · 1 min ago" | The lane's receive time |
 

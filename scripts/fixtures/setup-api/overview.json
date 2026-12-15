@@ -186,7 +186,7 @@
       "state": "ready",
       "summary": {
         "simple": "1 connected",
-        "pro": "codex: ready · antigravity: off"
+        "pro": "Codex connected · Antigravity not connected"
       },
       "items": [
         {
@@ -199,7 +199,7 @@
           },
           "summary": {
             "simple": "Connected · settings entry",
-            "pro": "codex · settings entry · a session was seen · skills found"
+            "pro": "Settings entry found · a session was seen here · skills found"
           },
           "mark": null,
           "route": {
@@ -212,7 +212,7 @@
           },
           "use": {
             "simple": "just now",
-            "pro": "<iso>"
+            "pro": "just now"
           },
           "act": null,
           "failed": false,
@@ -232,7 +232,7 @@
           },
           "summary": {
             "simple": "Found on this computer · not connected",
-            "pro": "antigravity · its own settings file · no my-curator entry"
+            "pro": "Its settings file has no entry for The Curator"
           },
           "mark": null,
           "route": {

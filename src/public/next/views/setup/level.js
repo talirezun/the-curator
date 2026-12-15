@@ -22,6 +22,7 @@ import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
+import { setupHeldWords } from '../../shared/words.js';
 import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
 import { liveLine, optionButton, headTools } from './page.js';
 
@@ -94,6 +95,11 @@ export function doneLinesHtml(done) {
     (d.runIds && d.runIds.length && d.kind !== 'undone'
       ? button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(d.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': d.id } }) : ''),
     'status', ' data-su-done="' + esc(d.id) + '" data-never-pro')).join('');
+}
+
+/** v4.19.0 (F18): why a press on another project's status left the panel where it is. The wire moves focus onto it, so a screen reader reads it at once. */
+export function heldHtml(title) {
+  return title ? liveLine('su-line su-held', esc(setupHeldWords(title === 'Setup' ? '' : title)), 'status', ' id="su-held" tabindex="-1" data-never-pro') : '';
 }
 
 /** What a card says under its title. */

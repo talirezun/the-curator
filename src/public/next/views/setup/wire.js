@@ -30,14 +30,14 @@
 // `POST /api/config/ui-state {setup}` and `PUT /api/setup/connect/goals`.
 
 import { navigate, afterViewMount, requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestSettingsSection, currentMountToken } from '../../app.js';
-import { requestProject } from '../memory.js';
+import { requestProject, viewedProject, VIEWED_PROJECT } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
 import { panelHtml, liveLine, sectionBodyHtml } from './page.js';
 import { patchInPlace } from '../../shared/morph.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
 import { leftModel, railLeft } from './left.js';
-import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, crumbHtml, doneLinesHtml, cardHtml, LEVEL_TEXT, esc as escL } from './level.js';
+import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, crumbHtml, heldHtml, doneLinesHtml, cardHtml, LEVEL_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewTickAllowed, orchestrateLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
@@ -79,6 +79,7 @@ const S = {
   checking: false, runs: null, facts: null, backTo: null, lastPressed: null,
   orch: null,                 // v4.18.0: {key, data} — a project page's Tasks answer (its Orchestrate line)
   seen: '', entry: null,
+  held: null,                 // v4.19.0 (F16/F18): the project whose unfinished work kept the panel where it is when a sidebar press asked for another
   wide: false, wideSeq: 0,    // A33: the panel is wide on this computer (server value, mirrored)
 };
 const SETTLED_KEY = 'curator-setup-team-settled-v1';
@@ -418,7 +419,17 @@ function stopOverviewPoll() { ovGen++; if (ovTimer) { clearTimeout(ovTimer); ovT
  * → the section; an item that is gone → the section and "That project is no
  * longer listed"; already done → the item with "Already done on this computer".
  */
+let openSeq = 0;
 export async function openSetupAt(raw) {
+  // v4.19.0 (F18): a sidebar row's status word never throws unfinished work away: the
+  // panel stays, and says whose work it is (a press on that same project's own word only goes back to it).
+  if (raw && typeof raw === 'object' && raw.keepWork === true && S.open && workInProgress()) {
+    S.held = shownProject() === raw.item ? null : shownTitle();
+    render();
+    focusId('su-held') || focusFirstField() || focusId('su-title');
+    return;
+  }
+  const mine = ++openSeq;
   // v4.17.1: Home's "changes to commit" row opens its own card (level 2).
   if (raw && typeof raw === 'object' && raw.left === 'commit') {
     openSetup({ focus: true, from: typeof raw.from === 'string' ? raw.from : undefined });
@@ -429,7 +440,71 @@ export async function openSetupAt(raw) {
   const fromPage = !!(raw && typeof raw === 'object' && typeof raw.from === 'string');
   openSetup({ focus: true, from: t.from || undefined, door: fromPage ? true : undefined, section: t.section || undefined });
   if (!S.overview) await refreshSetup().catch(() => null);
+  if (mine !== openSeq) return;   // a later door, or a project chosen meanwhile, has the panel
   await go(t);
+}
+
+// ── SETUP FOLLOWS THE PROJECT (v4.19.0, F16; the owner's design) ────────
+
+/** The project whose OWN page the panel shows ('project:<domain>/<project>'), or null (the first level, an agent, Backup, any other page). */
+function shownProject() {
+  const pg = S.page;
+  if (!S.open || !pg) return null;
+  if (pg.kind === 'item' && /^project:/.test(pg.key)) return pg.key;
+  // A project's drill-in inside its section (the same page, reached by another door).
+  if (pg.kind === 'section' && pg.section === 'agents-brain' && S.view && S.view.kind === 'item' && /^project:/.test(String(S.view.item || ''))) return S.view.item;
+  return null;
+}
+/** What the panel names now: the project or agent on its page. */
+function shownTitle() {
+  const key = S.page && S.page.kind === 'item' ? S.page.key : '';
+  const m = setupLeftNow();
+  const line = m.projects.concat(m.agents).find((l) => l.key === key);
+  const f = S.flow;
+  return line ? line.title : f && f.target && f.target.args && (f.target.args.project || f.target.args.harness) ? String(f.target.args.project || f.target.args.harness) : 'Setup';
+}
+
+/**
+ * Is there work in the panel a change of page would throw away?
+ *   · an Undo is running (its answer still has to be said here);
+ *   · a flow is writing (`st.busy`), or the person pressed something inside
+ *     it (a choice, "Continue", a refused apply): `flow.touched`;
+ *   · a text field in it differs from what the flow drew (typed, not applied).
+ * A flow that only OPENED (its preview read, nothing pressed or typed) holds nothing.
+ */
+function workInProgress() {
+  if (S.done.some((d) => d && d.busy)) return true;
+  const f = S.flow;
+  if (!f) return false;
+  for (let x = f; x; x = x.parent) if (x.touched === true || (x.st && x.st.busy === true)) return true;
+  const d = dock();
+  const fields = d ? Array.from(d.querySelectorAll('.su-flow input[id], .su-flow textarea[id]')) : [];
+  return fields.some((el) => {
+    const type = String(el.type || el.getAttribute('type') || '').toLowerCase();
+    if (type === 'checkbox' || type === 'radio' || type === 'hidden') return false;
+    return String(el.value || '') !== String(el.getAttribute('value') || '');
+  });
+}
+
+/**
+ * The project on the main page changed (memory.js fires VIEWED_PROJECT after
+ * every way of choosing one: a sidebar press, the keyboard, a link, a new
+ * project). The panel follows only from a project's own page, never over work
+ * in progress, and never takes focus.
+ */
+function followProject() {
+  const from = shownProject();
+  if (!from) return;
+  const v = viewedProject();
+  if (!v) return;                                  // Agents' brain was left: the panel stays as it is
+  const to = 'project:' + v.domain + '/' + v.project;
+  if (to === from) { if (S.held) { S.held = null; render(); } return; }
+  if (workInProgress()) return;
+  openSeq++;
+  S.backTo = 'su-li-' + to.replace(/[^A-Za-z0-9_-]/g, '-');   // Back lands on this project's line
+  openLine(to, { focus: false, top: true });
+  // A project this reading does not list yet (just created): read again, then say what is true.
+  if (!setupLeftNow().projects.some((l) => l.key === to)) refreshSetup().catch(() => {});
 }
 
 /** Inside the panel: a control's own target (the panel stays as it was opened). */
@@ -500,6 +575,7 @@ function startFlow(t, opts) {
 }
 
 function stopFlow() {
+  S.held = null;
   let f = S.flow;
   while (f) { if (f.mod && typeof f.mod.stop === 'function') f.mod.stop(f.st); f = f.parent; }
   S.flow = null;
@@ -603,6 +679,29 @@ const api = {
   hidden: () => typeof document !== 'undefined' && document.hidden,
 };
 
+/**
+ * The api one flow is given: after the person left it, its late answer is ONE
+ * outcome line (with its Undo) and never moves the page or the focus (F16:
+ * a late answer for A never paints over B).
+ */
+function apiFor(f) {
+  const here = () => { for (let x = S.flow; x; x = x.parent) if (x === f) return true; return false; };
+  const late = (o) => {
+    const x = o || {};
+    if (f.st && f.st._recorded) return;
+    if (S.open && x.text) {
+      S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text), kind: x.kind === 'error' || x.kind === 'needs-you' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [] });
+      render();
+    }
+    changed({});
+  };
+  return Object.assign({}, api, {
+    done: (o) => (here() ? api.done(o) : late(o)),
+    finish: (o) => (here() ? api.finish(o) : late(o && o.outcome)),
+    focus: (id) => (here() ? api.focus(id) : false),
+  });
+}
+
 // ── Items (A1) ─────────────────────────────────────────────────────────
 
 async function openItem(id, o) {
@@ -661,7 +760,7 @@ async function newProject(domain) {
     openNewProjectDrawer({ token: currentMountToken(), domains, domain: domain || domains[0], projects, returnFocusTo: 'su-act-agents-brain-new-project',
       // The new project's page is where you go next (the press lands on it, F2/F3),
       // with its own item open in Setup beside it.
-      onCreated: (d, p) => { requestProject(d, p); navigate('memory'); changed({ section: 'agents-brain', item: 'project:' + d + '/' + p, flow: 'new-project' }); openItem('project:' + d + '/' + p); } });
+      onCreated: (d, p) => { requestProject(d, p); navigate('memory'); changed({ section: 'agents-brain', item: 'project:' + d + '/' + p, flow: 'new-project' }); openLine('project:' + d + '/' + p); } });
   } catch (err) { try { console.error('[setup] new project failed', err); } catch { /* */ } }
 }
 
@@ -784,6 +883,8 @@ async function openLine(key, o) {
     getJson('/api/mcp/claude-config').then((j) => { if (j && j.mcpServers && typeof j.mcpServers === 'object') S.entry = JSON.stringify({ mcpServers: j.mcpServers }, null, 2); }).catch(() => {});
   }
   render();
+  // Another project's page starts at its top, so the panel names it at once.
+  if (o && o.top === true) { const sc = dock() && dock().querySelector('.su-scroll'); if (sc) sc.scrollTop = 0; }
   if (!(o && o.focus === false)) focusId('su-card-2-go') || focusId('su-level-back');
   // v4.18.0: is this project eligible for orchestration (2 or more agents), and is it on? (its Optional line)
   if (/^project:/.test(k)) {
@@ -927,7 +1028,9 @@ function composePanel() {
     // v4.18.0 (picture 02a): a project's page carries its Optional line, "Orchestrate this project".
     const orch = line && line.kind === 'project' ? orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null }) : null;
     body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, optional: orch ? [orch] : [] })
-      : crumbHtml('Setup') + liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
+      // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
+      : S.checking || again ? crumbHtml('Setup') + '<p class="su-card-s" aria-busy="true">Reading…</p>'
+        : crumbHtml('Setup') + liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
   } else if (pg.kind === 'fixall') {
     body = crumbHtml(LEVEL_TEXT.fixAll) + doneLinesHtml(S.done) + (S.flow && S.card === 'fixall' ? '<div class="su-flow" data-su-flow="fix-all">' + flowHtml() + '</div>' : '');
   } else if (pg.kind === 'recent') {
@@ -944,7 +1047,7 @@ function composePanel() {
     }, pg.section);
   }
   return '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + (pg ? 2 : 1) + '">' +
-    '<div class="su-scroll">' + levelHead(m, { checking: S.checking, wide: S.wide }) + '<div class="su-body">' + body + '</div></div>' +
+    '<div class="su-scroll">' + levelHead(m, { checking: S.checking, wide: S.wide }) + '<div class="su-body">' + heldHtml(S.held) + body + '</div></div>' +
     '<footer class="su-foot"><span class="su-foot-note">' + escL('Reopen it any time from Setup on the left.') + '</span></footer></div>';
 }
 
@@ -1125,7 +1228,9 @@ function onPress(e) {
   }
   // Everything else belongs to the flow on screen.
   if (S.flow && el.closest('.su-flow')) {
-    Promise.resolve(S.flow.mod.press(act, el, S.flow.st, api)).catch((err) => { try { console.error('[setup] press failed', err); } catch { /* */ } });
+    // F16: from here the flow holds the person's work (copying a card's prompt changes nothing).
+    if (!(act === 'agent-go' && S.flow.card)) S.flow.touched = true;
+    Promise.resolve(S.flow.mod.press(act, el, S.flow.st, apiFor(S.flow))).catch((err) => { try { console.error('[setup] press failed', err); } catch { /* */ } });
   }
 }
 
@@ -1193,6 +1298,7 @@ function bindDoc() {
   docBound = true;
   document.addEventListener('click', onDocPress);
   // The tray's deep link and any page: `curator:open-setup` (detail = a SetupTarget).
+  document.addEventListener(VIEWED_PROJECT, followProject);
   document.addEventListener(OPEN_SETUP, (e) => { openSetupAt(e && e.detail ? e.detail : {}); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && S.open && S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api);
@@ -1216,6 +1322,7 @@ function bindOnce() {
 export function __resetSetup() {
   stopFlow(); stopOverviewPoll();
   S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false, messaging: null };
+  S.page = null; S.card = null; S.done = []; S.facts = null; S.orch = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
   S.sectionOpen = null; S.door = false; S.view = null; S.filter = {}; S.foldOpen = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;
   subs.clear(); bound = false;
 }

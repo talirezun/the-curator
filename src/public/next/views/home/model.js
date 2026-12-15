@@ -30,7 +30,7 @@ import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
 import { asOfWords, newestArrival } from '../../shared/as-of.js';
 import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, KEPT_IN_STEP, ORCHESTRATOR, TASK_STATES } from '../../shared/words.js';
 import * as TM from '../team/model.js';
-import { projectMark, needClass, countsHere, isStaleIncoming } from '../../shared/project-mark.js';
+import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
 import { sectionMarker } from '../setup/model.js';
 
@@ -1064,8 +1064,6 @@ export function activityModel(p, o = {}) {
 // handoffs waiting, a save under another name), amber; Health reviews are
 // grey and never counted in Setup's figure (R5).
 
-/** The need classes Setup owns (their rows come from views/setup/left.js). */
-export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save']);
 export const LEVEL_TITLES = Object.freeze({ red: 'An agent can’t work', amber: 'Needs you', grey: 'When you have time' });
 
 function ownedBySetup(it) {

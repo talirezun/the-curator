@@ -33,6 +33,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSyn
 import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp, shippedSkillsVersion, versionWords } from './skill-versions.js';
 import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
+import { CLAUDE_APP_NO_COPY_WORD } from '../public/next/shared/words.js';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
 import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import {
@@ -643,7 +644,7 @@ const OS_SKILL_FILES = Object.freeze(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
  * so off macOS this returns `{unverified: true}` and the row keeps "can't
  * check here".
  *
- * → null (neither place holds a copy of a Curator skill: "can't check here"),
+ * → null (neither place holds a copy of a Curator skill: "Not checked here"),
  *   or `{skills: [{skill, status: 'current'|'older'|'changed', from?, to?}], missing: [names], here?: 'vX.Y.Z'}`
  *   (`here`: the version of the skills THIS app ships, when it is a release).
  */
@@ -1953,7 +1954,7 @@ export function collectMachineSetup(o = {}) {
       if (verdict.newer.length) skills.newer = verdict.newer.slice();
     }
     else if (accountHeld && t.id === 'claude-desktop' && claudeAppSkillsState(accountCopy)) skills = claudeAppSkillsState(accountCopy);
-    else if (accountHeld) skills = { state: STATES.CANT, word: 'can’t check here', note: 'held by your Claude account', ...(accountCopy && accountCopy.unverified ? { unverified: true } : {}) };
+    else if (accountHeld) skills = { state: STATES.CANT, word: t.id === 'claude-desktop' ? CLAUDE_APP_NO_COPY_WORD : 'can’t check here', note: 'held by your Claude account', ...(accountCopy && accountCopy.unverified ? { unverified: true } : {}) };
     else if (!roots.length) skills = { state: STATES.CANT, word: 'can’t check here', note: 'no known skill folder for this agent harness' };
     else skills = { state: STATES.NONE, word: 'not installed' };
     skills.roots = roots;
@@ -2307,7 +2308,7 @@ export function collectProjectSetup(o) {
     // (claudeAccountSkillsCopy): "Up to date", "Update available · still
     // works" (+ the re-upload hint) or "Changed"; never a need.
     const appSkills = isClaudeApp ? claudeAppSkillsState(m && m.skills && m.skills.accountCopy) : null;
-    if (isClaudeApp) row.skills = appSkills || { state: STATES.CANT, word: 'can’t check here', info: 'claude-app-skills', ...(m && m.skills && m.skills.unverified ? { unverified: true } : {}) };
+    if (isClaudeApp) row.skills = appSkills || { state: STATES.CANT, word: CLAUDE_APP_NO_COPY_WORD, info: 'claude-app-skills', ...(m && m.skills && m.skills.unverified ? { unverified: true } : {}) };
     if (m && m.skills.state === STATES.FIX && !isClaudeApp) {
       const it = skillsItem(id, label, m.skills, o.home || '');
       if (it) toFix.push(it);

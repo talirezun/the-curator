@@ -10,6 +10,8 @@
 
 import { button } from '../../shared/button.js';
 import { needClass, FLOW_OF_CLASS } from '../../shared/project-mark.js';
+import { LEFT_WORDS } from '../setup/left.js';
+import { optionButton } from '../setup/page.js';
 
 /** The one door's words, everywhere (DESIGN.md verb map: secondary, sm). */
 export const FIX_IN_SETUP = 'Fix in Setup';
@@ -21,6 +23,7 @@ export const SETUP_SECTIONS = Object.freeze(['get-started', 'your-brain', 'team'
 export const SETUP_FLOWS = Object.freeze(['goals', 'connect', 'harness', 'custom', 'extension', 'skills', 'folder', 'instructions',
   'add-computer', 'backup-connect', 'first-source', 'chat-app', 'api-key', 'knowledge-folder', 'new-domain', 'new-project',
   'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token', 'undo']);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
@@ -60,6 +63,51 @@ export function harnessConnectTarget(harness) {
 /** The header's target: the project's own item in Setup (s07). */
 export function projectSetupTarget(domain, project) {
   return { section: 'agents-brain', item: projectItemId(domain, project) };
+}
+
+/**
+ * v4.19.0 (F18) — WHERE A SIDEBAR ROW'S STATUS WORD LEADS: the same Setup
+ * target the project page's own door and Setup use for that need, or null
+ * when Setup has nothing to solve for it (✓ Ready, "Not checked here", a need
+ * Setup has no step for) — that word stays a plain mark.
+ *   state = projectRowState(…): { word, markKind, counted, needClass? }
+ * `keepWork`: an unfinished step in an open panel is never thrown away by this press.
+ */
+export function statusTarget(domain, project, state) {
+  const s = state || {};
+  if (!projectItemId(domain, project)) return null;
+  let t = null;
+  if (s.needClass) t = hasSetupFlow(s.needClass) ? projectTarget(domain, project, s.needClass) : null;
+  else if (s.word === 'Folder not set') t = projectTarget(domain, project, 'folder');
+  else if (s.word === LEFT_WORDS.commit) t = { section: 'agents-brain', left: 'commit' };
+  else if (s.counted === true) t = projectTarget(domain, project, 'instructions');
+  return t ? { ...t, keepWork: true } : null;
+}
+
+/**
+ * v4.19.0 (F18) — ONE state for a project's row, from Setup's line and the
+ * needs Setup does NOT own (a save under another name, another copy, newer
+ * handoffs waiting), which the Handoffs tab counts too. The stronger wins: an
+ * optional "Update available" beside such a need reads "Needs you". A project
+ * with no folder here is never a need (A31 rule 4). Pure.
+ *   line   views/setup/left.js's project line
+ *   other  { count, needClass } of the needs Setup does not own
+ */
+export function projectRowState(line, other) {
+  const o = other || {};
+  const own = { word: line.word, markKind: line.markKind || 'off', counted: line.counted === true };
+  if (!(o.count > 0) || line.word === 'Folder not set' || line.markKind === 'needs-you') return own;
+  return { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: o.needClass || 'other' };
+}
+
+/** The status word as its own press (a sibling of the row, shared/sidebar.js `asideHtml`). */
+export function statusDoor(domain, project, state, markHtml) {
+  const t = statusTarget(domain, project, state);
+  if (!t) return '';
+  const id = ('mem-fix-' + domain + '--' + project).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
+  return optionButton({ cls: 'cur-sb-fix', id, inner: markHtml,
+    extra: ' data-setup-door="' + esc(JSON.stringify(t)) + '" data-mem-fix-domain="' + esc(domain) + '" data-mem-fix-project="' + esc(project) + '"' +
+      ' aria-label="' + esc(state.word + ' for ' + project + ', open Setup') + '"' });
 }
 
 /**

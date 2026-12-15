@@ -574,7 +574,15 @@ const ATTR = '" onmouseover="alert(1)';
     const bare = KIT_JS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const untrusted = [...bare.matchAll(/trusted\((?:opts|a|o)\.(\w+)\)/g)].map((m) => m[1]);
     eq('...and those are the ONLY fields the module passes through untouched',
-      [...new Set(untrusted)].sort().join(','), 'badgesHtml,iconHtml,markHtml');
+      [...new Set(untrusted)].sort().join(','), 'asideHtml,badgesHtml,iconHtml,markHtml');
+  }
+  // v4.19.0 (F18): a press of its own at the row's end is a SIBLING of the row's
+  // button (never a button inside a button); without one the row is the one button.
+  {
+    const fix = '<button type="button" class="cur-sb-fix" id="fix-a">Update available</button>';
+    const pair = renderSidebarRow({ name: 'A', id: 'row-a', asideHtml: fix, active: true });
+    ok(/^<div class="cur-sb-pair active" id="row-a-pair"><button [^>]*id="row-a"[^>]*>(?:(?!<button).)*<\/button><button [^>]*id="fix-a"[^>]*>Update available<\/button><\/div>$/s.test(pair), '`asideHtml`: two sibling buttons in one pair, no button inside a button', pair);
+    ok(/^<button [^>]*class="cur-sb-row"[^>]*>/.test(renderSidebarRow({ name: 'A' })) && !/cur-sb-pair|id=/.test(renderSidebarRow({ name: 'A' })), 'no `asideHtml` and no `id`: exactly the one button it always was');
   }
   // A NON-STRING IN A TRUSTED SLOT IS DROPPED, not coerced — the trust
   // extends only to a caller that meant to pass a fragment.

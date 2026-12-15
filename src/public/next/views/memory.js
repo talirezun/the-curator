@@ -393,9 +393,9 @@ const thisMachine = () => 'computer';
 // v4.17.0 (owner A8, storyboard s01–s08): "pages show, Setup does" — every
 // setup press on this page is ONE door into Setup (views/projects/doors.js),
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
-import { needFix, classOfNeed, projectTarget, harnessConnectTarget, setupDoor, FIX_IN_SETUP } from './projects/doors.js';
+import { needFix, classOfNeed, projectTarget, harnessConnectTarget, setupDoor, FIX_IN_SETUP, projectRowState, statusDoor } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
-import { projectMark, needClass } from '../shared/project-mark.js';
+import { projectMark, needClass, SETUP_OWNED_CLASSES, raisesProject } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { agentsHereModel, agentsHerePage, AGENTS_HERE_TITLE } from './projects/agents-here.js';
@@ -444,7 +444,7 @@ import { createTasksStore, createBoardFlip, openTaskPr } from './projects/tasks-
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
-import { reasonId as snoozeReasonId, fmtBackDay, SETUP_OWNED_CLASSES } from './home/model.js';
+import { reasonId as snoozeReasonId, fmtBackDay } from './home/model.js';
 import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -1593,6 +1593,7 @@ registerView('memory', {
  * document says it may have changed (a selection, or leaving the view), so
  * the Setup panel reads its overview for that project (setup/wire.js).
  */
+export const VIEWED_PROJECT = 'curator:viewed-project';
 export function viewedProject() {
   if (!myMountToken || !isCurrentMount(myMountToken)) return null;
   return state.activeDomain && state.activeProject ? { domain: state.activeDomain, project: state.activeProject } : null;
@@ -3785,7 +3786,7 @@ export function sidebarBandSignature(projects, now = Date.now()) {
   }).join('|');
 }
 
-export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null) {
+export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null, doorOf = null) {
   const rows = Array.isArray(projects) ? projects.filter(Boolean) : [];
   const order = [];
   const byDomain = new Map();
@@ -3869,8 +3870,13 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
         pro && Number.isInteger(p.distinctScopeCount ?? p.scopeCount) && (p.distinctScopeCount ?? p.scopeCount) > 0
           ? fmtCount(p.distinctScopeCount ?? p.scopeCount) + ' handoff' + ((p.distinctScopeCount ?? p.scopeCount) === 1 ? '' : 's') : null]
         .filter(Boolean).join(' · ');
+      // v4.19.0 (F18): a status that asks for something is its own press, beside the
+      // row's button (it opens that project's fix in Setup); every other mark sits in the row.
+      const door = typeof doorOf === 'function' ? (doorOf(p) || '') : '';
       return renderSidebarRow({
         alias: 'mem',
+        asideHtml: door,
+        id: 'mem-row-' + String(domain + '--' + p.project).replace(/[^A-Za-z0-9_-]/g, '_'),
         name: p.project,
         // NO DOT AT ALL on a project with neither a brief nor a save: the
         // hollow ring `.mem-row-mark-off` painted was a SECOND state on the
@@ -3898,7 +3904,7 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
         // P7-11 (owner 2026-12-02): TWO lines — the name, then harness + age; the
         // headline (a third line, truncated) was noise. One marker or ◆ count
         // on the right, from this project's last-known reading (`markOf`).
-        badgesHtml: typeof markOf === 'function' ? (markOf(p) || '') : '',
+        badgesHtml: !door && typeof markOf === 'function' ? (markOf(p) || '') : '',
         active,
         stateClass: has ? '' : 'mem-row-quiet',
         ariaCurrent: active,
@@ -3926,7 +3932,8 @@ function prjSidebarMark(p) {
   if (!p) return '';
   // v4.17.1 (C3/C5): when Setup's answer knows this project, the row says Setup's ONE word for it
   // (Needs you / Update available / Ready / Folder not set / Not committed yet) — never a ◆ count.
-  const sl = typeof prjSetupLine === 'function' ? prjSetupLine(p) : null;
+  // v4.19.0 (F18): with the needs Setup does not own, the stronger state wins (projectRowState).
+  const sl = typeof prjRowState === 'function' ? prjRowState(p) : null;
   if (sl) return sl.markKind === 'ready' ? kitMarker('ready', { word: sl.word, solo: true }) : kitMarker(sl.markKind || 'off', { word: sl.word });
   const mk = prjMarkOf(p);
   if (!mk) return '';
@@ -3937,6 +3944,21 @@ function prjSidebarMark(p) {
   if (mk.kind === 'waiting') return kitMarker('off', { word: 'Not yet', solo: true });
   if (mk.kind === 'ready' && mk.inUse !== false) return kitMarker('ready', { word: 'Can continue', solo: true });
   return '';
+}
+
+/** The row's ONE state: Setup's line, raised by a need only the project's page can answer (the Handoffs tab counts both). null while Setup has not read this computer. */
+function prjRowState(p) {
+  const sl = prjSetupLine(p);
+  if (!sl) return null;
+  let mk = null;
+  try { mk = prjMarkOf(p); } catch { mk = null; }
+  return projectRowState(sl, mk && mk.kind === 'needs' ? mk.page : null);
+}
+
+/** v4.19.0 (F18): the status word as a press into Setup, or '' (nothing for Setup to solve: the plain mark stays). */
+function prjSidebarDoor(p) {
+  const st = p ? prjRowState(p) : null;
+  return st ? statusDoor(p.domain, p.project, st, prjSidebarMark(p)) : '';
 }
 
 /** Setup's line for a project (views/setup/left.js), or null while Setup has not read this computer. */
@@ -4005,6 +4027,13 @@ function prjOpenNeedCount(needs) {
   try { mk = p ? prjMarkOf(p) : null; } catch { mk = null; }
   if (!mk) return Array.isArray(needs) ? needs.length : 0;
   return mk.kind === 'needs' ? mk.count : 0;
+}
+
+/** v4.19.0 (A9): is that figure only Setup's optional update? Then it is a quiet count, as the sidebar's "Update available" (the same rule: raisesProject). */
+function prjOpenNeedQuiet(needs) {
+  const p = (state.projects || []).find((x) => x && x.domain === state.activeDomain && x.project === state.activeProject);
+  const sl = p ? prjSetupLine(p) : null;
+  return !!sl && sl.markKind === 'update' && !(Array.isArray(needs) ? needs : []).some((n) => n && raisesProject(needClass(n)));
 }
 
 /**
@@ -4137,7 +4166,7 @@ function renderSidebar(token) {
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Filter projects…"'
       + ' aria-label="Filter projects" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
   const rows = filter + agentsHereRow() + renderProjectGroups(
-    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark);
+    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark, prjSidebarDoor);
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -4708,7 +4737,7 @@ function prjAgentsModel() {
     // kept in step by the fast lane — as of the newest arrival (v4.18.0 P14, model.js otherAsOf).
     const via = (c) => (c.asOfKind === 'lane' ? asOfWords('lane', fmtAge(c.asOf)) : 'via Backup · as of ' + (fmtAge(c.asOf) || 'earlier'));
     grid.computers = (grid.computers || []).map((c) => (c.here || !c.asOf ? c
-      : { ...c, routeHtml: routeMarkHtml({ route: 'curator', words: { simple: via(c), pro: via(c) + ' (' + c.asOf + ')' } }, { pro }) }));
+      : { ...c, routeHtml: routeMarkHtml({ route: 'curator', words: { simple: via(c), pro: via(c) } }, { pro }) }));
   }
   if (tbl && pro) tbl.rows = tbl.rows.map((r) => { const d = doorOf(r.tool); return d ? { ...r, doorHtml: setupDoor(d, { id: 'prj-row-door-' + String(r.tool).replace(/[^A-Za-z0-9_-]/g, '-') }) } : r; });
   const filesNeed = files.some((f) => f.kind === 'needs-you');
@@ -5056,6 +5085,7 @@ function renderProjectsPage() {
     // a project waiting for its first handoff carries no ◆, a need of another
     // class rule (Skills old, idle) is not counted — the list below still says each.
     needs: prjOpenNeedCount(needs) + taskNeedN,
+    needsQuiet: taskNeedN === 0 && prjOpenNeedQuiet(needs) === true,
     // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
     subline: thisComputerLineHtml(computersRead, 'prj', true),
     domain, project,
@@ -10840,6 +10870,18 @@ function wire(token) {
       // `main`, and comparing the project name alone would make clicking the
       // second one do nothing at all.
       if (keyOf(domain, project) === activeKey()) return;
+      selectProject(domain, project, token, { revalidateIndex: true })
+        .catch((err) => reportAsyncMountFailure(token, err));
+    });
+  });
+
+  // v4.19.0 (F18): the status word selects its project like the row does; the one
+  // door listener (projects/door-wire.js) then opens Setup at its fix.
+  document.querySelectorAll('[data-mem-fix-project]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const domain = btn.dataset.memFixDomain;
+      const project = btn.dataset.memFixProject;
+      if (!state.agentsHere && keyOf(domain, project) === activeKey()) return;
       selectProject(domain, project, token, { revalidateIndex: true })
         .catch((err) => reportAsyncMountFailure(token, err));
     });

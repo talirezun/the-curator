@@ -29,6 +29,8 @@ export const CLAUDE_APP_NO_COPY_WORDS = 'This computer holds no copy of your Cla
 export const CLAUDE_APP_NO_COPY_WORD = 'Not checked here';
 export const CLAUDE_APP_NO_COPY_ROW = 'No copy here · an upload counts on every computer';
 export const CLAUDE_APP_NO_COPY_SHORT = 'This computer holds no copy of your Claude account’s skills.';
+/** v4.19.0: unfinished work holds the Setup panel (owner: a name never stands alone; it says whose setup it is). */
+export const setupHeldWords = (name) => 'Setup' + (name ? ' for “' + name + '”' : '') + ' is still open with something you typed or chose. Finish it, or press Back.';
 export const CLAUDE_CODE_TERMINAL = 'Claude Code (terminal)';
 export const HANDOFF = 'handoff';
 export const LATEST_HANDOFF = 'Latest handoff';

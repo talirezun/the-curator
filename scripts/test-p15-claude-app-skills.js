@@ -120,7 +120,7 @@ section('§2 the server: the Claude app’s skills, from the local copy');
 
   const none = homeWith(null);
   const a5 = appOf(machine(none));
-  ok(a5.skills.state === 'cant-check' && a5.skills.word === 'can’t check here', 'no synced folder: “can’t check here”, as before', a5.skills);
+  ok(a5.skills.state === 'cant-check' && a5.skills.word === 'Not checked here', 'no synced folder: “Not checked here”, the one wording (v4.19.0, F15)', a5.skills);
   const t5 = project(none).tools.find((x) => x.id === 'claude-desktop');
   ok(t5.skills.state === 'cant-check' && t5.skills.info === 'claude-app-skills', '…the project row keeps its marker and ⓘ', t5.skills);
   const empty = homeWith((acc) => { rmSync(path.join(acc, 'my-curator'), { recursive: true }); rmSync(path.join(acc, 'curator-continuity'), { recursive: true }); });
@@ -156,7 +156,7 @@ section('§3b one server fact on every screen: Setup’s item and the steps say 
     ['older', homeWith(), 'update', 'Update available · still works', /earlier release of The Curator; they still work\. To update, upload/],
     ['current', homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), appCopy(n)); }), 'ready', 'Up to date', /^The skills in your Claude account are up to date\.$/],
     ['newer', homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), Buffer.concat([appCopy(n), Buffer.from('\nMine.\n')])); }), 'ready', 'Changed', /changed, or newer than this app; The Curator leaves them as they are\./],
-    [null, homeWith(null), 'unknown', 'Not checked here', null],
+    ['not-checked', homeWith(null), 'unknown', 'Not checked here', null],
   ];
   for (const [word, home, state, simple, sentence] of cases) {
     const r = appOf(machine(home));

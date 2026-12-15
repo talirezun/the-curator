@@ -44,6 +44,17 @@
  * (no Pro switch, no theme control, no Show Setup on any Settings tab) and by
  * the e2e press world, package T1).
  *
+ * v4.19.0 (F8): EVERY screen rendered here is also read for a RAW TIME (an ISO
+ * timestamp a person would see, in text, a label or a tooltip), Simple and Pro:
+ * a time on screen is an age or a date from shared/format.js. §2c renders the
+ * places that showed one: Setup's item pages, the instruction files' route
+ * marks and the Agent harnesses page.
+ *
+ * v4.19.0 (F18): §2d renders the Projects SIDEBAR with its status presses. The
+ * sidebar is its own place: one line per project, each with the one press for
+ * that project's own state, while the page beside it shows ONE project. It is
+ * checked as a screen of its own, and nothing was added to the allow-list.
+ *
  * THE ALLOW-LIST. A violation the audit already knows is listed in ALLOW with
  * its finding and the package that removes it; the suite is green today and
  * the list can only shrink. A NEW duplicate anywhere fails.
@@ -53,6 +64,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { screenFaults, controlsOf } from './test-helpers/screen-controls.js';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 {
@@ -107,6 +119,20 @@ export const ALLOW_TYPES = [
   // the kind filter chips are two pickers over one list (SIMPLIFY #35, P2-later).
   { label: 'all', finding: 'audit §3 (choice ×7) and SIMPLIFY #35 — "All" is a kit-filter chip on Agents’ brain and a segmented option on the Domain page’s Pro lens', owner: 'P2' },
 ];
+const RAW_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+/** The raw times a person would meet on a screen: its visible text, and every label, tooltip and placeholder. */
+function rawTimes(html, pro) {
+  const tree = parseHtml(String(html || ''));
+  const out = textOf(tree, { skipPro: !pro }).split(/\s{2,}/).filter((t) => RAW_TIME.test(t));
+  const walk = (n) => {
+    if (!n || n.tag === '#text' || (!pro && n.attrs && n.attrs['data-detail'] === 'pro')) return;
+    for (const k of ['title', 'aria-label', 'aria-description', 'placeholder']) if (n.attrs && RAW_TIME.test(String(n.attrs[k] || ''))) out.push(k + '=' + n.attrs[k]);
+    for (const c of n.children || []) walk(c);
+  };
+  walk(tree);
+  return out;
+}
+const withRawTime = [];
 const faultsSeen = new Map();   // key → [screen]
 const allowHits = new Map(ALLOW.map((a, i) => [i, 0]));
 const keyMatch = (k, key) => (k instanceof RegExp ? k.test(key) : k === key);
@@ -138,8 +164,9 @@ function screen(name, htmlOrFn, pro) {
     try { html = htmlOrFn(); } catch (e) { ok(false, name + ' — DID NOT RENDER', e && e.message); return ''; }
   }
   for (const c of controlsOf(html, { pro })) {
-    // A row's open door is labelled by its ITEM (a harness's name), not by a verb.
-    if (!c.label || /(^| )data-kit-row-open=/.test(c.action)) continue;
+    // A row's open door is labelled by its ITEM (a harness's name), not by a verb —
+    // a list row of the kit, and a project's row in the sidebar.
+    if (!c.label || /(^| )data-(kit-row-open|mem-project)=/.test(c.action)) continue;
     if (!kindsByLabel.has(c.label)) kindsByLabel.set(c.label, new Map());
     const k = faceOf(c.kind);
     if (!kindsByLabel.get(c.label).has(k)) kindsByLabel.get(c.label).set(k, name);
@@ -155,6 +182,8 @@ function screen(name, htmlOrFn, pro) {
     faultsSeen.get(f.key).push(name);
   }
   ok(fresh.length === 0, name + ' — one control per action (' + controlsOf(html, { pro }).length + ' controls)', fresh.map((f) => f.key + '  ::  ' + f.detail).join('\n      '));
+  const raw = rawTimes(html, pro);
+  if (raw.length) withRawTime.push(name + ' — ' + raw[0].trim().slice(0, 160));
   // G7: one md primary per screen (an xs primary inside a row is a row's step, not the screen's).
   const prim = (String(html).match(/\bclass\s*=\s*"[^"]*\bbtn-primary\b[^"]*"/g) || []).filter((c) => !/\bbtn-xs\b/.test(c));
   primaries.push([name, prim.length]);
@@ -259,6 +288,63 @@ section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every 
       }
     }
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§2c Setup’s item pages, the instruction files’ routes, the Agent harnesses page (v4.19.0)');
+{
+  const IT = await import('../src/public/next/views/setup/items.js');
+  const RT = await import('../src/public/next/shared/route.js');
+  const RTM = await import('../src/public/next/shared/route-mark.js');
+  const AH = await import('../src/public/next/views/projects/agents-here.js');
+  const LF = await import('../src/public/next/views/setup/left.js');
+  const dir = path.join(ROOT, 'scripts/fixtures/setup-api/v2');
+  const OV = JSON.parse(readFileSync(path.join(dir, 'overview-pro.json'), 'utf8'));
+  const AGE = /\b(?:just now|\d+ [a-z]+ ago)\b/g;
+  for (const f of readdirSync(dir).filter((x) => /^item-.*\.json$/.test(x)).sort()) {
+    const ans = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+    for (const pro of [false, true]) {
+      const drill = IT.drillModel(clone(ans), { pro });
+      const name = 'Setup · ' + f + ' · ' + (pro ? 'Pro' : 'Simple');
+      screen(name, () => '<div class="su-panel">' + SP.sectionBodyHtml(clone(OV), { pro, view: { section: drill.section, kind: 'item', item: ans.id, drill } }, drill.section) + '</div>', pro);
+      // One time per row (a row about OTHER computers says each one's own "as of").
+      const from = new Set(ans.rows.filter((r) => r.route && r.route.from).map((r) => r.id));
+      const twice = drill.rows.filter((r) => r.id !== 'computers' && !from.has(r.id)).map((r) => [r.title, r.sub, r.route ? (pro ? r.route.words.pro : r.route.words.simple) : ''].join(' · ')).filter((t) => (t.match(AGE) || []).length > 1);
+      ok(twice.length === 0, name + ' — one time per row', twice);
+    }
+  }
+  const at = new Date(Date.now() - 7200e3).toISOString();
+  for (const pro of [false, true]) {
+    const marks = RT.GIT_STATES.map((state) => RTM.routeMarkHtml(RT.routeOf({}, { route: 'git', state, at, detail: { branch: 'main', commit: 'a1b2c3d', fetchedAt: at } }), { pro }))
+      .concat(['backup', 'local', 'lane'].map((via) => RTM.routeMarkHtml(RT.routeOf({}, { route: 'curator', via, at }), { pro, compact: true })));
+    ok(marks.every((m) => (m.match(AGE) || []).length <= 2 && m.length > 40), 'control: every route mark drew (' + marks.length + ')');
+    screen('Route marks, every state · ' + (pro ? 'Pro' : 'Simple'), marks.join(''), pro);
+    screen('Agent harnesses on this computer · ' + (pro ? 'Pro' : 'Simple'), () => AH.agentsHerePage(AH.agentsHereModel(LF.leftModel(clone(OV), {})), { pro }), pro);
+  }
+  // F15: the Claude app with no copy of its skills here reads "Not checked here", as on every other screen.
+  const ov = clone(OV);
+  ov.sections.find((s) => s.id === 'connect').items.find((i) => i.id === 'harness:claude-desktop').skills = 'not-checked';
+  const tbl = AH.agentsHerePage(AH.agentsHereModel(LF.leftModel(ov, {})), { pro: true });
+  ok(/Not checked here/.test(tbl) && !/can’t check here/i.test(tbl), 'F15: the Claude app’s skills, no copy here: “Not checked here”');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§2d the Projects sidebar: each status that asks for something is one press (v4.19.0, F18)');
+{
+  const SB = await import('../src/public/next/shared/sidebar.js');
+  const DR = await import('../src/public/next/views/projects/doors.js');
+  const LF = await import('../src/public/next/views/setup/left.js');
+  const { marker } = await import('../src/public/next/shared/status.js');
+  const MB = await import('./fixtures/setup-left/macbook.mjs');
+  const m = LF.leftModel(MB.macOverview(), { plan: MB.macPlan() });
+  const rowsHtml = m.projects.map((l) => {
+    const mark = marker(l.markKind, { word: l.word });
+    const door = DR.statusDoor(l.domain, l.project, DR.projectRowState(l, null), mark);
+    return SB.renderSidebarRow({ alias: 'mem', name: l.project, asideHtml: door, badgesHtml: door ? '' : mark, data: { 'mem-domain': l.domain, 'mem-project': l.project } });
+  }).join('');
+  for (const pro of [false, true]) screen('Agents’ brain · sidebar · ' + (pro ? 'Pro' : 'Simple'), SB.renderSidebarGroup({ eyebrow: 'Idle', alias: 'mem', rowsHtml }), pro);
+  const asks = m.projects.filter((l) => l.counted || l.word === 'Folder not set').length;
+  ok(asks > 4 && (rowsHtml.match(/cur-sb-fix/g) || []).length === asks && !/<button[^>]*>(?:(?!<\/button>).)*<button/s.test(rowsHtml), 'one press per project that asks for something (' + asks + '), none inside another');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -399,6 +485,10 @@ section('§4b G2 — one TYPE of control per label, app-wide (Simple and Pro ali
     ok(typeHits.has(a.label), '[' + a.owner + '] still two types: "' + a.label + '"', 'Fixed: DELETE this entry from ALLOW_TYPES in scripts/test-one-control-per-action.js.');
   }
 }
+
+section('§4c no raw time on any screen (v4.19.0, F8)');
+ok(rawTimes('<p>Last backup 2026-12-14T12:43:34.608Z</p>', true).length === 1 && rawTimes('<i title="x (2026-12-14T11:56Z)"></i>', false).length === 1 && rawTimes('<p data-detail="pro">2026-12-14T11:56Z</p>', false).length === 0, 'control: the reader finds one in text and in a tooltip');
+ok(withRawTime.length === 0, 'no screen shows a raw timestamp (' + primaries.length + ' screens)', withRawTime.join('\n      '));
 
 section('§5 the allow-list only shrinks');
 for (const [i, a] of ALLOW.entries()) {

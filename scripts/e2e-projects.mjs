@@ -1083,7 +1083,7 @@ try {
     await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(2500);
     const side = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => {
-      const c = r.querySelector('.kit-count-need'); return [r.getAttribute('data-mem-project'), c ? Number((c.textContent.match(/\d+/) || ['0'])[0]) : 0]; })));
+      const c = (r.closest('.cur-sb-pair') || r).querySelector('.kit-count-need'); return [r.getAttribute('data-mem-project'), c ? Number((c.textContent.match(/\d+/) || ['0'])[0]) : 0]; })));
     await pressAt('#rail [data-view="home"]');
     await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]'), null, 20000);
     await delay(800);

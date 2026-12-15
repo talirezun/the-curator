@@ -146,7 +146,7 @@ export function needsLine(n, tab) {
 
 /**
  * The whole main column for one project.
- *   m = { pro, tab, title, sentence, needs (count on Next session), menuHtml,
+ *   m = { pro, tab, title, sentence, needs (count on Next session), needsQuiet (only an optional update: no ◆), menuHtml,
  *         counts: {harnesses}, panelHtml, quietPath, checking }
  */
 export function renderProjectsPage(m) {
@@ -155,7 +155,9 @@ export function renderProjectsPage(m) {
   const needs = Number.isInteger(m.needs) ? m.needs : 0;
   const items = TAB_ITEMS.map((t) => {
     // v4.18.0 (Q3): the same tab reads "Tasks" while orchestration is on.
-    if (t.id === 'now') { const t2 = m.tasksOn === true ? { ...t, label: TASKS } : t; return needs > 0 ? { ...t2, countHtml: count(needs, { need: true }) } : t2; }
+    if (t.id === 'now') { const t2 = m.tasksOn === true ? { ...t, label: TASKS } : t; 
+      // v4.19.0 (A9): a lone optional update is a quiet count, never ◆ — the sidebar's own level.
+      return needs > 0 ? { ...t2, countHtml: m.needsQuiet === true ? count(needs, { label: 'update available' }) : count(needs, { need: true }) } : t2; }
     if (t.id === 'agents') return { ...t, count: Number.isInteger(c.harnesses) && c.harnesses > 0 ? c.harnesses : undefined };
     return t;
   });

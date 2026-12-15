@@ -186,7 +186,7 @@ async function onComputer(page, W, s, A, label, isA) {
       railSetup: t(document.querySelector('#rail-setup .rail-setup-sub')),
       // v4.17.1 (A31): every row, with its key ("left:…" = a row that opens Setup), title and detail.
       agentRows: [...document.querySelectorAll('.hm-needs .hm-need:not(.hm-need-snoozed)')].map((n) => ({
-        key: n.getAttribute('data-need') || '', title: t(n.querySelector('.hm-need-title')), detail: t(n.querySelector('.hm-need-detail')) })),
+        key: n.getAttribute('data-need') || '', level: n.getAttribute('data-level') || '', title: t(n.querySelector('.hm-need-title')), detail: t(n.querySelector('.hm-need-detail')) })),
       // red + amber: what "needs you" counts (the rail's Home badge); grey rows are listed, never counted.
       urgent: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length,
     };
@@ -226,7 +226,7 @@ async function onComputer(page, W, s, A, label, isA) {
   const rows = await evalSafe(page, () => [...document.querySelectorAll('#sidebar .cur-sb-row')].map((r) => {
     const cnt = r.querySelector('.kit-count-need');
     return { name: ((r.querySelector('.cur-sb-name') || r).textContent || '').trim(), need: cnt ? Number((cnt.textContent.match(/\d+/) || ['0'])[0]) : 0,
-      word: ((r.querySelector('.kit-mk-word') || {}).textContent || '').trim() };
+      word: (((r.closest('.cur-sb-pair') || r).querySelector('.kit-mk-word') || {}).textContent || '').trim() };
   }));
   for (const p of PROJECTS) {
     const sb = (Array.isArray(rows) ? rows : []).find((r) => r.name === p.project);
@@ -238,15 +238,17 @@ async function onComputer(page, W, s, A, label, isA) {
       tab = await evalSafe(page, () => { const t = [...document.querySelectorAll('#main [role="tab"]')].find((x) => /^\s*Handoffs/.test(x.textContent)); const n = t && t.querySelector('.kit-count-need'); return n ? Number((n.textContent.match(/\d+/) || ['0'])[0]) : 0; });
     } catch (e) { tab = 'unreachable: ' + e.message; }
     // v4.17.1 (A31 rules 1–4, C1/C3/C5): ONE answer per project. Setup counts it (an item left) ⇔ Home has
-    // ONE row titled by it; the sidebar says Setup's word for it; the page's ◆ shows iff Home lists a need for it.
+    // ONE row titled by it; the sidebar says Setup's word for it (v4.19.0: "Needs you" when the page also holds a need Setup does not own); the page's ◆ shows iff Home lists a need for it.
     const key = 'project:' + p.domain + '/' + p.project;
     const counted = !!left && left.items.includes(key);
     const line = left && left.projects.find((l) => l.key === key);
     const titled = (home.agentRows || []).filter((r) => r.title === p.project).length;
     const named = (home.agentRows || []).filter((r) => r.title === p.project || r.detail.split(' · ')[0] === p.project).length;
+    // v4.19.0 (A9): ◆ is amber only; a lone optional update is a grey row on Home and a quiet count on the tab.
+    const amber = (home.agentRows || []).some((r) => r.level !== 'grey' && (r.title === p.project || r.detail.split(' · ')[0] === p.project));
     const nums = { setup: counted ? 1 : 0, setupWord: line ? line.word : '(not listed)', homeTitled: titled, homeNamed: named, sidebarWord: sb.word, page: tab };
     step(label, `${s.name}: ${p.project} — one answer: Setup ${nums.setup ? 'counts it' : 'does not count it'} (${nums.setupWord}), Home rows titled by it ${titled}, sidebar "${sb.word}", page ◆ ${tab}`,
-      titled === (counted ? 1 : 0) && (!line || sb.word === line.word) && (typeof tab === 'number' && (tab > 0) === (named > 0)), json({ ...nums, homeRows: home.agentRows }));
+      titled === (counted ? 1 : 0) && (!line || sb.word === line.word || (sb.word === 'Needs you' && tab > 0)) && (typeof tab === 'number' && (tab > 0) === amber), json({ ...nums, homeRows: home.agentRows }));
   }
 
   // ── Every project's three tabs draw, in Simple and in Pro.

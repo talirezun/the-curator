@@ -924,6 +924,7 @@ const PART_WORDS = { ok: 'yes', fix: 'needs a fix', 'cant-check': 'can’t check
 export function partWord(cell) {
   if (!cell) return 'unknown';
   if (cell.state === 'ok') return isStr(cell.word) ? cell.word : 'yes';
+  if (cell.word === CLAUDE_APP_NO_COPY_WORD) return CLAUDE_APP_NO_COPY_WORD.toLowerCase();
   return PART_WORDS[cell.state] || (isStr(cell.word) ? cell.word : 'unknown');
 }
 
@@ -1370,7 +1371,7 @@ export function agentChecklist(t, data, o = {}) {
     ready,
     items,
     // decision 10: a Ready agent folds to one line of ticks + Copy the instructions.
-    ticks: fold ? items.map((it) => ({ state: it.state, label: tickWord(it) + (it.state === 'cant' ? ' · can’t check here' : '') })) : null,
+    ticks: fold ? items.map((it) => ({ state: it.state, label: tickWord(it) + (it.state === 'cant' ? ' · ' + (it.key === 'skills' && t.id === 'claude-desktop' ? CLAUDE_APP_NO_COPY_WORD.toLowerCase() : 'can’t check here') : '') })) : null,
     foldAction: fold ? { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } } : null,
     open: { label: ready ? 'Open its checklist ›' : 'Details ›', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'aria-label': 'Open ' + label + '’s checklist' } },
     targetId: 'mem-setup-tool-' + t.id,

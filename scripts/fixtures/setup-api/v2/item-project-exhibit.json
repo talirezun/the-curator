@@ -40,15 +40,15 @@
       },
       "sub": {
         "simple": "An agent here uses this project",
-        "pro": "claude-code called 2 h ago"
+        "pro": "Claude Code (terminal) called 2 hr ago"
       }
     },
     {
       "id": "file:CLAUDE.md",
       "state": "needs-you",
       "words": {
-        "simple": "CLAUDE.md has no Curator section",
-        "pro": "CLAUDE.md · no block"
+        "simple": "No Curator section",
+        "pro": "No Curator section"
       },
       "route": {
         "route": "git",
@@ -83,8 +83,8 @@
       "id": "file:AGENTS.md",
       "state": "ready",
       "words": {
-        "simple": "AGENTS.md is up to date",
-        "pro": "AGENTS.md · block current"
+        "simple": "Curator section up to date",
+        "pro": "Curator section up to date"
       },
       "route": {
         "route": "git",
@@ -104,8 +104,8 @@
       "id": "file:GEMINI.md",
       "state": "info",
       "words": {
-        "simple": "GEMINI.md has an old Curator section",
-        "pro": "GEMINI.md · older block (read-only)"
+        "simple": "Has a Curator section",
+        "pro": "Has an earlier Curator section (read-only)"
       },
       "route": {
         "route": "git",
@@ -122,7 +122,7 @@
       "act": null,
       "sub": {
         "simple": "The Curator never edits this file. An old section can stop Antigravity answering.",
-        "pro": "Read-only; remove the block by hand"
+        "pro": "Remove the section by hand"
       }
     },
     {
@@ -130,7 +130,7 @@
       "state": "ready",
       "words": {
         "simple": "Claude Code · Can continue, 2 h ago",
-        "pro": "claude-code · mcp ok · skills current · first save here 2026-12-12T07:00:00Z"
+        "pro": "Settings entry found · it saved here · skills found"
       },
       "route": {
         "route": "here",
@@ -149,7 +149,7 @@
       "state": "needs-you",
       "words": {
         "simple": "Antigravity is not connected",
-        "pro": "antigravity · no my-curator entry"
+        "pro": "Its settings file has no entry for The Curator"
       },
       "route": null,
       "act": {
@@ -173,7 +173,7 @@
       "state": "ready",
       "words": {
         "simple": "First handoff saved",
-        "pro": "a save exists · 2026-12-12T07:00:00Z"
+        "pro": "First handoff saved"
       },
       "route": {
         "route": "curator",

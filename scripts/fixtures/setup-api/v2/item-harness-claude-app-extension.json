@@ -48,7 +48,7 @@
       "state": "ready",
       "words": {
         "simple": "Last asked 2 h ago",
-        "pro": "last call 2026-12-12T07:00:00Z"
+        "pro": "last call 2 hr ago"
       },
       "route": null,
       "act": null
@@ -58,7 +58,7 @@
       "state": "ready",
       "words": {
         "simple": "Last saved yesterday",
-        "pro": "last save 2026-12-11T16:00:00Z"
+        "pro": "last save 17 hr ago"
       },
       "route": null,
       "act": null

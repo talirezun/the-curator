@@ -108,6 +108,7 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-lead { margin: 0 0 var(--space-3); color: var(--text-2); font: var(--type-body-sm); }
 .su-now { margin: var(--space-4) 0 0; color: var(--text); font: var(--type-body-sm); }
 .su-line { margin: var(--space-3) 0 0; color: var(--text-2); font: var(--type-body-sm); }
+.su-held { overflow-wrap: anywhere; }   /* a long project name wraps, never widens the panel */
 .su-refusal { margin: var(--space-3) 0 0; color: var(--status-attn); font: var(--type-body-sm); }
 .su-plan-line { margin: var(--space-5) 0 var(--space-3); color: var(--text); font: var(--type-body); }
 .su-outcome { display: flex; align-items: flex-start; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); color: var(--text); font: var(--type-body-sm); }

@@ -47,7 +47,17 @@ for (const [f, route, icon, re] of cases) {
   ok(r && r.route === route && r.icon === icon && re.test(r.words.simple) && typeof r.words.pro === 'string', `${f.route}/${f.via || f.state}: "${r && r.words.simple}"`, r);
 }
 ok(words(F({ via: 'lane', at: '2026-12-12T08:59:00Z' })).words.pro === 'fast lane: sent 1 min ago', '★ the reserved fast lane renders (Pro "fast lane: sent 1 min ago")');
-ok(/a1b2c3d/.test(words(cases[3][0]).words.pro) && /last fetch/.test(words(cases[3][0]).words.pro), 'git Pro adds branch, commit and the last fetch', words(cases[3][0]).words.pro);
+// v4.19.0 (F8): one time per mark, in Pro too, and never a raw timestamp.
+ok(words(cases[3][0]).words.pro === 'from the project’s repository · changed 2 hr ago · git main @ a1b2c3d', 'git Pro adds the branch and the commit; the one time is the words’ own', words(cases[3][0]).words.pro);
+{
+  const behind = words(F({ route: 'git', state: 'behind', at: '2026-12-10T09:00:00Z', detail: { branch: 'main', commit: 'a1b2c3d', fetchedAt: '2026-12-12T08:00:00Z' } })).words.pro;
+  ok(behind === 'older here · update it with git pull · git main @ a1b2c3d · as of the last fetch, 1 hr ago', '“older here” is judged by the last fetch: that is its one time', behind);
+  const un = words(F({ route: 'git', state: 'uncommitted', at: '2026-12-10T09:00:00Z', detail: { branch: 'main' } })).words.pro;
+  ok(/· last commit 2 days ago$/.test(un), 'not committed yet: the last commit, as an age', un);
+  const aged = R.routeOf({}, F({ via: 'backup', at: '2026-12-08T09:00:00Z' }), { now: NOW, aged: true });
+  ok(aged.words.simple === 'via Backup' && aged.words.pro === 'via Backup', 'a row that already says the age: the mark leaves its own out', aged.words);
+  ok(/as of 4 days ago$/.test(R.routeOf({}, F({ via: 'backup', from: 'Reading room', at: '2026-12-08T09:00:00Z' }), { now: NOW, aged: true }).words.pro), '…but another computer’s fact always keeps its “as of”');
+}
 ok(/~\/\.codex\/config\.toml/.test(words(cases[10][0]).words.pro) && !/config\.toml/.test(words(cases[10][0]).words.simple), 'a path only in Pro words');
 ok(R.routeOf(null, null) === null && R.routeOf(null, { route: 'ftp' }) === null, 'no fact or an unknown route → null (no mark)');
 ok(words(F({ via: 'weird', at: '2026-12-08T09:00:00Z' })).words.simple.startsWith('via Backup'), 'an unknown curator via reads as Backup (never invented)');

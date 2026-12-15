@@ -322,7 +322,7 @@ try {
     const files = (item.rows || []).filter((r) => /^file:/.test(r.id));
     const said = JSON.stringify(files);
     ok(files.length === 1 && files[0].id === 'file:CLAUDE.md', 'Setup lists ONE file: CLAUDE.md (AGENTS.md links to it)', files.map((r) => r.id));
-    ok(files[0] && files[0].state !== 'update' && files[0].state !== 'needs-you' && !/Update available|older block/.test(said) && /your own working-state section/.test(said) && /AGENTS\.md links to it/.test(said),
+    ok(files[0] && files[0].state !== 'update' && files[0].state !== 'needs-you' && !/Update available|older block/.test(said) && /Your own working-state section · left as it is/.test(said) && /AGENTS\.md links to it/.test(said),
       'Setup: the person\'s own section — no Update, no ◆, nothing to do', said.slice(0, 400));
     ok(!files[0] || !files[0].act, '…and no press');
     // The same file through the project page's reading.

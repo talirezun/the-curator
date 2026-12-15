@@ -4084,7 +4084,9 @@ One person, one or several computers. The owner turns orchestration on for a pro
 
 **`GET /api/setup/connect/travel`** gains `lane: {on, state}` and, per other computer, `via` (`'lane'`|`'backup'`) and `laneAt` (`lane` is GET /api/sync/lane's `on`/`state`, `'off'` included; `laneAt` is that computer's newest lane arrival here, matched by its name).
 
-**`GET /api/setup/connect/overview`**: the `orchestrate` section lists one item per project with 2 or more agents, `orchestrate:<domain>/<project>`, state `off`|`ready`, summary "4 agents use this project" or "Claude Code plans · 3 agents build". Optional: never counted, never a Home row.
+**`GET /api/setup/connect/overview`**: the `orchestrate` section lists one item per project with 2 or more agents, `orchestrate:<domain>/<project>`, state `off`|`ready`, summary "4 agents use this project" ("4 agents use this project, on 2 computers" when they are on more than one: an agent is a harness on a computer, so every computer's count here, where the project page's Agent harnesses are this computer's) or "Claude Code plans · 3 agents build". Optional: never counted, never a Home row.
+
+**v4.19.0: words and proof.** In `GET /api/setup/connect/overview`, `/item` and `/checklist`, no `words.simple` or `words.pro` carries a raw timestamp (ages come from `shared/format.js`; machine fields such as `route.at` and `checkedAt` stay ISO), and Pro words never repeat a row's name or a harness id. A harness counts as having reached The Curator here when its client label, its parent app or **a save from this computer** says so (`in-use.js proofHereOf`), in the list, its own item and the checklist alike. A harness item's `skills` may be `"not-checked"`: the Claude app, when this computer holds no copy of its account's skills ("Not checked here").
 
 ### Remove from this computer (v4.18.0)
 

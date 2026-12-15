@@ -69,11 +69,11 @@ export function movedFromJob(last) {
   const outN = ps && ps.pushed && Number.isInteger(ps.filesChanged) ? ps.filesChanged : 0;
   if (inN > 0) {
     const w = fmtCount(inN) + (inN === 1 ? ' file came in from GitHub' : ' files came in from GitHub');
-    return { at: last.finishedAt, what: W(w, w + ' (' + last.kind + ', ' + last.finishedAt + ')') };
+    return { at: last.finishedAt, what: W(w) };
   }
   if (outN > 0) {
     const w = fmtCount(outN) + (outN === 1 ? ' file went to GitHub' : ' files went to GitHub');
-    return { at: last.finishedAt, what: W(w, w + ' (' + last.kind + ', ' + last.finishedAt + ')') };
+    return { at: last.finishedAt, what: W(w) };
   }
   return null;
 }

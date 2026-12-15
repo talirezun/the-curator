@@ -1,6 +1,10 @@
 /**
  * shared/route.js — v4.17.0 (package B). Contract §3.6. PURE.
  *
+ * v4.19.0 (F8): ONE time per mark, in Pro too, and always an age from
+ * shared/format.js, never a raw timestamp. A row whose own words already say
+ * the age passes `{aged: true}` and the mark leaves its age out.
+ *
  * `routeOf(thing, facts)` turns a RouteFact (how a thing reaches another
  * computer: through The Curator, through git, or not at all) into the words
  * and icon a row shows. B serves the facts inside `Item.route` /
@@ -38,14 +42,15 @@ const str = (v) => (typeof v === 'string' && v ? v : '');
 /**
  * @param {*} thing  the item or row the fact belongs to (kept for the caller's context)
  * @param {RouteFact|null} facts
- * @param {{now?: number}} [o]
+ * @param {{now?: number, aged?: boolean}} [o]  aged: the row already says the time
  * @returns {{route: ('curator'|'git'|'here'), icon: ('curator'|'git'|'computer'), words: Words, at: (string|null)}|null}
  */
-export function routeOf(thing, facts, { now = Date.now() } = {}) { // eslint-disable-line no-unused-vars
+export function routeOf(thing, facts, { now = Date.now(), aged = false } = {}) { // eslint-disable-line no-unused-vars
   if (!facts || typeof facts !== 'object' || !ROUTES.includes(facts.route)) return null;
   const at = str(facts.at) && Number.isFinite(Date.parse(facts.at)) ? facts.at : null;
-  const age = at ? fmtAge(at, now) : null;
   const from = str(facts.from);
+  // Another computer's fact keeps its "as of": without it the mark would read as now.
+  const age = at && !(aged && !from) ? fmtAge(at, now) : null;
   const d = facts.detail && typeof facts.detail === 'object' ? facts.detail : {};
   // Another computer's fact is always "as of" its time (its clock, its backup).
   const when = (lead) => (from ? lead + ' · as of ' + (age || 'a time not known') : withAge(lead + ' ·', age).replace(/ ·$/, ''));
@@ -58,10 +63,10 @@ export function routeOf(thing, facts, { now = Date.now() } = {}) { // eslint-dis
       pro = from ? 'fast lane: sent by ' + from + ' · as of ' + (age || 'a time not known') : withAge('fast lane: sent', age);
     } else if (via === 'local') {
       simple = when('saved on this computer');
-      pro = simple + (at ? ' (' + at + ')' : '');
+      pro = simple;
     } else {
       simple = when(from ? 'from ' + from + ' via Backup' : 'via Backup');
-      pro = simple + (at ? ' (' + at + ')' : '');
+      pro = simple;
     }
   } else if (facts.route === 'git') {
     const state = GIT_STATES.includes(facts.state) ? facts.state : 'unknown';
@@ -76,8 +81,13 @@ export function routeOf(thing, facts, { now = Date.now() } = {}) { // eslint-dis
     const bits = [];
     if (str(d.branch)) bits.push(d.branch + (str(d.commit) ? ' @ ' + d.commit : ''));
     else if (str(d.commit)) bits.push(d.commit);
-    if (at) bits.push('last commit ' + at);
-    if (str(d.fetchedAt)) bits.push('as of the last fetch, ' + (fmtAge(d.fetchedAt, now) || d.fetchedAt));
+    // The one time: the words' own ("changed 2 hr ago", "as of …"), else the fetch a
+    // "behind"/"not pushed" is judged by, else the last commit.
+    const fetched = str(d.fetchedAt) ? fmtAge(d.fetchedAt, now) : null;
+    if (!from && !(state === 'ok' && age) && !aged) {
+      if (fetched && (state === 'behind' || state === 'unpushed' || !age)) bits.push('as of the last fetch, ' + fetched);
+      else if (age) bits.push('last commit ' + age);
+    }
     pro = simple + (bits.length ? ' · git ' + bits.join(' · ') : '');
   } else {
     simple = age ? 'this computer only · ' + withAge('set', age) : 'this computer only';

@@ -77,6 +77,31 @@ export function lostConnectionHere({ lastCallMs, nowMs, automatic, ownFileHere =
 }
 
 /**
+ * v4.19.0 (F17): THE PROOF that a harness reached The Curator on this computer,
+ * one answer for Setup and the project page. A client label alone is not
+ * enough: Antigravity's connection reports `other`, so the label stamps never
+ * name it although it saves here. The newest of
+ *   (a) its last line by client label (lastCallMsOf),
+ *   (b) a session attributed to it (its client, its parent app, or a save made
+ *       within the same seconds: harnessOfSession),
+ *   (c) a save from this computer credited to it (attributeSaves) — a save IS
+ *       a session.
+ * → { lastAt, savedAt } (ms or null). Pure. A wider proof (a successful read of
+ * a project) is one more clause here, and every caller follows.
+ */
+export function proofHereOf({ stamps = null, sessions = [], saves = [], connected = [] } = {}, harnessId) {
+  let lastAt = lastCallMsOf(stamps, harnessId);
+  let savedAt = null;
+  const later = (a, b) => (Number.isFinite(b) && (a === null || b > a) ? b : a);
+  for (const s of sessions || []) if (harnessOfSession(s, saves) === harnessId) lastAt = later(lastAt, s.lastAt);
+  for (const sv of attributeSaves(saves, { sessions, connected })) {
+    if (sv.rowId !== harnessId) continue;
+    savedAt = later(savedAt, typeof sv.at === 'number' ? sv.at : Date.parse(sv.at));
+  }
+  return { lastAt: later(lastAt, savedAt), savedAt };
+}
+
+/**
  * Every canonical id mcp-clients.js can write → an adapter id
  * (harness-adapters.js), or { chatApp: true }. Cross-checked against the
  * module by test-in-use.js (a dumb control: every CLIENT_IDS entry is a key).

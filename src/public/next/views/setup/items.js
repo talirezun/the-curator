@@ -29,6 +29,9 @@ export const GROUP_LABEL = Object.freeze({ 'your-brain': 'Domains', team: 'Share
 export const BACK_WORDS = Object.freeze({ 'agents-brain': 'All projects', 'your-brain': 'All domains', team: 'All Shared Brains',
   connect: 'All agent harnesses', backup: 'Backup', 'get-started': 'Get started', messaging: 'Messaging', orchestrate: 'Orchestrate' });
 
+/** Do these words already say an age (shared/format.js's ladder)? Then the row's route mark leaves its own out: one time per row. */
+export const saysAge = (s) => /\b(just now|dated ahead|\d+ [a-z]+ ago)\b/i.test(String(s || ''));
+
 const lc = (s) => String(s || '').toLowerCase();
 
 /**
@@ -46,12 +49,12 @@ export function itemRow(it, o) {
   // A project's mark is the ONE projectMark word (Home, the sidebar, the page, Setup agree).
   let meta = summary;
   if (it.kind === 'project' && markWord && !idle && summary.indexOf(markWord) !== 0) meta = markWord + (summary ? ' · ' + summary : '');
-  const route = it.route ? routeOf(it, it.route) : null;
+  const route = it.route ? routeOf(it, it.route, { aged: saysAge(summary) }) : null;
   return {
     id: it.id, kind: it.kind, title, meta, idle, state: it.state, markKind: idle ? null : kind,
     markWord: idle ? '' : (markWord || ''), opens: OPENABLE.indexOf(it.kind) !== -1,
     // Pro adds facts, not controls: the path / ids on a second meta line (s08).
-    proLine: pro && it.title && it.title.pro && it.title.pro !== title ? wordsOf(it.title, true) : '',
+    proLine: pro && it.title && it.title.pro && lc(it.title.pro) !== lc(title) ? wordsOf(it.title, true) : '',
     act: it.act && it.act.words ? { words: wordsOf(it.act.words, false), target: it.act.target || null, href: it.act.href || null, copy: it.act.copy || null } : null,
     route,
     icon: KIND_ICON[it.kind] || 'page',
@@ -129,7 +132,7 @@ export function detailRow(r, o) {
   }
   const extra = r.sub ? wordsOf(r.sub, pro) : '';
   if (extra) sub = sub ? sub + ' · ' + extra : extra;
-  const route = r.route ? routeOf(r, r.route) : null;
+  const route = r.route ? routeOf(r, r.route, { aged: saysAge(sub) }) : null;
   const thing = r.state === 'info';
   return {
     id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
