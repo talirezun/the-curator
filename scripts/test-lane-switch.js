@@ -170,5 +170,27 @@ section('§5 a stopped lane says so, in both layouts, with its fix (audit M4/M5)
   ok(calls[0][0] === 'POST' && calls[0][1] === '/api/sync/lane' && calls[0][2].on === true, 'Try again posts {on:true}', calls);
 }
 
+section('§6 the connection (v4.19.0, CONTRACT-v4190 §9.1): never “kept in step” before something arrived');
+{
+  const { laneConnection, LANE_FRESH_MS, LANE_STOPPED_MS } = await import('../src/brain/lane.js');
+  const now = Date.parse('2026-12-15T12:00:00Z'); const ago = (ms) => new Date(now - ms).toISOString();
+  const sent = { enabled: true, lastSentAt: ago(9e6), lastReceivedAt: ago(8e6), computers: [{ receivedAt: ago(7e6) }] };
+  const c = (st, o = {}) => laneConnection({ ...sent, ...st }, { state: 'ok', lastOkAt: ago(60e3), now, ...o });
+  const is = (want, st, o, label) => ok(c(st, o).state === want, want + ': ' + label, c(st, o));
+  is('off', { enabled: false }, {}, 'the lane is off');
+  is('starting', { lastSentAt: null, lastReceivedAt: null, computers: [] }, {}, 'on, nothing sent yet');
+  is('waiting', { lastReceivedAt: null, computers: [] }, {}, 'sent, nothing has arrived yet');
+  is('ok', {}, {}, 'a check a minute ago, and something has arrived once');
+  is('ok', {}, { lastOkAt: ago(LANE_FRESH_MS) }, 'five minutes is still fresh');
+  is('quiet', {}, { lastOkAt: ago(LANE_FRESH_MS + 1) }, 'the last good check is older: asleep, not broken');
+  is('quiet', {}, { lastOkAt: ago(10 * LANE_STOPPED_MS) }, 'a whole night asleep is still not broken');
+  is('quiet', {}, { lastOkAt: null }, 'no check known');
+  is('stopped', {}, { lastOkAt: ago(LANE_STOPPED_MS), failingSince: now - LANE_STOPPED_MS }, 'tried for an hour without success');
+  is('quiet', { lastError: { code: 'lane-offline' } }, { state: 'paused', lastOkAt: ago(20 * 60e3), failingSince: now - 20 * 60e3 }, 'offline for twenty minutes');
+  for (const s of ['paused', 'identity-conflict', 'git-too-old', 'refused']) is('stopped', {}, { state: s }, 'the lane says ' + s);
+  const x = c({});
+  ok(x.checkedAt === ago(60e3) && x.sentAt === ago(9e6) && x.arrivedAt === ago(7e6), 'checked, sent and arrived are three different times', x);
+}
+
 console.log(`\ntest-lane-switch: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

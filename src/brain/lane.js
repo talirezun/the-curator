@@ -21,8 +21,17 @@
  *     status, this computer's deletion records, and the READ-ONLY cache.
  *
  * WHEN: only while the app is open, on a tick of LANE_INTERVAL_MS, and only
- * when this computer turned it on (config `fastLane`, OFF by default). Never
- * while a Backup run holds the gate. Every git call goes through sync.js's
+ * when this computer turned it on (config `laneOn`, OFF by default). Never
+ * while a Backup run holds the gate.
+ *
+ * ONE TICK FOR EVERYTHING THAT TRAVELS (v4.19.0): the same timer then asks
+ * sharedbrain-team.js for the Team projects, if this computer has any. With the
+ * lane off and no Team project there is no timer at all (wakeTravel starts it).
+ *
+ * AN IDLE TICK WRITES NOTHING (v4.19.0): looking is done without the lock; the
+ * lock, the send record and the status file are touched only when there is
+ * something to send or fetch, or when a fact changed. When the lane last LOOKED
+ * lives in memory; the status file keeps the time of its last change. Every git call goes through sync.js's
  * chokepoints (laneGit / laneFetch); no token, URL or path is kept in any
  * status — codes only.
  */
@@ -150,8 +159,10 @@ async function loadSendState(repoKey, machine) {
   } catch { return emptySendState(machine); }
 }
 async function saveSendState(repoKey, st) {
+  const text = JSON.stringify(st, null, 1);
+  try { if (await readFile(sendStatePath(repoKey), 'utf8') === text) return; } catch { /* none yet */ }
   await mkdir(laneDir(), { recursive: true });
-  await writeFileAtomic(sendStatePath(repoKey), JSON.stringify(st, null, 1), { mode: 0o600 });
+  await writeFileAtomic(sendStatePath(repoKey), text, { mode: 0o600 });
 }
 
 const status = {
@@ -159,6 +170,8 @@ const status = {
   lastCheckedAt: null, lastSentAt: null, lastReceivedAt: null,
   lastOutcome: null, lastError: null, failures: 0, backoffUntil: null, sendBackoffUntil: null,
   paused: null, pausedAt: null, notSent: null, restored: false,
+  // v4.19.0: the last check that WORKED, and since when none does.
+  lastOkAt: null, failingSince: null, kept: null,
 };
 async function restoreStatus() {
   if (status.restored) return;
@@ -166,31 +179,54 @@ async function restoreStatus() {
   try {
     const s = JSON.parse(await readFile(path.join(laneDir(), STATUS_FILE), 'utf8'));
     if (s && s.v === 1) {
-      for (const k of ['lastCheckedAt', 'lastSentAt', 'lastReceivedAt']) if (typeof s[k] === 'string') status[k] = s[k];
+      for (const k of ['lastCheckedAt', 'lastSentAt', 'lastReceivedAt', 'lastOkAt']) if (typeof s[k] === 'string') status[k] = s[k];
       if (s.notSent && typeof s.notSent === 'object') status.notSent = Object.fromEntries(['overCap', 'noJournal', 'ignored', 'credential', 'symlink', 'nested'].map((k) => [k, Number.isInteger(s.notSent[k]) ? s.notSent[k] : 0]));
       if (typeof s.paused === 'string' && LANE_REASONS[s.paused]) { status.paused = s.paused; status.pausedAt = Number.isFinite(s.pausedAt) ? s.pausedAt : Date.now(); }
+      status.kept = statusFacts(s);
     }
   } catch { /* none kept */ }
 }
+/** What makes a status worth writing: every kept fact except WHEN the lane last looked. */
+function statusFacts(o) {
+  return JSON.stringify([o.enabled === true, o.lastSentAt || null, o.lastReceivedAt || null, o.paused || null, o.lastError ? o.lastError.code : null, o.notSent || null]);
+}
 async function persistStatus() {
   try {
-    await mkdir(laneDir(), { recursive: true });
-    await writeFileAtomic(path.join(laneDir(), STATUS_FILE), JSON.stringify({
-      v: 1, enabled: getFastLane(), lastCheckedAt: status.lastCheckedAt, lastSentAt: status.lastSentAt,
+    const next = {
+      v: 1, enabled: getFastLane(), lastCheckedAt: status.lastCheckedAt, lastOkAt: status.lastOkAt, lastSentAt: status.lastSentAt,
       lastReceivedAt: status.lastReceivedAt, paused: status.paused, pausedAt: status.pausedAt, lastError: status.lastError,
       notSent: status.notSent ? Object.fromEntries(['overCap', 'noJournal', 'ignored', 'credential', 'symlink', 'nested'].map((k) => [k, status.notSent[k] || 0])) : null,
-    }), { mode: 0o600 });
+    };
+    const facts = statusFacts(next);
+    const file = path.join(laneDir(), STATUS_FILE);
+    if (facts === status.kept && existsSync(file)) return;
+    await mkdir(laneDir(), { recursive: true });
+    await writeFileAtomic(file, JSON.stringify(next), { mode: 0o600 });
+    status.kept = facts;
   } catch { /* memory still holds it */ }
+}
+/** The MCP process sends too: take its newer times from the kept file. Reads only. */
+async function absorbStatusFile() {
+  try {
+    const s = JSON.parse(await readFile(path.join(laneDir(), STATUS_FILE), 'utf8'));
+    if (!s || s.v !== 1) return;
+    for (const k of ['lastSentAt', 'lastReceivedAt', 'lastOkAt']) if (typeof s[k] === 'string' && Number.isFinite(Date.parse(s[k])) && (!status[k] || s[k] > status[k])) status[k] = s[k];
+  } catch { /* none kept */ }
 }
 
 function pidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return !!(e && e.code === 'EPERM'); }
 }
-/** One lane run at a time per computer. A lock left by a dead process, or older than 10 min, is taken over. */
-async function withLaneLock(fn, now = Date.now()) {
-  await mkdir(laneDir(), { recursive: true });
-  const lockPath = path.join(laneDir(), 'lane.lock');
+/** One lane run at a time per computer. */
+function withLaneLock(fn, now = Date.now()) { return withFileLock(path.join(laneDir(), 'lane.lock'), fn, now); }
+/**
+ * `fn` under a lock FILE shared by every process of this computer, or
+ * { skipped: 'lane-busy' }. A lock left by a dead process, or older than 10 min,
+ * is taken over. The Team projects' transport uses the same one for its own file.
+ */
+export async function withFileLock(lockPath, fn, now = Date.now()) {
+  await mkdir(path.dirname(lockPath), { recursive: true });
   let fh = null;
   for (let attempt = 0; attempt < 2 && !fh; attempt++) {
     try { fh = await open(lockPath, 'wx', 0o600); } catch (e) {
@@ -357,6 +393,35 @@ async function remoteIsOurs(sha, own, domainsDir, { strict = false } = {}) {
   }
 }
 
+function fingerprintOf(files, delText) {
+  return createHash('sha256').update(JSON.stringify([files.map((f) => [f.rel, f.size, f.mtimeMs, f.ino]), delText])).digest('hex');
+}
+
+/**
+ * v4.19.0 — IS THERE ANYTHING TO DO? Looks at this computer's own state and at
+ * GitHub's list of branches, without the lock and without writing. Returns the
+ * idle result, or null when the locked run must decide (which then looks again
+ * itself: nothing seen here is trusted there). An own branch that moved without
+ * us is never "idle".
+ */
+async function lookForWork({ own, st, domainsDir, maySend }) {
+  if (st.refused) return null;
+  const { files, counts } = await collectOwnState(domainsDir, own);
+  const deletions = await readOwnDeletions();
+  const delText = deletions.length ? deletions.map((r) => JSON.stringify(r)).join('\n') + '\n' : '';
+  const none = !files.length && !delText && !st.lastPushed;
+  const same = none || (st.lastPushed && !st.pendings.length && st.fingerprint === fingerprintOf(files, delText));
+  if (maySend && !same) return null;
+  const plan = await remotePlan({ own, st, domainsDir });
+  if (plan.ownMoved || plan.changed.length || plan.gone.length || !existsSync(path.join(laneCacheDir(), LANE_INDEX_FILE))) return null;
+  // What git's ignore rules left out was counted by the last real send.
+  status.notSent = { ...counts, ignored: (status.notSent && status.notSent.ignored) || 0 };
+  return {
+    outcome: 'nothing', sent: maySend ? { outcome: 'nothing', counts, gitCalls: 0 } : null,
+    received: { fetched: [], dropped: [], rejected: 0, ignoredNames: plan.ignoredNames, overCap: [], idle: true },
+  };
+}
+
 /**
  * SEND one snapshot of this computer's own state, if anything changed.
  * Returns { outcome: 'sent'|'nothing', counts } or throws LaneAbort / a git error.
@@ -370,7 +435,7 @@ async function sendOnce({ ctx, own, st, domainsDir, now }) {
   if (all.length > MAX_FILES || total > MAX_SNAPSHOT_BYTES) { counts.overCap++; status.notSent = counts; return { outcome: 'nothing', counts, overCap: true }; }
   // Nothing of ours has ever been sent and there is nothing to send: no branch.
   if (!all.length && !delText && !st.lastPushed) { status.notSent = counts; return { outcome: 'nothing', counts }; }
-  const fp = createHash('sha256').update(JSON.stringify([all.map((f) => [f.rel, f.size, f.mtimeMs, f.ino]), delText])).digest('hex');
+  const fp = fingerprintOf(all, delText);
   if (st.fingerprint === fp && st.lastPushed && !st.pendings.length) { status.notSent = counts; return { outcome: 'nothing', counts, gitCalls: 0 }; }
   const files = await dropIgnored(all, counts);
   status.notSent = counts;
@@ -610,8 +675,8 @@ async function sweepCache() {
   for (const e of ents) if (/^\.[^/]+\.(tmp|old)-[0-9a-f]+$/.test(e.name)) await rm(path.join(root, e.name), { recursive: true, force: true }).catch(() => {});
 }
 
-async function receiveOnce({ own, st, domainsDir, domainsReal, now }) {
-  await sweepCache();
+/** What GitHub's branches ask of this computer, against the send record. Reads only. */
+async function remotePlan({ own, st, domainsDir }) {
   const ls = String((await g(['ls-remote', '--heads', 'origin', `${BRANCH_PREFIX}*`], { timeout: 60000 })).stdout);
   const remote = {};
   let ignoredNames = 0;
@@ -623,9 +688,7 @@ async function receiveOnce({ own, st, domainsDir, domainsReal, now }) {
     remote[name] = sha;
   }
   // Our OWN branch moved without us: another writer uses this identity.
-  if (remote[own] && st.lastPushed && remote[own] !== st.lastPushed && !st.pendings.includes(remote[own])) {
-    st.refused = { code: 'lane-identity-conflict', at: new Date(now).toISOString() };
-  }
+  const ownMoved = !!(remote[own] && st.lastPushed && remote[own] !== st.lastPushed && !st.pendings.includes(remote[own]));
   delete remote[own];
   const known = await knownInstallIds(domainsDir);
   const accepted = {};
@@ -642,6 +705,14 @@ async function receiveOnce({ own, st, domainsDir, domainsReal, now }) {
   let cachedNames = [];
   try { cachedNames = (await readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name); } catch { cachedNames = []; }
   for (const n of cachedNames) if (!(n in accepted) && !gone.includes(n)) gone.push(n);
+  return { changed, gone, ownMoved, ignoredNames };
+}
+
+async function receiveOnce({ own, st, domainsDir, domainsReal, now }) {
+  await sweepCache();
+  const { changed, gone, ownMoved, ignoredNames } = await remotePlan({ own, st, domainsDir });
+  if (ownMoved) st.refused = { code: 'lane-identity-conflict', at: new Date(now).toISOString() };
+  const root = laneCacheDir();
   const out = { fetched: [], dropped: [], rejected: 0, ignoredNames, overCap: [] };
   if (!changed.length && !gone.length && existsSync(path.join(root, LANE_INDEX_FILE))) { out.idle = true; return out; }
   if (changed.length) {
@@ -693,7 +764,8 @@ export function __setLaneDepsForTest(o) { deps = o ? { ...defaultDeps, ...o } : 
 /** TEST-ONLY: forget every in-memory fact. */
 export function __resetLaneForTest() {
   stopFastLane();
-  Object.assign(status, { nextAt: null, ticking: false, lastCheckedAt: null, lastSentAt: null, lastReceivedAt: null, lastOutcome: null, lastError: null, failures: 0, backoffUntil: null, sendBackoffUntil: null, paused: null, pausedAt: null, notSent: null, restored: false });
+  Object.assign(status, { nextAt: null, ticking: false, lastCheckedAt: null, lastSentAt: null, lastReceivedAt: null, lastOutcome: null, lastError: null, failures: 0, backoffUntil: null, sendBackoffUntil: null, paused: null, pausedAt: null, notSent: null, restored: false, lastOkAt: null, failingSince: null, kept: null });
+  travel.started = false; travel.team = false; travel.hook = null; travel.since = 0;
   _gitOk = null;
 }
 
@@ -738,7 +810,9 @@ export async function runLaneOnce() {
     let domainsReal;
     try { domainsReal = (await import('fs')).realpathSync.native(path.resolve(domainsDir)); } catch { return refuse('lane-folder-missing'); }
 
-    const result = await withLaneLock(async () => {
+    const maySend = !status.sendBackoffUntil || now >= status.sendBackoffUntil;
+    const idle = await lookForWork({ own: id.own, st: await loadSendState(ctx.repoKey, id.own), domainsDir, maySend });
+    const result = idle || await withLaneLock(async () => {
       const st = await loadSendState(ctx.repoKey, id.own);
       if (st.refused) return { outcome: 'paused', code: st.refused.code, st };
       let sent = null; let received = null; let sendErr = null;
@@ -747,7 +821,7 @@ export async function runLaneOnce() {
         // ruleset, push protection, a hook) is not retried for a while, and
         // never stops this computer RECEIVING (audit M2c: never an identity
         // conflict either).
-        if (!status.sendBackoffUntil || now >= status.sendBackoffUntil) {
+        if (maySend) {
           try { sent = await sendOnce({ ctx, own: id.own, st, domainsDir, now }); } catch (err) {
             const code = err instanceof LaneAbort ? err.code : null;
             if (code !== 'lane-push-refused' && code !== 'lane-folder-missing' && code !== 'lane-over-cap') throw err;
@@ -766,10 +840,12 @@ export async function runLaneOnce() {
     status.lastCheckedAt = new Date(now).toISOString();
     if (result && result.skipped) return record('skipped-busy');
     status.failures = 0; status.backoffUntil = null;
-    if (result.outcome === 'paused') { status.paused = result.code; status.pausedAt = now; await persistStatus(); return record('paused', result.code); }
-    if (result.outcome === 'failed') { await persistStatus(); return { ...record('failed', result.code), sent: result.sent, received: result.received }; }
-    status.lastError = null;
-    status.sendBackoffUntil = null;
+    if (result.outcome !== 'paused') { status.lastOkAt = new Date(now).toISOString(); status.failingSince = null; }
+    if (result.outcome === 'paused') { status.paused = result.code; status.pausedAt = now; const rec = record('paused', result.code); await persistStatus(); return rec; }
+    if (result.outcome === 'failed') { const rec = record('failed', result.code); await persistStatus(); return { ...rec, sent: result.sent, received: result.received }; }
+    // While a send GitHub refused still waits, the reason stays on the status: a
+    // tick that only received did not make it right.
+    if (maySend) { status.lastError = null; status.sendBackoffUntil = null; }
     await persistStatus();
     return { ...record(result.outcome), sent: result.sent, received: result.received };
   } catch (err) {
@@ -777,36 +853,92 @@ export async function runLaneOnce() {
     status.lastCheckedAt = new Date(deps.now()).toISOString();
     if (code === 'lane-token-refused' || code === 'lane-identity-conflict') {
       status.paused = code; status.pausedAt = deps.now();
+      const rec = record('paused', code);
       await persistStatus();
-      return record('paused', code);
+      return rec;
     } else {
+      if (!status.failingSince) status.failingSince = deps.now();
       status.failures = Math.min(status.failures + 1, 10);
       status.backoffUntil = deps.now() + Math.min(BACKOFF_MAX_MS, intervalMs() * 2 ** (status.failures - 1));
     }
+    const rec = record('failed', code);
     await persistStatus();
-    return record('failed', code);
+    return rec;
   } finally {
     status.ticking = false;
   }
 }
+
+// ── THE ONE TICK FOR EVERYTHING THAT TRAVELS (v4.19.0) ─────────────────────
+
+/** `team`: this computer has a Team project, as the last look said. `hook`: the app's, after each tick. */
+const travel = { started: false, team: false, hook: null, since: 0 };
+let teamModule = () => import('./sharedbrain-team.js');
+/** TEST-ONLY: replace the Team projects' transport; null restores it. */
+export function __setTeamModuleForTest(fn) { teamModule = fn || (() => import('./sharedbrain-team.js')); }
+/** TEST-ONLY */
+export const __travel = travel;
+
+/** Is there a Team project on this computer? Reads only; asks GitHub nothing. */
+async function lookForTeam() {
+  let projects = null;
+  try { projects = await (await teamModule()).teamProjectsToCarry(); } catch { projects = null; }
+  travel.team = projects !== null;
+  return projects;
+}
+
+/** One tick: the fast lane if it is on, then the Team projects if there are any. Never throws. */
+export async function runTravelOnce() {
+  const out = { lane: null, team: null };
+  try { if (deps.enabled()) out.lane = await runLaneOnce(); } catch { /* runLaneOnce never throws */ }
+  const projects = await lookForTeam();
+  if (projects) {
+    try { out.team = await (await teamModule()).teamTick({ projects }); } catch { out.team = null; }
+  }
+  if (travel.hook) { try { await travel.hook(out); } catch { /* the app's own */ } }
+  return out;
+}
+/** The app registers ONE function here; it runs after each tick with { lane, team }. The MCP process never does. */
+export function onTravel(fn) { travel.hook = typeof fn === 'function' ? fn : null; }
 
 function schedule() {
   if (status.timer) clearTimeout(status.timer);
   status.nextAt = deps.now() + intervalMs();
   status.timer = setTimeout(async () => {
     status.timer = null;
-    try { await runLaneOnce(); } catch { /* never surfaces */ }
-    schedule();
+    try { await runTravelOnce(); } catch { /* never surfaces */ }
+    if (!travel.started || status.timer) return;
+    if (deps.enabled() || travel.team) schedule(); else status.nextAt = null;
   }, intervalMs());
   if (status.timer && typeof status.timer.unref === 'function') status.timer.unref();
 }
-/** Start the tick (server.js, after listen). Each tick checks the setting. Not in a test world unless CURATOR_LANE_TIMER=1. */
+/**
+ * Start (server.js, after listen). The timer exists only while there is something
+ * to carry: the lane is on, or this computer has a Team project. Not in a test
+ * world unless CURATOR_LANE_TIMER=1.
+ */
 export function startFastLane() {
-  if (status.timer) return;
-  if (process.env.CURATOR_TEST_USER_DATA_DIR && process.env.CURATOR_LANE_TIMER !== '1') return;
-  schedule();
+  if (travel.started) return Promise.resolve(!!status.timer);
+  if (process.env.CURATOR_TEST_USER_DATA_DIR && process.env.CURATOR_LANE_TIMER !== '1') return Promise.resolve(false);
+  travel.started = true;
+  travel.since = deps.now();
+  return wakeTravel();
+}
+/**
+ * Look again whether there is something to carry, and start the timer if so.
+ * Called after the presses that can change it (the lane's switch, a Team
+ * project's start, join, leave or stop) and after Backup or Get updates brought
+ * files. Never sends or fetches itself.
+ */
+export async function wakeTravel() {
+  if (!travel.started) return false;
+  if (status.timer) return true;
+  const on = deps.enabled() || (await lookForTeam()) !== null;
+  if (on && travel.started && !status.timer) schedule();
+  return on;
 }
 export function stopFastLane() {
+  travel.started = false;
   if (status.timer) clearTimeout(status.timer);
   status.timer = null; status.nextAt = null;
 }
@@ -818,7 +950,7 @@ export function stopFastLane() {
  */
 export async function setFastLaneEnabled(enabled) {
   setFastLane(enabled);
-  status.paused = null; status.pausedAt = null; status.failures = 0; status.backoffUntil = null; status.sendBackoffUntil = null; status.lastError = null;
+  status.paused = null; status.pausedAt = null; status.failures = 0; status.backoffUntil = null; status.sendBackoffUntil = null; status.lastError = null; status.failingSince = null;
   if (enabled) {
     _gitOk = null;   // a person's press asks git again (it may have been updated)
     try {
@@ -829,7 +961,7 @@ export async function setFastLaneEnabled(enabled) {
         if (st.refused) { st.refused = null; await saveSendState(ctx.repoKey, st); }
       }
     } catch { /* nothing kept to clear */ }
-    if (status.timer) schedule();
+    if (travel.started) schedule();
   } else {
     await clearLaneCache().catch(() => {});
   }
@@ -898,6 +1030,7 @@ export async function laneRestart({ confirm } = {}) {
 /** GET /api/sync/lane's body (without `ok`). Codes only: no URL, token or path. */
 export async function laneStatus() {
   await restoreStatus();
+  await absorbStatusFile();
   const enabled = deps.enabled();
   let ctx = { configured: false };
   try { ctx = await deps.context(); } catch { ctx = { configured: false }; }
@@ -946,10 +1079,17 @@ export async function laneStatus() {
 let _soon = null;
 export function laneSendAfterSave() {
   try {
-    if (!deps.enabled()) return null;
+    const on = deps.enabled();
     if (_soon) return _soon;
-    _soon = Promise.resolve().then(() => runLaneOnce()).catch(() => null).finally(() => { _soon = null; });
-    return _soon;
+    // v4.19.0: the Team projects ride the same send. With the lane off nothing
+    // changes for the caller (null), and without a Team project nothing is sent.
+    const lane = on ? Promise.resolve().then(() => runLaneOnce()).catch(() => null) : Promise.resolve(null);
+    const run = lane.then(async (r) => {
+      try { const t = await teamModule(); if (await t.hasTeamProjects()) await t.teamSendAfterSave(); } catch { /* best-effort */ }
+      return r;
+    }).finally(() => { _soon = null; });
+    _soon = run;
+    return on ? run : null;
   } catch { return null; }
 }
 
@@ -964,6 +1104,29 @@ function contractState(st) {
   if (st.state === 'unavailable' || st.state === 'not-connected' || (st.lastError && st.lastError.code === 'lane-push-refused')) return 'refused';
   return 'ok';
 }
+export const LANE_FRESH_MS = 5 * 60 * 1000;
+export const LANE_STOPPED_MS = 60 * 60 * 1000;
+/**
+ * v4.19.0 (CONTRACT-v4190 §9.1): THE CONNECTION, for a screen that wants to say
+ * "kept in step". Pure. `state` above says only whether something is WRONG, so it
+ * is `ok` before anything was ever sent; this never is.
+ *   off · starting (on, nothing sent yet) · waiting (sent, nothing has arrived yet)
+ *   ok (a check that worked ≤ 5 min ago, and something has arrived at least once)
+ *   quiet (the last good check is older: the computer slept, or GitHub is slow)
+ *   stopped (paused, refused, or no good check for an hour while it tried)
+ * `checkedAt` is the last check that WORKED, never the last attempt.
+ */
+export function laneConnection(st, { state, lastOkAt = null, failingSince = null, now = Date.now() } = {}) {
+  const arrivedAt = [st.lastReceivedAt, ...(st.computers || []).map((c) => c.receivedAt)].filter(Boolean).sort().pop() || null;
+  const out = (word) => ({ state: word, checkedAt: lastOkAt, sentAt: st.lastSentAt || null, arrivedAt });
+  if (!st.enabled) return out('off');
+  if (state !== 'ok' && !(st.lastError && st.lastError.code === 'lane-offline')) return out('stopped');
+  if (failingSince && now - failingSince >= LANE_STOPPED_MS) return out('stopped');
+  if (!st.lastSentAt) return out('starting');
+  if (!arrivedAt) return out('waiting');
+  return out(lastOkAt && now - Date.parse(lastOkAt) <= LANE_FRESH_MS ? 'ok' : 'quiet');
+}
+
 /**
  * GET /api/sync/lane's body (CONTRACT-v4180 §6): { on, state, lastSent,
  * lastReceived, words: { simple, pro } }, plus `detail` (the full status,
@@ -975,13 +1138,16 @@ export async function laneContractStatus() {
   const why = st.why || (st.lastError && LANE_REASONS[st.lastError.code]) || null;
   const words = {
     off: { simple: 'Not kept in step', pro: 'fast lane: off on this computer' },
-    ok: { simple: 'Kept in step', pro: `fast lane: on · last sent ${st.lastSentAt || 'never'} · last received ${st.lastReceivedAt || 'never'}` },
+    ok: { simple: st.lastSentAt && st.lastReceivedAt ? 'Kept in step' : st.lastSentAt ? 'On · nothing has arrived yet' : 'On · nothing sent yet', pro: `fast lane: on · last sent ${st.lastSentAt || 'never'} · last received ${st.lastReceivedAt || 'never'}` },
     paused: { simple: 'Kept in step · paused', pro: `fast lane: paused${st.lastError ? ' (' + st.lastError.code + ')' : ''}${why ? ' · ' + why : ''}` },
     'identity-conflict': { simple: 'Stopped: another computer uses this one’s name', pro: `fast lane: identity conflict · ${LANE_REASONS['lane-identity-conflict']}` },
     'git-too-old': { simple: 'Needs a newer git', pro: `fast lane: ${LANE_REASONS['lane-git-too-old']}` },
     refused: { simple: 'Kept in step · waiting', pro: `fast lane: waiting${st.reason ? ' (' + st.reason + ')' : st.lastError ? ' (' + st.lastError.code + ')' : ''}${why ? ' · ' + why : ''}` },
   }[state];
-  return { on: st.enabled, state, lastSent: st.lastSentAt, lastReceived: st.lastReceivedAt, words, detail: st };
+  return {
+    on: st.enabled, state, lastSent: st.lastSentAt, lastReceived: st.lastReceivedAt, words, detail: st,
+    connection: laneConnection(st, { state, lastOkAt: status.lastOkAt, failingSince: status.failingSince, now: deps.now() }),
+  };
 }
 
 /** TEST-ONLY seams for the send/receive halves. */
