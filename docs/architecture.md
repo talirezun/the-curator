@@ -1018,7 +1018,7 @@ flowchart LR
 - **Trust boundary.** `team-record.js` (every press, including Accept) is imported only by `routes/team.js` and `server.js`; the MCP, the CLI, `lane.js` and the transport cannot reach it (a suite walks the import graph). So nothing an agent does can accept a task for its person.
 - **Who pushed.** A copy of another person's part is used only when GitHub's activity names the right account for that commit (`sharedbrain-team-check.js`); until then the last confirmed copy stays in use. Measured on a real organization with two accounts; not with two real people, not in personal accounts.
 - **One tick.** The transport rides `lane.js`'s timer; with the fast lane off and no Team project there is no timer. Facts for screens: `laneContractStatus().connection` and `shared/arrivals.js`.
-- Decisions: [decisions-knowledge.md](dev/decisions-knowledge.md#v4190--team-projects-the-transport-and-who-pushed) and [decisions-agents.md](dev/decisions-agents.md#v4190--team-projects-in-the-mcp-and-the-memory-layer). Format: [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190). Routes: [api-reference](api-reference.md#team-projects-apiteam-v4190).
+- Decisions: [decisions-knowledge.md](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed) and [decisions-agents.md](dev/decisions-agents.md#v4190-team-projects-in-the-mcp-and-the-memory-layer). Format: [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190). Routes: [api-reference](api-reference.md#team-projects-apiteam-v4190).
 
 ### The Windows app (2026-11-20)
 

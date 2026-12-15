@@ -312,7 +312,7 @@ implementing either mode; nothing in it describes shipped behaviour.
   contained); `tmutil destinationinfo` / `isexcluded` only (never
   `latestbackup`), 3 s, cached 10 min, `null` ⇒ say nothing.
 
-## v4.19.0 — Team screens, the widget, one answer for "in step", Ready to start
+## v4.19.0: Team screens, the widget, one answer for "in step", Ready to start
 
 - **One answer to "is everything in step?"** `shared/arrivals.js` `arrivals()` serves Home, Tasks, Setup and the widget. It never says "kept in step" without an arrival to show; the connection shows its last CHECK, a computer or person their last CHANGE; another person's time is "as of their last update", never "live". With the lane off, one door (`LANE_DOOR`, Setup › Backup › the lane's card) shows on Home when Backup is connected and there is another computer. `lane.connection` replaces `state` for this; `state` still says only whether something is wrong.
 - **Words.** A name never stands alone (introduced by what it is), and never goes on a button or a Setup title; a person's text is never an argument of a word function; "Simple" never says branch, pushed, orchestrator or activity. `shared/words.js` holds the Team, widget, Ready and skills words; `test-names-introduced.js` pins them.

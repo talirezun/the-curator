@@ -1118,7 +1118,7 @@ during a paid, multi-minute write just because a check came back unclear.
 > The window remembers its size and position between launches.
 
 > **The app can also live in your menu bar.** Optional, off by default, and switched on in
-> **Settings → General → Menu bar icon** — a small icon that shows what needs you, who is working
+> **Settings → General → Menu bar icon**: a small icon that shows what needs you, who is working
 > where and when your computers and team were last heard from, without you opening the window. See [§6b](#6b-the-menu-bar-icon-mac-app). Turning it on does
 > not change any of the quit behaviour above: **Quit** in the menu bar runs the same
 > work-in-progress check that ⌘Q does.
@@ -1130,8 +1130,8 @@ Open **The Curator** from the Start menu or the Desktop. Like the Mac app it ope
 | You do… | Tray icon **off** (the default) | Tray icon **on** |
 |---|---|---|
 | Close the window (**X**) | The app **quits**, and asks first (**Quit now?**) if a write is in progress; **Keep working** keeps the window open | The window **hides**; the app keeps running in the tray |
-| **Left-click** the tray icon | — | The **popover**: a small panel above the clock with the same three answers as the Mac menu bar icon ([§6b](#6b-the-menu-bar-icon-mac-app)); **Open The Curator** in it brings the window back |
-| **Right-click** the tray icon | — | The classic Windows tray menu, with the same rows |
+| **Left-click** the tray icon | Nothing | The **popover**: a small panel above the clock with the same three answers as the Mac menu bar icon ([§6b](#6b-the-menu-bar-icon-mac-app)); **Open The Curator** in it brings the window back |
+| **Right-click** the tray icon | Nothing | The classic Windows tray menu, with the same rows |
 | **File → Exit**, or **Quit The Curator** in the popover or the tray menu | The app quits, with the same work-in-progress check | The same |
 | Open The Curator a second time | The existing window comes forward | The same |
 
@@ -2690,7 +2690,7 @@ line under the tabs says how it was normalised.
 | **The last save replaced a larger handoff.** | The agent overrode the guard that normally refuses a small save over a much larger one | Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered |
 | **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |
 | **There is newer state in this project.** | A handoff saved under another name in this project is more recent than the one on screen | Check it on the **Handoffs** tab's timeline or in **Earlier work** |
-| **‹computer› saved after this computer.** | Another computer saved more recently than this one — the same reading Home gives | **Back up now** before you continue, or that work waits there |
+| **‹computer› saved after this computer.** | Another computer saved more recently than this one: the same reading Home gives | **Back up now** before you continue, or that work waits there |
 | **An agent saved here since you opened this page.** | A save landed while you were looking, and the note on screen does not show it yet (when the Now card has already read the newer note — or is reading it — the row is not drawn) | Press **Reload** |
 | **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
 | **This handoff is longer than the state budget.** | The note is over the size a read returns | The tail is not shown; the file is complete up to that budget |
@@ -7390,7 +7390,7 @@ presents itself **on this computer**, and none of them spends money or writes to
 theme (**Light** / **Dark**) and **Pro** are on the rail, once each, and not repeated here.
 
 - **Text size** — four steps from compact to largest. It applies across the whole app and is remembered in this browser. Why it is a *density* trade rather than a zoom — icons, controls and the layout keep their size — is under the **ⓘ**.
-- **Menu bar icon** — one switch, *Show the menu bar icon*. It puts a small icon in the macOS menu bar showing what needs you, who is working where and when the others were last heard from. While it is on, a checkbox appears under it: *Hide the Dock icon while it is showing*. **Off by default**, and it applies to the Mac app only — a browser install has no menu bar presence, and the row says so rather than hiding itself. In the Windows app the row is **Tray icon** (*Show the tray icon*). Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
+- **Menu bar icon**: one switch, *Show the menu bar icon*. It puts a small icon in the macOS menu bar showing what needs you, who is working where and when the others were last heard from. While it is on, a checkbox appears under it: *Hide the Dock icon while it is showing*. **Off by default**, and it applies to the Mac app only: a browser install has no menu bar presence, and the row says so rather than hiding itself. In the Windows app the row is **Tray icon** (*Show the tray icon*). Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
 
 > **The menu bar failure note is never folded.** Turn the icon on and a short
 > note appears under the row naming the three ways it can silently not show up
@@ -9572,7 +9572,7 @@ and on macOS also run `bash scripts/build-app.sh`. Then restart the server.
 | 📁 [Domains](domains.md) | The full reference — managing domains, the CLAUDE.md schema, how domains relate to each other (siloed by default), custom templates for specialised topics |
 | 🔄 [Model Lifecycle](model-lifecycle.md) | What happens when a provider retires a model — fallback chain explained, plus the full measured catalogue behind [§16b](#16b-choosing-your-ai-model) |
 | 🍎 [The Mac app](mac-app.md) | Installing, launching and running the packaged macOS application, including the optional menu bar icon |
-| 📊 [Menu bar widget — the design pass](roadmap-menubar-widget.md#0a-status--what-shipped-what-deviated-what-is-still-a-plan) | The 2026 design pass of the earlier widget (superseded in v4.19.0; for developers) |
+| 📊 [Menu bar widget: the design pass](roadmap-menubar-widget.md#0a-status--what-shipped-what-deviated-what-is-still-a-plan) | The 2026 design pass of the earlier widget (superseded in v4.19.0; for developers) |
 | 🧭 [Mac app decisions](desktop-app-decisions.md) | Every decision behind the Mac app, with its reasoning and whether code exists for it yet |
 | 🛠 [API Reference](api-reference.md) | REST API endpoints (for developers) |
 | 🏗 [Architecture](architecture.md) | System design (for developers) |

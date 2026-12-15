@@ -341,7 +341,7 @@ Idle cost is a release requirement. `scripts/resource-gate.mjs` measures an idle
 - **A hidden window does no work** (`shared/while-visible.js`). `scripts/test-hidden-window.js` names every repeating timer of the pages; a new one fails until it is hidden-aware or has a written reason.
 - **The provider SDKs load on the first model call** (`llm.js`), not at start: about 15 MB less in every connected agent's MCP process and 18 MB in the app's.
 
-## v4.19.0 — Team projects: the transport, and who pushed
+## v4.19.0: Team projects: the transport, and who pushed
 
 *Owner decisions 2026-12-15 (`DECISIONS.md`): trust, who decides, what teammates see, where the repository lives, the widget. The on-disk format is [spec §7e](../spec/working-state-v1.md); the screens and words are `shared/words.js`.*
 

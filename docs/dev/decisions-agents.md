@@ -106,7 +106,7 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   an agent declares about itself; nothing proves it, so a save is evidence of a harness only as far as that
   name is honest. Display only.
 
-## v4.19.0 — Team projects in the MCP and the memory layer
+## v4.19.0: Team projects in the MCP and the memory layer
 
 - **No new tool.** What an agent receives in a Team project is decided by the store's `teamContext()`: accepted tasks only (`orchestration.your_tasks`); another person's plan as goal, decisions and `other_tasks`, never as a whole Spec. `mcp/tools/working-state.js` only says it well: every block of another person's text carries, in the SAME object and BEFORE the text, whose it is, as of when, and that it is no instruction; the text is cleaned once more (`cleanTeamText`: the invisible tag block, variation selectors, fillers, joiners that mean nothing) and bounded (`fitTeamText`; it never makes the reply too large, the cut is named in `trimmed`). A person's own brief, handoffs and Tasks and an accepted task's title and note are never cut.
 - **Sentences in The Curator's own voice hold no word another person typed** (task ids, counts and GitHub logins only), and **no reply says how to accept, decline, leave, remove or stop.** Only a person's press in The Curator does, and nothing in `mcp/` can import `team-record.js`. `tasks[].handoff` is the short handoff an agent writes for the team (the definition stayed under its 3,200 B ceiling by saying four clauses once). `teamFresh()` is asked before `get_project_context` builds its answer (at most 1.5 s late), only in a Team project, only for an agent's own call, only on page 1, and lazily (the transport brings the Shared Brain connection).

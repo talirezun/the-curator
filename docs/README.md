@@ -138,7 +138,7 @@ first group applies to all three.
 | Document | What's inside |
 |----------|---------------|
 | [product-overview.md](product-overview.md) | **The whole product in one document** — the three layers, every capability and what it is for, the memory layer, the menu bar icon, named scenarios, where the project stands, and an explicit "what this is not". Capability-level, no implementation; written to be handed to a person *or* a model |
-| [user-guide.md](user-guide.md) | The master guide — setup, add, Ask, Obsidian, back up, daily workflow, troubleshooting; Team projects (§13g) |
+| [user-guide.md](user-guide.md) | The master guide: setup, add, Ask, Obsidian, back up, daily workflow, troubleshooting; Team projects (§13g) |
 | [use-cases.md](use-cases.md) | Detailed workflows for every user profile, including coding continuity across sessions and tools |
 | [domains.md](domains.md) | Domains end-to-end — managing them, the CLAUDE.md schema, siloing model, custom templates. A domain is the container all three layers live in |
 | [sync.md](sync.md) | Backup — GitHub backup of your wiki, conversation history and working state across your own computers (wizard, token permissions, Replace token, troubleshooting) |

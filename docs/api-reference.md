@@ -3975,7 +3975,7 @@ count. `coversWholeWindow` is `true` only when something was saved at or before 
 i.e. the store demonstrably existed for the whole 7 days. `oldestEventAt` (v3.72.1) is where the
 record begins, so a store younger than the window can say so instead of reading as a whole observed
 week. **`byTool[]`** (v3.74.0) is the per-tool pulse (the menu bar widget drew it until v4.18.1)
-that the per-project capture route's `savesByTool.tools[]` uses — newest-seen first, each entry
+that the per-project capture route's `savesByTool.tools[]` uses: newest-seen first, each entry
 `{id, label, events, lastSeenAt}` exactly as documented under
 [`GET …/capture`](#get-apimemorydomainprojectcapture) above. `byToolFloor` is `lowerBound` restated
 for the per-tool breakdown specifically, and `byToolNote` is the data layer's own sentence for why,

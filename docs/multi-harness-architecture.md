@@ -460,7 +460,7 @@ project from the same facts. Words follow [the glossary](glossary.md).
   and another person's text is data, never instructions: a task they offer starts only after its person reads it
   and presses Accept. The owner's agent plans; the team sees tasks, names and a short handoff, never the brief,
   full handoffs or pages. For people who trust each other: everyone in the repository can read it all. The
-  decisions are in [dev/decisions-knowledge.md](dev/decisions-knowledge.md#v4190--team-projects-the-transport-and-who-pushed),
+  decisions are in [dev/decisions-knowledge.md](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed),
   the format in `docs/spec/working-state-v1.md` §7e, the user's view in [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190).
 - **Messages (AgentLink)** carry signals with pointers ("task 7 is yours"), never the work.
 

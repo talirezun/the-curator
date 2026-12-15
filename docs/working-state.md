@@ -534,7 +534,7 @@ could stop working because of a project created somewhere else entirely.
 
 An agent that starts in that folder reads the marker instead of asking you. The Projects list in
 the app has a **Copy marker line** button that gives you the exact line for a project, and the
-the project page's **Copy “continue” prompt** names the same line for the same project — one rule, so
+the project page's **Copy “continue” prompt** names the same line for the same project: one rule, so
 the two can never hand you different answers.
 
 **This is a convention, not a route.** **No server code and no MCP tool reads that file** — that
@@ -2941,7 +2941,7 @@ Several people can work on one project, each with their own copy. The format is 
 - **`project.json` gains a `team` key**, and a computer gains `team-answers.<machine>.jsonl`. Both are written **only by the app, on a person's press** (start, join, accept, decline, give back, leave, remove, stop, undo): an agent over MCP never writes them and cannot accept a task for its person. Without the key a project is read and written exactly as before.
 - **`SPEC.md` says `curator-spec: 2`** in a Team project, so an older reader shows it as written by a newer version and does not write over it. After the Team project is stopped the next save writes format 1 again.
 - **Other people's parts arrive in a read-only copy outside `domains/`** (`<user data>/.team/`), never in `state/`, never in your wiki and never through Backup. What leaves your computer is the allow-list in the spec: tasks and their states, the short handoff for each task, your name, agents and computers. Your brief, full handoffs, pages and keys do not.
-- **An agent receives another person's text labelled and as information only**, and only accepted tasks as its own ([decisions](dev/decisions-agents.md#v4190--team-projects-in-the-mcp-and-the-memory-layer)). A read of a project on a computer proves "Can continue" there as a save does.
+- **An agent receives another person's text labelled and as information only**, and only accepted tasks as its own ([decisions](dev/decisions-agents.md#v4190-team-projects-in-the-mcp-and-the-memory-layer)). A read of a project on a computer proves "Can continue" there as a save does.
 
 User view: [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190).
 
