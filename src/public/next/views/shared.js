@@ -888,14 +888,13 @@ async function loadFlag(token) {
 async function loadConnections(token) {
   try {
     const res = await fetch('/api/sharedbrain/list');
-    if (res.status === 404) {
-      // Flag flipped off between our flag-check and this call (another
-      // tab, or a race) — fall back to the disabled state rather than
-      // surfacing a confusing 404 as an error.
+    const data = await res.json();
+    if (res.ok && data.enabled === false) {
+      // Turned off between our flag-check and this call (another tab): the
+      // disabled state, not an empty list.
       if (isCurrentMount(token)) { state.enabled = false; state.connections = []; state.listError = null; }
       return;
     }
-    const data = await res.json();
     if (!res.ok) throw errorFromResponse(res, data, 'Could not load Shared Brain connections.');
     if (!isCurrentMount(token)) return;
     const list = Array.isArray(data.connections) ? data.connections : [];

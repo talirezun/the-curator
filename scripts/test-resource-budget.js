@@ -93,7 +93,7 @@ try {
   console.log('\n§4 a browser\'s disk cache');
   const stored = s.seen.filter((x) => x.storable);
   ok(s.seen.length > 60 && stored.length === 0, `none of ${s.seen.length} replies may be stored`, stored);
-  const bad = s.seen.filter((x) => x.status !== 200 && !(x.status === 404 && x.url === '/api/sharedbrain/list'));
+  const bad = s.seen.filter((x) => x.status !== 200);
   ok(bad.length === 0, 'CONTROL: every request of the replayed page was answered (a renamed route would make this file measure nothing)', bad);
 
   console.log('\n§5 at start');
