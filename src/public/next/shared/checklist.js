@@ -46,7 +46,7 @@
  *                     sheet, not a checklist line.
  *            proof    true for the line that is the RESULT, not a setup step
  *                     (decision 3: "Has saved from this computer"). It is
- *                     labelled "the proof" and never numbered with the rest.
+ *                     never numbered (its mark is ○; since v4.19.0 it is not labelled "the proof": a read is enough) with the rest.
  *            next     true for the ONE line that is the user's to-do: tinted.
  *
  * Marks: done ✓ · fix ! · todo/wait the item's number (the proof: ○) ·
@@ -160,7 +160,7 @@ export function checklist(o) {
       + ' data-cl-item="' + escapeHtml(it.key) + '" data-cl-state="' + it.state + '"' + (it.proof ? ' data-cl-proof=""' : '') + '>'
       + '<span class="kit-cl-mark kit-cl-mark-' + it.state + '" aria-hidden="true">' + mark(it, n) + '</span>'
       + '<span class="kit-cl-what"><span class="kit-cl-title">' + escapeHtml(it.title)
-        + (it.proof ? '<span class="kit-cl-proof"> · the proof</span>' : '') + '</span>'
+        + '</span>'
         + (typeof it.where === 'string' && it.where.trim() ? '<span class="kit-cl-where">' + escapeHtml(it.where.trim()) + '</span>' : '')
         + routePill(it.route) + '</span>'
       + '<p class="kit-cl-reason"><span class="kit-cl-lead">' + CHECKLIST_LEADS[it.state] + '</span>'

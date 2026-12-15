@@ -2327,7 +2327,7 @@ function doneItem(t, data, x, o) {
   return '<li class="mem-setup-gstep mem-setup-done-item" id="mem-setup-gstep-' + x.key + '" tabindex="-1" data-guide-step="' + x.key + '" data-guide-state="' + x.state + '">'
     + '<span class="mem-setup-dmark" data-mark="' + x.state + '" aria-hidden="true">' + markCh + '</span>'
     + '<div class="mem-setup-gbody">'
-    + '<div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(itemTitle(x.key, simple, word)) + (x.key === 'save' ? '<span class="mem-setup-gwhen"> · the proof</span>' : '') + '</span>'
+    + '<div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(itemTitle(x.key, simple, word)) + '</span>'
       + (x.state === 'done' ? '<span class="visually-hidden"> — done</span>' : st(cls, w))
       + (route ? travelsPill(route, routeWords(route, simple, word)) : '') + '</div>'
     + line

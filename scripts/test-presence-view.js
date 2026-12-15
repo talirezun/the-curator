@@ -19,6 +19,7 @@ import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HM = await import('../src/public/next/views/home/model.js');
+const { WAITING_FOR_GITHUB } = await import('../src/public/next/shared/words.js');
 const HP = await import('../src/public/next/views/home/page.js');
 const M = await import('../src/public/next/views/projects/model.js');
 const P = await import('../src/public/next/views/projects/page.js');
@@ -359,6 +360,27 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   ok(/open now connected/.test(text(HP.presenceHtml(HM.presenceModel(PRES, { now: NOW }), {}))), 'orchestration off: the legend is today\'s');
   ok(HM.aliveSentence(m) === 'Four agents are working on project ticket-search', 'the sentence above the map: "Four agents are working on project ticket-search"', HM.aliveSentence(m));
   ok(HM.aliveSentence(HM.presenceModel(PRES, { now: NOW })) === null, 'no orchestration → no such sentence (Home keeps today\'s)');
+  // v4.19.0 (C2): the first sentence says where the agents are, from the map's own rows; never "working".
+  { const ch = (n) => Array.from({ length: n }, (_, i) => ({ chat: false, label: 'a' + i }));
+    const oc = (...ns) => ns.map((n) => ({ saves: Array.from({ length: n }, () => ({})) }));
+    const W = (chips, others, people = []) => HM.whereSentence({ chips, others, people });
+    ok(W(ch(2), oc(1, 1)) === 'Two agents here, two on your other computers', 'two here, two on two other computers', W(ch(2), oc(1, 1)));
+    ok(W(ch(1), oc(1)) === 'One agent here, one on your other computer', 'one and one, one other computer', W(ch(1), oc(1)));
+    ok(W(ch(2), []) === 'Two agents here', 'no other computer: only here');
+    ok(W(ch(1), oc(0)) === 'One agent here, none seen on your other computer', 'another computer, nothing seen there');
+    ok(W([], oc(1, 1)) === 'No agent here, two on your other computers', 'none here, two there');
+    ok(W([], []) === 'No agent here yet', 'none anywhere');
+    ok(W([{ chat: true }], []) === 'No agent here yet', 'the chat app alone is not an agent row');
+    ok(W(ch(1), oc(1), [{}, {}]) === 'One agent here, one on your other computer, and two other people on your Team projects', 'people on Team projects', W(ch(1), oc(1), [{}, {}]));
+    ok(HM.whereSentence(null) === 'Where your agents are is not known yet', 'not read yet');
+    ok(!/work|needs? you|backed up/.test(W(ch(2), oc(1, 1), [{}])), 'never says working, a count of needs or the backup'); }
+  { const sy = { configured: true, lastSync: new Date(NOW - 12 * 6e4).toISOString(), changesCount: 0, needsCount: 0 };
+    ok(/^backed up /.test(HM.backupSentence(sy, NOW)) && HM.backupSentence({ ...sy, changesCount: 2 }, NOW) === null && HM.backupSentence({ configured: false }, NOW) === null,
+      'presence unreadable: the sentence falls back to the backup time; never when the chip says it, never when there is no backup'); }
+  { const bl = HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 0, needsCount: 0, lastSync: new Date(NOW - 12 * 6e4).toISOString() }, NOW);
+    ok(/^backed up /.test(bl.when), 'the Your backup box says the backup time once (the sentence no longer does)', bl.when);
+    ok(HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 3, lastSync: new Date(NOW - 6e4).toISOString() }).when === '', 'changes waiting: the header chip says it, the box is silent');
+    ok(!/backed up|last backup/.test(HM.homeSentence({ red: [{ title: 'X' }], sync: { configured: true, lastSync: new Date(NOW).toISOString(), changesCount: 0, needsCount: 0 }, quiet: true })), 'quiet sentence omits the backup time'); }
 
   // Needs you: ONE row per orchestrated project, its door into the Tasks tab.
   const rows = HM.taskNeedRows(N8.rows);
@@ -519,7 +541,9 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   ok(t9.includes('Ben Ito as of their last update, 14 min ago') && /Codex ThinkPad · ticket-search T-009 Highlight matches In progress/.test(t9) && !/(Ben|Cara)[^.]{0,60}(live|in use now|kept in step)/.test(t9), '★ a person is as of their last update, never live, never in step', t9);
   ok(t9.includes('as of their last update, 3 days ago · waiting for GitHub to confirm'), 'a copy GitHub has not confirmed yet: the last confirmed one, said quietly');
   const dan = nodeOf(h9, 'dan-demo');
-  ok(text(dan).trim() === 'dan-demo' && !/data-tx-info|hm-pc-empty/.test(dan), 'never confirmed: the name, and nothing else', text(dan));
+  ok(text(dan).trim() === 'dan-demo ' + WAITING_FOR_GITHUB && !/data-tx-info|hm-pc-empty|hm-pc-chips/.test(dan), 'never confirmed (owner C3): the name and Setup\'s own words under it, nothing else', text(dan));
+  ok(text(nodeOf(draw(P9, { teams, pro: true }), 'dan-demo')).includes(WAITING_FOR_GITHUB), 'the same in Pro');
+  ok((t9.match(/waiting for GitHub to confirm/g) || []).length === 2, 'said once for each person it is true of (Cara in her head, Dan under his name)');
   ok(!/acme-demo/.test(t9) && /GitHub · acme-demo\/platform-brain/.test(text(draw(P9, { teams, pro: true }))), 'the repository is Pro’s');
   ok(HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })) === 'Three people work on project ticket-search', 'the sentence counts you and the people who saved there', HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })));
   ok(HM.homeNeeds({ presence: P9, now: N }).length === 0, 'people waiting for GitHub are never a need');

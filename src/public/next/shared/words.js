@@ -531,6 +531,8 @@ export const READY_WORDS = Object.freeze({
   state: READY_TO_START,
   canContinue: CAN_CONTINUE,
   readAgo: (age) => 'read the project ' + (age || 'earlier'),
+  /** The short form for a line with little room (v4.19.0, owner C5): never cut at 900 or 1440. */
+  readShort: (age) => 'read ' + (age || 'earlier'),
   savedAgo: (age) => 'saved ' + (age || 'earlier'),
   sayContinue: 'say “continue” in it',
   nothingToFix: 'Nothing to fix. Start it once on this computer.',
@@ -912,6 +914,16 @@ export const HOME_U3 = Object.freeze({
   /** The one-project sentence is HOME_WORDS.usedBy; this one takes several. */
   usedBy: (names) => (names.length === 1 ? HOME_WORDS.usedBy(names[0]) : 'used by your ' + lowerProjects(names)),
   nodeStopped: 'not kept in step right now',
+  /** Home's first sentence (v4.19.0, picture 01): where the agents are. Counts only; never "working". */
+  where: Object.freeze({
+    unknown: 'Where your agents are is not known yet',
+    none: 'No agent here yet',
+    notThere: (c) => 'none seen on your other ' + (c === 1 ? 'computer' : 'computers'),
+    there: (n, c) => n + ' on your other ' + (c === 1 ? 'computer' : 'computers'),
+    here: (n, k) => (k === 1 ? 'One agent' : n + ' agents') + ' here',
+    noHere: 'No agent here',
+    people: (n) => 'and ' + n + ' other ' + (n === 1 ? 'person' : 'people') + ' on your Team projects',
+  }),
   newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
 });
 /** Team's brain › one Shared Brain › Projects: who reads it, and the Team projects to join. */

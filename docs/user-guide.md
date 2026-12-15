@@ -871,7 +871,7 @@ A harness on a project is in one of these states, and Home, the sidebar, Setup a
 
 | State | When | What you see |
 |---|---|---|
-| **Can continue** | Its four pieces (below) are in place here and it has **read the project or saved it** from this computer (since v4.19.0 a read is enough: it no longer has to save first) | Green; nothing to do |
+| **Can continue** | Its four pieces (below) are in place here and it has **read the project or saved it** from this computer (since v4.19.0 a read is enough: it no longer has to save first; its line says *read 5 min ago* or *saved 5 min ago*) | Green; nothing to do |
 | **Needs you** | A piece is missing on this computer for a harness that works on this project | ◆, counted, with **Fix in Setup** |
 | **Ready to start** *(was **Not here yet** until v4.19.0)* | Connected here with nothing to fix, but it has not read or saved this project on this computer | Quiet, with no warning: *Nothing to fix. Start it once on this computer.* Say "continue" in it. If it saved the project on another computer, that is said as a plain fact (*no save from there yet* is not a fault); no ◆, no count, no **Fix in Setup** |
 | **Not on this project** | It has never saved the project, on any computer | Quiet and off: no ◆, no count, no notices about its connection, skills or instruction file. Its row opens its reader, where Setup's door sets it up. It joins with its first save, or when the orchestrator gives it a task ([§13f](#13f-orchestrate-a-project-several-agents-one-plan)) |
@@ -2017,7 +2017,7 @@ The Curator · Knows this project · Saved from here (no "Another computer" and 
 column since v4.13.0). Then **This project's instructions** with its file chips and **Copy the
 instructions**. A row's name opens the agent harness's
 [drawer](#the-drawer--one-reader-on-the-right): its checklist on this computer — Connected · Knows
-how to use The Curator · Knows this project · Has saved from this computer (the proof) — each line
+how to use The Curator · Knows this project · Has read or saved from this computer — each line
 with one action. The full chapter — the rows, the drawer, the folder sheet and what Pro's table adds
 — is [§13e, Connecting an agent harness in the app](#13e-connecting-an-agent-harness-in-the-app).
 
@@ -2923,9 +2923,9 @@ because the project context and the MCP server do not need one. Each section's b
 ```
  The Curator / Home                                   [Ask] [Add a source]
  Home
- 2 things need you · backed up 12 min ago.
+ One agent here, one on your other computer
  This computer: Mac mini · Rename
- (with changes waiting it reads "last backup 3 hr ago · 15 changes waiting" — never "backed up")
+ (the first sentence says where agents are, by count, never "working"; the backup time is in the Your backup box, and the header chip says changes waiting)
 
  WHO IS WORKING WHERE ⓘ        this computer: live · other computers: as of their last backup
  ┌ Mac mini  this computer   live ──────────────┐   ┌ Your backup ┐   ┌ MacBook Pro  as of its backup 12 min ago ┐
@@ -2974,8 +2974,7 @@ because the project context and the MCP server do not need one. Each section's b
   says the automatic backup's state on this computer (v4.13.0) — *automatic backup is off on this
   computer*, *backs up automatically every 15 min*, or *automatic backup paused · Back up now to
   decide* — and opens the one switch, in Backup › **Connection** ([§15](#15-backup-across-computers)).
-  The header sentence keeps *last backup ‹age›*; **Your backup** in *Who is working where* says the
-  same count. The rail's **Backup** icon, Home and the Backup page draw from **one reading** of the
+  **Your backup** in *Who is working where* says *backed up ‹age›* once (the chip says it instead while changes wait; if the map cannot be read, the first sentence says it). The rail's **Backup** icon, Home and the Backup page draw from **one reading** of the
   backup's status, so their figures always agree; each figure says its unit — with a need the
   rail's ◆ counts the **needs** (*◆ 1*), while the chip counts the **changes** (*◆ 15 changes not
   backed up*), and the rail's tooltip says both (*1 thing needs you; 15 changes not backed up yet*).
@@ -6851,6 +6850,8 @@ flowchart LR
 | | Your keys and tokens. A file that looks like a password or key is not sent even when it is on the list |
 
 The page **What the team sees** (Setup › the project › Work with other people) shows everything that was last sent, in two cards: **you** (blue) and **the project** (magenta). Texts are shown word for word. The app's version and a few codes that tell accounts, computers and changes apart are one sentence in Simple; **More in Pro** lists each of them and the files as they were sent. Before you join, the last step shows the same in two cards above the button: **Goes to the team** and **Stays private**.
+
+A person who has been invited but whom GitHub has not yet confirmed shows *waiting for GitHub to confirm* under their name, on Home and in Setup.
 
 ### Only for people you trust
 

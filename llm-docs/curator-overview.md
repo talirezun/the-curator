@@ -93,7 +93,7 @@ Nothing forces an agent to save. A skill, a short section in the project's `CLAU
 
 ## What licence is it under, and can I use it at work?
 
-**MIT** for the app, the MCP server, every test suite and all documentation. **Ten Shared Brain backend files** (listed in `LICENSES/ENTERPRISE-FILES.txt`) are source-available under the **Curator Enterprise License**: readable, forkable and free for personal use.
+**MIT** for the app, the MCP server, every test suite and all documentation. **Thirteen Shared Brain backend files** (listed in `LICENSES/ENTERPRISE-FILES.txt`) are source-available under the **Curator Enterprise License**: readable, forkable and free for personal use.
 
 | What | Terms |
 |---|---|

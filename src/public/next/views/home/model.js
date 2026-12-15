@@ -29,7 +29,7 @@ import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js'
 import { BACK_UP_NOW } from '../../shared/verbs.js';
 import { arrivals } from '../../shared/arrivals.js';
 import { NOT_NOW, SNOOZED, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, ORCHESTRATOR, TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP,
-  brainRow, HOME_U3 } from '../../shared/words.js';
+  brainRow, HOME_U3, WAITING_FOR_GITHUB } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
@@ -774,7 +774,8 @@ export function homeSentence(o = {}) {
   // Fix round 1 (cold gate 4, m1): with changes waiting the CHIP says the whole fact —
   // "N changes since your last backup, ‹age›" — so the sentence says nothing of the
   // backup (never "last backup just now" beside "N not backed up").
-  if (s && s.configured === true && s.lastSync) { if (!backupChip(s, now)) bits.push(backupWords(s, now)); }
+  // v4.19.0 (C2): `quiet` = the Your backup box says the time, so it is said once.
+  if (s && s.configured === true && s.lastSync) { if (o.quiet !== true && !backupChip(s, now)) bits.push(backupWords(s, now)); }
   else if (s && s.configured === true) bits.push('backup set up, not run yet');
   else if (s && s.configured === false) bits.push('no backup set up');
   return bits.join(' · ');
@@ -943,6 +944,8 @@ export function presenceModel(p, o = {}) {
     const known = x.confirmation !== 'never';   // Amendment O1: the name, and nothing else
     return {
       key: 'person:' + String(x.person), name: h.name, known, asOf: h.words,
+      // v4.19.0 (C3): the name alone is not enough; Setup's words (shared/words.js WAITING_FOR_GITHUB) say why.
+      hint: known ? '' : WAITING_FOR_GITHUB,
       saves: !known ? [] : (Array.isArray(x.saves) ? x.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => {
         const task = taskLineOf(s.task);
         return { agent: '', id: str(s.harnessId), label: s.label, mono: monogram(s.harnessId, s.label), orch: s.role === 'orchestrator', task, at: s.at,
@@ -1052,6 +1055,34 @@ export function aliveSentence(m) {
   return (n <= 10 ? NUMBER_WORDS[n] : fmtCount(n)) + (n === 1 ? ' agent is working' : ' agents are working') + where;
 }
 
+/** The sentence when presence cannot be read: only the backup time (no box to carry it); null with none to say or a chip saying it. PURE. */
+export function backupSentence(s, now = Date.now()) {
+  if (!s || s.configured !== true || !s.lastSync || backupChip(s, now)) return null;
+  return backupWords(s, now);
+}
+
+/**
+ * v4.19.0 (owner C2, picture 01): Home's first sentence says where the agents are:
+ * "Two agents here, two on your other computers". It counts the agents the map draws (the ones
+ * that asked or saved), never says one is working (that is `aliveSentence`, from a real task), and
+ * carries neither the needs-you count (the band head and the rail) nor the backup time (the
+ * Your backup box). Null while Home has no presence reading to count. PURE.
+ */
+export function whereSentence(m) {
+  const W = HOME_U3.where;
+  if (!m) return W.unknown;
+  const num1 = (k) => (k <= 10 ? NUMBER_WORDS[k] : fmtCount(k));
+  const here = m.chips.filter((c) => !c.chat).length;
+  const there = m.others.reduce((n, c) => n + c.saves.length, 0);
+  const c = m.others.length;
+  const parts = [];
+  parts.push(here ? W.here(num1(here), here) : (c ? W.noHere : W.none));
+  if (c) parts.push(there ? W.there(num1(there).toLowerCase(), c) : W.notThere(c));
+  let t = parts.join(', ');
+  if (m.people.length) t += ', ' + W.people(num1(m.people.length).toLowerCase());
+  return t;
+}
+
 /** The window an event may still be drawn in (contract §6: the last 2 minutes). */
 export const EVENT_WINDOW_MS = 2 * 60 * 1000;
 const EVENT_KINDS = new Set(['arrived', 'task-moved']);
@@ -1114,7 +1145,9 @@ export function motionPlan(m, o = {}) {
 export function backupLinkModel(s) {
   if (!s || s.configured !== true) return null;
   const m = /github\.com[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(str(s.repoUrl));
-  return { where: m ? 'GitHub · ' + m[1] : 'GitHub' };
+  // v4.19.0 (C2): the last backup's time lives HERE once (the sentence above no longer says it); with changes
+  // waiting the chip beside the header says the whole fact, so this box stays silent then.
+  return { where: m ? 'GitHub · ' + m[1] : 'GitHub', when: backupChip(s) ? '' : (backupWords(s) || '') };
 }
 
 /** Pro's 24-hour strip (h2): this computer from its own log (calls per hour
