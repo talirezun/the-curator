@@ -2861,6 +2861,7 @@ export async function mountStage(el, o) {
     if (newTimer || destroyed) return;
     newTries = 0;
     newTimer = setInterval(() => {
+      if (doc.hidden) return;   // a hidden window asks for nothing (and spends none of its tries)
       if (destroyed || ![...marks.newKeys].some((k) => !D.refIndex.has(k)) || ++newTries > 40) { clearInterval(newTimer); newTimer = 0; return; }
       refresh();
     }, 15000);

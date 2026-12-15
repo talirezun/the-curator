@@ -17,7 +17,7 @@
 // a base folder there). Git runs with the person's config switched off.
 //
 //   buildRealWorld(base, opts) → { base, home, domains, userData, repos, machine, env }
-//   startRealServer(world, { preload, extraEnv }) → { origin, port, child, log(), stop() }
+//   startRealServer(world, { preload, extraEnv, ipc, prefix }) → { origin, port, child, log(), stop() }
 //   readManifest(), FIX
 import { execFileSync, spawn } from 'node:child_process';
 import {
@@ -334,14 +334,16 @@ const freePort = () => new Promise((res) => { const s = net.createServer(); s.li
 /** The world-v412 stub: no Time Machine, no Finder, no outbound network. */
 export const SERVER_STUB = path.join(REPO, 'scripts', 'fixtures', 'world-v412', 'server-stub.mjs');
 
-export async function startRealServer(world, { preload = [], extraEnv = {}, timeoutMs = 40_000 } = {}) {
+export async function startRealServer(world, { preload = [], extraEnv = {}, timeoutMs = 40_000, ipc = false, prefix = [] } = {}) {
   const env = { ...process.env };
   for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'APPDATA', 'LOCALAPPDATA']) delete env[k];
   const port = await freePort();
   Object.assign(env, world.env, extraEnv, { PORT: String(port) });
   const args = [];
   for (const p of [SERVER_STUB, ...preload]) args.push('--import', p);
-  const child = spawn(process.execPath, [...args, path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // `prefix`: a command the server runs under (the resource gate's slow-computer profile).
+  const [file, ...argv] = [...prefix, process.execPath, ...args, path.join(REPO, 'src', 'server.js')];
+  const child = spawn(file, argv, { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe', ...(ipc ? ['ipc'] : [])] });
   let log = '';
   const keep = (d) => { log += d; if (log.length > 400_000) log = log.slice(-200_000); };
   child.stdout.on('data', keep);
