@@ -400,8 +400,11 @@ try {
     ok(r.status === 409 && r.body.code === 'sync-not-configured', 'POST on before Backup is connected: 409 sync-not-configured');
     W.seedDomain(C, 'curator');
     await W.connect(C, 'push');
+    const computers = await import('../src/routes/computers.js');
+    computers.__setPresenceCacheForTest({ lane: { on: false } });
     r = await call('POST', '/lane', { on: true });
     ok(r.status === 200 && r.body.ok && r.body.on === true && r.body.state === 'ok', 'POST { on: true }: on, state ok', r.body);
+    ok(!computers.__presenceCacheHeld(), 'Home’s kept answer is forgotten with the switch: it never goes on offering to turn on what is on');
     ok(r.body.connection.state === 'starting' && r.body.words.simple !== 'Kept in step', 'just turned on, nothing sent: it does not say kept in step', r.body);
     ok(JSON.parse(W.readFileSync(W.path.join(C.userData, '.curator-config.json'), 'utf8')).laneOn === true, 'the per-computer config key is laneOn');
     r = await call('POST', '/lane', { on: false });
