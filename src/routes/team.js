@@ -48,7 +48,7 @@ import * as ws from '../brain/working-state.js';
 import * as TR from '../brain/team-record.js';
 import { isPersonId, isProjectKey, teamRepoKey, cleanPersonName, matchTeamPath, TEAM_LIMITS } from '../brain/team-view.js';
 import {
-  teamNet, teamFacts, teamStatusOf, brainOfRepo, arrivalOf, heldOf, parseHeldId, namesFor, fromWire,
+  teamNet, teamFacts, teamStatusOf, brainOfRepo, arrivalOf, heldOf, parseHeldId, namesFor, askedWire,
 } from '../brain/orchestration-view.js';
 import { getSharedBrains, getSharedBrainWithToken, saveSharedBrain, newUuid, connectionClash } from '../brain/sharedbrain-config.js';
 import { getSharedBrainEnabled, setSharedBrainEnabled } from '../brain/config.js';
@@ -128,11 +128,10 @@ function refuseOut(res, out, ctx = {}) {
   const o = out && typeof out === 'object' ? out : {};
   const facts = {};
   if (o.current && Number.isInteger(o.current.version)) facts.current = { version: o.current.version };
-  if (o.reason === 'changed' && o.offer) facts.offer = offerWire(o.offer);
+  if (o.reason === 'changed' && o.offer) facts.offer = askedWire(o.offer);
   if (o.reason === 'key-in-use') Object.assign(facts, { domain: o.domain, project: o.project });
   return refuse(res, typeof o.reason === 'string' ? o.reason : 'failed', { ctx, message: o.message, ...facts });
 }
-const offerWire = (a) => ({ task: a.task, kind: a.kind, title: a.title, note: a.note || null, goal: a.goal || null, text: a.text, state: a.state, again: a.again === true, from: fromWire(a.from) });
 
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 /** The body with exactly these fields, or null after a 400. A `name?` may be missing. */
@@ -477,6 +476,7 @@ router.get('/:domain/:project', sameSiteOnly, wrap(async (req, res) => {
   const status = t.view && t.on ? await teamStatusOf(t.view.repo) : null;
   res.json({
     ok: true, on: t.on, state: t.state, role: t.role, version: t.version, shareHandoffs: t.share ? t.share.handoffs !== false : null, notice: t.notice || null,
+    noticeItem: t.noticeItem ? { code: t.noticeItem.code, person: t.view && isPersonId(t.noticeItem.person) ? (t.view.people.find((q) => q.id === t.noticeItem.person) || {}).shown || null : null } : null,
     // After the end, the names stay for the sentence that says it.
     team: t.view ? teamFacts(t.view, { state: t.state, status }) : null,
     taskCounts: t.view ? t.view.counts : null,

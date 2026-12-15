@@ -71,28 +71,6 @@
           }
         ]
       }
-    },
-    {
-      "id": "add-computer",
-      "state": "off",
-      "words": {
-        "simple": "Add another computer",
-        "pro": "run Setup on the other computer and choose \"Already using The Curator\""
-      },
-      "route": null,
-      "act": {
-        "words": {
-          "simple": "Add this computer",
-          "pro": "Add this computer"
-        },
-        "target": {
-          "section": "backup",
-          "item": "backup",
-          "flow": "add-computer",
-          "step": 1,
-          "args": {}
-        }
-      }
     }
   ],
   "actions": [

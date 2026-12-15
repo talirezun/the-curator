@@ -139,7 +139,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const tasks = (tb.board ? tb.board.tasks : []).map((t) => ({
     id: t.id, title: t.title, state: t.state, needsYou: t.needsYou,
     by: t.by ? nameOf(t.by) : null, byAgent: t.by,
-    pr: prOf(t.pr, repoUrl),
+    pr: tb.team ? teamPr(t.pr, repoUrl) : prOf(t.pr, repoUrl),
     review: t.review ? nameOf(t.review) : null, reviewAgent: t.review,
     needs: t.needs, after: t.after, note: t.note, merge: t.merge,
     since: iso(t.since), source: t.source,
@@ -148,7 +148,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     // Pro: reports from agents that are not the assignee never move a task (§2.4 rule 4).
     otherReports: t.otherReports.map((r) => ({ agent: r.agent, by: nameOf(r.agent), state: r.state, at: iso(r.at) })),
     handoff: handoffOf(t),
-    ...(tb.team ? teamTask(tb.team, t) : {}),
+    ...(tb.team ? teamTask(tb.team, t, repoUrl) : {}),
   }));
   const counts = tb.board ? tb.board.counts : { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0 };
   return {
@@ -236,8 +236,20 @@ function refNames(view) {
   return out;
 }
 
+/** A pull request somebody names is a link only on the project's OWN repository; anywhere else it is text. Pure. */
+export function teamPr(v, repoUrl) {
+  const p = prOf(v, repoUrl);
+  if (!p || !p.url) return p;
+  const own = typeof repoUrl === 'string' && repoUrl ? `${repoUrl.replace(/\/+$/, '')}/pull/`.toLowerCase() : null;
+  return own && p.url.toLowerCase().startsWith(own) && /^\d+$/.test(p.url.slice(own.length)) ? p : { label: p.label, url: null };
+}
+/** What the store's one cleaning took out of a text (S-API §7): the accept screen says so before the button. */
+const removedWire = (v) => (Array.isArray(v) ? v.filter((x) => x === 'hidden-characters' || x === 'long-gaps') : []);
+/** A task somebody asks this person to take, as the screens get it. `text` is the hash that goes back with the answer. */
+export const askedWire = (a) => ({ task: a.task, kind: a.kind, title: a.title, note: a.note || null, goal: a.goal || null, text: a.text, state: a.state || 'waiting', again: a.again === true, removed: removedWire(a.removed), at: iso2(a.at), from: fromWire(a.from) });
+
 /** What a task row gains in a Team project. */
-function teamTask(view, t) {
+function teamTask(view, t, repoUrl) {
   const who = (id) => (isPersonId(id) ? { person: id, name: personOf(view, id), here: id === view.me.id } : null);
   return {
     person: who(t.person), answer: t.answer || null,
@@ -245,7 +257,9 @@ function teamTask(view, t) {
     reviewPerson: who(t.reviewPerson), reviewAnswer: t.reviewAnswer || null,
     waitsFor: isPersonId(t.waitsFor) ? personOf(view, t.waitsFor) : null,
     ...(t.reportNote && t.person && t.person !== view.me.id ? { reportNoteFrom: personOf(view, t.person) } : {}),
-    teamHandoff: t.teamHandoff ? { from: fromWire(t.teamHandoff.from), saved: iso2(t.teamHandoff.saved), text: t.teamHandoff.text } : null,
+    teamHandoff: t.teamHandoff ? { from: fromWire(t.teamHandoff.from), saved: iso2(t.teamHandoff.saved), text: t.teamHandoff.text, removed: removedWire(t.teamHandoff.removed) } : null,
+    // What the person who has it says about it (confirmed copies only: the store decides).
+    teamReport: t.teamReport ? { from: fromWire(t.teamReport.from), saved: iso2(t.teamReport.saved), state: t.teamReport.state || null, pr: teamPr(t.teamReport.pr, repoUrl), note: t.teamReport.note || null, removed: removedWire(t.teamReport.removed) } : null,
   };
 }
 
@@ -312,11 +326,13 @@ export function teamFacts(view, { state = 'active', status = null } = {}) {
     })),
     planner: o ? { person: o.person, name: o.name, agent: o.label || null, computer: o.computer || null, here: o.here, gone: o.gone } : null,
     plannerOffer: view.orchestratorOffer ? { person: view.orchestratorOffer.person.id, name: view.orchestratorOffer.person.shown, number: view.orchestratorOffer.number, toYou: view.orchestratorOffer.toYou, declined: view.orchestratorOffer.declined === true } : null,
-    asked: view.asked.map((a) => ({ task: a.task, kind: a.kind, title: a.title, note: a.note || null, goal: a.goal || null, text: a.text, state: a.state, again: a.again === true, at: iso2(a.at), from: fromWire(a.from) })),
+    asked: view.asked.map(askedWire),
     moved: view.moved.map((m) => ({ task: m.task, to: m.to ? m.to.shown : null, since: iso2(m.since) })),
     held: heldOf(view, status),
     connection: status ? { state: status.state, reason: status.reason || null, checkedAt: iso2(status.checkedAt), sentAt: iso2(status.sentAt), secondWriter: status.secondWriter === true, waitingLong: (status.waiting || []).some((w) => w && w.long === true) } : null,
     notices: view.notices.slice(0, 20),
+    // The same by code, with the person's name as a field: a screen builds its sentence from these.
+    noticeItems: (Array.isArray(view.noticeItems) ? view.noticeItems : []).slice(0, 20).map((n) => ({ code: n.code, person: isPersonId(n.person) ? personOf(view, n.person) : null, task: n.task || null, text: n.text })),
   };
 }
 
