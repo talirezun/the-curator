@@ -113,144 +113,17 @@ itself — you should not need to download it again. See
 
 ## The menu bar icon (packaged app only)
 
-The app can put a small icon in the macOS menu bar that answers one question without you
-opening anything: **has my agent actually saved, and how long ago?** Click it and you get a
-**save pulse** — a small drawn strip of the last seven days, with a **"Saves by tool"**
-submenu (one strip per tool, so two spellings of one tool still read as one) — then
-**Active · last 24 h**: one row per project and tool that saved recently, tool and age on the
-first line, model and headline on the second, each with the app's own recency dot; older
-projects fold into one **Idle · N projects** row, and your domains fold into one
-**Knowledge · N domains** row. Each active row carries a four-item **submenu** and any nested
-"Other work-streams" for that project; then *Open Projects… · Open The Curator ·
-Settings · Quit* (the first was *Open Project Context…* until v4.6.0).
+The app can put a small icon in the macOS menu bar that answers three questions without you opening the window: **what needs you**, **who is working where**, and **when your other computers and your team were last heard from**. Click it and you get one native menu, one level, one press per row: **Needs you** (Home's own rows, at most three), **Who is working where** (at most five), **Last heard from**, then **Open The Curator** and **Quit The Curator**. A dot on the icon means something needs you.
 
-**Since v3.74.0 there is no separate "Working on…" headline** — the project and the tool that
-last saved it are named once, together, on the row itself, rather than repeated as a summary
-line above the rows.
+**It is off by default.** Turn it on in **Settings › General › Menu bar icon**; it applies at once, nothing restarts. *Hide the Dock icon while it is showing* is remembered but hides nothing yet: the macOS call that would is not safe to use untested. The browser install has no menu bar presence, and the setting says so there.
 
-> **The paragraphs below this point — the draining-clock recency mark, project-header
-> grouping, and where a `· docs stale` mark sits — describe the menu's row and header
-> MECHANICS as they stood before v3.74.0's Layout A.** The row cap, the submenu, the pulse
-> strip's own drawing (28 six-hour blocks, the amber handover cap) and the underlying store
-> facts are unchanged; what moved is the shape around them — rows are grouped by **(project ×
-> harness)** rather than by project alone, the recency mark is now the app's own
-> `freshnessTier` dot (filled hot/mid/cold, hollow cold) rather than the five-state draining
-> clock, and Idle/Knowledge are each folded to one row instead of drawn inline. See
-> `desktop/lib/tray-menu.js`'s own top-of-file comment for the current row-by-row order.
+**It reads, and costs nothing while off.** It has no timer, file watch or request of its own: it reads when you open it, when you have just read Home, and when the app's own check (the one that keeps your computers in step and carries a Team project) brought or sent something, at most once every 30 seconds. It never asks GitHub and never writes. **Quit** runs the same work-in-progress check as ⌘Q. A question from an agent on this computer while **Keep your computers in step** is off, and anything that is not about tasks (a failed backup), can wait until you open the menu or the app.
 
-**It is off by default, and that is not caution.** A fresh install has no agent memory, so an
-on-by-default icon's only possible content is *"No agent memory yet"* — the worst first
-impression the feature can make. Turn it on in **Settings › General › Menu bar icon**.
+The menu's light or dark colours follow your system appearance, not the app's theme. The rows, their order and the words are the ones Home uses; the whole description is in **[user-guide.md § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app)**, the engineering in [architecture.md § The menu bar widget](architecture.md#the-menu-bar-widget-desktoplibtray-glancejs--srcbrainglancejs).
 
-| Setting | What you get |
-|---|---|
-| **Off** | No menu bar icon. The Dock icon and the window behave exactly as they always have. **Default.** |
-| **On** | A menu bar icon alongside the Dock icon |
-| **On, hide the Dock icon** | Accepted and remembered — but **the Dock icon is not actually hidden yet.** It behaves as **On**. See the limit below |
+> **If the icon does not appear.** macOS gives an app no way to find out why, so check all three: it can be pushed off the edge behind the notch on a narrow screen; a menu bar organiser such as Bartender or Ice can file it into a hidden section; and macOS has a menu bar items permission in **System Settings → Privacy & Security**.
 
-The change takes effect immediately; there is nothing to restart. It applies to the packaged
-app only — the browser install has no menu bar presence, and the setting is still shown there
-rather than hidden, so it says so instead of leaving you hunting for it.
-
-**What the icon itself shows** is presence plus one bit: a hollow ring means The Curator is
-running, and a filled centre means an agent has written **on this computer** in the last two
-minutes. There is no count, no animation, and deliberately no text beside it — a relative age
-in the menu bar is either stale or it needs waking every minute forever, and extra width is
-what makes an icon vanish behind the notch on a narrow screen. **Hovering** the icon gives you
-the headline plus the brief's age, without a click.
-
-**The menu draws its pictures in colour.** The save pulse is a still image redrawn each time
-you open the menu — **28 six-hour blocks across the last seven days, drawn as violet bars on
-a baseline**, with the baseline dotted where the store did not exist yet, one tick per day below
-it, and an amber cap on any block in which a different agent tool took over. Every row carries a
-**draining-clock** recency mark beside it: a full disc for *right now*, then three quarters, a
-half, a quarter, and a small dot for *older than a week*. A menu item can carry an image; what it
-cannot carry is a *live* view, and a menu is frozen by macOS once it is open, so a ticking trace
-is not possible and was never attempted. How to read the strip is in
-[user-guide.md § Reading the save pulse](user-guide.md#reading-the-save-pulse); the marks are in
-[§ The recency dot](user-guide.md#the-freshness-dot-one-scale-everywhere).
-
-**Rows are grouped under a project header.** Each header reads `domain / project` where the
-domain holds more than one project and just the project's name where it does not — and the domain
-comes back for both headers whenever two of them on screen would otherwise read the same, which is
-what two domains each holding a `main` produces. A header carries that project's own age and the
-tool that last wrote to it, so a group says something even before you read its rows. At most three
-groups are drawn and five rows in total, newest project and newest work-stream first. Two rows per
-group is a floor, not a ceiling: each group gets two before any gets a third, and rows no group
-claimed are handed back out in recency order, so a single project still fills all five. Anything
-past that is counted on the *N more in Projects…* line rather than dropped silently — since
-v3.76.0 counted against the project's true number of work-streams (the store's `scopeCount`, carried
-on `getTraySummary().projects[]`), not against the rows the fetch returned.
-
-**A project header can also carry a small `· docs stale` mark, new in v3.60.0.** When that
-project's **foundations** (its copied architecture, decisions and conventions — see
-[working-state.md § The foundations tier](working-state.md#the-foundations-tier--foundations-that-travel)
-and
-[user-guide.md § Foundations](user-guide.md#foundations--the-files-that-travel-with-a-project)) are
-**repo-owned** and one or more no longer match the checkout they were copied from, the header's
-sublabel gains `· 1 doc stale` (or `· N docs stale` once there is more than one; a document whose
-source could not be checked from this Mac is its own clause, `· 1 doc not checked`, since v3.76.0), clipped by the
-same `labelBudgetChars` every other sublabel respects. Nothing is added when every copied
-document is current, and a curator-owned foundation — one an agent wrote rather than copied —
-never produces the mark, because there is no second copy to be stale against. It never becomes a
-`notices` line of its own: the widget's own rule is that it must never grow into a second screen,
-so the mark rides on the header that already exists rather than claiming another row.
-
-**Each row has a submenu**, because a menu cannot open a *work-stream* — clicking a row lands on
-the project, and the work-stream picker inside the app has no address the menu can dial. So the
-submenu offers the route the menu does have: **Open in The Curator**, **Copy resume prompt** (an
-instruction you paste into a fresh agent session, whose first line is the short form
-`Resume project "lumina" (domain "acme"), latest scope.` and which asks for
-`scope: "latest"` on a project's newest work-stream, so a stale name cannot send it to the wrong
-place — on any other row it names that row's own work-stream instead, because `latest` there
-would open a different one; the first line and the MCP call always agree, and the
-`.curator-project` line it names is always `domain/project` — the same line the app's **Copy
-marker line** gives you, `acme/acme` included where a domain's own project makes both halves the
-same word), **Copy handoff
-as Markdown** (the brief and the handoff themselves, for an assistant that cannot reach
-your files), and **Reveal current.md in Finder**. The handoff is copied through the store's own read, so the markup
-escaping that applies to a file which arrived over back up applies to the clipboard too. See
-[user-guide.md § What a row can do](user-guide.md#what-a-row-can-do).
-
-**The menu's light or dark colours follow your SYSTEM appearance, not the app's own theme.**
-Those are genuinely different questions — the menu is drawn by macOS against the system menu
-bar, while the app themes its own window — so running the app in light mode on a Mac set to
-dark correctly gives you a dark-mode menu.
-
-Everything the widget does is described from the user's side, with the scenarios it was built
-for, in **[user-guide.md § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app)**. The engineering
-is in [architecture.md § The menu bar widget](architecture.md#the-menu-bar-widget-desktoplibtray-js--srcbraintray-summaryjs).
-
-> **If the icon does not appear.** There are three separate ways a new menu bar icon silently
-> fails to show up on a modern Mac, and **macOS gives an app no way to find out which
-> happened** — so the app cannot tell you, and neither can this page. Check all three: it can
-> be pushed off the edge behind the notch on a narrow screen; a menu bar organiser such as
-> Bartender or Ice can file it into a hidden section; and macOS has a menu bar items
-> permission in **System Settings → Privacy & Security**.
-
-> **Two limits, stated rather than glossed.**
->
-> **The redesigned menu has been photographed once, on 2026-09-02, in light appearance.** That
-> capture settled most of what needed macOS: the colour images are left alone, the two section
-> headers draw as headers, the small second line under each row draws, a **submenu** does open on
-> a menu bar item, and the menu is **363.5 points wide** (measured from a 2× capture). It also
-> found three defects, all fixed since — a pulse reading cut short by a width budget, a recency
-> mark too thin to read, and a width model wrong by 78 points — so **the arrangement you will see
-> has not itself been photographed.** Every mark in it is generated and inspected pixel by pixel
-> by the test suite, and its contrast is arithmetic over those decoded pixels. Still unproven:
-> how macOS tints the menu bar icon, how any of it looks in **dark** appearance, how the section
-> headers degrade below macOS 14 (the second line needs 14.4) — a question with more riding on it
-> now that a header is drawn per project group rather than twice per menu — whether **Copy**
-> lands on the clipboard while the menu is dismissing, and whether the hover event fires. (That a re-render *does* re-time the ages is proven by the tests; whether
-> macOS delivers the hover that triggers one is not.) Treat the first real launch with it
-> switched on as the first real test.
->
-> **"On, hide the Dock icon" does not hide the Dock icon.** The macOS call that hides it has a
-> return transition — coming *back* when you open the window from the menu bar — that is
-> reported broken in exactly the way this would depend on, and it could not be tested here.
-> The app therefore recognises the setting, keeps it, and does the safe half: menu bar icon on,
-> Dock icon left alone. Shipping the other half untested risks no Dock icon, no menu bar icon
-> and no window at once.
+> **Not tested.** The widget has not been run in the real Mac app: the rows are tested against the same reading Home uses, and the menu template without Electron. Whether macOS draws the second line under a row (it needs macOS 14.4), how the dot looks in dark appearance, and the first press right after a start are unseen.
 
 ---
 

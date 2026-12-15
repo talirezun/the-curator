@@ -93,6 +93,7 @@ The full table, with a day on two computers: [What travels between your computer
 13d. [Several agent harnesses and several computers](#13d-working-with-several-agent-harnesses-and-several-computers) — [what travels, and how](#what-travels-between-your-computers-and-how)
 13e. [What the Agent harnesses tab shows](#13e-connecting-an-agent-harness-in-the-app)
 13f. [Orchestrate a project: several agents, one plan](#13f-orchestrate-a-project-several-agents-one-plan) — Tasks and the orchestrator
+13g. [Team projects: working with other people](#13g-team-projects-working-with-other-people-v4190)
 15. [Backup across computers](#15-backup-across-computers) — and [the fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)
 
 **REFERENCE**
@@ -850,7 +851,7 @@ Setup walks it: **which harness and what for** (Knowledge · Build a project · 
 
 - **Now:** a Shared Brain invite code (it starts with `sbi_`) opens Team's brain's join flow, filled in. You still make your own GitHub token there, because the invite carries no token, no admin code and no AgentLink link. Setup's **Team's brain** row turns ready once the membership shows.
 - **An invite can name an AgentLink contact** by name and short ID only. The AgentLink invite link itself is a one-time secret, so it travels separately, person to person, and you accept it in AgentLink.
-- **Coming next, not in this release:** the Team project itself (one project's state shared across people), and Messages inside the app. Until then, **Messaging** offers **Copy messages yourself**, which means the app writes each message for you to copy, or you set up AgentLink in its own app.
+- **Team projects** (v4.19.0) run on the same GitHub repository: [§13g](#13g-team-projects-working-with-other-people-v4190). **Coming next, not in this release:** Messages inside the app. Until then, **Messaging** offers **Copy messages yourself**, which means the app writes each message for you to copy, or you set up AgentLink in its own app.
 
 ### The Mac app, the Windows app and developers
 
@@ -870,9 +871,9 @@ A harness on a project is in one of these states, and Home, the sidebar, Setup a
 
 | State | When | What you see |
 |---|---|---|
-| **Can continue** | Its four pieces (below) are in place here and it has saved from this computer | Green; nothing to do |
+| **Can continue** | Its four pieces (below) are in place here and it has **read the project or saved it** from this computer (since v4.19.0 a read is enough: it no longer has to save first) | Green; nothing to do |
 | **Needs you** | A piece is missing on this computer for a harness that works on this project | ◆, counted, with **Fix in Setup** |
-| **Not here yet** | It saved the project on another computer, never on this one | Quiet: where it was used (*"it last saved 1 day ago on MacBook Pro"*); no ◆, no count, no **Fix in Setup** |
+| **Ready to start** *(was **Not here yet** until v4.19.0)* | Connected here with nothing to fix, but it has not read or saved this project on this computer | Quiet, with no warning: *Nothing to fix. Start it once on this computer.* Say "continue" in it. If it saved the project on another computer, that is said as a plain fact (*no save from there yet* is not a fault); no ◆, no count, no **Fix in Setup** |
 | **Not on this project** | It has never saved the project, on any computer | Quiet and off: no ◆, no count, no notices about its connection, skills or instruction file. Its row opens its reader, where Setup's door sets it up. It joins with its first save, or when the orchestrator gives it a task ([§13f](#13f-orchestrate-a-project-several-agents-one-plan)) |
 | **Not connected here · removed from this computer** | You removed it here ([below](#remove-from-this-computer-v4180)) | Quiet; nothing asks about it again on this computer |
 
@@ -959,7 +960,7 @@ Windows cells are verified one harness at a time on a real PC; a **prompt** cell
 
 The Claude app's chat reads its settings only when it starts, and rewrites that file at times. So Setup writes it only with the app **fully quit** (closing the window is not quitting). While it runs, the one button reads **Connect after quitting Claude**; Setup never quits another app for you. A Claude app **extension** that would need no quit is built but **not on yet**: it switches on only after its proof, so for now the quit route is the only one and the extension is never offered as a step. Claude Code and the Code tab never need a quit.
 
-The Claude app's **skills** are an upload, because the chat does not read skill folders and The Curator cannot see your Claude account. **Download the skills** saves two ZIP files; upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin, depending on the app's version). This row never counts as a step left. On a Mac the Claude app keeps a read-only local copy of the skills you uploaded to your Claude account (delivered as plugins; an older synced folder is read too, and the newest copy of each skill counts); Setup judges the **Claude app's own skills** from that copy (by content, never by a version stamp the upload may lack), so an earlier release's skills read **Update available**, with the versions in Pro (for example *v4.17.1 in your account · v4.18.0 here*) and the hint: *To update, upload each skill folder's zip in the Claude app: Customize › Skills (once per Claude account).* Without a local copy the row says so in plain words: this computer holds no copy of your Claude account's skills, and an upload counts for every computer on the same Claude account. That is not a fault. Windows and Linux are not checked yet.
+The Claude app's **skills** are an upload, because the chat does not read skill folders and The Curator cannot see your Claude account. **Download the skills** saves two ZIP files; upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin, depending on the app's version). This row never counts as a step left. On a Mac the Claude app keeps a read-only local copy of the skills you uploaded to your Claude account (delivered as plugins; an older synced folder is read too, and the newest copy of each skill counts); Setup judges the **Claude app's own skills** from that copy (by content, never by a version stamp the upload may lack), so an earlier release's skills read **Update available**, with the versions in Pro (for example *v4.17.1 in your account · v4.18.0 here*) and the hint: *To update, upload each skill folder's zip in the Claude app: Customize › Skills (once per Claude account).* Without a local copy the row says so in plain words: this computer holds no copy of your Claude account's skills, and an upload counts for every computer on the same Claude account. That is not a fault. On Windows the same copy is read from `%APPDATA%\Claude\rpm` (measured on one real Windows computer on 2026-12-15, Claude app 19.9903.1.0; the reader is **not tested** on other Windows computers); on Linux there is no such copy, and the row reads **Not checked here**.
 
 ### Instruction files: which file does my harness read?
 
@@ -991,6 +992,8 @@ Two harnesses opening the same folder share the same files. **Creating a file ca
 
 Setup compares the installed skills with the versions this app has shipped. **A copy equal to this app's** is ready. **A known older copy** is ready with a quiet **Update available · still works** and one press, **Update the skills**. **A copy that matches no known version** (newer than this app, or edited by you) is ready and is never replaced without your say-so, so a computer running an older app can never downgrade newer skills. **Missing** is a need. The Claude app's skills are the upload above.
 
+**Both skills, always (v4.19.0).** Setup installs `my-curator` and `curator-continuity` whatever you connect an agent for (knowledge, building, joining a team); before, an agent connected without a project got only the first. An agent that has one of the two reads **1 of 2 skills** everywhere (Agent harnesses, Setup, Home, the project page and `my-curator doctor`), with one press, **Add**, for the missing one; a copy that is newer than this app's, or changed by you, is left byte for byte. The word is amber only for an agent that is in use on a project, otherwise a quiet update mark.
+
 ### Remove from this computer (v4.18.0)
 
 Connect's exact reverse, through the same installer. Open the harness's own item in Setup (**Agents** › the harness); when The Curator finds its entry, the card has one red outline button, **Remove from this computer…**. It previews first, then **Remove** or **Keep it**.
@@ -1016,7 +1019,7 @@ flowchart LR
 - After `git pull` on the second computer, a `CLAUDE.md` or `AGENTS.md` with a current section counts as **done** once the project folder is known there; Setup finds it from `.curator-project` and offers it as a one-press pick. Setup then asks only for what never travels.
 - A harness here that reads a file the repository lacks gets the guided flow above, then you commit and push so the first computer gets the file too. If the first computer created the file and never committed it, Setup says *not committed yet · your other computers won't get it*.
 - Step 1 also asks once, after Backup is connected, **Keep your computers in step automatically?** (the fast lane, [§15](#the-fast-lane-keep-your-computers-in-step-v4180)); it is the only place that switches it on.
-- A **handoff** appears on the second computer after **Back up now** on both, or within about 2 minutes if the computers are kept in step. A harness is **Can continue** there only after its first real save there.
+- A **handoff** appears on the second computer after **Back up now** on both, or within about 2 minutes if the computers are kept in step. A harness is **Can continue** there once it has read or saved the project there; until then it is **Ready to start**.
 - The project folder, the API key, the GitHub token for Backup and the connections are per computer. The knowledge folder, projects, briefs, foundations and handoffs come with Backup.
 
 ### What a session looks like
@@ -1115,8 +1118,8 @@ during a paid, multi-minute write just because a check came back unclear.
 > The window remembers its size and position between launches.
 
 > **The app can also live in your menu bar.** Optional, off by default, and switched on in
-> **Settings → General → Menu bar icon** — a small icon that shows what your agents have just saved
-> without you opening the window. See [§6b](#6b-the-menu-bar-icon-mac-app). Turning it on does
+> **Settings → General → Menu bar icon**: a small icon that shows what needs you, who is working
+> where and when your computers and team were last heard from, without you opening the window. See [§6b](#6b-the-menu-bar-icon-mac-app). Turning it on does
 > not change any of the quit behaviour above: **Quit** in the menu bar runs the same
 > work-in-progress check that ⌘Q does.
 
@@ -1127,8 +1130,8 @@ Open **The Curator** from the Start menu or the Desktop. Like the Mac app it ope
 | You do… | Tray icon **off** (the default) | Tray icon **on** |
 |---|---|---|
 | Close the window (**X**) | The app **quits**, and asks first (**Quit now?**) if a write is in progress; **Keep working** keeps the window open | The window **hides**; the app keeps running in the tray |
-| **Left-click** the tray icon | — | The **popover**: a small panel above the clock with the same facts as the Mac menu bar icon ([§6b](#6b-the-menu-bar-icon-mac-app)); **Open The Curator** in it brings the window back |
-| **Right-click** the tray icon | — | The classic Windows tray menu, with the same facts |
+| **Left-click** the tray icon | Nothing | The **popover**: a small panel above the clock with the same three answers as the Mac menu bar icon ([§6b](#6b-the-menu-bar-icon-mac-app)); **Open The Curator** in it brings the window back |
+| **Right-click** the tray icon | Nothing | The classic Windows tray menu, with the same rows |
 | **File → Exit**, or **Quit The Curator** in the popover or the tray menu | The app quits, with the same work-in-progress check | The same |
 | Open The Curator a second time | The existing window comes forward | The same |
 
@@ -1175,455 +1178,36 @@ It is a **local web app** — a small Express server runs on your computer and r
 
 ## 6b. The menu bar icon (Mac app)
 
-*Mac app, and the Windows app as a **tray icon**. The browser install has no menu bar presence — the setting is still shown there, and says so, rather than leaving you hunting for a control that does not apply.*
+*Mac app, and the Windows app as a **tray icon**. The browser install has no menu bar presence: the setting is still shown there, and says so.*
 
-> **On Windows** the same menu lives in the notification area (by the clock): **Settings → General → Tray icon → Show the tray icon**. A **left-click** opens the **popover** (new in 4.1.0): a small panel above the clock that shows everything below, in the same order and with the same pictures, each item's second line under it; an item with **›** opens its own page in the panel (a project's actions and details, the saves by tool, your domains), **‹** goes back, and **Esc** or a click elsewhere closes it. It follows Windows' light or dark mode, and works with the keyboard (**Win+B**, arrows, **Enter**). A **right-click** opens the classic Windows menu with the same facts, where a second line or a hover tooltip goes after the label or into a submenu, because Windows menus draw neither; if the popover ever cannot open, that click shows this menu instead. **Open The Curator** opens the window. The icon is the same ring, empty or with a filled centre; Windows often files a new icon under the **^** arrow, from where you can drag it onto the taskbar. There is no **Hide the Dock icon** choice on Windows: the taskbar button always stays, so the app can always be found. See [windows-app.md § The tray icon](windows-app.md#the-tray-icon).
+The widget answers three questions without opening the window. It is **off by default** and it **reads, never writes**: nothing in it saves, backs up or changes a file.
 
-### The one question it answers
+| Section | What it says | Where a press goes |
+|---|---|---|
+| **Needs you** | The same rows as Home's **Needs you**, in Home's words: at most three, then *N more in Home* | The place that solves it |
+| **Who is working where** | Agents that saved or read in the last 24 hours, here and on your other computers, and other people's agents in a [Team project](#13g-team-projects-working-with-other-people-v4190): at most five, then *N more in Home* | The project |
+| **Last heard from** | When your computers were last heard from (*Your computers are kept in step · checked 1 min ago*, or the time of each computer's last backup while they are not kept in step) and, with a Team project, each person's last update. Hidden with one computer and no team | The project, or Setup's **Keep your computers in step** while it is off |
 
-You are deep in a coding session, your context window is filling up, and you want to know — in about a second, without leaving what you are doing — **whether your agent has actually written the handoff, and how long ago.**
-
-That is the whole feature. Everything below follows from it.
+Then **Open The Curator** and **Quit The Curator**. **Quit** runs the same check as ⌘Q (or **Exit** on Windows): it asks first when an add, a compile or an update is running. Every row is one level and one press: no submenus.
 
 ```mermaid
 flowchart LR
-    A["Your agent saves<br/>over MCP"] --> B[("domains/&lt;domain&gt;/state/&lt;project&gt;/")]
-    B -->|"a file changed"| C["The Curator notices<br/>~150 ms later"]
-    C --> D["The menu bar icon<br/>and its menu update"]
-    D --> E["You glance up.<br/>No window, no clicking."]
+    A["Your agents save,<br/>the app's own check<br/>brings or sends something"] --> B["The widget reads once<br/>(at most every 30 seconds)"]
+    H["You open Home"] --> B
+    B --> C["Three answers<br/>Needs you · Who is working where · Last heard from"]
+    C --> D["A dot on the icon<br/>when something needs you"]
 ```
 
-> **It is off by default, and that is not caution.** A brand-new install has no agent memory at all, so an on-by-default icon's only possible content is *"No agent memory yet"* — the worst first impression the feature can make, and one that teaches you the icon is not worth clicking.
-
-### Turning it on
-
-**Settings → General → Menu bar icon** (in the Appearance card). It takes effect immediately; there is nothing to restart, and you can switch it back off the same way.
-
-It is a **switch with a checkbox under it**, which is how macOS draws a facility you turn on plus a choice that only exists once it is on:
-
-| Control | What you get |
-|---|---|
-| **Show the menu bar icon** — off | No menu bar icon. The Dock icon and the window behave exactly as they always have. **This is the default**, and the line under the control says so. |
-| **Show the menu bar icon** — on | A menu bar icon, alongside your Dock icon |
-| **Hide the Dock icon while it is showing** | The dependent checkbox. Since v4.6.0 it appears only while the switch is on (it was shown greyed out before). Your choice is remembered, but **the Dock icon is not actually hidden yet**; today this behaves as *on* with the Dock icon still there. [Why](#what-is-not-finished-and-what-has-never-been-seen) |
-
-> *Corrected in v3.54.0.* This guide described three segmented choices — **Off** / **On** / **On, hide the Dock icon** — which is what the control looked like until v3.44.0 replaced it with the switch-and-checkbox pair above. What the setting **does** is unchanged; only its shape was wrong here.
-
-### What you see when you click it — Layout A *(v3.74.0)*
-
-**The menu was rebuilt around the pulse — one row per (project × tool) that saved recently, and everything else folded away.** Where the previous layout opened on a single *"Working on: \<project\>"* headline, one save-pulse strip and a flat list, Layout A puts the tool that wrote each save on the row itself, folds anything that has not saved in the last day out of the way, and moves the collision and GitHub-handoff notices up under the rows they are about instead of burying them at the foot of the menu.
-
-```
-┌──────────────────────────────────────────────────────────┐
-│  ▁▂█▇█▃▆  ┈┈┈───────   7 days · 192 saves · Claude Code  │  ①  the save pulse
-│      ▸ Saves by tool                                     │       (a submenu, one
-│                                                            │       strip per tool)
-│  ── Active · last 24 h ────────────────────────────────── │  ②  header
-│  ● ott · Claude Code · 8 min ago                       ▸  │  ③  one row per
-│      opus-5.5 — v1.3.0 shipped, campaign next             │       project × tool
-│  ◕ lumina · Antigravity · 3 hr ago                     ▸  │
-│      gemini-3 — voice rewrite landed                      │
-│  +2 more active projects                               ▸  │  ③b overflow
-├──────────────────────────────────────────────────────────┤
-│  Two tools are writing ott / main                         │  ④  notices, only
-│  14 handoffs waiting on GitHub                             │       when true —
-│  studio saved after this computer                          │       directly under
-├──────────────────────────────────────────────────────────┤       the Active rows
-│  ◔ Idle · 4 projects                                    ▸  │  ⑤  the Idle fold
-├──────────────────────────────────────────────────────────┤
-│  ▪ Knowledge · 6 domains                                ▸  │  ⑥  every domain's
-├──────────────────────────────────────────────────────────┤       page bar
-│  Open Projects…                                           │
-│  Open The Curator                                          │  ⑦  always here,
-│  Settings…                                                 │       in every state
-├──────────────────────────────────────────────────────────┤
-│  Updated 12:42                                              │  ⑧  how fresh this
-├──────────────────────────────────────────────────────────┤       reading is
-│  Quit The Curator                                            │
-└──────────────────────────────────────────────────────────┘
-```
-
-*Abbreviated. The notice lines and the overflow row appear only when they apply; everything else is
-always in that order. Every heading (**Active · last 24 h**, and each submenu's own header) is a
-real macOS section header, not a drawn rule; the pulse strip and each row's freshness mark are real
-drawn images, not text — the blocks above are the closest a page of text can get. The `▸` on a row
-is macOS's own submenu arrow.*
-
-| | What it is | Why it is where it is |
-|---|---|---|
-| ① | **The save pulse** — a small drawn strip of the last seven days, then a sentence: *`7 days · 192 saves · Claude Code`*. With more than one tool active it opens a **`Saves by tool`** submenu, one drawn strip per tool — `Claude Code · 200 saves`, or `Antigravity · none · last seen 1 Sep` for a tool the store has seen but that did not save inside the window | It sits on top because it is the widest-angle fact the menu has — *has anything been saving at all, and who* — and answering it first means the row below never has to repeat it. [How to read it](#reading-the-save-pulse) |
-| ② | **`Active · last 24 h`** | A plain section header, not a row — it names what the rows under it are |
-| ③ | **One row per project × tool** that saved in the last 24 hours, newest first. Line one is `project · tool · age`, with the freshness mark in the gutter; line two is `model — the agent's own one-line summary`. Hovering, or opening the row's submenu, reaches the four actions (and, when the project has other scopes or computers, a nested **Other work-streams** section carrying the same four actions per work-stream) | The row now carries what the old headline, the tool-and-model line and the first list row used to say between them — one line for *which project, which tool, how long ago*, a second for *which model, and what it did*. [How to read a row](#how-to-read-a-row) |
-| ③b | **`+2 more active projects`**, only when the cap is exceeded — **and you can click it**, into a submenu of the same rows | A cap is never allowed to look like a measurement. The number is counted against everything on disk, not against what fits, and it is a live menu item rather than a dimmed apology |
-| ④ | **Notices**, only when they have something to say, directly **under** the Active rows | A caveat about the rows belongs right under them, not buried at the foot of the menu behind the domains list — where a photograph of the previous layout showed a collision said twice and read neither time. A notice naming a project (a collision) is enabled and opens that project; the rest are statements |
-| ⑤ | **`Idle · N projects`** — one fold, collapsing every project with no save in the last 24 hours. Its submenu lists one row per idle project, same shape as an Active row | Idle projects still matter — you can still reach and resume any of them — but they no longer compete with today's rows for five scarce lines on the face of the menu |
-| ⑥ | **`Knowledge · N domains`** — a submenu with every domain's page bar, in that domain's own [identity colour](#reading-the-screen) | Unchanged from the previous layout, just moved behind one row instead of sitting on the face — the same reason Idle folds |
-| ⑦ | The three ways back into the app | Always present, in every state, whatever the data above them does. That is what makes the icon safe to switch on |
-| ⑧ | *"Updated HH:MM"* — an **absolute** time | The rows' ages are relative; this one is not, deliberately. They answer different questions — *how old is this event* versus *how old is this reading*. A click opens the menu on the snapshot the last read produced and refreshes afterwards — so the menu is not "fresh on click", and this stamp is what tells you how close the snapshot is |
-
-**Quit is always last, and it is the system's own Quit.** It is not a shortcut that skips anything: quitting from the menu bar runs the same check as ⌘Q, so if adding a source or a compile is in flight you still get the *"Quit now?"* dialog described in [§6](#6-starting-and-quitting). That matters more here, not less — an app that keeps running with no window on screen is more likely to be alive while something is being written.
-
-> **Removed from the menu, kept in the app.** Four things that used to sit on the face of the menu
-> are gone from it as of v3.74.0 — the maintainer's own decision, made because the first Active row
-> now carries the facts they used to state on their own: the **`Working on: <project> · <age>`**
-> headline and its grey `harness · model` line; the **Start of a session** line (the context-window
-> planning reading); the **Documents** line; and the **"N of M saved"** capture bars, which turned
-> out to be counting MCP server *process ids*, not real agent sessions (see
-> [Agent connections](#the-meter-did-the-session-read-and-did-it-save), below). None of that
-> information disappeared — it still lives on the [Projects page](#project-context--what-the-screen-shows),
-> in its **Handoffs** and **What they read** tabs (the Handoffs tab was **Next time** until v4.13.0) — it simply is not drawn a second time in the menu bar.
-
-### How to read a row
-
-Every Active or Idle row is the same shape:
-
-```
-ott · Claude Code · 8 min ago
-    opus-5.5 — v1.3.0 shipped, campaign next
-```
-
-**Line one is `project · tool · when`, and nothing else is ever allowed onto it.** Line two is
-*which model* and then **the agent's own one-line summary of what it did**. The tool and the model
-are dropped from line one and two respectively only while they distinguish nothing — the tool when
-every visible row shows the same one, the model likewise — and nothing a drop removes becomes
-unreachable: hovering a row shows the full `project · work-stream`, the computer, the exact model
-string and the exact timestamp.
-
-**And the `when` column tells you which clock it came from.**
-
-| You see | It means |
-|---|---|
-| **`8 min ago`** | The **agent's own clock**, recorded in the journal when it saved. This is the real answer. Since v3.74.0, ordering across scopes and computers — which save is "latest" — is decided by this same recorded time first, falling back to the file's timestamp on disk only when no agent time was recorded at all |
-| **`changed 8 min ago`** | The **file's timestamp on this disk**, used only as that fallback. For a handoff that arrived over Backup, that is when it *landed here*, not when it was written — git rewrites file times when it checks a file out |
-| **`time unknown`** | No save time was recorded for this work-stream. It is never shown as *"just now"*, and a row with no known age sorts to the bottom, never the top |
-
-**Hovering the icon** shows the newest save in the store as a tooltip, without clicking — worded
-as what it is: *"Last save: ott · Claude Code · 8 min ago"* — followed by that project's standing
-brief: *"Brief updated 2 days ago by an agent"*. Since v3.76.0 the brief's age is the time its
-writer **recorded** in the brief itself (the app's editor and the MCP's `save_project_brief` both
-stamp it), not the file's date on disk, which a restore or a backup rewrites; and *"by an agent"*
-appears whenever an agent wrote it at your instruction (before v3.76.0 that clause could never
-appear). A brief with no recorded time — one written before v3.48.0 — reads *"Brief file changed
-… ago"*, so you can tell the file's age from the brief's.
-
-### The freshness mark
-
-Every row — Active, Idle, and each tool's line inside **Saves by tool** — carries a small dot to its
-left, drawn from the same freshness scale the rest of the app uses (`--fresh-hot` / `--fresh-mid` /
-`--fresh-cold`).
-
-| Mark | Meaning |
-|---|---|
-| **●** filled, with a halo | **Being written right now** — under 60 seconds |
-| **●** filled, no halo | Saved within the last hour |
-| **●** filled, cooler tone | Saved within the last 24 hours |
-| **●** filled, coldest tone | Saved within the last 7 days |
-| **○** hollow ring | Older than 7 days |
-
-A row's own colour is never the only signal — the tiers are also a ladder of how much ink is on the
-screen, filled to hollow, so the mark reads with colour removed entirely. Hover a row and the band
-is also stated in words.
-
-### What a row can do
-
-Every Active or Idle row has a **submenu** — hover it and four items appear.
-
-| Item | What it does |
-|---|---|
-| **Open in The Curator** | Opens the app on Projects, at that project |
-| **Copy resume prompt** | Puts a short **instruction** on your clipboard: paste it into a fresh agent session and it knows how to fetch this work-stream's state for itself |
-| **Copy handoff as Markdown** | Puts the **document itself** on your clipboard — your brief and the session handoff, in full |
-| **Reveal current.md in Finder** | Opens a Finder window with the handoff file selected |
-
-**When the project has other scopes or other tools' saves, the same submenu adds an "Other
-work-streams" section beneath the four actions** — one row per additional work-stream, each opening
-the same four actions of its own. That is the route to a work-stream the cap on the face of the menu
-hid, or to a second tool's own scope on the same project, without leaving the row you are already on.
-It lists five; the rest are counted on a last line, **"N more in Projects…"**, which opens the
-app there. Since v3.76.0 that N is taken against the project's **true** number of work-streams — the
-same count Projects' History table shows — minus the ones this menu shows, not against the
-saves the menu happened to fetch (which once read "8 more" for a project with 16 more). It is said
-once per project, on its first row; a second tool's row whose own list was cut says *More in
-Projects…* with no number, so nothing is counted twice.
-
-**The two Copy items exist because a menu cannot open a work-stream.** Clicking a row lands on the
-*project*; the work-stream picker inside the app has no address the menu can dial. The clipboard is
-the route the menu does have.
-
-**They are for two different agents.**
-
-*Copy resume prompt* is for an agent that can reach your knowledge itself — through the my-curator
-MCP, or failing that by opening the file. Its first line is the short form a person can also just
-say out loud:
-
-```
-Resume project "lumina" (domain "acme"), latest scope.
-```
-
-What follows is the exact MCP call to make — on a project's **newest** work-stream that call asks
-for `scope: "latest"`, so the agent does not need the name to be right; on any other row it names
-that row's own work-stream, because `latest` there would open a different one. Then the file path to
-fall back on if it has no bridge, the `.curator-project` marker line for this project, and the
-instruction to save the **complete** state back when it runs low on context.
-
-*Copy handoff as Markdown* is for one that can reach neither — a browser Ask with no tools. It is
-the brief and the handoff, as two clearly separated sections, uncapped — the store already bounds a
-handoff at 48 KB and a brief at 32 KB, and the size is shown on hover.
-
-> **Both of them say, in the same words, which half you are supposed to obey.** The handoff and the
-> journal are **recorded data to verify**; the brief is **your own instructions and is followed**.
-> That distinction is the whole of how the memory layer is meant to be read, and a paste that lost it
-> would hand a model a document with no way to tell them apart.
->
-> **And the handoff is read through the store, not off the disk.** The Curator escapes
-> protocol-shaped markup on the way *out* of a file, because a handoff that arrived over back up from
-> another computer was not necessarily written by your own tools. Copying it goes through that same
-> read, and says so at the bottom of the document when anything was escaped.
-
-### Reading the save pulse
-
-Under the top row, one line carries a small drawn strip — **14 marks, one per twelve hours, covering
-the last seven days, oldest on the left** — and beside it a sentence saying what the picture adds up
-to.
-
-```
-                      ▃ █ ▅ █
-              ▂   ▄   █ █ █ █
-┈┈┈┈┈┈┈┈┈─────────────────────      7 days · 192 saves · Claude Code
-╵   ╵   ╵   ╵   ╵   ╵   ╵  ╵╵
-└ before ┘ └──── what actually happened ────┘
-  this store
-  existed
-```
-
-**There are four kinds of mark, and telling the first two apart is the whole point.**
-
-| Mark | What it means |
-|---|---|
-| **A solid baseline** running the width | The timeline. Solid means **your store existed** for that stretch |
-| **A dotted baseline** | **Your store did not exist yet.** Not "quiet" — *unknown* |
-| **A violet bar** standing on the baseline | Saves landed in that twelve-hour block. **The taller the bar, the more saves** — the ladder is 1, 2–3, 4–6, 7–12, 13 or more |
-| **An amber cap** on the top of a bar | **A different agent harness took over** inside that twelve hours. This is the one mark that answers *did the baton get passed cleanly* |
-
-Below the baseline, **one tick per day**, with **today's drawn double width**.
-
-**The sentence beside it never claims more than the picture can support.**
-
-| You see | It means |
-|---|---|
-| **`7 days · 192 saves`** | The strip really does cover a full week |
-| **`4 days known · 41 saves`** | Your store is **younger than the window**. The count and the picture are about those four days, not about a week |
-| **`at least 41 saves`** | One or more work-streams had **more history than could be read** — each journal is read from its last 16 KB. The number is a **floor**, and the oldest marks under-count |
-| **`no saves`** | The window really is covered and really is empty. A quiet week |
-| **`nothing recorded yet`** | Every mark is "did not exist yet" |
-| **`no save times recorded`** | There are journals, but none of them carries a usable time |
-
-**`· Claude Code`, naming one tool, appears when exactly one tool saved inside the window** — a
-silent second harness is then an absence you can read, rather than reading identically to a store
-that tracks no tools at all. With more than one tool the clause reads **`· 2 tools`** instead, and
-the strip's own **`Saves by tool`** submenu (described in the "what you see" table above) lists each
-one by name. Counted over **normalised** tool identity since v3.74.0: `Claude Code`, `claude-code` and
-`Claude Code (desktop)` are the same tool for this count, so spelling drift no longer inflates the
-tool count or reads as a false collision. `claude-desktop` (the separate Claude Desktop app) is
-never folded into it.
-
-**Hover the strip** and the tooltip gives you the legend plus everything the sentence had to leave
-out — how many work-streams were counted, how many older saves fall outside the window entirely, and
-the timestamp of the oldest save it can see. **Clicking the strip, or a tool's own strip in the
-submenu, opens Projects**, where the saves it counts are the dots of **Handoffs · last 7 days** on the **Handoffs** tab, and each one is a row in its **Every save** drawer (v4.13.0).
-
-**Only the agent's own recorded save time is ever counted** — never the file's timestamp on disk.
-That matters most on a second computer: file times get rewritten when Backup checks files
-out, so a strip built from them would draw a colleague-machine's entire history as one giant spike at
-the moment you pulled. Yours shows *when the work happened*, not *when it landed here*.
-
-### The Knowledge fold
-
-**`Knowledge · N domains`**, its own row below Idle, opens to every domain's page bar in that
-domain's own [identity colour](#reading-the-screen) — unchanged from the layout before v3.74.0,
-just moved behind one row instead of sitting on the face of the menu. Clicking a domain's line opens
-Settings, where **Domains in this folder** ([above](#knowledge-base-folder)) lists every domain the
-same way.
-
-### The icon itself
-
-It carries exactly one bit beyond *"The Curator is running"*.
-
-| Icon | Meaning |
-|---|---|
-| **○** — a hollow ring | The Curator is running. Nothing has been written here very recently |
-| **●** — a filled centre | An agent has written **on this computer** within the last **2 minutes** |
-
-Three things it deliberately is **not**: there is no number badge (*a count of what?*), no animation (an animated menu bar icon is the thing people uninstall apps over), and **no text beside it**. A relative age in the menu bar is either stale or it has to wake the app every minute forever to stay honest, and every extra pixel of width makes an icon more likely to vanish behind the notch on a narrow screen. The headline lives in the hover tooltip instead.
-
-The filled state is a **local** instrument: a handoff pulled from another computer never lights it, because that is not an agent working *here*.
-
----
-
-### Ways to use it
-
-Situations the widget was actually designed around. They are not illustrations — each one is the reason a specific decision in it was made the way it was.
-
-#### Scenario 1 — Two agent tools on one computer
-
-*You run Claude Code in one window and Antigravity in another, on the same project.*
-
-Each Active row already names **which tool wrote it**, so *"did Claude Code save, or was that
-Antigravity twenty minutes ago?"* is answerable at a glance — you get two separate rows, one per
-tool, rather than one row you have to guess about.
-
-It also warns you about something that is otherwise completely silent:
-
-```
-Two tools are writing ott / main
-```
-
-**Here is why that matters.** Working state is stored per *project · work-stream · computer* — there is **no slot in that path for the tool**. So two agent harnesses on one computer, told to use the same work-stream, write to the **same handoff file**, and each save **replaces** the other's. The screen looks calm. You come back the next day, resume, and the handoff you are reading is whichever tool happened to save last.
-
-```mermaid
-flowchart TD
-    subgraph BAD["Both tools, one work-stream — they overwrite each other"]
-        H1["Claude Code"] --> F1[("state/main/&lt;this computer&gt;/current.md")]
-        H2["Antigravity"] --> F1
-    end
-    subgraph GOOD["A work-stream each — they never collide"]
-        H3["Claude Code"] --> F2[("state/main/&lt;this computer&gt;/")]
-        H4["Antigravity"] --> F3[("state/drafting/&lt;this computer&gt;/")]
-    end
-```
-
-**The remedy is yours, and it is one sentence: give each tool its own work-stream name.** Tell each agent which scope it owns — `main` for one, `drafting` for the other — and they never touch the same file again. The widget names the collision and stops there, on purpose; a menu bar line has no business proposing a fix in six words.
-
-> **If it happens anyway, the save still succeeds — and nothing is lost.** A save is never refused
-> just because a different tool wrote the last one, so you are never
-> blocked. But since v3.74.0, when a save is about to replace a handoff whose last save came from a
-> **different** tool, The Curator first copies the replaced `current.md`, byte for byte, to
-> `previous.md` in that same scope-and-machine folder — before the new content is written. Open
-> the note in the reader (**Projects → Now → Open**) and, when a replaced handoff
-> exists, you will see a line — *"Previous handoff by \<tool\> · \<age\> — open"* — that opens the replaced text in
-> the right-side reader, labelled *"Replaced handoff — by \<tool\>"* and treated as recorded data to
-> verify, not instructions to follow. `previous.md` holds only the one most recent cross-tool
-> replacement — a second cross-tool save replaces it in turn — and a same-tool save never touches it
-> at all. No warning fires, and nothing is copied, when either side's save named no tool.
->
-> **What is not lost either way.** The append-only journal survives a collision regardless — every
-> save writes a line carrying its own tool name, so the record of *what happened* is intact even when
-> the *current handoff* only holds whichever tool saved last. You can read the whole trail in
-> the handoff's reader, or the **Every save** drawer on the **Handoffs** tab (v4.13.0).
-
-#### Scenario 2 — Two or three computers, one private GitHub repo
-
-*A laptop and a desktop, each with its own agent, backing up working state through [Backup](#15-backup-across-computers).*
-
-Two things the widget gives you here:
-
-| | |
-|---|---|
-| **You can see at a glance that a work-stream was written somewhere else** | A remote row shows the **computer** instead of the tool, so a line reading *"research — studio · 3 hr ago"* reads as *"the other computer did this, three hours ago"* without you opening anything |
-| **You are told which clock the age came from** | A handoff that arrived over back up carries the moment it *landed*, not the moment it was written — so the widget says **`changed 3 hr ago`** rather than `3 hr ago` when the agent's own time is not available. A day-old handoff can never present itself as fresh |
-
-The practical use: **before you resume a work-stream, glance at the icon.** If the newest row for it names another computer, that computer wrote it more recently than you did, and pulling before you start is the difference between continuing and diverging.
-
-> **One laptop counts as one computer, even when your Mac has changed its own name.** macOS re-derives your computer's hostname from the network, so a laptop that has moved between Wi-Fi networks can end up with **two folders on disk** that are the same computer. The widget matches on the **installation** identity rather than the name, so those collapse into one row instead of inventing a second computer you do not own.
-
-> **How the *"14 handoffs waiting on GitHub"* line gets its answer — and what its absence means.**
->
-> **Opening the menu asks GitHub.** Only opening it: never hovering, never on a timer. That is
-> deliberate — a background check would mean The Curator phoning GitHub forever behind a closed
-> menu, on battery, possibly on a metered connection, to keep a line fresh that nobody is looking
-> at.
->
-> An answer older than five minutes is dropped rather than shown with an age. So: **absence means
-> nobody has checked, and it is deliberately never rendered as "you are up to date."** **Pulling is
-> still a deliberate act you take in the Backup view.**
-
-#### Scenario 3 — Running low on context
-
-*The one this feature exists for.* You are near the end of a context window, about to ask the agent to save and stop, and the thing you want to know is whether the save actually happened.
-
-**Move the pointer to the icon. Do not even click.** The tooltip is the answer:
-
-```
-The Curator — Last save: ott · Claude Code · just now
-```
-
-**`just now` means "within the last minute"** — anything under sixty seconds reads the same way, because a menu bar is not a stopwatch. Above that it steps through *N min · N hr · N days · N weeks*.
-
-For the full picture — including your brief's own age — **Open Projects…** (*Open Project Context…* until v4.6.0) opens the project on the Projects page, whose header sentence says who saved last and whose **Handoffs** tab shows the latest handoff ([§7](#project-context--what-the-screen-shows)).
-
-> **What the widget can never tell you: whether you are saved *now*.** It knows when the last save happened, not whether anything has changed since. That is why the line reads **Last save**, and not *"you are saved"*.
-
-#### Scenario 4 — "Have we actually been saving, or did the habit quietly die?"
-
-*The one the [save pulse](#reading-the-save-pulse) exists for, and the only one that is about a **week** rather than a **moment**.*
-
-Continuity only works if the saves keep happening. But nothing ever tells you they have stopped — a missed save is not an error, it is an absence. You notice weeks later, when you resume a work-stream and the handoff describes a problem you solved on Tuesday.
-
-**Open the menu and look at the top row. You are looking at the shape, not the numbers.**
-
-| The strip looks like | Read it as |
-|---|---|
-| Marks spread across most days, with gaps at night and at weekends | **A working rhythm.** This is what a healthy store looks like — the gaps are you sleeping, not the habit failing |
-| A dense cluster at the left and **nothing on the right** | **Saving stopped.** Something changed — a harness reconfigured, an MCP connection that quietly dropped, a project you moved off. Worth a minute of your attention |
-| Ticks on the floor for the left half, marks only on the right | **Your store is just young.** Nothing is wrong; there was no history to draw. The label confirms it — *"4 days known"*, not *"7 days"* |
-| Marks everywhere and very dark | Frequent check-ins. **Not "a good week"** — how often an agent saves is an instruction you gave it, not an outcome it earned |
-
-**Two things worth knowing before you act on it.** The strip is **the whole store, not one project** — every work-stream on every computer, added together. And the numbers **count what could be read**: if a work-stream has more history than the last 16 KB of its journal, the sentence says **`at least 41 saves`** rather than presenting a floor as a total.
-
-#### Scenarios this does not serve
-
-Named so you do not go looking:
-
-- **Watching the pulse move.** It is a **still picture, redrawn each time you open the menu** — not a live trace that ticks along while you watch. A menu item can carry an image, but not a live view, and a menu is frozen by the system the moment it opens. The *"Updated 14:32"* line at the bottom tells you which moment the picture is of.
-- **Judging your week by it.** Darkness is **how often**, never **how well**.
-- **Reading the handoff *in the menu*.** A handoff runs to fifteen thousand characters or more; there is no honest way to draw that in a menu bar. What it will do is **hand it to you** — the row's submenu can [copy the whole document, or a prompt that fetches it](#what-a-row-can-do). Clicking the row itself opens the app, on Projects, at that **project** — not the individual work-stream, which the picker there is for.
-- **Watching progress.** A save is not partly done; it has happened or it has not. There is no progress bar and there will not be one.
-- <a id="automatic-sync-is-not-built"></a>**Syncing by itself.** The widget observes; it never pushes or pulls. Automatic back up has been researched and **is not built** — the finding was that automatic *push* is safe and automatic *pull* is not (a pull rewrites files under you and prefers the remote on a conflict), so the recommendation is automatic push by explicit opt-in, with pull staying a decision you make. Until any of that exists, backing up is a button you press in the [Backup view](#15-backup-across-computers).
-
----
-
-### What it costs to leave on
-
-Roughly **0.025% of one core** — which is inside the noise of what the app already uses sitting idle.
-
-It works by **watching** the folder your state lives in and doing nothing at all until something changes. There is no timer counting down behind a closed menu, and nothing is re-read on a schedule while you are not looking.
-
-| While the menu is closed | Cost |
-|---|---|
-| Watching the folder | 0.0044% of a core |
-| One safety check every 5 minutes, in case the watch dies quietly | 0.02% |
-| Reading the index when a save actually happens | A few milliseconds, a few times an hour |
-| Anything else | **Nothing.** No timers are running |
-
-The alternative — checking every twenty seconds so the menu feels instant — was measured at **70× the cost** and rejected. It is not needed: because the app is *told* when a file changes, it is already holding the answer when you click.
-
-### If the icon does not appear
-
-There are **three** separate ways a new menu bar icon silently fails to show up on a modern Mac, and **macOS gives an app no way to find out which one happened** — so The Curator cannot tell you, and neither can this page. Check all three:
-
-| | Look here |
-|---|---|
-| **Pushed off the edge** behind the notch, on a narrow screen or with many icons | Quit some other menu bar apps and see if it appears |
-| **Filed away by a menu bar organiser** — Bartender, Ice, and similar | Open the organiser and look in its hidden section |
-| **Withheld by macOS** — there is now a permission for menu bar items | **System Settings → Privacy & Security** |
-
-The setting's own text in Settings says the same thing, for the same reason: a feature that looks broken with no explanation is worse than one that names its own failure mode up front.
-
-### What is not finished, and what has never been seen
-
-Stated plainly rather than left for you to discover.
-
-| | |
-|---|---|
-| **Layout A was photographed on a real menu bar once, before release.** | On the maintainer's own Mac, from a development build, in light and dark appearance (v3.74.0). Nested submenus beyond one level were not photographed. If something is illegible, or the menu is wider than you expect, that is worth [reporting](https://github.com/talirezun/the-curator/issues) |
-| **The section headers draw on macOS 14; below it, nobody knows.** | `Active · last 24 h` and the submenu headers use a macOS 14+ menu affordance. On macOS 13 they should fall back to a dimmed, inert caption line, which is what a heading looks like anyway — but that fallback has never been observed. Either way they can never become a clickable item that does nothing |
-| **The menu's colours follow your SYSTEM appearance, not the app's theme.** | If you run the app in its light theme on a Mac set to dark, the menu is drawn for a dark menu bar — which is correct, because that is where it is drawn |
-| **"On, hide the Dock icon" does not hide the Dock icon.** | The macOS call that hides it has a *return* transition that is reported broken in exactly the way this would depend on, and it could not be tested here. So the app keeps your setting and does the safe half: menu bar icon on, Dock icon left alone |
-| **The only way to discover it is Settings.** | The app does not offer it to you when your agent memory starts filling up. That was designed and not built |
-| **The pulse does not re-time when you hover.** | The rows do; the strip is the picture from the last time the store was read |
-| **A row click opens the project, not the work-stream.** | You land on Projects at the right project, and pick the save from the **Handoffs** tab's timeline, **Earlier work** or **Every save** there — which is why the row's submenu offers to [put the work-stream on your clipboard](#what-a-row-can-do) instead |
-| **The row and submenu structure has never been opened on a real Mac.** | That macOS draws a two-level submenu on a menu bar item at all (row › Other work-streams › actions), that the items appear where expected, and that **Copy** actually lands on the clipboard while the menu is dismissing, are all unproven here — Electron is not something the tests can run. The composing is executed and checked; the interaction is not |
-| **macOS 14 or later is assumed for the second line under each row.** | It needs 14.4. On an older macOS it may simply not draw — in which case the project, tool and age, which are on the *first* line, are still there. This degradation has not been observed |
+- **Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**), in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
+- **The icon.** A small mark; a dot on it means something needs you. There is no count, no animation and no text beside it.
+- **What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer, no file watch and no request of its own. It reads when you open it, when you have just read Home, and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
+- **What can be late.** A question from an agent on this computer while **Keep your computers in step** is off, and things that are not about tasks, such as a failed backup, can wait until you open the widget or the app. A reading that could not be completed says so, with its time, instead of saying *Nothing needs you*.
+- **Windows.** A left click opens a small panel above the clock (the popover) with the same rows; a right click shows the same rows as a native menu. Arrow keys and Enter move through it (Win+B reaches the icon); Esc closes it. If the panel cannot open, the click opens the native menu.
+- **Mac.** The same rows as a native menu; its colours follow the system appearance, not the app's theme.
+
+**Not tested.** The widget has not been run in the real Mac app or on a real Windows computer: its rows, order and wording are covered by suites against the same reading Home uses, and its painting by suites that draw them without Electron. The first real launch is the first real test. The Windows popover, at 125 and 150 % scaling and with a screen reader, has never been seen.
+
+**If the icon does not appear.** Three things can hide a new menu bar icon, and macOS gives an app no way to tell which: it may sit behind the notch on a narrow screen (quit another menu bar app and look again); a menu bar organiser such as Bartender or Ice may have filed it away; or the *menu bar items* permission in System Settings › Privacy & Security may withhold it. On Windows, the icon may be under the **^** arrow beside the clock: drag it onto the taskbar.
 
 ---
 
@@ -3106,7 +2690,7 @@ line under the tabs says how it was normalised.
 | **The last save replaced a larger handoff.** | The agent overrode the guard that normally refuses a small save over a much larger one | Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered |
 | **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |
 | **There is newer state in this project.** | A handoff saved under another name in this project is more recent than the one on screen | Check it on the **Handoffs** tab's timeline or in **Earlier work** |
-| **‹computer› saved after this computer.** | Another computer saved more recently than this one — the same reading the menu bar gives | **Back up now** before you continue, or that work waits there |
+| **‹computer› saved after this computer.** | Another computer saved more recently than this one: the same reading Home gives | **Back up now** before you continue, or that work waits there |
 | **An agent saved here since you opened this page.** | A save landed while you were looking, and the note on screen does not show it yet (when the Now card has already read the newer note — or is reading it — the row is not drawn) | Press **Reload** |
 | **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
 | **This handoff is longer than the state budget.** | The note is over the size a read returns | The tail is not shown; the file is complete up to that budget |
@@ -3144,26 +2728,12 @@ brief** — the handoff and the journal are written by an agent and by nothing e
 > started with its context and saved in **4 of 4**
 > ([§13b](#making-sure-your-agent-actually-does-it)).
 
-> 💡 **On a Mac you can watch this without opening the app.** The optional
-> **[menu bar icon](#6b-the-menu-bar-icon-mac-app)** shows the same store — the last save, recent
-> work-streams, a seven-day save pulse, and the brief's age — from the menu bar. It is off by default and
+> 💡 **You can watch this without opening the window.** The optional
+> **[menu bar icon](#6b-the-menu-bar-icon-mac-app)** shows what needs you, who is working where
+> and when your computers and team were last heard from. It is off by default and
 > it is a reader too: nothing in it writes.
 
-The menu bar icon also carries a small honesty check on a project that has **any copied
-document** (see [Foundations](#foundations--the-files-that-travel-with-a-project), below — the store
-still calls this tier **foundations**; the screen calls it **Foundations**): when one or more
-copied documents, from any of the project's sources, no longer match the folder or repository
-they were copied from, its header sublabel gains **`· docs stale`**, or **`· N docs stale`** once
-there is more than one — the same computed-not-remembered freshness check the in-app Foundations
-block already runs, surfaced where you are most likely to see it before starting work. A document
-whose source **could not be checked** from this computer — typically a GitHub document with no read token,
-which the app shows as *GitHub · not checked* — is counted separately, as **`· 1 doc not checked`**
-(since v3.76.0; before that it was added to the stale count, reporting a change nobody had compared). Nothing
-appears when every copied document is current, and a written or copied document (nothing to
-compare it against) never triggers the mark. If you see it: **refresh that source** — the sources
-strip offers Refresh per source, and a Refresh all — run from whichever computer has the folder, or
-for a folder source you can also add its repository as a GitHub source instead — or, for a
-document an agent wrote rather than copied, **save the fresher version yourself**.
+A copied document that no longer matches the folder or repository it was copied from is marked **stale** on the project's Foundations block (and one whose source could not be checked from this computer, such as a GitHub document with no read token, is *not checked*, not stale). **Refresh that source** (the sources strip offers Refresh per source, and a Refresh all) from whichever computer has the folder; or, for a document an agent wrote rather than copied, **save the fresher version yourself**. Since v4.19.0 the menu bar icon no longer carries this mark.
 
 Full detail — the layout, what goes in state versus what belongs on a wiki page, and the safety
 rules — is in **[working-state.md](working-state.md)**.
@@ -4855,6 +4425,8 @@ beside the map with the same numbers.
 **No extra cost.** The map uses the pages the answer already read and the citations it already
 wrote — no extra AI call. Map on or off is remembered **on this computer**: with it on, every new
 answer opens with the map.
+
+**A small brain, and a map that is not there yet** *(v4.19.0)*. A brain of a few pages used to draw them as dots no bigger than the background stars. The fewer pages, the larger they and their links and names are drawn, up to the size a resting page always had; from 500 pages up nothing changed. While there is no map to draw, one card in the middle says why instead of a blank stage: *opening*, *being prepared* (and what it waits for, such as a source being added or a backup), *arranging*, *no pages yet*, or *could not be arranged* with **Try again**. While part of it is drawn, one line in Ask's band says the same. A domain of up to 64 pages is arranged at once; larger ones wait for the app's idle moments, and the card names what holds them. The page asks again by itself, quickly at first and not while the window is hidden. **Map is off · Turn on in Settings** is unchanged. Drawing on a real Windows graphics card was **not tested**.
 
 **Connect two pages.** The map's head offers **Connect two pages** on every answer. It switches the
 map to *The answer's pages · Connect two pages* with two page pickers (the path starts at the
@@ -7158,7 +6730,7 @@ The steps moved into [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-
 - **A grid in Simple, a table in Pro**, one row per harness on this computer, with the same facts and the same words: the connection, the skills, the instruction file in the project's folder, and whether it has saved a handoff from here. Another computer is a row, never a live fact; it is "as of its backup".
 - **One door.** Where a harness needs something, its row says what and offers **Fix in Setup**, which opens Setup docked beside the page at that harness and that step. The project's header always carries **Setup for this project**. The tab holds no installer, no wizard and no second **Connect an agent harness** button.
 - **Route marks** say how each piece reaches another computer (via Backup, from the project's repository, this computer only) and when, honestly: this computer is live; another computer is "as of" its last backup.
-- **Can continue** is green only after that harness's first real save from this computer; an entry written but never used reads *Waiting for ‹harness› to start it*.
+- **Can continue** is green once that harness has read the project or saved it from this computer; an entry written but never used reads *Waiting for ‹harness› to start it*.
 - **Adding a harness** that is not one of the four is a **Custom agent harness**: a name and a prompt, in Setup.
 
 **What it reads, and what it never does.** It reads the harnesses' settings files for one fact, whether they name `my-curator`, and never shows their contents or any other server's entry (those files hold other tools' API keys). It reads your project's marker and instruction files and runs read-only `git` in the folder. It writes nothing; every fix is Setup's, previewed first.
@@ -7189,7 +6761,7 @@ Any harness that runs local MCP servers can connect as a **Custom agent harness*
 
 ## 13f. Orchestrate a project: several agents, one plan
 
-*For one person running several agent harnesses on one project, on one computer or on several. It is optional and off until you turn it on. Other people and Team projects are not part of it (planned for v4.19.0).*
+*For one person running several agent harnesses on one project, on one computer or on several. It is optional and off until you turn it on. For several people on one project, see [§13g, Team projects](#13g-team-projects-working-with-other-people-v4190).*
 
 When two or more agent harnesses work on the same project, each one only knows its own session. **Orchestration** gives them one shared plan. You choose **one agent to plan** (the **orchestrator**); it writes the plan, as **Tasks**, and assigns each one. Every other agent is a worker: it reads the plan when a session starts, does its tasks, and reports on them when it saves. **Home** and the project's **Tasks** tab show where everything stands.
 
@@ -7251,9 +6823,72 @@ Everything else travels as for any project: [What travels between your computers
 ### What is not built yet
 
 - Pull request states are not read from GitHub. States come from the agents' reports and the plan.
-- Other people and **Team projects** are planned for v4.19.0. Orchestration is for one person.
+- Orchestration on its own is for one person. Several people use a [Team project](#13g-team-projects-working-with-other-people-v4190), which builds on it.
 - The app never edits the plan; tasks are changed by asking the orchestrator.
 - The fast lane has not been verified on Windows or Linux.
+
+## 13g. Team projects: working with other people *(v4.19.0)*
+
+*For people who trust each other and want one list of tasks on one project, each with their own agents. Optional, and off for every project until someone starts it.*
+
+A **Team project** is a project that several people work on. The person who starts it **owns** it: their agent plans the tasks (the **orchestrator**, [§13f](#13f-orchestrate-a-project-several-agents-one-plan)) and gives them out. Every person keeps their own copy of the project and their own agents; nothing is shared except what the table below names.
+
+```mermaid
+flowchart LR
+    A["Ana's computers<br/>her own copy<br/>her agents"] -->|"tasks, short handoffs,<br/>her name and computers"| G[("The team's private repository on GitHub<br/>one branch per person and computer")]
+    B["Ben's computers<br/>his own copy<br/>his agents"] -->|"the same"| G
+    G -->|"only what GitHub confirms<br/>Ana pushed"| B
+    G -->|"only what GitHub confirms<br/>Ben pushed"| A
+```
+
+### What the team sees, and never sees
+
+| The team sees | Stays on your computer |
+|---|---|
+| The tasks of the project: who does what, and how far it is | Your **brief** |
+| A **short handoff** for each task, written by your agent. Each person can switch it off for themselves | Your **full handoffs** and save history |
+| Your name, your agents and the names of your computers | Your wiki **pages** and **conversations** |
+| | Your keys and tokens. A file that looks like a password or key is not sent even when it is on the list |
+
+The page **What the team sees** (Setup › the project › Work with other people) shows the last text that was sent, word for word.
+
+### Only for people you trust
+
+> **Everyone in the team's repository can read everything in it, and could change other people's parts with other tools. The Curator cannot prevent that.** It does check who really pushed each change: GitHub names the account that pushed, and The Curator uses a copy of someone's part only when GitHub confirms that account pushed it. If GitHub reports that a different person changed it, The Curator keeps that change away from all agents and says so (**Use this change** or **Keep ignoring it**). Until GitHub confirms a new copy, the last confirmed one stays in use, and the screen says *waiting for GitHub to confirm*.
+
+**Where the team's repository lives.** It is the private repository of a [Shared Brain](#15b-shared-brain); a new place on GitHub is made in the same flow. **A free GitHub organization is suggested**: there, each person's GitHub token can open only that one repository. In a personal account GitHub offers invited people only the older "classic" token, which opens **all** their repositories. The Curator allows it, says so first, and asks you to give the token an end date and delete it on GitHub when you leave.
+
+> **Check the organization's base permission.** If an organization's **Base permissions** (on GitHub: the organization's **Settings › Member privileges › Base permissions**) are **Write** or **Admin**, then **every member of the organization can send to the project's repository**, not only the people you meant. In the 2026-12-15 live test a member's token could open and send at once, with no role given; the base permission was the likely cause, but nobody looked. For a team inside a bigger organization, set it to **Read** or **No permission** and give the Write role to the repository's people.
+
+### Start, join, and a task
+
+| You do | What happens |
+|---|---|
+| **Start** (Setup › the project › **Work with other people**) | Choose people you already share with, or new people. Three steps for new people: pick or create the repository, make a GitHub token, choose what you share. Then **Start the Team project**, **Undo**, and **Copy the invitation** (it holds no password). New people also need access on GitHub: the screen links to the organization's people page, or the repository's access page in a personal account |
+| **Join** (**Team's brain › Join…**, or Setup › **Join a Team project**) | Paste the invite code, accept GitHub's invitation (an email), create a GitHub token, check your name and what you share. Joining starts no work. If GitHub does not let you in yet, the screen lists the ways forward and never guesses which one it is: accept the invitation, ask the person to give you access, or create the token again |
+| The owner **offers a task** to someone | **The task starts only after that person reads it and presses Accept.** Until then their agents do nothing with it, and the task shows *waits for ‹name› to accept*. **Accept** appears once the text has been seen. If the text changes, they are asked again. **Decline** sends it back. A person can also **give a task back** |
+| **Leave** (Setup › the project) | Your open task goes back to the owner with your last handoff. Your copy stays on this computer. You stay in the Shared Brain. You can tick *Delete it from GitHub* (others may keep copies). After a broad token the last step is to delete the token on GitHub |
+| **Remove** a person (owner) | Their open tasks come back to the owner, and what they send from then on is ignored on everyone's computers. **They can still read the project on GitHub**: remove them there too, which also removes them from the Shared Brain. The owner cannot leave; the owner **stops** the project instead and everyone keeps their own copy |
+| **Change who plans** (owner) | An offer to another person; it takes effect when they accept it |
+
+Only the person who started the project can remove people or stop it. Another person's text is always shown with their name, and an agent receives it with the same label; text from other people never steers your agents until you have accepted it.
+
+### How it travels, and your own computers
+
+```mermaid
+flowchart LR
+    subgraph Y["Your own computers"]
+      direction TB
+      R1["① Backup<br/>your private repository"]
+      R2["② The project's own git<br/>CLAUDE.md · AGENTS.md"]
+      R3["③ This computer only<br/>connection · skills · keys"]
+    end
+    T["Other people<br/>the team's repository<br/>tasks and short handoffs only"]
+```
+
+Your own copy moves between **your** computers by the three routes of [§13d](#what-travels-between-your-computers-and-how) (and the optional [fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)); the team's repository is a separate carrier for what the table above names. A Team project is checked by the same once-a-while check that keeps your computers in step; with that off and a Team project live, only the team part runs. Another person's time is always **as of their last update**, never *live*. Home's **Needs you** shows an offered task, a change waiting for your decision, a handoff not sent and a stopped exchange, each with a way forward.
+
+**Not tested.** Team projects have been run against a simulated GitHub in the test suites and the GitHub rule about who pushed has been measured on a real **organization** with two accounts (two runs on 2026-12-15, GitHub named the pushing account in every check). They have **not** been run with two real people. A repository in a **personal** GitHub account, a member without the Write role, a fine-grained token for the second person, and a person who was invited but had not yet accepted were **not tested**.
 
 ---
 
@@ -7507,6 +7142,8 @@ It offers two ways out:
 
 ### Setting up a second (or third) computer
 
+Another computer gets your work by **three routes**, and they never mix: **Backup** (this chapter: the knowledge folder, projects, briefs, handoffs), **the project's own git** (`CLAUDE.md`, `AGENTS.md`, your code: `git pull`) and **this computer only** (each agent's connection and skills, API keys, GitHub tokens: set up once per computer in Setup). The optional [fast lane](#the-fast-lane-keep-your-computers-in-step-v4180) brings handoffs and Tasks sooner. [Details](#what-travels-between-your-computers-and-how).
+
 On any additional computer:
 
 1. Install the app (run the one-command installer, or `git clone` + `npm install`)
@@ -7528,13 +7165,14 @@ The Curator downloads all your wiki pages and conversations from GitHub. Done �
 |---|---|
 | **What it carries** | Only your agents' own working files for each project: handoffs and save history, and, with [orchestration](#13f-orchestrate-a-project-several-agents-one-plan), the plan (`SPEC.md`) and the task reports |
 | **When it runs** | While The Curator is open, about every 90 seconds, so a save reaches your other computer within about 2 minutes. It never runs while a backup is running |
-| **The one consent** | In **Setup › Add this computer**, step 1, once Backup is connected, the card **Keep your computers in step automatically?** with **Keep them in step** and **Not now**. It is per computer and off until you press it. **Undo** on the card turns it off; **Disconnect** on the Backup page also turns it off and clears what it received. To turn it off later, **Setup › Backup** keeps one quiet line, **Keep your computers in step · On**, with **Turn off** (and **Turn on…** when it is off); no page carries a second switch |
+| **Where to find it** | Three doors lead to the same card. **Home**: while Backup is connected, you have another computer and the lane is off, the Backup box carries **Keep computers in step…**. **Setup › Backup**: the line **Keep your computers in step**. **Setup › Add this computer**, step 1. Since v4.19.0 Home's door is the way in; before, it was only under Setup › Backup |
+| **The one consent** | The card **Keep your computers in step automatically?** with **Keep them in step** and **Not now**. It is per computer and off until you press it. **Undo** on the card turns it off; **Disconnect** on the Backup page also turns it off and clears what it received. To turn it off later, **Setup › Backup** keeps one quiet line, **Keep your computers in step · On**, with **Turn off** (and **Turn on…** when it is off); no page carries a second switch |
 | **What it never touches** | Your wiki, the brief and foundations, your conversations, your files and your project's code. It does not change `main`, your working copy or what Back up now does. It only reads and writes the lane's own branches in your **private** backup repository, one per computer, and a read-only copy kept outside your knowledge folder. Files that look like secrets, and anything over 16 MB, are never sent |
 | **How it shows** | The route mark *kept in step · 2 min ago* on a handoff or task that arrived this way; Pro calls it the fast lane. The Backup page's own status stays as it is |
 | **When it stops** | It pauses with a plain reason: GitHub refused the token (until a Back up now works), you are offline, this disk was copied from another computer (the lane never sends under another computer's name), or git is older than 2.29. A pause never changes Backup. **Setup › Backup** then shows the line **Keep your computers in step** as **Needs you**, in Simple and Pro, with the reason and one press: **Try again…**, or, when GitHub holds a copy of this computer's handoffs it did not just send (after a restore from an older copy, such as Time Machine), **Check and restart…**. The check restarts the lane from this computer only when GitHub's copy holds nothing this computer lacks; if another computer really sends under this name, it says so and changes nothing |
 | **When a handoff came both ways** | The fast lane's copy is used only when it is newer than the one Backup brought and continues it. When the other computer turned the lane off or paused it, deleted and restarted a work stream, or Backup converted line endings (Windows), the copy Backup brought wins |
 
-The fast lane is a second carrier beside Backup, not a replacement: **Backup** still carries wiki pages, the brief and foundations. It has been verified against local test repositories and has not been verified on Windows or Linux.
+The fast lane is a second carrier beside Backup, not a replacement: **Backup** still carries wiki pages, the brief and foundations. It has been run between two real Macs (2026-12-15: five projects, no errors, about 30 seconds from a send to the arrival) and against local test repositories. It has **not** been run on Windows or Linux.
 
 ### What happens if you forget to back up
 
@@ -7754,7 +7392,7 @@ presents itself **on this computer**, and none of them spends money or writes to
 theme (**Light** / **Dark**) and **Pro** are on the rail, once each, and not repeated here.
 
 - **Text size** — four steps from compact to largest. It applies across the whole app and is remembered in this browser. Why it is a *density* trade rather than a zoom — icons, controls and the layout keep their size — is under the **ⓘ**.
-- **Menu bar icon** — one switch, *Show the menu bar icon*. It puts a small icon in the macOS menu bar showing what your agents have just saved. While it is on, a checkbox appears under it: *Hide the Dock icon while it is showing*. **Off by default**, and it applies to the Mac app only — a browser install has no menu bar presence, and the row says so rather than hiding itself. In the Windows app the row is **Tray icon** (*Show the tray icon*). Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
+- **Menu bar icon**: one switch, *Show the menu bar icon*. It puts a small icon in the macOS menu bar showing what needs you, who is working where and when the others were last heard from. While it is on, a checkbox appears under it: *Hide the Dock icon while it is showing*. **Off by default**, and it applies to the Mac app only: a browser install has no menu bar presence, and the row says so rather than hiding itself. In the Windows app the row is **Tray icon** (*Show the tray icon*). Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
 
 > **The menu bar failure note is never folded.** Turn the icon on and a short
 > note appears under the row naming the three ways it can silently not show up
@@ -9594,14 +9232,18 @@ no way to find out which one happened — so it cannot tell you. Check all three
 **pushed off the edge** behind the notch (quit some other menu bar apps and look again), a
 **menu bar organiser** such as Bartender or Ice may have filed it into a hidden section, or the
 **menu bar items permission** in System Settings → Privacy & Security may be withholding it.
-[§6b](#if-the-icon-does-not-appear) has the same list with what to do about each.
+[§6b](#6b-the-menu-bar-icon-mac-app) has the same list.
 
 **I chose "On, hide the Dock icon" and the Dock icon is still there**
 
 That is current behaviour, not a fault. The setting is remembered, and the app deliberately
 does the safe half of it — menu bar icon on, Dock icon left alone — because the macOS call that
 hides the Dock icon has a return path that is reported broken and could not be tested. See
-[§6b](#what-is-not-finished-and-what-has-never-been-seen).
+[§6b](#6b-the-menu-bar-icon-mac-app).
+
+**The app is heavy, or leaves files behind** *(v4.19.0)*
+
+The desktop app keeps no web cache: it used to store a copy of the app's own pages and of your wiki and project replies at every launch (842 MB on one Mac), none of it ever used again. The first start after the update removes that old folder quietly, in the background; sign-ins and settings are not touched. A Time Machine or other backup made earlier may still hold the old copy. A hidden window does no page work, and the two once-a-minute background looks rest until something changes. Before each release the server's idle cost (processes started, bytes written, memory) is measured against a budget ([operations](dev/operations.md)); the Electron window itself is **not** measured by that check, and the packaged app was **not tested** for it.
 
 **Backup fails in the app with a git error**
 
@@ -9932,7 +9574,7 @@ and on macOS also run `bash scripts/build-app.sh`. Then restart the server.
 | 📁 [Domains](domains.md) | The full reference — managing domains, the CLAUDE.md schema, how domains relate to each other (siloed by default), custom templates for specialised topics |
 | 🔄 [Model Lifecycle](model-lifecycle.md) | What happens when a provider retires a model — fallback chain explained, plus the full measured catalogue behind [§16b](#16b-choosing-your-ai-model) |
 | 🍎 [The Mac app](mac-app.md) | Installing, launching and running the packaged macOS application, including the optional menu bar icon |
-| 📊 [Menu bar widget — the design pass](roadmap-menubar-widget.md#0a-status--what-shipped-what-deviated-what-is-still-a-plan) | Why the menu bar icon is shaped the way it is, what shipped, and the parts that were designed and not built (for developers) |
+| 📊 [Menu bar widget: the design pass](roadmap-menubar-widget.md#0a-status--what-shipped-what-deviated-what-is-still-a-plan) | The 2026 design pass of the earlier widget (superseded in v4.19.0; for developers) |
 | 🧭 [Mac app decisions](desktop-app-decisions.md) | Every decision behind the Mac app, with its reasoning and whether code exists for it yet |
 | 🛠 [API Reference](api-reference.md) | REST API endpoints (for developers) |
 | 🏗 [Architecture](architecture.md) | System design (for developers) |

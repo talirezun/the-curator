@@ -123,7 +123,7 @@ It runs on your computer. Outbound calls go only to the AI provider you chose an
 - **It cannot make an agent save**, and the app never writes a handoff: an agent does. A handoff informs the next session; it does not bind it.
 - **A browser-only assistant cannot use it**: the MCP server is a local program the client must be able to start.
 - **Ask reads one domain at a time** (plus one pinned project's context, read-only), a bounded set of pages per question; cross-domain wikilinks are not supported.
-- **Orchestration is for one person**; Team projects (several people) are planned for 4.19.0. The fast lane has not been verified on Windows or Linux.
+- **Orchestration alone is for one person**; a Team project (4.19.0) lets several people who trust each other share one list of tasks. It has been tested against GitHub with two accounts in an organization, not with two real people or in personal accounts. The fast lane has been run between two Macs, not on Windows or Linux.
 - **Small measurements are shapes, not rates**: where a result is quoted at four runs per arm, that is all it is.
 
 ## What version is it, and is the project active?

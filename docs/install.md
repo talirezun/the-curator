@@ -26,7 +26,7 @@ in the table at the top.
 No administrator rights and no folder to choose. Your notes, keys and settings live in
 `%LOCALAPPDATA%\TheCurator\App`, outside the program folder, so updates and uninstalling never
 touch them. **It updates itself** (Settings → General, or **Help → Check for Updates…**), can show
-an optional **tray icon** with what your agents just saved, connects your agent harnesses from **Setup**
+an optional **tray icon** (what needs you, who is working where, when the others were last heard from), connects your agent harnesses from **Setup**
 ([what a harness needs](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)), and **Backup works out of the box** with the git it carries
 (MinGit from Git for Windows; every component's licence is in the app's `THIRD-PARTY-NOTICES.txt`,
 and the source of each GPL, LGPL or MPL part is attached to the same release as the installer).
@@ -111,15 +111,7 @@ when the app updates itself. The honest detail:
 >
 > then open it normally. (Don't disable Gatekeeper system-wide to get around this.)
 
-**One optional extra the browser install has no equivalent for:** a **menu bar icon** showing
-what your agents have just saved, so you can check your state is written without leaving
-what you are doing — a **save pulse** drawing the last seven days (with a "Saves by tool"
-submenu, one strip per tool), then the last 24 hours' active work — one row per project and
-tool, newest first, up to five rows with the rest behind a "+N more" — each with a coloured
-freshness dot. Idle projects and your domains fold into one row each, and a single notice
-appears when one tool's save replaced another's (since v3.74.0). It is **off by default** —
-a fresh install has no agent memory, so an on-by-default icon would have nothing to show — and
-lives in **Settings › General › Menu bar icon**.
+**One optional extra the browser install has no equivalent for:** a **menu bar icon** that shows, without opening the window, what needs you, who is working where, and when your other computers and your team were last heard from. It is **off by default** and lives in **Settings › General › Menu bar icon**.
 See [docs/user-guide.md § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app).
 
 **After that it updates itself.** **The Curator → Check for Updates…** (or Settings → General)

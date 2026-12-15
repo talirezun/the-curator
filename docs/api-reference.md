@@ -1522,6 +1522,32 @@ Settings for the map are on this computer only (`.curator-config.json`, never ba
 
 ---
 
+## Team projects (`/api/team`, v4.19.0)
+
+Every press of a person in a Team project, and what its screens read ([user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190), format in the [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190)). Every POST needs the app's own page as its Origin (Setup's gate; a script without one is refused) and takes exactly the named fields; any other field is refused before anything is read. Every GET refuses a declared cross-site read. A reply is `{ ok: true, … }` or `{ ok: false, reason, words: { simple, act, pro }, error, … }`: show `words`, never build a sentence from `reason`. `expect` is the `version` last read; after `moved` read again. Only `src/routes/team.js` and `server.js` import `team-record.js`.
+
+| Route | Body, and what it answers |
+|---|---|
+| `GET /options?domain&project` | `{ state: "none"\|"owner"\|"member", brains, planner, agents, sees, version }`: before Start. Local only |
+| `POST /start` | `{ domain, project, connection, name, planner, expect, shareHandoffs? }` → `{ version, runId, invite, message }` |
+| `POST /repository/check` · `POST /connect` | Is the place an organization or a person's account; check a GitHub token and keep it as a Shared Brain connection with nothing in it. Refusals include `no-access`, `no-write`, `team-not-private`, `token-refused`, `already-connected` |
+| `POST /find` | `{ connection }` → the Team projects others work on in that Shared Brain (only confirmed ones). Asked on opening Team's brain and after Get updates, never on a timer |
+| `POST /join/preview` · `POST /join` | Read an invitation (`{ invite }` or `{ key, connection }`); take part (`{ invite \| key, connection, name, domain, shareHandoffs, useExisting? }`). A project of that name in that domain is refused `project-exists` until `useExisting: true` |
+| `GET /:domain/:project` | How it stands: `state`, `role`, `version`, `team` (people with `confirmation: "confirmed"\|"waiting"\|"never"`, the planner, `asked` tasks, `held` changes, `connection`) |
+| `GET …/invitation` | The invitation again, only for who started it |
+| `POST …/answer` | `{ task, kind: "build"\|"review", answer: "accepted"\|"declined"\|"given-back", text, agent? }`; `text` is the hash of what was on screen. A changed text answers 409 `changed` with the new offer |
+| `POST …/share` · `/leave` · `/stop` · `/remove` · `/orchestrator` · `/orchestrator/answer` | The record's presses; each answers `{ version, runId }`. `remove` also says what stays (the person can still read the repository on GitHub) |
+| `POST …/undo` | `{ runId }`: puts a press back as a new version. Refused `moved` after a later decision, `undo-expired` after its time |
+| `POST …/check` · `POST …/restart` | Try again / check now; the way out of `team-second-writer` (a new computer number; nothing deleted) |
+| `GET …/sent` | What the team sees, word for word (`preview: true` before the first send) |
+| `GET …/held/:id` · `POST …/held/:id` | A change GitHub reports as another person's: what changed; `{ use, commit }` decides it |
+
+Other routes gained fields: `GET /api/memory/:domain/:project/tasks` (a Team project only) carries `team`, per-task `person`, `offeredTo`, `answer` and `teamHandoff`; `GET /api/presence` carries `lane`, `people` and `others[].sentAt`; `GET /api/needs` has the kinds `offer`, `held-back`, `not-sent` and `team-stopped`; `DELETE /api/memory/:domain/:project` answers 409 `team-live` for a live Team project; every list of computers names an unnamed one `Unnamed computer` (`named: false`).
+
+## `GET /api/glance` (v4.19.0)
+
+The menu bar widget's one reading: Home's three answers, `{ readAt, needs, working, lastWorking, connection, heard, inStep, alone, setup: { known, computing }, missing }`. It takes no query (a query answers 400 `unexpected_fields`), writes nothing, starts no check of the projects and never asks GitHub; `setup.known: false` means Home has not been open since the app started. A part that could not be read is named in `missing`. The desktop shell calls the same function in process.
+
 ## Publication dates (`/api/published-dates`)
 
 "Add publication dates" (Health). Deterministic and free: no model is asked. Full rules in [decisions-knowledge.md](dev/decisions-knowledge.md).
@@ -3948,8 +3974,8 @@ was read only from its tail, meaning `events` (and every `byTool[].events`) is a
 count. `coversWholeWindow` is `true` only when something was saved at or before the window opened —
 i.e. the store demonstrably existed for the whole 7 days. `oldestEventAt` (v3.72.1) is where the
 record begins, so a store younger than the window can say so instead of reading as a whole observed
-week. **`byTool[]`** (v3.74.0) is the same per-tool pulse the menubar widget's "Saves by tool" strip
-draws and the per-project capture route's `savesByTool.tools[]` uses — newest-seen first, each entry
+week. **`byTool[]`** (v3.74.0) is the per-tool pulse (the menu bar widget drew it until v4.18.1)
+that the per-project capture route's `savesByTool.tools[]` uses: newest-seen first, each entry
 `{id, label, events, lastSeenAt}` exactly as documented under
 [`GET …/capture`](#get-apimemorydomainprojectcapture) above. `byToolFloor` is `lowerBound` restated
 for the per-tool breakdown specifically, and `byToolNote` is the data layer's own sentence for why,
@@ -6076,8 +6102,7 @@ when nothing could be read.
 
 **`savesByTool`** *(v3.74.0, `projectSavesByTool()` in `src/routes/memory.js`)* — this project's
 saves, per tool, over the pulse strip's fixed 7-day window (independent of `since`/`limit` above),
-computed by the same `computePulse()` the menu-bar widget's "Saves by tool" strip uses, so the app
-and the widget count a project's saves identically. `null` when nothing could be read (not
+computed by `computePulse()` (which the menu bar widget also used until v4.18.1). `null` when nothing could be read (not
 measured, never zero — a store with no work-streams, or a `listWorkingScopes` failure).
 
 | Field | Type | Meaning |
@@ -6354,6 +6379,8 @@ succeeds, in any project, including one that also read-only copies — see
 ---
 
 ### `getTraySummary()` — not an endpoint, and deliberately so
+
+> **Since v4.19.0 the menu bar widget no longer calls it** (it reads `src/brain/glance.js`, see `GET /api/glance`). The function stays for the Backup and computers routes and the MCP; what follows describes its contract.
 
 The macOS menu bar widget reads working state through **one in-process function**,
 `getTraySummary()` in `src/brain/tray-summary.js`. It is documented here because it is a public

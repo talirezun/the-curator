@@ -190,25 +190,21 @@ it runs a downloaded installer again, the app checks its SHA-256 again.
 
 ## The tray icon
 
-The app can show an icon in the notification area (by the clock) that answers one question without
-opening the window: **has my agent actually saved, and how long ago?** It carries the same facts as
-the Mac app's menu bar icon ([User Guide § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app)): the
-save pulse, the last 24 hours' active work, your domains, and Open Projects… · Open The Curator ·
-Settings · Quit (*Open Project Context…* until v4.6.0). On Windows the save pulse opens a small page
-whose first item is **Open Projects…**; a project row with more work-streams than fit ends in
-*N more in Projects…*.
+The app can show an icon in the notification area (by the clock) that answers three questions without opening the window: **what needs you**, **who is working where**, and **when your other computers and your team were last heard from**. It carries the same three sections, in the same order and words, as the Mac app's menu bar icon ([User Guide § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app)), then **Open The Curator** and **Quit The Curator**. One level, one press per row; it reads and never writes.
 
 | | |
 |---|---|
 | Turn it on | **Settings › General → Tray icon → Show the tray icon**. It is off by default. |
-| The icon | A ring, as on the Mac: **empty** while The Curator is running, with a **filled centre** while an agent is saving working state on this PC (within the last two minutes). White on a dark taskbar, black on a light one. |
-| **Left-click** the icon | Opens the **popover**: a small panel above the clock with everything the Mac menu shows, in the same order, with the same pictures (the save pulse at twice its size, the coloured freshness dots, each domain's bar in its own colour) and each item's second line under it. An item with a **›** opens its own page inside the panel (a project's actions and its details, the saves by tool, your domains); **‹** goes back. Click the icon again, press **Esc**, or click anywhere else to close it. It follows Windows' light or dark mode. **Open The Curator** opens the window. |
-| Keyboard | **Win+B** then the arrow keys reach the icon; **Enter** opens the popover. **↑ ↓** move, **→** or **Enter** opens a page, **←** or **Backspace** goes back, **Esc** goes back or closes. |
-| **Right-click** the icon | Opens the classic Windows menu with the same facts (as in 4.0.1). Windows menus cannot show a second line or hover text, so a second line follows the label after " — ", and the details the Mac shows on hover open in a submenu when you point at the item (or are listed at the end of the submenu the item is in). |
+| The icon | A ring, white on a dark taskbar and black on a light one, with a **dot in the centre** while something needs you. No count, no animation. |
+| **Left-click** the icon | Opens the **popover**: a small panel above the clock with the three sections, each row with its second line under it and a small mark (◆ needs you, ✓ done, a ring for work in progress, ● waiting, ○ nothing). Pressing a row opens The Curator at that row's place (Home, a project, Setup). It paints the last reading at once and refreshes in place; the window is created on first use and removed again after a minute hidden |
+| Keyboard | **Win+B** then the arrow keys reach the icon; **Enter** opens the popover. **↑ ↓**, **Home** and **End** move, **Enter** presses a row, **Esc** closes. |
+| **Right-click** the icon | Opens the classic Windows menu with the same rows. Windows menus cannot show a second line or a section header, so a second line follows the label after " — " and a section header is a greyed line. |
 | If the popover cannot open | That click opens the classic menu instead (a click always opens one or the other), and one line is written to `curator.log`. If that happens twice in a row, the left click opens the classic menu for the rest of the session; a popover that opened in between starts the count again. |
 | Can't see it? | Windows often puts a new icon with the hidden ones. Click the **^** arrow beside the clock, and drag the icon onto the taskbar to keep it in view. |
 | Close the window (X) **with the tray icon on** | The window hides; the app keeps running in the tray. Quit from the popover or the tray menu (**Quit The Curator**), or **File → Exit**. Quitting from the popover asks first if a write is running, as every quit does. |
 | Close the window (X) **with the tray icon off** | The app quits. If an add or another write is running, it asks first (**Quit now?**), with the window still open; **Keep working** keeps it open. |
+
+**Not tested.** The Windows popover and tray have not been run on a real Windows computer for v4.19.0 (the suites paint the rows with fakes and the CI runner has a self-test); how the popover sits at 125 and 150 % scaling, in light and dark taskbars, and with Narrator is unseen.
 
 The taskbar button always stays. The Mac app has an extra choice to hide its Dock icon; Windows
 has no such setting, because Windows often hides a new tray icon and an app with neither would be
@@ -230,7 +226,7 @@ Setup connects them: open **Setup** (the rail's bottom entry) › **Connect your
 | **OpenCode** | Writes `%USERPROFILE%\.config\opencode\opencode.json` (created if missing) and checks it with OpenCode's own `opencode-cli.exe` (found in `%APPDATA%\ai.opencode.desktop\cli\…`); skills into `%USERPROFILE%\.agents\skills`; `AGENTS.md` | Restart OpenCode |
 | **Any other** | Nothing: a **Custom agent harness** | **Let my agent do it** |
 
-Windows locations are verified one harness at a time on a real PC, so a cell that says *prompt* may become a press later. The Claude app's settings file is looked for in the places the app uses (`%APPDATA%\Claude`, and a packaged install's own folder); with more than one or none, Setup says so and does not guess. There is no **Reveal** button on Windows; open the path the row names in File Explorer.
+**Verified on a real Windows PC on 2026-12-15 with v4.18.1:** OpenCode, Codex, the Claude app and Antigravity each connected and each recorded a handoff in one project. At that version Antigravity got only one of the two skills (`my-curator`, in `%USERPROFILE%\.gemini\config\skills`); since v4.19.0 Setup installs both, and that has **not** been checked on Windows yet. The Claude app's skills copy was measured at `%APPDATA%\Claude\rpm\<id>\<id>` (Claude app 19.9903.1.0) and is read there since v4.19.0, also not yet checked on that PC. v4.19.0 also fixes a Windows-only fault in how a wiki page is named (backslashes against forward slashes): Ask called every cited page an unverified mention and a small domain showed no backlinks or map dots; the fix is tested in the suites and **not yet checked on Windows**. Windows locations are verified one harness at a time on a real PC, so a cell that says *prompt* may become a press later. The Claude app's settings file is looked for in the places the app uses (`%APPDATA%\Claude`, and a packaged install's own folder); with more than one or none, Setup says so and does not guess. There is no **Reveal** button on Windows; open the path the row names in File Explorer.
 
 The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; you never type it. Setup refuses, with the reason, when the app runs from Downloads or a temporary folder (a path that would later disappear): install it with the installer and open it from the Start menu. Every refusal is in [errors](errors.md#setup-refusals-when-connecting-an-agent-harness). The `my-curator` command is not on your PATH in the Windows app; the **Let my agent do it** prompt names this install's own command by its full path (PowerShell form, with `ELECTRON_RUN_AS_NODE=1` set first), so nothing has to be on PATH.
 
