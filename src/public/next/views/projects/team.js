@@ -285,8 +285,9 @@ export function planDrawerParts(tm, st = {}, o = {}) {
   const on = tm.agents.some((a) => a.agent === st.agent) ? st.agent : (tm.agents[0] || {}).agent || null;
   const body = [];
   if (st.refusal) body.push(refusalHtml(st.refusal, o.pro));
-  body.push('<div data-offer-text="plan:' + esc(po.number) + '">' + infoLine(TEAM_PAGE.planExplain, ' data-seen="1"') + '</div>');
-  body.push(tm.agents.length ? agentPickHtml(tm.agents, on, TEAM_PAGE.planWhich, tm.now) : infoLine(TEAM_PAGE.noAgent), SAY);
+  // B10: the choice of agent first, then what Accept does ("this agent" points at it). The text is still the one that must be seen.
+  body.push(tm.agents.length ? agentPickHtml(tm.agents, on, TEAM_PAGE.planWhich, tm.now) : infoLine(TEAM_PAGE.noAgent));
+  body.push('<div data-offer-text="plan:' + esc(po.number) + '">' + infoLine(TEAM_PAGE.planExplain, ' data-seen="1"') + '</div>', SAY);
   const data = { 'data-prj-act': 'team-plan-answer', 'data-plan': String(po.number) };
   return {
     kicker: 'who plans', title: TEAM_PAGE.planAsked(tm.owner), marker: { kind: 'needs-you', word: 'Needs you' }, line: tm.planner ? TEAM_PAGE.planLine(tm.label(tm.planner.name)) : '',

@@ -395,6 +395,7 @@ section('§11 who plans');
   ok(P.env.teamPage.arrive({ plan: true }) === true && P.env.drawer().kind === 'plan' && P.env.drawer().back === 'prj-task-fix-team-plan', 'Home’s “Answer…” opens the request to plan');
   P.$('reader-root').innerHTML = ''; await P.press('prj-task-fix-team-plan');
   ok(/That work runs on your AI plan\./.test(P.text()) && !gateOpen(P), 'what it costs him is said, and must be seen', P.text());
+  ok(P.text().indexOf('Which of your agents should plan?') < P.text().indexOf('Accept: this agent writes the tasks'), '★ B10: the choice of agent comes first, then what Accept does; the gate still waits for the text', P.text());
   await P.readIt(); await P.press('prj-team-accept'); await wait(400);
   ok(P.st.toasts.at(-1).title === 'Your agent plans the tasks now' && /orchestrator\/answer$/.test(sentOut.at(-1).url) && sentOut.at(-1).body.offer === offered.offer, 'accepted', [P.st.toasts.at(-1), sentOut.at(-1)]);
   const n = P.st.opened.length;
