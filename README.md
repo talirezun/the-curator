@@ -76,13 +76,14 @@ flowchart LR
 - **Build one wiki with a cohort or a company**: each member keeps a private brain and sends only the domains they opt in; the admin combines them into the shared wiki ([Shared Brain guide](docs/shared-brain-user-guide.md)).
 - **Everyone reads the result** as a read-only copy on their own computer, with Ask, the Map and their agents.
 - **It runs on the team's own GitHub**, free for everyone, organizations included ([licensing](#licensing)).
+- **Work on one project together** *(v4.19.0)*: a **Team project** is one list of tasks for people who trust each other, each with their own agents. The team sees tasks, names and a short handoff, never your brief, full handoffs or pages; a task starts only after its person reads it and presses Accept ([Team projects](docs/user-guide.md#13g-team-projects-working-with-other-people-v4190)). Not yet tested with two real people.
 
 **Agents' brain**
 
 - **Connect any agent harness in one press** from Setup: a preview, a kept copy of every file and Undo for 30 days; or let your agent do it with one prompt ([what a harness needs](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
 - **Continue any agent from any other's handoff**: every agent reads the same brief, foundations and newest handoff when it starts, and saves where the work stands when it stops ([working state](docs/working-state.md)).
 - **Orchestrate several agents with Tasks**: one agent plans and reviews, the others build and report; Home shows who is working where ([orchestrate](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan)).
-- **Keep two or three computers in step**: Backup carries your brain and projects; the optional fast lane brings handoffs and Tasks in about 2 minutes ([the fast lane](docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180)).
+- **Keep two or three computers in step**: Backup carries your brain and projects; the optional fast lane brings handoffs and Tasks in about 2 minutes ([the fast lane](docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180)), found on Home as **Keep computers in step…** and in Setup › Backup. An optional menu bar or tray widget (off by default) shows what needs you, who is working where and when the others were last heard from ([widget](docs/user-guide.md#6b-the-menu-bar-icon-mac-app)).
 
 > **Honest boundary.** Nothing forces an agent to save. Measured: Claude Code saved in **0 of 4** headless runs with the skill alone;
 > the short section **Copy agent instructions** gives you (Setup also writes it for you), in the instruction file your agent harness loads
