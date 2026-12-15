@@ -394,7 +394,7 @@ try {
   }
   // ── v4.19.0 (U3; pictures 01, 09): the one door, then people. Layered onto the real readings as above.
   {
-    const layer = (lane, people) => `(() => { const of = window.fetch; const ago = (m) => new Date(Date.now() - m * 60000).toISOString(); window.__teamAsked = 0;
+    const layer = (lane, people) => `(() => { const of = window.fetch; const ago = (m) => new Date(Date.now() - m * 60000 - 5000).toISOString(); window.__teamAsked = 0;
       const json = (v) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
       window.fetch = async (u, o) => { const url = String(u && u.url ? u.url : u);
         if (/\\/api\\/team\\//.test(url)) { window.__teamAsked++; return json({ ok: true, on: ${people}, repo: 'acme-demo/platform-brain', team: ${people} ? { brain: { id: 'c1', label: 'Platform team' }, connection: { checkedAt: ago(1) } } : null }); }
@@ -402,6 +402,8 @@ try {
         if (/\\/api\\/presence(\\?|$)/.test(url) && r.ok) { const j = await r.clone().json();
           j.lane = { on: ${lane}, trouble: null, sentAt: ago(3), checkedAt: ago(1), arrivedAt: ago(9), openSince: null, backupConnected: true }; j.events = [];
           for (const c of j.others) { c.sentAt = ago(9); c.backupAt = c.backupAt || ago(1200); }
+          // What the real answer carries with a Team project (routes/computers.js): its people AND where their work travels.
+          if (${people}) j.teams = [{ domain: '${DOMAIN}', project: 'exhibit-site', brain: { id: 'c1', label: 'Platform team' }, repo: 'acme-demo/platform-brain', checkedAt: ago(1) }];
           if (${people}) j.people = [{ person: 200, name: 'Ben Ito', asOf: ago(14), confirmation: 'confirmed', saves: [{ harnessId: 'codex', label: 'Codex', computer: 'ThinkPad', at: ago(20), domain: '${DOMAIN}', project: 'exhibit-site', role: null, task: null }] }];
           return json(j); }
         if (/\\/api\\/needs(\\?|$)/.test(url) && r.ok && ${people}) return json({ ok: true, rows: [{ key: 'offer:build:x', kind: 'offer', level: 'amber', domain: '${DOMAIN}', project: 'exhibit-site', title: 'Ana Kos asks you to do T-009 Highlight matches', detail: '14 min ago. Your agents do nothing until you accept.', ids: ['T-009'],
@@ -418,13 +420,20 @@ try {
     step('v4.19: no Team project: /api/team is never asked', await page.evaluate(() => window.__teamAsked) === 0);
     await page.setViewport(1440, 1000, 1);
     await world(false, false);
-    const top = await page.evaluate(() => document.querySelector('.hm-presence').getBoundingClientRect().top);
+    // pressAt scrolls the door to the middle of the screen first: the places are measured after that. Beside the open
+    // panel the page is narrower and folds (v4.17.1 A33: the chip wraps, the map stacks), so boxes may move; what must
+    // hold is the reader's place: the page does not scroll away, and closing puts every box back where it was.
+    const place = () => page.evaluate(() => ({ scroll: document.getElementById('main').scrollTop, presence: document.querySelector('.hm-presence').getBoundingClientRect().top, door: document.querySelector('#hm-keep-in-step').getBoundingClientRect().top }));
+    await page.evaluate(() => document.querySelector('#hm-keep-in-step').scrollIntoView({ block: 'center' }));
+    const was = await place();
     await pressAt('#hm-keep-in-step');
     await until('Setup at the lane’s card', () => { const d = document.querySelector('.su-dock'); return d && /Keep your computers in step/.test(d.textContent); }, null, 15000);
-    step('v4.19: a real press on the door opens the existing card; nothing above moved; focus is not on body', await page.evaluate((t) => Math.abs(document.querySelector('.hm-presence').getBoundingClientRect().top - t) < 2 && document.activeElement !== document.body, top));
+    const opened = { ...(await place()), inPanel: await page.evaluate(() => document.querySelector('.su-dock').contains(document.activeElement)) };
+    step('v4.19: a real press on the door opens the existing card; the page does not scroll away; focus is in the panel', Math.abs(opened.scroll - was.scroll) <= 60 && opened.inPanel, JSON.stringify({ was, opened }));
     await page.evaluate(() => { const b = document.querySelector('.su-dock [aria-label="Close Setup"]'); if (b) b.setAttribute('data-e2e-close', '1'); });
-    await pressAt('[data-e2e-close="1"]'); await delay(400);
-    step('v4.19: closing Setup gives focus back to the door', await page.evaluate(() => document.activeElement && document.activeElement.id === 'hm-keep-in-step'));
+    await pressAt('[data-e2e-close="1"]'); await delay(700);
+    const back = await place();
+    step('v4.19: closing Setup gives focus back to the door, and every box is where it was', await page.evaluate(() => document.activeElement && document.activeElement.id === 'hm-keep-in-step') && Math.abs(back.presence - was.presence) < 2 && Math.abs(back.door - was.door) < 2, JSON.stringify({ was, back }));
     for (const w of [1440, 900]) {
       await page.setViewport(w, 1200, 1);
       await world(true, true);
@@ -434,8 +443,10 @@ try {
       await shot('v419-home-people-' + w);
     }
     await pressAt('[data-need="offer:build:x"] [data-hm-act="tasks"]');
-    await until('the project', () => !!document.querySelector('.prj-page, [data-prj-panel]'), null, 15000).catch(() => null);
-    step('v4.19: Read the task… opens the project', await page.evaluate(() => /exhibit-site/.test((document.getElementById('view-root') || {}).textContent || '') && !document.querySelector('.hm-page')));
+    // The page's own loader is a .prj-page too: the project is open when its first tab is drawn.
+    await until('the project', () => !!document.querySelector('[data-prj-panel="now"]'), null, 15000).catch(() => null);
+    const landed = await page.evaluate(() => ({ title: (document.querySelector('.prj-page h1') || {}).textContent || '', tab: !!document.querySelector('[data-prj-panel="now"]'), home: !!document.querySelector('.hm-page') }));
+    step('v4.19: Read the task… opens the project, on the tab with its tasks', /exhibit-site/.test(landed.title) && landed.tab && !landed.home, JSON.stringify(landed));
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
