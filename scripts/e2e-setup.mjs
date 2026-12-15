@@ -647,21 +647,22 @@ try {
   await until('the Claude app checklist', () => [...document.querySelectorAll('#setup-dock .kit-drawer-grp .kit-drawer-row')].some((r) => /Skills/.test(r.textContent)), null, 15000).catch(() => null);
   // v4.17.1: the connect flow is a level-2 page ("Back · Connect your AI agent"); while a row is not done nothing says "Connected".
   const hd = await page.evaluate(() => { const d = document.getElementById('setup-dock'); return { crumb: (d.querySelector('.su-crumb-t') || {}).textContent || '', text: d.textContent.replace(/\s+/g, ' '), ready: [...d.querySelectorAll('.kit-mk-ready')].map((m) => m.textContent.trim()) }; });
-  step('UX1-2: level 2 "Back · Connect your AI agent" (never the raw id), the outcome says a part was not done, never a green "Connected"', hd.crumb === 'Connect your AI agent' && /1 part was not done/.test(hd.text) && !hd.ready.includes('Connected') && !/\bConnected\b/.test(hd.text), JSON.stringify({ crumb: hd.crumb, ready: hd.ready }));
+  step('UX1-2: level 2 "Back · Connect your AI agent" (never the raw id), the outcome says a part was not done, never a green "Connected"', hd.crumb === 'Connect your AI agent' && /1 part was not done/.test(hd.text) && !hd.ready.includes('Connected') && !/\bConnected\b/.test(hd.text), JSON.stringify({ crumb: hd.crumb, ready: hd.ready, text: hd.text.slice(0, 900) }));
   step('UX1-2: the outcome names the Claude app', await page.evaluate(() => /Claude app: changed 1 thing on this computer\./.test((document.querySelector('#setup-dock .su-outcome') || {}).textContent || '')), await page.evaluate(() => (document.querySelector('#setup-dock .su-outcome') || {}).textContent));
   // UX1-4: the skills row says where the zips go, with no code word, and its press saves them.
   const skRow = await page.evaluate(() => { const r = [...document.querySelectorAll('#setup-dock .kit-drawer-grp[aria-label="Claude app on this computer"] .kit-drawer-row')].find((x) => /Skills/.test(x.textContent)); return r ? { text: r.textContent.replace(/\s+/g, ' '), btn: !!r.querySelector('[data-su-act="download-skills"]') } : null; });
   step('UX1-4: ONE Download press on screen (the checklist row; the outcome\'s "Not done" line names the part, its sentence once)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-act="download-skills"]').length === 1));
-  step('UX1-4: the Claude app\'s skills row says where they go (Customize › Skills › Upload a skill), no "(upload_only)", with "Download the skill"', !!skRow && skRow.btn && /Customize › Skills › Upload a skill/.test(skRow.text) && /Download the skill/.test(skRow.text) && !/upload_only/.test(skRow.text), JSON.stringify(skRow));
+  step('UX1-4: the Claude app\'s skills row says where they go (Customize › Skills › Upload a skill), no "(upload_only)", with "Download the skills"', !!skRow && skRow.btn && /Customize › Skills › Upload a skill/.test(skRow.text) && /Download the skills/.test(skRow.text) && !/upload_only/.test(skRow.text), JSON.stringify(skRow));
   const dlDir = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-setup-dl-'));
   await page.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => page.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => null));
   await shot('ux1-claude-app-skills');
   if (await tryPress('"Download the skill" is pressable', '#setup-dock [data-su-act="download-skills"]')) {
     let got = [];
-    for (let i = 0; i < 50 && !got.includes('my-curator.zip'); i++) { await delay(200); try { got = (await import('node:fs')).readdirSync(dlDir); } catch { got = []; } }
-    const zip = path.join(dlDir, 'my-curator.zip');
-    const head = existsSync(zip) ? readFileSync(zip).subarray(0, 2).toString('latin1') : '';
-    step('UX1-4: the press saved my-curator.zip (a real ZIP, "PK") and the panel says where it goes', head === 'PK' && await page.evaluate(() => /Downloading my-curator\.zip\. Then upload it in the Claude app: Customize › Skills › Upload a skill\./.test(document.getElementById('setup-dock').textContent)), JSON.stringify(got));
+    // v4.19.0 (F24): an agent gets BOTH skills, whatever it is connected for, so one press saves both zips.
+    const ZIPS = ['my-curator.zip', 'curator-continuity.zip'];
+    for (let i = 0; i < 50 && !ZIPS.every((z) => got.includes(z)); i++) { await delay(200); try { got = (await import('node:fs')).readdirSync(dlDir); } catch { got = []; } }
+    const real = ZIPS.every((z) => existsSync(path.join(dlDir, z)) && readFileSync(path.join(dlDir, z)).subarray(0, 2).toString('latin1') === 'PK');
+    step('UX1-4: the press saved both skills (real ZIPs, "PK") and the panel says where they go', real && await page.evaluate(() => /Downloading my-curator\.zip and curator-continuity\.zip\. Then upload each one in the Claude app: Customize › Skills › Upload a skill\./.test(document.getElementById('setup-dock').textContent)), JSON.stringify(got));
   }
   rmSync(dlDir, { recursive: true, force: true });
   if (await tryPress('Undo is pressable after the file write', '#su-undo')) {
