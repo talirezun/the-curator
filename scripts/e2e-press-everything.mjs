@@ -10,7 +10,7 @@
  *   Home · Your brain › each domain › each tab · Team's brain (its list, each
  *   brain, each tab) · Agents' brain › each project › each tab · Backup (each
  *   tab) · Settings › each tab · the Setup panel opened over Home with each
- *   section opened, and its Agents' brain section opened over each project.
+ *   line's own page, and one project's page beside the project.
  *
  * ON EACH SCREEN:
  *   · fails on a "Could not draw" banner, a console error, an uncaught
@@ -32,7 +32,7 @@
  *     page). Back up now runs for real: the remote is a local bare repository.
  *   · Depth 1: the controls of the screen as drawn. A drawer or panel a press
  *     opens is checked for errors and closed; its own controls are pressed
- *     only where the drawer is itself a screen (the Setup sections).
+ *     only where the drawer is itself a screen (Setup's pages).
  *
  *   node scripts/e2e-press-everything.mjs [--computers 2|3] [--matrix quick|full|draw]
  *        [--only <regex on screen path>] [--combo <regex on combo name>]
@@ -78,7 +78,7 @@ const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padS
 
 // ── Screen recipes ───────────────────────────────────────────────────────
 // A recipe is the way to a screen from a fresh load: the view, then real
-// presses. Each step: { view } | { press: css, text?: regex-source } | { setup: true } | { section: id }.
+// presses. Each step: { view } | { press: css, text?: regex-source } | { setup: true }.
 
 async function applyCombo(page, origin, combo) {
   await setUiDetail(page, combo.mode === 'pro');
@@ -105,21 +105,8 @@ async function runRecipe(page, ctx, steps) {
     } else if (st.setup) {
       const open = await evalSafe(page, () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; });
       if (open !== true) { await pressSel(page, '#rail-setup'); await delay(300); await settled(page, { quiet: 500, max: 12000 }); }
-    } else if (st.section) {
-      const expOf = () => evalSafe(page, (id) => { const b = document.querySelector('#setup-dock .su-sec-h[data-su-id="' + id + '"]'); return b ? b.getAttribute('aria-expanded') : null; }, st.section);
-      let exp = await expOf();
-      if (exp === null) await showReadySections(page);
-      exp = await expOf();
-      if (exp === null) throw new Error('no Setup section ' + st.section);
-      if (exp !== 'true') { await pressSel(page, `#setup-dock .su-sec-h[data-su-id="${st.section}"]`); await delay(250); await settled(page, { quiet: 500, max: 12000 }); }
     }
   }
-}
-
-/** Setup folds its ready sections behind "N ready · …" (#su-ready-line): open it with a real press. */
-async function showReadySections(page) {
-  const st = await evalSafe(page, () => { const b = document.getElementById('su-ready-line'); return b ? b.getAttribute('aria-expanded') : null; });
-  if (st === 'false') { await pressSel(page, '#su-ready-line'); await delay(250); await settled(page, { quiet: 400, max: 8000 }); }
 }
 
 const texts = (page, sel, inner = null) => evalSafe(page, (s, i) => [...document.querySelectorAll(s)].filter((e) => e.getBoundingClientRect().width > 0)
@@ -133,7 +120,9 @@ async function discover(page, ctx) {
     await runRecipe(page, ctx, steps);
     const tabs = await texts(page, '#main [role="tab"]', '.kit-tab-label');
     if (!Array.isArray(tabs) || !tabs.length) { add(base, steps, group); return; }
-    for (const t of [...new Set(tabs)]) add(base + ' › ' + t, [...steps, { press: '#main [role="tab"]', text: '^\\s*' + esc(t) }], group);
+    // A tab's label carries live counts ("Changes ↑6 ↓0"), which move while the walk runs: name it by its words only.
+    const names = tabs.map((t) => ((t.match(/^[^\d↑↓·]+/) || [t])[0]).trim()).filter(Boolean);
+    for (const t of [...new Set(names)]) add(base + ' › ' + t, [...steps, { press: '#main [role="tab"]', text: '^\\s*' + esc(t) }], group);
   };
   add('Home', [{ view: 'home' }]);
   // Your brain
@@ -158,15 +147,17 @@ async function discover(page, ctx) {
   }
   await tabsOf([{ view: 'sync' }], 'Backup', 'sync');
   await tabsOf([{ view: 'settings' }], 'Settings', 'settings');
-  // Setup over Home: each section opened
+  // Setup has two levels (v4.17.1, A31): level 1, then every line's own page (a project, an agent, Backup, Recent changes …).
+  // Its old sections had a head to open; with those gone this walk had opened no Setup page at all over Home.
   await runRecipe(page, ctx, [{ view: 'home' }, { setup: true }]);
-  await showReadySections(page);
-  const secs = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-sec-h[data-su-id]')].map((b) => [b.getAttribute('data-su-id'), b.querySelector('.su-t') ? b.querySelector('.su-t').textContent.trim() : b.textContent.trim()]));
-  for (const [id, title] of Array.isArray(secs) ? secs : []) add('Setup (over Home) › ' + title, [{ view: 'home' }, { setup: true }, { section: id }], 'setup');
-  // Setup's Agents' brain section over each project
-  for (const p of projectList) {
-    add("Setup (over Agents' brain › " + p + ") › Agents' brain", [{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }, { setup: true }, { section: 'agents-brain' }], 'setup:' + p);
-  }
+  add('Setup (over Home)', [{ view: 'home' }, { setup: true }], 'setup');
+  const lines = await evalSafe(page, () => [...document.querySelectorAll('#setup-dock .su-li[data-su-act="open-line"]')].map((l) => l.getAttribute('data-su-value')).filter(Boolean));
+  if (!Array.isArray(lines) || !lines.length) throw new Error('Setup shows no line to open');
+  const open = (k) => ({ press: '#setup-dock .su-li[data-su-value="' + k.replace(/"/g, '\\"') + '"]' });
+  for (const k of [...new Set(lines)]) add('Setup (over Home) › ' + k, [{ view: 'home' }, { setup: true }, open(k)], 'setup');
+  // …and one project's page beside the project itself (the panel is the same over every project).
+  const own = lines.find((k) => projectList.some((p) => k.startsWith('project:') && k.endsWith('/' + p)));
+  if (own) { const p = own.slice(own.lastIndexOf('/') + 1); add("Setup (over Agents' brain › " + p + ') › ' + own, [{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }, { setup: true }, open(own)], 'setup:' + p); }
   return screens;
 }
 
@@ -252,8 +243,11 @@ async function pressScreen(page, ctx, screen, seenChrome) {
     else if (c.current) result = 'noop-current'; // the tab / row / radio already chosen: nothing to change
     else result = 'dead';
     rec.result = result;
+    // A dead press whose control is no longer where the pointer was: the page moved under it. Said, so the cause is known.
+    const after = result === 'dead' ? await pointForKey(page, c.key) : null;
+    const slid = after && Number.isFinite(after.x) && (Math.abs(after.x - pt.x) > 2 || Math.abs(after.y - pt.y) > 2) ? `the control moved under the pointer: ${Math.round(pt.x)},${Math.round(pt.y)} → ${Math.round(after.x)},${Math.round(after.y)}` : '';
     rec.evidence = navigated ? 'navigated (page reloaded)' : w ? [w.muts ? w.muts + ' visible change(s): ' + w.sample.join(' ') : '', opened.map((o) => o.kind + ' ' + o.url).join(' '),
-      w.clip.length ? 'copied' : '', w.dialogs.map((d) => d.kind + ': ' + d.text).join(' '), chooser ? 'file chooser' : '', w.focusMoved ? 'focus → ' + w.focusMoved : ''].filter(Boolean).join(' · ') : '';
+      w.clip.length ? 'copied' : '', w.dialogs.map((d) => d.kind + ': ' + d.text).join(' '), chooser ? 'file chooser' : '', w.focusMoved ? 'focus → ' + w.focusMoved : '', slid].filter(Boolean).join(' · ') : '';
     if (errs.length) rec.errors = errs;
     if (cndNow.length) rec.couldNotDraw = cndNow;
     if (blocked.length) rec.blocked = blocked.map((b) => b.method + ' ' + b.url.replace(/^https?:\/\/[^/]+/, '') + ' (' + b.reason + ')');

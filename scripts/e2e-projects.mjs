@@ -261,9 +261,15 @@ try {
   const exists = (sel) => page.evaluate((x) => !!document.querySelector(x), sel);
   const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id || '', body: a === document.body, tab: a.getAttribute && a.getAttribute('data-kit-tab'),
     act: a.getAttribute && (a.getAttribute('data-setup-act') || a.getAttribute('data-prj-act')), inReader: !!(document.getElementById('reader-root') && document.getElementById('reader-root').contains(a)) } : null; });
+  // A reload that has HAPPENED: location.reload() returns while the old page still stands, so a wait for "the tabs are
+  // there" was met by the old page and the next press was lost with it (2026-12-15: "timed out waiting for tab now").
+  const reload = async () => {
+    await page.evaluate(() => { window.__oldPage = true; location.reload(); });
+    await until('the new page', () => window.__oldPage !== true && !!window.__curatorBooted, null, 30000);
+  };
   const setPro = async (on) => {
     await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.querySelector('.prj-page [role="tablist"]'), on ? 'on' : 'off', 30000);
     await delay(600);
   };
@@ -741,7 +747,7 @@ try {
 
   // ── R7j. over the window: said in Simple, as a needs-you row with its one fix ──
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 8000, harnessEstimateTokens: 6000 }) }); });
-  await page.evaluate(() => location.reload());
+  await reload();
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
   await tab('now');
   await until('the measurement on Next session', () => [...document.querySelectorAll('.kit-home-need')].some((li) => /Over the window by ≈/.test(li.textContent)), null, 20000).catch(() => null);
@@ -761,7 +767,7 @@ try {
     step('…Esc gives focus to What they read’s Change window or budget link (never body)', !a.body && a.id === 'rd-change-budget', JSON.stringify({ fixId, a }));
   }
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 200000, harnessEstimateTokens: null }) }); });
-  await page.evaluate(() => location.reload());
+  await reload();
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
   await delay(800);
   await tab('now');
@@ -882,7 +888,7 @@ try {
     execFileSync('git', ['init', '-q', repo]);
     const put = await page.evaluate(async (p) => (await fetch('/api/setup/projects/early-computing/lecture-series/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) })).status, repo);
     await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'lecture-series' })));
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('lecture-series’ first visit', () => !!document.querySelector('.prj-page .prj-rail') && /lecture-series/.test((document.querySelector('.kit-op-title') || {}).textContent || ''), null, 30000);
     await until('its setup check', () => !!document.querySelector('.prj-page .kit-home-needs') || !document.querySelector('.kit-mk-working'), null, 30000);
     await delay(800);
@@ -911,7 +917,7 @@ try {
     step('…no primary among the fixes (they are secondary doors)', fv.primaries <= 1 && !fv.fixPrimary, JSON.stringify(fv));
     await shot('j-running');
     await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'exhibit-site' })));
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('back on exhibit-site', () => !!document.querySelector('.prj-page [role="tablist"]') && /exhibit-site/.test((document.querySelector('.kit-op-title') || {}).textContent || ''), null, 30000);
     await delay(600);
   }
@@ -922,7 +928,7 @@ try {
       const t0 = performance.now(); const root = document.getElementById('view-root');
       const look = () => { const p = document.querySelector('.prj-panel'); if (p) window.__sk.push({ t: performance.now() - t0, sk: !!p.querySelector('.kit-sk-block'), empty: !p.textContent.trim() && !p.querySelector('.kit-sk-block') }); };
       if (root) new MutationObserver(look).observe(root, { subtree: true, childList: true }); });` });
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('Projects after a reload', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1500);
     const sk = await page.evaluate(() => (window.__sk || []).slice(0, 80));
@@ -1051,7 +1057,7 @@ try {
     agentSave('antigravity', 'Gallery map checked against the floor plan', 'Antigravity');
     // …and its skills are installed where Antigravity reads them (this app's own skills).
     for (const sk of ['my-curator', 'curator-continuity']) cpSync(path.join(REPO, 'skills', sk), path.join(ws.home, '.gemini/config/plugins/the-curator/skills', sk), { recursive: true });
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('exhibit-site, all set', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await tab('now');
     await until('its check', () => !!document.querySelector('.kit-ho-pick .kit-mk') && !document.querySelector('.kit-ho-pick .kit-mk-working'), null, 30000);
@@ -1113,7 +1119,7 @@ try {
   {
     if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) await setPro(false);
     await page.setViewport(1440, 1000, 1);
-    await page.evaluate(() => { localStorage.setItem('curator-next-view', 'memory'); location.reload(); });
+    await page.evaluate(() => localStorage.setItem('curator-next-view', 'memory')); await reload();
     await until('the project page', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1200);
     // a1 — Simple's Agent harnesses tab is ONE grid + its link.
@@ -1181,7 +1187,7 @@ try {
     const LONG = 'The studio Mac in the gallery backoffice';
     writeComputerFile(LONG);
     const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__v412fx && (window.__v412fx.computers.others[0].name = ' + JSON.stringify(LONG) + ');' });
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('the relay', () => !!document.querySelector('.kit-relay text.kit-viz-t-name'), null, 30000);
     await delay(1500);
     const lab = await page.evaluate((full) => {
@@ -1196,7 +1202,7 @@ try {
     await setPro(false);
     // p2 — 375 px: no sideways scroll on Next session or Agent harnesses.
     await page.setViewport(375, 812, 2);
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('the project page at 375', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1200);
     await tab('now');

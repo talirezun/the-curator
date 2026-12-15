@@ -175,6 +175,11 @@ ok(globalThis.__viewed.project === 'exhibit-site', '…and the main page did not
 doc.getElementById('su-li-project-early-computing-ticket-search').press(); await tick();
 ok(crumb() === 'ticket-search' && globalThis.__viewed.project === 'exhibit-site', 'choosing a project INSIDE Setup still does not move the main page');
 
+await fresh(); await open({ section: 'connect', flow: 'connect' });
+ok(level() === '2' && crumb() === 'Connect your AI agent', 'control: the connect flow is open', crumb());
+doc.getElementById('su-level-back').press(); await tick();
+ok(level() === '1' && !!doc.getElementById('su-li-harness-codex'), '★ Back from connecting an agent goes to the first level, where the agents are; never to the same list on a page between', text(dock()).slice(0, 200));
+
 section('§3 work in progress holds the panel');
 const typed = (v) => { const f = doc.getElementById('su-folder-path'); f.value = v; f.fire('input'); };
 await fresh(); await projectPage('tide-tables', 'folder');

@@ -975,6 +975,8 @@ The DMG workflow (`.github/workflows/desktop-dmg.yml`) is **tag-gated** — neve
 
 ### The menu bar widget (`desktop/lib/tray-glance.js` + `src/brain/glance.js`)
 
+<a id="the-menu-bar-widget-desktoplibtray-js--srcbraintray-summaryjs"></a><a id="one-data-call-one-model-one-template"></a><a id="why-it-is-a-menu-and-not-a-panel"></a><a id="two-rules-the-model-exists-to-enforce"></a><a id="the-order-of-the-menu-and-where-the-separators-went"></a><a id="the-per-row-submenu-and-why-the-clipboard-is-the-route"></a><a id="the-recency-dot--a-calculation-that-was-already-being-made-drawn"></a><a id="the-menu-follows-the-system-appearance-which-is-not-what-this-app-themes-its-window-as"></a><a id="the-save-pulse"></a><a id="quit-is-role-quit-and-that-is-a-safety-property"></a><a id="what-it-costs-while-nobody-is-looking"></a><a id="remote-is-an-observation-and-the-shell-is-what-asks"></a><a id="the-mode-and-turning-it-on-and-off-without-a-restart"></a><a id="the-click-and-its-honest-limit"></a>
+
 **Off by default.** `backgroundMode` in `.curator-config.json` is `window` unless the user changes it; a `window` install creates no `Tray`, starts no watch, no timer and reads nothing. Since v4.19.0 the widget has three answers, the same ones Home gives, and no logic of its own. (Until v4.18.1 it was a reader over the working-state store with a save pulse, project groups and per-row submenus; `tray-model.js`, `pulse-strip.js`, `menu-dots.js` and `resume-prompt.js` are gone.)
 
 ```mermaid

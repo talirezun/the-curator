@@ -70,6 +70,7 @@ function ok(c, m, d) {
 const section = (t) => console.log('\n' + t);
 
 const DAY = 24 * 60 * 60 * 1000;
+const MIN5 = 5 * 60 * 1000;
 const NOW = Date.parse('2026-12-14T12:00:00.000Z');
 const iso = (msAgo) => new Date(NOW - msAgo).toISOString();
 
@@ -227,6 +228,28 @@ try {
         ok(DOORS.validTarget(DOOR), '…a well-formed Setup target');
       }
     }
+  }
+
+  section('§5b calls with no name of their own (Antigravity reports "other"): ONE proof, in Setup and on the project page (v4.19.0, F17 and owner T1)');
+  {
+    const stamps = { used: { other: iso(MIN5) }, started: {} };
+    const ses = (ago) => ({ sid: '5e5520000002', client: 'other', app: 'antigravity', firstAt: NOW - ago, lastAt: NOW - ago, projects: ['harbor-api'], saveAts: [], calls: 1 });
+    const agRow = { id: 'antigravity', label: 'Antigravity', bridge: { state: 'none' }, files: [], skills: { installed: [] } };
+    const page = async (facts, pairs = []) => {
+      const result = { tools: [{ id: 'antigravity' }], toFix: [] };
+      await SETUP.attachInUse({ project: 'harbor-api', pairs, machineIds: ['mac-a-111111'], result, facts: { open: [], connected: [], stamps, ownFile: [], ...facts }, now: NOW });
+      return result.tools[0].use;
+    };
+    for (const [ago, want] of [[MIN5, true], [4 * DAY, false]]) {
+      seam({ usage: stamps, sessions: [ses(ago)], machineRows: [agRow] });
+      const it = ((await overview()).sections.find((s) => s.id === 'connect').items || []).find((i) => i.id === 'harness:antigravity');
+      const u = await page({ sessions: [ses(ago)] });
+      ok((!!it && it.entry === 'not-found') === want && u.callsHere === want && u.lost === false, `★ its session ${want ? '5 minutes' : '4 days'} ago: ${want ? 'both say "Connected · entry not found"' : 'neither says it, and neither makes a new need'}`, { it, u });
+    }
+    const pair = (ago) => [{ scope: 'antigravity', machine: 'mac-a-111111', harness: 'Antigravity', writtenAt: iso(ago), saveTimes: [NOW - ago], saveHarnesses: ['antigravity'] }];
+    ok((await page({ sessions: [] }, pair(MIN5))).callsHere === true, '★ a save from here 5 minutes ago proves it, whatever its calls were named');
+    ok((await page({ sessions: [] }, pair(4 * DAY))).callsHere === false, 'a save 4 days ago does not (A32)');
+    ok((await page({ sessions: [] }, [{ ...pair(MIN5)[0], machine: 'mac-b-222222' }])).callsHere === false, 'another computer’s save never does');
   }
 
   section('§6 a save proves the bridge only while it still calls (setup-check)');

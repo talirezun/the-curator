@@ -257,7 +257,7 @@ try {
   }));
   step('a1 G3/G8: the columns are friendly names — "Mac mini", "MacBook Pro"', a1.cols[0] === 'Mac mini' && a1.cols.includes('MacBook Pro') && !a1.cols.some((c) => /-|^[a-f0-9]{6}$/i.test(c)), JSON.stringify(a1.cols));
   step('a1 G7: Antigravity saved here just now — in use, never "Set up later"', !a1.later.some((r) => /Antigravity/.test(r)) && a1.rows.some((r) => /Antigravity/.test(r)), JSON.stringify(a1.later));
-  step('a1 G6: MacBook Pro\'s last backup is the same as Home and Backup (20 min ago), never "isn\'t known here yet"', /20 min ago/.test(a1.body) && !/isn’t known here yet/i.test(a1.body), a1.body.slice(0, 400));
+  step('a1 G6: MacBook Pro\'s last backup is the same as Home and Backup (20 min ago), never "isn\'t known here yet"', /MacBook Pro\s*as of its backup 2[01] min ago/.test(a1.body) && !/isn’t known here yet/i.test(a1.body), a1.body.slice(0, 400));
   step('a1: no git words or slugs in Simple', !NOT_SIMPLE.test(a1.body), (a1.body.match(NOT_SIMPLE) || [])[0]);
   step('a1 H1: Claude Code’s MacBook Pro cell says its newer save waits on GitHub', a1.rows.some((r) => /^CC\s*Claude Code/.test(r) && /1 newer handoff waiting on GitHub · Back up now brings it in/.test(r)), JSON.stringify(a1.rows));
   await shot('a1-harnesses-simple');

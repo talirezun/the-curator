@@ -102,6 +102,11 @@ ok(col && col.sub === 'as of its newest save, 2 min ago' && col.asOf === iso(2 *
   'a save newer than the backup: “as of its newest save, 2 min ago” (never “as of its backup 23 hr ago”)', col);
 ok(col && !/23 hr/.test(col.sub), '…the older computers-file time is not used', col && col.sub);
 {
+  // v4.19.0: the DRAWN header (e2e-world-v412 a1 G6): the mark once replaced the time, so the column said "via Backup" and no time.
+  const drawn = (g) => (/<span role="columnheader"[^>]*data-col="c0">.*?<\/strong>(.*?)<\/span><\/div>/.exec(P.harnessGridHtml(g)) || ['', ''])[1];
+  const said = (g) => drawn(g).replace(/<[^>]+>/g, '').trim();
+  ok(said(grid) === 'as of its newest save, 2 min ago' && /data-route="curator"/.test(drawn(grid)), '★ the drawn header says the time, beside The Curator’s mark', drawn(grid));
+  ok(said(M.harnessGrid(data, { now: NOW, names: M.computerNameMap(computersResp({ lane: iso(30e3) })) })) === 'last change 2 min ago', '…with the lane on too');
   const g2 = M.harnessGrid(data, { now: NOW, names: M.computerNameMap(computersResp({ backupAt: iso(1 * MIN) })) });
   const c2 = g2.computers.find((c) => !c.here);
   ok(c2.sub === 'as of its backup 1 min ago' && c2.asOfKind === 'backup', 'a backup newer than every save names the backup', c2);

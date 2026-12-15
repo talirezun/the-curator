@@ -571,10 +571,11 @@ function gridCell(c, rowId, colId, colName, door) {
 export function harnessGridHtml(g) {
   if (!g || !Array.isArray(g.rows) || !g.rows.length) return '';
   const cols = g.computers || [];
+  // Another computer: The Curator's mark, and WHEN its facts came in (model.js otherAsOf), the words Home says too.
   const head = '<div class="prj-grid-tr prj-grid-head" role="row"><span role="columnheader" class="prj-grid-rh"><span class="visually-hidden">Agent harness</span></span>'
     + cols.map((c) => '<span role="columnheader" class="prj-grid-col" data-col="' + esc(c.id) + '">' + icon('computer', { size: 14 })
       + '<strong class="prj-grid-col-name" title="' + esc(c.name) + '">' + esc(c.name) + '</strong>'
-      + (c.routeHtml ? c.routeHtml : c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
+      + (c.asOf && c.sub ? routeMarkHtml({ route: 'curator', words: { simple: c.sub, pro: c.sub } }) : c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
   const rows = g.rows.map((r) => '<div class="prj-grid-tr' + (r.later ? ' is-later' : '') + '" role="row" data-harness="' + esc(r.id) + '">'
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
     + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'

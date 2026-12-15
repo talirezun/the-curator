@@ -929,7 +929,7 @@ async function openLine(key, o) {
  * v4.19.0 (F5): BACK IS ONE BUTTON, the crumb's. Inside a flow it goes one step
  * back (`mod.back(st)` names the flow's own press for that, or null on its first
  * step); then out of the flow to where it was opened; then to the section's
- * list; then to the first level.
+ * list (Connect's is the first level itself); then to the first level.
  */
 function goBack() {
   S.held = null;
@@ -941,7 +941,8 @@ function goBack() {
     const a = f.target.args || {};
     // Orchestrate and Work with other people: their project's page (where their line is).
     if ((f.id === 'orchestrate' || isTeamFlow(f.id)) && a.domain && a.project) { openLine('project:' + a.domain + '/' + a.project); return; }
-    if (f.id !== 'team-join') {
+    // Connect's own list IS the first level (its agents): from its flow, Back goes there, never to the same list on a page between.
+    if (f.id !== 'team-join' && !(f.target.section === 'connect' && !f.target.item)) {
       stopFlow();
       if (f.target.item) { openItem(f.target.item); return; }
       S.view = { section: f.target.section, kind: 'list' }; render(); focusId('su-level-back');
