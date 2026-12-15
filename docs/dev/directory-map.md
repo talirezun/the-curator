@@ -522,7 +522,8 @@ src/brain/constellation-path.js   — Connect: binary-heap Dijkstra, hub penalty
 src/routes/constellation.js       — /api/constellation/{:domain/layout,landmarks,path,status} (read-only)
 scripts/fixtures/constellation/   — synthetic brains for the Constellation suites (world.mjs in memory;
                                     write-world.mjs on disk as wiki pages; answers.json for the stub)
-src/public/next/shared/constellation/ — the map's stage (stage.js), ladder (tiers.js), labels, words (model.js)
+src/public/next/shared/constellation/ — the map's stage (stage.js), ladder (tiers.js), labels, words (model.js),
+                                    wait.js (the map is not there yet: states, card, how soon to ask again)
 src/public/next/views/chat/map.js — the Map beside Ask's controller (split, full screen, Connect; CN-24
                                     the composer's selection chip, the plan, the ONE priced button; CN-25
                                     layers kept on this computer; CN-26 Keep ▾, views, Copy)
