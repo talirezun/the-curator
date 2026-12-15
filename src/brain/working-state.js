@@ -219,7 +219,7 @@ import {
   teamFileCap, teamRepoKey, isTeamRepo, isProjectKey, isComputerId, isPersonId, composeMember, composeTeamProject, vetTeamTree, publicAgent,
   planTextFor, TEAM_LIMITS, MAX_TEAM_HANDOFF_CHARS,
 } from './team-view.js';
-import { TEAM_CONTEXT_NOTE, TEAM_TASKS_NOTE, TEAM_HANDOFF_NOTE, TEAM_WAITING_NOTE } from './context-framing.js';
+import { TEAM_CONTEXT_NOTE, TEAM_TASKS_NOTE, TEAM_HANDOFF_NOTE, TEAM_WAITING_NOTE, TEAM_REPORT_NOTE, TEAM_PR_NOTE } from './context-framing.js';
 
 export const STATE_DIRNAME = 'state';
 export const BRIEF_FILENAME = 'project.md';
@@ -1677,6 +1677,13 @@ async function resolveStateRead(project, relPath) {
 async function laneDirNames(project, relDir) {
   try { return laneChildNames(await loadLaneView(), project, String(relDir || '').replace(/\/+$/, '')); } catch { return []; }
 }
+/**
+ * The fast lane as an agent may be told of it: `off`, `stopped`, or `unknown`.
+ * Never "ok": a closed app writes no error either.
+ */
+const laneWord = (st) => (!st ? 'unknown' : !st.enabled ? 'off' : st.paused || st.lastError ? 'stopped' : 'unknown');
+/** On, and it does not work: { code, since }. Null when off or when no trouble is recorded. */
+const laneTroubleOf = (st) => (laneWord(st) === 'stopped' ? { code: st.paused || st.lastError.code, since: (st.lastError && st.lastError.at) || st.lastCheckedAt } : null);
 /** readdir's non-dot folder names at `abs` (none when it is missing), plus the lane's at the same place. */
 async function dirNamesWithLane(abs, project, relDir) {
   let local = [];
@@ -4015,7 +4022,8 @@ export async function saveWorkingState(project, input = {}) {
     // v4.18.0 — only when the save carried tasks: the records kept, and a
     // sentence per task that does not move (not in the Spec, not yours, or
     // orchestration off). Absent otherwise, so every other reply keeps its keys.
-    ...(tk.records.length ? { tasks: tk.records, taskReport: taskReport || [] } : {}),
+    ...(tk.records.length ? { tasks: tk.records, taskReport: taskReport ? [...taskReport] : [] } : {}),
+    ...(taskReport && taskReport.items ? { taskNotices: taskReport.items } : {}),
     // v4.19.0 — Team projects only, when a short handoff came with a task.
     ...(teamHandoffs && teamHandoffs.items.length ? { taskHandoffs: teamHandoffs.items.filter((h) => h.kept).map((h) => ({ id: h.id, chars: h.chars, trimmed: h.trimmed })) } : {}),
   };
@@ -5303,15 +5311,18 @@ export async function readWorkingState(project, opts = {}) {
   if (!out.current) out.current = { present: false };
   // v4.18.0: a handoff read from the fast lane says so, with the facts the
   // route mark needs ("kept in step from ‹computer› · as of …"): the sending
-  // computer, when it sent, and when this computer's lane last checked.
+  // computer, when it sent, and when something last arrived here. WHEN THE LANE
+  // LAST CHECKED is not here (v4.19.0): only the running app knows it, and the
+  // status file moves only on a change. So nothing here may read as "checked".
   // PRESENT ONLY for a lane copy, so every envelope read from the folder
   // stays byte-identical.
   if (out.current.present && curRes.via === 'lane') {
-    let checkedAt = null;
-    try { const st = await readLaneStatusFile(); checkedAt = st ? st.lastCheckedAt || st.lastReceivedAt : null; } catch { checkedAt = null; }
+    const st = await readLaneStatusFile();
     out.current.via = 'lane';
-    out.current.lane = { from: curRes.from, sentAt: curRes.sentAt || null, checkedAt };
+    out.current.lane = { from: curRes.from, sentAt: curRes.sentAt || null, lastArrivalAt: st ? st.lastReceivedAt : null, connection: laneWord(st) };
   }
+  const trouble = laneTroubleOf(await readLaneStatusFile());
+  if (trouble) out.laneTrouble = trouble;
 
   // v3.74.0 — the one kept copy of a handoff another tool's save replaced.
   // PRESENT ONLY WHEN THE FILE IS: an absent key keeps every pinned read
@@ -10849,7 +10860,10 @@ export function workersOf(agents, orch) {
 async function taskReportFor(domain, project, me, records) {
   const orch = await readOrchestration(domain, project);
   if (!orch.on) return records.map((r) => `${r.id}: this project is not orchestrated, so the report is kept in the handoff and moves nothing.`);
-  if (orch.team) return teamTaskReport(orch.team, me, records);
+  if (orch.team) {
+    const items = teamTaskNotices(orch.team, me, records);
+    return Object.assign(items.map(teamTaskWords), { items });
+  }
   const tasks = new Map(((orch.spec && orch.spec.parsed && orch.spec.parsed.tasks) || []).map((t) => [t.id, t]));
   const out = [];
   for (const r of records) {
@@ -11278,17 +11292,21 @@ async function teamStateOf(domain, project, prefix, meta) {
     rec, copies: copies.copies, checkedAt: copies.checkedAt, clean: neutraliseProtocol, localSpecs: specs,
     localOrchestrator: orch && orch.on ? orch.orchestrator : null, answers: files.flatMap((f) => f.answers), reports,
   });
-  if (copies.error) view.notices.push('What the others sent cannot be read on this computer right now. Their parts are missing until the next check.');
+  if (copies.error) {
+    const text = 'What the others sent cannot be read on this computer right now. Their parts are missing until the next check.';
+    view.notices.push(text); view.noticeItems.push({ code: 'copies-unreadable', text });
+  }
   let state = 'active';
   if (rec.leftAt) state = 'left';
   else if (rec.role === 'owner' ? rec.stopped : view.record && view.record.stopped) state = 'stopped';
   else if (view.removedMe) state = 'removed';
   else if (!view.hasRecord) state = copies.copies.some((c) => c.person === rec.owner && c.newer) ? 'newer' : 'waiting';
-  const notice = state === 'waiting' ? `${view.owner.shown}'s part of this project has not arrived on this computer yet.`
-    : state === 'newer' ? `${view.owner.shown} uses a newer version. Update The Curator to see the tasks.`
-      : state === 'removed' ? `${view.owner.shown} removed you from this project. Your copy stays on this computer.`
+  // No typed name in these sentences; `noticeItem.person` says who, for a screen.
+  const notice = state === 'waiting' ? 'The part of the person who started this project has not arrived on this computer yet.'
+    : state === 'newer' ? 'The person who started this project uses a newer version. Update The Curator to see the tasks.'
+      : state === 'removed' ? 'The person who started this project removed you from it. Your copy stays on this computer.'
         : state === 'stopped' ? 'This Team project was stopped. Your copy stays on this computer.' : null;
-  return { ...base, on: state === 'active' || state === 'waiting', state, version: rec.version, role: rec.role, share: rec.share, notice, rec, view, files, reports, orch };
+  return { ...base, on: state === 'active' || state === 'waiting', state, version: rec.version, role: rec.role, share: rec.share, notice, noticeItem: notice ? { code: state, person: view.owner.id } : null, rec, view, files, reports, orch };
 }
 
 /** S-API §4. Never throws, never writes. */
@@ -11298,7 +11316,7 @@ export async function readTeam(domain, project) {
   const prefix = isSafeSegment(domain) ? projectPrefix(domain, inner) : null;
   if (prefix === null) return { ...none, ok: false, reason: 'invalid-state-project' };
   const t = await teamStateOf(domain, inner, prefix, await readMetaExact(domain, inner));
-  return { ok: true, on: t.on, state: t.state, version: t.version, role: t.role, share: t.share, error: t.error, notice: t.notice, view: t.view };
+  return { ok: true, on: t.on, state: t.state, version: t.version, role: t.role, share: t.share, error: t.error, notice: t.notice, noticeItem: t.noticeItem || null, view: t.view };
 }
 
 /** What readOrchestration answers for a Team project that is on. */
@@ -11370,21 +11388,29 @@ function teamAssignees(view, next, version) {
   return out;
 }
 
-/** save_working_state in a Team project: which reports stay here, in words. */
-function teamTaskReport(view, me, records) {
+/** save_working_state in a Team project: which reports stay here, as code, task and person. */
+function teamTaskNotices(view, me, records) {
   const out = [];
   for (const r of records) {
     const t = view.tasks.find((x) => x.id === r.id);
     const asked = view.offers.find((o) => o.task === r.id);
-    if (!t) out.push(`${r.id} is not in the Tasks, so it does not move a task and is not sent.`);
-    else if (asked && !(t.reviewAnswer === 'accepted' && t.review === me)) out.push(`${r.id} waits for your person to accept it in The Curator. Your report is kept here, moves nothing and is not sent.`);
+    if (!t) out.push({ task: r.id, code: 'not-in-tasks' });
+    else if (asked && !(t.reviewAnswer === 'accepted' && t.review === me)) out.push({ task: r.id, code: 'waits-for-your-person' });
     else if (t.reviewAnswer === 'accepted' && t.review === me) continue;
     else if (t.by !== me) {
-      const who = t.person && t.person !== view.me.id ? personRefName(view, t.person) : null;
-      out.push(`${r.id} is not yours in the Tasks${who ? `: ${who} has it now` : ''}. Your report is kept here as a note; it moves nothing and is not sent.`);
-    } else if (t.state === 'merged' || t.state === 'canceled') out.push(`${r.id} is ${t.state} in the Tasks; only the orchestrator changes that.`);
+      const p = t.person && t.person !== view.me.id ? view.people.find((x) => x.id === t.person) || { id: t.person, login: null } : null;
+      out.push(p ? { task: r.id, code: 'someone-else-has-it', person: p.id, login: p.login } : { task: r.id, code: 'not-yours' });
+    } else if (t.state === 'merged' || t.state === 'canceled') out.push({ task: r.id, code: t.state });
   }
   return out;
+}
+/** The same in words, for `taskReport`: task ids and a GitHub login, never a name somebody typed. */
+function teamTaskWords(x) {
+  if (x.code === 'not-in-tasks') return `${x.task} is not in the Tasks, so it does not move a task and is not sent.`;
+  if (x.code === 'waits-for-your-person') return `${x.task} waits for your person to accept it in The Curator. Your report is kept here, moves nothing and is not sent.`;
+  if (x.code === 'merged' || x.code === 'canceled') return `${x.task} is ${x.code} in the Tasks; only the orchestrator changes that.`;
+  const who = x.code === 'someone-else-has-it' ? `: another person${x.login ? ` (@${x.login})` : ''} has it now` : '';
+  return `${x.task} is not yours in the Tasks${who}. Your report is kept here as a note; it moves nothing and is not sent.`;
 }
 
 /** The `handoff` texts of a save's tasks, trimmed and disclosed; null outside a working Team project. */
@@ -11584,8 +11610,22 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   const text = !p ? null : !remote ? p.local.text : role === 'orchestrator' ? planTextFor(v) : null;
   const others = remote ? v.tasks.filter((t) => !yours.some((y) => y.t.id === t.id) && !v.offers.some((o) => o.task === t.id))
     .map((t) => ({ id: t.id, title: t.title, by: t.person ? personRefName(v, t.person) : null })) : null;
-  // What was delivered, acceptance included: a newly accepted task is a change.
-  const sha = sha256Hex(Buffer.from(JSON.stringify([p ? p.version : 0, text, remote ? [v.spec.goal, v.spec.decisions, others] : null,
+  // For the one who plans: what the person who HAS a task says about it. Only
+  // open tasks, only from confirmed copies (O1), each part with whose it is.
+  const saidOf = (t) => {
+    if (role !== 'orchestrator' || !open(t) || t.person === v.me.id) return {};
+    const r = t.teamReport; const h = t.teamHandoff && t.teamHandoff.from.verified === true ? t.teamHandoff : null;
+    return {
+      ...(r && r.pr ? { pr: { from: r.from, saved: r.saved, authority_note: TEAM_PR_NOTE, link: r.pr } } : {}),
+      ...(r && r.note ? { note: { from: r.from, saved: r.saved, authority_note: TEAM_REPORT_NOTE, text: r.note, ...(r.removed.length ? { removed: r.removed } : {}) } } : {}),
+      ...(h ? { team_handoff: { from: h.from, saved: h.saved, authority_note: TEAM_HANDOFF_NOTE, text: h.text, ...(h.removed.length ? { removed: h.removed } : {}) } } : {}),
+    };
+  };
+  const said = role === 'orchestrator' ? v.tasks.map((t) => [t.id, saidOf(t)]).filter(([, x]) => Object.keys(x).length) : [];
+  // What was delivered, acceptance included: a newly accepted task is a change,
+  // and so is a question or a pull request that arrived.
+  const sha = sha256Hex(Buffer.from(JSON.stringify([...(said.length ? [said.map(([id, x]) => [id, x.pr && x.pr.link, x.note && x.note.text, x.team_handoff && x.team_handoff.text])] : []),
+    p ? p.version : 0, text, remote ? [v.spec.goal, v.spec.decisions, others] : null,
     yours.map((y) => [y.t.id, y.kind, y.t.title, y.t.note])]), 'utf8'));
   const seenSpec = seenRaw && typeof seenRaw === 'object' && !Array.isArray(seenRaw) ? seenRaw[SPEC_FILENAME] : null;
   const unchanged = !!(p && include === 'index' && typeof seenSpec === 'string' && seenSpec.toLowerCase() === sha);
@@ -11596,18 +11636,18 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
     yourTasks.push({
       id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, pr: t.pr, review: kind === 'review' ? you : t.review,
       merge: t.merge, note: t.note, handoff: await handoffFor(t),
-      ...(asked ? { accepted: true, from: v.spec.from } : {}),
-      ...(th ? { team_handoff: { from: th.from, saved: th.saved, authority_note: TEAM_HANDOFF_NOTE, text: th.text } } : {}),
+      ...(asked ? { accepted: true, from: v.spec.from, ...((t.removed || []).length ? { removed: t.removed } : {}) } : {}),
+      ...(th ? { team_handoff: { from: th.from, saved: th.saved, authority_note: TEAM_HANDOFF_NOTE, text: th.text, ...(th.removed.length ? { removed: th.removed } : {}) } } : {}),
     });
   }
   const o = v.orchestrator;
   const field = {
-    role, you, orchestrator: o ? { agent: o.agent, person: personRefName(v, o.person), here: o.here } : null, source: 'team', team_note: TEAM_CONTEXT_NOTE,
+    role, you, orchestrator: o ? { agent: o.agent, person: personRefName(v, o.person), login: (v.people.find((x) => x.id === o.person) || {}).login || null, here: o.here } : null, source: 'team', team_note: TEAM_CONTEXT_NOTE,
     ...(orch.notice ? { notice: orch.notice } : {}),
-    ...(orch.warnings.length ? { warnings: orch.warnings } : {}),
+    ...(v.notices.length ? { warnings: v.notices.slice() } : {}),
     spec: !p ? { present: false } : unchanged ? { version: p.version, sha256: sha, unchanged: true } : {
       present: true, version: p.version, saved: p.saved, sha256: sha, via: orch.spec.via, sentAt: orch.spec.sentAt,
-      ...(remote ? { from: v.spec.from, authority_note: TEAM_TASKS_NOTE, goal: v.spec.goal, decisions: v.spec.decisions, other_tasks: others, ...(text !== null ? { text } : {}) }
+      ...(remote ? { from: v.spec.from, authority_note: TEAM_TASKS_NOTE, goal: v.spec.goal, decisions: v.spec.decisions, other_tasks: others, ...(v.spec.removed.length ? { removed: v.spec.removed } : {}), ...(text !== null ? { text } : {}) }
         : { from: null, authority_note: SPEC_AUTHORITY_NOTE, text, warnings: p.parsed.warnings }),
       ...(p.inherited ? { inherited_from: personRefName(v, p.person) } : {}),
     },
@@ -11619,7 +11659,7 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   } else field.waiting_for_your_person = [];
   field.people = v.people.map((q) => ({
     person: q.id, login: q.login, name: q.shown, as_of: q.here ? null : q.asOf, here: q.here, verified: q.here ? true : q.verified, state: q.state,
-    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, answer: t.answer })) } : {}),
+    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, answer: t.answer, ...(unchanged ? {} : saidOf(t)) })) } : {}),
   }));
   field.held_back = v.held.length;
   if (role === 'orchestrator') {

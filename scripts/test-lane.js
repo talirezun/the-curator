@@ -156,7 +156,26 @@ try {
   let rB = await W.read(B, 'curator', 'claude-code', { machine: A.machine });
   ok(/#2/.test(headOf(rB) || ''), 'B reads A\'s NEWEST handoff (sent by the lane, Backup has only #1 here)', headOf(rB));
   ok(rB.current.via === 'lane' && rB.current.lane && rB.current.lane.from === A.machine && rB.current.lane.sentAt, 'the read says via lane, from which computer and when it was sent', rB.current.lane);
-  ok(rB.current.lane.checkedAt, 'and when this computer\'s lane last checked');
+  ok(rB.current.lane.lastArrivalAt && rB.current.lane.connection === 'unknown' && !('checkedAt' in rB.current.lane), 'and when something last ARRIVED; never when it checked, which only the app knows', rB.current.lane);
+  {
+    const { getProjectContextHandler, getWorkingStateHandler } = await import('../mcp/tools/working-state.js');
+    const ST = { listDomains: async () => ['curator'] };
+    const { writeFileSync, readFileSync } = await import('node:fs'); const { join } = await import('node:path');
+    const { getStateLaneDir } = await import('../src/brain/paths.js');
+    W.activate(B);
+    const f = join(getStateLaneDir(), 'status.json'); const kept = readFileSync(f, 'utf8');
+    const fine = await getProjectContextHandler({ domain: 'curator', scope: 'claude-code', machine: A.machine }, ST);
+    ok(/The last change from another computer arrived .*Whether The Curator has looked for a newer one since is not known here\./.test(fine.report) && !/check(ed)? (just|\d)/.test(fine.report), 'no trouble: the report says what is known, and what is not', fine.report);
+    const day = new Date(Date.now() - 86400000).toISOString();
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(kept), paused: 'lane-token-refused', lastError: { code: 'lane-token-refused', at: day } }));
+    for (const r of [await getProjectContextHandler({ domain: 'curator', scope: 'claude-code' }, ST), await getWorkingStateHandler({ domain: 'curator', scope: 'claude-code', machine: A.machine }, ST)]) {
+      ok(r.report.includes(`KEEPING COMPUTERS IN STEP DOES NOT WORK on this computer (lane-token-refused, since ${day})`) && /may be missing here/.test(r.report) && r.laneTrouble.since === day, 'stopped for a day: the report says so, and since when', r.report);
+    }
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(kept), enabled: false, lastError: { code: 'lane-offline', at: day } }));
+    const off = await getProjectContextHandler({ domain: 'curator', scope: 'claude-code' }, ST);
+    ok(!('laneTrouble' in off) && !/DOES NOT WORK/.test(off.report), 'turned off: no trouble is claimed', off.report);
+    writeFileSync(f, kept);
+  }
   const latest = await W.read(B, 'curator', 'latest');
   ok(/#2/.test(headOf(latest) || ''), 'scope "latest" on B opens A\'s lane copy (the newest save)');
   W.activate(B);

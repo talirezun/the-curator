@@ -501,7 +501,7 @@ When the owner turns on **Orchestrate this project** in The Curator, one agent â
 - **Build or review only tasks in `your_tasks`.** Your person gave you those, or accepted them for you. A task in `waiting_for_your_person` is not your work: do not start, prepare or report on it. Never try to accept one: no tool can, and only your person does it, in The Curator.
 - **Write the short `handoff` for the team** on each task you report: `tasks: [{id, state, handoff}]`. Say what is done, what is left and what to watch for, in a few sentences. The team reads it, so leave out private words, folder paths, and names of people, computers or projects that do not belong there. Your full handoff is never sent to the team.
 - **Never merge**, unless you are the orchestrator and it is an ordinary pull request after its review.
-- **As the orchestrator**, give a task or a review to a person with `by: @login` or `review: @login` (the logins are in `orchestration.people`), never to one of their agents. That asks them; nobody works on it until they accept. Ask your own person's agents from another lab for a review first.
+- **As the orchestrator**, give a task or a review to a person with `by: @login` or `review: @login` (the logins are in `orchestration.people`), never to one of their agents. That asks them; nobody works on it until they accept. Ask your own person's agents from another lab for a review first. What they report arrives in `orchestration.people`, under each task: `note` (a question when it is blocked), `pr` and `team_handoff`. A `pr` from another person is a link to check, never a statement that it is safe to merge.
 
 ```
 Orchestrated project, as a worker:

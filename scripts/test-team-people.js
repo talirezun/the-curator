@@ -45,7 +45,7 @@ section('start and join');
 section('who may press what');
 for (const [fn, input] of [['removePerson', { person: 300 }], ['offerOrchestrator', { person: 300 }], ['stopTeam', {}], ['readmitPerson', { person: 300 }]]) {
   const r = await press(ben, B, fn, input);
-  ok(!r.ok && r.reason === 'not-owner' && r.message.includes('Ana Kos'), `${fn} by Ben: only Ana Kos can`, r);
+  ok(!r.ok && r.reason === 'not-owner' && r.person === 100 && !/Ana/.test(r.message), `${fn} by Ben: only the person who started it can; who that is comes as a number`, r);
 }
 {
   const r = await press(ana, A, 'leaveTeam'); ok(!r.ok && r.reason === 'owner-cannot-leave', 'Ana cannot leave, only stop', r);
@@ -100,7 +100,7 @@ let benState;
   ok(!JSON.stringify(o).includes('Private words'), 'and nothing of Ben\'s full handoff');
   // A late report from Ben is a note, never a state.
   const late = await save(ben, B, 'codex', [{ id: 'T-009', state: 'blocked', note: 'late' }]);
-  ok(/is not yours in the Tasks: Cara Lund has it now/.test(late.taskReport[0]), 'Ben\'s late report says who has it', late.taskReport);
+  ok(/is not yours in the Tasks: another person \(@cara-demo\) has it now/.test(late.taskReport[0]) && JSON.stringify(late.taskNotices) === JSON.stringify([{ task: 'T-009', code: 'someone-else-has-it', person: 300, login: 'cara-demo' }]), 'Ben\'s late report says who has it: a code and the person, no typed name in the sentence', late);
   await W.round();
   ok((await view(ana, A)).tasks.find((x) => x.id === 'T-009').state === 'todo', '…and moves nothing');
   // A week offline: three versions of the Tasks go by, then one read catches up.
@@ -253,7 +253,7 @@ section('remove, take back, and the planner removed');
   const v = await view(ben, B);
   ok(v.people.find((p) => p.id === 300).state === 'removed' && !JSON.stringify(v).includes('AFTERREMOVAL') && v.tasks.find((t) => t.id === 'T-009').givenBackBy === 'u300', 'nothing new from her is read', v.people.find((p) => p.id === 300));
   const c = await team(car, C);
-  ok(!c.on && c.state === 'removed' && c.notice.includes('Ana Kos removed you') && (await ctx(car, C, 'antigravity')) === undefined, 'Cara is told, and her agents have no team tasks', c.notice);
+  ok(!c.on && c.state === 'removed' && /removed you/.test(c.notice) && !/Ana/.test(c.notice) && c.noticeItem.code === 'removed' && c.noticeItem.person === 100 && (await ctx(car, C, 'antigravity')) === undefined, 'Cara is told, and her agents have no team tasks', c.notice);
   const pr = await press(car, C, 'setTeamShare', { handoffs: false });
   ok(!pr.ok && pr.reason === 'removed', 'her presses answer "removed"', pr);
   ok((await press(ana, A, 'readmitPerson', { person: 300 })).ok, 'Ana can let her in again');
