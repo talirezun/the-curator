@@ -334,8 +334,10 @@ try {
     const tl = await W.tick(A);
     ok(tl.outcome === 'sent', 'a lock left by a dead process is taken over (audit M3)', tl);
     W.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, at: Date.now() }));
+    ok((await W.tick(A)).outcome === 'nothing', 'a live lock and nothing to do: looking needs no lock (v4.19.0)');
+    await W.save(A, 'curator', 'claude-code', 'A6', 23);
     const tb = await W.tick(A);
-    ok(tb.outcome === 'skipped-busy', 'a live lock: the tick skips', tb);
+    ok(tb.outcome === 'skipped-busy', 'a live lock and something to send: the tick skips', tb);
     W.rmSync(lockFile);
     // A receive that died mid-swap leaves .tmp/.old folders: the next receive sweeps them (audit m5).
     for (const n of [`.${A.machine}.tmp-dead01`, `.${A.machine}.old-dead02`]) W.mkdirSync(W.path.join(B.userData, '.state-lane', 'cache', n, 'x'), { recursive: true });
@@ -383,8 +385,8 @@ try {
       router.handle(req, res, () => resolve({ status: 404, body: null }));
     });
     let r = await call('GET', '/lane');
-    const KEYS = ['ok', 'on', 'state', 'lastSent', 'lastReceived', 'words', 'detail'];
-    ok(r.status === 200 && JSON.stringify(Object.keys(r.body)) === JSON.stringify(KEYS), 'GET /lane: the contract keys (§6) and the additive detail', r.body && Object.keys(r.body));
+    const KEYS = ['ok', 'on', 'state', 'lastSent', 'lastReceived', 'words', 'detail', 'connection'];
+    ok(r.status === 200 && JSON.stringify(Object.keys(r.body)) === JSON.stringify(KEYS), 'GET /lane: the contract keys (§6), the additive detail and the connection (v4.19.0)', r.body && Object.keys(r.body));
     ok(r.body.on === false && r.body.state === 'off' && typeof r.body.words.simple === 'string' && typeof r.body.words.pro === 'string', 'off by default, with words');
     const DKEYS = ['enabled', 'state', 'reason', 'why', 'intervalSec', 'lastCheckedAt', 'lastSentAt', 'lastReceivedAt', 'nextAt', 'lastOutcome', 'lastError', 'backoffUntil', 'computers', 'notSent'];
     ok(JSON.stringify(Object.keys(r.body.detail)) === JSON.stringify(DKEYS), 'detail: the documented keys', Object.keys(r.body.detail));
@@ -400,6 +402,7 @@ try {
     await W.connect(C, 'push');
     r = await call('POST', '/lane', { on: true });
     ok(r.status === 200 && r.body.ok && r.body.on === true && r.body.state === 'ok', 'POST { on: true }: on, state ok', r.body);
+    ok(r.body.connection.state === 'starting' && r.body.words.simple !== 'Kept in step', 'just turned on, nothing sent: it does not say kept in step', r.body);
     ok(JSON.parse(W.readFileSync(W.path.join(C.userData, '.curator-config.json'), 'utf8')).laneOn === true, 'the per-computer config key is laneOn');
     r = await call('POST', '/lane', { on: false });
     ok(r.status === 200 && r.body.on === false && r.body.state === 'off', 'POST { on: false }: off');

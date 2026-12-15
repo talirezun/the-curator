@@ -202,4 +202,9 @@ export async function replaceSharedBrainToken(id, newToken, opts = {}) {
   return { ok: true, repo };
 }
 
+/** v4.19.0: which kind of GitHub token this is, from its prefix. Never returns any part of it. */
+export function githubTokenKind(token) {
+  return typeof token === 'string' && token.startsWith('github_pat_') ? 'fine-grained' : 'classic';
+}
+
 export const __testing = { TOKEN_SHAPE, STATUS };

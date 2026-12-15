@@ -940,6 +940,20 @@ export function getStateCacheDir() {
 }
 
 /**
+ * v4.19.0 (Team projects): what the transport keeps on this computer, written
+ * only by `src/brain/sharedbrain-team.js` and read by working-state.js: the index
+ * of the team's branches, the READ-ONLY copies of what others sent (`cache/`), one
+ * send record per repository, and the lock. OUTSIDE `domains/`, so a copy is
+ * never backed up, never indexed and never mistaken for one's own state. No token
+ * is ever in it.
+ *
+ * Pure resolver — never creates the directory.
+ */
+export function getTeamDir() {
+  return userDataPath('.team');
+}
+
+/**
  * The "Compare all remaining" job's record, one JSON file per domain, written by
  * `src/brain/duplicate-job.js`. OUTSIDE `domains/` like the answers above: it is
  * this machine's run of a paid job, and a wiki scan must not write inside the wiki.
