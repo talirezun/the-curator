@@ -4179,6 +4179,8 @@ Nothing already on the page is lost, and new wording is added only when it says 
 
 **"Mostly new" is a word count, with no AI involved:** at least half of a sentence's meaningful words appear nowhere on the page, or it holds a number the page does not have. Measured on three real re-add rounds, about 86% of what it left out really was a rewording and about 92% of new points were kept, so **it does leave out some real new points**, more often on a long page: in one live re-add check, 17 of 19 new facts survived and two were left out. The report says so each time (*"N passages not added"*). To see what went, compare the source with the page, and add anything missing by hand.
 
+**What an AI agent saves for you (`compile_to_wiki`) is treated differently:** you asked for that text to be kept, so every list item, and everything in a section the page does not have, is added unless the page already has it word for word. Only new sentences in a section the page already has go through the "mostly new" test. The agent's reply names what was left out.
+
 This rule covers a different source, or a changed version of one. An unchanged file adds nothing at all (see [Re-adding a source](#re-adding-a-source-and-why-its-safe)). To correct a section, edit the file: adding a source will not replace it.
 
 ### Related: things you might also see during add
