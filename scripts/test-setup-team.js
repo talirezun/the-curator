@@ -402,6 +402,10 @@ ok(/Left the Team project Project ticket-search · Undo works for 30 days/.test(
 const undo = dock().querySelectorAll('[data-su-act="undo-run"]')[0]; const n0 = sent.length; await press(undo.id, 'recent-undone');
 ok(sent.slice(n0).filter(([m, u]) => m === 'POST' && u === '/api/team/work/ticket-search/undo').length === 1 && !sent.slice(n0).some(([, u]) => /connect\/undo/.test(u)) && /Put back as it was/.test(body()), '★ a Team project’s press is undone by its own route, never by Setup’s', sent.slice(n0).map((x) => x.slice(0, 2)));
 ok((await asMe(ben, () => W.WS.readTeam('work', 'ticket-search'))).on === true && /put back/.test(body()) && dock().querySelectorAll('[data-su-act="undo-run"]').length >= 1, 'Ben is in again, and the line says “put back”', body());
+{
+  const r = JSON.parse((await asMe(ben, () => raw('GET', '/api/setup/connect/runs'))).text).runs.filter((x) => x.kind === 'team');
+  ok(r.length >= 3 && r.every((x) => x.domain === 'work' && x.project === 'ticket-search') && r.filter((x) => x.undone).length === 1, 'the list itself names the domain and the project, and which one was put back', r);
+}
 const older = dock().querySelectorAll('[data-su-act="undo-run"]').pop(); await press(older.id);
 ok(/Someone changed this just now, so nothing was changed/.test(body()), 'an older press with a newer decision after it: refused in plain words', body());
 await tick(ben, ana);
