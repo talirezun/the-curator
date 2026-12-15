@@ -12,11 +12,12 @@ export const PAGE_LOAD = Object.freeze({ git: 56, bytes: 0.75 * MB });
  *  `bytes`: written by the app's own code; `rss`: resident memory at the end (not per hour);
  *  `growthMB`: what the app's data folder grew by. */
 export const PER_IDLE_HOUR = Object.freeze({
-  // measured 2026-12-15 (3 minutes each): 3.7 s · 0 · 3 KB · 60 MB
+  // measured 2026-12-15 (5 minutes each; the first figures, over 3, missed what happens every 5): 4 s · 0 · 83 KB · 69 MB
   none: Object.freeze({ cpuS: 10, git: 6, bytes: 0.25 * MB, rss: 160 * MB, growthMB: 0.5 }),
-  // 19 s · 0 · 134 KB · 79 MB (the first background looks after the start are in it)
+  // 15 s · 30 · 90 KB · 75 MB. The 30 is one Backup status (2) scaled from 5 minutes to an hour, + 6 checks of GitHub. Its lifetime
+  // grows 5, 10, 20 minutes, so a real hour has about 14; one process more in the window reads 41 and is red
   home: Object.freeze({ cpuS: 30, git: 30, bytes: 0.5 * MB, rss: 200 * MB, growthMB: 0.5 }),
-  // 26 s · 543 · 0 · 69 MB: each minute's overview asks 7 repositories for their status, 2 processes each (at most 840)
+  // 38 s · 524 · 0 · 86 MB: each minute's overview asks 7 repositories for their status, 2 processes each (at most 840)
   setup: Object.freeze({ cpuS: 45, git: 900, bytes: 0.5 * MB, rss: 200 * MB, growthMB: 0.5 }),
 });
 
