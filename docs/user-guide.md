@@ -6850,7 +6850,7 @@ flowchart LR
 | Your name, your agents and the names of your computers | Your wiki **pages** and **conversations** |
 | | Your keys and tokens. A file that looks like a password or key is not sent even when it is on the list |
 
-The page **What the team sees** (Setup › the project › Work with other people) shows the last text that was sent, word for word.
+The page **What the team sees** (Setup › the project › Work with other people) shows everything that was last sent, in two cards: **you** (blue) and **the project** (magenta). Texts are shown word for word. The app's version and a few codes that tell accounts, computers and changes apart are one sentence in Simple; **More in Pro** lists each of them and the files as they were sent. Before you join, the last step shows the same in two cards above the button: **Goes to the team** and **Stays private**.
 
 ### Only for people you trust
 
@@ -6869,7 +6869,7 @@ The page **What the team sees** (Setup › the project › Work with other peopl
 | The owner **offers a task** to someone | **The task starts only after that person reads it and presses Accept.** Until then their agents do nothing with it, and the task shows *waits for ‹name› to accept*. **Accept** appears once the text has been seen. If the text changes, they are asked again. **Decline** sends it back. A person can also **give a task back** |
 | **Leave** (Setup › the project) | Your open task goes back to the owner with your last handoff. Your copy stays on this computer. You stay in the Shared Brain. You can tick *Delete it from GitHub* (others may keep copies). After a broad token the last step is to delete the token on GitHub |
 | **Remove** a person (owner) | Their open tasks come back to the owner, and what they send from then on is ignored on everyone's computers. **They can still read the project on GitHub**: remove them there too, which also removes them from the Shared Brain. The owner cannot leave; the owner **stops** the project instead and everyone keeps their own copy |
-| **Change who plans** (owner) | An offer to another person; it takes effect when they accept it |
+| **Change who plans** (owner) | An offer to another person; it takes effect when they accept it. They answer it on **the project's own page** (Home's **Answer…** and Setup's **Answer…** open it there), which also says that the work runs on their AI plan |
 
 Only the person who started the project can remove people or stop it. Another person's text is always shown with their name, and an agent receives it with the same label; text from other people never steers your agents until you have accepted it.
 

@@ -183,7 +183,7 @@ function standsHtml(st) {
   const others = othersOf(t).map((p) => personRow(p, st)).concat(arr(t.unconfirmed).map((u) => ({ icon: 'person', title: u.name, sub: WAITING_FOR_GITHUB })));
   const o = t.plannerOffer;
   // The request to plan is answered in ONE place, the project page's own drawer, which also says whose AI plan pays for it.
-  const ask = o && o.toYou && !o.declined ? notice({ tone: 'attention', title: TEAM_SETUP.planToYou(t.owner) }) + acts(button({ kind: 'secondary', size: 'sm', label: 'Answer…', id: 'su-team-plan-door', attrs: { 'data-su-act': 'team-plan-door' } })) : '';
+  const ask = o && o.toYou && !o.declined ? notice({ tone: 'attention', title: TEAM_SETUP.planToYou(t.owner), actions: [{ label: 'Answer…', attrs: { 'data-su-act': 'team-plan-door' } }] }) : '';
   const waiting = d.noticeItem ? note('info', d.notice || '') : '';
   const agents = arr(me.agents).map((a) => a.label).filter((x, i, l) => l.indexOf(x) === i).join(', ');
   return stack((st.said ? outcomeHtml('ready', st.said) + undoBtn(st) + later(st) : '') + errorHtml(st) + troubleHtml(st) + ask + waiting +

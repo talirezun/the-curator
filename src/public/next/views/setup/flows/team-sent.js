@@ -65,7 +65,7 @@ export function sentModel(files, team, now = Date.now()) {
   const agent = (id) => (id === 'agent' ? S.anAgent : cleanName(labels.get(id) || id));
   const ref = (r) => { const v = String(r); if (v[0] === '@') return login(v.slice(1)); const m = /^([^@]+)@(.+)$/.exec(v); return m ? agent(m[1]) + ' · ' + (computers.get(m[2]) || S.otherComputer) : v; };
 
-  const you = []; const project = []; const goals = []; const head = { name: '', computer: '', times: [] }; let projectName = '';
+  const you = []; const project = []; const goals = []; const head = { name: '', computer: '', times: [] }; let projectName = ''; let tasksRow = null; const aides = [];
   const tasks = new Map();
   const task = (id) => { if (!tasks.has(id)) tasks.set(id, { title: '', rows: [], texts: [] }); return tasks.get(id); };
 
@@ -128,8 +128,8 @@ export function sentModel(files, team, now = Date.now()) {
     } else if (f.kind === 'spec') {
       const { front, body } = frontOf(f.text); const h = taker(front);
       const by = h.take('orchestrator'); const saved = h.take('saved');
-      project.push({ icon: 'markdown', title: S.tasksBy(by ? ref(by) : S.anAgent), sub: age(saved) });
-      const helpers = h.take('agents'); if (helpers) project.push({ icon: 'harness', title: S.agents, sub: String(helpers).split(', ').map(ref).join(', ') });
+      const written = S.tasksBy(by ? ref(by) : S.anAgent, age(saved));
+      const helpers = h.take('agents'); if (helpers) aides.push({ icon: 'harness', title: S.agents, sub: String(helpers).split(', ').map(ref).join(', ') });
       for (const pair of String(h.take('people') || '').split(', ').filter(Boolean)) { const [l, id] = pair.split('='); number(S.account(l) + (person(id) !== S.account(id) ? ' (' + person(id) + ')' : ''), id); }
       for (const pair of String(h.take('offers') || '').split(', ').filter(Boolean)) { const [id, v] = pair.split('='); number(S.givenIn(id), v); }
       for (const pair of String(h.take('earlier') || '').split(', ').filter(Boolean)) { const [id, who] = pair.split('='); task(id).rows.push({ icon: 'undo', title: S.hadBefore(joinList(String(who).split('+').map(person))), sub: '' }); }
@@ -151,7 +151,7 @@ export function sentModel(files, team, now = Date.now()) {
           left(name + ' · ' + m[1], p);
         } else if (text[at]) text[at].push(l); else if (l.trim()) missing.push({ where: name, field: at || S.body, value: l });
       }
-      if (text.title.length) project.push({ icon: 'markdown', title: text.title.join(' '), sub: S.tasksTitle });
+      tasksRow = { icon: 'markdown', title: text.title.join(' ') || S.tasks, sub: written };
       const goal = text['## Goal'].join('\n').trim(); const dec = text['## Decisions'].join('\n').trim();
       if (goal) goals.push({ label: S.goal, text: goal }); if (dec) goals.push({ label: S.decisions, text: dec });
       continue;
@@ -161,6 +161,8 @@ export function sentModel(files, team, now = Date.now()) {
   // Two files may say one number (the project's, the format's): once is enough.
   const seen = new Set();
   const once = numbers.filter((r) => { const k = r.k + '\n' + r.v; return !seen.has(k) && seen.add(k); });
+  // Who plans comes first, then the list of tasks and what is in it.
+  if (tasksRow) project.push(tasksRow, ...aides);
   for (const g of goals) project.push({ icon: g.label === S.goal ? 'project' : 'choice', title: g.label, texts: [{ text: g.text }] });
   // One line per task: how it stands and who has it, then its notes and short handoffs, whole.
   for (const [id, x] of [...tasks].sort(([a], [b]) => (a < b ? -1 : 1))) project.push({ icon: 'markdown', title: (id + ' ' + x.title).trim(), sub: x.rows.map((r) => [r.title, r.sub].filter(Boolean).join(' · ')), texts: x.texts });

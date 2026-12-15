@@ -320,8 +320,9 @@ await tick(ana, ben);
 await be(ben); await page('work', 'ticket-search');
 ok(/Ana Kos asks you to plan the tasks\. Needs you/.test(text(el(line('work', 'ticket-search')))), 'Ben’s line says what waits for him', text(el(line('work', 'ticket-search'))));
 await press(line('work', 'ticket-search'), 'plan-asked');
-ok(/Ana Kos asks you to plan the tasks\./.test(body()) && !/Which of your agents|AI plan/.test(body()) && !dock().querySelector('[data-su-act="team-plan-answer"]') && !dock().querySelector('.su-opt') && text(el('su-team-plan-door')) === 'Answer…', '★ Setup says who asks and has the door; it is neither accepted nor declined here', body());
-globalThis.__asked = null; const answers = posts('/orchestrator/answer').length; await press('su-team-plan-door');
+const planDoor = () => dock().querySelector('[data-su-act="team-plan-door"]');
+ok(/Ana Kos asks you to plan the tasks\./.test(body()) && !/Which of your agents|AI plan/.test(body()) && !dock().querySelector('[data-su-act="team-plan-answer"]') && !dock().querySelector('.su-opt') && text(planDoor()) === 'Answer…', '★ Setup says who asks and has the door; it is neither accepted nor declined here', body());
+globalThis.__asked = null; const answers = posts('/orchestrator/answer').length; planDoor().press(); await settle(); look('plan-door');
 ok(JSON.stringify(globalThis.__asked) === '["work","ticket-search",{"needs":true,"plan":true}]' && globalThis.__pages.includes('work/ticket-search') && posts('/orchestrator/answer').length === answers, '★ the door opens the request on that project’s own page, and answers nothing', globalThis.__asked);
 // He accepts there (the drawer itself: test-team-pages.js §11).
 { const t = await asMe(ben, () => W.WS.readTeam('work', 'ticket-search')); await asMe(ben, () => raw('POST', '/api/team/work/ticket-search/orchestrator/answer', JSON.stringify({ offer: t.view.orchestratorOffer.number, answer: 'accepted', agent: `codex/${ben.machine}`, expect: t.version }))); }
@@ -392,9 +393,11 @@ section('§5b “What the team sees”: every value that was sent has its line')
     ok(!m.missing.length && !lost.length, '★ ' + who + ': ' + files.length + ' files, every value has a line', { missing: m.missing, lost });
     return page;
   };
+  const dump = (files, team, name) => { if (process.env.U1_DUMP) for (const pro of [false, true]) writeFileSync(path.join(process.env.U1_DUMP, name + (pro ? '-pro' : '') + '.html'), drawn(files, team, pro)); };
   const b = await sentOf(ben, 'work'); const pb = check(b.files, b.team, 'Ben');
-  ok(/Ben Ito[^]*last save about[^]*You accepted the task[^]*/.test(pb) && pb.includes('Your agent says: In review') && pb.includes('Uses the new index.') && pb.includes('The slow part is the first search.\n\nNext: measure it again.') && !/private/.test(pb), 'his name, his agent, his task with its state, note and short handoff word for word', pb);
-  const a = await sentOf(ana, 'code'); const pa = check(a.files, a.team, 'Ana');
+  ok(/Ben Ito[^]*last save[^]*You accepted the task[^]*/.test(pb) && pb.includes('Your agent says: In review') && pb.includes('Uses the new index.') && pb.includes('The slow part is the first search.\n\nNext: measure it again.') && !/private/.test(pb), 'his name, his agent, his task with its state, note and short handoff word for word', pb);
+  dump(b.files, b.team, 'flow-sent-ben');
+  const a = await sentOf(ana, 'code'); dump(a.files, a.team, 'flow-sent-ana'); const pa = check(a.files, a.team, 'Ana');
   ok(pa.includes('Your Claude Code plans the tasks') && pa.includes('Highlight matches') && pa.includes('Keep it fast.') && pa.includes('Fast search.') && pa.includes('Ben Ito'), 'the tasks, whose they are, the goal, who plans', pa);
   // Everything the composer can write at once: an open request, earlier planners, a removed person, a stop.
   const TV = await import(mod('src/brain/team-view.js'));
