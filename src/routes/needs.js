@@ -72,12 +72,12 @@ const bad = (res, code, error, status = 400) => res.status(status).json({ ok: fa
 // v4.18.0 (CONTRACT-v4180 §6): GET /api/needs — the ◆ rows orchestration
 // adds to Home's Needs you: one per orchestrated project whose tasks wait on
 // the owner (Blocked, or In review with `merge: you`). Read-only.
+// v4.19.0: and what a Team project adds (`offer`, `held-back`, `not-sent`,
+// `team-stopped`: needs-summary.js teamNeedsRows). Without one, as before.
 router.get('/', async (req, res) => {
   try {
-    const { orchestrationOverview } = await import('../brain/orchestration-view.js');
-    const { taskNeedsRows } = await import('../brain/needs-summary.js');
-    const projects = await orchestrationOverview({ withBoards: true, onlyOn: true });
-    res.json({ ok: true, rows: taskNeedsRows(projects) });
+    const { readNeedsRows } = await import('../brain/needs-summary.js');
+    res.json({ ok: true, rows: await readNeedsRows() });
   } catch {
     res.status(500).json({ ok: false, code: 'needs-failed', error: 'The Curator could not read what needs you.' });
   }

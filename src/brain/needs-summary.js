@@ -19,6 +19,10 @@
 //     or exclude apply). Each kept entry carries `inUse: true|false`.
 
 import { isStaleIncoming } from '../public/next/shared/project-mark.js';
+import { TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, projectRow } from '../public/next/shared/words.js';
+import { fmtAge } from '../public/next/shared/format.js';
+import { matchTeamPath } from './team-view.js';
+import { fromWire, heldOf } from './orchestration-view.js';
 
 export const MIN_INTERVAL_MS = 5 * 60 * 1000;
 export const MAX_PROJECTS = 12;
@@ -47,7 +51,7 @@ export function orderForRun(rows, inUse) {
     .map((x) => x.r);
 }
 
-export function createNeedsSummary({ listProjects, compute, inUseOf = null, knowledgeOnlyOf = null, prepare = null, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS, firstDelayMs = 0 } = {}) {
+export function createNeedsSummary({ listProjects, compute, inUseOf = null, knowledgeOnlyOf = null, readHereOf = null, afterRun = null, prepare = null, now = () => Date.now(), minIntervalMs = MIN_INTERVAL_MS, maxProjects = MAX_PROJECTS, firstDelayMs = 0 } = {}) {
   let kept = new Map();      // `${domain}/${project}` → { slug, domain, needs, checkedAt }
   let lastRunAt = -Infinity;
   let running = null;
@@ -80,20 +84,24 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     // v4.17.1 (E2): what every project's check shares (the knowledge folder's
     // Sync status) is read ONCE per run and handed to each check.
     let ctx = {};
+    // v4.19.0 (F14): when an agent harness last read each project here, read once per run.
+    let reads = null;
+    if (typeof readHereOf === 'function') { try { reads = await readHereOf(); } catch { reads = null; } }
     if (typeof prepare === 'function') { try { ctx = (await prepare()) || {}; } catch { ctx = {}; } }
     const next = new Map();
     for (const r of ordered) {
       const key = `${r.domain}/${r.project}`;
-      const entry = await checkOne(r.domain, r.project, inUse.has(key), ctx);
+      const entry = await checkOne(r.domain, r.project, inUse.has(key), ctx, reads);
       if (entry) next.set(key, entry);
       else if (kept.has(key)) next.set(key, { ...kept.get(key), inUse: inUse.has(key) });   // a failed check keeps the last answer
     }
     // A refresh that landed while this run was going is newer than anything it read.
     for (const [k, v] of kept) if (v && v.refreshedAt && v.refreshedAt >= startedAt && !next.has(k)) next.set(k, v);
     kept = next;
+    if (typeof afterRun === 'function') { try { await afterRun(); } catch { /* the next run */ } }
   }
 
-  async function checkOne(domain, project, inUse, ctx = {}) {
+  async function checkOne(domain, project, inUse, ctx = {}, reads = null) {
     let needs = null;
     try { needs = await compute(domain, project, ctx); } catch { needs = null; }
     if (needs === null) return null;
@@ -101,7 +109,8 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     // carried so every reader of this answer passes projectMark the same facts.
     let knowledgeOnly = false;
     if (typeof knowledgeOnlyOf === 'function') { try { knowledgeOnly = (await knowledgeOnlyOf(domain, project)) === true; } catch { knowledgeOnly = false; } }
-    return { slug: project, domain, needs, checkedAt: new Date(now()).toISOString(), inUse: inUse === true, knowledgeOnly };
+    const readHereAt = reads && typeof reads.newest === 'function' ? reads.newest(domain, project) : null;
+    return { slug: project, domain, needs, checkedAt: new Date(now()).toISOString(), inUse: inUse === true, knowledgeOnly, ...(readHereAt ? { readHereAt } : {}) };
   }
 
   /**
@@ -117,7 +126,9 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     if (typeof inUseOf === 'function') {
       try { const m = await inUseOf([{ domain, project }]); if (m instanceof Map && m.has(key)) inUse = m.get(key) === true; } catch { /* keep */ }
     }
-    const entry = await checkOne(domain, project, inUse);
+    let reads = null;
+    if (typeof readHereOf === 'function') { try { reads = await readHereOf(); } catch { reads = null; } }
+    const entry = await checkOne(domain, project, inUse, {}, reads);
     if (!entry) return null;
     entry.refreshedAt = now();
     kept.set(key, entry);
@@ -145,8 +156,10 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     return true;
   }
 
-  function read() {
-    const computing = poke();
+  function read() { return answer(poke()); }
+  /** The same answer without starting a check: for a reading that may not write or wait (the widget, brain/glance.js). */
+  function peek() { return { ...answer(!!(running || waiting)), known: kept.size > 0 || lastRunAt !== -Infinity }; }
+  function answer(computing) {
     // The answer's shape is unchanged (+ `inUse`, + `lastSyncAt`); `refreshedAt` stays inside.
     return { ok: true, computing, lastSyncAt: syncedAt === null ? null : new Date(syncedAt).toISOString(),
       projects: [...kept.values()].map(({ refreshedAt, ...e }) => fresh({ ...e, inUse: e.inUse === true })) };   // eslint-disable-line no-unused-vars
@@ -172,7 +185,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     lastRunAt = -Infinity;
   }
 
-  return { read, poke, refresh, entryOf, noteSynced, whenIdle: () => running || waiting || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
+  return { read, peek, poke, refresh, entryOf, noteSynced, whenIdle: () => running || waiting || Promise.resolve(), _reset() { kept = new Map(); lastRunAt = -Infinity; syncedAt = null; } };
 }
 
 // ── The ONE instance ──────────────────────────────────────────────────────
@@ -203,6 +216,13 @@ function firstDelayFromEnv() {
 async function defaultKnowledgeOnlyOf(domain, project) {
   return (await import('./working-state.js')).isDefaultProject(domain, project) === true;
 }
+async function defaultReadHereOf() {
+  return (await import('./project-reads.js')).projectReadsHere();
+}
+/** The run is the app's own background work, so it is where the proof of a read is kept (project-reads.js). */
+async function defaultAfterRun() {
+  await (await import('./project-reads.js')).keepProjectReads();
+}
 async function defaultInUseOf(rows) {
   return (await import('../routes/setup-overview.js')).projectsInUseHere(rows);
 }
@@ -215,6 +235,8 @@ export function sharedNeedsSummary() {
       compute: d.compute || defaultCompute,
       inUseOf: Object.hasOwn(d, 'inUseOf') ? d.inUseOf : defaultInUseOf,
       knowledgeOnlyOf: Object.hasOwn(d, 'knowledgeOnlyOf') ? d.knowledgeOnlyOf : defaultKnowledgeOnlyOf,
+      readHereOf: Object.hasOwn(d, 'readHereOf') ? d.readHereOf : (d.compute ? null : defaultReadHereOf),
+      afterRun: Object.hasOwn(d, 'afterRun') ? d.afterRun : (d.compute ? null : defaultAfterRun),
       prepare: Object.hasOwn(d, 'prepare') ? d.prepare : (d.compute ? null : defaultPrepare),
       // Tests that plant their own functions run at once; the app waits (E9).
       firstDelayMs: Number.isFinite(d.firstDelayMs) ? d.firstDelayMs : (_sharedDeps ? 0 : firstDelayFromEnv()),
@@ -275,4 +297,70 @@ export function taskNeedsRows(projects) {
     });
   }
   return out;
+}
+
+/**
+ * v4.19.0 (contract v4190 §6, §13): what a TEAM adds to Needs you, over
+ * orchestration-view.js teamOverview(). Pure; [] without a Team project. A
+ * merge or a question that waits for the person who started the project is the
+ * `tasks` row above, and only on their computers (the store decides it).
+ *
+ *   offer         tasks or reviews somebody asks THIS person to take, one row a project and kind;
+ *                 and the request to plan the tasks
+ *   held-back     GitHub reports that another account changed someone's part, one row each
+ *   not-sent      a short handoff that seems to hold a password or key stayed here
+ *   team-stopped  the exchange with the team stopped, with its plain sentence
+ *
+ * A row: { key, kind, level: 'amber', title, detail, domain, project, ids, from?, fix }.
+ * `title` and `detail` are final: Home and the widget show the same words.
+ * "Waiting for GitHub to confirm" is never a row (Amendment O1), and nothing here is snoozable.
+ */
+export function teamNeedsRows(teams, now = Date.now()) {
+  const out = [];
+  for (const { domain, project, view, status } of Array.isArray(teams) ? teams : []) {
+    if (!view) continue;
+    const at = `${domain}/${project}`;
+    const base = { level: 'amber', domain, project };
+    const page = (label, extra = {}) => ({ kind: 'page', label, target: { view: 'projects', tab: 'now', domain, project, ...extra } });
+    for (const kind of ['build', 'review']) {
+      const list = view.offers.filter((o) => o.kind === kind);
+      if (!list.length) continue;
+      const owner = view.owner.shown;
+      // Who wrote the tasks asks (the person who plans), in their own name.
+      const from = list[0].from ? fromWire(list[0].from) : null;
+      const who = from ? from.name : owner;
+      const say = kind === 'build' ? TEAM_TASKS.askedTitle : TEAM_TASKS.reviewAsked;
+      const ids = list.map((o) => o.task);
+      out.push({ ...base, key: `offer:${kind}:${at}`, kind: 'offer', title: say(who, joinList(ids), list.length === 1 ? list[0].title : '').trim(),
+        detail: TEAM_TASKS.askedDetail(from ? fmtAge(from.asOf, now) : null), ids, from, fix: page(TEAM_TASKS.readTask, { task: ids[0] }) });
+    }
+    const p = view.orchestratorOffer;
+    if (p && p.toYou) {
+      out.push({ ...base, key: `offer:plan:${at}`, kind: 'offer', title: `${view.owner.shown} asks you to plan the tasks`, detail: projectRow(project), ids: [], offer: p.number, from: null, fix: page('Answer…', { plan: true }) });
+    }
+    const people = view.people.map((x) => x.name || x.shown);
+    for (const h of heldOf(view, status)) {
+      out.push({ ...base, key: `held-back:${at}:${h.id}`, kind: 'held-back', title: TEAM_WRONG_PERSON.title(h.by || 'Another account', h.name),
+        detail: TEAM_WRONG_PERSON.detail(fmtAge(h.at, now), personLabel(h.name, people)), ids: [], from: null, fix: page(TEAM_WRONG_PERSON.see, { held: h.id }) });
+    }
+    const unsent = (status && Array.isArray(status.notSent) ? status.notSent : []).map((x) => matchTeamPath(String((x && x.path) || ''))).filter((m) => m && m.key === view.key);
+    const tasks = [...new Set(unsent.map((m) => m.task).filter(Boolean))];
+    if (unsent.length) {
+      out.push({ ...base, key: `not-sent:${at}`, kind: 'not-sent', title: projectRow(project),
+        detail: tasks.length ? `The handoff for ${joinList(tasks)} was not sent: it seems to contain a password or key` : 'A change was not sent to the team: it seems to contain a password or key',
+        ids: tasks, from: null, fix: page('Open Tasks…', tasks.length ? { task: tasks[0] } : {}) });
+    }
+    if (status && status.state === 'stopped') {
+      out.push({ ...base, key: `team-stopped:${at}`, kind: 'team-stopped', reason: status.reason || null, title: projectRow(project),
+        detail: typeof status.message === 'string' && status.message ? status.message : 'The team’s tasks are not exchanged right now.', ids: [], from: null,
+        fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain', item: `project:${at}`, flow: 'team', step: 1, args: { domain, project } } } });
+    }
+  }
+  return out;
+}
+
+/** GET /api/needs' rows, the one list for Home's route and the widget. */
+export async function readNeedsRows(now = Date.now()) {
+  const { orchestrationOverview, teamOverview } = await import('./orchestration-view.js');
+  return [...taskNeedsRows(await orchestrationOverview({ withBoards: true, onlyOn: true })), ...teamNeedsRows(await teamOverview(), now)];
 }

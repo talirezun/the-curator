@@ -23,7 +23,7 @@ import {
 import { groupComputers2, installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import {
-  inUseOf, projectUseOf, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
+  inUseOf, projectUseByDomain, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
   CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
 } from '../brain/in-use.js';
 
@@ -343,6 +343,8 @@ async function openHere() {
   } catch { return []; }
 }
 
+const newestOf = (list, ...more) => [...list, ...more].filter((x) => typeof x === 'string' && Number.isFinite(Date.parse(x))).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
+
 export async function presencePayload(now = Date.now()) {
   let records = [];
   try {
@@ -365,6 +367,8 @@ export async function presencePayload(now = Date.now()) {
   const openList = await openHere();
   const connectedRows = await connectedClaudeRows();
   const credited = attributeSaves(savesHere, { sessions, connected: connectedRows });
+  let reads = null;
+  try { reads = await (await import('../brain/project-reads.js')).projectReadsHere({ sessions, connected: connectedRows }); } catch { reads = null; }
   const ids = new Set(addedTools);
   for (const s of sessions) { const h = harnessOfSession(s, savesHere); if (h) ids.add(h); }
   for (const s of credited) if (s.rowId) ids.add(s.rowId);
@@ -384,10 +388,14 @@ export async function presencePayload(now = Date.now()) {
     // says which (the usage log's `project`); the domain is the save's when known.
     // The project it LAST named (not the first it ever named in that session).
     const lastNamed = lastSession ? (lastSession.lastProject || lastSession.projects[lastSession.projects.length - 1]) : null;
+    // v4.19.0: the call's own domain first: one name can be a project in two domains.
+    const lastDomain = lastSession && lastSession.lastProject === lastNamed ? lastSession.lastDomain || null : null;
+    const same = (s) => s.project === lastNamed && (!lastDomain || s.domain === lastDomain);
     const proj = lastSession && lastSession.projects.length
-      ? (mine.find((s) => s.project === lastNamed)
-        || (saves.find((s) => s.project === lastNamed) ? { domain: saves.find((s) => s.project === lastNamed).domain, project: lastNamed } : { domain: null, project: lastNamed }))
+      ? (mine.find(same)
+        || (saves.find(same) ? { domain: saves.find(same).domain, project: lastNamed } : { domain: lastDomain, project: lastNamed }))
       : (mine[0] || null);
+    const readAt = proj && proj.domain && reads ? reads.at(proj.domain, proj.project, id) : null;
     const extra = {
       // v4.18.0 (§6 amendment): the agent `<scope>/<machine>` of this chip's
       // newest save here, or null when it never saved here.
@@ -395,6 +403,8 @@ export async function presencePayload(now = Date.now()) {
       state: presenceState(u), openNow: u.openNow, openSince: u.openSince,
       place: id === CLAUDE_APP_ROW ? 'Code tab' : null,
       chat: id === CLAUDE_APP_ROW ? chat : null,
+      // F14: when it last read that project here (absent when it never did).
+      ...(readAt ? { lastReadAt: readAt } : {}),
     };
     if (u.inUse) {
       hereRows.push({ id, label: labelOf(id), kind: 'harness', inUseNow: u.inUseNow, lastUsedAt: u.lastUsedAt,
@@ -414,10 +424,14 @@ export async function presencePayload(now = Date.now()) {
   let laneFactForComputer = () => ({ route: 'backup', laneAt: null });
   let harnessOfAgentId = () => null;
   let presenceOrchHook = null;
+  let laneFactsIn = null;
+  let people = [];
   try {
     const ov = await import('../brain/orchestration-view.js');
     const { harnessOfAgent } = await import('../brain/computers.js');
     orchFacts = await ov.presenceOrchestration(now);
+    laneFactsIn = await ov.readLaneInput(orchFacts.lane);
+    people = ov.peopleFrom(await ov.teamOverview());
     laneFactForComputer = ov.laneFactForComputer;
     harnessOfAgentId = (agent) => harnessOfAgent(agent).id;
     const chipFact = (harnessId, machines, project) => ov.agentForChip(orchFacts, { harnessId, machines, project }, harnessOfAgentId);
@@ -463,6 +477,9 @@ export async function presencePayload(now = Date.now()) {
       key: g.key, name: n.name, asOf, asOfKind: !arrival ? 'backup' : arrival.kind === 'save' ? 'saves' : arrival.kind,
       // v4.18.0 (§6): how this computer's facts arrive — Backup, or the fast lane.
       route: lane.route, laneAt: lane.laneAt,
+      // v4.19.0 (F4, contract §9.1): when its newest change was SENT, and its backup: what shared/arrivals.js takes.
+      sentAt: newestOf(lane.route === 'lane' ? g.machineIds.map((m) => ((orchFacts.lane && orchFacts.lane.machines[m]) || {}).sentAt) : [], theirs[0] ? new Date(theirs[0].at).toISOString() : null),
+      backupAt, named: n.named === true,
       open: newestFile && Array.isArray(newestFile.open) ? newestFile.open.map((h) => ({ harnessId: h, label: labelOf(h) })) : [],
       autoBackup: anyFile && typeof anyFile.autoBackup === 'boolean' ? anyFile.autoBackup : null,
       // Fix round 2 (H1): its newer saves on GitHub, not here yet (Back up now brings them in).
@@ -502,10 +519,10 @@ export async function presencePayload(now = Date.now()) {
   for (const r of records) { const t = Date.parse(r && r.ts); if (Number.isFinite(t) && t < oldest) oldest = t; }
   // M6: every project a session here named, with ITS OWN use (never the
   // computer's): { domain, project, inUseNow, lastUsedAt, harnesses }.
-  const projectUse = projectUseOf(sessions, { now, harnessOf: (s) => harnessOfSession(s, savesHere) });
+  const projectUse = projectUseByDomain(sessions, { now, harnessOf: (s) => harnessOfSession(s, savesHere) });
   const projects = [...projectUse.values()].map((e) => {
-    const sv = saves.find((x) => String(x.project).toLowerCase() === e.project.toLowerCase());
-    return { domain: sv ? sv.domain : null, project: e.project, inUseNow: e.inUseNow, lastUsedAt: e.lastUsedAt, harnesses: e.harnesses };
+    const sv = e.domain ? null : saves.find((x) => String(x.project).toLowerCase() === e.project.toLowerCase());
+    return { domain: e.domain || (sv ? sv.domain : null), project: e.project, inUseNow: e.inUseNow, lastUsedAt: e.lastUsedAt, harnesses: e.harnesses };
   }).sort((a, b) => Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt));
   return {
     ok: true,
@@ -519,7 +536,19 @@ export async function presencePayload(now = Date.now()) {
     logCovers: { from: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null, full14d: Number.isFinite(oldest) && now - oldest >= USED_WINDOW_MS },
     // v4.18.0 (§6): what moved in the last 2 minutes (Home's one authored motion).
     events: orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id })),
+    // v4.19.0 (F3, F4): the fast lane as shared/arrivals.js takes it, so "kept in step" and the
+    // one door "Keep computers in step" are decided in one place.
+    lane: { ...(laneFactsIn || { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince: null }), backupConnected: comp.syncConfigured === true },
+    ...(people.length ? { people } : {}),
   };
+}
+
+/** The presence answer, kept for 60 s: Home's route and the widget (brain/glance.js) read the same one. */
+export async function presenceKept(now = Date.now()) {
+  if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return _presenceCache.value;
+  const v = await presencePayload(now);
+  _presenceCache = { at: now, value: v };
+  return v;
 }
 
 presenceRouter.get('/', async (req, res) => {
@@ -528,9 +557,7 @@ presenceRouter.get('/', async (req, res) => {
     // v4.18.0: an event fires ONCE — a cached answer is served without the
     // events it already carried (never replayed).
     if (_presenceCache.value && now - _presenceCache.at < PRESENCE_TTL_MS) return res.json({ ..._presenceCache.value, events: [] });
-    const v = await presencePayload(now);
-    _presenceCache = { at: now, value: v };
-    res.json(v);
+    res.json(await presenceKept(now));
   } catch (err) {
     console.error('[presence]', err && err.message);
     res.status(500).json({ ok: false, code: 'presence-failed', error: 'The Curator could not read who is working where.' });

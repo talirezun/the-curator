@@ -1348,6 +1348,20 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
   return rec;
 }
 
+/**
+ * v4.19.0 (F19): can this EARLIER section really stop an agent? ONE answer for
+ * the project page's need, the sidebar, Setup's file row and Home. Pure.
+ *   'domain'       the name is in two domains and the section names none: every call is refused
+ *   'antigravity'  a sentence Antigravity's service refuses, in a file it puts in its prompt
+ *   null           it still works: an optional update, never amber
+ * `a` = analyseInstructionText's answer (inspectInstructionFile).
+ */
+export function oldSectionStops(a, name) {
+  if (!a || a.updateReady !== true || a.current === true) return null;
+  if (a.domainMissing === true) return 'domain';
+  return a.antigravity === true && name !== 'CLAUDE.md' ? 'antigravity' : null;
+}
+
 /** At most this many words of a block are compared (the region runs to the next heading). */
 const COMPARE_MAX_WORDS = 3000;
 /**
@@ -2405,7 +2419,7 @@ export function collectProjectSetup(o) {
         // A section that still names this project in The Curator's lead sentence
         // is an earlier one the person changed: said as theirs, never as "old".
         Object.assign(row.block, { state: STATES.OK, word: best.section === 'twice' ? 'two working-state sections' : best.namesProject ? 'changed by you' : 'your own instructions', note: best.name, custom: true });
-      } else if (best.updateReady && !best.current && !(cap && best.blockPastCap) && best.domainMissing) {
+      } else if (oldSectionStops(best, best.name) === 'domain' && !(cap && best.blockPastCap)) {
         // An earlier text without the domain, for a name found in two domains: every call is refused.
         Object.assign(row.block, { state: STATES.FIX, word: 'doesn’t name the domain', note: best.name, updateReady: true, knownBlock: best.knownBlock });
         const domainsWord = Array.isArray(o.nameInDomains) && o.nameInDomains.length > 1 ? o.nameInDomains.join(' and ') : 'more than one domain';
@@ -2414,8 +2428,7 @@ export function collectProjectSetup(o) {
           simpleText: `The instruction file ${best.name} in ${repoDisplay} doesn’t say which domain ${project} is in, and that name is in ${domainsWord}, so ${label} can’t open it. Update it with one press.`,
           detail: 'Replace The Curator’s section with the current text (it names the domain), then commit and push.',
         }, blockFixes(best.name, 'Update The Curator instructions'));
-      } else if (best.updateReady && !best.current && !(cap && best.blockPastCap) && best.name !== 'CLAUDE.md'
-        && best.antigravity) {
+      } else if (oldSectionStops(best, best.name) === 'antigravity' && !(cap && best.blockPastCap)) {
         // v4.16.0 rev 2 — an earlier shipped text that holds the sentence Google
         // Antigravity's backend refuses ("if you are Claude Code"). In CLAUDE.md
         // that is only an update; in AGENTS.md / GEMINI.md Antigravity puts the

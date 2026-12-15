@@ -759,6 +759,21 @@ async function withNameFacts(store, rows) {
 }
 
 /**
+ * v4.19.0 (F14) — `readHereAt`: when an agent harness on this computer last
+ * read this project (brain/project-reads.js; a fact, read-only). The sidebar
+ * and Home hand the row to projectMark, which then says "Can continue" of a
+ * project read here and never saved. Absent when nobody has read it here, so
+ * such a row is what it was. A suite's stub store is not asked about.
+ */
+async function withReads(store, rows) {
+  if (!rows.length || store !== workingState) return rows;
+  try {
+    const reads = await (await import('../brain/project-reads.js')).projectReadsHere();
+    return rows.map((r) => { const at = r && reads.newest(r.domain, r.project); return at ? { ...r, readHereAt: at } : r; });
+  } catch { return rows; }
+}
+
+/**
  * Every project in one domain, newest first.
  *
  * `total` is the STORE's, which it takes before its own cap, so a truncated
@@ -769,8 +784,8 @@ async function withNameFacts(store, rows) {
 async function projectsIn(store, domain) {
   const out = await store.listProjects(domain);
   if (out && out.ok === false) return { projects: [], total: 0, truncated: false, refusal: out };
-  const rows = await withNameFacts(store, await withScopeFacts(
-    store, (out && Array.isArray(out.projects) ? out.projects : []).map((r) => projectRow(domain, r))));
+  const rows = await withReads(store, await withNameFacts(store, await withScopeFacts(
+    store, (out && Array.isArray(out.projects) ? out.projects : []).map((r) => projectRow(domain, r)))));
   return {
     projects: rows,
     total: Number.isInteger(out && out.total) ? out.total : rows.length,
@@ -797,7 +812,7 @@ async function allProjects(store) {
   return {
     // ENRICHED AFTER THE CAP, never before: the per-row work is bounded by
     // what is actually returned.
-    projects: await withNameFacts(store, await withScopeFacts(store, rows.slice(0, MAX_PROJECTS))),
+    projects: await withReads(store, await withNameFacts(store, await withScopeFacts(store, rows.slice(0, MAX_PROJECTS)))),
     total,
     truncated: rows.length > MAX_PROJECTS || !!(out && out.truncated),
     layoutWarning: (out && out.layoutWarning) || null,
@@ -2100,6 +2115,17 @@ router.delete('/:domain/projects/:project', async (req, res) => {
     if (isDomainActive(domain)) {
       const { status, body } = conflictResponse(`delete project "${project}"`);
       return res.status(status).json(body);
+    }
+
+    // v4.19.0: a live Team project is left or stopped first. Deleted as it is, the
+    // others would only see this person go silent, with their tasks still on them.
+    const team = typeof store.readTeam === 'function' ? await store.readTeam(domain, project) : null;
+    if (team && team.on) {
+      const owner = team.role === 'owner';
+      return res.status(409).json({
+        ok: false, reason: 'team-live', role: team.role,
+        error: owner ? 'Other people work on this project with you. Stop the Team project first, then delete your copy.' : 'This is a Team project. Leave it first, then delete your copy.',
+      });
     }
 
     const out = await store.deleteProject(domain, project, { confirm });

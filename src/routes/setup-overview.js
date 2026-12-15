@@ -32,7 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -170,6 +170,8 @@ export function countedNeedsOf(entry, { inUse = true, knowledgeOnly = false } = 
 /** A project item with its counted needs (`needs`: null = not checked) and its folder fact. Pure. */
 export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet } = {}) {
   item.needs = countedNeedsOf(entry, { inUse: inUse !== false, knowledgeOnly: knowledgeOnly === true });
+  // F19: a counted need of this class IS an old section that can stop an agent (one that still works is never listed).
+  if (item.needs && item.needs.some((n) => n.cls === 'instructions-old')) { item.stops = true; item.stopsWords = W('An old Curator section can stop an agent from working here'); }
   item.folderSet = folderSet === true ? true : folderSet === false ? false : null;
   item.knowledgeOnly = knowledgeOnly === true;
   return item;
@@ -1033,6 +1035,10 @@ async function projectItem(p, now) {
   }
   // instruction files (route = git with WHEN)
   if (repo) {
+    let domainNeeded = false;
+    try { domainNeeded = ((await workingState.ambiguousProjectNames()).get(p.project) || []).length > 1; } catch { domainNeeded = false; }
+    // F19: the same verdict as the sidebar's: the section can stop an agent AND the project's own check counts it.
+    const counted = countedNeedsOf(f.entry, { inUse: f.inUse !== false, knowledgeOnly: f.knowledgeOnly });
     const gf = dep('gitFacts') ? await dep('gitFacts')(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) : await realGitFacts(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
     for (const name of ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) {
       const ff = gf && gf.ok && gf.files ? gf.files[name] : null;
@@ -1040,11 +1046,13 @@ async function projectItem(p, now) {
       if (!present) continue;
       let block = 'none';
       let linkTo = null;
+      let stops = null;
       try {
         // v4.18.0 (P9): the ONE classifier's word (classifySection, through
         // analyseInstructionText): current · older (an earlier section the app
         // wrote) · own (the person's: nothing to do) · problem.
-        const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE });
+        const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE, domainNeeded });
+        stops = counted === null || counted.some((n) => n.cls === 'instructions-old') ? oldSectionStops(ins, name) : null;
         linkTo = ins.linkTo || null;
         block = !ins.hasBlock ? 'none' : ins.current ? 'current' : ins.updateReady ? 'older' : ins.blockState === 'custom' ? 'own' : 'problem';
       } catch { block = 'unreadable'; }
@@ -1063,8 +1071,9 @@ async function projectItem(p, now) {
       out.push(mkRow({
         // A13: a current block is Done; an older one is a quiet "Update available" (never ◆);
         // the person's own section is nothing to do (no chip, no press: P9).
-        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : block === 'own' ? 'info' : 'needs-you',
+        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' && !stops ? 'update' : block === 'own' ? 'info' : 'needs-you',
         words: block === 'current' ? say('Curator section up to date')
+          : stops ? say(stops === 'domain' ? 'An earlier Curator section · it names no domain, so an agent’s calls are refused' : 'An earlier Curator section · it can stop Antigravity answering')
           : block === 'older' ? say('An earlier Curator section · still works')
             : block === 'own' ? say('Your own working-state section · left as it is')
               : block === 'problem' ? say('Its Curator section names another project or appears twice')
