@@ -99,12 +99,22 @@ const active = [
   { key: 'you:projects', brain: 'you', name: 'Projects', choices: 3, title: '3 choices wait in Projects', fix: { kind: 'review', label: 'Review…', target: 'projects' }, snoozable: true },
   { key: 'you:lectures', brain: 'you', name: 'Lectures', choices: 2, title: '2 choices wait in Lectures', fix: { kind: 'review', label: 'Review…', target: 'lectures' } },
 ];
+// Owner Q1: the head's sentence says "your agents work" only when it is true.
+{
+  const ag = (o) => ({ kind: 'agent', markKind: 'ready', word: 'Connected', facts: { lastAsked: '2 hr ago' }, ...o });
+  const S = (agents, count, red = 0) => L.leftSentence({ known: true, count, red, agents });
+  ok(S([ag({}), ag({})], 4) === 'Your agents work. 4 things are left.', '★ nothing red, agents connected and used: "Your agents work. 4 things are left."', S([ag({}), ag({})], 4));
+  ok(S([ag({})], 1) === 'Your agent works. 1 thing is left.', '…singular for one agent and one thing', S([ag({})], 1));
+  ok(/^No agent is connected on this computer yet\. 2 things are left\.$/.test(S([ag({ markKind: 'off', word: 'Not connected' })], 2)), '…no agent connected: it says that, never "work"', S([ag({ markKind: 'off' })], 2));
+  ok(/connected, but none has worked here yet\. 3 things are left\.$/.test(S([ag({ facts: { lastAsked: '' } })], 3)) && !/work\./.test(S([ag({ facts: { lastAsked: '' } })], 3).replace('has worked', '')), '…connected but never used here: it says so', S([ag({ facts: {} })], 3));
+  ok(S([ag({})], 2, 1) === '1 stops an agent from working.' && L.leftSentence({ known: true, count: 0 }) === 'Everything is set up on this computer.', '…red and nothing-left sentences as before');
+}
 const lv = HM.homeLevels(active, m);
 const opensSetup = [...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup);
 ok(opensSetup.length === m.count && lv.setupRows === m.count, 'Home\'s rows that open Setup == Setup\'s head (7)', opensSetup.length);
 ok(!lv.amber.concat(lv.grey).some((r) => /Instructions old|No save yet|have no folder/.test(r.title)), 'the per-harness rows, the no-folder group and "No save yet" (B7) are gone from Home');
 ok(lv.grey.filter((r) => /^Your brain · /.test(r.title)).length === 2 && lv.grey.find((r) => r.title === 'Your brain · Projects').detail === '3 choices wait in Health', 'Health reviews are grey rows titled "Your brain · ‹domain›", never counted by Setup');
-ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'agentlink,silver-harbor', 'red: OpenCode · amber: agentlink, silver-harbor (picture 01b)');
+ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project agentlink,Project silver-harbor', 'red: OpenCode · amber: Project agentlink, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
 ok(lv.badge === 3 && lv.tone === 'error', 'the rail\'s Home badge counts red + amber (3) in the red tone');
 ok([...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup).every((r) => r.fix.kind === 'door' && r.fix.label === 'Fix in Setup' && r.fix.door.item === r.key.slice(5)), 'one landing: every Setup row\'s Fix in Setup opens THAT item (level 2)');
 const hp = HP.levelsHtml(lv, null);
@@ -251,7 +261,7 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   const bad = L.leftModel(ov({ stops: true, stopsWords: W(said) }), { plan });
   ok(bad.amber === 1 && bad.grey === 0 && bad.projects[0].word === 'Needs you' && bad.projects[0].markKind === 'needs-you' && bad.items[0].detail === said, '★ F19: it stops an agent → amber “Needs you” in Setup, with the sentence that says why', bad.items);
   const lv = HM.homeLevels([], bad);
-  ok(lv.amber.some((r) => r.title === 'harbor-notes') && !lv.grey.some((r) => r.title === 'harbor-notes'), '…and amber on Home', lv);
+  ok(lv.amber.some((r) => r.title === 'Project harbor-notes') && !lv.grey.some((r) => r.title === 'Project harbor-notes'), '…and amber on Home', lv);
   const card = V.cardText(bad.items[0]);
   ok(card === said + '.' && !/still work/.test(card), '…and its card never says “its agents still work”', card);
   const fine = L.leftModel(ov({}), { plan });

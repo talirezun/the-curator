@@ -341,7 +341,7 @@ export function teamNeedsRows(teams, now = Date.now()) {
       const say = kind === 'build' ? TEAM_TASKS.askedTitle : TEAM_TASKS.reviewAsked;
       const ids = list.map((o) => o.task);
       out.push({ ...base, key: `offer:${kind}:${at}`, kind: 'offer', title: say(who, joinList(ids), list.length === 1 ? list[0].title : '').trim(),
-        detail: TEAM_TASKS.askedDetail(from ? fmtAge(from.asOf, now) : null), ids, from, fix: page(TEAM_TASKS.readTask, { task: ids[0] }) });
+        detail: TEAM_TASKS.askedDetail(from ? fmtAge(from.asOf, now) : null), ids, from, fix: page(ids.length > 1 ? TEAM_TASKS.readTasks : TEAM_TASKS.readTask, { task: ids[0] }) });
     }
     const p = view.orchestratorOffer;
     if (p && p.toYou) {

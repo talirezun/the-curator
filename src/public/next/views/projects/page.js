@@ -254,6 +254,16 @@ export function noteCardLine(line, title) {
   return l;
 }
 
+/**
+ * The project's folder not set on this computer: a QUIET line, never amber and never counted under Needs you (owner,
+ * second review Q2: it stops nothing). Its one door to Setup stays. `it` = the prjNeeds item. '' without one.
+ */
+export function folderQuietHtml(it) {
+  if (!it || !it.fix || !it.fix.label) return '';
+  return '<p class="prj-sub prj-folder-quiet" data-state="off" data-never-pro>' + marker('off', { word: 'Folder not set' }) + ' <span>' + esc(it.reason || '') + (it.detail ? ' ' + esc(it.detail) : '') + '</span> '
+    + button({ kind: 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs || {}, id: 'prj-folder-quiet-fix' }) + '</p>';
+}
+
 /** A needs-you item's fix carries a STABLE id: a drawer it opens hands focus back to it. */
 export function needsFixId(item, i) {
   const k = String((item && item.id) || i).replace(/[^A-Za-z0-9_-]+/g, '-');
@@ -342,6 +352,7 @@ export function nowPanel(m) {
     let extra = [];
     try { extra = needSpecs(m.needs); } catch { extra = []; }
     return tasksPanel(m.tasks, { pro: !!m.pro, error: m.tasksError || null, doneOpen: m.tasksDoneOpen === true, extraNeeds: extra, handoffsHtml: tasksHandoffsHtml(m) })
+      + folderQuietHtml(m.folderQuiet)
       + (m.deleteHtml ? flow(m.deleteHtml, 'deleteHtml') : '');
   }
   const out = [];
@@ -387,6 +398,7 @@ export function nowPanel(m) {
   }
   // v4.13.0 fix round (audit F4): the needs snoozed on Home — grey, never hidden.
   out.push(flow(m.snoozedHtml, 'snoozedHtml'));
+  out.push(folderQuietHtml(m.folderQuiet));
   out.push(eyebrow(LATEST_HANDOFF, { id: 'prj-now-h', info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }) }));
   const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
   if (m.note) {

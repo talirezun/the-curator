@@ -59,10 +59,12 @@ const has = (x) => Number.isFinite(ms(x));
 function computerOf(c, now, laneOn) {
   const o = c && typeof c === 'object' ? c : {};
   const name = cleanName(o.name) || UNNAMED_COMPUTER;
-  // Lane off: a computer's facts arrive only with a backup — "as of its backup 20 hr ago".
-  const at = laneOn ? o.sentAt : o.backupAt;
+  // Lane off: a computer's facts arrive only with a backup — "as of its backup 20 hr ago". Lane on: its last change,
+  // and while that is not known yet the time it IS known by (second review 6: turning the lane on made a known time disappear).
+  const useLane = laneOn && has(o.sentAt);
+  const at = useLane ? o.sentAt : has(o.backupAt) ? o.backupAt : laneOn ? o.sentAt : o.backupAt;
   const age = has(at) ? fmtAge(at, now) : null;
-  const words = laneOn ? LAST_CHANGE(age || 'not known') : (o.backupKind === 'save' ? asOfWords('save', age || 'a time not known') : AS_OF_BACKUP(age || 'a time not known'));
+  const words = useLane || (laneOn && !has(at)) ? LAST_CHANGE(age || 'not known') : (o.backupKind === 'save' ? asOfWords('save', age || 'a time not known') : AS_OF_BACKUP(age || 'a time not known'));
   return { kind: 'computer', name, changeAt: has(at) ? at : null, age, words };
 }
 

@@ -4698,7 +4698,7 @@ function teamAskProjects(token) {
   const json = (url, o) => fetch(url, o).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (conn.storage_type === 'github') {
     json('/api/team/find', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ connection: id }) })
-      .then((j) => { if (j && j.ok === true && Array.isArray(j.projects)) put({ found: j.projects }); });
+      .then((j) => { if (j && j.ok === true && Array.isArray(j.projects)) put({ found: j.projects, findFailed: false }); else put({ findFailed: true }); });
   }
   const mirror = mirrorDomainFor(conn);
   if (!mirror) return;

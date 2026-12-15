@@ -24,7 +24,7 @@
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
-import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER, SKILLS_WORDS } from '../../shared/words.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER, SKILLS_WORDS, SKILLS_PART_WORDS } from '../../shared/words.js';
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
@@ -239,7 +239,7 @@ export function harnessRow(t, data, o = {}) {
 export function shortReason(f) {
   const k = String((f && f.kind) || '');
   if (k === 'bridge' || k === 'bridge-file') return 'Its connection to The Curator needs a fix';
-  if (k === 'skills') return f && f.reason === 'missing' ? 'Its skills are not installed' : 'Its skills are out of date';
+  if (k === 'skills') return f && f.word === SKILLS_WORDS.part ? SKILLS_PART_WORDS.row : f && f.reason === 'missing' ? 'Its skills are not installed' : 'Its skills are out of date';
   if (k === 'block-missing') return 'Its instructions don’t mention this project yet';
   if (k === 'block-outdated') return f && f.reason === 'blocks-antigravity'
     ? 'This older section can stop Antigravity from reaching its models'
@@ -2104,6 +2104,9 @@ export function instructionsCountLine(files) {
     const w = f && f.kind === 'ready' ? 'current' : String((f && f.word) || 'not checked').replace(/ · still works$/, ''); // a count only counts; the row says "still works"
     by.set(w, (by.get(w) || 0) + 1);
   }
+  // Second review 14: every file in ONE state that is not "current" and the head already names it ("No instructions"):
+  // "2 no instructions" said it twice. Say where instead.
+  if (by.size === 1 && !by.has('current')) { const n = [...by.values()][0]; return n === 1 ? 'in this file' : n === 2 ? 'in both files' : 'in all ' + fmtCount(n) + ' files'; }
   return [...by.entries()].sort((a, b) => (order.indexOf(a[0]) + 99 * (order.indexOf(a[0]) < 0)) - (order.indexOf(b[0]) + 99 * (order.indexOf(b[0]) < 0)))
     .map(([w, n]) => fmtCount(n) + ' ' + w).join(' · ');
 }
@@ -2732,7 +2735,7 @@ export function needTitle(kind, label, f) {
   const n = isStr(label) ? label : 'An agent harness';
   switch (kind) {
     case 'bridge': case 'bridge-file': return n + ' isn’t connected to The Curator';
-    case 'skills': return n + ' has no Curator skills';
+    case 'skills': return f && f.word === SKILLS_WORDS.part ? SKILLS_PART_WORDS.title(n) : n + ' has no Curator skills';
     case 'block-missing': return n + ' doesn’t know this project';
     case 'block-wrong': return n + ' opens another project';
     case 'block-outdated': return f && f.reason === 'blocks-antigravity' ? n + ' can’t reach its models until you update its instructions' : f && f.reason === 'domain-missing' ? n + ' can’t tell which domain this project is in' : n + ' reads old instructions';
@@ -2786,7 +2789,7 @@ export function needShortLine(f, fallback) {
     // marker's own text (any 200 characters from a file).
     case 'marker-wrong': return 'names another project, or this is the wrong folder';
     case 'wrong-scope': return 'its save' + (age ? ' ' + age : '') + ' went under “' + String((f && f.scope) || '?') + '” · one message fixes it';
-    case 'skills': return (f && isStr(f.folderDisplay) ? 'in ' + f.folderDisplay + ' · ' : '') + (f && f.reason === 'missing' ? 'get the skills' : 'get the new skills');
+    case 'skills': return (f && isStr(f.folderDisplay) ? 'in ' + f.folderDisplay + ' · ' : '') + (f && f.word === SKILLS_WORDS.part ? SKILLS_PART_WORDS.line : f && f.reason === 'missing' ? 'get the skills' : 'get the new skills');
     case 'bridge': case 'bridge-file': return 'its settings on this computer · set it up';
     default: return plainSteps(firstSentence(String(fallback || ''))[0] || '');
   }

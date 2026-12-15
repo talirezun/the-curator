@@ -55,7 +55,7 @@ import { freshnessTier } from '../shared/age.js';
 // (import-free, DOM-free — the suite still imports this module in Node).
 import { listRowBodyHtml } from '../shared/model-row.js';
 import { machineWord as thisMachine, browserPlatform } from '../shared/platform.js';
-import { READY_WORDS, SKILLS_WORDS, SKILLS_PART } from '../shared/words.js';
+import { READY_WORDS, SKILLS_WORDS, SKILLS_PART, SKILLS_PART_WORDS } from '../shared/words.js';
 import { shortMachineNames } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
@@ -1671,6 +1671,7 @@ export function guideStepReason(step, t, o = {}) {
   if (step.key === 'mcp' && !fix && connectionProvenHere(t) && !appOnlyHere(t)) return entryNotFoundReason(o.word);
   if (step.key === 'mcp' && !fix && connectionLostHere(t)) return lostReason(o.word);
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
+  if (step.key === 'skills' && t && t.skills && t.skills.answer && t.skills.answer.status === 'part') return SKILLS_PART_WORDS.row;
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
   if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
   if (step.key === 'save') {

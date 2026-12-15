@@ -307,14 +307,32 @@ export function goalHtml(m, pro) {
   return '<div class="prj-tasks-head">' + goal + (m.total ? stateBarHtml(m) + legendHtml(m) : '') + meta + (m.team ? teamLineHtml(m.team) : '') + '</div>';
 }
 
-/** The warnings the Spec carries: said verbatim, in BOTH layouts (rule 4). */
-export function warningsHtml(m) {
+/** One warning in words: the line number, the task if it names one, the reason, who can correct it; never the raw line (second review 3). */
+export function warningWords(w) {
+  const x = w && typeof w === 'object' ? w : {};
+  const raw = str(x.text);
+  const task = /\bT-\d{3,9}\b/.exec(raw);
+  const where = (Number.isInteger(x.line) ? 'Line ' + x.line : 'A line') + (task ? ', ' + task[0] : '');
+  const why = str(x.reason) || 'it could not be read';
+  const base = where + ': ' + why.replace(/[.]?$/, '') + '. The agent that plans the tasks can correct it.';
+  return base;
+}
+/** Pro's own detail of one warning: the line itself, with "…" where src/brain/spec.js cut it at 300 characters. */
+export function warningLine(w) {
+  const raw = str(w && w.text);
+  return raw ? raw + (raw.length >= 300 ? '…' : '') : '';
+}
+
+/** The warnings the Spec carries, in words, in BOTH layouts (rule 4); Pro adds the lines. */
+export function warningsHtml(m, pro) {
   const out = [];
   if (m.disagreement) out.push(notice({ tone: 'attention', title: 'Two computers name a different orchestrator.', line: m.disagreement }));
   if (m.warnings.length) {
     out.push(notice({ tone: 'attention', title: m.warnings.length === 1 ? 'One line of the Spec could not be read.' : fmtCount(m.warnings.length) + ' lines of the Spec could not be read.',
-      line: m.warnings.slice(0, 5).map((w) => (Number.isInteger(w.line) ? 'Line ' + w.line + ': ' : '') + str(w.text)).join(' · ')
+      line: m.warnings.slice(0, 5).map((w) => warningWords(w)).join(' · ')
         + (m.warnings.length > 5 ? ' · and ' + fmtCount(m.warnings.length - 5) + ' more' : '') }));
+    // Pro only: the lines themselves (never in the notice, so Simple loses no word of it).
+    if (pro) out.push('<div class="prj-sub" data-detail="pro">' + m.warnings.slice(0, 5).map((w) => warningLine(w)).filter(Boolean).map((l) => '<p><code>' + esc(l) + '</code></p>').join('') + '</div>');
   }
   if (m.team) out.push(teamNoticesHtml(m.team));
   return out.join('');
@@ -396,7 +414,7 @@ export function boardCardHtml(t, col) {
   const asked = t.needsYou === 'accept';
   return '<div class="prj-tcard' + (need ? ' is-need' : '') + (t.state === 'merged' ? ' is-merged' : '') + '" data-task="' + esc(t.id) + '" data-col="' + esc(col) + '">'
     + '<p class="prj-tcard-top"><span class="prj-task-id">' + esc(t.id) + '</span>' + (t.live ? inUseNowMark() : '') + marker(t.mark.kind, { word: t.mark.word }) + '</p>'
-    + row({ id: 'task:' + t.id, title: t.title, metaHtml: '<span class="prj-task-mono" aria-hidden="true">' + esc(t.mono) + '</span><span>' + esc(t.who || t.by || '—') + '</span>', opens: !asked, targetId: 'prj-tcard-' + idOf(t.id) })
+    + row({ id: 'task:' + t.id, wrapMeta: true, title: t.title, metaHtml: '<span class="prj-task-mono" aria-hidden="true">' + esc(t.mono) + '</span><span>' + esc(t.who || t.by || '—') + '</span>', opens: !asked, targetId: 'prj-tcard-' + idOf(t.id) })
     + (meta.length ? '<p class="prj-tcard-meta">' + meta.join('') + '</p>' : '')
     + '</div>';
 }
@@ -431,7 +449,7 @@ export function tasksPanel(m, o = {}) {
   const out = [];
   if (o.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s Tasks.', line: o.error }));
   out.push(goalHtml(m, pro));
-  out.push(warningsHtml(m));
+  out.push(warningsHtml(m, pro));
   out.push(tasksNeedsHtml(m, o.extraNeeds, { opens: !(pro && m.total) }));
   if (!m.total) out.push(noTasksHtml(m));
   else if (pro) out.push('<section class="prj-tasks-sec" aria-label="' + esc(BOARD) + '"><h2 class="prj-eyebrow">' + esc(BOARD) + infoTip({ id: 'prj-tasks-info', key: 'projects.tasks' }) + '</h2>' + boardHtml(m) + '</section>');

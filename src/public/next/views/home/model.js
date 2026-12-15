@@ -29,7 +29,7 @@ import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js'
 import { BACK_UP_NOW } from '../../shared/verbs.js';
 import { arrivals } from '../../shared/arrivals.js';
 import { NOT_NOW, SNOOZED, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, ORCHESTRATOR, TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP,
-  brainRow, HOME_U3, WAITING_FOR_GITHUB } from '../../shared/words.js';
+  brainRow, HOME_U3, WAITING_FOR_GITHUB, projectRow } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
@@ -156,7 +156,7 @@ export function homeNeeds(o = {}) {
     const from = (Array.isArray(c.local_domains) ? c.local_domains : []).map(nameOf);
     out.push({
       key: 'team:' + c.id, brain: 'team',
-      title: fmtCount(s.count) + (s.count === 1 ? ' page is ready to send to ' : ' pages are ready to send to ') + (str(c.label) || 'a Shared Brain'),
+      title: fmtCount(s.count) + (s.count === 1 ? ' page is ready to send to ' : ' pages are ready to send to ') + (str(c.label) ? 'the Shared Brain ' + str(c.label) : 'a Shared Brain'),
       detail: (from.length ? 'from ' + from.join(', ') + ' · ' : '') + TM.SEND_REASON,
       fix: { kind: 'send', label: 'Send ' + fmtCount(s.count), paid: TM.sendPaid(c), target: c.id },
     });
@@ -1212,7 +1212,8 @@ export function leftRow(item) {
       : { section: item.kind === 'agent' ? 'connect' : 'agents-brain', item: item.key };
   return {
     key: 'left:' + item.key, brain: item.kind === 'section' ? 'setup' : 'agents', level: item.level, setup: true,
-    title: item.title, detail: item.detail, short: item.title,
+    // second review 16: a project is named as one ("Project engine-sim"), as the sidebar and the needs list already do
+    title: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title, detail: item.detail, short: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title,
     fix: { kind: 'door', label: FIX_IN_SETUP, door },
   };
 }
