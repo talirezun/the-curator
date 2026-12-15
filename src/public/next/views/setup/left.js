@@ -151,6 +151,9 @@ function projectEntry(it, x) {
     const need = instructionsNeed(needs, pf ? pf.states : null);
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: need ? need.sentence : LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true,
       files: need ? need.files : pf ? pf.states : null, ...(need ? { file: need.file, need: need.sentence } : {}) };
+  } else if (it.stops === true) {
+    // v4.19.0 (F19): an old section that can really stop an agent is a need on every screen.
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: W(it.stopsWords), sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', stops: true };
   } else if ((pf && pf.older.length) || (!pf && has('instructions-old'))) {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.update, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions' };
   }

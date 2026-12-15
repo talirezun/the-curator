@@ -2,8 +2,7 @@
 //
 // PURE markup helpers, from the kit only: the steps rail (shared/viz.js
 // stepsRail), the outcome line (`su-outcome` + a marker), choice cards
-// (`su-card`, STYLE-AUDIT §3 F), the two directions of A6, a back link
-// (`kit-link` with its own words, "‹ All projects"), the text field (`cn-field`).
+// (`su-card`, STYLE-AUDIT §3 F), the two directions of A6, the text field (`cn-field`).
 //
 // THE FLOW INTERFACE (every flows/*.js exports one `flow` object):
 //   id        the flow id (target.js FLOW_IDS)
@@ -12,6 +11,9 @@
 //   load?(st, api) → Promise        reads the server (never writes)
 //   html(st, ctx) → string          PURE: the flow's body (ctx = {pro, overview})
 //   press(act, el, st, api) → *     a press inside the flow (data-su-act)
+//   back?(st) → act|null            the press that goes one step back (the crumb's Back)
+//   input?(el, st, api)             a field changed (never a secret into `st`)
+//   idle?(st) → bool                nothing unfinished here: another project may take the panel
 // `api` (views/setup/wire.js) = { get, post, put, del, render, changed, focus,
 // finish, open, page, copy, value, pro, overview }. A flow never touches the
 // DOM itself except through api.value(id) (the field it drew); a secret is
@@ -38,11 +40,6 @@ export function railHtml(label, steps, step, done) {
   const n = Math.min(steps.length, Math.max(1, Number(step) || 1));
   const spec = steps.slice(0, 3).map((l, i) => ({ label: l, state: i + 1 < n || (done === true && i + 1 === n && n === steps.length) ? 'done' : i + 1 === n ? 'now' : 'todo' }));
   return '<div class="su-rail">' + stepsRail({ label, kind: spec.some((x) => x.state === 'now') ? 'wizard' : 'todo', steps: spec }) + '</div>';
-}
-
-/** "‹ All projects" — the one back form (s02, s06). */
-export function backLink(label, act) {
-  return '<p class="su-lead">' + optionButton({ cls: 'kit-link', act: act || 'flow-back', extra: ' data-kit-link', inner: '‹ ' + esc(label) }) + '</p>';
 }
 
 /** An outcome, said in both layouts: a marker and the sentence. */
@@ -79,10 +76,10 @@ export function directionsHtml(dir, o) {
     '</div>';
 }
 
-/** The main presses: one primary, then a quiet Back. */
+/** The main presses: one primary, and at most one quiet way out ("Not now"). Back is the crumb's button, never a second one here (v4.19.0, F5). */
 export function mainActs(primary, back) {
   return '<p class="su-acts su-acts-main">' + (primary ? button(Object.assign({ kind: 'primary' }, primary)) : '') +
-    (back ? button({ kind: 'quiet', label: back.label || 'Back', id: back.id || 'su-back', attrs: { 'data-su-act': back.act || 'back' } }) : '') + '</p>';
+    (back ? button({ kind: 'quiet', label: back.label, id: back.id, attrs: { 'data-su-act': back.act } }) : '') + '</p>';
 }
 
 /** A labelled text field (the kit's `cn-field`). Secrets: type password, never a value. */

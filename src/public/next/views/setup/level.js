@@ -22,7 +22,7 @@ import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
-import { setupHeldWords } from '../../shared/words.js';
+import { setupHeldWords, TEAM_SETUP } from '../../shared/words.js';
 import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
 import { liveLine, optionButton, headTools } from './page.js';
 
@@ -117,6 +117,8 @@ export function cardText(it) {
     if (it.group === 'skills') return it.title + ' is connected, but its Curator skills were not found here.';
     return it.title + ' is on this computer but can’t use your brain yet.';
   }
+  // v4.19.0 (F19): an old section that can stop an agent: what is wrong, never "its agents still work".
+  if (it.stops) return (it.detail || 'An old Curator section can stop an agent from working here').replace(/[.]?$/, '.');
   if (it.team) return 'This project is shared with your team. Choose whether its agent instructions change; leaving it as it is settles it.';
   if (it.adds) {
     // v4.18.0 (P3): the real need first — the file that would change and why.
@@ -273,17 +275,29 @@ export function itemPageHtml(line, item, e) {
   return crumbHtml(line.title) + doneLinesHtml(x.done) + calmCard + facts + optional;
 }
 
+/** The project of a Team project press ("ticket-search · project.json" until the server names it). Pure. */
+export function teamProjectOf(r) {
+  const d = r && r.items && r.items[0] ? String(r.items[0].display || '') : '';
+  const m = /^([a-z0-9][a-z0-9._-]{0,99}) · project\.json$/i.exec(d);
+  return r && typeof r.project === 'string' && r.project ? r.project : m ? m[1] : '';
+}
+
 /** Level 2: Recent changes (this computer's Setup runs, 30 days), each with Undo. */
 export function recentPageHtml(runs, done) {
-  const list = (Array.isArray(runs) ? runs : []).filter((r) => r && r.kind !== 'undo');
+  const all = Array.isArray(runs) ? runs : [];
+  // v4.19.0: a press in a Team project is undone by its own route; its Undo is a run of its own that names it.
+  const putBack = (r) => r.undone === true || (r.kind === 'team' && all.some((u) => u && u.kind === 'undo' && u.undoes === r.runId && u.complete === true));
+  const list = all.filter((r) => r && r.kind !== 'undo');
   const rows = list.length ? '<ul class="su-list su-list-flat">' + list.map((r) => {
     const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
     // v4.18.0 (P8b): a Remove is ONE change to the person ("Removed The Curator from Claude Code’s settings").
     const rm = r.kind === 'remove' && Array.isArray(r.harnesses) && r.harnesses[0] ? 'Removed The Curator from ' + labelOfHarness(r.harnesses[0]).replace(/\s*\([^)]*\)\s*$/, '') + '’s settings' : '';
     const title = rm || what[0] || 'Setup changed something here';
-    const sub = (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (r.undone ? 'put back' : 'Undo works for 30 days');
-    return '<li class="su-fact">' + markerShape(r.undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
-      (r.undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
+    const undone = putBack(r);
+    const where = r.kind === 'team' ? teamProjectOf(r) : '';
+    const sub = (where ? TEAM_SETUP.recentWhere(where) + ' · ' : '') + (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (undone ? 'put back' : 'Undo works for 30 days');
+    return '<li class="su-fact">' + markerShape(undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
+      (undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
   }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
   return crumbHtml(LEVEL_TEXT.recent) + doneLinesHtml(done) + rows;
 }

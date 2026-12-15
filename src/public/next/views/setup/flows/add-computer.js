@@ -84,6 +84,8 @@ export const flow = {
       api.render();
     }
   },
+  /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
+  back(st) { return !st.done && st.step > 1 ? 'prev' : null; },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     const ov = ctx && ctx.overview;
@@ -116,14 +118,14 @@ export const flow = {
         '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect an agent harness', id: 'su-ac-connect', attrs: { 'data-su-act': 'harness', 'data-su-value': '' } }) + '</p>' +
         (key && key.state !== 'ready' ? drawerGroup({ label: 'API key', rows: [{ kind: key.state === 'off' ? 'off' : 'needs-you', title: 'API key', word: key.state === 'off' ? undefined : 'Needs you',
           sub: 'Keys never travel. Only using agents? You don’t need one.', action: key.state === 'off' ? undefined : { kind: 'secondary', label: 'Add an API key…', attrs: { 'data-su-act': 'api-key' } } }] }) : '') +
-        mainActs({ label: 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'next' } }, { act: 'prev' });
+        mainActs({ label: 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'next' } });
     }
     const needs = folderNeeds(ov);
     return rail + '<p class="su-lead">Each project’s folder on this computer. The Curator finds it where the project’s files name it.</p>' +
       (needs.length ? drawerGroup({ label: 'Projects', rows: needs.map((p) => ({ kind: p.group === 'idle' ? 'off' : 'needs-you', title: words(p.title, false), sub: words(p.summary, pro),
         word: p.group === 'idle' ? undefined : 'Needs you', action: { kind: 'secondary', label: 'Set the folder…', attrs: { 'data-su-act': 'folder', 'data-su-value': p.id.slice(8) } } })) })
         : '<p class="su-line" data-never-pro>Every project you use here has its folder.</p>') +
-      mainActs({ label: 'Done', id: 'su-ac-done', attrs: { 'data-su-act': 'done' } }, { act: 'prev' });
+      mainActs({ label: 'Done', id: 'su-ac-done', attrs: { 'data-su-act': 'done' } });
   },
   async press(act, el, st, api) {
     const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';

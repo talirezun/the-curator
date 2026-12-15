@@ -107,7 +107,7 @@ function step1(st, ctx) {
     drawerSection({ label: 'Which agent harness?', body: list }) +
     (cards ? drawerSection({ label: 'What for?', body: cards }) : '<p class="su-line" data-never-pro>A custom agent harness is connected by a prompt you copy into it. Continue to get it.</p>') +
     (st.fault ? refusalHtml(st.fault, false) : '') +
-    mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy }, st.canBack ? { act: 'flow-back' } : null);
+    mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy });
 }
 
 function step2(st, ctx) {
@@ -115,7 +115,7 @@ function step2(st, ctx) {
   const label = st.label || 'it';
   if (st.planError) {
     return railHtml('Connect your AI agent', CONNECT_STEPS, 2) + refusalHtml(st.planError, pro) +
-      mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } }, { act: 'back' });
+      mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } });
   }
   const pm = planModel(st.plan, label, pro);
   const rows = pm.rows.map((r, i) => {
@@ -152,7 +152,7 @@ function step2(st, ctx) {
     grp + pm.glosses.map((g) => '<p class="su-gloss" data-su-gloss>' + esc(g) + '</p>').join('') + lines + dirs + ext +
     (st.applyError ? refusalHtml(st.applyError, pro) : '') +
     saidLine(st.copied) +
-    mainActs(primary, { act: 'back' }) +
+    mainActs(primary) +
     (pro && pm.command ? '<pre class="su-pre">' + esc(pm.command) + '</pre>' : '') + (pro && dir === 'agent' && pm.prompt ? '<pre class="su-pre su-pre-prompt">' + esc(pm.prompt) + '</pre>' : '') + adds;
 }
 
@@ -328,6 +328,8 @@ export const flow = {
     if (st.role === 'build' && !st.projects) await loadProjects(st, api);
     if (st.auto && st.step === 1 && !st.plan) { st.auto = false; await plan(st, api); }
   },
+  /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
+  back(st) { return st.card || st.step !== 2 ? null : 'back'; },
   html(st, ctx) {
     if (st.card) return cardBody(st, ctx);
     if (st.step === 2) return step2(st, ctx);

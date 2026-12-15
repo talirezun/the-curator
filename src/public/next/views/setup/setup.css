@@ -330,3 +330,31 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-num b { color: var(--text); font-weight: var(--weight-medium); }
 .su-card-file { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-6) 0 var(--space-3); font: var(--type-body-sm); color: var(--text-3); }
 .su-card-file code { font: var(--text-xs)/1.4 var(--font-mono); color: var(--text); }
+
+/* ── v4.19.0 (package U1; pictures 01c, 02–04d, 08a, 08b) ─────────────────────
+   A level-2 page is the panel itself, without a card around it: the crumb, then
+   its parts with one gap. Existing tokens only. */
+.su-sec.is-page { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.su-sec.is-page > .su-sec-b { padding: 0; }
+.su-sec.is-open.is-page .su-acts-main { margin-left: 0; margin-right: 0; padding: 0 0 var(--space-6); background: var(--surface-overlay); border-top: 0; }
+.su-stack { display: flex; flex-direction: column; gap: var(--space-6); }
+/* Here a refusal stands right above the press: the press scrolls with it and never covers it. */
+.su-sec.is-open.is-page .su-stack .su-acts-main { position: static; padding-bottom: 0; }
+.su-stack > .kit-drawer-grp, .su-stack > .kit-drawer-grp + .kit-drawer-grp, .su-stack > .kit-notice { margin: 0; }
+/* A fact line with its leading mark; a question above its choice cards. */
+.su-note { display: flex; align-items: flex-start; gap: var(--space-3); }
+.su-note > svg { flex: none; margin-top: 2px; color: var(--text-2); }
+.su-note > span { min-width: 0; overflow-wrap: anywhere; }
+.su-ask { margin: 0 0 calc(-1 * var(--space-3)); }
+/* A numbered card of an outcome: a plain surface, no recommendation tint. */
+.su-nextcard.is-step { margin: 0; border-color: var(--border); background: var(--surface); }
+.su-card-s .kit-link { display: inline; font-size: inherit; }
+/* Names wrap in Setup, they are never cut. */
+.su-stack .kit-drawer-row-title, .su-stack .kit-drawer-row-sub, .su-stack .kit-notice, .su-card-text > span { overflow-wrap: anywhere; white-space: normal; }
+/* The sentence that says why the panel stayed is in sight wherever the panel is scrolled. */
+.su-held { position: sticky; top: 0; z-index: 2; margin: 0 0 var(--space-5); padding: var(--space-3) 0; background: var(--surface-overlay); }
+/* "Copied ✓" on a primary keeps the primary's own ink (the kit's green is for a quiet face). */
+.su-panel .btn-primary.kit-copied { color: var(--text-on-accent); }
+/* What the team sees: an agent's text, word for word, read as text. */
+.su-sent .su-group-h { margin-bottom: var(--space-2); }
+.su-sent-text { margin: 0; color: var(--text-2); font: var(--type-body-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
