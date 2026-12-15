@@ -431,8 +431,12 @@ desktop/          — the Electron shell (macOS .dmg and, since 2026-11-20, the 
                     shared downloader, update-release.js the release pick (src/routes/config.js's)
     shell-platform.js — every win32 fork main.js makes, as pure functions (AUMID, close-to-tray, tray
                     clicks, tooltip clamp, About dialog)
-    tray-*.js, tray-menu-win.js, tray-icon-win.js — the menu bar / tray widget (Windows re-expression
-                    of the same menu; coloured tray icon)
+    tray-glance.js (rows, pure) · tray-reader.js (when it reads) · tray-menu.js (native menu) ·
+                    tray-place.js (a press's place) · menu-marks.js (five marks) · tray-popover*.js and
+                    tray-icon*.js (Windows popover, icons) — the v4.19.0 widget: three answers, one reading
+                    (src/brain/glance.js). Gone in v4.19.0: tray-model, pulse-strip, menu-dots, resume-prompt,
+                    menu-bars, tray-menu-win, tray-remote
+    browser-cache.js — v4.19.0: the old `Cache` / `Code Cache` folders removed once, quietly (no HTTP cache)
     folder-dialog.js — the Electron folder dialog behind the pickFolder desktop hook
     menu.js       — the application menu (Mac app menu; Windows File / Edit / View / Window / Help)
 scripts/
@@ -508,6 +512,22 @@ src/brain/backup-needs.js      — C-10: Backup's needs as data (pure)
 src/brain/time-machine.js      — C-9: tmutil read-only line
 src/brain/raw-names.js         — C-12: garbled original names (detect, plan, apply)
 src/brain/quiet-tick.js          — v4.19.0: the two once-a-minute background looks rest until something changed
+src/brain/team-view.js           — v4.19.0 Team projects: formats, limits, validators, the offer hash, the one rule that turns branches into a view (pure)
+src/brain/team-record.js         — Team projects: EVERY press of a person (start, join, answer, orchestrator, share, leave, remove, stop, undo, settle). Routes and the app only; never mcp/, src/cli/ or the transport
+src/brain/sharedbrain-team.js    — Team projects: the transport over GitHub's REST API (no git process): one branch per person and computer; Enterprise-licensed like the other Shared Brain files
+src/brain/sharedbrain-team-check.js — the one pure rule that decides who pushed a copy
+src/brain/glance.js              — the widget's one reading (Home's three answers); src/routes/glance.js is GET /api/glance
+src/brain/widget-signal.js       — how the widget hears the app's tick and Home (one listener, none when the widget is off)
+src/brain/project-reads.js       — a read of a project on this computer is kept as proof of "Can continue" (`<user data>/.project-reads.json`, 0600, never synced)
+src/brain/page-path.js           — relPathOf(): a wiki page has ONE spelling on every system
+src/routes/team.js               — /api/team/* (options, start, connect, find, join, answer, share, leave, stop, remove, orchestrator, undo, check, sent, held)
+src/public/next/shared/arrivals.js — the ONE answer to "is everything in step?" for Home, Tasks, Setup and the widget
+src/public/next/shared/while-visible.js — repeating timers that rest while the window is hidden
+src/public/next/views/setup/flows/team*.js — Setup's Team flows (start, join, leave, remove, stop, what the team sees)
+src/public/next/views/projects/team.js, team-wire.js — the Tasks tab's Team parts (accepting, who plans, held changes)
+<user data>/.team/               — Team projects: index.json, read-only copies of others' branches, send records, lock (paths.js getTeamDir; never under domains/)
+scripts/live-team-check.mjs      — the live GitHub test a person runs (two tokens, asked there, never in a chat); scripts/fixtures/fake-github.js is the suites' GitHub
+scripts/resource-gate.mjs        — the release's idle-cost measurement (operations.md)
 src/brain/health-background.js — C-7: the idle background Health scan
 src/routes/computers.js        — /api/computers, PUT /this, /api/presence
 src/routes/raw-names.js        — /api/raw-names/preview, /fix

@@ -311,3 +311,12 @@ implementing either mode; nothing in it describes shipped behaviour.
   the reveal opens one domain's `raw/` (named by domain only, realpath
   contained); `tmutil destinationinfo` / `isexcluded` only (never
   `latestbackup`), 3 s, cached 10 min, `null` ⇒ say nothing.
+
+## v4.19.0 — Team screens, the widget, one answer for "in step", Ready to start
+
+- **One answer to "is everything in step?"** `shared/arrivals.js` `arrivals()` serves Home, Tasks, Setup and the widget. It never says "kept in step" without an arrival to show; the connection shows its last CHECK, a computer or person their last CHANGE; another person's time is "as of their last update", never "live". With the lane off, one door (`LANE_DOOR`, Setup › Backup › the lane's card) shows on Home when Backup is connected and there is another computer. `lane.connection` replaces `state` for this; `state` still says only whether something is wrong.
+- **Words.** A name never stands alone (introduced by what it is), and never goes on a button or a Setup title; a person's text is never an argument of a word function; "Simple" never says branch, pushed, orchestrator or activity. `shared/words.js` holds the Team, widget, Ready and skills words; `test-names-introduced.js` pins them.
+- **The widget is three answers, one reading, one level, off by default.** `glance.js` + `tray-glance.js` (see [architecture](../architecture.md#the-menu-bar-widget-desktoplibtray-glancejs--srcbrainglancejs)). No timer, file watch or request of its own; it reads on open, after Home, and after the app's tick brought or sent something (one reading per 30 s of news). The save chart, project and domain lists, submenus, Copy actions and the brief's age are gone. A reading that could not be completed says so, never "Nothing needs you".
+- **Ready to start replaces "Not here yet".** Connected here, nothing to fix, not read or saved here: grey, no warning, no count. "Can continue" needs a read or a save from this computer (`projectProof`, `project-mark.js`).
+- **Setup follows the project (F16), the status word is its own press (F18), one proof and one time per mark (F17, F8)** are in the v4.19.0 paragraph above; the widget's presses open Setup at the same flows Home's doors do (`views/projects/doors.js` `SETUP_FLOWS` is checked against Setup's flows by `test-setup-target.js`).
+- **Delete refuses a live Team project** and the card shows Leave or Stop in place of the bare refusal.
