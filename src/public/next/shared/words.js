@@ -686,6 +686,7 @@ export const TEAM_PAGE = Object.freeze({
   notSent: (tasks) => (tasks && tasks.length ? 'The handoff for ' + joinList(tasks) : 'A change') + ' was not sent to the team: it seems to contain a password or key.',
   // the accept drawer (07b)
   askedAgain: 'The text changed since you accepted it, so you are asked again.',
+  reviewHead: (person) => cleanName(person) + ' asks your agent to review this.',
   goalHead: 'Goal of the project',
   noNote: 'Nothing more was written than the title.',
   removedHidden: 'We removed hidden characters from this text. Your agent gets exactly what you see here.',
@@ -708,6 +709,8 @@ export const TEAM_PAGE = Object.freeze({
   planAccept: 'Accept the planning',
   planTaken: 'Your agent plans the tasks now',
   planKept: (label) => cleanName(label) + ' keeps planning the tasks',
+  // somebody came from Home for something that was settled meanwhile
+  arrivalGone: 'That is settled by now. These are the tasks as they are.',
   // a change by the wrong person (08c)
   fileOf: Object.freeze({ team: 'Who is in the project', spec: 'The tasks', me: 'Their part in the project', member: 'Their name and computer', answers: 'Their answers to tasks', reports: 'How far their tasks are', format: 'Version' }),
   handoffOf: (task) => 'Short handoff for ' + task,

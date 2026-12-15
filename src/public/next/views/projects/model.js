@@ -1872,9 +1872,9 @@ export function needHeadline(it, data, now = Date.now()) {
  * THE NEEDS-YOU ITEMS (band 3): ONE PER PROBLEM, reason first, exactly ONE
  * fix. Built from the SAME to-fix lines the v4.9.0 notices said (every
  * warning keeps its words — never-hide), another copy of the project, the
- * project's folder when it is not set, and a harness whose only step left is
- * (v4.19.0 §10) — never a missing first save — plus the page's own (`o.extra`, e.g.
- * the read-first documents over budget).
+ * project's folder when it is not set (v4.19.0 §10: never a missing first
+ * save), plus the page's own (`o.extra`, e.g. the read-first documents over
+ * budget).
  *   · A line with no press of its own gets "Open its steps" (its drawer); a
  *     line with neither stays a notice on its tab (`o.rest` collects it).
  *   · ANOTHER COMPUTER'S line (a save there under another name) is never a

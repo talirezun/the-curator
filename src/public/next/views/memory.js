@@ -440,6 +440,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
 import { tasksModel, tasksSentence, taskDrawerParts, replyPrompt } from './projects/tasks.js';
 import { createTasksStore, createBoardFlip, openTaskPr } from './projects/tasks-wire.js';
+import { createTeamPage, TEAM_DRAWERS } from './projects/team-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
@@ -480,10 +481,9 @@ import { failText, withDetailOf, supportOf, errorLines } from '../shared/foundat
 // WHY. The maintainer's verdict on the shipped screen was that work-streams
 // were hard to FIND: a dropdown answers "which one am I looking at" and
 // refuses to answer "what have I got, and which of them moved today" — you
-// have to open it, read it, close it, and hold the list in your head. The
-// menubar widget has answered that question for Mac users since v3.37.0 by
-// showing the rows; this screen now shows the same rows, which is also the
-// first time a Windows or Linux user has been able to see them at all.
+// have to open it, read it, close it, and hold the list in your head. This screen
+// shows the rows, on every system (v4.19.0: the menu-bar and tray widget no
+// longer lists them; it says what needs you and who is working where).
 //
 // `renderWorkStreams` therefore renders a TABLE, one row per (scope, machine)
 // pair, newest first, each row a button — no picker, no cfg, no menu.
@@ -622,7 +622,7 @@ const JOURNAL_MORE = 50;
 // the two pickers it replaced and wrong at the size a real project reaches: a
 // project that has run for a month across two machines is twenty rows, and the
 // table then owns the page the same way the journal did before it was folded.
-// Five is what the menubar widget shows for the same reason, and it is enough
+// Five is enough
 // to answer the question the table exists for — "which of these moved today?".
 //
 // THE FOOTER IS THE LIST'S OWN ROW, the shape views/domains.js settled for
@@ -678,11 +678,9 @@ const POLL_BASE_MS = 20000;
 const POLL_DUTY = 20;              // spend at most 1/20th of the wall clock refreshing
 const POLL_MAX_MS = 300000;
 
-// ── THE AGE CLOCK IS NOT THE POLL, and conflating them is how the menubar
-//    widget's one useful property would have been lost here ────────────────
+// ── THE AGE CLOCK IS NOT THE POLL ────────────────────────────────────────
 //
-// The freshness reading on the handoff is the widget's reading, and a widget
-// ticks. The poll above is a NETWORK cost and is throttled accordingly; the
+// The freshness reading on the handoff is an age, and an age moves. The poll above is a NETWORK cost and is throttled accordingly; the
 // age clock is arithmetic over a timestamp already in hand, so it costs one
 // Date.parse per painted reading per second and asks the server nothing.
 //
@@ -1248,6 +1246,20 @@ function prjTasksResp() {
 function prjTasksModel(tr) {
   return tasksModel(tr, { pro: isPro(), domain: state.activeDomain, project: state.activeProject });
 }
+/** v4.19.0: a Team project's drawers and presses (views/projects/team-wire.js owns what a press may do). */
+const teamPage = createTeamPage({
+  project: () => ({ domain: state.activeDomain, project: state.activeProject }),
+  model: () => { const tr = prjTasksResp(); return tr ? prjTasksModel(tr) : null; },
+  refresh: () => tasksStore.refresh(state.activeDomain, state.activeProject),
+  open: (w) => showPrjDrawer(w, myMountToken),
+  current: () => (prjDrawerOpen && isCurrentReader(prjDrawerOpen.epoch) ? prjDrawerOpen : null),
+  close: () => { closeReader(); prjDrawerOpen = null; },
+  focus: (ids) => { const id = ids.find((x) => x && document.getElementById(x)); if (id) prjFocus(id); },
+  needIds: () => [...document.querySelectorAll('.prj-page .kit-home-needs button')].map((b) => b.id).filter(Boolean),
+  root: () => document.getElementById('reader-root'),
+  toast: showToast,
+  pro: isPro,
+});
 let loadGate = null;
 let pollTimer = null;
 // The 1-second age clock (see AGE_TICK_MS). Held here, beside pollTimer, so
@@ -1668,8 +1680,7 @@ function schedulePoll(token) {
  * THE AGE CLOCK — one second, `textContent`, and NOTHING else.
  *
  * ── WHY IT EXISTS ───────────────────────────────────────────────────────
- * The menubar widget carries two readings a non-Mac user has never had: a
- * freshness colour and an age that MOVES. "Saved 3 min ago" that sat frozen
+ * A handoff carries a freshness colour and an age that MOVES. "Saved 3 min ago" that sat frozen
  * for twenty minutes is the same class of defect as the mtime reading
  * effectiveSave exists to fix — a figure that has quietly stopped being true.
  * The pane's own repaint is governed by screenSignature, which is folded
@@ -2618,7 +2629,10 @@ export function requestProject(domain, project, opts) {
   // v4.18.0 (contract §6 needs fix target): Home's "Review…" names a TASK — the
   // arrival opens the Tasks tab and that task's drawer, focus in the drawer.
   const task = opts && typeof opts.task === 'string' && /^T-\d{3,}$/.test(opts.task) ? opts.task : null;
-  pendingNeedsFocus = opts && opts.needs === true ? (task ? { domain: d, project: p, task } : { domain: d, project: p }) : null;
+  // v4.19.0: and a Team need names the change by the wrong person (`held`) or the request to plan (`plan`).
+  const held = opts && typeof opts.held === 'string' && /^\d{1,12}-[0-9a-f]{8}$/.test(opts.held) ? opts.held : null;
+  const plan = !!(opts && opts.plan === true);
+  pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p, ...(task ? { task } : {}), ...(held ? { held } : {}), ...(plan ? { plan } : {}) } : null;
 }
 
 /** C-14: a project to open on Next session's needs home, once. */
@@ -3706,8 +3720,7 @@ function restoreFocus() {
 /**
  * The rail's project list, GROUPED ACTIVE / IDLE (v3.74.0; by domain before).
  *
- * Two headings — "Active · last 24 h" and "Idle", the menubar widget's own
- * split (see the block inside) — and, inside each, the domain order the index
+ * Two headings — "Active · last 24 h" and "Idle" (see the block inside) — and, inside each, the domain order the index
  * returned. The list is deliberately NOT re-sorted by recency within a group:
  * a rail that reorders itself between visits is disorienting, and recency
  * already decides the initial SELECTION (see initialPick), which is the place
@@ -3811,11 +3824,10 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
   // other domain's.
   const identity = identityMap && typeof identityMap === 'object' && !Array.isArray(identityMap)
     ? identityMap : null;
-  // ── ACTIVE / IDLE, THE WIDGET'S SPLIT (v3.74.0, the parity rule) ─────────
+  // ── ACTIVE / IDLE (v3.74.0) ──────────────────────────────────────────────
   //
-  // The menubar widget leads with "ACTIVE · LAST 24 H" and folds the rest
-  // under "IDLE"; a fact the widget shows must also be in the app (v3.66.0,
-  // no widget-only fact). The boundary is the APP'S OWN, not a second
+  // Since v4.19.0 this list is the only place that splits projects so: the
+  // menu-bar and tray widget no longer lists projects. The boundary is the APP'S OWN, not a second
   // threshold table: a row is active when its newest save sits in the
   // `live`, `recent` or `today` tier of `freshnessTier` — under 24 hours on
   // the same clock (`effectiveSave`) the row's dot and age already use, so a
@@ -3895,8 +3907,7 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
         // borrowing "nothing written yet" from a domain that has no pages.
         ageFallback: 'no save yet',
         // "WORKING ON:" IN THE RAIL, on line THREE. `headline` rides on every
-        // index row and nothing had ever rendered it; the menubar widget
-        // leads with it. It sat on line TWO, ABOVE the figure — the one place
+        // index row and nothing had ever rendered it. It sat on line TWO, ABOVE the figure — the one place
         // the two rails' anatomy really differed — and it is a LAST EVENT,
         // which is the slot Domains' "Ingested · <title>" already occupies.
         // OMITTED rather than filled with a placeholder when there is none.
@@ -5241,11 +5252,20 @@ function taskDrawer(id) {
       route: h.route && typeof h.route === 'object' ? routeOf(null, h.route) : null,
       textHtml: split ? renderMarkdown(split.body) : '', waiting: !!(got && got.waiting) };
   }
-  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff });
+  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff, md: renderMarkdown });
   if (!parts) return null;
   return drawerContent({ kicker: parts.kicker, brain: 'agents', title: parts.title, marker: parts.marker, line: parts.line,
     infoHtml: kitInfoTip({ id: 'prj-task-drawer-info', key: 'projects.tasks' }),
     body: parts.body, footer: parts.footer, returnFocusTo: 'prj-task-' + String(id).replace(/[^A-Za-z0-9_-]/g, '-') });
+}
+
+/** v4.19.0: what somebody asks of this person, who plans, a change by the wrong person (pictures 07b, 08c). */
+function teamDrawer(w) {
+  const tr = prjTasksResp();
+  // Taken meanwhile (here, or on another computer of this person): the task's own drawer.
+  if (w.kind === 'offer' && tr && tr.team && (tr.team.asked || []).some((a) => a && a.kind + ':' + a.task === w.key && a.state === 'accepted')) return taskDrawer(String(w.key).split(':')[1]);
+  const p = teamPage.parts(w);
+  return p ? drawerContent({ kicker: p.kicker, brain: 'agents', title: p.title, marker: p.marker, line: p.line, body: p.body, footer: p.footer, returnFocusTo: w.back || undefined }) : null;
 }
 
 /** v4.18.0: a task press — open its pull request, copy a reply for the orchestrator. → true when handled. */
@@ -5356,7 +5376,8 @@ function prjDrawerContent(w) {
           : w.kind === 'history' ? historyDrawer()
             : w.kind === 'save' ? saveDrawer(w)
               : w.kind === 'older' ? olderDrawer()
-                : w.kind === 'task' ? taskDrawer(w.key) : null;
+                : w.kind === 'task' ? taskDrawer(w.key)
+                  : TEAM_DRAWERS.includes(w.kind) ? teamDrawer(w) : null;
 }
 
 
@@ -5367,6 +5388,10 @@ function prjDrawerSig(c) {
 
 /** Open (or repaint) a page drawer and bind its controls. */
 function showPrjDrawer(which, token) {
+  // v4.19.0: a task somebody asks this person to take opens as that request.
+  if (which.kind === 'task' && which !== prjDrawerOpen) { const t = teamPage.forTask(which.key); if (t) which = { ...which, ...t }; }
+  const teamish = which.kind === 'task' || TEAM_DRAWERS.includes(which.kind);
+  if (teamish && which !== prjDrawerOpen) teamPage.begin(which);
   let content = prjDrawerContent(which);
   if (!content) return;
   const back = prjDrawerBack(which, content.returnFocusTo);
@@ -5392,9 +5417,10 @@ function showPrjDrawer(which, token) {
     const again = document.querySelector('#reader-root [data-save-pick="' + i + '"]');
     if (again) again.focus();
   }));
-  root.querySelectorAll('[data-prj-act]').forEach((b) => b.addEventListener('click', () => {
+  root.querySelectorAll('[data-prj-act]').forEach((b) => b.addEventListener('click', (e) => {
     const act = b.getAttribute('data-prj-act');
-    if (act === 'connect-tool') connectInSetup(b.getAttribute('data-tool') || '', b.id || undefined);
+    if (teamPage.press(act, b, e)) { /* v4.19.0: accept, decline, give back, a held change */ }
+    else if (act === 'connect-tool') connectInSetup(b.getAttribute('data-tool') || '', b.id || undefined);
     else if (act === 'receives-full') openSessionFullReader(token);
     else if (act === 'i-use-it') useSetupTool(b.getAttribute('data-tool') || '', token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
@@ -5420,6 +5446,8 @@ function showPrjDrawer(which, token) {
   }));
   const steps = root.querySelector('[data-fold-key="prj-drawer-steps"]');
   if (steps) steps.addEventListener('toggle', () => { state.prjDrawerSteps = !!steps.open; });
+  // v4.19.0: last, because the desk may draw a text that changed meanwhile.
+  if (teamish) teamPage.wire(root);
   if (which.kind === 'history') {
     // v4.13.0: Every save — a row opens that save in the save drawer.
     wireTable(root, {
@@ -5458,7 +5486,8 @@ function refreshPrjDrawer(token) {
   const next = prjDrawerContent(w);
   if (!next || prjDrawerSig(next) === w.lastBody) return;
   const root = document.getElementById('reader-root');
-  const body = root ? root.querySelector('.reader-body') : null;
+  const scroller = (r) => (r ? r.querySelector('.kit-drawer-scroll') || r.querySelector('.reader-body') : null);
+  const body = scroller(root);
   const scroll = body ? body.scrollTop : 0;
   const act = document.activeElement;
   const inside = !!(act && root && root.contains(act));
@@ -5467,7 +5496,7 @@ function refreshPrjDrawer(token) {
   if (root && root.querySelector('[aria-expanded="true"][data-lb-trigger]')) return; // a picker is open: wait
   showPrjDrawer(prjDrawerOpen, token);
   const root2 = document.getElementById('reader-root');
-  const body2 = root2 ? root2.querySelector('.reader-body') : null;
+  const body2 = scroller(root2);
   if (body2) body2.scrollTop = scroll;
   if (inside) {
     let back = null;
@@ -6311,8 +6340,8 @@ function workStreamOrder(scopes, now = Date.now()) {
  * was fetched on every read and shown to nobody; `scopes[].headline` had NEVER
  * been read by this view at all.
  *
- * The menubar widget has rendered exactly these rows since v3.37.0. This is
- * the first time a Windows or Linux user can see them.
+ * The one place these rows stand, on every system (the widget's list of them
+ * went in v4.19.0).
  *
  * ── ONE ROW PER (SCOPE, MACHINE) PAIR, NEWEST FIRST ──────────────────────
  * Newest by `workStreamOrder` — the clock each row DISPLAYS — and they are
@@ -6373,11 +6402,8 @@ function wsShownCount(ordered, open, windowSize) {
 /**
  * "Somebody else's computer saved after yours."
  *
- * THE TRAY'S READING, DERIVED THE TRAY'S WAY — see `newerElsewhereNotice` in
- * desktop/lib/tray-model.js, whose rule this reproduces. It is NOT imported:
- * `desktop/` and `src/` may not import each other (one ships inside an Electron
- * main process, the other is served to a browser), so the RULE is copied and
- * the copy is tested behaviourally rather than by byte-identity.
+ * The rule began in the menu-bar widget; that notice went with v4.19.0's
+ * widget, and this is now where it lives.
  *
  * THE RULE, and every clause of it is load-bearing:
  *   · AGENT CLOCKS ONLY. A filesystem age is the moment a file ARRIVED here,
@@ -10391,8 +10417,8 @@ async function openWorkStreamDelete(scope, token) {
  * server's answer (where it went, how to restore it, and a save that landed
  * during the move, if one did). Then every figure is re-read rather than
  * patched: the Handoffs table and its counts (`reloadActive`) and the rail's
- * project rows (`refreshIndex`). The menubar tray reads the store on its own
- * schedule and needs nothing from here.
+ * project rows (`refreshIndex`). The menu-bar and tray widget reads when it is
+ * opened and needs nothing from here.
  */
 async function runWorkStreamDelete(token) {
   const del = state.wsDelete;
@@ -10654,11 +10680,18 @@ function wireProjects(token) {
       if (state.tab !== 'now') { state.tab = 'now'; rememberTab('now'); render(token); }
       // v4.18.0: an arrival for ONE task opens its drawer once the Tasks are read
       // (the drawer puts focus on its title; Esc hands it to the task's row).
-      if (want.task) {
+      if (want.task || want.held || want.plan) {
         const tr = prjTasksResp();
         const e = tasksStore.get(state.activeDomain, state.activeProject);
-        if (!tr) { if (e && !e.inflight && (e.status === 'off' || e.status === 'error')) pendingNeedsFocus = { domain: want.domain, project: want.project }; return; }
+        if (!tr) {
+          if (!e || e.inflight || (e.status !== 'off' && e.status !== 'error')) return;
+          if (want.held || want.plan) { pendingNeedsFocus = null; teamPage.gone(); return; }
+          pendingNeedsFocus = { domain: want.domain, project: want.project };
+          return;
+        }
         pendingNeedsFocus = null;
+        // v4.19.0: a Team need's drawer, or one plain sentence when it is gone by now.
+        if (teamPage.arrive(want)) return;
         if ((tr.tasks || []).some((x) => x && x.id === want.task)) {
           const sid = String(want.task).replace(/[^A-Za-z0-9_-]/g, '-');
           const back = ['prj-task-' + sid, 'prj-tcard-' + sid, 'prj-task-fix-' + sid].find((x) => document.getElementById(x)) || null;
@@ -10817,6 +10850,7 @@ function wireProjects(token) {
       return;
     }
 
+    if (teamPage.press(act, b, e)) return;
     if (act === 'pro-on') { setPro(true); return; }
     if (taskPress(act, b)) return;
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }

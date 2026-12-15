@@ -91,6 +91,13 @@ export function createTasksStore(o = {}) {
       const max = Number.isFinite(opts.maxAge) ? opts.maxAge : TASKS_REFRESH_MS;
       if (!e || opts.force === true || (!e.inflight && age > max)) read(d, p).catch(() => {});
     },
+    /** Read now, whatever is cached (a press changed it). → true when the route answered. */
+    async refresh(d, p) {
+      const was = cache.get(keyOf(d, p));
+      if (was && was.inflight) await was.inflight;   // one that left before the press does not know of it
+      const e = await read(d, p);
+      return !e.error;
+    },
     forget(d, p) { cache.delete(keyOf(d, p)); },
     /**
      * The full text of a task's latest handoff — THAT save (`<scope>/<machine>`
