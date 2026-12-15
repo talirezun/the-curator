@@ -795,7 +795,7 @@ Your own estimate of what your agent harness loads into the context window for i
 
 ## How do I turn on the tray icon in the Windows app?
 
-**Settings → General → Tray icon → Show the tray icon** (off by default). It shows three answers without opening the window: what needs you, who is working where, and when your other computers and your team were last heard from. A dot on the icon means something needs you. A **left-click** opens a small panel above the clock with those rows (↑ ↓ move, Enter presses a row and opens The Curator at its place, Esc closes); a **right-click** opens the classic menu with the same rows. **Open The Curator** opens the window. If you cannot see the icon, click the **^** beside the clock and drag it onto the taskbar. While it is on, closing the window hides the app to the tray. It reads and never writes, asks nothing of GitHub, and has not been tested on a real Windows computer.
+**Settings → General → Tray icon → Show the tray icon** (off by default). It shows three answers without opening the window: what needs you, who is working where, and when your other computers and your team were last heard from. A dot on the icon means something needs you. A **left-click** opens a small panel above the clock with those rows (the up and down arrow keys move, Enter presses a row and opens The Curator at its place, Esc closes); a **right-click** opens the classic menu with the same rows. **Open The Curator** opens the window. If you cannot see the icon, click the **^** beside the clock and drag it onto the taskbar. While it is on, closing the window hides the app to the tray. It reads and never writes, asks nothing of GitHub, and has not been tested on a real Windows computer.
 
 ## How do I turn on the Mac menu bar icon?
 

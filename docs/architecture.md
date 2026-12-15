@@ -998,6 +998,28 @@ flowchart LR
 
 The menu itself was **not** run in Electron or on a real Windows computer for v4.19.0: the rows and the template are tested as pure functions and the popover with fakes. The checks to make in a real app are in the release row.
 
+### Team projects (`team-record.js`, `sharedbrain-team.js`, `team-view.js`; v4.19.0)
+
+Several people work on one project, each with their own copy. Three modules and one rule:
+
+```mermaid
+flowchart LR
+    P["A person's press<br/>(Setup, Tasks tab)"] --> R["routes/team.js<br/>gate: the app's own page"]
+    R --> TR["team-record.js<br/>every press, under the domain lock,<br/>compare-and-swap on `version`"]
+    TR --> ST[("domains/…/state/&lt;project&gt;/<br/>project.json team key · team-answers.&lt;machine&gt;.jsonl")]
+    ST --> B["team-view.js buildTeamBranch<br/>the allow-list, byte for byte"]
+    B --> T["sharedbrain-team.js<br/>REST, no git: this computer's<br/>own branch curator-team/u&lt;id&gt;/&lt;computer&gt;"]
+    T <--> GH[("The Shared Brain's repository")]
+    T --> C[("&lt;user data&gt;/.team/<br/>read-only copies, confirmed only")]
+    C --> V["team-view.js<br/>the one rule that turns branches into a view"]
+    V --> A["screens · glance.js · the MCP's teamContext()"]
+```
+
+- **Trust boundary.** `team-record.js` (every press, including Accept) is imported only by `routes/team.js` and `server.js`; the MCP, the CLI, `lane.js` and the transport cannot reach it (a suite walks the import graph). So nothing an agent does can accept a task for its person.
+- **Who pushed.** A copy of another person's part is used only when GitHub's activity names the right account for that commit (`sharedbrain-team-check.js`); until then the last confirmed copy stays in use. Measured on a real organization with two accounts; not with two real people, not in personal accounts.
+- **One tick.** The transport rides `lane.js`'s timer; with the fast lane off and no Team project there is no timer. Facts for screens: `laneContractStatus().connection` and `shared/arrivals.js`.
+- Decisions: [decisions-knowledge.md](dev/decisions-knowledge.md#v4190--team-projects-the-transport-and-who-pushed) and [decisions-agents.md](dev/decisions-agents.md#v4190--team-projects-in-the-mcp-and-the-memory-layer). Format: [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190). Routes: [api-reference](api-reference.md#team-projects-apiteam-v4190).
+
 ### The Windows app (2026-11-20)
 
 The same shell, packaged for Windows by the same `desktop/electron-builder.yml` (`win` + `nsis`) as

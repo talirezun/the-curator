@@ -2088,7 +2088,7 @@ is ever folded. A block with nothing to report does not render at all — except
 **Work-streams**, which renders its own empty card for a project with no saves,
 since the place you look for a work-stream is the block named after one.
 
-Two readings the [menu bar widget](#a-second-read-surface-the-menu-bar-widget-mac-app-off-by-default)
+Two readings the [menu bar widget](#a-second-read-surface-the-menu-bar-widget-mac-and-windows-app-off-by-default)
 already carried are on the web surface too, so they are not Mac-only: the
 **freshness mark**, and an **age that counts up while the screen is open**
 (*"3 hr ago · updates live"* — the phrase appended only when the interval really
