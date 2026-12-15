@@ -8039,7 +8039,7 @@ const PRO_CLEAR_FREE = [
   ['indexDrift', 'The page list is out of date'],
 ];
 const PRO_CLEAR_CHOICE = [
-  ['duplicates', 'Two pages may be the same'], ['crossFolderDupes', 'Same name in two folders'],
+  ['crossFolderDupes', 'Same name in two folders'],
   ['hyphenVariants', 'Nearly the same name'], ['orphans', 'Pages nothing links to'], ['brokenLinksOpen', 'Links to pages that don’t exist'],
 ];
 
@@ -8130,10 +8130,10 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
         afterHtml: renderAnchorHere('group:' + r.key, crossMountBusy),
       });
     });
-    // Gate final #2 (y7 vs y2): "Two pages may be the same" is Clear only once
-    // the AI has compared every pair; until then Pro, like Simple, says so in
-    // Not checked yet (the compare row, its price on its button) — never Clear.
-    if (pro) for (const [k, t] of PRO_CLEAR_CHOICE) if (!choices.some((r) => r.key === k) && (k !== 'duplicates' || compareCoverageDone())) rows.push(clearRow(k, t));
+    // Duplicates have no Clear row: Possible duplicates, in the next lane, says
+    // whether every pair was compared. A second row here came the moment that
+    // answer arrived, so the page moved under a press (Pro, a wiki with no pairs).
+    if (pro) for (const [k, t] of PRO_CLEAR_CHOICE) if (!choices.some((r) => r.key === k)) rows.push(clearRow(k, t));
     const end = renderAnchorHere('lane-end:decision', crossMountBusy);
     const trace = renderLaneTrace('decision');
     const aside = '<span class="yh-trace">' + trace + '</span>';
@@ -8200,16 +8200,6 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
 // THE NOT-CHECKED ROW: Possible duplicates, an AI-paid offer (B-5c, F1). The same
 // reading, quote, job and gate as the Compare row before it; drawn in the one row
 // shape. "○ Not checked" until a comparison ran; "✓ Checked" once every pair was.
-/** Every candidate pair compared (or none to compare) — the compare row's own
- *  "Checked" rule, for Pro's duplicates row (gate final #2). */
-function compareCoverageDone() {
-  const s = activeSemanticScan();
-  const q = activeSemanticQuote();
-  const est = q && q.est && !q.est.error ? q.est : null;
-  const c = (s && s.coverage) || (est ? semanticCoverageFrom(est) : null);
-  return !!(c && (c.total === 0 || c.left === 0));
-}
-
 function renderCompareRowV2(runsOn, busy, crossMountBusy, hold, readonly) {
   const s = activeSemanticScan();
   const q = activeSemanticQuote();

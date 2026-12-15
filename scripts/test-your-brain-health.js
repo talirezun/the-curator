@@ -91,7 +91,7 @@ function extractConstBlock(source, name) {
 // ═══════════════════════════════════════════════════════════════════════════
 // THE SANDBOX: the view's Health renderers, as shipped.
 // ═══════════════════════════════════════════════════════════════════════════
-const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2', 'compareCoverageDone', 'healthChoiceInputs', 'healthPaidButton', 'healthReviewButton',
+const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2', 'healthChoiceInputs', 'healthPaidButton', 'healthReviewButton',
   'lastTimeHtml', 'stateAttrs', 'quickAiButton', 'renderLaneTrace', 'n0', 'healthScanLabel', 'recentChangeCount', 'costReadout',
   'formatUsd', 'relTime', 'healthDrawerContent', 'drawerIssueRows', 'renderIssueRow', 'renderShowMore', 'healthPageThatGoes',
   'deletedPageCount', 'describeDismissed', 'changeMeta', 'changeTitleSaysCount', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
@@ -377,6 +377,11 @@ section('§5 Never-hide and Simple/Pro parity over the REAL Health render');
     const cleanSimple = words(RENDER({ report: cleanReport(), pro: false }).html);
     ok(!/Two pages may be the same[^]{0,80}Clear/.test(words(cleanProHtml)) && /not compared yet/.test(words(cleanProHtml)) && /not compared yet/.test(cleanSimple),
       'Pro: an uncompared wiki never reads "Two pages may be the same · Clear"; both modes say "not compared yet"', words(cleanProHtml).slice(0, 400));
+    // The figures for the duplicates arrive while the person looks at the row: nothing above its ⓘ may come or go.
+    const rowsAbove = (h) => (h.slice(0, h.indexOf('Possible duplicates')).match(/data-row-key="[^"]*"/g) || []).join();
+    const compared = RENDER({ report: cleanReport(), pro: true, mutate: (w) => { w.state.semanticQuote = { slug: w.state.activeSlug, forNext: 0, est: { totalPairs: 0, checkedPairs: 0, leftPairs: 0, nextPairs: 0, candidatePairs: 0, estimatedUsd: 0 } }; } }).html;
+    ok(/No two page names look alike/.test(words(compared)) && /Checked/.test(words(compared)) && rowsAbove(cleanProHtml).length > 0 && rowsAbove(compared) === rowsAbove(cleanProHtml),
+      'Pro: the answer "no pairs" changes its own row and adds none above it', [rowsAbove(cleanProHtml), rowsAbove(compared)]);
     ok(!/yh-affects">[^<]*<span class="kit-mk/.test(cleanProHtml) && /yh-affects">nothing open</.test(cleanProHtml),
       'Pro: the Affects column never holds a status; a clear check affects "nothing open" and its ✓ Clear is the row\'s marker');
     ok(/<span class="yh-cell yh-last"><span class="yh-none">none here<\/span><\/span>/.test(cleanProHtml) && !/yh-last">—</.test(cleanProHtml),
