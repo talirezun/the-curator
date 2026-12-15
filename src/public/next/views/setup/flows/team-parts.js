@@ -60,8 +60,12 @@ export function tokenStepHtml(st) {
     const again = person ? null : TEAM_NO_ACCESS.alreadyAccepted(p.owner);
     if (again) rows.push({ icon: 'key', title: again.title, sub: again.detail, action: { kind: 'secondary', label: TEAM_PLACE.createToken, id: 'su-team-create', attrs: { 'data-su-act': 'team-github', 'data-su-value': 'https://github.com/settings/personal-access-tokens/new?name=The%20Curator' } } });
     const read = st.blocked.reason === 'no-write';
+    const kept = person && !read && !st.error && !st.needToken;
     return stack(notice({ tone: 'attention', title: read ? TEAM_NO_ACCESS.noWrite.split('. ')[0] + '.' : TEAM_NO_ACCESS.head, line: read ? TEAM_NO_ACCESS.noWrite.split('. ').slice(1).join('. ') : TEAM_NO_ACCESS.calm }) +
-      (read ? '' : drawerGroup({ label: 'What to do', rows })) + (person && !read ? line(TEAM_NO_ACCESS.tokenKept) : '') + field(TEAM_PLACE.pasteToken) + errorHtml(st) +
+      (read ? '' : drawerGroup({ label: 'What to do', rows })) +
+      // B1: "kept" is true only while the token is in the field of this open panel (the server stores nothing GitHub refused): the field then stays, unseen,
+      // so Try again works without typing. When the field is empty, or the token was refused, the field is drawn and the sentence is not.
+      (kept ? line(TEAM_NO_ACCESS.tokenKept) + '<div hidden>' + field(TEAM_PLACE.pasteToken) + '</div>' : field(TEAM_PLACE.pasteToken)) + errorHtml(st) +
       '<p class="su-acts su-acts-main">' + button({ kind: 'primary', label: st.busy ? 'Checking…' : TEAM_NO_ACCESS.tryAgain, id: 'su-team-check', disabled: !!st.busy, attrs: { 'data-su-act': 'team-token' } }) +
         (st.blocked.login && !read ? copyButton({ id: 'su-team-ask', label: TEAM_NO_ACCESS.copyMessage, attrs: { 'data-su-act': 'team-ask' } }) : '') + '</p>' +
       (st.blocked.login && !read ? line(TEAM_NO_ACCESS.messageNote(st.blocked.login)) : ''));
@@ -87,6 +91,9 @@ export async function checkPlace(st, api, repo) {
 /** The press on step 2: the token goes from its field to this computer's server, once. → true when the place is connected. */
 export async function sendToken(st, api, extra) {
   const token = str(api.value(TOKEN_FIELD));
+  // B1: Try again with nothing in the field (the panel was closed, or the page reloaded): ask for the token, never send an empty one.
+  if (!token && st.blocked && st.joining) { st.needToken = true; api.render(); api.focus(TOKEN_FIELD); return false; }
+  st.needToken = false;
   st.busy = true; st.error = null; api.render();
   const j = await api.post('/api/team/connect', Object.assign({ repo: st.place.repo, name: str(st.name), token }, extra || {})).catch(() => null);
   st.busy = false;

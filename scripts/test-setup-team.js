@@ -275,6 +275,18 @@ section('§4b a personal account: the broad token, said before it is made (03c, 
   await be(car); await open({ section: 'agents-brain' }); await press('su-li-team-join'); await type('su-team-code', code); await press('su-team-next');
   await type('su-team-token', tokens[300]); await press('su-team-check', '04d-no-access-personal');
   ok(/Your GitHub token is kept\. You do not need a new one\./.test(body()) && !/Already accepted/.test(body()), '04d: the older kind of token works as soon as she is let in', body());
+  // B1 (the screens review): "kept" is true only while the token is in the open panel; the server stores nothing GitHub refused.
+  const inHidden = (id) => { for (let n = el(id); n; n = n.parentNode) if (n.hasAttribute && n.hasAttribute('hidden')) return true; return false; };
+  const stored = () => asMe(car, () => CFG.getSharedBrains().length);
+  const was = await stored(); const sends = posts('/connect').length;
+  ok(inHidden('su-team-token') && el('su-team-token').value === tokens[300] && !dock().innerHTML.includes(tokens[300]) && !body().includes(tokens[300]) && await stored() === was, '★ B1: the sentence says kept, the field is out of sight with the token still in it; never drawn as text; the server stored nothing it was refused', body());
+  await press('su-team-check');
+  ok(posts('/connect').length === sends + 1 && lastBody('/connect').token === tokens[300] && /Your GitHub token is kept/.test(body()), '★ B1: Try again without typing sends that same token and still says so');
+  el('su-team-token').value = '';
+  await press('su-team-check');
+  ok(posts('/connect').length === sends + 1 && !inHidden('su-team-token') && !/Your GitHub token is kept/.test(body()) && doc.activeElement.id === 'su-team-token', '★ B1: the field was emptied (panel reopened): nothing is sent, the field is shown, the sentence is gone', body());
+  await type('su-team-token', 'ghp_' + 'x'.repeat(36)); await press('su-team-check');
+  ok(!inHidden('su-team-token') && !/Your GitHub token is kept/.test(body()) && !dock().innerHTML.includes('ghp_' + 'x'.repeat(36)) && await stored() === was, '★ B1: a refused token shows the field, not the sentence, and is stored nowhere', body());
   ok(own.name === 'ana-demo/search-team', 'control: that place is a person’s');
 }
 
