@@ -1055,6 +1055,12 @@ export function aliveSentence(m) {
   return (n <= 10 ? NUMBER_WORDS[n] : fmtCount(n)) + (n === 1 ? ' agent is working' : ' agents are working') + where;
 }
 
+/** The sentence when presence cannot be read: only the backup time (no box to carry it); null with none to say or a chip saying it. PURE. */
+export function backupSentence(s, now = Date.now()) {
+  if (!s || s.configured !== true || !s.lastSync || backupChip(s, now)) return null;
+  return backupWords(s, now);
+}
+
 /**
  * v4.19.0 (owner C2, picture 01): Home's first sentence says where the agents are:
  * "Two agents here, two on your other computers". It counts the agents the map draws (the ones

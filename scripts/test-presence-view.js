@@ -374,6 +374,9 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
     ok(W(ch(1), oc(1), [{}, {}]) === 'One agent here, one on your other computer, and two other people on your Team projects', 'people on Team projects', W(ch(1), oc(1), [{}, {}]));
     ok(HM.whereSentence(null) === 'Where your agents are is not known yet', 'not read yet');
     ok(!/work|needs? you|backed up/.test(W(ch(2), oc(1, 1), [{}])), 'never says working, a count of needs or the backup'); }
+  { const sy = { configured: true, lastSync: new Date(NOW - 12 * 6e4).toISOString(), changesCount: 0, needsCount: 0 };
+    ok(/^backed up /.test(HM.backupSentence(sy, NOW)) && HM.backupSentence({ ...sy, changesCount: 2 }, NOW) === null && HM.backupSentence({ configured: false }, NOW) === null,
+      'presence unreadable: the sentence falls back to the backup time; never when the chip says it, never when there is no backup'); }
   { const bl = HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 0, needsCount: 0, lastSync: new Date(NOW - 12 * 6e4).toISOString() }, NOW);
     ok(/^backed up /.test(bl.when), 'the Your backup box says the backup time once (the sentence no longer does)', bl.when);
     ok(HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 3, lastSync: new Date(NOW - 6e4).toISOString() }).when === '', 'changes waiting: the header chip says it, the box is silent');

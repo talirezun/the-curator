@@ -283,7 +283,8 @@ function modelOf(data) {
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
     cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: levels.red.length ? HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red, quiet: true })
-      : (HM.aliveSentence(presence) || HM.whereSentence(presence)), flow: HM.homeFlow(data),
+      // Presence unreadable: no map, so no Your backup box either; the backup time takes the sentence (said once).
+      : (HM.aliveSentence(presence) || (presence ? HM.whereSentence(presence) : (HM.backupSentence(data.sync) || HM.whereSentence(presence)))), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
