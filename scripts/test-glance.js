@@ -103,6 +103,8 @@ await on(ana, async () => {
   const rows = g.needs.map((x) => [x.level, x.title, x.detail]);
   ok(g.ok && g.missing.length === 0 && rows.length >= 4 && JSON.stringify(rows) === JSON.stringify(h.rows), `★ every title and detail of ${rows.length} rows, in the same order`, { widget: rows, home: h.rows });
   ok(rows.some((r) => r[2] === 'T-007 waits for your merge') && rows.some((r) => r[1] === 'Codex · Saves under another name'), 'the merge and a project\'s own need are among them', rows);
+  const seat = 'This computer needs your GitHub token to take part in the project “ticket-search”.';
+  ok(rows.filter((r) => r[2] === seat).length === 1 && g.needs.find((x) => x.detail === seat).target.view === 'setup', '★ a Team project without its GitHub token here: once, with its place in Setup', rows);
   ok(g.needs.length === h.badge, 'and as many as the rail\'s Home figure', [g.needs.length, h.badge]);
   ok(g.needs.every((x) => x.target && typeof x.target.view === 'string') && g.needs.find((x) => x.detail === 'T-007 waits for your merge').target.task === 'T-007', 'each row has its place in the app', g.needs.map((x) => x.target));
   ok(JSON.stringify(g.heard.map((x) => [x.kind, x.name, x.words])) === JSON.stringify(h.heard.others.map((x) => [x.kind, x.name, x.words])) && g.connection.words === h.heard.connection.words, '★ last heard from: the same words', { g: g.heard, h: h.heard.others });
