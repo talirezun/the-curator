@@ -527,8 +527,12 @@ and `removed` exist only for the owner. `version` is the compare-and-swap counte
 down, also not when something is undone. `since` is the version at which that person's turn to plan
 began. `next` is an open offer to plan; it takes effect when that person accepts offer number
 `next.offer`, and a member's record keeps their answer as `orchestrates: { "offer", "answer" }`.
-`leftAt` (a member) or `stopped` (the owner) ends it here: the project is then an ordinary one. A
-`team` with a higher `v` reads as *written by a newer version* and is never rewritten; one that
+`leftAt` (a member) or `stopped` (the owner) ends it here: the project is then an ordinary one.
+When a sync joins two computers on which the same person changed `team`, the result is a new version
+(the higher one plus 1) in which a removal, a stop and a leave of either side stand; `combined`
+(`{ "version", "removed", "stopped", "plannerBack", "requestGone", "restarted" }`) says what was
+settled, counts only while its `version` is the record's, and is never sent to the team.
+A `team` with a higher `v` reads as *written by a newer version* and is never rewritten; one that
 cannot be read reads as off.
 
 **`team-answers.<machine>.jsonl`**, beside `project.json`: this person's own answers, appended by
@@ -541,8 +545,9 @@ survive a sync.
 
 `kind` is `build` or `review`; `answer` is `accepted`, `declined` or `given-back`; the newest per
 task and kind counts. `text` is the SHA-256 of the JSON array
-`["curator-team-offer", 1, key, task, kind, person, offer, title, note, goal]`: exactly what the
-person read. Title, note and goal are the CLEANED text: before it is shown, hashed or handed to an agent,
+`["curator-team-offer", 1, key, task, "build", person, offer, title, note, goal]`, and for a review
+`["curator-team-offer", 2, key, task, "review", person, offer, title, note, goal, pr]` (`pr` is `""` when
+there is none): exactly what the person read. Title, note and goal are the CLEANED text: before it is shown, hashed or handed to an agent,
 a reader takes out characters nobody can see (Unicode's default-ignorable ones, C1 controls, direction
 controls), except a joiner after a letter or an emoji, the emoji look marker after an emoji and the
 flags of England, Scotland and Wales; more than two empty lines or forty spaces in a row are cut; a

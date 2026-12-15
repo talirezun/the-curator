@@ -220,6 +220,18 @@ export function scrubTeamText(text, machines = []) {
   return t;
 }
 
+/** Is this pull request one of the project's OWN repository (`https://github.com/owner/name`)? `#12` always means that one. */
+export function prIsOwn(pr, repoUrl) {
+  if (/^#\d+$/.test(pr || '')) return true;
+  const own = typeof repoUrl === 'string' && repoUrl ? `${repoUrl.replace(/\/+$/, '')}/pull/`.toLowerCase() : null;
+  return !!own && typeof pr === 'string' && pr.toLowerCase().startsWith(own) && /^\d+$/.test(pr.slice(own.length));
+}
+/** A pull request somewhere else, in words: which repository and which number, and no address to open. */
+export function prInWords(pr) {
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(pr || '');
+  return m ? `number ${m[2]} in ${m[1]}` : null;
+}
+
 /** Only `#12` and a pull request address on github.com leave or enter. Everything else is dropped. */
 export function safePr(v) {
   if (typeof v !== 'string') return null;
@@ -261,6 +273,12 @@ function ownerPart(o, ownerId) {
   };
 }
 
+/** What was settled when Backup joined two computers' presses (team-merge.js), while that is still the newest version. */
+function combinedOf(c, version) {
+  if (!c || typeof c !== 'object' || c.version !== version) return null;
+  return { removed: (Array.isArray(c.removed) ? c.removed : []).filter(isPersonId).slice(0, 64), stopped: c.stopped === true, requestGone: c.requestGone === true, plannerBack: c.plannerBack === true, restarted: c.restarted === true };
+}
+
 /**
  * `project.json`'s `team` → { state, rec }. `none`: no such key. `newer`: a
  * later version wrote it (read as newer, never rewritten). `unreadable`: there
@@ -285,6 +303,7 @@ export function normaliseTeam(o) {
       me: { id: me.id, login: isLogin(me.login) ? me.login : null, name: cleanPersonName(me.name) },
       share: { handoffs: !(o.share && o.share.handoffs === false) },
       joinedAt: iso(o.joinedAt), leftAt: iso(o.leftAt), deleteSent: o.deleteSent === true,
+      combined: combinedOf(o.combined, o.version),
       orchestrates: orch && num(orch.offer) ? { offer: orch.offer, answer: orch.answer === 'accepted' ? 'accepted' : 'declined' } : null,
       ...(o.role === 'owner' ? ownerPart(o, owner) : {}),
     },
@@ -382,9 +401,13 @@ export function parseTaskHandoff(raw, task, clean) {
  * What an acceptance is bound to: this project, this task, this person, the
  * text they read (title, note, goal) and the NUMBER of the offer (the Tasks
  * version that gave it to them). One changed character, or the same task given
- * away and back, is another offer, and nothing accepted before covers it.
+ * away and back, is another offer, and nothing accepted before covers it. Of a
+ * REVIEW the pull request is part of it too: it is what the agent will open and
+ * run. (A build's is set while the work is done, and reaches its agent only as
+ * teamContext() allows.)
  */
-export function offerHash({ key, task, kind, person, offer, title, note, goal }) {
+export function offerHash({ key, task, kind, person, offer, title, note, goal, pr = null }) {
+  if (kind === 'review') return sha256(JSON.stringify(['curator-team-offer', 2, key, task, kind, person, offer || 0, title || '', note || '', goal || '', pr || '']));
   return sha256(JSON.stringify(['curator-team-offer', 1, key, task, kind, person, offer || 0, title || '', note || '', goal || '']));
 }
 
@@ -570,6 +593,16 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   }
   const person = (id) => { const p = people.get(id); return p ? { id, name: p.name, login: p.login, shown: p.shown, here: p.here } : { id, name: null, login: null, shown: `GitHub account ${id}`, here: id === me }; };
   const present = (id) => { const p = people.get(id); return !!p && (p.state === 'joined' || p.state === 'newer') && (id === me || id === ownerId || meOf.has(id)); };
+  if (rec.combined) {
+    const c = rec.combined;
+    const who = c.removed.map((id) => { const p = people.get(id); return p && p.login ? `@${p.login}` : `GitHub account ${id}`; });
+    say('combined', ['You changed this Team project on two of your computers before Backup brought them together.',
+      c.restarted ? 'The project you started again is the one in use.' : c.requestGone ? '' : 'Both changes count.',
+      who.length ? `${who.join(', ')} ${who.length === 1 ? 'stays' : 'stay'} removed.` : '',
+      c.stopped ? 'The project stays stopped.' : '',
+      c.plannerBack ? 'Your own agent plans the tasks.' : '',
+      c.requestGone ? 'Nobody is asked to plan the tasks any more. Ask again if you still want that.' : ''].filter(Boolean).join(' '));
+  }
   const gone = (id) => { const p = people.get(id); return !!p && (p.state === 'left' || p.state === 'removed'); };
   const fromOf = (c, agent) => ({
     person: c.person, name: person(c.person).shown, agent: agentLabel(c.person, agent, c.computer), computer: parseMember(c.files['member.json']).computerName,
@@ -651,11 +684,11 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     front.orchestratorRef = raw ? raw[1] : null;
   }
   const from = orchFrom();
-  const answerFor = (t, kind, who) => {
+  const answerFor = (t, kind, who, pr = null) => {
     // { answer, agent, at, text } of one person for one assignment.
     const tx = texts.tasks.get(t.id);
     const offer = (front.offers && front.offers.get(kind === 'review' ? `${t.id}r` : t.id)) || 0;
-    const text = offerHash({ key, task: t.id, kind, person: who, offer, title: tx.title, note: tx.note, goal: texts.goal });
+    const text = offerHash({ key, task: t.id, kind, person: who, offer, title: tx.title, note: tx.note, goal: texts.goal, pr });
     const book = who === me ? myAnswers : theirs.get(who) || new Map();
     const a = book.get(`${t.id}/${kind}`);
     const state = !a ? 'waiting' : a.text === text ? a.answer : 'waiting';
@@ -759,14 +792,20 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     if (e.backFrom && row.state === 'todo') row.givenBackBy = personRef(e.backFrom);
     row.reviewPerson = e.reviewPerson;
     const t = plan.parsed.tasks.find((x) => x.id === row.id);
-    // A review is asked of a person once there is something to review.
+    // Whose word the pull request is; null: one's own side's. A report names it only where the line does not.
+    const prSaid = row.source === 'report' && row.pr !== t.pr && safePr(row.pr) !== safePr(t.pr);
+    row.prFrom = !row.pr ? null : prSaid ? (isAgent(row.by) ? null : (said.get(row.id) || {}).from || { person: row.person, name: person(row.person).shown, agent: null, computer: null, as_of: null, verified: false }) : from;
+    // A review is asked of a person once there is something to review. What
+    // they accept is what every computer reads: what a report may not carry
+    // (safePr) never leaves its own, so there the line's stands.
+    const pr = safePr(row.pr) || safePr(t.pr);
     if (row.state === 'in-review' && t.review && t.review[0] === '@' && e.reviewPerson && !gone(e.reviewPerson)) {
-      const a = answerFor(t, 'review', e.reviewPerson);
-      if (e.reviewPerson === me) asked.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from, removed: removedIn(t.id) });
+      const a = answerFor(t, 'review', e.reviewPerson, pr);
+      if (e.reviewPerson === me) asked.push({ task: t.id, kind: 'review', pr, title: row.title, note: row.note, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from, removed: removedIn(t.id) });
       row.reviewAnswer = a.state;
       if (a.state === 'waiting') {
         row.offeredReview = e.reviewPerson;
-        if (e.reviewPerson === me) offers.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, again: a.again, from, removed: removedIn(t.id) });
+        if (e.reviewPerson === me) offers.push({ task: t.id, kind: 'review', pr, title: row.title, note: row.note, goal: texts.goal, text: a.text, again: a.again, from, removed: removedIn(t.id) });
       } else if (a.state === 'accepted' && e.reviewPerson === me) { row.review = a.agent; mineNow.push({ task: t.id, kind: 'review', agent: a.agent, text: a.text }); }
     } else row.offeredReview = null;
     // Merge and Blocked wait for ONE named person: the owner.

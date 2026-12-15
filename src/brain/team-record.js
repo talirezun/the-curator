@@ -80,7 +80,10 @@ async function change(domain, project, input, op, decide, { live = true } = {}) 
     const version = curVersion + 1;
     const d = await decide({ t, cur: tm.rec, raw, version, now: new Date().toISOString(), target });
     if (!d || d.ok === false) return d || { ok: true, changed: false, version: curVersion };
-    const next = { ...raw, version: PROJECT_META_VERSION, team: { ...d.team, v: TEAM_FORMAT, version } };
+    // What Backup settled between two computers is said until the next press; the app's own settling is none.
+    const { combined, ...team } = d.team;
+    if (op === 'team-settle' && combined && combined.version === curVersion) team.combined = { ...combined, version };
+    const next = { ...raw, version: PROJECT_META_VERSION, team: { ...team, v: TEAM_FORMAT, version } };
     // Never write what this very module could not read back.
     if (normaliseTeam(next.team).state !== 'ok') return refuse('invalid-record', 'That would not be a valid team record. Nothing was changed.');
     if (d.orchestration === null) delete next.orchestration;
