@@ -5,7 +5,6 @@ import {
   SETUP_MODES, push, pull, sync, disconnect, setAsideForeignSyncRepo, describeSyncError, remoteErrorCode, replaceToken, REPLACE_TOKEN_MESSAGES,
 } from '../brain/sync.js';
 import { noteRemoteStatus } from '../brain/tray-summary.js';
-import { invalidatePresence } from './computers.js';
 import { hasActiveWrites, conflictResponse } from '../brain/write-registry.js';
 // v3.76.0: a pull can bring domains this Mac has never seen — record their
 // identity colour (src/brain/domain-identity.js). Never throws.
@@ -155,7 +154,6 @@ router.post('/lane', guardConcurrent('change the fast lane'), async (req, res) =
   try {
     const { setFastLaneEnabled, laneContractStatus } = await import('../brain/lane.js');
     await setFastLaneEnabled(body.on);
-    invalidatePresence();   // Home and the widget say how the computers travel: at once, not when their minute is over
     return res.json({ ok: true, ...(await laneContractStatus()) });
   } catch (err) {
     if (err && err.code === 'config_unreadable') return res.status(409).json({ ok: false, code: 'config_unreadable', error: err.message });
