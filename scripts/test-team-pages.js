@@ -388,6 +388,13 @@ section('§10 another person’s text is text');
 
 section('§11 who plans');
 {
+  // Declining is as easy as accepting, in the same drawer: one press, no text to read first.
+  const first = await W.on(ana, async () => { const v = await W.WS.readTeam(A.d, A.p); return W.TR.offerOrchestrator(A.d, A.p, { person: 200, expect: v.version }); });
+  await W.round(); await P.refresh(); P.$('reader-root').innerHTML = '';
+  ok(P.env.teamPage.arrive({ plan: true }) === true && P.$('prj-team-decline') && !P.$('prj-team-decline').disabled && !gateOpen(P), 'the drawer opens with Decline ready, Accept closed until the text was seen', P.text());
+  await P.press('prj-team-decline'); await wait(400);
+  ok(sentOut.at(-1).body.answer === 'declined' && sentOut.at(-1).body.offer === first.offer && !('agent' in sentOut.at(-1).body) && /keeps planning the tasks/.test(P.st.toasts.at(-1).title), '★ Decline: one press', [sentOut.at(-1), P.st.toasts.at(-1)]);
+  await W.round(); P.$('reader-root').innerHTML = '';
   const offered = await W.on(ana, async () => { const v = await W.WS.readTeam(A.d, A.p); return W.TR.offerOrchestrator(A.d, A.p, { person: 200, expect: v.version }); });
   await W.round(); await P.refresh();
   ok(offered.ok && modelOf(P.st.resp, B).needs.some((n) => n.reason === 'Ana Kos asks you to plan the tasks' && n.detail === 'Until you accept, Ana plans them.'), 'Ben is asked to plan', modelOf(P.st.resp, B).needs.map((n) => n.reason));
