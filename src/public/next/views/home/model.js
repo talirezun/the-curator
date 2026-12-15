@@ -905,7 +905,7 @@ export function presenceModel(p, o = {}) {
   const computers = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name));
   const folk = (Array.isArray(p.people) ? p.people : []).filter((x) => x && str(x.name));
   const heard = arrivals({ lane: p.lane, now,
-    computers: computers.map((c) => ({ name: c.name, sentAt: c.sentAt || null, backupAt: c.backupAt || null })),
+    computers: computers.map((c) => ({ name: c.name, sentAt: c.sentAt || null, backupAt: c.backupAt || null, backupKind: c.backupKind || null })),
     people: folk.map(({ name, asOf, confirmation }) => ({ name, asOf, confirmation })) });
   const conn = heard.connection;
   const laneOn = conn.state !== 'off';

@@ -488,7 +488,9 @@ export async function presencePayload(now = Date.now()) {
       sentAt: newestOf(lane.route === 'lane' ? g.machineIds.map((m) => ((orchFacts.lane && orchFacts.lane.machines[m]) || {}).sentAt) : [], saveAt),
       // P14 (owner, v4.18.0), the project page's own rule (as-of.js newestArrival): a save that is here came
       // with a backup, so that computer is never "as of its backup" with a time OLDER than its newest save.
-      backupAt: (newestArrival({ saveAt, backupAt }) || {}).at || null, named: n.named === true,
+      backupAt: (newestArrival({ saveAt, backupAt }) || {}).at || null,
+      // what that time is: its newest save (told exactly) or its backup, so a screen never says "backup" over a save's time
+      backupKind: (newestArrival({ saveAt, backupAt }) || {}).kind === 'save' ? 'save' : 'backup', named: n.named === true,
       open: newestFile && Array.isArray(newestFile.open) ? newestFile.open.map((h) => ({ harnessId: h, label: labelOf(h) })) : [],
       autoBackup: anyFile && typeof anyFile.autoBackup === 'boolean' ? anyFile.autoBackup : null,
       // Fix round 2 (H1): its newer saves on GitHub, not here yet (Back up now brings them in).

@@ -26,7 +26,7 @@
  *              checkedAt   the last check WITHOUT an error (never a failed one)
  *              arrivedAt   when something last arrived from another computer; `arrived: true` when only the fact is known
  *              openSince   when The Curator last started or woke: "no good check for 1 hour while open"
- *   computers: [{ name?, sentAt?, backupAt? }]   other computers; no name → "Unnamed computer"
+ *   computers: [{ name?, sentAt?, backupAt?, backupKind? ('save' says "as of its newest save") }]   other computers; no name → "Unnamed computer"
  *   people:    [{ name, asOf?, confirmation?: 'confirmed'|'waiting'|'never' }]   (Amendment O1)
  *   now:       ms
  *
@@ -36,6 +36,7 @@
  *     others: [{ kind: 'computer'|'person', name, changeAt, age, words, waiting? }] }
  */
 import { fmtAge } from './format.js';
+import { asOfWords } from './as-of.js';
 import {
   LANE_TROUBLE, HOME_WORDS, KEPT_IN_STEP_CHECKED, KEPT_IN_STEP_LAST_CHECKED, LAST_CHANGE, PERSON_AS_OF,
   AS_OF_BACKUP, UNNAMED_COMPUTER, WAITING_FOR_GITHUB, cleanName,
@@ -61,7 +62,7 @@ function computerOf(c, now, laneOn) {
   // Lane off: a computer's facts arrive only with a backup — "as of its backup 20 hr ago".
   const at = laneOn ? o.sentAt : o.backupAt;
   const age = has(at) ? fmtAge(at, now) : null;
-  const words = laneOn ? LAST_CHANGE(age || 'not known') : AS_OF_BACKUP(age || 'a time not known');
+  const words = laneOn ? LAST_CHANGE(age || 'not known') : (o.backupKind === 'save' ? asOfWords('save', age || 'a time not known') : AS_OF_BACKUP(age || 'a time not known'));
   return { kind: 'computer', name, changeAt: has(at) ? at : null, age, words };
 }
 
