@@ -205,6 +205,8 @@ const asked = async (c, url, id) => { const r = await get(c, `/api/memory${url}/
   ok(n.state === 'waiting' && n.again === true && n.text !== a.text, 'the text changed: asked again');
   ok((await ans()).body.reason === 'changed', '★ the old hash accepts nothing any more');
   ok((await ans({ text: n.text })).body.ok, 'read again, accepted again');
+  const { askedWire } = await import(mod('src/brain/orchestration-view.js'));
+  ok(askedWire({ ...n, removed: ['hidden-characters', 'x'], from: null }).removed.join() === 'hidden-characters' && Array.isArray(n.removed) && n.removed.length === 0, 'what the store cleaned out of a text reaches the accept screen');
   const back = await ans({ answer: 'given-back', text: n.text, agent: undefined });
   ok(back.body.ok, 'handed back', back.body); await tick(ben, ana);
   const r2 = (await get(ana, `/api/memory${A}/tasks`)).body.tasks.find((t) => t.id === 'T-009');
@@ -325,6 +327,9 @@ section('§9 the readings');
   ok(nb.some((r) => r.kind === 'offer' && r.title === 'Ana Kos asks you to do T-009 Highlight matches' && r.from.name === 'Ana Kos'), 'the task offered to Ben is his need, in the approved words', nb);
   const tb = b[`/api/memory${B}/tasks`];
   ok(tb.tasks.find((t) => t.id === 'T-011').waitsFor === 'Ana Kos' && tb.tasks.find((t) => t.id === 'T-011').needsYou === null && tb.tasks.find((t) => t.id === 'T-009').needsYou === 'accept' && tb.spec.from.name === 'Ana Kos', 'Ben reads “waits for Ana”, and whose words the tasks are');
+  const { teamPr } = await import(mod('src/brain/orchestration-view.js'));
+  const own = 'https://github.com/acme-demo/code';
+  ok(teamPr('#7', own).url === `${own}/pull/7` && teamPr(`${own}/pull/7`, own).url === `${own}/pull/7` && teamPr('https://github.com/evil/x/pull/1', own).url === null && teamPr(`${own}/pull/7`, null).url === null && teamPr('https://github.com/acme-demo/code-x/pull/1', own).url === null, '★ a pull request is a link only on the project\'s own repository');
   ok(a[`/api/memory${A}/tasks`].spec.from === null, 'Ana\'s own words carry no from');
   const pa = a['/api/presence'].people;
   ok(pa.length === 1 && pa[0].name === 'Ben Ito' && pa[0].saves.length === 2 && pa[0].confirmation === 'confirmed', 'presence: Ben with his two agents; Cara is gone', pa);

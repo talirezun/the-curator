@@ -542,7 +542,12 @@ survive a sync.
 `kind` is `build` or `review`; `answer` is `accepted`, `declined` or `given-back`; the newest per
 task and kind counts. `text` is the SHA-256 of the JSON array
 `["curator-team-offer", 1, key, task, kind, person, offer, title, note, goal]`: exactly what the
-person read. When any of it changes, the answer covers it no longer. A line
+person read. Title, note and goal are the CLEANED text: before it is shown, hashed or handed to an agent,
+a reader takes out characters nobody can see (Unicode's default-ignorable ones, C1 controls, direction
+controls), except a joiner after a letter or an emoji, the emoji look marker after an emoji and the
+flags of England, Scotland and Wales; more than two empty lines or forty spaces in a row are cut; a
+protocol marker, a URL scheme and a line-initial `#` are escaped as in §10. A writer sends the same
+cleaned text. When any of it changes, the answer covers it no longer. A line
 `{"kind":"computer","repo","id","at"}` says which number stands for this computer in that repository.
 
 **`SPEC.md` in a Team project says `curator-spec: 2`**, so a reader that knows only format 1 shows it

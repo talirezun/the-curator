@@ -38,15 +38,16 @@ import { isAgent } from './spec.js';
 const refuse = (reason, message, extra = {}) => ({ ok: false, reason, message, ...extra });
 const NOT_READ = `${PROJECT_META_FILENAME} cannot be read. It is never overwritten: repair it or set it aside, then try again.`;
 const NEWER = 'This Team project was set up by a newer version of The Curator. Update The Curator on this computer first. Nothing was changed.';
-const ownerName = (t) => (t.view ? t.view.owner.shown : 'the person who started it');
+// No name a person typed stands in a sentence of ours: `person` says who.
+const ownerOf = (t) => (t.view ? { person: t.view.owner.id } : {});
 
 /** Why a press cannot work on a project in this state, or null. */
 function stateRefusal(t) {
   switch (t.state) {
     case 'active': case 'waiting': return null;
-    case 'newer': return refuse('team-newer', t.notice || NEWER);
+    case 'newer': return refuse('team-newer', t.notice || NEWER, ownerOf(t));
     case 'unreadable': return refuse('config_unreadable', NOT_READ, { status: 409 });
-    case 'removed': return refuse('removed', t.notice);
+    case 'removed': return refuse('removed', t.notice, ownerOf(t));
     case 'stopped': return refuse('stopped', t.notice);
     default: return refuse('team-off', 'This is not a Team project. Nothing was changed.');
   }
@@ -201,7 +202,7 @@ function settled({ t, cur, raw, version }) {
   return { orchestrator, previous: previous.slice(0, 8), next, touched };
 }
 const ownPlanner = (raw) => { const o = normaliseOrchestration(raw.orchestration); return o && o.orchestrator ? publicAgent(o.orchestrator.split('/')[0]).id : 'agent'; };
-const notOwner = (t) => refuse('not-owner', `Only ${ownerName(t)} can change that.`);
+const notOwner = (t) => refuse('not-owner', 'Only the person who started this project can change that.', ownerOf(t));
 
 /** After a check that brought something: put an accepted, declined or orphaned role into the owner's record. App only. */
 export async function settleTeam(domain, project) {
@@ -238,7 +239,7 @@ export async function offerOrchestrator(domain, project, input = {}) {
     }
     const p = t.view.people.find((x) => x.id === input.person);
     if (!p || !t.view.present(p.id)) return refuse('unknown-person', 'That is not a person in this project.');
-    if (s.orchestrator.person === p.id && !s.next) return refuse('no-change', `${p.shown} already plans the tasks.`);
+    if (s.orchestrator.person === p.id && !s.next) return refuse('no-change', 'That person already plans the tasks.', { person: p.id });
     return { team: { ...base, next: { person: p.id, offer: version } }, extra: { offer: version } };
   });
 }
@@ -260,7 +261,7 @@ export async function removePerson(domain, project, input = {}) {
       orchestrator = { person: cur.me.id, agent: ownPlanner(raw), since: version };
     }
     const already = cur.removed.find((r) => r.person === p.id);
-    if (already) return refuse('no-change', `${p.shown} is already removed.`);
+    if (already) return refuse('no-change', 'That person is already removed.', { person: p.id });
     return { team: { ...raw.team, orchestrator, previous, next: s.next && s.next.person === p.id ? null : s.next, removed: [...cur.removed, { person: p.id, until, at: now }] } };
   });
 }

@@ -69,7 +69,10 @@ export function parseTeamBranch(name) {
   return m && isComputerId(m[2]) ? { person: Number(m[1]), computer: m[2] } : null;
 }
 /** A person's name, under the computer-name rule (≤ 40, no control or direction characters), or null. */
-export const cleanPersonName = (s) => cleanComputerName(s);
+export function cleanPersonName(s) {
+  const n = cleanComputerName(s);
+  return n ? cleanComputerName(tidyTeamText(n).text) : null;
+}
 
 /** One path of a branch against the CLOSED list (§0). Null for anything else. */
 export function matchTeamPath(rel) {
@@ -114,12 +117,74 @@ export function publicAgent(harness) {
 export const personRef = (id) => `u${id}`;
 export const agentRef = (person, agentId, computer) => `u${person}:${agentId}@${computer}`;
 
+// ── what another person's text may contain ───────────────────────────────
+
+// A character nobody sees, by Unicode's own list, plus the C1 controls and the
+// annotation marks. Three uses are ordinary writing and stay: a joiner after a
+// letter or an emoji (Persian, the Indic scripts, emoji families), the emoji
+// look marker after an emoji, and the three flags spelled with hidden letters
+// (England, Scotland, Wales).
+const FLAGS = ['gbeng', 'gbsct', 'gbwls'].map((w) => `\u{1F3F4}${[...w].map((c) => String.fromCodePoint(0xE0000 + c.codePointAt(0))).join('')}\u{E007F}`).join('|');
+const UNSEEN_RE = new RegExp(`(${FLAGS})|[\\p{Default_Ignorable_Code_Point}\\u0080-\\u009f\\ufff9-\\ufffb]`, 'gu');
+const LETTER_RE = /^[\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}]$/u;
+const EMOJI_RE = /^[\p{Extended_Pictographic}\p{Regional_Indicator}]$/u;
+const before = (s, i) => { const lo = s.charCodeAt(i - 1); return i <= 0 ? '' : lo >= 0xdc00 && lo <= 0xdfff && i > 1 ? s.slice(i - 2, i) : s[i - 1]; };
+function ordinary(s, i, ch) {
+  const p = before(s, i);
+  if (!p) return false;
+  if (ch === '\ufe0f' || ch === '\ufe0e') return EMOJI_RE.test(p) || (/[0-9#*]/.test(p) && s[i + 1] === '\u20e3');
+  if (ch !== '\u200c' && ch !== '\u200d') return false;
+  if (p === '\ufe0f') return EMOJI_RE.test(before(s, i - 1));
+  return p > '\u007f' && LETTER_RE.test(p);
+}
+/**
+ * THE ONE CLEANING of text that travels between people: here, once, on the way
+ * in (and, with the same result, on the way out). The person who decides and
+ * the agent that works get the same string, and offerHash covers that string.
+ * `removed` says what was taken out: `hidden-characters` (letters nobody can
+ * see, direction controls) and `long-gaps` (more than two empty lines or forty
+ * spaces in a row, which push a warning out of sight). Pure and idempotent.
+ */
+export function tidyTeamText(value) {
+  if (typeof value !== 'string') return { text: '', removed: [] };
+  let hidden = false;
+  let text = value.replace(/\r\n/g, '\n').replace(/[\r\v\f\u2028\u2029]/g, ' ')
+    .replace(UNSEEN_RE, (m, flag, i, all) => { if (flag || ordinary(all, i, m)) return m; hidden = true; return ''; });
+  const seen = text;
+  text = text.replace(/[^\S\n]{41,}|\u2800{41,}/g, ' '.repeat(40)).replace(/\n(?:[\t \u00a0\u2800\u3000]*\n){3,}/g, '\n\n\n');
+  return { text, removed: [...(hidden ? ['hidden-characters'] : []), ...(text !== seen ? ['long-gaps'] : [])] };
+}
+const same = (x) => x;
+/** A block (goal, decisions, short handoff): tidied, its markers neutralised LAST, no line a heading. */
+const blockText = (v, clean = same) => clean(tidyTeamText(v).text).replace(/^([ \t]*)(#{1,6})(\s)/gm, '$1\\$2$3');
+/** At most `max` units, never half a character. */
+const cut = (s, max) => (s.length <= max ? s : s.slice(0, max).replace(/[\ud800-\udbff]$/, ''));
+/** What was taken out of each part of a Spec, read from its lines: an invisible letter may sit anywhere in one. */
+function removedFrom(raw) {
+  const out = { goal: [], decisions: [], tasks: new Map() };
+  const add = (list, more) => { for (const x of more) if (!list.includes(x)) list.push(x); };
+  let section = null; let body = []; let task = null;
+  const close = () => { if (section === 'goal' || section === 'decisions') add(out[section], tidyTeamText(body.join('\n')).removed); body = []; };
+  for (const line of String(raw || '').split(/\r?\n/)) {
+    const t = tidyTeamText(line);
+    const h = /^##[ \t]+(.+?)[ \t]*$/.exec(t.text);
+    if (h) { close(); section = h[1].trim().toLowerCase(); task = null; if (section === 'goal' || section === 'decisions') add(out[section], t.removed); continue; }
+    if (section === 'goal' || section === 'decisions') { body.push(line); continue; }
+    if (section !== 'tasks') continue;
+    const m = /^- \[[ x]\] (T-\d{3,9})\b/.exec(t.text);
+    if (m) { task = m[1]; if (!out.tasks.has(task)) out.tasks.set(task, []); } else if (!/^[ \t]{2,}\S/.test(t.text)) task = null;
+    if (task) add(out.tasks.get(task), t.removed);
+  }
+  close();
+  return out;
+}
+
 // ── text ─────────────────────────────────────────────────────────────────
 
 function oneLine(v, max, clean) {
   if (typeof v !== 'string') return '';
   // Cleaned LAST: folding whitespace can complete a marker that the raw text hid.
-  const t = clean(v.slice(0, max * 8).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim());
+  const t = clean(tidyTeamText(v.slice(0, 16 * 1024)).text.slice(0, max * 8).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim());
   const cp = [...t];
   return cp.length > max ? `${cp.slice(0, max - 1).join('')}…` : t;
 }
@@ -290,7 +355,8 @@ export function parseReports(text, clean) {
     seen.add(r.task);
     const note = oneLine(r.note, MAX_TASK_NOTE_CHARS, clean);
     const pr = safePr(r.pr);
-    out.push({ id: r.task, agent: agentId(r.agent), state: r.state, at, ...(pr ? { pr } : {}), ...(note ? { note } : {}) });
+    const { removed } = tidyTeamText(r.note);
+    out.push({ id: r.task, agent: agentId(r.agent), state: r.state, at, ...(pr ? { pr } : {}), ...(note ? { note, ...(removed.length ? { removed } : {}) } : {}) });
   }
   return out;
 }
@@ -306,8 +372,8 @@ export function parseTaskHandoff(raw, task, clean) {
   for (const l of m[1].split('\n')) { const p = /^([a-z-]+): (.*)$/.exec(l); if (p) f[p[1]] = p[2].trim(); }
   const saved = iso(f.saved);
   if (f['curator-task-handoff'] !== '1' || f.task !== task || !saved) return null;
-  const text = clean(m[2]).trim();
-  return text ? { task, saved, agent: agentId(f.agent), text: [...text].slice(0, MAX_TEAM_HANDOFF_CHARS + 60).join('') } : null;
+  const text = blockText(m[2], clean).trim();
+  return text ? { task, saved, agent: agentId(f.agent), text: [...text].slice(0, MAX_TEAM_HANDOFF_CHARS + 60).join(''), removed: tidyTeamText(m[2]).removed } : null;
 }
 
 // ── the offer a person answers ───────────────────────────────────────────
@@ -343,17 +409,18 @@ function machinesOf(parsed) {
   for (const t of parsed.tasks) all.push(t.by, t.review);
   return [...new Set(all.filter(isAgent).map((a) => a.split('/')[1]))].sort();
 }
-/** A spec's free text as the team reads it: one definition for the sender's file AND the sender's own screens. */
-function publicTexts(parsed) {
+/** A spec's free text as the team reads it: one definition for the sender's file, the sender's own screens AND the receiver. */
+function publicTexts(parsed, clean = same) {
   const mc = machinesOf(parsed);
   // A half character (a title cut inside an emoji) becomes U+FFFD on disk, so it
   // must be that here too, or the sender and the reader hash different text.
-  const s = (v) => scrubTeamText(v || '', mc).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd');
+  const s = (v) => scrubTeamText(tidyTeamText(v || '').text, mc).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd');
+  const line = (v) => clean(s(v).replace(/\s+/g, ' '));
   return {
-    title: s(parsed.title), goal: s(parsed.goal).trim(), decisions: s(parsed.decisions).trim(),
+    title: line(parsed.title), goal: blockText(s(parsed.goal), clean).trim(), decisions: blockText(s(parsed.decisions), clean).trim(),
     tasks: new Map(parsed.tasks.map((t) => [t.id, {
-      title: s(t.title).replace(/\|/g, '/').trim().slice(0, 200).trim() || t.id,
-      note: t.note ? s(t.note).replace(/\|/g, '/').trim().slice(0, MAX_TASK_NOTE_CHARS).trim() : '',
+      title: cut(line(t.title).replace(/\|/g, '/').trim(), 200).trim() || t.id,
+      note: t.note ? cut(line(t.note).replace(/\|/g, '/').trim(), MAX_TASK_NOTE_CHARS).trim() : '',
     }])),
   };
 }
@@ -363,8 +430,8 @@ function publicTexts(parsed) {
  * the local one: title, goal, decisions and the readable task lines. The
  * changelog, other sections and lines nobody could read stay here.
  */
-export function publishSpec({ parsed, key, team, refOf }) {
-  const x = publicTexts(parsed);
+export function publishSpec({ parsed, key, team, refOf, texts = null }) {
+  const x = texts || publicTexts(parsed);
   const f = parsed.front || {};
   const who = (v) => (!v ? null : isAgent(v) ? refOf(v) : v);
   const lines = parsed.tasks.map((t) => {
@@ -410,16 +477,23 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   const { key } = rec; const me = rec.me.id; const ownerId = rec.owner;
   const P = `projects/${key}/`;
   const notices = [];
+  // Code, person and task; the sentence beside it is ours and holds no name
+  // anybody typed. Who shows it with a name builds it from `person` there.
+  const noticeItems = [];
+  const say = (code, text, extra = {}) => {
+    if (noticeItems.some((x) => x.code === code && x.task === extra.task && x.person === extra.person)) return;
+    noticeItems.push({ code, ...extra, text }); notices.push(text);
+  };
   // Identity is the branch's name; one entry per (person, computer).
   const all = copies.filter((c) => c && isPersonId(c.person) && isComputerId(c.computer) && c.files && typeof c.files === 'object');
   const held = all.filter((c) => c.held).map((c) => ({ person: c.person, computer: c.computer, at: iso(c.held.at), by: { id: isPersonId(c.held.by && c.held.by.id) ? c.held.by.id : null, login: isLogin(c.held.by && c.held.by.login) ? c.held.by.login : null } }));
   const formatOf = (c) => { const o = json(c.files['format.json']); return o && Number.isInteger(o.v) ? o.v : null; };
-  // A branch GitHub never confirmed, of a person who has one it did confirm, is
-  // not read at all: otherwise a new branch in somebody's name, made while
+  // A branch GitHub never confirmed is not read at all: otherwise a new branch in somebody's name, made while
   // GitHub cannot be asked, could answer or plan for them.
   const proven = (c) => c.verified === true || c.everVerified === true;
-  const provenPeople = new Set(all.filter(proven).map((c) => c.person));
-  const readable = all.filter((c) => formatOf(c) === TEAM_FORMAT && (proven(c) || !provenPeople.has(c.person)));
+  // Amendment O1: that holds for EVERY branch. A first copy nobody confirmed
+  // says nothing here, also not for a person who has no other.
+  const readable = all.filter((c) => formatOf(c) === TEAM_FORMAT && proven(c));
 
   // ── the owner's record: project.json here, or the owner's own branches ──
   let R = null; let conflict = false;
@@ -441,7 +515,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
         for (const x of tie) for (const r of x.r.removed) if (!removed.some((y) => y.person === r.person)) removed.push(r);
         const same = tie.every((x) => JSON.stringify(x.r.orchestrator) === JSON.stringify(R.orchestrator));
         R = { ...R, removed, next: null, stopped: tie.every((x) => x.r.stopped) ? R.stopped : null, ...(same ? {} : { orchestrator: null }) };
-        notices.push('Two computers of the person who started this project say different things. Nothing new is taken from them until they agree.');
+        say('owner-conflict', 'Two computers of the person who started this project say different things. Nothing new is taken from them until they agree.', { person: ownerId });
       }
     }
   }
@@ -523,7 +597,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
         if (own) plan = { source: 'own', person: me, local: own, parsed: own.parsed, version: own.version, saved: own.saved, copy: null };
       } else {
         let cs = usable.filter((c) => c.person === term.person && c.files[`${P}SPEC.md`])
-          .map((c) => ({ c, s: parseSpec(clean(c.files[`${P}SPEC.md`]), { requireFront: true, team: true }) }))
+          .map((c) => ({ c, s: parseSpec(clean(tidyTeamText(c.files[`${P}SPEC.md`]).text), { requireFront: true, team: true }) }))
           .filter((x) => x.s.ok && x.s.front.project === key && x.s.front.team !== null && x.s.front.team !== undefined && x.s.front.team >= term.since && x.s.front.version);
         if (cs.some((x) => x.c.verified === true)) cs = cs.filter((x) => x.c.verified === true);
         cs.sort((a, b) => b.s.front.version - a.s.front.version || String(b.s.front.saved).localeCompare(String(a.s.front.saved)));
@@ -552,7 +626,11 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     }
     return null;
   };
-  const texts = plan ? publicTexts(plan.parsed) : null;
+  const texts = plan ? publicTexts(plan.parsed, clean) : null;
+  if (plan) plan.texts = texts;
+  const gone0 = plan ? removedFrom(plan.copy ? plan.copy.files[`${P}SPEC.md`] : plan.local.text) : null;
+  /** What was taken out of exactly the text a person is asked about: title, note and goal. */
+  const removedIn = (id) => [...new Set([...gone0.goal, ...(gone0.tasks.get(id) || [])])];
   const myAnswers = newestAnswers(answers.filter((a) => a.key === key && (!rec.joinedAt || a.at >= rec.joinedAt)));
   const theirs = new Map();
   for (const c of usable) {
@@ -591,13 +669,13 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     const tx = texts.tasks.get(t.id);
     const e = { person: by ? by.person : null, answer: null, offeredTo: null, offeredReview: null, declinedBy: null, backFrom: null, reviewPerson: rv ? rv.person : null };
     let rowBy = null; let status = t.status; let bar = Date.parse(plan.saved || '') || null;
-    if (t.by && !by) notices.push(`${t.id} names someone who is not in this project.`);
+    if (t.by && !by) say('unknown-assignee', `${t.id} names someone who is not in this project.`, { task: t.id });
     if (by && (by.agent || by.ref)) rowBy = by.agent || by.ref;
     else if (by) {
       rowBy = personRef(by.person);
       const a = answerFor(t, 'build', by.person);
       e.answer = a.state;
-      if (by.person === me && !final) asked.push({ task: t.id, kind: 'build', title: tx.title, note: tx.note || null, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from });
+      if (by.person === me && !final) asked.push({ task: t.id, kind: 'build', title: tx.title, note: tx.note || null, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from, removed: removedIn(t.id) });
       // Only someone who LEFT or was removed is gone; a copy that has not
       // arrived yet is not an answer.
       if (gone(by.person)) { e.answer = 'gone'; e.backFrom = by.person; }
@@ -613,7 +691,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
         else if (a.state === 'given-back') e.backFrom = by.person;
         else {
           e.offeredTo = by.person;
-          if (by.person === me) offers.push({ task: t.id, kind: 'build', title: tx.title, note: tx.note || null, goal: texts.goal, text: a.text, again: a.again, from });
+          if (by.person === me) offers.push({ task: t.id, kind: 'build', title: tx.title, note: tx.note || null, goal: texts.goal, text: a.text, again: a.again, from, removed: removedIn(t.id) });
         }
       }
       // Nobody works on it: To do, whatever the line says — except a pull
@@ -628,7 +706,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     });
   }
   // Reports. A person's own agents are read here; another's come from their branch.
-  const rs = [];
+  const rs = []; const said = new Map();
   for (const r of reports) {
     for (const k of r.tasks) {
       const e = extra.get(k.id);
@@ -646,6 +724,11 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
       // orchestrator's own agent: only that very agent.
       const asPerson = e && e.person === c.person && e.answer === 'accepted' && Date.parse(k.at) >= (Date.parse((theirs.get(c.person).get(`${k.id}/build`) || {}).at || '') || 0);
       rs.push({ agent: asPerson ? personRef(c.person) : ref, at: Date.parse(k.at), tasks: [k] });
+      // What the person who HAS the task says about it, for the one who plans:
+      // only from a copy GitHub confirmed (O1).
+      const speaks = asPerson || (e && e.person === c.person && e.answer === null && specTasks.some((t) => t.id === k.id && t.by === ref));
+      const cur = said.get(k.id);
+      if (speaks && c.verified === true && (!cur || k.at > cur.saved)) said.set(k.id, { from: fromOf(c, k.agent), saved: k.at, state: k.state, pr: k.pr || null, note: k.note || null, removed: k.removed || [] });
     }
   }
   const board = plan ? taskBoard({
@@ -656,13 +739,17 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     const t = plan.parsed.tasks.find((x) => x.id === id);
     // Only someone the Tasks gave this task to may hand it on: the person who
     // has it or reviews it, and those who had it before. Never just anybody.
-    const allowed = new Set([e.person, e.reviewPerson, ...((front.earlier && front.earlier.get(t.id)) || [])].filter((x) => x && x !== me));
+    // Being asked is not having it: whoever never accepted has nothing to hand on.
+    const took = (who, kind) => { const a = who && who !== me && (theirs.get(who) || new Map()).get(`${t.id}/${kind}`); return !!a && a.answer !== 'declined'; };
+    const direct = e.answer === null && e.person;
+    const allowed = new Set([direct || took(e.person, 'build') ? e.person : null, took(e.reviewPerson, 'review') || (t.review && t.review[0] !== '@') ? e.reviewPerson : null,
+      ...((front.earlier && front.earlier.get(t.id)) || [])].filter((x) => x && x !== me));
     let best = null;
     for (const c of usable) {
       if (!allowed.has(c.person)) continue;
       const raw = c.files[`${P}tasks/${id}.md`];
       const h = raw ? parseTaskHandoff(raw, id, clean) : null;
-      if (h && (!best || h.saved > best.saved)) best = { from: fromOf(c, h.agent), saved: h.saved, text: h.text };
+      if (h && (!best || h.saved > best.saved)) best = { from: fromOf(c, h.agent), saved: h.saved, text: h.text, removed: h.removed };
     }
     return best;
   };
@@ -675,11 +762,11 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     // A review is asked of a person once there is something to review.
     if (row.state === 'in-review' && t.review && t.review[0] === '@' && e.reviewPerson && !gone(e.reviewPerson)) {
       const a = answerFor(t, 'review', e.reviewPerson);
-      if (e.reviewPerson === me) asked.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from });
+      if (e.reviewPerson === me) asked.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, state: a.state, again: a.again, agent: a.agent, at: a.at, from, removed: removedIn(t.id) });
       row.reviewAnswer = a.state;
       if (a.state === 'waiting') {
         row.offeredReview = e.reviewPerson;
-        if (e.reviewPerson === me) offers.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, again: a.again, from });
+        if (e.reviewPerson === me) offers.push({ task: t.id, kind: 'review', title: row.title, note: row.note, goal: texts.goal, text: a.text, again: a.again, from, removed: removedIn(t.id) });
       } else if (a.state === 'accepted' && e.reviewPerson === me) { row.review = a.agent; mineNow.push({ task: t.id, kind: 'review', agent: a.agent, text: a.text }); }
     } else row.offeredReview = null;
     // Merge and Blocked wait for ONE named person: the owner.
@@ -688,6 +775,8 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     if (!row.needsYou && offers.some((o) => o.task === row.id)) row.needsYou = 'accept';
     if (row.needsYou) needsYou.push(row.id);
     row.teamHandoff = handoffOf(row.id, e);
+    row.teamReport = said.get(row.id) || null;
+    if (removedIn(row.id).length) row.removed = removedIn(row.id);
   }
   for (const a of myAnswers.values()) {
     if (a.answer !== 'accepted' || a.kind !== 'build' || !plan) continue;
@@ -707,7 +796,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
       person: eff.person, agent, name: person(eff.person).shown, label: own ? null : agentLabel(eff.person, id, comp),
       computer: pc ? pc.name : null, here: own, gone: gone(eff.person), since: eff.since,
     };
-    if (orchestrator.gone) notices.push(`${orchestrator.name} planned the tasks and is no longer in this project. ${person(ownerId).shown} chooses who plans next.`);
+    if (orchestrator.gone) say('orchestrator-gone', 'The person who planned the tasks is no longer in this project. The person who started the project chooses who plans next.', { person: eff.person });
   }
   const offerTo = R && R.next && !eff.fromOffer ? R.next : null;
   return {
@@ -721,10 +810,11 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     people: [...people.values()].filter((p) => p.id === me || p.id === ownerId || meOf.has(p.id)),
     held,
     spec: plan ? {
-      present: true, version: plan.version, saved: plan.saved, title: oneLine(texts.title, 200, clean), goal: clean(texts.goal), decisions: clean(texts.decisions),
+      present: true, version: plan.version, saved: plan.saved, title: oneLine(texts.title, 200, clean), goal: texts.goal, decisions: texts.decisions,
+      removed: [...new Set([...gone0.goal, ...gone0.decisions])],
       warnings: plan.parsed.warnings, from, inherited: plan.inherited,
     } : { present: false },
-    tasks: board.tasks, counts: board.counts, needsYou, offers, asked, mine: mineNow, moved, notices: [...new Set(notices)].slice(0, 20),
+    tasks: board.tasks, counts: board.counts, needsYou, offers, asked, mine: mineNow, moved, notices: [...new Set(notices)].slice(0, 20), noticeItems,
     plan, effective: eff, removedMe: !!(R && removedOf(me)), hasRecord: !!R, present, acceptedOffer, resolve,
   };
 }
@@ -807,7 +897,7 @@ export function composeTeamProject({ rec, view, machine, computerOf, agents = []
   // The Tasks: only from the orchestrator's own computer, only its own plan.
   const plan = view.plan;
   if (!over && plan && plan.source === 'own' && view.effective.person === rec.me.id && plan.local.agent.split('/')[1] === machine) {
-    put('SPEC.md', publishSpec({ parsed: plan.parsed, key: rec.key, team: Math.max(view.record.version, view.effective.since), refOf }));
+    put('SPEC.md', publishSpec({ texts: plan.texts, parsed: plan.parsed, key: rec.key, team: Math.max(view.record.version, view.effective.since), refOf }));
   }
   // This person's answers on this computer, the newest per task.
   const kept = new Map();
@@ -827,7 +917,7 @@ export function composeTeamProject({ rec, view, machine, computerOf, agents = []
     if (!r) continue;
     const k = r.tasks.find((x) => x.id === task);
     const pr = safePr(k.pr);
-    const note = k.note ? scrub(k.note).slice(0, MAX_TASK_NOTE_CHARS) : null;
+    const note = k.note ? cut(scrub(tidyTeamText(k.note).text), MAX_TASK_NOTE_CHARS) : null;
     out.push({ task, agent: publicAgent(harnessOf.get(agent)).id, state: k.state, pr, note, at: new Date(r.at).toISOString() });
   }
   out.sort((a, b) => (a.task < b.task ? -1 : 1));
@@ -842,7 +932,7 @@ export function composeTeamProject({ rec, view, machine, computerOf, agents = []
     const newest = new Map();
     for (const h of handoffs) if (had.has(h.task) && TASK_ID_RE.test(h.task) && (!newest.has(h.task) || h.saved > newest.get(h.task).saved)) newest.set(h.task, h);
     for (const h of [...newest.values()].sort((a, b) => (a.task < b.task ? -1 : 1))) {
-      const text = renderTaskHandoff({ task: h.task, saved: h.saved, agent: publicAgent(h.harness).id, text: scrub(h.text) });
+      const text = renderTaskHandoff({ task: h.task, saved: h.saved, agent: publicAgent(h.harness).id, text: scrub(tidyTeamText(h.text).text) });
       if (Buffer.byteLength(text, 'utf8') <= TEAM_LIMITS.handoffBytes) put(`tasks/${h.task}.md`, text);
     }
   }
