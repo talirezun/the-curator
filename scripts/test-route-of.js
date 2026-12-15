@@ -62,6 +62,15 @@ ok(/~\/\.codex\/config\.toml/.test(words(cases[10][0]).words.pro) && !/config\.t
 ok(R.routeOf(null, null) === null && R.routeOf(null, { route: 'ftp' }) === null, 'no fact or an unknown route → null (no mark)');
 ok(words(F({ via: 'weird', at: '2026-12-08T09:00:00Z' })).words.simple.startsWith('via Backup'), 'an unknown curator via reads as Backup (never invented)');
 
+{
+  // v4.19.0 (contract §9.1): another PERSON's part. The person is named, the time is their last update's; their name is cleaned like every name.
+  const at = new Date(NOW - 14 * 60e3).toISOString();
+  const r = (from) => R.routeOf(null, { route: 'curator', via: 'team', from, at }, { now: NOW });
+  ok(r('Ana Kos').words.simple === 'from Ana Kos, as of their last update, 14 min ago' && r('Ana Kos').words.pro === r('Ana Kos').words.simple, 'curator/team: "from Ana Kos, as of their last update, 14 min ago"', r('Ana Kos'));
+  ok(r({ name: 'Ana Kos', agent: 'Claude Code' }).words.simple === r('Ana Kos').words.simple, '…from the server\'s FROM too');
+  ok(!/Backup/.test(r('Ana Kos').words.simple) && /^from someone in the team, /.test(r(null).words.simple) && !/\u202e/.test(r('A\u202en').words.simple), '…never as Backup, never without saying whose, no direction characters');
+}
+
 section('§2 — never "pulled"; another computer is "as of"; routes never mix');
 {
   const all = [];

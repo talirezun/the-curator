@@ -22,7 +22,9 @@ export const SETUP_FOR_PROJECT = 'Setup for this project';
 export const SETUP_SECTIONS = Object.freeze(['get-started', 'your-brain', 'team', 'connect', 'agents-brain', 'backup', 'messaging', 'orchestrate']);
 export const SETUP_FLOWS = Object.freeze(['goals', 'connect', 'harness', 'custom', 'extension', 'skills', 'folder', 'instructions',
   'add-computer', 'backup-connect', 'first-source', 'chat-app', 'api-key', 'knowledge-folder', 'new-domain', 'new-project',
-  'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token', 'undo']);
+  'sb-join', 'sb-start', 'sb-invite', 'sb-token', 'sb-rotate', 'sb-leave', 'backup-token', 'backup-disconnect', 'read-token', 'undo',
+  // v4.19.0: "Keep your computers in step"; a Team project (start, join, and leave or stop).
+  'lane', 'team', 'team-leave']);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const isStr = (v) => typeof v === 'string' && v.length > 0;

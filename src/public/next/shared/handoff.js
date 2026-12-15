@@ -118,7 +118,7 @@ export function handoff(o) {
           + monoTile(p.mono)
           + (oid ? '<button type="button" class="kit-ho-pick-open" data-kit-row-open="' + escapeHtml(oid) + '"' + (str(p.targetId) && ID_RE.test(p.targetId) ? ' id="' + p.targetId + '"' : '') + '>' + escapeHtml(p.name) + '</button>'
             : '<span class="kit-ho-pick-name">' + escapeHtml(p.name) + '</span>')
-          + (str(p.sub) ? '<span class="kit-ho-pick-sub">' + escapeHtml(p.sub) + '</span>' : '<span></span>')
+          + (str(p.sub) ? '<span class="kit-ho-pick-sub" title="' + escapeHtml(p.sub) + '">' + escapeHtml(p.sub) + '</span>' : '<span></span>')
           + '<span class="kit-ho-pick-act">' + a + '</span>'
           + '<span class="kit-ho-pick-state">' + marker(p.kind, p.word !== undefined ? { word: p.word } : undefined)
           // v4.13.0 (owner T1): a state with its own explainer ("Connected · entry not found") carries its ⓘ.

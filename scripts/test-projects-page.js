@@ -1667,30 +1667,16 @@ section('§P2 Agents: every row that needs you says WHY; the reader opens on the
     toFix: [], physical: [], computers: [], addable: [] });
   const d = owner();
   const r = M.harnessRows(d)[0];
-  // v4.18.0 (P12): saved only on another computer — a quiet line here (no ◆, no count); its row still says why, first.
-  ok(r.kind === 'off' && r.elsewhereOnly === true, 'P12: the owner\'s Antigravity (connected here, saved only on another computer) is not a need here', r.kind);
-  ok(r.meta.startsWith('Has not saved from this computer yet'), '(a) its row says why, first: "Has not saved from this computer yet"', r.meta);
+  // v4.19.0 (contract §10, F11): nothing is missing here, so it is READY TO START — no ◆, no count, no fix, no step.
+  // RETIRED BY NAME: "Has not saved from this computer yet", the step it opened, and the reader's to-do box for a first save.
+  ok(r.kind === 'off' && r.status === 'start' && M.harnessState(d.tools[0], d).word === 'Ready to start', 'F11: the owner\'s Antigravity (connected here, saved only on another computer) is "Ready to start"', r);
+  ok(r.meta.startsWith('Nothing to fix. Start it once on this computer.'), '(a) its row says so, first', r.meta);
   ok(!/\d+ steps? left/.test(r.meta), '…not a count the reader has to be opened to explain', r.meta);
-  ok(r.action && r.action.attrs['data-setup-act'] === 'tool-open' && r.action.attrs['data-step'] === 'save', '…and its action opens THAT step', JSON.stringify(r.action));
+  ok(r.action === null, '…and it offers no step to open: there is none', JSON.stringify(r.action));
   const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
   const sr = S.toolReaderContent(d, 'antigravity', { pro: false });
   const body = sr.bodyHtml;
-  // Agents setup (2026-11-30) REBUILT the reader P-2 (b)–(d) asked for: the
-  // "What to do next" lead (mem-setup-next) and "Copy a first task" are
-  // RETIRED BY NAME — the one step left is now the TO-DO BOX at the top
-  // (mockup (b)): the exact folder, Copy, Show in Finder, "Copy the first
-  // message" and "Which folder, and how to check?". The same four pins,
-  // re-pointed at it.
-  const lead = (/<section class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-save"[\s\S]*?<\/section>/.exec(body) || [''])[0];
-  ok(!!lead && body.indexOf(lead) < body.indexOf('mem-setup-done"') && body.indexOf(lead) < body.indexOf('mem-setup-evfold'),
-    '(b) the reader opens with the step to do FIRST, above what is done and the evidence');
-  ok(/Open this folder in Antigravity on this (Mac|computer|PC), start a new conversation and give it a task\. When it saves, it turns Ready\./.test(words(lead))
-    && /<code class="mem-setup-inline-path">~\/code\/exhibit-site<\/code>/.test(lead) && /data-setup-act="copy-path" data-path="\/u\/code\/exhibit-site"/.test(lead),
-    '…in one plain sentence, with the project folder to copy', words(lead));
-  const prompt = (/data-setup-act="copy-first-task"[^>]*data-prompt="([^"]*)"/.exec(lead) || [])[1] || '';
-  ok(/get_project_context/.test(prompt) && /save_working_state/.test(prompt) && /exhibit-site/.test(prompt) && /Copy the first message/.test(lead),
-    '…with "Copy the first message": a prompt that loads the project and ends in a save', prompt);
-  ok(/data-setup-act="open-in-agent" data-tool="antigravity"/.test(lead), '…and the door to "Which folder, and how to check?"');
+  ok(!/mem-setup-todo/.test(body) && /Nothing left to do on this/.test(words(body)), '(b) the reader has no to-do box for it (v4.19.0 §10)');
   const fold = body.indexOf('What The Curator read on this');
   ok(fold > body.indexOf('mem-setup-done"') && /<details class="mem-fold mem-setup-evfold">/.test(body), '(c) the evidence stays folded, below what is done (Simple)');
   const simpleWords = words(body);
@@ -1719,7 +1705,7 @@ section('§P2 Agents: every row that needs you says WHY; the reader opens on the
     if (!first || /^\d+ steps? left$/.test(first) || /^\d+ to fix$/.test(first)) bad.push(row.id + ': ' + row.meta);
   }
   ok(bad.length === 0, 'every row that is not ready, on every fixture, leads with a reason (never a bare count)', bad.join(' | '));
-  ok(M.harnessRows(notSaved)[0].meta.startsWith('Has not saved this project yet'), '…a harness that never saved: "Has not saved this project yet"', M.harnessRows(notSaved)[0].meta);
+  ok(M.harnessRows(notSaved)[0].meta.startsWith('Nothing to fix'), '…a harness that never saved and lacks nothing: "Nothing to fix. Start it once on this computer."', M.harnessRows(notSaved)[0].meta);
   ok(M.harnessRows(noMcp)[0].meta.startsWith('Not connected to The Curator on this computer yet'), '…not connected here: "Not connected to The Curator on this computer yet"', M.harnessRows(noMcp)[0].meta);
   ok(M.harnessRows(noRepo)[0].kind !== 'ready' && M.harnessRows(noRepo)[0].meta.startsWith('Set this project’s folder so its instructions can be checked'),
     '…instructions not checked yet (no folder): "Set this project’s folder so its instructions can be checked"', M.harnessRows(noRepo)[0].meta);
@@ -1762,8 +1748,8 @@ section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minor
     const mx = M.agentMatrix(d, {}).find((x) => x.here);
     ok(mx.lastSave === d.physical[0].installs[0].saves[0].at, 'CROSS-CHECK: Pro\'s table reads the same save for this computer', mx.lastSave);
     const d0 = codex(false);
-    ok(S.ownSaveHereAt(d0.tools[0], d0) === null && M.harnessRows(d0)[0].meta.startsWith('Has not saved from this computer yet'),
-      'CONTROL: with no save from this computer, it still says "Has not saved from this computer yet"', M.harnessRows(d0)[0].meta);
+    ok(S.ownSaveHereAt(d0.tools[0], d0) === null && M.harnessRows(d0)[0].meta.startsWith('Nothing to fix'),
+      'CONTROL: with no save from this computer it is ready to start, never "can continue"', M.harnessRows(d0)[0].meta);
     const wrong = codex(true); wrong.physical[0].installs[0].saves[0] = sv('codex', 'OpenAI Codex CLI', iso(5 * 86400e3), 'main');
     ok(S.ownSaveHereAt(wrong.tools[0], wrong) === null, 'CONTROL: a save here under ANOTHER name is not its own save');
   }
@@ -1844,7 +1830,8 @@ section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minor
   }
   // ── O7: every press "What to do next" draws is handled by the view ─────
   {
-    const d = codex(false);
+    const d = codex(true);
+    d.tools[0].saved.wrongScope = true; d.toFix = [{ tool: 'codex', kind: 'wrong-scope', text: 'Codex saved under “main”.', fixes: [{ kind: 'copy-block' }] }];
     const lead = todoOf(d, 'codex');
     const acts = [...lead.matchAll(/data-setup-act="([^"]+)"/g)].map((m) => m[1]);
     const MEM = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
@@ -2075,11 +2062,11 @@ section('§R5 harness rows, who resumes, and the needs-you items — one model (
   ok(faults.length === 0, 'rows, who-resumes and needs-you items agree with agentKind/agentReason; one fix each; every to-fix line said; Simple says every item; the header steps down', faults.join('\n'));
   // kindWord: the marker's word on this page.
   ok(M.kindWord('ready') === 'Can continue' && M.kindWord('needs-you') === 'Needs you' && M.kindWord('off', false) === 'Not connected' && M.kindWord('off', true) === 'Not set up', 'the marker words: Can continue · Needs you · Not connected / Not set up');
-  // A harness whose ONLY step left is its first save is a needs-you item (v4.9.0 decision 2).
+  // RETIRED (v4.19.0 §10): "a harness whose ONLY step left is its first save is a needs-you item" (v4.9.0 decision 2).
   const only = PAYLOADS.find((p) => p.name === 'saved-only-elsewhere').data;
   const its = M.needsItems(only, { machineWord: 'Mac' });
   // v4.18.0 (P12): saved only on another computer — not a need on this one (no item); its row still says why.
-  ok(!its.some((it) => /^save:/.test(it.id)) && M.harnessRows(only).some((r) => r.elsewhereOnly && /[Hh]as not saved from this (Mac|computer) yet/.test(r.meta)), 'P12: a harness whose only step left is its first save here is a quiet row (says why), never a needs-you item', JSON.stringify(its.map((x) => x.reason)));
+  ok(!its.some((it) => /^save:/.test(it.id)) && M.harnessRows(only).some((r) => r.status === 'start'), 'P12 / v4.19.0 §10: a harness that lacks nothing but has not started here is a quiet row, never a needs-you item', JSON.stringify(its.map((x) => x.reason)));
   // o.extra is appended (the page's own), and an extra without a fix is refused.
   const ex = M.needsItems(null, { extra: [{ id: 'k', reason: 'R', fix: { label: 'F', attrs: { 'data-prj-act': 'x' } } }, { id: 'bad', reason: 'no fix' }] });
   ok(ex.length === 1 && ex[0].id === 'k', 'the page\'s own items are added; one without a fix is not (never a dead row)');
@@ -2614,12 +2601,12 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
     const html = P.harnessGridHtml(g);
     ok(row0 && row0.name === 'Claude app' && row0.sub === 'Code tab' && /Claude app/.test(words(html)) && /Code tab/.test(words(html)), 'the Claude app is a grid row named by the app you open, "Code tab" under it');
     ok(g.codeNotHere === true && /Claude Code in the Terminal, VS Code or JetBrains: not set up here/.test(words(html)), 'no Claude Code row → one quiet line says it is not set up here');
-    ok(row0.cells.here.quiet === 'open now', 'an open connection reads "open now" in its cell', JSON.stringify(row0.cells.here));
+    ok(/^saved .+ ago$/.test(row0.cells.here.quiet), 'a harness that can continue says the proof in its cell: its newer read or save (v4.19.0 §10)', JSON.stringify(row0.cells.here));
     const chat = demo();
     chat.tools.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', parts: {} });
     ok(!M.harnessGrid(chat, MW).rows.some((r) => r.id === 'claude-desktop') && M.harnessGrid(demo(), MW).codeNotHere === false, 'CONTROL: the app\'s chat is never a row (C-13); with Claude Code shown, no line');
     const picks = M.harnessPicks(d, { ...MW });
-    ok(picks.some((p) => p.name === 'Claude app' && p.sub === 'open now'), 'Who can continue: the chip says "open now" (both modes)');
+    ok(picks.some((p) => p.name === 'Claude app' && /^saved .+ ago$/.test(p.sub)), 'Who can continue: the same line (both modes)');
   }
 }
 

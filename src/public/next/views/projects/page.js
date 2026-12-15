@@ -57,7 +57,7 @@ import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/ban
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
 import { marker, markerShape, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
 import { WORDS as CW, HANDOFF_RANGES } from './model.js';
-import { HANDOFFS_TAB, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, WHO_CAN_CONTINUE } from '../../shared/words.js';
+import { HANDOFFS_TAB, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, WHO_CAN_CONTINUE, ALREADY_DONE } from '../../shared/words.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
 import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, drawerNote } from '../../shared/drawer.js';
@@ -721,19 +721,35 @@ export function updateReadyHtml(u) {
  */
 export function harnessDrawerBody(m) {
   const out = [];
+  if (m.inPlace) {
+    const part = (label, rows) => (rows.length ? drawerGroup({ label, rows: rows.map(readOnlyLine).map((r) => withDiff(r, m)) }) : '');
+    out.push(part(ALREADY_DONE, m.inPlace.rows), part('Not checked here', m.inPlace.unchecked));
+    if (m.inPlace.note) out.push('<p class="prj-drawer-say">' + esc(m.inPlace.note) + '</p>');
+    if (m.others && m.others.length) out.push(otherComputersSection(m.others));
+    if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
+    return out.join('');
+  }
   if (m.ready) out.push(drawerChecks(m.checks || []));
   else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
   for (const g of m.groups || []) {
-    out.push(drawerGroup({ ...g, rows: (g.rows || []).map(readOnlyLine).map((r) => (r.diff
-      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true, m.domain) } : r)) }));
+    out.push(drawerGroup({ ...g, rows: (g.rows || []).map(readOnlyLine).map((r) => withDiff(r, m)) }));
   }
   if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
-  out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
-    ? '<ul class="prj-drawer-list">' + m.others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
-    : '<p class="prj-sub">' + esc('No save from another computer yet. On each one it needs the same three things and one save.') + '</p>')
-    + drawerNote('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') }));
+  out.push(otherComputersSection(m.others));
   if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
   return out.join('');
+}
+
+/** A drawer line with its folded difference (its "not / never" line always said). */
+const withDiff = (r, m) => (r.diff
+  ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true, m.domain) } : r);
+
+/** What this harness saved on the person's other computers (a save is all that is known of them). */
+function otherComputersSection(others) {
+  return drawerSection({ label: 'On your other computers', body: (others && others.length
+    ? '<ul class="prj-drawer-list">' + others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
+    : '<p class="prj-sub">' + esc('No save from another computer yet.') + '</p>')
+    + drawerNote('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') });
 }
 
 /**

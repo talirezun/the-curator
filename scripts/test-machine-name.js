@@ -49,7 +49,7 @@ section('§3 Context › Setup shows the computer\'s NAME');
   const row = S.harnessRowModel(d.tools[0], d).lines.join(' ');
   ok(/on studio-mac\b/.test(text(row)) && !/aa11bb/.test(text(row)), 'the harness row: "saved … on studio-mac"', text(row));
   const reader = S.toolReaderContent(d, 'opencode', { pro: false }).bodyHtml;
-  ok(!/studio-mac-aa11bb/.test(text(reader)) && /from studio-mac,/.test(text(reader)), 'its reader and the guide\'s step 4 name studio-mac', text(reader).slice(0, 400));
+  ok(!/studio-mac-aa11bb/.test(text(reader)) && /on studio-mac\./.test(text(reader)), "its reader names studio-mac (v4.19.0: a first save here is no step, so no step 4 repeats it)", text(reader).slice(0, 400));
   const pro = S.renderSetupBody({ data: d }, { pro: true, openFolds: { 'setup-tools': true, 'setup-computers': true } });
   ok(!/studio-mac-aa11bb/.test(text(pro)) && /studio-mac/.test(text(pro)), 'the Pro table and the Computers fold name studio-mac');
   const comp = S.computerReaderContent(d, 0);

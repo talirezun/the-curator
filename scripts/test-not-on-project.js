@@ -137,10 +137,10 @@ section('§3 the orchestrator assigned it a task → on the project, the same on
   const e = emerald();
   e.tools[1].saved = { state: 'ok', at: e.checkedAt, scope: 'codex', machine: 'other-mac', thisMachine: false };
   ok(SS.notOnProject(e.tools[1], e) === false, 'a save on another computer puts it on the project');
-  // …but not on THIS computer's list of needs (P12): a quiet "Not here yet".
+  // …but not on THIS computer's list of needs (P12): quiet; a part is missing here, so its word (v4.19.0: "Not here yet" is retired).
   const se = surfaces(e);
-  ok(SS.notHereYet(e.tools[1], e) === true && se.page === 0 && se.home === 0 && se.setupAndSidebar === 0 && M.harnessState(e.tools[1], e, {}).word === 'Not here yet',
-    'P12: saved only on another computer → "Not here yet" here: no ◆, no count, on every surface', se.rows);
+  ok(SS.notHereYet(e.tools[1], e) === true && se.page === 0 && se.home === 0 && se.setupAndSidebar === 0 && M.harnessState(e.tools[1], e, {}).word === 'Not set up' && M.harnessState(e.tools[1], e, {}).kind === 'off',
+    'P12: saved only on another computer, a part missing here → that part\'s quiet word: no ◆, no count, on every surface', se.rows);
   e.physical = [{ thisComputer: true, installs: [{ primary: 'here', thisComputer: true, saves: [{ at: e.checkedAt, tool: 'codex', scope: 'main' }] }] }];
   ok(SS.notHereYet(e.tools[1], e) === false, 'P12 control: a save here (even under another name) makes it this computer\'s again');
 }

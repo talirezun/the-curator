@@ -84,8 +84,8 @@ console.log('\n§2 another computer says only what its saves prove');
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/saved-both.json'), 'utf8'));
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW });
   const otherCells = g.rows.map((r) => r.cells.c0).filter(Boolean);
-  ok(otherCells.length && otherCells.every((c) => /^(Saved |No save there)/.test(c.text) && (c.quiet === '' || c.quiet === 'setup not known here')),
-    'grid: another computer\'s cell is "Saved …" + "setup not known here", or "No save there"', otherCells);
+  ok(otherCells.length && otherCells.every((c) => (c.text === 'Can continue' && /^saved /.test(c.quiet)) || (c.text === 'no save from there yet' && c.quiet === '')),
+    'grid: another computer\'s cell is "Can continue" and when it saved, or "no save from there yet" (v4.19.0 §10)', otherCells);
   ok(/For other computers we only know what they saved — not their setup\./.test(text(P.harnessGridHtml(g))), 'grid: the honesty line under it');
 }
 

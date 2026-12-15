@@ -1252,6 +1252,22 @@ export const SCREEN_WORDS = [
   'Handoffs', 'Latest handoff', 'Change window or budget…',
 ];
 
+// ═══ v4.19.0 · PACKAGE U2 · the project pages ═══════════════════════════════
+// The ⓘ beside Tasks, in Simple too (contract v4190 §1.4): the one technical
+// word a line holds. Pro's Board keeps `projects.tasks`.
+Object.assign(E, {
+  'projects.task-list': {
+    label: 'About the list of tasks',
+    title: 'Tasks',
+    lead: 'A pull request is a finished change that waits on GitHub. Merging it puts it into the project.',
+    points: [
+      { icon: 'agent', text: 'Each task opens with its latest handoff, for whoever gets it next.' },
+      { icon: 'check', text: 'A blocked task, and a risky merge, wait for a person.' },
+    ],
+    guide: { key: 'context.memory', heading: 'Project context — the brief, Handoffs and Save history' },
+  },
+});
+
 // Frozen DEEPLY: a caller that could assign into this map would be a second,
 // invisible source of copy — the thing this file exists to prevent.
 function deepFreeze(o) {

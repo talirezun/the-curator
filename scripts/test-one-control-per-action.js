@@ -242,6 +242,26 @@ for (const [name, d] of PAYLOADS) {
   }
 }
 
+// v4.19.0 (package U2): the Tasks tab with several people, and the drawers a press in it opens (pictures 05 to 08c, 12b, 12c).
+{
+  const TT = await import('../src/public/next/views/projects/tasks.js');
+  const TM = await import('../src/public/next/views/projects/team.js');
+  const { drawerContent, drawerMarkup } = await import('../src/public/next/shared/drawer.js');
+  const { teamTasks, heldAnswer } = await import('./fixtures/team-v419/tasks.mjs');
+  for (const pro of [false, true]) {
+    const mode = pro ? 'Pro' : 'Simple';
+    for (const [name, o] of [['Ana', { viewer: 'ana', t9: 'accepted' }], ['Ana, a held change', { viewer: 'ana', t9: 'accepted', held: true, waiting: true }], ['Ben, asked', { viewer: 'ben', plan: true }], ['Ben, accepted', { viewer: 'ben', t9: 'accepted' }]]) {
+      const m = TT.tasksModel(teamTasks(o), { domain: 'code', project: 'ticket-search', pro });
+      screen('Agents’ brain · Tasks with people · ' + name + ' · ' + mode, () => P.renderProjectsPage({ pro, tab: 'now', tasksOn: true, title: 'ticket-search', sentence: m.sentence, needs: m.needs.length, panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs: [], every: { line: 'x' }, tasks: m }) }), pro);
+      const dr = (n, parts) => parts && screen('Drawer · ' + n + ' · ' + name + ' · ' + mode, () => drawerMarkup(drawerContent({ ...parts, brain: 'agents' })), pro);
+      dr('asked', TM.offerDrawerParts(m.team, 'build:T-009', { seenAll: true }, { pro }));
+      dr('who plans', TM.planDrawerParts(m.team, {}, { pro }));
+      dr('a change', o.held ? TM.heldDrawerParts(m.team, '200-1a2b3c4d', { held: heldAnswer() }, { pro }) : null);
+      dr('task', TT.taskDrawerParts(m, 'T-009', { pro, resp: teamTasks(o) }));
+    }
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 the Setup panel — every section open in turn (Simple and Pro)');
 {
