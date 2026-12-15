@@ -147,6 +147,8 @@
   background: var(--surface-sunken); vertical-align: middle;
   font-size: var(--text-sm); color: var(--text-2);
 }
+/* Second review 18: without its button the chip's text ends at the rounded edge: give it room. */
+.hm-backup-chip:not(:has(button)) { padding-right: var(--space-4); }
 .hm-backup-chip-word { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .hm-backup-chip-word > svg { flex: none; color: var(--st-wait); }
 .hm-backup-chip[data-state="needs-you"] { border-color: var(--status-attn-border); }

@@ -745,6 +745,14 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   ok(!/its last save there/.test(st) && !/>studio-mac</.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
     'N-7: Pro — one row per agent harness, this computer’s four checks, no column per other computer');
   {
+    // owner Q5: below ~1000 px Pro's table is cards; every cell carries its own label, "Can continue here" included, so nothing is lost
+    const cells = [...st.matchAll(/<td role="cell" class="kit-st-(?:cell|end)[^>]*>/g)].map((m) => m[0]);
+    const css = readFileSync(join(ROOT, 'src/public/next/shared/steps-table.css'), 'utf8');
+    const narrow = /@media \(max-width: 1000px\) \{[^@]*display: block;[^@]*content: attr\(data-label\)/.test(css);
+    ok(cells.length > 0 && cells.every((c) => /data-label="[^"]+"/.test(c)) && /class="kit-st-end" data-label="Can continue here"/.test(st) && narrow && !/overflow-x: scroll/.test(css),
+      '★ owner Q5: Pro below about 1000 px draws the cards: every cell has its label, "Can continue here" in view with no sideways scroll', cells.slice(0, 2));
+  }
+  {
     // With the grid above it (the a1 page), the table has no "Next session" column either.
     const m = agentsModel(true);
     const withGrid = P.agentsPanel({ ...m, grid: M.harnessGrid(demo(), { machineWord: 'computer' }) });
@@ -2220,6 +2228,14 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const f1 = M.needsItems(one, { machineWord: 'Mac' }).find((x) => x.id === 'folder');
     ok(f1 && f1.fix.label === 'Use ~/code/exhibit-site' && f1.fix.attrs['data-setup-act'] === 'use-repo' && f1.fix.attrs['data-path'] === '/home/ana/code/exhibit-site',
       '…one folder found: its fix is "Use ‹folder›"', JSON.stringify(f1 && f1.fix));
+    // owner Q2: "Folder not set" on the page is a quiet line with its door, never a row under Needs you and never counted
+    {
+      const fi = M.needsItems(P0('folder-not-set'), { machineWord: 'Mac' }).find((x) => x.id === 'folder');
+      const q = P.folderQuietHtml({ ...fi, fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{}' } } });
+      ok(/prj-folder-quiet/.test(q) && /data-state="off"/.test(q) && /Folder not set/.test(q) && (q.match(/<button/g) || []).length === 1 && /Fix in Setup/.test(q) && !/needs-you|kit-home-needs/.test(q),
+        '★ owner Q2: "Folder not set" is a quiet grey line with its ONE door, never amber, never a Needs-you row');
+      ok(P.folderQuietHtml(null) === '', '…and nothing without it');
+    }
     ok(M.detailBeyond('Claude Code: Set this project’s folder so its instructions can be checked', 'Set this project’s folder so its instructions can be checked. Claude Code reads CLAUDE.md from the folder you open.')
       === 'Claude Code reads CLAUDE.md from the folder you open.', 'a detail never repeats its reason (the repeated sentence goes, the rest stays)');
   }
@@ -2664,9 +2680,9 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   }
   // Never-hide: every warning Pro draws is in Simple too (one Spec line it could not read).
   {
-    const W = clone(ON); W.spec.warnings = [{ line: 23, text: '- [ ] T-013 Export | status: maybe' }];
+    const W = clone(ON); W.spec.warnings = [{ line: 23, text: '- [ ] T-013 Export | status: maybe', reason: 'status "maybe" is not one of todo, in-progress' }];
     const faults = pageParityFaults({ simpleTabs: { now: page(false, W) }, proTabs: { now: page(true, W) }, proOnly: [] });
-    ok(faults.length === 0 && /Line 23: - \[ \] T-013 Export/.test(words(page(false, W))), 'an unreadable Spec line is said verbatim in Simple and Pro (rule 4, never-hide)', faults.join(' | '));
+    ok(faults.length === 0 && /Line 23, T-013: status "maybe" is not one of todo, in-progress\. The agent that plans the tasks can correct it\./.test(words(page(false, W))) && !/- \[ \]/.test(words(page(false, W))) && /- \[ \] T-013 Export \| status: maybe/.test(words(page(true, W))), '★ second review 3: an unreadable Spec line is said in words in Simple (task, reason, who corrects it, never the raw line) and Pro adds the line (rule 4, never-hide)', faults.join(' | '));
     ok(/Codex · instructions old/.test(words(page(false, ON, { needs: PROJECT_NEED }))), 'the project\'s own needs stay on the Tasks tab (never hidden while on)');
   }
   // The bar: STATUS colours only — no domain/brain tone on a task.

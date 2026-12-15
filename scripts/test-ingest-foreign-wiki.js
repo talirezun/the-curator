@@ -31,6 +31,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 let passed = 0, failed = 0;
 function ok(cond, label, detail) {
@@ -40,7 +42,7 @@ function ok(cond, label, detail) {
 function eq(a, b, label) { ok(a === b, label, `got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); }
 const section = (t) => console.log(`\n${t}`);
 
-const TMP_ROOT = mkdtempSync(path.join(os.tmpdir(), 'curator-foreign-'));
+const TMP_ROOT = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-foreign-')));
 const USER_DATA = path.join(TMP_ROOT, 'userdata');
 const DOMAINS = path.join(TMP_ROOT, 'domains');
 mkdirSync(USER_DATA, { recursive: true });

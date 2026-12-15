@@ -289,7 +289,7 @@ export function listNeedsYou(rows) {
 export function rowMeta(r) {
   const bits = [];
   // "0 people" reads as broken (gate F10): nobody has sent yet, said so.
-  if (num(r.people) !== null) bits.push(r.people === 0 ? 'nobody has sent yet' : fmtCount(r.people) + (r.people === 1 ? ' person' : ' people'));
+  if (num(r.people) !== null) bits.push(r.people === 0 ? 'nobody has sent pages yet' : fmtCount(r.people) + (r.people === 1 ? ' person' : ' people'));
   if (num(r.pages) !== null) bits.push(fmtCount(r.pages) + ' shared ' + (r.pages === 1 ? 'page' : 'pages'));
   return bits.join(' · ');
 }
@@ -341,7 +341,7 @@ export function peopleRows(members, selfId, now = Date.now()) {
 /** The header's facts line: "3 people · 120 shared pages". */
 export function brainFacts(o) {
   const bits = [];
-  if (num(o.people) !== null) bits.push(o.people === 0 ? 'nobody has sent yet' : fmtCount(o.people) + (o.people === 1 ? ' person' : ' people'));
+  if (num(o.people) !== null) bits.push(o.people === 0 ? 'nobody has sent pages yet' : fmtCount(o.people) + (o.people === 1 ? ' person' : ' people'));
   if (num(o.pages) !== null) bits.push(fmtCount(o.pages) + ' shared ' + (o.pages === 1 ? 'page' : 'pages'));
   return bits.join(' · ');
 }
@@ -362,7 +362,7 @@ export function flowModel(conn, o = {}) {
   const name = str(conn && conn.label) || 'the Shared Brain';
   const nodes = [
     { id: 'you', col: 0, row: 0, title: 'You', sub: role === 'read-only' ? 'you read it' : (SBM.listWords(SBM.localsOf(conn).map(nameOf)) || 'your domains'), icon: 'person' },
-    { id: 'others', col: 0, row: 1, title: others === null ? 'Others' : (others.length ? fmtCount(others.length) + (others.length === 1 ? ' other' : ' others') : 'No one else yet'),
+    { id: 'others', col: 0, row: 1, title: others === null ? 'Others' : (others.length ? fmtCount(others.length) + (others.length === 1 ? ' other' : ' others') : 'No pages from others yet'),
       sub: others === null ? 'not read yet' : (others.length ? others.slice(0, 4).join(', ') : (role === 'admin' ? 'Invite them' : '')), icon: 'person' },
     // The wiki node: its NAME, then "shared wiki · ‹pages›". A long name wraps
     // inside the node (shared/viz.js flowDiagram), never past its border, and
@@ -399,6 +399,8 @@ export function projectRows(connId, o = {}) {
     const [title, label] = TEAM_PROJECTS.found(p.owner, p.name);
     rows.push({ key: p.key, title, join: { label, target: { section: 'team', flow: 'team-join', step: 1, args: { key: p.key, connection: connId } } } });
   }
+  // A search that failed is not "no Team projects": one line says so (second review 11).
+  if (o.findFailed === true) rows.push({ key: 'find-failed', title: TEAM_PROJECTS.searchFailed });
   return rows;
 }
 

@@ -65,7 +65,7 @@ section('§1 aggregation truth');
   // v4.12.0 (C-3, h1): ONE ROW PER NEED — tidepool's two needs are two rows.
   eq(n.length, 5, 'five things need you: Lab Notes send, Early Computing (3), Reading (1), tidepool’s two needs');
   eq(n.map((x) => x.brain).join(','), 'team,you,you,agents,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
-  ok(/23 pages are ready to send to Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
+  ok(/23 pages are ready to send to the Shared Brain Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
   ok(n[0].detail.includes('The group gets an AI summary of each page, never your original files'), 'it carries the reason line');
   ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (updated 6 days ago, nothing to send) is NOT a need (B-24)');
   ok(!n.some((x) => x.key === 'team:c3'), 'a pending count that could not be taken is not a need (and not "fine")');

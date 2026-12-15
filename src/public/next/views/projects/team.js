@@ -264,7 +264,7 @@ export function offerDrawerParts(tm, key, st = {}, o = {}) {
     body.push('<div data-seen="1">' + drawerGroup({ label: 'What to review', rows: [{ icon: 'git', title: 'Pull request ' + pr.label, sub: str(t && (t.who || t.by)),
       ...(url ? { action: { label: 'Open ' + pr.label, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': x.task, 'data-href': url } } } : {}) }] }) + '</div>');
   }
-  if (tm.agents.length) body.push(agentPickHtml(tm.agents, on, TEAM_TASKS.whichAgent, tm.now), infoLine(TEAM_TASKS.acceptExplain(label)));
+  if (tm.agents.length) body.push(agentPickHtml(tm.agents, on, TEAM_TASKS.whichAgent, tm.now), infoLine(x.kind === 'review' ? TEAM_TASKS.reviewExplain(label) : TEAM_TASKS.acceptExplain(label)));
   else body.push(infoLine(TEAM_PAGE.noAgent));
   body.push(SAY);
   const data = { 'data-prj-act': 'team-answer', 'data-offer': key };

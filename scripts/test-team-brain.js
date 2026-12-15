@@ -136,7 +136,7 @@ section('§3 B-12 — the list: one action per row; the first need is the one pr
   ok(rows[3].readOnly && rows[3].send.kind === 'none' && rows[3].from.length === 0, 'a read-only row sends nothing and draws "—"');
   eq(TM.sendState({ ...LAB, pending_pages: null }).kind, 'unknown', 'a pending count that could not be taken is "Not counted", never "All sent"');
   eq(TM.sendState({ ...LAB, pending_pages: 0, last_contribution_at: null }).kind, 'off', 'nothing sent yet and nothing waiting: "Nothing to send yet"');
-  ok(TM.rowMeta({ people: 0, pages: null }) === 'nobody has sent yet', 'zero people reads "nobody has sent yet", never "0 people" (gate F10)');
+  ok(TM.rowMeta({ people: 0, pages: null }) === 'nobody has sent pages yet', 'zero people reads "nobody has sent pages yet", never "0 people" (gate F10)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -396,7 +396,7 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
   const empty = { 'c-lab': { members: [], self: 'f-you', at: ago(48) } };
   const L = both('list, empty old reading', { connections: [LAB], people: empty });
   const P = both('page, empty old reading', { connections: [LAB], open: 'c-lab', people: empty });
-  ok(!/nobody has sent yet/.test(L.sw) && !/nobody has sent yet/.test(P.sw), 'the list and the page agree: neither says "nobody has sent yet" after this computer sent');
+  ok(!/nobody has sent/.test(L.sw) && !/nobody has sent/.test(P.sw), 'the list and the page agree: neither says "nobody has sent yet" after this computer sent');
   // Audit survivor m22: the Combine confirm keeps its cost sentence.
   const C = both('Combine confirm open', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { synthesizeConfirmOpen: true } } });
   const confirmSrc = C.simple.slice(C.simple.indexOf('Combine the new sends now?'));
@@ -498,6 +498,8 @@ section('§4d v4.19.0 — the projects that use a Shared Brain, and the Team pro
   eq(calls.join(' | '), 'POST /api/team/find | /api/memory', 'two requests in all, whatever the number of projects');
   box.tb.projectsAsked = null; answer = null; box.ask(); await settle();
   ok(finds() === 2 && box.tb.projects['c-lab'].found.length === 2, 'a failed ask keeps the last answer');
+  ok(box.tb.projects['c-lab'].findFailed === true && withP(box.tb.projects['c-lab']).includes('The Curator could not look for Team projects just now.'), '★ second review 11: a failed search says so in Projects (it never looks like "no Team projects"), and keeps the last answer');
+  ok(withP({ found: [], readers: [], findFailed: true }).includes('could not look for Team projects') && !withP({ found: [], readers: [] }).includes('could not look'), '…and a search that answered "none" does not');
   const wire = extract(SRC, 'wireTeam');
   ok(/was === 'pull' && tb\.projectsAsked === id\) tb\.projectsAsked = null/.test(wire) && wire.indexOf('tb.projectsAsked = null') < wire.indexOf('teamAskProjects(token)') && !/setInterval|setTimeout/.test(extract(SRC, 'teamAskProjects')), 'after Get updates it asks again; there is no timer in it');
 }

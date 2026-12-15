@@ -148,6 +148,10 @@ section('§3b the project page takes the one answer (v4.19.0, K request 1)');
   const fix = data.toFix.find((f) => f.tool === 'antigravity' && f.kind === 'skills');
   const folder = PM.skillsFolders(data).find((r) => /antigravity|gemini/i.test(r.folder + (r.meta || '')));
   eq('★ the project page says “1 of 2 skills”: its reason word, its skills folder row', [PM.reasonWordOfItem(fix), folder && folder.word], ['1 of 2 skills', '1 of 2 skills']);
+  // F24, second review 1: one state, ONE phrasing: title, line and Pro row all say "1 of 2", never "has no skills".
+  const said = [PM.needTitle('skills', 'Claude Code', fix), PM.shortReason(fix), PM.needShortLine ? PM.needShortLine(fix, { label: 'Claude Code' }) : ''].join(' | ');
+  ok('★ second review 1: the project page says one of two skills in its title and its Pro row', /Claude Code has 1 of the 2 Curator skills/.test(said) && /One of its two skills is missing/.test(said) && !/no Curator skills|not installed/.test(said), said);
+  ok('…and with none, the old words stay', /has no Curator skills/.test(PM.needTitle('skills', 'Claude Code', { kind: 'skills', reason: 'missing', word: 'No skills' })) && /not installed/.test(PM.shortReason({ kind: 'skills', reason: 'missing', word: 'No skills' })));
   eq('…and with none of the two, “No skills” as before', PM.reasonWordOfItem({ kind: 'skills' }), 'No skills');
   const btn = String(SS.fixButtons(fix, null));
   ok('…its step offers the one press in Setup, not two downloads', /data-su-open="skills-update" data-su-harness="antigravity"/.test(btn) && !/\.zip/.test(btn), btn);

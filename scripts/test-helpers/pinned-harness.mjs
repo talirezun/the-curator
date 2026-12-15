@@ -23,11 +23,13 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { buildPinnedWorld } from './pinned-world.mjs';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./own-temp.cjs');
 
 const tick = () => new Promise((r) => setTimeout(r, 1));
 
 export async function startHarness({ mirror = false } = {}) {
-  const TMP = mkdtempSync(path.join(os.tmpdir(), 'cn24-'));
+  const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'cn24-')));
   // v4.18.2: 44,676 files of cn24-* were left per `npm test`. The world is removed when the
   // process ends (callers end with process.exit, which still fires 'exit') and by H.close().
   const rmTmp = () => { try { rmSync(TMP, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* best effort */ } };

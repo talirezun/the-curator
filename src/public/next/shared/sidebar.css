@@ -230,11 +230,11 @@
 /* The figure ticks as pages are written or scopes are saved, so it takes
    tabular figures — restated on the figure itself so the rule reads alike
    whether or not the line above it is scoped. */
-.cur-sb-figure { flex: none; font-variant-numeric: var(--numeric-tabular); }
+/* Second review 8: the figure (the agents' names on a project row) gives way before the age does. */
+.cur-sb-figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: var(--numeric-tabular); }
 .cur-sb-sep { flex: none; color: var(--text-2); }
-/* The age is the one part of the line allowed to give way: a long phrase
-   ("12 months ago") must never push the dot or the figure out of the row. */
-.cur-sb-age { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The age is read whole (second review 8: "20 m…" said nothing): the figure before it gives way, never the age. */
+.cur-sb-age { flex: none; white-space: nowrap; }
 /* The clock glyph, styled by ELEMENT: shared/age.js emits it without a class
    because `tx-` belongs to shared/text.css and nothing else may define one.
    --text-2, not the --text-3 a pure graphic would be allowed — it reads the

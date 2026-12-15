@@ -6234,7 +6234,7 @@ function renderLifecycleCard() {
     // `team-live`): deleted as it is, the others would see this person go silent with their tasks still on them.
     if (Array.isArray(f.teams) && f.teams.length) {
       return '<div class="dm-lc-card dm-lc-danger" data-dm-team="1">' +
-        '<div class="dm-lc-title">Delete “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
+        '<div class="dm-lc-title">Delete the domain “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
         '<ul class="dm-lc-teams">' + f.teams.map((t) => {
           const owner = t.role === 'owner';
           return '<li><span><strong>' + escapeHtml(projectRowTitle(t.project)) + '</strong><span>' + escapeHtml(owner ? DELETE_TEAM.stop : DELETE_TEAM.leave) + '</span></span>' +
@@ -6245,7 +6245,7 @@ function renderLifecycleCard() {
     }
     return (
       '<div class="dm-lc-card dm-lc-danger">' +
-        '<div class="dm-lc-title">Delete “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
+        '<div class="dm-lc-title">Delete the domain “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
         '<div class="dm-lc-body">This removes <span class="mono">domains/' + escapeHtml(f.slug) + '/</span>' +
           (pages === null ? ' and every page in it' : ' and all ' + pluralize(pages, 'page') + ' in it') +
           escapeHtml(tail) + '.' +

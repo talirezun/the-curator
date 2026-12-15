@@ -34,6 +34,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 let passed = 0;
 let failed = 0;
@@ -46,7 +48,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'curator-read-words-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-read-words-')));
 const USER_DATA = path.join(TMP, 'userdata');
 const DOMAINS = path.join(TMP, 'domains');
 const HOME = path.join(TMP, 'home');

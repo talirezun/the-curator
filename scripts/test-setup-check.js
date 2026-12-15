@@ -61,6 +61,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..');
@@ -98,7 +100,7 @@ S.__setSetupPlatform('darwin');
 const { TEMPLATE, SECTION_TEMPLATE } = await import('../src/public/next/shared/agent-instructions.js');
 
 // ── Fixture ────────────────────────────────────────────────────────────────
-const ROOT = mkdtempSync(path.join(os.tmpdir(), 'curator-setup-'));
+const ROOT = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-setup-')));
 const HOME = path.join(ROOT, 'home');
 const HOME2 = path.join(ROOT, 'home2');
 const REPO = path.join(ROOT, 'ott');

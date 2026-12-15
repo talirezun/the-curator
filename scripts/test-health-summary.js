@@ -27,11 +27,13 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
-const USER_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-hsum-user-'));
-const DOMAINS_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-hsum-domains-'));
+const USER_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-hsum-user-')));
+const DOMAINS_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-hsum-domains-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = USER_DIR;
 process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS_DIR;
 delete process.env.DOMAINS_PATH;

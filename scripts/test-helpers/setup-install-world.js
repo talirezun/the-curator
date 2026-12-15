@@ -18,11 +18,13 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync, chmodSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./own-temp.cjs');
 
 export const MARK = 'curator-s1-';
 
 export function makeWorld(tag = 'world') {
-  const TMP = realpathSync(mkdtempSync(path.join(os.tmpdir(), `${MARK}${tag}-`)));
+  const TMP = realpathSync(removeOnExit(mkdtempSync(path.join(os.tmpdir(), `${MARK}${tag}-`))));
   const HOME = path.join(TMP, 'home');
   const UD = path.join(TMP, 'ud');
   const BIN = path.join(TMP, 'bin');

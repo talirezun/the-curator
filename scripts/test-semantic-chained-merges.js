@@ -59,13 +59,15 @@ import os from 'os';
 import path from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 
 // ── Isolation, BEFORE any app module is imported ───────────────────────────
-const USER_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-chained-user-'));
-const DOMAINS_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-chained-domains-'));
+const USER_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-chained-user-')));
+const DOMAINS_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-chained-domains-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = USER_DIR;
 process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS_DIR;
 

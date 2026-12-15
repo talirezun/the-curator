@@ -26,6 +26,8 @@ import { readFileSync, readdirSync, statSync, mkdtempSync, writeFileSync } from 
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./own-temp.cjs');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const NEXT = join(ROOT, 'src', 'public', 'next');
@@ -70,7 +72,7 @@ export function installSettingsHarness() {
   if (installed) return;
   installed = true;
   const names = importedNames();
-  const dir = mkdtempSync(join(os.tmpdir(), 'curator-settings-harness-'));
+  const dir = removeOnExit(mkdtempSync(join(os.tmpdir(), 'curator-settings-harness-')));
   const files = {
     app: join(dir, 'app-stub.mjs'),
     memory: join(dir, 'memory-stub.mjs'),

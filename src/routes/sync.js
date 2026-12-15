@@ -154,6 +154,8 @@ router.post('/lane', guardConcurrent('change the fast lane'), async (req, res) =
   try {
     const { setFastLaneEnabled, laneContractStatus } = await import('../brain/lane.js');
     await setFastLaneEnabled(body.on);
+    // The presence answer is kept for 60 s and carries the lane: drop THAT (and only that) so Home shows the new state at once.
+    try { (await import('./computers.js')).invalidatePresence(); } catch { /* the next read is at most a minute late */ }
     return res.json({ ok: true, ...(await laneContractStatus()) });
   } catch (err) {
     if (err && err.code === 'config_unreadable') return res.status(409).json({ ok: false, code: 'config_unreadable', error: err.message });

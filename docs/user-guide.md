@@ -1596,7 +1596,7 @@ The reason words are a **closed list**. They say the effect; the cause is the de
 | **No instructions** · **Instructions old** | The project's instruction file lacks the Curator block, or has an old one |
 | **Saves under another name** | Its save went under another name (another harness's name, or `main`) |
 | **No save yet** | Everything is set up and only its first save is left |
-| **Folder not set** | This project's folder is not set on this computer and a harness is waiting on it |
+| **Folder not set** | This project's folder is not set on this computer. On the project's page it is a quiet grey line with its one door to Setup: it is not a row under Needs you and not counted in the Needs you number |
 | **Not connected here** | Not installed or not set up on this computer; a quiet **Fix in Setup** is offered, never amber |
 | **Connected · entry not found** | Not a need (grey, with an ⓘ): the harness reaches The Curator from this computer — it called here in the last 3 days — but its settings file was not found, so The Curator can't confirm how it connects. It still counts as in use |
 | **Lost its connection** | Needs you (Setup): its settings entry is not found and it has made no call from this computer for 3 days; **Reconnect** opens its Connect step |
@@ -6901,7 +6901,7 @@ Your own copy moves between **your** computers by the three routes of [§13d](#w
 
 A Team project is checked by the same once-a-while check that keeps your computers in step; with that off and a Team project live, only the team part runs. Another person's time is always **as of their last update**, never *live*. Home's **Needs you** shows an offered task, a change waiting for your decision, a handoff not sent and a stopped exchange, each with a way forward.
 
-**Not tested.** Team projects have been run against a simulated GitHub in the test suites and the GitHub rule about who pushed has been measured on a real **organization** with two accounts (two runs on 2026-12-15, GitHub named the pushing account in every check). They have **not** been run with two real people. A repository in a **personal** GitHub account, a member without the Write role, a fine-grained token for the second person, and a person who was invited but had not yet accepted were **not tested**.
+**Not tested.** Team projects have been run against a simulated GitHub in the test suites and the GitHub rule about who pushed has been measured on a real **organization** with two accounts (two runs on 2026-12-15, GitHub named the pushing account in every check) and in a **personal** GitHub account with two accounts (a third run, the same result; invited but not yet accepted, GitHub answered 404 for open and send, and the same token worked at once after accepting). They have **not** been run with two real people. A member without the Write role and a **fine-grained** token for the second person were **not tested**.
 
 ---
 
@@ -9592,3 +9592,11 @@ and on macOS also run `bash scripts/build-app.sh`. Then restart the server.
 | 🛠 [API Reference](api-reference.md) | REST API endpoints (for developers) |
 | 🏗 [Architecture](architecture.md) | System design (for developers) |
 | ⚙ [Adding Pipeline](ingestion-pipeline.md) | The deep dive on the most critical code path — every safeguard, every failure mode, the quality contract, Mermaid diagrams (for developers) |
+
+
+## Setup's head, Team's brain and the Agent harnesses table (v4.19.0 final)
+
+- **Setup's head** says what is true. With nothing red it reads "Your agents work. 3 things are left." only when an agent harness is connected and has worked on this computer ("1 thing is left." for one). With no harness connected it says "No agent is connected on this computer yet." and with one connected but never used here, "Your agent is connected, but none has worked here yet."
+- **Team's brain** says "nobody has sent pages yet" and "No pages from others yet": it speaks of pages, not of people working through the Shared Brain.
+- **Agents' brain › Agent harnesses, in Pro,** is a table above about 1000 px of window width and one card per harness below it. Every fact of the table is on its card, labelled, and "Can continue here" is in view without scrolling sideways.
+- **The Needs you number on a project's page** counts the rows drawn under Needs you (plus the Tasks tab's own), nothing else.
