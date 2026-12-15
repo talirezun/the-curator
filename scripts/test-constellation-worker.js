@@ -342,6 +342,29 @@ section('§7 a domain the map asked for with no layout yet is arranged at once (
   ok(t4.domain === null, 'R3: the stale one still waits for quiet (it is not urgent)', JSON.stringify(t4));
 }
 
+section('§8 v4.19.0 (F23): mapped while empty; an ask is never lost');
+{
+  writeSyntheticDomain(DOMAINS, 'was-empty', 100, { seed: 23 }); wr.__clearWikiReadCache();
+  const g = await (await import('../src/brain/constellation-graph.js')).buildDomainGraph('was-empty');
+  await cache.writeLayoutCache('was-empty', cache.layoutRecord('was-empty', { ...g, nodes: [], edges: [], degree: [], hub: [], linksIn: [], key: 'the-empty-domain' }, [], { kind: 'full' }));
+  jobs.__resetConstellationJobsForTest();
+  jobs.__setConstellationSignalsForTest({ ...quiet, lull: () => ({ inFlight: 0, sinceMs: 5_000 }), spawn: realSpawn });
+  jobs.__markJobsStartedForTest(clock - 1000);
+  jobs.requestLayout('was-empty');
+  const t = await jobs.tick();
+  ok(t.domain === 'was-empty' && t.outcome === 'written' && (await cache.readLayoutCache('was-empty')).nodes.length === 100, '★ a domain mapped while it was empty and then filled is arranged at once, not after a quiet minute', JSON.stringify(t));
+  // asked for while the scheduler is busy with another: it looks again as soon as that ends
+  writeSyntheticDomain(DOMAINS, 'first-one', 100, { seed: 29 }); writeSyntheticDomain(DOMAINS, 'second-one', 100, { seed: 31 }); wr.__clearWikiReadCache();
+  jobs.__resetConstellationJobsForTest();
+  jobs.__setConstellationSignalsForTest({ ...quiet, spawn: realSpawn });
+  ok(jobs.startConstellationJobs({ env: { CURATOR_BG_CONSTELLATION: '1' } }) === true, 'the real scheduler, real timing (a look a minute)');
+  jobs.requestLayout('first-one');
+  for (let i = 0; i < 200 && !jobs.jobsStatus().running; i++) await new Promise((r) => setTimeout(r, 5));
+  jobs.requestLayout('second-one');
+  const t0 = Date.now(); while (Date.now() - t0 < 8000 && !(await cache.readLayoutCache('second-one'))) await new Promise((r) => setTimeout(r, 40));
+  ok(!!(await cache.readLayoutCache('second-one')), '★ asked for while another was arranged: done right after it, not a minute later (' + (Date.now() - t0) + ' ms)');
+}
+
 jobs.__resetConstellationJobsForTest();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

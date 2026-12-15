@@ -20,6 +20,8 @@
  *   · 500 and more pages: byte-identical pixels with the gain on and off;
  *   · 499 next to 500: no jump;
  *   · zooming never jumps, no upload on a toggle, 0 frames idle.
+ * §waiting (F23): the stage's card while a map is opening, queued, failed or not
+ * answered, and the map appearing by itself — no press, no reload.
  *   node scripts/e2e-constellation-small.mjs [--out <dir>] [--only <text>] [--table] [--stage <dir>]
  * --stage serves another copy of shared/constellation (a comparison by hand).
  * Self-skips at exit 0 with no browser.
@@ -47,6 +49,7 @@ function step(name, ok, detail) {
   if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name); }
   else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail !== undefined ? ' — ' + JSON.stringify(detail).slice(0, 700) : '')); }
 }
+const ok1 = (ok, name, detail) => step(name, ok, detail);
 if (!findBrowser()) { console.log('⊘ e2e-constellation-small: no Chrome / Chromium / Edge found — skipped.'); process.exit(0); }
 
 // ── the invented worlds ───────────────────────────────────────────────────
@@ -86,6 +89,9 @@ const server = http.createServer((req, res) => {
   const m = /^\/w\/([^/]+)\/api\/constellation\/(.+)$/.exec(p);
   if (m) {
     const w = worlds.get(m[1]);
+    if (w.wait === 'down') { res.statusCode = 500; return res.end('{}'); }
+    if (w.wait && m[2] === 'landmarks') return send(JSON.stringify({ domains: w.landmarks.domains.map((d) => ({ ...d, ready: !w.wait.only ? false : d.domain !== w.wait.only })) }), 'application/json');
+    if (w.wait && (!w.wait.only || m[2] === w.wait.only + '/layout')) { if (u.searchParams.get('again') === '1') { w.wait = null; w.again = true; } res.statusCode = 202; return send(JSON.stringify({ ready: false, ...(w.wait || { state: 'queued' }) }), 'application/json'); }
     if (m[2] === 'landmarks') return send(JSON.stringify(w.landmarks), 'application/json');
     const d = w.doms.find((x) => m[2] === x.name + '/layout');
     if (d) return send(JSON.stringify(d.layout), 'application/json');
@@ -143,6 +149,9 @@ try {
   }
   const hold = async (on) => { await page.evaluate((v) => { const f = window.__stage.debug().few; if (f) (v ? f.on : f.off)(); }, on); await asleep(); };
 
+  const card = () => page.evaluate(() => { const c = document.querySelector('.cst-wait'); return c && c.getClientRects().length ? c.textContent : ''; });
+  const drawn = () => until(() => !document.querySelector('.cst-wait') && document.querySelectorAll('.cst-navlabel:not([hidden])').length >= 4, 12000).then(() => true, () => false);
+  const reach = async (w) => { await page.setViewport(1440, 900, 1); await page.navigate(origin + '/h/' + w + '?rm=1'); await until(() => window.__ready === true); await delay(120); };
   if (TABLE) {
     const rows = [];
     const scenes = [];
@@ -157,6 +166,29 @@ try {
       rows.push({ name, ...m }); console.log(name.padEnd(28), JSON.stringify(m));
     }
   } else {
+    { // §waiting
+      const w = worlds.get('16');
+      w.wait = { state: 'queued', waitingFor: 'ingest' }; await reach('16');
+      const said = await card(); ok1(/being prepared/.test(said) && /source being added is finished/.test(said), '★ waiting: the stage says the map is being prepared and what it waits for', said);
+      if (OUT) await shot({ words: true, name: 'waiting-queued' });
+      w.wait = null; ok1(await drawn(), '★ … and it appears by itself when it is ready');
+      w.wait = { state: 'failed' }; await reach('16'); const f = await card();
+      if (OUT) await shot({ words: true, name: 'waiting-failed' });
+      const at = await page.evaluate(() => { const b = document.querySelector('.cst-wait button'); const r = b.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2; return { x, y, hit: document.elementFromPoint(x, y).closest('button') === b }; });
+      for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+      ok1(/could not be prepared/.test(f) && at.hit && await drawn() && w.again, '★ a failed layout: said, and a real press on Try again brings the map', { f, at });
+      w.wait = 'down'; await reach('16'); const d = await card(); w.wait = null;
+      ok1(/could not be prepared/.test(d) && await drawn(), '★ the server does not answer: said, and the map appears by itself once it does', d);
+      const s6 = worlds.get('six'); s6.wait = { only: 'old-maps', state: 'queued' }; await reach('six');
+      const part = await page.evaluate(() => window.__stage.debug().wait); s6.wait = null;
+      ok1(part.card === null && part.part && part.part.missing === 1 && part.part.total === 6 && await card() === '', 'one of six domains missing: the map is drawn, the band gets the one line', part);
+      // a person looking around keeps their view when the map is read again
+      await open('16', {}); await page.evaluate(() => document.querySelector('.cst-space').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }))); await asleep();
+      const cam = await page.evaluate(() => window.__stage.debug().camera.join()); const keep = w.doms[0].layout; w.doms[0].layout = { ...keep, key: 'again', nodes: keep.nodes.slice(0, 15), edges: keep.edges.filter((e) => e[0] < 15 && e[1] < 15) };
+      await page.evaluate(() => window.__stage.refresh()); await asleep(); w.doms[0].layout = keep;
+      const aft = await page.evaluate(() => ({ cam: window.__stage.debug().camera.join(), n: window.__stage.pageList().length }));
+      ok1(aft.n === 15 && aft.cam === cam, '★ read again under a person who moved the map: the pages change, their view does not', { cam, aft });
+    }
     for (const theme of ['dark', 'light']) for (const [w, disc, link, names] of [['1', 9, 0, 1], ['5', 9, 60, 3], ['16', 8, 60, 14], ['50', 5, 50, 25], ['150', 3, 30, 25], ['six', 3, 25, 12]]) {
       await open(w, { theme });
       await hold(false); const off = await measure(w, 1, await shot()); await hold(true); const on = await measure(w, 1, await shot());
