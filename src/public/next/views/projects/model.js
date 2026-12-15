@@ -440,7 +440,7 @@ export function fixSpec(fx, t, repo, simple) {
     case 'choose-repo': return { label: label('Set the folder'), attrs: { 'data-setup-act': 'choose-repo' } };
     case 'recheck': return { label: fx.label === 'Re-check' ? 'Check again' : label('Check again'), attrs: { 'data-setup-act': 'check' } };
     case 'reveal': {
-      if (isStr(fx.path)) return { label: label('Reveal ' + fx.path.split('/').pop()), attrs: { 'data-setup-act': 'reveal', 'data-path': fx.path } };
+      if (isStr(fx.path)) return { label: label('Reveal ' + fx.path.split(/[\\/]/).pop()), attrs: { 'data-setup-act': 'reveal', 'data-path': fx.path } };
       const name = isStr(fx.reveal) ? fx.reveal : null;
       if (name && repo && isStr(repo.path)) {
         return { label: label('Reveal ' + name), attrs: { 'data-setup-act': 'reveal', 'data-path': repo.path.replace(/\/+$/, '') + '/' + name } };

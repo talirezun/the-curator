@@ -457,7 +457,7 @@ function toolsMeta(data) {
  */
 export function shortConfigPlace(p) {
   if (!isStr(p)) return null;
-  const segs = p.replace(/\/+$/, '').split('/');
+  const segs = p.replace(/[\\/]+$/, '').split(/[\\/]/);
   if (segs.length <= 2) return p;
   const dir = segs.slice(0, -1);
   const joined = dir.join('/');
@@ -595,7 +595,7 @@ const ZIPS = '<a class="btn btn-ghost btn-xs" href="/api/setup/skills/my-curator
 // The tools whose config file The Curator can write (v3.85.0, macOS) — the link
 // is a door to the installer, which says whether this computer can use it.
 const INSTALL_TOOLS = ['claude-desktop', 'cursor', 'antigravity'];
-const baseName = (p) => String(p || '').replace(/\/+$/, '').split('/').pop();
+const baseName = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
 // Only this app's own skill downloads are ever linked (a payload href is data).
 const SKILL_HREF_RE = /^\/api\/setup\/skills\/[a-z0-9-]+\.zip$/;
 const SKILL_NAME_RE = /^[a-z0-9-]{1,60}$/;

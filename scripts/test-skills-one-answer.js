@@ -153,6 +153,11 @@ section('§3b the project page takes the one answer (v4.19.0, K request 1)');
   ok('…its step offers the one press in Setup, not two downloads', /data-su-open="skills-update" data-su-harness="antigravity"/.test(btn) && !/\.zip/.test(btn), btn);
 }
 
+{
+  const win = SS.fixButtons({ kind: 'skills', tool: 'antigravity', fixes: [{ kind: 'reveal', path: 'C:\\Users\\Ana\\.gemini\\config\\skills' }] }, null);
+  ok('a Windows folder is named by its last part, not the whole path (WINCITE)', /Reveal skills</.test(String(win)), String(win));
+}
+
 section('§4 the real home');
 eq('untouched', realHomeProblems(REAL), []);
 done('test-skills-one-answer');
