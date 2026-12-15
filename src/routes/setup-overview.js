@@ -32,7 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT, SKILLS_UPDATE_WORD } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -42,7 +42,7 @@ import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '..
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
 import { fmtAge, fmtCount } from '../public/next/shared/format.js';
-import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT } from '../public/next/shared/words.js';
+import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD } from '../public/next/shared/words.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
@@ -1000,7 +1000,7 @@ async function projectItem(p, now) {
         // the person's own section is nothing to do (no chip, no press: P9).
         id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : block === 'own' ? 'info' : 'needs-you',
         words: block === 'current' ? say(`${name} is up to date`, `${name} · block current`)
-          : block === 'older' ? say(`${name} · Update available · still works`, `${name} · older block`)
+          : block === 'older' ? say(`${name} · ${SKILLS_UPDATE_WORD}`, `${name} · older block`)
             : block === 'own' ? say(`${name} has your own working-state section`, `${name} · custom section (left as it is)`)
               : block === 'problem' ? say(`${name}’s Curator section needs a look`, `${name} · section names another project or appears twice`)
                 : say(`${name} has no Curator section`, `${name} · no block`),
@@ -1054,7 +1054,7 @@ export function claudeAppSkillsRow(r) {
   // v4.19.0: the versions, said as on the project page ("v4.17.1 in your account · v4.18.0 here").
   const vers = sk.have ? sk.have + ' in your account' + (sk.here ? ' · ' + sk.here + ' here' : '') : '';
   if (sk.source !== 'claude-account') {
-    return mkRow({ id: 'skills', state: 'unknown', words: W('can’t check here', sk.unverified ? 'in your Claude account; its place on this system is unverified' : 'in your Claude account'), sub: W(CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORDS), route: hereFact() });
+    return mkRow({ id: 'skills', state: 'unknown', words: W(CLAUDE_APP_NO_COPY_WORD, sk.unverified ? 'in your Claude account; its place on this system is unverified' : 'in your Claude account'), sub: W(CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORDS), route: hereFact() });
   }
   if (sk.state === STATES.OPTIONAL) {
     return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + (vers || per)), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });

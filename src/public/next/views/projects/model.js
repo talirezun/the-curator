@@ -24,7 +24,7 @@
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
-import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS } from '../../shared/words.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW } from '../../shared/words.js';
 import { newestArrival, asOfWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
@@ -2294,7 +2294,7 @@ export function fileWord(rec) {
   // takes its word): the person's own section is nothing to do; an earlier
   // section the app wrote is the quiet "Update available · still works" (A9/A30), never ◆.
   if (rec.blockState === 'custom') return { kind: 'ready', word: 'your own instructions' };
-  if (!rec.current && rec.updateReady === true) return { kind: 'update', word: 'Update available · still works' };
+  if (!rec.current && rec.updateReady === true) return { kind: 'update', word: SKILLS_UPDATE_WORD };
   if (!rec.current) return { kind: 'needs-you', word: 'old' };
   return { kind: 'ready', word: rec.edited === true ? 'current + your edits' : 'current' };
 }
@@ -2340,7 +2340,7 @@ export function stepsRow(t, data, o = {}) {
     // v4.12.1 (N-7, owner 2026-12-05): the why is the cell's ⓘ, never prose
     // in the cell — the marker says "can’t check here", the ⓘ the sentence.
     curator: by.skills && by.skills.state === 'cant'
-      ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
+      ? cellOf(by.skills, itemOf('skills'), {}, { ...(t.id === 'claude-desktop' && t.skillsTarget && t.skillsTarget.accountHeld ? { text: CLAUDE_APP_NO_COPY_WORD.toLowerCase() } : {}), tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
         text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it saved from here.' : ''].filter(Boolean).join(' ') } })
       // v4.17.0 (A9): an older shipped copy is a ✓ with the quiet line, in both layouts.
       // v4.19.0: ONE marker and one wording for it on every surface — the quiet ↑ "Update available", the versions under it.
@@ -2519,7 +2519,7 @@ export function claudeAppSkillsRow(t) {
     if (sk.word === 'Changed') return { ...base, kind: 'ready', word: 'Changed', meta: CLAUDE_APP_SKILLS_FROM + ' · changed, or newer than this app — left as it is' };
     return { ...base, kind: 'ready', word: 'Up to date', meta: CLAUDE_APP_SKILLS_FROM };
   }
-  return { ...base, kind: 'unknown', word: 'Unknown', meta: sk.unverified ? 'in your Claude account · its local copy’s place on this system is unverified' : CLAUDE_APP_NO_COPY_WORDS };
+  return { ...base, kind: 'unknown', word: CLAUDE_APP_NO_COPY_WORD, meta: sk.unverified ? 'in your Claude account · its place on this system is not checked yet' : CLAUDE_APP_NO_COPY_ROW };
 }
 
 /** A checklist line's state → the marker kind its drawer line draws. */
@@ -2574,7 +2574,7 @@ export function harnessDrawerModel(t, data, o = {}) {
       ? { label: 'Skills', route: 'your Claude account', rows: [lineFor(by.skills, 'Its skills, in your Claude account',
         t.skills && t.skills.source === 'claude-account'
           ? (skillsUpdateOf(t).optional ? ['Update available', skillsVersionWords(t), skillsUpdateLineOf(t)].filter(Boolean).join(' · ') : skillsNewerOf(t).length ? 'changed, or newer than this app — left as it is' : 'up to date')
-          : by.skills.reason)] }
+          : CLAUDE_APP_NO_COPY_WORD + '. ' + by.skills.reason)] }
       : { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
     { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions, file + ' · ' + fileState,
       by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,

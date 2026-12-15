@@ -25,6 +25,9 @@
  * in the account, and an upload counts for every computer on it.
  */
 export const CLAUDE_APP_NO_COPY_WORDS = 'This computer holds no copy of your Claude account’s skills, so they can’t be checked here. An upload counts for every computer on the same Claude account.';
+// The one marker word (from status.js's closed 'unknown' list) and the one short line beside it; the full sentence is the drawer's.
+export const CLAUDE_APP_NO_COPY_WORD = 'Not checked here';
+export const CLAUDE_APP_NO_COPY_ROW = 'No copy here · an upload counts on every computer';
 export const CLAUDE_APP_NO_COPY_SHORT = 'This computer holds no copy of your Claude account’s skills.';
 export const CLAUDE_CODE_TERMINAL = 'Claude Code (terminal)';
 export const HANDOFF = 'handoff';

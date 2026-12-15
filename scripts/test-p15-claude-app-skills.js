@@ -142,7 +142,7 @@ section('§3 the Pro skills rows: the Claude app’s own row, never ~/.claude/sk
   ok(!rows.some((r) => r !== app && /Claude app/.test(r.meta)), 'no folder row says “read by Claude app”', rows.map((r) => r.folder + ' — ' + r.meta));
   ok(rows.filter((r) => /Claude app’s own skills/.test(r.folder)).length === 1, 'the Claude app’s skills are shown once');
   const none = M.skillsFolders(project(homeWith(null))).find((r) => r.id === 'claude-app-skills');
-  ok(none && none.kind === 'unknown' && none.word === 'Unknown' && /holds no copy of your Claude account’s skills/.test(none.meta) && /counts for every computer on the same Claude account/.test(none.meta) && none.folder === 'Claude app’s own skills', 'no local copy: “Unknown”, said as no copy here and an upload counts everywhere (not a fault)', none);
+  ok(none && none.kind === 'unknown' && none.word === 'Not checked here' && /^No copy here · an upload counts on every computer$/.test(none.meta) && none.meta.length < 60 && none.folder === 'Claude app’s own skills', 'no local copy: “Not checked here · No copy here · an upload counts on every computer” (short, never “Unknown”)', none);
   const cur = homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), appCopy(n)); });
   const r2 = M.skillsFolders(project(cur)).find((r) => r.id === 'claude-app-skills');
   ok(r2 && r2.kind === 'ready' && r2.word === 'Up to date' && r2.meta === 'from your Claude account, a local copy', 'current: “Up to date”', r2);
@@ -156,7 +156,7 @@ section('§3b one server fact on every screen: Setup’s item and the steps say 
     ['older', homeWith(), 'update', 'Update available · still works', /earlier release of The Curator; they still work\. To update, upload/],
     ['current', homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), appCopy(n)); }), 'ready', 'Up to date', /^The skills in your Claude account are up to date\.$/],
     ['newer', homeWith((acc) => { for (const n of ['my-curator', 'curator-continuity']) writeFileSync(path.join(acc, n, 'SKILL.md'), Buffer.concat([appCopy(n), Buffer.from('\nMine.\n')])); }), 'ready', 'Changed', /changed, or newer than this app; The Curator leaves them as they are\./],
-    [null, homeWith(null), 'unknown', 'can’t check here', null],
+    [null, homeWith(null), 'unknown', 'Not checked here', null],
   ];
   for (const [word, home, state, simple, sentence] of cases) {
     const r = appOf(machine(home));
@@ -358,7 +358,9 @@ section('§6 every surface says the same (v4.19.0)');
   // no copy: not a fault, said once
   const none = project(homeWith(null)).tools.find((x) => x.id === 'claude-desktop');
   const nrow = M.claudeAppSkillsRow(none);
-  ok(nrow.kind === 'unknown' && /holds no copy of your Claude account’s skills/.test(nrow.meta) && /every computer on the same Claude account/.test(nrow.meta), 'no copy: “Unknown”, the account’s skills are not on this computer; an upload counts everywhere', nrow);
+  ok(nrow.kind === 'unknown' && nrow.word === 'Not checked here' && /an upload counts on every computer/.test(nrow.meta), 'no copy: “Not checked here”, short; the full sentence is the drawer’s', nrow);
+  const ncell = M.stepsTableModel(project(homeWith(null)), {}).rows.find((r) => r.tool === 'claude-desktop').cells.curator;
+  ok(ncell.kind === 'unknown' && ncell.text === 'not checked here', 'the table’s cell says the same word', ncell);
   const SO = await import('../src/routes/setup-overview.js');
   const row = SO.claudeAppSkillsRow(appOf(machine(h)));
   ok(row.state === 'update' && WORDS.test((row.words.pro.split(' · ').slice(2).join(' · '))), 'Setup’s item: Pro carries the versions', row.words);
@@ -370,7 +372,7 @@ section('§6 every surface says the same (v4.19.0)');
   const sg = g(dm);
   ok(sg && sg.route === 'your Claude account' && sg.rows[0].title === 'Its skills, in your Claude account' && /Update available · v/.test(sg.rows[0].sub) && sg.rows[0].sub.includes(SC.CLAUDE_APP_REUPLOAD_HINT), 'the drawer’s Skills group: your Claude account, what was found, how to update', sg);
   const dn = g(M.harnessDrawerModel(none, project(homeWith(null)), { pro: true, machineWord: 'computer' }));
-  ok(dn && dn.route === 'your Claude account' && /holds no copy/.test(dn.rows[0].sub) && !/can’t read/.test(JSON.stringify(dn)) && !/this computer only/.test(JSON.stringify(dn)), 'no copy: the drawer says so, never “this computer only” or “can’t read”', dn);
+  ok(dn && dn.route === 'your Claude account' && /^Not checked here\. This computer holds no copy/.test(dn.rows[0].sub) && !/can’t read/.test(JSON.stringify(dn)) && !/this computer only/.test(JSON.stringify(dn)), 'no copy: the drawer says so, never “this computer only” or “can’t read”', dn);
 }
 
 rmSync(TMP, { recursive: true, force: true });
