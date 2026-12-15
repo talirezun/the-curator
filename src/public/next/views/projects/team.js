@@ -26,6 +26,7 @@ import { fmtAge } from '../../shared/format.js';
 import { TEAM_TASKS, TEAM_PAGE, TEAM_WRONG_PERSON, TEAM_NO_ACCESS, WAITS_TO_ACCEPT, WAITS_FOR, REFUSAL_WORDS, personLabel, cleanName } from '../../shared/words.js';
 import { optionButton } from '../setup/page.js';
 import { projectTarget } from './doors.js';
+import { TASK_STATES } from './tasks.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -305,7 +306,14 @@ export function planDrawerParts(tm, st = {}, o = {}) {
 function flat(v, at, out) {
   // One entry of a list is named by its task where it has one ("T-009 · state: in-review").
   if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k !== 'task' || !at.includes(String(x))) flat(x, at.concat(!Array.isArray(v) ? k : x && typeof x.task === 'string' ? x.task : String(Number(k) + 1)), out); }
-  else out.push((at.length ? at.join(' · ') + ': ' : '') + String(v));
+  else {
+    // B3: a decision screen shows words, not codes: "T-009: In review", "T-009, note: …".
+    const last = at[at.length - 1];
+    const who = at.slice(0, -1).join(' · ');
+    if (last === 'state' && at.length > 1 && typeof v === 'string' && Object.prototype.hasOwnProperty.call(TASK_STATES, v)) out.push(who + ': ' + TASK_STATES[v].word);
+    else if (last === 'note' && at.length > 1) out.push(who + ', note: ' + String(v));
+    else out.push((at.length ? at.join(' · ') + ': ' : '') + String(v));
+  }
   return out;
 }
 /** A file's lines as they are compared: JSON (and one JSON value a line) flattened, anything else line by line. */

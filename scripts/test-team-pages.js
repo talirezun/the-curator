@@ -410,6 +410,16 @@ section('§11 who plans');
   ok(!('held' in got({ needs: true, held: '../x' })) && !('plan' in got({ needs: true, plan: 'yes' })), 'and nothing else');
 }
 
+section('§11b a comparison reads words (B3)');
+{
+  const before = JSON.stringify({ tasks: [{ task: 'T-009', state: 'todo', note: 'Use the index.' }] });
+  const after = JSON.stringify({ tasks: [{ task: 'T-009', state: 'in-review', note: 'Use the new index.' }] });
+  const d = TM.lineDiff(TM.comparable('me.json', before), TM.comparable('me.json', after));
+  const all = d.added.concat(d.missing).map((x) => x.text).join(' | ');
+  ok(/T-009 · ?[^|]*: In review/.test(all) || /T-009: In review/.test(all), '★ a state is its word: "T-009: In review"', all);
+  ok(!/in-review|state:/.test(all) && /T-009, note: Use the new index\./.test(all), '…never the code, and a note is named by its task', all);
+}
+
 section('§12 deleting a live Team project');
 {
   const o = TM.teamBeforeDelete('code', 'ticket-search', 'owner'); const m = TM.teamBeforeDelete('work', 'their-search', 'member');

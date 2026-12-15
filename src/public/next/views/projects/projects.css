@@ -494,6 +494,10 @@
 .prj-team-say { margin: 0; color: var(--text-2); font: var(--type-body-sm); }
 .prj-team-say:empty { display: none; }
 .prj-held-all { display: grid; gap: var(--space-8); }
+/* B3: "Cara's change" and "Ben's own" stay on one line in the gutter. */
+.prj-held .kit-diff-who { white-space: nowrap; }
+.prj-held .kit-diff-l { grid-template-columns: max-content minmax(0, 1fr); }
+.prj-held .kit-diff-who { min-width: 64px; }
 .prj-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; }
 /* The shell's reader gives every paragraph its reading margin; these two parts bring their own. */
 .reader-body .su-pick .su-ph { margin: 0; color: var(--text-3); font: var(--type-eyebrow); }
