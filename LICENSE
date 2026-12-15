@@ -26,7 +26,7 @@ NOTE: A SMALL NUMBER OF FILES ARE UNDER A DIFFERENT LICENSE
 
 The MIT License above covers this repository, with one exception.
 
-Ten files that implement the Shared Brain backend are licensed under the
+Thirteen files that implement the Shared Brain backend are licensed under the
 Curator Enterprise License v1.0 instead. They are listed explicitly, by path,
 in LICENSES/ENTERPRISE-FILES.txt, and the license text is in
 LICENSES/LICENSE-ENTERPRISE.txt.

@@ -79,6 +79,7 @@ section('§1 the approved sentences');
   eq(W.HOME_WORDS.waitsForMerge('T-007'), 'T-007 waits for your merge', 'home: waits for your merge');
   eq(W.HOME_WORDS.foundJoin('Ana Kos', 'ticket-search'), 'Ana Kos works on the project “ticket-search” with this team · Join…', 'home: finding a project');
   eq(W.READY_WORDS.readAgo('5 min ago'), 'read the project 5 min ago', 'ready: read');
+  eq(W.READY_WORDS.readShort('5 min ago'), 'read 5 min ago', 'ready: read, short (owner C5)');
   eq(W.READY_WORDS.nothingToFix, 'Nothing to fix. Start it once on this computer.', 'ready: nothing to fix');
   eq(W.READY_WORDS.sayContinueLong, 'Say “continue” in it. Once it has read the project, it shows Can continue.', 'ready: say continue');
   eq(W.READY_WORDS.noSaveHere, 'No save from here yet. It saves when it has something to hand over.', 'ready: read but never saved');

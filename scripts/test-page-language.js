@@ -796,7 +796,7 @@ const GRID = {
   // 6 · grid
   const g = text(all.grid);
   ok(/Claude Code/.test(g) && /This Mac/.test(g) && /Studio Mini/.test(g), 'grid: every harness and computer named');
-  ok(/Connected: done\. Knows The Curator: unknown here\. Knows this project: done\. Saved here \(the proof\): done\./.test(g), 'grid: every pip of a cell said in words', g);
+  ok(/Connected: done\. Knows The Curator: unknown here\. Knows this project: done\. Read or saved here: done\./.test(g), 'grid: every pip of a cell said in words', g);
   ok(/Needs you/.test(g) && /Knows The Curator: needs you/.test(g), 'grid: a cell that needs you says which check');
   ok(/No record of Antigravity on Studio Mini/.test(g), 'grid: an empty cell is said, not left blank');
   ok(parse(all.grid).querySelector('table caption') && parse(all.grid).querySelectorAll('th[scope="row"]').length === 2, 'grid: a real table with a caption and row headers');

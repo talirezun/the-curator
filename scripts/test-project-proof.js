@@ -72,7 +72,7 @@ console.log('\n§2 page, table, cell and drawer say the same word');
 for (const [o, kind, word, sub] of [
   [{}, 'off', 'Ready to start', /^say “continue” in it$/],
   [{ elsewhere: 60 }, 'off', 'Ready to start', /^say “continue” in it$/],
-  [{ read: 5 }, 'ready', 'Can continue', /^read the project 5 min ago$/],
+  [{ read: 5 }, 'ready', 'Can continue', /^read 5 min ago$/],
   [{ saved: 20 }, 'ready', 'Can continue', /^saved 20 min ago$/],
 ]) {
   const s = surfaces(one(o)); const n = JSON.stringify(o);

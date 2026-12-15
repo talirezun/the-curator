@@ -135,7 +135,7 @@ tokens stay in owner-only (`0600`) files that are never committed.
 ## Licensing
 
 **MIT** ([LICENSE](LICENSE)) for the whole app, every test suite and all documentation, with one documented exception:
-ten Shared Brain backend files, listed in [`LICENSES/ENTERPRISE-FILES.txt`](LICENSES/ENTERPRISE-FILES.txt), are
+thirteen Shared Brain backend files, listed in [`LICENSES/ENTERPRISE-FILES.txt`](LICENSES/ENTERPRISE-FILES.txt), are
 source-available under the [Curator Enterprise License](LICENSES/LICENSE-ENTERPRISE.txt).
 
 | What | Terms |
