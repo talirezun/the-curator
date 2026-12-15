@@ -1537,7 +1537,7 @@ Every press of a person in a Team project, and what its screens read ([user guid
 | `GET /:domain/:project` | How it stands: `state`, `role`, `version`, `team` (people with `confirmation: "confirmed"\|"waiting"\|"never"`, the planner, `asked` tasks (a review's with `pr: { label, url: null }`), `held` changes, `connection`) |
 | `GET …/invitation` | The invitation again, only for who started it |
 | `POST …/answer` | `{ task, kind: "build"\|"review", answer: "accepted"\|"declined"\|"given-back", text, agent? }`; `text` is the hash of what was on screen. A changed text answers 409 `changed` with the new offer |
-| `POST …/share` · `/leave` · `/stop` · `/remove` · `/orchestrator` · `/orchestrator/answer` | The record's presses; each answers `{ version, runId }`. `remove` also says what stays (the person can still read the repository on GitHub) |
+| `POST …/share` · `/leave` · `/stop` · `/remove` · `/orchestrator` · `/orchestrator/answer` | The record's presses; each answers `{ version, runId }`. An offer to plan has one answer: a second one is refused `already-answered`; a no stays visible to the person who asked until they change who plans. `remove` also says what stays (the person can still read the repository on GitHub) |
 | `POST …/undo` | `{ runId }`: puts a press back as a new version. Refused `moved` after a later decision, `undo-expired` after its time |
 | `POST …/check` · `POST …/restart` | Try again / check now; the way out of `team-second-writer` (a new computer number; nothing deleted) |
 | `GET …/sent` | What the team sees, word for word (`preview: true` before the first send) |
