@@ -337,9 +337,17 @@ try {
     step('Backup carries the Team project to her other computer', /Backed up|Nothing/.test(first) && /Backed up|Nothing/.test(second) && !!await sees(a2, (x) => x.on && x.team.youAreOwner, 30_000), { first, second });
     const before = (await TC.teamNow(a2)).team.connection;
     step('without a GitHub token it says so there', before.reason === 'team-no-connection' && /no GitHub token/.test(before.message || ''), before);
-    // The other computer gets its own token. No screen of the Team project offers that yet, so the app's own route is asked from its page.
+    // The other computer gets its own token on the screen made for it: the project's line in Setup says so, the token step takes it.
     await TC.visit(page, W, a2, 'home');
-    const conn = await page.evaluate(async (repo, token) => (await fetch('/api/team/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo, name: 'Ana Kos', token }) })).json(), TC.PLACE, W.tokens.ana);
+    await page.evaluate((x) => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain', item: 'project:' + x.domain + '/' + x.project } })), a2.at);
+    const seatLine = `#su-li-team-${a2.at.domain}-${a2.at.project}`.replace(/[^#A-Za-z0-9_-]/g, '-');
+    await TC.until(page, 'the line of the Team project', (s) => !!document.querySelector(s), seatLine);
+    await pressSel(page, seatLine);
+    await TC.until(page, 'the token step', () => !!document.getElementById('su-team-token'));
+    await TC.typeIn(page, '#su-team-token', W.tokens.ana);
+    await pressSel(page, '#su-team-check');
+    await TC.dockSays(page, /takes part now/, 'this computer takes part now');
+    const conn = { ok: true };
     step('with one it reads the others itself', conn.ok === true && !!await sees(a2, (x) => peopleOf(x.team).includes('Cara Lund')), conn);
     const [x, y] = [await TC.teamNow(a), await TC.teamNow(a2)];
     step('both say the same people and the same planner', same(peopleOf(x.team), peopleOf(y.team)) && x.team.planner.name === y.team.planner.name, { a: peopleOf(x.team), b: peopleOf(y.team) });

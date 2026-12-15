@@ -272,6 +272,12 @@ try {
     const items = leftModel(ov, {}).items.filter((i) => i.group === 'team-token');
     ok(of('harbor/harbor-app').teamToken === 'missing' && of('atlas/atlas-maps').teamToken === 'apart' && !('teamToken' in of('exhibit/exhibit-site')), '★ the overview says which projects wait for a token, in use here or not', all.map((i) => [i.id, i.teamToken]));
     ok(items.length === 1 && items[0].key === 'project:harbor/harbor-app' && items[0].target.flow === 'team', '★ one thing left in Setup; “Not on this computer” is none', items);
+    // The rail's Home figure and Home's band count the same rows: two projects waiting for a token are two on both.
+    seam({ teamSeats: new Map([['harbor/harbor-app', 'missing'], ['exhibit/exhibit-site', 'missing']]) });
+    const ov2 = (await overview()).body; const left2 = leftModel(ov2, {});
+    const { homeLevels, needsCount } = await import('../src/public/next/views/home/model.js');
+    const lv = homeLevels([], left2); const seats = lv.amber.filter((r) => /token/i.test(r.detail || r.title || ''));
+    ok(left2.items.filter((i) => i.group === 'team-token').length === 2 && lv.badge === needsCount(lv.red) + needsCount(lv.amber) && lv.badge >= 2 && seats.length === 2 && lv.badge === lv.red.length + lv.amber.length, '★ two projects without the token: the rail\'s Home figure is the rows the band shows, never fewer', [lv.badge, lv.amber.length, seats.length]);
     seam();
   }
   // ─────────────────────────────────────────────────────────────────────
