@@ -448,6 +448,12 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   made.length = 0;
   ok(await MO.playMotion(fakeMap(), [step]) === false && made.length === 0, 'a hidden page plays nothing (loops and travel stop when Home is not visible)');
   delete globalThis.document; delete globalThis.matchMedia;
+  // B5: a wire starts on the box's own edge; a card lower than the box is reached through the gap, never from the air
+  const bx = (l, t, w, h) => ({ l, t, r: l + w, b: t + h, cx: l + w / 2, cy: t + h / 2, w, h });
+  const box0 = bx(0, 0, 100, 60);
+  const level = MO.edge(box0, bx(200, 10, 100, 60)); const low = MO.edge(box0, bx(200, 200, 100, 60));
+  const startY = Number(/^M\S+ (\S+)/.exec(low)[1]);
+  ok(/^M100 30 H200$/.test(level) && startY >= 8 && startY <= 52 && / V212 H200$/.test(low) && /H150 V/.test(low), '★ B5: level boxes: one straight wire; a card below the box: starts inside the box edge, bends in the gap', { level, low });
 }
 
 // ── §14 v4.19.0 (contract §9; pictures 01, 09): the one door, other people, the ways to travel ──
