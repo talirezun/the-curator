@@ -829,7 +829,7 @@ export function flowDiagram(o) {
   const edges = Array.isArray(opts.edges) ? opts.edges : [];
   if (!nodes.length) throw new Error('flowDiagram: at least one node');
   const NW = 176, PAD = 8;
-  // TEXT INSIDE ITS NODE (owner bug, live v4.11.0: "Emerald Shield Shared
+  // TEXT INSIDE ITS NODE (owner bug, live v4.11.0: "Silver Harbor Shared
   // Brain" ran past its node's border and under the edge's label). Every line
   // is measured against the node: the caption face is ~6.4 px a character and
   // starts 12 px in; the name face (semibold, a size up) ~7.4 px and starts

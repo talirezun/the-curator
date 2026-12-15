@@ -14,12 +14,12 @@ export function macOverview() {
       ] },
       { id: 'agents-brain', title: 'Agents’ brain', place: 'main', counted: true, state: 'needs-you', summary: W(''), items: [
         proj('agentlink', { needs: [{ cls: 'instructions-old', tool: 'codex' }, { cls: 'instructions-old', tool: 'antigravity' }, { cls: 'instructions-old', tool: 'opencode' }] }),
-        proj('emerald-shield', { needs: [{ cls: 'instructions-old', tool: 'claude-code' }] }),
-        proj('field-notes', { needs: [{ cls: 'instructions-old', tool: 'claude-code' }] }),
+        proj('silver-harbor', { needs: [{ cls: 'instructions-old', tool: 'claude-code' }] }),
+        proj('cedar-notes', { needs: [{ cls: 'instructions-old', tool: 'claude-code' }] }),
         proj('lumina', { needs: [{ cls: 'instructions-old', tool: 'claude-code' }, { cls: 'instructions-old', tool: 'antigravity' }, { cls: 'instructions-old', tool: 'opencode' }] }),
-        proj('conduit', { needs: [{ cls: 'instructions-old', tool: 'claude-code' }] }),
+        proj('sluice', { needs: [{ cls: 'instructions-old', tool: 'claude-code' }] }),
         proj('curator', { needs: [{ cls: 'connect', tool: 'opencode' }] }),   // C4: a harness's own need is the agent's row
-        proj('talirezun'), proj('mv-travel-mcp'), proj('ott', { needs: [] }),
+        proj('talirezun'), proj('bay-travel-mcp'), proj('ott', { needs: [] }),
         proj('projects', { folderSet: false, needs: [{ cls: 'folder' }] }), proj('posts', { folderSet: false, needs: [{ cls: 'folder' }] }),
       ] },
       { id: 'backup', title: 'Backup', place: 'more', counted: false, state: 'ready', summary: W(''), items: [] },
@@ -31,10 +31,10 @@ export function macPlan() {
   const p = (project, files, ownership = 'own') => ({ domain: 'projects', project, folder: project, ownership, files });
   return { ok: true, projects: [
     p('agentlink', [file('AGENTS.md', 'older', { left: 'team_tracked', choice: 'keep', default: 'keep' })], 'team'),
-    p('emerald-shield', [file('CLAUDE.md', 'older', { left: 'team_tracked', choice: 'keep', default: 'keep' })], 'team'),
-    p('field-notes', [file('CLAUDE.md', 'older', { writes: true, diff: { after: '## Working state\nCall get_project_context.' } })]),
+    p('silver-harbor', [file('CLAUDE.md', 'older', { left: 'team_tracked', choice: 'keep', default: 'keep' })], 'team'),
+    p('cedar-notes', [file('CLAUDE.md', 'older', { writes: true, diff: { after: '## Working state\nCall get_project_context.' } })]),
     p('lumina', [file('CLAUDE.md', 'older', { writes: true }), file('AGENTS.md', 'link', { linkTo: 'CLAUDE.md' })]),
-    p('conduit', [file('CLAUDE.md', 'older', { writes: true, git: { ignored: true } })]),
+    p('sluice', [file('CLAUDE.md', 'older', { writes: true, git: { ignored: true } })]),
     p('curator', [file('CLAUDE.md', 'current')]), p('talirezun', [file('CLAUDE.md', 'current')]),
   ] };
 }

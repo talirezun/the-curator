@@ -2877,7 +2877,7 @@ export function computerNameMap(resp) {
   return here ? { here, byMachine, byInstall, others } : null;
 }
 
-/** One machine folder's computer (`sams-mac-mini-f8d40a` → {name: 'Mac mini', …}), or null. */
+/** One machine folder's computer (`sams-mac-mini-7b2c90` → {name: 'Mac mini', …}), or null. */
 export function computerOfMachine(machineId, names) {
   if (!names || !isStr(machineId)) return null;
   const m = names.byMachine.get(machineId);

@@ -259,7 +259,7 @@ try {
     return wiki || '';
   }, name);
   step('the flow picture: every line inside its node, no edge label over a node (1440, Simple)', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
-  for (const nm of ['Emerald Shield Shared Brain', 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain']) {
+  for (const nm of ['Silver Harbor Shared Brain', 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain']) {
     const title = await longFlow(nm);
     const f = await flowFaults('#e2e-long-flow');
     step('a LONG name ("' + nm + '"): it wraps inside its node, the full name on hover (<title>), labels clear of nodes (1440)', f.length === 0 && title.indexOf(nm) === 0, f.join('; ') + ' | ' + title);
@@ -592,9 +592,9 @@ try {
   step('375 px, Simple, Lab Notes: no sideways scroll', await noSideways(), await wide());
   step('375 px, Simple: the flow picture\'s lines fit their nodes', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
   {
-    const title = await longFlow('Emerald Shield Shared Brain');
+    const title = await longFlow('Silver Harbor Shared Brain');
     const f = await flowFaults('#e2e-long-flow');
-    step('375 px, Simple: the long-name flow fits its nodes (the picture scrolls in its own box, never the page)', f.length === 0 && title.indexOf('Emerald Shield Shared Brain') === 0, f.join('; '));
+    step('375 px, Simple: the long-name flow fits its nodes (the picture scrolls in its own box, never the page)', f.length === 0 && title.indexOf('Silver Harbor Shared Brain') === 0, f.join('; '));
     await page.evaluate(() => { const h = document.getElementById('e2e-long-flow'); if (h) h.remove(); });
   }
   step('at 375 px no row title of the page is cut off', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-row-title')].filter((e) => e.getClientRects().length).every((e) => e.scrollWidth <= e.clientWidth + 1), LAB_PAGE));
@@ -641,8 +641,8 @@ try {
     const t375 = await mainWords();
     step('375 px, Pro: This connection is ONE block (said once), its facts by name', (t375.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+/.test(t375) || /Where it lives a folder on this computer/.test(t375)) && !/Your copy shared-/.test(t375), (t375.match(/This connection.{0,200}/) || [''])[0]);
     step('375 px, Pro: the flow picture\'s lines fit their nodes', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
-    const title = await longFlow('Emerald Shield Shared Brain');
-    step('375 px, Pro: the long-name flow fits its nodes', (await flowFaults('#e2e-long-flow')).length === 0 && title.indexOf('Emerald Shield Shared Brain') === 0);
+    const title = await longFlow('Silver Harbor Shared Brain');
+    step('375 px, Pro: the long-name flow fits its nodes', (await flowFaults('#e2e-long-flow')).length === 0 && title.indexOf('Silver Harbor Shared Brain') === 0);
     await page.evaluate(() => { const h = document.getElementById('e2e-long-flow'); if (h) h.remove(); });
   }
   await shot('pro-admin-375');

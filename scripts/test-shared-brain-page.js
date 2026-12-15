@@ -51,8 +51,8 @@ const NOW = Date.parse('2026-11-29T12:00:00Z');
 const ago = (h) => new Date(NOW - h * 3600 * 1000).toISOString();
 
 const adminNew = {
-  id: 'c1', label: 'Emerald Shield', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'emerald',
-  local_domains: ['articles'], shared_brain_slug: 'emerald', has_admin_token: true, read_only: false,
+  id: 'c1', label: 'Silver Harbor', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'silver',
+  local_domains: ['articles'], shared_brain_slug: 'silver', has_admin_token: true, read_only: false,
   pending_pages: 33, pending_retry_pages: 0, permanent_skip: [], last_push_at: null, last_pull_at: null, last_synthesis_at: null,
   fellow_id: 'bf356d1e-0000-4000-8000-000000000000',
 };
@@ -150,7 +150,7 @@ section('§2 the Next steps checklist');
 }
 {
   const h = M.inviteHelp(adminNew);
-  ok(h.collaborators && h.collaborators.url === 'https://github.com/acme/emerald/settings/access', 'the invite helper links the repo\'s GitHub Collaborators page');
+  ok(h.collaborators && h.collaborators.url === 'https://github.com/acme/silver/settings/access', 'the invite helper links the repo\'s GitHub Collaborators page');
   ok(h.tokenCases.length === 2 && /fine-grained/.test(h.tokenCases[0].what) && /classic token with the repo scope/.test(h.tokenCases[1].what)
     && /every private repository/.test(h.tokenCases[1].what), 'the token advice (v4.5.1 Amendment 2): both cases, the classic token\'s breadth said');
   const ih = P.inviteHelperHtml(h, { connId: 'c1', inviteToken: 'sbi_<x>' });
@@ -242,7 +242,7 @@ section('§4 words');
   ok(rows[0].share === 75 && rows[1].share === 25 && rows[0].self, 'shares are each member\'s distinct pages over the sum');
   const all = [M.whatLeaves(adminNew).line, M.statusSentence({ conn: adminNew }, NOW), M.leaveRow().meta, M.ADMIN_SIMPLE_LINE,
     ...M.nextSteps({ conn: adminNew }).map((s) => s.title + ' ' + s.line), M.emptyWords({ enabled: false }).line, M.emptyWords({ enabled: true }).line,
-    M.pushConfirmWords({ conn: adminNew, estimate: 'loading' }).line, M.synthCostWords('loading'), M.leaveConfirmWords('shared-emerald')].join(' ');
+    M.pushConfirmWords({ conn: adminNew, estimate: 'loading' }).line, M.synthCostWords('loading'), M.leaveConfirmWords('shared-silver')].join(' ');
   ok(!M.SIMPLE_FORBIDDEN.some((re) => re.test(all)), 'no "fellow", no "cohort" in the tab\'s own words', all.match(/fellow|cohort/gi));
   ok(!/bf356d1e/.test(all), 'no internal id in any sentence the tab composes');
   ok(/never your sources, and never your other domains/.test(M.whatLeaves(adminNew).line), 'What leaves says never your sources and never your other domains');
@@ -272,7 +272,7 @@ section('§5 the page: kit parts only');
   const html = readFileSync(join(dir, 'page.js'), 'utf8');
   ok(/from '\.\.\/\.\.\/shared\/row\.js'/.test(html) && /from '\.\.\/\.\.\/shared\/notice\.js'/.test(html) && /from '\.\.\/\.\.\/shared\/table\.js'/.test(html),
     'page.js draws from the kit\'s row, notice and table');
-  const once = P.shownTokenHtml({ value: 'sbat_<b>x</b>', brain: 'Emerald' });
+  const once = P.shownTokenHtml({ value: 'sbat_<b>x</b>', brain: 'Silver' });
   ok(/data-never-pro/.test(once) && /role="alert"/.test(once) && /sbat_&lt;b&gt;x&lt;\/b&gt;/.test(once), 'the shown-once token: never-hide, an alert, escaped');
   ok(/data-sb-action="token-copy"/.test(once) && /data-sb-action="token-hide"/.test(once), '…with Copy and "I\'ve stored it — hide" on the actions the view already wires');
   const keyed = P.shownTokenHtml({ value: 'sbat_x', keyCopy: 'c1:token-copy', keyHide: 'c1:token-hide' });
@@ -290,7 +290,7 @@ section('§5 the page: kit parts only');
   ok(/Another group\?/.test(words(ready)) && /data-sb-act="join"/.test(ready) && /data-sb-act="start"/.test(ready),
     'minor 6: Simple, a domain already in a brain — Join and Start, quietly');
   ok(!/Another group/.test(P.sharedTabHtml({ pro: true, state: 'ready', blocks: [], words: rw, brains: [] })), '…Pro has them under Your shared brains instead');
-  const id = P.identityRow({ name: 'A<b>', roleWords: 'admin', toSend: 33, repo: { label: 'acme/emerald', url: 'https://github.com/acme/emerald' } });
+  const id = P.identityRow({ name: 'A<b>', roleWords: 'admin', toSend: 33, repo: { label: 'acme/silver', url: 'https://github.com/acme/silver' } });
   ok(/A&lt;b&gt;/.test(id) && /33 to send/.test(id) && /data-status="needs-you"/.test(id), 'identity row: the name escaped, the "N to send" chip from the closed vocabulary');
   ok(!/to send/.test(P.identityRow({ name: 'x', roleWords: 'member', toSend: 0 })), 'nothing to send: no chip');
   ok(/class="kit-row kit-row-wrap"/.test(P.itemHtml({ key: 'leaves', title: 'What leaves this computer' })), 'minor 8: a tab row\'s title wraps (kit row `wrap`), never cut off at 375 px');

@@ -572,7 +572,7 @@ section('§5b0 R2 (v4.11.2 fix round) — "your first send" only when the member
 
 section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Combine ⓘ; "Not run yet"; "Nothing to get yet"');
 {
-  const FIELD = { ...LAB, id: 'c-field', label: 'Field Notes', github_repo_owner: 'field', github_repo_name: 'field-notes', shared_brain_slug: 'field-notes',
+  const FIELD = { ...LAB, id: 'c-field', label: 'Field Notes', github_repo_owner: 'field', github_repo_name: 'cedar-notes', shared_brain_slug: 'cedar-notes',
     local_domains: ['night-sky'], pending_pages: 6, last_push_at: null, last_pull_at: null, last_synthesis_at: null, last_contribution_at: null, pushed_count: 0,
     estimate: { ...EST, push: { pages: 6, usdLow: 0.004, usdHigh: 0.022 } } };
   const T3 = both('t3 first send', { connections: [FIELD], open: 'c-field', people: { 'c-field': { members: [], self: 'f-you', at: ago(0.01) } } });
@@ -828,7 +828,7 @@ section('§5e owner bug (live v4.11.0) — a long Shared Brain name stays INSIDE
     }
     return out;
   }
-  const LONG = { ...LAB, label: 'Emerald Shield Shared Brain' };
+  const LONG = { ...LAB, label: 'Silver Harbor Shared Brain' };
   for (const [label, conn, extra] of [
     ['the owner’s long name', LONG, {}],
     ['a longer name still', { ...LAB, label: 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain' }, {}],
@@ -844,7 +844,7 @@ section('§5e owner bug (live v4.11.0) — a long Shared Brain name stays INSIDE
     ok(words(html).includes(conn.label + ' (Team’s brain)') || words(html).includes(conn.label + ' ('), label + ': …and in the text alternative', words(html).slice(0, 200));
   }
   // CONTROL: the check sees a line that overflows (the pre-fix geometry).
-  const bad = '<svg><rect class="kit-flow-box" x="8" y="8" width="176" height="60" rx="12"/><text class="kit-viz-t-name" x="50" y="34">Emerald Shield Shared Brain</text></svg>';
+  const bad = '<svg><rect class="kit-flow-box" x="8" y="8" width="176" height="60" rx="12"/><text class="kit-viz-t-name" x="50" y="34">Silver Harbor Shared Brain</text></svg>';
   ok(faults(bad).length === 1, 'CONTROL: the geometry check catches the owner’s overflow', faults(bad).join('; '));
   const W = both('long-name page', { connections: [LONG], open: 'c-lab', people: PEOPLE_LAB });
   ok(faults(W.simple).length === 0 && />get updates</.test(W.simple) && !/>pull</.test(W.simple), 'the REAL page: the long name fits; the pull edge says "get updates", never "pull"', faults(W.simple).join('; '));

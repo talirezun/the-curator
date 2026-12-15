@@ -75,7 +75,7 @@ const before = { j: sha(J), c: sha(C), jText: readFileSync(J, 'utf8'), cText: re
   eq('outcomes: both files written', rows.map((r) => r.outcome), ['written', 'written']);
   const c = parse(C);
   eq('.jsonc: mcp.servers["my-curator"] is the planned entry (docs shape, no enabled)', c.mcp.servers['my-curator'], { type: 'local', command: [LAUNCH.command] });
-  ok('.jsonc: the person\'s servers and the secret are byte-kept', readFileSync(C, 'utf8').includes('"MOUNTVACATION_API_KEY": "SCRUBBED-SECRET-VALUE"') && c.mcp['mv-travel'] && c.mcp.openrouter && c.provider.lmstudio);
+  ok('.jsonc: the person\'s servers and the secret are byte-kept', readFileSync(C, 'utf8').includes('"MOUNTVACATION_API_KEY": "SCRUBBED-SECRET-VALUE"') && c.mcp['bay-travel'] && c.mcp.openrouter && c.provider.lmstudio);
   const j = parse(J);
   ok('.json: no my-curator in either shape any more', !(j.mcp.servers && j.mcp.servers['my-curator']) && !j.mcp['my-curator']);
   ok('.json: agentlink untouched', JSON.stringify(j.mcp.agentlink) === JSON.stringify(OW.parseJsonc(before.jText).mcp.agentlink));

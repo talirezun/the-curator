@@ -9,9 +9,9 @@
  *          re-wrapped / CRLF / tabs / no final newline → planSection "update",
  *          and the bytes around it untouched. Plus the SHAPES found in the
  *          owner's real files (scripts/fixtures/instruction-sections, names and
- *          prose replaced): a re-wrapped v3.76.1 (conduit), v3.76.1 with the
- *          person's domain note inside (emerald-shield), the v4.16.0 four
- *          paragraphs (field-notes) → update; the person's own section under
+ *          prose replaced): a re-wrapped v3.76.1 (sluice), v3.76.1 with the
+ *          person's domain note inside (silver-harbor), the v4.16.0 four
+ *          paragraphs (cedar-notes) → update; the person's own section under
  *          its own heading (lumina) and a team's bullet (agentlink) → left.
  *   §2 B4  ONE classifier: the overview's word (analyseInstructionText), the
  *          scan's word and the installer's action agree on every fixture.
@@ -117,10 +117,10 @@ try {
 
     // The SHAPES the owner's real files had (B1's four repositories).
     const real = [
-      ['rewrapped-claude.md', 'harbor', false, 'update', 'v3.76.1', 'conduit CLAUDE.md: v3.76.1 re-wrapped by an editor'],
-      ['rewrapped-agents.md', 'harbor', false, 'update', 'v3.76.1', 'conduit AGENTS.md: the same, below the person\'s own lines'],
-      ['domain-note-claude.md', 'beacon-yard', true, 'update', 'v3.76.1', 'emerald-shield CLAUDE.md: v3.76.1 with the person\'s domain note inside'],
-      ['v4160-claude.md', 'quiet-notes', false, 'update', 'v4.16.0', 'field-notes CLAUDE.md: the v4.16.0 four paragraphs'],
+      ['rewrapped-claude.md', 'harbor', false, 'update', 'v3.76.1', 'sluice CLAUDE.md: v3.76.1 re-wrapped by an editor'],
+      ['rewrapped-agents.md', 'harbor', false, 'update', 'v3.76.1', 'sluice AGENTS.md: the same, below the person\'s own lines'],
+      ['domain-note-claude.md', 'beacon-yard', true, 'update', 'v3.76.1', 'silver-harbor CLAUDE.md: v3.76.1 with the person\'s domain note inside'],
+      ['v4160-claude.md', 'quiet-notes', false, 'update', 'v4.16.0', 'cedar-notes CLAUDE.md: the v4.16.0 four paragraphs'],
     ];
     for (const [file, project, dn, want, id, label] of real) {
       const dir = folder({ 'CLAUDE.md': fx(file) });

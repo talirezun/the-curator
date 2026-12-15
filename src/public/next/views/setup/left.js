@@ -238,7 +238,7 @@ export function filesSentence(files) {
   return parts.join(' · ');
 }
 
-/** "field-notes", "field-notes and lumina", "a, b and 2 more". */
+/** "cedar-notes", "cedar-notes and lumina", "a, b and 2 more". */
 export function namesOf(list) {
   const n = (Array.isArray(list) ? list : []).filter(Boolean);
   if (n.length <= 2) return n.join(' and ');

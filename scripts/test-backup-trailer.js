@@ -48,8 +48,8 @@ const section = (t) => console.log(`\n${t}`);
 
 // ── §1 ───────────────────────────────────────────────────────────────────
 section('§1 the builder and the reader');
-__setSyncInstallIdForTest(() => 'f8d40a');
-ok(commitMessage('Subject') === 'Subject\n\nCurator-Computer: f8d40a', 'subject, blank line, one trailer');
+__setSyncInstallIdForTest(() => '7b2c90');
+ok(commitMessage('Subject') === 'Subject\n\nCurator-Computer: 7b2c90', 'subject, blank line, one trailer');
 ok((commitMessage('S').match(/Curator-Computer:/g) || []).length === 1, 'exactly one trailer');
 __setSyncInstallIdForTest(() => null);
 ok(commitMessage('Subject') === 'Subject', 'no id: no trailer');
