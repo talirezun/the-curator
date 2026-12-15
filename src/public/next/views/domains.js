@@ -113,6 +113,7 @@ import { cachedCatalogue, loadCatalogue, onCatalogue } from './harness-catalogue
 // listener hands its press to openSetupAt (views/projects/door-wire.js).
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { setupDoor } from './projects/doors.js';
+import { teamBeforeDeleteHtml } from './projects/team.js';
 import { DELETE_TEAM, projectRow as projectRowTitle } from '../shared/words.js';
 wireSetupDoors();
 // v4.19.0: a Team project left or stopped in Setup while the Delete form waits for it: the form reads again.
@@ -5367,6 +5368,13 @@ function renderProjectLifecycleCard() {
       : '') +
     (f.error ? '<div class="dm-lc-error">' + icon('alertCircle', 14) + '<span>' + escapeHtml(f.error) + errorDetailHtml(f.error) + '</span></div>' : '');
 
+  if (f.mode === 'delete' && f.teamRole) {
+    // v4.19.0: the server found a live Team project (409 `team-live`): Leave or Stop comes first, in Setup. One door, no typed word.
+    return '<div class="dm-lc-card dm-lc-danger" data-dm-team="1">' +
+      '<div class="dm-lc-title">Delete project “' + escapeHtml(f.project) + '”?</div>' +
+      teamBeforeDeleteHtml(f.slug, f.project, f.teamRole) +
+      '<div class="dm-lc-actions">' + kitButton({ kind: 'quiet', label: 'Cancel', id: 'dm-proj-cancel' }) + '</div></div>';
+  }
   if (f.mode === 'delete') {
     return (
       '<div class="dm-lc-card dm-lc-danger">' +
@@ -6599,7 +6607,11 @@ async function runProjectAction() {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     const c = classifyProjectError(err);
-    if (state.projectLc) { state.projectLc.error = c.error; state.projectLc.refusal = c.refusal; }
+    if (state.projectLc) {
+      state.projectLc.error = c.error; state.projectLc.refusal = c.refusal;
+      // v4.19.0: the server's refusal of a live Team project becomes its own card, with the one door (team.js `teamBeforeDeleteHtml`).
+      if (err && err.body && err.body.reason === 'team-live') { state.projectLc.teamRole = err.body.role === 'owner' ? 'owner' : 'member'; state.projectLc.error = null; state.projectLc.refusal = null; }
+    }
   } finally {
     releaseGate();   // unconditional — a stale mount must not leak the gate
     if (state.projectLc) state.projectLc.busy = false;

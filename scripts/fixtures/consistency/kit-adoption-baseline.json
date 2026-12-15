@@ -156,7 +156,7 @@
     "views/team/model.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/team/page.js": {"rawButton":7,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":10,"privateChip":0},
     "views/trash-list.js": {"rawButton":5,"btnClass":4,"inlineStyle":0,"rawFold":0,"rawNotice":3,"privateRow":1,"privateChip":0},
-    "views/tray-popover-paint.js": {"rawButton":0,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":2,"privateChip":0},
+    "views/tray-popover-paint.js": {"rawButton":0,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":1,"privateChip":0},
     "views/update-window.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/ws-delete.js": {"rawButton":2,"btnClass":2,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":0,"privateChip":0}
   }
