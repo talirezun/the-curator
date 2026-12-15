@@ -259,6 +259,38 @@ try {
     L.noteWrite();
     const signalled = await sync.getStatus();
     ok(signalled.changesCount === 2, 'a write the app signals (the epoch) is seen at once', signalled);
+    // v4.19.0: a reading that a save dropped (or that expired) asks only what can have changed without
+    // a ref moving: the work-tree diff and the untracked files. Equal to a reading that kept nothing.
+    {
+      const said = ({ needs, needsCount, ...x }) => JSON.stringify(x);   // the needs carry times of now
+      const whole = async () => { sync.__resetStatusCache(); return sync.getStatus(); };
+      const again = async () => { L.noteWrite(); const n = spawned(); const v = await sync.getStatus(); return { v, n: spawned() - n }; };
+      await whole();
+      await writeFile(path.join(domains, 'alpha', 'wiki', 'concepts', 'c5.md'), '# c5\n');
+      const a = await again();
+      ok(a.n === 2 && a.v.changesCount === 3, `after a save: ${a.n} git children, and the save is counted (no backup recorded yet: that answer is kept too)`, [a.n, a.v.changesCount]);
+      ok(said(a.v) === said(await whole()), 'and it says what a reading that kept nothing says');
+      shg(gitDir, domains, ['add', 'alpha/wiki/concepts/c5.md']); shg(gitDir, domains, ['commit', '-q', '-m', 'five']);
+      const b = await again();
+      ok(b.v.unpushedCommits === 1 && b.n > 2, `CONTROL: a commit moves a ref: everything is asked again (${b.n})`, b.v);
+      const c = await again();
+      ok(c.n === 2 && c.v.unpushedCommits === 1 && c.v.changesCount === 3 && said(c.v) === said(await whole()), `a commit not on GitHub, asked again: ${c.n} children, the same answer`, c);
+      shg(gitDir, domains, ['push', '-q', 'origin', 'main']);
+      const d = await again();
+      ok(d.v.unpushedCommits === 0 && d.v.changesCount === 2, 'CONTROL: the push is seen at once', d.v);
+      shg(gitDir, domains, ['config', 'curator.lastSyncAt', '2026-12-15T09:00:00.000Z']);
+      ok((await again()).v.lastSync === '2026-12-15T09:00:00.000Z', 'CONTROL: a newer last backup is seen at once');
+      // git does not answer for a moment (no HEAD): said now, never kept.
+      const headFile = path.join(gitDir, 'HEAD'); const head = fs.readFileSync(headFile);
+      const st = fs.statSync(headFile);
+      fs.writeFileSync(headFile, 'x'.repeat(head.length)); fs.utimesSync(headFile, st.atime, st.mtime);
+      sync.__resetStatusCache(); await sync.getStatus();
+      fs.writeFileSync(headFile, head); fs.utimesSync(headFile, st.atime, st.mtime);
+      const e = await again();
+      ok(e.v.unpushedCommits === 0 && e.v.changesCount === 2, 'a git that did not answer is never kept as "none"', e.v);
+      fs.rmSync(path.join(domains, 'alpha', 'wiki', 'concepts', 'c5.md'));
+      shg(gitDir, domains, ['add', 'alpha/wiki/concepts/c5.md']); shg(gitDir, domains, ['commit', '-q', '-m', 'five again']); shg(gitDir, domains, ['push', '-q', 'origin', 'main']);
+    }
     L.__resetGitLimit();
     // v4.19.0: asking GitHub is not a write when GitHub had nothing new. Each page load asks once,
     // and an open window every 10 minutes; each used to drop the reading and cost it again.

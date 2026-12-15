@@ -67,6 +67,8 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { stop().finall
 try {
   const world = await I.buildIdleWorld(base);
   console.log(`The resource gate — ${MINUTES} min per state${SLOW ? ', on a slowed-down computer' : ''}`);
+  // v4.19.0 was first measured with 3: the needs run and the Sync status come round every 5, so both were missed.
+  if (MINUTES < 5) console.log('⚠ Under 5 minutes this says nothing about what the app does every 5 minutes. Not a release result.');
   for (const state of STATES) {
     s = await I.startMeasured(world, { background: true, slow: SLOW });
     console.log(`\n${state === 'none' ? 'No window' : state === 'home' ? 'Home open' : 'Setup open'} (started in ${s.startMs} ms)`);

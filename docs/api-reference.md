@@ -6528,8 +6528,9 @@ ref lock. So `noteRemoteStatus(payload)` records whatever a completed check last
   no `ok` at all a failed check reached the menu as `{behindFiles: null}`, took the no-number exit,
   and rendered byte-identically to never having checked. The distinction survived the store and died
   at the model.
-- An observation older than **5 minutes** is dropped, not shown with an age: a line reading
-  *"2 waiting"* is read as current and there is no room beside it to say it is not.
+- An observation older than **12 minutes** is dropped: an open window asks GitHub every 10 minutes, so
+  an answer stands until the next one replaces it (until v4.19.0 it was 5 minutes, and the app forgot
+  the answer half of the time). A failed check replaces it at once; a pull forgets it.
 - **`null` still means nobody has checked, and it is never rendered as "up to date".** There are two
   feeders: `GET /api/sync/remote-status`, which the Backup badge polls and which keeps the observation
   warm for free while the window is open; and the desktop shell's `maybeCheckRemote()`

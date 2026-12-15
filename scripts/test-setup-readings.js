@@ -91,5 +91,22 @@ ok(await R.pruneSetupReadings(t + 31 * DAY) === 1 && files().length === 0, 'and 
 await keep(T0); await keep(T0 + 16 * MIN);
 ok(files().length === 2 && await R.forgetSetupReading('work', 'app') && files().length === 0, 'a deleted project\'s reading and time are both forgotten', files());
 
+console.log('\n§6 asking GitHub again is not a new result');
+// The same fact stands in every `sync` of a reading (the project's, each computer's).
+const asked = (t, gh, files = []) => { const sync = { incoming: gh === null ? null : files, incomingCheckedAt: gh === null ? null : iso(gh) }; return { ...result(t), sync, computers: [{ sync }] }; };
+const keepGh = (t, gh, f) => R.keepSetupReading('work', 'app', asked(t, gh, f), t);
+await keepGh(T0, T0); const g0 = stamp();
+for (let i = 1; i <= 12; i++) await keepGh(T0 + i * 10 * MIN, T0 + i * 10 * MIN);
+ok(stamp() === g0, 'two hours of checks of GitHub with the same answer: the reading is not written');
+l = await last(T0 + 121 * MIN);
+ok(l.reading.sync.incomingCheckedAt === iso(T0 + 120 * MIN) && l.reading.computers[0].sync.incomingCheckedAt === iso(T0 + 120 * MIN), 'the app says the newest check of GitHub, everywhere in the reading', l.reading);
+R.__forgetSetupTimesForTest();
+l = await last(T0 + 121 * MIN);
+ok(Date.parse(l.reading.sync.incomingCheckedAt) <= T0 + 120 * MIN && Date.parse(l.reading.sync.incomingCheckedAt) >= T0 + 105 * MIN, 'after a relaunch: at most 15 minutes older, never newer', l.reading.sync);
+await keepGh(T0 + 130 * MIN, T0 + 130 * MIN, ['work/state/app/codex/x-111111/current.md']);
+ok(stamp() !== g0, 'CONTROL: a handoff that waits on GitHub is a new result, written at once');
+const g1 = stamp(); await keepGh(T0 + 140 * MIN, null);
+ok(stamp() !== g1 && (await last(T0 + 140 * MIN)).reading.sync.incomingCheckedAt === null, 'CONTROL: "not asked" is not "asked"');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
