@@ -137,6 +137,10 @@ section('§4 one string for the person, the hash and the agent');
   f.files[`${P}SPEC.md`] = f.files[`${P}SPEC.md`].replace(hidden, tag('something else')); f.commit = 'b'.repeat(40);
   W.receive(ben);
   ok((await view(ben, B)).mine.length === 1 && (await agent()).your_tasks[0].note === off.note, 'another hidden message changes nothing at all');
+  // Hidden inside the line's own structure: the task is still the task, and marked.
+  f.files[`${P}SPEC.md`] = `${head}\n---\n${doc('plain', 'g', 'Plain').replace('T-009', `T-0${tag('x')}09`).replace('status', `sta${tag('y')}tus`)}`; f.commit = 'd'.repeat(40); W.receive(ben);
+  const inner = (await view(ben, B)).offers;
+  ok(inner.length === 1 && inner[0].task === 'T-009' && inner[0].removed.includes('hidden-characters'), 'hidden letters inside the task number: read as the task it shows, and said', inner);
   f.files[`${P}SPEC.md`] = `${head}\n---\n${doc('plain', 'g', 'Plain')}`; f.commit = 'c'.repeat(40); W.receive(ben);
   ok((await view(ben, B)).offers[0].removed.length === 0, 'control: an ordinary text is marked with nothing', (await view(ben, B)).offers[0].removed);
 }

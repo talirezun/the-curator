@@ -275,6 +275,9 @@ section('§7b what the one who plans is told about other people\'s tasks');
   for (const id of ['T-001', 'T-900']) tamper(car, `${P}tasks/${id}.md`, () => `---\ncurator-task-handoff: 1\ntask: ${id}\nsaved: ${at}\nagent: antigravity\n---\nSPOOFMARK all done\n`);
   W.receive(ana);
   const sp = await get(ana, A, 'claude-code');
+  // Asked of the store itself: the reply may leave a text out for its size.
+  const vt = (await view(ana, A)).tasks; const t1 = vt.find((x) => x.id === 'T-001'); const t9 = vt.find((x) => x.id === 'T-900');
+  ok(t1.teamReport.from.person === 200 && t1.teamHandoff.from.person === 200 && t9.teamReport === null && t9.teamHandoff === null, 'in the store: Ben speaks for T-001, and nobody yet for T-900', [t1.teamReport, t1.teamHandoff, t9.teamReport, t9.teamHandoff]);
   ok(of(sp, 'T-900', 300).answer === 'waiting' && of(sp, 'T-900', 300).state === 'todo' && !JSON.stringify(sp).includes('SPOOFMARK') && !JSON.stringify(sp).includes('#66'), 'someone who does not have the task, or never accepted it, says nothing about it', of(sp, 'T-900', 300));
 }
 
