@@ -94,6 +94,7 @@ const server = http.createServer((req, res) => {
     if (w.wait && (!w.wait.only || m[2] === w.wait.only + '/layout')) { if (u.searchParams.get('again') === '1') { w.wait = null; w.again = true; } res.statusCode = 202; return send(JSON.stringify({ ready: false, ...(w.wait || { state: 'queued' }) }), 'application/json'); }
     if (m[2] === 'landmarks') return send(JSON.stringify(w.landmarks), 'application/json');
     const d = w.doms.find((x) => m[2] === x.name + '/layout');
+    if (d) res.setHeader('ETag', '"' + d.layout.key + '"');
     if (d) return send(JSON.stringify(d.layout), 'application/json');
   }
   if (p.startsWith('/next/') && !p.includes('..')) {
