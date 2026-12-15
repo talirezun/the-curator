@@ -2,7 +2,7 @@ import { execFile, execFileSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename, copyFile } from 'fs/promises';
-import { existsSync, readFileSync, realpathSync, lstatSync, statSync, rmSync, watch as fsWatch, constants as fsConstants } from 'fs';
+import { existsSync, readFileSync, readdirSync as readdirSyncFs, realpathSync, lstatSync, statSync, rmSync, watch as fsWatch, constants as fsConstants } from 'fs';
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
@@ -336,6 +336,30 @@ let _readIndexCopiesMade = 0;
 function indexKey(p) {
   try { const st = statSync(p, { bigint: true }); return `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`; } catch { return null; }
 }
+const READ_INDEX_PREFIX = 'curator-read-index-';
+const READ_INDEX_STALE_MS = 24 * 60 * 60 * 1000;
+/**
+ * v4.18.2: the kept folder is removed only on a clean 'exit', so a process that was
+ * killed left one (about 900 KB) behind; 32 were found. Once, when this process makes
+ * its own, remove the ones with exactly this prefix older than 24 hours. Best effort,
+ * never throws. A live process whose folder was swept notices (existsSync) and makes a new one.
+ */
+export function __sweepStaleReadIndexDirs(base = tmpdir(), maxAgeMs = READ_INDEX_STALE_MS, now = Date.now()) {
+  const removed = [];
+  try {
+    for (const name of readdirSyncFs(base)) {
+      if (!name.startsWith(READ_INDEX_PREFIX)) continue;
+      try {
+        const dir = path.join(base, name);
+        const st = statSync(dir);
+        if (!st.isDirectory() || now - st.mtimeMs <= maxAgeMs) continue;
+        rmSync(dir, { recursive: true, force: true });
+        removed.push(name);
+      } catch { /* best effort */ }
+    }
+  } catch { /* best effort */ }
+  return removed;
+}
 async function keptIndexCopy(real) {
   const key = indexKey(real);
   if (!key) return null;
@@ -343,7 +367,8 @@ async function keptIndexCopy(real) {
   const have = _readIndex.copies.get(real);
   if (have && have.key === key && existsSync(have.copy)) return have.copy;
   if (!_readIndex.dir) {
-    _readIndex.dir = await mkdtemp(path.join(tmpdir(), 'curator-read-index-'));
+    __sweepStaleReadIndexDirs();
+    _readIndex.dir = await mkdtemp(path.join(tmpdir(), READ_INDEX_PREFIX));
     process.once('exit', () => { try { rmSync(_readIndex.dir, { recursive: true, force: true }); } catch { /* best effort */ } });
   }
   const name = createHash('sha256').update(real).digest('hex').slice(0, 16);

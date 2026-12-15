@@ -27,6 +27,7 @@ import { readdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createRunRoot, suiteEnv, endSuite, installRootCleanup } from './test-helpers/temp-root.js';
 import { hasTransientMarker, hasModelVarianceMarker, classifyLiveOutcome } from './ci-flake.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -371,6 +372,7 @@ const OFFLINE = [
   'test-ai-run.js',                         // v3.67.0 J. The AI-jobs foundation: AI_JOBS copy verbatim; a CENSUS that walks src/, mcp/ and bin/ for every module importing generateText (eight planted shapes caught first) and maps each to a job or AI_UNROUTED; describeRun through priced / range / free / unpriced (runs, NO usd fields) / latency / no key; spentFromUsage === chargeForItem on a 30-case grid; a real fallback walk through the Anthropic client seam. Zero network.
   'test-next-ai-run-kit.js',                // v3.67.0 J. The run line (shared/ai-run.js + .css): every P4 row as rendered text, dollars derived from formatUsdHonest; title carries Provider · id; the door omitted inSettings, injected never imported, requestSettingsSection('providers') then navigate('settings'); disabled-never-hidden with aria-describedby; no tone token and no colour literal in the stylesheet; escapeHtml byte-equal to app.js's.
   'test-reading-budget.js',                   // v3.67.0 S. The owner's READING BUDGET (project.json readingBudgetBytes, parsed before the knowledgeDomains early return), the third per-document state "not at start" (manifest `hidden`, exclusive with readFirst in one write, preserved by save/refresh/source switch), PLANNED mode (only the read-first set gets text; 0 = index only), Chat's 40,000 ceiling, and the session-start routes that measure the REAL handler and hook Markdown. Pins an untouched project's getProjectContext to v3.66.0's digest, proves no agent path writes the budget (the real `my-curator save` included) and that a preview writes no file and no usage-log line.
+  'test-temp-root.js', // v4.18.2 GUARD: the runner leaves nothing in the OS temp folder
   'test-reading-plan.js',                    // v3.67.0 H. "Suggest a reading plan" (src/brain/reading-plan.js + /api/reading-plan): the free arm's rules in order (a curator-shaped project proposes the acceptance picture's plan at Standard 64 KB; brief-named and skeleton documents stay on request; placeholders ignored); the AI arm through a fake generateText (JSON mode, openings only, data-framed; unknown/invalid/duplicate proposals dropped and named; spent === spentFromUsage; unpriced runs); needs_key 400; nothing written (fingerprint); zero network.
   'test-manifest-forward-compat.js',        // v3.68.1. The forward-compatible foundations reader: a manifest version above 1 reads as "saved by a newer version of The Curator" (code manifest-newer) on every read; every write path refuses with that code and leaves the manifest's sha256 and the folder untouched; no store/MCP/route/view text says fix or remove; malformed manifests keep their handling; unknown top-level and per-document keys round-trip after the known keys, capped (32 keys, 4 KB) and named; every real-shaped v1 fixture rewrites byte-identical to v3.68.0's golden output.
   'test-foundations-sources.js',            // v3.69.0, ONE PROJECT MANY SOURCES. The manifest model and the LOWEST-VERSION writer: every existing v1 shape (one fixture per contract row, produced by the v3.68.0 writer's formula over a FROZEN copy of the v3.68.0 validator) reads into the model and round-trips byte-identical; random models prove the version gate and idempotence, and the frozen v3.68.0 validator REFUSES every v2 output and ACCEPTS every v1 output seeing the same documents -- so an older machine never rewrites (never corrupts) a mixed project. Then a mixed project through a fake GitHub and real folders: per-group freshness, `sources[]`, refresh-every-source with one source answering 500 (reported, left byte-identical, the manifest written ONCE by a write spy), slug collisions landing under a readable suffix, the 8-source cap, the lock, D4 (a save over a mirrored slug refused, a new one fine), a group pruned with its last document and a mixed project written at v1 again, no tombstone, a folder mirror rooted at the checkout's top level, the advisory repo_root refresh's (a)/(b) arms, and the checklist annotations per mode.
@@ -1027,6 +1029,19 @@ function runLogDir() {
   if (!_runLogDir) _runLogDir = mkdtempSync(path.join(tmpdir(), 'curator-test-logs-'));
   return _runLogDir;
 }
+// ONE private temp root for the whole run (v4.18.2): every suite gets it as TMPDIR/TMP/TEMP,
+// it is emptied after each suite and removed when the run ends. See test-helpers/temp-root.js.
+let _tempRoot = null;
+let _currentChild = null;
+function tempRoot() {
+  if (!_tempRoot) {
+    try {
+      _tempRoot = createRunRoot();
+      installRootCleanup(_tempRoot, { onSignal: () => { try { if (_currentChild) _currentChild.kill('SIGKILL'); } catch { /* gone */ } } });
+    } catch { _tempRoot = null; }
+  }
+  return _tempRoot;
+}
 process.on('exit', () => { if (_runLogDir) { try { rmSync(_runLogDir, { recursive: true, force: true }); } catch { /* gone */ } } });
 
 function runSuite(file, { stripCreds, timeoutMs }) {
@@ -1035,7 +1050,9 @@ function runSuite(file, { stripCreds, timeoutMs }) {
     // is set, and a suite that spawns the real server and forgets it opened a tab in
     // the maintainer's real Chrome on every run (hundreds, 2026-11-07). Every suite
     // gets it here; test-suites-never-open-a-browser.js holds each spawner to it too.
-    const env = { ...process.env, CURATOR_NO_OPEN: '1' };
+    let env = { ...process.env, CURATOR_NO_OPEN: '1' };
+    const root = tempRoot();
+    if (root) env = suiteEnv(root, env);
     if (stripCreds) for (const k of CREDENTIAL_ENV) delete env[k];
     // v4.17.1 (F1): a suite that logs and names no log folder of its own writes
     // HERE, never into the person's real app log. (test-user-errors' synthetic
@@ -1050,6 +1067,7 @@ function runSuite(file, { stripCreds, timeoutMs }) {
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    _currentChild = child;
 
     let out = '';
     child.stdout.on('data', d => { out += d; });
@@ -1057,11 +1075,14 @@ function runSuite(file, { stripCreds, timeoutMs }) {
 
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
+      if (root) endSuite(root);
       resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out });
     }, timeoutMs);
 
     child.on('close', (code) => {
       clearTimeout(timer);
+      _currentChild = null;
+      if (root) endSuite(root); // delete whatever the suite left behind
       const ms = Date.now() - started;
       // Failure markers (CASE-SENSITIVE on purpose). Two summary styles exist:
       //   "Passed: 39   Failed: 0"  → match a non-zero after the "Failed:" label
