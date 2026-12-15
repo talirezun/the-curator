@@ -62,6 +62,7 @@ const express = (await import('express')).default;
 const TEAM = await import(mod('src/routes/team.js'));
 const MEMORY = await import(mod('src/routes/memory.js'));
 const CONNECT = await import(mod('src/routes/setup-connect.js'));
+const OVIEW = await import(mod('src/brain/orchestration-view.js'));
 const { invalidatePresence } = await import(mod('src/routes/computers.js'));
 TEAM.__setTeamRoutesForTest({ wake: async () => {} });
 const app = express(); app.use(express.json()); app.use('/api/team', TEAM.default); app.use('/api/memory', MEMORY.default); app.use('/api/setup/connect', CONNECT.default);
@@ -99,10 +100,12 @@ const answer = (b) => ({ ok: true, status: 200, headers: { get: () => 'applicati
 const names = { [ANA.id]: 'MacBook Pro', [BEN.id]: 'ThinkPad', [CARA.id]: 'iMac' };
 const agent = { [ANA.id]: ['claude-code', 'Claude Code'], [BEN.id]: ['codex', 'Codex'], [CARA.id]: ['antigravity', 'Antigravity'] };
 async function overview() {
-  const list = await asMe(me, async () => { const out = []; for (const d of me === ana ? ['code'] : me === ben ? ['work'] : ['jobs', 'lab']) for (const p of (await W.WS.listProjects(d)).projects) out.push([d, p.project]); return out; });
+  const list = await asMe(me, async () => { const out = []; for (const d of me.who.id === ANA.id ? ['code'] : me.who.id === BEN.id ? ['work'] : ['jobs', 'lab']) for (const p of (await W.WS.listProjects(d)).projects) out.push([d, p.project]); return out; });
+  // What the real overview reads for a Team project without a GitHub token here (routes/setup-overview.js projectFacts).
+  const seats = await asMe(me, () => OVIEW.teamSeats());
   const sec = (id, title, items, o) => ({ id, title, place: 'main', counted: true, state: 'ready', summary: words(''), items, ...o });
   return { ok: true, v: 2, counted: 2, ready: 2, computer: { name: names[me.who.id], platform: 'darwin' }, sections: [sec('connect', 'Connect your AI agent', [harness(...agent[me.who.id])]),
-    sec('agents-brain', 'Agents’ brain', list.map(([d, p]) => ({ ...proj(p), id: `project:${d}/${p}` }))), sec('team', 'Team’s brain', [], { place: 'more', counted: false }), sec('backup', 'Backup', [], { place: 'more', counted: false })] };
+    sec('agents-brain', 'Agents’ brain', list.map(([d, p]) => ({ ...proj(p), id: `project:${d}/${p}`, ...(seats.has(`${d}/${p}`) ? { teamToken: seats.get(`${d}/${p}`) } : {}) }))), sec('team', 'Team’s brain', [], { place: 'more', counted: false }), sec('backup', 'Backup', [], { place: 'more', counted: false })] };
 }
 const real = gh.fetch;
 globalThis.fetch = (url, o = {}) => {
@@ -533,6 +536,82 @@ await be(ben); await open({ section: 'agents-brain', item: 'project:work/ticket-
 ok(crumb() === 'Leave this Team project' && !!el('su-team-leave'), 'for a person who joined: Leave', body());
 await be(car); await open({ section: 'team', flow: 'team', args: { connection: conn, key: (await asMe(ana, () => W.WS.readTeam('code', 'ticket-search'))).view.key } });
 ok(crumb() === 'Join a Team project' && !!el('su-team-go'), 'Team’s brain, Join…: the last step of joining', body());
+
+section('§7d a person’s second computer: Backup brings the Team project, the GitHub token does not travel');
+{
+  const { cpSync, readFileSync: rf, existsSync } = await import('node:fs');
+  const NS = await import(mod('src/brain/needs-summary.js'));
+  const HM = await import('../src/public/next/views/home/model.js'); const LEFT = await import('../src/public/next/views/setup/left.js');
+  const PT = await import('../src/public/next/views/projects/team.js'); 
+  // A fresh Team project of Ana's, joined by Ben: both by the routes.
+  const say = async (c, method, url, b) => JSON.parse((await asMe(c, () => raw(method, url, b === undefined ? undefined : JSON.stringify(b)))).text);
+  const D = 'code'; const PJ = 'second-desk';
+  await asMe(ana, async () => { await W.WS.createProject(D, PJ, {}); await W.WS.saveWorkingState(D, { project: PJ, scope: 'codex', headline: 'x', nowState: 'Ready.', harness: 'codex' }); });
+  const opt = await say(ana, 'GET', `/api/team/options?domain=${D}&project=${PJ}`);
+  const started = await say(ana, 'POST', '/api/team/start', { domain: D, project: PJ, connection: opt.brains.find((b) => b.repo === REPO).id, name: 'Ana Kos', planner: opt.planner.agent, expect: opt.version });
+  await tick(ana);
+  const code = /sbi_[\w-]+/.exec(started.message)[0];
+  repo.people[200] = 'write';
+  const bc = await asMe(ben, () => CFG.getGithubConnectionForRepo(REPO));
+  const joined = await say(ben, 'POST', '/api/team/join', { invite: code, connection: bc.id, name: 'Ben Ito', domain: 'work', shareHandoffs: true });
+  ok(started.ok && joined.ok, 'control: Ana started it, Ben joined', [started.reason, joined]);
+  await tick(ana, ben); await tick(ana, ben);
+  const branches = () => [...repo.refs.keys()].filter((r) => /curator-team/.test(r)).map((r) => r.split('curator-team/')[1]).sort();
+  const peopleOf = async (c, d) => (await say(c, 'GET', `/api/team/${d}/${PJ}`)).team;
+  for (const [role, first, who, d, host, id, other] of [['the one who started it', ana, ANA, D, 'anamini-q1', 'd4d4d4d4', ben], ['one who joined', ben, BEN, 'work', 'bendesk-q2', 'e5e5e5e5', ana]]) {
+    const c = await W.computer(who, host, id); names[who.id] = who === ANA ? 'Mac mini' : 'Desk PC';
+    cpSync(first.dom, c.dom, { recursive: true });                       // Backup: the knowledge folder, nothing of the user data
+    const cfgFile = path.join(c.ud, '.sharedbrain-config.json'); const key = `${d}/${PJ}`; const at = `/api/team/${d}/${PJ}`;
+    const before = branches(); clock += 120000; await asMe(c, () => T.teamTick());
+    ok(JSON.stringify(branches()) === JSON.stringify(before) && await asMe(c, () => CFG.getSharedBrains().length) === 0, role + ': nothing is sent and no connection is made before a GitHub token is there', branches());
+    // One sentence, everywhere.
+    const needs = WD.TEAM_SEAT.needs(PJ);
+    ok(needs === 'This computer needs your GitHub token to take part in the project “second-desk”.', 'the sentence');
+    const rows = (await asMe(c, () => NS.readNeedsRows())).filter((r) => r.project === PJ);
+    ok(rows.length === 1 && rows[0].detail === needs && rows[0].fix.target.flow === 'team', role + ': ★ Home’s row says it, with its door into Setup', rows);
+    me = c; const left = LEFT.leftModel(await overview(), {}); const item = left.items.find((i) => i.key === 'project:' + key);
+    const lv = HM.homeLevels(HM.teamNeedRows(rows), left); const homeRows = lv.amber.filter((r) => r.detail === needs);
+    ok(item && item.level === 'amber' && item.detail === needs && homeRows.length === 1 && homeRows[0].setup === true, role + ': ★ Setup counts it as one thing left, and Home shows it once', [item, lv.amber.map((r) => [r.title, r.detail])]);
+    const resp = await say(c, 'GET', `/api/memory/${d}/${PJ}/tasks`); const pm = PT.teamModel(resp, { domain: d, project: PJ });
+    ok(pm.needs.filter((n) => n.reason === needs && /"flow":"team"/.test(n.fix.attrs['data-setup-door'])).length === 1 && !pm.needs.some((n) => n.reason === WD.TEAM_PAGE.stopped), role + ': ★ the project page says it too, with the same door', pm.needs);
+    if (process.env.U1_DUMP && first === ana) { const HP = await import('../src/public/next/views/home/page.js'); const TP = await import('../src/public/next/views/projects/tasks.js');
+      writeFileSync(path.join(process.env.U1_DUMP, 'home-second.html'), HP.levelsHtml(lv, null)); writeFileSync(path.join(process.env.U1_DUMP, 'project-second.html'), TP.tasksPanel(TP.tasksModel(resp, { domain: d, project: PJ }), {})); }
+    // Setup: the card, then the one step.
+    await be(c); await page(d, PJ); look('second-card');
+    ok(body().includes(needs) && /Add the GitHub token…/.test(body()) && !el('su-li-team-' + d + '-' + PJ) && !/agent instructions/.test(body()), role + ': the project’s card in Setup', body());
+    await press('su-card-2-go', role === 'one who joined' ? 'second-ben' : 'second-ana');
+    ok(crumb() === 'Work with other people' && body().includes(needs) && body().includes('Use your GitHub account ' + who.login + ', the same as on your other computer.') && !!el('su-team-token') && !/Give each person access|Invite|Nobody has joined|Leave the project|Stop the Team project/.test(body()), role + ': ★ the one step that is missing, for which account, and nothing that cannot work here', body());
+    // Not on this computer: an answer, kept, and no need any more.
+    await press('su-team-apart', 'second-apart');
+    const quiet = (await asMe(c, () => NS.readNeedsRows())).filter((r) => r.project === PJ); const l2 = LEFT.leftModel(await overview(), {});
+    ok(/This computer does not take part in the project “second-desk”\. Your other computers go on as before\./.test(body()) && !el('su-team-token') && !quiet.length && !l2.items.some((i) => i.key === 'project:' + key) && !PT.teamModel(await say(c, 'GET', `/api/memory/${d}/${PJ}/tasks`), { domain: d, project: PJ }).needs.length, role + ': ★ “Not on this computer”: no need on Home, in Setup or on the project page', [quiet, l2.items, body()]);
+    ok((await say(first, 'GET', at)).on === true && existsSync(path.join(c.ud, path.basename((await import(mod('src/brain/paths.js'))).getTeamChoicesPath()))) && !rf(path.join(c.dom, d, 'state', PJ, 'project.json'), 'utf8').includes('apart'), role + ': the answer stays on this computer; the Team project is as it was');
+    await page(d, PJ); ok(/Team project Not on this computer Off/.test(text(el(line(d, PJ)))), role + ': its quiet line, which leads back', text(el(line(d, PJ))));
+    await press(line(d, PJ)); await press('su-team-seat');
+    ok(!!el('su-team-token') && !el('su-team-apart') && doc.activeElement.id === 'su-team-token', role + ': and back: the field', body());
+    // Another GitHub account: refused, said, stored nowhere. Also one without access to the place.
+    const stranger = other.who; const cfg0 = existsSync(cfgFile) ? rf(cfgFile, 'utf8') : ''; const b0 = branches();
+    for (const id2 of [stranger.id, CARA.id]) {
+      const had = repo.people[id2]; if (id2 === CARA.id) delete repo.people[id2];
+      await type('su-team-token', tokens[id2]); await press('su-team-check', 'second-other-account');
+      ok(body().includes('This GitHub token belongs to the account ' + (id2 === CARA.id ? CARA : stranger).login + '. You take part in this project as ' + who.login + '. Nothing was saved.') && (existsSync(cfgFile) ? rf(cfgFile, 'utf8') : '') === cfg0 && !dock().innerHTML.includes(tokens[id2]), role + ': ★ the token of another account is refused in plain words and stored nowhere', body());
+      if (had) repo.people[id2] = had;
+    }
+    ok(JSON.stringify(branches()) === JSON.stringify(b0), '…and nothing was sent');
+    ok((await say(c, 'POST', '/api/team/connect', { repo: 'acme-demo/open-place', name: '', token: tokens[who.id], domain: d, project: PJ })).reason === 'wrong-repository', role + ': only the project’s own place');
+    // The right one.
+    const was = await peopleOf(other, other === ana ? D : 'work'); const joins = posts('/join').length + posts('/start').length;
+    await type('su-team-token', tokens[who.id]); await press('su-team-check', 'second-in');
+    ok(/This computer takes part now\./.test(body()) && !el('su-team-token') && !body().includes(needs) && posts('/join').length + posts('/start').length === joins, role + ': ★ in, with no second join and no invitation', body());
+    const mineNow = branches().filter((b) => b.startsWith('u' + who.id + '/'));
+    await tick(c, first, other, c); await tick(first, other, c);
+    const seen = await peopleOf(other, other === ana ? D : 'work'); const p = seen.people.filter((x) => x.person === who.id);
+    ok(mineNow.length > before.filter((b) => b.startsWith('u' + who.id + '/')).length && p.length === 1 && p[0].computers.length === 2 && seen.people.length === was.people.length, role + ': ★ the team sees ONE person with two computers', [p, seen.people.map((x) => x.name)]);
+    const hereNow = await peopleOf(c, d); const firstNow = await peopleOf(first, d);
+    ok(hereNow.connection.reason === null && hereNow.people.length === firstNow.people.length && hereNow.you === firstNow.you, role + ': both computers stand the same', [hereNow.connection, hereNow.people.map((x) => x.name)]);
+    ok(!(await asMe(c, () => NS.readNeedsRows())).some((r) => r.reason === 'team-no-connection') && !(await asMe(c, () => OVIEW.teamSeats())).has(key), role + ': and nothing is left to do');
+  }
+}
 
 section('§8 every screen on the way');
 ok(screens > 90, screens + ' screens looked at');

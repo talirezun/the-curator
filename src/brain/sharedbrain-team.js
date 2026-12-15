@@ -87,7 +87,7 @@ const README = 'This repository belongs to a team that works with The Curator.\n
 
 /** One plain sentence per code. No name, no address, no token. */
 export const TEAM_REASONS = Object.freeze({
-  'team-no-connection': 'This computer has no GitHub token for the team’s folder. Join the Shared Brain again on this computer.',
+  'team-no-connection': 'This computer has no GitHub token for the team’s folder. Add it in Setup, under Work with other people.',
   'team-token-refused': 'GitHub did not accept the token for the team’s folder. Replace the GitHub token.',
   'team-no-access': 'GitHub does not let you into the team’s folder. Accept the invitation, or ask the person who invited you.',
   'team-not-yet': 'GitHub does not answer for this project yet. The Curator tries again by itself.',

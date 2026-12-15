@@ -361,7 +361,7 @@ export function teamNeedRows(rows) {
     const t = f.target && typeof f.target === 'object' ? f.target : null;
     if (!t || !str(f.label)) continue;
     out.push({ key: r.key, brain: 'agents', cls: r.kind, level: 'amber', title: r.title, short: r.title, detail: str(r.detail),
-      domain: str(r.domain), project: str(r.project), ...(r.from ? { from: r.from } : {}),
+      domain: str(r.domain), project: str(r.project), ...(r.reason ? { teamReason: str(r.reason) } : {}), ...(r.from ? { from: r.from } : {}),
       fix: f.kind === 'door' ? { kind: 'door', label: f.label, door: t, target: t } : { kind: 'page', label: f.label, target: t } });
   }
   return out;
@@ -1199,6 +1199,8 @@ export const LEVEL_TITLES = Object.freeze({ red: 'An agent can’t work', amber:
 function ownedBySetup(it) {
   if (!it) return false;
   if (it.key === SETUP_ROW_KEY || it.brain === 'setup' || it.key === 'agents:folders') return true;
+  // v4.19.0: a computer without the GitHub token of a Team project is one of Setup's own items (setup/left.js).
+  if (it.teamReason === 'team-no-connection') return true;
   if (it.brain !== 'agents' || it.fix && it.fix.kind === 'back-up-now') return false;
   return SETUP_OWNED_CLASSES.includes(typeof it.cls === 'string' && it.cls ? it.cls : needClass({ needId: it.needId || '', title: it.title, reason: it.snoozeWord }));
 }

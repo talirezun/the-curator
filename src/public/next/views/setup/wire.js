@@ -997,6 +997,8 @@ function openCard(key) {
   const m = setupLeftNow();
   const it = m.items.find((i) => i.key === key);
   if (it && it.kind === 'section') { openLine(key); return; }
+  // A Team project without its GitHub token here: the step is on that project's own team page.
+  if (it && it.group === 'team-token') { openLine('team:' + it.domain + '/' + it.project); return; }
   const t = cardTarget(key);
   if (t) startCardFlow(t, key);
 }
@@ -1096,7 +1098,7 @@ function composePanel() {
     const item = m.items.find((i) => i.key === pg.key) || null;
     // v4.18.0 (picture 02a): a project's page carries its Optional line, "Orchestrate this project".
     const orch = line && line.kind === 'project' ? orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null }) : null;
-    const people = line && line.kind === 'project' && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
+    const people = line && line.kind === 'project' && !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
     body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, optional: [orch, people].filter(Boolean) })
       // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
       : S.checking || again ? crumbHtml('Setup') + '<p class="su-card-s" aria-busy="true">Reading…</p>'

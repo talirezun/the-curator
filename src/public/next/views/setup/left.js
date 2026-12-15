@@ -32,7 +32,7 @@
 //   x.commit  the last all-projects run's commit summary ({count, projects,
 //             prompt}) while its changes wait to be committed, or null.
 
-import { SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
+import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
 
 const str = (v) => (typeof v === 'string' && v ? v : '');
 const W = (w) => (w && typeof w === 'object' ? str(w.simple) : str(w));
@@ -140,6 +140,13 @@ function projectEntry(it, x) {
   const committing = !!(x.commit && Array.isArray(x.commit.projects) && x.commit.projects.some((c) => c && c.domain === ids.domain && c.project === ids.project));
   const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false };
   const target = (flow) => ({ section: 'agents-brain', item: it.id, flow: flow || null, args: { domain: ids.domain, project: ids.project } });
+  // v4.19.0: Backup brought a Team project and its GitHub token cannot travel: this computer neither reads nor sends
+  // until the token is added here, or the person says "Not on this computer" (then the line is as for any project).
+  if (it.teamToken === 'missing') {
+    const need = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: TEAM_SEAT.needs(name), sub: TEAM_SEAT.sub, verb: TEAM_SEAT.add, group: 'team-token' };
+    Object.assign(line, { word: need.word, markKind: need.markKind, sub: need.sub, counted: true });
+    return { line, item: Object.assign(need, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target('team') }) };
+  }
   // No folder on this computer: a quiet line, never a need (A31 rule 4).
   if (it.folderSet === false && it.knowledgeOnly !== true) {
     return { line: Object.assign(line, { word: 'Folder not set', markKind: 'off', dim: true }), item: null };
@@ -348,6 +355,7 @@ export function nextCard(m, o) {
   const own = group.filter((i) => !i.team);
   const names = (own.length ? own : group).map((i) => i.title);
   const title = group.length > 1 ? namesOf(names) + ' · agent instructions'
+    : first.group === 'team-token' ? first.title + ' · Team project'
     : first.kind === 'project' ? first.title + ' · agent instructions'
       : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills'
         : first.unconfirmed ? first.title + ' didn’t confirm the connection'

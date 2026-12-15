@@ -45,7 +45,7 @@ import { projectMark, needClass, countsHere } from '../public/next/shared/projec
 import { fmtAge, fmtAgeSkew, fmtCount } from '../public/next/shared/format.js';
 import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD, UNNAMED_COMPUTER, READY_WORDS } from '../public/next/shared/words.js';
 import { arrivals } from '../public/next/shared/arrivals.js';
-import { laneInput, laneFacts } from '../brain/orchestration-view.js';
+import { laneInput, laneFacts, teamSeats } from '../brain/orchestration-view.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
@@ -168,7 +168,9 @@ export function countedNeedsOf(entry, { inUse = true, knowledgeOnly = false } = 
 }
 
 /** A project item with its counted needs (`needs`: null = not checked) and its folder fact. Pure. */
-export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet } = {}) {
+export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamToken } = {}) {
+  // v4.19.0: a Team project that Backup brought to a computer without the GitHub token: 'missing', or 'apart' (not on this computer).
+  if (teamToken) item.teamToken = teamToken;
   item.needs = countedNeedsOf(entry, { inUse: inUse !== false, knowledgeOnly: knowledgeOnly === true });
   // F19: a counted need of this class IS an old section that can stop an agent (one that still works is never listed).
   if (item.needs && item.needs.some((n) => n.cls === 'instructions-old')) { item.stops = true; item.stopsWords = W('An old Curator section can stop an agent from working here'); }
@@ -287,7 +289,7 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
         id, kind: 'project', state,
         title: W(p.project, p.project + ' · ' + p.domain), summary, mark, route: null,
         use: p.use || null, act, group: inUse ? 'in-use' : 'idle',
-      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet }),
+      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet, teamToken: p.teamToken }),
     };
   });
   const inUse = rows.filter((r) => r.item.group === 'in-use').sort((a, b) => (b.sortNeed - a.sortNeed) || (b.lastAt - a.lastAt));
@@ -542,6 +544,7 @@ async function projectFacts({ now, entries }) {
   const sessions = await sessionsOfThisComputer();
   const ids = await machineIdsHere();
   const reads = await readsHere(sessions);
+  const seats = dep('teamSeats') || await teamSeats();
   const useBy = projectUseByDomain(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s); } catch { return null; } } });
   const out = [];
   for (const r of rows) {
@@ -552,7 +555,7 @@ async function projectFacts({ now, entries }) {
     const u = useWordsOf(useBy, r.domain, r.project, now);
     const entry = entries.find((e) => e && e.domain === r.domain && (e.slug === r.project || e.project === r.project)) || null;
     out.push({
-      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs, folderSet: folderSetOf(r.domain, r.project),
+      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs, folderSet: folderSetOf(r.domain, r.project), teamToken: seats.get(r.domain + '/' + r.project) || null,
       saves: savesFromPairs(pairs, ids, harnessIdOf),
       lastUsedAt: u ? u.lastUsedAt : null, lastWriteAt: r.lastWriteAt || null, use: u ? u.words : null, entry,
       readHereAt: reads ? reads.newest(r.domain, r.project) : null,

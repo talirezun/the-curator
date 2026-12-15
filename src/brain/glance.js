@@ -99,7 +99,7 @@ export function needsOf(f) {
   });
   const active = HM.applySnooze(list, { rule: SNOOZE, items: f.snoozes, now: f.now }).active;
   // A team's rows are final as the server wrote them (needs-summary.js teamNeedsRows); once Home draws them itself they are in `active` by their key.
-  for (const r of f.rows) if (r.kind !== 'tasks' && !active.some((x) => x.key === r.key)) active.push({ ...r, brain: 'agents', cls: r.kind });
+  for (const r of f.rows) if (r.kind !== 'tasks' && !active.some((x) => x.key === r.key)) active.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
   const levels = HM.homeLevels(active, leftModel(f.overview, { plan: f.plan, settled: f.settled }));
   return [...levels.red, ...levels.amber].map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.detail || '', ...(it.from ? { from: it.from } : {}), target: targetOf(it) }));
 }

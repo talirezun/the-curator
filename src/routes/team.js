@@ -13,7 +13,7 @@
  *   POST /:domain/:project/answer          accept, decline or hand back ONE task
  *   POST /:domain/:project/share · /leave · /remove · /stop · /orchestrator · /orchestrator/answer
  *   POST /:domain/:project/undo            put one press back, as a new version
- *   POST /:domain/:project/check · /restart
+ *   POST /:domain/:project/check · /restart · /apart
  *   GET  /:domain/:project/sent            what the team sees, word for word
  *   GET  · POST /:domain/:project/held/:id a change GitHub reports as somebody else's
  *
@@ -50,7 +50,7 @@ import { isPersonId, isProjectKey, teamRepoKey, cleanPersonName, matchTeamPath, 
 import {
   teamNet, teamFacts, teamStatusOf, brainOfRepo, arrivalOf, heldOf, parseHeldId, namesFor, askedWire,
 } from '../brain/orchestration-view.js';
-import { getSharedBrains, getSharedBrainWithToken, saveSharedBrain, newUuid, connectionClash } from '../brain/sharedbrain-config.js';
+import { getSharedBrains, getSharedBrainWithToken, getGithubConnectionForRepo, keepGithubUser, saveSharedBrain, newUuid, connectionClash } from '../brain/sharedbrain-config.js';
 import { getSharedBrainEnabled, setSharedBrainEnabled } from '../brain/config.js';
 import { GITHUB_API, githubReadHeaders, rateLimitReading, parseGitHubRemote, isValidOwner, isValidRepo } from '../brain/github-read-client.js';
 import { sharedBrainGithubFetch } from '../brain/sharedbrain-storage-factory.js';
@@ -62,6 +62,7 @@ import { gate, sameSiteOnly } from './setup-connect.js';
 import { encodeInviteToken, decodeInviteToken } from './sharedbrain.js';
 import { githubTokenKind } from '../brain/sharedbrain-token.js';
 import { wakeTravel } from '../brain/lane.js';
+import { readTeamApart, setTeamApart } from '../brain/team-choices.js';
 import { computerFacts } from './setup-overview.js';
 import { invalidatePresence } from './computers.js';
 
@@ -320,12 +321,23 @@ router.post('/repository/check', gate, wrap(async (req, res) => {
 }));
 
 router.post('/connect', gate, wrap(async (req, res) => {
-  const b = bodyOf(req, res, ['repo', 'name', 'token', 'invite?']);
+  const b = bodyOf(req, res, ['repo', 'name', 'token', 'invite?', 'domain?', 'project?']);
   if (!b) return;
+  // `domain` and `project`: this person takes part already, on another computer, and Backup brought the project here.
+  // Then only the token is added: by the same GitHub account, for the same place. Nobody joins again.
+  let seat = null;
+  if (b.domain !== undefined || b.project !== undefined) {
+    const p = b.invite === undefined ? await projectOf(res, b.domain, b.project) : refuse(res, 'unexpected_fields') && null;
+    if (!p) return;
+    const t = await ws.readTeam(p.domain, p.project);
+    if (!t.on) return refuse(res, t.state === 'stopped' || t.state === 'removed' ? t.state : 'team-off', { ctx: ctxOf(t) });
+    seat = { ...p, repo: repoOfTeam(t), me: t.view.me };
+  }
   let repo = repoInput(b.repo);
   if (!repo) return refuse(res, 'invalid-repo');
-  const person = cleanPersonName(b.name);
-  if (b.name !== '' && b.name !== null && !person) return refuse(res, 'invalid-name');
+  if (seat && teamRepoKey(seat.repo) !== teamRepoKey(`${repo.owner}/${repo.name}`)) return refuse(res, 'wrong-repository');
+  const person = seat ? seat.me.name || '' : cleanPersonName(b.name);
+  if (!seat && b.name !== '' && b.name !== null && !person) return refuse(res, 'invalid-name');
   const token = typeof b.token === 'string' ? b.token.trim() : '';
   if (!/^[A-Za-z0-9_]{20,400}$/.test(token)) return refuse(res, 'invalid-token');
   let meta = null;
@@ -357,16 +369,32 @@ router.post('/connect', gate, wrap(async (req, res) => {
   if (place.status === 401) return refuse(res, 'token-refused');
   const user = await github('/user', token);
   const login = user.status === 200 && user.body && /^[A-Za-z0-9-]{1,39}$/.test(String(user.body.login)) ? user.body.login : null;
+  if (seat) {
+    // Whose token it is must be certain before it is kept.
+    if (!login || !isPersonId(user.body.id)) return refuse(res, user.status === 0 ? 'github-offline' : 'github-trouble');
+    if (user.body.id !== seat.me.id) return refuse(res, 'other-account', { ctx: { used: login, login: seat.me.login }, login });
+  }
   // GitHub says the same for "not invited", "not accepted" and "the token waits for approval": so do we.
   if (place.status === 403 || place.status === 404) return refuse(res, 'no-access', { login });
   if (place.status !== 200 || !place.body || !place.body.permissions) return refuse(res, 'github-trouble');
   // Names, tasks and handoffs would be open to everyone on the internet.
   if (place.body.private !== true) return refuse(res, 'team-not-private');
   if (place.body.permissions.push !== true) return refuse(res, 'no-write', { login });
+  if (seat) {
+    // The folder of the team's pages: the one that is there, so the pages of a Shared Brain are found under their own name.
+    const dirs = await github(`/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/contents/collective`, token);
+    const names = dirs.status === 200 && Array.isArray(dirs.body) ? dirs.body.filter((x) => x && x.type === 'dir' && /^[a-z0-9][a-z0-9_-]{0,99}$/i.test(String(x.name))).map((x) => x.name) : [];
+    if (names.length === 1) conn.shared_domain = names[0];
+  }
   try { saveSharedBrain(conn); } catch (err) {
     return refuse(res, err && (err.code === 'config_unreadable' || /cannot be read|unreadable/i.test(String(err.message))) ? 'config_unreadable' : 'failed');
   }
   if (!getSharedBrainEnabled()) { try { setSharedBrainEnabled(true); } catch { /* the page Team's brain offers it */ } }
+  if (seat) {
+    try { keepGithubUser(conn.id, token, { id: user.body.id, login }); } catch { /* asked again next time */ }
+    try { await setTeamApart(`${seat.domain}/${seat.project}`, false); } catch { /* a connection counts before that choice */ }
+    await tell(seat.repo);
+  }
   res.json({ ok: true, connection: conn.id, login, label, repo: repoOfConn(conn), tokenKind: githubTokenKind(token) });
 }));
 
@@ -493,7 +521,7 @@ router.get('/:domain/:project', sameSiteOnly, wrap(async (req, res) => {
     ok: true, on: t.on, state: t.state, role: t.role, version: t.version, shareHandoffs: t.share ? t.share.handoffs !== false : null, notice: t.notice || null,
     noticeItem: t.noticeItem ? { code: t.noticeItem.code, person: t.view && isPersonId(t.noticeItem.person) ? (t.view.people.find((q) => q.id === t.noticeItem.person) || {}).shown || null : null } : null,
     // After the end, the names stay for the sentence that says it.
-    team: t.view ? teamFacts(t.view, { state: t.state, status }) : null,
+    team: t.view ? teamFacts(t.view, { state: t.state, status, apart: readTeamApart().includes(`${x.p.domain}/${x.p.project}`) }) : null,
     taskCounts: t.view ? t.view.counts : null,
     repo: t.view ? t.view.repo : null,
   });
@@ -599,6 +627,18 @@ router.post('/:domain/:project/check', gate, wrap(async (req, res) => {
   const t = await ws.readTeam(x.p.domain, x.p.project);
   const status = t.view ? await teamStatusOf(t.view.repo) : null;
   res.json({ ok: true, state: t.state, changed: Array.isArray(r.changed) ? r.changed.length : 0, waiting: r.waiting || 0, held: t.view ? heldOf(t.view, status).length : 0, people: t.view ? t.view.people.filter((q) => !q.here).map((q) => arrivalOf(q, status)) : [] });
+}));
+
+/** "Not on this computer": asked once, kept on this computer only. Nothing about the Team project changes. */
+router.post('/:domain/:project/apart', gate, wrap(async (req, res) => {
+  if (!bodyOf(req, res, [])) return;
+  const x = await teamOf(req, res, { write: false });
+  if (!x) return;
+  if (!x.t.on) return refuse(res, 'team-off');
+  if (getGithubConnectionForRepo(repoOfTeam(x.t))) return refuse(res, 'already-connected');
+  if (!(await setTeamApart(`${x.p.domain}/${x.p.project}`, true))) return refuse(res, 'failed');
+  invalidatePresence();
+  res.json({ ok: true });
 }));
 
 router.post('/:domain/:project/restart', gate, wrap(async (req, res) => {
