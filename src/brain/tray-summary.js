@@ -28,13 +28,15 @@ export const TRAY_MAX_PROJECTS = 200;
 /**
  * How long an observed remote answer stays worth showing.
  *
- * Numerically equal to sync.js's REMOTE_CHECK_TTL_MS, and NOT imported from
- * it — see the module docblock: this file must not import sync.js at all, and
- * a constant is not worth breaking that for. It is an upper bound on staleness
- * for a fact whose own producer already refuses to reuse an answer older than
- * this, so the two can only ever agree or this one can be stricter.
+ * One poll: an open window asks GitHub every 10 minutes (app.js
+ * SYNC_REMOTE_REFRESH_MS), so an answer stands until the next one replaces it,
+ * plus two minutes for that one to arrive. It was 5 minutes until v4.19.0, half
+ * a poll: for the other half the app had forgotten the answer, a handoff that
+ * waits on GitHub left Home and came back, and every project's kept setup
+ * result was written again at each turn (about 315 KB, twelve times an hour).
+ * A failed check replaces it at once, and a pull forgets it (sync.js).
  */
-export const REMOTE_OBSERVATION_MAX_AGE_MS = 5 * 60 * 1000;
+export const REMOTE_OBSERVATION_MAX_AGE_MS = 12 * 60 * 1000;
 
 // ─────────────────────────────────────────────────────────────────────────
 // v3.66.0 — the capture reading

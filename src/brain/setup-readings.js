@@ -28,7 +28,9 @@
  *     relaunch it can say up to 15 minutes too OLD, never too new. The `.at`
  *     carries the reading's hash and is ignored beside any other reading, and
  *     age (30 days, and the page's own 24 hours) is measured from the newest of
- *     these times, so an unchanged result never expires while it is checked;
+ *     these times, so an unchanged result never expires while it is checked.
+ *     When GitHub was last asked (`incomingCheckedAt`) is such a time too: what
+ *     the answer WAS is the result, so a new check that found the same is not one;
  *   · written 0600, atomically. Lost or unreadable, the page waits for the
  *     check, as it did before. A reading older than 30 days is not served.
  */
@@ -67,10 +69,18 @@ export function contentFree(payload) {
 }
 
 const timeFile = (file) => file.replace(/\.json$/, '.at');
-/** The result without the one field that differs between two checks that found the same thing. */
+/** When GitHub was asked: the same time in every `sync` of a reading. Asked or never asked stays part of the result. */
+const GITHUB_TIME = 'incomingCheckedAt';
+/** The result without the two times that differ between two checks that found the same thing. */
 function hashOf(reading) {
   const { checkedAt: _drop, ...rest } = reading;
-  return createHash('sha256').update(JSON.stringify(rest)).digest('hex');
+  return createHash('sha256').update(JSON.stringify(rest, (k, v) => (k === GITHUB_TIME && typeof v === 'string' ? 'asked' : v))).digest('hex');
+}
+/** `reading` with the times of the newest check that found the same result. */
+function withTimes(reading, t) {
+  const r = typeof t.githubAt === 'string'
+    ? JSON.parse(JSON.stringify(reading, (k, v) => (k === GITHUB_TIME && typeof v === 'string' ? t.githubAt : v))) : reading;
+  return typeof t.checkedAt === 'string' ? { ...r, checkedAt: t.checkedAt } : r;
 }
 const later = (a, b) => (b && Number.isFinite(Date.parse(b.keptAt)) && !(Date.parse(b.keptAt) <= Date.parse(a.keptAt)) ? b : a);
 /** The reading in `file` with its newest time, or null. `diskAt` is the newest time on disk. */
@@ -86,7 +96,7 @@ async function readKept(file) {
   const diskAt = t.keptAt;
   const mem = _times.get(file);
   if (mem && mem.hash === hash) t = later(t, mem);
-  return { body: f, hash, keptAt: t.keptAt, diskAt, reading: typeof t.checkedAt === 'string' ? { ...f.reading, checkedAt: t.checkedAt } : f.reading };
+  return { body: f, hash, keptAt: t.keptAt, diskAt, reading: withTimes(f.reading, t) };
 }
 async function remove(file) {
   _times.delete(file);
@@ -124,7 +134,8 @@ export async function keepSetupReading(domain, project, payload, now = Date.now(
     const reading = contentFree(payload);
     const hash = hashOf(reading);
     const keptAt = new Date(now).toISOString();
-    const time = { hash, keptAt, checkedAt: reading.checkedAt };
+    const githubAt = reading.sync && reading.sync[GITHUB_TIME];
+    const time = { hash, keptAt, checkedAt: reading.checkedAt, ...(typeof githubAt === 'string' ? { githubAt } : {}) };
     // Compared with what is on DISK, never with what this process last wrote: another copy of the
     // app, or a person, may have changed or removed it.
     let kept = null;

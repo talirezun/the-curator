@@ -459,7 +459,7 @@ function statKey(p) {
 function refsFingerprint(gitDir) {
   const g = gitDir || '';
   const parts = [g];
-  for (const f of ['HEAD', 'index', 'packed-refs', 'config', 'MERGE_HEAD', 'ORIG_HEAD', 'shallow', 'reftable/tables.list',
+  for (const f of ['HEAD', 'index', 'packed-refs', 'config', 'MERGE_HEAD', 'ORIG_HEAD', 'shallow', 'info/grafts', 'refs/replace', 'reftable/tables.list',
     'refs/heads', 'refs/heads/main', 'refs/remotes/origin', 'refs/remotes/origin/main']) parts.push(statKey(path.join(g, f)));
   return parts.join('|');
 }
@@ -518,11 +518,32 @@ let _statusCacheOn = process.env.CURATOR_STATUS_CACHE === '1';
 /** Keep status readings (see above). `false` turns it off and forgets them. */
 export function enableStatusCache(on = true) {
   _statusCacheOn = on === true;
-  if (!_statusCacheOn) { statusMemo.clear(); statusMemoWatched.clear(); }
+  if (!_statusCacheOn) { statusMemo.clear(); statusMemoWatched.clear(); _byRefs.clear(); }
+}
+
+// v4.19.0: what a status reading asks of git falls in two. The work-tree diff and the untracked
+// files can change without any file of the git dir changing: asked every time. Everything else (is
+// there a HEAD, an origin/main, which commits GitHub lacks, the recorded folder and last backup) is
+// made ONLY of files refsFingerprint() covers, so with the same fingerprint it has the same answer.
+// A reading that expired, or that a save dropped, therefore asks 2 questions, not 7. Kept only when
+// git really answered (`whole`: a failure is never kept as "none") and nothing moved meanwhile. Only
+// in the app's server (_statusCacheOn); the sync operations' own checks never come through here.
+const _byRefs = new Map();   // question → { fp, value }
+async function keptByRefs(question, read, whole) {
+  if (!_statusCacheOn) return read();
+  const gitDir = currentGitDir();
+  const fp = refsFingerprint(gitDir);
+  const kept = _byRefs.get(question);
+  if (kept && kept.fp === fp) return kept.value;
+  const value = await read();
+  if (whole(value) && refsFingerprint(gitDir) === fp) _byRefs.set(question, { fp, value });
+  else _byRefs.delete(question);
+  return value;
 }
 
 /** TEST-ONLY: forget every kept status reading and the watcher. */
 export function __resetStatusCache() {
+  _byRefs.clear();
   statusMemo.clear(); statusMemoWatched.clear();
   _trailerFp = { key: null, value: null }; _incomingFp = { key: null, value: null }; _originFp = { key: null, value: null };
   try { if (_watch.watcher) _watch.watcher.close(); } catch { /* */ }
@@ -2940,8 +2961,7 @@ async function readUp() {
   // v4.17.1 (E4): the five questions countNotOnGitHub() and getPendingChanges()
   // both asked, asked ONCE — one work-tree diff (one index copy) whose
   // --name-status answers both the count and the list.
-  let head = true;
-  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
+  const { head, haveOrigin, unpushedCommits, committed } = await keptByRefs('up', readUpCommitted, (v) => v.whole);
   const work = new Map();        // uncommitted: path → change
   if (head) {
     const { stdout } = await gitReadWorktreeDiff(['diff', '--name-status', '-z', 'HEAD']);
@@ -2952,16 +2972,23 @@ async function readUp() {
   }
   const { stdout: untracked } = await gitRead(['ls-files', '-z', '--others', '--exclude-standard']);
   for (const p of zList(untracked)) work.set(p, 'new');
+  return { head, haveOrigin, unpushedCommits, work, committed: new Map(committed) };
+}
+/** The half of readUp() that only the git dir's own files decide (keptByRefs). `whole`: every question was answered, none by its failure. */
+async function readUpCommitted() {
+  let head = true;
+  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
   const committed = new Map();   // in commits GitHub does not have: path → change
   let haveOrigin = false;
   let unpushedCommits = null;
+  let whole = head;
   if (head) {
-    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; }
+    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; whole = false; }
     if (haveOrigin) {
       const { stdout: ahead } = await gitRead(['rev-list', '--count', 'origin/main..HEAD']);
       unpushedCommits = parseInt(ahead.trim(), 10) || 0;
       if (unpushedCommits > 0) {
-        const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
+        const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => { whole = false; return { stdout: '' }; });
         const base = baseOut.trim();
         const { stdout: names } = await gitRead(['diff', '--name-status', '-z', base ? `${base}..HEAD` : 'origin/main..HEAD']);
         for (const [p, change] of parseNameStatusZ(names)) committed.set(p, change);
@@ -2972,7 +2999,7 @@ async function readUp() {
       for (const p of zList(tracked)) committed.set(p, 'new');
     }
   }
-  return { head, haveOrigin, unpushedCommits, work, committed };
+  return { head, haveOrigin, unpushedCommits, committed, whole };
 }
 
 async function countNotOnGitHub(up = null) {
@@ -3002,13 +3029,13 @@ async function computeStatus() {
   try {
     const up = await readUp();
     const pending = await countNotOnGitHub(up);
-    const lastSync = await readLastSyncStamp();
+    const lastSync = await keptByRefs('last-sync', readLastSyncStamp, (v) => v !== null);
     // The folder this backup is bound to (the Sync page's Connection tab,
     // phase 5): the recorded curator.workTree, as recorded, plus a `~/...`
     // spelling for the screen. Null when nothing is recorded yet (an install
     // before v4.1.2 until its first sync) or the record cannot be read.
     let workTree = null;
-    try { workTree = await readRecordedFolder(); } catch { workTree = null; }
+    try { workTree = await keptByRefs('folder', readRecordedFolder, (v) => v !== null); } catch { workTree = null; }
 
     return {
       configured: true,
@@ -3419,7 +3446,8 @@ async function runRemoteCheck(now, repoKey) {
     // unattended on a timer, so a hanging network must degrade to "unknown"
     // quickly rather than pin an open request for two minutes.
     await gitFetch(['origin', 'main'], { timeout: 30000 });
-    const incoming = await countIncoming();
+    // Nothing waiting, and no ref moved since that was counted: still nothing waiting.
+    const incoming = await keptByRefs('incoming', countIncoming, (v) => v.commits === 0);
     payload = {
       configured: true,
       remoteChecked: true,
@@ -5974,7 +6002,7 @@ export async function oldestPendingAt({ lastSync = null, up = null } = {}) {
   // v4.17.1 (E4): with the status's own reading, no commit GitHub lacks → no log to read.
   if (!up || (up.haveOrigin && up.unpushedCommits > 0)) {
     try {
-      const { stdout } = await gitArgv(['log', '--format=%cI', 'origin/main..HEAD'], { okCodes: [128] });
+      const { stdout } = await keptByRefs('ahead-dates', () => gitArgv(['log', '--format=%cI', 'origin/main..HEAD'], { okCodes: [128] }), (r) => r.code === 0);
       for (const line of stdout.split('\n')) { const t = Date.parse(line.trim()); if (Number.isFinite(t) && t < oldest) oldest = t; }
     } catch { /* none */ }
   }
