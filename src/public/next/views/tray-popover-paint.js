@@ -121,7 +121,7 @@
       return im;
     }
 
-    function rowNode(r, ctx) {
+    function rowNode(r) {
       var kind = r.kind;
       if (kind === 'separator') {
         var sep = el('div', 'pop-sep');
@@ -140,11 +140,9 @@
       e.setAttribute('aria-label', sub ? label + ', ' + sub : label);
 
       var im = kind === 'header' ? null : buildImg(r.img);
-      if (ctx.iconSlot) {
-        var slot = el('span', 'pop-icon');
-        if (im) slot.appendChild(im);
-        e.appendChild(slot);
-      }
+      var slot = el('span', 'pop-icon');
+      if (im) slot.appendChild(im);
+      e.appendChild(slot);
       var t = el('span', 'pop-text');
       t.appendChild(text('span', 'pop-label', label));
       if (sub) t.appendChild(text('span', 'pop-sub', sub));
@@ -164,18 +162,14 @@
       menu.setAttribute('aria-orientation', 'vertical');
 
       var rows = Array.isArray(pg.rows) ? pg.rows : [];
-      // One leading column for every row on the page when any row carries a
-      // mark, as wide as the widest of them, so every label lines up.
-      var iconW = 0;
+      // One leading column for every row, also while no row has a mark yet, so
+      // nothing moves sideways when the first reading arrives.
+      var iconW = 16;
       for (var q = 0; q < rows.length; q++) {
-        var rq = rows[q];
-        if (isObj(rq) && isObj(rq.img) && rq.kind !== 'header') {
-          iconW = Math.max(iconW, dim(rq.img.w, 400) || 1);
-        }
+        if (isObj(rows[q]) && isObj(rows[q].img)) iconW = Math.max(iconW, dim(rows[q].img.w, 400));
       }
-      var ctx = { iconSlot: iconW > 0 };
-      if (iconW > 0 && menu.style && typeof menu.style.setProperty === 'function') {
-        menu.style.setProperty('--pop-icon-w', Math.max(iconW, 16) + 'px');   // CSSOM, allowed by the CSP
+      if (menu.style && typeof menu.style.setProperty === 'function') {
+        menu.style.setProperty('--pop-icon-w', iconW + 'px');   // CSSOM, allowed by the CSP
       }
 
       var painted = 0;
@@ -184,7 +178,7 @@
         if (!isObj(r) || !isStr(r.kind)) continue;
         if (r.kind === 'action' && !(isStr(r.id) && r.id.length && r.id.length <= MAX_ID_CHARS)) continue;
         if (!hasOwn(FOCUSABLE_KINDS, r.kind) && r.kind !== 'separator') continue;
-        var n = rowNode(r, ctx);
+        var n = rowNode(r);
         menu.appendChild(n.el);
         if (r.kind !== 'separator') {
           bindRow(n.el);

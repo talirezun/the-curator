@@ -210,6 +210,7 @@ section('§3 payload → nodes + ARIA');
   ok(!byLabel(t.doc, 'Quit The Curator').hasAttribute('aria-disabled') && its.every((e) => !e.hasAttribute('aria-haspopup')), 'an action is a plain menuitem; nothing opens a submenu');
   const imgs = t.doc.pop.all(e => e.tagName === 'IMG');
   ok(imgs.length === 2 && imgs[0].getAttribute('srcset') === `${PNG} 1x, ${PNG} 2x, ${PNG} 3x` && imgs.every(e => e.getAttribute('alt') === ''), 'two marks, every density, decorative');
+  ok(its.every(e => e.all(x => x.hasClass('pop-icon')).length === 1), 'every row keeps the mark\'s column, so nothing shifts when marks arrive');
   ok(t.doc.activeElement === need, 'focus lands on the first row that can be pressed');
   ok(its.filter(e => e.getAttribute('tabindex') === '0').length === 1, 'exactly one row is in the tab order (roving tabindex)');
   // Hostile image URLs never reach <img>.
