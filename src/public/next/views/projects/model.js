@@ -1768,7 +1768,7 @@ export function harnessListRows(data, o = {}) {
     const h = harnessRow(t, data, o);
     const proof = proofTimes(t, data);
     const where = [];
-    if (proof.at) where.push((o.hereName || 'this ' + word) + ' · ' + (proof.by === 'read' ? READY_WORDS.readAgo : READY_WORDS.savedAgo)(fmtAge(proof.at)));
+    if (proof.at) where.push((o.hereName || 'this ' + word) + ' · ' + (proof.by === 'read' ? READY_WORDS.readShort : READY_WORDS.savedAgo)(fmtAge(proof.at)));
     const reason = h.kind === 'ready' ? '' : agentReason(t, data, o);
     // m3 (audit 2026-12-01): a reason that already says where and when it
     // last saved ("— it last saved 2 months ago on travel-air") is not
@@ -2254,7 +2254,7 @@ export function proofLine(t, data, now = Date.now()) {
   const p = projectProof(t, data);
   if (p.state === 'ready') return READY_WORDS.sayContinue;
   if (p.state !== 'can-continue' || !p.at) return '';
-  return (p.by === 'read' ? READY_WORDS.readAgo : READY_WORDS.savedAgo)(fmtAge(p.at, now));
+  return (p.by === 'read' ? READY_WORDS.readShort : READY_WORDS.savedAgo)(fmtAge(p.at, now));
 }
 
 /** "12 min ago" → "12 min" (a cell's figure; the column says what it is). */
@@ -2628,7 +2628,7 @@ export function harnessDrawerModel(t, data, o = {}) {
     id: t.id, label: card.label, file, pro, inPlace,
     kind: st.kind, word: st.word,
     // The drawer's ONE line beside its marker: where, and why (the card's reason).
-    line: inPlace ? (start ? READY_WORDS.nothingToFix : 'It ' + proofLine(t, data) + '.') : 'this ' + word + (st.kind === 'ready' ? ''
+    line: inPlace ? (start ? READY_WORDS.nothingToFix : 'It ' + (proof.by === 'read' ? READY_WORDS.readAgo(fmtAge(proof.at)) : proofLine(t, data)) + '.') : 'this ' + word + (st.kind === 'ready' ? ''
       : st.tip === 'projects.entry-not-found' ? ' · ' + entryNotFoundReason(word)
         : ' · ' + (card.reason || '')),
     tip: st.tip || null,

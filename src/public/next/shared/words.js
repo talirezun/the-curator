@@ -522,6 +522,8 @@ export const READY_WORDS = Object.freeze({
   state: READY_TO_START,
   canContinue: CAN_CONTINUE,
   readAgo: (age) => 'read the project ' + (age || 'earlier'),
+  /** The short form for a line with little room (v4.19.0, owner C5): never cut at 900 or 1440. */
+  readShort: (age) => 'read ' + (age || 'earlier'),
   savedAgo: (age) => 'saved ' + (age || 'earlier'),
   sayContinue: 'say “continue” in it',
   nothingToFix: 'Nothing to fix. Start it once on this computer.',
