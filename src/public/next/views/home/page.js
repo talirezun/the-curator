@@ -239,7 +239,8 @@ export function presenceHtml(m, o = {}) {
       + o2.tip + '</span>' : '') + '</header>'
     + (c.saves.length ? savesHtml(c.saves) : c.known === false ? '' : '<p class="hm-pc-empty">' + esc(PRESENCE_WORDS.noSaveThere) + '</p>')
     // v4.19.0 (F7): a computer nobody named says what to do about it.
-    + (c.hint ? '<p class="hm-pc-idle" data-hm-unnamed="1">' + esc(c.hint) + '</p>' : '')
+    + (c.hint && c.known === false ? '<p class="hm-pc-idle" data-hm-unconfirmed="1">' + esc(c.hint) + '</p>' : '')
+    + (c.hint && c.known !== false ? '<p class="hm-pc-idle" data-hm-unnamed="1">' + esc(c.hint) + '</p>' : '')
     // N-5: that computer's own setting, as of its backup — never "live".
     + (c.auto ? '<p class="hm-pc-idle hm-pc-auto" data-hm-auto-there="1">' + esc(c.auto) + '</p>' : '')
     + '</article>';

@@ -19,6 +19,7 @@ import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HM = await import('../src/public/next/views/home/model.js');
+const { WAITING_FOR_GITHUB } = await import('../src/public/next/shared/words.js');
 const HP = await import('../src/public/next/views/home/page.js');
 const M = await import('../src/public/next/views/projects/model.js');
 const P = await import('../src/public/next/views/projects/page.js');
@@ -537,7 +538,9 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   ok(t9.includes('Ben Ito as of their last update, 14 min ago') && /Codex ThinkPad · ticket-search T-009 Highlight matches In progress/.test(t9) && !/(Ben|Cara)[^.]{0,60}(live|in use now|kept in step)/.test(t9), '★ a person is as of their last update, never live, never in step', t9);
   ok(t9.includes('as of their last update, 3 days ago · waiting for GitHub to confirm'), 'a copy GitHub has not confirmed yet: the last confirmed one, said quietly');
   const dan = nodeOf(h9, 'dan-demo');
-  ok(text(dan).trim() === 'dan-demo' && !/data-tx-info|hm-pc-empty/.test(dan), 'never confirmed: the name, and nothing else', text(dan));
+  ok(text(dan).trim() === 'dan-demo ' + WAITING_FOR_GITHUB && !/data-tx-info|hm-pc-empty|hm-pc-chips/.test(dan), 'never confirmed (owner C3): the name and Setup\'s own words under it, nothing else', text(dan));
+  ok(text(nodeOf(draw(P9, { teams, pro: true }), 'dan-demo')).includes(WAITING_FOR_GITHUB), 'the same in Pro');
+  ok((t9.match(/waiting for GitHub to confirm/g) || []).length === 2, 'said once for each person it is true of (Cara in her head, Dan under his name)');
   ok(!/acme-demo/.test(t9) && /GitHub · acme-demo\/platform-brain/.test(text(draw(P9, { teams, pro: true }))), 'the repository is Pro’s');
   ok(HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })) === 'Three people work on project ticket-search', 'the sentence counts you and the people who saved there', HM.aliveSentence(HM.presenceModel({ ...P9, teams }, { now: N })));
   ok(HM.homeNeeds({ presence: P9, now: N }).length === 0, 'people waiting for GitHub are never a need');
