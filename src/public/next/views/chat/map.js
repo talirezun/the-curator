@@ -663,7 +663,7 @@ export function createMapController(deps) {
     el.id = 'chat-map';
     el.setAttribute('role', 'region');
     el.setAttribute('aria-label', MAP_WORDS.region);
-    el.innerHTML = '<div class="chp-map-headhost"></div><div class="chp-map-stage">' + mapOpeningHtml() + '</div><div class="chp-map-panelhost"></div>';
+    el.innerHTML = '<div class="chp-map-headhost"></div><div class="chp-map-stage"></div><div class="chp-map-panelhost"></div>';
     el.addEventListener('click', onMapClick);
     // the full-screen panel's rows and read row: the SAME wiring as the thread's
     if (typeof d.wireBody === 'function') { try { d.wireBody(el); } catch { /* the panel still draws */ } }
