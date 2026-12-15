@@ -347,7 +347,7 @@ export const TEAM_START = Object.freeze({
   seesHead: 'What the team sees',
   projectHead: (project) => 'Project ' + q(project),
   sees: Object.freeze([
-    Object.freeze({ title: 'The tasks of this project', detail: 'Who does what, and how far it is' }),
+    Object.freeze({ title: 'The tasks of this project', detail: 'Its goal and decisions. For each task: who does, reviews and merges it, what it waits for, its note, its pull request, and how far it is.' }),
     Object.freeze({ title: 'A short handoff for each task', detail: 'What the next person needs to know. Your agents write it.' }),
   ]),
   seesAgents: 'Your agents and your computers',
@@ -410,13 +410,14 @@ export const TEAM_JOIN = Object.freeze({
   found: (project, brain) => '✓ Project ' + q(project) + ', in the ' + brainQ(brain),
   emailNote: 'GitHub also sent you an email. Accept that invitation first. No email? Ask the person who invited you.',
   nameLabel: 'Your name, as the team sees it',
-  // 04b: two cards above the button. The first names EVERYTHING that leaves (composeMember, composeTeamProject).
+  // 04b: two cards above the button. The first names EVERYTHING that leaves (composeMember, composeTeamProject); Start says it with the same words.
   goesHead: 'Goes to the team',
   agentTitle: (agent, computer) => cleanName(agent) + ' on ' + cleanName(computer),
   agentDetail: 'When each agent last saved, and when you joined',
   tasksTitle: 'Your answers to tasks, and how far each task is',
   tasksDetail: 'With its pull request and your agent’s note',
-  numbersTitle: 'The app’s version and a few numbers',
+  /** `accountShown`: the GitHub account has a line of its own above. */
+  numbersTitle: (accountShown) => (accountShown ? 'The app’s version and a few numbers' : 'Your GitHub account, the app’s version and a few numbers'),
   numbersDetail: 'They tell accounts, computers and changes apart',
   privateHead: 'Stays private',
   privateRest: 'the team does not see it',

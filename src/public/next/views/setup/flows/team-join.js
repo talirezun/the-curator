@@ -18,7 +18,7 @@ import { icon } from '../../../shared/icons.js';
 import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { TEAM_JOIN, TEAM_NO_ACCESS, TEAM_SETUP, TEAM_START, joinList } from '../../../shared/words.js';
 import { esc, fieldHtml, mainActs, optionButton, outcomeHtml, railHtml } from './common.js';
-import { stack, lead, line, note, acts, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, tokenStepHtml, checkPlace, sendToken, nameField, accountRow, sharedPress, followField } from './team-parts.js';
+import { stack, lead, line, note, acts, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, tokenStepHtml, checkPlace, sendToken, nameField, restRows, sharedPress, followField } from './team-parts.js';
 
 const CODE_RE = /sbi_[A-Za-z0-9_-]+/;
 /** The invite code in what was pasted: the code alone, or the whole message around it. Pure. */
@@ -80,7 +80,7 @@ function step3(st, ctx) {
   const here = hereFacts(ctx && ctx.overview);
   // EVERYTHING that leaves, before the press (composeMember and composeTeamProject in src/brain/team-view.js); Simple and Pro alike.
   const goes = [{ icon: 'harness', title: TEAM_JOIN.agentTitle(here.agents, here.computer), sub: TEAM_JOIN.agentDetail },
-    { icon: 'markdown', title: TEAM_JOIN.tasksTitle, sub: TEAM_JOIN.tasksDetail }, handoffRow(st.handoffs), accountRow(st), { icon: 'page', title: TEAM_JOIN.numbersTitle, sub: TEAM_JOIN.numbersDetail }];
+    { icon: 'markdown', title: TEAM_JOIN.tasksTitle, sub: TEAM_JOIN.tasksDetail }, handoffRow(st.handoffs), ...restRows(st)];
   const stays = [{ icon: 'markdown', title: TEAM_JOIN.privateTitle }, { icon: 'domain', title: TEAM_JOIN.copyTitle, sub: st.domain ? TEAM_JOIN.copyDetail(st.domain) : TEAM_SETUP.noDomain,
     action: st.domain ? { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-domain', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'domain' } } : { kind: 'secondary', label: TEAM_SETUP.newDomain, id: 'su-team-new-domain', attrs: { 'data-su-act': 'team-new-domain' } } }];
   const pick = st.picking ? '<div class="su-pick" role="radiogroup" aria-label="' + esc(TEAM_SETUP.whichDomain) + '"><p class="su-ph">' + esc(TEAM_SETUP.whichDomain) + '</p>' +

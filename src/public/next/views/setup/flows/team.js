@@ -25,7 +25,7 @@ import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { PERSON_AS_OF, WAITING_FOR_GITHUB, TEAM_JOIN, TEAM_LEAVE, TEAM_NO_ACCESS, TEAM_PLACE, TEAM_PROJECT, TEAM_REMOVE, TEAM_SENT, TEAM_SETUP, TEAM_START, TEAM_TOKEN_REASONS, personLabel, refusalWords, repoQ, teamTrouble } from '../../../shared/words.js';
 import { copyButton } from '../level.js';
 import { choiceCard, esc, fieldHtml, mainActs, optionButton, outcomeHtml, railHtml, refusalHtml } from './common.js';
-import { stack, lead, line, note, acts, github, question, PRIVATE, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, checkPlace, sendToken, nameField, accountRow, sharedPress, followField } from './team-parts.js';
+import { stack, lead, line, note, acts, github, question, PRIVATE, handoffRow, TOKEN_FIELD, str, arr, refusal, errorHtml, replaceToken, tokenStepHtml, checkPlace, sendToken, nameField, restRows, sharedPress, followField } from './team-parts.js';
 
 const url = (st, rest) => '/api/team/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project) + (rest ? '/' + rest : '');
 const idOf = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '-');
@@ -110,13 +110,14 @@ function whoHtml(st, o) {
     choiceCard({ id: 'su-team-who-new', act: 'team-who', value: NEW, on: st.who === NEW, title: TEAM_START.newTitle, line: TEAM_START.newDetail.replace(/\.$/, '') }) + '</div>' +
     blocked.map((b) => line(TEAM_SETUP.readOnlyBrain(b.label))).join('');
 }
+/** Everything Start sends, before the press (composeMember and composeTeamProject in src/brain/team-view.js); Simple and Pro alike. */
 function shareHtml(st, o) {
   const sees = o.sees || {};
   const ask = !st.known || st.naming;
   return drawerCards(
       drawerCard({ brain: 'team', icon: 'person', title: ask ? TEAM_SENT.you : TEAM_SETUP.you(st.name), rest: str(sees.computer), bodyHtml: ask ? nameField(st) : '',
         action: ask ? undefined : { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-rename', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'name' } },
-        rows: [{ icon: 'harness', title: TEAM_START.seesAgents }, { icon: 'handoff', title: TEAM_START.sees[1].title, sub: TEAM_START.sees[1].detail }, accountRow(st)] }) +
+        rows: [{ icon: 'harness', title: TEAM_START.seesAgents, sub: TEAM_JOIN.agentDetail }, { icon: 'handoff', title: TEAM_START.sees[1].title, sub: TEAM_START.sees[1].detail }, ...restRows(st)] }) +
       drawerCard({ brain: 'agents', title: TEAM_START.projectHead(st.project), rows: [{ icon: 'markdown', title: TEAM_START.sees[0].title, sub: TEAM_START.sees[0].detail },
         { icon: 'choice', title: TEAM_START.plannerTitle(harnessOf(st.planner.name)), sub: TEAM_START.plannerDetail }] })) + PRIVATE() +
     note('info', TEAM_START.trust({ newPeople: st.who === NEW })) + errorHtml(st) +

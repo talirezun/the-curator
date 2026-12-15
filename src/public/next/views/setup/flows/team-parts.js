@@ -115,6 +115,9 @@ export const nameField = (st) => fieldHtml({ id: 'su-team-name', label: TEAM_JOI
 /** The GitHub account the token belongs to: the one fact that shows a token of another person. */
 export const accountRow = (st) => (st.login ? { icon: 'key', title: TEAM_SETUP.account, sub: st.login, action: { kind: 'quiet', label: TEAM_JOIN.change, id: 'su-team-account', attrs: { 'data-su-act': 'team-change', 'data-su-value': 'account' } } } : null);
 
+/** The last lines of "what goes to the team", for Start and Join alike: the GitHub account, the app's version, the numbers. */
+export const restRows = (st) => [accountRow(st), { icon: 'page', title: TEAM_JOIN.numbersTitle(!!st.login), sub: TEAM_JOIN.numbersDetail }];
+
 /** The presses both flows share. → true when `act` was one of them. */
 export function sharedPress(act, el, st, api) {
   const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';

@@ -255,7 +255,8 @@ ok(/Your name, as the team sees it/.test(body()) && /Codex on ThinkPad/.test(bod
   ok(/^Stays private · the team does not see it/.test(stays) && /Your brief, your full handoffs, your pages and your keys/.test(stays) && /Your copy of the project/.test(stays) && !LEAVES.some((x) => x.test(stays)), '★ …what stays is in the second, and nothing is in both', stays);
   ok(h.lastIndexOf('kit-drawer-card"') < h.indexOf('id="su-team-go"') && h.indexOf('everyone in this Shared Brain') < h.indexOf('id="su-team-go"') && !h.includes('data-pro-more') && !/<details/.test(h), '★ …all of it stands above the button that shares; nothing behind a chevron or in Pro');
 }
-await press('su-team-go'); ok(/Write your name/.test(body()) && !posts('/join').length, 'the name first');
+await press('su-team-go'); ok(/Write your name\. The team sees it beside your tasks\./.test(body()) && !posts('/join').length && doc.activeElement.id === 'su-team-name' && el('su-team-name').getAttribute('aria-invalid') === 'true', '★ the name is empty: what is missing is said at the field, the focus is there, nothing is sent', body());
+await type('su-team-name', '   '); await press('su-team-go'); ok(/Write your name\./.test(body()) && !posts('/join').length, 'only spaces: the same');
 await type('su-team-name', 'Ben Ito');
 await press('su-team-share'); ok(/Your short handoffs are not sent The team still sees how far your tasks are/.test(body()) && el('su-team-name').value === 'Ben Ito', '“Don’t send”: said on its line; the name stays', body());
 await press('su-team-share'); await press('su-team-go', 'joined');
@@ -410,6 +411,41 @@ section('§5b “What the team sees”: every value that was sent has its line')
   // A field a later version adds is shown by its own name, and turns the checks above red.
   const more = SENT.sentModel([{ kind: 'member', path: 'member.json', text: '{"name":"Ana Kos","computer":{"id":"9256112a","name":"Mac"},"mood":"calm"}' }, { kind: 'new', path: 'new.txt', text: 'hello' }], team);
   ok(more.missing.length === 2 && /Also sent[^]*mood[^]*calm[^]*hello/.test(plain(drawn([{ kind: 'member', path: 'member.json', text: '{"name":"Ana Kos","computer":{"id":"9256112a","name":"Mac"},"mood":"calm"}' }, { kind: 'new', path: 'new.txt', text: 'hello' }], team, false))), '★ nothing sent can stay unsaid: an unknown field or file stands under “Also sent”, in Simple too', more.missing);
+  // START AND JOIN KEEP ONE PROMISE: every field the composer can write is named before the press, in Simple. A field without a line in this table is red.
+  const NAMED = { 'format.v': /few numbers/, 'format.app': /app’s version/, 'member.name': /\(you\)|Your name, as the team sees it/, 'member.computer.id': /numbers[^]*computers/, 'member.computer.name': /· MacBook Pro|on MacBook Pro/,
+    'me.joinedAt': /when you joined/, 'me.agents': /(Your agents|Codex on)/, 'me.agents.id': /(Your agents|Codex on)/, 'me.agents.label': /(Your agents|Codex on)/, 'me.agents.lastSaved': /When each agent last saved/, 'me.share.handoffs': /short handoff/,
+    'team.name': /Project “ticket-search”/, 'team.key': /numbers[^]*accounts/, 'team.version': /numbers[^]*changes/, 'team.v': /few numbers/, 'team.orchestrator.person': /GitHub account/, 'team.orchestrator.agent': /Your Codex plans the tasks/, 'team.orchestrator.since': /numbers[^]*changes/,
+    'spec.title': /The tasks of this project/, 'spec.goal': /goal/, 'spec.decisions': /decisions/, 'spec.task': /For each task/, 'spec.status': /how far it is/, 'spec.by': /who does, reviews/, 'spec.review': /reviews/, 'spec.merge': /merges/, 'spec.needs': /waits for/, 'spec.pr': /pull request/, 'spec.note': /its note/,
+    'spec.orchestrator': /plans the tasks/, 'spec.saved': /last saved/, 'spec.agents': /Your agents/, 'spec.people': /numbers[^]*accounts/, 'spec.offers': /numbers[^]*changes/, 'spec.version': /numbers[^]*changes/, 'spec.team': /numbers[^]*changes/, 'spec.project': /few numbers/, 'spec.curator-spec': /few numbers/,
+    'reports.task': /tasks/i, 'reports.agent': /(Your agents|Codex on)/, 'reports.state': /how far/, 'reports.pr': /pull request/, 'reports.note': /note/, 'reports.at': /how far/,
+    'answers.task': /answers to tasks/, 'answers.kind': /answers to tasks/, 'answers.answer': /answers to tasks/, 'answers.text': /numbers/, 'answers.agent': /Codex on/, 'answers.at': /answers to tasks/,
+    'handoff.text': /short handoff for each task/, 'handoff.task': /short handoff for each task/, 'handoff.agent': /short handoff for each task/, 'handoff.saved': /short handoff for each task/, 'handoff.curator-task-handoff': /few numbers/ };
+  // Nothing is there when a person starts or joins: each is written by a later press of its own (Leave, Stop, Remove, Change who plans, the answer to a request).
+  const LATER = /^(me\.(leftAt|orchestrates|orchestratesAgent|declined)|team\.(previous|next|removed|stopped)|spec\.earlier)/;
+  const fieldsOf = (files) => { const out = new Set(); for (const f of files) {
+    const kind = f.kind; const add = (k) => out.add(kind + '.' + k);
+    const doc = kind === 'answers' ? f.text.split('\n').filter(Boolean).map((l) => JSON.parse(l)) : kind === 'spec' || kind === 'handoff' ? null : JSON.parse(f.text);
+    if (doc) { for (const at of SENT.leavesOf(doc).keys()) add(at.split('.').filter((x) => !/^\d+$/.test(x)).join('.')); continue; }
+    const [, front, text] = /^---\n([^]*?)\n---\n([^]*)$/.exec(f.text); for (const l of front.split('\n')) add(l.split(':')[0].trim());
+    if (kind === 'handoff') { add('text'); continue; }
+    for (const l of text.split('\n')) { if (/^# /.test(l)) add('title'); else if (/^## (Goal|Decisions)$/.test(l)) add(l.slice(3).toLowerCase()); else if (/^- \[/.test(l)) { add('task'); for (const p of l.split(' | ').slice(1)) add(p.split(': ')[0]); } }
+  } return out; };
+  const whole = kinds([...TV.composeMember({ name: 'Ana Kos', computer: { id: '9256112a', name: 'MacBook Pro' }, appVersion: '4.19.0' }), ...TV.composeTeamProject({ rec, view: { orchestrator: null, tasks: [], mine: [], plan: null }, machine: 'm-1a2b3c4d', computerOf: () => '9256112a' })]);
+  // A list of tasks with every part publishSpec can write.
+  const everyPart = { kind: 'spec', text: TV.publishSpec({ key: 'u100-7f3c9a21', team: 3, refOf: () => 'codex@9256112a', texts: { title: 'Search', goal: 'g', decisions: 'd', tasks: new Map([['T-001', { title: 't', note: 'n' }]]) },
+    parsed: { front: { version: 1, orchestrator: 'codex/m-1a2b3c4d', saved: '2026-12-01T10:00:00.000Z' }, tasks: [{ id: 'T-001', status: 'todo', by: 'codex/m-1a2b3c4d', review: '@ben-demo', merge: 'you', pr: '#4', needs: ['T-002'] }] } }) };
+  const mine = fieldsOf([...a.files, ...whole, everyPart]); const his = fieldsOf([...b.files, ...whole.filter((f) => f.kind !== 'team')]);
+  for (const k of [...b.files, ...a.files].some((f) => f.kind === 'reports') ? fieldsOf(b.files.filter((f) => f.kind === 'reports' || f.kind === 'handoff')) : []) mine.add(k);
+  const JF = (await import('../src/public/next/views/setup/flows/team-join.js')).flow;
+  const starts = { ...T1.flow.init({ args: { domain: 'code', project: 'ticket-search' } }), data: { ok: true, on: false, state: 'none' }, name: 'Ana Kos', known: true, planner: { agent: 'codex/m', name: 'Codex · MacBook Pro' }, opts: { ok: true, brains: [{ id: 'b1', label: 'Platform team', repo: REPO, canWrite: true }], sees: { computer: 'MacBook Pro' } } };
+  const joins = { ...JF.init({}), code: 'x', step: 3, domain: 'work', found: { ok: true, project: { name: 'ticket-search' }, brain: { label: 'Platform team', repo: REPO }, domains: ['work'] } };
+  const here = { pro: false, overview: { computer: { name: 'MacBook Pro' }, sections: [{ id: 'connect', items: [harness('codex', 'Codex')] }] } };
+  const beforeThePress = (h) => plain(h.slice(0, h.indexOf('id="su-team-go"'))).replace(/\s+/g, ' ');
+  for (const [name, html, fields] of [['Start in one step', T1.flow.html({ ...starts, who: 'b1' }, here), mine], ['Start with new people', T1.flow.html({ ...starts, who: 'new', step: 3, login: 'ana-demo' }, here), mine],
+    ['Join', JF.html({ ...joins, login: 'ben-demo' }, here), his], ['Join, already connected', JF.html(joins, here), his]]) {
+    const said = beforeThePress(html); const bad = [...fields].filter((k) => !LATER.test(k) && !(NAMED[k] && NAMED[k].test(said)));
+    ok(fields.size > 25 && !bad.length && /GitHub account/.test(said) && !/data-pro-more|<details/.test(html), '★ ' + name + ': all ' + fields.size + ' fields that can be sent are named before the press, in Simple', { bad, said });
+  }
   // Who planned before: a line only when it is somebody else than who plans now.
   const plan = (now, before) => { const files = [{ kind: 'team', path: 'team.json', text: JSON.stringify({ name: 'ticket-search', orchestrator: { person: now, agent: 'codex', since: 3 }, previous: before.map((person, i) => ({ person, since: i })) }) }]; return { s: plain(drawn(files, team, false)).replace(/\s+/g, ' '), p: plain(drawn(files, team, true)).replace(/\s+/g, ' ') }; };
   const self = plan(100, [100]); const other = plan(100, [200, 200]); const you = plan(200, [100]);
