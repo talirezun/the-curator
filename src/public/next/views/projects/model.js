@@ -1865,6 +1865,8 @@ export function needHeadline(it, data, now = Date.now()) {
     // Fix round 2 (H8/E1): Home folds a backup-driven need into its Backup row.
     kind: f && isStr(f.kind) ? f.kind : null,
     computerName: f && isStr(f.computerName) ? f.computerName : null,
+    // F45: WHICH computer, by its key: a name can differ between two projects, or be nobody's yet.
+    computer: f && isStr(f.computer) ? f.computer : null,
     live,
     use: live ? 'in use on this computer now' : useWords(use, now) ? useWords(use, now) + ' on this computer' : '',
   };

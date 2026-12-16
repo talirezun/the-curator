@@ -583,6 +583,11 @@ section('§13b v4.19.0 — what a Team project adds to Needs you, as the server 
   eq(inc(['Mac mini']).title, 'Mac mini saved newer handoffs', 'one named computer: its name');
   eq(inc([null]).title + ' | ' + inc(['Unnamed computer']).title, '1 computer saved newer handoffs | 1 computer saved newer handoffs', 'F7: one nobody named is counted, never a name that says nothing');
   eq(inc(['Mac mini', 'Unnamed computer']).title + ' / ' + inc(['Mac mini', 'Unnamed computer']).detail, '2 computers saved newer handoffs / Projects p0 and p1 · Back up now brings them here', 'picture 01’s row');
+  // F45: computers are counted, never projects: each row says WHICH computer (the setup check's key).
+  const at = (list) => HM.homeNeeds({ sync: { configured: true, needs: [] }, now: NOW, projects: list.map(([computer, n], i) => ({ domain: 'work', project: 'p' + i, keptAt: ago(0.1), inUse: true, savedAnywhere: true, needs: ['x'], needRows: [{ title: 'newer', kind: 'sync-incoming', computer, computerName: n, use: '' }] })) })[0].title;
+  eq(at([['install:a1', 'MacBook Pro'], ['install:a1', 'MacBook Pro · 2'], ['install:a1', 'Unnamed computer']]), 'MacBook Pro saved newer handoffs', 'F45: three projects of ONE computer, named differently in each: one computer, by its name');
+  eq(at([['install:a1', 'Unnamed computer'], ['install:a1', 'Unnamed computer · 2']]), '1 computer saved newer handoffs', 'F45: one unnamed computer in two projects is one');
+  eq(at([['install:a1', 'Unnamed computer'], ['install:b2', 'Unnamed computer']]), '2 computers saved newer handoffs', 'F45: two unnamed computers are two');
 }
 
 section('§13c v4.19.0 — one presence answer: Home asks nothing more for a Team project');
