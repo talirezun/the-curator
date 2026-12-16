@@ -219,6 +219,13 @@ ok(!el('su-team-token') && /Start the Team project/.test(body()), '★ a place t
 await press('su-level-back'); await press([...dock().querySelectorAll('.su-card')][0].id);
 await press('su-team-go', '02b-started');
 ok(/1\. Give each person access on GitHub/.test(body()) && /2\. Send them the invitation/.test(body()) && !!el('su-team-people') && !!el('su-team-copy'), '★ second review 7: coming back into Setup and choosing the place already connected, the step “Give each person access” is NOT skipped (both cards, as after a first start)', body());
+ok(/Invite people on GitHub/.test(body()) && !/Add people on GitHub/.test(body()) && /members of the organization/.test(body()), '★ third review 1: an existing Shared Brain of an ORGANIZATION: "Invite people on GitHub" at once, never "Add people"', body());
+// never a guess: GitHub does not answer -> the plain sentence and Check again; the answer comes -> the right card
+await press('su-team-undo'); await press([...dock().querySelectorAll('.su-card')][0].id);
+gh.sw.offline = true; await press('su-team-go');
+ok(/GitHub did not say whose repository this is\./.test(body()) && !/Add people on GitHub|Invite people on GitHub/.test(body()) && !!el('su-team-place-again') && !!el('su-team-copy'), '★ third review 1: GitHub does not answer: it is said plainly, nothing is guessed, the invitation can still be copied', body());
+gh.sw.offline = false; await press('su-team-place-again');
+ok(/Invite people on GitHub/.test(body()) && !el('su-team-place-again'), '…and Check again, once GitHub answers, shows the right card', body());
 await press('su-team-copy'); const invitation = clip;
 await press('su-level-back');
 ok(/Team project Nobody has joined yet On/.test(text(el(line('code', 'ticket-search')))), 'the line says it is a Team project', text(el(line('code', 'ticket-search'))));

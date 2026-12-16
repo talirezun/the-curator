@@ -99,6 +99,17 @@ const active = [
   { key: 'you:projects', brain: 'you', name: 'Projects', choices: 3, title: '3 choices wait in Projects', fix: { kind: 'review', label: 'Review…', target: 'projects' }, snoozable: true },
   { key: 'you:lectures', brain: 'you', name: 'Lectures', choices: 2, title: '2 choices wait in Lectures', fix: { kind: 'review', label: 'Review…', target: 'lectures' } },
 ];
+// Third review 2: Home's reason for a section is read from the item AS THE SERVER BUILDS IT (title and summary are {simple, pro}), never a hand-made string.
+{
+  const { mkItem, mkSection } = await import('../src/routes/setup-overview.js');
+  const real = mkSection('your-brain', 'Your brain', { state: 'needs-you', items: [
+    mkItem({ id: 'domain:early', kind: 'domain', state: 'needs-you', title: 'Early Computing', summary: { simple: 'No pages yet · add a source', pro: 'No pages yet · add a source' } }),
+  ] });
+  ok(typeof real.items[0].summary === 'object' && L.firstUnready(real) === 'No pages yet · add a source', '★ third review 2: the reason is read from the server\'s own {simple, pro} item: "No pages yet · add a source"', [real.items[0], L.firstUnready(real)]);
+  const titleOnly = mkSection('your-brain', 'Your brain', { state: 'needs-you', items: [mkItem({ id: 'api-key', kind: 'api-key', state: 'needs-you', title: 'API key', summary: '' })] });
+  ok(L.firstUnready(titleOnly) === 'API key', '…and an item with no summary says its own title (also {simple, pro})', L.firstUnready(titleOnly));
+  ok(L.firstUnready({ items: [] }) === '', '…none: empty, so Home says "Not set up yet"');
+}
 // Owner Q1: the head's sentence says "your agents work" only when it is true.
 {
   const ag = (o) => ({ kind: 'agent', markKind: 'ready', word: 'Connected', facts: { lastAsked: '2 hr ago' }, ...o });

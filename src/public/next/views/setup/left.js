@@ -101,9 +101,9 @@ export const labelOfHarness = (id) => LABELS[id] || str(id);
 
 /** What is wrong in a section, said by its first item that is not ready: "No pages yet · add a source", never the section's "1 domain" (second review 4). '' when none. */
 export function firstUnready(sec) {
-  const items = sec && Array.isArray(sec.items) ? sec.items.filter((i) => i && str(i.title)) : [];
+  const items = sec && Array.isArray(sec.items) ? sec.items.filter((i) => i && W(i.title)) : [];
   const it = items.find((i) => i.state === 'needs-you') || items.find((i) => i.state !== 'ready' && i.state !== 'off' && i.state !== 'coming');
-  return it ? (W(it.summary) || str(it.title)) : '';
+  return it ? (W(it.summary) || W(it.title)) : '';
 }
 
 /** Every project item of the overview (in use first, then the idle fold). */

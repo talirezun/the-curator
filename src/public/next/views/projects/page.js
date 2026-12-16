@@ -258,9 +258,16 @@ export function noteCardLine(line, title) {
  * The project's folder not set on this computer: a QUIET line, never amber and never counted under Needs you (owner,
  * second review Q2: it stops nothing). Its one door to Setup stays. `it` = the prjNeeds item. '' without one.
  */
+/** "The Curator can’t check AGENTS.md on ThinkPad." — the mark already says "Folder not set", so the text does not say it again. */
+export function folderQuietText(it) {
+  const where = /not set on (.+?)\.?$/.exec(String((it && it.reason) || ''));
+  const d = String((it && it.detail) || '').replace(/ Found: .*$/, '').replace(/^So /, '').trim();
+  const t = d.replace(/ there\.?$/, where ? ' on ' + where[1] + '.' : '.');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+}
 export function folderQuietHtml(it) {
   if (!it || !it.fix || !it.fix.label) return '';
-  return '<p class="prj-sub prj-folder-quiet" data-state="off" data-never-pro>' + marker('off', { word: 'Folder not set' }) + ' <span>' + esc(it.reason || '') + (it.detail ? ' ' + esc(it.detail) : '') + '</span> '
+  return '<p class="prj-sub prj-folder-quiet" data-state="off" data-never-pro>' + marker('off', { word: 'Folder not set' }) + ' <span>' + esc(folderQuietText(it)) + '</span> '
     + button({ kind: 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs || {}, id: 'prj-folder-quiet-fix' }) + '</p>';
 }
 

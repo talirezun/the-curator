@@ -223,6 +223,14 @@ section('§5b G2 — the backup state in the header, one source with Backup');
     ok(/data-hm-backup-count="20"/.test(h) && /data-state="waiting"/.test(h) && /20 changes since your last backup/.test(words(h)) && /data-hm-act="back-up-now"/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip "● 20 changes since your last backup, ‹age› · Back up now" beside the header', words(h).slice(0, 300));
     ok(!/kit-btn-primary[^>]*hm-back-up-now|id="hm-back-up-now"[^>]*kit-btn-primary/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip’s Back up now is secondary');
   }
+  // Third review 4: with "automatic backup is off…" as a LINK (not a .btn) and the Back up now press elsewhere, the chip has no .btn: its right edge gets room
+  {
+    const withAuto = { ...grey, auto: 'automatic backup is off · turn it on' };
+    const h = homePageHtml({ pro: false, needs: [{ key: 'n', brain: 'you', level: 'amber', title: 'x', fix: { kind: 'back-up-now', label: 'Back up now' } }], cards: HM.homeCards(DATA), sentence: 'x', chip: withAuto, flow: null, folder: '~/Curator' });
+    const chip = (/<span class="hm-backup-chip"[\s\S]*?<\/span><\/span>/.exec(h) || [''])[0];
+    const css = readFileSync(new URL('../src/public/next/views/home/home.css', import.meta.url), 'utf8');
+    ok(/hm-backup-auto/.test(chip) && !/class="btn /.test(chip) && /\.hm-backup-chip:not\(:has\(\.btn\)\)\s*\{[^}]*padding-right/.test(css), '★ third review 4: the words are a link, not a .btn, and the room at the chip\'s right end is asked of "no .btn", not "no button"', chip.slice(0, 300));
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════
