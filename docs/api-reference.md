@@ -8465,11 +8465,12 @@ sentences stay in `evidence`.
 
 **New in v4.20.0.** The plan's tasks at an earlier time, from the save history. Read-only, local.
 
-`{ ok, domain, project, at, known, reason, from, complete, version, savedAt, orchestrator, tasks, unknown, missing }`
+`{ ok, domain, project, at, known, reason, from, complete, version, savedAt, orchestrator, goal, goalCut, tasks, unknown, missing }`
 
 - `known: false`: no plan can be told for that time, and `reason` says why: `no-plan-yet`, `no-plan`, `before-history` (saved before v4.20.0), `other-person` (another person of the Team project plans since), `not-orchestrated`. `tasks` is then empty.
 - `complete: false` (`reason: "incomplete"`): `tasks` holds what is known, `missing` counts the rest and `unknown` names those that are known by id.
 - `from`: the first moment for which the whole plan is known, or `null`.
+- `goal`: the goal as that plan had it, plain text of at most 600 characters (`goalCut: true`: only its beginning), `""` when none was written, `null` when the history does not hold it.
 - Each task: `{ id, title, state, source: "spec"|"report", by, review, pr, since, planState }`. `state` applies the workers' reports saved by then; `since` is when that state began (for `merged`: when the plan first said it), `null` when that is older than the history. `reviewed` as in `GET …/tasks` (without `by`), as it stood then.
 
 400 `invalid-at`.
@@ -8489,7 +8490,9 @@ current save, or its `previous.md` copy); `latest` = the newest stream of each
 harness on each computer; `older = kept − latest`; `replaced = saves − kept`.
 In an orchestrated project a save also has `tasks: [{ id, state } | { id, review }]`
 (what it reports, or the result of a review) and a save of the plan has
-`kind: "spec"`, `version` and the `tasks` it changed (v4.20.0).
+`kind: "spec"`, `version` and the `tasks` it changed (v4.20.0), each with `change` where the
+history knows it: `{ new: true, state, by?, review?, pr? }` for a new task, else the new value of
+what changed (`state`, `by`, `review`, `pr`; `null`: taken out; `title: true`).
 `computers` counts **physical** computers (the `/api/computers` rule: one disk
 is one computer), not install ids. `rowId` only for a save made on this
 computer. `limit` ≤ 500. 400 `invalid_project` | `invalid_days`; 404

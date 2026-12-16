@@ -132,6 +132,12 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   with no special case. The cap (`PLAN_LINE_MAX_BYTES`, 6 KB) protects installed older versions, whose
   listings look for the newest handoff in the last 16 KB of a journal only. `readPlanAt` says what it does not
   know (`known`, `complete`, `unknown`, `missing`); never draw a state it does not vouch for.
+- **The goal of every version** is in the same field (`plan.goal`, at most 600 characters of `plainGoal`'s text, `keptGoal()` in
+  `shared/format.js`, so the page and the store read it one way). The tasks go first; a new goal without room is written as `null`,
+  and a line of an older version makes it unknown: the older goal is never told as the one that stood. It stays in the journal, so a
+  Team project does not send it.
+- **A changed task is always written**, also when only its note changed: a reader takes a changed id without a record as not known.
+- **What a save changed** (`planChanges()`) is told only between two versions that follow each other, over all journals.
 - **`place` on a save's line** (`save-place.js`): `app` or `terminal`, only for Claude Code, only from the
   bridge's own parent process (the same `app` the usage log keeps). `clientInfo` is not read for it, so
   "nothing branches on clientInfo" stands. What did change: until v4.19.0 nothing under `mcp/` read `app` at

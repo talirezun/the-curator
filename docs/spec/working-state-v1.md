@@ -502,11 +502,11 @@ save also carries `plan`:
 "plan": {"of": 12, "tasks": [
   {"id": "T-004", "title": "Results page", "state": "merged", "by": "codex/macbook-pro-862f5b", "review": "claude-code/macbook-pro-862f5b", "pr": "#415"},
   {"id": "T-009", "gone": true}
-]}
+], "goal": "Search 40,000 tickets in under 200 ms."}
 ```
 
-`of` is the number of readable task lines of that version. `tasks` holds every task whose record
-differs from what **this** journal already says: the first line with `plan` therefore holds the whole
+`of` is the number of readable task lines of that version. `tasks` holds every task in `changed`,
+and every other whose record differs from what **this** journal already says: the first line with `plan` therefore holds the whole
 plan, and later lines hold what changed. `id`, `title` (≤ 200 chars) and `state` (§7c's `status`) are
 always there; `by`, `review` and `pr` only when the line has them. `gone` marks a task that version no
 longer lists readably. Notes are not copied. A writer keeps `plan` within 6 KiB, the changed tasks
@@ -516,6 +516,15 @@ and fold that journal's Spec lines in order. An id in `changed` that the line's 
 **not known** from there on (an older writer, or the cap) until a later line says it. The plan is whole
 only when exactly `of` tasks are known and none is not known; a reader MUST say so when it is not, and
 never show the older state as if it still stood.
+
+`goal` is the Goal section of that version as plain text: one line, Markdown marks taken off, at most
+600 characters, cut at a word; `goalCut: true` says that it is only the beginning. It is written when it
+differs from what this journal already says (so also by the first line with `plan`), after the tasks and
+within the same 6 KiB. `goal: null` means that the goal changed and had no room: it is **not known** from
+there on, until a later line writes it. A line without `plan` (an older writer) makes it not known too. A
+`plan` without `goal` leaves it as it was. Readers that do not know `goal` ignore it. What one save
+changed on a task follows from the records: compare only two versions that follow each other, over all
+journals of the project, and tell nothing where the earlier record is not known.
 
 ## 7d. Task reports on a save (v4.18.0)
 

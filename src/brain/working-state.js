@@ -214,7 +214,7 @@ import {
   sanitiseTaskReports, readTaskReports, readTaskReviews, newestBuildReport, removedTaskIds, changedTaskIds,
 } from './spec.js';
 // v4.20.0 — the plan at an earlier time, from the Spec lines of the journals. Pure.
-import { planLines, planFieldFor, foldPlan } from './plan-history.js';
+import { planLines, planFieldFor, foldPlan, planChanges } from './plan-history.js';
 // v4.20.0 — which Claude made a save: one optional word on its line.
 import { notePlace, placeField } from './save-place.js';
 // v4.19.0 — Team projects: the pure rules (no imports with I/O, no stdout), and
@@ -10508,6 +10508,7 @@ export async function listProjectSaves(domain, opts = {}) {
   let partial = walk.pairs.length > SAVES_MAX_PAIRS || walk.unlisted > 0;
   const pairs = [];
   const saves = [];
+  const plans = [];   // every plan save's line, so that one can say what it changed (v4.20.0)
   for (const p of walk.pairs.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, SAVES_MAX_PAIRS)) {
     const rel = `${r.prefix}${p.scope}/${p.machine}`;
     const cur = await readCapped(await resolveStateRead(domain, `${rel}/${CURRENT_FILENAME}`), 16 * 1024);
@@ -10516,7 +10517,9 @@ export async function listProjectSaves(domain, opts = {}) {
     const jAbs = await resolveStateRead(domain, `${rel}/${JOURNAL_FILENAME}`);
     const tail = jAbs ? await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) : null;
     if (tail && tail.truncated) partial = true;
-    for (const e of tail ? parseJournalLines(tail.text, { withSpec: true }) : []) {
+    const recs = tail ? parseJournalLines(tail.text, { withSpec: true }) : [];
+    for (const l of planLines(recs)) plans.push({ ...l, pair: rel });
+    for (const e of recs) {
       const at = Date.parse(e.at);
       if (!Number.isFinite(at)) continue;
       saves.push({
@@ -10539,6 +10542,11 @@ export async function listProjectSaves(domain, opts = {}) {
       currentHarness: pv ? pv.harness : null,
       previousAt: prev && prev.writtenAt ? Date.parse(prev.writtenAt) : null,
     });
+  }
+  const changes = new Map([...planChanges(plans)].map(([l, told]) => [`${l.pair}|${l.version}|${l.at}`, told]));
+  for (const s of saves) {
+    const told = s.kind === 'spec' && s.tasks ? changes.get(`${r.prefix}${s.scope}/${s.machine}|${s.version}|${s.at}`) : null;
+    if (told) s.tasks = s.tasks.map((t) => (told.has(t.id) ? { ...t, change: told.get(t.id) } : t));
   }
   saves.sort((a, b) => b.at - a.at);
   return { ok: true, project: r.inner, domain, pairs, saves, partial };
@@ -10944,6 +10952,8 @@ export async function readPlanAt(domain, project, at) {
   return {
     ...base, known: true, reason: s.complete ? null : 'incomplete', from: iso(from), complete: s.complete,
     version: best.last.version, savedAt: iso(best.last.at), orchestrator: best.agent,
+    // The goal as that plan had it (bounded; goalCut: only its beginning). null: the history does not hold it.
+    goal: s.goal ? neutraliseProtocol(s.goal.text) : null, goalCut: !!(s.goal && s.goal.cut),
     tasks: board.tasks.map((b, i) => ({
       id: b.id, title: neutraliseProtocol(b.title), state: b.state, source: b.source, by: b.by, review: b.review, pr: b.pr,
       // When this state began: the report's time, or the plan save that first said it; null = before the history.
@@ -11256,7 +11266,7 @@ export async function saveSpec(domain, project, input = {}) {
     let journalWritten = true;
     try {
       const past = await readTail(journalAbs, MAX_JOURNAL_TAIL_BYTES);
-      const plan = planFieldFor(planLines(past ? parseJournalLines(past.text, { withSpec: true }) : []), nextSpec.tasks, changed);
+      const plan = planFieldFor(planLines(past ? parseJournalLines(past.text, { withSpec: true }) : []), nextSpec.tasks, changed, nextSpec.goal);
       await appendFile(journalAbs, `${JSON.stringify({
         at: saved, scope, machine, harness: hl.text || null, model: md.text || null,
         ...(curatorVersion() ? { curator: curatorVersion() } : {}),

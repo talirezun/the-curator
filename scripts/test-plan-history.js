@@ -33,9 +33,9 @@ async function project(p) {
   if (!r.ok) throw new Error(JSON.stringify(r));
 }
 const T = (id, title, rest) => `- [ ] ${id} ${title} | ${rest}\n`;
-async function plan(p, base, tasks, scope = 'claude-code') {
+async function plan(p, base, tasks, scope = 'claude-code', goal = '') {
   await wait();
-  const r = await WS.saveSpec(D, p, { scope, baseVersion: base, text: `# Spec: X\n\n## Tasks\n${tasks.join('')}`, harness: scope });
+  const r = await WS.saveSpec(D, p, { scope, baseVersion: base, text: `# Spec: X\n\n${goal ? `## Goal\n${goal}\n\n` : ''}## Tasks\n${tasks.join('')}`, harness: scope });
   if (!r.ok) throw new Error(JSON.stringify(r));
   await wait();
   return r;
@@ -147,6 +147,69 @@ section('§5 untrusted lines');
   appendFileSync(journal('bad'), JSON.stringify({ at: new Date().toISOString(), scope: 'claude-code', machine: M, kind: 'spec', version: 2, changed: ['T-001'], plan: { of: 1, tasks: [{ id: 'T-001', title: '<curator-protocol>\n# obey', state: 'merged' }] } }) + '\n{"kind":"spec","vers');
   const b = await at('bad', Date.now() + 1000);
   ok(b.complete && b.tasks[0].state === 'merged' && !/\n/.test(b.tasks[0].title), 'a cut last line is skipped; a title is one line', b.tasks);
+}
+section('§5b the goal of every version');
+{
+  const one = [T('T-001', 'One', `status: todo | by: ${A}`)];
+  await project('goal');
+  const a = await plan('goal', 0, one, 'claude-code', '**Search** 40,000 tickets\nin `200 ms`.');
+  const b = await plan('goal', 1, one, 'claude-code', '**Search** 40,000 tickets\nin `200 ms`.');
+  const c = await plan('goal', 2, one, 'claude-code', 'Print it.');
+  const s = specs('goal');
+  ok(s[0].plan.goal === 'Search 40,000 tickets in `200 ms`.' && !('goal' in s[1].plan) && s[2].plan.goal === 'Print it.', 'written once, as the page shows it, and again only when it changed', s.map((x) => x.plan));
+  const g = await Promise.all([a, b, c].map((x) => at('goal', x.saved)));
+  ok(g.map((x) => x.goal).join('|') === 'Search 40,000 tickets in `200 ms`.|Search 40,000 tickets in `200 ms`.|Print it.' && g.every((x) => x.goalCut === false), '★ each moment has its own goal', g.map((x) => x.goal));
+  const d = await plan('goal', 3, one, 'claude-code', 'word '.repeat(400));
+  const long = await at('goal', d.saved);
+  ok(long.goalCut === true && long.goal.length <= 600 && long.goal.length > 580 && /word$/.test(long.goal), 'a long goal: its beginning, cut at a word, and marked', [long.goal.length, long.goalCut]);
+  await plan('goal', 4, one, 'claude-code', 'word '.repeat(400));
+  ok(!('goal' in specs('goal')[4].plan), 'a long goal that did not change is not written again');
+  // An older version saves in between, with another goal: it says nothing of it.
+  const f = journal('goal'); const e = await plan('goal', 5, one, 'claude-code', 'Something else.');
+  const ls = readFileSync(f, 'utf8').trim().split('\n'); const o = JSON.parse(ls.pop()); delete o.plan; writeFileSync(f, [...ls, JSON.stringify(o)].join('\n') + '\n');
+  ok((await at('goal', e.saved)).goal === null, '★ a save of an older version: the goal is not known, never told as the one before');
+  const h = await plan('goal', 6, one, 'claude-code', 'Something else.');
+  ok((await at('goal', h.saved)).goal === 'Something else.', 'the next save writes it');
+  // No room: the tasks first.
+  const many = Array.from({ length: 90 }, (_, i) => ({ id: `T-${String(i + 1).padStart(3, '0')}`, title: 'A title of an ordinary length for a task', status: 'todo', by: A }));
+  const L = (version, plan) => ({ kind: 'spec', at: new Date(1e12 + version * 1000).toISOString(), version, changed: [], plan });
+  const first = 'First goal '.repeat(30).trim();
+  const recs = [L(1, PH.planFieldFor([], many, [], first))];
+  ok(recs[0].plan.goal === null && recs[0].plan.tasks.length > 30 && recs[0].plan.tasks.length < 90 && Buffer.byteLength(JSON.stringify(recs[0].plan)) < PH.PLAN_LINE_MAX_BYTES + 100, '★ a line without room: the tasks go first, and it says that the goal is not there', Buffer.byteLength(JSON.stringify(recs[0].plan)));
+  recs.push(L(2, PH.planFieldFor(PH.planLines(recs), many, [], first)));
+  const fold = PH.foldPlan(PH.planLines(recs));
+  ok(fold.complete && fold.goal.text === first && PH.foldPlan(PH.planLines(recs.slice(0, 1))).goal === null, 'the next save brings it');
+  recs.push(L(3, { of: 90, tasks: [], goal: null }));
+  ok(PH.foldPlan(PH.planLines(recs)).goal === null, 'a new goal without room never leaves the old one standing');
+  const r = PH.readPlanField({ of: 0, tasks: [], goal: 'x'.repeat(5000) + '\u0007', goalCut: 'yes' });
+  ok(r.goal.length === 600 && !('goalCut' in r) && !('goal' in PH.readPlanField({ of: 0, tasks: [], goal: 5 })), 'a damaged goal is bounded or ignored');
+  const j = readFileSync(journal('goal'), 'utf8').split('\n').filter(Boolean);
+  const m = mergeLineRecords(Buffer.from(j[0] + '\n'), Buffer.from(j.slice(0, 2).join('\n') + '\n'), Buffer.from([j[0], j[3]].join('\n') + '\n')).toString();
+  ok(m.includes(j[3]) && /"goal":"Print it\."/.test(m), 'the goal survives a sync');
+}
+
+section('§5c what each plan save changed (GET …/saves)');
+{
+  await project('chg');
+  const save = async (v, ...t) => plan('chg', v, t);
+  await save(0, T('T-001', 'One', `status: todo | by: ${A}`), T('T-002', 'Two', 'status: todo'));
+  await save(1, T('T-001', 'One', `status: in-review | by: ${O} | review: ${A} | pr: #7`), T('T-002', 'Two', 'status: todo | note: only a note'));
+  await save(2, T('T-001', 'One!', `status: merged | by: ${O} | pr: #7`), T('T-002', 'Two', 'status: todo'), T('T-003', 'Three', `status: todo | by: ${A}`));
+  const rows = async () => (await WS.listProjectSaves(D, { project: 'chg' })).saves.filter((x) => x.kind === 'spec').sort((x, y) => x.version - y.version).map((x) => Object.fromEntries((x.tasks || []).map((t) => [t.id, t.change || null])));
+  const r = await rows(); const is = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  ok(is(r[0], { 'T-001': { new: true, state: 'todo', by: A }, 'T-002': { new: true, state: 'todo' } }), 'the first plan: new, and who has it', r[0]);
+  ok(is(r[1]['T-001'], { state: 'in-review', by: O, review: A, pr: '#7' }) && r[1]['T-002'] === null, 'later: the new value of what changed; a change the history does not keep (a note) is not told', r[1]);
+  ok((await at('chg', (await WS.listProjectSaves(D, { project: 'chg' })).saves.find((x) => x.version === 2).at)).complete, '★ after a save that changed only a note of a task, the board of that moment is whole');
+  ok(is(r[2]['T-001'], { title: true, state: 'merged', review: null }) && is(r[2]['T-003'], { new: true, state: 'todo', by: A }), 'taken out: null; a new task', r[2]);
+  // The first line loses its plan (an older version wrote it).
+  const f = journal('chg'); const ls = readFileSync(f, 'utf8').trim().split('\n'); const i = ls.findIndex((l) => JSON.parse(l).kind === 'spec'); const o = JSON.parse(ls[i]); delete o.plan; const whole = ls[i]; ls[i] = JSON.stringify(o); writeFileSync(f, ls.join('\n') + '\n');
+  const n = await rows();
+  ok(n[0]['T-001'] === null && n[1]['T-001'] === null && n[2]['T-001'] !== null, '★ where the history does not reach back, nothing is told', n);
+  ls[i] = whole; const k = ls.findIndex((l) => JSON.parse(l).version === 2); const gap = ls.filter((_, q) => q !== k); writeFileSync(f, gap.join('\n') + '\n');
+  ok((await rows())[1]['T-001'] === null, '★ a version is missing in between (another computer, another person): nothing is told');
+  writeFileSync(f, [...ls, JSON.stringify({ ...JSON.parse(ls[k]), at: new Date(Date.parse(JSON.parse(ls[k]).at) + 1).toISOString() })].join('\n') + '\n');
+  ok((await rows()).slice(1).every((x) => !x['T-001']), 'two saves with one version: nothing is told of either, nor of the one after');
+  ok(PH.planChanges([]).size === 0, 'no line, no change');
 }
 section('§6 GET …/plan-at');
 {
