@@ -84,6 +84,7 @@ const noInvite = (st) => (st.invitation && !st.invitation.message ? refusalHtml(
 /** 02c, 02d: the two numbered cards. Without knowing whose the repository is, its own page of people serves both. */
 function inviteCards(st) {
   const p = st.place || {};
+  const knownKind = p.ownerKind === 'organization' || p.ownerKind === 'person';
   const org = p.ownerKind === 'organization';
   const repo = p.repo || (st.invitation && st.invitation.repo) || '';
   const settings = repo + '/settings/access';
@@ -93,8 +94,14 @@ function inviteCards(st) {
   const howHtml = at === -1 ? esc(how) : esc(how.slice(0, at)) + optionButton({ cls: 'kit-link', id: 'su-team-access', act: 'team-github', value: 'https://github.com/' + settings, extra: ' data-kit-link', inner: esc(words) }) + esc(how.slice(at + words.length));
   const card = (head, body) => '<section class="su-nextcard is-step" aria-label="' + esc(head) + '"><p class="su-card-t">' + esc(head) + '</p>' + body + '</section>';
   const s = (html) => '<p class="su-card-s">' + html + '</p>';
-  return card(TEAM_START.step1Head, s(esc(TEAM_START.step1Body)) + '<div class="su-card-acts">' +
-      github(org ? TEAM_START.orgButton : TEAM_START.personalButton, org ? 'orgs/' + p.owner + '/people' : settings, 'su-team-people') + '</div>' + (howHtml ? s(howHtml) : '')) +
+  // Never a guess: until GitHub says whose repository this is, card 1 waits; if it does not answer, it says so plainly.
+  const one = knownKind
+    ? card(TEAM_START.step1Head, s(esc(TEAM_START.step1Body)) + '<div class="su-card-acts">' +
+      github(org ? TEAM_START.orgButton : TEAM_START.personalButton, org ? 'orgs/' + p.owner + '/people' : settings, 'su-team-people') + '</div>' + (howHtml ? s(howHtml) : ''))
+    : st.placeFailed
+      ? card(TEAM_START.step1Head, notice({ tone: 'attention', title: TEAM_START.placeFailedTitle, line: TEAM_START.placeFailedLine }) + '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: CHECK_AGAIN, id: 'su-team-place-again', attrs: { 'data-su-act': 'team-place-again' } }) + '</div>')
+      : card(TEAM_START.step1Head, '<p class="su-card-s" aria-busy="true">' + esc(TEAM_START.placeAsking) + '</p>');
+  return one +
     card(TEAM_START.step2Head, s(esc(TEAM_START.step2Body)) + noInvite(st) + '<div class="su-card-acts">' + copyInvitation(st) + '</div>');
 }
 
@@ -308,10 +315,12 @@ async function openPage(st, api, page) {
 /** Whose repository it is (an organization's or a person's): a public fact GitHub answers without a token. Unknown stays unknown. */
 async function whosePlace(st, api) {
   const repo = st.data && st.data.repo;
-  if (!repo || (st.place && st.place.repo === repo)) return;
+  if (!repo || (st.place && st.place.repo === repo && st.place.ownerKind)) return;
   const j = await api.post('/api/team/repository/check', { repo }).catch(() => null);
   const [owner, name] = repo.split('/');
-  st.place = j && j.ok === true ? { repo, owner: j.owner, name: j.name, ownerKind: j.ownerKind } : { repo, owner, name, ownerKind: null };
+  const known = !!(j && j.ok === true && (j.ownerKind === 'organization' || j.ownerKind === 'person'));
+  st.place = known ? { repo, owner: j.owner, name: j.name, ownerKind: j.ownerKind } : { repo, owner, name, ownerKind: null };
+  st.placeFailed = !known;
 }
 async function readInvitation(st, api) {
   const j = await api.get(url(st, 'invitation')).catch(() => null);
@@ -397,6 +406,7 @@ export const flow = {
       st.step = st.connectedRepo === st.place.repo ? 3 : 2;
       api.render(); api.focus(st.step === 2 ? TOKEN_FIELD : 'su-team-go'); return;
     }
+    if (act === 'team-place-again') { st.placeFailed = false; if (st.place) st.place.ownerKind = null; api.render(); await whosePlace(st, api); api.render(); return; }
     if (act === 'team-seat') { st.adding = true; api.render(); api.focus(TOKEN_FIELD); return; }
     if (act === 'team-token' && noSeat(st)) {
       if (!(await sendToken(st, api, { domain: st.domain, project: st.project }))) return;
@@ -417,8 +427,11 @@ export const flow = {
       const j = await send(st, api, 'start', { domain: st.domain, project: st.project, connection: conn, name: str(st.name), planner: st.planner.agent, expect: version(st) });
       if (!j) { if (st.error && st.error.reason === 'invalid-name') { st.nameError = st.error.simple; st.error = null; st.naming = true; api.render(); } api.focus(st.nameError ? 'su-team-name' : 'su-team-go'); return; }
       const brain = arr(st.opts.brains).find((b) => b.id === conn);
-      Object.assign(st, { started: true, newPeople: true, runId: j.runId || null, invitation: { message: j.message || null, repo: st.place ? st.place.repo : brain && brain.repo } });
+      Object.assign(st, { started: true, newPeople: true, runId: j.runId || null, placeFailed: false, invitation: { message: j.message || null, repo: st.who === NEW && st.place ? st.place.repo : brain && brain.repo } });
       st.data = Object.assign({}, st.data, { repo: st.invitation.repo });
+      api.render(); api.focus('su-title');
+      // Whose repository it is (an organization or a person) decides card 1: ask GitHub, show the waiting state meanwhile.
+      await whosePlace(st, api);
       changed(st, api); api.render(); api.focus('su-team-copy') || api.focus('su-title');
       return;
     }
@@ -426,7 +439,7 @@ export const flow = {
     if (act === 'team-undo') {
       const j = await send(st, api, 'undo', { runId: st.runId });
       if (!j) return;
-      Object.assign(st, { started: false, page: '', ended: false, runId: null, invitation: null, step: 1, who: '', naming: false });
+      Object.assign(st, { started: false, page: '', ended: false, runId: null, invitation: null, step: 1, who: '', naming: false, place: null, placeFailed: false });
       await done({}, TEAM_SETUP.putBack);
       api.focus('su-level-back');
       return;

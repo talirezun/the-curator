@@ -2234,7 +2234,17 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
       const q = P.folderQuietHtml({ ...fi, fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{}' } } });
       ok(/prj-folder-quiet/.test(q) && /data-state="off"/.test(q) && /Folder not set/.test(q) && (q.match(/<button/g) || []).length === 1 && /Fix in Setup/.test(q) && !/needs-you|kit-home-needs/.test(q),
         '★ owner Q2: "Folder not set" is a quiet grey line with its ONE door, never amber, never a Needs-you row');
-      ok(P.folderQuietHtml(null) === '', '…and nothing without it');
+      const txt = P.folderQuietText(fi);
+      ok(/^The Curator can’t check .+ on .+\.$/.test(txt) && !/Folder not set|folder is not set|^So /.test(txt), '★ third review 3: the text after the mark does not say "folder not set" again: "The Curator can’t check AGENTS.md on ThinkPad."', txt);
+      // third review 3, 5, 6: the CSS the pictures showed missing
+    {
+      const pcss = readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8');
+      const dcss = readFileSync(join(ROOT, 'src/public/next/views/domains.css'), 'utf8');
+      ok(/\.prj-folder-quiet\s*\{(?=[^}]*flex-wrap: wrap)(?=[^}]*margin: var\(--space-6\))/.test(pcss), '★ third review 3: the quiet folder line has its own space above and wraps');
+      ok(/\.dm-lc-card\[data-dm-team\] \.prj-acts\s*\{\s*margin-top: var\(--space-5\)/.test(dcss), '★ third review 5: the Team project\'s door in the delete card has room above it');
+      ok(/@media \(max-width: 1000px\) \{\s*\[data-mem-project\] \.cur-sb-meta \{ flex-wrap: wrap/.test(pcss) && /\[data-mem-project\] \.cur-sb-meta \.cur-sb-figure \{ flex: 1 1 100%; white-space: normal/.test(pcss) && !/\[data-mem-project\][^{]*\{[^}]*display: none[^}]*\}[^]*cur-sb-age/.test(pcss), '★ third review 6: at 1000 px or less a project row puts the names on their own line, whole, and the age stays whole');
+    }
+    ok(P.folderQuietHtml(null) === '', '…and nothing without it');
     }
     ok(M.detailBeyond('Claude Code: Set this project’s folder so its instructions can be checked', 'Set this project’s folder so its instructions can be checked. Claude Code reads CLAUDE.md from the folder you open.')
       === 'Claude Code reads CLAUDE.md from the folder you open.', 'a detail never repeats its reason (the repeated sentence goes, the rest stays)');

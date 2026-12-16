@@ -890,6 +890,8 @@
   background: var(--surface-raised);
 }
 .dm-lc-card.dm-lc-danger { border-color: var(--danger-text); }
+/* Third review 5: the Team project's one door sits apart from the warning above it (projects.css's .prj-acts has margin 0). */
+.dm-lc-card[data-dm-team] .prj-acts { margin-top: var(--space-5); }
 
 .dm-lc-title {
   font-size: var(--text-md);

@@ -233,6 +233,13 @@
 /* Item 5: the Projects sidebar's Pro meta ("Claude Code · 3 work-streams")
    gives way BEFORE the freshness dot, so the dot is never clipped. */
 .sidebar-inner .cur-sb-meta .cur-sb-figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Third review 6: in the projects list at 1000 px or less the agents' names and the age do not fit on one line (a name cut to one letter
+   was worse than none): the names take their own line, whole, and the age follows on the next. Both stay readable. Domains keep their line. */
+@media (max-width: 1000px) {
+  [data-mem-project] .cur-sb-meta { flex-wrap: wrap; row-gap: 0; }
+  [data-mem-project] .cur-sb-meta .cur-sb-figure { flex: 1 1 100%; white-space: normal; overflow: visible; text-overflow: clip; }
+  [data-mem-project] .cur-sb-meta .cur-sb-sep { display: none; }
+}
 
 /* Agents setup (2026-11-30): the checklist cards stack like the page's cards
    (shared/checklist.css owns each card). */
@@ -493,6 +500,7 @@
 .prj-drawer-fact > svg { flex: none; margin-top: 2px; }
 .prj-team-say { margin: 0; color: var(--text-2); font: var(--type-body-sm); }
 .prj-team-say:empty { display: none; }
+.prj-folder-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin: var(--space-6) 0 0; }
 .prj-held-all { display: grid; gap: var(--space-8); }
 /* B3: "Cara's change" and "Ben's own" stay on one line in the gutter. */
 .prj-held { --kit-diff-who-w: 112px; }

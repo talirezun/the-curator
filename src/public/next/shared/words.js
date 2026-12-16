@@ -367,6 +367,10 @@ export const TEAM_START = Object.freeze({
   // New people only (02c, 02d): two numbered cards.
   step1Head: '1. Give each person access on GitHub',
   step1Body: 'The Curator cannot do this for you. Without it, they cannot open the team’s folder. Ask them for their GitHub username first.',
+  // Whose repository it is comes from GitHub; until it answers, nothing is guessed.
+  placeAsking: 'Asking GitHub whose repository this is…',
+  placeFailedTitle: 'GitHub did not say whose repository this is.',
+  placeFailedLine: 'So The Curator cannot tell you how to give people access: that depends on whether it belongs to an organization or to a person. Check again in a moment.',
   orgButton: 'Invite people on GitHub',
   orgNote: (org) => 'Invite them as members of the ' + orgQ(org) + '. When they have accepted, give them the role “Write” in the repository’s settings.',
   personalButton: 'Add people on GitHub',
