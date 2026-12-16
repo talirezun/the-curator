@@ -838,7 +838,7 @@
 
      1.15s is the app's single rotate cadence, shared with `.pring-orbit` and
      the sync icon. */
-  animation: curator-spin 1.15s linear infinite;
+  animation: curator-spin 1.15s linear infinite var(--loop);
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-spinner { animation: none; }

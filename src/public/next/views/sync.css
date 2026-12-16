@@ -145,7 +145,7 @@
    a hardcoded-duration animation is invalid unless a same-file reduce rule
    ALSO sets `animation`/`animation-duration`, which the block below does. */
 .sync-now-icon svg { display: block; }
-.sync-now-icon.is-spinning svg { animation: curator-spin 1.15s linear infinite; }
+.sync-now-icon.is-spinning svg { animation: curator-spin 1.15s linear infinite var(--loop); }
 @media (prefers-reduced-motion: reduce) {
   .sync-now-icon.is-spinning svg { animation: none; }
 }

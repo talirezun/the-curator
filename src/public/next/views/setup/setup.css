@@ -265,6 +265,7 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 .su-head-left > .su-head-tools { top: 0; right: 0; }
 .su-next-line { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .su-checking.is-off { visibility: hidden; }
+.su-checking.is-off[aria-hidden="true"] svg g { animation: none; }   /* an unseen arc is drawn all the same */
 .su-title-line { display: flex; align-items: center; gap: var(--space-3); }
 .su-done-line { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); font: var(--type-body-sm); color: var(--text-2); }
 .su-done-line > span { flex: 1; min-width: 0; }

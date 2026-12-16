@@ -1,5 +1,6 @@
 /* shared/skeleton.css — SKELETONS SHAPED LIKE THE CONTENT (kit v2 addition,
-   the motion and loading contract, P7-12). Owns `kit-sk*`. One shimmer, 1.4 s;
+   the motion and loading contract, P7-12). Owns `kit-sk*`. One shimmer, 1.4 s,
+   20 times (28 s): a load that never ends must not draw for ever;
    still under prefers-reduced-motion. */
 .kit-sk {
   display: block;
@@ -7,7 +8,7 @@
   border-radius: var(--radius-control);
   background: linear-gradient(90deg, var(--surface-active) 0%, var(--border) 50%, var(--surface-active) 100%);
   background-size: 200% 100%;
-  animation: curator-shimmer 1.4s ease-in-out infinite;
+  animation: curator-shimmer 1.4s ease-in-out 20;
 }
 .kit-sk-row { display: flex; gap: var(--space-3); }
 .kit-sk-row > .kit-sk { flex: none; }

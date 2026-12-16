@@ -24,3 +24,17 @@ export function visibleTimeout(fn, ms) {
   arm();
   return () => { if (timer !== null) clearTimeout(timer); timer = null; };
 }
+
+/**
+ * Is the window in front? `data-away` on <html> while it is hidden or another window has the focus:
+ * every endless animation then stands still (tokens/motion.css --loop). Short movements finish, so
+ * nothing that arrives meanwhile is left half drawn.
+ */
+export function watchFront(win = window, doc = document) {
+  const set = (away) => { if (doc.documentElement.hasAttribute('data-away') !== away) doc.documentElement.toggleAttribute('data-away', away); };
+  const look = () => set(doc.hidden === true || !doc.hasFocus());
+  win.addEventListener('blur', () => set(true));
+  win.addEventListener('focus', look);
+  doc.addEventListener('visibilitychange', look);
+  look();
+}

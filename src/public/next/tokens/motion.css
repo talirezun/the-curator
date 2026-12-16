@@ -1,8 +1,16 @@
 /* ── Motion ──────────────────────────────────────────────────────────────
    Fast, flat, no bounce. Everything decelerates on the same curve. State
    changes are 120ms; things that enter or leave are 180ms; layout and
-   progress are 240ms. Nothing in this system springs, and nothing loops
-   except the ingest progress bar and the sync spinner. */
+   progress are 240ms. Nothing in this system springs.
+
+   A PAGE WHERE NOTHING CHANGES DRAWS NOTHING (v4.19.1, F53). One endless
+   animation, however small, makes the browser and the GPU process draw every
+   frame for as long as the page is open. So a STATE (in progress, in use now)
+   is a still mark: shape, colour and word. Movement means "this just changed"
+   (once, short) or "work you started is running now" (ends with the work).
+   Every endless animation ends its shorthand with var(--loop), which stands
+   still while the window is hidden or not in front (shared/while-visible.js
+   watchFront), and is named with its reason in scripts/test-idle-motion.js. */
 :root {
   --ease-out:    cubic-bezier(0.20, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.45, 0, 0.15, 1);
@@ -23,6 +31,8 @@
      resolvedMotionMs — 0 for either means an instant swap. */
   --dur-view-out: 90ms;
   --dur-view-in:  160ms;
+
+  --loop: running;   /* the play state of every endless animation; see the top */
 
   --t-state:  var(--dur-fast) var(--ease-out);
   --t-enter:  var(--dur-mid) var(--ease-out);
@@ -74,6 +84,8 @@
      alias here would be the `--scrim` shape v3.26.0 records: a redundant name
      that drifts from its twin the day one of them is edited. */
 }
+
+:root[data-away] { --loop: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-instant:0ms; --dur-fast:0ms; --dur-mid:0ms; --dur-slow:0ms; --dur-slower:0ms; --dur-view-out:0ms; --dur-view-in:0ms; --dur-dock:0ms; }

@@ -58,7 +58,7 @@
    the design's own figure and must not be made a function of progress. */
 .pring-orbit {
   transform-origin: center;
-  animation: curator-spin 1.15s linear infinite;
+  animation: curator-spin 1.15s linear infinite var(--loop);
 }
 .pring-orbit-arc {
   stroke: var(--pring-color);
@@ -121,7 +121,7 @@
    2.6s period is well under the flash threshold and reads as ambient. */
 @media (prefers-reduced-motion: reduce) {
   .pring-orbit {
-    animation: pring-breathe 2.6s ease-in-out infinite;
+    animation: pring-breathe 2.6s ease-in-out infinite var(--loop);
     animation-delay: 0s !important; /* the phase-continuity hack is inline; it means nothing here */
   }
   .pring-fill,
