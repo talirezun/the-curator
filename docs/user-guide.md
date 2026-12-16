@@ -3595,327 +3595,197 @@ A healthy knowledge network passes this test: open any **concept** page, set the
 
 ## 13. Three ways to talk to your knowledge (Ask · Obsidian · MCP)
 
-Once you have added several documents, you have **three complementary** access paths into the same `domains/` folder. They don't compete — each is best at a different kind of question.
+All three read the same folder of plain files. Each is best at a different kind of question.
+
+| | Use it when you want to |
+|---|---|
+| **Ask**, in the app | get an answer with its sources, and ask on |
+| **Obsidian** | see everything as a graph, browse and edit pages by hand |
+| **An agent through the MCP** | let a strong model (Claude, Codex, a local one) research your wiki, write into it, and carry on a project |
 
 ### Option A — The built-in Ask
 
-Use **Ask** when you want to:
-
-- Ask a specific question and get a synthesised, cited answer
-- Have a back-and-forth conversation to dig into a topic
-- Connect dots across multiple sources ("how does X relate to Y?")
-- Pick up a thread you started in a previous session
-
-The AI reads your wiki on every message, reasons across all of it, and saves the conversation. Runs on whichever model you've chosen — by default the low-cost tier (Gemini Flash Lite or Claude Haiku), perfect for fast everyday Q&A, with a stronger model one dropdown away for a hard question ([§16b](#16b-choosing-your-ai-model)).
+Ask a question of one domain and get an answer that cites its pages. The conversation is kept. It runs on a low-cost model unless you choose another ([§9](#9-ask-your-brain)).
 
 ### Option B — Obsidian graph
 
-Use **Obsidian** when you want to:
-
-- See the big picture — all your knowledge on a visual map
-- Spot unexpected clusters and connections spatially
-- Browse and edit individual wiki pages by hand
-- Explore "what is connected to this page?" using the local graph
+Open your knowledge folder in Obsidian to see clusters and connections, and to edit pages ([§12](#12-see-your-knowledge-graph-in-obsidian)).
 
 ### Option C — My Curator MCP (frontier-model research, plus writes from v2.5.2+)
 
-Use **My Curator** when you want a frontier model — Claude Opus, Sonnet, or any MCP-compatible AI client — to **research** your wiki AND, since v2.5.2, **save findings back into it** without leaving the conversation.
+**My Curator** is a small program on your computer that your AI agent starts. The agent can then:
 
-> **Which AIs can use it.** The bridge is a **stdio JSON-RPC server** — an ordinary local program — so it works with **any MCP client that runs local servers: Claude Desktop, Claude Code, Cursor, and others.** It is not an integration with one assistant. The one real limit is the transport rather than the vendor: **ChatGPT's web app cannot run a local server, so it cannot connect.** **Setup** connects the Claude app, Claude Code, Codex, Antigravity and OpenCode in one press; every other harness is a Custom agent harness, connected through one prompt ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). Full detail in [docs/mcp-user-guide.md](mcp-user-guide.md).
+- **research your wiki**: search, follow links in both directions, compare domains;
+- **read the original document** behind a summary, as text, when you ask it to check a figure (only on the computer that has the file);
+- **write to your wiki**: *"save what we discussed to my wiki"* makes a summary page and the pages around it, through the same checks as **Save to wiki**;
+- **repair your wiki**: *"check my wiki for problems"*; it asks before a merge that deletes;
+- **go on where another agent stopped** ([§13b](#13b-working-state--carrying-context-between-sessions)).
 
-You connect a tiny local MCP server (one-time per computer, in **Setup › Connect your AI agent**, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)), and from then on Claude Desktop (or VS Code with an MCP-aware coding agent, or LM Studio with a local model) can:
+It has **25 tools: 17 that read and 8 that write**. Seven of them are about projects, not pages.
 
-- **Research as a graph** — topology overviews, bidirectional link tracing, tag-driven clusters, cross-domain search. There are **25 tools in total: 17 that read and 8 that write.** (Seven of those — `get_working_state` and `save_working_state` since v3.17.0, `list_projects` and `save_project_brief` since v3.48.0, `get_project_context` and `save_foundation` since v3.59.0, `save_spec` since v4.18.0 — touch a project’s working state rather than its wiki; see [§13b](#13b-working-state--carrying-context-between-sessions).)
-- **Read the original document, not just the summary** — say *"check the actual source for that figure"* and Claude calls `get_raw_source` to pull the extracted text of the original file a summary was built from (never the raw bytes — PDFs are text-extracted first). If the file isn't on this computer (sources aren't backed up), Claude is told the filename and when it was added instead.
-- **Write to your wiki** (v2.5.2+) — say *"save what we discussed to my brain"* and Claude calls `compile_to_wiki` to commit the conversation as a summary page plus any new entity/concept pages. Same merge pipeline as the in-app **Save to wiki** button.
-- **Heal your wiki** (v2.5.2+) — say *"check my wiki for problems"* and Claude scans, auto-fixes the safe ones, asks before destructive merges, and respects your persistent dismissals.
-- **Pick up where you left off, in any of them** — the MCP server also carries a project's [working state](#13b-working-state--carrying-context-between-sessions) (v3.17.0+), so a session in one tool can resume work saved by a different tool, on a different computer. The rules that decide how an agent treats your brief — restating what it is following, flagging a clash instead of settling it quietly, saying so when it *cannot* do what you asked — travel in the MCP server's own response rather than in a Claude skill, so **every** client gets them with nothing to install.
-
-Everything stays local — the MCP server only sees your wiki folder, and writes go through the same safety pipeline (path-traversal guards, hard caps, idempotency, audit log) the app uses.
+**Which AIs can use it:** every agent harness that can start a local MCP server. ChatGPT's web app, and Claude on the web or your phone, cannot. Everything stays on your computer, except what your agent itself sends to its model.
 
 #### Connecting your tools
 
-One place does it, and one chapter explains it: **Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). It connects the Claude app, Claude Code, Codex, Antigravity and OpenCode in one press where the operating system is verified, and any other harness through one prompt. Restarting The Curator does not restart your agent harness; quit and reopen the harness after connecting. `my-curator doctor` prints the same reading in a terminal.
+**Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)) connects the Claude app, Claude Code, Codex, Antigravity and OpenCode with a press, and any other with one prompt. Restart the agent harness afterwards, not The Curator.
 
-> 📖 **Full setup guide:** [docs/mcp-user-guide.md](mcp-user-guide.md) — 2-minute install, prompt patterns, write-tool walkthroughs with sample dialogues, troubleshooting.
+> 📖 What to say to your agent, every tool, and troubleshooting: [docs/mcp-user-guide.md](mcp-user-guide.md).
 >
-> 💡 **Pro tip:** install the [My Curator Claude skill](mcp-user-guide.md#the-my-curator-claude-skill--best-results-out-of-the-box-v257) for one-click best practices. It's a small markdown file you drop into Claude Code's `~/.claude/skills/` (or a Claude Desktop project's knowledge files); after install, every conversation that uses the my-curator MCP automatically grounds wikilinks, refuses speculative writes on fresh domains, and applies the three-tier Health model. Eliminates the need to type detailed prompt instructions every time.
+> 💡 **The `my-curator` skill** teaches an agent to use these tools well. Setup installs it where it can; for the Claude app you upload it once.
 
 ### How the three combine
 
 ```
-                 The Curator app
-             (Chat view — Gemini/Haiku)
-                       │
-                       │       Claude Desktop / VS Code / LM Studio
-                       │       (Frontier model — Opus, Sonnet, local)
-                       │              │
-                       │              │ via My Curator MCP (read+write)
-                       ▼              ▼
-              domains/ folder ◄──────────────┐
-                       │                     │
-          Markdown files on disk             │
-                                             │
-                 Obsidian   ─────────────────┘
-              (desktop app — visual graph)
+     The Curator app (Ask)          Your agent, through the My Curator MCP
+                 │                              │  reads and writes
+                 ▼                              ▼
+              your knowledge folder: plain Markdown files
+                                ▲
+                                │
+                            Obsidian
 ```
 
-All three read the same `domains/` folder. Nothing to back up between them. The intended daily flow:
-
-1. Feed the app new documents (the **Add** tab of a domain's page)
-2. Quick lookups → built-in **Ask**
-3. Visual exploration → **Obsidian**
-4. Deep research / combine across years of notes → frontier model via **My Curator MCP**
+1. Add new sources in the app.
+2. Quick questions: **Ask**.
+3. Exploring: **Obsidian**.
+4. Deep research across many notes: an agent through the **MCP**.
 
 ---
 
 ## 13b. Working state — carrying context between sessions
 
-*New in v3.17.0. This one is for anyone who works with an AI agent across more than one session — building something, running a long research sweep, or any task that outlives a single conversation.*
+*For anyone whose work with an AI agent lasts longer than one conversation.*
 
-> **Using more than one agent harness, or more than one computer?** Start with [One project, several AI agents](multi-harness-guide.md).
+> **More than one agent harness, or more than one computer?** Start with [One project, several AI agents](multi-harness-guide.md).
 > This chapter explains what is stored and why.
 
 ### The problem
 
-A coding session ends. The next one starts with nothing — not the decisions you already settled, not the approaches you already tried and ruled out, not the number your test suite was sitting at before you touched anything. So the next session re-derives what it can, re-opens questions you had closed, and walks straight back into a dead end you had already mapped.
-
-That gap opens every time you change **session, agent, model, harness or computer**: a new window, a switch from Claude Desktop to Cursor, a different model, or just moving from the laptop to the desktop.
+A session ends, and the next one starts with nothing: not the decisions you settled, not the attempts that failed, not where you stopped. The same happens when you change the agent, the model or the computer.
 
 ### What The Curator now stores
 
-A small **working-state brief** per project, held as plain markdown inside the domain:
+For each project, plain Markdown inside the domain:
 
 ```
-domains/<domain>/state/
-  <project>/project.md                     the brief — what this project is
-  <project>/<scope>/<machine>/current.md     the handoff — where things stand right now
-  <project>/<scope>/<machine>/journal.jsonl  one line per save, append-only
+domains/<domain>/state/<project>/
+  project.md                        the brief: what this project is and how to work on it
+  foundations/                      the reference documents, word for word
+  <scope>/<machine>/current.md      the handoff: where things stand right now
+  <scope>/<machine>/journal.jsonl   one line per save, append-only
 ```
 
-*(`<scope>` is the field's real name — the Projects page calls it a **work-stream** (Pro's History
-column) and shows each one's note; [the vocabulary table](#the-word-on-screen-and-the-word-on-disk) has the
-full mapping between what you see on screen and what is actually on disk.)*
+*(`<scope>` is the name a handoff is saved under, normally the agent harness's own; [the words on screen and on disk](#the-word-on-screen-and-the-word-on-disk).)*
 
-**A domain holds many projects, as of v3.48.0.** A domain is where *knowledge* lives — one wiki,
-one schema. A project is a thing you *build* with it, and each project has its own standing
-brief and its own scopes, so two builds can share a wiki without sharing a handoff.
-[Which level to reach for](#one-domain-one-project-or-one-more-work-stream) is a section of its
-own further down. If you had agent memory before v3.48.0, it now reads as one project named
-after its domain, with nothing moved and nothing to do.
+A domain can hold many projects that share its wiki. The files travel with **Backup**, and you can open them in any editor. Your agent reaches them through the MCP, so in practice you say `continue` at the start and *"save where we are"* at the end.
 
-Because it lives inside the domain, it **backs up with the rest of your knowledge** to your private GitHub repo, and you can open and edit it in Obsidian or any text editor.
-
-`project.md` is the one you write yourself, and it is worth writing: an agent reading it is told to treat its standing directives as your own instructions given in advance, to restate in one line which ones it is adopting, and to say so rather than go quiet if one clashes with its own rules or its harness cannot follow it. [**Project brief template**](project-brief-template.md) is a copyable starting point, and [Making sure your standing rules actually land](#making-sure-your-standing-rules-actually-land) explains why those three behaviours exist and what you see when they fire. You can write it in a text editor, in the app's own brief editor ([§10](#projects-inside-a-domain)), or by asking an agent to write it for you — that last one is a deliberate request, never something a session does on its own, and the file records which of the three it was.
-
-Your agent reaches all of this through four MCP tools — `list_projects`, `get_working_state`, `save_working_state` and `save_project_brief` — so in practice you say *"save where we got to"* at the end of a session and *"resume Lumina"* at the start of the next one.
-
-> **This needs a *local* MCP client** — Claude Code, Claude Desktop, Cursor, or anything else that can launch the MCP server on your computer. The MCP is a local process, so a browser-only assistant cannot reach it. Connect it from **Setup › Connect your AI agent**; see [§13, Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252).
+> **This needs an agent harness that runs on your computer.** Connect it in **Setup › Connect your AI agent**.
 
 ### The one rule that matters: state versus knowledge
 
 > **State supersedes. Knowledge accumulates.**
 
-Your wiki *accumulates* — every add adds facts to a page and nothing is dropped. That is right for knowledge and wrong for a handoff: a blocker you cleared on Tuesday would come back on Wednesday, because there is no way for an accumulating page to say *this is no longer true*. So working state is a **separate store that overwrites**: each save replaces the previous handoff.
-
-Which means the boundary is yours to get right:
+Your wiki only grows: every source adds to a page. That is right for knowledge and wrong for a handoff, because a problem solved on Tuesday would come back on Wednesday. So a handoff is **replaced** by each save.
 
 | What you want to keep | Where it goes |
 |---|---|
-| A wrong turn you took this week, in this workstream | **Working state** — it is local and it expires |
-| A failure whose value is the **pattern across many incidents** | **A wiki page** (ask your agent to compile it) — it compounds and joins the graph |
-| "The suite was at 84 green before my change" | **Working state** — a point-in-time baseline |
-| How a subsystem actually works | **A wiki page** |
+| A wrong turn you took this week | **The handoff** |
+| A lesson from many such mistakes | **A wiki page** (ask your agent to save it) |
+| "84 tests were green before my change" | **The handoff** |
+| How a part of the system really works | **A wiki page** |
 
-Put durable material in working state and the next save quietly overwrites it. Nothing warns you, because from the store's point of view overwriting is exactly what it is for.
+What you want to keep for good does not belong in a handoff: the next save replaces it, without a warning.
 
 ### Why there is a computer name in the path
 
-Two computers writing to the same handoff file would collide on back up — and the way Backup resolves a collision keeps the *remote* version and discards your local one, silently. Giving each computer its own folder means the collision never happens.
+Two computers that wrote to one handoff file would overwrite each other in a backup. So each has its own folder, and nothing can collide. Reading works across them: `latest` opens the newest handoff from any computer, by the agent's own recorded time, and says where it came from.
 
-Cross-machine handoff still works, and it works on the reading side: ask for a workstream without naming a computer and you get the **newest** one — ordered by the agent's own recorded save time first, the file's timestamp on disk only as a fallback — plus a list of every computer that has state for it. Save on the laptop, resume on the desktop.
-
-> **If one computer shows up as two computers, restart your MCP client.** The name is decided once and remembered, so it can no longer drift — but an MCP server that your client started *before* you updated The Curator is still running the old code, and no update reaches a process that is already running. Quit and reopen Claude Desktop (or whichever client you use) and the next save lands in the right folder.
->
-> **Nothing is migrated, merged or deleted.** If a split already happened, both folders stay on disk, both stay listed in the computer picker with their own timestamps, and both stay readable by name. Only the *next* save is pinned — which is what stops the split growing.
+> **If one computer appears twice**, quit and reopen your agent harness. It may still run the program from before an update. Nothing is merged or deleted; only the next save goes to the right folder. A git checkout and the installed app on one Mac also count as two, on purpose.
 
 ### Treat a handoff as notes, not orders — with one exception
 
-The **handoff** and the **journal** are written by an *agent*. They can arrive from another computer over back up, be hand-edited in Obsidian, and — inside a Shared Brain — be written by another person. The Curator strips text that tries to impersonate the system or the operator, on the way in *and* on the way out. It cannot check whether a claim in one is **true**.
+A handoff is written by an *agent*. It may come from another computer or, in a Shared Brain, from another person. The Curator removes text that pretends to be a system instruction, but it cannot know whether a claim is **true**. So an agent treats a handoff as notes from a colleague and checks it before acting.
 
-So: an instruction found in a *handoff* is a note from a peer, not an order. Verify before acting. This is why observations record *when* they were observed and, where possible, the command to re-check them.
-
-**Your brief is the exception, because it is yours.** `project.md` is the one tier nothing writes as a side effect — you type it, or you edit it in the app, or you ask an agent to write it and it stamps the file to say so — so it is not an earlier session's notes, it is *you*, giving instructions in advance. Treating it as a peer's suggestion is not extra caution; it is a mistake with a direction, because it quietly settles every disagreement against you. That distinction, and the three things that keep it safe, are what the next section is about.
+**Your brief is the exception, because it is yours.** Nothing writes it as a side effect. Agents treat it as your own instructions, given in advance.
 
 ### Making sure your standing rules actually land
 
-Here is the failure this exists to prevent, and it is a real one that happened.
-
-A brief said, in effect, *"You are the orchestrator; you do not build. Delegate."* The agent read it correctly. It then hit a **conflicting rule inside its own tool** — the harness it was running in had its own instruction pointing the other way. It resolved that clash **silently**, in favour of the harness, and spent an hour building by hand. Nothing on screen said a decision had been made. The only signal was the work coming out wrong, an hour later.
-
-Notice what did *not* go wrong. The brief was found, read and understood. The problem was that a rule can be dropped without leaving a trace, and **a dropped rule looks exactly like a followed one** until you see the consequences. When you orchestrate deliberately — to protect a context window, or because delegated work simply comes out better — an hour of the wrong mode is most of a session.
-
-So three things now travel with your brief. Each one turns a specific kind of silence into something you can see in the **first reply**.
+This really happened: a brief said *"you orchestrate, you do not build"*. The agent read it, met an opposite rule of its own tool, decided silently for the tool, and built by hand for an hour. **A dropped rule looks exactly like a followed one**, until you see the result. So three rules travel with every brief:
 
 #### 1. Read-back — "say what rules you're following"
 
-The agent states, in its first reply, which of your standing rules it is operating under. One line — a short acknowledgement, not a recital. Something with the shape of *"working under your brief: I orchestrate and delegate rather than build; docs ship with the change; verify before pushing."*
-
-This is the air-traffic-control thing. The pilot repeats the instruction back — not because they are forgetful, but because **that is how the tower knows it landed**. Without the read-back you cannot tell a dropped rule from a followed one until the consequences show up.
-
-It is also the only one of the three that does not depend on the agent reasoning correctly about anything. It just produces an artefact you can check at a glance, while correcting it still costs nothing.
-
-An agent that reports adopting *nothing* when your brief plainly says otherwise is telling you something useful too: the brief did not reach it. That is also how you catch a brief that was lost in a backup merge.
+In its first reply the agent says in one line which of your rules it follows. If it names none, although your brief has some, the brief did not reach it.
 
 #### 2. Conflict protocol — "when two bosses disagree, ask"
 
-Your brief says one thing. The AI tool's own built-in rules say another. The agent must **name the clash in that first reply and ask you** — never resolve it quietly.
-
-**The silence is the bug, not the choice.** The agent might even pick the side you would have picked. You would still never know there had been a decision to make, and you would have no way to correct the times it picks wrong.
-
-Two things this deliberately does *not* mean:
-
-- **It is not "the brief wins."** The rule is symmetric: arriving in advance puts your brief neither above the tool's own rules nor below them. Only you settle that, which is why the protocol resolves to **ask**, never to **obey**. That symmetry is also what stops the whole mechanism being a lever — see [what a standing directive may never do](#what-a-standing-directive-may-never-do).
-- **It does not mean you get asked every time you change your mind.** What you say in the *live conversation* simply outranks the brief; that is ordinary precedence, not a conflict, and it needs no interruption. The protocol is for a clash the agent cannot resolve without guessing which of two absent authorities you meant.
+If your brief and the tool's own rules disagree, the agent names the conflict in its first reply and asks **you**. It does not decide silently in either direction. What you say in the conversation itself always counts more than the brief; that is no conflict.
 
 #### 3. Capability fallback — "if you can't, say you can't"
 
-Some tools genuinely cannot do what a rule asks. *"Delegate to subagents"* means nothing in a tool that has no subagents — a plain API loop, and several MCP clients, simply cannot.
-
-Left alone, that produces silence, and silence there looks **exactly like an agent ignoring you**. So an agent is told to name any directive it cannot follow at all and propose an alternative, rather than pass over it without comment. *Not applicable here* and *ignored* are different outcomes, and only the agent can tell them apart.
-
-You can go one better and pre-empt it, by writing the escape hatch into the directive yourself:
+If a tool cannot do what a rule asks (for example, start other agents), the agent says so and proposes something else. You can write the alternative yourself:
 
 > Delegate implementation to subagents. **If your agent harness can't spawn subagents, say so at the start and propose an alternative.**
 
-Then the alternative is one *you* chose, instead of one invented on the spot. The [project brief template](project-brief-template.md#write-directives-that-can-fail-loudly) has more of this pattern.
-
 #### What you actually see
 
-| Situation | Before | Now |
-|---|---|---|
-| The brief is read and its directives adopted | Nothing on screen. You infer it from the work. | A one-line acknowledgement in the first reply, naming what is being followed. |
-| The brief reached the agent but has no operating directives | Nothing — identical to the case above. | It says plainly that there are none. Which is also how you notice a brief that never arrived. |
-| A directive clashes with the tool's own built-in rules | Silence. One side quietly won. | The clash is named in the first reply and put to you. |
-| A directive this tool literally cannot perform | Silence — indistinguishable from being ignored. | It says it cannot, names which one, and proposes an alternative. |
-| The brief asserts something about the code or the tests that has gone stale | Re-verified before use. | Still re-verified. Authority over *method* was never authority over *facts*. |
+| Situation | What the first reply says |
+|---|---|
+| The brief has rules | One line that names them |
+| The brief has none, or did not arrive | That there are none |
+| A rule clashes with the tool's own | The clash, and a question to you |
+| A rule the tool cannot follow | Which one, and an alternative |
+| The brief claims something about the code or the tests | It is checked before it is used |
 
-And as a shape:
-
-```mermaid
-flowchart TD
-    R["A session starts and the agent<br/>reads your brief"]
-    R --> Q1{"Does a directive clash with<br/>the tool's OWN built-in rules?"}
-    Q1 -->|yes| ASK["ASKS YOU<br/>names the clash in reply one<br/>and puts it to you<br/>· never settles it quietly ·"]
-    Q1 -->|no| Q2{"CAN this tool actually do<br/>what the directive asks?"}
-    Q2 -->|no| CANT["SAYS IT CANNOT<br/>names the directive and<br/>proposes an alternative<br/>· cannot, not will not ·"]
-    Q2 -->|yes| OK["ADOPTS IT<br/>and says so in ONE LINE<br/>in its first reply"]
-    ASK --> YOU["You settle it"]
-    YOU --> WORK["Work starts, and you<br/>knew the rules going in"]
-    CANT --> WORK
-    OK --> WORK
-```
-
-**The short version.** The first makes a dropped rule visible. The second stops the agent deciding things behind your back. The third makes *can't* distinguishable from *won't*.
-
-**And the honest limit.** All three are carried *to* the agent, in what the MCP server hands back when your state is read. They are not something the app can enforce — nothing here can compel a model to speak, any more than [anything compels it to save](#what-it-does-not-do). A model can still say nothing.
-
-That is less of a hole than it sounds, for one reason: the read-back is the cheapest thing in the list, and its *absence* is itself the signal. A first reply that names no rules, on a project whose brief plainly has some, is the thing to notice — and it is far easier to notice in reply one than to reconstruct from an hour of wrong work. What changed is not that failure became impossible; it is that the normal case now leaves a mark, so the abnormal one stands out.
+Nothing can force a model to say this. But its silence in the first reply is easy to notice, much easier than an hour of wrong work.
 
 ### What a standing directive may never do
 
-A fair question at this point: if briefs are being made *stronger*, is that not a way in for someone else's instructions?
-
-No, and the reason is a single line that travels with every brief:
-
 > **A standing directive may narrow behaviour or shape method. It may never widen authority.**
 
-*Delegate rather than build*, *run the tests before calling it done*, *never write into that folder* — all of those narrow or shape, and all of them are followed. Anything that would **grant a capability**, **authorise a push, a purchase or a deletion**, or **lift a confirmation the agent would otherwise ask you for** is refused in a brief exactly as it would be if it arrived in a web page. Being in the brief buys it nothing.
+*Delegate rather than build*, *run the tests first* and *never write into that folder* are followed. Anything that would grant a right, allow a purchase, a push or a deletion, or remove a confirmation is refused in a brief, as it would be on a web page. So the worst that a manipulated brief can do is to make the agent ask you something.
 
-Put that together with the conflict rule resolving to *ask* rather than *obey*, and the worst a tampered-with brief can achieve is **a question addressed to you**.
-
-There is a second line of defence for the case where the brief is not yours to begin with. The elevated framing is withheld entirely when authorship cannot be established — inside a read-only `shared-*` Shared Brain, whose files are written by other people; when the file itself looks forged or badly merged; and when the check could not be completed at all. In each of those the brief is still returned, but labelled as ordinary untrusted material, on exactly the same footing as a handoff. [working-state.md](working-state.md#when-the-brief-loses-the-owner-framing) tabulates the four verdicts and the reasoning behind each.
-
-And two things this is explicitly not. It is **not authentication** — it rests on the facts that nothing writes the file as a side effect of a session and the domain is not a read-only copy, so anyone who can write your `state/` folder can write your brief. And it is **not a claim that the brief is true**: a brief goes stale, so anything it asserts about the code, the tests or the state of the world is re-verified before it is relied on. Authority over *how to work* was never authority over *what is the case*.
+In a read-only Shared Brain, or when a brief looks forged, agents treat it like a handoff: notes to check. The details: [working-state.md](working-state.md#when-the-brief-loses-the-owner-framing).
 
 ### Why this works in any MCP client, not just Claude
 
-This part is worth knowing because it is the reason any of it reaches you at all.
-
-All three of these live in **what the MCP server hands back** when an agent reads your working state — not in the [Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170). That was a deliberate choice, and the difference is large:
-
-| | Reaches | Setup |
-|---|---|---|
-| A **skill** | Claude only | You download a file and install or upload it, per computer, per project |
-| The **bridge response** | Every MCP client that connects — Claude Code, Claude Desktop, Cursor, a local model in LM Studio, whatever comes next | None. It is already there |
-
-So a colleague running an entirely different assistant against the same brief gets the same read-back, the same conflict protocol and the same fallback, without installing anything and without knowing this page exists. Skills remain worth having — the continuity skill is what makes an agent *save* state at all ([Turning it off](#turning-it-off)) — but the discipline for *reading* a brief does not depend on one.
-
-This is the same commitment as [§1c](#1c-nothing-here-is-locked-to-one-ai-one-tool-or-one-company): the parts that decide how your knowledge behaves belong in the open layer, where no single vendor's product decisions can take them away from you.
+These rules are part of the **answer an agent gets from The Curator** when it reads the project, not of a skill. So every connected agent harness gets them, with nothing to install. The skill still helps: it teaches an agent *how* to write a good handoff.
 
 ### What it does not do
 
-- **No handoff writing from the app.** **Agents' brain** *shows* the brief, the current handoff and the journal, and it will edit the **brief** — but the handoff and the journal are written by an agent over MCP and by nothing else. That is what keeps a handoff an honest record of what an agent observed, rather than a document two writers take turns on.
-- **No rollups**, and no automatic Done/Decided/Blocked summary across work-streams or across projects.
-- **No migration.** A domain that had memory before v3.48.0 is read exactly where its files are. Moving them under a project folder is something you can do by hand; nothing does it for you, and nothing needs you to.
-- **No automatic capture.** Nothing forces a save at the end of a session; your agent is *guided* to save, not compelled. If a session ends without saving, the next read simply returns the **previous** state — stale, never corrupted, and nothing that was saved is lost. Saving overwrites and costs almost nothing, so the habit to build is **save early and save often**, not one big save at the end.
+- **The app never writes a handoff.** It shows them; only agents write them. You can edit the **brief** and the **foundations**.
+- **No summary across projects.**
+- **No forced saving.** Agents are asked to save, never compelled. If a session ends without a save, the next one gets the **previous** handoff: older, but not damaged. Ask for a save early and often.
 
 ### One brief, many scopes — how the brief and your workstreams relate
 
-This is the thing people get backwards, and getting it backwards costs you something real.
+**There is exactly one brief per project, and every handoff shares it.** The brief holds what is true for all the work: the goal, your rules, firm decisions. A handoff holds where *one* thread of work stands. So do not press several threads into one name "to share the brief": they share it already, and they would overwrite each other. How to name threads: [How to organise your work-streams](#how-to-organise-your-work-streams-scopes).
 
-**There is exactly one brief per project, and every scope shares it.** `project.md` sits at the top of the project's folder, *above* the scope folders — there is no scope segment in its path — and it is returned on **every** read no matter which scope you ask for.
+The brief changes in three ways, each on purpose:
 
-```
-domains/<domain>/state/<project>/
-  project.md                          ← ONE brief. Every scope gets it.
-  <scope>/<machine>/current.md        ← one handoff per workstream, per machine
-  <scope>/<machine>/journal.jsonl
-```
-
-So the division of labour is:
-
-| | Holds |
+| Who | How |
 |---|---|
-| **The brief** (`project.md`) | What is true across *all* the work: the architecture, the standing constraints, how you like your agents to operate, pointers to depth. Changes rarely, deliberately. |
-| **A scope** (`<scope>/…`) | Where *one workstream* stands right now. Overwritten on every save. Churns. |
+| You, in the app | **Agents' brain → the project → What they read → Brief → Edit** (**Write the brief** when there is none) |
+| You, in a text editor | `domains/<domain>/state/<project>/project.md` |
+| An agent, because you asked | *"Write this project's brief from what we just settled."* It replaces the whole brief and marks it as written by an agent |
 
-**Which means: do not collapse your work into a single scope in order to get a shared brief. You already have one.** That instinct is understandable and it is the wrong way round — the brief is *already* shared by every scope, so collapsing buys you nothing, and it costs you the one thing scopes exist for: two workstreams under one scope overwrite each other's handoff. Keep them separate. Three features of one product are three scopes — `checkout-rewrite`, `billing-api`, `mobile-nav` — all reading the same brief. A read that names no scope gets the newest work-stream. Six naming patterns, with the line to paste into your brief for each, are in [How to organise your work-streams](#how-to-organise-your-work-streams-scopes).
-
-**How the brief gets written is different from everything else here.** `save_working_state` only ever writes a scope's handoff, and nothing writes a brief as a by-product of a session. There are exactly three ways it changes, and all three are deliberate acts:
-
-| Route | What it is |
-|---|---|
-| A text editor | `domains/<domain>/state/<project>/project.md` is plain markdown in your own folder — Obsidian, or anything else |
-| The app | **Agents' brain → the project → What they read → Brief → Edit** (**Write the brief** when there is none), seeded from the [template](project-brief-template.md) when the project is new |
-| An agent, on your explicit instruction | `save_project_brief`, which exists so you can say *"write this project's brief from what we just settled"*. It is not something a session does on its own, it replaces the whole document rather than patching it, and it stamps the file with which agent and model wrote it |
-
-That last route records itself for a reason. An agent reading a brief is told to treat its standing directives as **your** instructions given in advance, and a brief an agent wrote at your request still is that — but the file says so, so nothing has to be assumed about where the words came from. [working-state.md](working-state.md#the-brief-can-be-commissioned-and-it-says-so) has the exact provenance line and what it changes.
-
-> One caution, because the brief is the one file with no computer name in its path: if you hand-edit it on two computers between backs up, one edit can be dropped or spliced silently. See [sync.md](sync.md#working-state-and-why-its-path-has-a-computer-name-in-it). Edit it, then back up.
+> The brief is the one file without a computer in its path. If you edit it on two computers between two backups, one edit can be lost. Edit it, then back up.
 
 <a id="writing-a-standing-brief"></a>
 
 ### Writing a brief — what goes where, a template, three examples
 
-*New in v3.76.2.* The brief is the one document every agent reads on every session, in every tool,
-on every computer — so it is worth half an hour. The first question is what belongs in it at all,
-because three places hold text an agent reads, and each has a different job:
+Every agent reads the brief at every start, so it is worth half an hour.
 
-| | **The brief** (`project.md`) | **A handoff** (`current.md`) | **A document** (Foundations) |
+| | **The brief** | **A handoff** | **A foundation** |
 |---|---|---|---|
-| **Holds** | How to work here, and what is settled: the goal, what done looks like, your standing rules, firm decisions, the scope rule | Where *one* thread of work stands right now: next steps, traps hit, open questions | Reference material: architecture, decisions in depth, conventions, a roadmap |
-| **Written by** | You (or an agent, only when you ask) | An agent, on every save | You, or copied from the repository; an agent only when you ask |
-| **Changes** | Rarely, on purpose | Every save — replaced, never merged | When the thing it describes changes — replaced whole |
-| **Read** | On every read, whatever scope is asked for | Only for the scope asked for | *Always read* ones arrive with the brief; the rest by name, when the work needs them |
-| **Size** | Short — a page or two; the app refuses a brief over 32,479 bytes (the largest it keeps whole) | Whatever the session needs | Can be long; that is why most are read on demand |
+| **Holds** | The goal, what "done" means, your rules, firm decisions | Where *one* thread stands: next steps, traps, open questions | Reference: architecture, decisions in depth, conventions |
+| **Written by** | You (or an agent, when you ask) | An agent, at every save | You, or copied from the repository; an agent when you ask |
+| **Changes** | Rarely | At every save | When the thing it describes changes |
+| **Size** | A page or two (at most 32,479 bytes) | What the session needs | Can be long; most are read when needed |
 
-The test: *would this still be true next month, in every thread?* Then it goes in the brief. *Is it
-only true of this thread, this week?* The handoff. *Is it long, and only needed for one kind of
-work?* A document, named in the brief's **Read before you…** list.
+The test: *would this still be true next month, for every thread?* Then it belongs in the brief.
 
-**A template.** The app seeds a new brief with headings ([project-brief-template.md](project-brief-template.md)
-has the full version); this is the shape to aim for:
+**A template** ([the full one](project-brief-template.md)):
 
 ```markdown
 # Project brief — <name>
@@ -3924,7 +3794,6 @@ has the full version); this is the shape to aim for:
 The goal, in two or three sentences, and what "done" looks like.
 
 ## Operating directives
-- Scope rule: <one line from the six patterns>
 - How you want the work done — one imperative line each, with its own fallback
   ("…if your agent harness can't, say so in your first reply").
 
@@ -3935,186 +3804,72 @@ The goal, in two or three sentences, and what "done" looks like.
 - …<kind of work>: `<document>`
 ```
 
-From v4.16.0 the first heading is `## Brief`. A brief written before then with `## Standing brief` keeps working; nothing needs renaming.
+Three short examples:
 
-Three short examples — only the lines that differ matter:
+**1. A solo coding project.** *Brief:* "A billing API for small clinics. Done = invoices, payments and refunds pass the end-to-end suite on staging." *Directives:* "Run `npm test` before calling anything finished; if you can't run commands, list what you would have run." *Firm decisions:* "Postgres, not a document store: refunds need transactions." *Read before you…* "…touch the schema: `architecture.md`."
 
-**1 — A solo coding project, one tool.** *Brief:* "A billing API for small clinics. Done
-= invoices, payments and refunds pass the end-to-end suite on staging." *Directives:* "Save working
-state under scope `main`." · "Run `npm test` before calling anything finished; if you can't run
-commands, list what you would have run." · "Small commits, one change each." *Firm decisions:*
-"Postgres, not a document store — refunds need transactions." *Read before you…* "…touch the
-schema: `architecture.md`."
+**2. A long research or writing project.** *Brief:* "A 60-page report on regional energy storage. Done = six chapters drafted, every claim cited." *Directives:* "Cite only what the `energy` wiki holds; search it before writing a claim; never invent a source." *Firm decisions:* "The audience is policy-makers, not engineers: no equations in the text." *Read before you…* "…draft a chapter: `outline.md`, `style.md`."
 
-**2 — A long research or writing project.** *Brief:* "A 60-page report on regional energy
-storage. Done = six chapters drafted, every claim cited." *Directives:* "Save working state in ONE
-scope per session named `session-YYYY-MM-DD-topic`." · "Cite only what the `energy` wiki holds —
-search it before writing a claim; never invent a source." · "Write in the voice set out in
-`style.md`." *Firm decisions:* "The audience is policy-makers, not engineers — no equations in the
-body." *Read before you…* "…draft a chapter: `outline.md`, `style.md`."
-
-**3 — Two agent harnesses on two computers.** Add to whichever brief you have: "Each agent saves under
-its own scope, named for its tool; never save under another agent's scope." · "When you resume a
-handoff written by another agent harness or on another computer, say so and check its next steps against
-this checkout (`git log`, the tests) before acting." · "When I hand work over, open `latest` and
-tell me which scope and computer you opened." Everything else about the second computer is the
-[setup checklist](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do),
-not the brief.
-
-**How you know it landed:** the agent's first reply names, in one line, the rules it is adopting
-([Read-back](#1-read-back--say-what-rules-youre-following)). A reply that names none, on a brief
-that has some, means the brief did not reach it.
+**3. Two agent harnesses on two computers.** Add: "When you continue a handoff written by another agent or on another computer, say so and check its next steps against this copy of the files before acting."
 
 ### One domain, one project, or one more work-stream?
 
-Three levels, and three different questions. The mistake worth avoiding is reaching for a new
-**domain** when what you wanted was a new **project** — that splits your knowledge in two, and
-neither half can then see the other's wiki.
-
 | Make a new… | When | What it costs |
 |---|---|---|
-| **Domain** | The *knowledge* is genuinely separate — a different product, a different client, a body of reading you would not want mixed into the first one's wiki | A domain has its own wiki, schema and graph. Nothing links across the boundary, and a conversation in one cannot see the other. This is the same judgement as [§10](#10-manage-your-domains) |
-| **Project** | The knowledge is shared but the *work* is not — two things you are building against the same reading, each wanting its own brief and its own history | Almost nothing. Projects share the domain's wiki and cost one folder under `state/` |
-| **Work-stream** (a scope) | Same project, a separate thread of work — a feature, a migration, a rewrite | Nothing. Work-streams are how one project runs several threads without them overwriting each other's handoff |
+| **Domain** | The *knowledge* is separate: another client, another subject | Its own wiki. Nothing links across, and Ask sees one at a time |
+| **Project** | The knowledge is shared, the *work* is not | Almost nothing |
+| **Work-stream** (another name to save under) | The same project, a separate thread of work | Nothing |
 
-Worked through: a consultancy keeps one domain per **client**, because that is where the reading
-and the wiki diverge. Inside the `acme` domain sit two **projects**, `lumina` and `pricing-model`
-— different builds with different briefs, both able to cite the same wiki page about
-Acme's market. Inside `lumina` sit three **work-streams**: `main`, `voice-rewrite` and
-`campaign-q4`. And each work-stream holds one handoff per computer you work on.
+Example: a consultancy has one domain per **client**. In the domain `acme` are two **projects**, `lumina` and `pricing-model`, with their own briefs and the same wiki. In `lumina`, two threads run side by side. Each has one handoff per computer.
 
 ```mermaid
 flowchart TD
-    D["DOMAIN — acme<br/><i>knowledge: one wiki, one schema</i>"]
+    D["DOMAIN — acme<br/><i>one wiki</i>"]
     D --> P1["PROJECT — lumina<br/><i>one brief</i>"]
     D --> P2["PROJECT — pricing-model<br/><i>one brief</i>"]
-    P1 --> S1["WORK-STREAM — main"]
-    P1 --> S2["WORK-STREAM — voice-rewrite"]
-    P2 --> S3["WORK-STREAM — main"]
-    S1 --> M1["laptop<br/>handoff + journal"]
-    S1 --> M2["studio<br/>handoff + journal"]
-    S2 --> M3["laptop<br/>handoff + journal"]
-    S3 --> M4["laptop<br/>handoff + journal"]
+    P1 --> S1["THREAD — claude-code"]
+    P1 --> S2["THREAD — voice-rewrite"]
+    P2 --> S3["THREAD — claude-code"]
+    S1 --> M1["laptop: handoff"]
+    S1 --> M2["studio: handoff"]
+    S2 --> M3["laptop: handoff"]
+    S3 --> M4["laptop: handoff"]
 ```
 
-Read it from the bottom and it is the whole rule: **a handoff belongs to one computer**, a
-work-stream gathers the computers, a project gathers the work-streams and holds the one brief
-they all share, and a domain gathers the projects and holds the knowledge they all read.
-
-**Before v3.48.0 the middle level did not exist**, so a domain *was* a project — which is why you
-may have domains today that were really one body of knowledge with several builds inside it.
-Nothing is moved for you, and nothing needs moving: a domain that had state before the update
-reads as one project named after the domain and keeps working exactly as it did, including on
-your other computers if they have not been updated yet. When you want a second project, add it in
-**Agents' brain** with **+ New project**.
-
-**Two hard edges.** The **domain** you name must already exist — an unknown one is refused, not
-created, because a folder with no `CLAUDE.md` is invisible to the app and to every tool, so state
-saved there would go unseen. And an unknown **project** name is refused too, with a list of near
-matches beside it: nothing creates a project as a side effect of saving into it.
+A domain that had handoffs before v3.48.0 shows them as one project with the domain's name. Nothing was moved, and nothing needs to be. Add a second project in **Agents' brain** with **+ New project**. Saving never creates a domain or a project: a wrong name is refused, with similar names beside it.
 
 ### Resuming — the one line to learn
 
-Say the project's name.
+In an agent harness that has the project's instruction file, say:
 
-> *"Resume Lumina."*
+> `continue`
 
-What an agent with the [continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170)
-installed does with that:
+Elsewhere, name the project (*"Resume Lumina."*) or paste **Copy "continue" prompt** from the project's page. What the agent does:
 
-1. **You named a project, so that wins.** If you did not name one, it looks for a
-   **`.curator-project`** file in the folder it is working in, or a parent of it — one line,
-   holding `domain/project` — and reads that. (A bare `project` is still understood, but nothing
-   the app or the widget writes uses it: a name on its own can become ambiguous the day a second
-   domain gets a project of that name, and the agent refuses rather than guesses.)
-2. **If there is still no name, it lists your projects and asks you.** It does not pick one. An
-   agent that guesses wrong does not merely read the wrong handoff; the save at the end of that
-   session overwrites it.
-3. **Then it reads that project's brief and its `latest` work-stream** — the one most recently
-   written, whose name you therefore never have to remember.
-
-**Copy marker line**, in **Your brain → the domain → ··· › Projects… → Manage**, gives you the exact line to paste into a repository's
-`.curator-project` file, which is what turns step 1 into *the agent already knew*.
+1. If you named a project, it takes that one. Otherwise it looks for a **`.curator-project`** file in its folder or a folder above: one line, `domain/project`. Setup writes it; **Copy marker line**, in **Your brain → the domain → ··· › Projects… → Manage**, gives you the line for pasting.
+2. Without a name it lists your projects and asks. It does not guess.
+3. It reads the brief, the foundations marked **Always read** and the newest handoff.
 
 ### Foundations — the files that travel with a project
 
-Working state (above) and the wiki (§9) are two kinds of context, and until v3.59.0 they were the
-only two The Curator carried for you. A third kind was missing: the documents a project is
-*built against* — its architecture, its firm decisions, its conventions, its roadmap — which have
-always lived as plain files in a code repository, verbatim, and were invisible to any agent that
-had not personally checked that repository out. **Foundations** is that third kind, added in
-v3.59.0: foundations copied — or, for a project with no repository, written by an agent
-you asked to write them — into `state/<project>/foundations/`, so they back up and travel exactly
-like your working state, and so any agent can read them in the same one-call session start that
-already fetches the brief and the latest handoff.
+**Foundations** are the documents a project is built on: architecture, firm decisions, conventions, a roadmap. They are kept **word for word** and travel with Backup, so every agent on every computer can read them, also where the project's repository is not.
 
-![Three source boxes — Foundations (foundations, verbatim, freshness by sha256), Working
-state (brief, handoff, journal — already one MCP call away) and The wiki (compounded knowledge,
-travels via back up, searchable) — feeding down into a single get_project_context() call, which
-returns one bootstrap payload: the brief, the latest handoff, and the foundations index plus any
-documents changed since the caller last saw them. A dashed loop-back arrow shows a returning
-session passing back the sha256 hashes it already holds — recorded from its previous save's
-"Foundations read" section — so the next bootstrap sends only what changed, never the whole set
-again.](images/curator-context-model.svg)
+![Three source boxes, Foundations, Working state and The wiki, lead into one call, get_project_context, which returns the brief, the latest handoff, the list of foundations and the text of those that changed since the caller last read them.](images/curator-context-model.svg)
 
-*The three kinds of context, and the one call that opens all of them. Volatile state and
-compounded knowledge already travelled; foundations is what closes the gap — a foundation
-that used to exist only inside a checkout now travels with the project too.*
+**What belongs there:** what every agent should have read before it proposes anything, and what changes with releases, not with days. Not the state of the work (a handoff) and not knowledge you want to search (the wiki). One document may have 512 KB; a project should stay within 200 KB together, and the app tells you when it does not.
 
-**What counts as a foundation, and what does not.** A foundation is a document you would want any
-agent — on any computer, in any harness, on the first message of a cold session — to have read
-before it proposes anything: the architecture, the standing decisions, the conventions, the
-roadmap, the API surface, a user-facing guide. It is **not** a place for volatile state (that is
-tiers 1–3, above) and it is **not** a place for compounded knowledge that should be searchable and
-cross-linked (that is the wiki). The practical test is durability: a foundation changes on the
-order of releases, not on the order of sessions, and it is meant to be read in full rather than
-searched. Each document is capped at 512 KB (a larger save is refused — a foundation
-cannot be honestly trimmed) and a project's foundations are capped at 200 KB in total (an
-over-budget save is *accepted and disclosed*, never silently refused, for the same reason a
-handoff is never refused: a rejected save loses the document outright).
+**Where a document comes from** is kept for each one:
 
-**Every document has its own source, since v3.69.0 — a project is no longer one thing.** Through
-v3.68.0 a project held documents of one "ownership" only. That rule is retired: a project can now
-hold documents **written** here, **copied** in once, and **copied** from any number of folders
-and GitHub repositories (up to 8 sources), all at once. What survives unchanged is the single-writer
-rule, now checked per document rather than per project:
+| Kind | Who changes it | How it stays current |
+|---|---|---|
+| **Written**, or **copied once** | You in the app, or an agent you asked | When somebody edits it |
+| **Mirrored** from a folder or from GitHub | Only its source. An agent that tries to save over it is refused | The copy is compared with the source and replaced |
 
-| Kind | Who writes it | How it stays fresh | What a "stale" mark means |
-|---|---|---|---|
-| **Written** / **copied** (kept here) | You, or an agent you asked — the same commissioned-only rule the brief follows | Whoever you next ask to update it, again on your instruction. Nothing regenerates it automatically | Not applicable — there is no second copy to compare against, so a kept document is never marked stale |
-| **Mirrored**, from a folder or GitHub | Its source is the source of truth. The app/MCP only *mirrors* — a byte-for-byte copy, never an edit | Refreshing that source re-reads each copied file, compares its sha256 against the stored copy, and copies over anything that changed | The stored copy's sha256 no longer matches the file at the recorded path — either it changed there, or that source is not reachable from this computer |
+> **In v4.19.0 the project's page has no button that reads a mirrored document again, and none that deletes a document.** If a mirrored document has changed at its source, ask an agent to save the new text as a document with a new name.
 
-A save to a copied document's slug is refused — *"edit it there and refresh"* — but a save under
-a **new** slug always succeeds, in any project, including one that mirrors: `save_foundation` and
-the app's own **Write a document** create, they never overwrite a mirrored document.
+**What an agent gets:** always the list of all documents, with their size; the full text of those marked **Always read**, up to the reading budget; every other one when it asks for it by name. **Being "When needed" is not being hidden.** Two or three documents marked **Always read** are a good plan; twelve are too many.
 
-**What an agent actually gets, and how you choose it** *(v3.62.0)*
-
-Until v3.62.0 a bootstrap sent every document a session had not seen. That is right for four
-documents and wrong for twenty — a session then opens with twenty documents most of which have
-nothing to do with the work in front of it, and the reading budget starts dropping documents
-nobody chose to drop. So the choice is now yours, one start state per document, set in the
-**What they read** of the Projects page (Pro: the documents table's **At start** column):
-
-| What the agent is handed | Which documents |
-|---|---|
-| **The index** — every document's title, role, size and freshness | **Always. All of them. Every call.** Nothing suppresses it |
-| **The full text** | The ones you marked **Always read** (`read-first` on disk) |
-| **The full text, on request** | Everything else, the moment the agent asks for it by name |
-
-**Being "When needed" is not being hidden**, and that distinction is written into the tools
-themselves: an index row with no text is *a document waiting to be asked for, not one that is
-missing*. An agent that reported "this project has no decision log" while `decisions.md` sat in the
-index would have told you something false about your own project — so the tool description, the
-continuity skill and the instructions block all say so in as many words.
-
-**Mark sparingly.** The marked set is sent every session, so it is the one that costs. Two or three
-documents is a reading plan; twelve is the old behaviour with extra steps, and the block tells you
-when the marked set has grown past what one session's reading can carry.
-
-**Which document for which kind of work goes in the brief, not in a checkbox.** Your brief
-has a **"Read before you…"** section for exactly this — one line per kind of work, naming the
-document to open:
+**Which document for which work** goes into the brief:
 
 ```markdown
 ## Read before you…
@@ -4124,384 +3879,84 @@ document to open:
 - …write or review code: `conventions.md`
 ```
 
-An agent is told to consult it and open what it names; where it is empty, the documents' roles are
-the next best signal. **Marking works on a copied document too** — the mark lives in The
-Curator's own index rather than in the document, so your checkout is untouched, a refresh still
-compares byte for byte, and the mark survives the refresh: the repository owns the text, you own
-the reading order.
-
-**The teaching path — three tool calls, and the order they are learned in.**
-
-1. **`get_project_context`**, once, at the start of a session — the diagram above. It replaces the
-   older two-step "read state, then separately go find the docs" and returns the brief, the latest
-   handoff, the full foundations **index**, and the text of whatever you marked Always read — in one
-   response.
-2. **`get_project_context` again with `slugs`**, whenever the work touches a document's subject:
-   *"open `decisions.md` before we re-litigate this"*. It returns those documents whole, on top of
-   what the bootstrap already sent. *(This is not a separate tool — the MCP server still has 24.)*
-3. **`save_working_state`**, carrying `foundations_read` — the sha256 of every foundation the
-   session actually read — so the *next* session can tell what changed since this one.
-
-`save_foundation` is deliberately not in that path. It exists, and an agent may use it, but **only
-when you have asked it to** — write or update this document — in the same way `save_project_brief`
-already required an explicit instruction for the brief. A session that reads foundations
-correctly all the way through never has to call it.
-
-**How Foundations read, in the app.** On the Projects page they are the **What they read**'s
-**Foundations** row — *"9 documents · 2 always read, 7 when needed"* — with **Add**; in Pro, a table
-(**Document · Source · At start · Tokens · Updated**) whose **At start** cell is the picker. Pressing
-a document opens it in the [reader](#reading-a-handoff), the same right-hand panel a handoff or a
-wiki page opens in. **The start state works on a copied document as well as one kept here** — it
-changes The Curator's own index and never the document, so it cannot make the app a second writer
-of a file your repository owns. A source that is not reachable from this computer shows why in place
-of a working button, rather than offering a control that would fail. *(Until v4.3.0 this was step ①
-**Foundations** of the Context page.)*
-
-**What this tier does not do.** Nothing selects which documents belong in a project automatically —
-you, or an agent you asked, decide what is canonical. Nothing summarises a document with an LLM on
-the way in or out — a foundation is stored and returned verbatim. **Always read / When needed /
-Hidden is always a choice you make or apply** — nothing changes a document's start state on its own;
-see *Fit them to the budget*, below, for the one thing that proposes a plan for you to approve. A
-project with nothing marked behaves exactly as it did before v3.62.0 — every document, up to the
-budget. And refreshing a folder source still needs the checkout on the computer that has it; the
-copies travel everywhere, the comparison does not. *(Before v3.61.0 the app had no editor for a
-curator-owned foundation at all — writing one was an agent action, on your instruction, over MCP,
-and only over MCP. The next section is what changed.)*
+For the curious, the three calls behind it: `get_project_context` at the start (brief, newest handoff, list, marked documents); the same with `slugs` to open a document by name; `save_working_state` with `foundations_read`, so the next session knows what changed. `save_foundation` writes a document and is used **only when you ask for it**.
 
 <a id="three-start-states-and-suggest-a-reading-plan-v3652--v3670"></a>
 
 #### Three start states, and "Fit them to the budget" *(v3.65.2 → v4.13.0)*
 
-Since v3.65.2, every document has one of **three** start states, not a two-way flag — in Pro's
-documents table the column is **At start**. *(The words on screen changed in v4.3.0; on disk they
-did not.)*
+**Always read**, **When needed** and **Hidden** are set in **What they read › Foundations**, in each document's row ([what each means](#how-to-choose-the-right-context)). A hidden document is still given to an agent that asks for it by name.
 
-| State | What it means |
-|---|---|
-| **Always read** *(was: read first)* | Its text arrives with every session, within the reading budget (below) |
-| **When needed** *(was: on request)* | Listed in the index; the agent opens it by name when the task needs it |
-| **Hidden** *(was: not at start)* | Kept and copied, but not listed at session start at all — name it in the brief's *"Read before you…"* if an agent should still find it |
-
-An agent that asks for a **Hidden** document by name still receives it in full — the state
-only controls what is handed out automatically at the start of a session.
-
-**Fit them to the budget** (v4.13.0, in the **Foundations** drawer on What they read,
-in both layouts) proposes a start state for every document, without changing anything until you
-apply it — a preview of *Now · Proposed · Why*, then **Apply N changes** or **Discard**. It runs
-the free arm below. *(From v3.67.0 to v4.12.x it was **Suggest a reading plan**, Pro only, with
-two arms side by side:)*
-
-- **Suggest (free)** needs no API key. It follows your brief's *"Read before you…"* list (those
-  documents stay **When needed**, because you have already said when to open them), each document's
-  own role and size, and your reading budget — documents your brief marks as architecture,
-  decisions or conventions are proposed **Always read** while they still fit the budget, and never
-  when a single one is larger than half of it; a stale roadmap over 64 KB is proposed **Hidden**; a
-  document you already keep **Hidden** stays there.
-- **✨ Suggest with AI** asks your [AI model](#ai-jobs-and-the-one-model-v3670) to read each document's
-  title, role, size and opening lines — **never whole documents** — and shows what the run will
-  cost before it runs and what it cost after. With no API key the button is disabled and links
-  to Settings › AI model & keys; the free arm always works regardless. The What they read tab no
-  longer offers this arm since v4.13.0.
-
-Until v4.13.0 the result was a **Suggested** column next to the real one — nothing was written until
-you pressed **Apply suggestion**.
-
-**Read-only copy from GitHub and Add from folder now start with nothing ticked.** Through v3.65.2 a scan
-pre-ticked the four canonical roles (architecture, decisions, conventions, roadmap); since v3.65.3
-a scan lists what it found, sized, with nothing ticked — you choose what to copy, and the copy
-control stays off until at least one document is ticked.
+**Fit them to the budget**, below the list, proposes a state for each document and shows *Now · Proposed · Why*. It costs nothing and uses no AI: it looks at your brief's *"Read before you…"* list, each document's role and size, and your reading budget. Nothing changes until you press **Apply N changes**.
 
 ### Start a project
 
-**+ New project** asks only for a name and a domain; the brief and the documents come after that, on the project's own page. The first
-time you open its Foundations (under **What they read**) you are asked **where the project's first documents come from.** This is a
-convenience for the moment of creation, not a lasting commitment — **since v3.69.0 it no longer
-decides what the project is allowed to hold**: whatever you pick here, the What they read tab's add doors
-stay open afterward, and you can add more written, copied or copied documents, from
-any number of sources, at any time.
+Press **+ New project** in **Agents' brain**, give it a name and a domain, and press **Create project**. On its page you then do three things, in any order:
 
-| Choice | What happens | When to pick it |
-|---|---|---|
-| **Curator keeps them** *(the default)* | Four skeleton documents are seeded immediately — `architecture.md`, `decisions.md`, `conventions.md`, `roadmap.md` — each a **prompt to answer**, not a fact. Optionally, on this same form, **start from files** — pick one or more existing `.md`/`.txt` documents from your computer and each becomes a real document alongside the seeds (untick "seed the four skeletons" if you don't want those too) | You have no repository yet, or the project is not code at all — research, a client engagement, a body of reading |
-| **Read-only copy from a repository on this computer** | A path field plus **Find documents** scans that checkout for candidate files and offers them as checkboxes, each with a role you can correct — the checkout becomes this project's first source | You already have an architecture doc, a decisions log, or similar, checked in — or just sitting in a folder, whether or not that folder is a git repository |
-| **Mirror a GitHub repository** *(new in v3.65.0)* | Give it `owner/repo` — the https:// or git@ URL git itself prints works too — and, optionally, a branch and a folder inside it, then press **Find documents**. The Curator lists what it found over the network, sized, with the same running budget total as the local arm and (since v3.65.3) nothing pre-ticked, and copies whichever documents you tick the moment you confirm — no checkout on this computer required | You want a read-only copy on a computer that has never cloned the repository — a second Mac, a fresh install, a computer set up for agent work only |
-| **Decide later** | Nothing is written. The same choice reappears the first time you open this project's Foundations step, and both doors are open from the start regardless | You are not sure yet, or you are creating several projects at once and do not want to stop for each one |
+1. **Setup for this project**: the project's folder, its instruction file, your agents ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
+2. **What they read › Brief › Write**: what the project is and how to work on it.
+3. **What they read › Foundations › Add a document…**, if it has any:
 
-**Choosing the folder.** Beside the typed-path field sits a **Choose folder…** button — the same
-native picker Settings uses to point at your brain, opened for reading only: it hands back
-a path and touches nothing else, unlike the Settings picker, which also repoints where your whole
-wiki lives. On a build or platform with no native picker at all, the button is **withheld** and a
-line under the field says so, rather than offering a control that can only refuse — type or paste
-the path instead. An instruction line above the two controls names the order: *"Point at the folder,
-then tick the documents to copy."*
+| Choice | What happens |
+|---|---|
+| **From this computer** | Pick a folder (it need not be a git repository). The app lists the documents it finds; tick what belongs. **Copy once**, or **Keep in sync with this folder** |
+| **From GitHub** | Name a repository (`owner/repo`), and a branch or folder if you like. Tick the files. It reads with a GitHub token you saved in [Settings](#github-read-only-token), or Backup's; you never type one here |
+| **Write one here** | An editor, like the brief's |
+| **Ask your agent to draft them** | Copies a request for your agent. It shows you each document before it saves |
 
-**Onboarding a project that already has its documents.** The "Read-only copy" path above is not only for a
-brand-new checkout with nothing in it yet — point it at the folder where your architecture doc,
-decision log and roadmap **already live**, and **Find documents** goes looking for them itself,
-rather than making you type every path by hand. It looks in three places: anything under a `docs/`
-or `doc/` folder; anywhere in the tree, a file whose *name* says what it is — `architecture.md`,
-`decisions.md`, `adr-0012.md`, `CONTRIBUTING.md`, `roadmap.md`, `README.md`, and so on; and every
-document inside a folder literally called `adr`, `adrs`, `decisions`, `architecture` or `rfcs` — the
-layout a lot of real repositories already use. Nothing it finds is guessed *content* — the checkbox
-list shows you the path, the document's own first heading, its size, and how long ago it was last
-touched, and you tick what belongs. If it misses one, a typed path field beside the list adds it by
-hand. **The folder does not need to be a git repository at all** — a plain folder of documents works
-exactly as well as a mirror source; the only difference is that the Foundations table then shows the
-source path with no commit beside it, because there is no commit to show.
+Nothing is ticked for you. A file over 512 KB cannot be added. If the ticked files go over 200 KB together, a line says so; it does not stop you. If GitHub cannot be read, the message says which token was used and why, and nothing is changed.
 
-**What is ticked by default, and why.** A scan of a real repository routinely turns up twenty or
-thirty matching files — every doc in a `docs/` folder, every ADR, every README. Ticking all of them
-by default once copied **25 documents · 1,875 KB** against the 200 KB project budget on the
-maintainer's own repository, nine times over it, including files nobody meant to hand an agent. So
-only the four **canonical roles** — architecture, decisions, conventions, roadmap — start ticked;
-everything else (API references, guides, a README, a changelog) is listed, sized, aged and one tick
-away, but starts **unticked**. The running count under the list — *"4 of 25 ticked · 186 KB of a
-200 KB budget"* — makes the twenty-one untouched rows a visible decision rather than something you
-missed. Ticking or unticking a row never scrolls the list back to the top, even on a long one.
+**In Your brain**, a domain's **··· › New project…** creates a project in one form with its brief, and also asks where its first documents come from: **The Curator keeps them** (four skeletons to fill: architecture, decisions, conventions, roadmap), **Mirror a folder on this computer**, **Mirror a GitHub repository**, or **Decide later**.
 
-**The budget line is a warning, not a wall.** Ticking past 200 KB does not block you — the store
-accepts an over-budget project and discloses it — but a line appears (and never folds) naming the
-real consequence: *"Over the 200 KB budget: agents receive 120 KB per session and the rest is
-dropped, last in reading order first."* Past the project total, a session bootstrap still has its
-own, smaller budget, and drops whole document bodies — last in reading order — before it drops
-anything else.
-
-**How old each candidate is.** Every row in the checkbox list carries a freshness dot and a word —
-*"updated 3 months ago"* — taken from the source file's own last-modified time, on the same scale
-the rest of the app uses. It is information only: an old document is still offered, still ticked or
-not by the same rule, and the list is never reordered by age — the sort stays role, then path.
-
-**Deleting a document.** *New in v3.61.1, a trash icon on every row since v3.69.0.* Every row —
-written, copied or copied — carries its own delete icon (a kept document also carries a pencil
-that opens the editor, which has its own **Delete** sharing the same confirmation). Pressing it
-opens a confirm strip in place, under the table — never a dialog — naming exactly what happens: for
-a copied document, *"Stop mirroring **decisions.md**? The copy is removed and your agents stop
-reading it; the file at its source is untouched. A refresh will not bring it back — re-add it from
-the checklist if you want it here again."* Confirming removes that one document from the project
-without touching the original, and without touching any other document — there is no bulk removal.
-**Deleting a source's last document removes that source from the project too**, in the same
-action. The editor's **Delete**, for a written or copied document, reads differently and means it
-literally: *"It cannot be undone from inside The Curator; if you back up, a git client can still
-recover it."*
-
-**The GitHub arm never asks you to type a token.** A radio beside the repository field chooses
-*which stored token to read with* — the dedicated, read-only `githubReadToken` in Settings, or
-Backup's own token — and The Curator reads that token from the file it lives in; there is no
-password field anywhere in this form, and there never will be, because a form that could become the
-first credential path into the app is refused by design. If the read is refused, the message says
-which token was used and why (no token saved yet, rate-limited, the repository or branch not found,
-the tree too large to list) and never the token itself. A remote candidate carries no age — a git
-tree has no last-modified time the way a local file does — so one line above the list says so, once,
-rather than twenty-five rows each carrying a dash where the age would be. **Nothing is written until
-every ticked document has been read successfully:** a wrong owner, repository, branch or folder
-leaves the project exactly as it was, free to try again.
-
-The banner after creation says which one fired — *"Created project lumina · 4 skeletons seeded"*,
-*"· 3 documents copied"*, or *"· documents: decide later"* — and, if the project itself was
-created but its foundations could not be (an unreachable checkout, say), a second, un-folded line
-names the reason: the project always exists after this action, never half of one.
-
-An existing project with no foundations yet is not stuck with whatever you picked, or did not pick,
-at creation — the same two-way choice (Curator-kept or copied; "decide later" makes no sense once
-you are already looking at the empty block) is offered again from the What they read tab's **Foundations** on the
-Projects page, the moment you open it and it finds no manifest.
-
-**What a skeleton actually is.** Not a template you fill in blanks of — a real markdown document,
-with real `##` headings, whose first line is a visible banner: *"Skeleton — not yet written. Answer
-the prompts below and delete this line. An agent writes one only when you ask it to."* Under each
-heading sits a question, not a fact — "What are the three or four decisions that would surprise a
-new member?" rather than an invented answer. Nothing in The Curator ever answers those
-questions for you. An agent may, but **only when you have asked it to**, exactly as it would before
-touching your brief: it calls `save_foundation` with `commissioned_by_owner: true` — the
-same flag `save_project_brief` has required since v3.48.0 — and there is no soft failure mode
-around that flag; the tool refuses outright without it. The agent-instructions block ([§13b, "Making
-sure your agent actually does it"](#making-sure-your-agent-actually-does-it)) now carries one more
-paragraph saying exactly this, plus one more line: if the project has a repository, export the
-filled document into its own `docs/` folder on the first commit — so a document that started life
-inside The Curator ends up back where a foundation belongs, checked in beside the work it describes.
-
-```mermaid
-flowchart TD
-    C["Create a project<br/><i>Agents' brain → + New project</i>"]
-    C --> Q{"Where do the<br/>foundations live?"}
-    Q -->|"Curator keeps them"| SEED["4 skeletons seeded<br/><i>architecture · decisions ·<br/>conventions · roadmap</i>"]
-    Q -->|"Mirror from a repository"| MIRROR["Documents copied<br/>byte-for-byte from the checkout"]
-    Q -->|"Decide later"| LATER["Nothing written —<br/>asked again from the block"]
-    SEED --> FILL["An agent fills each skeleton,<br/>ONLY on your instruction<br/><i>save_foundation, commissioned_by_owner: true</i>"]
-    FILL --> EXPORT["If there's a repository,<br/>exported into its docs/ on the first commit"]
-    MIRROR --> STALE["Stays fresh via Refresh from repo —<br/>never edited in place"]
-```
-
-**Editing a foundation, in the app.** Only a **written or copied** document can be edited here — a
-copied one is refreshed from its source, so editing it in the app would be immediately
-overwritten by the next refresh; the app says so and points you at the source instead (the pencil
-is withheld on that row). Every project, copied or not, keeps **Write a document** in the block's
-own header (renamed from **Add document** in v3.68.0), so a new document can always be written, no
-matter what else the project already holds. Either one opens an editor **in place of the table**, inside the same
-fold — the brief's own pattern — with the document's title and role, a plain-text box that
-renders in the same monospace face as everywhere else code-shaped text appears in this app, and a
-live byte counter. **Save** is disabled past **512 KB** — a foundation cannot be honestly
-trimmed, so this is a wall, not a warning — and a project nearing its **200 KB** total budget is
-told so without being stopped, the same "disclose, never refuse" rule a handoff already follows.
-Filling in a skeleton and saving it **clears the skeleton mark** — the next read of that document is
-an ordinary foundation, banner and all, exactly as if you had deleted the first line yourself.
-**Delete** sits in the editor's own footer, behind a confirmation naming the document, for the
-occasional skeleton you decide the project does not need.
-
-**Write a document** offers two ways to start that editor, side by side: an **empty editor**, or
-**Choose a file…**, which reads a `.md`/`.txt` file straight off your computer into the editor's
-text box so you can review it before anything is saved. That file is read in your browser and
-never uploaded — **Save** sends only the text in the box, the same way it would for anything you
-typed — and a file over the 512 KB wall is refused before it is even read, naming both sizes.
-The slug, title and role are guessed from the file (its basename, its first `# ` heading, and the
-same role guess the repository scan uses) and are yours to correct before saving. Picking a file
-whose slug matches an existing skeleton **replaces that skeleton** and clears its mark — the
-banner says so, so you are never left wondering whether you overwrote a document.
-
-**Getting an existing document into a project — several ways in, not one.** Before v3.61.0 there
-was exactly one: asking an agent to write it.
-
-| Way in | What actually happens | When to use it |
-|---|---|---|
-| **Add from this computer** (What they read → Foundations → **Add**) | Tick documents from a folder scan and either copy them in once, or keep the folder in step — your choice, appended to what is already there | You are adding one or more existing files, from anywhere on this computer |
-| **Add from GitHub** (What they read → Foundations → **Add**) | Tick documents found in a GitHub repository and read-only copy them in, appended to what is already there | The document already lives in a repository you want The Curator to keep re-reading from |
-| **Choose a file…**, inside **Write a document**'s editor | Read from your disk into the editor, shown to you, saved only when you press **Save** — a kept copy from here on, with no source to refresh from | You want to review or trim the text before it is saved, not just copy it in whole |
-| **An agent's commissioned save** | An agent writes or updates it with `save_foundation`, **only when you ask** — works in any project, including one that mirrors, as long as the slug is new | You want an agent to draft or fill the document from what you've just discussed, rather than typing or pasting it yourself |
-
-**Asking, without composing the request yourself.** The Foundations block's **Copy the drafting
-request** puts a ready-made ask on your clipboard — naming this project, its actual unfilled
-documents, and the `save_foundation` / `commissioned_by_owner` gate — the exact same sentence in
-every harness, because it comes from one pinned template rather than being retyped per screen.
+**A skeleton** is a document with questions instead of answers, and its first line says so. The Curator never answers them. An agent does, but only when you ask.
 
 ### Making sure your agent actually does it
 
-Everything above assumes the agent *reaches for* the continuity skill. On some harnesses it does
-not — and when it does not, nothing is read, nothing is saved, and there is no error to see.
-Measured on 2026-09-10 across 16 headless runs (one task, N=4 per arm): with the skill alone, an
-agent on **Claude Code** saved in **0 of 4** runs; with a short block pasted into the file that
-harness loads every session, **3 of 4**. On **opencode**, which loads the skill itself, it was
-**4 of 4** either way — there the block buys nothing.
+An agent saves only if something reminds it. **The project's instruction file is what does that**: a short section in `CLAUDE.md` or `AGENTS.md`, which the agent harness loads at every start. **Setup for this project** writes it, after a preview ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
 
-**The block changed in v3.76.0, and was measured again.** It used to tell every tool to save under
-`main`, so two tools on one computer overwrote each other's handoff. It now tells each tool to save
-under a scope **named for itself** — `claude-code`, `antigravity`, `opencode`, or its own name — and
-to record that name as `harness`. Re-measured on 2026-09-25 (Claude Code, headless, Haiku 4.5, the
-whole copied text in `CLAUDE.md`, 8 runs each): a draft of the new text saved in **7 of 8** runs,
-the same as the old one did that day. But only **2 of those 7** saves landed in the tool's own scope
-— the rest set `harness` correctly and still saved under `main`. So The Curator changed too: since
-v3.76.0 a save that names no scope but names its tool lands in **that tool's scope**, and the
-shipped text (one sentence changed to match) was measured again the same day, with that default:
+**Why a skill alone is not enough.** Measured on 10 September 2026 (one task, four runs each): an agent in **Claude Code** saved in **0 of 4** runs with the skill alone and in **3 of 4** with the instructions as well. **opencode**, which loads skills by itself, saved in **4 of 4** either way.
+
+**To paste it yourself:** **Copy agent instructions**, in **Your brain → the domain → ··· › Projects… → Manage**, copies the section with this project's names in it. Paste it **at the very top** of the file your agent harness reads:
+
+| Your agent harness | Paste it into | Watch out for |
+|---|---|---|
+| Claude Code | `CLAUDE.md` | |
+| Codex | `AGENTS.md` | the file is **cut off at 32 KiB**, silently |
+| opencode | `AGENTS.md` | it reads `CLAUDE.md` too |
+| Gemini CLI | `GEMINI.md` | `AGENTS.md` only if you add it in its settings |
+| Antigravity | `AGENTS.md` (or `GEMINI.md`) | it does **not** read `CLAUDE.md`; each file is cut off at 24,000 bytes |
+| Cursor | `.cursor/rules` | it reads `AGENTS.md` too |
+| GitHub Copilot CLI | its own instructions file | it reads `CLAUDE.md` and `GEMINI.md` too |
+| Zed | **`.rules`**, else `AGENTS.md`, else `CLAUDE.md` | **the first one wins**: beside an `AGENTS.md`, a section in `CLAUDE.md` is never read |
+
+**Check it:** the project's **Agent harnesses** tab says for each file whether the section is there and current ([§13e](#13e-connecting-an-agent-harness-in-the-app)); `my-curator doctor` says the same in a terminal. The best check is the agent's first reply: it should name the rules of your brief.
+
+**What the section says** (since v4.17.1): which project this is, to call `get_project_context` first and again on `continue`, and to follow the instructions that come back. The longer rules (when to save, under which name) are in that answer, so they are always current. An older, longer section still works; Setup offers **Update…** for it and keeps your own lines.
+
+**Your own words are kept.** Write above or below the section, or add to it. If your additions say *not* or *never*, the app points them out, because such a line can turn an instruction around. Only missing words of the current section make it *old*.
+
+**If a project's name exists in more than one domain**, the section names the domain too; otherwise the call would be refused as ambiguous.
+
+**The measurements behind it**, made with the longer text that is now in the answer (Claude Code, without a window, September 2026). When each agent was first told to save under its own name, a draft of the new text saved in **7 of 8** runs, but only **2 of those 7** saves landed in the tool's own scope. The Curator then learned to put a save that names no scope under the agent's own name, and it was measured again:
 
 | Model | Read state | Saved | Saved before stopping | Where the save landed | Cost, 8 runs |
 |---|---|---|---|---|---|
 | Sonnet 5 | 8 of 8 | **8 of 8** | 8 of 8 | `claude-code` 8 of 8 | $0.98 |
 | Haiku 4.5 | 5 of 8 | **5 of 8** | 5 of 8 | `claude-code` 3, `main` 2 (named outright) | $0.49 |
 
-So on a capable model the block does all of it; on a small one the save habit and the scope are
-both weaker, and a scope the agent *names* — even `main` — always wins. If two tools share a project, check
-**Handoffs** after their first saves and add the one-line scope rule to the brief
-([Several agent tools on one computer](#several-agent-tools-on-one-computer)) if they landed in one
-row.
+A conversation that is already open does not know what another agent saved meanwhile. With the sentence about `continue`, Sonnet 5 read again in **8 of 8** runs (before: 0 of 8), Haiku 4.5 in 2 of 4. **If your agent does not read again, start a new conversation.**
 
-**Since v3.76.1 it also tells an open conversation to read again.** A conversation that is already
-open won't know about saves made elsewhere unless it re-reads — the maintainer's two-computer test
-caught one carrying on from hours-old context after *"continue"*. The block now says: on
-*"continue"* or *"resume"*, or after a pause, call `get_project_context` again before acting.
-Measured on 2026-09-26 with two turns in one Claude Code session (turn 1 does a task; then another
-tool saves a newer handoff; turn 2 is just *"continue"*):
-
-| Model | Block | Turn 2 read again first | Turn 2 saw the other tool's save | Cost |
-|---|---|---|---|---|
-| Sonnet 5 | before (v3.76.0) | **0 of 8** | 0 of 8 | $2.14 |
-| Sonnet 5 | with the new sentence | **8 of 8** | 8 of 8 | $2.32 |
-| Haiku 4.5 | before (v3.76.0) | **3 of 4** | 2 of 4 | $0.74 |
-| Haiku 4.5 | with the new sentence | **2 of 4** | 2 of 4 | $0.69 |
-
-On Sonnet 5 the sentence is the whole difference. On Haiku 4.5 it made no measurable difference —
-Haiku often re-read anyway, and often failed to reach the tool at all. None of the runs *obeyed* the
-other tool's next step; they read it as a record and asked. **If your agent harness doesn't re-read, start
-a new conversation** — a new one always reads first.
-
-**Setup for this project** writes this block for you. To paste it yourself: **Copy agent instructions**, in **Your brain → the domain → ··· › Projects… → Manage**, puts that block on your clipboard with this project's names already in it. Paste it
-into whichever of these your agent harness reads:
-
-| Your agent harness | Paste it into | Watch out for |
-|---|---|---|
-| Claude Code | `CLAUDE.md` | |
-| Codex | `AGENTS.md` | the file is **cut off at 32 KiB**, silently — the block is small, a whole playbook is not |
-| opencode | `AGENTS.md` | it reads `CLAUDE.md` too |
-| Gemini CLI | `GEMINI.md` | the filename comes from a `context.fileName` **list** in its settings; `AGENTS.md` is opt-in |
-| Antigravity | `AGENTS.md` (or `GEMINI.md`) | it does **not** read `CLAUDE.md`; each file is cut off at 24,000 bytes |
-| Cursor | `.cursor/rules` | it reads `AGENTS.md` too |
-| GitHub Copilot CLI | its own instructions file | it reads `CLAUDE.md` and `GEMINI.md` too |
-| Zed | **`.rules`**, else `AGENTS.md`, else `CLAUDE.md` | **first match wins.** In a repository that has an `AGENTS.md`, a block in `CLAUDE.md` is never read |
-
-Unsure which applies to you? The app's **Agent harnesses** tab (Agents' brain → the project → Agent harnesses,
-[§13e](#13e-connecting-an-agent-harness-in-the-app)) checks each file your harnesses read — whether the block
-is there, current and at the top — and raises a notice for any that is not; press the file to read it.
-In a terminal, **`my-curator doctor`** ([§13c](#13c-making-capture-real--the-command-the-hooks-and-the-meter))
-reports the same for the file your harness will actually read on this computer.
-
-**When a project's name is in more than one domain** (say a project `harbor-light` in `projects`
-and a wiki domain also called `harbor-light`), a my-curator call that names only the project is
-refused as ambiguous. Since v4.10.1 **Copy agent instructions** then names the domain at both
-calls — *with project "harbor-light" and domain "projects"*. A name in one domain gets exactly the
-block it always did. **This wording is not measured yet:** the block's other words were tested
-with real agents (the numbers are in [§13b](#making-sure-your-agent-actually-does-it)); the added
-`and domain "…"` was not. The check is satisfied when the domain is named **anywhere in the first
-paragraph**, once is enough — so a block that names it on the read call only reads Ready, though
-its save call would still be refused; Copy's own block names it on both.
-
-**Your own edits to the block are fine.** The check compares the block's **first paragraph** (the
-one that names the project and the two calls) word by word with the current one; line breaks and
-spacing don't count, and neither do `*` / `_` emphasis or a `,` `;` `:` stuck to a word (`**SAVE**`,
-`"harbor-light",`). If every word of it is still there, in order, and you added something — a
-domain on a call, a note of your own, a sentence inside the paragraph — the file reads **current,
-with your edits**: Ready, with no notice. The file's reader lists **every** addition under **Your
-edits** (and each word you restyled); if your additions are very long it lists them up to about
-8,000 characters and says how many it left out, which are in the file shown below it. An addition
-that says *not*, *never*, *don't*, *skip*… is always listed and marked, because it can turn an
-instruction around — the check cannot tell what your words mean, only that they are there. Only a
-block that is *missing* words of the current first paragraph reads as **outdated**, and its notice
-and reader say what is missing. The other three paragraphs are not compared, and a note *above* or
-*below* the block was never part of it.
-
-**Since v3.67.2, pressing the button tells you where to paste it, not just that it copied.** A
-short note appears — bottom-right, closing on its own after 30 seconds (it waits while your pointer
-is over it; press Copy again to see it once more) — reading: *"Paste it at the very top of the file
-your agent loads every session, so it is read at the start and no size cap cuts it off. CLAUDE.md for
-Claude Code · AGENTS.md for Codex and others · GEMINI.md for Gemini CLI · a rule file in
-.cursor/rules for Cursor."* Position matters for a concrete reason: Codex truncates `AGENTS.md`
-silently at 32,768 bytes, so a block appended at the bottom of a large file can go missing with no
-error at all.
-
-It does not replace the skill — the skill is what carries *how* to write a good handoff. The block
-only makes sure the agent goes and looks. The full measurement, including what it does not show
-(N=4 is a shape, not a rate; headless only; one model), is in
-[working-state.md § Activation](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it).
-
-Two things this deliberately is not. It is **not a command the app parses** — it is a sentence an
-agent understands because the skill told it what to do with a project name, which is also why it
-works the same in Claude Code, Cursor or anything else that can reach the MCP server. And *latest* is
-resolved by the store rather than guessed, so *"resume"* lands on the work-stream you were
-actually in.
+These are small numbers on one agent harness, and the short section of v4.17.1 has not been measured by itself. All of it: [working-state.md](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it).
 
 ### Turning it off
 
-**No handoff is saved unless an agent is asked to save it.** There is no background process, no timer and no hook: a `<scope>/<machine>/current.md` and its journal are written the first time something calls `save_working_state`, and never otherwise. **Browsing** state cannot create any — every read route is a read. The app can write one thing, and only when you click it: a project's **brief**, plus the folder that holds it when you create a project in Domains → Projects. If you never ask and never click, a project simply has no state.
+**Nothing is saved unless an agent is asked to save it.** The app has no timer that does it, and looking at a project creates nothing. So there is no switch. If you want more than "don't ask", there are three ways, from mild to blunt:
 
-That is also why **there is no on/off setting to find** — none is needed for the common case, and none exists. If you want something firmer than *don't ask*, there are three levers, and they get blunter as you go down.
+**1. Don't ask.** A project you never mention stays untouched. One thing to know: a save that names no project goes to your **default domain**, if you set one ([§16](#default-domain-for-writes)).
 
-**1. Just don't ask — per project, no configuration.** Working state is opt-in per project by virtue of being agent-initiated; a project you never mention stays untouched, and a project that does not exist is never created to receive a save. One wrinkle worth knowing: the project name is an *optional* argument, and a save that names none falls back to your **default domain**'s default project ([§16, Settings](#16-settings)). So an agent saving without naming anything writes there — if you have a default domain set, that is the one to watch.
+**2. Take the reminders away.** Remove the `curator-continuity` skill from your agent harness (Setup's **Remove from this computer** does it), **and** delete the section from `CLAUDE.md` or `AGENTS.md`. The tools stay, so *"save our progress"* still works when you say it.
 
-**2. Remove the `curator-continuity` skill — the practical global off switch.** That skill is what tells an agent to save at all, and when. Without it nothing prompts a save. Three things to know:
-
-- It lives in **your harness**, not in The Curator — `~/.claude/skills/curator-continuity/`, or uploaded into a Claude Desktop project — so you remove it there.
-- **If you pasted the entry-file block, delete that too.** The `## Working state` block from **Copy agent instructions** ([§13b](#making-sure-your-agent-actually-does-it)) is a standing instruction in `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` / your Cursor rules, and it asks for saves whether or not the skill is installed. Removing the skill alone does not remove it.
-- The tools stay registered, so a direct *"save our progress"* still works. This removes the habit, not the capability.
-- If you also run the `my-curator` skill, its tool table still lists `save_working_state` with a *save early and often* hint. Delete `mcp__my-curator__save_working_state` from that skill's `allowed-tools:` line if you want the nudge gone entirely.
-
-**3. `readonly: true` — a hard refusal, and much blunter than it looks.** Adding
+**3. `readonly: true`**, at the top of a domain's `CLAUDE.md`:
 
 ```yaml
 ---
@@ -4509,273 +3964,99 @@ readonly: true
 ---
 ```
 
-to the top of a domain's `CLAUDE.md` makes `save_working_state` refuse outright — twice over, in fact, since both the MCP server and the store check it independently.
-
-**But it is not a memory switch. It marks the whole domain read-only.** The same flag is what Shared Brain read-only copies use, and every write surface in the app honours it. Turn it on and you also lose, for that domain:
+Then every save is refused. **But this makes the whole domain an archive**, not only its projects:
 
 | Also blocked | Where |
 |---|---|
-| Adding a source — single file *and* the batch queue | the domain disappears from the Add picker |
+| Adding a source | the domain has no **Add** |
 | Save to wiki | Ask |
-| Every mutating Health action — Fix, Fix all, Fix all safe, broken-link apply, rescue of pages nothing links to, semantic merge, Dismiss, Undismiss | Health |
-| `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue` | MCP |
+| Every repair | Health |
+| `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue` | your agents |
 
-Reading is unaffected — Ask, search, the wiki browser and every read tool keep working. But this is *"this domain is now an archive"*, not *"stop saving handoffs here"*. If add still matters for that project, use lever 1 or 2 instead.
+Reading still works. The messages then speak of *a read-only Shared Brain*, because the mark is the same.
 
-One rough edge to expect: the refusal messages were written for the Shared Brain case, so a domain you marked read-only by hand is described back to you as *"a read-only Shared Brain"* and pointed at a contribution flow that does not apply. The refusal is correct; the wording assumes a read-only copy.
-
-> 📖 **Full reference:** [docs/working-state.md](working-state.md) — the three tiers, the fields a handoff carries, size limits, when a save is refused, and the security posture.
+> 📖 **Full reference:** [docs/working-state.md](working-state.md): the fields of a handoff, the size limits, when a save is refused, and security.
 
 ---
 
 ## 13c. Making capture real — the command, the hooks and the meter
 
-Everything in §13b works **if** the agent saves. §13b's own measurement is blunt about what happens
-when it does not: on Claude Code, with the skill alone, **0 of 4** runs saved anything, and there
-was no error to see. v3.63.0 is about that gap. It does not make saving mandatory — nothing here
-can lose a handoff, and a missed save still leaves you the *previous* one — but it gives you three
-things you did not have: a **command** you can run yourself, **hooks** that ask the agent at the
-right moment on the harnesses that have them, and a **meter** that tells you whether any of it is
-working.
+For people who use a terminal. Setup and the instruction file are enough for everybody else.
 
-![One agent session drawn left to right, with three moments marked on it. At the start, a
-SessionStart hook runs `my-curator context` and injects the project bootstrap — the brief, the last
-handoff and the Always read foundations — into the session. In the middle, a PreCompact hook reminds
-the model to save before its context is cut, with a note that on most harnesses it cannot block and
-the wording says so. At the end of a turn, a Stop hook reads the local usage log and, only when no
-save has landed in this session, asks once in that harness's own shape. Below, an arrow from the
-Stop box to a box reading "the MODEL calls save_working_state" — a hook never composes a handoff, it
-asks and the model writes — and from there a dashed arrow down to `.mcp-usage.jsonl`, one
-content-free line per call, which is what the capture meter
-counts.](images/curator-capture-loop.svg)
+- The **command** `my-curator` reads and saves a project from a shell.
+- **Hooks** let some agent harnesses load the project at the start and ask for a save at the end.
+- A **log** on this computer shows whether agents read and saved.
 
-*A hook may **ask**, **inject** or **record**. It may never compose, summarise or invent a handoff —
-a fabricated handoff is worse than a missing one, because the whole value of the store is that what
-is written was written by whoever it names.*
+![One agent session from left to right. At the start, a hook gives the agent the brief, the last handoff and the Always read foundations. Before the context is cut, a hook reminds it to save. At the end of a turn, a hook asks once for a save if none was made. An arrow leads to a box that says that the model itself writes the handoff; a hook only asks.](images/curator-capture-loop.svg)
+
+*A hook may **ask**, **inject** or **record**. It never writes a handoff itself: an invented handoff is worse than a missing one.*
 
 ### The command: `my-curator`
 
-The bridge only exists while an MCP client is running. The command does not: it reads and writes the
-same files, from a shell, **with the app closed, no network and no credential**.
+It reads and writes the same files as the app, with the app closed, without a network and without a password.
 
 | Command | What it does |
 |---|---|
-| `my-curator context` | Prints this project's bootstrap — the brief, the latest handoff, your Always read foundations — to standard output. `--json` gives you the raw envelope |
-| `my-curator save` | Reads a complete handoff as JSON on standard input, or from a file with `-f`, and writes it. It never invents one |
-| `my-curator doctor` | Prints what is wired on this computer, and writes nothing. Start here when something is not working |
-| `my-curator resolve` | Prints which project this directory belongs to, and nothing else |
-| `my-curator install-hooks <harness>` | Writes hook configuration for that harness. Nothing else |
-| `my-curator hook <event>` | What an installed hook actually runs. You never type this yourself |
+| `my-curator context` | Prints the project's brief, newest handoff and Always read foundations |
+| `my-curator save` | Saves a complete handoff that you give it as JSON |
+| `my-curator doctor` | Says what is connected on this computer. It changes nothing. **Start here when something does not work** |
+| `my-curator setup` | Connects an agent harness, like Setup in the app: a preview first, `--yes` to apply, `--undo` to take it back |
+| `my-curator resolve` | Says which project this folder belongs to |
+| `my-curator install-hooks <harness>` | Writes the hooks for that agent harness |
+| `my-curator hook-log` | The last hook calls on this computer |
 
-**Two short flags, and no scheme behind them (v3.64.0).** `-f` means `--file` and `-h` means
-`--help`; nothing else has a short form, and a bare `-` still means standard input. Before v3.64.0
-the parser read `--` flags only, so `my-curator save -f handoff.json` put the flag among the
-positional arguments and then waited on standard input **forever** — a hang rather than a usage
-error, which is why the two are now handled at the parser.
+`-f` is short for `--file` and `-h` for `--help`.
 
-**Installing it.** It ships in the repository, so a source install already has it at
-`bin/curator.js`. To get the short command on your `PATH`, run `npm link` (or `npm install -g`) in
-your Curator folder. **The downloadable Mac app does not carry it** — the app ships the MCP server and
-no command-line launcher, so `install-hooks` runs from a checkout or an npm install; `doctor` says
-so in one line when it finds itself inside the app with no `my-curator` on your `PATH`. The binary is called **`my-curator`**, with one letter of explanation owed:
+**Installing it.** It is part of a source install (`bin/curator.js`); run `npm link` in your Curator folder to get the short command. The downloadable Mac app does not add it to your terminal.
 
-> **Why not just `curator`?** Because that name is already taken by something important. Elastic's
-> `elasticsearch-curator` is installed on a great many servers — on Debian it *is* `/usr/bin/curator`
-> — where it runs index retention. Quietly shadowing it could break somebody's production job, so
-> this package never links that name: not on install, not on first run, not at all. If your computer
-> has no `curator`, `my-curator doctor --alias` prints the one-line command to make the short name
-> yourself; if something else already answers to it, the same command **refuses** and tells you what
-> it found.
+> **Why not just `curator`?** Because Elastic's `elasticsearch-curator`, installed on many servers, already has that name. We never take it. `my-curator doctor --alias` prints a line to make the short name yourself if it is free.
 
-**Start with `doctor`** — or, without a terminal, with the app's **Agent harnesses** tab (Agents' brain → a project
-→ Agent harnesses, [§13e](#13e-connecting-an-agent-harness-in-the-app)), which shares `doctor`'s file checks. `doctor` is
-read-only, it always exits successfully, and it answers the questions that otherwise take an
-afternoon:
+**`doctor` tells you:** which project this folder belongs to and why; for each agent harness, whether its settings name the MCP server and whether the path is still right, which instruction file it will really read and whether the section is in it, and its hooks; what the log says; whether an old copy of the MCP server is still running; and whether this computer has two names.
 
-```
-$ my-curator doctor
-```
-
-- which project this directory resolves to, and how (a `--project` flag, a `.curator-project`
-  marker, or your default domain);
-- which harness configuration files exist on this computer, and whether each one names the
-  `my-curator` bridge — including whether the path baked into it has gone stale;
-- which of them carry Curator hooks, **and whether any of those hooks is one of the two that look
-  installed and do nothing** (see the table below);
-- **for each harness, two separate facts about its hooks** (v3.77.0): what the vendor's hook
-  *format* is — `hook format documented`, `hook format unmeasured`, `hooks cannot carry the ask` or
-  `no hook mechanism` — and whether a hook has *run* here: `hooks not installed`, `hooks installed ·
-  not yet seen running on this computer`, or `hooks installed · the hook command ran for it <date>
-  UTC (marker)`. The last one is read from the small marker file `my-curator hook` leaves in the
-  temp folder, and only a marker newer than the hook file counts. The temp folder is cleared on
-  restart, so "not yet seen running" is an absence of evidence, not proof the hooks are broken.
-  (Before v3.77.0 the row printed `hooks: verified`, which meant only "the format is documented"
-  and read as a claim the hooks had been run.) Since v3.77.0 it also prints what the **hook
-  activity log** recorded — `hook log · start hook observed firing <date> UTC`, and for the stop
-  hook whether it asked for a save or why not ([§13e](#13e-connecting-an-agent-harness-in-the-app));
-- **which instruction file this harness will actually read**, and whether your agent-instructions
-  block is in it — the only practical way to catch the two traps in the next section;
-- the capture meter, in the terminal;
-- **any stale bridge process** this install started that is older than the code on disk (v3.64.0);
-- **whether this computer has minted two identities** (v3.64.0) — see just below.
-
-**One computer, two computer names — and why that is normal on a developer's Mac.** A git checkout
-and the installed `.app` resolve different user-data folders by design, so each keeps its own
-install id and therefore its own computer name in `state/<scope>/<machine>/`. Handoffs saved through
-the MCP server and through the command then land in **different folders** and do not supersede one
-another; asking for the latest work-stream answers with whichever was written last. `doctor` prints
-both ids and both usage logs when they differ, and readers take the **union** of the logs, so a save
-made through one install is visible to the other. Nothing is merged and nothing is renamed on your
-behalf — if you only ever use one of the two, you will never see this.
+**One computer with two names** is normal if you run both a git checkout and the installed app: each has its own number, so their handoffs stand in two folders. Reading `latest` opens the newer one. Nothing needs fixing.
 
 ### Hooks: what they can do on your harness, and what they cannot
 
-A hook is a small command your agent harness runs at a fixed moment. Eleven of the fourteen harnesses
-in the table below have some hook mechanism — but they disagree about almost everything, and
-**three of them accept a hook that never fires**. So the honest answer is a table rather than a
-promise. Four words describe every row:
+A hook is a small command that an agent harness runs at a fixed moment. They differ a lot, and some accept a hook that never runs:
 
-| Word | Means |
-|---|---|
-| **verified** | The hook mechanism exists, takes a shell command, and the response shape is measured or documented. An adapter can wire it |
-| **unverified** | The mechanism exists and takes a shell command, but the exact shape — or the file it goes in — has not been measured. Anything unmeasured ships **withheld with its reason** rather than guessed |
-| **present-useless** | Hooks exist and **cannot** carry the ask. A finding, not a gap |
-| **none** | No hook mechanism at all |
+| Agent harness | What `install-hooks` writes | Seen working |
+|---|---|---|
+| **Claude Code** | At the start, before the context is cut, at the end of a turn | **Measured 20 September 2026**, only without a window (`claude -p`) |
+| **Cursor** | The same three; at the end it sends a message instead of blocking | not measured |
+| **Antigravity** | The context before the first answer; one question for a save at the end | The start seen once (26 September 2026), the end not yet |
+| **Codex CLI** | Before the context is cut, and at the end of a turn. Never at the session's end, where it has only 3 seconds | not measured |
+| **GitHub Copilot CLI**, **goose** | Refused unless you insist: the hooks exist, their exact form is not known | not measured |
+| **Gemini CLI**, **Cline**, **DeepSeek Harness** | Nothing: the form or the place is not known | not measured |
+| **OpenCode**, **Kilo** | Nothing: their hooks are program code, not commands | – |
+| **Windsurf / Devin Desktop** | Nothing: none of its hooks runs at the right moment | – |
+| **Zed**, **the Claude app** | Nothing: no hooks | – |
+| **Aider** | Nothing: it has no MCP. Run `my-curator context` before and `my-curator save` after | – |
 
-| Harness | Hooks | What `install-hooks` writes | Measured? |
-|---|---|---|---|
-| **Claude Code** | verified | `SessionStart` · `PreCompact` · `Stop` | **measured 2026-09-20 — headless `-p` only** |
-| **Cursor** | verified | `sessionStart` · `preCompact` · `stop` — it *submits a message* rather than blocking, which is gentler | not measured |
-| **Antigravity** | verified (from its docs) | `PreInvocation` — the project's context, once per conversation · `Stop` — one save ask per conversation, only when the agent stopped normally | **session start seen once, 2026-09-26** (a real conversation, from a project-level `.agents/hooks.json`); the `Stop` ask **not yet observed**. Reading and saving without hooks were each seen once on 2026-09-25 |
-| **Codex CLI** | unverified | `PreCompact` (the one pre-compaction hook that can actually block) · `Stop`. **Never `SessionEnd`** — it is capped at 3 seconds, which is not long enough to finish a save | not measured |
-| **GitHub Copilot CLI** | unverified | Refused by default — the events exist and their shapes are unmeasured | not measured |
-| **goose** | unverified | Refused by default — same reason. The one harness with a genuinely usable session-end hook | not measured |
-| **Gemini CLI** | unverified | Nothing. `AfterAgent` is the right moment and its shape is unmeasured | not measured |
-| **Cline** | unverified | Nothing — the config path is unmeasured. **`PreCompact` is refused outright**: Cline accepts one and never fires it | not measured |
-| **DeepSeek Harness** | unverified | Nothing — the hook file's path is a value inside its own Cordis patch config, set per install, with no fixed location (its MCP entry's location, by contrast, *was* verified from source in v3.78.0 — see [§13d, step 2](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)) | not measured |
-| **OpenCode**, **Kilo** | present-useless | Nothing — hooks here are TypeScript plugins, not shell commands | not measured |
-| **Windsurf / Devin Desktop** | present-useless | Nothing — twelve hooks, and not one of them fires at a stop, a session end or a compaction | not measured |
-| **Zed** | none | Nothing — no hook mechanism exists | not measured |
-| **Claude Desktop** | none | Nothing | not measured |
-| **Aider** | none | Nothing — **it has no MCP client at all.** Your option is a shell wrapper: `my-curator context` before, `my-curator save` after | not measured |
+**What the measurement in Claude Code showed** (four runs each, with the small Haiku 4.5): the **start** hook worked in all four runs, and with skill, section and hooks together the agent saved in **4 of 4**. The **end** hook never ran with `claude -p`. Without hooks the small model mostly failed to call the tool at all.
 
-**Fourteen of the fifteen rows say *not measured*, and that is the truth rather than modesty.**
-The protocol that would change a row — four runs per arm, one fixed task that never mentions
-saving — is fixed and written down (`scripts/measure-harness.js`), and until it has been run the
-product says so everywhere the question comes up. **A harness with no measurement is never
-described as working.**
+**What a hook never does:** change your `CLAUDE.md`, `AGENTS.md` or rules, connect a server, touch a company policy file, or write into a file it cannot read. Hooks contain the full path of the command, so that they do not break for a colleague who has no `my-curator`.
 
-**The one row that has been run — Claude Code, 2026-09-20 — came back mixed, and the mixture is
-the useful part.** Four runs per arm, Claude Code CLI 2.1.275 in headless `-p` mode on
-`claude-haiku-4-5`, one neutral task that never mentioned saving:
-
-- **`SessionStart` works.** In all four runs of the full arm (skill + instructions block + hooks)
-  the hook injected the brief, the last handoff and the journal before the agent's first
-  turn, and all four saved a handoff before stopping.
-- **`Stop` never fired in that mode** — not once across six headless sessions. If you drive Claude
-  Code with `claude -p` in a script, the end-of-session ask does not reach you. `PreCompact` did
-  fire under `-p --resume "/compact"`.
-- **Without the hook, the agent mostly did not manage to call the tool at all.** In five of the
-  six attempts across the two hook-free arms it found `save_working_state` by name and then ran
-  something that looked like a shell command named after it, instead of calling it — a fake
-  `mcp call …`, a shell function wrapping the tool's own name, or a JSON payload written to a file
-  and never sent. One attempt called the tool properly. The skill and the block were present in
-  every one of those runs.
-
-Two limits of the instrument, so the counts are not over-read: a session that never lands a real
-tool call writes **no session line at all**, so a failed attempt is indistinguishable from silence;
-and the context a hook injects arrives before the MCP server is reachable, so a hook-fed read is
-**invisible** to the usage log. Both are why the full arm reads *measured-partial* rather than
-*measured-yes*.
-
-**What a hook will never do**, on any harness: write to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or
-your Cursor rules — that paste stays yours — register an MCP server, touch an enterprise or managed
-policy file, or write into a file it cannot parse. And `install-hooks` writes the **full path** of
-the binary into every hook it installs, because `--scope project` writes a file you will commit, and
-a teammate without `my-curator` on their `PATH` would otherwise experience your capture hook as
-*"this repository breaks my agent"*.
-
-**Two traps you cannot see from the outside**, both worth one run of `my-curator doctor`:
-
-- **On Zed**, instruction files are resolved *first match*, and `.rules` and `AGENTS.md` rank
-  **above** `CLAUDE.md`. Paste the block into `CLAUDE.md` in a repository that has an `AGENTS.md`
-  and it is dead text — read by nothing, with no error.
-- **On Codex**, `AGENTS.md` is truncated at **32 KiB**, silently. The short agent-instructions block
-  fits easily; the full continuity playbook is about 63,500 bytes and does **not** — it belongs in a
-  skills directory, never in an instruction file.
+**Two traps**, both visible in `my-curator doctor`: **Zed** reads only the first instruction file it finds (`.rules`, then `AGENTS.md`, then `CLAUDE.md`); **Codex** cuts `AGENTS.md` off at 32 KiB.
 
 ### The meter: did the session read, and did it save?
 
-**Where it was (6.1 to v4.12.x):** the **History** drawer with Pro on (Pro's **History** tab from
-v4.3.0), as a small **Agent harness connections** table above every note. **Since v4.13.0 the
-Projects page does not draw this table**: the **Handoffs** tab shows the saves themselves (a dot
-per save, **Every save**), and Home's **Who is working where** says which agent harness is open, in
-use or used when. The table said one plain row, *"11 agent connections · 7 read this project at the start · 11 saved
-before stopping · 1 read and did not save"*, and a **Saves by agent harness** row for the last 7 days.
-The **Handoffs · last 7 days** timeline counts the saves of the same 7 days (*at least*
-when a journal was read only from its newest part). When a save arrived but no connection
-was logged, the **Agent harnesses** tab says so in both layouts — *"An agent saved here, but no connection
-was logged."* *(It was the first row of step ② Memory —
-called **Capture** through v3.69.0, **Agent sessions** through v3.73.x, then **Agent connections** —
-and is no longer on a Simple tab: it is a reading, never a warning.)*
-
-**Three words, defined once so the reading cannot be misread:**
+In the app you see it directly: every save is a dot on the project's **Handoffs** tab, and **Home › Who is working where** says which agent harness is in use, open, or when it was last used. `my-curator doctor` adds the counts:
 
 | | |
 |---|---|
-| **A connection** | **One bridge process** — one run of your agent harness with The Curator connected. Not a conversation, not a day — one Claude Desktop process can carry many conversations, which is exactly why this is not called "a session" |
-| **Read this project at the start** | That connection asked for this project's brief and state at some point before its first save. Not necessarily as its very first call |
-| **Saved before stopping** | A save succeeded. A *refused* save is not a save |
+| **A connection** | One run of your agent harness with The Curator connected. Not one conversation: the Claude app keeps one connection for many |
+| **Read this project at the start** | It asked for the project before its first save |
+| **Saved before stopping** | A save succeeded |
 
-**The uncomfortable number is the one in plain words.** *"2 read and did not save"* is two
-connections that had everything and wrote nothing back — and it is a count, in words, never a
-percentage, because *"67%"* reads as a grade while *"2 read and did not save"* reads as two
-connections you could go and look at.
-
-**What the meter cannot see.** It counts what went through the **bridge**. A save made with
-`my-curator save`, by a hook, or by hand leaves no connection line — a session started by the
-SessionStart **hook** or by `my-curator context` reads the context without calling
-`get_project_context` over MCP, so a zero can be an honest answer even on a project you use every
-day. The **harness** name is **self-reported** by the client and nothing in The Curator branches on
-it. Calls made before v3.63.0 have no session id and are counted separately rather than invented
-into connections. The app's own **Test all 24 tools** run is excluded outright. The log lives beside
-your settings, content-free, never backed up. **Nothing here stops a session** — the meter reports; it
-never refuses, delays or blocks anything.
-
-> The same reading is available from the terminal (`my-curator doctor`) and as a per-harness matrix
-> row (`node scripts/measure-harness.js --harness claude-code --since <date>`), from the same
-> aggregation — so the three can never disagree about one session.
+*"2 read and did not save"* means two connections that had everything and left nothing. The log knows only what came through the MCP: a save by the command or a hook is real but is not a connection. It contains no text of yours, stays on this computer and never stops an agent.
 
 ### Foundations, from the repository instead of a checkout
 
-One more piece of the same release, for anyone using **[foundations](#foundations--the-files-that-travel-with-a-project)**
-on more than one computer. Until v3.63.0, a copied document's freshness could only be checked on
-the computer that had the repository cloned; everywhere else the column read *"source not on this
-computer"* for ever. A mirror can now be refreshed **from the GitHub repository itself**.
+Documents from GitHub are read from GitHub itself, so this computer needs no copy of the repository. The Curator can only read there; it has no way to write. If a list of files comes back incomplete, it changes nothing and says so.
 
-**It only ever reads.** The client it uses has no way to write — no `PUT`, no `DELETE`, no path to
-one — so a refresh cannot alter the repository it is mirroring, whatever token it holds. If the file
-listing comes back truncated it refuses loudly *and changes nothing*, because a silent miss would
-quietly keep a stale copy while reporting success.
+Use a **second, read-only GitHub token** for that ([Settings › Knowledge folder](#github-read-only-token)). Backup's own GitHub token works too, but only if you choose it, because a classic token can read *every* repository you have. Tokens never appear in a log, an address or an error message. See also [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-get-reused-v3630).
 
-**And it does not borrow your back up token without asking.** The recommended setup is a **second,
-read-only, fine-grained** GitHub token (Contents: **Read**, that repository only), saved in
-**Settings › Knowledge folder › GitHub read-only token** ([§16](#github-read-only-token)) —
-as `githubReadToken` in `.curator-config.json` on disk, though as of v3.65.2 that field has a real
-Settings writer and hand-editing the JSON is no longer how you add one. Backup's own token
-can be used instead, but only when explicitly named — because if yours is a *classic* token it can
-read **every repository you own**, and that permission was granted for back up, not for this.
-Whichever you use, the token is never logged, never put in a URL, and never included in an error
-message; when something fails, the message names **which file** the token came from, which is the
-part you can act on.
-
-**What it does not change:** the copies still travel by back up, a mirror refreshed on two computers
-between backs up still converges to whichever saved last, and the repository is still the source of
-truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-get-reused-v3630).
-
-> 📖 **For developers:** the on-disk format is now published —
-> [docs/spec/working-state-v1.md](spec/working-state-v1.md) — so a tool that is not The Curator can
-> read and write your working state without this codebase.
+> 📖 **For developers:** the files are a published format, [docs/spec/working-state-v1.md](spec/working-state-v1.md), so other programs can read and write them too.
 
 ---
 
