@@ -1002,25 +1002,175 @@ The menu itself was **not** run in Electron or on a real Windows computer for v4
 
 ### Team projects (`team-record.js`, `sharedbrain-team.js`, `team-view.js`; v4.19.0)
 
-Several people work on one project, each with their own copy. Three modules and one rule:
+Several people work on one project, each with their own copy, through the GitHub repository of a Shared Brain. Everything below is one chapter on purpose: the parts, the files, the life of a change, how a teammate's copy is trusted, what happens when one person's two computers disagree, what is NOT protected, and how to test it. The user's view is [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190); the format another implementation must follow is [spec §7e and §7f](spec/working-state-v1.md#7e-team-projects-v4190); the reasons are in [decisions-knowledge.md](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed) and [decisions-agents.md](dev/decisions-agents.md#v4190-team-projects-in-the-mcp-and-the-memory-layer).
+
+#### The parts, and who calls whom
 
 ```mermaid
-flowchart LR
-    P["A person's press<br/>(Setup, Tasks tab)"] --> R["routes/team.js<br/>gate: the app's own page"]
-    R --> TR["team-record.js<br/>every press, under the domain lock,<br/>compare-and-swap on `version`"]
-    TR --> ST[("domains/…/state/&lt;project&gt;/<br/>project.json team key · team-answers.&lt;machine&gt;.jsonl")]
-    ST --> B["team-view.js buildTeamBranch<br/>the allow-list, byte for byte"]
-    B --> T["sharedbrain-team.js<br/>REST, no git: this computer's<br/>own branch curator-team/u&lt;id&gt;/&lt;computer&gt;"]
-    T <--> GH[("The Shared Brain's repository")]
-    T --> C[("&lt;user data&gt;/.team/<br/>read-only copies, confirmed only")]
-    C --> V["team-view.js<br/>the one rule that turns branches into a view"]
-    V --> A["screens · glance.js · the MCP's teamContext()"]
+flowchart TB
+    subgraph PAGE["The app's own page (browser or Electron)"]
+        UI["Setup · project page · Team's brain · widget"]
+    end
+    subgraph APPONLY["Reachable only from the app's server"]
+        RT["routes/team.js<br/>gate = the app page's Origin, exact body keys"]
+        TR["team-record.js<br/>EVERY press, Accept included:<br/>domain lock, compare-and-swap on `version`"]
+    end
+    subgraph SHARED["Also loaded by an agent's process (mcp/, CLI)"]
+        WS["working-state.js<br/>store, buildTeamBranch, teamContext"]
+        TV["team-view.js<br/>pure: formats, limits, the one view rule"]
+        TX["sharedbrain-team.js<br/>REST transport, no git"]
+        CK["sharedbrain-team-check.js<br/>pure: who pushed"]
+    end
+    LANE["lane.js: ONE tick (90 s)"]
+    SYNC["sync.js → sync-records.js → team-merge.js<br/>(Backup)"]
+    UI -->|"POST /api/team/…"| RT --> TR
+    TR -->|"__teamStore only"| WS
+    WS --- STATE[("domains/&lt;d&gt;/state/&lt;project&gt;/<br/>project.json `team` · team-answers.&lt;machine&gt;.jsonl")]
+    SYNC -->|"after git's merge"| STATE
+    WS --> TV
+    TX --> TV
+    TX --> CK
+    LANE -->|"teamTick: send, then check"| TX
+    RT -->|"tell(): send now"| TX
+    MCP["mcp/ get_project_context · save_working_state"] -->|"teamFresh, teamSendAfterSave"| TX
+    MCP --> WS
+    TX <-->|"REST: refs, trees, blobs, activity"| GH[("The Shared Brain's repository<br/>refs/heads/curator-team/u&lt;id&gt;/&lt;computer&gt;")]
+    TX --> UD[("&lt;user data&gt;/.team/<br/>index.json · sent-&lt;rk&gt;.json · cache/ · team.lock")]
+    UD --> WS
+    WS -->|"readTeam → buildTeamView"| VIEW["orchestration-view.js · glance.js<br/>GET /api/team/:d/:p · Home · widget"]
+    LANE -->|"onTravel: team.changed"| SRV["server.js settleAfterCheck"]
 ```
 
-- **Trust boundary.** `team-record.js` (every press, including Accept) is imported only by `routes/team.js` and `server.js`; the MCP, the CLI, `lane.js` and the transport cannot reach it (a suite walks the import graph). So no tool and no command an agent is given can accept a task for its person. **What that does not cover:** an agent with file access on the same computer could append a line to `team-answers.<machine>.jsonl` itself (one user account, no signature), and what an agent writes for the team (`tasks[].handoff`, `note`) leaves with the next send without a person looking first: only folder paths and computer names are taken out (`scrubTeamText`) and key-shaped files held back (`notSent`). `share.handoffs: false` stops the short handoffs, not a task's state, note and pull request.
-- **Who pushed.** A copy of another person's part is used only when GitHub's activity names the right account for that commit (`sharedbrain-team-check.js`); until then the last confirmed copy stays in use. Measured on a real organization with two accounts; not with two real people, not in personal accounts.
-- **One tick.** The transport rides `lane.js`'s timer; with the fast lane off and no Team project there is no timer. Facts for screens: `laneContractStatus().connection` and `shared/arrivals.js`.
-- Decisions: [decisions-knowledge.md](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed) and [decisions-agents.md](dev/decisions-agents.md#v4190-team-projects-in-the-mcp-and-the-memory-layer). Format: [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190). Routes: [api-reference](api-reference.md#team-projects-apiteam-v4190).
+- **The trust boundary is an import graph.** `team-record.js` is imported only by `routes/team.js` and `server.js` (the route file only by `server.js`); `scripts/test-team-routes.js` and `test-team-accept.js` walk the imports from `mcp/server.js` and `bin/curator.js`, static and dynamic, and fail when it is reachable. The store gives the presses `__teamStore` (the lock, an exact read of `project.json`, a write that keeps every other field) and nothing that knows what an acceptance is.
+- **`team-view.js` is pure** (no I/O, no clock, no stdout) so an agent's process may load it. It holds the closed list of branch paths (`matchTeamPath`), the limits (`TEAM_LIMITS`), the cleaning of other people's text (`tidyTeamText`, `scrubTeamText`), the hash an acceptance is bound to (`offerHash`), `composeTeamProject` (the allow-list of what leaves) and `buildTeamView` (the ONE rule that turns the owner's record, the Tasks and everybody's answers into a view).
+- **One timer.** `lane.js` ticks every 90 s while the fast lane is on or a Team project exists (`startFastLane`, `wakeTravel`, `onTravel`); with neither there is no timer. A tick sends, then checks, one repository at a time (`teamTick`). A press sends at once (`tell()` in the route, waiting at most 6 s, then `queued`); an agent's save sends from its own process (`teamSendAfterSave`), and `get_project_context` first brings the copies up to date (`teamFresh`, 1.5 s at most, never fails the read). A send waits at least a minute after the last one (`SEND_EVERY_MS`).
+- **Widget and Home read, they do not ask.** `glance.js` and the project page read `readTeam()` (copies on this computer); only the tick, a press, Try again and `teamFresh` talk to GitHub.
+
+#### The files, and who may write each
+
+On this computer, inside the knowledge folder (`domains/<domain>/state/<project>/`, **synced by Backup**):
+
+| File | Holds | Written by |
+|---|---|---|
+| `project.json` key `team` | The person's record: `v`, `repo`, `key`, `role`, `name`, `me {id, login, name}`, `share.handoffs`, `joinedAt`, `leftAt`, `deleteSent`, `orchestrates {offer, answer}` (member); owner only: `orchestrator {person, agent, since}`, `previous`, `next {person, offer}`, `removed [{person, until, at}]`, `stopped`; `version`; `combined` | `team-record.js` on a person's press, and `team-merge.js` when Backup joins two computers' presses. Nothing else |
+| `team-answers.<machine>.jsonl` | One line per answer (`task`, `kind`, `answer`, `text` = the hash of what was read, `agent`, `at`, `key`) and `{kind:"computer", repo, id}` lines (which number stands for this computer) | `team-record.js` `answerTask`; the computer line by the transport's `noteTeamComputer`. One file per computer, so two computers never write one file |
+| `SPEC.md` (`curator-spec: 2`) | The Tasks, with `team`, `people`, `offers`, `earlier` in the front matter | The agent that plans, through `save_spec`; the four lines are written by the server |
+| `<scope>/<machine>/task-T-009.md` | The short handoff an agent wrote for the team (≤ 4,000 characters) | The agent, in `save_working_state` `tasks[].handoff` |
+
+On this computer, **outside** `domains/` (user data; never synced, never in a wiki, never backed up):
+
+| File | Holds | Written by |
+|---|---|---|
+| `.team/index.json` (`v: 1`) | Per repository key `<rk>` (first 12 hex of `sha256("github:" + lowercase repo)`): `etag`, `checkedAt`, and per branch `commit`, `tip`, `verified`, `everVerified`, `login`, `sentAt`, `receivedAt`, `newer`, `held`, `waiting`, `gone`, `frozen`, `refused`. A newer `v` stops the transport (`team-index-newer`) | `sharedbrain-team.js` only, 0600, only when something other than the time differs |
+| `.team/sent-<rk>.json` | This computer's number in that repository, `lastSent`, `before`, `tree`, `digest`, `sentAt`, `pendings`, `refused`, `adoptedAt`, `heals`, `recreatedAt`, `erase`, `noted`, `notSent`, `closed` | the transport only |
+| `.team/cache/<rk>/u<id>/<computer>/` | The read-only copy of another computer's branch, at the commit GitHub confirmed. Files land through a fresh temp folder with `wx`, in two renames; no link is followed on read | the transport only |
+| `.team/team.lock` | One exchange at a time | the transport |
+| `.sharedbrain-config.json` | The connection (token 0600, `github_user {id, login}` kept beside it) | `sharedbrain-config.js` |
+| `setup-team-choices.json` | `{v:1, left:[…], apart:[…]}`: "Leave it as it is", and "Not on this computer" (a project whose GitHub token this computer will not have) | `team-choices.js` |
+| A Setup run folder, kind `team` | The bytes of `project.json` before a press, for Undo (30 days) | `routes/team.js` before the press |
+
+On GitHub, one branch per person AND computer, written only by that computer with that person's token (path list: `matchTeamPath`, per-file layout: [spec §7f](spec/working-state-v1.md#7f-the-teams-branch-on-github-v4190)):
+
+```
+refs/heads/curator-team/u<account number>/<computer, 8 hex>
+  format.json  member.json
+  projects/<key>/team.json        owner's branch only (the record)
+                 me.json          joined/left, share, agents (last saved to 10 minutes), orchestrates/declined
+                 SPEC.md          only on the computer where the planning agent runs
+                 answers.jsonl    this computer's answers (the newest per task and kind)
+                 reports.json     this computer's agents' reports on tasks they have
+                 tasks/T-009.md   short handoffs, only if share.handoffs
+```
+
+Never sent: the brief, full handoffs, journals, wiki pages, documents, paths, machine names, install ids, keys. What leaves is composed field by field (`composeTeamProject`), never filtered from local files; the transport may hold back one file whose text looks like a key (`notSent`, `looks-secret`) and it adds no field.
+
+#### The life of a change: from a press to a teammate's screen
+
+```mermaid
+sequenceDiagram
+    participant B as Ben's page
+    participant R as routes/team.js
+    participant S as Ben's store (state/…)
+    participant X as sharedbrain-team.js (Ben)
+    participant G as GitHub
+    participant Y as sharedbrain-team.js (Ana, tick)
+    participant A as Ana's screens, agents
+    B->>R: POST …/answer { task, kind, answer, text = hash of what was on screen }
+    R->>S: answerTask under the lock: recompute the hash, refuse if the text changed (409 changed)
+    S-->>S: append one line to team-answers.<machine>.jsonl
+    R->>X: tell(): teamSend (waits ≤ 6 s, else queued)
+    X->>X: buildTeamBranch → looksSecret → vetTeamTree → digest unchanged? send nothing
+    X->>G: POST git/trees · git/commits · PATCH or POST git/refs (never forced)
+    X-->>X: sent-<rk>.json, own copy, index.json
+    Note over Y,G: ≥ 1 tick later (90 s)
+    Y->>G: GET git/matching-refs/heads/curator-team/ (conditional: 304 costs nothing)
+    Y->>G: GET repos/…/activity?ref=… for the changed branch
+    Y->>Y: whoPushed(): confirmed / held / waiting
+    Y->>G: (confirmed only) tree, then blobs; each against its own sha
+    Y->>Y: vet size, paths, bytes, JSON depth → write the copy → index.json
+    Y->>A: onTravel team.changed → settleAfterCheck; screens, glance and the MCP read the copy
+```
+
+In words: a press changes the person's own files first; the transport sends the composed branch; another person's tick lists the branches (one conditional request when nothing changed), asks GitHub who pushed each changed one, and only then fetches and checks the files. A copy becomes visible when it is written; until then the last confirmed copy is used. Nothing a teammate sent can start work: a task becomes an agent's work only through an answer found in **its own person's** state folder, bound to the exact text, the offer number and (for a review) the pull request.
+
+#### How authorship is proved (Amendment O1)
+
+A branch is named after a GitHub account number, but anybody who can write to the repository can move any branch, and a commit's author fields are text the pusher types. The one fact the pusher does not choose is the account GitHub records for the push: `GET /repos/{owner}/{repo}/activity?ref=<ref>` (newest first, 5 entries asked). `whoPushed()` (`sharedbrain-team-check.js`, pure) answers exactly one of three:
+
+| Verdict | When | What the app does |
+|---|---|---|
+| `confirmed` | The NEWEST entry of that ref is a push (`push`, `force_push`, `branch_creation`; a merge confirms nobody) of exactly the commit we are about to read, by the account the branch is named after | Fetch, check, use |
+| `held` | …by another account | The copy in use stays; the person is told, and chooses Use this change / Keep ignoring it |
+| `waiting` | No entry yet, no account, unreadable, or an entry about another commit | The copy in use stays; the screen says *waiting for GitHub to confirm*, never a warning. No number of tries turns `waiting` into `confirmed`; after a day the project says so, with Try again |
+
+The newest entry decides, not "every entry since the last confirmed one": each commit is a complete copy of one computer's part, so one foreign push would otherwise shut a person out for good. A branch never confirmed is not read at all, also for a person who has no other. This covers everything an agent could follow or a screen could count.
+
+What GitHub really answered (2026-12-15, four live rounds with `scripts/live-team-check.mjs`; the second account used a classic token each time, the first a fine-grained one):
+
+| Round | Place | Result |
+|---|---|---|
+| 1 | organization | Named the pushing account every time, also for commits claiming to be the other account's (listed after 0.3 to 1.2 s). Empty repository: listing branches 409, the first direct write 409, works about 0.5 s after a README. Nothing changed: 304, not counted. A push that would drop a newer one: 422. Before the invitation: 404 and 404. "Invited": open and send worked (unexplained) |
+| 2 | organization | 6 of 6 named right (0.4 to 1.4 s). Before the invitation 404/404. After accepting, a classic token could send at once with no role given: the organization's base permission was the likely cause (not looked at) |
+| 3 | personal account | Stopped: the second account got a 404 for PATCH on a branch the first had made a second earlier, though the same token had just written a tree and a commit (201). Cause not proven; the app now asks once more and calls it "does not answer yet" (below) |
+| 4 | personal account | Complete. Right account every time (0.4 to 1.3 s). Before the invitation and invited-not-accepted: 404/404; accepted: open and send at once. 35 of 35 branches in ONE answer (no paging seen). 304 and 422 as before. Run 3's 404 did not recur |
+
+Not tested live: two real people, a member with read only, a fine-grained token for the second person, an organization member who was invited and had not accepted, how long GitHub keeps activity entries (a new computer must confirm old branches again; one whose entry is gone shows a name only until its next change).
+
+**GitHub's short refusals.** One 403 or 404 is not "you may not": it is asked once more after 1.5 s (once per run); still refused it is `team-not-yet` ("GitHub does not answer for this project yet. The Curator tries again by itself."), one quiet line, nothing stops. Only 3 refused tries over at least 4 minutes with nothing good between become `team-no-access` or `team-needs-write`; a real removal is said within 10 minutes. A "delete it from GitHub" wish on Leave is kept in `sent-<rk>.json` until it is done. A single false 401 still stops that token until Try again, a new token or a restart. O1 is untouched by all of this: a refused request counts as nothing.
+
+**If another account moved our own branch** (`held` on our own ref): the next send puts it right on top, never forced, at most 3 times a day (`HEALS_PER_DAY`), then `team-overwritten` ("Someone keeps changing your part") and no write that day. Our own account is never answered this way, so two computers cannot ping-pong; a second computer sending with the same number is `team-second-writer`, with `restartTeamComputer` as the way out.
+
+#### One person, two computers
+
+- Each computer has its own number in each repository (`sent-<rk>.json`), so each has its own branch and its own writer. A second computer gets the project record and the answers files from Backup, **not the token**: Setup asks for it there (`POST /api/team/connect` with `domain` and `project`: the token must be the same GitHub account that takes part, checked before anything is stored, else `other-account`; or `POST …/apart` "Not on this computer", kept in user data of that computer only). No second join, no invitation; teammates see one person with two computers.
+- **Conflicts between the person's own computers are settled by `team-merge.js`.** Backup merges `project.json` as text with `-X theirs`, and `removed`, `next` and `version` are neighbours, so one side used to win whole and a removal could be undone silently (audit S1). `sync-records.js` (`reconcileRecordFiles`) calls `mergeProjectFile` / `combineTeam` after git's merge, for the `team` key only (every other field stays as git merged it), as a three-way against the version both computers had:
+
+| Case | Result |
+|---|---|
+| Only one side changed `team` | That side's, also where git's lines lost it; no new version |
+| Both removed different people | Both removed |
+| One removed Ben, the other asked Ben to plan | Removed; the request is gone; said |
+| One stopped, or left | Stopped, or left (settled towards LESS) |
+| Removed earlier, let back in on purpose | Stays in (the base is compared; a plain union would remove them for ever) |
+| Three computers | Every press counts, then nothing more is written |
+| One side unreadable | The readable side's record; unreadable on both: left alone; a newer format is never rewritten |
+| A different Team project started on each computer | One is kept (restarted, then live, then older); `combined.restarted` says which |
+
+The result is version `max + 1`, no side is preferred and no clock is read, so both computers write the same bytes and stop. `team.combined` is shown to the owner until their next press and is never sent. A 4.18.1 computer presses nothing on `team`, and its plain merge keeps what it receives. Known: until Backup has joined the owner's computers, teammates follow the highest version number, so a removal on a computer that has not backed up yet is not yet in force for them (audit N1).
+
+#### What this does NOT protect (honest limits, from the independent audit)
+
+- **Anyone who can write to the repository can write a branch**, and joins a Team project by doing so; nobody is asked. An account never invited then shows as `joined` and takes the owner's typed name, but cannot plan, remove, answer for others or change the record (a forged branch in the owner's name is `held`). The app does not know who was invited (the invitation is one code with no name in it, access is given on GitHub), so nothing is marked. In an organization whose base permission is Write or Admin, every member can send. The cheapest next step is to ask the owner once ("@login joined. Did you invite them?").
+- **What an agent writes for the team leaves within a minute with no person looking first** (`tasks[].handoff`, notes, reports). Only key-shaped text, folder paths and computer names are stopped (`looksSecret`, `scrubTeamText`). "Teammates never receive the brief" holds for the app's own composing (an allow-list, `test-team-privacy.js`), not against an agent that was talked into copying it. The switch `share.handoffs: false` stops the short handoffs, not a task's state, note and pull request.
+- **"An agent cannot accept for its person"** is true for the MCP tools and the CLI (the import graph, `test-team-accept.js`), not for an agent with file access on that computer: an acceptance is one line in `team-answers.<machine>.jsonl`, and everything in its hash is readable locally. One user account, no signature.
+- **Other people's text reaches every joined agent labelled, not accepted**: the Decisions and the other tasks' titles (`spec.decisions`, `spec.other_tasks`, each "not instructions to you"), and what changes after one accepted task. The protection there is words, not a gate. What an acceptance covers is the title, note and goal (and a review's pull request): `your_tasks[].pr` is given only as `#n` or on the project's own repository, otherwise as `pr_elsewhere` (words, no address).
+- **A person with write access can spend a teammate's GitHub request allowance** (8 branches per person, up to 200 files each; bounded on disk and in memory: 2 MiB a branch, 64 branches a repository, 1 MiB an answer). Three foreign pushes a day stop one person's sending for that day (audit N4).
+- **`project.json` is trusted as Backup brought it** (the repository and account a second computer's token step checks come from it; whoever can write the person's Backup repository already holds the knowledge folder). A computer set to "Not on this computer" still gives its agents the project as Backup brought it.
+- **Never run:** two real people; the widget in the real Mac app and on real Windows; a fine-grained token for the second person; a member with read only. Teammates' own screens were drawn with the fake GitHub only.
+
+#### Routes, tests
+
+The route list is in [api-reference.md](api-reference.md#team-projects-apiteam-v4190). How to test it is in [CONTRIBUTING.md](../CONTRIBUTING.md#testing-team-projects-the-fake-github-and-the-live-check). Suites: `test-team-transport` (the transport against the fake GitHub), `test-team-authorship` (the one rule), `test-team-accept`, `test-team-privacy`, `test-team-text`, `test-team-versions`, `test-team-routes`, `test-team-pages`, `test-team-people`, `test-team-merge` (real git), `test-team-pr`, `test-team-mcp-context`, `test-team-brain`, `test-team-words`, `test-setup-team`, `test-live-team-check`, and the end-to-end `scripts/e2e-team-people.mjs`.
 
 ### The Windows app (2026-11-20)
 
