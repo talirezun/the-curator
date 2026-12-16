@@ -528,6 +528,10 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   const line = (o) => HM.presenceModel({ ...base, here: [{ ...base.here[0], ...o }] }, { now: N }).chips[0].line;
   ok(line({}) === 'ticket-search · last read 2 min ago' && line({ lastSavedAt: ago(1) }) === 'ticket-search · last save 1 min ago' && line({ lastSavedAt: null, lastReadAt: undefined }) === 'ticket-search', 'last read or last save, the newer; nothing about a save that is missing');
   ok(line({ state: 'used', inUseNow: false, lastUsedAt: ago(60), lastReadAt: ago(60) }) === 'ticket-search', 'a read as old as "used 1 hr ago" is not said twice');
+  // The answer is kept (a minute by the server, longer by Home, which paints its last one first): its own `now` stands still, the person's clock does not.
+  const back = (m) => new Date(Date.now() - m * 60000 - 1000).toISOString();
+  const kept = { ...base, now: back(30), here: [{ ...base.here[0], state: 'used', inUseNow: false, lastUsedAt: back(90), lastSavedAt: back(40), lastReadAt: undefined }] };
+  ok(/last save 40 min ago/.test(HM.presenceModel(kept).chips[0].line), '★ an answer kept for 30 minutes: ages are counted from now, not from when it was made', HM.presenceModel(kept).chips[0].line);
 
   // Other people.
   const people = [{ person: 200, name: 'Ben Ito', asOf: ago(14), confirmation: 'confirmed', saves: [sv('codex', 'Codex', 20, { computer: 'ThinkPad', task: task('T-009', 'Highlight matches', 'in-progress') })] },

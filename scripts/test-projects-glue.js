@@ -142,6 +142,19 @@ section('§1 audit M1 — before a first save the needs-you items are drawn AND 
   ok(/◆|data-state="needs-you"/.test(page.slice(0, page.indexOf('data-prj-panel'))) && new RegExp(items.length + ' need').test(words(page)), 'the header says "N need a step" and the tab carries the ◆ count', words(page).slice(0, 200));
 }
 
+{
+  // The tabs stand under the sentence and "This computer: …": both keep their place from the first paint on, so a press on
+  // a tab never meets empty page (v4.19.0: the line came 29 px late on every load, and presses were lost).
+  const CN = await import('../src/public/next/shared/computer-name.js');
+  const above = (h) => (h.slice(0, h.indexOf('kit-op-tabs')).match(/class="(?:kit-op-status|kit-op-subline|cn-line)"/g) || []).join();
+  const at = (read, computers) => { const g = glue(read ? payload('marker-missing') : null, read, read ? {} : { setup: null });
+    g.env.thisComputerLineHtml = () => CN.thisComputerLine({ computers, idPrefix: 'prj', showCount: true }); g.env.THIS_COMPUTER_PLACE = CN.THIS_COMPUTER_PLACE; g.env.prjCheckingShown = () => false;
+    g.api.renderProjectsPage(); return P.renderProjectsPage(g.calls.page); };
+  const first = at(null, null); const full = at(READ, { ok: true, thisComputer: { name: 'Mac mini' }, others: [] });
+  ok(/Mac mini/.test(words(full)) && above(full).split(',').length === 3 && above(first) === above(full), '★ the first paint keeps the place of every line above the tabs', [above(first), above(full)]);
+  ok(!/data-cn-act/.test(first) && /aria-hidden="true"/.test(CN.THIS_COMPUTER_PLACE), 'the kept place holds no control and says nothing');
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 one count source — the open project’s sidebar mark is the header’s count (m3)');
 {

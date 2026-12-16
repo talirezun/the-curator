@@ -56,10 +56,11 @@ export function lastCallMsOf(stamps, harnessId) {
 /**
  * THE ONE DECISION (A32): with its entry not found, does this harness still
  * call The Curator here (quiet), or has it lost its connection (a need)?
- * → true iff its last call is at most ENTRY_QUIET_MS old. Pure.
+ * → true iff its last call is at most ENTRY_QUIET_MS old, or its connection is
+ * open right now (an open connection is not lost, however long it was silent). Pure.
  */
-export function stillCallsHere(lastCallMs, nowMs) {
-  return Number.isFinite(lastCallMs) && lastCallMs > 0 && nowMs - lastCallMs <= ENTRY_QUIET_MS;
+export function stillCallsHere(lastCallMs, nowMs, openNow = false) {
+  return openNow === true || (Number.isFinite(lastCallMs) && lastCallMs > 0 && nowMs - lastCallMs <= ENTRY_QUIET_MS);
 }
 
 /**

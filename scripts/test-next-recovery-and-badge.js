@@ -629,5 +629,19 @@ ok(!!claudeVersion, 'CLAUDE.md still carries a `- **Version:** X.Y.Z` line');
 eq(claudeVersion && claudeVersion[1], pkgVersion,
   `CLAUDE.md's version line agrees with package.json (this is AGREEMENT, not a pinned literal — the pinned literal it replaced would have gone red on every future release)`);
 
+section('boot(): the notices above the view are asked for before the view (v4.19.0)');
+{
+  // The REAL boot(), run with every name it uses stubbed: which call comes first is what the browser sends first.
+  const calls = [];
+  const stub = (name) => new Proxy(function () {}, { apply: () => { calls.push(name); return undefined; }, get: (t, k) => (k === Symbol.toPrimitive ? () => name : stub(name + '.' + String(k))) });
+  const env = new Proxy({}, { has: (t, k) => k !== 'boot' && typeof k === 'string', get: (t, k) => (k === Symbol.unscopables ? undefined : k === 'undefined' ? undefined : stub(String(k))), set: () => true });
+  // eslint-disable-next-line no-new-func
+  new Function('env', 'with (env) { ' + extractFunction(appCode, 'boot', 'app.js') + '; return boot; }')(env)();
+  const at = (n) => calls.indexOf(n);
+  for (const n of ['checkModelRetirement', 'checkSettingsFiles']) {
+    ok(at(n) >= 0 && at('navigate') >= 0 && at(n) < at('navigate'), `${n}() runs before the first navigate(): its notice never lands on a drawn page and moves it under a press`);
+  }
+}
+
 console.log(`\nPassed: ${passed}   Failed: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

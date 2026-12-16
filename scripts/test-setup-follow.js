@@ -111,7 +111,7 @@ const env = {
   // The selection: what selectProject tells the rest of the app, in its order (the event, then the paint).
   selectProject: (domain, project) => { globalThis.__viewed = { domain, project }; doc.dispatchEvent(new CustomEvent('curator:viewed-project')); paint(); return Promise.resolve(); },
 };
-const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjSidebarDoor', 'prjSetupLine', 'prjOpenNeedCount', 'prjOpenNeedQuiet', 'wire'], env);
+const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjOpenNeedCount', 'prjOpenNeedQuiet', 'wire'], env);
 const bound = new Map();   // the view's ledger: one listener per element and event
 function paint() {
   side.paints++;
@@ -260,6 +260,43 @@ ok(crumb() === 'tide-tables' && doc.getElementById('su-folder-path').value === '
 ok(doc.activeElement.id === 'su-held' && globalThis.__viewed.project === 'exhibit-site', '…focus on that sentence; the project itself is selected', doc.activeElement.id);
 doc.getElementById('su-level-back').press(); await tick();
 ok(!/still open/.test(text(dock())), 'Back clears it');
+{
+  // Setup has not checked anything yet (the first seconds after a start); the page has. One state, one word, on both sides.
+  const line0 = { word: 'Not checked here', markKind: 'unknown', counted: false };
+  const read = (rows) => PMK.projectMark({ domain: 'early-computing', project: 'x', savedAnywhere: true, inUse: true, checkedAt: Date.now(), needRows: rows });
+  const S = (rows) => { const m = read(rows); return DRS.projectRowState(line0, m.kind === 'needs' ? m.page : null, rows.map(PMK.needClass)); };
+  const r = (id) => ({ needId: id, title: id });
+  const cls = (id) => PMK.needClass(r(id));
+  ok(cls('instructions') === 'instructions' && cls('instructions-old') === 'instructions-old', 'control: the rows are of the classes they name', [cls('instructions'), cls('instructions-old')]);
+  // The view's own function, lifted: the OPEN project's finished check decides, nothing else does.
+  const keep = { ...state }; const p0 = { domain: 'early-computing', project: 'ticket-search' };
+  Object.assign(state, { activeDomain: p0.domain, activeProject: p0.project, projectRead: { rows: [r('instructions')] }, setup: { ...p0, data: {} } });
+  env.prjNeeds = (x) => x.rows; env.prjNeedRow = (it) => it;
+  ok(JSON.stringify(mem.prjReadClasses(p0)) === '["instructions"]' && mem.prjReadClasses({ ...p0, project: 'harbor-docs' }) === null, '★ the view reads the open project’s own rows, no other project’s', mem.prjReadClasses(p0));
+  state.setup = { ...p0, data: null };
+  ok(mem.prjReadClasses(p0) === null, 'a check still running decides nothing');
+  for (const k of Object.keys(state)) delete state[k]; Object.assign(state, keep); delete env.prjNeeds; delete env.prjNeedRow;
+  ok(S([r('instructions')]).word === 'Needs you' && S([r('instructions')]).markKind === 'needs-you' && DRS.statusTarget('early-computing', 'x', S([r('instructions')])).flow === 'instructions', '★ the page read "no instructions": the list says Needs you, and the word leads to that fix', S([r('instructions')]));
+  ok(S([r('instructions-old')]).word === 'Needs you' && S([]).word === 'Ready', '…an old section that can stop an agent: Needs you too (F19); nothing: Ready', [S([r('instructions-old')]), S([])]);
+  ok(DRS.projectRowState(line0, null, null).word === 'Not checked here', 'not read by the page either: Not checked here');
+  ok(DRS.projectRowState({ word: 'Ready', markKind: 'ready' }, null, ['instructions']).word === 'Ready', 'once Setup has checked it, Setup’s word stands');
+}
+{
+  // …and with the panel CLOSED the list hears Setup's answer when it is there: nothing but a reload asked again.
+  const real = globalThis.setTimeout; const later = [];
+  globalThis.setTimeout = (f, ms, ...x) => (ms >= 3000 ? (later.push(f), 0) : real(f, ms, ...x));
+  const checking = overviewOf(); const it = checking.sections[1].items.find((i) => /ticket-search/.test(i.id)); it.state = 'checking'; it.needs = null;
+  await fresh({ ov: checking });
+  const wordOf = (n) => text(rowBtn(n).parentNode);
+  ok(dock().hidden && /Not checked here|Ready/.test(wordOf('ticket-search')) && SU.setupLeftNow().projects.find((l) => l.project === 'ticket-search').word === 'Not checked here' && later.length === 1, 'the app has just started, Setup is closed: the project is not checked yet, and ONE more reading is due', [wordOf('ticket-search'), later.length]);
+  const done = overviewOf(); done.sections[1].items.find((i) => /ticket-search/.test(i.id)).needs = [{ cls: 'instructions' }]; done.sections[1].items.find((i) => /ticket-search/.test(i.id)).state = 'needs-you';
+  world.ov = done; later.shift()(); await tick(); paint();
+  ok(dock().hidden && /Needs you/.test(wordOf('ticket-search')) && later.length === 0, '★ the check is done: the list says Needs you without a reload, and nothing more is asked', [wordOf('ticket-search'), later.length]);
+  // A check that never ends is asked for six times, then no more.
+  world.ov = checking; await SU.refreshSetup(); let n = 0; while (later.length && n < 50) { n++; later.shift()(); await tick(); }
+  ok(n === 6, 'a check that never ends is asked for six times, then left', n);
+  globalThis.setTimeout = real; await fresh();
+}
 {
   const T = (line) => DRS.statusTarget('early-computing', 'x', line);
   ok(T({ word: 'Ready', markKind: 'ready' }) === null && T({ word: 'Not checked here', markKind: 'unknown' }) === null, 'Ready and “Not checked here” lead nowhere: plain');

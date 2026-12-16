@@ -448,7 +448,7 @@ import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
 import { infoTip as kitInfoTip } from '../shared/button.js';
-import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
+import { thisComputerLine, THIS_COMPUTER_PLACE, wireThisComputerLine } from '../shared/computer-name.js';
 import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows, row as kitRowHtml } from '../shared/row.js';
 import { wireTable, nextSort } from '../shared/table.js';
@@ -3963,7 +3963,14 @@ function prjRowState(p) {
   if (!sl) return null;
   let mk = null;
   try { mk = prjMarkOf(p); } catch { mk = null; }
-  return projectRowState(sl, mk && mk.kind === 'needs' ? mk.page : null);
+  return projectRowState(sl, mk && mk.kind === 'needs' ? mk.page : null, sl.markKind === 'unknown' ? prjReadClasses(p) : null);
+}
+
+/** The need classes the OPEN project's own finished check found (its Needs you rows), or null when it has not checked. */
+function prjReadClasses(p) {
+  const open = state.setup && state.setup.domain === p.domain && state.setup.project === p.project ? state.setup : null;
+  if (!open || !open.data || p.domain !== state.activeDomain || p.project !== state.activeProject || !state.projectRead) return null;
+  try { return prjNeeds(state.projectRead).map((it) => needClass(prjNeedRow(it, open.data))); } catch { return null; }
 }
 
 /** v4.19.0 (F18): the status word as a press into Setup, or '' (nothing for Setup to solve: the plain mark stays). */
@@ -5097,7 +5104,9 @@ function renderProjectsPage() {
     needs: taskNeedN ? needs.length + taskNeedN : prjOpenNeedCount(needs),
     needsQuiet: taskNeedN === 0 && prjOpenNeedQuiet(needs) === true,
     // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
-    subline: thisComputerLineHtml(computersRead, 'prj', true),
+    // Its place is kept while the reading is out: the tabs under it never move under a press.
+    subline: thisComputerLineHtml(computersRead, 'prj', true) || THIS_COMPUTER_PLACE,
+    reading: !read,
     domain, project,
     counts: { harnesses: rows ? rows.length : undefined },
     panelHtml: panel,

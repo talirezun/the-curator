@@ -50,7 +50,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { upWorld, downWorld } from './world-computers.mjs';
 import {
   findBrowser, openBrowser, makePage, goto, reload, settled, evalSafe, pressSel, pressPoint, key, setUiDetail,
-  couldNotDraw, signature, enumerate, pointForKey,
+  couldNotDraw, signature, enumerate, pointForKey, judgeSelfCheck,
 } from './test-helpers/press-kit.mjs';
 
 const args = process.argv.slice(2);
@@ -78,7 +78,7 @@ const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padS
 
 // ── Screen recipes ───────────────────────────────────────────────────────
 // A recipe is the way to a screen from a fresh load: the view, then real
-// presses. Each step: { view } | { press: css, text?: regex-source } | { setup: true }.
+// presses. Each step: { view } | { press: css, text?: regex-source } | { setup: true } | { unsent: true }.
 
 async function applyCombo(page, origin, combo) {
   await setUiDetail(page, combo.mode === 'pro');
@@ -102,6 +102,10 @@ async function runRecipe(page, ctx, steps) {
       await pressSel(page, st.press, st.text || null);
       await delay(250);
       await settled(page, { quiet: 500, max: 12000 });
+    } else if (st.unsent) {
+      // Backup › Changes exists only while something waits to be sent (sync/model.js backupTabItems), and this walk presses
+      // Back up now for real: one page is changed first, so the tab is there to press, every time the screen is built.
+      writeFileSync(path.join(ctx.unsentDir, 'press-walk.md'), '# Press walk\n\nChanged ' + new Date().toISOString() + '\n');
     } else if (st.setup) {
       const open = await evalSafe(page, () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden; });
       if (open !== true) { await pressSel(page, '#rail-setup'); await delay(300); await settled(page, { quiet: 500, max: 12000 }); }
@@ -145,7 +149,7 @@ async function discover(page, ctx) {
   for (const p of projectList) {
     await tabsOf([{ view: 'memory' }, { press: '#sidebar .cur-sb-row', text: esc(p) }], "Agents' brain › " + p, 'memory:' + p);
   }
-  await tabsOf([{ view: 'sync' }], 'Backup', 'sync');
+  await tabsOf([{ unsent: true }, { view: 'sync' }], 'Backup', 'sync');
   await tabsOf([{ view: 'settings' }], 'Settings', 'settings');
   // Setup has two levels (v4.17.1, A31): level 1, then every line's own page (a project, an agent, Backup, Recent changes …).
   // Its old sections had a head to open; with those gone this walk had opened no Setup page at all over Home.
@@ -294,8 +298,12 @@ try {
       const press = PRESS_COMBOS.includes(combo.name);
       await page.setViewport(combo.width, 1000, 1);
       await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: combo.theme }] });
-      const ctx = { origin: s.origin, combo };
+      const ctx = { origin: s.origin, combo, unsentDir: world.W.computers.find((c) => c.key === s.key).domains };
       await goto(page, s.origin + '/');
+      // On a page that stands still; a late reading of the app's own may fall into one try, never into three.
+      let judge = null;
+      for (let i = 0; i < 3; i++) { await settled(page, { quiet: 600, max: 15000 }); judge = await judgeSelfCheck(page); if (!judge) break; }
+      if (judge) throw new Error('the press judge is wrong, so no verdict below would count: ' + (judge.__error || judge));
       let screens = [];
       try { screens = await discover(page, ctx); } catch (e) { report.results.push({ computer: s.name, combo: combo.name, discoverError: String(e.message || e) }); log('discover failed', e.message); continue; }
       log(`${s.name} · ${combo.name}: ${screens.length} screens, ${press ? 'pressing' : 'drawing'}`);

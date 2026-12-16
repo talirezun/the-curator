@@ -853,7 +853,8 @@ const isOpen = (h) => !!h && (h.openNow === true || h.state === 'open-now' || h.
  *  later folded into one quiet line. */
 export function presenceModel(p, o = {}) {
   if (!p || p.ok !== true) return null;
-  const now = num(o.now) !== null ? o.now : (Date.parse(p.now) || Date.now());
+  // This clock, never the answer's own `now`: the answer is kept (a minute by the server, longer by Home), and its ages would stand still with it.
+  const now = num(o.now) !== null ? o.now : Date.now();
   const all = (Array.isArray(p.here) ? p.here : []).filter((h) => h && str(h.id) && str(h.label));
   // N-6: the Claude app is shown ONCE. A v4.12-shaped chat-app entry beside a
   // harness row of the same app becomes that row's chat sub-line.
@@ -1159,7 +1160,7 @@ export function activityModel(p, o = {}) {
     const h = (Array.isArray(p.here) ? p.here : []).concat(Array.isArray(p.hereIdle) ? p.hereIdle : []).find((x) => x && x.id === id);
     return h && str(h.label) ? h.label : id;
   };
-  const now = num(o.now) !== null ? o.now : (Date.parse(p.now) || Date.now());
+  const now = num(o.now) !== null ? o.now : Date.now();
   const here = a.here.filter((r) => r && Array.isArray(r.buckets) && r.buckets.some((n) => n > 0)).map((r) => ({
     id: r.id, label: labelOf(r.id), buckets: r.buckets.map((n) => (Number.isInteger(n) && n >= 0 ? n : null)),
   }));

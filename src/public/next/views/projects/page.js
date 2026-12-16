@@ -194,7 +194,7 @@ export function renderProjectsPage(m) {
     place: 'Projects',
     title: String(m.title || 'Project'),
     info: infoTip({ id: 'prj-page-info', key: 'context.page' }),
-    sentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : ''),
+    sentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),   // an empty line (objectPage drops a blank one) keeps the sentence's place, so the tabs under it stay
     statusMark: mark,
     // v4.17.0 (owner A8, s01): the header's ONE action, always — the door to
     // this project in Setup. "Connect an agent harness" and the ··· menu

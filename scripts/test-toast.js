@@ -281,6 +281,9 @@ section('§6 — the stylesheet: linked, token-only, reduced motion honoured');
     /<link rel="stylesheet" href="\/next\/shared\/toast\.css">/.test(html));
   const css = read('src/public/next/shared/toast.css').replace(/\/\*[\s\S]*?\*\//g, '');
   ok('no --text-dim (it does not exist in this app)', !/--text-dim/.test(css));
+  // The place itself is measured in a browser (e2e-projects 08c, three widths); this only keeps the rule from going.
+  ok('while a drawer with buttons is open, a message stands clear of its footer, at every width',
+    /body:has\(\.reader-scrim\.open \.kit-drawer-foot\) \.cur-toast-region \{ bottom: 84px; \}/.test(css) && /min-width: 1180px[\s\S]{0,160}right: 640px/.test(css) && /max-width: 560px[\s\S]{0,120}bottom: 136px/.test(css));
   const reduce = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(css);
   ok('the arrival animation is switched off under prefers-reduced-motion',
     !!reduce && /\.cur-toast \{ animation: none; \}/.test(reduce[1]), reduce && reduce[1]);

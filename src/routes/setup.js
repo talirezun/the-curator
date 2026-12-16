@@ -449,7 +449,8 @@ export async function attachInUse({ domain = null, project: name, pairs, machine
       t.use.lastCallAt = last ? new Date(last).toISOString() : null;
       // v4.19.0 (F17, owner T1): Antigravity's calls carry no name of their own (`other`), so the label alone said
       // "Not connected here" beside "in use now". The ONE proof (in-use.js proofHereOf) also counts its save from here.
-      t.use.callsHere = stillCallsHere(proofHereOf({ stamps: f.stamps, sessions, saves: savesHere, connected: f.connected || [] }, t.id).lastAt, now);
+      // …and an OPEN connection proves itself, however long ago its last call was: "open now" never stands beside "Not connected here".
+      t.use.callsHere = stillCallsHere(proofHereOf({ stamps: f.stamps, sessions, saves: savesHere, connected: f.connected || [] }, t.id).lastAt, now, u.openNow);
       // …and has it LOST its connection (Setup's need, the same predicate as
       // setup-overview connectFacts)? The page says so only where no entry is found.
       t.use.lost = !t.use.callsHere && lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
