@@ -1185,1614 +1185,592 @@ flowchart LR
 
 ## 7. Finding your way around
 
-**In the Mac app**, the interface is simply the window — there is nothing to open.
+**In the Mac app and the Windows app**, the interface is simply the window: there is nothing to open.
 
-**In the browser install**, with the server running, open your web browser (Chrome, Safari, Firefox — any browser works) and go to:
+**In the browser install**, with the server running, open your web browser (Chrome, Safari, Firefox: any browser works) and go to:
 
 ```
 http://localhost:3333
 ```
 
-> `localhost:3333` means "a web page running on your own computer, on port 3333". It only works when your server is running and is not accessible to anyone else on the internet.
+> `localhost:3333` means "a web page running on your own computer, on port 3333". It only works while the server is running, and nobody else on the internet can reach it.
 
-> **Everything from here to the end of this guide is the same in both.** The rail, the views, the buttons, the keyboard shortcuts — same code, same screens. The remaining places where the Mac app differs are [§16 → Version and updates](#version-and-updates), [§16 → Knowledge folder](#knowledge-folder--where-your-domains-live), and a handful of [troubleshooting](#18-troubleshooting) entries.
+> **Everything from here to the end of this guide is the same in all of them**: same rail, same pages, same buttons. The few places where an install differs say so, for example [Version and updates](#version-and-updates) and [Knowledge folder](#knowledge-folder--where-your-domains-live).
 
 ### The layout
 
-There are no tabs across the top. Everything is reached from a narrow **icon rail down the left edge**, and the screen is three columns: the rail, a **contextual panel** beside it that changes with the view, and the **main column**.
-
-At the very top of the rail is **the mark — and it is a button.** Click it to
-go **Home**: one list of everything that needs you, across your three brains.
-
-**The rail is Home and your three brains** (since 2026-12; it was Ask · Domains · Projects from
-v3.64.0). **Every icon carries its name underneath it**, and each brain wears its own colour on
-its icon — chrome only, never a state:
+The screen has three columns: a narrow **icon rail down the left edge**, a **sidebar** beside it that changes with the page, and the **main column**. Home, Team's brain, Backup and Settings have no sidebar.
 
 ```
- ⌂  Home            what needs me, anywhere?
- ✳  Your brain      your domains — what is in them, are they healthy, add to them
- △  Team's brain    your Shared Brains — what you send, what you get, who wrote it
- ◎  Agents' brain   your projects — the notebook your agents share
+ (mark)             goes Home
+ Home               what needs me, anywhere?
+ Your brain         your domains: what is in them, are they healthy, add to them
+ Team's brain       your Shared Brains: what you send, what you get, who wrote it
+ Agents' brain      your projects: the notebook your agents share
  ───
- ⟳  Backup · Pro · Settings
+ Setup · Backup · Pro · light / dark · Settings
 ```
 
-| Rail item | Caption | What it's for |
-|---|---|---|
-| **Home** | Home | **Needs you** — one list across the three brains, each row tagged with its brain and holding one button — then one card per brain. See [§7d](#7d-home-and-teams-brain). Where a first launch opens. |
-| **Your brain** | Your brain | Your domains (it was **Domains**): one subject at a time — its pages, its health, adding sources. |
-| **Team's brain** | Team's brain | Your **Shared Brains** (it was the domain page's Shared Brain tab and a separate Shared Brain view): one table of every Shared Brain you are in, and one page per Shared Brain. No sidebar. See [§7d](#7d-home-and-teams-brain). |
-| **Agents' brain** | Agents' brain | Your projects (it was **Projects**): a notebook your agents share. Tabs **Now · Agent harnesses · Project context**; see [Project context — what the screen shows](#project-context--what-the-screen-shows). |
+| On the rail | What it is for |
+|---|---|
+| **Home** (the mark at the top goes there too) | Who is working where, then **Needs you**: one list across everything, each row with one button. A first launch opens here. See [§7d](#7d-home-and-teams-brain) |
+| **Your brain** | Your domains: the pages, adding sources, Health. See [§10](#10-manage-your-domains) |
+| **Team's brain** | Your **Shared Brains**: one list, and one page for each. See [§7d](#7d-home-and-teams-brain) |
+| **Agents' brain** | Your projects: where the work stands, which agents can go on, and what they read first. See [below](#project-context--what-the-screen-shows) |
+| **Setup** | A panel on the right that connects and repairs things on this computer. The number under it is what is left. See [§5](#5-first-run--the-setup-panel) |
+| **Backup** | Your private copy on GitHub, and the way to your other computers. A number on it counts what waits. See [§15](#15-backup-across-computers) |
+| **Pro** | The switch between the simple layout and every detail. It is free and never hides a warning, a cost or a task. See [§7c](#7c-simple-and-pro) |
+| **Sun / moon** | The light or the dark theme. Also in **Settings › General**, beside the **text size** (four steps, for the whole app) |
+| **Settings** | Four tabs: **General**, **AI model & keys**, **Knowledge folder**, **Trash**. See [§16](#16-settings) |
 
-**One name per brain, everywhere:** *Your brain*, *Team's brain*, *Agents' brain* — on the rail,
-in each page's kicker, in drawers and on Home's cards. (The longer *Your team's brain* and *Your
-agents' brain* are retired.)
-
-**Ask is the name, and it is a button, not a rail item.** Every brain's header carries **Ask**:
-**Ask ‹Shared Brain›** on a Shared Brain's page, **Ask a Shared Brain** on the list, **Ask** on Home.
-It opens the same Ask as before — and Ask still answers **one wiki at a time** (its domain chips
-pick which), so Ask on Home opens it on the domain you used last, and the Shared Brains' Ask opens it
-on that Shared Brain's read-only copy. Past conversations are in the Ask's own list. The view was
-not removed: a screen you last had open there still restores.
-
-Then, at the **bottom of the rail**, separated by a gap:
-
-| Rail footer | Caption | What it's for |
-|---|---|---|
-| **☀/☾ theme toggle** | — | Switch between the dark and light themes. Also in **Settings → General → Appearance**, alongside a **text size** control — four steps from compact to largest, applied across the whole app and remembered in this browser. It scales the type, button and text-box labels included; control heights and icons deliberately stay put, so buttons don't grow into each other. |
-| **Backup** | Backup | Back your wiki up to a private GitHub repository and carry it to your other computers (it was captioned **Backup** until 2026-12; the page is titled **Backup and your computers**, and its button is still **Back up now**). |
-| **Pro switch** *(v4.2.0)* | Pro | The simple layout, or every detail and control in tables. Directly above Settings, so it is on every screen; free, and never hides a warning, a cost or a task — see [§7c](#7c-simple-and-pro). |
-| **Settings** | Settings | Five tabs: General (version, updates, appearance, Pro), AI model & keys (keys, your model, spending limits), Knowledge folder, Agents, Trash. |
-
-Hovering a rail icon shows its full name, and that is also the name a screen reader announces.
-(Until v4.3.0 one caption was shortened — **Project context** read *Context*; the place is now
-simply **Projects**.)
-
-> **The main column got wider in v3.54.0 — 900px to 1200px.** On a large
-> monitor, Add, Shared Brain, Projects and Settings used to sit in a
-> narrow strip with the rest of the window empty, while Ask filled it. They
-> now use the width, so cards and tables can sit side by side. **Paragraphs did
-> not get wider**: a run of prose still stops at about 66–68 characters, which
-> is where a line stays comfortable to read. The rule is *cap the sentence,
-> never the card* — so a wide window buys you more table and more list, not
-> longer lines.
+**Ask is a button, not a place on the rail.** Home has **Ask** and **Add a source**; a domain's page has **Ask ‹domain›**; Team's brain has **Ask a Shared Brain**. All open the same Ask, which answers from **one wiki at a time**: you pick which in the question box. Your earlier conversations are in Ask's own list. See [§9](#9-ask-your-brain).
 
 ### On a narrow window *(v3.76.0)*
 
-The layout adapts to the window's width, in three steps:
-
 | Window width | What changes |
 |---|---|
-| **1100px and wider** | Nothing. Rail, contextual panel (272px) and main column, as described above. |
-| **800–1099px** | The contextual panel narrows to 240px so the main column keeps more room. If the **Setup** panel is open, it sits **across the top** of the main column instead of down its right side, and the page starts below it — nothing is covered, and it takes at most about half the window's height (it scrolls inside itself past that). |
-| **Under 800px** | The contextual panel folds away and the main column takes the full width. A **Sidebar** button appears at the top of the rail, just under the logo: press it to slide the panel out over the main column. It closes again when you pick something in it (a conversation, a domain, a project, *New conversation*), when you click beside it, when you press **Esc**, or when you press **Sidebar** again. Page previews open over the whole main column. |
-| **Under 600px** (a phone) | The rail becomes a **top bar**: a menu button (**☰**), the place you are in (its brain's tile and name) and the **Sidebar** button. **☰** opens every place — Home, Your brain, Team's brain, Agents' brain, Backup, Pro, Settings — as a panel over the page (a small ◆ on it when something needs you); a choice, **Esc** or a press outside closes it. The page takes the whole width: tab names scroll sideways when they do not fit, and every priced button is whole on screen, its price never cut. |
+| **1404 px and wider** | Nothing: an open **Setup** panel stands beside the page |
+| **1100 to 1403 px** | On a page with a sidebar, **Setup** lies over the right edge instead of beside it. Close it with its ×, or press **Wide panel** (from 1132 px): then the sidebar steps aside and Setup stands beside the page |
+| **800 to 1099 px** | The same, and the sidebar is a little narrower |
+| **Under 800 px** | The sidebar folds away. A **Sidebar** button at the top of the rail slides it out over the page; it closes when you pick something, click beside it, press **Esc** or press the button again |
+| **Under 600 px** (a phone) | The rail becomes a **top bar**: a menu button, the name of the place you are in, and **Sidebar**. The menu opens every place; a small ◆ on it says that something needs you |
 
-Measured on the same two domains before and after, with the Setup panel open: at an
-800px window the page's usable width went from **197px to 421px**; at 568px, from **74px to
-440px**. No screen scrolls sideways at either width.
-
-The **Mac app** window cannot be made narrower than **960px**, so there you will only ever see the
-first two steps; the fold-away panel is for the browser install, or a browser tab you have made
-narrow.
+No screen scrolls sideways at any of these widths. The **Mac app** window cannot be narrower than **960 px**, so the last two rows are for a browser.
 
 ### Which screen you land on
 
-**The first time you open The Curator, it opens on Home** — what needs you, and one card per
-brain (on a fresh install, the cards say what is not there yet).
-
-**After that, it opens wherever you left off.** The Curator remembers the last
-screen you were on, per browser, and returns you to it. Two deliberate exceptions:
-
-- If a screen **failed to load** last time, that one is not restored. You get
-  Home instead, rather than the same error every launch.
-- If an update **removes or renames** a screen, a stored name that no longer
-  exists is ignored and you get Home.
-
-Nothing is remembered across computers; this is a per-browser preference, not
-part of your wiki.
+The first launch opens on **Home**. After that, The Curator opens where you left off, in each browser separately. If a screen failed to load last time, or no longer exists after an update, you get Home instead.
 
 ### Moving between places *(v4.5.1)*
 
-Press a place on the rail and its highlight moves at once. The old page then
-fades out over about a tenth of a second while the new one fades in under it,
-so you never look at a blank column, and you can click or type in the new page
-straight away — nothing waits for the fade. Each place shows what it last knew
-the moment you arrive (your domains, your back up status, the conversation you had
-open, the project you were on) and checks for news in the background; if a
-check takes more than a moment (over about 150 ms), Backup says **— checking…**
-beside the count until it lands — shown once and held, never blinking, and the
-same with reduced motion — and anything that changed is redrawn in place. Domains, Projects, Backup and Settings
-come back at the scroll position you left them at; Ask opens at the newest
-message; a door that goes somewhere specific (**Open in Projects**, **Connect an
-agent**) starts at the top. If your system asks for **reduced motion**, the
-swap is instant, with no fade at all. Switching to another knowledge folder
-clears what the places remember, so the next visit reads the new folder.
+Press a place on the rail and it opens at once with what it last knew; news is checked in the background and redrawn in place. Your brain, Agents' brain, Backup and Settings come back where you had scrolled to; Ask opens at the newest message. If your system asks for **reduced motion**, there is no fade.
+
+If you typed something into a panel that is still open and press another place, the app first asks **Discard what you typed?** **Keep editing** stays, **Discard and go** leaves.
 
 <a id="what-changed-in-v3640-and-why"></a><a id="what-changed-in-v3490-and-why"></a>
 ### Four things are not rail destinations
 
-**Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a conversation answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. *(v4.5.1)* When the overlay holds text you typed into one of its fields (a folder path, an agent's name), a click outside it does not close it — use **Esc** or **✕** — and a rail press first asks **Discard what you typed?** (**Keep editing** stays; **Discard and go** goes). See [§11](#11-read-a-wiki-page).
-
-**Health** lives **inside a domain**. Open **Your brain**, pick a domain, and the **Health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
-
-**Add** lives inside a domain too, as of v3.64.0 — the **Add** tab of the domain page (the **Add** section until v4.4.0),
-where the files land. It is the same panel, not a copy of it. The full-page Add view has no
-button any more; it still opens if it was the last screen you used.
-
-**Shared Brain** is the same shape: the **Shared Brain** tab of each domain page shows the
-connections *that* domain contributes to. Since v4.7.0 you turn the feature on, join a group or set
-one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the
-tab's own buttons); the full view is still there, in Pro (**Open the Shared Brain page**). See [§7b](#7b-the-three-places--ask-knowledge-context).
+- **Reading a page** happens in a panel that slides over the page: press a citation in an answer, or a page in a list. **Esc**, the ✕ or a click beside it closes it. See [§11](#11-read-a-wiki-page).
+- **Health** is a tab of each domain's page, because a problem always belongs to one wiki. See [§17](#17-wiki-health).
+- **Adding a source** is the **Add** tab of each domain's page, and the button **Add a source** on Home. See [§8](#8-add-a-source).
+- **Ask**: see above.
 
 ### How help works in the app
 
-Every screen in The Curator explains itself the same way. Once you know the
-shape you can stop reading it and just use it.
+A small **ⓘ** sits after a title. Click it to open a short explanation; click again or press **Esc** to close it. Inside: one plain sentence, sometimes a small picture or table, up to three short points, and a card at the foot that opens the right section of this guide in your browser.
 
-**The mark.** A small violet **ⓘ** sits at the end of a title or a block
-heading. Click it to open a panel with a violet left edge; click again, or
-press **Esc**, to close it. That is the whole affordance everywhere in the
-app: one colour, one shape, one meaning — "there is an explanation here."
-
-**What is inside the panel (since v3.71.0).** Every ⓘ opens the same shape,
-top to bottom:
-
-| Part | What it is |
-|---|---|
-| **Lead** | One plain sentence — what this thing is, in your own words |
-| **Picture** *(sometimes)* | A small diagram, a table or a short list of steps — the fastest way to show, not just tell |
-| **Points** | Up to three short lines, one idea each, each with a small icon |
-| **Try** *(sometimes)* | One sentence naming a control on this same page, worth pressing |
-| **User guide card** | A link at the foot of the panel — book icon, the section title, and an arrow showing it opens in your browser |
-
-An explainer is written for someone who has never read this guide and never
-will; anything longer than that lives here, one click away behind the card.
-
-**Nothing you need is hidden behind it.** Explanations fold. These never do:
-
-- **warnings and banners** — a warning you have to click to find is not a warning
-- **what something costs** — the price stays on the button
-- **refusals and errors** — including the reason a scan would not start
-- **the result of something you just pressed** — a self-test outcome, a saved
-  confirmation, a validation message
-- **anything that depends on the state of your project** — an explainer reads
-  true whether you have one document or a hundred, so it never says "nothing
-  here yet" or "Start here."
-
-If a fold is open when the screen refreshes underneath you, it stays open.
-
-**Since v3.67.2, one rule also separates a passing confirmation from a warning.** Confirmation of
-something that just worked — a copy, for instance — appears briefly in the bottom-right corner and
-closes on its own; it never carries a cost, a destructive outcome, a failure, or anything still
-blocking you. Anything that qualifies as one of those stays on the page, unfolded, exactly as the
-list above already required — a warning, a cost, a refusal and a result never move to the
-corner and time out.
-
-**Every top-level ⓘ opens with the same frame.** Brain → Shared Brain → Agent memory, in
-that order, with "you are here" marked on the place you are reading from — because everything in
-The Curator is one connected system: build a brain from what you read, share it with a
-team, and give it to your agents. See [What is this app?](#1-what-is-this-app).
-
-**The block shape is no longer Settings-only.** A heading, a short lede with its ⓘ at the end, a
-body, and a hairline before the next block — that is now a shared piece any screen can be built
-from, and [Project context](#project-context--what-the-screen-shows) was the first outside Settings to
-use it (*v3.55.0*). Since v4.3.0 the Projects page is built from the newer [shared
-kit](#the-shared-kit-v430) instead, and each of its tabs opens with one sentence and a **How this
-works** door — the same ⓘ mechanism, with a word on it.
+**Nothing you need is hidden behind it.** Warnings, what something costs, refusals, errors and the result of what you just pressed are always on the page itself. A short confirmation of something that worked (a copy, for example) may appear in the bottom-right corner and close by itself; a warning, a cost or a failure never does.
 
 ### Buttons — what the look tells you
 
-Buttons are a system, not a palette. **The look is the button's job, not its
-importance**, and it is the same on every screen:
+The look says what kind of press it is, the same on every screen:
 
-| Look | Name | What it means | Example |
-|---|---|---|---|
-| **Filled violet** | primary | *The* action that finishes the step in front of you. There is at most one per card, row or panel | **Choose files**, **Connect**, **Back up now** |
-| **Outlined** | secondary | Every other real action — fetch, test, inspect, go back | **Check for updates**, **Change who plans**, **Check again** |
-| **Plain text, no box** | ghost | Reversible or dismissive: Cancel, Dismiss, Close, Copy, Skip, Disconnect | **Copy**, **Cancel** |
-| **Violet tint with a ✦** | spends money | This one makes a paid AI call — and the estimate is written on the label | **Add**, **Start batch**, **Save to wiki**, **Verify AI connection · $0.0001** |
-| **Red tint** | destroys data | Deletes something. Filled red only ever appears **inside a confirmation dialog**, where deleting *is* the action you came for | **Delete**, **Revoke** |
+| Look | What it means | Example |
+|---|---|---|
+| **Filled violet** | *The* step in front of you. At most one in a card, row or panel | **Choose files…**, **Connect**, **Copy "continue" prompt** |
+| **Outlined** | Every other real action | **Check for updates**, **Change who plans**, **Check again** |
+| **Plain text, no box** | Reversible or dismissive | **Cancel**, **Close** |
+| **Violet with a ✦ and a price** | This one makes a paid AI call, and the estimate is on the button | **Add 2 to the wiki**, **Save to wiki** |
+| **Red** | Deletes or removes something. Filled red appears only where you confirm it | **Delete…**, **Delete domain** |
 
-Two things follow from that, and both are deliberate:
-
-- **The buttons that cost you something are never the most inviting thing on
-  screen.** A paid or destructive action is *tinted*, never filled and never
-  glossy, so a filled violet button is always safe to press.
-- **A panel with two filled buttons is a bug**, not a choice. If you see one,
-  it is worth [reporting](https://github.com/talirezun/the-curator/issues).
-
-Buttons come in two heights and you do not have to think about which: a button
-standing on its own in a section is the regular size, and a button inside a
-card, a row or a table is the small one.
-
-**The pointer tells you what you can press (v4.2.0).** Anything that opens or does
-something — a button, a row, a menu item, a link — turns the mouse pointer into a
-**hand** when you point at it; a control you cannot use right now shows the
-**not-allowed** pointer instead, and plain text and empty space keep the arrow. In every
-drop-down menu (the model picker, **+ Add a domain**, the
-reading budget, the filters) the row under the pointer, or the one the arrow keys are on,
-is **highlighted** in both the dark and the light theme. Before v4.2.0 the pointer never
-changed and the highlight was invisible in the dark theme, so a menu that worked read as
-broken.
+The mouse pointer turns into a **hand** over anything you can press, and into **not allowed** over a control you cannot use right now.
 
 <a id="where-did-that-tab-go"></a><a id="the-previous-interface-is-gone-as-of-v3410"></a>
-**Coming from a version before v3.64.0?** Add, Pages, Health and Shared Brain of one domain are on that domain's own page in **Your brain**; Ask and Add are buttons on Home; Backup and Settings are at the bottom of the rail. The old interface at `/old` was removed in v3.41.0.
+**Coming from a version before v3.64.0?** Add, Pages and Health of one domain are on that domain's page in **Your brain**; Shared Brains are in **Team's brain**; Ask and Add are also buttons on Home; Setup, Backup and Settings are at the bottom of the rail. The old interface at `/old` was removed in v3.41.0.
 
 ### Project context — what the screen shows
 
 > **A project is a notebook your agent harnesses share: they read it when they start, and write in
-> it when they stop.**
+> it when they stop.** An **agent harness** is the app an AI agent runs in: Claude Code, the Claude app, Codex, Antigravity, OpenCode and the like.
 
-An **agent harness** is the app an AI agent runs in — Claude Code, Claude Desktop, Codex, Cursor,
-Antigravity, opencode and the like.
+Open **Agents' brain** and pick a project in the sidebar. The page has a header and **three tabs, the same in Simple and in Pro**:
 
-The rail item is **Projects**. The page is
-headed **Agents' brain / Projects**. Pick a project in the sidebar and the page shows **one
-project**: a header, then **three tabs — Handoffs · Agent harnesses · What they read** — the
-same three in Simple and in Pro. While the project is orchestrated
-(v4.18.0), the first tab reads **Tasks** instead of **Handoffs**: [§13f](multi-harness-guide.md#what-you-see).
+| Tab | The question it answers |
+|---|---|
+| **Handoffs** | Where does the work stand, who can go on, and does anything need me? |
+| **Agent harnesses** | Where is each agent connected, and what is missing? |
+| **What they read** | What does every agent read when it starts? |
 
-**The words on this page (v4.13.0).** A **save** is one write by an agent harness. A **handoff** is
-what a save leaves for the next agent (until v4.13.0 the page said *note*). The **latest handoff**
-of each agent harness on each computer is kept in full; an older save keeps only its headline. The
-files on disk keep their names — `state/`, `current.md`, the `scope` argument — see [The word on
-screen and the word on disk](#the-word-on-screen-and-the-word-on-disk).
+While one agent plans the work, the first tab is called **Tasks** ([what you see then](multi-harness-guide.md#what-you-see)). How to work with several agents, several computers or other people is in its own guide: [One project, several AI agents](multi-harness-guide.md).
 
-![The Projects page as it was in release 6.1, before round 3, on the synthetic demo workspace, light theme: the header with its sentence and the Connect an agent harness button, the relay for the last 7 days with its next-session page, a Who can continue from it list, an amber needs-you band and the tabs Now, Agent harnesses and Project context. Round 3 and v4.13.0 replaced this layout; the diagram below shows the page as it is now.](images/curator-projects-page.png)
-
-*This picture predates round 3 and shows an old layout. The diagram below describes the page as it is now.*
+**Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full; an older save keeps only its headline.
 
 ```text
-┌─ Agents' brain / Projects ──────────────────────────────────────────────┐
-│ exhibit-site ⓘ                     [Connect an agent harness]   [···]        │
-│ Claude Code and Codex can continue from Claude Code's handoff, 8 min ago.     │
-│                                                          ◆ 1 need a step      │
-├───────────────────────────────────────────────────────────────────────────────┤
-│  Handoffs  │  Agent harnesses  │  What they read                              │
-├───────────────────────────────────────────────────────────────────────────────┤
-│ Needs you            ◆ Codex · Instructions old           [Fix]  [›]          │
-│ Latest handoff   (Claude Code · this computer · 8 min ago)  ›  opens it       │
-│    headline · one line · 3 next steps · 1 open question · 2 more parts        │
-│        └──► Who can continue on this computer:  ✓ Claude Code   Resumes       │
-│                                                  ◆ Codex  Instructions old    │
-│ Handoffs · last 7 days                                                        │
-│   Mac mini     ●──●────●●──────◉ ┊ now      (every dot opens that save)       │
-│   MacBook Pro  ──●─────────●──── ┊                                            │
-│ Earlier work (3)                                                       ›    │
-│ Every save   41 saves = 4 handoffs kept in full + 37 replaced …          ›    │
-└───────────────────────────────────────────────────────────────────────────────┘
+Agents' brain / Projects                                   [Setup for this project]
+exhibit-site ⓘ
+Claude Code and Codex can continue from Claude Code's handoff of 8 min ago.
+This computer: Studio Mac · Rename · 2 computers
+
+ Handoffs ◆1     Agent harnesses 3     What they read
+────────────────────────────────────────────────────────────────────────────────
+NEEDS YOU
+  Antigravity has 1 of the 2 Curator skills                    [Fix in Setup]  ›
+LATEST HANDOFF ⓘ
+  Claude Code · Studio Mac · 8 min ago      WHO CAN CONTINUE ON THIS COMPUTER
+  First column steps on the Studio Mac  ──►   Claude Code    ✓ Can continue  ›
+  2 next steps · 1 open question        ──►   Antigravity    ◆ 1 of 2 skills ›
+  [Copy "continue" prompt]
+HOW IT TRAVELS          this computer ── GitHub ── your other computer
+HANDOFFS · LAST 7 DAYS ⓘ
+  Studio Mac      ●──●────●●──────◉ now       (press a dot to open that save)
+  Travel MacBook  ──●─────────●────
+Earlier work (3)                                                              ›
+Every save                                                                    ›
 ```
 
 #### The header
 
-| Part | What it holds |
-|---|---|
-| **Brain kicker and title** | *Agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section) |
-| **One line of state** | What is really on disk and on this computer: who saved last and which agent harnesses can continue from it (*"Claude Code and Codex can continue from Claude Code's handoff, 8 min ago."*) |
-| **Setup for this project** | **Always secondary** (outlined). It opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) docked beside the page at this project. The view's one primary button is elsewhere (below) |
-| **"···"** | **Copy the instructions** (the block for the file your agent harness reads, [§13b](#making-sure-your-agent-actually-does-it)) |
-
-There is no page-wide at-a-glance band and no page-wide needs-you band. Each tab draws its own
-picture under the tab strip, and **needs-you items live in exactly one place: the top of the
-Handoffs tab**. **Check again** is on the Agent harnesses tab.
-
-<a id="the-picture-at-a-glance"></a>
+The project's name with **ⓘ**; one sentence saying whose handoff is the newest and which agent harnesses on this computer can continue from it; this computer's name (**Rename**); and one button, **Setup for this project**. It opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) beside the page at this project: its folder, instruction files, agents, **Orchestrate this project** and **Work with other people**. The page itself never connects or repairs anything: pages show, Setup does.
 
 #### The picture at a glance
 
-Each tab has one picture of its own, under the tab strip.
+Each tab has one picture: the **saves timeline** on Handoffs, the **grid** (a table in Pro) on Agent harnesses, and **What they read at the start** on What they read.
 
-| Open tab | The picture |
-|---|---|
-| **Handoffs** | **Handoffs · last 7 days** — the saves timeline, in Simple and in Pro: every save a dot on a straight lane, one lane per computer, a dashed *now* line, the latest handoff a ringed dot. **Every dot opens that save** in the drawer. Pro adds **7 days · 30 days · All**, one lane per agent harness × computer, and saves per day |
-| **Agent harnesses** | **The grid** — agent harness × computer ([below](#the-tabs)) |
-| **What they read** | **What they read at the start** — the start drawn to scale against the window, *measured just now* ([below](#the-tabs)) |
+On the timeline each save is a dot, one lane per computer; saves close together are one dot (*"N saves"*), and the ringed dot is the latest handoff. **Press a dot to open that save.** Pro adds **7 days · 30 days · All**, one lane per agent harness on each computer, and saves per day.
 
 <a id="the-needs-you-band"></a>
 
 #### Needs you — the one home of needs-you items
 
-At the top of the **Handoffs** tab, **Needs you** lists everything that needs a step from you,
-**one row per problem** and nowhere else on the page. *(Until v4.13.0 this list was called
-**Before your next session**, on the Next time tab.)* Each row has the **effect** as its title
-(for example *"Codex · Instructions old"*), the server's sentence as the detail line, **one fix
-button**, and a **›** that opens the row's drawer with its steps. The first row's fix is the view's
-**one primary button**. A fix appears once on the page. Amber means *needs you*, and only that: a
-warning that asks for nothing stays a plain notice. Every other place that names a project's need —
-Home, the grid on Agent harnesses — links here with **Fix it in Handoffs ›** (it was *Fix it in
-Next time ›*).
+At the top of the **Handoffs** tab, one row per problem: what is wrong as the title (*"Antigravity doesn't know this project"*), one line of detail, one button, and usually a **›** with more. The button is almost always **Fix in Setup**; for a newer handoff that waits on GitHub it is **Back up now**. The number on the tab counts these rows. ◆ and amber always mean *this needs you*, nothing else.
 
-The reason words are a **closed list**. They say the effect; the cause is the detail line:
-
-| Reason word | Means |
+| Word beside an agent harness | What it means |
 |---|---|
-| **Not connected** | The agent harness cannot reach The Curator from this computer |
-| **No skills** | It has no skills for The Curator on this computer (or a skill folder it cannot load) |
-| **No instructions** · **Instructions old** | The project's instruction file lacks the Curator block, or has an old one |
-| **Saves under another name** | Its save went under another name (another harness's name, or `main`) |
-| **No save yet** | Everything is set up and only its first save is left |
-| **Folder not set** | This project's folder is not set on this computer. On the project's page it is a quiet grey line with its one door to Setup: it is not a row under Needs you and not counted in the Needs you number |
-| **Not connected here** | Not installed or not set up on this computer; a quiet **Fix in Setup** is offered, never amber |
-| **Connected · entry not found** | Not a need (grey, with an ⓘ): the harness reaches The Curator from this computer — it called here in the last 3 days, or its connection is open now — but its settings file was not found, so The Curator can't confirm how it connects. It still counts as in use |
-| **Lost its connection** | Needs you (Setup): its settings entry is not found and it has made no call from this computer for 3 days; **Reconnect** opens its Connect step |
+| **Can continue** | Nothing to do: it has read or saved this project on this computer |
+| **Ready to start** | Nothing is missing, it has just not opened this project here yet. Say "continue" in it |
+| **Not connected** · **Not connected here** | It cannot reach The Curator from this computer. Amber only when it works on this project here |
+| **No skills** · **1 of 2 skills** | One or both Curator skills are missing on this computer |
+| **No instructions** · **Instructions old** | The project's instruction file has no Curator section, or one that no longer works |
+| **Saves under another name** | Its save went under another name, so it starts blank next time |
+| **Wrong project** · **Instructions cut off** | The file names another project, or the section stands too far down to be read |
+| **Lost its connection** | Its settings entry is gone and it has not called for 3 days. **Reconnect** is in Setup |
+| **Connected · entry not found** | Not a need. It works from here, but The Curator cannot find its settings entry |
+| **Folder not set** | Not a need. This project's folder is not set on this computer; a quiet line offers the door to Setup |
+| **Update available** | Never a need: older skills or an older instruction section still work |
 
-Skills from an earlier release of The Curator are **never** a need (v4.17.0): they still work, so the
-harness reads ✓ and its skills line says *Update available · still works*, with **Update the skills**
-(one press, through Setup: a preview, a copy of the old folder, and Undo) where The Curator can write the
-harness's skills folder, and the download elsewhere. Skills that match no version this app shipped —
-newer than this app, or changed by you — read *newer than this app, or changed by you* and are left as
-they are; The Curator never puts its older copy over them without asking.
+The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put aside on Home (**Not now · back in 3 days**) stays visible here in grey.
 
-On **Home** (not here), a project's optional need — *Instructions old*, a set-up
-prompt — can be put aside with **Not now · back in 3 days** ([§7d](#home--what-needs-me-anywhere)).
-*Saves under another name* and *Not connected* for a harness in use are never offered that.
-
-A row's title is never a file path: a folder is named by its last name (the full path is in the
-drawer, and in Pro's detail line). When the problem is a file in the project's folder — the
-folder isn't marked as this project yet (no `.curator-project`), it names another project, or
-that file isn't committed or pushed — the fix is **Copy a message for your agent harness**: a
-message asking your agent harness to make that one change and to commit and push it. You paste
-it into the agent harness; The Curator never writes to the folder and never asks you to run a
-command. When the folder's `.curator-project` names another project, the row's line says
-*"names another project, or this is the wrong folder"* — The Curator cannot tell which is wrong —
-and its **›** opens this project's instructions drawer, where **Change folder** is, if the folder
-setting is the mistake.
-
-When an agent harness **on this computer** saved under another name (**Saves under another
-name**, *"under “main”"*), the fix is **Copy the fix message**: a message to that harness telling
-it to save under its own name from now on, to update the old agent instructions of its instruction file
-when it is old (your own lines stay), and to save once now. It carries the same instructions
-**Copy the instructions** copies.
-
-A save **another computer** made under another name is that computer's matter: a plain notice,
-never a needs-you row here.
-
-**When nothing needs you**, **Copy "continue" prompt** (on the latest handoff) is the page's one
-primary button.
-
-**Before the first save** the tab shows a three-step rail — **Connect an agent harness → Give it
-this project's instructions → Let it save once** — with the pending step's one button (**Copy the
-instructions** / **Show the file**, then **Copy the first message**), and *"No handoff yet"* where
-the latest handoff will be. Anything that already needs you — a folder without its
-`.curator-project`, an instruction file that names another project, another copy of the project on
-this computer — is listed **under the rail** in **Needs you**, and counted on the header (**◆ N
-need a step**), on the tab and on the project's sidebar row; the rail's pending step keeps the
-page's one primary button, so the rows' fixes are secondary. A press appears once: a row whose fix
-would be the rail's own button (**Copy the instructions**) opens its agent harness's steps instead.
-The sidebar, the header and the tab always show the same count.
-
-<a id="the-tabs"></a>
+**When nothing needs you**, **Copy "continue" prompt** is the page's one main button.
 
 #### The tabs
 
-| Tab | Simple shows | Pro adds |
+| Tab | Simple | Pro adds |
 |---|---|---|
-| **Handoffs** | **Needs you** (above). **Latest handoff** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **Latest handoff** drawer. Lines from the card flow into **Who can continue on this computer**: one pick per agent harness with a state word — **✓ Can continue**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then the saves timeline **Handoffs · last 7 days** (the tab's picture; every dot opens that save), with its legend in the ⓘ (not four lines under it). Then two rows: **Earlier work (N)** — the latest handoff of earlier work, kept in full, grouped by agent harness (*"the latest handoff of earlier work · kept in full · Claude app 41 · Antigravity 3"*) — and **Every save**, which says what was kept (*"817 saves in the last 7 days = 48 handoffs kept in full (3 latest + 45 older) + 769 replaced (headline only) · 2 computers"* in Pro; Simple says *"817 saves in the last 7 days · 48 can be opened in full · 2 computers"* — one window, physical computers) and opens a table of every save in the range | **7 days · 30 days · All** on the timeline; one lane per agent harness × computer instead of one per computer; **saves per day** under the axis; the name each save was saved under, in the save drawers |
-| **Agent harnesses** | **One grid: agent harness × computer** — this computer first, then each of your other computers *"as of its last backup, ‹age›"*. A cell is one mark and one word: **✓ Can continue**, a ◆ reason (*Instructions old*) with **Fix it in Handoffs ›** (the fix lives once, in the Handoffs tab's **Needs you**), or **Set up later · ‹reason›** for a harness not in use on this computer (no ◆; **I use it** in its drawer brings the ◆ back); under it **● in use now**, *open now* or *used ‹age›*. **The Claude app** is one row, with *Code tab* under its name: its Code tab is an agent harness that can continue from Claude Code's handoffs; its chat is never a row here (v4.13.0). A **Claude Code (terminal)** row (the Terminal, VS Code, JetBrains) is shown only when its own setup is found on this computer or it was used here; otherwise one quiet line says *"Claude Code in the Terminal, VS Code or JetBrains: not set up here"*. Another computer's cell says only what its saves prove — *"Saved 25 min ago · setup not known here"* or *"No save there"*; when that harness has a newer save from there on GitHub that is not here yet, the cell says so, and **Back up now** brings it in — and the line under the grid says: *"For other computers we only know what they saved — not their setup."* A harness's name opens its drawer (its four checks, what other computers' saves prove). **This project's instructions**: one row per file (*"✓ CLAUDE.md · current + your edits"*; an earlier section reads *Update available · still works*, never ◆; your own section reads *your own instructions*; a linked `AGENTS.md` is one file with its target), one **Fix in Setup** in its own column when a file needs you, and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-connecting-an-agent-harness-in-the-app) | Under the grid, the steps table with *"checked … ago"* and **Check again**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*). *Can't check here* is a marker with an **ⓘ** that says why — for example, the skills can be in your Claude account, which The Curator can't read — and, when the harness can continue anyway, *It still can continue: it saved from here.* No prose in a cell. Since v4.13.0 the table has **no "Another computer" column and no "Next time" column**: the grid above says both, per computer, by name. **Skills on this computer** (one row per skills folder, which harnesses read it, **Up to date** / **Works** — skills from an earlier release read *update available · still works*, never a need) |
-| **What they read** | **What they read at the start** — the picture to scale, *measured just now*, with **Window size** chips and **Change window or budget…**; then three rows, each opening the drawer on the right with the row kept selected: **Brief** · **Foundations** (**Add a document…**) · **Your brain and Team's brain** (**Add a brain…**) | Token figures instead of words; nothing else is Pro-only |
-
-**The picture on What they read** *(v4.13.0)*. The headline is what every agent harness reads at the
-start (*"≈3,800 words"* in Simple, tokens in Pro) and its share of the window (*"2% of a 200k
-window · … left for the work"*). Under it, the start is drawn **to scale** against the window, then
-**enlarged**, in named parts, in the order an agent meets them: **The Curator's guide** (how to use
-The Curator) · **Brief** · **Latest handoff** (where the last agent stopped) · **Recent saves
-(headlines)** (one line per save) · **List of the other documents** (so an agent can ask for one) ·
-the **foundations, always read**. When you have set your agent harness's own share, it
-is drawn beside The Curator's part, labelled *your estimate*. The picture is measured again after
-every change on the tab and when the window comes back into focus; *measured just now* says when.
-The **Window size** chips (200k, 400k, 1M and this computer's setting) redraw the picture against
-another window — a comparison only, nothing is saved. A start that does not fit the window says so
-in both modes: *"The start does not fit this window."*
-
-**Change window or budget…** opens one drawer with three pickers: **Window** (the context window of
-the model your agent harness uses — for this computer), **Reading budget** (caps only the
-foundations read at the start — for this project) and **Your agent harness's share**
-(your estimate of what the agent harness itself puts in the window — never measured; it changes
-only the picture). A budget or share saved before v4.13.0 that is not one of the presets stays as
-its own option (*Custom · …*, *Your own · …*) — never swapped for a preset. *(Until v4.13.0 these
-pickers were the **Reading budget** row and its drawer.)*
+| **Handoffs** | **Needs you** · **Latest handoff** with **Who can continue on this computer** · **How it travels** · the timeline · **Earlier work (N)** · **Every save** | The time range, a lane for each agent harness, saves per day, the name each save went under |
+| **Agent harnesses** | The grid: agent harness × computer, then this project's instruction files | A table **instead of** the grid, with the four checks for each agent harness, and **Skills on this computer** |
+| **What they read** | The picture in words, then **Brief**, **Foundations**, **Your brain and Team's brain** | The same in tokens, and buttons that redraw the picture for another context window size |
 
 #### The sidebar marks
 
-Each project row in the sidebar is **two lines**: the name, then *"‹agent harness› · ‹age›"*, with
-**one mark** at the right from the project's **last-known reading**: **◆ n** when n steps need you,
-**✓** when an agent harness can continue, **○** before a first save, and the turning mark while the
-open project is being checked. A project never checked on this computer has no mark.
-Once Setup has read this computer the mark is Setup's one word for the project, and a word that asks
-for something is its own press, straight to the step in Setup that solves it
-([one word per state](#5-first-run--the-setup-panel)).
-
-<a id="the-drawer--one-reader-on-the-right"></a>
-
-#### The drawer — one reader on the right
-
-Details open in a **drawer**: the app's one reader on the right, the same panel that opens a wiki
-page or a handoff, holding a drawer instead. Every drawer follows **one pattern** (P7-13):
-
-| Part of a drawer | What it holds |
-|---|---|
-| **Head** | A small kicker (*agent harness*, *project*, *reading*), the title and **ⓘ**, the state's marker and one line |
-| **Body** | What the drawer is for (below), in groups with route labels (*this computer only*, *the project's git*) and **one action per line** |
-| **Steps** | Where there are steps, ONE boxed **steps rail**. Before you pick an app or agent harness it is a **preview** — numbers only, nothing marked. After a pick it is a **to-do rail**: done steps ✓, the step you are on a **ring** in the brain's colour, every step at full contrast. A form you fill in order (start or join a Shared Brain) is a **wizard rail**: the same box with *Step N of M* on it and the later steps dimmed. ◆ is never on a rail — it only means *needs you* |
-| **Footer** | A destructive button on the left, when there is one, and the main action or **Close** on the right. The footer stays **pinned** at the bottom while the body scrolls, so its buttons are never cut off |
-
-Focus moves to the drawer's title when it opens and **Tab stays inside** it. **Esc**, **✕** or
-**Close** shuts it, and focus returns to the row or button that opened it. A file or a sheet opened
-**from** a drawer (**Show the file**, **Open this project in ‹harness›**) takes its place; closing
-it brings the drawer back. A drawer that is open while the page re-checks follows the new reading
-in place.
-
-| Drawer | Opens from | Holds |
-|---|---|---|
-| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it can continue: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15) — a boxed rail where the step you are on is a **ring** in the brain's colour (◆ is never on a rail; it only means *needs you*). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, which in Simple says the difference **line by line in one sentence** — *"3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept"*, or *"The Curator's part is current · your 2 lines stay"* — and in Pro adds, under that sentence, the word-level difference without colour (no markdown code ticks): a gutter word *yours* or *current* on a current block; on an **old** block the lines that are only in your file say *old Curator words* when they are The Curator's own earlier wording, which the update replaces, and *in your file* otherwise — never *yours*; folded in Simple, open in Pro. When your edits say "not" or "never", ONE line says so **outside** the fold, in Simple and Pro alike: *Your edits say "not" or "never" · **Show your edits*** — the button opens the fold, so you can check an edit such as "never save" that your agent harness would obey.) · **The proof · this computer** (*Saved … under its own name*, or *Saved under another name*). Footer: **Show the file** and **Remove from this list**; a fold **What The Curator read, in full** (open in Pro) |
-| **This project's instructions** | The file chips and the **›** on Agent harnesses | The line under the title counts the files by state (*"1 old · 1 missing"*, *"2 current"*). When a file is old, the update comes **first**, above the files: the **"Update AGENTS.md · 3 steps"** rail and its one main button (see below). Then one group per file (*"Read by Codex · the project's git"*) with its word and the difference fold (a one-sentence line summary in Simple; the word-level runs in Pro); a **Project folder** group (**Change folder** / **Set the folder…**). Each file says whether it is *saved in the project* (and sent to GitHub) — never git's "committed". The update rail: **Copy the instructions** → **Replace the old agent instructions** (keep your own lines) → **Save the change to the project**. Buttons: **Copy the instructions** (primary) and **Copy a message for your agent harness** — a message asking the harness to replace only the old agent instructions, keep your lines, keep the block at the top, then commit and push, with the current instructions appended. **The app never writes the file** |
-| **Latest handoff** | The Latest handoff card | Every part of the handoff, and how many earlier saves that agent harness made. **Delete this handoff and its Save history…** on the left (it asks first), **Copy "continue" prompt** on the right. The full reader is [Reading a handoff](#reading-a-handoff) |
-| **A save** | A dot on the timeline, a row in **Every save** | *"Latest handoff · kept in full"* or *"Older handoff · only its headline is kept"*, then **This save**: who, where, when. A dot that holds several saves close together lists them, each a press. The full text only for a kept handoff; an older save says what replaced it. Footer: **Copy "continue" prompt** on the latest, **Open the latest handoff** on any other |
-| **Earlier work (N)** | The Earlier work row | The latest handoff of earlier work, grouped by agent harness, each kept in full and opening its own drawer |
-| **Every save** | The Every save row | The sum (*"N saves = … kept in full + … replaced (headline only)"*), then a table — **Saved · Agent harness · Computer · Headline · Kept** (*in full* or *headline only*); Pro adds **Saved under**. Each row opens that save |
-| **Setup for this project** | The header's button | [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) |
-| **Brief** · **Foundations** · **Your brain and Team's brain** · **Change window or budget…** | The rows and the link on What they read | Described under [What they read](#what-they-read--what-every-agent-reads-first), below |
-
-**Motion and loading** *(P7-12)*. The setup check **starts the moment a project is selected**, in
-parallel with reading the project. The last good setup reading is **kept on this computer** and
-drawn at once after a relaunch, the header saying how old it is (*"as of ‹age›"*) and every
-*Can continue* it would draw said as *Checking…* until the fresh check answers — so the page never starts
-empty and never shows a stale "Can continue". A re-check over a reading the page already has is quiet:
-*"Checking…"* appears only if it takes longer than 400 ms (its place is kept, so nothing moves). A refresh
-**patches the page in place**: no blink, focus and scroll are kept. Panes that are loading show
-**skeletons in their final shape**. Every **Copy** says **Copied ✓** at once (and rolls back with a
-toast if the clipboard refuses). Hovering or focusing a tab **prefetches** its data. One motion
-vocabulary — 120 ms for feedback, 180 ms for panels — and reduced motion is respected. The kept
-reading lives outside the knowledge folder (`<user data>/.setup-readings/`), is never backed up, is
-private to your account, does not keep the text of your files (neither the word-level differences
-nor the lines that quote them), is **deleted with its project**, and is pruned — never served —
-once it is older than 30 days.
+**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Under it, **Agent harnesses** (*this computer*) lists every agent on this computer, also those that work on no project. Then your projects, in two groups: **Active · last 24 h** and **Idle**. Each row has the project's name, who saved last and when, and Setup's one word for it: **Ready**, **Needs you**, **Update available**, **Not committed yet** or **Folder not set**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). Pro adds **Filter projects…**.
 
 <a id="status-markers"></a>
 
-**The status markers are a closed list** — each a shape, a word and a tone, never colour alone. (A
-check inside a drawer says its own word instead — *Done.*, *To do.*, *To fix.*, *Can't check
-here.*, *Not checked yet.*) Another computer's setup cannot be seen from here: it is drawn as a
-static **?** glyph and *"Can't be seen from here"*, never as a failure.
+#### The drawer — one reader on the right
 
-| Marker | Means |
-|---|---|
-| **Can continue** *(Ready in Pro's table)* | Nothing to do on this computer |
-| **Needs you** | One step from you — the fix is in **Needs you** on the Handoffs tab |
-| **Not connected** · **Not set up** · **Not yet** | Not set up on this computer, or not yet |
-| **Unknown** | The Curator could not check it here |
-| **Checking…** | A check is running |
-| **Failed** | Something did not finish; the notice beside it says why |
+Details open in a panel on the right, the same one that opens a wiki page. It has a title, the state with one line, the details, and its buttons at the foot, which stay on screen while you scroll. **Esc**, **✕**, **Close** or a click beside it closes it.
 
-**Most of the page is read-only.** Agent harnesses write the handoffs and the journal over MCP;
-the app shows them. Yours to change here: the **brief**, the **foundations** and their
-start state, the **brains** a project draws on, the window and reading budget, and — from the Agent
-harnesses tab — the setup of each agent harness. A handoff can be deleted ([Deleting a
-handoff](#deleting-a-handoff)); it cannot be edited.
+| It opens from | What is in it | Its buttons |
+|---|---|---|
+| An agent harness's name or **›** | What is in place and what is missing: **Connection**, **Skills**, **Instructions**, **Last read or save**, and what it saved on your other computers. Pro adds the facts (folder, saves in 7 days, hooks) | **Fix in Setup** when something is missing; else **Open this project in ‹harness›** or **Show the file** |
+| The instruction files | Each file, who reads it, and its state (*current*, *current + your edits*, *old instructions*, *missing*), with your own edits or what changed folded under it; the project's folder | **Show the file**, **Fix in Setup** |
+| **Latest handoff** | The whole handoff | **Copy "continue" prompt**, **Delete this handoff and its Save history…** |
+| A dot or a row of **Every save** | Who, where and when. The full text only if it is still kept | **Open the latest handoff**; delete, if it is kept |
+| **Earlier work (N)** | The latest handoff of earlier work, by agent harness, each kept in full | Each opens |
+| **Brief**, **Foundations**, **Your brain and Team's brain**, **Change window or budget…** | See [What they read](#what-they-read--what-every-agent-reads-first) | |
 
-**The sidebar** lists your projects under **+ New project**, which opens a **drawer inside Agents'
-brain** (it no longer jumps to Your brain): the name — slugged as you type, *"Will be created as
-“my-new-project”"* — checked while you type (a name The Curator keeps for itself, or one the domain
-already has, is refused before you press), the domain (the open project's, or a choice when you can
-write to several), and **Create project**. You land on the new project's page, where the brief and
-documents come later. With no domain you can write to, the drawer says so in one sentence. With no
-project yet the page says *"No projects yet. + New project adds one to a domain."* Each row is the domain's identity dot, the
-project's name, then a second line *"‹agent harness› · ‹age›"*, and one mark at the right from the project's last-known setup reading (**◆ n** needs you · **✓** can continue · **○** before a first save; none for a project never checked on this computer). With Pro on, a
-**Filter projects…** field sits at the top. The screen opens on
-the project written to most recently, and every age on it keeps moving while you watch.
+If your own edits in an instruction file say "not" or "never", one line says so outside the fold, with **Show your edits**: an edit such as "never save" would be obeyed.
+
+**The page shows; it does not write for your agents.** Yours to change here are the **brief**, the **foundations** and when they are read, the **brains** a project searches, and the window and reading budget. Agents write the handoffs. You can delete a handoff but not edit it.
 
 <a id="connect-an-agent--one-flow"></a>
 #### Connect an agent harness — one flow
 
-**This is Setup's flow, not a drawer of the project page.** Since v4.17.0 no page holds an installer: a project's **Agent harnesses** tab shows state and offers **Fix in Setup**, and the header's **Setup for this project** opens the same panel. The steps, the four automatic harnesses and Custom, and what each press changes are in [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), once.
+Connecting is Setup's job: **Setup for this project**, or **Fix in Setup** where something is missing. The steps are in [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), once.
 
 #### Connect a chat app (Your brain)
 
-A **chat app**, today the Claude app's chat, can search your domains (or a Shared Brain) and save to them. It needs the connection and the `my-curator` skill, and never a project, an instruction file or a first save. Your brain's foot door **Connect a chat app** opens **Setup › Connect your AI agent** docked beside the page, with the Claude app picked and **Knowledge** as its purpose; there is no second flow ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). The skill is an upload to your Claude account, which The Curator cannot see, so that row is never marked done. Claude on the web and on your phone cannot reach The Curator: it runs on your computer.
-
-**Simple and Pro** ([§7c](#7c-simple-and-pro)) are two layouts of the same data. A warning, a cost,
-a refusal, a confirmation and the result of something you pressed are on screen in both; every task
-on this page — connect an agent harness, fix one, add a document, choose what an agent harness
-reads at the start, set the reading budget, edit the brief, add a brain, back up, read or delete a
-handoff — can be finished with Pro off.
+A **chat app**, today the Claude app's chat, can search your domains (or a Shared Brain) and save to them. It needs the connection and the `my-curator` skill, and never a project, an instruction file or a first save. **Connect a chat app**, at the foot of Your brain's sidebar, opens **Setup › Connect your AI agent** beside the page, with the Claude app and **Knowledge** already picked. The skill is an upload to your Claude account; The Curator can check it only when that account keeps a copy on this computer. Claude on the web and on your phone cannot reach The Curator: it runs on your computer.
 
 ### How to choose the right context
 
-**The governing idea behind the What they read tab is one sentence: the right context, not all of it.** At
-the start of a session an agent needs three things — its **documents** (a few canonical
-documents marked **Always read**: conventions, decisions, architecture — whatever this project is
-actually built against), the **last note** (the latest handoff — where the previous session
-stopped), and the **brief** (your instructions). Everything else stays one request away —
-**When needed** — or out of the start entirely — **Hidden** — and the agent opens it by
-name the moment the task actually needs it. **The wiki is never loaded at session start at all** —
-your compounded knowledge is *searched*, not handed over, whenever an agent needs to look
-something up.
+**One sentence: the right context, not all of it.** At the start an agent needs three things: the **brief** (your instructions), the **latest handoff** (where the work stopped) and a few **foundations** marked **Always read**. Everything else stays one request away. **The wiki is never loaded at the start**: it is *searched* when an agent needs it.
 
-| Start state *(on screen since v4.3.0)* | Was called | Mark it when… | Example |
-|---|---|---|---|
-| **Always read** | read first | An agent should not start work here without it, every session | `conventions.md`, `decisions.md`, `architecture.md` |
-| **When needed** | on request | It matters sometimes, and an agent can ask for it by name when the task touches it | `roadmap.md`, an old design doc, a one-off spec |
-| **Hidden** | not at start | It should be kept and copied, but never even listed at the start — name it in the brief's *"Read before you…"* if an agent should still find it | reference material, an archived proposal, a large appendix |
-| *Leave in the wiki* | — | It is compounded knowledge — searchable, cross-linked, growing with every add — not a foundation at all | entities, concepts, summaries from Add |
+| At start | Mark it when… | Example |
+|---|---|---|
+| **Always read** | An agent should not start work here without it | `conventions.md`, `decisions.md`, `architecture.md` |
+| **When needed** | It matters sometimes, and the agent can open it by name | `roadmap.md`, a one-off spec |
+| **Hidden** | Keep it, but do not even list it at the start. Name it in the brief's *"Read before you…"* if an agent should still find it | an archived proposal, a large appendix |
+| *Leave it in the wiki* | It is knowledge that grows with every source | entities, concepts, summaries |
 
-The words on disk and in the MCP tools did not change (`read-first`, `on-request`,
-`not-at-start`; [the vocabulary table](#the-word-on-screen-and-the-word-on-disk)).
+**A short recipe:**
 
-**A short recipe, worked in curator-like numbers:**
-
-1. **Mark two or three documents Always read** — What they read › **Foundations** opens the list, and
-   each document's picker says **Always read**, **When needed** or **Hidden**. Not twelve — the marked set is what every session
-   pays for, and two or three is a reading plan; a dozen is the old behaviour with extra steps.
-2. **Pick Standard (16k tokens)** as the reading budget — What they read › **Change window or
-   budget…**, in both layouts — unless you already know you need more or less. A budget saved
-   before v4.13.0 that is no preset stays as its own option.
-3. **Read the picture.** Say your window is 1M tokens (Claude in Claude Code). The Curator's part —
-   brief ≈1.2k, handoff ≈2.1k, journal ≈0.4k, index ≈0.3k, two always-read documents ≈12k — is a
-   session start of **≈16k tokens, about 1.6% of the window**, and the What they read tab's picture
-   says *"2% of a 1M window"* with what is left for the work. Aim for **well under
-   10–15%**. If it is higher, mark fewer documents Always read or choose a smaller budget.
+1. **Mark two or three documents Always read** (**What they read › Foundations**, the picker in each row). That set is what every start pays for.
+2. **Pick Standard** as the reading budget (**Change window or budget…**) unless you know you need more.
+3. **Read the picture.** With a brief of ≈1.2k tokens, a handoff of ≈2.1k, recent saves and the list ≈0.7k and two documents of ≈12k, the start is **≈16k tokens: 1.6% of a 1M window, 8% of a 200k one**. Aim for well under 10 to 15%. If it is higher, mark fewer documents or choose a smaller budget.
 
 ### Start of a session and the context window
 
-**What an agent receives when it starts work on this project**: The Curator's guide, the brief,
-the latest handoff, the headlines of recent saves, the list of documents, and the text of the
-foundations marked **Always read** — up to a **reading budget**. *(Step ④ "Session
-start" from v3.67.0 to v4.2.x; the **What they read** tab since v4.3.0. Until v4.13.0 the tab
-held a **Reading budget** row and drawer; since v4.13.0 the pickers are behind **Change window or
-budget…** in the picture's head, in both layouts.)*
+**What an agent receives when it starts**, in this order: The Curator's guide, the **brief**, the **latest handoff**, the headlines of recent saves, the list of the other documents, and the full text of the foundations marked **Always read**, up to the **reading budget**.
 
-**On What they read, in both layouts.** The tab's picture, **What they read at the start**, says
-the start's size and its share of the window — *"≈3,800 words · 2% of a 200k window · … left for
-the work"* — and draws it twice: **to scale** against the window (with your agent harness's own
-share beside it when you set it, labelled *your estimate*), then **enlarged**, in named parts. It
-says when it was measured (*measured just now*) and is measured again after every change on the
-tab. The figure is The Curator's own part only; the agent harness's share is never added to it.
+**What they read at the start** draws exactly that, measured on the real answer: the size (*words* in Simple, *tokens* in Pro), its share of the context window, and what is left for the work. It is drawn twice: to scale against the window, then enlarged in named parts. It is measured again after every change on the tab. If it does not fit, the page says *"The start does not fit this window."* in both layouts.
 
-**When it does not fit**, the picture says so under it, in Simple and in Pro alike — *"The start
-does not fit this window."* with the meter's own sentence (*"Over the window by ≈7.4k tokens at
-the start of a session."*). **The measurement's own notes** — later pages that could not be read,
-a reading budget that could not be read, a bounded measurement — are one notice on the tab, with
-their words unchanged. If the measurement fails, a notice says *"What an agent harness reads could
-not be measured."* with the reason.
-
-**Change window or budget…** — one drawer, in both layouts. Its line says what the pickers do:
-*"They change the picture; only the reading budget changes what an agent harness reads."*
+**Change window or budget…** has three pickers:
 
 | Picker | What it sets |
 |---|---|
-| **Window** | The context window of the model your agent harness uses — **this computer** |
-| **Reading budget** | Caps only the foundations read at the start — **this project** |
-| **Your agent harness's share** | Your estimate of what the agent harness itself puts in the window — **this computer**; never measured, it changes only the picture |
+| **Context window** | How much the model you use can hold: 200k, 400k or 1M. For **this computer**; 200k until you choose |
+| **Reading budget** | Caps only the foundations read at the start. For **this project** |
+| **Your agent harness's share** | Your own estimate of what the agent harness puts in the window itself: **Light** ≈20k, **Typical** ≈50k, **Heavy** ≈120k tokens, or **Not set**. Never measured, never added to a measured figure; it only changes the picture (in Claude Code, `/context` shows the real figure) |
 
-**Fit them to the budget** (in the **Foundations** drawer) proposes a start state for
-each document so the Always-read set fits the reading budget. It is a **preview**: a table of
-*Now* and *Proposed* with the reason, then **Apply N changes** or **Discard**. Nothing changes
-until you apply it. *(It was **Suggest a reading plan**, Pro only, until v4.13.0.)*
-
-**The reading budget — seven presets, named in tokens:**
-
-| Preset | Tokens (as the picker shows them) | Meaning |
+| Reading budget | Size | Good for |
 |---|---|---|
-| **Index only** | 0 | the list only; an agent opens documents by name |
-| **Lean** | ≈8.2k (32 KB) | one or two short documents |
-| **Standard** *(recommended)* | ≈16.4k (64 KB) | a handful of core documents |
-| **Deep** | ≈32.8k (128 KB) | a design held in mind |
-| **Large** | ≈65.5k (256 KB) | a big project, on a 1M-window model |
-| **Extra large** | ≈131k (512 KB) | a whole design set, 1M only |
-| **Max** | ≈205k (800 KB) | the ceiling — almost never right; offered for the rare 1M-window project that genuinely needs it |
+| **Nothing read at the start** | 0 | Only the list; an agent opens documents by name |
+| **Lean** | ≈8.2k tokens (32 KB) | One or two short documents |
+| **Standard** *(recommended)* | ≈16.4k (64 KB) | A handful of core documents |
+| **Deep** | ≈32.8k (128 KB) | A design held in mind |
+| **Large** | ≈65.5k (256 KB) | A big project, on a 1M window |
+| **Extra large** | ≈131k (512 KB) | A whole design set, 1M only |
+| **Max** | ≈205k (800 KB) | The ceiling, almost never right |
 
-Each row in the picker names its preset and its size (*"Standard · ≈16.4k tokens · recommended"*;
-words instead of tokens in Simple). A project holding a budget that is no preset — an older 120 KB
-or 200 KB one — keeps it, shown as its own option *Custom · …* — nothing rewrites a stored value. **When
-nothing is marked Always read, every reading budget sends the same start**, and the tab says so in
-one line.
+A value saved by an older version that is none of these stays as its own option (*Custom · …*, *Your own · …*). With nothing marked **Always read**, every budget sends the same start.
 
-**Window and your agent harness's share** are set **per computer** (in the app's config file), so
-the app and the menu bar widget always agree:
+**Fit them to the budget**, in the **Foundations** drawer, proposes which documents to always read. It is a preview (*Now · Proposed · Why*); nothing changes until you press **Apply N changes**.
 
-- **Window** — 200k, 400k or 1M (a size saved earlier stays offered) — the context window of the
-  model you actually run. Until you choose one on this computer the picker reads **"200k ·
-  default"**.
-- **Your agent harness's share** — what your agent harness loads for itself: its own system prompt,
-  tool definitions, MCP tool lists, instruction files and skills. **Not set** by default, or
-  **Light ≈20k**, **Typical ≈50k** (Claude Code, Antigravity or Codex with an instruction file and
-  2–3 MCP servers) or **Heavy ≈120k**. A figure saved before v4.13.0 through the old **Exact…**
-  field stays as its own option, *Your own · …* (in Claude Code, `/context` lists system prompt,
-  tools, MCP tools, memory files and skills separately). Every value is an **estimate**, labelled
-  **"your estimate"**, and it is **never added to any measured figure** — The Curator only ever
-  measures its own part. It changes only the picture; nothing about it is ever sent anywhere.
+**Token figures are estimates**: bytes ÷ 4, always shown with "≈". That is usually within about ±20% for English prose, and too low for dense code, JSON or tables.
 
-**Paged delivery (v3.70.0), and why.** Claude Code shows an MCP reply of at most ≈25,000 tokens
-and silently saves anything larger to a file, handing the agent a file reference instead of the
-text. So `get_project_context` delivers a large start in **pages of at most ≈80 KB (≈20k tokens)
-each**, whole documents only, in reading order; page 1 always carries the brief, the handoff, the
-journal and the full document list. A reply that names a `continuation` is not the whole answer —
-**an agent must call again with that `page` number and keep going until there is no continuation
-left**, then record page 1's `seen` map as `foundations_read` on its next save.
-
-**Token estimate = bytes ÷ 4, always shown with "≈".** The Curator has no tokenizer for every
-model, so every token figure is bytes divided by four, rounded. That estimate is usually within
-about ±20% for ordinary English prose; it reads **low** for dense code, JSON or tables, where real
-tokens run shorter than four characters each — so treat a code-heavy project's figure as a floor,
-not a ceiling.
-
-**Sizes divide by 1,024 everywhere (v4.3.0).** One formatter now writes every size, count and age
-in the app: a kilobyte is 1,024 bytes on every screen (a few screens used 1,000 before, so a figure
-there can read slightly smaller than in an earlier release), "N bytes" under 1 KB, one decimal under
-10 KB or 10 MB, whole numbers above.
-
-**Pro's additions.** With Pro on, the Handoffs tab's timeline offers **7 days · 30 days · All**,
-draws one lane per agent harness × computer and adds saves per day; Agent harnesses adds the steps
-table and **Skills on this computer** under the grid; What they read says tokens instead of words. They
-are readings, not a filter (v4.13.0). *(Until round 3 the figures sat beside each tab's
-picture; until 6.1 the header held six tiles.)*
+**A large start arrives in pages.** Claude Code shows a tool's answer of at most ≈25,000 tokens, so `get_project_context` sends whole documents in pages of at most ≈80 KB. Page 1 always has the brief, the handoff and the list; a reply that names a `continuation` is not the whole answer, and the agent must call again until there is none.
 
 #### The word on screen and the word on disk
 
-Renaming the screen's words never renamed anything an agent reads or writes, or anything on disk —
-a rename in the app's copy would be a poor reason to break every existing `.curator-project` file,
-MCP call and backed up `state/` folder. Read **Foundations** on screen and **foundations**
-in an MCP tool, or **handoff** on screen and `current.md` on disk, and they are the same thing:
+The names on disk and in the MCP tools never change when a word on screen does. They are the public format ([the on-disk spec](spec/working-state-v1.md)).
 
-| On screen (v4.13.0) | Earlier on screen | On disk / in the store | In an MCP tool |
-|---|---|---|---|
-| **Projects** (the rail) | Context, Project context, Agent memory | `domains/<domain>/state/<project>/` | the `project` argument |
-| **Agent harness** (everywhere, since 6.1) | Agent (Simple headings) · Harness (Pro columns), tool | the `harness` field of a save | the `harness` argument |
-| **Handoff** · **Latest handoff** | Note, The latest note (until v4.13.0) | `<project>/<scope>/<machine>/current.md` | the response's `current` field |
-| **Save** (one dot on the timeline) | Save | one line of `journal.jsonl` | one `save_working_state` call |
-| **Saved under** *(Pro, in the save drawers)* | Work-stream, session (until v4.13.0) | the `<scope>/` folder | the `scope` argument |
-| **Save history** | Journal, Save history | `<project>/<scope>/<machine>/journal.jsonl` | the response's `journal` field |
-| **Handoffs** (the tab) | Next time, Now | — | — |
-| **What they read** | Start of a session, Project context | what `get_project_context` returns at the start | `get_project_context` |
-| **Brief** | The brief, brief | `<project>/project.md` | `save_project_brief`, the response's `brief` |
-| **Foundations** | Documents, Foundations | the `foundations/` folder, `manifest.json` | `get_project_context`, `save_foundation` |
-| **Always read · When needed · Hidden** | read first · on request · not at start | `read-first` · `on-request` · `not-at-start` | the `atStart` field |
-| **Your brain and Team's brain** | Knowledge (until v4.13.0) | the domain(s) a project draws on — curator metadata, not a tier | `knowledgeDomains` on the wire |
-| **Domain** | Domain | `domains/<domain>/` | the `domain` argument |
-
-So a tool description that says *"work-stream"* or *"scope"*, or a file still named `current.md`
-or `journal.jsonl`, is not a place a release missed — those names are the public contract
-(**[the on-disk spec](spec/working-state-v1.md)**, every MCP tool's argument), and changing them
-would be changing what a backed up folder means, not what a screen says.
+| On screen | On disk | In an MCP tool |
+|---|---|---|
+| **Project** | `domains/<domain>/state/<project>/` | the `project` argument |
+| **Handoff** · **Latest handoff** | `<project>/<scope>/<machine>/current.md` | the `current` field |
+| **Saved under** *(Pro)*; older texts say *work-stream* | the `<scope>/` folder | the `scope` argument |
+| **Save** · **Save history** · **Every save** | one line in, or all of, `journal.jsonl` | one `save_working_state` call · the `journal` field |
+| **Agent harness** | the `harness` field of a save | the `harness` argument |
+| **Brief** | `<project>/project.md` | `save_project_brief`, the `brief` field |
+| **Foundations** | the `foundations/` folder and its `manifest.json` | `save_foundation` |
+| **Always read · When needed · Hidden** | `read-first` · `on-request` · `not-at-start` | the `atStart` field |
+| **Your brain and Team's brain** | the project's list of domains | `knowledgeDomains` |
+| **Tasks** | `SPEC.md` | `save_spec` |
+| **Domain** | `domains/<domain>/` | the `domain` argument |
 
 #### The tabs, in detail
 
 ##### Handoffs — where the work stands
 
-*(The **Next time** tab until v4.13.0.)* **The latest handoff is a compact card.** Under the
-heading **Latest handoff** a card shows the harness's monogram, the computer and the age, the
-handoff's headline, one line from it and its counts — *"3 next steps · 1 open question · 2 more
-parts"*. Pressing the card opens the **Latest handoff** drawer: every part of the handoff, **Delete
-this handoff and its journal…** on the left ([Deleting a handoff](#deleting-a-handoff); it asks
-first) and **Copy "continue" prompt** on the right. The card always shows the **newest** handoff:
-when a save under a new name, another computer's save after a backup, or a second agent harness's
-first save becomes the newest, the card reads it and shows it by itself; a handoff open in the
-reader is never swapped under you. Lines from the card flow into **Who can continue on this
-computer** — one pick per agent harness, each with a state word (**✓ Can continue**, **◆** a reason
-word, **○ Not connected here** with a quiet **Fix in Setup**, or **Connected · entry not found** when its calls from this computer prove it is connected). **Needs you**, above the card, is where
-everything that needs you is listed ([above](#the-needs-you-band)).
+**Latest handoff** is a card: who saved it, on which computer and when, its headline, one line and its counts (*2 next steps · 1 open question*). Press it to read it all. It always shows the newest one, also when that arrives from another computer while you look. Beside it, **Who can continue on this computer** has one line per agent harness in use here.
 
-**Copy "continue" prompt** puts one short instruction on your clipboard, filled in for this
-project:
+**Copy "continue" prompt** puts one instruction on your clipboard, filled in for this project:
 
 > *Load the project context for "my-app" in the "work" domain from The Curator
 > (get_project_context), read the latest handoff, and continue where the last agent left off.*
 
-Paste it into any connected agent harness — a new conversation, another harness, another computer
-after **Back up now** — and it picks the work up from the handoff above.
+Paste it into any connected agent harness. In one that has the project's instruction file, saying `continue` is enough.
 
-**The saves timeline — Handoffs · last 7 days** is the tab's picture, in Simple and in Pro *(v4.13.0,
-owner decisions N-10 and N-11)*. Each save is a dot on a straight lane — one lane per computer in
-Simple — with a dashed *now* line; saves close together are one dot labelled *"N saves"*, and the
-ringed dot is the latest handoff. **Every dot is a button**: it opens that save in the drawer, with
-*"Latest handoff · kept in full"* or *"Older handoff · only its headline is kept"*, who saved it,
-on which computer and when. **What is kept:** the full text is kept for the latest handoff of each
-agent harness on each computer; a save that a later one replaced keeps only its headline, who,
-where and when (the journal line). This is the store's own rule — *state supersedes* — not a
-display choice. Pro adds **7 days · 30 days · All**, one lane per agent harness × computer, and
-**saves per day** under the axis; the format is the same.
+**How it travels** draws the three routes between this computer and your others ([explained once](multi-harness-guide.md#what-travels-between-your-computers)).
 
-Under the timeline, two rows:
-
-- **Earlier work (N)** — the latest handoff of earlier work, kept in full, grouped by agent
-  harness. Its drawer lists them; each opens its own drawer. Old handoffs saved under per-task
-  names (for example `session-…`) are grouped by the agent harness that wrote them, for display
-  only — nothing is renamed on disk.
-- **Every save** — one line that says what the range holds (*"817 saves = 48 handoffs kept in full
-  (3 latest + 45 older) + 769 replaced (headline only) · 2 computers"*), opening a table of every
-  save, newest first: **Saved · Agent harness · Computer · Headline · Kept**. Pro adds **Saved
-  under**, the name each save went under. A row opens that save.
-
-A save is named by the agent harness that wrote it — **Claude Code**, on every screen (the latest
-handoff, Earlier work, the sidebar, each lane and dot). When it was made in the Claude app's Code tab on
-this computer, that is said after the name as the place (Pro: *Claude Code · Claude app · Code tab*).
-**Claude app · Code tab** is the name of the app's own row in the grid and in *Who can continue*.
-
-**Until the first save, the Handoffs tab is three steps** — *"Three steps, then your agent harness
-remembers"* — and the picture at the top is the same three steps as a rail:
-
-| # | Step | Its button |
-|---|---|---|
-| ✓ | **Create the project** | — (done: you are looking at it) |
-| 1 | **Connect an agent harness** — *"Pick Claude Code, Codex… The Curator sets it up for you where it can; otherwise your agent does it from one prompt."* | **Fix in Setup** — [Setup's connect flow](#connect-an-agent--one-flow) |
-| 2 | **Give it this project's instructions** — *"One paste into your project's instruction file."* | **Copy the instructions** / **Show the file** |
-| 3 | **Let it save once** — open your agent harness and say "save where we are"; *"No handoff yet"* stays where the handoff will appear | **Copy the first message** |
-
-A step is ticked only from what is really on disk: step 1 when an agent harness is connected on
-this computer, step 2 when an instruction file carries the block. The steps leave by themselves
-when the first handoff arrives.
-
-**Above the handoff, the notices** — every warning about the last save, never folded; one that asks
-you to press something is a row in **Needs you** instead; see [The notices above the
-note](#the-notices-above-the-note).
+**Until the first save** the tab shows three steps instead: **Connect an agent harness**, **Tell it about this project**, and *Open your agent harness and say "save where we are"*. The step you are on has the one button: **Fix in Setup**, or at the last step **Copy the first message**.
 
 ##### Agent harnesses — who can open this notebook
 
-The grid on top — agent harness × computer, this computer first; the Claude app is one row (its
-Code tab) — then, with Pro on, the steps table: one row per agent harness across Connected · Knows
-The Curator · Knows this project · Saved from here (no "Another computer" and no "Next time"
-column since v4.13.0). Then **This project's instructions** with its file chips and **Copy the
-instructions**. A row's name opens the agent harness's
-[drawer](#the-drawer--one-reader-on-the-right): its checklist on this computer — Connected · Knows
-how to use The Curator · Knows this project · Has read or saved from this computer — each line
-with one action. The full chapter — the rows, the drawer, the folder sheet and what Pro's table adds
-— is [§13e, Connecting an agent harness in the app](#13e-connecting-an-agent-harness-in-the-app).
+**Simple** shows a grid: one row per agent harness, this computer first, then each other computer *as of* the last thing that arrived from it. A cell has one mark and one word ([the list](#needs-you--the-one-home-of-needs-you-items)), with **Fix in Setup** where something is missing here. Of another computer The Curator knows only what it saved, never its setup. **Pro** shows a table instead: **Connected**, **Knows The Curator**, **Knows this project**, **Last read or save**, with the same other computers beside it. An agent harness you do not use here reads **Set up later** and never asks for anything.
+
+Under it, one card has **this project's instruction files** (`CLAUDE.md`, `AGENTS.md`) with their state and the route they travel by; **Update…** appears there when a newer section is available. **Check again** reads everything once more. More: [§13e](#13e-connecting-an-agent-harness-in-the-app).
 
 ##### What they read — what every agent reads first
 
-The tab's picture is **What they read at the start** ([described above](#the-tabs); the figures and
-the **Change window or budget…** drawer are in [Start of a session and the context
-window](#start-of-a-session-and-the-context-window)). Under it, **What goes into it** — three rows.
-Pressing a row opens its drawer on the right, and the row stays selected while the drawer is open:
+Under the picture are three rows. Each opens its drawer; each has one button:
 
-| Row | Its line | Its button | Its drawer |
-|---|---|---|---|
-| **Brief** | Your standing instructions and their size, or *"Not written yet — your standing instructions for every agent harness"* | **Edit** (**Write** when there is none) | The brief, read; **Edit** turns the drawer into the brief editor ([Editing the brief](#editing-the-brief)) |
-| **Foundations** | How many, and how many are always read, or *"None yet — the documents every agent harness should know"* | **Add a document…** | The documents as a table — **Document · At start · Words** (Tokens in Pro) **· Updated**, the **At start** cell a picker of **Always read / When needed / Hidden**; a row opens the document. Then **Fit them to the budget** |
-| **Your brain and Team's brain** | The brains this project searches (*"Your brain: …"*, *"Team's brain: …"*, *"searched when needed, not read at the start"*) | **Add a brain…** | Each brain with its pages and *searched when needed*, and **Remove** |
+| Row | Its button | Its drawer |
+|---|---|---|
+| **Brief** | **Edit** (**Write** when there is none) | The brief, and the [editor](#editing-the-brief) |
+| **Foundations** | **Add a document…** | A table, **Document · At start · Words** (Tokens in Pro) **· Updated**, with the picker for **Always read / When needed / Hidden** in each row; then **Fit them to the budget**. Press a row to read the document |
+| **Your brain and Team's brain** | **Add a brain…** | The brains this project may search, each with **Remove** |
 
-**Add a document…** is one door. It opens a choice in the drawer:
-
-| Choice | What it does |
-|---|---|
-| **From this computer** | Pick a folder, tick the files — copied in once, or kept in step with the folder |
-| **From GitHub** | Name a repository, tick the files — copied, re-read when you refresh |
-| **Write one here** | A new document, written in the editor |
-| **Ask your agent to draft them** | Copies a request for your agent harness to write the missing documents. The Curator sends nothing *(it was **Copy the drafting request**)* |
-
-**Fit them to the budget** proposes a start state for each document so the Always-read set fits the
-reading budget — a preview (*Now · Proposed · Why*) you apply with **Apply N changes** or set aside
-with **Discard**; nothing changes until you apply it *(it was **Suggest a reading plan**, Pro only)*.
-
-**Add a brain…** lists **every** brain: **Your brain** — your own domains — and **Team's brain** —
-the Shared Brains you are in (their read-only copy on this computer). A brain this project already
-searches says **Added** with **Remove** (the last one cannot be removed); the others have **Add**. Adding a Shared Brain is how a team's knowledge reaches every member's agent harnesses.
-*(Until v4.13.0 this row was **Knowledge**, with **Add a domain**.)* A brain is **searched when
-needed**, never read at the start.
-
-A read-only Shared Brain shows the rows without their buttons.
+**Add a document…** offers four ways: **From this computer** (pick a folder, tick the files; **Copy once**, or **Keep in sync with this folder**), **From GitHub** (name a repository, tick the files), **Write one here**, and **Ask your agent to draft them**, which copies a request for your agent. The Curator itself sends nothing to a model.
 
 ###### Foundations — what the project tells an agent
 
-**The documents this project is built against, kept word for word.** Architecture, firm
-decisions, conventions, a roadmap — the things a competent new member reads *before* touching
-anything. They are **replaced whole** and read **verbatim**: an agent gets the document, not a
-paraphrase of it. → [§13b, Foundations](#foundations--the-files-that-travel-with-a-project) for how
-documents get in — the store and the MCP tools still call this tier **foundations**.
+**The reference documents this project is built on, kept word for word**: architecture, firm decisions, conventions, a roadmap. An agent gets the document itself, not a summary. The whole chapter is [Foundations](#foundations--the-files-that-travel-with-a-project); in short:
 
-**One project can hold documents from several places at once** (v3.69.0) — written here, copied in
-from a folder, and copied from any number of folders and GitHub repositories (up to 8 sources,
-any mix). The source is recorded per **document**, not per project, so nothing ever locks a project
-to one place.
+| Kind | Where it comes from | Can you edit it here? |
+|---|---|---|
+| **Written** | You, or an agent you asked | Yes |
+| **Copied once** | A file on this computer | Yes; it no longer follows the file |
+| **Mirrored** | A folder you keep in sync, or a GitHub repository | No: edit it where it comes from |
 
-| Document kind | Written by | Edited here? | What Refresh does | What Delete does |
-|---|---|---|---|---|
-| **Written** | You, or an agent you asked | Yes, in the app's editor | Nothing — there is no source copy to re-read | Removes it. Cannot be undone from inside the app |
-| **Copied** | A one-time copy from a folder | Yes — editing it makes it "written by you" from then on | Nothing — it does not track the folder | Removes the copy only; the original file is untouched |
-| **Folder mirror** | A folder you keep in step | No — edit the file, then refresh | Re-reads the file from the folder and copies over anything changed | Removes this project's copy only; the file in your folder is untouched |
-| **GitHub mirror** | A GitHub repository you keep in step | No — edit it on GitHub, then refresh | Re-reads the file from the repository and copies over anything changed | Removes this project's copy only; the file on GitHub is untouched |
+One project can hold documents from up to 8 sources at once. A file over 512 KB cannot be added; a project's documents should stay within 200 KB together, and the app says so when they do not. A file whose name is taken gets a readable one (*"lands as …"*). For GitHub, The Curator uses a token you saved in [Settings › Knowledge folder](#github-read-only-token), or Backup's: there is no token field here.
 
-**Adding doors** — the choices of **Add a document…**: **From this computer**, **From GitHub**, **Write one here** (v4.13.0) — are always enabled,
-at zero documents and at any number; adding always **appends**, never replaces. From this
-computer offers **Keep in step** (a folder mirror) or **Copy once**; Add from GitHub always mirrors.
-Either door lists every candidate (path, size, age) with a live count of ticks and bytes against the
-project's 200 KB budget; a file over 512 KB is shown but never tickable; a name already taken lands
-under a readable suffix (*"lands as ‹name›"*). There is **no token field**: a GitHub read-only copy reads
-with the read-only token you saved in [Settings › Knowledge folder](#github-read-only-token) or
-Backup's. A refusal, a partial add or a rate limit stays on the panel until your next action.
-
-**Freshness.** A GitHub-mirrored document reads **"GitHub · not checked"** until you press Refresh
-(it is compared only then, never on an ordinary read); a folder mirror set up on another computer
-reads **"source not here"**, and pressing the word says what to do.
-
-**The start state is the control that changes what your agents get.** **Always read** — the full
-text, every session, counted against the reading budget; **When needed** — listed by name, opened
-only when the agent asks, no budget cost; **Hidden** — not even listed at the start, opened by name
-only. **Being "When needed" is not being hidden:** the agent is told the document exists and what it
-is about. The mark lives in The Curator's own index, never in the document, so it works on a
-copied document too and **survives a refresh**. If the Always-read set grows past what the reading
-budget can carry, a notice says so rather than quietly dropping the tail.
-
-**Which document for which kind of work is a sentence, not a checkbox** — so it goes in your
-brief, under **"Read before you…"**: one line per kind of work, naming the document to open.
-→ [§13b](#one-brief-many-scopes--how-the-brief-and-your-workstreams-relate).
+**"When needed" is not hidden**: the agent sees the document in its list and opens it by name. The mark is kept in The Curator's own list, never in the document. **Which document for which kind of work is a sentence, not a checkbox**, so it belongs in your brief under **"Read before you…"** ([example](#writing-a-standing-brief)).
 
 #### Project context — the brief, Handoffs and Save history
 
-**Memory is where the last session stopped, plus your standing instructions — the brief, the
-Handoffs and the Save history.** On the Projects page they live in two tabs: the **Handoffs** tab holds the
-latest handoff, the saves timeline, **Earlier work** and **Every save**; the **What they read** tab
-holds the brief. *State supersedes*: every save replaces the one before
-it rather than being merged into it, because a blocker you fixed has to be able to stop being
-true, and a store that only added to itself could never say so.
+**A project's memory is your standing instructions and the place where the work stopped.** It *supersedes*: every save replaces the one before it, because a problem you solved must be able to stop being true.
 
 | Word | What it is | Where you see it |
 |---|---|---|
-| **Brief** | Your standing instructions. You write it; agents read it on every call and, unless you ask one to, never write it | What they read › **Brief** › **Edit** ([Editing the brief](#editing-the-brief)) |
-| **Handoff** | What one agent leaves the next; the latest of each agent harness on each computer is kept in full | **Handoffs** › **Latest handoff** (a card) · a dot on the timeline · **Earlier work** |
-| **Save** | One write; it replaces the handoff before it under the same name on the same computer, which keeps only its headline | a dot on **Handoffs · last 7 days** · a row in **Every save** |
-| **Save history** | One line per save; it only grows | **Every save** and each save's drawer, both layouts · the reader |
-| **Agent connections** | How many agents connected over the MCP, and whether they read and saved | the content-free usage log (not drawn on the Projects page since v4.13.0) |
+| **Brief** | Your standing instructions. Agents read it on every start and write it only when you ask | **What they read › Brief** |
+| **Handoff** | What one agent leaves for the next | **Handoffs › Latest handoff** and **Earlier work** |
+| **Save history** | One line for every save. It only grows, so read an old line as history | **Every save** |
 
-- **Each computer keeps its own handoff** — that is what makes two computers safe to back up: no two of
-  them ever touch one file, so a piece of work can appear as more than one saved copy, one per
-  computer that worked on it. A Handoff written on another computer says so, and its next steps are
-  worth reading against your own checkout before you act on them. Two agent harnesses sharing one
-  computer and one piece of work is the one case this cannot separate — they overwrite each other's
-  Handoff, and the Handoffs tab says so when the Save history shows it; the fix is to have each agent
-  harness save under its own name.
-- **The Save history only grows.** Because it accumulates rather than replacing itself, an old line can
-  describe something already resolved — read it as history, not as the present. Each line's own
-  summary is capped at 200 characters; a cut summary is a shorter label, never lost work.
-- **Agent connections** counts agents that connected through the MCP tools — a connection is **one
-  bridge process**, from the moment an agent connects to the moment its window closes. **It is a
-  process count, not a conversation count**: Claude Code starts a fresh bridge process per session,
-  so there one connection is one conversation, but Claude Desktop keeps a single process open across
-  many conversations. A connection "read this project at the start" when it asked for this project's
-  brief, handoff or documents before it saved anything, and "saved before stopping" when a save
-  actually succeeded. A save made from the command line, a hook, or by hand is a real save and still
-  does not count here, because only calls that came through the MCP server do. The figures come from a
-  content-free usage log beside your settings, never inside your knowledge folder, so it is never
-  backed up. Until v4.13.0 the History drawer (Pro) said them in one row — *"11 agent connections · 7
-  read this project at the start · 11 saved before stopping"*; since v4.13.0 the Projects page shows
-  the saves themselves on the Handoffs tab, and Home's **Who is working where** says which agent
-  harness is open, in use or used when ([§13c](#the-meter-did-the-session-read-and-did-it-save)).
+- **Each computer keeps its own handoff.** That is what makes two computers safe: no two of them ever write one file. A handoff written on another computer says so, and its next steps are worth reading against your own
+  checkout before you act on them.
+- **Two agent harnesses on one computer** are kept apart by name: each saves under its own.
+- A line in the Save history holds at most 200 characters. A cut summary is a shorter label, never lost work.
 
 ##### How to organise your work-streams (scopes)
 
-*New in v3.72.3.* **A scope is the name a handoff is saved under, and you — or your agent — choose
-it.** No control in the app creates or renames a single scope (since v3.75.0 you can [delete
-one](#deleting-a-handoff)), so the one decision worth making on purpose is *how you name them*. This section is that decision: what the words mean, six patterns
-with the exact line to paste into your brief, answers to the two questions people ask most, and
-three worked examples. **Setting up two tools or two computers for the first time?** Start with
-the [one chapter on connecting, §5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)
-— ten steps, each with how to check it — and come back here to choose your scope names. **Wondering
-whether to keep one handoff or start new ones?** See [the first question below](#do-i-keep-one-handoff-or-make-new-ones).
+**A scope is the name a handoff is saved under. Your agent chooses it, and you can tell it how.** On screen you see it only in Pro, as **Saved under**. Without a rule of yours, each agent harness saves under its own name (`claude-code`, `antigravity`, `opencode`), and that is right for most projects. Read on only if you want more than one handoff per agent.
+
+> **Two agents or two computers for the first time?** Start with [One project, several AI agents](multi-harness-guide.md). If one agent plans and others build, each task has its own handoff and you need no scope rule at all.
 
 ###### The five words, side by side
 
 | On screen | On disk | What it is | How many |
 |---|---|---|---|
-| **The brief** | `state/<project>/project.md` | Your standing instructions for the project. Every scope reads the same brief | **One per project**, shared by all scopes and all computers |
-| **Work-stream** *(Pro: the History column; hidden in Simple)* · `scope` in the store | the `<scope>/` folder | The name of one thread of work — `main`, `auth-refactor`, `session-2026-09-25-docs` | As many as you name. A save that names none goes to its tool's own scope (`claude-code`, `antigravity`) — or to `main` when it names no tool either |
-| **Computer** (the **Computer** column in History) | the `<machine>/` folder inside a scope | The computer — strictly, the installation of The Curator — that saved it. Recorded for you; an agent cannot choose it | One per computer that has saved under that scope |
-| **Handoff** (the **Latest handoff** card on the **Handoffs** tab; a ringed dot on the timeline; a row in **Earlier work**) | `<scope>/<machine>/current.md` | Where that thread stood at its last save on that computer | **One per project × scope × computer** |
-| **Save history** | `<scope>/<machine>/journal.jsonl`, beside the handoff | One line per save — when, which tool, which model, the headline. Only grows | One per handoff |
+| **Brief** | `state/<project>/project.md` | Your standing instructions | **One per project**, shared by everything below |
+| **Saved under** *(Pro)* | the `<scope>/` folder | The name of one thread of work: `claude-code`, `auth-refactor`, `session-2026-09-25-docs` | As many as are used |
+| **Computer** | the `<machine>/` folder inside it | The computer that saved, recorded for you | One per computer that saved under that name |
+| **Handoff** | `<scope>/<machine>/current.md` | Where that thread stood at its last save there | **One per project × scope × computer** |
+| **Save history** | `<scope>/<machine>/journal.jsonl` | One line per save; only grows | One per handoff |
 
 ```mermaid
 flowchart TD
     P["PROJECT — lumina<br/><i>project.md — the ONE brief every scope reads</i>"]
     P --> S1["SCOPE — main"]
     P --> S2["SCOPE — auth-refactor"]
-    S1 --> M1["MACHINE — laptop"]
-    S1 --> M2["MACHINE — desktop"]
-    S2 --> M3["MACHINE — laptop"]
+    S1 --> M1["COMPUTER — laptop"]
+    S1 --> M2["COMPUTER — desktop"]
+    S2 --> M3["COMPUTER — laptop"]
     M1 --> H1["current.md — the handoff<br/>journal.jsonl — the Save history"]
     M2 --> H2["current.md — the handoff<br/>journal.jsonl — the Save history"]
     M3 --> H3["current.md — the handoff<br/>journal.jsonl — the Save history"]
 ```
 
-*Three handoffs, three kept in full on the **Handoffs** tab (the latest, and two in **Earlier work**): `main` on the laptop, `main` on the desktop,
-`auth-refactor` on the laptop. The brief sits above all of them.*
-
-**What a save does, in four lines** — checked against the store, not paraphrased from memory:
+**What a save does:**
 
 | You save… | What happens |
 |---|---|
-| Under a scope that already has a handoff **on this computer** | That handoff is **overwritten** — replaced, not merged. One line is added to its Save history |
-| Under a **new** scope name | A new handoff is **created** — kept in full, under **Earlier work** once a newer one of the same agent harness lands |
-| Under the same scope **on another computer** | That computer gets **its own copy** beside the first; neither ever touches the other's file |
-| From **two agent harnesses on one computer**, same scope | They write the **same file** and overwrite each other — there is no tool name in the path. See [the pattern for this](#several-agent-tools-on-one-computer) |
+| Under a name that already has a handoff **on this computer** | That handoff is **replaced**, not merged. One line is added to its Save history |
+| Under a **new** name | A new handoff is created |
+| Under the same name **on another computer** | That computer gets **its own copy** beside the first |
+| From **two agent harnesses on one computer**, same name | They write the **same file** and replace each other's handoff ([how to avoid it](#several-agent-tools-on-one-computer)) |
 
-Three things follow. **The name you save under is the only thing that keeps two threads apart** on
-one computer. **`latest` is only for reading**: an agent asking for scope `latest` gets the
-work-stream with the newest recorded save — ordered by **the agent's own clock**, recorded in the
-journal at save time, and only by the file's timestamp on this disk as a fallback when no agent time
-was recorded at all — and the reply names which one it opened — you never save *to* `latest`. And
-**scopes are created by saving and by nothing
-else** — an agent's `save_working_state`, or `my-curator save --scope <name>` from a terminal. There
-is no rename control: to retire a scope, stop saving under it and its dot goes hollow
-(*dormant*); to remove one, use **Delete…** on its note ([Deleting a
-handoff](#deleting-a-handoff), v3.75.0) — it goes to The Curator's trash, not away for good. A name is
-tidied into a safe folder name as it saves — lower-case, `feature/auth` becomes `feature-auth`, at
-most 64 characters — and the save says so when it changed.
+- **`latest` is only for reading.** It opens the newest handoff of the project, by the agent's own recorded save time (the file's time only when none was recorded), and the answer says which one it opened.
+- **A scope is created by saving and by nothing else.** There is no rename. To retire one, stop using it; to remove it, [delete its handoff](#deleting-a-handoff).
+- A name becomes a safe folder name: lower case, `feature/auth` becomes `feature-auth`, at most 64 characters.
 
 ###### Six patterns, and the line for your brief
 
-Pick one per project and write it into the brief, where every agent in every tool reads it. The
-lines below are ready to paste into the brief's operating-directives section.
+Pick one per project and write it into the brief, where every agent reads it.
 
 | Pattern | Use it when | Paste into the brief |
 |---|---|---|
-| **One stream** | One thread of work, one tool, and you only ever want *where things stand now* | *"Save working state under scope `main`."* |
-| **One scope per session** | Long projects where you want each session's handoff to stay readable afterwards instead of being overwritten by the next | *"Save working state in ONE scope per session named `session-YYYY-MM-DD-topic` (date and topic); save early and often; always before you stop."* |
-| **One scope per work-stream** | Several features or tracks running in parallel, each resumed on its own | *"Use one scope per work-stream, named after it (e.g. `auth-refactor`); a new stream gets a new scope."* |
-| **Several computers** | Laptop and desktop on the same project | Nothing — see below |
-| **Several agent harnesses on one computer** | Two tools working the same project at the same time | *"Each agent saves under its own scope: `<harness>-<topic>` (e.g. `antigravity-api`, `claude-code-ui`); never save under another agent's scope."* |
-| **Handing a session over** | Context full, switching tool, or moving computer | Nothing — it is a habit, below |
+| **One stream** | One thread of work, and you only want *where things stand now* | Nothing: each agent harness uses its own name. Or, for one fixed name: *"Save working state under scope `main`."* |
+| **One scope per session** | Long projects where each session's handoff should stay readable | *"Save working state in ONE scope per session named `session-YYYY-MM-DD-topic` (date and topic); save early and often; always before you stop."* |
+| **One scope per work-stream** | Several features in parallel, each resumed on its own | *"Use one scope per work-stream, named after it (e.g. `auth-refactor`); a new stream gets a new scope."* |
+| **Several computers** | Laptop and desktop on the same project | Nothing: each computer has its own folder |
+| **Several agent harnesses on one computer** | Two agents on the same project | Nothing, or for several threads each: *"Each agent saves under its own scope: `<harness>-<topic>` (e.g. `antigravity-api`, `claude-code-ui`); never save under another agent's scope."* |
+| **Handing a session over** | Context full, another agent harness, another computer | Nothing: it is a habit, below |
 
-**One stream.** The simplest: every save names `main`. Two v3.76.0 changes matter here: the
-**Copy agent instructions** block ([§13b](#making-sure-your-agent-actually-does-it)) no longer says
-`main` — it tells each tool to save under a scope named for itself (`claude-code`, `antigravity`, …) —
-and a save that names NO scope now goes to the saving tool's own scope, not `main`. So for one tool,
-one stream is simply that tool's scope; write `main` into the brief only if you want that exact name.
-The cost: the previous session's handoff is gone the moment the next save lands — the
-Save history keeps one line per save, never the full text.
+**What each one costs.** With one stream, the full text of yesterday's handoff is gone when today's lands; only its headline stays. With one scope per session, **Earlier work** gets longer; name the topic, not only the date. With one per work-stream, reuse the name while the work continues: a new name for the same work splits its history.
 
-**One scope per session.** Every session opens
-the newest handoff (`latest`), reads where the last one stopped, and saves under a fresh name, so
-yesterday's handoff is still there tomorrow. The cost is a longer **Earlier work** list on the **Handoffs** tab.
-Name the topic, not just the date — the name is what you
-scan for a fortnight later.
+**Several computers.** Back up before you start and after your last save, or turn on the fast lane. The brief has no computer in its path, so edit it on one computer and back up before you edit it on the other. The whole picture, and what travels by git: [Situation 2](multi-harness-guide.md#situation-2-one-person-two-or-three-computers).
 
-**One scope per work-stream.** Right when threads genuinely run side by side: three features of one
-product are three scopes reading one brief. Reuse a name while the work continues — a new name for
-the same work splits its history, and the next session opens the wrong one.
+<a id="several-agent-tools-on-one-computer"></a>**Several agent harnesses on one computer.** The instructions your agents get tell each one to save under its own name, and a save that names its agent harness but no scope goes to that name too. Nothing refuses a save under a shared name; the app notices it afterwards, when the two have taken turns, with a red notice: *"Two agents are writing the same handoff."* Measured in September 2026 in Claude Code: Sonnet 5 used its own name in 8 of 8 runs, the small Haiku 4.5 in 3 of its 5 saves. So look once at **Every save** (Pro shows the names) after each agent's first save.
 
-**Several computers.** Nothing to configure: every computer writes into its own folder under the
-scope, automatically, so two computers can never overwrite each other. An agent asking for a scope
-without naming a computer gets the **newest** copy — ordered by the agent's own recorded save time
-first, and only by the file's timestamp on this disk when no agent time was recorded at all — and a
-list of the others. A copy from
-elsewhere is marked — the note's footer and History's **Computer** column name it, the reader shows a
-**backed up from another computer** chip, and the agent's read carries `machineIsThisMachine: false`,
-which tells it to say so and to check the next steps against *this* checkout before acting. Two habits make it work: press
-**Back up now** (in **Backup**, [§15](#15-backup-across-computers)) **before you start** and **after your
-last save**. The brief is the one file with no computer in its path, so edit it on one computer and
-back up before editing it on the other. **Back up now carries none of the project's own files** — a
-`CLAUDE.md`, `AGENTS.md` or `.curator-project` reaches the other computer only by `git push` and
-`git pull` ([what travels how](multi-harness-guide.md#what-travels-between-your-computers)).
-**A conversation that is already open won't know about saves
-made on the other computer unless it re-reads** — what it read when it started can be hours old.
-Since v3.76.1 the **Copy agent instructions** block tells it to: on *"continue"*, *"resume"*, or
-after a pause, it calls `get_project_context` again before acting. If your agent harness doesn't, start a
-new conversation after backing up.
+- **An open conversation does not see another agent's saves by itself.** Say `continue`, and it reads the project again; if it does not, start a new conversation.
+- **Working in parallel, let each agent open its own handoff by name** (*"resume `claude-code-ui`"*), because `latest` opens whoever saved last. To hand one piece of work over, `latest` is right.
+- **Reading another agent's handoff is always safe**; only saving into it is not.
+- **Hooks** ([§13c](#hooks-what-they-can-do-on-your-harness-and-what-they-cannot)) hand over the newest handoff at the start and ask for a save under the agent's own name. To pin another name, add `--scope <name>` to their commands.
 
-<a id="several-agent-tools-on-one-computer"></a>**Several agent harnesses on one computer.** The one case
-the computer folder cannot separate: two tools on one computer are the same computer, so if they save
-under the same scope, each save replaces the other's. Nothing refuses or prevents that save. The app
-only notices **afterwards**, from the Save history, and only once the two tools have taken turns — one,
-the other, the first again: then the **Handoffs** tab says so in a red notice, *"Two tools are writing `<scope>`… Give
-each tool its own handoff."* A single switch from one tool to another is treated as a move, not a
-clash, and is not flagged. So give each tool its own scope from the start. **Since v3.76.0, Copy agent
-instructions asks for exactly that:** as copied, it tells each tool to save under a scope named for
-itself — `"claude-code"` for Claude Code, `"antigravity"` for Antigravity, `"opencode"` for
-opencode, otherwise the tool's own name — and to pass that name as `harness` too. (Until v3.75.0 it
-told every tool to save under `main`, which *was* this collision.) And since v3.76.0 a save that names no scope but
-names its tool lands in that tool's scope, not `main`. **Check it took:** measured on 2026-09-25
-(Claude Code), Sonnet 5 saved in its own scope in 8 of 8 runs, but the small Haiku 4.5 did so in
-only 3 of its 5 saves — the other 2 named `main` outright. So after each tool's first save, look at
-**Every save** on the **Handoffs** tab (Pro shows the name each save went under): one name per tool is right; one `main` name
-written by both means add the brief line above. Three things make separate scopes hold in practice:
+**If one agent does replace another's handoff**, the replaced text is kept once, as `previous.md` beside the new one in the project's folder on disk. An ordinary save by the same agent keeps no copy, and neither does a save that names no agent. The Save history still has every line.
 
-- **An open conversation re-reads only when told to.** It does not see the other tool's saves on
-  its own. Since v3.76.1 the copied block tells it to call `get_project_context` again on
-  *"continue"*, *"resume"* or after a pause; otherwise, start a new conversation.
-- **Working in parallel, each agent reads its own scope, not `latest`.** `latest` opens whichever
-  tool saved last — the *other* one, half the time. Name it when you start: *"resume
-  `claude-code-ui`"*. (Handing one piece of work from one tool to the other is the opposite case:
-  there `latest` is right — it opens whoever saved last — and the new tool then saves under its own
-  scope.)
-- **An orchestrator reads the others by name.** An agent coordinating the others calls
-  `get_project_context` (or `get_working_state`) with `scope: "antigravity-api"` to read that
-  tool's handoff — reading another scope is always safe; only *saving* into it is not.
-- **Hooks, if you installed them, save to the tool's own scope (since v3.76.0).** The hooks
-  `my-curator install-hooks` writes inject the project's *newest* work-stream at session start —
-  that is the handover — and say which tool's scope it is and that this tool's saves go to its own
-  (`claude-code`, `antigravity`, …). The save ask at the end names that own scope, never the newest
-  one, which may be another agent harness's. (Through v3.75.x the ask named the newest scope.) To pin a
-  different name, add `--scope <name>` to the `my-curator hook …` commands in that tool's hook
-  settings ([§13c](#hooks-what-they-can-do-on-your-harness-and-what-they-cannot)).
-
-**If it happens anyway, since v3.74.0: the save still succeeds, and nothing is silently lost.** A
-save is never refused just because the last save in that scope came from a different tool, and
-you are never blocked from saving. But when a save is about to
-replace a handoff whose last save came from a genuinely **different** tool (matched by normalised
-tool identity, so `Claude Code` and `claude-code` count as the same tool and this never fires on a
-spelling difference alone), The Curator first copies the replaced `current.md`, byte for byte, to a
-`previous.md` file in that same scope-and-machine folder — before the new content is written. Open the note in the reader (**Agents' brain → the project → Handoffs**) and, whenever a replaced
-handoff exists, you will see a line — *"Previous handoff by \<tool\> · \<age\> — open"* — that opens the replaced text
-in the right-side reader, labelled *"Replaced handoff — by \<tool\>"* and treated as **recorded data
-to verify**, not instructions to follow. `previous.md` holds only the single most recent cross-tool
-replacement — a second cross-tool save replaces it in turn — and an ordinary same-tool save never
-touches it. **No warning fires, and nothing is copied, when either side's save named no tool at
-all.** Either way, the append-only Save history still has the full trail of who wrote what, and when.
-
-**Handing a session over.** When a context window is nearly full, or you are moving to another agent harness
-or computer: ask for a **complete** handoff — *"save a complete handoff now; we are continuing
-elsewhere"* — and wait for the agent to confirm the save landed. Backup if you are changing computer.
-Then open the new session with one line:
+**Handing a session over.** Ask for a **complete** handoff (*"save a complete handoff now; we are continuing elsewhere"*), wait until the agent confirms the save, back up if you change the computer, then open the new session with:
 
 > *"Resume project `lumina` from The Curator: call `get_project_context` with scope `latest`, tell
 > me which scope you opened and the rules you are following, then continue from its next steps."*
 
-Name the scope instead of `latest` when several tools or threads are live.
-
 ###### Three questions people ask
 
-<a id="do-i-keep-one-handoff-or-make-new-ones"></a>**"Do I keep one handoff and let it be overwritten,
-or make new ones?"**
+<a id="do-i-keep-one-handoff-or-make-new-ones"></a>**"Do I keep one handoff and let it be overwritten, or make new ones?"**
 
-**Both are right — for different work, and the scope line in your brief decides which.** A handoff
-is one file per scope per computer, and every save to the same scope **replaces** it. So *one
-handoff* means saving under the same scope name each time; *new handoffs* means saving under a new
-name. Nothing else creates one.
+Both are right, for different work, and the scope line in your brief decides.
 
-| | Keep one handoff (same scope every time) | Make new ones (a new scope name) |
+| | One handoff (the same name every time) | New ones (a new name) |
 |---|---|---|
-| **Right when** | You only ever need *where things stand now* — one thread, or one per tool | You want each session's handoff kept (one per session), or several threads run side by side (one per work-stream) |
-| **What you keep** | The newest handoff. Older ones survive only as one Save history line each | Every handoff, each readable in the reader |
-| **Resuming** | Always simple: `latest`, or the one name | `latest` opens the newest; name a scope to open another |
-| **The cost** | Yesterday's full text is gone once today's save lands | A longer **Earlier work** list (**Delete this handoff and its Save history…** removes one, since v3.75.0) |
-| **Line for the brief** | *"Save working state under scope `main`."* — or nothing, and each tool uses its own scope | *"…ONE scope per session named `session-YYYY-MM-DD-topic`…"* or *"…one scope per work-stream…"* |
+| **Right when** | You only need *where things stand now* | Each session's handoff should stay, or several threads run side by side |
+| **What you keep** | The newest in full, older ones as a headline | Every handoff in full |
+| **Resuming** | Always simple | `latest` opens the newest; name a scope for another |
+| **The cost** | Yesterday's full text is gone | A longer **Earlier work** list |
 
-**Add a new scope** when a new session starts under a per-session rule, when a genuinely separate
-thread of work begins, or when a second tool joins the project. **Don't** start a new scope for
-work that is simply continuing — that splits its history, and the next session may open the wrong
-one. The benefit of more scopes is history you can read back and threads that can never overwrite
-each other; the benefit of one is that there is never a choice to make. The
-[six patterns above](#six-patterns-and-the-line-for-your-brief) have the exact brief lines.
+Do not start a new name for work that simply continues.
 
-<a id="do-i-need-both-claudemd-and-agentsmd"></a>**"Claude Code reads `CLAUDE.md`, Antigravity reads
-`AGENTS.md` (and/or `GEMINI.md`) — do I need both files in the project folder?"**
+<a id="do-i-need-both-claudemd-and-agentsmd"></a>**"Claude Code reads `CLAUDE.md`, Antigravity reads `AGENTS.md`. Do I need both files?"**
 
-Yes, both — Claude Code loads `CLAUDE.md`, and Antigravity reads `GEMINI.md` and `AGENTS.md` (walked
-up from the working folder to the repository root), not `CLAUDE.md`. That is from Antigravity's own
-documentation, and on 2026-09-25 an Antigravity session with the pointer in `AGENTS.md` read the
-project's state unprompted. **But keep the rules in one
-place, and keep each file to the same short pointer.** In practice: `CLAUDE.md` and `AGENTS.md`,
-identical — `AGENTS.md` also serves Codex, opencode and Cursor. The rules live in the **brief**: it is stored in The Curator,
-not in either tool, and `get_project_context` returns it to any tool that connects. The files only
-have to send each tool there. The pointer, identical in every file:
+Yes, if you use both. Claude Code reads `CLAUDE.md`; Antigravity reads `GEMINI.md` and `AGENTS.md`, not `CLAUDE.md`; Codex, OpenCode and Cursor read `AGENTS.md`. **Setup for this project** writes the same short section into each file your agents need. **Keep your rules in the brief, in one place**: the files only send each agent there. The section, for a project `lumina` in the domain `acme`:
 
 ```markdown
 ## Working state
 
 This repository's working state lives in The Curator (project `acme/lumina`, see
-`.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "lumina" and read the brief before acting.
-Open and save the scope the brief's scope rule gives you; never save under another
-agent's scope. SAVE with `save_working_state` under project "lumina" after every material
-decision and at least every ten tool calls, and ALWAYS before you stop; a save
-overwrites, so send the complete state each time.
+`.curator-project`). Make your first action of every session, before you read code or run
+anything, a call to the my-curator MCP tool `get_project_context` with project "lumina",
+and call it again when the user says continue or resume. Follow the agent instructions it
+returns: they say how to read the brief and handoff and how to save. If the my-curator
+tools are missing, tell the user to open The Curator: Setup › Connect your AI agent.
 ```
 
-- **Start from Copy agent instructions** (**Your brain → the domain → ··· › Projects… → Manage**). As
-  copied (since v3.76.0) it calls `get_project_context`, reads the newest handoff, and saves under a
-  scope named for the tool that reads it — right for *several agent harnesses on one computer*, and for
-  one tool it is one stream under that tool's name. For a brief-set pattern (one scope per session,
-  per work-stream), edit the scope wording in *your pasted copy* to defer to the brief, as above —
-  the app's own copy stays frozen, because it is the text that was measured (2026-09-25, Claude
-  Code: Sonnet 5 saved in 8 of 8 runs, all in its own scope; Haiku 4.5 in 5 of 8, 3 of them in its
-  own scope — see
-  [§13b](#making-sure-your-agent-actually-does-it)). An edited pointer is **unmeasured**. (The Curator's
-  own repository carries the current block, as copied, in both its `CLAUDE.md` and its `AGENTS.md`
-  since 2026-09-28.) The block's later
-  paragraphs (Foundations, Always read) still apply; paste them below the pointer unchanged.
-- **One `.curator-project` file serves every tool.** It holds `domain/project`; the continuity skill
-  and the `my-curator` command read it, whichever tool is running. (The MCP server itself does not —
-  which is why the pointer names the project too.)
-- **Antigravity has its own row in The Curator's harness table (since v3.76.0).** The app's
-  **Agent harnesses** tab ([§13e](#13e-connecting-an-agent-harness-in-the-app)) shows all of the following for this
-  project on this computer; in a terminal, `my-curator doctor` shows whether its MCP config names the MCP server (it checks `~/.gemini/config/`,
-  `~/.gemini/antigravity/` and `~/.gemini/antigravity-ide/`), whether `AGENTS.md`/`GEMINI.md` in
-  this folder carry the block, and whether your installed skills match this version.
-  `my-curator install-hooks antigravity` wires two hooks: one that hands over the project's
-  context before the first model call, and one that asks for a save at the end if the
-  conversation read state and did not save. **These hooks are built from Antigravity's own
-  documentation.** The session-start hook was seen working once (2026-09-26, from a project-level
-  `.agents/hooks.json`); the end-of-session ask has not been observed — see
-  [Antigravity](working-state.md#antigravity-v3760) for exactly what they do. The first reply is
-  still the check: it should name the rules from your brief
-  ([read-back](#making-sure-your-standing-rules-actually-land)). If it names none, the pointer did
-  not land.
-- **The skills, for Antigravity** (from its documentation): a `skills/` folder under
-  `~/.gemini/config/` for every project, or `.agents/` in the project, or a plugin's `skills/`
-  folder (for example `~/.gemini/config/plugins/the-curator/skills/`). Copy each skill folder
-  whole, companion files included. `my-curator doctor` compares every installed copy with this
-  version, file by file, and names any file that differs or is missing.
+The longer rules (how to save, under which name, how to use the foundations) come with the answer of `get_project_context`, so they are always current and you need not change the files again. One `.curator-project` file, holding `domain/project`, serves every agent harness. For Antigravity's files, skills and hooks, see [Antigravity](working-state.md#antigravity-v3760).
 
-<a id="how-do-i-build-from-two-computers"></a>**"How do I build from two computers — do I need the
-repo cloned on both, and back up the state first?"**
+<a id="how-do-i-build-from-two-computers"></a>**"How do I build from two computers?"**
 
-Yes to both — **two different things travel by two different routes**:
+Two things travel by two routes: your **code and instruction files** by the project's own git, the **brief, handoffs and foundations** by Backup. Connections and skills do not travel. The table, a day on two computers and the usual mistakes are in [One project, several AI agents](multi-harness-guide.md#what-travels-between-your-computers).
 
-| What | Travels by | Before you start | When you stop |
-|---|---|---|---|
-| **Your code** | The project's own git remote — clone it on both computers | `git pull` | Commit and `git push` |
-| **Working state** — the brief, handoffs, Save history, Foundations | The Curator's **Backup** — your private knowledge repository ([§15](#15-backup-across-computers)) | **Back up now** | **Back up now**, *after* the last save |
-| **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`, `.curator-project`** | The project's own git, like the code — **Back up now never carries them** | `git pull` | Commit and `git push` |
-| **MCP settings, skills, hooks** | *(v3.79.0)* **This computer only** — nothing backs up them; set up each on every computer | — | — |
-
-The whole picture, with a diagram, a walkthrough of a day on two computers and the common
-mistakes: [What travels between your computers, and how](multi-harness-guide.md#what-travels-between-your-computers).
-
-The per-computer handoff copy is what makes this safe: the laptop and the desktop each save into
-their own folder, so neither overwrites the other even when you forget to back up. Start the second
-computer's session with scope **`latest`** — after **Back up now**, the handoff that just arrived from
-the other computer is ordered ahead of your own by **the agent's own recorded save time**, not by
-when the file landed on this disk (that file-arrival time is used only as a fallback, when no agent
-time was recorded at all), so `latest` opens whichever copy was genuinely written last, and the
-agent's reply says it came from another computer. One caution: if a backup brings in several
-work-streams at once, `latest` still only opens **one** of them — the single newest-written scope
-across the whole project — so name the one you want rather than assuming `latest` found it.
+Start the second computer with scope **`latest`** after **Back up now**: it opens whichever handoff was written last, by the agent's own time, and says that it came from another computer. If several threads arrived at once, name the one you want.
 
 ###### Three worked examples
 
-**1 — One long project, many sessions, one tool.**
+**1. One long project, many sessions, one agent.** Put the *one scope per session* line in the brief. Each session: `continue`; the agent opens `latest`, works, and saves under `session-2026-09-25-billing`. A week later each of them is in **Earlier work**, readable in full.
 
-1. In the brief, paste the *one scope per session* line.
-2. In the repository, paste the pointer into `CLAUDE.md` and **Copy marker line** into
-   `.curator-project`.
-3. Each session: *"resume"* → the agent opens `latest`, reads the brief, works, and saves under
-   `session-2026-09-25-billing` as it goes and before it stops.
-4. A week later each of them is a handoff in **Earlier work**, grouped by agent harness, each readable in its drawer.
+**2. Claude Code and Antigravity, same project, same computer.** Let Setup write the section into `CLAUDE.md` and `AGENTS.md`. Each agent saves under its own name, so nothing more is needed. If each runs several threads, add the `<harness>-<topic>` line and start each one by name. To let one of them plan for the other, [orchestrate the project](multi-harness-guide.md#let-one-agent-plan-orchestrate).
 
-**2 — Claude Code and Antigravity, same project, same computer, same afternoon.**
-
-1. In the brief, paste the *several agent harnesses* line.
-2. Put the same pointer in `CLAUDE.md` (for Claude Code) and `AGENTS.md` (for Antigravity).
-3. Start each one naming its scope: *"resume `claude-code-ui`"*, *"resume `antigravity-api`"*. If
-   you installed hooks for Claude Code, add `--scope claude-code-ui` to them.
-4. The **Handoffs** tab shows two lanes' worth of saves (Pro: one lane per agent harness), one per tool, on this computer. If the Handoffs tab ever shows *"Two agents are
-   writing the same handoff"*, one of them saved under the other's scope — tell it which is its own.
-
-**3 — Laptop by day, desktop in the evening.**
-
-1. Nothing to set up for state beyond Backup on both, and the code repository cloned on both.
-2. Laptop, end of day: the agent saves → **Back up now** → `git push`.
-3. Desktop: `git pull` → **Back up now** → *"resume"*. The agent opens `latest` — the laptop's
-   handoff — and says it came from another computer.
-4. The desktop's save lands in the desktop's own folder under the same scope. the **Handoffs** tab now shows
-   that name's saves on two lanes, once per computer, and the next read on either computer opens the newer one.
+**3. Laptop by day, desktop in the evening.** Laptop: the agent saves, **Back up now**, `git push`. Desktop: `git pull`, **Back up now**, `continue`. The agent opens the laptop's handoff and says so; its own save lands in the desktop's own folder.
 
 <a id="knowledge--which-domains-a-project-draws-on"></a>
 
 ##### Your brain and Team's brain — which brains a project draws on
 
-*(The **Knowledge** row, with **Add a domain**, until v4.13.0.)* The What they read tab's **Your
-brain and Team's brain** row names the brains this project's agent harnesses may search; **Add a
-brain…** adds one. Its drawer says: *"An agent harness searches these when a task needs them.
-They are never read at the start, so they add nothing to the picture above."* Each brain is one row
-— its name, **Your brain** or **Team's brain**, its page count and *searched when needed* — with
-**Remove** while the project draws on more than one. With nothing chosen yet the drawer says
-*"Nothing chosen yet, so this project searches its own brain."*
+**What they read › Your brain and Team's brain** lists the brains this project's agents may search. They are searched when a task needs them and never read at the start. With nothing chosen, a project searches its own domain. **Add a brain…** lists all of them in two groups: **Your brain** (your own domains) and **Team's brain** (the read-only copy of each Shared Brain you are in); the ones already chosen say *Added*, and the last one cannot be removed. Adding a Shared Brain is how a team's knowledge reaches every member's agents. It changes only the project's list, never a brain.
 
-**Add a brain…** lists, in two groups, every brain you could search — the ones already added say
-**Added** and carry **Remove**, the rest carry **Add**:
+Ask does not widen because of this: it still reads **one** domain, the one you picked ([§9](#pin-a-project-and-the-answer-reads-its-context-too)).
 
-- **Your brain** — your own domains on this computer (*"You have no brain of your own yet."* when
-  there is none).
-- **Team's brain** — the Shared Brains you are in, through their read-only copy on this computer
-  (*"No Shared Brain to add. Join one in Team's brain and its copy appears here."*). Adding one is
-  how a team's knowledge reaches every member's agent harnesses.
-
-Adding or removing writes only the project's list of brains (`knowledgeDomains` in the store); it
-never changes a brain. This layer **accumulates**: a new source makes an existing page richer
-rather than adding a second copy of it.
-
-**What Ask does with this.** Pin a project in Ask and its picker's footer discloses which domains
-that project's knowledge lives in and whether you chose them or it is just the project's own domain
-— but Ask still reads **one** domain, the chip that is filled. A conversation does not widen its
-own reach because a project points somewhere else; the footer says so plainly rather than moving
-you, because switching domains would unpin the project. → [§9, Ask your brain](#9-ask-your-brain)
-for the marked chips and what they mean.
-
-<a id="history--every-saved-note-pro"></a>
-
-<a id="older-handoffs-and-every-save"></a>
+<a id="history--every-saved-note-pro"></a><a id="older-handoffs-and-every-save"></a>
 #### Earlier work and Every save
 
-*(Until v4.2.x this was the **Handoffs** table inside step ② Memory; from v4.3.0 to v4.12.x the
-**History** drawer, with Pro's every-note table, on the **Next time** tab. Since v4.13.0 it is
-two rows under the saves timeline on the **Handoffs** tab, in both layouts.)*
+**Earlier work (N)** holds every handoff that is still kept in full but is not the newest, grouped by agent harness. Press one to read it.
 
-**Earlier work (N)** lists the latest handoff of earlier work (each kept in full; "older" on this tab means only a save replaced by a later save of the same work, whose headline is kept) — every handoff kept in full that is
-not the newest of its agent harness on its computer — grouped by agent harness (*"Claude app · 41"*).
-Each row says its headline, computer and age (Pro adds the name it was saved under) and opens its
-own drawer with the full text.
+**Every save** holds every save in the timeline's range (7 days; in Pro also 30 days or all), newest first, under one line that says how many can still be opened in full. Columns: **Saved · Agent harness · Computer · Headline · Kept** (*in full* or *headline only*); Pro adds **Saved under**. A row opens that save; one that was replaced says which later handoff replaced it.
 
-**Every save** lists every save in the timeline's range (7 days; Pro: 30 days or All), newest first,
-under one line that says what was kept: *"817 saves = 48 handoffs kept in full (3 latest + 45
-older) + 769 replaced (headline only) · 2 computers"*.
-
-| Column | What it holds |
-|---|---|
-| **Saved** | The date and time, from the agent's own clock |
-| **Agent harness** | The agent harness that saved, under its one normalised name — `claude-code`, `Claude Code` and `Claude Code (desktop)` all read **Claude Code**; a save from the Claude app's Code tab on this computer still reads **Claude Code**, with *Claude app · Code tab* as its place (Pro) |
-| **Computer** | The computer that saved it, by name |
-| **Headline** | That save's own one-line headline — *not* the project's, so a fortnight-old row shows what it was doing a fortnight ago |
-| **Kept** | *in full* (it is still a handoff) or *headline only* (a later save replaced it) |
-| **Saved under** *(Pro)* | The name the save went under (`scope` in the store) |
-
-**Press a row to open that save** in its drawer — the same drawer a dot on the timeline opens. Only
-a kept handoff shows its full text; a replaced save shows its headline, who, where and when, and
-which later handoff replaced it. The [reader](#reading-a-handoff) opens a kept handoff in full.
+A save is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**.
 
 #### Deleting a handoff
 
-*New in v3.75.0; reworded in v4.3.0 and v4.13.0.* The press is **Delete this handoff and its
-journal…** — in the footer of the **Latest handoff** drawer and of a kept handoff's save drawer on
-the **Handoffs** tab (its spoken label names the name it was saved under, because more than one
-agent can save under one name). It deletes **everything saved under that name** (the `scope` on
-disk) — every computer's saved copy of it, each with its Save history and any
-kept previous handoff — not just the row you pressed. Nothing else is touched: the brief,
-your other handoffs, the foundations, the wiki and the agent's connection to The Curator stay as
-they are.
+**Delete this handoff and its Save history…** is at the foot of the **Latest handoff** drawer and of any handoff that is kept in full. It deletes **everything saved under that name**, from every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay.
 
-1. Press it. A card opens **in the drawer** and scrolls into view: *"Delete the handoffs of “main”?"*, then who saved them — *"Saved by
-   Claude Code (this computer) and Antigravity (studio-mac)."* — and one line, *"Its latest handoff and its
-   journal go to The Curator's trash, from every computer that saved them. Its connection to The
-   Curator is not touched."*
-2. The card reads the work-stream fresh and lists **every computer's copy** with its newest headline
-   and how long ago it was saved, marking the one from **this computer**. When any copy was saved on
-   another computer it says so plainly: *"Backup will remove it on your other computers too."*
-3. It says where the folder goes — The Curator's trash, `<user data>/.curator-trash/scopes/` —
-   and how to bring it back.
-4. It shows the name the notes are saved under as text — *"These notes are saved under the name
-   `main`. Type it to confirm:"* — and **Delete these handoffs** stays disabled until what you type
-   matches exactly; **Keep it** closes the card, and the keyboard goes back to the button you
-   pressed.
+1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
+2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
 
-When it is done, the card is replaced by a line saying what went — *"Deleted the handoffs of
-“main” — 2 saved copies (…). They are in The Curator's trash: to restore them, open Settings ›
-Trash and press Restore."* — and the page, the project list and the setup check are read again, so
-every count (sidebar, header, Agent harnesses, the Handoffs tab) agrees. **Whether the agent stays on the
-Agent harnesses tab:** an agent The Curator knew only from its saves leaves the list with them; one that is
-set up on this computer, or that you added, stays, with its setup state.
+It is moved to The Curator's trash, not erased. **To restore it**, open **Settings › [Trash](#trash)** and press **Restore**. If a handoff of that name was saved since, it comes back as `<name>-restored`. The trash exists only on the computer where you deleted, and nothing empties it by itself. With Backup on, the deletion reaches GitHub and your other computers.
 
-**To restore it:** open **Settings → [Trash](#trash)** and press **Restore** on its row (v3.76.0).
-If a handoff of that name has been saved since, the button offers `<name>-restored` instead — it
-never overwrites. By hand still works: move the folder the line names back into
-`domains/<domain>/state/` (the domain's own project) or `domains/<domain>/state/<project>/` (a named
-one), renaming it to the scope's name. Nothing empties the trash automatically. With Backup on, the delete still reaches GitHub on
-your next Backup, and from there your other computers; the trash copy exists only on the computer
-where you deleted it.
-
-**Only you can do this, from the app.** Agents cannot delete a scope — there is no MCP tool for it.
+Only you can do this. Agents have no tool to delete a handoff.
 
 #### Reading a handoff
 
-The **Latest handoff** card on the Handoffs tab, a dot on its timeline, or a row in **Earlier work** or **Every save** opens that
-handoff in the **reader** — the slide-in panel over the main
-column that a wiki page opens in ([§11](#inside-the-reader)), with the rail and the sidebar still
-live behind it. That is exactly right for a document you are reading *about* a project you are
-still looking at.
-
-![The reader panel open over the Project context view of the demo project. The rail and the project sidebar stay lit on the left; the page behind is dimmed and blurred. The panel's top line is the file's path in monospace, state/exhibit-site/main/demo-mac-4d3e2f/current.md, with an esc keycap and a close cross. The handoff's headline is the title: 'Checklist run once on a spare kiosk — offline mode fails on first load'. Chips read handoff, handoff: main, computer: demo-mac-4d3e2f and this computer. Then Saved '40 min ago' in large monospace over 'Antigravity · gemini-3-pro · updates live', and the line 'Previous handoff by Claude Code · 4 hr ago — open'. The handoff renders as Markdown: Where things stand (the site works online; with the cable out the first load fails because the service worker has not installed), Traps and dead ends (the first visit must happen online), and Next steps (add a 'first load online' step to the checklist), then BACKLINKS · 0.](images/curator-agent-memory-reader.png)
-
-*A handoff open in the reader. The **path line** along the top is the real file, so you can find it in Obsidian or in your backed up repository. The chips name the scope and the computer. The **Saved** reading is the same figure the latest-note card gives — same clock, same function — with the harness and model that wrote it and "updates live" while you watch. Because Antigravity's save replaced one Claude Code had made in the same scope, the reader also names the **previous handoff** and opens it on request (v3.74.0). Behind the scrim, the page you pressed from is exactly where you left it; **Esc**, the dimmed area or the ✕ close the panel and put the keyboard back where it was. Shown on the synthetic demo workspace before v4.3.0: the page dimmed behind it is the old Context page — the reader itself is unchanged.*
-
-| In the reader | What it holds |
-|---|---|
-| **The path line** | `state/<project>/<scope>/<machine>/current.md` — the real file, so you can find it in Obsidian or in your backed up repository |
-| **The title** | The handoff's own first line. A handoff with no headline is titled after its scope |
-| **The chips** | In Simple, plain words: the agent that saved it and *saved on this computer* or *saved on ‹computer›*. In Pro, the store's names: a `handoff` type badge, then `handoff: <slug>` (v3.65.1 — was `work-stream: <slug>`; the store field itself is `scope`, [the vocabulary table](#the-word-on-screen-and-the-word-on-disk) above), `machine: <name>`, and — only on positive evidence — **this computer** or **backed up from another computer**. A handoff that hit the read cap, or that had protocol-shaped text neutralised on read, says so in a chip too |
-| **The reading** | *"Saved 5 hr ago · Claude Code · claude-fable-5-1 · updates live"* — the **same** figure the latest-note card shows, from the same clock, so the two can never name different times for one save. An **`incomplete`** or **`summary shortened`** badge sits on that line when the save carried one, not under it |
-| **The notes** | The truncation and sanitisation warnings, in full and never folded |
-| **The body** | The handoff, rendered as Markdown |
-
-**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕** — and focus
-goes back to what you pressed, so the keyboard is never left stranded in a panel it cannot
-leave. It also closes, as every reader does, the moment you click anything in the rail.
-
-A handoff has **no raw-source bar** — it is not a wiki page and there is no added document
-behind it — and, since v4.3.0, no empty **BACKLINKS** block either: nothing ever links to a
-handoff, so the reader leaves that heading out for this kind of page.
-If a work-stream is listed but its handoff cannot be read on this computer, the reader **says so in
-words** rather than opening an empty page — a blank panel would read as *"this handoff is empty"*,
-which is a different claim.
-
-> **The exact timestamp is in the reader, not in a tooltip.** It travels in the accessible name
-> beside the age, along with the words *file time* when the reading is the file's rather than the
-> agent's, and *"arrived here …"* when the two clocks disagree. The old fold carried it on hover,
-> where nobody found it.
+The **Latest handoff** card, a dot on the timeline, a row in **Earlier work** or in **Every save** opens it in the panel on the right: the headline as the title, who saved it, where and when, then the text in its own parts. In **Your brain**, Pro's [Foundations list](#the-pages-tab--wiki--foundations--all) opens handoffs too. The file itself is `state/<project>/<scope>/<machine>/current.md`, plain Markdown that you can also open in Obsidian.
 
 #### Editing the brief
 
-**Agents' brain → the project → What they read → Brief** opens the brief in the drawer on the right; **Edit** (or
-**Write the brief** when there is none) turns that drawer into a wide **Markdown editor** *(v4.13.0;
-until then a field under the rows)*. A read-only Shared Brain shows the brief without
-**Edit**, because the write would only be refused. The editor is built into the app — no added
-library:
+**What they read › Brief**, then **Edit** (or **Write the brief** when there is none). The drawer becomes an editor; a read-only Shared Brain has no **Edit**.
 
 | Part | What it does |
 |---|---|
-| **Toolbar** | Heading, bold, italic, bulleted list, numbered list, link, code — each press can be undone with ⌘Z like typing |
-| **Write · Preview · Side by side** | The text, the rendered Markdown, or both at once; your draft is kept byte for byte across a switch |
-| **Line numbers** | Beside the text; they follow wrapped lines |
-| **Outline** | The brief's headings; press one to jump to it (*"No headings yet"* when there are none) |
-| **Size meter** | Simple: *"about 3,070 words · about 19,800 of 32,400 characters"*; Pro: the exact *"19,822 of 32,479 bytes"*; both say the share of the brief's limit |
+| **Toolbar** | Heading, bold, italic, lists, link, code |
+| **Write · Preview · Side by side** | The text, how it will look, or both |
+| **Outline** | The brief's headings; press one to jump there |
+| **Size** | How long the brief is, against the limit of 32,479 bytes. Over it, the editor says **Too long to save** and by how much |
 
-| Key | What it does |
-|---|---|
-| **⌘S / Ctrl+S** | Save |
-| **Esc** | Close. If the draft has changed, an inline *"Discard your changes?"* bar with **Keep editing** and **Discard** appears instead, with your text still on screen. During a save in flight Esc does nothing |
+**⌘S / Ctrl+S** saves. **Esc** closes; if you changed something it asks *"Discard your changes?"* with **Keep editing** and **Discard**.
 
-Closing the drawer with unsaved changes asks the same question. Over the limit, the editor says
-**Too long to save** with both numbers — *"This brief is N bytes and the limit is 32,479. Nothing is
-saved until it is M bytes shorter."* — in Simple and in Pro, rather than waiting for a refusal you
-could have seen coming. The limit itself did not change in v4.13.0.
-
-> **That warning only appears when it is true** (*fixed in v3.56.0*). Through v3.55.0 it was
-> painted in every state the editor has ever had — so a brief of 8,484 bytes showed a warning about
-> a 32,768-byte limit it was nowhere near, on the one screen whose job is to say whether a save
-> will land, with **Save** enabled beside it. The markup had always been right; a stylesheet rule
-> was overriding the browser's own "hide this" rule. If you saw it and concluded your brief was too
-> long, it was not.
-
-**Bytes, not characters.** The limit the app refuses at is measured in bytes, which is what the
-route measures, and a brief full of em dashes, arrows and accented names runs out sooner than its
-character count suggests. Simple says the limit as characters, rounded down so the figure never
-reads above the limit while the text still fits; Pro says the exact bytes.
-
-> **Saving replaces the whole brief** — keep everything you want in it, not just what is new. The
-> brief is not merged with what was there — the same rule a handoff save follows, and for the same
-> reason. After a save the tab says *"Brief saved. Every agent harness reads it the next time it
-> starts work here."* and the picture is measured again. A brief longer than an agent is handed at
-> the start says so in the reader, where the cut falls. A brief saved here is stamped as written by
-> a **human**, which is what tells a later agent that the directives in it are yours rather than an
-> earlier agent's. Editing `state/<project>/project.md` in Obsidian or any text editor still works;
-> it is the same file.
+> **Saving replaces the whole brief.** Keep everything you want in it. Every agent harness reads the new one the next time it starts work here. A brief saved here is marked as written by a person, which tells an agent that its rules are yours. You can also edit `state/<project>/project.md` in any text editor.
 
 #### The freshness dot, one scale everywhere
 
-Every "how recently" mark in the app is now cut from **one scale** — five age tiers plus an
-explicit *unknown* (*new in v3.55.0 — there were three ladders, all painted in the brand violet,
-and none of them agreed with the menu bar*). The Projects page's knowledge and document rows, the Add **DESTINATION** rows and the Domains **KNOWLEDGE** rows
-all use it, and its colours are the ones the [menu bar icon](#6b-the-menu-bar-icon-mac-app)
-already spoke.
+Where a list shows a small dot beside an age (the documents you can add, the projects you can pin in Ask), it uses one scale. The age in words always stands beside it.
 
-| Tier | Age | Looks like | Where you see it |
-|---|---|---|---|
-| **live** | under a minute | filled teal with a halo | Projects only |
-| **recent** | under an hour | filled teal | Projects only |
-| **today** | under 24 hours | filled amber | everywhere |
-| **week** | under 7 days | filled grey | everywhere |
-| **dormant** | a week or more | **hollow** grey | everywhere |
-| **unknown** | nothing has been written | **dashed** ring | everywhere |
-
-Three things follow from that table and are worth knowing:
-
-- **The cut that matters is at one hour**, which is why *live* and *recent* share a colour while
-  *today* takes a different one: "5 minutes ago" and "4 hours ago" have to look different before
-  you read them. Inside the hour the only question left is *is an agent writing right now*, and
-  the halo answers it.
-- **The two sidebars can never show teal.** They read a `YYYY-MM-DD` date out of the domain's
-  log, which has no time of day, so they enter the scale at **today** — the app does not
-  manufacture a precision the data does not have.
-- **Dormant is not a failure state.** A finished work-stream and a finished domain are *supposed*
-  to look like this. And an **unknown** age is not age zero: it differs in kind — a dashed ring —
-  rather than being painted as the oldest thing on the list.
-
-The mark is never the only signal: the age in words sits immediately beside it, every mark is
-hidden from screen readers, and the words are what a screen reader announces.
+| Dot | Age |
+|---|---|
+| Teal, with a halo under a minute | under an hour |
+| Amber | under 24 hours |
+| Grey, filled | under 7 days |
+| Grey, hollow | a week or more. Not a fault: finished work looks like this |
+| Dashed ring | nothing written, or not known |
 
 #### The notices above the note
 
-*"Is this saved, and is it any good?"* is answered without opening anything. The header's status
-sentence says who saved last, when and where; the latest-note card says it again under the note.
-**Everything that qualifies the last save is a notice above the note, never folded** — the rule
-since v3.16.1: *a warning, a cost or an outcome is never one click further away than the thing it
-qualifies.* On an ordinary save — complete, on the agent's own clock, one harness — there is no
-notice at all. A save the store only **normalised** (for example an observation sent without a
-time, so the save time was recorded as its time) is complete too: no notice, and in Pro one quiet
-line under the tabs says how it was normalised.
+Everything that qualifies the last save is a notice at the top of the **Handoffs** tab, never folded. An ordinary save has none.
 
-| Notice | When it appears | What to do |
+| Notice | When | What to do |
 |---|---|---|
-| **Part of the last handoff did not survive the save.** *(error)* | Handoff CONTENT was cut — a section, or items past a list's cap. The store recorded it, and the notice quotes the store's note that says what was cut | Ask the agent to save that content again. The note really is **missing** what the notice names |
-| **The last handoff was saved in full.** | The handoff is complete, but entries of its list of foundations read were not kept (each must be a document name with its hash) | Nothing urgent; the next agent reads those foundations whole |
-| **The last handoff's summary or a label was shortened.** | Only a LABEL was clipped — most often the one-line headline, capped at 200 characters. The body is complete | Nothing urgent; it clears on the next save whose headline fits |
-| **The last save replaced a larger handoff.** | The agent overrode the guard that normally refuses a small save over a much larger one | Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered |
-| **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |
-| **There is newer state in this project.** | A handoff saved under another name in this project is more recent than the one on screen | Check it on the **Handoffs** tab's timeline or in **Earlier work** |
-| **‹computer› saved after this computer.** | Another computer saved more recently than this one: the same reading Home gives | **Back up now** before you continue, or that work waits there |
-| **An agent saved here since you opened this page.** | A save landed while you were looking, and the note on screen does not show it yet (when the Now card has already read the newer note — or is reading it — the row is not drawn) | Press **Reload** |
-| **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
-| **This handoff is longer than the state budget.** | The note is over the size a read returns | The tail is not shown; the file is complete up to that budget |
-| **Protocol-shaped text in this handoff was neutralised on read.** | Text that looked like instructions to an agent was defused | The words are unchanged; only their markup is |
-| **This is a read-only Shared Brain.** | The project is a group's read-only copy | What you read here can have been written by someone else on your group |
+| **Part of the last handoff did not survive the save.** | Content was cut; the notice says what | Ask the agent to save it again |
+| **The last handoff was saved in full.** | Only some entries of its list of documents read were not kept | Nothing |
+| **The last handoff's summary or a label was shortened.** | Usually a headline over 200 characters | Nothing |
+| **The last save replaced a larger handoff.** | The agent chose to replace a much longer one | Nothing it sent was lost; the longer text cannot be recovered |
+| **Two agents are writing the same handoff.** | Two agent harnesses save under one name | Give each its own ([how](#several-agent-tools-on-one-computer)) |
+| **There is newer state in this project.** | A newer handoff stands under another name | Look in **Earlier work** |
+| **‹computer› saved after this computer.** | Another computer saved more recently | **Back up now** before you continue |
+| **An agent saved here since you opened this page.** | What you see may not be the latest | **Reload** |
+| **Some state here is on disk but is not being read.** | A file could not be read by name | The notice says which |
+| **This handoff is longer than the state budget.** | It is over the size a read returns | The end is not shown |
+| **Protocol-shaped text in this handoff was neutralised on read.** | Text looked like instructions to an agent | The words are unchanged |
+| **This is a read-only copy of a Shared Brain.** | Others of your group may have written what you read | Nothing |
 
-> **"Saved", never "you are saved".** The page knows when the last save happened; it cannot know
-> whether anything has changed since. That inference is left where it belongs — with you.
+> **There are two clocks behind every age on this page.** The **agent's clock** is the time it recorded when it saved; the **file's clock** is when the file last changed on this disk, which after a backup means when it *arrived*. The file's clock is used only when the agent recorded no time. The page knows when the last save happened, never whether something changed since.
 
-> **There are two clocks behind every age on this page**, and the page uses the agent's wherever
-> there is one. The **agent's clock** is the time the agent recorded when it saved. The **file's
-> clock** is when the file last changed on this disk — which, on a computer that backs up, is when the
-> file *arrived* here. The file's clock is used only when no agent time was recorded at all.
+> 💡 **Nothing forces an agent to save.** The instruction file that Setup writes and the [Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170) are what make it happen, and you need both: measured in September 2026, an agent in Claude Code saved in 0 of 4 runs with the skill alone and in 3 of 4 with the instructions as well ([details](#making-sure-your-agent-actually-does-it)). Look at the age of the latest handoff before you close the window.
 
-Your agent — Claude Code, Claude Desktop, Cursor, or any other local MCP client — is what
-saves and reads this. It survives across sessions, agents, models and computers. It is plain
-markdown under `domains/<domain>/state/<project>/`, so you can also open it in any editor, and
-it travels with GitHub back up like the rest of your wiki.
+> 💡 **You can watch this without opening the window**: the optional [menu bar icon](#6b-the-menu-bar-icon-mac-app) shows what needs you and who is working where.
 
-**What the screen does not do:** there are no rollups. Nothing composes a Done/Decided/Blocked
-view across handoffs or across projects, and the only thing it writes is the **standing
-brief** — the handoff and the journal are written by an agent and by nothing else.
-
-> 💡 **The write half has to be asked for, and installing the skill is not always enough.** Nothing
-> forces an agent to save, so an agent that has never been told the discipline simply never writes
-> and this screen stays empty. The
-> **[Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170)**
-> is what teaches it: resume from state at the start of a session, save early and often, and what
-> belongs in a handoff. Install it alongside the My Curator skill — **and paste the block from Copy
-> agent instructions into the file your agent harness loads every session**, because a harness can hold an
-> installed skill and never reach for it. Measured on **2026-09-10**, an agent on Claude Code saved
-> in **0 of 4** headless runs with the skill alone and **3 of 4** with the block, while opencode —
-> which loads skills itself — was **4 of 4 either way**. A second campaign on **2026-09-20** added
-> the arm the first could not run: with the adapter **hooks** installed as well, Claude Code
-> started with its context and saved in **4 of 4**
-> ([§13b](#making-sure-your-agent-actually-does-it)).
-
-> 💡 **You can watch this without opening the window.** The optional
-> **[menu bar icon](#6b-the-menu-bar-icon-mac-app)** shows what needs you, who is working where
-> and when your computers and team were last heard from. It is off by default and
-> it is a reader too: nothing in it writes.
-
-A copied document that no longer matches the folder or repository it was copied from is marked **stale** on the project's Foundations block (and one whose source could not be checked from this computer, such as a GitHub document with no read token, is *not checked*, not stale). **Refresh that source** (the sources strip offers Refresh per source, and a Refresh all) from whichever computer has the folder; or, for a document an agent wrote rather than copied, **save the fresher version yourself**. Since v4.19.0 the menu bar icon no longer carries this mark.
-
-Full detail — the layout, what goes in state versus what belongs on a wiki page, and the safety
-rules — is in **[working-state.md](working-state.md)**.
+Everything on this page is plain Markdown in your knowledge folder, under `domains/<domain>/state/<project>/`. What belongs in a handoff and what on a wiki page: [working-state.md](working-state.md).
 
 ---
 
 ## 7b. The three places — ask, knowledge, context
 
-> **Since 2026-12 the rail is Home · Your brain · Team's brain · Agents' brain** — see
-> [§7 The layout](#the-layout) and [§7d](#7d-home-and-teams-brain). This section records the
-> three-place rail (Ask · Domains · Projects) it replaced; its reasoning about one panel per
-> question still holds, but Ask is now the **Ask** button and Shared Brain is Team's brain.
+The Curator answers three different questions, and each has one place:
 
-**New in v3.64.0.** The rail used to be five entries with a dividing line across it. It is now
-three, and each one answers a different question:
-
-| Place | The question | What lives there |
+| The question | Where | Chapter |
 |---|---|---|
-| **Ask** | *ask* | One domain's wiki, and — with a project pinned — that project's context too |
-| **Domains** | *knowledge* | One subject at a time: everything that acts on a domain, on the domain's own page |
-| **Projects** | *context* | One project at a time: the note the last agent left, the agents that can open it, and what every agent reads first |
+| *What do I know about…?* | **Ask**, the button on Home and on each domain and Shared Brain | [§9](#9-ask-your-brain) |
+| *What is in this subject, and is it healthy?* | **Your brain**, one page per domain | [§10](#10-manage-your-domains) |
+| *Where does this work stand, and what does an agent read first?* | **Agents' brain**, one page per project | [§7](#project-context--what-the-screen-shows) |
 
-![A diagram of the three-entry rail — Ask, Domains and Projects, with Backup and Settings separated at the foot and no dividing line between the three — each joined to a column naming what it is for. Ask is "ask": one domain's wiki, and, with a project pinned, that project's brief, its latest handoff and its read-first documents; a reading, never a save. Domains is "knowledge": one subject at a time, with the domain page's six sections listed in order — OVERVIEW (counts, last add, the jump tiles), INGEST (drop a PDF, Markdown or text file), PAGES (Wiki, Context, All), PROJECTS (create, rename, brief, marker line), SHARED BRAIN (this domain's connections) and WIKI HEALTH (broken links, pages nothing links to, duplicates). INGEST and SHARED BRAIN each carry a small badge reading "also a full view". Projects is the project layer: a notebook your agents share — its tabs Now, Agents and What they read, with History, Budget and Computers in Pro. Two lines at the foot read: one panel, two hosts — a section and its full view are the same code, so they cannot drift apart; and Backup and Settings sit at the foot of the rail, with no dividing line, because three places need no grouping.](images/curator-three-places.svg)
+What you share with other people is a fourth: **Team's brain** ([§7d](#7d-home-and-teams-brain)).
 
-### Why three
+<a id="why-three"></a><a id="one-panel-two-hosts"></a><a id="one-vocabulary"></a>
+**One way to add a source, in two places.** The **Add** tab of a domain's page and the page behind Home's **Add a source** start the same work. A batch that you start in one is there, live, in the other.
 
-The two things people come to The Curator for are *"turn what I read into something that
-compounds"* and *"give my agents context that outlives the session"*. The five-entry rail put
-**Add** and **Shared Brain** in the way of both: each acts on exactly **one domain**, and each
-made you leave the domain you were looking at in order to use it. So they moved to the page that
-already names that domain. And the dividing line — the one that said *everything below here is the
-advanced half* — was pointing at **Context** (now **Projects**), which is the whole reason half this app's users
-installed it.
-
-**Nothing was removed.** The Add view has no button on the page any more — the **Add** tab is
-the same panel. Shared Brain moved once more with the three brains: each Shared Brain now has its
-own page in **Team's brain** on the rail (**Send**, **Get updates**, and **Combine** for an admin),
-and a domain's page names where its knowledge goes on its **Goes to** line.
-
-### One panel, two hosts
-
-The **Add** tab of a domain page (the **Add** section until v4.4.0) and the full-page **Add** view are the *same panel* —
-one piece of code with two places to live, not two copies that can drift apart. The same is true
-of the batch queue on both. That is worth knowing for two reasons:
-
-- **Whatever you start in one, you see in the other.** Start a batch in the section, press through
-  to the full view, and the job is there, live. Come back, and it is still there.
-- **A behaviour you learn once holds in both.** The free estimate before any spend, the batch
-  queue that survives a closed tab, the per-connection controls that refuse to run two operations
-  at once — all of it is the behaviour described in [§8](#8-add-a-source) and
-  [§15b](#15b-shared-brain), wherever you meet it.
-
-One difference, and it is deliberate: **the section has no side panel.** The domain page already
-tells you which domain you are on, so a destination list beside the section would be a second
-answer to a question already answered. The full view keeps its own.
-
-### One vocabulary
-
-**New in v3.65.0.** Three places, and until this release, three different ways of drawing the same
-four kinds of thing: a count you can press, a row in a list, a piece you open for more, and a
-reading that changes while you watch it. Domains, Context (now Projects) and Settings had each grown their own
-answer — a different sidebar, a different "Last saved" card, a different way of showing an MCP
-connection's status — not because any one of them was wrong, but because nothing said they had to
-agree. They now do, everywhere: one component per kind of content, not per screen.
-
-![Four small mock-ups in a row, each a shared component used everywhere its kind of content appears, with a one-line caption underneath naming it. First, the overview card: a small grid of tiles, each a label over a value, one press away from the section it names — used at the top of both the Domains page and the Project context page. Second, a sidebar row: an identity dot, a name, a figure, a freshness dot with a clock and an age, and a last-event line — used in the Domains, Context and Settings sidebars, with the active row shown as a filled row rather than a line down its side. Third, a fold row: a title on the left, a one-line summary on the right, and a chevron — used for every collapsible section body in the app, and the shape every step's content is built from. Fourth, the monitor: a recessed, monospace panel of key-value lines with a coloured state word above them and one warning line in colour that never folds — used for every live, changing reading in the app, such as the MCP server connection, a session count, or a backup status. A caption at the foot reads: one component per kind of content, not per screen — so the same reading looks the same wherever it appears.](images/curator-design-vocabulary.svg)
-
-| Component | Answers | Where you meet it |
-|---|---|---|
-| **The overview card** | *What does this hold, and where do I go?* | In **Pro**: the top of Domains, a domain page's figure strip, and the tile strip on a project — identical tile size, identical 22px figures (Simple has the status sentence instead) |
-| **A sidebar row** | *Which one am I on?* | The Domains and Projects sidebars — one identity dot, name, figure, freshness mark, clock and age, and a last line, with the current one shown as a filled row |
-| **A fold row** | *What is inside, without opening it?* | Every collapsible section in the app — a title on the left, a one-line summary on the right, a chevron |
-| **The monitor** | *What is true right now?* | An MCP connection, an Agent connections count, a Backup status, a Health scan — a recessed, monospace panel with its state as a coloured word, and any warning inside it always visible, never behind the chevron |
-
-**The rule that survives every one of them, restated for the last time here because it is the one
-that matters most:** a warning, a cost or an outcome never sits behind a chevron. Everything else
-may fold; that never does.
-
-#### The shared kit *(v4.3.0)*
-
-v4.3.0 starts the next step of the same idea: **seven parts every rebuilt screen is made of, and
-nothing else.** The Projects page is the first screen built entirely from them; the domain page,
-Ask and Settings follow in later releases, so for a while the two generations sit side by side.
-
-| Part | What it looks like | The rule |
-|---|---|---|
-| **Figure** | Every count, size, token estimate, age and price | One formatter: a kilobyte is **1,024 bytes** everywhere, "3,527" with a separator, ages from one ladder (*"27 min ago"*, *"2 weeks ago"*…); a token estimate under about a thousand is said as itself (*≈30*, *≈580*, never *≈0.1k*), and a window as *200k* |
-| **Status chip** | A shape, a word and a tone | A closed list: **Ready** or **Nothing new** (green) · **Needs you** (amber) · **Working** · **Not connected** / **Off** (grey, hollow) · **Unknown** (grey, dashed) · **Failed** (red). Never colour alone |
-| **Notice** | A title, one line, at most two buttons, and **Why?** | Three tones — information, attention, error. The title is at most twelve words |
-| **Row** | Identity dot · title · one line · one status · at most one action · a chevron if it opens | The whole row is the button |
-| **Tabs and segmented** | A tab strip; a 2–4-way switch | Arrow keys move between tabs. A Pro tab is drawn only with Pro on, and never holds a warning that Simple lacks |
-| **Table** | Sortable column heads, numbers right-aligned | A row opens the reader; below 900 px a table stacks instead of scrolling sideways |
-| **Fold** | The one chevron row | Explanations and optional steps only — never a warning, a cost or an outcome |
-
-Plus **one page shape** (a header, one status sentence, a tab strip, then rows or a table) and
-**one verb list** — *Check again*, *Back up now*, *Connect*, *Add*, *Open* — so one action has one name
-on every screen.
-
+<a id="the-shared-kit-v430"></a>
 ### Reading the screen
 
-Underneath the shared components above, the app draws four small, consistent marks — none of them
-a screen of their own, each one a channel of information layered onto an ordinary row or figure.
-Once you know what each one means, you can read a row without opening it.
+The same few marks are used on every page. None of them speaks by colour alone; a word always stands beside it.
 
-| Mark | Answers | Where it appears today |
-|---|---|---|
-| **Identity dot** | *Which domain?* | One colour per domain, the same colour everywhere that domain is named — a sidebar row, a Ask domain chip, a Knowledge row, the project header's kicker, the menubar widget. Never a second mapping or palette on any screen |
-| **Freshness dot** (with a clock glyph and an age) | *How recent?* | Every time-based reading in the app — a sidebar row's last save, a document's last update, an agent harness's connection line |
-| **Depth bar** | *How much, against what total?* | A tinted bar behind a figure, right-anchored, its length a **named** denominator — never a guess. Today: a document's size against the project's own stored total (v3.70.0: stated plainly, never as an alarm); the running total in Add-from-folder against that same total; a domain's entity/concept/summary counts against its own page count; a clipped save's character count against its 200-character field limit; the Budget tab's **segmented window meter** (v3.70.0 — a special case: one violet hue in lightness steps, one segment per layer, every segment named, and it never takes the danger tone even when a reading budget runs past a quarter of the window); Ask's project footer (documents vs the 40,000-character document budget); an Add batch's spend against its cap; Health's issues-per-category row; the MCP server's Busiest-tools and Across-projects rows; Settings › Knowledge folder's Domains-in-this-folder rows |
-| **Tone** (colour, never alone) | *What was the outcome?* | A monitor's head word (ok / danger), a `loud` line for a warning or a cost, and since v4.3.0 the [status chip](#the-shared-kit-v430)'s green / amber / red / grey — always paired with words, since colour alone never carries a reading in this app |
+| Mark | What it tells you |
+|---|---|
+| **◆** amber | This needs you |
+| **✓** green | In order |
+| **○** grey, hollow | Off, not set up or not checked. Not a fault |
+| **●** grey, filled | Something waits, and nothing is wrong |
+| **↑** in a ring | An update is available; what you have still works |
+| **✕** red | Something failed; the line beside it says why |
+| **A turning mark** | It is being checked |
+| **The coloured dot before a name** | Which domain it is, the same colour on every screen and in the menu bar |
+| **≈** before a figure | An estimate |
 
-**The depth bar turns danger-toned only when its budget is actually exceeded, and the same fact is
-always also stated in words, unfolded** — never only a redder bar. A single document over budget on
-its own fills its whole cell in the warning colour; the table's own warning line beneath it says
-the same thing in a sentence, because v3.16.1's rule holds here too: a warning is never only a
-colour. Some bars are a plain measurement rather than a budget check — Health's
-issues-per-category, Across projects and Domains-in-this-folder
-compare against the *largest visible row*, not a ceiling, and never turn danger-toned; the largest
-bar there is simply the biggest pile, never a warning.
+**A warning, a cost or an outcome never sits behind a fold.** Explanations may fold; those never do.
 
-**There are twelve identity colours.** Each domain's colour is **its own, and it stays put**
-(*v3.76.0*): the first time the app sees a domain it records the domain's colour in a small file
-inside that domain's folder, `domains/<name>/.curator-identity.json`, and every screen and the
-menubar widget read it from there. Adding or deleting another domain never recolours this one; a
-new domain takes the lowest colour nobody is using; renaming a domain keeps its colour, because the
-file moves with the folder; and because the file backs up with the rest of the folder, two Macs show
-the same domain in the same colour. (Before v3.76.0 the colour was the domain's *position* in the
-list, so deleting a domain shifted the colour of every domain after it.) **After updating to
-v3.76.0, colours may change once**: the first start records every existing domain in alphabetical
-order, which on most Macs is exactly the order the colours already had. None
-of the twelve is green, teal, amber, red or grey, so a domain's dot can never be mistaken for a
-freshness dot or a tone. The first eight are fully distinct from one another; the last four are
-each told apart from a same-family neighbour by lightness alone.
+**A domain keeps its colour.** It is recorded in the domain's own folder (`.curator-identity.json`), so it survives a rename and is the same on your other computers. There are twelve colours; none of them is the green, amber, red or grey of the marks above.
 
-This table describes what ships as of v3.67.1; later releases may add more places these four marks
-appear, or a fifth channel, without changing what the four already documented here mean.
+A figure's size is counted in steps of 1,024 (1 KB = 1,024 bytes).
 
 ### The domain page, top to bottom
 
-*Rebuilt as "Your brain" (2026-12-02; first rebuilt in v4.4.0).* Open **Your brain** and pick a
-domain. Its page answers *what is in it, and is it healthy?* at a glance:
+Open **Your brain** and pick a domain:
 
 ```
 Your brain / Domains                                   [ Ask Early Computing ] [ ··· ]
@@ -2802,35 +1780,11 @@ GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ 2 projects › ]
  Add    Pages 312    Health ◆3
 ```
 
-- **The state line** says the pages, the sources and when you last added one, then the health
-  mark: **◆ N choices wait** (amber — something waits for your decision), **○ N free repairs**
-  (neutral — free fixes that need no decision), **✓ Healthy** (no choice and no free repair), or
-  **○ Health not checked yet**. It is the same figure the Health tab, the sidebar and Home carry:
-  ◆ always counts **choices**, never every open issue.
-- **Goes to** says where this domain's knowledge goes: one link per **Shared Brain** it sends to
-  (with **◆ N pages to send** when there are pages waiting), then **N projects ›** (the projects
-  that read it). A Shared Brain link opens that Shared Brain's panel on this page; *N projects* goes to
-  **Projects**. A read-only copy says **Comes from** its Shared Brain instead. No Shared Brain
-  and no project: no line.
-- **Three tabs: Add · Pages · Health**, the same in Simple and Pro. **Pages opens first**; an
-  empty domain opens on **Add**; the tab you last chose wins when you come back. A read-only copy has no
-  Add. **Files** is now part of Pages (see [§10](#pages)).
-- **Ask ‹domain›** opens Ask scoped to this domain; **···** holds Rename, **Projects…**, **New
-  project…**, **Shared Brain…**, Join / Start a Shared Brain, and Delete.
-
-Every tab, what it holds in each layout, and the menu are in [§10](#10-manage-your-domains).
-
-Three things did not change: **Add** is the full Add panel; **Health** keeps its name,
-lanes and undo, because it scans the wiki and nothing else; and **every page still opens in the
-reader on the right**, whichever tab found it. A `shared-*` read-only copy still has **no Add** — absent,
-not disabled — and the switch that turns Shared Brain on for the whole install still lives on the
-Shared Brain page.
+The state line, **Goes to**, the three tabs (**Add · Pages · Health**) and the **···** menu are described in [§10](#what-a-domains-page-shows-you).
 
 ### Where first run sends you
 
-Setup replaces the old two-door first-run panel (v4.16.0). Its sections are listed in [§5](#5-first-run--the-setup-panel).
-The first section, **Get started**, asks for an API key and a first domain, and the key is skipped with **I only use agents**,
-because the project context and the MCP server do not need one. Each section's button opens the screen that owns the job.
+To **Home**, with **Setup** open beside it. Setup's section **Get started** asks for an API key, and **Your brain** for a first domain. Press **I only use agents** if you need no key: project context and the connection to your agents work without one. See [§5](#5-first-run--the-setup-panel).
 
 ---
 
