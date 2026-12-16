@@ -71,6 +71,8 @@ section('§2 M7 — New project drawer');
   ok('two dots in a row are refused', NP.nameFault('a..b') !== null);
   const html = NP.newProjectDrawerContent({ name: 'My New Project', domains: ['projects', 'work'], domain: 'work', existing: [] }).bodyHtml;
   ok('with two domains: a radio group, the chosen one checked, and what it will be called', /name="np-domain" value="work" checked/.test(html) && /Will be created as “my-new-project”/.test(html), html);
+  // F37 (owner, 2026-12-16): he wondered why a domain is asked before anything else.
+  ok('the name comes first, the domain under it is filled in and says what it means', html.indexOf('id="np-name"') !== -1 && html.indexOf('id="np-name"') < html.indexOf('np-domains') && /Where it’s stored\. Your agents can use other domains too\./.test(html), html);
   const one = NP.newProjectDrawerContent({ name: '', domains: ['projects'], domain: 'projects' }).bodyHtml;
   ok('with one domain: no choice, it says where it will live', !/radio/.test(one) && /domain <strong>projects<\/strong>/.test(one));
   const bad = NP.newProjectDrawerContent({ name: 'project.json', domains: ['projects'], domain: 'projects' });
