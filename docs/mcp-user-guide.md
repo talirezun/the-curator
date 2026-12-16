@@ -316,7 +316,7 @@ handoff, size limits, and the security posture.
 > ⚠️ **Without this skill the write half never runs.** Nothing in The Curator forces an agent to
 > save — capture is skill-instructed, deliberately, because a skill works in every MCP host while
 > a hook has to be rebuilt per harness. An agent that has not been told the discipline simply
-> never writes, so the store stays empty and the app's **Projects** page has nothing to show.
+> never writes, so the store stays empty and the app's **Agents' brain** page has nothing to show.
 > If you want working state at all, install this.
 >
 > The inverse is the answer to *"how do I turn the memory layer off?"* — removing this skill
@@ -334,7 +334,7 @@ handoff, size limits, and the security posture.
   `scope: "latest"`. It never guesses a project — a wrong guess does not merely read the wrong
   handoff, it overwrites one at the end of the session. The marker file is described in
   [working-state.md](working-state.md#the-curator-project-marker), and the app will write the
-  line for you from **Domains → Projects → Copy marker line**.
+  line for you: **Copy marker line**, in **Your brain → the domain → ··· › Projects… → Manage**.
 - **Save early and save often.** A save *overwrites*, so it is idempotent and cheap. That removes
   the single point of failure in "write the handoff at the end", which asks a degraded model near
   its context limit to remember.

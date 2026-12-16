@@ -246,7 +246,7 @@ join") stay on their pages as doors into the same Setup flow. Settings keeps pre
 
 | Since v4.17.0 | What it means |
 |---|---|
-| "What you came for" | Four ticks (Your brain, Team's brain, Connect your AI agent, Agents' brain) decide what counts; Get started always counts, and the default gives "0 of 4" on a first run, on every computer |
+| What is counted | Each project and agent that needs something, changes to commit, and the sections Get started and Your brain until they are ready; Backup once a second computer has backed up (the goals of v4.17.0 still decide it underneath, with their default) |
 | Every item can be opened | Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a filter box over 8 items |
 | Agents' brain | Projects in use on this computer first (an agent harness here named it within 14 days, or saved it from here within 30), from the same need source as Home, the sidebar and the project page, then every other project; there is no Setup chip on Home, and a counted section that is not ready is a Home Needs-you row with Fix in Setup |
 | First question at first run | "Already using The Curator on another computer?" Yes → Add this computer: connect Backup → connect each agent harness → set the project folders |

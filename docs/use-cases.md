@@ -400,7 +400,7 @@ save takes it, with no warning, because overwriting is the correct behaviour.
   a browser-only assistant cannot
 - **Handoffs and journals are never written by the browser.** Agents write them over MCP, and
   since v3.63.0 you can write one yourself from a shell with `my-curator save` — a second **local
-  client** of the same store, not a route the app exposes. The **Projects** rail item (*Context* before v4.3.0) renders them,
+  client** of the same store, not a route the app exposes. **Agents' brain** shows them,
   and nothing in the app edits them. The brief is the exception and always
   was yours — edit it on the project's page (**Agents' brain**), or open
   `state/<project>/project.md` in any editor (`state/project.md` for a domain's own project)

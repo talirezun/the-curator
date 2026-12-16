@@ -189,10 +189,8 @@ that the brain gets **better** with use rather than merely bigger.
 
 ## 4. Every capability, and when you would reach for it
 
-**The app is three places** — **Ask** (*ask*), **Domains** (*knowledge*), **Projects** (*context*; called **Context** until v4.3.0) — with Backup
-and Settings in the rail's footer. Everything that acts on one domain, Add and Shared Brain
-included, lives on that domain's page; each of those two also keeps a full-page view one press
-away, the same panel rather than a second copy of it.
+**The rail has four places:** **Home** (what needs you), **Your brain** (your domains), **Team's brain** (Shared Brains) and **Agents' brain** (your projects), with
+Setup, Backup and Settings below them. **Ask** is a button on Home and in every brain. Adding a source is the **Add** tab of a domain's page.
 
 | Capability | What it is for | Reach for it when… |
 |---|---|---|
@@ -469,7 +467,7 @@ read-only copy domain** on their own computer.
 | **What comes back** | A read-only copy domain, readable from the app, from Ask, from Obsidian and over MCP. Members cannot edit the shared wiki directly — a direct write would neither reach anyone else nor survive the next pull. Changes always originate in your own opted-in domain. |
 | **Roles** | Exactly one **admin** per brain (who is also a member) and N **members**. The member path is the one almost everyone takes. |
 | **Identity and access** | Two primitives, and confusing them is the commonest setup mistake. An **invite code** carries metadata only — it is a label, safe to send over any channel, and grants nothing. Each member's **own GitHub access token** is their identity and the actual authentication. Access is gated by repository collaborator status, which is also what makes paid access workable with no code. A third credential, shown once, authorises revocation. |
-| **Making that token, which is the step that stops cohorts** | A **fine-grained** GitHub token when the group's repository belongs to an organization you are a member of (or to you), a **classic** token with the `repo` scope when you were added as a collaborator on someone's personal repository, or as an outside collaborator on an organization's repository — the step shows both cases and both GitHub links, and says plainly that a classic token reaches every private repository you can (v4.5.1; this follows GitHub's documented limits on fine-grained tokens and was not tested live). For the fine-grained case the setup step names the two fields people get wrong. The **resource owner** must be the account or organisation that owns the group's repository — the wizard prints that owner's name, taken from the invite, because GitHub defaults the field to your personal account and the repository then simply does not appear in the next picker, with no error, looking exactly like a collaborator invitation that never arrived. And **expiry** is stated in plain words: GitHub's default is 30 days, on that day pushes stop with no notice from GitHub and none inside the app, so pick the longest expiry allowed and put the date in a calendar. A **Check token** button beside the field asks for the verdict on demand, and a connection card carries **Check now** for the same question later — the card never holds the token itself. |
+| **Making that token, which is the step that stops cohorts** | A **fine-grained** GitHub token when the group's repository belongs to an organization you are a member of (or to you), a **classic** token with the `repo` scope when you were added as a collaborator on someone's personal repository, or as an outside collaborator on an organization's repository — the step shows both cases and both GitHub links, and says plainly that a classic token reaches every private repository you can (v4.5.1; this follows GitHub's documented limits on fine-grained tokens and was not tested live). For the fine-grained case the setup step names the two fields people get wrong. The **resource owner** must be the account or organisation that owns the group's repository — the wizard prints that owner's name, taken from the invite, because GitHub defaults the field to your personal account and the repository then simply does not appear in the next picker, with no error, looking exactly like a collaborator invitation that never arrived. And **expiry** is stated in plain words: GitHub's default is 30 days, on that day pushes stop with no notice from GitHub and none inside the app, so pick the longest expiry allowed and put the date in a calendar. A **Check GitHub token** button beside the field asks for the verdict on demand, and a connection card carries **Check now** for the same question later — the card never holds the token itself. |
 | **Rotating the revocation credential** | Requires the current one. There is no route that will issue you a fresh admin credential because you lost it: nothing on a member's computer distinguishes an admin from a member, so a route that provisioned one on request would hand any member the power to erase the group. An admin without it cannot get a new one for that connection (v4.1.2): an admin code is made only when a brain is created, and who can change the repository is decided on GitHub, in its collaborator settings, either way. |
 | **Why per-person tokens** | One shared token would make every contribution look like the admin's, would make revoking one person mean revoking everyone, and would put the whole brain behind a single leak. |
 | **Combine** | Not a file merge. A model resolves conflicting formulations between members, drops broken cross-person links, enriches sparse pages, attributes provenance and rebuilds the shared wiki index. The admin runs it periodically. |
@@ -888,7 +886,7 @@ rules, the agent is told to **say so and ask you** rather than resolve it silent
 direction — which is what keeps this from being a way to plant orders.
 
 **7. There is exactly one writer, and the app is deliberately read-only over state.** You can
-browse every project's brief, handoff and journal in the app's **Projects** page (*Project context* until v4.3.0) without an
+browse every project's brief, handoff and journal in the app's **Agents' brain** page (*Project context* until v4.3.0) without an
 MCP client at all — but you cannot write there. A browser write path would make the app a
 second writer to the same files, which would break the layout guarantee that keeps two
 computers from destroying each other's handoffs, and a human edit would arrive wearing the last
@@ -1360,18 +1358,14 @@ features.
    have just saved without opening the app
 ```
 
-**The app is three places** (since v3.64.0), read as *ask · knowledge · context*:
-
 | Place | What you do there |
 |---|---|
-| **Ask** | Ask across one domain's wiki — and, with a project pinned, its context as well. |
-| **Domains** | One subject at a time: its overview, its sources, its pages, its projects, its Shared Brain connections and its wiki health. |
-| **Projects** | One project at a time — a notebook your agents share: what the next session will pick up (**Next time**), the agent harnesses that can open it (**Agent harnesses**), and what every agent harness reads first (**What they read**). |
+| **Home** | See what needs you and who is working where; press **Ask** or **Add a source** |
+| **Your brain** | One subject (a domain) at a time: **Add**, **Pages**, **Health** |
+| **Team's brain** | Your Shared Brains, each on its own page with **Send**, **Get updates** and, for an admin, **Combine** |
+| **Agents' brain** | One project at a time: **Handoffs** (or **Tasks**), **Agent harnesses**, **What they read** |
 
-The rail now reads **Home · Your brain · Team's brain · Agents' brain**, with **Backup**, **Pro**
-and **Settings** at its foot. Adding a source is the **Add** tab of a domain's page (beside **Pages**
-and **Health**); your Shared Brains live in **Team's brain**, each on its own page with **Send**,
-**Get updates** and, for an admin, **Combine**.
+**Setup**, **Backup**, **Pro** and **Settings** are at the foot of the rail.
 
 Everything is a plain markdown file on your computer. No subscriptions, no database, no cloud
 account — only an API key from Google Gemini, Anthropic or OpenRouter.
@@ -1509,7 +1503,7 @@ the session-handoff discipline; **install that one if you want working state at 
 nothing forces an agent to save, and an agent that has not been told the discipline never writes.
 And because a harness can decline to activate the skill at all — measured, an agent on Claude Code
 saved in **0 of 4** headless runs with the skill alone and **3 of 4** with a six-line block pasted
-into `CLAUDE.md` — **Domains → Projects → Copy agent instructions** hands you that block, filled in
+into `CLAUDE.md` — **Setup** writes that block, and **Copy agent instructions** (in **Your brain → the domain → ··· › Projects… → Manage**) hands it to you, filled in
 for your project, to paste into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or your Cursor rules
 ([the measurement and its limits](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
 

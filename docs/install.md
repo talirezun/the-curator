@@ -92,7 +92,7 @@ the first real update is the first real test.
 
 Your knowledge is plain markdown in a folder you chose, so nothing above affects it. Coming
 from the shell installer below? Your wiki comes across untouched; you re-paste your API key and
-press **Connect** in Projects → Connect an agent — and point the app at your existing folder, which is
+press **Connect** in **Setup › Connect your AI agent**, and point the app at your existing folder, which is
 [one button and one trap](user-guide.md#pick-the-folder-that-contains-your-domains). The
 decisions behind the packaging — and, for each, whether code exists yet — are in
 [docs/desktop-app-decisions.md](desktop-app-decisions.md).

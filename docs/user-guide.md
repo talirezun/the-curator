@@ -478,7 +478,7 @@ There is no Stop button inside the app itself, on any platform. On Windows, **St
 
 Type `%USERPROFILE%\the-curator\domains` into the address bar of File Explorer to jump straight to your knowledge folder.
 
-**Connecting Claude Desktop.** Once the app is running: **Setup → Connect your AI agent** (choose the Claude app, then **Connect Claude app (chat)**) writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp). For other agent harnesses on Windows, use the setup prompt or copy the entry from the same screen and paste it in yourself.
+**Connecting Claude Desktop.** Once the app is running: **Setup → Connect your AI agent** (choose the Claude app, then **Connect**) writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp). For other agent harnesses on Windows, use the setup prompt or copy the entry from the same screen and paste it in yourself.
 
 **Windows security messages you might meet**
 
@@ -617,7 +617,7 @@ flowchart TD
     A["Your wiki today<br/>domains/ — plain markdown"] --> B["Install the Mac app"]
     B --> C["Settings › Knowledge folder<br/>point it at your existing domains/"]
     C --> D["Settings › AI model & keys<br/>paste your key again"]
-    D --> E["Projects → Connect an agent harness<br/>set up your agents"]
+    D --> E["Setup › Connect your AI agent<br/>set up your agents"]
     E --> F["Everything back:<br/>same pages, same graph, same history"]
     A -.->|"never copied, never converted,<br/>never moved"| F
 ```
@@ -627,7 +627,7 @@ conversion and no database rebuild, because there is no database — pointing th
 the folder *is* the migration.
 
 **Where the button is.** Step one has two entrances and you will meet whichever you
-reach first. On the **Domains** view the sidebar carries **Use existing folder** on
+reach first. In **Your brain** the sidebar carries **Use existing folder** on
 every state of that screen, and the *"No domains here yet"* card carries it too. In
 **Settings › Knowledge folder** the same thing is called **Choose folder**. They do the
 same job.
@@ -767,11 +767,11 @@ This chapter is the **Setup** chapter. The heading keeps its old name because th
 **Setup's head says what is true** (v4.19.0): *Your agents work. 3 things are left.* only when an agent harness is connected and has worked on this
 computer; *Your agent is connected, but none has worked here yet.*; or *No agent is connected on this computer yet.*
 
-**Setup** is one panel on the right side of the screen, headed **"Setup · N left"** (v4.17.0 read "N of M ready"). It is about **this computer**: the count is the same wherever you look and is decided by this computer's own state and by **what you came for**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
+**Setup** is one panel on the right side of the screen, headed **"Setup · N left"**, or **"Setup · nothing left"** (*Everything is set up on this computer.*). It is about **this computer**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
 
 - **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically.
 - **You can reopen it at any time** from the **Setup** entry at the bottom of the rail (on every page), and from any **Fix in Setup** door. There is no Setup chip on Home and no Show Setup button in Settings: the rail entry is always one press away.
-- **Which sections count** (a required section that is not ready is one thing left in "N left"). Under **What you came for**, four ticks decide what counts: **Your brain**, **Team's brain**, **Connect your AI agent** and **Agents' brain**. Get started always counts. The default ticks Your brain, Connect your AI agent and Agents' brain, so **a first run reads "Setup · 0 of 4 ready"** on every computer. **Change** them any time; a section you did not tick sits under **More, when you need it** and never counts. **Backup** is counted once Backup has seen a second computer. Orchestrate never counts. The same number appears in the panel, on the rail's ring and nowhere else.
+- **What is counted.** Each project and agent that needs something, changes to commit, and **Get started** and **Your brain** until they are ready. **Backup** counts once Backup has seen a second computer. By default **Team's brain** does not count; **Messaging** and **Orchestrate** never do. The same number stands under **Setup** on the rail.
 - **Setup is one quiet row on Home.** While a required section is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup** that opens Setup at the next section. On a fresh install it reads **Not yet** and never ◆. It becomes a ◆ need, counted once in the rail's Home count, only when a section you started is not ready. An install that already works gets no new ◆ from Setup: a key in `.env` counts as set, pages make a working brain without an in-app conversation, and an agent that already talks to The Curator here counts as connected.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
 - **Wide panel.** Beside the × at the top right, **Wide panel** (arrows pointing out) widens Setup to about half the window. The page's own sidebar steps aside to make the room, the page keeps at least 640 px with its main button in view, and the move takes 0.2 seconds (none if your system asks for reduced motion). Press it again (arrows pointing in) for the normal width. This computer remembers your choice. In a window narrower than 1,132 px the button is not shown and Setup keeps its normal width.
@@ -782,34 +782,34 @@ Setup is **one place to do, many places to see**. Home, Your brain, Team's brain
 
 ### The sections
 
-Each section shows one line of why when it is not ready, and one **"Now you can…"** line when it is. A ready section folds into a single line and can still be opened. One section is open at a time; the first one that is not ready opens by default.
+**Get started**, **Your brain**, **Team's brain**, **Backup**, **Messaging** and **Orchestrate** are one line each under **More, when you need it**; press a line to open its page, and **Back** to return. **Projects** and **Agents** have lines of their own above it. A page that is ready says **"Now you can…"**.
 
 | Section | Counts when | Ready when |
 |---|---|---|
 | **Get started** | always | an API key is set, in the app or in `.env` (or you chose **I only use agents**), and your knowledge folder is chosen |
-| **Your brain** | ticked (default) | a page exists (asking in the app is offered, never required) |
-| **Connect your AI agent** | ticked (default) | at least one agent harness has connected to The Curator and its skills are found |
-| **Team's brain** | ticked | you belong to at least one Shared Brain |
-| **Agents' brain** | ticked (default) | no project in use here needs a step (its folder here, its instruction file, its harnesses' skills and connection); a project never saved anywhere waits for its first handoff. The brief never gates it |
+| **Your brain** | always | a page exists (asking in the app is offered, never required) |
+| **Connect your AI agent** | an agent here needs something (its own line under **Agents**) | at least one agent harness has connected to The Curator and its skills are found |
+| **Team's brain** | never by default | you belong to at least one Shared Brain |
+| **Agents' brain** | a project here needs something (its own line under **Projects**) | no project in use here needs a step (its folder here, its instruction file, its harnesses' skills and connection); a project never saved anywhere waits for its first handoff. The brief never gates it |
 | **Backup** | a second computer has backed up | Backup is connected on this computer and has backed up at least once |
 | **Messaging** | never (optional) | you chose AgentLink, or **Copy messages yourself** |
 | **Orchestrate** | never (optional) | Off until you turn it on for a project that two or more agents have saved on; see [§13f](#13f-orchestrate-a-project-several-agents-one-plan). Ready when any project is on |
 
-**One word per state.** A section says **Done**, **Needs you**, **Not yet**, **Checking…**, **Update available** or **Coming next**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike ("To do" is retired). A section you have not started reads **Not yet** and a line, **Next: …**, never **Needs you**; an item that is ready reads **Done**, in the list and in its own page alike. When every counted section is done, the head says *"Everything is set up on this computer."* While you connect an agent harness, the head names it and follows its checklist (*"Claude app · 1 step left"*), **Connected** then, and **Not connected** after an Undo.
+**One word per state.** A line says **Ready**, **Needs you**, **Not yet**, **Checking…** or **Coming next**; a project or an agent can also say **Update available**, **Folder not set**, **Not committed yet** or **Not connected**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike. While you connect an agent harness, its page follows the checklist (*"Claude app · 1 step left"*), then **Connected**, and **Not connected** after an Undo.
 
-No section is numbered. The first time Setup uses a word it says what it means in one quiet line: a **domain**, an **agent harness**, the **MCP server**, **skills** and a **handoff**.
+The first time Setup uses a word it says what it means in one quiet line: a **domain**, an **agent harness**, the **MCP server**, **skills** and a **handoff**.
 
 **Agents' brain** lists the projects in use on this computer first (an agent harness here named the project in the last 14 days, or saved it from here in the last 30), then every other project, each openable; a project opens its own setup: folder, instruction files, harnesses here, first handoff, brief. The project's folder is a need only for a project in use here; for any other it reads **Set up later**. A domain's own project holds knowledge rather than a repository and has no folder row. Setup never shows a code such as `repo_not_set` in Simple.
 
 **Get started's API key.** The section says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key.** stays under it.
 
-**The ring stands still.** Setup's ring, in the panel head and on the rail, shows only the count. It does not spin, and does not move at all if your system asks for reduced motion.
+**The ring on the rail stands still.** It is closed when nothing is left, and it does not spin.
 
 ### The rail's bottom group
 
 | Item | What it shows | What a press does |
 |---|---|---|
-| **Setup** | A ring with the count (for example "0/4"). A ◆ sits inside the ring when a counted section needs you. | Opens or closes the Setup panel |
+| **Setup** | A ring with the number that is left under it. A mark sits on the ring when something stops an agent from working. | Opens or closes the Setup panel |
 | **Backup** | Its icon, with a number when Backup has something waiting (99+ at most) | Opens Backup |
 | **Pro** | A switch | Turns Pro on or off on this computer; it is the only Pro switch in the app |
 | **Light / Dark** | A sun and a moon | Switches the theme |
@@ -1314,7 +1314,7 @@ clears what the places remember, so the next visit reads the new folder.
 
 **Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a conversation answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. *(v4.5.1)* When the overlay holds text you typed into one of its fields (a folder path, an agent's name), a click outside it does not close it — use **Esc** or **✕** — and a rail press first asks **Discard what you typed?** (**Keep editing** stays; **Discard and go** goes). See [§11](#11-read-a-wiki-page).
 
-**Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
+**Health** lives **inside a domain**. Open **Your brain**, pick a domain, and the **Health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
 
 **Add** lives inside a domain too, as of v3.64.0 — the **Add** tab of the domain page (the **Add** section until v4.4.0),
 where the files land. It is the same panel, not a copy of it. The full-page Add view has no
@@ -1388,8 +1388,8 @@ importance**, and it is the same on every screen:
 
 | Look | Name | What it means | Example |
 |---|---|---|---|
-| **Filled violet** | primary | *The* action that finishes the step in front of you. There is at most one per card, row or panel | **Choose files**, **Connect Codex**, **Save scan limits** |
-| **Outlined** | secondary | Every other real action — fetch, test, inspect, go back | **Check for updates**, **Run self-test**, **Copy it myself** |
+| **Filled violet** | primary | *The* action that finishes the step in front of you. There is at most one per card, row or panel | **Choose files**, **Connect**, **Back up now** |
+| **Outlined** | secondary | Every other real action — fetch, test, inspect, go back | **Check for updates**, **Change who plans**, **Check again** |
 | **Plain text, no box** | ghost | Reversible or dismissive: Cancel, Dismiss, Close, Copy, Skip, Disconnect | **Copy**, **Cancel** |
 | **Violet tint with a ✦** | spends money | This one makes a paid AI call — and the estimate is written on the label | **Add**, **Start batch**, **Save to wiki**, **Verify AI connection · $0.0001** |
 | **Red tint** | destroys data | Deletes something. Filled red only ever appears **inside a confirmation dialog**, where deleting *is* the action you came for | **Delete**, **Revoke** |
@@ -1469,7 +1469,7 @@ screen and the word on disk](#the-word-on-screen-and-the-word-on-disk).
 | Part | What it holds |
 |---|---|
 | **Brain kicker and title** | *Agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section) |
-| **One line of state** | What is really on disk and on this computer: who saved last and which agent harnesses can continue from it (*"Claude Code and Codex can continue from Claude Code's handoff, 8 min ago."*), with a **◆ N need a step** count while any need you (off the Handoffs tab the count is a link that opens the Handoffs tab's **Needs you** list), and a **Checking…** mark while the setup check runs |
+| **One line of state** | What is really on disk and on this computer: who saved last and which agent harnesses can continue from it (*"Claude Code and Codex can continue from Claude Code's handoff, 8 min ago."*) |
 | **Setup for this project** | **Always secondary** (outlined). It opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) docked beside the page at this project. The view's one primary button is elsewhere (below) |
 | **"···"** | **Copy the instructions** (the block for the file your agent harness reads, [§13b](#making-sure-your-agent-actually-does-it)) |
 
@@ -1625,9 +1625,9 @@ in place.
 
 | Drawer | Opens from | Holds |
 |---|---|---|
-| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it can continue: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15) — a boxed rail where the step you are on is a **ring** in the brain's colour (◆ is never on a rail; it only means *needs you*). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, which in Simple says the difference **line by line in one sentence** — *"3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept"*, or *"The Curator's part is current · your 2 lines stay"* — and in Pro adds, under that sentence, the word-level difference without colour (no markdown code ticks): a gutter word *yours* or *current* on a current block; on an **old** block the lines that are only in your file say *old Curator words* when they are The Curator's own earlier wording, which the update replaces, and *in your file* otherwise — never *yours*; folded in Simple, open in Pro. When your edits say "not" or "never", ONE line says so **outside** the fold, in Simple and Pro alike: *Your edits say "not" or "never" · **Show your edits*** — the button opens the fold, so you can check an edit such as "never save" that your agent harness would obey.) · **The proof · this computer** (*Saved … under its own name*, or *Saved under another name*). Footer: **Show the file** and **Remove from this computer's list**; a fold **What The Curator read, in full** (open in Pro) |
+| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it can continue: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15) — a boxed rail where the step you are on is a **ring** in the brain's colour (◆ is never on a rail; it only means *needs you*). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, which in Simple says the difference **line by line in one sentence** — *"3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept"*, or *"The Curator's part is current · your 2 lines stay"* — and in Pro adds, under that sentence, the word-level difference without colour (no markdown code ticks): a gutter word *yours* or *current* on a current block; on an **old** block the lines that are only in your file say *old Curator words* when they are The Curator's own earlier wording, which the update replaces, and *in your file* otherwise — never *yours*; folded in Simple, open in Pro. When your edits say "not" or "never", ONE line says so **outside** the fold, in Simple and Pro alike: *Your edits say "not" or "never" · **Show your edits*** — the button opens the fold, so you can check an edit such as "never save" that your agent harness would obey.) · **The proof · this computer** (*Saved … under its own name*, or *Saved under another name*). Footer: **Show the file** and **Remove from this list**; a fold **What The Curator read, in full** (open in Pro) |
 | **This project's instructions** | The file chips and the **›** on Agent harnesses | The line under the title counts the files by state (*"1 old · 1 missing"*, *"2 current"*). When a file is old, the update comes **first**, above the files: the **"Update AGENTS.md · 3 steps"** rail and its one main button (see below). Then one group per file (*"Read by Codex · the project's git"*) with its word and the difference fold (a one-sentence line summary in Simple; the word-level runs in Pro); a **Project folder** group (**Change folder** / **Set the folder…**). Each file says whether it is *saved in the project* (and sent to GitHub) — never git's "committed". The update rail: **Copy the instructions** → **Replace the old agent instructions** (keep your own lines) → **Save the change to the project**. Buttons: **Copy the instructions** (primary) and **Copy a message for your agent harness** — a message asking the harness to replace only the old agent instructions, keep your lines, keep the block at the top, then commit and push, with the current instructions appended. **The app never writes the file** |
-| **Latest handoff** | The Latest handoff card | Every part of the handoff, and how many earlier saves that agent harness made. **Delete this handoff and its journal…** on the left (it asks first), **Copy "continue" prompt** on the right. The full reader is [Reading a handoff](#reading-a-handoff) |
+| **Latest handoff** | The Latest handoff card | Every part of the handoff, and how many earlier saves that agent harness made. **Delete this handoff and its Save history…** on the left (it asks first), **Copy "continue" prompt** on the right. The full reader is [Reading a handoff](#reading-a-handoff) |
 | **A save** | A dot on the timeline, a row in **Every save** | *"Latest handoff · kept in full"* or *"Older handoff · only its headline is kept"*, then **This save**: who, where, when. A dot that holds several saves close together lists them, each a press. The full text only for a kept handoff; an older save says what replaced it. Footer: **Copy "continue" prompt** on the latest, **Open the latest handoff** on any other |
 | **Earlier work (N)** | The Earlier work row | The latest handoff of earlier work, grouped by agent harness, each kept in full and opening its own drawer |
 | **Every save** | The Every save row | The sum (*"N saves = … kept in full + … replaced (headline only)"*), then a table — **Saved · Agent harness · Computer · Headline · Kept** (*in full* or *headline only*); Pro adds **Saved under**. Each row opens that save |
@@ -2211,7 +2211,7 @@ you are never blocked from saving. But when a save is about to
 replace a handoff whose last save came from a genuinely **different** tool (matched by normalised
 tool identity, so `Claude Code` and `claude-code` count as the same tool and this never fires on a
 spelling difference alone), The Curator first copies the replaced `current.md`, byte for byte, to a
-`previous.md` file in that same scope-and-machine folder — before the new content is written. Open the note in the reader (**Projects → Now → Open**) and, whenever a replaced
+`previous.md` file in that same scope-and-machine folder — before the new content is written. Open the note in the reader (**Agents' brain → the project → Handoffs**) and, whenever a replaced
 handoff exists, you will see a line — *"Previous handoff by \<tool\> · \<age\> — open"* — that opens the replaced text
 in the right-side reader, labelled *"Replaced handoff — by \<tool\>"* and treated as **recorded data
 to verify**, not instructions to follow. `previous.md` holds only the single most recent cross-tool
@@ -2244,7 +2244,7 @@ name. Nothing else creates one.
 | **Right when** | You only ever need *where things stand now* — one thread, or one per tool | You want each session's handoff kept (one per session), or several threads run side by side (one per work-stream) |
 | **What you keep** | The newest handoff. Older ones survive only as one Save history line each | Every handoff, each readable in the reader |
 | **Resuming** | Always simple: `latest`, or the one name | `latest` opens the newest; name a scope to open another |
-| **The cost** | Yesterday's full text is gone once today's save lands | A longer **Earlier work** list (**Delete this handoff and its journal…** removes one, since v3.75.0) |
+| **The cost** | Yesterday's full text is gone once today's save lands | A longer **Earlier work** list (**Delete this handoff and its Save history…** removes one, since v3.75.0) |
 | **Line for the brief** | *"Save working state under scope `main`."* — or nothing, and each tool uses its own scope | *"…ONE scope per session named `session-YYYY-MM-DD-topic`…"* or *"…one scope per work-stream…"* |
 
 **Add a new scope** when a new session starts under a per-session rule, when a genuinely separate
@@ -2278,7 +2278,7 @@ decision and at least every ten tool calls, and ALWAYS before you stop; a save
 overwrites, so send the complete state each time.
 ```
 
-- **Start from Copy agent instructions** (Domains → Projects, or the **"···"** menu on the Projects page). As
+- **Start from Copy agent instructions** (**Your brain → the domain → ··· › Projects… → Manage**). As
   copied (since v3.76.0) it calls `get_project_context`, reads the newest handoff, and saves under a
   scope named for the tool that reads it — right for *several agent harnesses on one computer*, and for
   one tool it is one stream under that tool's name. For a brief-set pattern (one scope per session,
@@ -2511,7 +2511,7 @@ which is a different claim.
 
 #### Editing the brief
 
-**Projects → What they read → Brief** opens the brief in the drawer on the right; **Edit** (or
+**Agents' brain → the project → What they read → Brief** opens the brief in the drawer on the right; **Edit** (or
 **Write the brief** when there is none) turns that drawer into a wide **Markdown editor** *(v4.13.0;
 until then a field under the rows)*. A read-only Shared Brain shows the brief without
 **Edit**, because the write would only be refused. The editor is built into the app — no added
@@ -2791,7 +2791,7 @@ appear, or a fifth channel, without changing what the four already documented he
 
 ### The domain page, top to bottom
 
-*Rebuilt as "Your brain" (2026-12-02; first rebuilt in v4.4.0).* Open **Domains** and pick a
+*Rebuilt as "Your brain" (2026-12-02; first rebuilt in v4.4.0).* Open **Your brain** and pick a
 domain. Its page answers *what is in it, and is it healthy?* at a glance:
 
 ```
@@ -2935,8 +2935,7 @@ because the project context and the MCP server do not need one. Each section's b
 - **A project's folder is a need only for a project in use here** (a call that named it in the last 14
   days, a save of it from here in the last 30, or added here). An idle project with no folder set shows
   it quietly under **Set up later**, never a ◆. When several projects need their folder, Home says it
-  **once** — *"5 projects have no folder on ‹computer›"* — with **Set the folders…**, a list that opens
-  each project's fix. One count everywhere: Home's header, the **Needs you** badge, the rail, the
+  **once** — *"5 projects have no folder on ‹computer›"* — with **Fix in Setup**, where each project's folder is set. One count everywhere: Home's header, the **Needs you** badge, the rail, the
   Agents' brain card and the Projects sidebar's ◆ marks all come from the same list.
 - **Nothing is invented.** Home reads only what this computer already has: each domain's last
   Health scan, each Shared Brain's pages waiting, and each project's last setup reading kept on
@@ -3065,7 +3064,7 @@ the header and on the Send row.
    (*owner/name · branch*; a Shared Brain in a local folder says **Where it lives** · *a folder on
    this computer · plain markdown the group shares*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
    combine**, **Pages that failed to send** and **Admin code** (*kept on this computer*). The row's
-   › opens a drawer — your GitHub token (**Check now**, **Replace token…**), what is shared, the
+   › opens a drawer — your GitHub token (**Check now**, **Replace GitHub token…**), what is shared, the
    admin code (**Rotate…**, admin only), the facts, and **Leave ‹name›…**, which asks first and
    says what it removes (this connection only; your files and your copy stay). Typed tokens and
    the shown-once new admin code always appear **on the page**, never inside the drawer, so
@@ -3141,7 +3140,7 @@ page](#10-manage-your-domains) (v4.4.0), [Ask](#9-ask-your-brain) (v4.5.0) and
 | On a domain's page | Simple | Pro |
 |---|---|---|
 | **Header** | Dot, name, the state line with its health mark, Goes to, Ask ‹domain›, ··· | — (the same; the six-tile strip is gone) |
-| **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a conversation app** at the foot | + its last write |
+| **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a chat app** at the foot | + its last write |
 | **Tabs** | Add · Pages · Health | — (the same three; Shared Brain and Projects open from Goes to and ···) |
 | **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, the short cost note, Added recently with each source's name (a row opens its report) | + tokens and AI calls per file, **Change** beside the model |
 | **Pages** | What it holds and Sources added (the picture); search; All · Entities · Concepts · Summaries; rows newest first with a kind tag (hidden under a type chip), a Source's original file, one figure and *"changed ‹age›"* | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Foundations · All lens; the **Domain files** chip |
@@ -3304,7 +3303,7 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 > one's price, press **Add N to the wiki** — see [Add](#add). The steps below describe the
 > full-page **Add** view, which still opens if it was the last screen you used.
 
-1. Open **Domains**, pick your destination domain, and open its **Add** tab (or the full-page **Add** view, if that is where you left off)
+1. Open **Your brain**, pick your destination domain, and open its **Add** tab (or the full-page **Add** view, if that is where you left off)
 2. Confirm the **destination domain**. On the Add tab it is the domain whose page you are on; in the full-page view it comes from the picker or the **destination list** in the panel beside the rail
 3. Drag your file onto the drop zone — *"Drop a source here / or browse your files"*, with *"2 or more files at once starts a batch"* underneath — or click **browse your files** to pick one. Changed your mind? A **×** beside the file name removes it before you add, so you can pick a different one — including the same file again — without reloading the page.
 4. Click **Add**
@@ -3471,7 +3470,7 @@ If the **app itself** restarts mid-batch (a crash, or an update), the batch is d
 
 **A file that needs no AI call costs $0, and says so.** A file that will be skipped, or whose exact content the current model has already read (even under another name), is marked **no AI call · $0** on the confirm screen and left out of the estimate; when such a file runs, its row reads **No AI call was needed, so nothing was spent**, judged from the calls actually made, and the summary counts how many **needed no AI call**.
 
-**8. When the batch finishes: an aggregate report, plus a free Health check.** Once every file has been processed (or skipped, or failed), the panel shows a summary — how many completed, how many failed, how many were skipped, total pages written, total warnings, and total spent. The Curator then automatically runs a **free, local Health scan** (no AI cost) across the whole domain and shows the results — broken links, pages nothing links to, and so on — so you can see the batch's overall effect on your wiki in one place. To act on anything it found, open **Domains**, pick that domain, and use its **Health** panel ([§17](#17-wiki-health)).
+**8. When the batch finishes: an aggregate report, plus a free Health check.** Once every file has been processed (or skipped, or failed), the panel shows a summary — how many completed, how many failed, how many were skipped, total pages written, total warnings, and total spent. The Curator then automatically runs a **free, local Health scan** (no AI cost) across the whole domain and shows the results — broken links, pages nothing links to, and so on — so you can see the batch's overall effect on your wiki in one place. To act on anything it found, open **Your brain**, pick that domain, and use its **Health** panel ([§17](#17-wiki-health)).
 
 **About the spend figure on a cancelled batch.** If you cancelled the batch, the total is shown as **"at least $X"** rather than a flat number. That's honest, not vague: the AI call that was in flight when you clicked Cancel is never billed back to us in a way we can measure, so every dollar counted was really spent but the last fraction of one is missing.
 
@@ -3707,7 +3706,7 @@ Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's s
 
 | The file | Your model | What the panel offers | What happens | Cost |
 |---|---|---|---|---|
-| Changed since last time | any | **Re-add & update wiki** | New pages, and sentences mostly new to a page. Nothing already written changes. | A normal add |
+| Changed since last time | any | **Add again & update wiki** | New pages, and sentences mostly new to a page. Nothing already written changes. | A normal add |
 | Unchanged | one that has **not** read it | **Read it with &lt;model&gt;** | The same: this is a real second reading. | A normal add |
 | Unchanged | the one that read it, and a gap remains (a stub page, no Key Takeaways, a reading that fell short) | **Read it again to fill the gaps** | The gap is filled. Pages with real text stay byte-identical. One extra reading per model. | A normal add |
 | Unchanged | the one that read it, before The Curator kept a source's figures, and the source holds figures, code names or tables | **Read it again to keep its figures** | One extra reading adds a Key Facts section and the figures the first reading dropped; nothing already written changes. The dialog says what it will cost before you press, and the batch estimate includes it and names the file. After it, reading it again with this model makes no AI call. | One reading, at the price shown |
@@ -3727,7 +3726,7 @@ Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's s
 
 **How to re-add a single source:**
 
-1. Open the same domain's **Add** tab in **Domains**
+1. Open the same domain's **Add** tab in **Your brain**
 2. Drop in the same file again (or browse to it) and click **Add**
 3. The Curator recognises it and stops before spending anything: *"**&lt;filename&gt;** has already been added into this domain."*, followed by what a press would do (the table above)
 4. Press the button it offers, or **Cancel** to back out. When nothing can change there is no button to spend with, only **OK**
@@ -4095,7 +4094,7 @@ The controls sit along the message box's bottom edge, to the left of the **Send*
   its id, its price per 1M tokens as billed today, and one plain line: any warning reason first,
   then how fast it answered when measured. With no key saved there is nothing to choose and the
   picker is hidden. Full explanation of the markers: [§16b](#16b-choosing-your-ai-model).
-- There is **no attach button** — you can't add a file from the Ask box. Use the **Add** tab of the domain's page in **Domains**.
+- There is **no attach button** — you can't add a file from the Ask box. Use the **Add** tab of the domain's page in **Your brain**.
 - Under them, [the quiet line](#the-quiet-line-under-the-composer) says what the next answer runs on
   and its typical price as a range (it replaced v3.77.0's note that cost varies with response length).
 - **Every pill shows its whole value** (v3.77.0). When the window is too narrow for all four on
@@ -4199,7 +4198,7 @@ The Ask adapts its answer shape to your question: a **decision** question ("whic
 
 ### The Ask interface
 
-Ask is the first item in the rail. (It is no longer the screen a fresh install opens on — that is **Domains**; after your first visit the app returns you to whichever view you left. See [Which screen you land on](#which-screen-you-land-on).) **Rebuilt in v3.72.0** around one idea: a conversation belongs to a domain, but *finding* one shouldn't require remembering which domain you asked it in. It has three parts.
+Open it with the **Ask** button: on Home, and at the top of every brain. **Rebuilt in v3.72.0** around one idea: a conversation belongs to a domain, but *finding* one shouldn't require remembering which domain you asked it in. It has three parts.
 
 #### One conversation list, across every domain
 
@@ -4367,7 +4366,7 @@ map's head, legend, breadcrumb, the whole-brain picture or a card, and none on a
 number that would is drawn just beside it, joined to its dot by a short line.
 
 **Going back to an earlier answer.** Every answer in the Ask can be shown on the map again: press
-**Show this answer on the map** under an earlier answer, or pick it from **Answers in this Ask** in the map's
+**Show this answer on the map** under an earlier answer, or pick it from **Answers in this conversation** in the map's
 head. The map makes one move to that answer — its pages, its numbers and its view, exactly as when it
 finished (an instant cut with *reduce motion* on) — the thread scrolls to it and its Sources are
 marked. **Back to latest** returns to the newest answer. This works after a reload too: each answer
@@ -4592,7 +4591,7 @@ draws 3D in software, it is read again each time the map opens.
 
 ### Starting a conversation
 
-1. Click **Ask** in the rail
+1. Press **Ask** on Home or at the top of a brain
 2. Pick a domain from the composer's **Domain** pill (or set the list's dropdown to that domain —
    **New conversation** starts where the dropdown points)
 3. Click **New conversation** (or just start typing — a new conversation is created automatically)
@@ -4604,7 +4603,7 @@ draws 3D in software, it is read again each time the map opens.
 
 > **No domains yet?** Ask says so and offers a **Go to Domains** button. Ask has no create-domain form of its own — there is exactly one place domains are created, and it's [§10](#10-manage-your-domains).
 >
-> **A shortcut worth knowing:** in **Domains**, the **Ask this domain** button on a domain's page drops you into Ask already scoped to it.
+> **A shortcut worth knowing:** in **Your brain**, the **Ask this domain** button on a domain's page drops you into Ask already scoped to it.
 
 ### Watching the answer arrive — streaming and the thinking region
 
@@ -4889,7 +4888,7 @@ If you hit step 3, the fix is to compile a shorter thread (or break a sprawling 
 **Tips**
 
 - Give the conversation a focused topic before saving. A wide-ranging Ask saves as a noisy summary.
-- Re-read the summary page after a save (**Domains → Pages**) — you can edit it directly in any text editor or in Obsidian if you want to refine it.
+- Re-read the summary page after a save (**Your brain → the domain → Pages**) — you can edit it directly in any text editor or in Obsidian if you want to refine it.
 - The conversation itself stays in the Ask list after a save — saving doesn't delete it.
 
 ---
@@ -4907,7 +4906,7 @@ finishes there.
 
 ### The Domains view
 
-Click **Domains** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE**
+Click **Your brain** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE**
 heading, one row each:
 
 | | Simple | Pro |
@@ -4929,8 +4928,8 @@ never shown as a current count. The domain page's state line says the same in wo
 checked yet"*, *"3 choices wait at the last check"*).
 
 *"Your brain" (2026-12-02):* the health mark is on every row in both layouts (it was Pro's), and
-the foot of the list holds **Connect a conversation app** — the door to using this brain from the Claude
-app. It opens the **Connect a conversation app** drawer. Since v4.11.2 its line says the state once The
+the foot of the list holds **Connect a chat app** — the door to using this brain from the Claude
+app. It opens the **Connect a chat app** drawer. Since v4.11.2 its line says the state once The
 Curator has read this computer's setup (once per session, the same reading the drawer uses):
 *"None yet on this computer"* or *"Claude app connected"*. Until that reading arrives it says what it is
 for (*"Use this brain from the Claude app"*) — never a guessed state. A connect or a disconnect in
@@ -4962,7 +4961,7 @@ Above the list are **New domain** and **Use existing folder** — the second poi
   *◆ N pages to send* when its own local count says pages wait — no state is shown when the app has
   no count), then **N projects ›** (the projects that read it). A Shared Brain link opens that Shared Brain's page in
   **Team's brain** — with pages waiting, Send's priced confirm is already open there (it is never
-  skipped); *N projects* opens **Projects**. A read-only copy's line reads
+  skipped); *N projects* opens **Agents' brain**. A read-only copy's line reads
   **Comes from** its Shared Brain. Nothing to say: no line;
 - **Ask ‹domain›** (a secondary button), which opens Ask already scoped here;
 - **···**, a menu with **Rename…**, **Projects…** (this domain's project list, to create, rename or
@@ -5129,7 +5128,7 @@ open the Shared Brain's own page there (with Send's priced confirm open when pag
 Shared Brain…** opens it (or the list when the domain is in none or several), and **··· › Join a
 Shared Brain…** / **Start a new Shared Brain…** open Team's brain's **Start or join** drawer on that
 door, turning Shared Brain on in the same press when it is off. Everything the old panel did —
-Send, Get updates, Combine, Invite, the access token, Leave, and for an admin the members and the
+Send, Get updates, Combine, Invite, the GitHub token, Leave, and for an admin the members and the
 admin code — is on that page. See [§15b](#15b-shared-brain).
 
 ### Projects inside a domain
@@ -5141,9 +5140,9 @@ in [§13b](#one-domain-one-project-or-one-more-work-stream).
 
 The **Projects** panel on a domain's page (*since "Your brain": open it from **··· › Projects…** or
 **··· › New project…**, with **‹ Back to ‹tab›** at its top; **N projects ›** in the header
-goes to **Projects** in the rail instead*) lists each project as one row: its name, whether its
+goes to **Agents' brain** in the rail instead*) lists each project as one row: its name, whether its
 brief is written, and when it was last saved to. Press a row to open that project in
-**Projects** in the rail. Each row has one button, **Manage**, which opens that project's controls
+**Agents' brain** in the rail. Each row has one button, **Manage**, which opens that project's controls
 under it (press it again, **Close**, to put them away). A domain where nothing has been saved and
 no brief written yet lists **nothing** — there is no project to describe until one of those
 exists — and **New project** under the list creates one. *(**··· › New project…** opens the panel
@@ -5152,7 +5151,7 @@ and the form in one press.)* Six controls:
 | Control | What it does |
 |---|---|
 | **New project** | The button **under the list** — press it and the create form opens in its place, under the projects you already have. Name it, and optionally write its **brief** in the editor that opens — seeded from the [project brief template](project-brief-template.md), so you are editing a skeleton rather than facing an empty box. The name follows the same rule as a work-stream name: lowercase letters, digits, dot, hyphen and underscore |
-| **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Projects**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
+| **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Agents' brain**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
 | **Rename** | Renames the folder under `state/`. It is refused if a project of the new name already exists, if the new name is one a project may not have, and — see below — if the project you are renaming is the domain's own |
 | **Delete** | Removes the project's brief, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0) — and if you back up, GitHub carries the deletion too |
 | **Copy marker line** | Puts one line on your clipboard — always `domain/project`, `acme/acme` included for a domain's own project — to paste into a `.curator-project` file at the root of the repository this project is about. An agent that starts in that folder then knows which project it is in without asking ([§13b](#resuming--the-one-line-to-learn)) |
@@ -5171,7 +5170,7 @@ sweep every other project in that domain into the new name, and deleting it woul
 with it. Its controls (under **Manage**) therefore **do not offer those two buttons at all**, and say why —
 *"The domain’s own project cannot be renamed or deleted."* — rather than offering a control whose
 only possible outcome is a refusal. **Copy marker line** and **Copy agent instructions** work on it
-as on any other, and its brief is edited in **Projects**, as every project's is. You can still empty it: delete or move the work-streams inside it.
+as on any other, and its brief is edited in **Agents' brain**, as every project's is. You can still empty it: delete or move the work-streams inside it.
 
 *New in v3.58.0:* each copy control carries its own **ⓘ** — what it copies, where to paste it, and
 what happens then — and an **ⓘ** explains what a project is *and* what those two buttons are for.
@@ -5212,7 +5211,7 @@ Reading a page is not a place you navigate to — it's an **overlay** that opens
 
 **From a conversation answer.** Click any `[source: …]` citation. The page the answer drew from opens immediately, so you can check the claim without losing the conversation underneath.
 
-**From a domain's page list.** Open **Domains**, pick a domain and open its **Pages** tab
+**From a domain's page list.** Open **Your brain**, pick a domain and open its **Pages** tab
 ([§10](#pages)). Simple lists the wiki's pages by title, with a search box and **All · People &
 things · Ideas · Sources**; Pro lists them in a table with their path, links and size, and its
 **Wiki · Foundations · All** lens adds the briefs, handoffs and foundations agents keep
@@ -5343,7 +5342,7 @@ If you already had wiki pages before this update, those older files do not yet h
 
 **To update existing pages, simply re-add the same source file:**
 
-1. Open **Domains**, pick the domain, and open its **Add** tab
+1. Open **Your brain**, pick the domain, and open its **Add** tab
 2. Drop the same original document in again (PDF, txt, etc.)
 3. The app detects it has been added before and tells you what a press would do. An unchanged file read by the same model has nothing to add, and costs nothing; a changed file, or another model, adds to the existing pages rather than duplicating them
 
@@ -5376,7 +5375,7 @@ Once you have added several documents, you have **three complementary** access p
 
 ### Option A — The built-in Ask
 
-Use **Ask** in the rail when you want to:
+Use **Ask** when you want to:
 
 - Ask a specific question and get a synthesised, cited answer
 - Have a back-and-forth conversation to dig into a topic
@@ -5632,7 +5631,7 @@ This is the same commitment as [§1c](#1c-nothing-here-is-locked-to-one-ai-one-t
 
 ### What it does not do
 
-- **No handoff writing from the app.** The **Projects** rail slot *shows* the brief, the current handoff and the journal, and it will edit the **brief** — but the handoff and the journal are written by an agent over MCP and by nothing else. That is what keeps a handoff an honest record of what an agent observed, rather than a document two writers take turns on.
+- **No handoff writing from the app.** **Agents' brain** *shows* the brief, the current handoff and the journal, and it will edit the **brief** — but the handoff and the journal are written by an agent over MCP and by nothing else. That is what keeps a handoff an honest record of what an agent observed, rather than a document two writers take turns on.
 - **No rollups**, and no automatic Done/Decided/Blocked summary across work-streams or across projects.
 - **No migration.** A domain that had memory before v3.48.0 is read exactly where its files are. Moving them under a project folder is something you can do by hand; nothing does it for you, and nothing needs you to.
 - **No automatic capture.** Nothing forces a save at the end of a session; your agent is *guided* to save, not compelled. If a session ends without saving, the next read simply returns the **previous** state — stale, never corrupted, and nothing that was saved is lost. Saving overwrites and costs almost nothing, so the habit to build is **save early and save often**, not one big save at the end.
@@ -5664,7 +5663,7 @@ So the division of labour is:
 | Route | What it is |
 |---|---|
 | A text editor | `domains/<domain>/state/<project>/project.md` is plain markdown in your own folder — Obsidian, or anything else |
-| The app | **Domains → Projects → Edit brief** ([§10](#projects-inside-a-domain)), seeded from the [template](project-brief-template.md) when the project is new |
+| The app | **Agents' brain → the project → What they read → Brief → Edit** (**Write the brief** when there is none), seeded from the [template](project-brief-template.md) when the project is new |
 | An agent, on your explicit instruction | `save_project_brief`, which exists so you can say *"write this project's brief from what we just settled"*. It is not something a session does on its own, it replaces the whole document rather than patching it, and it stamps the file with which agent and model wrote it |
 
 That last route records itself for a reason. An agent reading a brief is told to treat its standing directives as **your** instructions given in advance, and a brief an agent wrote at your request still is that — but the file says so, so nothing has to be assumed about where the words came from. [working-state.md](working-state.md#the-brief-can-be-commissioned-and-it-says-so) has the exact provenance line and what it changes.
@@ -5783,7 +5782,7 @@ may have domains today that were really one body of knowledge with several build
 Nothing is moved for you, and nothing needs moving: a domain that had state before the update
 reads as one project named after the domain and keeps working exactly as it did, including on
 your other computers if they have not been updated yet. When you want a second project, add it in
-**Domains → Projects** ([§10](#projects-inside-a-domain)).
+**Agents' brain** with **+ New project**.
 
 **Two hard edges.** The **domain** you name must already exist — an unknown one is refused, not
 created, because a folder with no `CLAUDE.md` is invisible to the app and to every tool, so state
@@ -5810,7 +5809,7 @@ installed does with that:
 3. **Then it reads that project's brief and its `latest` work-stream** — the one most recently
    written, whose name you therefore never have to remember.
 
-**Copy marker line**, in Domains → Projects, gives you the exact line to paste into a repository's
+**Copy marker line**, in **Your brain → the domain → ··· › Projects… → Manage**, gives you the exact line to paste into a repository's
 `.curator-project` file, which is what turns step 1 into *the agent already knew*.
 
 ### Foundations — the files that travel with a project
@@ -6099,7 +6098,7 @@ inside The Curator ends up back where a foundation belongs, checked in beside th
 
 ```mermaid
 flowchart TD
-    C["Create a project<br/><i>Domains → Projects → New project</i>"]
+    C["Create a project<br/><i>Agents' brain → + New project</i>"]
     C --> Q{"Where do the<br/>foundations live?"}
     Q -->|"Curator keeps them"| SEED["4 skeletons seeded<br/><i>architecture · decisions ·<br/>conventions · roadmap</i>"]
     Q -->|"Mirror from a repository"| MIRROR["Documents copied<br/>byte-for-byte from the checkout"]
@@ -6199,8 +6198,7 @@ Haiku often re-read anyway, and often failed to reach the tool at all. None of t
 other tool's next step; they read it as a record and asked. **If your agent harness doesn't re-read, start
 a new conversation** — a new one always reads first.
 
-**Copy agent instructions**, beside **Copy marker line** in Domains → Projects (and in the **"···"** menu
-of the Projects page, and step 3 of its connect checklist), puts that block on your clipboard with this project's names already in it. Paste it
+**Setup for this project** writes this block for you. To paste it yourself: **Copy agent instructions**, in **Your brain → the domain → ··· › Projects… → Manage**, puts that block on your clipboard with this project's names already in it. Paste it
 into whichever of these your agent harness reads:
 
 | Your agent harness | Paste it into | Watch out for |
@@ -6214,7 +6212,7 @@ into whichever of these your agent harness reads:
 | GitHub Copilot CLI | its own instructions file | it reads `CLAUDE.md` and `GEMINI.md` too |
 | Zed | **`.rules`**, else `AGENTS.md`, else `CLAUDE.md` | **first match wins.** In a repository that has an `AGENTS.md`, a block in `CLAUDE.md` is never read |
 
-Unsure which applies to you? The app's **Agent harnesses** tab (Projects → the project → Agent harnesses,
+Unsure which applies to you? The app's **Agent harnesses** tab (Agents' brain → the project → Agent harnesses,
 [§13e](#13e-connecting-an-agent-harness-in-the-app)) checks each file your harnesses read — whether the block
 is there, current and at the top — and raises a notice for any that is not; press the file to read it.
 In a terminal, **`my-curator doctor`** ([§13c](#13c-making-capture-real--the-command-the-hooks-and-the-meter))
@@ -6365,7 +6363,7 @@ so in one line when it finds itself inside the app with no `my-curator` on your 
 > yourself; if something else already answers to it, the same command **refuses** and tells you what
 > it found.
 
-**Start with `doctor`** — or, without a terminal, with the app's **Agent harnesses** tab (Projects → a project
+**Start with `doctor`** — or, without a terminal, with the app's **Agent harnesses** tab (Agents' brain → a project
 → Agent harnesses, [§13e](#13e-connecting-an-agent-harness-in-the-app)), which shares `doctor`'s file checks. `doctor` is
 read-only, it always exits successfully, and it answers the questions that otherwise take an
 afternoon:
@@ -6625,7 +6623,7 @@ Here is the recommended way to use The Curator day-to-day:
 
 1. Save the article/chapter/notes as a `.txt` or `.pdf` file
 2. Open The Curator (the Mac app, or click the Dock icon / go to `http://localhost:3333`)
-3. Open **Domains**, click the right domain, open its **Add** tab, drop the file in, click **Add**
+3. Open **Your brain**, click the right domain, open its **Add** tab, drop the file in, click **Add**
 4. In Obsidian, press `Cmd/Ctrl + R` to see the new pages appear in the graph
 
 ### When you want to recall something
@@ -6702,7 +6700,7 @@ Here is the recommended way to use The Curator day-to-day:
   the names on this computer; your other computers fix their own.
 - **The Connection row** opens its drawer: the repository, *your knowledge folder* with **Show in
   Finder** (Pro adds the branch and the folder's path), **Automatic backup · this computer only**
-  (below), **Replace token…** and **Disconnect…** (it asks first).
+  (below), **Replace GitHub token…** and **Disconnect…** (it asks first).
 - **Back up automatically while The Curator is open · every 15 min · sends only** (v4.13.0) is a
   switch in that drawer, in Simple and Pro — its one place (Home's backup chip links to it). It is
   **off** until you turn it on, it is a setting of **this computer only**, and it can be turned on
@@ -6753,7 +6751,8 @@ You only do this once. After that, backing up is two button clicks.
 5. Click **Create repository**
 6. Copy the URL from your browser (e.g. `https://github.com/your-username/my-brain`)
 
-#### Step 2 — Create a Personal Access Token
+<a id="step-2--create-a-personal-access-token"></a>
+#### Step 2 — Create a GitHub token
 
 This is how The Curator gets permission to read and write your private repository. GitHub offers two token types — **either works**; fine-grained is more secure (scoped to one repo), classic is lower-maintenance (can never expire). Full comparison in [docs/sync.md](sync.md#step-4--create-and-enter-a-personal-access-token).
 
@@ -6773,12 +6772,14 @@ This is how The Curator gets permission to read and write your private repositor
 
 #### Step 3 — Connect in the app
 
-1. Click **Backup** in the rail footer
-2. You'll see a **Connect a GitHub repository** card with three fields, all on one screen:
-   - **Repository URL** — paste the URL from Step 1
-   - **Personal access token** — paste the token from Step 2
-   - **Starting direction** — **Send this computer’s folder** (this computer has the knowledge; send it up), **Merge — keep both** (both sides already have content; nothing here is deleted) or **Start from GitHub’s copy** (you've already backed up elsewhere; bring it down). [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
-3. Click **Connect**
+1. Click **Backup** at the bottom of the rail, then **Connect Backup…**. Setup opens beside it.
+2. Fill in three things:
+   - **Your backup repository on GitHub**: paste the address from Step 1
+   - **GitHub token**: paste the token from Step 2
+   - **Send this computer’s folder** (your first computer) or **Start from GitHub’s copy** (a computer that joins)
+3. Click **Connect Backup**
+
+Files on both sides already? On the Backup page press **Files already here and on GitHub? Choose how they combine**; that form also has **Merge — keep both**, which deletes nothing here. [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
 
 The Curator connects to GitHub, creates the initial snapshot, and confirms when done. It takes about 30 seconds once your details are entered.
 
@@ -6802,16 +6803,16 @@ After **Back up now**, domain stats and page lists update automatically. Open **
 
 > *Backed up to github.com/you/knowledge-backup. Last backed up 2 hours ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.*
 
-Under the sentence: **Back up now** (the one primary button) and **"···"** with **Replace token…** and **Disconnect…**. The page has no sidebar. With **Pro** off (Simple) you see:
+Under the sentence: **Back up now** (the one primary button) and **"···"** with **Replace GitHub token…** and **Disconnect…**. The page has no sidebar. With **Pro** off (Simple) you see:
 
 | Part | What it says |
 |---|---|
 | **Up · this computer → GitHub** | How many files changed here since the last back up, with **N to send** — or **Ready** when everything is on GitHub. Files in a commit made here and never pushed are counted too, and named as such. A file that looks like a key or password is never sent and never counted; the row says how many there are |
 | **Down · GitHub → this computer** | How many files another computer sent, "checked 4 minutes ago", with **N to bring in** — or **Nothing new**. When GitHub could not be asked it says *Could not be checked* and why, never 0 |
 | **Shared Brain** | One line per Shared Brain connection, and **Open**. Shared Brain is separate from this backup |
-| Questions, errors and outcomes | Above the rows, in full, in both modes: the deletion question, an error with its *Technical detail (for support)*, the Replace token form, the Disconnect confirm, *Two back up histories over one folder*, *Waiting on another write*, and the result of the last run |
+| Questions, errors and outcomes | Above the rows, in full, in both modes: the deletion question, an error with its *Technical detail (for support)*, the Replace GitHub token form, the Disconnect confirm, *Two back up histories over one folder*, *Waiting on another write*, and the result of the last run |
 | **What Backup does not back up** | The files that stay on this computer, named |
-| The quiet lines | *The Curator has no revert control…* (a git client can undo a backup), where Replace token and Disconnect are, and *More in Pro: Send only and Get only, changes by domain, the list of files.* with **Turn on Pro ›** |
+| The quiet lines | *The Curator has no revert control…* (a git client can undo a backup), where Replace GitHub token and Disconnect are, and *More in Pro: Send only and Get only, changes by domain, the list of files.* with **Turn on Pro ›** |
 
 With **Pro** on, the same page adds a strip of five figures and three tabs:
 
@@ -6820,7 +6821,7 @@ With **Pro** on, the same page adds a strip of five figures and three tabs:
 | Figures | **Not on GitHub** · **In commits** (committed here, not pushed) · **Not here yet** · **Last backed up** · **Domains** |
 | **Now** | The same Up, Down and Shared Brain rows |
 | **Changes** | **Back up now**, **Send only** and **Get only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
-| **Connection** | The repository and **Replace token…**; the folder this backup is bound to (it cannot change while Backup is connected); the token fact *Saved on this computer. GitHub does not tell The Curator when it expires.*; **Disconnect…** |
+| **Connection** | The repository and **Replace GitHub token…**; the folder this backup is bound to (it cannot change while Backup is connected); the token fact *Saved on this computer. GitHub does not tell The Curator when it expires.*; **Disconnect…** |
 
 Every question, error and outcome sits above the tabs, so no tab ever hides one. *Send only* uploads without pulling first; *Get only* downloads without pushing. For everyday use, prefer **Back up now**.
 
@@ -6869,16 +6870,13 @@ It offers two ways out:
 
 Working with AI agents too? Follow [Set up the second computer](multi-harness-guide.md#set-up-the-second-computer): Backup does not carry everything they need. For the knowledge folder alone:
 
-1. Install the app (run the one-command installer, or `git clone` + `npm install`)
-2. Open the app and add your API key (see [§5](#5-first-run--the-setup-panel))
-3. Click **Backup** in the rail footer
-4. Enter the **same repository URL** and the **same token** as before
-5. Set **Starting direction** to **Start from GitHub’s copy**
-6. Click **Connect**
+1. [Install The Curator](#3-installation)
+2. Open **Setup**, answer **Yes, add this computer**, and enter the **same repository** and a GitHub token
+3. Click **Connect Backup**
 
-The Curator downloads all your wiki pages and conversations from GitHub. Done — you don't need to create a domain first; they arrive with the pull.
+Your wiki pages and conversations arrive from GitHub. You don't need to create a domain first.
 
-**If you pressed Connect with Send this computer’s folder by mistake** (it is the default), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work (v4.1.2: before, after a refused push Merge failed every time and Pull claimed it "would overwrite 0 files", leaving only Overwrite).
+**If you connected with Send this computer’s folder by mistake** (it is the first choice on the Backup page and in Setup), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work (v4.1.2: before, after a refused push Merge failed every time and Pull claimed it "would overwrite 0 files", leaving only Overwrite).
 
 ### The fast lane: keep your computers in step *(v4.18.0)*
 
@@ -6913,7 +6911,7 @@ A connect that stops (a wrong token, a typo in the address, no network, a refuse
 |---|---|---|
 | *"That repository address is not one Backup can use…"* | The address has spaces, is not a repository address, or is something else pasted by mistake | Paste the repository's own address, such as `https://github.com/your-name/your-wiki`. A trailing `/` or a pasted `…/tree/main` is fine |
 | *"That token is not in a shape GitHub issues…"* | Part of the token, or extra spaces | Copy the whole token again (it starts with `ghp_` or `github_pat_`) |
-| *"Backup is already connected on this computer…"* | Connect was sent to a connected install | To use another repository, **Disconnect** first. To change only the token, use **Replace token** |
+| *"Backup is already connected on this computer…"* | Connect was sent to a connected install | To use another repository, **Disconnect** first. To change only the token, use **Replace GitHub token** |
 | *"Your knowledge folder is not the one Backup backs up on this computer…"* | The knowledge folder changed after Backup was connected | Set the folder back in Settings to the folder the message names (accepted while Backup is connected), or Disconnect and connect again. Nothing was sent or received |
 | *"Backup could not start because git left a lock file behind…"* (`sync-index-locked`) | A git command was stopped part-way (a crash, a laptop that slept) | Quit every Curator window, delete `index.lock` inside the `.knowledge-git` folder, then back up again |
 
@@ -6921,12 +6919,12 @@ The lock-file message has a code in the [error catalogue](errors.md#backup), wit
 
 ### Replacing the token *(v3.99.2)*
 
-GitHub tokens expire, and a fine-grained one always does. When Backup's token stops working, Backup says so in plain words, *"GitHub rejected the token saved for Backup. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace token…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab).
+GitHub tokens expire, and a fine-grained one always does. When Backup's token stops working, Backup says so in plain words, *"GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace GitHub token…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab).
 
 | Step | What you do | What The Curator does |
 |---|---|---|
 | 1 | Create a new token on GitHub ([Step 2](#step-2--create-a-personal-access-token) above) | |
-| 2 | Paste it into **New personal access token** and press **Check and save** | Checks the token with GitHub first, against the repository Backup already uses. If GitHub refuses it, nothing is changed and Backup keeps the old one |
+| 2 | Paste it into **New GitHub token** and press **Check and save** | Checks the token with GitHub first, against the repository Backup already uses. If GitHub refuses it, nothing is changed and Backup keeps the old one |
 | 3 | | Saves it and says *"GitHub token replaced. Backup uses the new GitHub token from now on."* Your back up history, repository and files stay as they are |
 
 You do **not** need to disconnect to change a token. One thing the check cannot see: a token with **Contents: Read-only** passes it (the check only reads), and the next push then asks again for a token with **Read and write**. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
@@ -6939,7 +6937,7 @@ If you want to remove the Backup connection from one computer (without affecting
 2. Choose **Disconnect…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab)
 3. Confirm with **Disconnect** — the panel spells it out: *"Your local wiki files stay exactly as they are — only the Backup connection is removed. You can reconnect any time."*
 
-Your GitHub repository is not changed. You can reconnect at any time. Disconnecting is not how to change the token: use [Replace token](#replacing-the-token-v3992).
+Your GitHub repository is not changed. You can reconnect at any time. Disconnecting is not how to change the token: use [Replace GitHub token](#replacing-the-token-v3992).
 
 If Backup stops with a message, the [error catalogue](errors.md#backup) lists every Backup message with what it means and what to do.
 
@@ -6993,7 +6991,7 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 ### Setup
 
-**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (Simple draws it once the domain is in a brain; Pro always draws it). To join or start one, press **··· › Join a Shared Brain…** or **Start a new Shared Brain…** on the domain's page *(v4.7.0)*: the wizard opens over the page with this domain already ticked, and on a fresh install the same press turns Shared Brain on first. The full Shared Brain page, with its **Enable Shared Brain (beta)** button and the two cards below, is still there — in Pro, the tab's **Open the Shared Brain page**. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.)
+**Shared Brains live in Team's brain on the rail.** Press **Start or join** there, or, on a domain's page, **··· › Join a Shared Brain…** or **Start a new Shared Brain…**; from a domain, that domain is already ticked. On a fresh install the same press turns Shared Brain on first.
 
 Turning it on connects you to nothing. It only unlocks the view; nothing leaves your computer until you configure a brain and push a domain to it. Once enabled you choose your path:
 
@@ -7010,11 +7008,11 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) its price for each difference between two people's pages. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
 
-**When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
+**When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace GitHub token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 
 > **Shared Brain pushes are managed here, not in Backup.** The Backup view shows a single line naming your Shared Brain and when you last pushed to it, with an **Open** button that brings you back to this view. It reports; it doesn't act. Keep the two straight: **Backup** backs up *your* wiki to *your* repo; **Shared Brain** contributes to a *group's* repo.
 
-> A Shared Brain you join arrives in **Domains** as a `shared-<slug>` domain marked **RO** — read-only. You can read it and Ask with it like any other domain; you cannot add into it, compile into it, or fix its health, because the next Pull would overwrite whatever you changed. Fix things in the personal domain you contribute *from*, then push.
+> A Shared Brain you join arrives in **Your brain** as a `shared-<slug>` domain marked **RO** — read-only. You can read it and Ask with it like any other domain; you cannot add into it, compile into it, or fix its health, because the next Pull would overwrite whatever you changed. Fix things in the personal domain you contribute *from*, then push.
 
 ### Where to go from here
 
@@ -7536,7 +7534,7 @@ adjustable — including the 20,000-page refusal — are in
 | | Simple | Pro |
 |---|---|---|
 | **Knowledge folder** | The path, **Choose folder**, **Copy**, every warning and refusal (a write running, Backup connected, a folder Windows refuses), the field to paste a path when no picker can open, and one sentence: *"4 domains · 5,202 pages"* | + **Domains in this folder**: each domain's pages, largest first, each with a bar |
-| **GitHub read-only token** | Whether one is saved, in a sentence; **Add token** / **Replace token**, **Disconnect**, **Test** and its result; a failed test as a notice; the classic-token caution | + the token's detail: *"Saved · ends in …ab12 · fine-grained"* |
+| **GitHub read-only token** | Whether one is saved, in a sentence; **Add GitHub token** / **Replace GitHub token**, **Disconnect**, **Test** and its result; a failed test as a notice; the classic-token caution | + the token's detail: *"Saved · ends in …ab12 · fine-grained"* |
 
 The quiet line in Simple: *"More in Pro: each domain’s pages in a table."*
 
@@ -7556,7 +7554,7 @@ it is what makes the button safe to press, not an explanation.
 > **While Backup is connected, the folder can't change (v4.1.2).** Backup backs up one folder. Before
 > v4.1.2, choosing another folder while connected made the next Backup treat the new folder as your
 > whole wiki and remove every other domain from GitHub. Now **Choose folder**, a pasted path and
-> **Domains › Use existing folder** all refuse while Backup is connected, with *"Disconnect Backup before
+> **Your brain › Use existing folder** all refuse while Backup is connected, with *"Disconnect Backup before
 > you change the folder"*, and nothing changes. To use another folder: open **Backup**, choose
 > **Disconnect**, change the folder, then connect Backup again (Connect shows what it would change
 > before it changes anything). If the folder changes some other way (an edited settings file, a
@@ -7616,7 +7614,7 @@ card.
 #### GitHub read-only token
 
 **Settings › Knowledge folder › GitHub read-only token**, in both Simple and Pro. It lets a
-project's Foundations (Projects → What they read — see
+project's Foundations (Agents' brain → What they read — see
 [Foundations](#foundations--the-files-that-travel-with-a-project)) read-only copy straight from a GitHub
 repository, with no checkout on this computer. Its lede: *"Lets a project’s Foundations read-only copy from a
 GitHub repository, read-only."*
@@ -7625,9 +7623,9 @@ One sentence says where you stand: *"No GitHub read-only token. Project Foundati
 a repository."* or *"A GitHub read-only token is saved. Project Foundations use it to read-only copy a
 repository."* Beside it, a **Saved** / **Not saved** pill and the row's buttons.
 
-Press **Add token**, paste a **fine-grained** personal access token and **Save** (the field is
+Press **Add GitHub token**, paste a **fine-grained** personal access token and **Save** (the field is
 masked). The token value itself is never shown again, on this screen or anywhere else; Pro shows its
-last four characters and its kind — *"Saved · ends in …ab12 · fine-grained"*. **Replace token**
+last four characters and its kind — *"Saved · ends in …ab12 · fine-grained"*. **Replace GitHub token**
 swaps in the same field; **Disconnect** removes it from this computer.
 
 Once a token is saved, a second row appears: **Test**. Name a repository (`owner/repo`, or paste
@@ -7868,7 +7866,7 @@ follow the new folder name, and its display name gains *(restored)* so you can t
 Restore is refused while something is writing to that domain (adding a source, a compile, an MCP write);
 wait for it to finish.
 
-After a restore, the domain is back in **Domains** and a project or its notes are back in **Projects**
+After a restore, the domain is back in **Your brain** and a project or its notes are back in **Agents' brain**
 the next time you open them.
 
 **The trash is on this computer only, and it never backs up.** It lives outside your knowledge folder on
@@ -8401,7 +8399,7 @@ These are measurements, not endorsements. Your documents are not the documents t
 
 ## 17. Wiki health
 
-**Health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
+**Health lives inside a domain, not in a tab of its own.** Open **Your brain** in the rail, click a domain, and the **Health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
 
 **It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. At the top, **the ring counts your pages**: how many are fine, how many are in a free repair, and how many wait for your choice — *284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices* — with *checked 2 min ago* and **Check again** beside it. The ring's centre says the share of pages that are fine, *91% healthy*, short enough to fit any wiki; it is rounded **down**, so it says *100%* only when every page is fine and *<1%* (never *0%*) when some are. The exact numbers are in the lines beside the ring. Under the ring is **one list** (next section). A clean wiki is a full ring and one line, *Nothing to look at · 8 checks · no AI*, with no button invented for you. Coming back to a domain you checked before shows its last result at once, says *checking…*, and holds every button until the fresh result is in.
 
@@ -8565,7 +8563,7 @@ Every wiki has an `index.md`: one row per page, with a one-line description. You
 
 ### How to use it (step by step)
 
-1. Click **Domains** in the rail
+1. Click **Your brain** in the rail
 2. Pick a domain — the health scan runs automatically
 3. **Start with Free repairs**: **Repair all N** is free and deletes nothing
 4. **Then Your decision**: the rows that delete a page say so and ask first; **Leave as is** what you mean to keep. **Then AI help**, which shows its cost on every button and previews before writing
@@ -8900,8 +8898,8 @@ The messages people meet most often:
 
 | You see | What it means | What to do | In the catalogue |
 |---|---|---|---|
-| *"GitHub rejected the token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace token** on the Backup page (the panel opens under the message) | [`sync-token-rejected`](errors.md#backup) |
-| *"GitHub didn't accept the access token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Create a new token on GitHub, then **Replace token** on that Shared Brain's page in Team's brain (This connection; the panel opens under the message). You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
+| *"GitHub did not accept the GitHub token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace GitHub token** on the Backup page (the panel opens under the message) | [`sync-token-rejected`](errors.md#backup) |
+| *"GitHub didn't accept the GitHub token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Create a new token on GitHub, then **Replace GitHub token** on that Shared Brain's page in Team's brain (This connection; the panel opens under the message). You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
 | *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › AI model & keys › Replace key** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
 | *"Your [provider] account has run out of credit…"* | The account has no credit left. That request was not charged | Add credit on the provider's website, or switch provider in **Settings › AI model & keys** | [`ai-no-credit`](errors.md#ai-providers-and-keys) |
 | *"The Curator isn't responding…"* | The page cannot reach the app: it is restarting, was closed, or the computer slept | Wait a few seconds and try again; if it does not come back, quit The Curator and open it again | [`server-unreachable`](errors.md#the-curator-itself) |
