@@ -3995,8 +3995,6 @@ This is how The Curator gets permission to read and write your private repositor
 
 Files on both sides already? On the Backup page press **Files already here and on GitHub? Choose how they combine**; that form also has **Merge — keep both**, which deletes nothing here. **Start from GitHub’s copy** replaces files that exist on both sides with GitHub's version; you are shown which before it does. [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
 
-**Disconnect…** removes only the connection and its GitHub token from this computer. Your files here and the copy on GitHub stay.
-
 The Curator connects to GitHub, creates the initial snapshot, and confirms when done. It takes about 30 seconds once your details are entered.
 
 ### Daily workflow
@@ -4113,7 +4111,7 @@ GitHub tokens expire, and a fine-grained one always does. When Backup's token st
 | 2 | Paste it into **New GitHub token** and press **Check and save** | Checks the token with GitHub first, against the repository Backup already uses. If GitHub refuses it, nothing is changed and Backup keeps the old one |
 | 3 | | Saves it and says *"GitHub token replaced. Backup uses the new GitHub token from now on."* Your back up history, repository and files stay as they are |
 
-You do **not** need to disconnect to change a token. One thing the check cannot see: a token with **Contents: Read-only** passes it (the check only reads), and the next push then asks again for a token with **Read and write**. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
+You do **not** need to disconnect to change a token. A token that can only read is refused. Only on a host other than github.com can it pass the check; the next push then asks again for one with **Read and write**. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
 
 ### Disconnecting
 
@@ -4123,11 +4121,11 @@ If you want to remove the Backup connection from one computer (without affecting
 2. Choose **Disconnect…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab)
 3. Confirm with **Disconnect** — the panel spells it out: *"Your local wiki files stay exactly as they are — only the Backup connection is removed. You can reconnect any time."*
 
-Your GitHub repository is not changed. You can reconnect at any time. Disconnecting is not how to change the token: use [Replace GitHub token](#replacing-the-token-v3992).
+Your GitHub repository, with its whole history, is not changed. What goes is the saved GitHub token and the backup history kept on this computer (not when another install shares that history). Disconnecting is not how to change the token: use [Replace GitHub token](#replacing-the-token-v3992).
 
 If Backup stops with a message, the [error catalogue](errors.md#backup) lists every Backup message with what it means and what to do.
 
-> **The Curator cannot undo a backup**, and has no history screen. Every backup is a real git commit, though, so a git client pointed at your knowledge folder can look back and revert. The commands are in [docs/sync.md](sync.md).
+> **The Curator cannot undo a backup**, and has no history screen. Every backup is a real git commit, though, so a git client pointed at your knowledge folder can look back and revert. The commands are in [docs/sync.md](sync.md#what-if-you-forget-to-back-up).
 
 ---
 
@@ -4521,7 +4519,7 @@ Nothing empties the trash by itself. **Not everything you delete comes here:**
 | A conversation in Ask | Not in the app |
 | A brief you replaced by saving a new one | Not in the app |
 
-For the last two, if a backup ran before, the old version is still in the history of your GitHub repository ([how to look back](sync.md)).
+For the last two, if a backup ran before, the old version is still in the history of your GitHub repository ([how to look back](sync.md#what-if-you-forget-to-back-up)).
 
 **Restore** puts it back where it was. It never overwrites:
 
