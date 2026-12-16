@@ -4801,7 +4801,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
  */
 async function projectChanged(change) {
   const token = myMountToken;
-  const rows = Array.from(document.querySelectorAll('#sidebar .mem-row[data-mem-project]'))
+  const rows = Array.from(document.querySelectorAll('#sidebar [data-mem-project]'))
     .map((b) => ({ domain: b.dataset.memDomain, project: b.dataset.memProject }));
   const at = rows.findIndex((r) => r.domain === change.domain && r.project === change.project);
   const wasOpen = state.activeDomain === change.domain && state.activeProject === change.project;
@@ -4822,7 +4822,7 @@ async function projectChanged(change) {
     render(token);
   }
   if (!isCurrentMount(token)) return;
-  for (const el of [...(next ? document.querySelectorAll('#sidebar .mem-row[data-mem-project]') : []), document.getElementById('mem-new-project'), document.getElementById('main')]) {
+  for (const el of [...(next ? document.querySelectorAll('#sidebar [data-mem-project]') : []), document.getElementById('mem-new-project'), document.getElementById('main')]) {
     if (!el || (el.dataset.memProject !== undefined && (el.dataset.memDomain !== next.domain || el.dataset.memProject !== next.project))) continue;
     el.focus({ preventScroll: true });
     if (document.activeElement === el) { if (el.id !== 'main' && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); return; }

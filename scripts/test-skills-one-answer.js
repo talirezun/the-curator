@@ -172,7 +172,7 @@ section('§5 F34: which skill is old, what is new, and the upload steps');
   eq('★ what is new is written for the skills as they ship: a new stamp needs a new sentence (shared/words.js SKILLS_NEW)', [WD.SKILLS_NEW.version, WD.SKILLS_NEW.version], stamps);
   ok('… in one sentence', /^[A-Z][^.]*\.$/.test(WD.SKILLS_NEW.text), WD.SKILLS_NEW.text);
   const it = { id: 'harness:claude-desktop', kind: 'harness', state: 'ready', title: { simple: 'Claude app' }, summary: { simple: '' }, skills: 'older', skillsWord: 'Update available', skillsOlder: ['my-curator'] };
-  const ov = (x) => ({ ok: true, sections: [{ id: 'connect', title: 'c', place: 'main', items: [{ ...it, ...x }] }] });
+  const ov = (x) => ({ ok: true, v: 2, sections: [{ id: 'connect', title: 'c', place: 'main', items: [{ ...it, ...x }] }] });
   const left = L.leftModel(ov({}), {}).items.find((i) => i.key === 'harness:claude-desktop');
   const text = V.cardHtml({ ...left, items: [left], first: left }, {});
   ok('★ the card names the old one and says what is new', /Its skill my-curator is from an earlier version/.test(text) && text.includes(WD.SKILLS_NEW.text) && !/curator-continuity/.test(text), text);

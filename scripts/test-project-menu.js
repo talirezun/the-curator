@@ -19,7 +19,7 @@ import { miniDocument } from './test-helpers/mini-dom.js';
 let passed = 0; let failed = 0;
 const ok = (c, m, d) => { if (c) { passed++; console.log('  ✓ ' + m); } else { failed++; console.log('  ✗ ' + m + (d !== undefined ? '\n      ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 500) : '')); } };
 const section = (t) => console.log('\n' + t);
-const tick = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
+const tick = async (ms = 60) => { await new Promise((r) => setTimeout(r, ms)); };
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 // The shell, the listbox, Setup and the toast are stand-ins that record what they are told.

@@ -79,7 +79,7 @@ export function projectMenu(o) {
 const field = (o) => '<div class="cn-field"><label class="cn-label" for="' + o.id + '">' + o.labelHtml + '</label>' +
   '<input type="text" class="cn-input" id="' + o.id + '" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" value="' + escapeHtml(o.value) + '"' +
     (o.bad ? ' aria-invalid="true"' : '') + ' aria-describedby="pa-msg"' + (o.busy ? ' disabled' : '') + '>' +
-  '<p class="' + (o.bad ? 'cn-error' : 'cn-hint') + '" id="pa-msg"' + (o.bad ? ' role="alert"' : '') + '>' + escapeHtml(o.msg || '') + '</p></div>';
+  '<p class="' + (o.bad ? 'cn-error' : 'cn-hint') + '" id="pa-msg" aria-live="polite">' + escapeHtml(o.msg || '') + '</p></div>';
 const cancel = { kind: 'quiet', label: 'Cancel', attrs: { 'data-drawer-close': '1' } };
 
 /** What the line under the new name says. PURE. → { msg, bad, slug, same } */
@@ -128,8 +128,12 @@ function tell(change) {
 
 const urlOf = (domain, project) => '/api/memory/' + encodeURIComponent(domain) + '/projects' + (project ? '/' + encodeURIComponent(project) : '');
 async function ask(url, opts) {
-  const { fetchJSON } = await import('./net.js');
-  return fetchJSON(url, opts);
+  const res = await fetch(url, opts);
+  let body = null;
+  try { body = await res.json(); } catch { /* not the server's own answer */ }
+  if (res.ok) return body;
+  const { errorFromResponse } = await import('./net.js');
+  throw Object.assign(errorFromResponse(res, body), { status: res.status, body });
 }
 const send = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 async function sentenceOf(err) { const { plainError } = await import('./net.js'); return plainError(err); }
@@ -166,7 +170,7 @@ const says = (m) => {
   if (!p || !input) return;
   p.textContent = m.msg;
   p.className = m.bad ? 'cn-error' : 'cn-hint';
-  if (m.bad) { input.setAttribute('aria-invalid', 'true'); p.setAttribute('role', 'alert'); } else { input.removeAttribute('aria-invalid'); p.removeAttribute('role'); }
+  if (m.bad) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
 };
 const goEnabled = (on) => { const b = document.getElementById('pa-go'); if (b) { b.disabled = !on; if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); } };
 
@@ -199,6 +203,7 @@ export async function openRenameProject({ domain, project, returnFocusTo }) {
   d.paint('pa-name');
   ask(urlOf(domain)).then((j) => {
     s.existing = (Array.isArray(j && j.projects) ? j.projects : []).map((p) => p && p.project).filter((p) => p && p !== project);
+    if (d.isOpen() && !s.busy && !s.error) { const m = renameMessage(s.name, project, s.existing); says(m); goEnabled(!m.same && !m.bad); }
   }).catch(() => { /* the server refuses a taken name */ });
 }
 

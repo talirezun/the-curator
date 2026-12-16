@@ -71,7 +71,7 @@ const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
 const base = `http://127.0.0.1:${server.address().port}/api/setup/connect`;
 const overview = async () => (await fetch(base + '/overview')).json();
-const hide = async (harness, hidden, body) => { const r = await fetch(base + '/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || { harness, hidden }) }); return { status: r.status, ...(await r.json()) }; };
+const hide = async (harness, hidden, body) => { const r = await fetch(base + '/hide', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: new URL(base).origin }, body: JSON.stringify(body || { harness, hidden }) }); return { status: r.status, ...(await r.json()) }; };
 
 try {
   section('§2 the press');

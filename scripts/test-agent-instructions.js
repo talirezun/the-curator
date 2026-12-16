@@ -308,6 +308,7 @@ section('S2 -- Substitution, purity, and the refusal');
 
 // S3 (the copy buttons on the domain's page) left with v4.20.0 (F62): both
 // copies are entries of the project's one ··· menu (test-project-menu.js).
+const DOMAINS_SRC = read('src/public/next/views/domains.js');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('S4 -- Agent memory: the project header');
