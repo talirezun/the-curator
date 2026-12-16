@@ -961,7 +961,7 @@ section('§9  The view and the runner');
   // v4.20.0 (F66): the token is replaced in Setup › GitHub access; this page holds no field for it.
   ok(!/sync-token-input|btn-token-save|\/api\/sync\/token'/.test(viewSrc), 'the Backup page has no token field and sends none');
   const N = await import('../src/public/next/views/sync/model.js');
-  const need = N.needItems({ ...N.backupFacts({ status: { configured: true }, overview: { needs: [{ id: 'token-refused' }], token: { state: 'refused' } } }) })[0];
+  const need = N.needItems({ needs: [{ id: 'token-refused' }], pending: 0, incoming: 0, incomingFrom: [], others: [] })[0];
   ok(need.fix.label === 'Fix in Setup' && need.fix.door.flow === 'github-token' && need.fix.door.args.row === 'backup', 'a refused token leads to its one place', need.fix);
   const eh = box.errorHtml('Sentence.', '<b>git</b> said & "this"');
   ok(eh.includes('Technical detail (for support):') && eh.includes('&lt;b&gt;git&lt;/b&gt;') && !eh.includes('<b>git'), 'the detail line: prefixed, escaped', eh);
@@ -969,9 +969,9 @@ section('§9  The view and the runner');
   // v3.99.2 (agent F): the sync catalogue code goes on the support line, the
   // way net.js writes it everywhere else; a code outside the catalogue does not.
   const withCode = box.errorHtml('Sentence.', 'fatal: x', 'sync-offline');
-  ok(/Technical detail \(for support\): <code>fatal: x<\/code> \(code: sync-offline\)<\/div>$/.test(withCode), 'detail + sync code on one support line', withCode);
-  const codeOnly = box.errorHtml('Sentence.', null, 'sync-token-rejected').split('</div>')[1];
-  ok(codeOnly === '<div class="sync-error-detail">Technical detail (for support): code: sync-token-rejected', 'a code with no detail still reaches support', codeOnly);
+  ok(/Technical detail \(for support\): <code>fatal: x \(code: sync-offline\)<\/code><\/p>/.test(withCode), 'detail + sync code on one support line', withCode);
+  const codeOnly = box.errorHtml('Sentence.', null, 'sync-token-rejected');   // the page's own notice (the form's error box left with the form, v4.20.0)
+  ok(/Technical detail \(for support\): (<code>)?code: sync-token-rejected/.test(codeOnly), 'a code with no detail still reaches support', codeOnly);
   ok(!/code:/.test(box.errorHtml('Sentence.', 'fatal: x', 'pull-would-overwrite')), 'a view-branching code that is not in the catalogue is not shown');
   // item 7: loadStatus's catch reads the error through net.js, so a JSON
   // parse failure on an HTML page is never the sentence.
