@@ -43,7 +43,7 @@
 .kit-chip-error { color: var(--status-err); background: var(--status-err-tint); }
 .kit-chip-error .kit-chip-mark { border-radius: 1px; }
 
-/* working — a ring with a gap that turns. Still under reduced motion: the
+/* working — a ring with a gap that turns: drawn only while something runs. Still under reduced motion: the
    gap alone still reads as "in progress" beside the word. */
 .kit-chip-working { color: var(--status-work); background: var(--status-work-tint); }
 .kit-chip-working .kit-chip-mark {
@@ -52,7 +52,7 @@
   background: transparent;
   border: 1.5px solid currentColor;
   border-right-color: transparent;
-  animation: curator-spin 1.15s linear infinite;   /* the app's one rotate cadence (test-next-press-motion.js) */
+  animation: curator-spin 1.15s linear infinite var(--loop);   /* the app's one rotate cadence (test-next-press-motion.js) */
 }
 @media (prefers-reduced-motion: reduce) {
   .kit-chip-working .kit-chip-mark { animation: none; transform: rotate(-45deg); }

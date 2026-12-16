@@ -21,6 +21,11 @@ export const PER_IDLE_HOUR = Object.freeze({
   setup: Object.freeze({ cpuS: 45, git: 900, bytes: 0.5 * MB, rss: 200 * MB, growthMB: 0.5 }),
 });
 
+/** What drawing a page nobody touches may cost: renderer + GPU process, % of one core, 2 s after it stands
+ *  still (owner's target, F53). Measured 2026-12-16 in headless Chrome, 60 frames a second, 8 s windows on a
+ *  shared computer: 0.1 to 1.2 with no animation; one turning mark about 5, Home's endless marks 17. */
+export const IDLE_DRAWING_PCT = 1;
+
 /** A computer slowed down (resource-gate.mjs --slow) may take this many times the CPU seconds. Nothing
  *  else may grow: a slow computer is asked for the same work or less (git-limit.js, the brake). */
 export const SLOW_CPU_FACTOR = 6;   // measured on an Apple M-series Mac's efficiency cores: 154 s against 26 s

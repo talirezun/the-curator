@@ -445,12 +445,10 @@ try {
   // Audit M3 (fix round B): a settled page runs NO animation — the hidden
   // "Checking…" place once spun forever and cost every rail press a frame.
   await delay(1500);
-  // v4.12.0 integration: the ONE allowed motion is the "in use now" ● (C-4's
-  // live mark, kit-mk-live; static under reduced motion) — a reason on screen.
-  const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running'
-    && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.kit-mk-live')))
+  // v4.19.1: none at all, the "in use now" ● included — a state stands still.
+  const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running')
     .map((a) => (a.effect && a.effect.target && (a.effect.target.getAttribute('class') || a.effect.target.tagName)) || '?'));
-  step('a settled page runs no animation but the "in use now" mark (the hidden Checking… place never spins)', anims.length === 0, JSON.stringify(anims));
+  step('a settled page runs no animation (the hidden Checking… place never spins)', anims.length === 0, JSON.stringify(anims));
 
   // ── R2. the note drawer ──
   await pressAt('.kit-ho-note');

@@ -266,14 +266,12 @@
 .hm-pc-task.is-landed { animation: hm-pc-land 600ms var(--ease-out) both; }
 @keyframes hm-pc-land { from { background: var(--mat-row-active); } to { background: transparent; } }
 @keyframes hm-pc-fade { from { opacity: .4; } to { opacity: 1; } }
-/* The live pulse: a soft ring breathes on the mono tile of a chip in use now (≤ 1.15).
-   v4.18.0 gate: the ring is an OUTLINE grown by its offset (3 → 5.5 px ≈ scale 1.15), never a
-   box or a transform past the tile — those count as the tile's overflow (scrollWidth 31 > 26),
-   an outline never does, so the 26 px tile's two letters stay inside it. */
+/* In use now: a still ring on the chip's mono tile (v4.19.1: it breathed without end, and drew the whole
+   time Home was open). An OUTLINE, never a box or a transform past the tile: those count as the
+   tile's overflow (scrollWidth 31 > 26), an outline never does. */
 .hm-pc-chip.is-live .hm-pc-mono { position: relative; }
 .hm-pc-chip.is-live .hm-pc-mono::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
-  outline: 1.5px solid var(--text-3); outline-offset: 3px; opacity: 0; animation: hm-pc-breathe 2.4s var(--ease-out) infinite; }
-@keyframes hm-pc-breathe { 0% { opacity: .55; outline-offset: 3px; } 70% { opacity: 0; outline-offset: 5.5px; } 100% { opacity: 0; outline-offset: 5.5px; } }
+  outline: 1.5px solid var(--text-3); outline-offset: 3px; opacity: .55; }
 /* The token: a task id travelling along the wire, once per real event. */
 .hm-pc-token { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
   display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3);
@@ -283,9 +281,8 @@
   offset-rotate: 0deg; offset-anchor: 50% 50%; }
 /* (Its travel is a Web Animation in views/home/motion.js: the path is that moment's geometry.) */
 .hm-pc-token > svg { flex: none; color: var(--st-wait); }
-/* Reduced motion: no token and no travel at all, a still ring; a line that changes fades in (200 ms). */
+/* Reduced motion: no token and no travel at all; a line that changes fades in (200 ms). */
 @media (prefers-reduced-motion: reduce) {
-  .hm-pc-chip.is-live .hm-pc-mono::after { animation: none; opacity: .55; }
   .hm-pc-token { display: none; animation: none; }
   .hm-pc-task.is-landed, .hm-pc-instep.is-fresh .hm-pc-asof { animation: hm-pc-fade 200ms linear both; }
   .hm-pc-wires path { transition: none; }

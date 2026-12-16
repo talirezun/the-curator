@@ -278,6 +278,7 @@
 // creates no cycle.
 import { queueBusyTransition } from './shared/ingest-queue-logic.js';
 import { docsUrl } from './shared/docs-links.js';
+import { watchFront } from './shared/while-visible.js';
 import { fmtSize } from './shared/format.js';
 import { drawerMarkup, trapTab } from './shared/drawer.js';
 import { createSidebarDrawer } from './shared/sidebar-drawer.js';
@@ -4392,6 +4393,7 @@ function boot() {
   // interval — see armSyncBadgeWakeHandler's own comment for why an
   // immediate refresh on every wake is safe here.
   armSyncBadgeWakeHandler();
+  watchFront();
 
   // "Another Curator is running over this same knowledge folder." ONE fetch,
   // no timer — see the section above boot() for why a poll was not added.

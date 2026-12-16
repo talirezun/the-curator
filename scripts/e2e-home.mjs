@@ -378,7 +378,7 @@ try {
     step('v4.18: the real event sent ONE token T-006 along an offset-path, and it has landed (gone, the line washed)', a.tokens.length === 1 && a.tokens[0].id === 'T-006' && /^path\(["']M/.test(a.tokens[0].path) && a.left === 0, JSON.stringify(a.tokens));
     step('v4.18: Needs you has ONE row for the project: "T-007 waits for your merge · T-005 asks you a question", Review…', a.need.length === 1 && /T-007 waits for your merge · T-005 asks you a question/.test(a.need[0]) && /Review…/.test(a.need[0]), JSON.stringify(a.need));
     step('v4.18: the sentence above the map says who works on what ("… agents are working on project exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on project exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
-    step('v4.18: in use now breathes (the one loop)', a.ring === 'hm-pc-breathe', a.ring);
+    step('v4.19.1: in use now is a still ring (a state never moves)', a.ring === 'none', a.ring);
     step('v4.18: the motion moves no box (CLS ' + Number(a.cls).toFixed(3) + ' ≤ 0.1)', a.cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
     await delay(31500);
     step('v4.18: the 30 s re-read of presence never replays the same event (still one token)', await page.evaluate(() => window.__tokens.length) === 1, JSON.stringify(await page.evaluate(() => window.__tokens)));

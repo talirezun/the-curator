@@ -352,13 +352,14 @@ export function marker(kind, o) {
   }
   const said = !count ? escapeHtml(word) : opts.countFirst === true ? count + ' ' + escapeHtml(word) : escapeHtml(word) + ' ' + count;
   const solo = opts.solo === true;
-  return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + '" data-state="' + kind + '"' + (unknownWord ? ' data-vocab-fault="1"' : '') + '>' + shape +
+  const running = kind === 'working' && word.endsWith('…');   // work in flight turns; a state stands still (marker.css)
+  return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + (running ? ' is-running' : '') + '" data-state="' + kind + '"' + (unknownWord ? ' data-vocab-fault="1"' : '') + '>' + shape +
     '<span class="' + (solo ? 'visually-hidden' : 'kit-mk-word') + '">' + said + '</span></span>';
 }
 
 /** THE LIVE WORD (v4.12.0, design-principles §6 "one meaning per word"):
- *  "in use now" — the kit's NEUTRAL ● (the waiting dot's grey, a soft
- *  pulse; static under prefers-reduced-motion). Never a brain colour, never
+ *  "in use now" — the kit's NEUTRAL ● (the waiting dot's grey, still:
+ *  v4.19.1, a state never moves). Never a brain colour, never
  *  amber: it is a state of activity, not a need. A caller draws it ONLY from
  *  the server's `inUseNow` (a tool call from this computer within 10 min). */
 export const IN_USE_NOW = 'in use now';

@@ -345,7 +345,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   ok(!/hm-pc-task|data-pc-orch|has-tasks/.test(HP.presenceHtml(HM.presenceModel(p1, { now: NOW }), {})), 'a v4.17 presence reading (no role, no task) draws exactly as before: no line, no tag');
 
   // In use now + kept in step.
-  ok(m.chips.filter((c) => c.live).length === 2 && (h.match(/hm-pc-chip is-live/g) || []).length === 2, 'in use now: the two chips the reading says (the breathing ring rides .is-live only)');
+  ok(m.chips.filter((c) => c.live).length === 2 && (h.match(/hm-pc-chip is-live/g) || []).length === 2, 'in use now: the two chips the reading says (the ring rides .is-live only)');
   const mini = nodes(h).find((x) => /Mac mini/.test(x));
   // v4.19.0 (contract §9.1): RETIRED BY NAME '"kept in step · 1 min ago" on the computer', 'the aside … say kept in step' and
   // '"kept in step · every 2 min"': a computer says its last change, the connection its last check, and the line at the right is gone.
@@ -409,15 +409,14 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   // Reduced motion in the CSS: no token, no offset-path animation, a still ring.
   const css = readFileSync(join(ROOT, 'src/public/next/views/home/home.css'), 'utf8');
   const red = (css.match(/@media \(prefers-reduced-motion: reduce\) \{[^]*?\n\}/g) || []).join('\n');
-  ok(/\.hm-pc-token \{ display: none; animation: none; \}/.test(red) && /\.hm-pc-chip\.is-live \.hm-pc-mono::after \{ animation: none;/.test(red), 'home.css under reduced motion: the token is not drawn and the ring is still', red.slice(0, 300));
+  ok(/\.hm-pc-token \{ display: none; animation: none; \}/.test(red) && !/is-live[^}]*animation/.test(css), 'home.css under reduced motion: the token is not drawn; the ring is still always (v4.19.1)', red.slice(0, 300));
   // (outline-offset is the live ring's breath, not a motion path — v4.18.0 gate.)
   ok(!/offset-path|offset-distance|hm-pc-travel/.test(red) && !/@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test(css), 'home.css under reduced motion animates no offset-path');
   ok(/@keyframes x \{ to \{ offset-distance: 100%; \} \}/.test('@keyframes x { to { offset-distance: 100%; } }') && /@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test('@keyframes x { to { offset-distance: 100%; } }'), '…the cross-check: that regex still catches an offset-distance keyframe');
   // v4.18.0 gate (e2e-setup-wide "Home beside wide Setup: .hm-pc-mono scrollWidth 31>26"): the live
   // ring never overflows the 26 px tile's box — no negative inset, no transform; it is an outline.
   const ring = (css.match(/\.hm-pc-chip\.is-live \.hm-pc-mono::after \{[^}]*\}/) || [''])[0];
-  const breathe = (css.match(/@keyframes hm-pc-breathe \{[^\n]*\}/) || [''])[0];
-  ok(/outline:/.test(ring) && /inset: 0;/.test(ring) && !/inset: -/.test(ring) && breathe && !/transform|scale/.test(breathe), 'the live ring is an outline on the tile (no negative inset, no transform): it never counts as the mono tile\'s overflow', [ring, breathe]);
+  ok(/outline:/.test(ring) && /inset: 0;/.test(ring) && !/inset: -/.test(ring) && !/transform|scale/.test(ring), 'the live ring is an outline on the tile (no negative inset, no transform): it never counts as the mono tile\'s overflow', ring);
 
   // Reduced motion in the DOM: views/home/motion.js makes NO token, sets NO offset-path — even handed a travel step.
   const made = [];

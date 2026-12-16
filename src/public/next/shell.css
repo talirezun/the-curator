@@ -1793,7 +1793,7 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
   inset: 0;
   background: linear-gradient(90deg, transparent, var(--mat-row-active), transparent);
   background-size: 200% 100%;
-  animation: curator-shimmer var(--dur-shimmer) var(--ease-in-out) infinite;
+  animation: curator-shimmer var(--dur-shimmer) var(--ease-in-out) 20;   /* as skeleton.css */
 }
 .cur-skeleton-row {
   display: flex;
@@ -3046,7 +3046,7 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
    At the foot of the file since v3.89.2 (when a suite read the first
    reduced-motion block as the view-enter one; that pin was retired in
    v4.5.1, the position kept). */
-.rail-btn.is-syncing svg { animation: curator-spin 1.15s linear infinite; }
+.rail-btn.is-syncing svg { animation: curator-spin 1.15s linear infinite var(--loop); }
 @media (prefers-reduced-motion: reduce) {
   .rail-btn.is-syncing svg { animation: none; }
 }
