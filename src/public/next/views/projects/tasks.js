@@ -153,6 +153,18 @@ export function taskMetaParts(t, tm = null) {
 }
 
 /**
+ * WHAT A BLOCKED TASK ASKS (v4.19.1, F54), and who asks it. An agent that gets
+ * stuck writes its question into its own report (`reportNote`); the planner's
+ * `note` on the same task is something else and never stands in for it. Only a
+ * task the planner itself set to Blocked asks with the planner's note.
+ *   → { text, by: 'agent' | 'planner' }
+ */
+export function questionOf(t) {
+  const x = t || {};
+  return x.source === 'report' ? { text: str(x.reportNote), by: 'agent' } : { text: str(x.note), by: 'planner' };
+}
+
+/**
  * The needs-you items (contract §6 `needsYou`, in its order): a merge that
  * waits for YOU, a Blocked task's question. ONE fix each; the first fix is
  * the view's primary (picture 03: "Open #418").
@@ -174,10 +186,11 @@ export function taskNeeds(resp, o = {}) {
     const t = byId.get(id);
     const s = stateOf(t.state);
     if (s === 'blocked') {
-      const q = str(t.note);
+      const q = questionOf(t);
+      const who = q.by === 'planner' && q.text ? orchHarness : (tm ? whoLine(tm, t).who : str(t.by)) || 'Its agent';
       return { id: t.id, kind: 'blocked', icon: 'choice',
         reason: t.id + ' ' + str(t.title) + ' · Blocked',
-        detail: ((tm ? whoLine(tm, t).who : str(t.by)) || 'Its agent') + (q ? ' asks: ' + said(t, q) : ' is blocked and waits for your answer.'),
+        detail: who + (q.text ? ' asks: ' + said(t, q.text) : ' is blocked and waits for your answer.'),
         fix: { label: 'Copy a reply for ' + orchHarness, act: 'task-copy-reply', copy: replyPrompt(t, { domain: o.domain, project: o.project, orchestrator: orchHarness }) } };
     }
     const pr = t.pr && str(t.pr.label) ? t.pr : null;
@@ -201,7 +214,7 @@ export function taskNeeds(resp, o = {}) {
 export function replyPrompt(t, o = {}) {
   const where = str(o.project) ? ' on the project "' + o.project + '"' + (str(o.domain) ? ' in the "' + o.domain + '" domain' : '') : '';
   return 'My answer for ' + str(t.id) + ' ' + str(t.title) + where + ' (it is Blocked). '
-    + (str(t.by) || 'Its agent') + ' asked: “' + (str(t.note) || 'what should happen next?') + '”\n'
+    + ((questionOf(t).by === 'planner' && str(o.orchestrator)) || str(t.by) || 'Its agent') + ' asked: “' + (questionOf(t).text || 'what should happen next?') + '”\n'
     + 'Load the project context from The Curator (get_project_context), update the Spec with my answer, and unblock the task.\n\nMy answer: ';
 }
 
@@ -481,7 +494,7 @@ export function taskDrawerParts(m, id, o = {}) {
   let line = '';
   if (notTaken && t.state === 'todo') line = by.charAt(0).toUpperCase() + by.slice(1) + '.';
   else if (t.state === 'in-review') line = (reviewer ? reviewer + ' reviews ' : 'Waiting for a review of ') + (t.pr && str(t.pr.label) ? 'pull request ' + t.pr.label : 'the work') + '.';
-  else if (t.state === 'blocked') line = (by || 'Its agent') + (note ? ' asks: ' + note : ' is blocked.');
+  else if (t.state === 'blocked') { const n = (m.needs || []).find((x) => x.id === t.id && x.kind === 'blocked'); line = n ? n.detail : (by || 'Its agent') + ' is blocked.'; }
   else if (t.state === 'in-progress') line = (by || 'An agent') + ' is on it.';
   else if (t.state === 'todo') line = arr(t.after).length || arr(t.needs).length ? 'Starts after ' + (arr(t.after).length ? t.after : t.needs).join(', ') + '.' : 'Not started yet.';
   else if (t.state === 'merged') line = 'Done.';

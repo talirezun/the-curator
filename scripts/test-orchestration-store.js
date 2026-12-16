@@ -264,5 +264,31 @@ section('§7 the role disagreement reaches the Tasks tab, by name (audit m3)');
   ok(m.disagreement === p.orchestration.disagreement && /Two computers name a different orchestrator/.test(T.warningsHtml(m)), 'the Tasks tab shows the notice', m.disagreement);
 }
 
+section('§8 F54: the question of a blocked agent reaches the owner, from its save to the screen');
+{
+  const { tasksPayload } = await import(W.mod('src/brain/orchestration-view.js'));
+  const T = await import(W.mod('src/public/next/views/projects/tasks.js'));
+  const P8 = 'ask8'; const Q = 'Keep the old filter names, or rename them for everyone?';
+  await WS.createProject(D, P8, {});
+  for (const sc of ['claude-code', 'codex']) await WS.saveWorkingState(D, { project: P8, scope: sc, headline: `start ${sc}`, nowState: 'x', harness: sc });
+  await WS.setOrchestration(D, P8, { on: true, orchestrator: O, excluded: [], expect: 0 });
+  await WS.saveSpec(D, P8, { scope: 'claude-code', baseVersion: 0, text: `## Tasks\n- [ ] T-001 Filter chips | status: todo | by: ${A} | note: PLANNER-NOTE\n- [ ] T-002 Export | status: blocked | by: ${A} | note: Which format first?\n` });
+  await new Promise((x) => setTimeout(x, 15));
+  await WS.saveWorkingState(D, { project: P8, scope: 'codex', headline: 'stuck', nowState: 'x', harness: 'codex', tasks: [{ id: 'T-001', state: 'blocked', note: Q }] });
+  const p = await tasksPayload(D, P8);
+  const m = T.tasksModel(p, { domain: D, project: P8 });
+  const need = m.needs.find((n) => n.id === 'T-001');
+  ok(need && need.detail.endsWith(' asks: ' + Q) && !/PLANNER-NOTE/.test(need.detail), 'Needs you says the agent\'s own question, never the planner\'s note', need && need.detail);
+  ok(need && need.fix.copy.includes('asked: “' + Q + '”') && !/PLANNER-NOTE/.test(need.fix.copy), 'the reply to copy quotes it', need && need.fix.copy);
+  const d = T.taskDrawerParts(m, 'T-001', { resp: p });
+  ok(JSON.stringify(d).includes(Q) && !/PLANNER-NOTE/.test(JSON.stringify(d)), 'the task\'s drawer too', d.line);
+  const own = m.needs.find((n) => n.id === 'T-002');
+  ok(own && /^Claude Code asks: Which format first\?$/.test(own.detail), 'a task the planner itself blocked asks in the planner\'s name', own && own.detail);
+  await new Promise((x) => setTimeout(x, 15));
+  await WS.saveWorkingState(D, { project: P8, scope: 'codex', headline: 'stuck again', nowState: 'x', harness: 'codex', tasks: [{ id: 'T-001', state: 'blocked' }] });
+  const bare = T.tasksModel(await tasksPayload(D, P8), {}).needs.find((n) => n.id === 'T-001');
+  ok(bare && / is blocked and waits for your answer\.$/.test(bare.detail) && !/PLANNER-NOTE/.test(bare.detail), 'no question given: said plainly, the planner\'s note is not passed off as one', bare && bare.detail);
+}
+
 void mkdirSync;
 done('orchestration store');

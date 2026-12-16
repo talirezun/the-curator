@@ -5282,7 +5282,7 @@ function taskPress(act, b) {
     const tr = prjTasksResp();
     const t = tr && (tr.tasks || []).find((x) => x && x.id === id);
     const orch = tr && tr.orchestration && tr.orchestration.orchestrator ? String(tr.orchestration.orchestrator.name || '').split(' · ')[0] : '';
-    if (t) prjCopy(b, replyPrompt(t, { domain: state.activeDomain, project: state.activeProject }), 'Copied — paste it into ' + (orch || 'the orchestrator') + ' and add your answer');
+    if (t) prjCopy(b, replyPrompt(t, { domain: state.activeDomain, project: state.activeProject, orchestrator: orch }), 'Copied — paste it into ' + (orch || 'the orchestrator') + ' and add your answer');
     return true;
   }
   return false;
