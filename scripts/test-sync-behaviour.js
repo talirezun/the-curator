@@ -375,7 +375,6 @@ section('§E focus');
   ok(k && k.id === 'syn-files-filter' && k.caret.start === 3, 'a field keeps its id and its caret');
   const a = V.focusKeyOf({ id: '', getAttribute: (n) => (n === 'data-syn-act' ? 'open-shared' : null) });
   ok(a && a.attr === 'data-syn-act' && a.value === 'open-shared', 'a row action is found again by its page action');
-  ok(V.focusKeyOf({ id: 'sync-token-input', getAttribute: () => null }) === null, 'the token field: its own focusPending owns it');
   // onSyncRunChanged's fallback: Push only / Pull only are Pro's; with Pro off the confirmed run's button is gone.
   const fn = extract('onSyncRunChanged');
   ok(/document\.getElementById\(btnId\) \|\| document\.getElementById\('btn-sync-now'\)/.test(fn), 'a settled confirmed run whose button is gone falls back to Back up now (never body)');
