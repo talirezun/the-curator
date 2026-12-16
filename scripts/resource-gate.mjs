@@ -3,6 +3,7 @@
  * resource-gate.mjs — THE RESOURCE GATE (v4.19.0). What does The Curator cost while nobody uses it?
  *
  *   node scripts/resource-gate.mjs [--minutes 5] [--state none|home|setup|all] [--slow] [--json <file>] [--where]
+ *   node scripts/resource-gate.mjs --state drawing [--seconds 20]     only the pages' own drawing (about 4 minutes)
  *
  * A RELEASE GATE, not part of `npm test`: it waits in real time (three states × --minutes, plus about
  * a minute). The short half that runs on every commit is scripts/test-resource-budget.js. Budgets:
@@ -17,6 +18,9 @@
  * Measured: CPU seconds of the server process, bytes its code wrote (by call site), git processes
  * started, resident memory, growth of the app's data folder, and what a browser could have stored on disk.
  *
+ *   drawing each page of scripts/test-helpers/idle-page.mjs in a real headless Chrome, left alone: CPU of the
+ *           renderer and the GPU process, and every animation that is still running (none may be)
+ *
  * --slow runs the server as on a slow computer: macOS background priority on the efficiency cores with
  * throttled disk (taskpolicy -b); Linux one core at the lowest priority. Windows has no such command:
  * the option is refused there.
@@ -25,13 +29,15 @@
  *   · the Electron processes: the window, the GPU and the network process, the tray. Most of the app's
  *     memory is there. They are read from the packaged app, by hand, in the gate window.
  *   · the browser's cache folder itself: only that no reply of /api may be stored.
- *   · the page's own work (layout, animation): the page is replayed as its requests, with no browser.
+ *   · drawing as the app's own window does it: headless Chrome draws 60 frames a second, a 120 Hz screen twice
+ *     that, so a figure here is the least it costs. Without a Chrome on the computer it is not measured, and says so.
  *   · CPU of the git processes: only how many there were. And what git itself writes.
  *   · connected agents' MCP processes after they loaded a wiki (the short suite reads one at start).
  */
 import fs from 'node:fs';
 import * as I from './test-helpers/idle-server.mjs';
-import { PAGE_LOAD, PER_IDLE_HOUR, SLOW_CPU_FACTOR } from './fixtures/resource-budget.mjs';
+import { openIdlePages, PAGES } from './test-helpers/idle-page.mjs';
+import { PAGE_LOAD, PER_IDLE_HOUR, SLOW_CPU_FACTOR, IDLE_DRAWING_PCT } from './fixtures/resource-budget.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i < 0 ? d : argv[i + 1]; };
@@ -39,8 +45,10 @@ const MINUTES = Number(opt('minutes', '5'));
 const STATE = opt('state', 'all');
 const SLOW = argv.includes('--slow');
 const WHERE = argv.includes('--where');
-const STATES = STATE === 'all' ? ['none', 'home', 'setup'] : [STATE];
-if (!(MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|home|setup|all] [--slow] [--json file] [--where]'); process.exit(2); }
+const SECONDS = Number(opt('seconds', '20'));
+const STATES = STATE === 'all' ? ['none', 'home', 'setup'] : STATE === 'drawing' ? [] : [STATE];
+const DRAWING = (STATE === 'all' || STATE === 'drawing') && !SLOW;
+if (!(MINUTES > 0) || !(SECONDS > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|home|setup|drawing|all] [--seconds N] [--slow] [--json file] [--where]'); process.exit(2); }
 if (SLOW && !I.slowPrefix()) { console.error('--slow: this system has no command that slows one process down.'); process.exit(2); }
 
 const MB = 1048576;
@@ -60,15 +68,33 @@ async function idle(s, polls, ms) {
   await wait(500);
 }
 
+/** The pages' own drawing, one after the other, each left alone. */
+async function drawing() {
+  console.log(`\nDrawing a page nobody touches (${SECONDS} s each)`);
+  const D = await openIdlePages();
+  if (!D) { fails++; console.log('  ✗ NOT MEASURED: no Chrome, Chromium or Edge on this computer'); return; }
+  pages = D;
+  report.drawing = {};
+  for (const name of Object.keys(PAGES)) {
+    await D.open(name);
+    const moving = await D.moving();
+    const m = await D.measure(SECONDS * 1000);
+    report.drawing[name] = { ...m, moving };
+    check(PAGES[name].what, m.renderer + m.gpu, IDLE_DRAWING_PCT, '% of a core', (x) => x.toFixed(1));
+    if (moving.length) { fails++; console.log('  ✗ still moving: ' + moving.join(' ; ')); }
+  }
+}
+
+let pages = null;
 const base = I.RW.tempBase('resource-gate');
 let s = null;
-const stop = async () => { if (s) { const x = s; s = null; await x.stop(); } };
+const stop = async () => { if (pages) { const p = pages; pages = null; await p.close(); } if (s) { const x = s; s = null; await x.stop(); } };
 for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { stop().finally(() => { I.RW.removeBase(base); process.exit(130); }); });
 try {
-  const world = await I.buildIdleWorld(base);
-  console.log(`The resource gate — ${MINUTES} min per state${SLOW ? ', on a slowed-down computer' : ''}`);
+  const world = STATES.length ? await I.buildIdleWorld(base) : null;
+  if (world) console.log(`The resource gate — ${MINUTES} min per state${SLOW ? ', on a slowed-down computer' : ''}`);
   // v4.19.0 was first measured with 3: the needs run and the Sync status come round every 5, so both were missed.
-  if (MINUTES < 5) console.log('⚠ Under 5 minutes this says nothing about what the app does every 5 minutes. Not a release result.');
+  if (world && MINUTES < 5) console.log('⚠ Under 5 minutes this says nothing about what the app does every 5 minutes. Not a release result.');
   for (const state of STATES) {
     s = await I.startMeasured(world, { background: true, slow: SLOW });
     console.log(`\n${state === 'none' ? 'No window' : state === 'home' ? 'Home open' : 'Setup open'} (started in ${s.startMs} ms)`);
@@ -114,7 +140,8 @@ try {
     if (WHERE || fails) { d.where.slice(0, 12).forEach(([k, n]) => console.log(`      ${n} ${k}`)); d.writes.slice(0, 8).forEach((w) => console.log(`      ${w.bytes} B ${w.path} <- ${w.site}`)); }
     await stop();
   }
-  console.log('\nNot covered: the window, GPU and tray processes of the desktop app, and the page\'s own drawing. See the header.');
+  if (DRAWING) await drawing();
+  console.log('\nNot covered: the window, GPU and tray processes of the desktop app' + (DRAWING ? '' : ', and the page\'s own drawing') + '. See the header.');
 } catch (err) {
   fails++;
   console.error('✗ the gate could not finish:', err && err.message);

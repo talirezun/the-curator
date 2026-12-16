@@ -331,8 +331,9 @@ section('§3  THE STATE MARKER — shape + colour + word, closed');
   ok(text(marker('needs-you', { count: 3 })) === 'Needs you 3', 'needs you with a count: "Needs you 3"');
   throws(() => marker('needs-you', { count: -1 }), 'a negative count THROWS');
   throws(() => marker('needs-you', { count: 1.5 }), 'a fractional count THROWS');
-  ok(/kit-mk-spin/.test(marker('working')) && /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.kit-mk-spin\s*\{\s*animation:\s*none/.test(stripCss(read('shared/marker.css'))),
-    'working is a spinning arc that stands still under reduced motion');
+  ok(/kit-mk-spin/.test(marker('working')) && !/is-running/.test(marker('working', { word: 'In progress' })) && /is-running/.test(marker('working', { word: 'Checking…' })), 'a state (In progress) stands still; work in flight (Checking…) is marked running');
+  ok(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.kit-mk\.is-running \.kit-mk-spin\s*\{\s*animation:\s*none/.test(stripCss(read('shared/marker.css'))),
+    'the running arc stands still under reduced motion');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
