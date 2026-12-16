@@ -21,7 +21,9 @@ export function openSetupAt(target) {
   }
 }
 
-let bound = false;
+// `var`, without a value: this module and the pages import each other in a circle, so a page may call wireSetupDoors()
+// before this line has run. A `let` then stopped the whole app from starting (scripts/test-app-starts.js).
+var bound;
 /** Bind once, at the document: any `[data-setup-door]` press opens Setup there. */
 export function wireSetupDoors() {
   if (bound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
