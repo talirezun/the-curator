@@ -32,6 +32,7 @@
 //   x.commit  the last all-projects run's commit summary ({count, projects,
 //             prompt}) while its changes wait to be committed, or null.
 
+import { noEntryState } from '../../shared/status.js';
 import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
 
 const str = (v) => (typeof v === 'string' && v ? v : '');
@@ -57,7 +58,6 @@ export const LEFT_WORDS = Object.freeze({
   manual: 'Can’t be connected automatically yet',
   commit: 'Not committed yet',
   // v4.18.0 (P8b): an agent removed from this computer (Setup › Remove): quiet, never counted.
-  notConnectedHere: 'Not connected here',
   removed: 'removed from this computer',
 });
 
@@ -151,7 +151,7 @@ function projectEntry(it, x) {
   // until the token is added here, or the person says "Not on this computer" (then the line is as for any project).
   if (it.teamToken === 'missing') {
     const need = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: TEAM_SEAT.needs(name), sub: TEAM_SEAT.sub, verb: TEAM_SEAT.add, group: 'team-token' };
-    Object.assign(line, { word: need.word, markKind: need.markKind, sub: need.sub, counted: true });
+    Object.assign(line, { word: need.word, markKind: need.markKind, sub: need.sub, counted: true, flow: 'team' });
     return { line, item: Object.assign(need, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target('team') }) };
   }
   // No folder on this computer: a quiet line, never a need (A31 rule 4).
@@ -195,7 +195,7 @@ function agentEntry(it) {
   // v4.18.0 (P8b): can Setup take The Curator out of it here (the server's `removable`)?
   if (it.removable === true) line.removable = true;
   // v4.18.0 (P8b): removed from this computer — the not-connected state, quiet and never counted.
-  if (it.removed === true) return { line: Object.assign(line, { word: LEFT_WORDS.notConnectedHere, markKind: 'off', sub: LEFT_WORDS.removed, dim: true, removed: true }), item: null };
+  if (it.removed === true) return { line: Object.assign(line, { word: LEFT_WORDS.notConnected, markKind: 'off', sub: LEFT_WORDS.removed, dim: true, removed: true }), item: null };
   if (it.failed === true && f && f.how === 'unconfirmed') {
     // Picture 08: tried, not confirmed by the agent itself — the rare case. No by-hand steps, no
     // "Try again": the card copies what happened for us (never a second Connect that would fail the same way).
@@ -205,15 +205,16 @@ function agentEntry(it) {
     item = { level: 'red', word: 'Failed', markKind: 'error', detail: LEFT_WORDS.failed, sub: '', verb: 'Connect', group: 'connect', flow: 'harness', how: f ? str(f.how) : '' };
   } else if (it.state !== 'ready' && it.state !== 'waiting' && it.manual === true) {
     return { line: Object.assign(line, { word: 'Not connected', markKind: 'off', sub: LEFT_WORDS.manual, dim: true, manual: true }), item: null };
-  } else if (it.entry === 'not-found') {
-    // Its settings entry is not where The Curator looks, but it still CALLS The Curator here
-    // (the server's A32 rule, in-use.js stillCallsHere: a call within 3 days): it works — the
-    // project page's own words, "Connected · entry not found" (audit A3). Never counted.
-    return { line: Object.assign(line, { word: 'Connected', sub: 'entry not found' }), item: null };
+  } else if (it.entry === 'not-found' || it.entry === 'app-only') {
+    // No settings entry of its own here. v4.19.1 (F36): the ONE word and mark the project page shows too
+    // (shared/status.js noEntryState). Never counted.
+    const ne = noEntryState({ appOnly: it.entry === 'app-only', calls: true });
+    return { line: Object.assign(line, { word: ne.word, markKind: ne.kind, dim: it.entry === 'app-only' }), item: null };
   } else if (it.lost === true) {
     // A32: no entry found AND no call for 3 days — it lost its connection. A need whose
     // Reconnect opens its own Connect flow (R1: every need is resolved by its button).
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.lostLine, sub: LEFT_WORDS.lostLine, verb: 'Reconnect', group: 'connect', flow: 'harness', lost: true };
+    line.lost = true;
   } else if (it.state === 'needs-you' || it.state === 'off') {
     item = { level: 'grey', word: 'Not connected', markKind: 'off', detail: LEFT_WORDS.notConnected, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
   } else if (it.skills === 'missing' || it.skills === 'part') {

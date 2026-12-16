@@ -145,7 +145,7 @@ section('§1 the page\'s words (views/chat/model.js)');
   ok(!/answers Balanced|scoped/.test(M.quietLineText(base)), 'the defaults are not stated (nothing to say)');
   ok(M.quietLineText({ ...base, price: 'free' }).includes(' · free'), 'a free model says "free"');
   ok(!/about|\$/.test(M.quietLineText({ ...base, price: null })), 'an unpublished price says no figure — never "$0"');
-  ok(M.quietLineText({ ...base, noModel: true }) === 'Answers from your Articles pages · add an API key in Settings to ask', 'with no key, the line says what to do');
+  ok(M.quietLineText({ ...base, noModel: true }) === 'Answers from your Articles pages · add an API key to ask', 'with no key, the line says what to do');
   // The typical-price RANGE is scripts/test-chat-fix-v450.js §M1's subject
   // (the pricer, the tier, the rounding); here only its shape in the line.
   ok(M.quietLineText({ ...base, price: { low: 0.002, high: 0.002 } }).endsWith(' · about $0.002 an answer'), 'both ends alike: one figure');
@@ -355,7 +355,7 @@ function composer(over = {}) {
     '★ length and project scope set in Pro are said in Simple');
   ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText().includes('runs on Flash 3.7 (Flash Lite 3.5 is not available)'),
     '★ a build model serving as the FALLBACK is said, both names');
-  ok(composer({ availableProviders: [] }).composerQuietText().includes('add an API key in Settings to ask'), 'no key: the line says what to do');
+  ok(composer({ availableProviders: [] }).composerQuietText().includes('add an API key to ask'), 'no key: the line says what to do');
   const gone = composer({ buildLiveMissing: true }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
   ok(/chat-composer-notice/.test(gone) && !/isPro/.test(extract(CHAT, 'renderComposerHtml')), '★ the model-gone notice is drawn by code that never asks the mode');
 

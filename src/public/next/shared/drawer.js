@@ -24,7 +24,7 @@
  *   infoHtml the ⓘ after the title — TRUSTED: a shared/button.js infoTip the
  *            caller composed with a LITERAL explainer key (the adoption suite
  *            reads every key where it is written).
- *   marker   { kind, word? } — the state (shared/status.js marker), and
+ *   marker   { kind, word?, door? } — the state (shared/status.js marker; `door`: its fix in Setup), and
  *            `line`: a short plain sentence beside it.
  *   body     TRUSTED HTML composed from kit parts by the caller.
  *   footer   kit buttons (shared/button.js): `start` holds the destructive
@@ -51,7 +51,7 @@
  */
 
 import { button } from './button.js';
-import { marker as markerHtml, markerShape, MARKER_WORDS, MARKER_KINDS, UNSEEN_WORD, safeKind } from './status.js';
+import { marker as markerHtml, stateDoor, markerShape, MARKER_WORDS, MARKER_KINDS, UNSEEN_WORD, safeKind } from './status.js';
 import { brainTile, brainOf } from './brains.js';
 import { icon as iconSvg } from './icons.js';
 
@@ -98,7 +98,8 @@ export function drawerContent(o) {
   const mk = opts.marker && typeof opts.marker === 'object'
     // v4.11.2 (gate F5): `solo` keeps the word for a screen reader only, when
     // the line beside it already says it ("✓ 2 resume", never "Resumes 2 resume").
-    ? markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word, solo: opts.marker.solo === true } : (opts.marker.solo === true ? { solo: true } : undefined)) : '';
+    ? stateDoor(markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word, solo: opts.marker.solo === true } : (opts.marker.solo === true ? { solo: true } : undefined)),
+      opts.marker.door || null, { word: opts.marker.word, about: title, id: 'kit-drawer-state-door' }) : '';
   const line = str(opts.line);
   const head = '<header class="kit-drawer-head">' +
       (kicker || tile ? '<p class="kit-drawer-kicker">' + tile + (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') + '</p>' : '') +

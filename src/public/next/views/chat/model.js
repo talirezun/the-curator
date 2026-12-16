@@ -183,7 +183,7 @@ export function quietLineText(o) {
   const parts = [];
   parts.push('Answers from your ' + (x.domainName || 'domain') + ' pages');
   if (x.noModel) {
-    parts.push('add an API key in Settings to ask');
+    parts.push(ADD_KEY_WORDS);
     return parts.join(' · ');
   }
   if (x.modelLabel) parts.push('runs on ' + x.modelLabel + (x.modelPicked ? ', your pick' : ''));
@@ -194,6 +194,9 @@ export function quietLineText(o) {
   if (typeof x.project === 'string' && x.project) parts.push('scoped to project ' + x.project);
   return parts.join(' · ');
 }
+
+/** No key yet: the words (and, on the page, the door to Setup). */
+export const ADD_KEY_WORDS = 'add an API key to ask';
 
 /** How the retrieval read the question — `read.intent` in words. */
 export const ASKED_AS = Object.freeze({ enumerate: 'a list', decision: 'a decision', synthesis: 'an explanation', recent: 'newest first' });

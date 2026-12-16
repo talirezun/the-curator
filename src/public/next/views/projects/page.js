@@ -55,7 +55,7 @@ import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
-import { marker, markerShape, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
+import { marker, markerShape, stateDoor, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
 import { WORDS as CW, HANDOFF_RANGES } from './model.js';
 import { HANDOFFS_TAB, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, WHO_CAN_CONTINUE, ALREADY_DONE } from '../../shared/words.js';
 import { count, filterChip } from '../../shared/labels.js';
@@ -267,8 +267,9 @@ export function folderQuietText(it) {
 }
 export function folderQuietHtml(it) {
   if (!it || !it.fix || !it.fix.label) return '';
-  return '<p class="prj-sub prj-folder-quiet" data-state="off" data-never-pro>' + marker('off', { word: 'Folder not set' }) + ' <span>' + esc(folderQuietText(it)) + '</span> '
-    + button({ kind: 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs || {}, id: 'prj-folder-quiet-fix' }) + '</p>';
+  // v4.19.1 (F47): the word is the press itself, as in the projects list.
+  return '<p class="prj-sub prj-folder-quiet" data-state="off" data-never-pro>' + stateDoor(marker('off', { word: 'Folder not set' }), null, { word: 'Folder not set', attrs: it.fix.attrs || {}, act: 'open Setup', id: 'prj-folder-quiet-fix' })
+    + ' <span>' + esc(folderQuietText(it)) + '</span></p>';
 }
 
 /** A needs-you item's fix carries a STABLE id: a drawer it opens hands focus back to it. */
@@ -567,19 +568,17 @@ export function recordBody(m) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** One cell: a marker shape + ONE word, then a quiet "open now" / "used …"
- *  or the neutral "in use now"; the ◆ cell carries "Fix it in Handoffs ›"
- *  (the fix lives once, in the Handoffs tab's needs home — P7-3). */
-function gridCell(c, rowId, colId, colName, door) {
+ *  or the neutral "in use now". */
+function gridCell(c, rowId, colId, colName, about) {
   const k = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting'].includes(c.kind) ? c.kind : 'off';
   return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + (c.waiting ? ' data-waiting="1"' : '') + '>'
     // Audit m6: at phone width the column headers are gone, so each cell names its computer.
     + (colName ? '<span class="prj-grid-cn">' + icon('computer', { size: 12 }) + esc(colName) + '</span>' : '')
-    + '<span class="prj-grid-main">' + markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>'
+    // v4.19.1 (F47): a word with a fix in Setup is its own door, at that fix.
+    + '<span class="prj-grid-main">' + stateDoor(markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>', c.door || null, { word: c.text, about, id: 'prj-grid-door-' + rowId })
     + (c.later ? infoTip({ id: 'prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.set-up-later' }) : '')
     // v4.13.0 (owner T1): "Connected · entry not found" carries its ⓘ.
     + (!c.later && c.tip === 'projects.entry-not-found' ? infoTip({ id: 'prj-grid-tip-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-') + '-' + String(colId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.entry-not-found' }) : '')
-    // v4.17.0 (A8, q1): a ◆ cell carries its ONE door into Setup.
-    + (c.fix && door ? setupDoor(door, { id: 'prj-grid-door-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-') }) : '')
     + '</span>'
     + '<span class="prj-grid-quiet">' + (c.live ? inUseNowMark() : esc(c.quiet || '')) + '</span></div>';
 }
@@ -599,7 +598,7 @@ export function harnessGridHtml(g) {
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
     + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'
     + (r.sub ? '<span class="prj-grid-rsub">' + esc(r.sub) + '</span>' : '') + '</span></span>'
-    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name, r.door)).join('') + '</div>').join('');
+    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name, r.name)).join('') + '</div>').join('');
   // The legend names the states the grid draws — never an amber key on a
   // grid where nothing needs you (amber is needs-you only).
   const kinds = new Set(g.rows.flatMap((r) => cols.map((c) => (r.cells && r.cells[c.id] && r.cells[c.id].kind) || 'off')));
@@ -669,13 +668,12 @@ export function agentsPanel(m) {
   if (has && Array.isArray(m.files) && m.files.length) {
     const noFolder = m.files.every((f) => f && f.word === 'folder not set');
     const files = noFolder
-      ? [{ name: 'Project folder', kind: m.folderNeed ? 'needs-you' : 'off', word: 'not set on ' + (m.hereName || 'this ' + word) }]
+      ? [{ name: 'Project folder', kind: m.folderNeed ? 'needs-you' : 'off', word: 'not set on ' + (m.hereName || 'this ' + word), door: m.files[0].door }]
       // v4.18.0 (P6): each file's ONE meta line, in the layout's words (Simple never shows the Pro time).
       : m.files.map((f) => ({ ...f, routeHtml: f.route ? routeMarkHtml(f.route, { pro: !!m.pro }) : '' }));
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
-      // v4.18.0: the section's update is THIS card's action (never a second card): "Update available" is said once, per file.
-      action: (m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '')
-        + (m.update && Array.isArray(m.update.files) && m.update.files.length ? updateReadyHtml(m.update) : '') }));
+      // v4.19.1 (F47): each file's word is its own door into Setup; no button beside it says the same.
+      action: '' }));
   }
   // A model with no grid (an older reading): another computer is a ROW in
   // Simple, as before the grid (Pro's table has no column for it then).
@@ -687,11 +685,9 @@ export function agentsPanel(m) {
   }
   if (m.pro && Array.isArray(m.skills) && m.skills.length) {
     out.push(eyebrow('Skills on this ' + word, { count: m.skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }), aside: '<span class="prj-sub">one folder can serve several agent harnesses</span>' }));
-    // A skills folder is a FACT (a path), like the project folder in the
-    // instructions drawer: plain text, never a control (v4.17.0 gate: as an
-    // opening row it was a press that did nothing). Its fix is the harness's.
+    // A skills folder is a FACT (a path): plain text. Its STATE, when it has a fix, is the door to that fix (v4.19.1, F31).
     out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
-      status: marker(s.kind, s.word ? { word: s.word } : undefined) })).join('') + '</div>', 'Skills on this ' + word));
+      status: stateDoor(marker(s.kind, s.word ? { word: s.word } : undefined), s.door || null, { word: s.word, about: s.folder, id: 'prj-skills-door-' + s.id }) })).join('') + '</div>', 'Skills on this ' + word));
   }
   out.push(notices(m.notices));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
@@ -720,12 +716,6 @@ export function tableWithComputers(table, grid) {
       return { ...r, cells };
     }),
   };
-}
-
-/** The instruction section's ONE press (§5.4), the files card's action: "Update…" opens the one-press update in Setup (a preview first). */
-export function updateReadyHtml(u) {
-  return button({ kind: 'secondary', size: 'sm', label: 'Update…', id: 'prj-files-update',
-    attrs: { 'data-update-ready': String(u.count || u.files.length), 'data-su-open': 'update', 'data-su-domain': u.domain, 'data-su-project': u.project, 'data-su-harnesses': (u.harnesses || []).join(',') } });
 }
 
 /**

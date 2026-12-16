@@ -1670,6 +1670,8 @@ export function guideStepReason(step, t, o = {}) {
   // Audit A3 (T1 truth): a connection PROVEN here is never "Not connected".
   if (step.key === 'mcp' && !fix && connectionProvenHere(t) && !appOnlyHere(t)) return entryNotFoundReason(o.word);
   if (step.key === 'mcp' && !fix && connectionLostHere(t)) return lostReason(o.word);
+  // v4.19.1 (F36): the same state, the same words: never "not connected yet" beside "Connected in the Claude app only".
+  if (step.key === 'mcp' && !fix && appOnlyHere(t)) return 'Connected in the Claude app only: the Terminal and editors don’t use that connection' + elsewhere();
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
   if (step.key === 'skills' && t && t.skills && t.skills.answer && t.skills.answer.status === 'part') return SKILLS_PART_WORDS.row;
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';

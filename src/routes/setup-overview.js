@@ -32,6 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
+import { APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD } from '../public/next/shared/status.js';
 import { STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
@@ -619,7 +620,9 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     const noEntry = !bridgeOk && !entryBroken;
     // v4.18.0 (P8b): removed here and still no entry — the quiet not-connected line, never a need.
     const removedHere = noEntry && removedSet.has(r.id);
-    const entryQuiet = noEntry && !removedHere && callsHere;
+    // v4.19.1 (F36): named only in the Claude app's file, whoever calls from there: the project page's word, decided in the same order.
+    const appOnly = noEntry && !removedHere && r.bridge && r.bridge.appOnly === true;
+    const entryQuiet = noEntry && !removedHere && !appOnly && callsHere;
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere && !removedHere) continue;
     // v4.18.0 (P7): Claude Code in the TERMINAL, not connected and never used on
     // this computer, is not a "when you have time" row (the never-used rule, P5):
@@ -630,7 +633,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
     const manual = !isAutomatic(r.id, platformNow());
     // A32 + R1: a need only where Setup can reconnect it by itself (a manual one stays a quiet line).
-    const lost = noEntry && !removedHere && !callsHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
+    const lost = noEntry && !removedHere && !appOnly && !callsHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
     if (!bridgeOk && !entryBroken && !usedHere && !removedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
@@ -656,7 +659,8 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
     if (removedHere) { state = 'off'; summary = W('Not connected here', 'Removed from this computer in Setup'); }
-    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', openNow ? 'No settings entry found · its connection is open now' : `No settings entry found · it last called The Curator ${fmtAge(proof.lastAt, now) || 'earlier'}`); }
+    else if (appOnly) { state = 'off'; summary = W(APP_ONLY_WORD, 'Its own settings file has no entry; the one in the Claude app’s file serves the Claude app'); }
+    else if (entryQuiet) { state = 'waiting'; summary = W(ENTRY_NOT_FOUND_WORD, openNow ? 'No settings entry found · its connection is open now' : `No settings entry found · it last called The Curator ${fmtAge(proof.lastAt, now) || 'earlier'}`); }
     else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `No settings entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
     else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', 'Its settings file has no entry for The Curator'); }
     else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', 'Its settings entry for The Curator needs a fix'); }
@@ -672,6 +676,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && seenSince, onProject: proof.savedAt !== null || readBy.has(r.id) });
     // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
     if (entryQuiet) items[items.length - 1].entry = 'not-found';
+    if (appOnly) items[items.length - 1].entry = 'app-only';
     if (lost) items[items.length - 1].lost = true;
     // v4.18.0 (P8b): removed here → quiet (views/setup/left.js reads `removed`); otherwise, can Setup take it out?
     if (removedHere) Object.assign(items[items.length - 1], { removed: true, failed: false, failure: undefined, skills: null });

@@ -43,6 +43,30 @@
   .kit-mk-live .kit-mk-shape { animation: none; }
 }
 
+/* ── The state that is its own door (v4.19.1, F47): a word with a fix in Setup
+   looks like the control it is — an edge, a ›, a hover — in the state's own
+   colour. It sits above a row's stretched press. ───────────────────────── */
+.kit-mk-door {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  min-height: 28px;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kit-mk-door:hover { background: var(--surface-hover); border-color: currentColor; }
+.kit-mk-door:active { background: var(--surface-active); }
+.kit-mk-door-go { flex: none; opacity: .75; }
+
 /* ── The tag: a KIND, neutral; the only colour is the page-type data dot ── */
 .kit-tag {
   display: inline-flex;

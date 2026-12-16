@@ -34,7 +34,7 @@
 import { objectPage } from '../../shared/object-page.js';
 import { tabs, segmented } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
-import { statusChip, markerShape, marker, MARKER_WORDS } from '../../shared/status.js';
+import { statusChip, markerShape, marker, stateDoor, MARKER_WORDS } from '../../shared/status.js';
 import { needsBand, primaryCount } from '../../shared/bands.js';
 import { button, infoTip, linkButton } from '../../shared/button.js';
 import { setupDoor } from '../projects/doors.js';
@@ -362,7 +362,8 @@ export function backupNeedsHtml(items, disabled, stepDown) {
 export function backupRowsHtml(rows) {
   return '<div class="syn-card" data-syn-list>' + rows.map((r) => row({
     id: r.id, icon: r.icon, title: r.title, meta: r.meta, opens: !!r.opens, wrap: true, wrapMeta: r.wrapMeta === true, targetId: 'syn-open-' + r.id,
-    status: r.mark ? stateMark(r.mark.kind, r.mark.word) : '',
+    // v4.19.1 (F47): a refused GitHub token is replaced on THIS page (Setup's own step opens it here), so its word is that press.
+    status: r.mark ? stateDoor(stateMark(r.mark.kind, r.mark.word), null, r.mark.word === 'GitHub token refused' ? { word: r.mark.word, attrs: { 'data-syn-act': 'token-open' }, act: 'replace the GitHub token', id: 'syn-door-' + r.id } : { word: r.mark.word }) : '',
     action: r.link ? { label: r.link, attrs: { 'data-syn-act': 'open-' + r.id } } : null,
   })).join('') + '</div>';
 }

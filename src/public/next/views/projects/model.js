@@ -28,11 +28,11 @@ import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
-import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
+import { noEntryState } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 import { runsInWords } from '../../shared/harness-pick.js';
 import { fixKey } from './page.js';
-import { doorFix, harnessConnectTarget } from './doors.js';
+import { doorFix, harnessConnectTarget, stateFix } from './doors.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
@@ -2199,10 +2199,10 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
  *   needs-you → a reason word (the to-fix item of the step it is on, else the
  *               step's own word; the folder not set → Folder not set)
  *   off       → Ready to start (v4.19.0 §10: nothing missing, not read or
- *               saved here yet) / Not connected here / Not set up
+ *               saved here yet) / Not connected / Not set up
  *   unknown   → Connected · entry not found (v4.13.0, owner T1): no settings
  *               entry found, but the connection is PROVEN here
- *               (connectionProvenHere) — never "Not connected here", never ◆
+ *               (connectionProvenHere) — never "Not connected", never ◆
  */
 export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
@@ -2216,16 +2216,14 @@ export function harnessState(t, data, o = {}) {
   // Used on another computer only, and a part is missing here: that part's word, never ◆ (P12).
   if (h.elsewhereOnly) {
     const nx = nextGuideStep(toolGuideSteps(t, data).steps);
-    return { kind: 'off', word: nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder') ? 'Folder not set' : nx && nx.key === 'mcp' ? 'Not connected here' : 'Not set up' };
+    return { kind: 'off', word: nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder') ? 'Folder not set' : nx && nx.key === 'mcp' ? 'Not connected' : 'Not set up' };
   }
   if (connectionLostHere(t)) return { kind: 'needs-you', word: LOST_WORD, lost: true };
   if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
   if (h.kind === 'off') {
-    // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
-    // the Claude app's connection, never this harness's (setup-check appOnly).
-    if (!h.connected && isAppOnly(t)) return { kind: 'off', word: 'Connected in the Claude app only' };
-    if (!h.connected && connectionProvenHere(t)) return { kind: 'unknown', word: ENTRY_NOT_FOUND_WORD, tip: 'projects.entry-not-found' };
-    return { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected here' };
+    // v4.19.1 (F36): without an entry of its own, the word is the ONE answer Setup's line gives too.
+    const ne = h.connected ? null : noEntryState({ appOnly: isAppOnly(t), calls: connectionProvenHere(t) });
+    return ne || { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected' };
   }
   if (h.kind !== 'needs-you') return { kind: h.kind, word: undefined };
   const { steps } = toolGuideSteps(t, data);
@@ -2237,6 +2235,17 @@ export function harnessState(t, data, o = {}) {
   if (nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder')) return { kind: 'needs-you', word: 'Folder not set' };
   const sa = nx && nx.key === 'skills' && t && t.skills && t.skills.answer && isStr(t.skills.answer.word) ? t.skills.answer.word : null;
   return { kind: 'needs-you', word: sa || (nx && STEP_REASON[nx.key]) || 'Needs you' };
+}
+
+/**
+ * v4.19.1 (F47): where a harness's state word leads in Setup: the step it is
+ * on, at exactly this harness. null for a plain fact, and for a harness that
+ * is not on this project (nothing here waits for it). Pure.
+ */
+export function harnessDoor(t, data, st, part) {
+  if (!t || !st || !st.word || notOnProject(t, data)) return null;
+  const nx = part ? null : nextGuideStep(toolGuideSteps(t, data).steps);
+  return stateFix(st.word, { domain: data && data.domain, project: data && data.project, harness: t.id, part: part || (nx ? { mcp: 'connect', skills: 'skills', block: 'instructions' }[nx.key] : null) });
 }
 
 /** T1: connectionProvenHere lives in setup-step.js (ONE test, re-exported here). */
@@ -2285,6 +2294,7 @@ export function harnessPicks(data, o = {}) {
       sub: (use && use.inUseNow === true) ? '' : proofLine(t, data) || presenceWord(use, Date.now()),
       kind: st.kind,
       word: st.word,
+      door: harnessDoor(t, data, st),
       tip: st.tip || null,
       // ONE live word (one meaning per word): "in use now" only from the
       // server's inUseNow — a tool call within 10 minutes on this computer.
@@ -2381,6 +2391,8 @@ export function stepsRow(t, data, o = {}) {
   if (st.tip === 'projects.entry-not-found' && cells.connected.kind !== 'ready' && cells.connected.kind !== 'needs-you') {
     cells.connected = { kind: 'unknown', text: 'entry not found', tip: { id: 'prj-st-enf-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.entry-not-found' } };
   }
+  // F36: the same word as everywhere for a harness named only in the Claude app's file.
+  if (isAppOnly(t) && cells.connected.kind === 'off') cells.connected = { kind: 'off', text: st.kind === 'off' && st.word !== NOT_USED_HERE_WORD ? st.word : noEntryState({ appOnly: true }).word };
   // The step it is on carries the amber (as hereCell did for the grid): a
   // harness that needs you never shows its outcome amber over grey cells.
   if (st.kind === 'needs-you' && !Object.values(cells).some((c) => c.kind === 'needs-you')) {
@@ -2393,12 +2405,27 @@ export function stepsRow(t, data, o = {}) {
   if (toolInUse(t) === false) {
     for (const k of Object.keys(cells)) if (cells[k] && cells[k].kind === 'needs-you') cells[k] = { ...cells[k], kind: 'off' };
     const end = st.kind === 'needs-you' ? { kind: 'off', word: st.word === 'Folder not set' ? 'Folder not set' : 'Not set up' } : st;
-    return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end };
+    return withDoors({ id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end }, t, data);
   }
   // v4.18.0 (P10, owner: never the same information twice): the row already
   // shows every fact the harness reader holds and carries its own Fix in Setup,
   // so it opens nothing and draws no ›. "Who can continue" keeps the reader.
-  return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st };
+  return withDoors({ id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st }, t, data);
+}
+
+/** v4.19.1 (F47): each check of a row, and its outcome, that has a fix in Setup carries its door there (an optional update also on a harness that is not on this project). */
+const PART_OF_COLUMN = Object.freeze({ connected: 'connect', curator: 'skills', project: 'instructions' });
+function withDoors(row, t, data) {
+  const key = 'prj-st-door-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-');
+  const off = notOnProject(t, data);
+  for (const [col, part] of Object.entries(PART_OF_COLUMN)) {
+    const c = row.cells[col];
+    if (!c || !['needs-you', 'off', 'update'].includes(c.kind) || (off && c.kind !== 'update')) continue;
+    const door = stateFix(c.text, { domain: data && data.domain, project: data && data.project, harness: t.id, part });
+    if (door) row.cells[col] = { ...c, door, doorId: key + '-' + col };
+  }
+  const door = harnessDoor(t, data, row.end);
+  return door ? { ...row, end: { ...row.end, door, doorId: key + '-end' } } : row;
 }
 
 /**
@@ -2497,7 +2524,8 @@ export function skillsFolders(data) {
   // Claude account (a local copy), never "~/.claude/skills · read by Claude app"
   // (that folder is Claude Code (terminal)'s). Never the same thing twice.
   const app = tools.find((t) => t.id === 'claude-desktop') || null;
-  const appRow = app ? claudeAppSkillsRow(app) : null;
+  const appRow0 = app ? claudeAppSkillsRow(app) : null;
+  const appRow = appRow0 ? { ...appRow0, door: stateFix(appRow0.word, { domain: data && data.domain, project: data && data.project, harness: app.id, part: 'skills' }) } : null;
   for (const t of tools) {
     if (t === app) continue;
     const folder = skillsFolderOf(t) || (t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null);
@@ -2513,13 +2541,15 @@ export function skillsFolders(data) {
         // v4.17.1 (A14): Claude Code on macOS gets its skills from its plugin — say WHERE, never a bare "Unknown".
         : p.state === 'cant-check' && t.id === 'claude-code' ? { kind: 'unknown', word: 'Can’t be seen from here', note: 'Claude Code gets its skills from its plugin' }
         : p.state === 'cant-check' ? { kind: 'unknown', word: 'Unknown' } : { kind: 'off', word: 'Not set up' };
-    if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st });
+    if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st, of: t.id });
     const rec = by.get(folder);
     rec.readers.push(labelOf(t));
     // The folder's state is its worst reader's (needs-you wins).
-    if (st.kind === 'needs-you' || (rec.st.kind === 'ready' && st.kind !== 'ready')) rec.st = st;
+    if (st.kind === 'needs-you' || (rec.st.kind === 'ready' && st.kind !== 'ready')) { rec.st = st; rec.of = t.id; }
   }
-  return (appRow ? [appRow] : []).concat([...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', ') + (r.st.note ? ' · ' + r.st.note : ''), kind: r.st.kind, word: r.st.word, tool: null })));
+  return (appRow ? [appRow] : []).concat([...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', ') + (r.st.note ? ' · ' + r.st.note : ''), kind: r.st.kind, word: r.st.word, tool: null,
+    // v4.19.1 (F31): the folder's word opens Setup at the skills of the agent harness it is about.
+    door: stateFix(r.st.word, { domain: data && data.domain, project: data && data.project, harness: r.of, part: 'skills' }) })));
 }
 
 /**
@@ -2990,10 +3020,11 @@ export function harnessGrid(data, o = {}) {
     if (inUse === false) {
       here = { kind: 'off', text: WORDS.setUpLater + (st.kind === 'needs-you' && st.word ? ' · ' + st.word : ''), later: true, quiet, live: false };
     } else if (st.kind === 'needs-you') {
-      here = { kind: 'needs-you', text: st.word || 'Needs you', fix: true, quiet, live };
+      here = { kind: 'needs-you', text: st.word || 'Needs you', quiet, live };
     } else {
       here = { kind: st.kind, text: st.word || kindWord(st.kind, true), quiet, live, tip: st.tip || null };
     }
+    here.door = harnessDoor(t, data, st);
     const cells = { here };
     const oc = otherComputersOf(t, data);
     others.forEach((g, i) => {
@@ -3288,25 +3319,4 @@ export function everySaveSum(totals, o = {}) {
     if (Number.isInteger(t.replaced)) bits.push('+ ' + fmtCount(t.replaced) + ' replaced (headline only)');
   }
   return bits.join(' ') + comp;
-}
-
-/**
- * THE INSTRUCTION UPDATE'S ONE PRESS (the Setup release, contract §5.4, picture s5): the
- * server's optional updates (`collectProjectSetup().updates`, counted in
- * `counts.updateReady`, never in `counts.toFix`) → the Agent
- * harnesses tab's instruction-files card: the files, the agent harnesses that read them, and the
- * press that opens the one-press update in Setup (a preview first). Never a
- * need, never ◆, never counted on Home. null when there is none.
- */
-export function updateReadyOf(data) {
-  const ups = (Array.isArray(data && data.updates) ? data.updates : []).filter((u) => u && u.kind === 'block-update-ready');
-  const n = data && data.counts && Number.isInteger(data.counts.updateReady) ? data.counts.updateReady : ups.length;
-  if (!ups.length || n === 0) return null;
-  const files = [...new Set(ups.map((u) => u.file).filter(isStr))].sort();
-  const harnesses = [...new Set(ups.map((u) => u.tool).filter(isStr))];
-  return {
-    domain: isStr(data.domain) ? data.domain : '', project: isStr(data.project) ? data.project : '',
-    files, harnesses, count: n,
-    // The words are said once, by each file's row ("Update available · still works"); this carries only the press.
-  };
 }

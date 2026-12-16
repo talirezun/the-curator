@@ -20,11 +20,11 @@ import { table } from '../../shared/table.js';
 import { notice } from '../../shared/notice.js';
 import { segmented } from '../../shared/tabs.js';
 import { fmtCount } from '../../shared/format.js';
-import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS } from './model.js';
+import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS, ADD_KEY_WORDS } from './model.js';
 import { icon } from '../../shared/icons.js';
 import { pageKindTag } from '../../shared/page-kind.js';
 import { linkButton, iconButton, button, infoTip } from '../../shared/button.js';
-import { markerShape } from '../../shared/status.js';
+import { markerShape, stateDoor } from '../../shared/status.js';
 import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
 import * as W from '../../shared/constellation/model.js';
 
@@ -167,9 +167,15 @@ export function readNoticeHtml(read) {
   return notice({ tone: 'info', title: READ_LIMITED_TITLE, line });
 }
 
-/** The quiet line under the composer (views/chat/model.js quietLineText). */
+/** The quiet line under the composer (views/chat/model.js quietLineText). With no key, its words are the door to Setup's API key step (v4.19.1, F47). */
 export function quietLineHtml(text) {
-  return '<p class="chp-quiet" id="chat-quiet-line">' + escapeHtml(text || '') + '</p>';
+  return '<p class="chp-quiet" id="chat-quiet-line">' + quietLineInner(text) + '</p>';
+}
+export function quietLineInner(text) {
+  const t = String(text || '');
+  const i = t.indexOf(ADD_KEY_WORDS);
+  if (i === -1) return escapeHtml(t);
+  return escapeHtml(t.slice(0, i)) + stateDoor('<span>' + escapeHtml(ADD_KEY_WORDS) + '</span>', { section: 'get-started', item: 'api-key', flow: 'api-key' }, { word: ADD_KEY_WORDS, id: 'chat-key-door' }) + escapeHtml(t.slice(i + ADD_KEY_WORDS.length));
 }
 
 /** Pro's answer length: Short · Balanced · Long (a kit segmented). */
