@@ -27,7 +27,7 @@ import { readdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createRunRoot, suiteEnv, endSuite, installRootCleanup } from './test-helpers/temp-root.js';
+import { createRunRoot, suiteEnv, endSuite, installRootCleanup, processesOf, endLeftProcesses } from './test-helpers/temp-root.js';
 import { hasTransientMarker, hasModelVarianceMarker, classifyLiveOutcome } from './ci-flake.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1094,7 +1094,7 @@ function tempRoot() {
   if (!_tempRoot) {
     try {
       _tempRoot = createRunRoot();
-      installRootCleanup(_tempRoot, { onSignal: () => { try { if (_currentChild) _currentChild.kill('SIGKILL'); } catch { /* gone */ } } });
+      installRootCleanup(_tempRoot, { onSignal: () => { try { if (_currentChild) _currentChild.kill('SIGKILL'); } catch { /* gone */ } for (const p of processesOf(_tempRoot)) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } } } });
     } catch { _tempRoot = null; }
   }
   return _tempRoot;
@@ -1130,16 +1130,22 @@ function runSuite(file, { stripCreds, timeoutMs }) {
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
 
-    const timer = setTimeout(() => {
+    let timedOut = false;
+    const timer = setTimeout(async () => {
+      timedOut = true;
+      _currentChild = null;
       child.kill('SIGKILL');
+      const procs = root ? await endLeftProcesses(root, { except: [child.pid] }) : [];
       const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root);
-      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out, left });
+      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out, left, procs });
     }, timeoutMs);
 
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
+      if (timedOut) return; // the timer answers, and cleans up
       clearTimeout(timer);
       _currentChild = null;
+      const procs = root ? await endLeftProcesses(root) : []; // before the files: a live process writes more
       const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root); // delete whatever the suite left behind
       const ms = Date.now() - started;
@@ -1221,7 +1227,7 @@ function runSuite(file, { stripCreds, timeoutMs }) {
         || /^[^\n]*\b\d+\s+passed\b/m.test(out);
       const skipped = announcesSkip && !reportedAssertions;
       const ok = code === 0 && !failMarker;
-      resolve({ file, ok, ms, code, skipped, out, left });
+      resolve({ file, ok, ms, code, skipped, out, left, procs });
     });
   });
 }
@@ -1327,6 +1333,8 @@ function tail(out, n = 12) {
         : '\x1b[31m✗ FAIL\x1b[0m';
     console.log(`  ${label}  ${file.padEnd(38)} ${(r.ms + 'ms').padStart(7)}${isLive ? '  (live)' : ''}`);
     if (showLeftovers && r.left != null) console.log(`         left behind: ${r.left} file${r.left === 1 ? '' : 's'} (deleted)${r.left > 0 ? '  \x1b[33m<- this suite does not clean up after itself; register its temp folders with removeOnExit() (scripts/test-helpers/own-temp.cjs)\x1b[0m' : ''}`);
+    // v4.19.1: always said, in a full run too — a process outlives the run, a file does not.
+    for (const p of r.procs || []) console.log(`         \x1b[33mleft running (ended): pid ${p.pid} ${p.command}\x1b[0m`);
     if (r.inconclusive && r.variance) {
       console.log(`         ⚠ inconclusive — model variance: the code did its job and the model chose the outcome. NOT counted as a failure.`);
       for (const l of String(r.out || '').split('\n').filter((x) => /INCONCLUSIVE \(model variance\)/.test(x)).slice(0, 6)) console.log('           ' + l.trim().slice(0, 300));
@@ -1357,6 +1365,13 @@ function tail(out, n = 12) {
     `${skipped.length ? ` · ${skipped.length} skipped` : ''}`
   );
   console.log(`  ────────────────────────────────────────\n`);
+
+  const leavers = results.filter((r) => r.procs && r.procs.length);
+  if (leavers.length) {
+    console.log('  ⚠ Suites that left processes running (ended by the runner; end them in the suite, also on failure):');
+    for (const r of leavers) console.log(`    ⚠ ${r.file}: ${r.procs.length}`);
+    console.log('');
+  }
 
   if (inconclusive.length) {
     console.log('  ⚠ INCONCLUSIVE (transient provider errors or model variance — not gating the build):');

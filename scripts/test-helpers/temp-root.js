@@ -16,10 +16,16 @@
  *    /private/var would add 8 characters to every unix-socket path, limit 104).
  *  - the name is short for the same reason.
  *  - this file's own cleanup is best effort and never throws.
+ *
+ * PROCESSES (v4.19.1). A suite can also leave a process running (207 node processes were found
+ * on 2026-12-16 after three full runs). Every process a suite starts carries this run's root in
+ * its environment, and the root's name is unique, so `endLeftProcesses(root)` finds exactly the
+ * run's own, whatever their parent is by then, ends them and names them. Never by name or port.
  */
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 export const ROOT_PREFIX = 'curator-tests-';
 export const PID_FILE = '.owner-pid';
@@ -69,6 +75,34 @@ export function createRunRoot(base = tmpdir()) {
 /** The environment a suite gets: the private root as every spelling of the temp folder. */
 export function suiteEnv(root, env = process.env) {
   return { ...env, TMPDIR: root, TMP: root, TEMP: root };
+}
+
+/** The processes whose environment or arguments hold `root`: [{ pid, command }]. [] where it cannot be read (Windows). */
+export function processesOf(root, { except = [] } = {}) {
+  if (!root || process.platform === 'win32') return [];
+  const ps = (args) => String(spawnSync('ps', args, { encoding: 'utf8', timeout: 10000, maxBuffer: 64 * 1024 * 1024, env: { PATH: process.env.PATH || '/usr/bin:/bin', LC_ALL: 'C' } }).stdout || '');
+  const pids = [];
+  // BSD `e` (macOS and Linux both take it) adds the environment of this user's own processes.
+  for (const line of ps(['axeww', '-o', 'pid=,command=']).split('\n')) {
+    const pid = line.includes(root) ? parseInt(line, 10) : NaN;
+    if (pid > 1 && pid !== process.pid && !except.includes(pid)) pids.push(pid);
+  }
+  if (!pids.length) return [];
+  // Named WITHOUT the environment: a printed report must never show one.
+  const out = [];
+  for (const line of ps(['-ww', '-o', 'pid=,stat=,command=', '-p', pids.join(',')]).split('\n')) {
+    const m = /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(line);
+    if (m && !m[2].startsWith('Z')) out.push({ pid: Number(m[1]), command: m[3].slice(0, 160) });
+  }
+  return out;
+}
+
+/** After a suite ends: end every process it left and return them. One that is just closing gets `graceMs` first. */
+export async function endLeftProcesses(root, { graceMs = 400, except = [] } = {}) {
+  let left = processesOf(root, { except });
+  if (left.length && graceMs) { await new Promise((r) => setTimeout(r, graceMs)); left = processesOf(root, { except }); }
+  for (const p of left) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } }
+  return left;
 }
 
 /** After a suite ends: delete everything it left, keep the root and its pid file. */
