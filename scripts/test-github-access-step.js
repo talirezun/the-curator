@@ -140,7 +140,7 @@ section('§3 paste, check, Save');
   ok(world.sent.length === 1 && world.sent[0].m === 'POST' && JSON.parse(world.sent[0].body).token === TOK && JSON.parse(world.sent[0].body).row === 'backup', 'a whole token is looked at at once, in the request\'s body');
   ok(/Checking with GitHub…/.test(body()) && $('su-gh-save').hasAttribute('disabled'), 'while GitHub is asked: said, and nothing to press');
   free(); await tick();
-  ok(/Opens ana-demo\/my-knowledge/.test(body()) && /Works until/.test(body()) && !$('su-gh-save').hasAttribute('disabled'), 'what it opens and until when, before Save', body());
+  ok(/Opens my-knowledge/.test(body()) && /Works until/.test(body()) && !$('su-gh-save').hasAttribute('disabled'), 'what it opens and until when, before Save', body());
   ok(!everywhere().includes(TOK) && !everywhere().includes(TOK.slice(0, 24)) && !everywhere().includes(TOK.slice(-12)), 'the token is in no markup, store, address or log line');
   world.sent = []; world.save = { ok: true, rows: [bk()] };
   await press($('su-gh-save'));

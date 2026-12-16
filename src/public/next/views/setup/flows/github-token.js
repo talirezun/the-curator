@@ -95,7 +95,8 @@ export const flow = {
   stop(st) { forget(st); },
   idle(st) { return st.removing === true && !st.busy; },
   // The older kind was chosen in this step: Back returns to the first one.
-  back(st) { return st.removing && rowOf(st).state !== 'unused' ? 'gh-keep' : st.older === 'chosen' ? 'gh-newer' : null; },
+  // While Remove asks, the wide panel needs no Back beside "Keep it": both would do the same.
+  back(st, ctx) { return st.removing ? (rowOf(st).state === 'unused' || (ctx && ctx.wide) ? null : 'gh-keep') : st.older === 'chosen' ? 'gh-newer' : null; },
   html(st) {
     const r = rowOf(st);
     if (st.gone) return refusalHtml({ simple: 'That token is no longer listed here.' });

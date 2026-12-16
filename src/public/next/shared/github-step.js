@@ -115,7 +115,7 @@ export function seeHtml(see, o) {
   const bad = [];
   const out = [];
   let why = '';
-  const name = (r) => '<b>' + esc(r.name) + '</b>';
+  const name = (r) => '<b>' + esc(String(r.name).split('/').pop()) + '</b>';   // one owner in one step: its heading names it
   const unsure = rows.filter((r) => r.opens === null || (see.writes && r.opens === true && r.push === null));
   const shut = rows.filter((r) => r.opens === false);
   const lost = shut.filter((r) => !x.had || x.had.has(r.repo));
@@ -133,7 +133,7 @@ export function seeHtml(see, o) {
     why = (x.org === false ? '' : 'An owner of ' + esc(x.owner || 'the organization') + ' may have to approve it first; then check again. ') + 'Otherwise pick ' + bad.slice(0, 3).map(name).join(', ') + (bad.length > 3 ? ' and ' + (bad.length - 3) + ' more' : '') + ' on GitHub under “Only select repositories”.';
   } else if (unsure.length || see.enough !== true) why = 'Check again in a moment.';
   const ok = see.enough === true && !bad.length && !unsure.length;
-  if (x.life) out.push('<li>' + markerShape('ready', 16) + x.life + '</li>');
+  if (x.life && ok) out.push('<li>' + markerShape('ready', 16) + x.life + '</li>');
   return { ok, again: ok ? null : ro.length || bad.length ? 'create' : 'check', html: listOf(out.join('')), why: ok ? '' : esc(stays) + ' ' + why };
 }
 
