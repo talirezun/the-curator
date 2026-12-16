@@ -76,14 +76,16 @@ flowchart LR
 - **Build one wiki with a cohort or a company**: each member keeps a private brain and sends only the domains they opt in; the admin combines them into the shared wiki ([Shared Brain guide](docs/shared-brain-user-guide.md)).
 - **Everyone reads the result** as a read-only copy on their own computer, with Ask, the Map and their agents.
 - **It runs on the team's own GitHub**, free for everyone, organizations included ([licensing](#licensing)).
-- **Work on one project together** *(v4.19.0)*: a **Team project** is one list of tasks for people who trust each other, each with their own agents. The team sees tasks, names and a short handoff, never your brief, full handoffs or pages; a task starts only after its person reads it and presses Accept ([Team projects](docs/user-guide.md#13g-team-projects-working-with-other-people-v4190)). Not yet tested with two real people.
+- **Work on one project together** *(v4.19.0)*: a **Team project** is one list of tasks for people who trust each other, each with their own agents. The team sees tasks, names and a short handoff, never your brief, full handoffs or pages; a task starts only after its person reads it and presses Accept ([Team projects](docs/multi-harness-guide.md#situation-3-several-people-a-team-project)). Not yet tested with two real people.
 
 **Agents' brain**
 
-- **Connect any agent harness in one press** from Setup: a preview, a kept copy of every file and Undo for 30 days; or let your agent do it with one prompt ([what a harness needs](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
-- **Continue any agent from any other's handoff**: every agent reads the same brief, foundations and newest handoff when it starts, and saves where the work stands when it stops ([working state](docs/working-state.md)).
-- **Orchestrate several agents with Tasks**: one agent plans and reviews, the others build and report; Home shows who is working where ([orchestrate](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan)).
-- **Keep two or three computers in step**: Backup carries your brain and projects; the optional fast lane brings handoffs and Tasks in about 2 minutes ([the fast lane](docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180)), found on Home as **Keep computers in step…** and in Setup › Backup. An optional menu bar or tray widget (off by default) shows what needs you, who is working where and when the others were last heard from ([widget](docs/user-guide.md#6b-the-menu-bar-icon-mac-app)).
+- **Use all your AI plans on one project.** One agent stops, another reads its handoff and goes on: another app, another company, another computer.
+- **Let one agent plan, others build and review**; give a task to another agent when a plan reaches its limit.
+- **Keep two or three computers in step**: handoffs and tasks arrive in about 2 minutes, everything else with Backup.
+- **Connect an agent harness in one press** from Setup, with a preview and Undo ([details](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). An optional icon in the menu bar or tray shows what needs you ([icon](docs/user-guide.md#6b-the-menu-bar-icon-mac-app)).
+
+**Start here: [One project, several AI agents](docs/multi-harness-guide.md)**: a quick start, one computer, several computers, several people, words to copy, and what to do when something is wrong.
 
 > **Honest boundary.** Nothing forces an agent to save. Measured: Claude Code saved in **0 of 4** headless runs with the skill alone;
 > the short section **Copy agent instructions** gives you (Setup also writes it for you), in the instruction file your agent harness loads
@@ -98,12 +100,14 @@ flowchart LR
   <a href="https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-Intel.dmg"><img src="https://img.shields.io/badge/Download-Mac%20with%20Intel%20chip-555555?style=for-the-badge" alt="Download for Mac with Intel chip" height="36"></a>
 </p>
 
-- **Windows 10 or 11:** open the file; on **"Windows protected your PC"** click **More info**, then **Run anyway**.
-- **Mac:** drag **The Curator** into **Applications** and open it; the first time, open **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Windows 10 or 11:** if your browser holds the file back, keep it (Edge: **...** → **Keep** → **Show more** → **Keep anyway**). Open it; on
+  **Windows protected your PC** click **More info**, then **Run anyway**. [Every screen, and no Run anyway button](docs/windows-app.md#the-install-screen-by-screen).
+- **Mac:** drag **The Curator** onto **Applications** and open it. macOS stops it: click **Done**, then **System Settings → Privacy & Security → Open Anyway**,
+  **Open Anyway** again, and your Mac password. Some people have to do it twice. [Every screen](docs/mac-app.md#first-start-screen-by-screen).
   (Apple menu → **About This Mac**: *Chip: Apple M…* is an Apple chip, *Processor: Intel…* an Intel chip.)
 - **Windows one-line install, Linux and the manual setup:** [install guide](docs/install.md#other-ways-to-install).
 
-The app is not signed by Apple or Microsoft yet, hence the one-time confirmation. On first launch the **Setup**
+Your browser and system ask because the app is not signed with a paid Apple or Microsoft certificate yet. They ask only at the first install. On first launch the **Setup**
 panel helps you add an AI key and connect your agent harness ([Setup](docs/user-guide.md#5-first-run--the-setup-panel)).
 After that the app updates itself.
 
@@ -121,10 +125,10 @@ Health's structural scan cost nothing. Google Gemini has a free tier to try it. 
 | [User guide: Start here](docs/user-guide.md#start-here-the-curator-in-five-minutes) (five minutes, three paths) | [Glossary](docs/glossary.md) · [Install](docs/install.md) · [Product overview](docs/product-overview.md) · [Use cases](docs/use-cases.md) |
 | Your brain: [Add a source](docs/user-guide.md#8-add-a-source) | [Ask](docs/user-guide.md#9-ask-your-brain) · [Health](docs/ai-health.md) · [Domains](docs/domains.md) · [Obsidian](docs/user-guide.md#12-see-your-knowledge-graph-in-obsidian) |
 | Team's brain: [Shared Brain guide](docs/shared-brain-user-guide.md) | [How it works](docs/shared-brain.md) · [Admin](docs/shared-brain-admin.md) · [Compliance](docs/shared-brain-compliance.md) |
-| Agents' brain: [Connect an agent harness](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) | [Working state](docs/working-state.md) · [Orchestrate](docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan) · [MCP guide](docs/mcp-user-guide.md) · [Skills](skills/README.md) |
-| [Backup](docs/sync.md) and the apps | [Mac app](docs/mac-app.md) · [Windows app](docs/windows-app.md) · [Several harnesses and computers](docs/multi-harness-architecture.md) |
+| Agents' brain: [One project, several AI agents](docs/multi-harness-guide.md) | [Connect an agent harness](docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) · [Working state](docs/working-state.md) · [MCP guide](docs/mcp-user-guide.md) · [Skills](skills/README.md) |
+| [Backup](docs/sync.md) and the apps | [Mac app](docs/mac-app.md) · [Windows app](docs/windows-app.md) |
 | [The research series](research/README.md): the why, in the author's essays | [Knowledge immortality](research/articles/knowledge-immortality-second-brain.md) · [The context engine](research/articles/the-context-engine.md) · [Constellation](research/articles/constellation-an-answer-you-can-see.md) |
-| Developers: [Contributing](CONTRIBUTING.md) | [Architecture](docs/architecture.md) · [API reference](docs/api-reference.md) · [On-disk format (spec)](docs/spec/working-state-v1.md) |
+| Developers: [Contributing](CONTRIBUTING.md) | [Architecture](docs/architecture.md) · [Agents, computers and people](docs/multi-harness-architecture.md) · [API reference](docs/api-reference.md) · [On-disk format (spec)](docs/spec/working-state-v1.md) |
 
 ## Security
 
