@@ -80,7 +80,7 @@
     "shared/sidebar.js": {"rawButton":2,"btnClass":1,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":4,"privateChip":0},
     "shared/skeleton.js": {"rawButton":0,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/sse.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
-    "shared/status.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
+    "shared/status.js": {"rawButton":1,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/steps-table.js": {"rawButton":2,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":1,"privateChip":0},
     "shared/sync-deletion-card.js": {"rawButton":3,"btnClass":3,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":0,"privateChip":0},
     "shared/sync-run.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},

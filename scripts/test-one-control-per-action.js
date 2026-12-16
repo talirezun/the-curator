@@ -151,6 +151,8 @@ export const typeOf = (kind) => {
   if (cls.includes('kit-btn-icon')) return 'icon button';
   if (cls.includes('kit-seg-opt')) return 'segmented option';
   if (cls.includes('kit-link')) return 'link';
+  // v4.19.1 (F47): a state that is its own door; the sidebar draws the same part with its own face.
+  if (cls.includes('kit-mk-door') || cls.includes('cur-sb-fix')) return 'state door';
   if (cls.includes('btn')) return 'button';
   return 'private ' + tag + (cls.length ? '.' + cls[0] : '');
 };
@@ -231,7 +233,7 @@ for (const [name, d] of PAYLOADS) {
     screen('Agents’ brain · Agent harnesses · ' + mode + ' · ' + name, () => P.renderProjectsPage({ pro, tab: 'agents', title: 'p', sentence: 's', needs: 0,
       panelHtml: P.agentsPanel({ pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), grid: M.harnessGrid(d, o),
         files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
-        update: M.updateReadyOf(d), skills: pro ? M.skillsFolders(d) : [], travel: (d.tools || []).length ? M.NOT_TRAVEL_NOTICE : null,
+        skills: pro ? M.skillsFolders(d) : [], travel: (d.tools || []).length ? M.NOT_TRAVEL_NOTICE : null,
         notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now',
         pickerHtml: renderListboxHtml(SS.setupToolPickerCfg(d, false)),
         customHtml: SS.customField({ customOpen: false, customDraft: '', customError: null }) }) }), pro);

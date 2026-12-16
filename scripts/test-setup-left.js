@@ -228,7 +228,7 @@ const simpleP = AH.agentsHerePage(am, { pro: false });
 ok((simpleP.match(/data-kit-row-open="here:/g) || []).length === 5 && !/<table/.test(simpleP) && !/data-setup-door/.test(simpleP), 'Simple: one line per agent that opens its card (no button, no table, no door)');
 const proP = AH.agentsHerePage(am, { pro: true });
 const cxRow = proP.split('<tr').find((r) => />Codex</.test(r)) || '';
-ok(/<table/.test(proP) && (proP.match(/data-setup-door/g) || []).length === 1 && /Settings file/.test(proP) && /Last asked/.test(proP), 'Pro: the table and ONE Fix in Setup');
+ok(/<table/.test(proP) && /data-setup-door/.test(proP) && !/Fix in Setup/.test(proP) && /Settings file/.test(proP) && /Last asked/.test(proP), 'Pro: the table; each state with a fix is its own door, no button beside it');
 ok(/Connected · settings entry/.test(cxRow) && /Update available/.test(cxRow) && /~\/\.codex\/config\.toml/.test(cxRow), 'Codex: Connection "Connected · settings entry", Skills "Update available" (an optional update is never the connection\'s word)', cxRow.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
 const ca = proP.split('<tr').find((r) => />Claude app</.test(r)) || '';
 ok(/>—</.test(ca), 'the Claude app\'s Skills cell reads "—"');
@@ -252,7 +252,7 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
   const m2 = L.leftModel(ov2, {});
   const cx = m2.agents.find((l) => l.key === 'harness:codex');
   const oc = m2.agents.find((l) => l.key === 'harness:opencode');
-  ok(cx && cx.word === 'Connected' && cx.sub === 'entry not found' && !m2.items.some((i) => i.key === 'harness:codex') && oc && oc.word === 'Not connected' && m2.items.some((i) => i.key === 'harness:opencode'),
+  ok(cx && cx.word === 'Connected · entry not found' && cx.markKind === 'unknown' && !m2.items.some((i) => i.key === 'harness:codex') && oc && oc.word === 'Not connected' && m2.items.some((i) => i.key === 'harness:opencode'),
     'used here, entry not found → "Connected · entry not found", not counted; never used → "Not connected", counted', m2.agents);
 }
 // A counted section's card (a first run's Get started) says its own summary, never the

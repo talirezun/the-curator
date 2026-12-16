@@ -152,7 +152,7 @@ try {
   ok(never.it && never.it.lost !== true && never.it.entry !== 'not-found' && never.it.state === 'off', 'never called here (its own file, no entry) → "not connected" as before, never "lost"', never.it);
 
   section('§3 one answer: Setup\'s list, its count, Home, the card');
-  ok(q.line && q.line.word === 'Connected' && q.line.sub === 'entry not found' && q.line.counted === false && !q.need && q.left.count === 0, 'quiet: Setup\'s line says "Connected · entry not found", not counted, count 0', { line: q.line, count: q.left.count });
+  ok(q.line && q.line.word === 'Connected · entry not found' && q.line.markKind === 'unknown' && q.line.counted === false && !q.need && q.left.count === 0, 'quiet: Setup\'s line says "Connected · entry not found", not counted, count 0', { line: q.line, count: q.left.count });
   ok(lost.need && lost.need.level === 'amber' && lost.need.word === 'Needs you' && lost.need.verb === 'Reconnect' && lost.need.group === 'connect' && lost.need.flow === 'harness' && lost.left.count === 1,
     'lost: ONE amber "Needs you" item, verb Reconnect, the Connect group and flow, counted (1 left)', { need: lost.need, count: lost.left.count });
   ok(lost.line && lost.line.counted === true && lost.line.sub === 'Lost its connection', '…its line says "Lost its connection"', lost.line);
@@ -216,7 +216,7 @@ try {
       const ci = card.items.find((x) => x.key === 'connect');
       const all = JSON.stringify({ st, pick, lr, ci, reason: card.reason });
       if (ago <= 3 * DAY) {
-        ok(line && line.word === 'Connected' && line.sub === 'entry not found' && !need && st.word === 'Connected · entry not found' && st.kind === 'unknown',
+        ok(line && line.word === 'Connected · entry not found' && !need && st.word === line.word && st.kind === line.markKind,
           `${what}: Setup and the project page both say "Connected · entry not found", neither counts it`, { line, need, st });
       } else {
         ok(need && need.verb === 'Reconnect' && line.sub === 'Lost its connection' && st.kind === 'needs-you' && st.word === 'Lost its connection' && st.lost === true,

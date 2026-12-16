@@ -45,8 +45,8 @@ function ok(cond, name, detail) {
 }
 const section = (t) => console.log('\n' + t);
 const unesc = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-/** Every door on a screen: its target (parsed) and its words. */
-const doorsOf = (html) => [...String(html).matchAll(/<button[^>]*data-setup-door="([^"]*)"[^>]*>([\s\S]*?)<\/button>/g)]
+/** Every door BUTTON on a screen (a state word that is its own door is test-state-doors.js's): its target (parsed) and its words. */
+const doorsOf = (html) => [...String(html).matchAll(/<button(?![^>]*class="kit-mk-door")[^>]*data-setup-door="([^"]*)"[^>]*>([\s\S]*?)<\/button>/g)]
   .map((x) => ({ target: JSON.parse(unesc(x[1])), raw: unesc(x[1]), words: x[2].replace(/<[^>]+>/g, '').trim() }));
 const FX = join(ROOT, 'scripts', 'fixtures', 'agents-setup');
 const PAYLOADS = readdirSync(FX).filter((f) => f.endsWith('.json')).sort().map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(readFileSync(join(FX, f), 'utf8')) }));
@@ -102,7 +102,7 @@ section('§2 every needs-you fix is a door at its flow, or a run that stays');
         if (!DR.validTarget(t)) bad.push(name + ': invalid target ' + a['data-setup-door']);
         if (it.fix.label !== DR.FIX_IN_SETUP) bad.push(name + ': a door says "' + it.fix.label + '"');
         const want = ({ folder: 'folder', instructions: 'instructions', 'instructions-old': 'instructions', skills: 'skills', connect: 'connect' })[it.cls];
-        if (want && t.flow !== want && !(want === 'skills' && !it.tool)) bad.push(name + ': a ' + it.cls + ' need opens "' + t.flow + '", not "' + want + '"');
+        if (want && t.flow !== want && !(want === 'skills' && !it.tool) && !(want === 'connect' && it.tool && t.flow === 'harness')) bad.push(name + ': a ' + it.cls + ' need opens "' + t.flow + '", not "' + want + '"');
       } else if (COPY.test(JSON.stringify(a).replace(/"([^"]+)":"([^"]+)"/g, '$1="$2"'))) {
         copies++;
         if (DR.hasSetupFlow(it.cls)) bad.push(name + ': a ' + it.cls + ' need (Setup has a flow) keeps a copy press instead of its door');
@@ -203,8 +203,8 @@ section('§5 Home — no Setup chip; a Setup section that needs you is a Needs-y
   const proj = { domain: D0, project: P0, keptAt: new Date().toISOString(), lastWriteAt: new Date().toISOString(), needs: ['Codex · No skills'],
     needRows: [{ title: 'Codex · No skills', tool: 'codex', use: '' }] };
   const pn = HM.homeNeeds({ projects: [proj], now: Date.now() });
-  ok(pn.length === 1 && pn[0].fix.kind === 'door' && pn[0].fix.door.flow === 'skills' && pn[0].fix.door.args.harness === 'codex' && pn[0].fix.door.item === 'project:' + D0 + '/' + P0,
-    'a project’s need on Home: ONE door at that project’s Skills flow for that harness', JSON.stringify(pn[0] && pn[0].fix));
+  ok(pn.length === 1 && pn[0].fix.kind === 'door' && pn[0].fix.door.flow === 'skills' && pn[0].fix.door.args.harness === 'codex' && pn[0].fix.door.item === 'harness:codex' && pn[0].fix.door.section === 'connect',
+    '★ F31: an agent’s skills need on Home opens Setup at THAT agent’s skills (at the project’s page it landed on the project’s instructions when those were left too)', JSON.stringify(pn[0] && pn[0].fix));
   const old = HM.homeNeeds({ projects: [{ ...proj, needs: ['Codex · Skills old'], needRows: [{ title: 'Codex · Skills old', tool: 'codex', use: '' }] }], now: Date.now() });
   ok(old.length === 0, 'A9: an older skill is never a need on Home (projectMark’s rule)');
   const idle = HM.homeNeeds({ projects: [{ ...proj, inUse: false, needs: ['This project’s folder is not set on Studio Mac.'], needRows: [{ title: 'This project’s folder is not set on Studio Mac.', needId: 'folder', use: '' }] }], now: Date.now() });
