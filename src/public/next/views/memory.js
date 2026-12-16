@@ -5276,6 +5276,8 @@ function teamDrawer(w) {
 /** v4.18.0: a task press — open its pull request, copy a reply for the orchestrator. → true when handled. */
 function taskPress(act, b) {
   const id = b.getAttribute('data-task') || '';
+  // F56: a pull request without an address: the press opens the task.
+  if (act === 'task-open') { showPrjDrawer({ kind: 'task', key: id, back: b.id || null }, myMountToken); return true; }
   if (act === 'task-open-pr') { openTaskPr(b.getAttribute('data-href') || ''); return true; }
   if (act === 'task-copy-reply') {
     const tr = prjTasksResp();

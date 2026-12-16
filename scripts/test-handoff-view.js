@@ -3,6 +3,8 @@
 // and the saves' task numbers it draws a task's way from (GET …/saves).
 import * as HV from '../src/public/next/views/projects/handoff-view.js';
 import * as TT from '../src/public/next/views/projects/tasks.js';
+import { readFileSync } from 'node:fs';
+const MEM = readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8');
 let pass = 0; let fail = 0;
 const ok = (c, n, x) => { if (c) { pass++; console.log('  ✓ ' + n); } else { fail++; console.log('  ✗ ' + n + (x === undefined ? '' : '\n      ' + JSON.stringify(x))); } };
 const words = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
@@ -90,7 +92,11 @@ const base = { who: 'Codex', mono: 'CX', where: 'Mac mini', when: '3 min ago', t
   const ask = draw(t({ state: 'blocked', reportNote: 'Keep the names?' }));
   ok(/^Your answer is needed Keep the names\?/.test(words(ask.body)) && /is-need/.test(ask.body) && ask.footer.end.filter((b) => b.kind === 'primary').length === 1 && (words(ask.body).match(/Keep the names\?/g) || []).length === 1, 'a question stands first, once, with one primary press', words(ask.body));
   const mg = draw(t({ state: 'in-review', needsYou: 'merge', merge: 'you', note: 'touches security', pr: { label: '#52', url: 'https://github.com/a/b/pull/52' }, review: 'Claude Code · MacBook Pro' }));
-  ok(/^You merge this one It touches security\. Claude Code · MacBook Pro reviewed it\./.test(words(mg.body)) && mg.footer.end[0].label === 'Open #52', 'a merge that waits for you: why, who reviewed it, and the pull request', words(mg.body));
+  ok(/^You merge this one It touches security\. Claude Code · MacBook Pro is asked to review it: look there first\./.test(words(mg.body)) && mg.footer.end[0].label === 'Open #52', 'a merge that waits for you: why, who reviewed it, and the pull request', words(mg.body));
+  const noUrl = t({ state: 'in-review', needsYou: 'merge', pr: { label: '#2', url: null }, review: 'Claude Code · MacBook Pro' });
+  const nu = draw(noUrl); const nd = TT.tasksModel(resp(noUrl), {}).needs[0];
+  ok(nu.footer.end.length === 0 && nd.fix.act === 'task-open' && /if \(act === 'task-open'\) \{ showPrjDrawer\(\{ kind: 'task'/.test(MEM), 'F56: without an address, "Open T-001" opens the task, and does not stand inside its own drawer');
+  ok(!/reviewed/.test(words(nu.body) + nd.detail) && /is asked to review it/.test(nd.detail), 'F57: who is asked to review is never said to have reviewed', nd.detail);
   const on = draw(t({ state: 'in-progress', reportNote: 'Half done' }));
   ok(!/is-need/.test(on.body) && /Half done/.test(on.body) && !/Its state comes from/.test(words(on.body)) && /Its state comes from the agent’s own report\. Plan version 4/.test(words(draw(t({ state: 'in-progress' }), { pro: true }).body)), 'in progress: the report; where the state comes from is in Pro’s fold only');
   ok(draw(t({ id: 'T-001', state: 'todo' })) && TT.taskDrawerParts(TT.tasksModel(resp(t({ state: 'todo' })), {}), 'T-404', {}) === null, 'a task that is gone has no drawer');

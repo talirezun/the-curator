@@ -196,8 +196,8 @@ export function taskNeeds(resp, o = {}) {
     }
     const pr = t.pr && str(t.pr.label) ? t.pr : null;
     const why = !str(t.note) ? 'You merge this one.' : tm && !(tm.planner && tm.planner.here) ? 'You merge this one: “' + t.note + '”.' : 'You merge this one: it ' + t.note.replace(/[.]$/, '') + '.';
-    // A person who was asked for the review and has not taken it has not reviewed it.
-    const reviewed = str(t.review) && !(tm && t.reviewAnswer && t.reviewAnswer !== 'accepted') ? ' ' + (tm && t.reviewPerson && !t.reviewPerson.here ? t.reviewPerson.name : t.review) + ' reviewed it.' : '';
+    // F57: the app knows who was ASKED to review, never that a review was done (a review is not reported anywhere).
+    const reviewed = str(t.review) && !(tm && t.reviewAnswer && t.reviewAnswer !== 'accepted') ? ' ' + (tm && t.reviewPerson && !t.reviewPerson.here ? t.reviewPerson.name : t.review) + ' is asked to review it: look there first.' : '';
     const own = !tm || (tm.planner && tm.planner.here);
     const n0 = str(t.note).replace(/[.]$/, '');
     return { id: t.id, kind: 'merge', icon: 'merge',
@@ -526,7 +526,7 @@ export function taskDrawerParts(m, id, o = {}) {
   const facts = [];
   if (other) facts.push({ icon: 'harness', title: (t.state === 'todo' ? 'Now assigned to ' : 'Now built by ') + by });
   if (str(o.startedAt)) facts.push({ icon: 'clock', title: 'Started ' + (fmtAgeSkew(o.startedAt, now) || 'earlier') });
-  if (t.pr && str(t.pr.label)) facts.push({ icon: 'git', title: 'Pull request ' + t.pr.label, sub: t.state === 'merged' ? 'merged' : reviewer ? (t.state === 'in-review' ? 'reviewed by ' : 'review by ') + reviewer : t.needsYou === 'merge' ? 'you merge it' : '' });
+  if (t.pr && str(t.pr.label)) facts.push({ icon: 'git', title: 'Pull request ' + t.pr.label, sub: t.state === 'merged' ? 'merged' : reviewer ? (t.state === 'in-review' ? reviewer + ' is asked to review it' : 'review: ' + reviewer) : t.needsYou === 'merge' ? 'you merge it' : '' });
   else if (t.state === 'in-progress' || t.state === 'blocked') facts.push({ icon: 'git', title: 'No pull request yet', sub: reviewer ? reviewer + ' reviews it when it is open' : '' });
   if (t.state !== 'todo' && arr(t.needs).length) facts.push({ icon: 'project', title: 'Came after ' + t.needs.join(', ') });
 
@@ -542,7 +542,8 @@ export function taskDrawerParts(m, id, o = {}) {
     note: h && str(h.error) ? h.error : h || (tm && (t.teamHandoff || t.teamReport)) ? '' : 'No handoff names ' + t.id + ' yet. The first save that reports it starts its handoff.',
   });
   const end = extra.end.slice();
-  if (need) end.push({ kind: 'primary', label: need.fix.label, attrs: Object.assign({ 'data-prj-act': need.fix.act, 'data-task': t.id }, need.fix.url ? { 'data-href': need.fix.url } : {}) });
+  // F56: a press that would open this same drawer never stands in it.
+  if (need && need.fix.act !== 'task-open') end.push({ kind: 'primary', label: need.fix.label, attrs: Object.assign({ 'data-prj-act': need.fix.act, 'data-task': t.id }, need.fix.url ? { 'data-href': need.fix.url } : {}) });
   else if (t.pr && /^https?:\/\//i.test(str(t.pr.url))) end.push({ kind: 'secondary', label: 'Open ' + t.pr.label, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': t.id, 'data-href': t.pr.url } });
   return { kicker: 'task', title: t.id + ' ' + t.title, marker: { kind: t.mark.kind, word: t.mark.word }, line, body, footer: { end }, orchestrator: m.orchestrator ? m.orchestrator.name : '' };
 }

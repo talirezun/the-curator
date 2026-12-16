@@ -2668,7 +2668,7 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   ok(T.tasksSentence(ON) === 'Claude Code plans on MacBook Pro · Codex, Antigravity and OpenCode build.', 'the header sentence names who plans and who builds', T.tasksSentence(ON));
   for (const [mode, html] of [['Simple', simple], ['Pro', pro]]) {
     const w = words(html);
-    ok(/T-007 Signed search links · pull request #418/.test(w) && /You merge this one: it touches security\. Codex · MacBook Pro reviewed it\./.test(w), mode + ': the merge that waits on you is said with its why');
+    ok(/T-007 Signed search links · pull request #418/.test(w) && /You merge this one: it touches security\. Codex · MacBook Pro is asked to review it: look there first\./.test(w), mode + ': the merge that waits on you is said with its why');
     ok(/T-005 Rate limit for search · Blocked/.test(w) && /asks: 30 or 60 searches a minute per person\?/.test(w), mode + ': Blocked is ◆ at once with its question (Q5)');
     ok(/Search 40,000 tickets/.test(w), mode + ': the Goal');
     const prim = (html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) || []);
@@ -2711,7 +2711,7 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   // The task drawer (03b).
   {
     const d = T.taskDrawerParts(mS, 'T-006', { resp: ON, handoff: { headline: 'Filter chips done; PR #415 ready for review', who: 'OpenCode · Mac mini', when: '2026-12-14T09:39:00Z' }, now: NOW });
-    ok(d && d.title === 'T-006 Filter chips' && /Pull request #415/.test(words(d.body)) && /reviewed by Claude Code · MacBook Pro/.test(words(d.body)) && /Filter chips done; PR #415 ready for review/.test(words(d.body))
+    ok(d && d.title === 'T-006 Filter chips' && /Pull request #415/.test(words(d.body)) && /Claude Code · MacBook Pro is asked to review it/.test(words(d.body)) && /Filter chips done; PR #415 ready for review/.test(words(d.body))
       && (words(d.body).match(/OpenCode/g) || []).length === 1, 'the task drawer: its title, who reviews, its latest handoff (task-based continuity)');
   }
   // Off and absent: nothing changes.
