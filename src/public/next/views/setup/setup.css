@@ -483,7 +483,7 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-gs .cn-field { margin: 0; }
 .su-gs-see { margin: var(--space-6) 0 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
 .su-gs-see > li { display: flex; align-items: center; gap: var(--space-5); min-height: 40px; padding: var(--space-3) var(--space-7); font: var(--type-body); font-size: var(--text-md); color: var(--text); } .su-gs-see > li + li { border-top: 1px solid var(--border-subtle); }
-.su-gs-see > li > span:nth-child(2) { flex: 1; min-width: 0; } .su-gs-see > li > small { font: var(--type-body-sm); color: var(--text-2); } .su-gs-see > li.is-bad { background: var(--status-err-tint); } .su-gs-see > li.is-off > span { color: var(--text-3); }
+.su-gs-see > li { flex-wrap: wrap; } .su-gs-see > li > span:nth-child(2) { flex: 1 1 150px; min-width: 0; } .su-gs-see > li > small { font: var(--type-body-sm); color: var(--text-2); } .su-gs-see > li.is-bad { background: var(--status-err-tint); } .su-gs-see > li.is-off > span { color: var(--text-3); }
 .su-gs-see .su-gh-life { display: flex; align-items: center; gap: var(--space-5); width: 220px; } .su-gs-see .su-gh-bar { flex: 1; min-width: 0; margin: 0; }
 .su-gs-why { margin: var(--space-6) 0 0; font: var(--type-body-sm); color: var(--text); } .su-gs-why b { font-weight: var(--weight-semibold); }
 .su-gs-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-6); margin: var(--space-8) 0 0 40px; } .su-gs-end > small { font: var(--type-body-sm); color: var(--text-2); }
