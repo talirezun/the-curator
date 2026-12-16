@@ -2242,7 +2242,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
       const dcss = readFileSync(join(ROOT, 'src/public/next/views/domains.css'), 'utf8');
       ok(/\.prj-folder-quiet\s*\{(?=[^}]*flex-wrap: wrap)(?=[^}]*margin: var\(--space-6\))/.test(pcss), '★ third review 3: the quiet folder line has its own space above and wraps');
       ok(/\.dm-lc-card\[data-dm-team\] \.prj-acts\s*\{\s*margin-top: var\(--space-5\)/.test(dcss), '★ third review 5: the Team project\'s door in the delete card has room above it');
-      ok(/@media \(max-width: 1000px\) \{\s*\[data-mem-project\] \.cur-sb-meta \{ flex-wrap: wrap/.test(pcss) && /\[data-mem-project\] \.cur-sb-meta \.cur-sb-figure \{ flex: 1 1 100%; white-space: normal/.test(pcss) && !/\[data-mem-project\][^{]*\{[^}]*display: none[^}]*\}[^]*cur-sb-age/.test(pcss), '★ third review 6: at 1000 px or less a project row puts the names on their own line, whole, and the age stays whole');
+      ok(/@media \(max-width: 1000px\) \{[^]*\.mem-row\[data-mem-project\] \.cur-sb-figure[^{]*\{\s*position: absolute[^}]*clip: rect/.test(pcss) && /\.cur-sb-pair > \.mem-row\[data-mem-project\] \.cur-sb-name \{ grid-column: 2 \/ -1; grid-row: 1; \}/.test(pcss) && /:not\(\.cur-sb-pair\) > \.mem-row\[data-mem-project\] \.cur-sb-name \{ flex: 1 1 calc\(100% - 20px\)/.test(pcss) && !/\.mem-row\[data-mem-project\][^{]*\.cur-sb-age[^{]*\{[^}]*(display: none|clip)/.test(pcss), '★ third review 6 (owner): at 1000 px or less a project row is name, then state and age; agent names and counts are clipped out of sight (still in the accessible name), the age is never hidden');
     }
     ok(P.folderQuietHtml(null) === '', '…and nothing without it');
     }
