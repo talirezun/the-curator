@@ -34,23 +34,27 @@ flowchart LR
 | **Team's brain** | The same, written with a team, one opted-in domain at a time (a **Shared Brain**) | [§15b](#15b-shared-brain) |
 | **Agents' brain** | Per **project**: the **brief** (your standing instructions), **foundations** (reference documents), **handoffs** (where the work stands) and, if you orchestrate, **Tasks** | [§13b](#13b-working-state--carrying-context-between-sessions) · [§13f](#13f-orchestrate-a-project-several-agents-one-plan) |
 
-**How things reach your other computers** (all three brains, when you use more than one computer). Three routes, and they never mix; the fast lane is a quicker second
-carrier on the first one. Each row on screen carries a small mark that names its route.
+### I want to ... → go here
 
-| Route | Carries | You do |
-|---|---|---|
-| **Backup** (your private GitHub repository) | The knowledge folder: wiki pages, projects, briefs, foundations, handoffs | **Back up now**, or turn on automatic backup |
-| **The fast lane** *(optional)* | Handoffs and Tasks only, in about 2 minutes, beside Backup | Turn it on once per computer ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)) |
-| **The project's own git** | `CLAUDE.md`, `AGENTS.md` and `.curator-project`, with your code | Commit and push; `git pull` on the other computer |
-| **This computer only** | Each harness's connection and skills, API keys, GitHub tokens, the project's folder | Set up once per computer, in **Setup** |
-
-The full table, with a day on two computers: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
-
-**Pick your path:**
-
-- **I read, write and research** → [§4 key](#4-get-your-api-key-gemini-claude-or-openrouter) · [§8 Add a source](#8-add-a-source) · [§9 Ask and the Map](#9-ask-your-brain) · [§12 Obsidian](#12-see-your-knowledge-graph-in-obsidian) · [§17 Health](#17-wiki-health)
-- **I work with a team** → [§15b Shared Brain](#15b-shared-brain) · [§7d Team's brain](#7d-home-and-teams-brain) · the [Shared Brain guide](shared-brain-user-guide.md)
-- **I build with several AI agents or computers** → [§5b Connect an agent harness](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) · [§13b Working state](#13b-working-state--carrying-context-between-sessions) · [§13f Orchestrate](#13f-orchestrate-a-project-several-agents-one-plan) · [§15 Backup and the fast lane](#15-backup-across-computers)
+| I want to ... | Go here |
+|---|---|
+| install The Curator | [§3 Installation](#3-installation) |
+| try it with two of my AI agents, today | [Quick start](multi-harness-guide.md#quick-start) |
+| let several AI agents work on one project | [One computer](multi-harness-guide.md#situation-1-several-agent-harnesses-on-one-computer) |
+| let one agent plan and the others build | [Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate) |
+| go on when the plan of one AI has reached its limit | [When a plan reaches its limit](multi-harness-guide.md#when-a-plan-reaches-its-limit) |
+| work on two or three computers | [Several computers](multi-harness-guide.md#situation-2-one-person-two-or-three-computers) |
+| work on a project with other people | [A Team project](multi-harness-guide.md#situation-3-several-people-a-team-project) |
+| know what to say to my agent | [Words to copy](multi-harness-guide.md#what-to-say-to-your-agent) |
+| connect an agent harness, or repair its connection | [§5b Connect an agent harness](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) |
+| turn what I read into a wiki | [§8 Add a source](#8-add-a-source), after [§4 an API key](#4-get-your-api-key-gemini-claude-or-openrouter) |
+| ask my wiki a question | [§9 Ask](#9-ask-your-brain) · [the Map](#the-map-beside-ask-map) |
+| see my wiki as a graph | [§12 Obsidian](#12-see-your-knowledge-graph-in-obsidian) |
+| repair links and duplicate pages | [§17 Health](#17-wiki-health) |
+| build one wiki with a group | [Shared Brain guide](shared-brain-user-guide.md) |
+| keep everything safe on GitHub | [§15 Backup](#15-backup-across-computers) |
+| know what it costs | [§19 Cost](#19-api-keys-cost--free-tier) |
+| solve a problem | [Agents, computers, teams](multi-harness-guide.md#when-something-is-wrong) · [everything else](#18-troubleshooting) |
 
 ---
 
@@ -87,13 +91,13 @@ The full table, with a day on two computers: [What travels between your computer
 > *A project is a notebook your agents share: they read it when they start, and write in it when
 > they stop.* The screen is **Agents' brain** — [what it shows, tab by tab](#project-context--what-the-screen-shows).
 
+**Start here: [One project, several AI agents](multi-harness-guide.md)**, then, when you need the details:
+
 5b. [Connect an agent harness: what it needs, and what you do](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) — the one chapter on connecting
 13b. [Working state — carrying context between sessions](#13b-working-state--carrying-context-between-sessions)
 13c. [Making capture real — the command, the hooks and the meter](#13c-making-capture-real--the-command-the-hooks-and-the-meter)
-13d. [Several agent harnesses and several computers](#13d-working-with-several-agent-harnesses-and-several-computers) — [what travels, and how](#what-travels-between-your-computers-and-how)
 13e. [What the Agent harnesses tab shows](#13e-connecting-an-agent-harness-in-the-app)
-13f. [Orchestrate a project: several agents, one plan](#13f-orchestrate-a-project-several-agents-one-plan) — Tasks and the orchestrator
-13g. [Team projects: working with other people](#13g-team-projects-working-with-other-people-v4190)
+13d, 13f, 13g. [One project, several AI agents](multi-harness-guide.md): several agents, several computers, several people (a guide of its own)
 15. [Backup across computers](#15-backup-across-computers) — and [the fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)
 
 **REFERENCE**
@@ -345,47 +349,17 @@ Not sure which Mac you have? Apple menu → **About This Mac**: *Chip: Apple M�
 **Which Mac do I have?** Apple menu (the apple, top-left) → **About This Mac**. *Chip: Apple M…*
 means an Apple chip; *Processor: Intel…* means Intel.
 
-| Step | What you do | What you see |
-|---|---|---|
-| 1 | Open the downloaded file and drag **The Curator** into **Applications** | A window with the app and an Applications folder side by side |
-| 2 | Open **The Curator** from Applications | macOS stops it the first time. Click **Done** |
-| 3 | **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway**, confirm, then open The Curator again | The app opens. macOS remembers your answer |
+1. Open the downloaded file and drag **The Curator** onto **Applications**.
+2. Open **The Curator** from Applications. macOS stops it the first time: click **Done**, not **Move to Trash**.
+3. **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway**. Click **Open Anyway** again, then type your Mac password.
 
-The links always download the newest version (they work from version 4.1.0 on; every file of every
-version is on the [Releases page](https://github.com/talirezun/the-curator/releases)). Why macOS
-asks, and what to do if it says something else:
+Some people have to do steps 2 and 3 twice. Your Mac asks because the app is not signed with a paid Apple certificate yet, and only at the first
+install: updates inside the app do not ask again. Every screen, and what to do when one looks different:
+**[First start, screen by screen](mac-app.md#first-start-screen-by-screen)**.
 
-> ⚠️ **It is a preview, and it carries no Apple developer identity yet.** The app is
-> **ad-hoc signed** — its contents are sealed, so macOS can tell it has not been
-> tampered with, but there is no certificate behind that seal and it is not
-> notarized, so macOS cannot tell you *who* built it. An Apple Developer enrolment is
-> in progress. Until it completes, macOS **refuses to open the app the first time**.
-> That is expected, not a fault, and you allow it once:
->
-> 1. Open the app. macOS says it cannot verify the developer — click **Done**.
-> 2. Go to **System Settings → Privacy & Security**, scroll down to **Security**, and
->    click **Open Anyway** next to the message about The Curator.
-> 3. Confirm. It opens normally from then on.
->
-> Don't leave a long gap between steps 1 and 2 — that button only appears for a while
-> after a blocked launch. On macOS Ventura and Sonoma (13–14) the older right-click →
-> **Open** → **Open** still works. On Sequoia (15) and later it does not.
->
-> **What is actually known here:** the app's signature state has been checked with
-> Apple's own `syspolicy_check`, which reports exactly one remaining problem —
-> notarization. Nobody has yet launched a quarantined copy of a current build to
-> watch which dialog macOS puts up, so the three steps above are inferred from that
-> signature state rather than observed. If you see something different, that is worth
-> [reporting](https://github.com/talirezun/the-curator/issues).
->
-> **If macOS instead says the app *"is damaged and can't be opened"*** and offers no
-> **Open Anyway** at all, you have a build from `v3.30.0` or earlier. Those shipped
-> with a *broken* signature, which is a different and worse Gatekeeper class. Download
-> a build from `v3.31.0` or later.
->
-> The Intel build is produced by the same automated build but **has never been run on
-> Intel hardware** — there is no Intel Mac to run it on. If you are on an Intel Mac,
-> anything odd is worth reporting.
+The links always download the newest version (from version 4.1.0 on; every version is on the
+[Releases page](https://github.com/talirezun/the-curator/releases)). The Intel version comes from the same automated build but **has never been run on an
+Intel Mac by us**; if something is odd there, please [tell us](https://github.com/talirezun/the-curator/issues).
 
 The app **does not need Node.js** and does not need the Terminal. It keeps its data in
 `~/Library/Application Support/The Curator/`.
@@ -423,8 +397,8 @@ A normal Windows program in its own window. It carries its own runtime **and its
 
 | Step | What you do |
 |---|---|
-| 1. Download | **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** (64-bit Windows 10 or 11) and open the downloaded file. The link always gives the newest version (from version 4.1.0 on) |
-| 2. Allow it | The blue **"Windows protected your PC"** screen appears because the app is not code-signed yet: click **More info**, then **Run anyway** |
+| 1. Download | **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** (64-bit Windows 10 or 11). The link always gives the newest version (from version 4.1.0 on). If your browser holds the file back, keep it. In Edge: point at the file in the list of downloads, **...** → **Keep** → **Show more** → **Keep anyway** |
+| 2. Allow it | Open the file. On the blue **Windows protected your PC** screen click **More info**, then **Run anyway**. Windows asks because the app is not signed with a paid certificate yet, and only at the first install. Other browsers, or **no Run anyway** button: [the install, screen by screen](windows-app.md#the-install-screen-by-screen) |
 | 3. Install | **Welcome → Next**, wait, then **Finish** with **Run The Curator** ticked. No administrator prompt, no folder to choose |
 | 4. Use it | The app opens and its [Setup panel](#5-first-run--the-setup-panel) takes over |
 
@@ -771,7 +745,7 @@ Two things make this easy to stay on top of:
 
 ## 5. First run — the Setup panel
 
-This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the GitHub tokens of Backup and a Shared Brain. They move inside Setup in v4.17.1. What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
+This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the GitHub tokens of Backup and a Shared Brain. What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 ### What Setup is
 
@@ -794,6 +768,10 @@ This chapter is the **Setup** chapter. The heading keeps its old name because th
 > - **Home in three levels.** **An agent can't work** (red — a connect that failed), **Needs you** (amber — a team repository waiting for your choice, a backup need), **When you have time** (grey — Update available, Not connected, changes to commit, Health reviews titled *Your brain · ‹domain›*). One row per project or agent. The rail's Home badge counts red + amber, red when an agent can't work.
 > - **Every copy button answers on itself**: it reads **Copied ✓** for about two seconds (or **Couldn't copy**), and a screen reader hears it.
 > - **One word per state everywhere.** A project in Agents' brain's sidebar says Setup's word for it (**Needs you**, **Update available**, **Ready**, **Folder not set**, **Not committed yet**); "N need a step" is retired. Since v4.19.0 a word that asks for something is its own press: **Update available**, **Needs you**, **Folder not set** or **Not committed yet** selects that project and opens Setup at the step that solves it; the rest of the row only selects the project, and ✓ stays a plain mark. A need only the project's page can solve (a save under another name, newer handoffs waiting) shows a plain **Needs you**: open the project and look at **Handoffs**. **Agents' brain › Agent harnesses** (the sidebar's first row) lists the agents on this computer: in Simple one line each that opens its card in Setup; in Pro a table with where each one's settings live, its skills, the instruction file it reads and when it last asked.
+
+<a id="setups-head-teams-brain-and-the-agent-harnesses-table-v4190-final"></a>
+**Setup's head says what is true** (v4.19.0): *Your agents work. 3 things are left.* only when an agent harness is connected and has worked on this
+computer; *Your agent is connected, but none has worked here yet.*; or *No agent is connected on this computer yet.*
 
 **Setup** is one panel on the right side of the screen, headed **"Setup · N left"** (v4.17.0 read "N of M ready"). It is about **this computer**: the count is the same wherever you look and is decided by this computer's own state and by **what you came for**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
 
@@ -907,7 +885,7 @@ flowchart LR
 | **③ The instruction file** | The Curator's short section in `CLAUDE.md` or `AGENTS.md`, plus the one-line `.curator-project` marker | One per **copy of the code folder** (each computer's clone has its own) | **The project's own git**, never Backup | Commit and push it on one computer; `git pull` on the other. Or keep it on this computer only (below) |
 | **④ Brief and foundations** | The project's standing instructions and reference documents | One per project, the same for every harness and every computer | **Backup** | Nothing; they arrive with **Back up now** |
 
-Three routes, then, and they never mix: **Backup** (②, ④), **the project's own git** (③) and **this computer only** (①, plus API keys, GitHub tokens and the project folder setting); the optional **fast lane** is a quicker second carrier for handoffs and Tasks beside Backup. Most multi-computer mistakes are one route expected to carry what another carries, for example expecting **Back up now** to bring a `CLAUDE.md`. Each row on screen names its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*, *kept in step · 2 min ago*). The full table and a day on two computers: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
+Each row on screen names its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*, *kept in step · 2 min ago*). What each route carries, and the mistakes people make: [What travels between your computers](multi-harness-guide.md#what-travels-between-your-computers).
 
 ### Connect a harness: two directions
 
@@ -918,7 +896,7 @@ flowchart TB
     A["Setup › Connect your AI agent › pick a harness<br/>(and what it is for: Knowledge · Build a project · Join a team)"] --> B["① Connect it for me<br/>one press · a preview first<br/>a copy of each file kept · Undo for 30 days"]
     A --> C["② Let my agent do it<br/>copy one prompt into the harness"]
     C --> D["the agent runs The Curator's own installer<br/>my-curator setup (preview, then --yes)<br/>and may commit the instruction file"]
-    B --> E["The live checklist<br/>MCP server connection · skills · agent instructions<br/>green only at that harness's first real call and save"]
+    B --> E["The live checklist<br/>MCP server connection · skills · agent instructions<br/>green at that harness's first real call"]
     D --> E
 ```
 
@@ -1041,7 +1019,7 @@ sequenceDiagram
     Note over S: Backup carries it to your other computers
 ```
 
-The connection turns green only at the harness's **first real call and save**: a harness reads its MCP list only when it starts, so a written entry proves nothing yet. Until then the row reads *Waiting for ‹harness› to start it · quit and reopen*; after five minutes, *Not started yet*, with **Check again**.
+The connection turns green at the harness's **first real call** (since v4.19.0 a read is enough, no save needed): a harness reads its MCP list only when it starts, so a written entry proves nothing yet. Until then the row reads *Waiting for ‹harness› to start it · quit and reopen*; after five minutes, *Not started yet*, with **Check again**.
 
 ### When something is wrong
 
@@ -1339,36 +1317,7 @@ agent**) starts at the top. If your system asks for **reduced motion**, the
 swap is instant, with no fade at all. Switching to another knowledge folder
 clears what the places remember, so the next visit reads the new folder.
 
-### What changed in v3.64.0, and why
-
-The rail went from five entries and a divider to **three and no divider**. The reason is the
-second audience: a person who came here to give their agents context saw a rail whose first three
-buttons were all about building a wiki, and a line telling them the part they wanted was the
-"advanced half". Meanwhile **Add** and **Shared Brain** both act on *one domain* and both made
-you leave the domain you were looking at to use them — so they moved onto that page, as sections
-of it, where the domain is already in front of you.
-
-Nothing was removed. Both full-page views still exist, still answer to their own addresses, and
-still restore if one of them is where you left off. What changed is where you reach for them
-first.
-
-### What changed in v3.49.0, and why
-
-All three came from one long-time user's report, and each is worth stating
-because you may have built habits around the old behaviour:
-
-- **The icons now have names.** He could not tell the Shared Brain icon from
-  the Project context (now Projects) icon, and the upload arrow did not read as *Add*; he was
-  hovering and waiting for tooltips. A tooltip costs a hover every time and
-  does not exist at all for keyboard navigation, so the names are on screen.
-- **Add moved from fifth to second.** It was behind Shared Brain and Agent
-  memory — two screens a new user has neither joined nor filled — even though
-  adding material is the second thing anyone does.
-- **The logo does something.** It was decoration that swallowed your click.
-
-The rail is slightly wider than before to hold the captions at every text size,
-including the largest.
-
+<a id="what-changed-in-v3640-and-why"></a><a id="what-changed-in-v3490-and-why"></a>
 ### Four things are not rail destinations
 
 **Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a conversation answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. *(v4.5.1)* When the overlay holds text you typed into one of its fields (a folder path, an agent's name), a click outside it does not close it — use **Esc** or **✕** — and a rail press first asks **Discard what you typed?** (**Keep editing** stays; **Discard and go** goes). See [§11](#11-read-a-wiki-page).
@@ -1515,7 +1464,7 @@ project**: a header, then **three tabs — Handoffs · Agent harnesses · What t
 same three in Simple and in Pro. *(v4.13.0, owner decisions N-9 to N-17: the first tab was
 **Next time** from round 3 until v4.12.x, and **Now** before that; the third was **Starting
 kit** until round 3. The remembered-tab ids on disk did not change.)* While the project is orchestrated
-(v4.18.0), the first tab reads **Tasks** instead of **Handoffs**: [§13f](#where-you-see-it).
+(v4.18.0), the first tab reads **Tasks** instead of **Handoffs**: [§13f](multi-harness-guide.md#what-you-see).
 
 **The words on this page (v4.13.0).** A **save** is one write by an agent harness. A **handoff** is
 what a save leaves for the next agent (until v4.13.0 the page said *note*). The **latest handoff**
@@ -2150,7 +2099,7 @@ it.** No control in the app creates or renames a single scope (since v3.75.0 you
 one](#deleting-a-handoff)), so the one decision worth making on purpose is *how you name them*. This section is that decision: what the words mean, six patterns
 with the exact line to paste into your brief, answers to the two questions people ask most, and
 three worked examples. **Setting up two tools or two computers for the first time?** Start with
-the [setup checklist in §13d](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)
+the [one chapter on connecting, §5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)
 — ten steps, each with how to check it — and come back here to choose your scope names. **Wondering
 whether to keep one handoff or start new ones?** See [the first question below](#do-i-keep-one-handoff-or-make-new-ones).
 
@@ -2246,7 +2195,7 @@ which tells it to say so and to check the next steps against *this* checkout bef
 last save**. The brief is the one file with no computer in its path, so edit it on one computer and
 back up before editing it on the other. **Back up now carries none of the project's own files** — a
 `CLAUDE.md`, `AGENTS.md` or `.curator-project` reaches the other computer only by `git push` and
-`git pull` ([what travels how](#what-travels-between-your-computers-and-how)).
+`git pull` ([what travels how](multi-harness-guide.md#what-travels-between-your-computers)).
 **A conversation that is already open won't know about saves
 made on the other computer unless it re-reads** — what it read when it started can be hours old.
 Since v3.76.1 the **Copy agent instructions** block tells it to: on *"continue"*, *"resume"*, or
@@ -2410,7 +2359,7 @@ Yes to both — **two different things travel by two different routes**:
 | **MCP settings, skills, hooks** | *(v3.79.0)* **This computer only** — nothing backs up them; set up each on every computer | — | — |
 
 The whole picture, with a diagram, a walkthrough of a day on two computers and the common
-mistakes: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
+mistakes: [What travels between your computers, and how](multi-harness-guide.md#what-travels-between-your-computers).
 
 The per-computer handoff copy is what makes this safe: the laptop and the desktop each save into
 their own folder, so neither overwrites the other even when you forget to back up. Start the second
@@ -5534,19 +5483,8 @@ All three read the same `domains/` folder. Nothing to back up between them. The 
 
 *New in v3.17.0. This one is for anyone who works with an AI agent across more than one session — building something, running a long research sweep, or any task that outlives a single conversation.*
 
-> **Using more than one agent harness, or more than one computer?** An agent harness is the app
-> your agent runs in — Claude Code, Codex, Cursor, Antigravity… The preconditions — the app
-> version, the MCP and skills in every harness, the block in `CLAUDE.md` *and* `AGENTS.md`, the
-> committed `.curator-project`, backing up at both ends — are one checklist in
-> [§13d](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), and
-> the app checks them for you: **Projects → a project → Agent harnesses** shows the steps table
-> and one row per agent harness; its drawer holds the checklist — Connected, Knows how to use The
-> Curator, Knows this project, and its first save from this computer as the proof — with its
-> status, its reason and the one step to do, and **Needs you** on the Handoffs tab holds each fix
-> ([§13e](#13e-connecting-an-agent-harness-in-the-app)); **Fix in Setup** walks the
-> per-computer part in one flow. What an agent is handed at the start is the **What they read**
-> ([§7](#start-of-a-session-and-the-context-window)).
-> How to write the brief itself is [Writing a brief](#writing-a-standing-brief), below.
+> **Using more than one agent harness, or more than one computer?** Start with [One project, several AI agents](multi-harness-guide.md).
+> This chapter explains what is stored and why.
 
 ### The problem
 
@@ -6085,8 +6023,8 @@ control stays off until at least one document is ticked.
 
 ### Start a project
 
-*New in v3.61.0.* Creating a project — **Domains → Projects → New project** — asks a second
-question, right below the brief: **where do this project's first documents come from?** This is a
+**+ New project** asks only for a name and a domain; the brief and the documents come after that, on the project's own page. The first
+time you open its Foundations (under **What they read**) you are asked **where the project's first documents come from.** This is a
 convenience for the moment of creation, not a lasting commitment — **since v3.69.0 it no longer
 decides what the project is allowed to hold**: whatever you pick here, the What they read tab's add doors
 stay open afterward, and you can add more written, copied or copied documents, from
@@ -6656,69 +6594,11 @@ truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-g
 
 ## 13d. Working with several agent harnesses and several computers
 
-*For anyone running more than one agent harness on one project, or working on one project from more than one computer, or both.*
-
-**The setup checklist is gone from this page.** What a harness needs, and what you do about it, is one chapter now: [§5b, Connect an agent harness: what it needs, and what you do](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). Setup checks every row of it for you, per computer, and does the parts it can in one press. This section keeps the two things people look for by name: the routes, and a day on two computers.
-
-### What travels between your computers, and how
-
-Everything a project needs reaches another computer by **one of three routes**, and they never mix: **Backup**, **the project's own git**, and **this computer only**. The optional **fast lane** (v4.18.0) carries handoffs and Tasks beside Backup in about 2 minutes ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)).
-
-```mermaid
-flowchart LR
-    subgraph A["COMPUTER A"]
-        A1["Knowledge folder<br/>brief · handoffs · foundations<br/>wiki · conversations"]
-        A2["Project folder (git clone)<br/>CLAUDE.md · AGENTS.md<br/>.curator-project"]
-        A3["This computer only<br/>MCP entry · skills<br/>project folder setting<br/>API keys · GitHub tokens"]
-    end
-    subgraph GH["GITHUB"]
-        K["① Backup<br/>your private repository"]
-        C["② the project's own repository"]
-    end
-    subgraph B["COMPUTER B"]
-        B1["Knowledge folder"]
-        B2["Project folder (git clone)"]
-        B3["③ set up again here"]
-    end
-    A1 <-->|"Back up now"| K
-    K <-->|"Back up now"| B1
-    A2 <-->|"git push / git pull"| C
-    C <-->|"git pull / git push"| B2
-    A3 -.-|"nothing travels"| B3
-```
-
-| What | Where it lives | Route | What you do |
-|---|---|---|---|
-| A project's **brief, handoffs, save history and foundations** | Knowledge folder (`domains/<domain>/state/<project>/`) | ① Backup (handoffs and save history also by the fast lane, if on) | **Back up now** after the last save, and before you start on the other computer |
-| **Wiki pages, conversations, domain schemas, Health dismissals** | Knowledge folder | ① Backup | The same **Back up now** |
-| **Your computer's name** and **which computer backed up, and when** | A small file per computer in the knowledge folder; the backup's own record | ① Backup | Rename once; nothing else |
-| Your **source files** (`raw/`) | Knowledge folder | **Never backed up** | Copy them yourself if you need them elsewhere |
-| **The code, `CLAUDE.md` / `AGENTS.md`, `.curator-project`** | The project folder (a git clone) | ② The project's own git | Commit and push here; `git pull` there |
-| **Where the project folder is**, **each harness's connection and skills**, **hooks**, **harnesses you added**, **API keys, GitHub tokens, app settings** | This computer | ③ Nothing travels | Set up once per computer, in [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) |
-
-On screen, each of these carries a small mark and the word for its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*), and **How it travels** on Agents' brain › Handoffs draws the three routes for your own project. Another computer's facts are "as of" its last backup, or of its last arrival by the fast lane.
-
-#### A day with two computers
-
-1. **Computer A, before you start.** In the project folder, `git pull`. In The Curator, **Back up now**.
-2. **Work.** Start a new conversation in your agent harness. It reads the project's context first, then works, and saves a handoff under its own scope as it goes.
-3. **Computer A, when you stop.** Make sure the agent saved. Then **Back up now**, after the last save. Commit and push the code.
-4. **Computer B, before you start.** **Back up now**, then `git pull` in the project folder.
-5. **Work on computer B.** The agent opens the newest handoff, the one A just saved, and should say it came from another computer.
-6. **Computer B, when you stop.** Step 3 again.
-
-| Mistake | What happens | What the app shows |
-|---|---|---|
-| No **Back up now** on A after the last save | B's agent opens an older handoff | Nothing on B; A's Agents' brain says files are only on this computer |
-| No **Back up now** on B before starting | The same | On B: *"‹computer› saved a newer handoff; it's waiting in your Backup on GitHub."* |
-| Instructions added on A but not committed and pushed | B's copy has no instructions | A: *not committed yet · your other computers won't get it*; B: the file has no Curator section |
-| No `git pull` on B | B keeps the old instruction files and marker | *older here · update it with git pull* |
-| Expecting **Back up now** to bring `CLAUDE.md` | It never will: it travels by the project's git | The same lines |
-| The harness was never connected on B | B's agent has no Curator tools | **Needs you** with **Fix in Setup** |
-
-### Each step, in a little more detail
-
-The steps moved into [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). Nothing here is a second copy.
+<a id="what-travels-between-your-computers-and-how"></a><a id="a-day-with-two-computers"></a><a id="each-step-in-a-little-more-detail"></a>
+In a guide of its own: [One project, several AI agents](multi-harness-guide.md). What people look for here:
+[what travels between your computers](multi-harness-guide.md#what-travels-between-your-computers) ·
+[a day with two computers](multi-harness-guide.md#a-day-with-two-computers) ·
+[set up the second computer](multi-harness-guide.md#set-up-the-second-computer). Connecting is [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 ---
 
@@ -6731,6 +6611,8 @@ The steps moved into [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-
 - **A grid in Simple, a table in Pro**, one row per harness on this computer, with the same facts and the same words: the connection, the skills, the instruction file in the project's folder, and whether it has saved a handoff from here. Another computer is a row, never a live fact; it is "as of its backup".
 - **One door.** Where a harness needs something, its row says what and offers **Fix in Setup**, which opens Setup docked beside the page at that harness and that step. The project's header always carries **Setup for this project**. The tab holds no installer, no wizard and no second **Connect an agent harness** button.
 - **Route marks** say how each piece reaches another computer (via Backup, from the project's repository, this computer only) and when, honestly: this computer is live; another computer is "as of" its last backup.
+- **In Pro, a window narrower than about 1000 px** shows one card per harness instead of the table, with the same facts.
+- **The number beside Needs you** counts the rows under it, nothing else.
 - **Can continue** is green once that harness has read the project or saved it from this computer; an entry written but never used reads *Waiting for ‹harness› to start it*.
 - **Adding a harness** that is not one of the four is a **Custom agent harness**: a name and a prompt, in Setup.
 
@@ -6762,146 +6644,28 @@ Any harness that runs local MCP servers can connect as a **Custom agent harness*
 
 ## 13f. Orchestrate a project: several agents, one plan
 
-*For one person running several agent harnesses on one project, on one computer or on several. It is optional and off until you turn it on. For several people on one project, see [§13g, Team projects](#13g-team-projects-working-with-other-people-v4190).*
+<a id="turn-it-on-two-steps-in-setup"></a><a id="the-six-task-states"></a><a id="where-you-see-it"></a><a id="how-it-reaches-your-other-computers"></a><a id="what-is-not-built-yet"></a>
+One agent plans the work as **Tasks** and reviews it; the others build. How to turn it on, what you see, an example day and what happens when a plan
+reaches its limit: [Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate).
 
-When two or more agent harnesses work on the same project, each one only knows its own session. **Orchestration** gives them one shared plan. You choose **one agent to plan** (the **orchestrator**); it writes the plan, as **Tasks**, and assigns each one. Every other agent is a worker: it reads the plan when a session starts, does its tasks, and reports on them when it saves. **Home** and the project's **Tasks** tab show where everything stands.
+**For the curious.** The plan is one file, `SPEC.md`, with one writer: the agent that plans writes it through the MCP tool `save_spec`, and each other
+agent only reports on its own tasks when it saves. Only the setting you make in Setup turns this on, never a plan by itself; after **Undo** or
+**Turn it off** the plan is shown nowhere and an agent that tries to save one is told why. With it on, an agent gets for each of its open tasks the
+newest handoff of that task, also when another agent wrote it before. With it off, it gets the newest handoff of any agent. Pro shows the name and
+version of the file (`SPEC.md · version 14`).
 
-```mermaid
-flowchart LR
-    O["Orchestrator<br/>one agent you choose<br/>plans, assigns, reviews"] -->|"save_spec<br/>writes the plan"| T[("Tasks<br/>in SPEC.md")]
-    T -->|"get_project_context<br/>each agent reads its own tasks"| W["Workers<br/>every other agent<br/>on any computer"]
-    W -->|"save_working_state<br/>reports in-progress · in-review · blocked"| R["Reports<br/>one per agent,<br/>in its own folder"]
-    R -->|"the orchestrator reads them"| O
-    T --> H["Home and the Tasks tab<br/>who is working where,<br/>what needs you"]
-    R --> H
-```
-
-Nothing can wake an agent that is running. Each one reads the plan when its session starts, after a step, and when you tell it to check. The plan is a file with **one writer**: only the orchestrator writes it (`SPEC.md`, written through the MCP tool `save_spec`), and each worker writes only its own reports, so no two agents ever write the same file.
-
-### Turn it on: two steps in Setup
-
-Orchestration is turned on in **Setup**, nowhere else ([§5](#5-first-run--the-setup-panel): pages show, Setup does). It is offered for a project that two or more agents have saved on. Open **Setup › Orchestrate**, or press **Orchestrate this project** on the project's own Setup line.
-
-| Step | You choose | Notes |
-|---|---|---|
-| **1 · Who plans** | One agent, with its harness, computer, AI company and when it last saved | The role is handed over here, and the merge rule is said once: *it merges ordinary pull requests after an agent from another lab reviews them; anything that touches money, security or your data waits for you* |
-| **2 · Who builds** | Every other agent is already ticked; untick one to leave it out | Where an agent works on another computer, the step says how its tasks reach it: kept in step, or Back up now |
-
-Then press **Orchestrate ‹project›**.
-
-- **The app writes one setting for the project, and nothing else.** The orchestrator writes the plan the first time it is asked to continue, so the done card gives you one next thing: **Copy "continue" prompt**, to paste into the orchestrator.
-- **Only this setting turns orchestration on.** A plan on its own never does: after **Undo** (30 days, on this computer) the plan is shown nowhere, and an agent that tries to save one is told the project is not orchestrated. The same item turns orchestration off; turning it off keeps every file.
-- **Change who plans** is on the same item. The new orchestrator starts from the previous plan (its tasks and their numbers), never from an empty one.
-
-### The six task states
-
-| State | Marker | What it means |
-|---|---|---|
-| **To do** | ring | Nothing started. A task that waits on another says *after T-004*; that is still To do |
-| **In progress** | turning arc (still when your system asks for reduced motion) | The agent it is assigned to is on it |
-| **In review** | grey dot | Work is there and nothing is wrong; another agent reviews it. If **you** must merge it, it shows **Needs you** and says why, for example *You merge this one: it touches security* |
-| **Merged** | green tick | Done. Only the plan says so |
-| **Blocked** | amber ◆ | It waits on **you**. A worker's own "blocked" report shows at once, so you see it; the orchestrator then resolves what it can |
-| **Canceled** | ring | Stopped on purpose. Only the plan says so |
-
-A report from an agent a task is not assigned to never moves it (Pro shows it as a note on the task). States come from what the agents report. They are not read from GitHub: a pull request is a label and a link on the task, never a state of its own.
-
-### Where you see it
-
-- **The Tasks tab.** While orchestration is on, the project's first tab is called **Tasks** instead of Handoffs. Simple is one list: the goal, a bar of the six states, **Needs you** first, then every task with who has it and its state. Merged and canceled tasks fold away. A task's drawer holds its facts and its latest handoff; earlier handoffs sit under **Earlier work**. **Pro** adds the plan's file name and version (`SPEC.md · version 14`) and a **Board** of columns (To do, In progress, In review, Merged). A plan line the app could not read, or an orchestrator the plan and the setting disagree on, is shown in both layouts.
-- **Home › Who is working where.** Each agent's row shows its task, the orchestrator wears one neutral tag, and a task or handoff that arrives from another computer moves along the line between the computers. Home re-reads it every 30 seconds while it is the view you are looking at, and never in the background. Anything that needs your review or is blocked also appears under **Needs you**, with **Review…**.
-- **Continuity follows the task.** With it on, an agent that opens the project gets, for each of its open tasks, the newest handoff tagged with that task by an agent the plan assigns to it, by the orchestrator, or saved before the plan's latest version (an earlier assignee). When the orchestrator moves T-004 from Codex to OpenCode, OpenCode starts from Codex's T-004 handoff; a later note on T-004 from an agent that was never assigned it does not replace it. The orchestrator opens its own latest handoff and every agent's newest headline. With it off, nothing changes: the newest handoff of any agent.
-
-### How it reaches your other computers
-
-| Piece | Travels by |
-|---|---|
-| Whether orchestration is on, who plans, who is left out | **Backup**: until **Back up now** brings it, another computer reads the project as not orchestrated |
-| The plan (`SPEC.md`) and each agent's reports and handoffs | **The fast lane** if you turned it on ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)), else **Backup** |
-
-Everything else travels as for any project: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
-
-### What is not built yet
-
-- Pull request states are not read from GitHub. States come from the agents' reports and the plan.
-- Orchestration on its own is for one person. Several people use a [Team project](#13g-team-projects-working-with-other-people-v4190), which builds on it.
-- The app never edits the plan; tasks are changed by asking the orchestrator.
-- The fast lane has not been verified on Windows or Linux.
+---
 
 ## 13g. Team projects: working with other people *(v4.19.0)*
 
-*For people who trust each other and want one list of tasks on one project, each with their own agents. Optional, and off for every project until someone starts it.*
-
-A **Team project** is a project that several people work on. The person who starts it **owns** it: their agent plans the tasks (the **orchestrator**, [§13f](#13f-orchestrate-a-project-several-agents-one-plan)) and gives them out. Every person keeps their own copy of the project and their own agents; nothing is shared except what the table below names.
-
-```mermaid
-flowchart LR
-    A["Ana's computers<br/>her own copy<br/>her agents"] -->|"tasks, short handoffs,<br/>her name and computers"| G[("The team's private repository on GitHub<br/>one branch per person and computer")]
-    B["Ben's computers<br/>his own copy<br/>his agents"] -->|"the same"| G
-    G -->|"only what GitHub confirms<br/>Ana pushed"| B
-    G -->|"only what GitHub confirms<br/>Ben pushed"| A
-```
-
-### What the team sees, and never sees
-
-| The team sees | Stays on your computer |
-|---|---|
-| The tasks of the project: who does what, and how far it is | Your **brief** |
-| A **short handoff** for each task, written by your agent. Each person can switch it off for themselves | Your **full handoffs** and save history |
-| Your name, your agents and the names of your computers | Your wiki **pages** and **conversations** |
-| | Your keys and tokens. A file that looks like a password or key is not sent even when it is on the list |
-
-The page **What the team sees** (Setup › the project › Work with other people) shows everything that was last sent, in two cards: **you** (blue) and **the project** (magenta). Texts are shown word for word. The app's version and a few codes that tell accounts, computers and changes apart are one sentence in Simple; **More in Pro** lists each of them and the files as they were sent. Before you join, the last step shows the same in two cards above the button: **Goes to the team** and **Stays private**.
-
-A person who has been invited but whom GitHub has not yet confirmed shows *waiting for GitHub to confirm* under their name, on Home and in Setup.
-
-If GitHub for a moment answers that it does not know the project (it sometimes does, just after someone is let in), the project says *GitHub does not answer for this project yet. The Curator tries again by itself.* and nothing stops. A real loss of access is said after a few minutes, not at the first refusal.
-
-After you remove a person, let Backup run on both of your computers: teammates may see the removal only then. To take someone's access away for good, also remove them from the repository on GitHub.
-
-### Only for people you trust
-
-> **Everyone in the team's repository can read everything in it, and could change other people's parts with other tools. The Curator cannot prevent that.** It does check who really pushed each change: GitHub names the account that pushed, and The Curator uses a copy of someone's part only when GitHub confirms that account pushed it. If GitHub reports that a different person changed it, The Curator keeps that change away from all agents and says so (**Use this change** or **Keep ignoring it**). Until GitHub confirms a new copy, the last confirmed one stays in use, and the screen says *waiting for GitHub to confirm*.
-
-**Where the team's repository lives.** It is the private repository of a [Shared Brain](#15b-shared-brain); a new place on GitHub is made in the same flow. **A free GitHub organization is suggested**: there, each person's GitHub token can open only that one repository. In a personal account GitHub offers invited people only the older "classic" token, which opens **all** their repositories. The Curator allows it, says so first, and asks you to give the token an end date and delete it on GitHub when you leave.
-
-> **Check the organization's base permission.** If an organization's **Base permissions** (on GitHub: the organization's **Settings › Member privileges › Base permissions**) are **Write** or **Admin**, then **every member of the organization can send to the project's repository**, not only the people you meant. In the 2026-12-15 live test a member's token could open and send at once, with no role given; the base permission was the likely cause, but nobody looked. For a team inside a bigger organization, set it to **Read** or **No permission** and give the Write role to the repository's people. Whoever can send can also join the project by themselves, and The Curator does not know whom you invited, so it cannot mark them: look at the list of people on the project now and then.
-
-### Start, join, and a task
-
-| You do | What happens |
-|---|---|
-| **Start** (Setup › the project › **Work with other people**) | Choose people you already share with, or new people. Three steps for new people: pick or create the repository, make a GitHub token, choose what you share. Then **Start the Team project**, **Undo**, and **Copy the invitation** (it holds no password). New people also need access on GitHub: the screen links to the organization's people page, or the repository's access page in a personal account |
-| **Join** (**Team's brain › Join…**, or Setup › **Join a Team project**) | Paste the invite code, accept GitHub's invitation (an email), create a GitHub token, check your name and what you share. Joining starts no work. If GitHub does not let you in yet, the screen lists the ways forward and never guesses which one it is: accept the invitation, ask the person to give you access, or create the token again |
-| The owner **offers a task** to someone | **The task starts only after that person reads it and presses Accept.** Until then their agents do nothing with it, and the task shows *waits for ‹name› to accept*. **Accept** appears once the text has been seen. If the text changes, they are asked again. **Decline** sends it back. A person can also **give a task back** |
-| **Leave** (Setup › the project) | Your open task goes back to the owner with your last handoff. Your copy stays on this computer. You stay in the Shared Brain. You can tick *Delete it from GitHub* (others may keep copies). After a broad token the last step is to delete the token on GitHub |
-| **Remove** a person (owner) | Their open tasks come back to the owner, and what they send from then on is ignored on everyone's computers. **They can still read the project on GitHub**: remove them there too, which also removes them from the Shared Brain. The owner cannot leave; the owner **stops** the project instead and everyone keeps their own copy. An agent that planned the tasks for a while before somebody else did does not go back to its old list then: turn on **Orchestrate this project** again if you want to go on alone |
-| **Change who plans** (owner) | An offer to another person; it takes effect when they accept it. They answer it on **the project's own page** (Home's **Answer…** and Setup's **Answer…** open it there), which also says that the work runs on their AI plan. If they decline, Setup › the project › **Work with other people** says so until you change who plans. A request has one answer: a second answer to the same request is refused (*already answered*) |
-
-Only the person who started the project can remove people or stop it. Another person's text is always shown with their name, and an agent receives it with the same label; only a task you accepted becomes your agent's work. What you accept is the title, the note and the goal, and for a review also the pull request: if one of them changes, you are asked again.
-
-**What these rules do not do.** What your agent writes for the team (a short handoff, a note on a task) is sent within about a minute, and nobody looks at it first: The Curator takes out folder paths and computer names and holds back what looks like a password or key, nothing else. To send no short handoffs, switch **A short handoff for each task** off in Setup › the project › **Work with other people**; the state of a task, its one-line note and its pull request still go. And Accept is a rule inside The Curator: an agent that can change files on your computer could change The Curator's own files too, so give file access only to agents you trust.
-
-**If you press on two of your own computers before Backup has run on both,** both changes count: a person you removed stays removed, a stopped project stays stopped, and the project says what was combined.
-
-### How it travels, and your own computers
-
-```mermaid
-flowchart LR
-    subgraph Y["Your own computers"]
-      direction TB
-      R1["① Backup<br/>your private repository"]
-      R2["② The project's own git<br/>CLAUDE.md · AGENTS.md"]
-      R3["③ This computer only<br/>connection · skills · keys"]
-    end
-    T["Other people<br/>the team's repository<br/>tasks and short handoffs only"]
-```
-
-Your own copy moves between **your** computers by the three routes of [§13d](#what-travels-between-your-computers-and-how) (and the optional [fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)); the team's repository is a separate carrier for what the table above names. **A second computer of yours.** Backup brings the Team project there, but **GitHub tokens never travel**, so that computer can neither read nor send at first. Home, the project's page and Setup say *This computer needs your GitHub token to take part in the project …*. In Setup › the project, press **Add the GitHub token…** and paste one made by **the same GitHub account**; a token of another account is refused and not saved. You do not join again and need no new invitation: the team still sees one person, now with two computers. If you do not work on the project there, press **Not on this computer**: the reminder goes away on that computer only, and you can add the token later on the same page.
-
-A Team project is checked by the same once-a-while check that keeps your computers in step; with that off and a Team project live, only the team part runs. Another person's time is always **as of their last update**, never *live*. Home's **Needs you** shows an offered task, a change waiting for your decision, a handoff not sent and a stopped exchange, each with a way forward.
-
-**Not tested.** Team projects have been run against a simulated GitHub in the test suites and the GitHub rule about who pushed has been measured on a real **organization** with two accounts (two runs on 2026-12-15, GitHub named the pushing account in every check) and in a **personal** GitHub account with two accounts (a third run, the same result; invited but not yet accepted, GitHub answered 404 for open and send, and the same token worked at once after accepting). They have **not** been run with two real people. A member without the Write role and a **fine-grained** token for the second person were **not tested**.
+<a id="what-the-team-sees-and-never-sees"></a><a id="only-for-people-you-trust"></a><a id="start-join-and-a-task"></a><a id="how-it-travels-and-your-own-computers"></a>
+Several people, each with their own agents, on one list of tasks:
+[what the team sees and never sees](multi-harness-guide.md#what-the-team-sees-and-never-sees) ·
+[only for people you trust](multi-harness-guide.md#only-for-people-you-trust) ·
+[start](multi-harness-guide.md#start-a-team-project-the-owner) · [join](multi-harness-guide.md#join-a-team-project-everybody-else) ·
+[a task, from offer to done](multi-harness-guide.md#a-task-from-offer-to-done) ·
+[leave, remove, stop](multi-harness-guide.md#changes-in-the-team). It has not been tested with two real people yet
+([what has been tested](multi-harness-guide.md#what-has-been-tested-and-what-has-not)).
 
 ---
 
@@ -7024,7 +6788,7 @@ The Backup page has a section called **What Backup does not back up**, which nam
 
 **Back up now** always backs up your **whole** knowledge folder, every domain, apart from the files above. For what travels by which
 route when you work on one project from two computers, see
-[What travels between your computers, and how](#what-travels-between-your-computers-and-how).
+[What travels between your computers, and how](multi-harness-guide.md#what-travels-between-your-computers).
 
 A back up keeps running until it finishes when you leave the Backup page: the Backup icon in the rail spins while it runs, a short note says how it ended if you are on another page, and the Backup page shows the result when you come back. Only one back up runs at a time.
 
@@ -7155,9 +6919,7 @@ It offers two ways out:
 
 ### Setting up a second (or third) computer
 
-Another computer gets your work by **three routes**, and they never mix: **Backup** (this chapter: the knowledge folder, projects, briefs, handoffs), **the project's own git** (`CLAUDE.md`, `AGENTS.md`, your code: `git pull`) and **this computer only** (each agent's connection and skills, API keys, GitHub tokens: set up once per computer in Setup). The optional [fast lane](#the-fast-lane-keep-your-computers-in-step-v4180) brings handoffs and Tasks sooner. [Details](#what-travels-between-your-computers-and-how).
-
-On any additional computer:
+Working with AI agents too? Follow [Set up the second computer](multi-harness-guide.md#set-up-the-second-computer): Backup does not carry everything they need. For the knowledge folder alone:
 
 1. Install the app (run the one-command installer, or `git clone` + `npm install`)
 2. Open the app and add your API key (see [§5](#5-first-run--the-setup-panel))
@@ -9592,11 +9354,3 @@ and on macOS also run `bash scripts/build-app.sh`. Then restart the server.
 | 🛠 [API Reference](api-reference.md) | REST API endpoints (for developers) |
 | 🏗 [Architecture](architecture.md) | System design (for developers) |
 | ⚙ [Adding Pipeline](ingestion-pipeline.md) | The deep dive on the most critical code path — every safeguard, every failure mode, the quality contract, Mermaid diagrams (for developers) |
-
-
-## Setup's head, Team's brain and the Agent harnesses table (v4.19.0 final)
-
-- **Setup's head** says what is true. With nothing red it reads "Your agents work. 3 things are left." only when an agent harness is connected and has worked on this computer ("1 thing is left." for one). With no harness connected it says "No agent is connected on this computer yet." and with one connected but never used here, "Your agent is connected, but none has worked here yet."
-- **Team's brain** says "nobody has sent pages yet" and "No pages from others yet": it speaks of pages, not of people working through the Shared Brain.
-- **Agents' brain › Agent harnesses, in Pro,** is a table above about 1000 px of window width and one card per harness below it. Every fact of the table is on its card, labelled, and "Can continue here" is in view without scrolling sideways.
-- **The Needs you number on a project's page** counts the rows drawn under Needs you (plus the Tasks tab's own), nothing else.
