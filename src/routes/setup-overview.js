@@ -32,7 +32,7 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { STATES, setupDisplay, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -296,6 +296,8 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
   const idle = rows.filter((r) => r.item.group === 'idle').sort((a, b) => b.lastAt - a.lastAt);
   const shown = inUse.slice(0, AGENTS_ITEM_CAP).map((r) => r.item);
   const extra = inUse.length - shown.length;
+  // v4.20.0: what the two caps leave out of the rows still belongs to the person: Setup lists every project.
+  const rest = inUse.slice(AGENTS_ITEM_CAP).concat(idle.slice(IDLE_CAP)).map((r) => r.item);
   // "Needs you" counts ONLY projects that need a step (projectMark kind
   // `needs`). A project waiting for its first handoff is NOT needs-you
   // (storyboard / A-rules): it keeps the section from ready (the one
@@ -329,6 +331,9 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
     const w = plural(idle.length, 'more project', 'more projects') + ', not in use here · nothing needed';
     sec.fold = { count: idle.length, words: W(w, w.replace(', not in use here', ', not in use here (' + names + ')')), items: idle.slice(0, IDLE_CAP).map((r) => r.item) };
   }
+  if (rest.length) sec.rest = rest;
+  // The order of the projects list (the facts come in the order GET /api/memory answers), for Setup's tree.
+  sec.order = rows.map((r) => r.item.id);
   return sec;
 }
 
@@ -1045,7 +1050,7 @@ async function projectItem(p, now) {
       sub: repo ? null : W('An agent harness here uses this project when it reads its instruction file there.'),
       route: hereFact(),
       act: repo ? null : { words: W('Set the folder…'), target: tgt('agents-brain', id, 'folder', { domain: p.domain, project: p.project }) },
-      facts: { knowledgeOnly: false, inUse: f.inUse === true },
+      facts: { knowledgeOnly: false, inUse: f.inUse === true, ...(repo ? { display: setupDisplay(target().home, repo, target().platform) } : {}) },
     }));
   }
   // instruction files (route = git with WHEN)

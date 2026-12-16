@@ -175,7 +175,7 @@ export function puckFigure(n) {
 
 /** Every item of a section (its list and its fold). */
 export function allItems(sec) {
-  return (sec && Array.isArray(sec.items) ? sec.items : []).concat(sec && sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []);
+  return (sec && Array.isArray(sec.items) ? sec.items : []).concat(sec && sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : [], sec && Array.isArray(sec.rest) ? sec.rest : []);
 }
 const itemTitle = (it) => wordsOf(it && it.title, false) || (it && it.id) || '';
 
