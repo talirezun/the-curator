@@ -6,7 +6,7 @@ When something goes wrong, The Curator says so in plain words. Every message is 
 |---|---|---|
 | 1 | **What happened** | "GitHub rejected the GitHub token saved for Backup." |
 | 2 | **Whether anything was lost or charged**, when that is in question, and only when The Curator knows for sure | "Nothing was lost: your changes are still on this computer." |
-| 3 | **The one thing to do next**, naming a button that is on that screen | "Create a new token on GitHub and use Replace token on this page." |
+| 3 | **The one thing to do next**, naming the place or the button that does it | "Replace it in Setup › GitHub access." |
 
 This page lists every message that carries a **code**, grouped by where you meet it.
 
