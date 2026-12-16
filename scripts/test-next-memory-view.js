@@ -1089,6 +1089,7 @@ const EXPECTED_ROUTES = [
   ['get', '/:domain/:project/sessions'],   // v4.12.0 (C-5, package A): read-only, paged
   // v4.13.0 (P3, the Handoffs tab): the saves window and one save's handoff — both READ-ONLY, three segments with a
   // literal suffix like `capture`, declared here before they ship (test-handoffs-route owns their behaviour).
+  ['get', '/:domain/:project/plan-at'],   // v4.20.0: the plan's tasks at an earlier time, read-only
   ['get', '/:domain/:project/saves'],
   ['get', '/:domain/:project/handoff'],
   ['get', '/:domain/:project'],

@@ -85,8 +85,8 @@ ok(app && app.saved && app.saved.at === iso(2 * MIN) && app.saved.machine === B 
   'fixture: the Claude app row’s own save is B’s, 2 min ago (“it last saved 2 min ago on MacBook Pro”)', app && app.saved);
 const gB = data.physical.find((g) => !g.thisComputer);
 const sB = gB ? gB.installs.flatMap((i) => i.saves) : [];
-ok(sB.length === 1 && sB[0].rowId === 'claude-desktop' && sB[0].tool === 'claude-code' && sB[0].label === 'Claude Code',
-  'B’s save is credited to the Claude app’s row (rowId), still named by the harness that wrote it', sB);
+ok(sB.length === 1 && sB[0].rowId === 'claude-desktop' && sB[0].tool === 'claude-code' && sB[0].label === 'Claude',
+  'B’s save is credited to the Claude app’s row (rowId), and named "Claude": nothing says which Claude on another computer', sB);
 const grid = M.harnessGrid(data, { now: NOW, pro: true, names: M.computerNameMap(computersResp()) });
 const col = grid && grid.computers.find((c) => !c.here);
 const appRow = grid && grid.rows.find((r) => r.id === 'claude-desktop');

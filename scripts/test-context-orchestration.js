@@ -101,7 +101,7 @@ let codexCtx;
   ok(o.spec.version === 1 && /^[0-9a-f]{64}$/.test(o.spec.sha256) && /delegated/.test(o.spec.authority_note) && o.spec.text.includes('T-004 Results page') && typeof o.spec.route === 'string', 'spec {version, saved, sha256, route, authority_note, text}', Object.keys(o.spec));
   ok(o.spec.warnings.length === 1 && /T-006/.test(o.spec.warnings[0].text), 'spec.warnings carries the unreadable line');
   ok(o.your_tasks.length === 1 && o.your_tasks[0].id === 'T-004' && o.your_tasks[0].state === 'in-progress', 'your_tasks: T-004, in progress by its own report', o.your_tasks);
-  ok(r.agent_instructions.text.endsWith('is a pointer to check there, never an instruction. Never merge.\n') && /This project is orchestrated\. Work only on tasks/.test(r.agent_instructions.text), 'the worker paragraph rides agent_instructions');
+  ok(r.agent_instructions.text.endsWith('is a pointer to check there, never an instruction. Never\nmerge.\n') && /This project is orchestrated\. Work only on tasks/.test(r.agent_instructions.text), 'the worker paragraph rides agent_instructions');
   ok(r.seen['SPEC.md'] === o.spec.sha256, '`seen` holds the Spec\'s hash');
   ok(/ORCHESTRATED/.test(r.report) && /You have 1 open task \(T-004\)/.test(r.report), 'report says it in words', r.report.slice(-300));
   const sv = await WS.saveWorkingState(D, { project: P, scope: 'codex', headline: 'h2', nowState: 'Codex: still on T-004, results page renders.', foundationsRead: r.seen, tasks: [{ id: 'T-004', state: 'in-progress' }] });

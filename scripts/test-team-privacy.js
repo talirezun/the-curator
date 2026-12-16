@@ -10,7 +10,7 @@
  * (positive control). Every file is on the closed list, every JSON object has
  * exactly the allowed fields, and the same state gives the same bytes.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { counter } from './test-helpers/orchestration-world.mjs';
 import { anaAndBen } from './test-helpers/team-world.mjs';
@@ -71,6 +71,12 @@ for (const c of [ana, ben]) {
 }
 for (const w of ['anasecretstream', 'ANACHANGELOG', 'ANASECTION', 'ANAUNREADABLE', 'ANAEXTRA', 'ANANOW2', B.d, B.p]) ok(!bytes.includes(w), `"${w}" is not sent`);
 for (const w of ['TEAMGOAL', 'TEAMDECISION', 'TEAMTITLE', 'TEAMTASKNOTE', 'TEAMNOTE', 'TEAMHANDOFF done', 'TEAMHANDOFF1 index']) ok(bytes.includes(w), `control: "${w}", written for the team, is sent`);
+
+{
+  // v4.20.0: the plan's history in Ana's journal (control) stays in the journal.
+  const j = readFileSync(path.join(ana.dom, A.d, 'state', A.p, 'claude-code', ana.machine, 'journal.jsonl'), 'utf8');
+  ok(/"plan":\{"of":\d+,"tasks":\[\{"id":"T-001"/.test(j) && !/"plan"|"of":/.test(bytes), 'the plan’s history is kept here and not sent');
+}
 
 section('a closed list of files and fields');
 ok(all.every((f) => W.TV.matchTeamPath(f.p)), 'every path is on the closed list', all.map((f) => f.p));

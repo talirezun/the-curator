@@ -8,7 +8,8 @@
  */
 import os from 'node:os';
 import path from 'node:path';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { realFolder } from './folder-identity.js';
 import { APP_SUPPORT_DIR_NAME, WINDOWS_APP_DIR_NAME, WINDOWS_BUNDLE_DATA_SUBDIR, getUserDataDir } from './paths.js';
 import * as workingState from './working-state.js';
 import { setupPlatform, setupWinRoots } from './setup-check.js';
@@ -122,7 +123,8 @@ export async function localInstalls({ repoPath = null, machineRows = [], candida
   const out = [];
   for (const { dir, kind } of dirs) {
     let real = dir;
-    try { real = realpathSync(dir); } catch { continue; }
+    real = realFolder(dir);   // F60: one install under two spellings is one
+    if (real === null) continue;
     if (seen.has(real)) continue;
     seen.add(real);
     let machineId = null;

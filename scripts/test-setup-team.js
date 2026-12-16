@@ -315,7 +315,7 @@ await tick(ana, ben);
 await be(ana); await page('code', 'ticket-search');
 ok(/Team project 2 people/.test(text(el(line('code', 'ticket-search')))), 'the line counts the people', text(el(line('code', 'ticket-search'))));
 await press(line('code', 'ticket-search'), 'stands-owner');
-ok(/Ana Kos \(you\) · started this project/.test(body()) && /Ben Ito as of their last update, /.test(body()) && /Remove Ben…/.test(body()) && /Project “ticket-search” Your (Claude Code|Codex) plans the tasks/.test(body()) && dock().querySelectorAll('.kit-drawer-card').map((c) => c.getAttribute('data-brain')).join() === 'team,agents,team' && !!el('su-team-invite'), 'the people, as of their last update; who plans; Invite more people behind one press', body());
+ok(/Ana Kos \(you\) · started this project/.test(body()) && /Ben Ito as of their last update, /.test(body()) && /Remove Ben…/.test(body()) && /Project “ticket-search” Your (Claude|Codex) plans the tasks/.test(body()) && dock().querySelectorAll('.kit-drawer-card').map((c) => c.getAttribute('data-brain')).join() === 'team,agents,team' && !!el('su-team-invite'), 'the people, as of their last update; who plans; Invite more people behind one press', body());
 const v0 = (await asMe(ana, () => W.WS.readTeam('code', 'ticket-search'))).version;
 await press('su-team-share', 'share-off');
 ok(lastBody('/share').handoffs === false && lastBody('/share').expect === v0 && /The short handoffs no longer go to the team\./.test(body()) && !!el('su-team-undo') && doc.activeElement.id === 'su-team-share', 'the switch: one press with the version that was on screen, its outcome, Undo, and the focus stays', body());
@@ -340,8 +340,8 @@ ok(JSON.stringify(globalThis.__asked) === '["work","ticket-search",{"needs":true
 { const t = await asMe(ben, () => W.WS.readTeam('work', 'ticket-search')); await asMe(ben, () => raw('POST', '/api/team/work/ticket-search/orchestrator/answer', JSON.stringify({ offer: t.view.orchestratorOffer.number, answer: 'accepted', agent: `codex/${ben.machine}`, expect: t.version }))); }
 await tick(ben, ana);
 await be(ana); await page('code', 'ticket-search'); await press(line('code', 'ticket-search')); await press('su-team-plan');
-const mine = dock().querySelectorAll('.su-opt').find((b) => /Claude Code/.test(text(b))); await press(mine.id);
-await press('su-team-plan-go'); ok(/Your Claude Code plans the tasks now\./.test(body()), 'and Ana takes it back for her own agent, at once', body());
+const mine = dock().querySelectorAll('.su-opt').find((b) => /Claude ·/.test(text(b))); await press(mine.id);
+await press('su-team-plan-go'); ok(/Your Claude plans the tasks now\./.test(body()), 'and Ana takes it back for her own agent, at once', body());
 {
   // Decided on her other window meanwhile: refused, read again, said; nothing is pressed by itself.
   await asMe(ana, async () => { const t = await W.WS.readTeam('code', 'ticket-search'); await W.TR.setTeamShare('code', 'ticket-search', { handoffs: false, expect: t.version }); });

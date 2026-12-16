@@ -33,6 +33,7 @@
 //             prompt}) while its changes wait to be committed, or null.
 
 import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
+import { rowName } from '../../shared/agent-name.js';
 
 const str = (v) => (typeof v === 'string' && v ? v : '');
 const W = (w) => (w && typeof w === 'object' ? str(w.simple) : str(w));
@@ -96,8 +97,7 @@ export function instructionsNeed(needs, states) {
   return null;
 }
 
-const LABELS = Object.freeze({ 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
-export const labelOfHarness = (id) => LABELS[id] || str(id);
+export const labelOfHarness = (id) => rowName(str(id));
 
 /** What is wrong in a section, said by its first item that is not ready: "No pages yet · add a source", never the section's "1 domain" (second review 4). '' when none. */
 export function firstUnready(sec) {

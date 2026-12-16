@@ -56,6 +56,7 @@ export const flow = {
     st.currentPath = j && j.repo && typeof j.repo.path === 'string' ? j.repo.path : '';
     st.copies = (j && Array.isArray(j.otherCopies) ? j.otherCopies : []).filter((c) => c && typeof c.path === 'string' && c.path)
       .map((c) => ({ path: c.path, display: typeof c.display === 'string' && c.display ? c.display : c.path, why: typeof c.whyText === 'string' ? c.whyText : '' }));
+    st.answered = !!(j && Array.isArray(j.knownCopies) && j.knownCopies.length);   // asked before, and answered
     st.current = j && j.repo && typeof j.repo.path === 'string' ? (j.repo.display || j.repo.path) : '';
     api.render();
   },
@@ -64,7 +65,7 @@ export const flow = {
     const name = st.project;
     const lead = '<p class="su-lead">Set ' + esc(name) + '’s folder: the folder on this computer that holds its files. The Curator only records where it is.</p>';
     if (st.loading) return lead + '<p class="su-lead" aria-busy="true">Looking for it on this computer…</p>';
-    if (this.settled(st)) return outcomeHtml('ready', 'There is no other copy of ' + name + ' on this computer any more.');
+    if (this.settled(st)) return outcomeHtml('ready', st.answered ? name + '’s folder is ' + st.current + '. The other copy stays where it is; you are not asked about it again.' : 'There is no other copy of ' + name + ' on this computer any more.');
     const use = (p, i, label) => ({ kind: i === 0 ? 'primary' : 'secondary', label, id: 'su-folder-use-' + i, attrs: { 'data-su-act': 'use-found', 'data-su-value': p } });
     // Both copies, each with its answer. Keeping the one that is set is an answer too.
     const both = st.copy ? (st.currentPath ? [{ icon: 'source', title: st.current, sub: 'the folder that is set now', path: st.currentPath, label: 'Keep this folder' }] : [])

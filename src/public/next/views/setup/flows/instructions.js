@@ -18,14 +18,14 @@
 
 import { button } from '../../../shared/button.js';
 import { drawerGroup } from '../../../shared/drawer.js';
+import { rowName } from '../../../shared/agent-name.js';
 import { planModel } from '../model.js';
 import { esc, words, railHtml, refusalHtml, directionsHtml, mainActs, outcomeHtml, missing, saidLine } from './common.js';
 import { undoHtml, undoButton, undoPress, cardChangesHtml, changeLines } from './common.js';
 
 export const STEPS = Object.freeze(['What it needs', 'What changes', 'Done']);
 const BLOCK_WORD = { current: 'up to date', older: 'an earlier section · Update available', none: 'no Curator section', edited: 'up to date, with your own words', custom: 'your own working-state section · left as it is', 'wrong-project': 'names another project', unreadable: 'could not be read' };
-const HARNESS_NAME = { 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'the Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
-const hname = (id) => HARNESS_NAME[id] || id;
+const hname = (id) => (id === 'claude-desktop' ? 'the ' : '') + rowName(id);
 const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
 /** The scan's file rows for the drawer group. Pure. */

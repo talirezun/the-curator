@@ -107,6 +107,9 @@ import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 // boolean, not `refuseIfReadonly`'s formatted error object. Same predicate, one
 // verdict — `parseReadonlyFlag` under it is already split out so the two entry
 // points cannot disagree.
+// v4.20.0 — which Claude made a save: a label on its line, from this bridge's parent process.
+import { sessionApp } from '../../src/brain/mcp-usage.js';
+import { placeFor } from '../../src/brain/save-place.js';
 import { isDomainReadonly } from '../../src/brain/files.js';
 // v3.64.0 (package K) — the injection-defence prose moved DOWN into
 // `src/brain/` so an in-process caller (chat.js) can reuse the exact wording
@@ -1105,12 +1108,12 @@ export const saveWorkingStateDefinition = {
           type: 'object',
           properties: {
             statement: { type: 'string', description: "e.g. '84 suites green'." },
-            observedAt: { type: 'string', description: "ISO time it was true; default: now." },
-            recheck: { type: 'string', description: "Command to re-derive it, e.g. 'npm test'." },
+            observedAt: { type: 'string', description: "ISO time; default: now." },
+            recheck: { type: 'string', description: "Command to check it again." },
           },
           required: ['statement'],
         },
-        description: "Point-in-time facts that pin a baseline; record even derivable ones.",
+        description: "Facts at a point in time; record even derivable ones.",
       },
       traps: {
         type: 'array', items: { type: 'string' },
@@ -1140,7 +1143,7 @@ export const saveWorkingStateDefinition = {
       // "camelCase is accepted" (both spellings still are).
       tasks: {
         type: 'array', items: { type: 'object' },
-        description: "Orchestrated only: [{id, state, pr?, note?, handoff?}], state in-progress|in-review|blocked|released. Team project: `handoff` tells the next person what they need; nothing private.",
+        description: "Orchestrated only: [{id, state, pr?, note?, handoff?}], state in-progress|in-review|blocked|released; as its reviewer {id, review: approved|changes-requested, commit?}. Team project: `handoff` says what the next person needs; nothing private.",
       },
       foundations_read: {
         type: 'object',
@@ -1148,7 +1151,7 @@ export const saveWorkingStateDefinition = {
       },
       repo_root: {
         type: 'string',
-        description: "Absolute path of a checkout with a `.curator-project` marker; refreshes the documents this project mirrors from that checkout: a folder source inside it, or a GitHub source whose origin it is (advisory, skipped with a reason otherwise).",
+        description: "Absolute path of a checkout with a `.curator-project` marker; refreshes the documents this project mirrors from that checkout: a folder source inside it, or a GitHub source whose origin it is (else skipped).",
       },
     },
     required: ['headline'],
@@ -1201,6 +1204,7 @@ export async function saveWorkingStateHandler(args, storage) {
     headline: args.headline,
     harness: args?.harness,
     model: args?.model,
+    place: placeFor(args?.harness, sessionApp()),
     replace: args?.replace === true,
     // v3.59.0 — advisory. The store decides whether a refresh runs (repo-owned
     // project, marker names this project, path reachable) and reports either
@@ -2669,6 +2673,7 @@ export async function saveSpecHandler(args, storage) {
   const baseVersion = typeof rawBv === 'string' && /^\s*\d+\s*$/.test(rawBv) ? Number(rawBv) : rawBv;
   const r = await saveSpec(project.domain, project.project, {
     scope: args?.scope, text: args?.text, baseVersion, harness: args?.harness, model: args?.model,
+    place: placeFor(args?.harness, sessionApp()),
   });
   if (!r.ok) {
     const out = { ok: false, reason: r.reason, error: r.message || r.reason };

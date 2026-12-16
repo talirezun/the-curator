@@ -79,7 +79,7 @@ function overviewOf(o = {}) {
 const planOf = (names = ['ticket-search', 'harbor-docs']) => ({ ok: true, projects: names.map((project) => ({ domain: 'early-computing', project, folder: project, ownership: 'own',
   files: [file('CLAUDE.md', 'older', { writes: true, diff: { after: '## Working state' } })] })) });
 
-const world = { ov: null, plan: null, posts: [], writes: [], plans: 0, runs: [], text: '## Working state', folder: null, copies: [] };
+const world = { ov: null, plan: null, posts: [], writes: [], plans: 0, runs: [], text: '## Working state', folder: null, copies: [], known: [] };
 const answer = (b) => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => JSON.parse(JSON.stringify(b)) });
 const row = (id, title, x) => ({ id, state: 'ready', words: W(title), route: null, act: null, ...x });
 const itemOf = (id) => (/^harness:/.test(id) ? { ok: true, id, kind: 'harness', title: W(id.slice(8)), rows: [row('mcp', 'Connected · settings entry'), row('skills', 'Update available', { state: 'update' }), row('last-call', '2 hr ago')], actions: [] }
@@ -102,7 +102,7 @@ globalThis.fetch = async (url, o = {}) => {
   if (u === '/api/setup/connect/plan') { world.plans++; return answer({ ok: true, token: 'c' + world.plans, items: [{ action: 'update', part: 'skills', words: W('Codex’s skills — update my-curator') }], otherWays: { prompt: 'p' } }); }
   if (u.startsWith('/api/setup/projects/')) {
     const set = world.folder;
-    if (o.method !== 'PUT') return answer({ ok: true, repoCandidates: [], repo: set ? { path: set, display: set.replace('/home/demo', '~') } : null, otherCopies: world.copies.map((c) => ({ path: c, display: c.replace('/home/demo', '~'), whyText: 'Claude Code has opened this folder.' })) });
+    if (o.method !== 'PUT') return answer({ ok: true, repoCandidates: [], repo: set ? { path: set, display: set.replace('/home/demo', '~') } : null, otherCopies: world.copies.map((c) => ({ path: c, display: c.replace('/home/demo', '~'), whyText: 'Claude Code has opened this folder.' })), knownCopies: world.known.map((c) => ({ path: c, display: c, known: true })) });
     const to = JSON.parse(o.body).path;
     if (!/^\/home\/demo\//.test(to)) return answer({ ok: false, words: W('That folder is not there.') });
     world.folder = to; return answer({ ok: true, path: to, display: to.replace('/home/demo', '~') });
@@ -435,6 +435,8 @@ for (const w of [true, false]) {
   ok(/Folder set: ~\/old\/alpha-notes\./.test(text(needCard())) && needCard().getAttribute('data-su-need') === 'done', '…the other one: “Folder set”', text(needCard()));
   await fresh({ ...two, copies: [] }); await SU.openSetupAt(copyDoor); await tick();
   ok(needCard().getAttribute('data-su-need') === 'done' && /There is no other copy of alpha-notes on this computer any more/.test(text(needCard())) && !needCard().querySelector('.btn-primary'), '…already over: it says so and offers nothing', text(needCard()));
+  world.known = ['/home/demo/old/alpha-notes']; await fresh({ ...two, copies: [] }); await SU.openSetupAt(copyDoor); await tick(); world.known = [];
+  ok(/alpha-notes’s folder is ~\/Projects\/alpha-notes\. The other copy stays where it is; you are not asked about it again\./.test(text(needCard())) && needCard().getAttribute('data-su-need') === 'done', '…answered before: it says the answer, never that the other copy is gone', text(needCard()));
   // Every other kind of need that leads to a project's or an agent's branch.
   const kinds = [['folder', P('tide-tables'), 'folder', { domain: 'early-computing', project: 'tide-tables' }], ['instructions', P('harbor-docs'), 'instructions', { domain: 'early-computing', project: 'harbor-docs' }], ['instructions, nothing left there', P('alpha-notes'), 'instructions', A],
     ['skills of an agent, from the project', P('harbor-docs'), 'skills', { harness: 'codex', domain: 'early-computing', project: 'harbor-docs' }], ['skills of an agent', 'harness:codex', 'skills', { harness: 'codex' }], ['connect', P('alpha-notes'), 'connect', { ...A, harness: 'codex' }], ['an agent’s connection', 'harness:claude-code', 'harness', { harness: 'claude-code' }]];

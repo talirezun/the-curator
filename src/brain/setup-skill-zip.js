@@ -3,8 +3,8 @@
  *
  * `GET /api/setup/skills/:name.zip` made its zip with macOS's `ditto`, so on
  * Windows and Linux it answered 501 while every view still drew the download
- * link. macOS keeps `ditto` (its bytes unchanged); every other platform uses
- * this writer: a plain ZIP (PKWARE APPNOTE 6.3.x), deflate or stored, the
+ * link. Since v4.20.0 (F32) every platform uses this writer, macOS too: `ditto`
+ * packed a hidden `._` file beside each file. A plain ZIP (PKWARE APPNOTE 6.3.x), deflate or stored, the
  * same layout `ditto -c -k --keepParent` gives — the folder itself at the
  * top, `<name>/…` inside, forward slashes.
  *
@@ -60,6 +60,7 @@ function collect(root) {
     if (st.isDirectory()) {
       out.push({ name: `${rel}/`, dir: true, mtime: st.mtime });
       for (const n of readdirSync(abs).sort()) {
+        if (n === '.DS_Store' || n.startsWith('._')) continue;   // macOS's own hidden files are no part of a skill
         if (out.length >= MAX_ENTRIES) throw new Error('The skill folder has too many files to zip.');
         walk(path.join(abs, n), `${rel}/${n}`);
       }

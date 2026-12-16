@@ -37,7 +37,7 @@ import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
 import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
-import { normaliseHarness } from '../brain/harness-names.js';
+import { normaliseHarness, harnessRowLabel } from '../brain/harness-names.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
@@ -511,10 +511,7 @@ async function listProjectsRows() {
   } catch { return []; }
 }
 
-function labelOfHarness(id) {
-  const L = { 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' };
-  return L[id] || id;
-}
+const labelOfHarness = harnessRowLabel;
 
 function useWordsOf(useBy, domain, project, now) {
   // A call that named no domain counts for the name (older lines of the log).
@@ -640,7 +637,7 @@ async function connectFacts(rows, now, saves = [], readBy = new Set()) {
     if (!bridgeOk && !entryBroken && !usedHere && !removedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
     // v4.18.0 (P7): the terminal Claude Code is named apart from the Claude app's Code tab.
-    const label = r.id === 'claude-code' ? labelOfHarness(r.id) : r.label || labelOfHarness(r.id);
+    const label = labelOfHarness(r.id, r.label);
     const skills = skillsAnswerOf(r);
     const wroteAt = connectWrittenAt(r.id);
     // v4.19.0 (F17): the same proof as the project page's "can continue": a session
@@ -704,7 +701,7 @@ function harnessExtras(item, r, { entryBroken = false, manual = false, working =
   item.failed = entryBroken || lc.failed === true;
   if (item.failed) {
     item.failure = entryBroken ? { how: 'entry', undone: false, report: '' }
-      : { how: lc.how, undone: lc.undone === true, report: failureReport({ label: r.label || labelOfHarness(r.id), harness: r.id, platform: platformNow(), version: appVersion, f: lc }) };
+      : { how: lc.how, undone: lc.undone === true, report: failureReport({ label: labelOfHarness(r.id, r.label), harness: r.id, platform: platformNow(), version: appVersion, f: lc }) };
   }
   // F24: the one answer; amber only for an agent that has read or saved a project here.
   const skills = skillsAnswerOf(r);
@@ -1176,7 +1173,7 @@ export async function harnessItem(p, now) {
   const short = skills.status === 'part' || skills.status === 'missing';
   if (!r && !lastCall) return null;
   const bridgeOk = !!(r && r.bridge && r.bridge.state === STATES.OK);
-  const label = (r && r.label) || labelOfHarness(p.harnessId);
+  const label = labelOfHarness(p.harnessId, r && r.label);
   const id = `harness:${p.custom ? 'custom:' : ''}${p.harnessId}`;
   const wroteAt = connectWrittenAt(p.harnessId);
   let runs = [];

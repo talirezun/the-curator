@@ -210,8 +210,12 @@ import { harnessId, normaliseHarness, KNOWN_HARNESS_IDS } from './harness-names.
 // v4.18.0 — the Spec and the task rule: pure, no imports, no stdout.
 import {
   SPEC_FILENAME, SPEC_MAX_BYTES, SPEC_MAX_TASKS, parseSpec, serialiseSpec, taskBoard, isAgent,
-  sanitiseTaskReports, readTaskReports, removedTaskIds, changedTaskIds,
+  sanitiseTaskReports, readTaskReports, readTaskReviews, newestBuildReport, removedTaskIds, changedTaskIds,
 } from './spec.js';
+// v4.20.0 — the plan at an earlier time, from the Spec lines of the journals. Pure.
+import { planLines, planFieldFor, foldPlan } from './plan-history.js';
+// v4.20.0 — which Claude made a save: one optional word on its line.
+import { notePlace, placeField } from './save-place.js';
 // v4.19.0 — Team projects: the pure rules (no imports with I/O, no stdout), and
 // the fixed sentences that frame another person's text.
 import {
@@ -3507,6 +3511,7 @@ function parseJournalLines(text, { withSpec = false } = {}) {
     if (!t) continue;
     try {
       const rec = JSON.parse(t);
+      notePlace(rec);
       // v4.18.0 — a `kind: 'spec'` line records a Spec save (save_spec), not a
       // handoff: every handoff reader skips it, so a Spec save never becomes a
       // scope's "newest save" or headline. Save history asks for it.
@@ -3761,6 +3766,7 @@ export async function saveWorkingState(project, input = {}) {
   // in the Spec is KEPT and named in `taskReport` (never refused).
   const tk = sanitiseTaskReports(input.tasks, { label: 'tasks' });
   push(tk.notes);
+  if (tk.records.some((r) => r.review)) await stampReviews(project, projectSlug, tk.records);
   data.tasks = tk.items;
   // v4.19.0 — `tasks[].handoff`: the short text for the TEAM. Only in a Team
   // project; anywhere else the field is ignored, exactly as before it existed.
@@ -3949,6 +3955,7 @@ export async function saveWorkingState(project, input = {}) {
       model: model.text || null,
       // v3.77.0 — the Curator version that wrote this save (additive).
       ...(curatorVersion() ? { curator: curatorVersion() } : {}),
+      ...placeField(input.place),
       headline: hl.text,
       bytes: Buffer.byteLength(doc, 'utf8'),
       // v4.18.0 — the task records this save tags (absent when none, so every
@@ -4680,7 +4687,10 @@ async function readPairJournalFacts(domain, prefix, scopeDir, machine, now, opts
   if (!jAbs) return absent();
   const tail = await readTail(jAbs, INDEX_JOURNAL_TAIL_BYTES);
   if (!tail) return absent();
-  const f = journalFacts(parseJournalLines(tail.text), now, opts);
+  let entries = parseJournalLines(tail.text);
+  // v4.20.0: Spec lines can fill this small tail; the newest handoff is then further back.
+  if (!entries.length && tail.truncated) entries = parseJournalLines((await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) || tail).text);
+  const f = journalFacts(entries, now, opts);
   // DERIVED FROM readTail's OWN SIGNAL, never guessed. A journal past
   // INDEX_JOURNAL_TAIL_BYTES has history this read cannot see, so any count
   // taken over it is a LOWER BOUND — and a consumer that draws it as a
@@ -10804,7 +10814,7 @@ export async function listProjectAgents(domain, project, { orchestrator = null }
 }
 
 /** Every task report on every save of a project, newest first. Never throws. */
-export async function collectTaskReports(domain, project) {
+export async function collectTaskReports(domain, project, { tailBytes = 128 * 1024 } = {}) {
   const prefix = projectPrefix(domain, project);
   if (prefix === null) return [];
   const out = [];
@@ -10812,16 +10822,17 @@ export async function collectTaskReports(domain, project) {
     const rel = `${prefix}${agent}/${JOURNAL_FILENAME}`;
     const seam = await orchestrationReadSeam(domain, rel);
     if (!seam.abs) continue;
-    const tail = await readTail(seam.abs, 128 * 1024);
+    const tail = await readTail(seam.abs, tailBytes);
     if (!tail) continue;
     const entries = parseJournalLines(tail.text);
     const newestAt = entries.length ? Date.parse(entries[entries.length - 1].at) : NaN;
     for (const e of entries) {
       const tasks = readTaskReports(e.tasks);
       const at = Date.parse(e.at);
-      if (!tasks.length || !Number.isFinite(at)) continue;
+      const reviews = readTaskReviews(e.tasks);
+      if ((!tasks.length && !reviews.length) || !Number.isFinite(at)) continue;
       out.push({
-        agent, at, tasks, via: seam.via,
+        agent, at, tasks, ...(reviews.length ? { reviews } : {}), via: seam.via,
         headline: typeof e.headline === 'string' ? neutraliseProtocol(e.headline).slice(0, MAX_HEADLINE_CHARS) : null,
         // The pair's CURRENT save: its text is still on disk to open.
         current: at === newestAt,
@@ -10852,10 +10863,99 @@ export async function readTaskBoard(domain, project) {
   return { orch, agents, spec, board, reports };
 }
 
+/**
+ * v4.20.0 — THE PLAN'S TASKS AT AN EARLIER TIME. Never throws; reads only.
+ * Contract and example: the API doc (docs/api-reference.md, GET …/plan-at).
+ *
+ * The plan of a moment is the newest Spec version saved by then, in whichever
+ * journal holds it (who plans may have changed). Its lines are folded
+ * (plan-history.js); then the workers' reports saved by then move the tasks by
+ * the one rule (spec.js taskBoard). What the history does not hold is named:
+ * `known: false` with a reason, or `complete: false` with the ids.
+ */
+export async function readPlanAt(domain, project, at) {
+  const t = typeof at === 'number' ? at : Date.parse(at);
+  if (!Number.isFinite(t)) return { ok: false, reason: 'invalid-at', message: '`at` is a time.' };
+  const inner = project !== undefined && project !== null && project !== '' ? String(project) : domain;
+  const prefix = isSafeSegment(domain) ? projectPrefix(domain, inner) : null;
+  if (prefix === null) return { ok: false, reason: 'invalid-state-project', message: 'That is not a usable project name.' };
+  const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
+  const base = { ok: true, domain, project: inner, at: iso(t) };
+  const all = []; let cut = false;
+  for (const agent of await projectFolders(domain, prefix)) {
+    const seam = await orchestrationReadSeam(domain, `${prefix}${agent}/${JOURNAL_FILENAME}`);
+    const tail = seam.abs ? await readTail(seam.abs, MAX_JOURNAL_TAIL_BYTES) : null;
+    if (!tail) continue;
+    const lines = planLines(parseJournalLines(tail.text, { withSpec: true }));
+    if (!lines.length) continue;
+    if (tail.truncated) cut = true;
+    all.push({ agent, lines, from: foldPlan(lines).from });
+  }
+  const froms = all.map((x) => x.from).filter(Number.isFinite);
+  const from = froms.length ? Math.min(...froms) : null;
+  const no = (reason) => ({ ...base, known: false, reason, from: iso(from), complete: false, tasks: [], unknown: [], missing: 0 });
+  let best = null;
+  for (const x of all) {
+    const till = x.lines.filter((l) => l.at <= t);
+    const last = till[till.length - 1];
+    if (last && (!best || last.version > best.last.version || (last.version === best.last.version && last.at > best.last.at))) best = { agent: x.agent, till, last };
+  }
+  const orch = await readOrchestration(domain, inner);
+  if (!orch.on) return no('not-orchestrated');
+  if (!best) {
+    const started = all.some((x) => x.lines[0].version === 1);
+    if (all.length) return no(started && !cut ? 'no-plan-yet' : 'before-history');
+    return no(orch.spec ? 'before-history' : 'no-plan');
+  }
+  // Another person plans now: their saves are not in these journals, so nothing after this person's own last plan is known.
+  if (orch.team && orch.team.plan && orch.team.plan.source === 'team' && !all.some((x) => x.lines.some((l) => l.at > t))) return no('other-person');
+  const s = foldPlan(best.till);
+  if (s.of === null) return no('before-history');
+  const tasks = [...s.known.values()].sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
+  const reports = (await collectTaskReports(domain, inner, { tailBytes: MAX_JOURNAL_TAIL_BYTES })).filter((r) => r.at <= t);
+  const board = taskBoard({
+    spec: { tasks: tasks.map((r) => ({ id: r.id, title: r.title, status: r.state, by: r.by || null, review: r.review || null, pr: r.pr || null, needs: [], merge: null, note: null })) },
+    specSavedMs: best.last.at, reports,
+  });
+  return {
+    ...base, known: true, reason: s.complete ? null : 'incomplete', from: iso(from), complete: s.complete,
+    version: best.last.version, savedAt: iso(best.last.at), orchestrator: best.agent,
+    tasks: board.tasks.map((b, i) => ({
+      id: b.id, title: neutraliseProtocol(b.title), state: b.state, source: b.source, by: b.by, review: b.review, pr: b.pr,
+      // When this state began: the report's time, or the plan save that first said it; null = before the history.
+      since: iso(b.source === 'report' ? b.since : tasks[i].since),
+      planState: tasks[i].state,
+      ...(b.reviewed ? { reviewed: { ...b.reviewed, at: iso(b.reviewed.at), ...(b.reviewed.note ? { note: neutraliseProtocol(b.reviewed.note) } : {}) } } : {}),
+    })),
+    unknown: [...s.unknown], missing: Math.max(0, s.of - s.known.size),
+  };
+}
+
 /** The workers: every agent minus the orchestrator minus `excluded`. Pure. */
 export function workersOf(agents, orch) {
   const ex = new Set((orch && orch.excluded) || []);
   return (agents || []).map((a) => a.agent).filter((a) => a !== (orch && orch.orchestrator) && !ex.has(a));
+}
+
+/**
+ * v4.20.0 (F59) — WHAT A REVIEW WAS ABOUT, stamped by the store on the reviewer's own
+ * line: `of`, the time of the builder's newest report as this computer knows it (null: none
+ * yet), and the pull request when the reviewer did not name it. A report the reviewer had not
+ * received yet is therefore not covered. Without a board nothing is stamped, and the
+ * result then reads as outdated, never as approved. Never throws.
+ */
+async function stampReviews(domain, project, records) {
+  try {
+    const tb = await readTaskBoard(domain, project);
+    const reports = await collectTaskReports(domain, project);
+    for (const r of records) {
+      const t = r.review && tb.board ? tb.board.tasks.find((x) => x.id === r.id) : null;
+      if (!t) continue;
+      const at = newestBuildReport(reports, t);
+      r.of = at === null ? null : new Date(at).toISOString();
+      if (!r.pr && t.pr) r.pr = t.pr;
+    }
+  } catch { /* unstamped */ }
 }
 
 /** v4.18.0 — save_working_state `tasks`: which do not move a task, in words. */
@@ -10871,6 +10971,9 @@ async function taskReportFor(domain, project, me, records) {
   for (const r of records) {
     const t = tasks.get(r.id);
     if (!t) out.push(`${r.id} is not in the Spec, so it does not move a task.`);
+    else if (r.review && t.by === me) out.push(`${r.id}: you have this task, so your own review of it does not count.`);
+    else if (r.review && t.review !== me) out.push(`${r.id}: the Spec does not name you as its reviewer, so the result is kept in the handoff and does not count.`);
+    else if (r.review && !r.state) continue;
     else if (t.by !== me) out.push(`${r.id} is not yours in the Spec, so it does not move the task.`);
     else if (t.status === 'merged' || t.status === 'canceled') out.push(`${r.id} is ${t.status} in the Spec; only the orchestrator changes that.`);
   }
@@ -11121,15 +11224,19 @@ export async function saveSpec(domain, project, input = {}) {
     try { await writeFileAtomic(specAbs2, text, 'utf8'); } catch (err) {
       return { ok: false, reason: 'io', message: `Could not write ${SPEC_FILENAME}: ${scrubPaths(String(err?.message ?? err))}` };
     }
-    const changed = changedTaskIds(cur, parseSpec(text));
+    const nextSpec = parseSpec(text);
+    const changed = changedTaskIds(cur, nextSpec);
     let journalWritten = true;
     try {
+      const past = await readTail(journalAbs, MAX_JOURNAL_TAIL_BYTES);
+      const plan = planFieldFor(planLines(past ? parseJournalLines(past.text, { withSpec: true }) : []), nextSpec.tasks, changed);
       await appendFile(journalAbs, `${JSON.stringify({
         at: saved, scope, machine, harness: hl.text || null, model: md.text || null,
         ...(curatorVersion() ? { curator: curatorVersion() } : {}),
+        ...placeField(i.place),
         kind: 'spec', version, changed: changed.slice(0, SPEC_MAX_TASKS),
         headline: `Spec v${version}${changed.length ? `: ${changed.slice(0, 6).join(', ')}${changed.length > 6 ? '…' : ''} changed` : ''}`,
-        bytes: Buffer.byteLength(text, 'utf8'),
+        bytes: Buffer.byteLength(text, 'utf8'), plan,
       })}\n`, 'utf8');
     } catch (err) {
       journalWritten = false;
@@ -11405,6 +11512,9 @@ function teamTaskNotices(view, me, records) {
     const t = view.tasks.find((x) => x.id === r.id);
     const asked = view.offers.find((o) => o.task === r.id);
     if (!t) out.push({ task: r.id, code: 'not-in-tasks' });
+    // v4.20.0: a result counts among this person's own agents; it is not part of what a Team project sends.
+    else if (r.review && (view.offers.some((o) => o.task === r.id && o.kind === 'review') || t.review !== me || t.by === me || (t.person && t.person !== view.me.id) || !(view.plan && view.plan.source === 'own'))) out.push({ task: r.id, code: 'review-stays-here' });
+    else if (r.review && !r.state) continue;
     else if (asked && !(t.reviewAnswer === 'accepted' && t.review === me)) out.push({ task: r.id, code: 'waits-for-your-person' });
     else if (t.reviewAnswer === 'accepted' && t.review === me) continue;
     else if (t.by !== me) {
@@ -11419,6 +11529,7 @@ function teamTaskWords(x) {
   if (x.code === 'not-in-tasks') return `${x.task} is not in the Tasks, so it does not move a task and is not sent.`;
   if (x.code === 'waits-for-your-person') return `${x.task} waits for your person to accept it in The Curator. Your report is kept here, moves nothing and is not sent.`;
   if (x.code === 'merged' || x.code === 'canceled') return `${x.task} is ${x.code} in the Tasks; only the orchestrator changes that.`;
+  if (x.code === 'review-stays-here') return `${x.task}: the result of your review is kept on this side and is not sent to the other people. Say it in \`handoff\` too.`;
   const who = x.code === 'someone-else-has-it' ? `: another person${x.login ? ` (@${x.login})` : ''} has it now` : '';
   return `${x.task} is not yours in the Tasks${who}. Your report is kept here as a note; it moves nothing and is not sent.`;
 }
@@ -11725,7 +11836,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
   const handoffFor = async (t) => {
     const id = t.id;
     const allowed = new Set([t.by, t.review, orch.orchestrator, you].filter(Boolean));
-    const r = tb.reports.find((x) => (allowed.has(x.agent) || (Number.isFinite(specMs) && x.at <= specMs)) && x.tasks.some((k) => k.id === id));
+    const r = tb.reports.find((x) => (allowed.has(x.agent) || (Number.isFinite(specMs) && x.at <= specMs)) && (x.tasks.some((k) => k.id === id) || (x.reviews || []).some((k) => k.id === id)));
     if (!r) return null;
     const h = { agent: r.agent, saved: new Date(r.at).toISOString(), headline: r.headline };
     if (r.current && r.agent !== you && textBudget > 0) {
@@ -11741,11 +11852,13 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     return h;
   };
   if (tb.team) return teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor });
+  // v4.20.0 (F59): the review's result reaches the one who builds and the one who plans, also in a cheap check-in.
+  const rv = (t) => (t.reviewed ? { reviewed: { ...t.reviewed, at: new Date(t.reviewed.at).toISOString(), ...(t.reviewed.note ? { note: neutraliseProtocol(t.reviewed.note) } : {}) } } : {});
   const yourTasks = [];
   for (const t of mineAll) {
-    if (unchanged) { yourTasks.push({ id: t.id, state: t.state }); continue; }
+    if (unchanged) { yourTasks.push({ id: t.id, state: t.state, ...rv(t) }); continue; }
     yourTasks.push({
-      id: t.id, title: t.title, state: t.state, needs: t.needs, after: t.after, pr: t.pr, review: t.review,
+      id: t.id, title: t.title, state: t.state, needs: t.needs, after: t.after, pr: t.pr, review: t.review, ...rv(t),
       merge: t.merge, note: t.note, handoff: await handoffFor(t),
     });
   }
@@ -11770,7 +11883,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     out.agents = tb.agents.map((a) => ({
       agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) ? 'excluded' : 'worker',
       ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
-      tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state })),
+      tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...rv(t) })),
     }));
   }
   return { field: out, sha256: spec ? spec.sha256 : null };

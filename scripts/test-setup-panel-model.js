@@ -422,7 +422,6 @@ const PRO = await import('../src/public/next/shared/pro.js');
 const BR = await import('../src/public/next/shared/brains.js');
 const { homePageHtml } = await import('../src/public/next/views/home/page.js');
 const HMM = await import('../src/public/next/views/home/model.js');
-const { DOWNLOAD_SKILLS, DOWNLOAD_SKILL } = await import('../src/public/next/views/setup/page.js');
 const headOf = (html) => (/<h3 class="su-sec-hh"><button[^>]*data-su-id="connect"[^]*?<\/h3>/.exec(html) || [''])[0];
 const noSvg = (h) => h.replace(/<svg[^]*?<\/svg>/g, '');
 
@@ -512,7 +511,7 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
   ok((cm.rows[1].download || []).join() === 'my-curator,curator-continuity', 'the row names the zips to download');
   for (const pro of [false, true]) {
     const html = panelHtml(OV, { pro, open: 'connect', connect: { step: 3, harnesses: HARN, harness: 'claude-desktop', role: 'build', label: 'Claude app', checklist: CL, runId: 'r' } });
-    ok(/<button[^>]*data-su-act="download-skills"[^>]*data-su-skills="my-curator,curator-continuity"/.test(html) && html.includes('>' + DOWNLOAD_SKILLS + '<'), (pro ? 'Pro' : 'Simple') + ': a "Download the skills" press beside the row');
+    ok(['my-curator', 'curator-continuity'].every((n) => new RegExp('<button[^>]*data-su-act="download-skills"[^>]*data-su-skills="' + n + '"').test(html) && html.includes('>Download ' + n + '.zip<')), (pro ? 'Pro' : 'Simple') + ': F33, one press per file, both under the row');
     ok(/Customize › Skills › Upload a skill/.test(visible(html)), (pro ? 'Pro' : 'Simple') + ': where they go is said');
     ok(!/upload_only/.test(html), (pro ? 'Pro' : 'Simple') + ': no leaked code word "(upload_only)"');
     ok(proGuardFaults(html).length === 0, (pro ? 'Pro' : 'Simple') + ': the guard passes');
@@ -522,7 +521,7 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
     { id: 'm', part: 'mcp', action: 'add', words: { simple: 'The Claude app’s settings — add My Curator, The Curator’s MCP server', pro: 'x' } },
     { id: 's', part: 'skills', action: 'refuse', reason: 'upload_only', words: { simple: 'The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', pro: 'x' } }] };
   const s2 = panelHtml(OV, { open: 'connect', connect: { step: 2, harnesses: HARN, harness: 'claude-desktop', role: 'knowledge', label: 'Claude app', plan: PLAN_APP } });
-  ok(/data-su-act="download-skills"[^>]*data-su-skills="my-curator,curator-continuity"/.test(s2) && s2.includes('>Download the skills<'), 'step 2 (Knowledge): the upload row offers both skills (v4.19.0, F24)');
+  ok(['my-curator', 'curator-continuity'].every((n) => new RegExp('<button[^>]*data-su-act="download-skills"[^>]*data-su-skills="' + n + '"').test(s2) && s2.includes('>Download ' + n + '.zip<')), 'step 2 (Knowledge): the upload row offers both skills (v4.19.0, F24)');
   ok(!/the setup prompt does it/.test(visible(s2)), 'step 2: no false "the setup prompt does it" for an upload');
   // Step 3's outcome: the refused upload is one line titled by its part, said once, with no second Download.
   const APPLY_APP = { ok: true, runId: 'r', results: [{ id: 'm', part: 'mcp', outcome: 'written', words: { simple: 'x' } },
@@ -532,6 +531,19 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
   const s3 = panelHtml(OV, { open: 'connect', connect: { step: 3, harnesses: HARN, harness: 'claude-desktop', role: 'knowledge', label: 'Claude app', outcome: APPLY_APP, runId: 'r',
     checklist: { ok: true, rows: [{ id: 'mcp', state: 'waiting', words: { simple: 'Waiting', pro: 'w' } }, { id: 'skills', state: 'unknown', words: { simple: 'Can’t be seen from here', pro: 'p' }, download: ['my-curator'] }] } } });
   ok((s3.match(/data-su-act="download-skills"/g) || []).length === 1, 'one Download press on the screen (the checklist row), not one per mention');
+  // F33: a press starts ONE download, says which, and leaves both buttons where they were.
+  {
+    const { flow } = await import('../src/public/next/views/setup/flows/connect.js').then((m) => ({ flow: m.flow || m.default }));
+    const { downloadSkill, skillButtonsHtml } = await import('../src/public/next/views/setup/flows/common.js');
+    const got = []; const st = {}; let drawn = 0;
+    const el = (n) => ({ getAttribute: (k) => (k === 'data-su-skills' ? n : null) });
+    const api = { download: (f) => got.push(...f.map((x) => x.href)), render: () => { drawn++; }, focus: () => true };
+    downloadSkill(el('my-curator'), st, api);
+    ok(got.join() === '/api/setup/skills/my-curator.zip' && /^Downloading my-curator\.zip\./.test(st.copied) && drawn === 1, 'one press, one file', [got, st.copied]);
+    downloadSkill(el('curator-continuity'), st, api); downloadSkill(el('../x'), st, api); downloadSkill(el('my-curator,curator-continuity'), st, api);
+    ok(got.length === 2 && got[1] === '/api/setup/skills/curator-continuity.zip', 'the other press, the other file; nothing else is ever fetched', got);
+    ok((skillButtonsHtml().match(/<button /g) || []).length === 2 && !!flow, 'both buttons are there before and after');
+  }
   const RW = await import('../src/brain/setup-install/words.js');
   const uo = RW.REASONS.upload_only;
   ok(!/upload_only/.test(uo[0] + uo[1]) && /Customize › Skills › Upload a skill/.test(uo[0]) && /download/.test(uo[0]), 'the installer\'s own words say where, with no code word', uo);

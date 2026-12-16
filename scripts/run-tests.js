@@ -27,7 +27,7 @@ import { readdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createRunRoot, suiteEnv, endSuite, installRootCleanup } from './test-helpers/temp-root.js';
+import { createRunRoot, suiteEnv, endSuite, installRootCleanup, processesOf, endLeftProcesses } from './test-helpers/temp-root.js';
 import { hasTransientMarker, hasModelVarianceMarker, classifyLiveOutcome } from './ci-flake.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -397,6 +397,12 @@ const OFFLINE = [
   'test-quiet-tick.js',              // v4.19.0 the two once-a-minute background looks (Health's scan, the map's layouts) rest after one that found nothing until something changes: the rule under a driven clock, then the REAL watcher and write epoch
   'test-resource-budget.js',         // v4.19.0 THE RESOURCE GATE's short half: the REAL server on a 12-project computer — a page load's git processes and bytes, nothing at all for an open window's timers or a closed one, nothing storable by a browser, what the app and the MCP load at start. Real idle time per state: scripts/resource-gate.mjs, before a release
   'test-temp-root.js', // v4.18.2 GUARD: the runner leaves nothing in the OS temp folder
+  'test-lane-arrived.js', // v4.20.0 GUARD (F44): "Back up now" is asked only for a handoff that has not arrived; real git, three computers: the lane off, stopped, half arrived, damaged, two projects
+  'test-plan-history.js', // v4.20.0 the plan at an earlier time: the journal line's `plan`, readPlanAt, and what it says it does not know
+  'test-save-place.js', // v4.20.0 which Claude made a save: `place` on its line, from the bridge's parent process and never from clientInfo
+  'test-task-review.js', // v4.20.0 (F59) the result of a review: only from the reviewer the plan names, and never for a later state
+  'test-other-copies.js', // v4.20.0 GUARD (F63) "Another copy of ‹project›" ends when the person chose the folder; only a copy that was not there asks again; page, Home, widget and Setup agree
+  'test-agent-name.js', // v4.19.1 GUARD (F38, F46): one agent, one name on every screen; 'Claude' where a save does not say which
   'test-reading-plan.js',                    // v3.67.0 H. "Suggest a reading plan" (src/brain/reading-plan.js + /api/reading-plan): the free arm's rules in order (a curator-shaped project proposes the acceptance picture's plan at Standard 64 KB; brief-named and skeleton documents stay on request; placeholders ignored); the AI arm through a fake generateText (JSON mode, openings only, data-framed; unknown/invalid/duplicate proposals dropped and named; spent === spentFromUsage; unpriced runs); needs_key 400; nothing written (fingerprint); zero network.
   'test-manifest-forward-compat.js',        // v3.68.1. The forward-compatible foundations reader: a manifest version above 1 reads as "saved by a newer version of The Curator" (code manifest-newer) on every read; every write path refuses with that code and leaves the manifest's sha256 and the folder untouched; no store/MCP/route/view text says fix or remove; malformed manifests keep their handling; unknown top-level and per-document keys round-trip after the known keys, capped (32 keys, 4 KB) and named; every real-shaped v1 fixture rewrites byte-identical to v3.68.0's golden output.
   'test-foundations-sources.js',            // v3.69.0, ONE PROJECT MANY SOURCES. The manifest model and the LOWEST-VERSION writer: every existing v1 shape (one fixture per contract row, produced by the v3.68.0 writer's formula over a FROZEN copy of the v3.68.0 validator) reads into the model and round-trips byte-identical; random models prove the version gate and idempotence, and the frozen v3.68.0 validator REFUSES every v2 output and ACCEPTS every v1 output seeing the same documents -- so an older machine never rewrites (never corrupts) a mixed project. Then a mixed project through a fake GitHub and real folders: per-group freshness, `sources[]`, refresh-every-source with one source answering 500 (reported, left byte-identical, the manifest written ONCE by a write spy), slug collisions landing under a readable suffix, the 8-source cap, the lock, D4 (a save over a mirrored slug refused, a new one fine), a group pruned with its last document and a mixed project written at v1 again, no tombstone, a folder mirror rooted at the checkout's top level, the advisory repo_root refresh's (a)/(b) arms, and the checklist annotations per mode.
@@ -1095,7 +1101,7 @@ function tempRoot() {
   if (!_tempRoot) {
     try {
       _tempRoot = createRunRoot();
-      installRootCleanup(_tempRoot, { onSignal: () => { try { if (_currentChild) _currentChild.kill('SIGKILL'); } catch { /* gone */ } } });
+      installRootCleanup(_tempRoot, { onSignal: () => { try { if (_currentChild) _currentChild.kill('SIGKILL'); } catch { /* gone */ } for (const p of processesOf(_tempRoot)) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } } } });
     } catch { _tempRoot = null; }
   }
   return _tempRoot;
@@ -1131,16 +1137,22 @@ function runSuite(file, { stripCreds, timeoutMs }) {
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
 
-    const timer = setTimeout(() => {
+    let timedOut = false;
+    const timer = setTimeout(async () => {
+      timedOut = true;
+      _currentChild = null;
       child.kill('SIGKILL');
+      const procs = root ? await endLeftProcesses(root, { except: [child.pid] }) : [];
       const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root);
-      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out, left });
+      resolve({ file, ok: false, ms: Date.now() - started, reason: 'TIMEOUT', out, left, procs });
     }, timeoutMs);
 
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
+      if (timedOut) return; // the timer answers, and cleans up
       clearTimeout(timer);
       _currentChild = null;
+      const procs = root ? await endLeftProcesses(root) : []; // before the files: a live process writes more
       const left = root && showLeftovers ? countFiles(root) : null;
       if (root) endSuite(root); // delete whatever the suite left behind
       const ms = Date.now() - started;
@@ -1222,7 +1234,7 @@ function runSuite(file, { stripCreds, timeoutMs }) {
         || /^[^\n]*\b\d+\s+passed\b/m.test(out);
       const skipped = announcesSkip && !reportedAssertions;
       const ok = code === 0 && !failMarker;
-      resolve({ file, ok, ms, code, skipped, out, left });
+      resolve({ file, ok, ms, code, skipped, out, left, procs });
     });
   });
 }
@@ -1328,6 +1340,8 @@ function tail(out, n = 12) {
         : '\x1b[31m✗ FAIL\x1b[0m';
     console.log(`  ${label}  ${file.padEnd(38)} ${(r.ms + 'ms').padStart(7)}${isLive ? '  (live)' : ''}`);
     if (showLeftovers && r.left != null) console.log(`         left behind: ${r.left} file${r.left === 1 ? '' : 's'} (deleted)${r.left > 0 ? '  \x1b[33m<- this suite does not clean up after itself; register its temp folders with removeOnExit() (scripts/test-helpers/own-temp.cjs)\x1b[0m' : ''}`);
+    // v4.19.1: always said, in a full run too — a process outlives the run, a file does not.
+    for (const p of r.procs || []) console.log(`         \x1b[33mleft running (ended): pid ${p.pid} ${p.command}\x1b[0m`);
     if (r.inconclusive && r.variance) {
       console.log(`         ⚠ inconclusive — model variance: the code did its job and the model chose the outcome. NOT counted as a failure.`);
       for (const l of String(r.out || '').split('\n').filter((x) => /INCONCLUSIVE \(model variance\)/.test(x)).slice(0, 6)) console.log('           ' + l.trim().slice(0, 300));
@@ -1358,6 +1372,13 @@ function tail(out, n = 12) {
     `${skipped.length ? ` · ${skipped.length} skipped` : ''}`
   );
   console.log(`  ────────────────────────────────────────\n`);
+
+  const leavers = results.filter((r) => r.procs && r.procs.length);
+  if (leavers.length) {
+    console.log('  ⚠ Suites that left processes running (ended by the runner; end them in the suite, also on failure):');
+    for (const r of leavers) console.log(`    ⚠ ${r.file}: ${r.procs.length}`);
+    console.log('');
+  }
 
   if (inconclusive.length) {
     console.log('  ⚠ INCONCLUSIVE (transient provider errors or model variance — not gating the build):');

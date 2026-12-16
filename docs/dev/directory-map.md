@@ -67,7 +67,7 @@ src/
                     the synced folder recorded as `curator.workTree` in the sync repo's git config
     atomic-write.js — writeFileAtomic / writeFileAtomicSync (0600 option); v4.1.2: on win32 the rename
                     retries EPERM/EACCES/EBUSY, at most 7 attempts (~2.75 s); one rename elsewhere
-    setup-skill-zip.js — v4.1.2: builds a skill's zip in-process off macOS (macOS keeps `ditto`)
+    setup-skill-zip.js — v4.1.2: builds a skill's zip in-process, on every platform since v4.20.0
     reserved-names.js — page names Windows keeps for devices (con, nul, com1…): `writePage` and synthesis never create one; an existing page is left alone
     sync-deletions.js — v4.2.1 the Sync deletion guard's pure half: the threshold (more than 5 files, a whole domain, or ≥3 files over 10%), the confirm token, the words; no git, no file system
     sync-safety.js — what Sync must not send: secret-shaped names, nested repositories, plugin settings holding a key; no git, no network

@@ -108,5 +108,14 @@ ok(stamp() !== g0, 'CONTROL: a handoff that waits on GitHub is a new result, wri
 const g1 = stamp(); await keepGh(T0 + 140 * MIN, null);
 ok(stamp() !== g1 && (await last(T0 + 140 * MIN)).reading.sync.incomingCheckedAt === null, 'CONTROL: "not asked" is not "asked"');
 
+console.log('\nF60: a reading an older version kept is not drawn again');
+const T9 = T0 + 200 * MIN;
+await keep(T9);
+const old = JSON.parse(fs.readFileSync(json(), 'utf8'));
+fs.writeFileSync(json(), JSON.stringify({ ...old, format: 1 }));
+ok(await last(T9 + MIN) === null, 'it could still say "another copy" of one folder: the page waits for the check');
+await keep(T9 + 2 * MIN);
+ok((await last(T9 + 2 * MIN)) !== null && JSON.parse(fs.readFileSync(json(), 'utf8')).format === old.format, 'and the first check, also one with the same result, replaces it');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

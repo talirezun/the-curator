@@ -26,7 +26,7 @@
  *   §9  findOtherCopies (B3): local refs only, never a fetch, never the set
  *       folder itself
  */
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, readFileSync, readdirSync, existsSync, symlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -375,6 +375,28 @@ section('§9 findOtherCopies (B3) — local refs only, never a fetch');
     const none = await C.findOtherCopies({ home, domain: 'software', project: 'harbor-api', repoPath: own, git: async () => ({ ok: false, out: '' }), sources: [{ path: other, why: 'claude-code' }] });
     ok(none[0].behind === null, 'no upstream: "behind" is unknown (null), not 0');
     ok((await C.findOtherCopies({ home, domain: 'software', project: 'harbor-api', repoPath: '' })).length === 0, 'no folder set: nothing');
+
+    // F60: one folder opened under two spellings (`~/Code/…` and `~/code/…`).
+    const twin = join(home, 'CODE', 'Harbor-API');
+    const one = existsSync(twin);   // this disk does not tell them apart (Mac, Windows)
+    if (!one) { mkdirSync(twin, { recursive: true }); writeFileSync(join(twin, '.curator-project'), 'software/harbor-api\n'); }
+    const both = [{ path: twin, why: 'claude-code' }, { path: own, why: 'claude-code' }, { path: other, why: 'claude-code' }];
+    const find = (repoPath) => C.findOtherCopies({ home, domain: 'software', project: 'harbor-api', repoPath, git, sources: both });
+    const same = [(await find(own)).map((x) => x.path), (await find(twin)).map((x) => x.path)];
+    ok(one ? same.every((x) => x.length === 1 && x[0] === other) : same[0].join() === [twin, other].join() && same[1].join() === [own, other].join(),
+      one ? '★ one folder in two spellings is no second copy, whichever spelling is set; the real second copy is found' : '★ a disk that tells the two apart: two folders, so a copy', same);
+    const cand = C.findRepoCandidates({ home, domain: 'software', project: 'harbor-api', sources: both }).map((x) => x.path);
+    ok(cand.join() === (one ? [own, other] : [twin, own, other]).join(), 'a folder is offered once, under the name the disk has', cand);
+    const cfg = join(home, '.claude-test.json');
+    writeFileSync(cfg, JSON.stringify({ projects: { [twin]: { mcpServers: { 'my-curator': { command: 'node', args: ['x'] } } } } }));
+    const seen = C.inspectMcpFile({ kind: 'json', file: cfg, key: 'mcpServers' }, { projectsKey: 'projects', repo: own });
+    ok(seen.named === one, 'an entry Claude Code keeps under the other spelling is this folder’s, on such a disk only', seen);
+    // A link to the folder is it too, and its own name is kept.
+    if (process.platform !== 'win32') {
+      symlinkSync(other, join(home, 'link'));
+      const viaLink = C.findRepoCandidates({ home, domain: 'software', project: 'harbor-api', sources: [{ path: join(home, 'link'), why: 'claude-code' }, { path: other, why: 'claude-code' }] });
+      ok(viaLink.length === 1 && viaLink[0].path === join(home, 'link'), 'a link and its folder: one', viaLink);
+    }
   } finally { rmSync(home, { recursive: true, force: true }); }
 }
 

@@ -169,7 +169,8 @@ try {
 // allow-listed to an adapter id or `other` and recorded as the session line's
 // `app`. Started here, NOT awaited: the client is served at once. Only the
 // fire-and-forget session-line WRITE below waits for it (bounded), so the line
-// can carry it; nothing in mcp/ ever reads or branches on the value.
+// can carry it; nothing in mcp/ branches on the value (a Claude save's journal
+// line keeps it as a label: src/brain/save-place.js).
 const ownAppReady = detectOwnApp().then((a) => { if (a) setSessionApp(a); }).catch(() => {});
 
 server.oninitialized = () => {

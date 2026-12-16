@@ -140,7 +140,7 @@ async function call(method, p, { params, body } = {}) {
   ok(on.status === 200 && on.body.ok && on.body.on === true, 'GET tasks: on', on.body);
   ok(JSON.stringify(Object.keys(on.body)) === JSON.stringify(['ok', 'on', 'orchestration', 'spec', 'tasks', 'counts', 'needsYou']), 'the §6 top-level keys, in order', Object.keys(on.body));
   const o = on.body.orchestration;
-  ok(o.orchestrator.agent === O && o.orchestrator.name === 'Claude Code · ' + o.orchestrator.name.split(' · ')[1] && o.orchestrator.here === true && Number.isInteger(o.version), 'orchestrator {agent, name, here}, version', o.orchestrator);
+  ok(o.orchestrator.agent === O && o.orchestrator.name === 'Claude · ' + o.orchestrator.name.split(' · ')[1] && o.orchestrator.here === true && Number.isInteger(o.version), 'orchestrator {agent, name, here}, version', o.orchestrator);
   const a0 = o.agents.find((x) => x.agent === A);
   ok(a0 && ['agent', 'name', 'harness', 'computer', 'here', 'role', 'lab', 'presence', 'lastSaved'].every((k) => k in a0) && a0.role === 'worker' && a0.lab === 'OpenAI' && a0.harness === 'codex', 'each agent carries the §6 fields', a0);
   ok(['present', 'version', 'saved', 'by', 'route', 'goal', 'warnings'].every((k) => k in on.body.spec) && on.body.spec.route.route === 'curator' && on.body.spec.route.via === 'local', 'spec carries the §6 fields; a Spec of this computer routes local', on.body.spec);

@@ -129,7 +129,7 @@ section('§1  The real table — two bridges, both Claude Desktop\'s, classified
   eq(a.pid, 29123, 'oldest first');
   eq(a.app.id, 'claude-desktop', 'the walk from the bridge\'s PARENT (disclaimer) reaches Claude.app → Claude Desktop');
   // v4.11 (owner D7): the app is "the Claude app" on screen (its row: "Claude app (chat)").
-  eq(a.app.label, 'Claude app (chat)', '…by the adapter\'s own label');
+  eq(a.app.label, 'Claude app', '…by its one name (v4.19.1, F38)');
   eq(a.tools, 'same', 'its signature equals the code on disk → "same", although it predates the code (the v3.87 false alarm)');
   eq(a.olderThanCode, true, '…the mtime fact is still reported, as a fact');
   eq(a.notice, 'quiet', '…so it gets ONE quiet line (older version, same tools) — never a warning');

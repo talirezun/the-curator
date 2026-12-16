@@ -41,7 +41,8 @@ import path from 'path';
 import { getSetupReadingsDir } from './paths.js';
 import { writeFileAtomic } from './atomic-write.js';
 
-const FORMAT = 1;
+/** 2 (v4.20.0, F60, F44): a reading kept before could say "another copy" of one folder, or ask for a backup nobody needs; it is not drawn again. */
+const FORMAT = 2;
 export const SETUP_READING_MAX_AGE_MS = 30 * 86400000;
 /** How far behind the truth the time on DISK may be while the result stays the same. */
 export const TIME_WRITE_EVERY_MS = 15 * 60000;

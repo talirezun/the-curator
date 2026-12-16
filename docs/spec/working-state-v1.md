@@ -299,11 +299,13 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `harness` | string or `null` | the agent harness that saved, as a label |
 | `model` | string or `null` | the model, as a label |
 | `curator` | string, optional | *(since v3.77.0)* the writer's own version, `X.Y.Z`; absent on older lines |
+| `place` | string, optional | *(since v4.20.0)* only for a save by Claude Code, which runs in the Claude app and in a terminal under one name: `"app"` or `"terminal"`, where the writer's own process ancestry showed it. Absent when not known and on older lines; a reader then says neither, and treats any other value as absent. A label for a screen: nothing may depend on it |
 | `headline` | string | the handoff's headline at that moment |
 | `bytes` | integer | the size of the `current.md` that was written |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |
-| `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`. Absent when the save reported none (§7d) |
-| `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
+| `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`. Since v4.20.0 also review results, `{id, review, of?, commit?, pr?, note?}` (§7d). Absent when the save reported none |
+| `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes, plan?}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
+| `plan` | object, optional | *(since v4.20.0)* only on a `kind: "spec"` line: what the plan's tasks became, so the board can be drawn for an earlier time (§7c) |
 
 **`rejections` is a persisted name that means *notes*.** It is kept because every line ever written
 carries it, and a rename would force every reader to accept both names forever. Most entries in it
@@ -493,6 +495,28 @@ keys are kept and ignored. A line that cannot be read is a **warning**, never dr
 line under a task is its note; a duplicate id is a warning (the first wins); the checkbox is
 derived (status wins). Task ids are never deleted or reused: a task is canceled.
 
+**The plan at an earlier time (v4.20.0).** `SPEC.md` is overwritten, so the journal line of a Spec
+save also carries `plan`:
+
+```json
+"plan": {"of": 12, "tasks": [
+  {"id": "T-004", "title": "Results page", "state": "merged", "by": "codex/macbook-pro-862f5b", "review": "claude-code/macbook-pro-862f5b", "pr": "#415"},
+  {"id": "T-009", "gone": true}
+]}
+```
+
+`of` is the number of readable task lines of that version. `tasks` holds every task whose record
+differs from what **this** journal already says: the first line with `plan` therefore holds the whole
+plan, and later lines hold what changed. `id`, `title` (≤ 200 chars) and `state` (§7c's `status`) are
+always there; `by`, `review` and `pr` only when the line has them. `gone` marks a task that version no
+longer lists readably. Notes are not copied. A writer keeps `plan` within 6 KiB, the changed tasks
+first, because a listing reads only the last 16 KiB of a journal to find the newest handoff; the next
+Spec saves write what did not fit. To read the plan of a time, take the highest `version` saved by then
+and fold that journal's Spec lines in order. An id in `changed` that the line's `plan` does not hold is
+**not known** from there on (an older writer, or the cap) until a later line says it. The plan is whole
+only when exactly `of` tasks are known and none is not known; a reader MUST say so when it is not, and
+never show the older state as if it still stood.
+
 ## 7d. Task reports on a save (v4.18.0)
 
 A save may carry the tasks it reports on (`save_working_state` `tasks`). They are rendered in
@@ -502,6 +526,22 @@ file. A save with no tasks writes neither, so every other handoff keeps its byte
 on screen is decided by one rule over the Spec and these reports (Merged and Canceled only from
 the Spec; otherwise the ASSIGNEE's newest report newer than the Spec; another agent's report never
 moves a task). `Foundations read` may also list `SPEC.md · <sha256>`, the Spec the session read.
+
+**The result of a review (v4.20.0).** The agent the plan names as a task's `review` reports on its own
+save: `{"id": "T-004", "review": "approved", "commit": "1a2b3c4", "pr": "#415", "of": "2026-12-16T11:02:09.120Z", "note": "…"}`.
+`review` is `approved` or `changes-requested`; `commit` (7 to 40 hex characters) is the commit it was
+read at, when known; `of` is written by the store, not the agent: the `at` of the assignee's newest
+report on that task that had reached the reviewer's computer, or `null` when there was none. The line's
+`at` is the time of the review. An entry without `state` moves no task; a reader that does not know
+`review` skips it (one with a `state` as well is read as that agent's report, which moves no task either).
+
+A reader counts a result **only** from the agent the plan now names in `review`, and never when that is
+also the task's `by`. The newest one stands. It is **outdated**, and MUST NOT be shown as covering the
+task, when the assignee's newest report has another `at` than `of` (compared with each other, so two
+computers' clocks never meet), when `of` is missing, when the task's pull request is another one, or
+when the task is not in review or merged. A commit pushed without a report is not in these files: a
+reader that knows the pull request's newest commit compares it with `commit`. A Team project does not
+exchange review results.
 
 ## 7e. Team projects (v4.19.0)
 
