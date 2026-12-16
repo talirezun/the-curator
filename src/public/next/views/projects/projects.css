@@ -244,6 +244,7 @@
   [data-mem-project] { position: relative; }
   [data-mem-project] .cur-sb-main { display: contents; }
   [data-mem-project] .cur-sb-name { min-width: 0; }
+  .cur-sb-pair > [data-mem-project] .cur-sb-name { padding-left: 4px; }
   /* a row whose state is its own button (the pair): the row spans both lines, the state word sits on line 2 beneath the name */
   .cur-sb-pair:has(> [data-mem-project]) { display: grid; grid-template-columns: 8px auto minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: 9px; container-type: inline-size; }
   .cur-sb-pair > [data-mem-project] { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; align-items: center; row-gap: 2px; }
@@ -251,7 +252,7 @@
   .cur-sb-pair > [data-mem-project] .cur-sb-name { grid-column: 2 / -1; grid-row: 1; }
   .cur-sb-pair > [data-mem-project] .cur-sb-meta { grid-column: 3; grid-row: 2; justify-self: end; }
   .cur-sb-pair > [data-mem-project] + * { grid-column: 2; grid-row: 2; align-self: center; z-index: 1; justify-self: start; }
-  @container (max-width: 250px) {
+  @container (max-width: 190px) {
     .cur-sb-pair > [data-mem-project] .cur-sb-meta { grid-column: 2 / -1; grid-row: 3; justify-self: start; }
   }
   /* a row whose state mark is inside the button: name, then the mark and the age, wrapping */
