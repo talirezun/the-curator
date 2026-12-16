@@ -3783,8 +3783,13 @@ Use a **second, read-only GitHub token** for that ([Settings › Knowledge folde
 
 ## 13d. Working with several agent harnesses and several computers
 
-<a id="what-travels-between-your-computers-and-how"></a><a id="a-day-with-two-computers"></a><a id="each-step-in-a-little-more-detail"></a>
+<a id="a-day-with-two-computers"></a><a id="each-step-in-a-little-more-detail"></a>
 In a guide of its own: [One project, several AI agents](multi-harness-guide.md). What people look for here:
+
+### What travels between your computers, and how
+
+The three routes, the table of what each one carries, and a day on two computers are in [what travels between your computers](multi-harness-guide.md#what-travels-between-your-computers). The other things people look for:
+
 [what travels between your computers](multi-harness-guide.md#what-travels-between-your-computers) ·
 [a day with two computers](multi-harness-guide.md#a-day-with-two-computers) ·
 [set up the second computer](multi-harness-guide.md#set-up-the-second-computer). Connecting is [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
