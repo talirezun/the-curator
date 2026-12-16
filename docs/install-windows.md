@@ -10,10 +10,13 @@ There are two ways. Both need no administrator rights, and both are the same pro
 
 **For the app (recommended):**
 
-1. **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** and open the downloaded file.
-2. On the blue **"Windows protected your PC"** screen, click **More info**, then **Run anyway**
-   (the app is not code-signed yet).
+1. **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)**. If your browser holds the file back, keep it. In Edge: point at
+   the file in the list of downloads, **...** → **Keep** → **Show more** → **Keep anyway**.
+2. Open the file. On the blue **Windows protected your PC** screen click **More info**, then **Run anyway**.
 3. Click **Next**, wait a moment, then **Finish**. The Curator opens.
+
+The browser and Windows ask because the app is not signed with a paid certificate yet, and only at the first install. Other browsers, and what to do when
+there is **no Run anyway** button: [the install, screen by screen](windows-app.md#the-install-screen-by-screen).
 
 The download link works from version 4.1.0 on. Everything else about the app, including updating
 and uninstalling, is in [windows-app.md](windows-app.md).
@@ -36,7 +39,7 @@ irm https://raw.githubusercontent.com/talirezun/the-curator/main/install.ps1 | i
 ## 3. Wait 2 to 5 minutes
 
 Do not close the window. When it says **"Done. The Curator is installed."**, your browser opens
-The Curator. Follow the **Setup** panel there. You will need an API key (a password for
+The Curator. Follow the **Setup** panel there. For adding sources and asking questions you need an API key (a password for
 the AI service): see [how to get one](user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter).
 
 ## Every day after that
@@ -58,7 +61,7 @@ shortcut is never overwritten.
 | `irm : The term 'irm' is not recognized` | You are in Command Prompt. Close it and open **Windows PowerShell** (step 1) |
 | A red box: **"The installation stopped."** | Run the same line again. If it stops again, copy the text between "copy from here" and "copy to here" and send it to your teacher |
 | The page does not open | Double-click **The Curator** on your Desktop and wait up to a minute |
-| A security or antivirus message | Wait, and do not close the window. If your antivirus removes a file, allow the folder `%LOCALAPPDATA%\TheCurator` and run the line again. On a school PC, ask your IT department |
+| A security or antivirus message | Wait, and do not close the window. If your antivirus removed a file, run the line again. If that happens again, ask your IT department, or [tell us](https://github.com/talirezun/the-curator/issues). Do not turn the antivirus off |
 | "Port 3333 is already used by another program" | Close the program it names, or double-click **Stop The Curator** and then **The Curator** |
 
 Once it runs, the browser install on Windows behaves like the Windows app in these ways (v4.1.2):

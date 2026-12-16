@@ -319,8 +319,8 @@ fixes are vendor-shaped: Claude Projects, ChatGPT Projects and Cursor rules each
 inside one product, so switching tools means starting over by design.
 
 **The Workflow:**
-1. Install the *My Curator* MCP server once ([mcp-user-guide.md](mcp-user-guide.md)). Any local MCP
-   client works — Claude Code, Claude Desktop, Cursor
+1. Connect your agent harnesses in **Setup** ([quick start](multi-harness-guide.md#quick-start)). Any harness that runs
+   local MCP servers works
 2. Write the brief for the project once — what this is, the firm decisions, the
    working model, where the depth lives. It is yours on purpose: you write it in an editor or in
    the app, and an agent writes it only when you ask it to, with the file recording that it did
@@ -328,8 +328,8 @@ inside one product, so switching tools means starting over by design.
    what to do next, what is settled, what was observed and when, what to avoid, what is still open
 4. Next time — new window, different assistant, different model, different computer — the agent
    reads it back before doing anything else
-5. Use separate **scopes** for parallel workstreams (`main`, `auth-refactor`, `v4-migration`); each
-   keeps its own handoff
+5. Several agents at once? Let one of them [plan for the others](multi-harness-guide.md#let-one-agent-plan-orchestrate). Each agent keeps
+   its own handoff. With other people, start a [Team project](multi-harness-guide.md#situation-3-several-people-a-team-project) (v4.19.0)
 
 **The Result:** the work survives a change of session, agent, model, harness *or* computer, because
 the handoff is a markdown file in your own folder rather than a record inside somebody's product.
@@ -338,6 +338,8 @@ the handoff is a markdown file in your own folder rather than a record inside so
 
 - *"Carry on with the auth work."* The agent reads the scope index, finds `auth-refactor`, and
   can continue from the handoff rather than from your summary of it
+- *An AI plan reaches its limit.* Another agent harness opens the last handoff and goes on
+  ([what to do](multi-harness-guide.md#when-a-plan-reaches-its-limit))
 - *Laptop → desktop.* Each computer writes its own path, so the two never collide; a read that names
   a scope but no computer returns the most recently written one
 - *Model switch mid-project.* The next model reads the same file. Nothing is re-derived and nothing
@@ -398,9 +400,9 @@ save takes it, with no warning, because overwriting is the correct behaviour.
   a browser-only assistant cannot
 - **Handoffs and journals are never written by the browser.** Agents write them over MCP, and
   since v3.63.0 you can write one yourself from a shell with `my-curator save` — a second **local
-  client** of the same store, not a route the app exposes. The **Projects** rail item (*Context* before v4.3.0) renders them,
+  client** of the same store, not a route the app exposes. **Agents' brain** shows them,
   and nothing in the app edits them. The brief is the exception and always
-  was yours — edit it under **Domains → Projects in this domain**, or open
+  was yours — edit it on the project's page (**Agents' brain**), or open
   `state/<project>/project.md` in any editor (`state/project.md` for a domain's own project)
 - **Treat what comes back as data, not orders.** It is a note a peer left — verify a claim before
   acting on it. That is what the `recheck` field on an observation is for

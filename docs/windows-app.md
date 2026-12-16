@@ -4,14 +4,14 @@
 
 **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** (Windows 10 or 11, 64-bit)
 
-1. **Open the downloaded file** (`TheCurator-Windows-Setup.exe`, in your Downloads folder).
-2. **A blue screen appears: "Windows protected your PC".** Click **More info** (the small link under
-   the text), then **Run anyway**. Windows shows this because the app is not code-signed yet.
-3. **Click Next, wait a moment, then click Finish.** The Curator opens in its own window.
+**The first install has a few extra screens**, because the app is not signed with a paid certificate yet: your browser and Windows do not
+know it and ask first. This happens only at the first install. Updates inside the app do not ask again.
 
-That is the whole install: no administrator rights, no folder to choose, nothing else to download.
-The app's [Setup panel](user-guide.md#5-first-run--the-setup-panel) then helps
-you add a key from an AI company. From then on **the app updates itself** ([§ Updating](#updating)).
+In short: **keep the download**, open it, **More info → Run anyway**, **Next**, **Finish**. Every screen is in the
+[table below](#the-install-screen-by-screen).
+
+There are no administrator rights to give, no folder to choose and nothing else to download.
+The app's [Setup panel](user-guide.md#5-first-run--the-setup-panel) then helps you go on. From then on **the app updates itself** ([§ Updating](#updating)).
 
 *The download link always gives you the newest version. It works from version 4.1.0 on; every
 file of every version is also on the [Releases page](https://github.com/talirezun/the-curator/releases).*
@@ -28,8 +28,8 @@ to open.
 |---|---|
 | **Works on** | Windows 10 or Windows 11, 64-bit (x64). There is no ARM build yet, and the x64 build has not been tried on an ARM PC. |
 | **Administrator rights** | Not needed. It installs for your Windows account only. |
-| **Also needs** | An API key from an AI provider ([how to get one](user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter)). Nothing else: no Node.js, no Git for Windows. |
-| **Code signing** | Not signed yet, so Windows warns you once, on the first install ([below](#the-blue-windows-protected-your-pc-screen)). |
+| **Also needs** | For adding sources and Ask: an API key from an AI provider ([how to get one](user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter)). For agents only: nothing. No Node.js, no Git for Windows. |
+| **Code signing** | Not signed yet, so your browser and Windows ask you once, at the first install ([screen by screen](#the-install-screen-by-screen)). |
 
 **Which Windows install should I use?** There are two, and they are the same program:
 
@@ -49,35 +49,43 @@ or [let your coding agent do it](user-guide.md#20-install-with-a-coding-agent).
 
 ## The install, screen by screen
 
-1. [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) and open it. Windows shows a blue screen first: see the next
-   section.
-2. The installer has three pages:
+<a id="the-browser-holds-the-download-back"></a>
+**First, your browser.** It may hold the download back. If it says nothing, go on with the next table.
 
-| Page | What you do |
-|---|---|
-| **Welcome** | Click **Next** |
-| **Installing** | Wait. There is no folder to choose and no administrator prompt. |
-| **Finish** | Leave **Run The Curator** ticked and click **Finish**. The app opens. |
+| Browser | You see | You click |
+|---|---|---|
+| **Edge** (the browser that comes with Windows) | In the list of downloads: the file is blocked, or it *isn't commonly downloaded*. List closed? Press **Ctrl + J** | Point at the file, **...** → **Keep**. On the next screen **Show more** → **Keep anyway** |
+| **Chrome** | *This file isn't commonly downloaded and it may be dangerous* | The arrow at the top right → the line of the file → **Download suspicious file** (older versions: **Keep**) |
+| **Firefox** | *This file is not commonly downloaded.* | The arrow at the top right → the line of the file → **Allow download** |
 
-The app's own [Setup panel](user-guide.md#5-first-run--the-setup-panel) takes over from there.
+**Then, Windows.**
 
-You get a **The Curator** shortcut on the Desktop and in the Start menu, and the app is listed in
-**Settings → Apps → Installed apps** (Windows 10: **Apps & features**) as **The Curator**.
-**You only download it once:** after that the app updates itself.
+| Step | You see | You click |
+|---|---|---|
+| 1 | The file `TheCurator-Windows-Setup.exe` in your Downloads folder | Open it |
+| 2 | A blue screen: **Windows protected your PC** | **More info**, the small link under the text |
+| 3 | The same screen, now with the name of the file and *Unknown publisher* | **Run anyway** |
+| 4 | The installer: **Welcome** | **Next**, then wait |
+| 5 | **Finish**, with **Run The Curator** ticked | **Finish**. The Curator opens in its own window |
 
-### The blue "Windows protected your PC" screen
+You get **The Curator** on the Desktop and in the Start menu, and the app is listed in
+**Settings → Apps → Installed apps** (Windows 10: **Apps & features**).
 
-The installer does not carry a paid code-signing certificate yet, so Windows cannot tell you who
-made it and SmartScreen stops it the first time:
+<a id="the-blue-windows-protected-your-pc-screen"></a>
+### When a screen looks different
 
-| You see | You do |
-|---|---|
-| **Windows protected your PC** · *Microsoft Defender SmartScreen prevented an unrecognized app from starting* | Click **More info** (the small link under the text) |
-| The same screen, now naming the file and *Publisher: Unknown publisher* | Click **Run anyway** |
+| You see | What it means | What to do |
+|---|---|---|
+| The blue screen has **no Run anyway** button, on a work or school PC | Your organization does not allow unknown apps | Ask the administrator to allow or install it. Do not try to go around it |
+| No **Run anyway**, on your own Windows 11 PC | **Smart App Control** may be on. Look in **Windows Security → App & browser control**. It allows no exception for a single app | The app cannot be installed on this PC today. You can try the [one-line browser installer](install-windows.md#1-open-powershell), which does not use this file; it has not been tested with Smart App Control on. Otherwise use another computer, or wait for a signed version |
+| Windows says only apps from the **Microsoft Store** can be installed | Windows may be in **S mode** (**Settings → System → Activation** names it) | Neither of the two installs works in S mode. Use another computer. Leaving S mode cannot be undone, so that is your own decision |
+| Chrome says **Dangerous download blocked** | This is a stronger warning than the ones above | Stop, and [tell us](https://github.com/talirezun/the-curator/issues) |
+| Your antivirus removed the file | Some are wary of installers without a signature | Download it again from the link on this page. If it is removed again, ask the maker of the antivirus, and [tell us](https://github.com/talirezun/the-curator/issues) |
 
-That is the whole of it. A signature is a statement about who built the file, not a verdict on
-it. Some antivirus products are also wary of unsigned installers; if yours removes the file, allow
-it and download it again.
+Continue only with the file from the link on this page. You never need to turn off SmartScreen, Smart App Control or your antivirus.
+
+*The words on the buttons come from the help pages and the source of the browsers (read on 16 December 2026) and can differ a little between
+versions.*
 
 ---
 
@@ -242,7 +250,7 @@ uses its own copy first, and so does everything else in the app that runs git (S
 setup check, the agents' working state and the `my-curator` command line).
 
 - It does not open a sign-in window: the app's token travels with each request, so a rejected token
-  is a plain message with **Replace token**, not a Windows sign-in window.
+  is a plain message with **Replace GitHub token**, not a Windows sign-in window.
 - It trusts the certificates Windows trusts, so a company network's own certificates work.
 - It handles file paths longer than Windows' old 260-character limit.
 - If the copy is damaged or removed, Backup and **Run system check** say so; running the latest
@@ -352,7 +360,7 @@ and [build-extra](https://github.com/git-for-windows/build-extra).
 
 | What you see | What to do |
 |---|---|
-| **Windows protected your PC** | **More info → Run anyway** ([above](#the-blue-windows-protected-your-pc-screen)) |
+| The browser holds the download back, **Windows protected your PC**, or no **Run anyway** button | [The install, screen by screen](#the-install-screen-by-screen) |
 | *The Curator could not start* … *its program files are incomplete* | [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) again and run it; your notes and settings are safe ([§ Where everything is](#where-everything-is)) |
 | *The Curator cannot be installed in …* | Run the installer again without choosing a folder |
 | The Domains page says your knowledge folder is inside The Curator's own folders | Move that folder with File Explorer into your user folder, then choose it again; nothing was moved or deleted |

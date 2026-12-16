@@ -10,21 +10,38 @@
 **Which Mac do I have?** Click the Apple menu (the apple in the top-left corner of the screen) →
 **About This Mac**. *Chip: Apple M…* means an Apple chip; *Processor: Intel…* means Intel.
 
-1. **Open the downloaded file and drag The Curator into Applications.** A window opens with the app
-   and an Applications folder side by side; drag one onto the other.
-2. **Open The Curator from Applications. The first time, macOS stops it.** Close the message
-   (click **Done**).
-3. **Open System Settings → Privacy & Security, scroll down to Security, click Open Anyway** next
-   to the line about The Curator, confirm (and type your Mac password if asked). Then open The
-   Curator again. It opens, and macOS remembers your answer.
+**The first start has a few extra screens**, because the app is not signed with a paid Apple certificate yet:
+your Mac does not know it and asks first. This happens only at the first install. Updates inside the app do not ask again.
 
-Do step 3 soon after step 2: the **Open Anyway** button only shows for a while after a blocked
-start. macOS asks this once because the app is not yet signed with an Apple developer identity
-([the detail](#getting-the-packaged-app)). From then on **the app updates itself**
-([§ Updating](#updating-the-packaged-app)), and updates never ask again.
+### First start, screen by screen
 
-*The download links always give you the newest version. They work from version 4.1.0 on; every
-file of every version is also on the [Releases page](https://github.com/talirezun/the-curator/releases).*
+| Step | You see | You do |
+|---|---|---|
+| 1 | The downloaded file opens as a window with **The Curator** and an **Applications** folder | Drag The Curator onto Applications |
+| 2 | You open The Curator from Applications. A message says that Apple could not check or verify it | Click **Done**. Do **not** click **Move to Trash** |
+| 3 | Nothing opened. That is expected | Apple menu → **System Settings** → **Privacy & Security**. Scroll down to **Security** and click **Open Anyway** beside The Curator |
+| 4 | A second question, because you are about to open it | Click **Open Anyway** again (some versions of macOS say **Open**) |
+| 5 | Your Mac asks for a password | Type the password you use to log in to this Mac, then **OK** |
+| 6 | The Curator opens in its own window, with **Setup** on the right | Done. From now on you open it like any other app |
+
+**Some people have to do this twice.** If the first message comes back, start again at step 2.
+
+| It looks different | What to do |
+|---|---|
+| There is no **Open Anyway** button | It is there for about an hour after the app was stopped. Open the app once more, click **Done**, and go straight back to **Privacy & Security** |
+| **Security** shows a button **Open** first | Press it |
+| You have macOS 13 or 14 | In Finder, hold **Control** and click the app → **Open** → **Open**. The table above works too. From macOS 15 on, only the table works |
+| It is a work or school Mac and the button never appears | Your organization manages it. Ask the administrator to allow the app |
+| *"is damaged and can't be opened"* | You have a version from v3.30.0 or earlier. Delete it and [download the newest](#download) |
+| A message that the app is **malware**, and it was moved to the Trash | This is something else. Stop, and [tell us](https://github.com/talirezun/the-curator/issues) |
+
+Continue only with a file you downloaded from the links on this page. You never need to turn a protection of your Mac off.
+
+*The words on the buttons come from Apple's help pages (read on 16 December 2026) and can differ a little between versions of macOS. If you see
+something else, please [tell us](https://github.com/talirezun/the-curator/issues).*
+
+**From then on the app updates itself** ([§ Updating](#updating-the-packaged-app)). The download links always give you the newest version, from
+version 4.1.0 on; every file of every version is on the [Releases page](https://github.com/talirezun/the-curator/releases).
 
 ---
 
@@ -81,33 +98,10 @@ Open it and drag **The Curator** onto **Applications**.
 itself — you should not need to download it again. See
 [§ Updating](#updating-the-packaged-app).
 
-> **First launch is blocked by Gatekeeper, and you allow it once.** The app is
-> **ad-hoc signed**: the bundle's contents are sealed so macOS can tell the app has
-> not been tampered with, but there is no Apple developer identity behind that seal
-> and it is not notarized, so macOS cannot tell you *who* built it. Apple Developer
-> enrolment is in progress.
->
-> 1. Open **Applications** and double-click **The Curator**. macOS blocks it —
->    dismiss the dialog.
-> 2. **System Settings → Privacy & Security**, scroll to **Security**, click
->    **Open Anyway**. Confirm, and enter your password if asked.
-> 3. Open the app again. The exception is remembered.
->
-> Don't leave a long gap between steps 1 and 2 — the button only appears for a
-> while after a blocked launch. Control-click → **Open** no longer works on macOS
-> Sequoia (15) and later; System Settings is the route.
->
-> **Honest limit:** nobody has yet launched a quarantined copy of a current build
-> to see which dialog macOS shows. The steps above are what the app's signature
-> state *should* produce, inferred from `syspolicy_check` rather than observed.
->
-> **If macOS says the app *"is damaged and can't be opened"*** and offers **no**
-> Open Anyway button, you have an old build. Releases up to and including
-> `v3.30.0` shipped with a **broken** signature — a header declaring sealed
-> resources the bundle did not actually have — which is a different and worse
-> Gatekeeper class than "unidentified developer", and the only escape is
-> `xattr -dr com.apple.quarantine "/Applications/The Curator.app"` in Terminal.
-> The fix is to download a build from `v3.31.0` or later; that class is gone.
+**The first start is stopped by macOS, and you allow it once:** [First start, screen by screen](#first-start-screen-by-screen). The technical
+reason: the app is **ad-hoc signed**. Its contents are sealed, so macOS can tell that nobody changed them, but there is no Apple developer identity
+behind the seal and the app is not notarized, so macOS cannot say *who* built it. Apple Developer enrolment is in progress. Builds up to v3.30.0
+had a broken signature ("is damaged"); v3.31.0 and later do not.
 
 ---
 
