@@ -26,6 +26,15 @@
   pointer-events: none;
 }
 
+/* A DRAWER'S BUTTONS ARE IN THE SAME CORNER (v4.19.0). For 30 s the answer to one press lay over the next drawer's own
+   buttons, and a press on them met the message. While a drawer with a footer is open the messages stand beside it where
+   there is room (rail 72 + message 440 + drawer 620), else above its footer (two rows of buttons on a phone). */
+body:has(.reader-scrim.open .kit-drawer-foot) .cur-toast-region { bottom: 84px; }
+@media (max-width: 560px) { body:has(.reader-scrim.open .kit-drawer-foot) .cur-toast-region { bottom: 136px; } }
+@media (min-width: 1180px) {
+  body:has(.reader-scrim.open .kit-drawer-foot):not(:has(.md-ed)) .cur-toast-region { right: 640px; bottom: 20px; }
+}
+
 /* An empty region takes no space and catches no clicks. */
 .cur-toast-region:empty { display: none; }
 

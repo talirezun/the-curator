@@ -1383,6 +1383,12 @@ try {
     await until('the comparison', () => !!document.querySelector('#reader-root .prj-held'), null, 8000); await delay(800);
     step('08c: whose line is whose, two choices, no violet', /Cara’s change/.test(await said()) && /Ben’s own/.test(await said()) && await page.evaluate(() => !document.querySelector('#reader-root .btn-primary')));
     await shot('team-08c-drawer');
+    // The message about the press before still stands: never over this drawer's own buttons.
+    { const clear = [];
+      for (const w of [375, 900, 1440]) { await page.setViewport(w, 900, 1); await delay(300);
+        clear.push(await page.evaluate((ww) => { const bs = [...document.querySelectorAll('#reader-root .kit-drawer-foot button')]; const t = document.querySelector('.cur-toast');
+          return { w: ww, toast: !!t, buttons: bs.length, hit: bs.filter((b) => { const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h === b || b.contains(h); }).length, whole: !!t && t.getBoundingClientRect().left >= 0 && t.getBoundingClientRect().top >= 0 }; }, w)); }
+      step('08c: a message still on screen covers none of the drawer’s buttons, at 375, 900 and 1440', clear.every((c) => c.toast && c.whole && c.buttons > 0 && c.hit === c.buttons), JSON.stringify(clear)); }
     await pressAt('#prj-team-decline'); await closedReader();
     step('08c: Keep ignoring it is sent; focus never falls on the page itself', (await page.evaluate(() => window.__answers.at(-1).body.use)) === false && !(await active()).body);
     for (const w of [900, 375]) { await page.setViewport(w, 900, 1); await delay(300); step('05 at ' + w + ' px: nothing scrolls sideways', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); }
