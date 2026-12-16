@@ -41,7 +41,7 @@
       "part": "skills",
       "method": "dir-copy",
       "action": "none",
-      "basis": "<token>2ca53c7e3c4c9ea3",
+      "basis": "<token>2c74aedbe960b086",
       "display": "~/.agents/skills/my-curator",
       "skillName": "my-curator",
       "replacingEdited": false,
@@ -67,8 +67,8 @@
       ],
       "part": "skills",
       "method": "dir-copy",
-      "action": "add",
-      "basis": "absent",
+      "action": "none",
+      "basis": "<token>2fb5bf02f44e027c",
       "display": "~/.agents/skills/curator-continuity",
       "skillName": "curator-continuity",
       "replacingEdited": false,
@@ -81,8 +81,8 @@
         "os": "darwin"
       },
       "words": {
-        "simple": "Skills — add curator-continuity",
-        "pro": "~/.agents/skills/curator-continuity — add (copy of the shipped skill)"
+        "simple": "Skills — curator-continuity already there",
+        "pro": "~/.agents/skills/curator-continuity — already the shipped version"
       },
       "restart": false
     },
@@ -155,7 +155,7 @@
   "repoWords": "The Curator changes the file; it does not commit it.",
   "writes": true,
   "words": {
-    "simple": "The Curator changes 3 things on this computer.",
-    "pro": "3 to write, 2 unchanged, 0 refused."
+    "simple": "The Curator changes 2 things on this computer.",
+    "pro": "2 to write, 3 unchanged, 0 refused."
   }
 }

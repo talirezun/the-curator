@@ -103,7 +103,7 @@ belongs on.
 | **What it costs to run** | The software is free and open source. You pay only your model provider, and only for the features that actually call a model. |
 | **Where your data goes** | Outbound calls go to the AI provider you configured, and — when you back up or check for updates — to GitHub. There is no service of the project's anywhere in the picture and no account to create with it. |
 | **Platforms** | Mac (downloadable app, or a one-command installer that builds a Dock launcher), and Windows / Linux / Mac via a manual setup that runs the same server in your browser. The browser install is a first-class path, not a legacy one. |
-| **Licence** | MIT, with a documented exception: ten Shared Brain backend files are source-available under a separate enterprise licence. The GitHub-backed Shared Brain that exists today is free for everyone, organisations included. |
+| **Licence** | MIT, with a documented exception: thirteen Shared Brain backend files are source-available under a separate enterprise licence. The GitHub-backed Shared Brain that exists today is free for everyone, organisations included. |
 
 ### Portability as the product
 
@@ -189,10 +189,8 @@ that the brain gets **better** with use rather than merely bigger.
 
 ## 4. Every capability, and when you would reach for it
 
-**The app is three places** — **Ask** (*ask*), **Domains** (*knowledge*), **Projects** (*context*; called **Context** until v4.3.0) — with Backup
-and Settings in the rail's footer. Everything that acts on one domain, Add and Shared Brain
-included, lives on that domain's page; each of those two also keeps a full-page view one press
-away, the same panel rather than a second copy of it.
+**The rail has four places:** **Home** (what needs you), **Your brain** (your domains), **Team's brain** (Shared Brains) and **Agents' brain** (your projects), with
+Setup, Backup and Settings below them. **Ask** is a button on Home and in every brain. Adding a source is the **Add** tab of a domain's page.
 
 | Capability | What it is for | Reach for it when… |
 |---|---|---|
@@ -469,7 +467,7 @@ read-only copy domain** on their own computer.
 | **What comes back** | A read-only copy domain, readable from the app, from Ask, from Obsidian and over MCP. Members cannot edit the shared wiki directly — a direct write would neither reach anyone else nor survive the next pull. Changes always originate in your own opted-in domain. |
 | **Roles** | Exactly one **admin** per brain (who is also a member) and N **members**. The member path is the one almost everyone takes. |
 | **Identity and access** | Two primitives, and confusing them is the commonest setup mistake. An **invite code** carries metadata only — it is a label, safe to send over any channel, and grants nothing. Each member's **own GitHub access token** is their identity and the actual authentication. Access is gated by repository collaborator status, which is also what makes paid access workable with no code. A third credential, shown once, authorises revocation. |
-| **Making that token, which is the step that stops cohorts** | A **fine-grained** GitHub token when the group's repository belongs to an organization you are a member of (or to you), a **classic** token with the `repo` scope when you were added as a collaborator on someone's personal repository, or as an outside collaborator on an organization's repository — the step shows both cases and both GitHub links, and says plainly that a classic token reaches every private repository you can (v4.5.1; this follows GitHub's documented limits on fine-grained tokens and was not tested live). For the fine-grained case the setup step names the two fields people get wrong. The **resource owner** must be the account or organisation that owns the group's repository — the wizard prints that owner's name, taken from the invite, because GitHub defaults the field to your personal account and the repository then simply does not appear in the next picker, with no error, looking exactly like a collaborator invitation that never arrived. And **expiry** is stated in plain words: GitHub's default is 30 days, on that day pushes stop with no notice from GitHub and none inside the app, so pick the longest expiry allowed and put the date in a calendar. A **Check token** button beside the field asks for the verdict on demand, and a connection card carries **Check now** for the same question later — the card never holds the token itself. |
+| **Making that token, which is the step that stops cohorts** | A **fine-grained** GitHub token when the group's repository belongs to an organization you are a member of (or to you), a **classic** token with the `repo` scope when you were added as a collaborator on someone's personal repository, or as an outside collaborator on an organization's repository — the step shows both cases and both GitHub links, and says plainly that a classic token reaches every private repository you can (v4.5.1; this follows GitHub's documented limits on fine-grained tokens and was not tested live). For the fine-grained case the setup step names the two fields people get wrong. The **resource owner** must be the account or organisation that owns the group's repository — the wizard prints that owner's name, taken from the invite, because GitHub defaults the field to your personal account and the repository then simply does not appear in the next picker, with no error, looking exactly like a collaborator invitation that never arrived. And **expiry** is stated in plain words: GitHub's default is 30 days, on that day pushes stop with no notice from GitHub and none inside the app, so pick the longest expiry allowed and put the date in a calendar. A **Check GitHub token** button beside the field asks for the verdict on demand, and a connection card carries **Check now** for the same question later — the card never holds the token itself. |
 | **Rotating the revocation credential** | Requires the current one. There is no route that will issue you a fresh admin credential because you lost it: nothing on a member's computer distinguishes an admin from a member, so a route that provisioned one on request would hand any member the power to erase the group. An admin without it cannot get a new one for that connection (v4.1.2): an admin code is made only when a brain is created, and who can change the repository is decided on GitHub, in its collaborator settings, either way. |
 | **Why per-person tokens** | One shared token would make every contribution look like the admin's, would make revoking one person mean revoking everyone, and would put the whole brain behind a single leak. |
 | **Combine** | Not a file merge. A model resolves conflicting formulations between members, drops broken cross-person links, enriches sparse pages, attributes provenance and rebuilds the shared wiki index. The admin runs it periodically. |
@@ -726,7 +724,7 @@ is why swapping shells costs nothing.
 
 | | |
 |---|---|
-| **No Terminal** | Download, drag to Applications, open. |
+| **No Terminal** | Download, drag to Applications, allow it once, open. |
 | **Self-update** | Five named steps, with real byte counts and an honest *size unknown* rather than a bar sitting at zero. It picks the newest release that actually carries an installer, chosen by version number; verifies the download's length against the published size and its checksum against the digest GitHub publishes on the asset; then stages, and only a further click swaps. Navigating away does not cancel it — but there is also no cancel. An add started mid-download parks the update at *ready* rather than being truncated. **Both doors now show the same thing.** Starting an update from the menu bar used to put its only progress in a menu item's own label — and the menu closes the moment the dialog opens, so from the user's side nothing at all happened until the app restarted. Since `v3.42.0` a **Software Update** window opens instead, reading the same job record the Settings panel reads, with a Dock progress bar and one notification at the restart. It has no buttons: it shows what is happening and starts, finishes and cancels nothing. |
 | **A native folder picker** | For pointing it at a knowledge folder you already have. |
 | **The menu bar icon** | See §6. |
@@ -734,8 +732,7 @@ is why swapping shells costs nothing.
 **Stated honestly:**
 
 - The app is **ad-hoc signed but not notarised with an Apple developer identity** (enrolment is
-  in progress), so a first manual install needs a one-time *Open Anyway* in System Settings.
-  Those steps are inferred from Apple's own policy-check output rather than observed.
+  in progress), so macOS asks at the first manual install: [screen by screen](mac-app.md#first-start-screen-by-screen).
 - **An update the app installs for itself carries no such prompt** — a measured difference,
   because macOS flags what a *browser* downloads, not what the app fetched.
 - What the verification proves is that the bytes arrived complete and unaltered. **It does not
@@ -889,7 +886,7 @@ rules, the agent is told to **say so and ask you** rather than resolve it silent
 direction — which is what keeps this from being a way to plant orders.
 
 **7. There is exactly one writer, and the app is deliberately read-only over state.** You can
-browse every project's brief, handoff and journal in the app's **Projects** page (*Project context* until v4.3.0) without an
+browse every project's brief, handoff and journal in the app's **Agents' brain** page (*Project context* until v4.3.0) without an
 MCP client at all — but you cannot write there. A browser write path would make the app a
 second writer to the same files, which would break the layout guarantee that keeps two
 computers from destroying each other's handoffs, and a human edit would arrive wearing the last
@@ -938,245 +935,11 @@ it reads as a boundary.
 
 ## 6. The menu bar icon (Mac app)
 
-**The one question it answers:** you are deep in a coding session, your context window is
-filling up, and you want to know — in about a second, without leaving what you are doing —
-**whether your agent has actually written the handoff, and how long ago.**
+<a id="what-the-menu-shows-in-order"></a><a id="what-a-row-can-do"></a>**The question it answers (v4.19.0):** without opening the window, **what needs you, who is working where, and when were your other computers and your team last heard from?** These are Home's three answers, from the same functions, on one level; each row is one press that opens The Curator at the place that solves it.
 
-It is **off by default**, and that is not caution: a brand-new install has no agent memory, so
-an on-by-default icon's only possible content is *"No agent memory yet"* — the worst first
-impression the feature can make. You turn it on in **Settings › General › Menu bar icon**, and it
-takes effect immediately.
+<a id="the-icon-itself-and-what-it-costs"></a>It is **off by default**, and a window that is closed, a widget that is off and a quiet check all cost nothing: it has no timer, file watch or request of its own, and reads when you open it, after Home was read, and when the app's own check brought or sent something (at most once every 30 seconds). It is a **reader**: it never writes, never asks GitHub, and says *Open The Curator to see…* when part of its reading could not be completed, never *Nothing needs you*. You turn it on in **Settings › General › Menu bar icon** (**Tray icon** on Windows), and it takes effect immediately.
 
-It is a **reader**. It never writes, and it never renders the handoff document itself — the
-document is rendered in one place only.
-
-> **Since v3.74.0 ("Layout A"), the row-by-row walkthrough below is out of date and is kept as
-> design history rather than rewritten in place** (this file's own convention — see the note at
-> the top of the roadmap files this section draws on). What changed: there is no longer a
-> separate *"Working on: lumina · 12 min ago"* headline or a *"Last save · 44 min ago"* line
-> above the rows — a row now names its project, tool and age together, once. Rows are grouped
-> by **project × tool** (not project alone) under an **Active · last 24 h** heading; older
-> projects fold to one **Idle · N projects** row and your domains fold to one
-> **Knowledge · N domains** row, both with their own submenu, rather than being drawn inline.
-> The five-state **draining clock** described below is retired — the recency mark is now the
-> same `freshnessTier` dot (filled hot/mid/cold, hollow cold) used everywhere else in the app.
-> The **save pulse** gained a **"Saves by tool"** submenu, one strip per tool, so a tool saved
-> under two spellings (`Claude Code` vs `claude-code`) reads as one tool rather than two. The
-> mechanics that did NOT change: the submenu's four actions, the pulse strip's own 7-day
-> drawing, and the freshness-stamp / notices / Quit rows at the foot of the menu.
-
-### What the menu shows, in order
-
-| | |
-|---|---|
-| **0. Which project** | *"Working on: lumina · 12 min ago"* — the project written to most recently. New in v3.48.0, because a menu that can now show several projects has to say which one you were in before anything else |
-| **1. The headline answer** | *"Last save · 44 min ago"* — first, at full contrast, because it is the question the whole feature exists for |
-| **2. Which tool and which model** wrote it | `claude-code · opus-4`. It used to repeat the project and work-stream, which the first row already shows a few pixels below; *which agent, and which model* is a question nothing else in the menu answers. The project and work-stream are still there on hover |
-| ***Save pulse*** | a section header |
-| **2b. The save pulse** | a small drawn timeline of the last seven days, plus a sentence saying what it adds up to |
-| ***`domain / project · age · tool`*** | a section header, one per project group |
-| **3. Rows grouped by project** | at most three groups and five rows in total, newest first throughout, each row with a recency mark and a submenu. Two rows per group is a floor: unclaimed rows are handed back, so one project still fills all five |
-| **3b. An overflow line** | *"6 more in Projects…"*, naming the true total, and clickable — it is the only route to the rows the cap hid |
-| **4. Notices, only when true** | handoffs waiting on GitHub from another computer; **another computer having saved after this one**; two agent tools colliding on one work-stream |
-| **5. Actions** | Open Projects… · Open The Curator · Settings… |
-| **6. A freshness stamp** | *"Updated 14:32"* — when the reading itself was last drawn |
-| **7. Quit** | |
-
-### How to read a row — and why it was rebuilt
-
-Every row is two lines. **Line one is `work-stream · when`, and nothing else is ever allowed onto
-it.** Line two carries who wrote it, then the agent's own one-line summary of what it did.
-
-**That ordering is a fix, and the fix came from a photograph.** The maintainer sent a screenshot
-of the shipped widget in which rows read `project… — alices-macbook-pro·9f3c · 18 hr ago`: the
-work-stream name — the one informative word, the thing you opened the menu to read — had been cut
-to eight characters, while a twenty-two-character computer name survived whole. Everything after
-the identity had been composed at full length first and the identity got the remainder. Measured
-over the same rows, the widest line came down from **46 characters to 35**, and no work-stream
-name is cut at all.
-
-Line two can carry up to six things and each appears **only while it distinguishes something** —
-the tool unless every visible row shows the same one, the computer only on a row from elsewhere,
-the project only when more than one project has state, the model unless they all used the same
-one, plus two that are never dropped because both are warnings about whether context survived:
-*handoff trimmed*, and the handover mark showing the baton passing from one tool to another. When
-even line two will not hold everything, tokens are dropped **whole, lowest priority first**,
-because `son…` is not a shorter `sonnet-4`, it is a different word. **Nothing a cut removed
-becomes unreachable:** hover the row and you get all of it.
-
-*Handoff trimmed* appears for exactly one of the five save verdicts — the one where part of the
-handoff was genuinely not stored. A save whose one-line summary was shortened while the handoff
-itself was written in full is **silent here**, because reporting those two with one alarm is the
-defect the memory layer spent a release removing.
-
-The `when` column says which clock it came from: a plain *"4 min ago"* is the agent's own
-recorded time; *"changed 4 min ago"* is the file's timestamp on this disk (which, for a handoff
-that arrived over back up, is when it landed rather than when it was written); *"time unknown"* is
-its own answer, is never shown as *"just now"*, and sorts to the bottom rather than the top.
-
-**One laptop counts as one computer even when your Mac has renamed itself.** macOS re-derives a
-hostname from the network, so a computer that has moved between Wi-Fi networks can leave two
-folders on disk that are the same computer. Rows are matched on the **installation** identity as
-well as the name, so those collapse into one instead of inventing hardware you do not own — and
-when two rows would otherwise read identically, their ages are shown more finely (*34 hr* and
-*36 hr* rather than two rows both saying *1 day*) instead of falling back to raw folder names.
-
-### What a row can do
-
-Each row has a **submenu** with four items — **Open in The Curator**, **Copy resume prompt**,
-**Copy handoff as Markdown**, and **Reveal current.md in Finder**.
-
-The two Copy items exist because a menu cannot open a work-stream: clicking a row lands on the
-*project*, and the work-stream picker inside the app has no address a menu can dial. The
-clipboard is the route the menu does have, and it is usually the more useful one, because what
-you want at that moment is to hand the work-stream to an agent rather than to look at it. They
-serve two different agents: the **resume prompt** is a short instruction for an agent that can
-reach your knowledge itself, naming the project, the work-stream, the MCP server tool to call and the
-file path to fall back on; the **handoff as Markdown** is the documents themselves, for an
-assistant that can reach neither. It is deliberately not capped a second time — the store already
-bounds what it holds, and a smaller cap here would quietly cut a document you asked for in full.
-Both say, in the same words, which half you are meant to obey: the handoff is recorded data to
-verify, the brief is your own instruction and is followed. And the handoff is read
-through the store rather than off the disk, so the same escaping that protects a handoff arriving
-over back up also protects a paste.
-
-### The colours encode recency — not quality
-
-**This is the important reading instruction. An old work-stream is not a problem. It is just
-old.** Nothing in the widget ranks a green row above a grey one, and nothing treats a quiet
-week as a bad week.
-
-**It is a clock draining**, and each mark sits inside a faint ring — the clock's face, the whole
-that the filled part is a fraction *of*.
-
-| Mark | Colour | It means |
-|---|---|---|
-| ● a full disc | teal | Being written right now — within the last 2 minutes |
-| ◕ three quarters filled | teal | Saved within the last half hour |
-| ◑ half filled | amber | Saved earlier today — half an hour to 12 hours ago |
-| ◔ a quarter filled | grey | Saved in the last week |
-| ◉ empty, with a small centre dot | grey | Older than a week |
-| *(nothing)* | — | No save time is known for this work-stream |
-
-**The draining clock replaced a disc and three rings** that differed by half a point of radius —
-**one screen pixel** between three of the five states, a ladder that existed in the arithmetic
-and not on the screen. A quarter of a circle is a difference you can see in a thumbnail. The ring
-around each mark came straight out of the first photograph of the menu, in which a quarter with
-nothing around it did not read as a quarter of anything; it read as a sliver.
-
-**Five marks, three colours, on purpose.** The strongest colour covers both *right now* and *the
-last half hour*, because a menu opened by hand essentially never lands inside the two-minute live
-window — a colour reserved for that alone would spend the strongest ink in the set on the state
-you never see. Half an hour is the point at which a handoff stops being in your head, which is
-what the colour is actually being asked about. At the other end, three days ago and three weeks
-ago call for the same thing from you, so a third shade between them would be a distinction with
-no consequence.
-
-**Colour is never the only signal.** Teal and amber are the classic hard pair for the commonest
-kinds of colour vision deficiency, so the five marks are also a strictly decreasing ladder of
-*how much ink is on the screen* — **78, 61, 44, 27 and 22 square points** — and the one state
-that changes what you do next, something is being written **right now**, is the only complete
-disc. The whole ladder reads with the colour removed, which is exactly how the automated checks
-read it, and the exact age is printed in words on the same row. Every colour that ships is
-checked against a contrast floor for non-text indicators rather than being eyeballed.
-
-**A row with no known save time gets no mark at all.** *We do not know when this was saved* and
-*this was saved a long time ago* are different claims, and drawing the second when only the
-first is true would be inventing a fact.
-
-### The save pulse — and what it is not
-
-One drawn strip covering **the last seven days at twelve hours per cell**, oldest on the left,
-with a sentence beside it. It is a **timeline**, not a row of blobs, and that is what makes it
-readable.
-
-| Mark | What it means |
-|---|---|
-| A **solid baseline** running the width | Your store **existed** for that stretch |
-| A **dotted baseline** | Your store **did not exist yet** — not "quiet", *unknown* |
-| A **violet bar** standing on the baseline | Saves landed in that twelve hours. **The taller the bar, the more saves** — the ladder is 1, 2–3, 4–6, 7–12, 13 or more |
-| An **amber cap** on a bar | **A different agent tool took over** inside that twelve hours — the one mark that answers *did the baton get passed cleanly* |
-
-Below the baseline there is one tick per day, with today's drawn double width so the last day is
-findable without counting. And the sentence gains **`· N tools`** only when more than one agent
-tool wrote inside the week — one tool is silent because it distinguishes nothing, and *zero* is
-silent because it is an absence rather than a measurement of none.
-
-**Putting the count in the height is a reversal, and it is worth saying why.** The previous strip
-refused to, on the ground that a rising and falling column reads as a productivity graph. That
-ground is real and it still holds — but the version that shipped put the identical number into a
-five-step **colour ramp** instead, which at three points wide is illegible, and which saturated
-at five saves while real twelve-hour cells hold three to eighteen. The result was a solid green
-fence in the maintainer's photograph: every active cell the same. The count is now drawn where it
-can be read, and the productivity misreading is defeated by **structure** rather than by refusal
-— the baseline and the day ticks make the picture a timeline, and the label says *saves* and
-never *activity* or *progress*.
-
-*Nothing happened* and *we have no idea* are opposite claims, and drawing them the same way
-would be lying about half the strip — which is not an edge case, since a store three days old
-spends half its width on "did not exist yet". The difference is **solid versus dotted**, a
-texture rather than a shade, drawn in the same ink so it survives being read with no colour at
-all. The sentence beside it never claims more than the picture supports: *"7 days · 41 saves"*
-means a full week was covered; *"4 days known · 41 saves"* means your store is younger than the
-window; *"at least 41 saves"* means one journal held more history than could be read and the
-number is a floor; *"nothing recorded yet"* is deliberately not worded as an empty week.
-
-> **What the height is NOT.** It measures **how often your agents check in**. It is not a
-> measure of how much they got done and must never be read as one. An agent told to save early
-> and often — which is exactly what The Curator's own continuity instructions ask for —
-> produces far more marks than one told to save twice at the end. A tall bar means a different
-> **capture habit**, not a better day's work. That is why the label says *saves* and never
-> *activity* or *progress*.
-
-Only the agent's own recorded save time is ever counted, never the file's timestamp — otherwise
-a second computer would draw a colleague computer's entire history as one giant spike at the
-moment you pulled.
-
-### The icon itself, and what it costs
-
-The icon in the bar carries exactly one bit beyond *"The Curator is running"*: a hollow ring
-means running, and a filled centre means an agent wrote **on this computer** within the last two
-minutes. Deliberately no number badge, no animation and no text beside it — a relative age
-there is either stale or needs waking every minute forever, and extra width is what makes an
-icon vanish behind the notch. A handoff pulled from another computer never lights it; it is a
-local instrument. Hovering gives the headline plus the brief's age, stated as an age
-and never as a judgement, because *your brief is stale* would be the widget passing an opinion
-on a document you wrote by hand.
-
-Leaving it on costs about **0.025% of one core**. It watches the state folder and does nothing
-until something changes; the polling alternative measured around seventy times the cost and was
-rejected.
-
-### What is not proven about it
-
-The project is explicit here rather than quiet. The row model, the menu template, the mode
-transitions, the strip's artwork and the marks' geometry are all produced and checked by
-executing the real code — and **the menu has now been photographed once**, in light appearance,
-on 2026-09-02, by putting the real thing in a real menu bar. That settled a great deal: the
-section headers draw, the small second line under each row draws, the submenu arrow draws, the
-colour images are drawn as authored, and the menu measures **363.5 points wide**.
-
-It also found three defects that nothing but looking could have found — a pulse reading cut short
-by a width budget that had never subtracted the menu's own fixed chrome, a quarter mark that read
-as a sliver, and a width model wrong by 78 points. All three are fixed, and **the corrected menu
-has not been photographed again**: three later attempts returned black frames with no error. So
-the fixes are proven by decoded pixels and arithmetic rather than by a second picture.
-
-Still unseen: the **dark** palette, the empty-store menu, the truncation states, how the menu bar
-icon is tinted, whether the hover tooltip fires, whether the section headers degrade gracefully
-on macOS 13, and whether **Copy** actually lands on the clipboard while the menu is dismissing —
-the row submenus have never been opened by a person. Treat your first launch with it enabled as a
-real test.
-
-Also: **"On, hide the Dock icon" does not currently hide the Dock icon.** The setting is
-accepted and remembered and behaves as plain *on*, because the system call that hides it has a
-return path reported broken in exactly the way this would depend on, and shipping the untested
-half risks no Dock icon, no menu bar icon and no window at once. And if the icon does not
-appear at all, **the app cannot tell you why** — there are several ways a new menu bar icon
-silently fails on a modern Mac and macOS gives an application no way to find out which
-happened.
-
----
+<a id="how-to-read-a-row--and-why-it-was-rebuilt"></a><a id="the-colours-encode-recency--not-quality"></a><a id="the-save-pulse--and-what-it-is-not"></a><a id="what-is-not-proven-about-it"></a>The earlier widget (v3.35.0 to v4.18.1: a seven-day save pulse, one row per project and tool, submenus, Copy handoff) was replaced because the new questions are the ones people open it for; its design pass is kept as [history](roadmap-menubar-widget.md). The full description is [user-guide § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app); the engineering is [architecture](architecture.md#the-menu-bar-widget-desktoplibtray-glancejs--srcbrainglancejs). It has **not** been run in the real Mac app or on a real Windows computer.
 
 ## 7. Scenarios
 
@@ -1227,10 +990,9 @@ of the project and one that starts from the project.
 
 *Work started on the laptop; the developer moves to the desktop.*
 
-On the laptop, **Back up now** pushes the wiki, the conversations and the working state to their
-own private GitHub repository. On the desktop, **Back up now** pulls. The agent there reads the
-same scope; a read that names a scope but no computer returns the **most recently written**
-computer's state, so the handoff written on the laptop is what comes back.
+On the laptop, **Back up now** sends the wiki, the conversations and the project's state to their own private GitHub repository. On the desktop,
+**Back up now** brings them. With **Keep your computers in step** on (v4.18.0, off by default), handoffs and Tasks arrive by themselves in about
+2 minutes while the app is open on both. The agent on the desktop opens the newest handoff, the one the laptop wrote.
 
 Two things are handled that would otherwise go wrong quietly. First, each computer writes its
 own path, so the two never write the same file and a merge never has a conflict to resolve away
@@ -1251,18 +1013,14 @@ operation that historically destroyed data.
 *A developer runs both a terminal coding agent and a desktop assistant against the same
 project, on one computer.*
 
-This is a real collision and the product says so rather than hiding it. State is filed per
-project, per work-stream, per **computer** — there is no slot for the *tool*. So two tools that
-both save into the same work-stream on the same computer overwrite each other, and both saves
-are substantial enough that no guard refuses either.
+Each agent harness saves into its own place, so two of them never overwrite each other's handoff: the instruction text that Setup writes tells
+each one its own name. Home shows who is working where. If one of them saves under another agent's name, its row says **Saves under another name**
+and gives the message that fixes it. They can take turns, or one of them can plan and review while the others build.
 
-The remedy is structural and it is one line: **give each tool its own scope.** The continuity
-skill says so; the menu bar icon detects the collision — by the *alternating* pattern of two
-tools interleaving, which is different from the single transition a person migrating between
-tools produces — and names the work-stream affected. The `who` column on each row shows which
-tool wrote it, which is exactly the fact that matters when two are running side by side.
+What The Curator does not do is keep two agents from editing the same file of the project at the same moment.
 
-**What the product gave them:** a detection and a remedy, rather than a silent overwrite.
+**What the product gave them:** one project, several AI plans, and a handoff each of them can continue from:
+[One project, several AI agents](multi-harness-guide.md).
 
 ### S5 — A group pooling knowledge without pooling private notes
 
@@ -1354,9 +1112,6 @@ models and a wrong sentence changes what an agent tells a user.
 | Thing | Status |
 |---|---|
 | **Ask modes *Dictate* and *Curate*** | Designed in full, **never built**. The Ask ships *Discover* (ask) and *Compile* (write) only. |
-| **Automatic back up** | Researched, **not built**. Every back up operation happens because a human clicked something. The research concluded that automatic *push* is structurally incapable of destroying a local file while automatic *pull* is not, so the recommendation is opt-in push with pull left as a decision. |
-| **The menu bar popover panel** | The menu bar icon's Phase 1 — the icon and its native menu — shipped. The richer rendered panel is designed and **not built**. |
-| **A save-pulse lane per agent tool** | Designed and **not built** — it would answer *are these two tools taking turns?*, and a menu has nowhere to draw five legible lanes. |
 | **Hiding the Dock icon** | The setting is recognised and remembered, but currently behaves the same as plain *on*. |
 | **Local models** | Settings names them (with Pro on) in one footnote as not built yet. |
 | **Cross-domain wikilinks** | Not supported. Domains are siloed on disk; cross-domain reasoning happens at read time. |
@@ -1567,7 +1322,7 @@ features.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-chat-dark.png">
+    <source media="(prefers-color-scheme: dark)" srcset="images/curator-chat-dark.png">
     <img src="images/curator-chat.png" alt="The Curator's Chat view, showing the synthetic Early Computing demo domain. Down the left, the icon rail — Chat (selected), Domains, Context, with the theme toggle, Sync and Settings at the foot. Beside it the Chat list: a filled New chat button, a Filter conversations box, an All domains filter reading 5 conversations and a Select button, then rows grouped TODAY, YESTERDAY, PREVIOUS 7 DAYS and EARLIER — each row a domain colour dot, the question, a message count, a live age (4 min ago, 3 hr ago, 1 day ago, 3 days ago, 1 week ago), the domain name (Early Computing, or Night Sky in a second colour) and a trash icon; the newest row is selected. The main column opens with the eyebrow ASK YOUR WIKI over the conversation's title, What linked the Analytical Engine to the stored-program computer?, an info mark, a Compile to Wiki button, and the facts line Early Computing · 23 pages · 1 question · 1 answer · started 6 min ago. The question sits in a bubble labelled YOU; the answer is labelled THE CURATOR · Flash Lite 2.5 · $0.0020 and renders headings, a blockquote attributed to Ada Lovelace, a numbered list and small numbered citation markers 1 to 5 in the text. Below it, SOURCES · 5 PAGES lists the cited pages as numbered chips coloured by page type — 1 Analytical Engine, 2 Punched Card, 3 ENIAC, 4 Turing Machine (entities and concepts), 5 First Draft of a Report on the EDVAC (a summary) — with an entity / concept / summary key and an Ask again with another model button. The composer at the foot reads Ask a follow-up in Early Computing… with pills for the domain (Early Computing), Project (No project), Length (Balanced) and the model (Gemini default), each value shown whole, and the note cost varies with response length." width="800">
   </picture><br>
   <em>Ask across one domain's wiki: every answer cites the pages it was built from, as numbered markers plus one Sources list, and the domain, project, length and model are composer pills. Every screenshot on this page is taken on a synthetic demo workspace — <code>page scripts/screenshots.mjs</code> regenerates them.</em>
@@ -1603,18 +1358,14 @@ features.
    have just saved without opening the app
 ```
 
-**The app is three places** (since v3.64.0), read as *ask · knowledge · context*:
-
 | Place | What you do there |
 |---|---|
-| **Ask** | Ask across one domain's wiki — and, with a project pinned, its context as well. |
-| **Domains** | One subject at a time: its overview, its sources, its pages, its projects, its Shared Brain connections and its wiki health. |
-| **Projects** | One project at a time — a notebook your agents share: what the next session will pick up (**Next time**), the agent harnesses that can open it (**Agent harnesses**), and what every agent harness reads first (**What they read**). |
+| **Home** | See what needs you and who is working where; press **Ask** or **Add a source** |
+| **Your brain** | One subject (a domain) at a time: **Add**, **Pages**, **Health** |
+| **Team's brain** | Your Shared Brains, each on its own page with **Send**, **Get updates** and, for an admin, **Combine** |
+| **Agents' brain** | One project at a time: **Handoffs** (or **Tasks**), **Agent harnesses**, **What they read** |
 
-The rail now reads **Home · Your brain · Team's brain · Agents' brain**, with **Backup**, **Pro**
-and **Settings** at its foot. Adding a source is the **Add** tab of a domain's page (beside **Pages**
-and **Health**); your Shared Brains live in **Team's brain**, each on its own page with **Send**,
-**Get updates** and, for an admin, **Combine**.
+**Setup**, **Backup**, **Pro** and **Settings** are at the foot of the rail.
 
 Everything is a plain markdown file on your computer. No subscriptions, no database, no cloud
 account — only an API key from Google Gemini, Anthropic or OpenRouter.
@@ -1630,7 +1381,7 @@ use publication dates, recorded only when a source states them. [Plan, then read
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-domains-dark.png">
+    <source media="(prefers-color-scheme: dark)" srcset="images/curator-domains-dark.png">
     <img src="images/curator-domains.png" alt="The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow &#x27;not checked&#x27; health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Ingest — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace." width="800">
   </picture><br>
   <em>One domain is one compounding wiki: the counts, then Add, then the pages themselves — every page a file on disk you can open in any editor.</em>
@@ -1752,7 +1503,7 @@ the session-handoff discipline; **install that one if you want working state at 
 nothing forces an agent to save, and an agent that has not been told the discipline never writes.
 And because a harness can decline to activate the skill at all — measured, an agent on Claude Code
 saved in **0 of 4** headless runs with the skill alone and **3 of 4** with a six-line block pasted
-into `CLAUDE.md` — **Domains → Projects → Copy agent instructions** hands you that block, filled in
+into `CLAUDE.md` — **Setup** writes that block, and **Copy agent instructions** (in **Your brain → the domain → ··· › Projects… → Manage**) hands it to you, filled in
 for your project, to paste into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or your Cursor rules
 ([the measurement and its limits](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
 

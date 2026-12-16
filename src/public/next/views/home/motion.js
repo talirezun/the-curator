@@ -44,13 +44,26 @@ const shown = (el) => !!el && el.getClientRects().length > 0 && el.offsetParent 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const r1 = (n) => Math.round(n * 10) / 10;
 
-/** A straight wire from box a to box b, along the side they face. */
-function edge(a, b) {
-  if (b.l >= a.r - 1) { const y = clamp(a.cy, b.t + 12, b.b - 12); return 'M' + r1(a.r) + ' ' + r1(y) + ' H' + r1(b.l); }
-  if (b.r <= a.l + 1) { const y = clamp(a.cy, b.t + 12, b.b - 12); return 'M' + r1(a.l) + ' ' + r1(y) + ' H' + r1(b.r); }
-  if (b.t >= a.b - 1) { const x = clamp(a.cx, b.l + 12, b.r - 12); return 'M' + r1(x) + ' ' + r1(a.b) + ' V' + r1(b.t); }
-  const x = clamp(a.cx, b.l + 12, b.r - 12);
-  return 'M' + r1(x) + ' ' + r1(a.t) + ' V' + r1(b.b);
+/**
+ * A wire from box a to box b, along the side they face. It starts on a's own edge and ends on b's: when the
+ * two do not overlap in height (a card lower than the box), it goes to the middle of the gap, then across
+ * (B5: it used to start in the air, below the box).
+ */
+export function edge(a, b) {
+  const horiz = (x0, x1) => {
+    const y = clamp(a.cy, b.t + 12, b.b - 12);
+    const y0 = clamp(y, a.t + 8, a.b - 8);
+    return y0 === y ? 'M' + r1(x0) + ' ' + r1(y) + ' H' + r1(x1) : 'M' + r1(x0) + ' ' + r1(y0) + ' H' + r1((x0 + x1) / 2) + ' V' + r1(y) + ' H' + r1(x1);
+  };
+  const vert = (y0, y1) => {
+    const x = clamp(a.cx, b.l + 12, b.r - 12);
+    const x0 = clamp(x, a.l + 8, a.r - 8);
+    return x0 === x ? 'M' + r1(x) + ' ' + r1(y0) + ' V' + r1(y1) : 'M' + r1(x0) + ' ' + r1(y0) + ' V' + r1((y0 + y1) / 2) + ' H' + r1(x) + ' V' + r1(y1);
+  };
+  if (b.l >= a.r - 1) return horiz(a.r, b.l);
+  if (b.r <= a.l + 1) return horiz(a.l, b.r);
+  if (b.t >= a.b - 1) return vert(a.b, b.t);
+  return vert(a.t, b.b);
 }
 
 /**
@@ -62,20 +75,22 @@ export function drawWires(map) {
   if (!map || typeof map.querySelector !== 'function') return;
   const svg = map.querySelector(':scope > .hm-pc-wires');
   if (!svg) return;
-  const nodes = [...map.querySelectorAll(':scope > .hm-pc-node')];
-  const link = map.querySelector(':scope > .hm-pc-link .hm-pc-link-node');
-  const here = nodes.find((n) => n.classList.contains('is-here'));
+  const here = map.querySelector('.hm-pc-node.is-here');
   const parts = [];
-  if (here && shown(link)) {
+  // v4.19.0: one way to travel per route, each with its own node (your backup, a team's Shared Brain).
+  [...map.querySelectorAll('.hm-pc-route')].forEach((route, i) => {
+    const link = route.querySelector('.hm-pc-link-node');
+    if (!here || !shown(link)) return;
     const k = box(link, map);
-    parts.push({ d: edge(k, box(here, map)), to: 'here' });
-    for (const n of nodes) if (n !== here) parts.push({ d: edge(k, box(n, map)), to: n.getAttribute('data-computer') || '' });
-  }
+    parts.push({ d: edge(k, box(here, map)), to: 'here', route: i });
+    for (const n of route.querySelectorAll('.hm-pc-node')) parts.push({ d: edge(k, box(n, map)), to: whereOf(n), route: i });
+  });
   const live = [...svg.querySelectorAll('path')];
   parts.forEach((p, i) => {
     const el = live[i] || svg.appendChild(document.createElementNS(SVGNS, 'path'));
     if (el.getAttribute('d') !== p.d) el.setAttribute('d', p.d);
     el.setAttribute('data-to', p.to);
+    el.setAttribute('data-route', String(p.route));
   });
   live.slice(parts.length).forEach((el) => el.remove());
   if (!map.__hmWiresObserved && typeof ResizeObserver === 'function') {
@@ -84,10 +99,11 @@ export function drawWires(map) {
   }
 }
 
+/** The place a node stands for: 'here', a computer's key or a person's. */
+function whereOf(n) { return n.classList.contains('is-here') ? 'here' : n.getAttribute('data-computer') || n.getAttribute('data-person') || ''; }
 function rowOf(map, side) {
   if (!side) return null;
-  const nodes = [...map.querySelectorAll(':scope > .hm-pc-node')];
-  const node = side.where === 'here' ? nodes.find((n) => n.classList.contains('is-here')) : nodes.find((n) => n.getAttribute('data-computer') === side.where);
+  const node = [...map.querySelectorAll('.hm-pc-node')].find((n) => whereOf(n) === side.where);
   if (!node) return null;
   const sc = side.agent.split('/')[0];
   const rows = [...node.querySelectorAll('[data-pc-agent]')];
@@ -114,7 +130,8 @@ function curve(P, Q) {
  * back along the node's edge. → path string, or '' when it cannot be drawn.
  */
 export function tokenPath(map, from, to, lane) {
-  const link = map.querySelector(':scope > .hm-pc-link .hm-pc-link-node');
+  const route = routeOf(from) || routeOf(to);
+  const link = (route || map).querySelector('.hm-pc-link-node');
   const fb = box(from, map);
   const tb = box(to, map);
   if (lane && shown(link)) {
@@ -130,6 +147,9 @@ export function tokenPath(map, from, to, lane) {
   const Q = { x: tb.r - 18, y: tb.cy };
   return 'M' + r1(P.x) + ' ' + r1(P.y) + ' C' + r1(out) + ' ' + r1(P.y) + ' ' + r1(out) + ' ' + r1(Q.y) + ' ' + r1(Q.x) + ' ' + r1(Q.y);
 }
+
+/** The route a node is on (null: this computer's own side). */
+function routeOf(el) { return el && typeof el.closest === 'function' ? el.closest('.hm-pc-route') : null; }
 
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 /** The system's curve for a move between two places on screen (tokens/motion.css --ease-in-out). */
@@ -155,7 +175,8 @@ async function playStep(map, step, reduced) {
   const from = rowOf(map, step.from);
   const to = rowOf(map, step.to);
   const toLine = to ? lineIn(to.row, step.id) : null;
-  const freshWrap = step.fresh ? (map.querySelector(':scope > .hm-pc-node[data-computer="' + (window.CSS && CSS.escape ? CSS.escape(step.fresh) : step.fresh) + '"] .hm-pc-asof-wrap')) : null;
+  const freshNode = step.fresh ? rowOf(map, { where: step.fresh, agent: '' }) : null;
+  const freshWrap = freshNode ? freshNode.node.querySelector('.hm-pc-asof-wrap') : null;
   const fromEl = from ? (lineIn(from.row, step.id) || from.row || from.node.querySelector('.hm-pc-head')) : null;
   const toEl = toLine || (to ? (to.row || to.node.querySelector('.hm-pc-head')) : null);
   // Under reduced motion (or with nothing to travel between) the line simply lands: no token, no offset-path.
@@ -166,7 +187,9 @@ async function playStep(map, step, reduced) {
   }
   const d = tokenPath(map, fromEl, toEl, step.lane);
   if (!d) { landOn(toLine, freshWrap); return; }
-  const wires = step.lane ? [...map.querySelectorAll(':scope > .hm-pc-wires path')] : [];
+  const on = routeOf(fromEl) || routeOf(toEl);
+  const routeNo = on ? String([...map.querySelectorAll('.hm-pc-route')].indexOf(on)) : null;
+  const wires = step.lane ? [...map.querySelectorAll(':scope > .hm-pc-wires path')].filter((w) => routeNo === null || w.getAttribute('data-route') === routeNo) : [];
   const token = document.createElement('span');
   token.className = 'hm-pc-token';
   token.setAttribute('aria-hidden', 'true');

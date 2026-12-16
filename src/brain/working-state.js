@@ -206,12 +206,20 @@ import { moveToTrash } from './trash.js';
 import { FOUNDATION_SKELETONS } from './foundation-skeletons.js';
 // v3.74.0 (D1) — pure, no imports, no stdout: safe on the MCP import graph.
 // The harness label an agent types is free text; comparisons go by tool id.
-import { harnessId, normaliseHarness } from './harness-names.js';
+import { harnessId, normaliseHarness, KNOWN_HARNESS_IDS } from './harness-names.js';
 // v4.18.0 — the Spec and the task rule: pure, no imports, no stdout.
 import {
   SPEC_FILENAME, SPEC_MAX_BYTES, SPEC_MAX_TASKS, parseSpec, serialiseSpec, taskBoard, isAgent,
   sanitiseTaskReports, readTaskReports, removedTaskIds, changedTaskIds,
 } from './spec.js';
+// v4.19.0 — Team projects: the pure rules (no imports with I/O, no stdout), and
+// the fixed sentences that frame another person's text.
+import {
+  normaliseTeam, buildTeamView, parseAnswers, parseComputerLines, parseTaskHandoff, renderTaskHandoff, matchTeamPath, parseTeamBranch,
+  teamFileCap, teamRepoKey, isTeamRepo, isProjectKey, isComputerId, isPersonId, composeMember, composeTeamProject, vetTeamTree, publicAgent,
+  planTextFor, prIsOwn, prInWords, TEAM_LIMITS, MAX_TEAM_HANDOFF_CHARS,
+} from './team-view.js';
+import { TEAM_CONTEXT_NOTE, TEAM_TASKS_NOTE, TEAM_HANDOFF_NOTE, TEAM_WAITING_NOTE, TEAM_REPORT_NOTE, TEAM_PR_NOTE, TEAM_PR_ELSEWHERE_NOTE } from './context-framing.js';
 
 export const STATE_DIRNAME = 'state';
 export const BRIEF_FILENAME = 'project.md';
@@ -1669,6 +1677,13 @@ async function resolveStateRead(project, relPath) {
 async function laneDirNames(project, relDir) {
   try { return laneChildNames(await loadLaneView(), project, String(relDir || '').replace(/\/+$/, '')); } catch { return []; }
 }
+/**
+ * The fast lane as an agent may be told of it: `off`, `stopped`, or `unknown`.
+ * Never "ok": a closed app writes no error either.
+ */
+const laneWord = (st) => (!st ? 'unknown' : !st.enabled ? 'off' : st.paused || st.lastError ? 'stopped' : 'unknown');
+/** On, and it does not work: { code, since }. Null when off or when no trouble is recorded. */
+const laneTroubleOf = (st) => (laneWord(st) === 'stopped' ? { code: st.paused || st.lastError.code, since: (st.lastError && st.lastError.at) || st.lastCheckedAt } : null);
 /** readdir's non-dot folder names at `abs` (none when it is missing), plus the lane's at the same place. */
 async function dirNamesWithLane(abs, project, relDir) {
   let local = [];
@@ -3747,6 +3762,10 @@ export async function saveWorkingState(project, input = {}) {
   const tk = sanitiseTaskReports(input.tasks, { label: 'tasks' });
   push(tk.notes);
   data.tasks = tk.items;
+  // v4.19.0 — `tasks[].handoff`: the short text for the TEAM. Only in a Team
+  // project; anywhere else the field is ignored, exactly as before it existed.
+  const teamHandoffs = await teamHandoffsOf(project, projectSlug, input.tasks, tk.records);
+  if (teamHandoffs) push(teamHandoffs.notes);
 
   const provenance = [
     `Machine: ${machine}`,
@@ -3816,7 +3835,7 @@ export async function saveWorkingState(project, input = {}) {
   }
   // ── v3.74.0: ANOTHER TOOL'S HANDOFF IS ABOUT TO BE REPLACED ─────────────
   //
-  // Measured live (2026-09-25, conduit): Antigravity saved to `main` and
+  // Measured live (2026-09-25, sluice): Antigravity saved to `main` and
   // replaced Claude Code's 3.8 KB handoff with its own 2.4 KB one. Neither
   // guard fired, correctly by their own rules — the destructive guard needs a
   // near-empty incoming body, and `harnessShared` needs two SWITCHES (one
@@ -3908,6 +3927,17 @@ export async function saveWorkingState(project, input = {}) {
     return { ok: false, reason: 'io', message: `Could not write current.md: ${scrubPaths(String(err?.message ?? err))}` };
   }
 
+  if (teamHandoffs) {
+    for (const h of teamHandoffs.items) {
+      const abs = resolveInsideState(project, `${dirRel}/${taskHandoffName(h.id)}`);
+      try {
+        if (!abs) throw new Error('unsafe');
+        await writeFileAtomic(abs, renderTaskHandoff({ task: h.id, saved: savedAt, agent: publicAgent(harness.text || null).id, text: h.text }), 'utf8');
+        h.kept = true;
+      } catch { finalNotes.push(`tasks: the short handoff for ${h.id} could not be kept and is lost; send it again with your next save`); }
+    }
+  }
+
   // Journal append is BEST-EFFORT and never fails the save: the handoff is
   // already on disk, and a missing index line is a cosmetic loss. Same
   // contract as the raw-source manifest and the MCP audit log.
@@ -3992,7 +4022,10 @@ export async function saveWorkingState(project, input = {}) {
     // v4.18.0 — only when the save carried tasks: the records kept, and a
     // sentence per task that does not move (not in the Spec, not yours, or
     // orchestration off). Absent otherwise, so every other reply keeps its keys.
-    ...(tk.records.length ? { tasks: tk.records, taskReport: taskReport || [] } : {}),
+    ...(tk.records.length ? { tasks: tk.records, taskReport: taskReport ? [...taskReport] : [] } : {}),
+    ...(taskReport && taskReport.items ? { taskNotices: taskReport.items } : {}),
+    // v4.19.0 — Team projects only, when a short handoff came with a task.
+    ...(teamHandoffs && teamHandoffs.items.length ? { taskHandoffs: teamHandoffs.items.filter((h) => h.kept).map((h) => ({ id: h.id, chars: h.chars, trimmed: h.trimmed })) } : {}),
   };
 }
 
@@ -5278,15 +5311,18 @@ export async function readWorkingState(project, opts = {}) {
   if (!out.current) out.current = { present: false };
   // v4.18.0: a handoff read from the fast lane says so, with the facts the
   // route mark needs ("kept in step from ‹computer› · as of …"): the sending
-  // computer, when it sent, and when this computer's lane last checked.
+  // computer, when it sent, and when something last arrived here. WHEN THE LANE
+  // LAST CHECKED is not here (v4.19.0): only the running app knows it, and the
+  // status file moves only on a change. So nothing here may read as "checked".
   // PRESENT ONLY for a lane copy, so every envelope read from the folder
   // stays byte-identical.
   if (out.current.present && curRes.via === 'lane') {
-    let checkedAt = null;
-    try { const st = await readLaneStatusFile(); checkedAt = st ? st.lastCheckedAt || st.lastReceivedAt : null; } catch { checkedAt = null; }
+    const st = await readLaneStatusFile();
     out.current.via = 'lane';
-    out.current.lane = { from: curRes.from, sentAt: curRes.sentAt || null, checkedAt };
+    out.current.lane = { from: curRes.from, sentAt: curRes.sentAt || null, lastArrivalAt: st ? st.lastReceivedAt : null, connection: laneWord(st) };
   }
+  const trouble = laneTroubleOf(await readLaneStatusFile());
+  if (trouble) out.laneTrouble = trouble;
 
   // v3.74.0 — the one kept copy of a handoff another tool's save replaced.
   // PRESENT ONLY WHEN THE FILE IS: an absent key keeps every pinned read
@@ -5537,6 +5573,11 @@ async function writeProjectMetaField(domain, target, abs, op, mutate, after) {
   return withFoundationsLock(domain, op, async () => {
     let existing = {};
     const r = await readCapped(abs, MAX_PROJECT_META_BYTES);
+    // v4.19.0: a file that cannot be read but holds a team record is not
+    // replaced: the record says who may plan and who was removed.
+    if (r && r.text.includes('"team"') && (await readMetaExact(domain, target.project)).state === 'unreadable') {
+      return { ok: false, reason: 'config_unreadable', status: 409, message: `${PROJECT_META_FILENAME} cannot be read and holds a team record. It is never overwritten: repair it or set it aside, then try again.` };
+    }
     if (r && !r.truncated) {
       try {
         const parsed = JSON.parse(r.text);
@@ -10688,6 +10729,17 @@ export async function readOrchestration(domain, project) {
   if (meta.state === 'ok' && meta.obj.orchestration !== undefined && !rec) {
     return off({ error: 'meta-unreadable', notice: `The orchestration record in ${PROJECT_META_FILENAME} cannot be read, so orchestration reads as off. A role is never guessed.` });
   }
+  // v4.19.0 — a Team project: who plans is the owner's record, which for a
+  // member is not on this computer's disk but in the owner's own branch.
+  // Absent `team` key: nothing below this line differs from v4.18.
+  if (meta.state === 'ok' && meta.obj.team !== undefined) {
+    const t = await teamStateOf(domain, inner, prefix, meta);
+    if (t.on) return teamOrchestrationOf(t, rec);
+    if (t.error) return off({ error: t.error === 'newer' ? 'team-newer' : 'meta-unreadable', notice: t.notice });
+    // Left, removed or stopped: this person's own copy, an ordinary project. A plan
+    // their agent wrote as the team's planner, before somebody else planned, is over.
+    if (rec && rec.on && t.stalePlan && t.state !== 'left') return off({ source: 'project', version: rec.version, orchestrator: rec.orchestrator, excluded: rec.excluded, since: rec.since, by: rec.by });
+  }
   // No owner's record (or the record says off): off, and no Spec is shown.
   if (!rec) return off();
   if (!rec.on) return off({ source: 'project', version: rec.version, orchestrator: rec.orchestrator, excluded: rec.excluded, since: rec.since, by: rec.by });
@@ -10788,6 +10840,10 @@ export async function readTaskBoard(domain, project) {
   const orch = await readOrchestration(domain, inner);
   const agents = await listProjectAgents(domain, inner, { orchestrator: orch.orchestrator });
   if (!orch.on) return { orch, agents, spec: null, board: null, reports: [] };
+  if (orch.team) {
+    const v = orch.team;
+    return { orch, agents, spec: orch.spec, board: v.plan ? { tasks: v.tasks, counts: v.counts, needsYou: v.needsYou } : null, reports: orch.teamReports, team: v };
+  }
   const reports = await collectTaskReports(domain, inner);
   const spec = orch.spec;
   const board = spec && spec.parsed && spec.parsed.ok
@@ -10806,6 +10862,10 @@ export function workersOf(agents, orch) {
 async function taskReportFor(domain, project, me, records) {
   const orch = await readOrchestration(domain, project);
   if (!orch.on) return records.map((r) => `${r.id}: this project is not orchestrated, so the report is kept in the handoff and moves nothing.`);
+  if (orch.team) {
+    const items = teamTaskNotices(orch.team, me, records);
+    return Object.assign(items.map(teamTaskWords), { items });
+  }
   const tasks = new Map(((orch.spec && orch.spec.parsed && orch.spec.parsed.tasks) || []).map((t) => [t.id, t]));
   const out = [];
   for (const r of records) {
@@ -10853,6 +10913,18 @@ export async function setOrchestration(domain, project, input = {}) {
     if (meta.state === 'ok' && meta.obj.orchestration !== undefined && !cur) {
       return { ok: false, reason: 'config_unreadable', status: 409, message: 'The orchestration record in project.json cannot be read. It is never overwritten.' };
     }
+    // v4.19.0 — in a Team project who plans is agreed between people
+    // (team-record.js); here only `excluded` may change.
+    let stale = false;
+    if (meta.state === 'ok' && meta.obj.team !== undefined) {
+      // Over is over for everybody: a member's own record does not say that the owner stopped it.
+      const t = await teamStateOf(domain, target.project, target.prefix, meta);
+      const live = !['left', 'removed', 'stopped'].includes(t.state);
+      stale = t.stalePlan === true;
+      if (live && !(cur && cur.on && i.on && i.orchestrator === cur.orchestrator)) {
+        return { ok: false, reason: 'team-project', message: 'This is a Team project. Who plans the tasks is chosen under Work with other people.' };
+      }
+    }
     const curVersion = cur ? cur.version : 0;
     if (i.expect !== curVersion) {
       return {
@@ -10884,7 +10956,7 @@ export async function setOrchestration(domain, project, input = {}) {
       on: i.on,
       ...(orchestrator ? { orchestrator: agentPair(orchestrator) } : {}),
       excluded: excluded.map(agentPair),
-      since: i.on ? (cur && cur.on && cur.orchestrator === orchestrator && cur.since ? cur.since : now) : (cur && cur.since) || now,
+      since: i.on ? (cur && cur.on && cur.orchestrator === orchestrator && cur.since && !stale ? cur.since : now) : (cur && cur.since) || now,
       by: machineId() || null,
       version,
     };
@@ -10938,7 +11010,13 @@ export async function saveSpec(domain, project, input = {}) {
   if (!scope) return { ok: false, reason: 'invalid-scope', message: 'Pass your own `scope` (your agent harness\'s name).' };
   const me = `${scope}/${machine}`;
   if (me !== orch.orchestrator) {
-    return { ok: false, reason: 'not-orchestrator', orchestrator: orch.orchestrator, you: me };
+    return { ok: false, reason: 'not-orchestrator', orchestrator: orch.orchestrator, you: me, ...(orch.team ? { orchestratorName: teamOrchestratorName(orch.team) } : {}) };
+  }
+  // v4.19.0 — in a Team project the role is a person's: another agent harness
+  // using the orchestrator's scope is refused. This catches mistakes, not attacks.
+  if (orch.team) {
+    const wrong = await wrongHarness(domain, target.project, orch.orchestrator, i.harness);
+    if (wrong) return { ok: false, reason: 'wrong-harness', ...wrong, message: `${wrong.expected} plans the tasks of this project, and this call names ${wrong.got}. Use your own scope and report with save_working_state's tasks.` };
   }
   if (!Number.isInteger(i.baseVersion) || i.baseVersion < 0) {
     return { ok: false, reason: 'invalid-base-version', message: '`base_version` must be the Spec version you last read (0 before the first).' };
@@ -10951,7 +11029,10 @@ export async function saveSpec(domain, project, input = {}) {
     if (!specAbs) return { ok: false, reason: 'unsafe-path', message: 'Refusing to write outside the state folder.' };
     // Read the CURRENT Spec from this folder (own folder: local).
     let curBuf = null;
-    try { curBuf = await readFile(specAbs); } catch { curBuf = null; }
+    try { curBuf = await readFile(specAbs); } catch (err) {
+      curBuf = null;
+      if (orch.team && err && err.code !== 'ENOENT') return { ok: false, reason: 'spec-unreadable', message: `${SPEC_FILENAME} exists and cannot be read. Nothing is written over it.` };
+    }
     let cur = curBuf ? parseSpec(curBuf.toString('utf8'), { requireFront: true }) : null;
     let curVersion = cur && cur.front && Number.isInteger(cur.front.version) ? cur.front.version : 0;
     if (cur && cur.newer) return { ok: false, reason: 'spec-newer', message: 'This Spec was written by a newer version of The Curator; nothing is written over it.' };
@@ -10959,7 +11040,19 @@ export async function saveSpec(domain, project, input = {}) {
     // previous orchestrator's) is the base: its version, and its task ids are
     // never dropped or reused. Read-only — it stays in its writer's folder.
     let inheritedFrom = null;
-    const prev = await newestProjectSpec(domain, target.prefix);
+    // v4.19.0 — a Team project: the plan is the view's (it may be another
+    // person's), read again under the lock. Numbers never go down.
+    let team = null; let fileVersion = curVersion;
+    if (orch.team) {
+      const now = await readOrchestration(domain, target.project);
+      if (!now.on || !now.team || now.orchestrator !== me) return { ok: false, reason: 'not-orchestrator', orchestrator: now.orchestrator, you: me, ...(now.team ? { orchestratorName: teamOrchestratorName(now.team) } : {}) };
+      if (curBuf && !cur.ok) return { ok: false, reason: 'spec-unreadable', message: `${SPEC_FILENAME} exists and cannot be read as a Spec. Nothing is written over it.` };
+      team = now.team;
+      cur = team.plan ? team.plan.parsed : null;
+      curVersion = team.plan ? team.plan.version : 0;
+      if (team.plan && team.plan.source === 'team') inheritedFrom = personRefName(team, team.plan.person);
+    }
+    const prev = team ? null : await newestProjectSpec(domain, target.prefix);
     if (prev && prev.agent !== me && prev.version > curVersion) {
       cur = prev.parsed; curVersion = prev.version; inheritedFrom = prev.agent;
     }
@@ -10975,7 +11068,7 @@ export async function saveSpec(domain, project, input = {}) {
       return { ok: false, reason: 'spec-too-large', message: `A Spec is at most ${SPEC_MAX_BYTES / 1024} KiB.` };
     }
     const clean = raw.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
-    const next = parseSpec(clean);
+    const next = parseSpec(clean, { team: !!team });
     const removed = removedTaskIds(cur, next);
     if (removed.length) {
       return {
@@ -10989,8 +11082,16 @@ export async function saveSpec(domain, project, input = {}) {
     const agents = await listProjectAgents(domain, target.project, { orchestrator: orch.orchestrator });
     const known = new Set(agents.map((a) => a.agent));
     const bad = [];
+    const people = team ? teamAssignees(team, next, Math.max(curVersion, fileVersion) + 1) : null;
+    if (people && people.unknown.length) {
+      const logins = team.people.filter((p) => team.present(p.id)).map((p) => (p.login ? `@${p.login}` : `@#${p.id}`));
+      return {
+        ok: false, reason: 'unknown-person', tasks: people.unknown.slice(0, 20), people: logins,
+        message: `${people.unknown.slice(0, 5).map((b) => `${b.id} ${b.key}: ${b.agent}`).join('; ')} — not a person in this project. People: ${logins.join(', ') || '(none yet)'}.`,
+      };
+    }
     for (const t of next.tasks) {
-      for (const key of ['by', 'review']) if (t[key] && !known.has(t[key])) bad.push({ id: t.id, key, agent: t[key] });
+      for (const key of ['by', 'review']) if (t[key] && !(team && t[key][0] === '@') && !known.has(t[key])) bad.push({ id: t.id, key, agent: t[key] });
     }
     if (bad.length) {
       return {
@@ -11000,11 +11101,12 @@ export async function saveSpec(domain, project, input = {}) {
       };
     }
     const saved = new Date().toISOString();
-    const version = curVersion + 1;
+    const version = Math.max(curVersion, team ? fileVersion : 0) + 1;
     const workers = workersOf(agents, orch);
     const text = serialiseSpec({
       project: target.project, version, orchestrator: orch.orchestrator,
       agents: [orch.orchestrator, ...workers], saved,
+      ...(team ? { team: Math.max(team.record.version, team.effective.since), people: people.people, offers: people.offers, earlier: people.earlier } : {}),
     }, clean);
     if (Buffer.byteLength(text, 'utf8') > SPEC_MAX_BYTES) {
       return { ok: false, reason: 'spec-too-large', message: `A Spec is at most ${SPEC_MAX_BYTES / 1024} KiB (this one is ${Math.ceil(Buffer.byteLength(text, 'utf8') / 1024)} KiB).` };
@@ -11035,14 +11137,562 @@ export async function saveSpec(domain, project, input = {}) {
     }
     const parsed = parseSpec(text, { requireFront: true });
     const reports = await collectTaskReports(domain, target.project);
-    const board = taskBoard({ spec: parsed, specSavedMs: Date.parse(saved), reports });
+    let board = taskBoard({ spec: parsed, specSavedMs: Date.parse(saved), reports });
+    let offered = null;
+    if (team) {
+      const tb = await readTaskBoard(domain, target.project);
+      if (tb.team && tb.board) {
+        board = tb.board;
+        offered = tb.team.tasks.flatMap((t) => [t.offeredTo ? { task: t.id, kind: 'build', person: t.offeredTo } : null, t.offeredReview ? { task: t.id, kind: 'review', person: t.offeredReview } : null])
+          .filter(Boolean).map((x) => ({ ...x, name: personRefName(tb.team, x.person) }));
+      }
+    }
     return {
       ok: true, domain, project: target.project, scope, machine, version, saved,
       path: `${STATE_DIRNAME}/${dirRel}/${SPEC_FILENAME}`, bytes: Buffer.byteLength(text, 'utf8'),
       warnings: parsed.warnings, counts: board.counts, needsYou: board.needsYou, changed, journalWritten,
       ...(inheritedFrom ? { inheritedFrom } : {}),
+      ...(offered ? { offered } : {}),
     };
   });
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// TEAM PROJECTS (v4.19.0) — several people, one list of tasks
+// ═════════════════════════════════════════════════════════════════════════
+//
+// CONTRACT-v4190 §2–§5; the boundary for other packages is S-API.md. The rules
+// live in team-view.js (pure). Here is only the I/O, and it is READING, with
+// two exceptions that can never accept a task: an agent's own short handoff
+// (saveWorkingState) and noteTeamComputer's line.
+//
+//   state/<project>/project.json `team`             ← the app, on a press (team-record.js)
+//   state/<project>/team-answers.<machine>.jsonl    ← the app on that computer
+//   state/<project>/<scope>/<machine>/task-T-009.md ← that agent, on its own save
+//   <user data>/.team/…                             ← the transport; read here, never written
+//
+// A PRESS OF A PERSON IS NOT IN THIS MODULE. team-record.js holds them all and
+// nothing reachable from mcp/ or the CLI imports it (test-team-accept.js).
+// Nothing another person wrote is ever written under `domains/`.
+
+const TEAM_DIRNAME = '.team';
+const TEAM_INDEX_MAX_BYTES = 1024 * 1024;
+const TEAM_ANSWERS_RE = /^team-answers\.([a-z0-9][a-z0-9._-]{0,63})\.jsonl$/i;
+const TEAM_ANSWERS_MAX_BYTES = 1024 * 1024;
+const taskHandoffName = (id) => `task-${id}.md`;
+export const teamAnswersName = (machine) => (isSafeSegment(machine) ? `team-answers.${machine}.jsonl` : null);
+const personRefName = (view, id) => { const p = view.people.find((x) => x.id === id); return p ? p.shown : `GitHub account ${id}`; };
+const teamOrchestratorName = (view) => (view.orchestrator ? (view.orchestrator.label ? `${view.orchestrator.name}'s ${view.orchestrator.label}` : view.orchestrator.name) : null);
+
+async function plainFile(abs, cap) {
+  try {
+    const st = await lstat(abs);
+    if (!st.isFile() || st.size > cap) return null;
+    return await readFile(abs, 'utf8');
+  } catch { return null; }
+}
+async function plainDir(abs) {
+  try { return (await lstat(abs)).isDirectory(); } catch { return false; }
+}
+
+/**
+ * The transport's read-only copies of one repository. Never throws, never
+ * writes. WHO wrote a copy is its FOLDER (`u<id>/<computer>`), which the
+ * transport named after the branch it fetched; nothing inside is asked. Only
+ * the closed list of paths is opened, no link is followed, every size is capped.
+ *   { ok, checkedAt, error: null|'index-unreadable', copies: [{ person, computer, commit, verified, everVerified, login, sentAt, receivedAt, newer, held, files }] }
+ */
+export async function readTeamCopies(repo, { key = null } = {}) {
+  const out = { ok: true, checkedAt: null, error: null, copies: [] };
+  const rk = teamRepoKey(repo);
+  if (!rk) return out;
+  let root;
+  try { root = userDataPath(TEAM_DIRNAME); } catch { return out; }
+  let idx = null;
+  try {
+    const st = await lstat(path.join(root, 'index.json'));
+    if (!st.isFile() || st.size > TEAM_INDEX_MAX_BYTES) throw new Error('shape');
+    idx = JSON.parse(await readFile(path.join(root, 'index.json'), 'utf8'));
+  } catch (err) { if (err && err.code === 'ENOENT') return out; return { ...out, error: 'index-unreadable' }; }
+  if (!idx || typeof idx !== 'object' || idx.v !== 1) return { ...out, error: 'index-unreadable' };
+  const r = idx.repos && typeof idx.repos === 'object' && Object.prototype.hasOwnProperty.call(idx.repos, rk) ? idx.repos[rk] : null;
+  if (!r || typeof r !== 'object') return out;
+  out.checkedAt = typeof r.checkedAt === 'string' && Number.isFinite(Date.parse(r.checkedAt)) ? r.checkedAt : null;
+  const branches = Object.entries(r.branches && typeof r.branches === 'object' ? r.branches : {}).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, TEAM_LIMITS.branches);
+  const base = path.join(root, 'cache', rk);
+  for (const [name, b] of branches) {
+    const id = parseTeamBranch(name);
+    if (!id || !b || typeof b !== 'object') continue;
+    const dir = path.join(base, `u${id.person}`, id.computer);
+    const files = {};
+    const take = async (rel) => {
+      const k = matchTeamPath(rel);
+      const t = k ? await plainFile(path.join(dir, ...rel.split('/')), teamFileCap(k.kind)) : null;
+      if (t !== null) files[rel] = t;
+    };
+    if (await plainDir(base) && await plainDir(path.dirname(dir)) && await plainDir(dir)) {
+      await take('format.json'); await take('member.json');
+      let keys = [];
+      if (await plainDir(path.join(dir, 'projects'))) { try { keys = (await readdir(path.join(dir, 'projects'))).filter(isProjectKey).sort(); } catch { keys = []; } }
+      for (const k of keys) {
+        const pd = path.join(dir, 'projects', k);
+        if ((key && k !== key) || !(await plainDir(pd))) continue;
+        for (const n of ['team.json', 'SPEC.md', 'me.json', 'answers.jsonl', 'reports.json']) await take(`projects/${k}/${n}`);
+        if (await plainDir(path.join(pd, 'tasks'))) {
+          let names = [];
+          try { names = (await readdir(path.join(pd, 'tasks'))).sort().slice(0, TEAM_LIMITS.files); } catch { names = []; }
+          for (const n of names) await take(`projects/${k}/tasks/${n}`);
+        }
+      }
+    }
+    out.copies.push({
+      ...id, commit: typeof b.commit === 'string' ? b.commit : null, verified: b.verified === true, everVerified: b.everVerified === true, login: typeof b.login === 'string' ? b.login : null,
+      sentAt: typeof b.sentAt === 'string' ? b.sentAt : null, receivedAt: typeof b.receivedAt === 'string' ? b.receivedAt : null,
+      newer: b.newer === true, held: b.held && typeof b.held === 'object' ? b.held : null, files,
+    });
+  }
+  return out;
+}
+
+/** This PERSON's answers files: one per computer of theirs, brought together by Backup. Own folder only. */
+async function readTeamAnswers(domain, prefix) {
+  const root = prefix ? resolveInsideState(domain, prefix.replace(/\/$/, '')) : stateRoot(domain);
+  const out = [];
+  let names = [];
+  try { names = (await readdir(root, { withFileTypes: true })).filter((e) => e.isFile() && TEAM_ANSWERS_RE.test(e.name)).map((e) => e.name).sort(); } catch { return out; }
+  for (const name of names.slice(0, 64)) {
+    const abs = resolveInsideState(domain, `${prefix}${name}`);
+    const t = abs ? await readTail(abs, TEAM_ANSWERS_MAX_BYTES) : null;
+    if (!t) continue;
+    out.push({ machine: TEAM_ANSWERS_RE.exec(name)[1], answers: parseAnswers(t.text, { local: true }), computers: parseComputerLines(t.text) });
+  }
+  return out;
+}
+
+/** Every genuine SPEC.md of this person's own agents (front matter names its own folder). */
+async function ownSpecs(domain, prefix) {
+  const out = [];
+  for (const agent of await projectFolders(domain, prefix)) {
+    const s = await readSpecAt(domain, prefix, agent);
+    if (s && s.parsed.ok && s.parsed.front && s.parsed.front.orchestrator === agent) out.push(s);
+  }
+  return out;
+}
+
+/**
+ * A project's team state from an already read project.json. `on`: it works as a
+ * Team project now. `error`: the record is there and cannot be used.
+ */
+async function teamStateOf(domain, project, prefix, meta) {
+  const base = { ok: true, on: false, state: 'none', version: 0, role: null, share: null, error: null, notice: null, rec: null, view: null };
+  if (meta.state === 'unreadable' || meta.state === 'unsafe') return { ...base, state: 'unreadable', error: 'unreadable', notice: meta.error || null };
+  const tm = meta.state === 'ok' ? normaliseTeam(meta.obj.team) : { state: 'none' };
+  if (tm.state === 'none') return base;
+  if (tm.state === 'newer') return { ...base, state: 'newer', error: 'newer', notice: 'This Team project was set up by a newer version of The Curator. Update The Curator on this computer to use it. Nothing is changed until then.' };
+  if (tm.state !== 'ok') return { ...base, state: 'unreadable', error: 'unreadable', notice: `The team record in ${PROJECT_META_FILENAME} cannot be read, so this project works as your own until it is repaired. A role is never guessed.` };
+  const rec = tm.rec;
+  const orch = normaliseOrchestration(meta.obj.orchestration);
+  const [copies, files, specs, reports] = [await readTeamCopies(rec.repo, { key: rec.key }), await readTeamAnswers(domain, prefix), await ownSpecs(domain, prefix), await collectTaskReports(domain, project)];
+  const view = buildTeamView({
+    rec, copies: copies.copies, checkedAt: copies.checkedAt, clean: neutraliseProtocol, localSpecs: specs,
+    localOrchestrator: orch && orch.on ? orch.orchestrator : null, answers: files.flatMap((f) => f.answers), reports,
+  });
+  if (copies.error) {
+    const text = 'What the others sent cannot be read on this computer right now. Their parts are missing until the next check.';
+    view.notices.push(text); view.noticeItems.push({ code: 'copies-unreadable', text });
+  }
+  // This person planned for the team once, and at the end somebody else did: turned on
+  // before that last own list, the record must not bring it back as today's tasks.
+  const last = specs.slice().sort((a, b) => b.version - a.version)[0];
+  const stalePlan = !!(orch && orch.on && view.orchestrator && view.orchestrator.person !== rec.me.id
+    && last && Number.isInteger(last.parsed.front.team) && !(Date.parse(orch.since || '') > Date.parse(last.saved || '')));
+  let state = 'active';
+  if (rec.leftAt) state = 'left';
+  else if (rec.role === 'owner' ? rec.stopped : view.record && view.record.stopped) state = 'stopped';
+  else if (view.removedMe) state = 'removed';
+  else if (!view.hasRecord) state = copies.copies.some((c) => c.person === rec.owner && c.newer) ? 'newer' : 'waiting';
+  // No typed name in these sentences; `noticeItem.person` says who, for a screen.
+  const notice = state === 'waiting' ? 'The part of the person who started this project has not arrived on this computer yet.'
+    : state === 'newer' ? 'The person who started this project uses a newer version. Update The Curator to see the tasks.'
+      : state === 'removed' ? 'The person who started this project removed you from it. Your copy stays on this computer.'
+        : state === 'stopped' ? 'This Team project was stopped. Your copy stays on this computer.' : null;
+  return { ...base, on: state === 'active' || state === 'waiting', state, version: rec.version, role: rec.role, share: rec.share, notice, noticeItem: notice ? { code: state, person: view.owner.id } : null, rec, view, files, reports, orch, stalePlan };
+}
+
+/** S-API §4. Never throws, never writes. */
+export async function readTeam(domain, project) {
+  const inner = project !== undefined && project !== null && project !== '' ? String(project) : domain;
+  const none = { ok: true, on: false, state: 'none', version: 0, role: null, share: null, error: null, notice: null, view: null };
+  const prefix = isSafeSegment(domain) ? projectPrefix(domain, inner) : null;
+  if (prefix === null) return { ...none, ok: false, reason: 'invalid-state-project' };
+  const t = await teamStateOf(domain, inner, prefix, await readMetaExact(domain, inner));
+  return { ok: true, on: t.on, state: t.state, version: t.version, role: t.role, share: t.share, error: t.error, notice: t.notice, noticeItem: t.noticeItem || null, view: t.view };
+}
+
+/** What readOrchestration answers for a Team project that is on. */
+function teamOrchestrationOf(t, rec) {
+  const v = t.view;
+  const p = v.plan;
+  return {
+    ok: true, on: true, source: 'team', orchestrator: v.orchestrator ? v.orchestrator.agent : null, excluded: rec ? rec.excluded : [],
+    since: rec ? rec.since : null, by: rec ? rec.by : null, version: rec ? rec.version : 0, error: null, notice: t.notice, warnings: v.notices.slice(),
+    spec: !p ? null : p.source === 'own' ? { ...p.local, ...(p.inherited ? { inherited: true } : {}) } : {
+      agent: v.orchestrator && !p.inherited ? v.orchestrator.agent : `u${p.person}`, rel: null, via: 'team', from: v.spec.from ? v.spec.from.name : null,
+      sentAt: p.copy.sentAt, text: null, bytes: 0, sha256: sha256Hex(Buffer.from(p.copy.files[`projects/${v.key}/${SPEC_FILENAME}`], 'utf8')),
+      // The same tasks with the view's assignees, and cleaned words.
+      parsed: { ...p.parsed, title: v.spec.title, goal: v.spec.goal, decisions: v.spec.decisions, tasks: v.tasks.map((x) => ({ ...p.parsed.tasks.find((y) => y.id === x.id), title: x.title, note: x.note, by: x.by, review: x.review, pr: x.pr })) },
+      version: p.version, saved: p.saved, ...(p.inherited ? { inherited: true } : {}),
+    },
+    team: v, teamReports: t.reports,
+  };
+}
+
+/** Is the harness this call names another one than the orchestrator's own saves name? Null when it is not, or cannot be told. */
+async function wrongHarness(domain, project, orchestrator, given) {
+  const got = normaliseHarness(typeof given === 'string' ? given : '');
+  if (!got) return null;
+  const { scope } = agentPair(orchestrator);
+  const rows = await listProjectAgents(domain, project, { orchestrator });
+  const row = rows.find((a) => a.agent === orchestrator);
+  // The scope is the harness's own name in the usual set-up, and unlike the
+  // newest save it cannot have been changed by the very mix-up this catches.
+  const byScope = normaliseHarness(scope);
+  const want = byScope && KNOWN_HARNESS_IDS.includes(byScope.id) ? byScope : normaliseHarness(row && row.harness);
+  if (!want) return null;
+  // The Claude app's Code tab calls itself by either name.
+  const fam = (id) => (id === 'claude-desktop' ? 'claude-code' : id);
+  return fam(want.id) === fam(got.id) ? null : { expected: want.label, got: got.label };
+}
+
+/** The people a new Spec names: who is unknown, and the front matter's `people`, `offers`, `earlier`. Pure over the view. */
+function teamAssignees(view, next, version) {
+  const front = (view.plan && view.plan.parsed.front) || {};
+  const before = new Map(((view.plan && view.plan.parsed.tasks) || []).map((t) => [t.id, t]));
+  const now = new Map(view.people.filter((p) => p.login && view.present(p.id)).map((p) => [p.login.toLowerCase(), p.id]));
+  const out = { unknown: [], people: new Map(), offers: new Map(), earlier: new Map(front.earlier || []) };
+  for (const t of next.tasks) {
+    const old = before.get(t.id);
+    for (const key of ['by', 'review']) {
+      const was = old ? view.resolve(old[key]) : null;
+      const wasPerson = was ? was.person : null;
+      const v = t[key];
+      let id = null;
+      if (v && v[0] === '@') {
+        const login = v[1] === '#' ? null : v.slice(1).toLowerCase();
+        // A name that already stood on this task keeps meaning the same account.
+        const kept = login && old && typeof old[key] === 'string' && old[key].toLowerCase() === v.toLowerCase() ? wasPerson : null;
+        id = login === null ? Number(v.slice(2)) : kept || now.get(login) || (front.people && front.people.get(login)) || null;
+        const ok = isPersonId(id) && (view.present(id) || id === wasPerson) && (login === null || !out.people.has(login) || out.people.get(login) === id);
+        if (!ok) { out.unknown.push({ id: t.id, key, agent: v }); continue; }
+        if (login) out.people.set(login, id);
+        const ok2 = key === 'review' ? `${t.id}r` : t.id;
+        const same = id === wasPerson && typeof old[key] === 'string' && old[key][0] === '@';
+        const prior = front.offers && front.offers.get(ok2);
+        out.offers.set(ok2, same && Number.isInteger(prior) ? prior : version);
+      } else if (v) id = view.me.id;
+      if (key === 'by' && wasPerson && wasPerson !== id) {
+        out.earlier.set(t.id, [wasPerson, ...(out.earlier.get(t.id) || []).filter((x) => x !== wasPerson)].slice(0, 5));
+      }
+    }
+  }
+  return out;
+}
+
+/** save_working_state in a Team project: which reports stay here, as code, task and person. */
+function teamTaskNotices(view, me, records) {
+  const out = [];
+  for (const r of records) {
+    const t = view.tasks.find((x) => x.id === r.id);
+    const asked = view.offers.find((o) => o.task === r.id);
+    if (!t) out.push({ task: r.id, code: 'not-in-tasks' });
+    else if (asked && !(t.reviewAnswer === 'accepted' && t.review === me)) out.push({ task: r.id, code: 'waits-for-your-person' });
+    else if (t.reviewAnswer === 'accepted' && t.review === me) continue;
+    else if (t.by !== me) {
+      const p = t.person && t.person !== view.me.id ? view.people.find((x) => x.id === t.person) || { id: t.person, login: null } : null;
+      out.push(p ? { task: r.id, code: 'someone-else-has-it', person: p.id, login: p.login } : { task: r.id, code: 'not-yours' });
+    } else if (t.state === 'merged' || t.state === 'canceled') out.push({ task: r.id, code: t.state });
+  }
+  return out;
+}
+/** The same in words, for `taskReport`: task ids and a GitHub login, never a name somebody typed. */
+function teamTaskWords(x) {
+  if (x.code === 'not-in-tasks') return `${x.task} is not in the Tasks, so it does not move a task and is not sent.`;
+  if (x.code === 'waits-for-your-person') return `${x.task} waits for your person to accept it in The Curator. Your report is kept here, moves nothing and is not sent.`;
+  if (x.code === 'merged' || x.code === 'canceled') return `${x.task} is ${x.code} in the Tasks; only the orchestrator changes that.`;
+  const who = x.code === 'someone-else-has-it' ? `: another person${x.login ? ` (@${x.login})` : ''} has it now` : '';
+  return `${x.task} is not yours in the Tasks${who}. Your report is kept here as a note; it moves nothing and is not sent.`;
+}
+
+/** The `handoff` texts of a save's tasks, trimmed and disclosed; null outside a working Team project. */
+async function teamHandoffsOf(domain, project, raw, records) {
+  if (!Array.isArray(raw) || !raw.some((e) => e && typeof e === 'object' && typeof e.handoff === 'string' && e.handoff.trim())) return null;
+  const meta = await readMetaExact(domain, project);
+  const tm = meta.state === 'ok' ? normaliseTeam(meta.obj.team) : { state: 'none' };
+  if (tm.state !== 'ok' || tm.rec.leftAt || tm.rec.stopped) return null;
+  const out = { items: [], notes: [] };
+  for (const r of records) {
+    const e = raw.find((x) => x && typeof x === 'object' && typeof x.id === 'string' && x.id.trim() === r.id);
+    if (!e || typeof e.handoff !== 'string' || !/^T-\d{3,9}$/.test(r.id)) continue;
+    const b = sanitiseBlock(e.handoff, { maxChars: MAX_TEAM_HANDOFF_CHARS, label: `tasks: the short handoff for ${r.id}` });
+    if (!b.text) continue;
+    for (const n of b.notes) out.notes.push(n);
+    // 4,000 characters of a wide script can be over the 8 KiB a branch takes.
+    const fit = sliceToBytes(b.text, TEAM_LIMITS.handoffBytes - 512);
+    if (fit !== b.text) out.notes.push(`tasks: the short handoff for ${r.id} was truncated to ${TEAM_LIMITS.handoffBytes / 1024} KB`);
+    out.items.push({ id: r.id, text: fit, chars: fit.length, trimmed: fit !== b.text || b.notes.some((n) => /truncated/.test(n)), kept: false });
+  }
+  return out;
+}
+
+/** Every project with a team record (S-API §2.2). `error` rows are records that exist and cannot be used. */
+export async function listTeamProjects() {
+  let rows = [];
+  try { const r = await listAllProjects(); rows = (r && r.projects) || []; } catch { rows = []; }
+  const out = [];
+  for (const p of rows) {
+    const meta = await readMetaExact(p.domain, p.project);
+    if (meta.state === 'unreadable') {
+      if (!meta.bytes || meta.bytes.includes('"team"')) out.push({ domain: p.domain, project: p.project, repo: null, key: null, role: null, state: 'unreadable' });
+      continue;
+    }
+    const tm = meta.state === 'ok' ? normaliseTeam(meta.obj.team) : { state: 'none' };
+    if (tm.state === 'none') continue;
+    if (tm.state !== 'ok') { out.push({ domain: p.domain, project: p.project, repo: null, key: null, role: null, state: tm.state }); continue; }
+    out.push({ domain: p.domain, project: p.project, repo: tm.rec.repo, key: tm.rec.key, role: tm.rec.role, person: tm.rec.me.id, state: tm.rec.leftAt ? 'left' : tm.rec.stopped ? 'stopped' : 'active' });
+  }
+  return out;
+}
+
+/** This computer's short handoffs, from its own agents' folders only. */
+async function ownTaskHandoffs(domain, prefix, agents, machine) {
+  const out = [];
+  for (const a of agents) {
+    if (a.machine !== machine) continue;
+    const dir = resolveInsideState(domain, `${prefix}${a.agent}`);
+    let names = [];
+    try { names = (await readdir(dir)).sort(); } catch { continue; }
+    for (const n of names) {
+      const m = /^task-(T-\d{3,9})\.md$/.exec(n);
+      const abs = m ? resolveInsideState(domain, `${prefix}${a.agent}/${n}`) : null;
+      const raw = abs ? await plainFile(abs, TEAM_LIMITS.handoffBytes + 1024) : null;
+      const h = raw ? parseTaskHandoff(raw, m[1], neutraliseProtocol) : null;
+      if (h) out.push({ task: m[1], agent: a.agent, harness: a.harness, saved: h.saved, text: h.text });
+    }
+  }
+  return out;
+}
+
+async function teamFilesOf(domain, project, machine) {
+  const prefix = projectPrefix(domain, project);
+  const t = await teamStateOf(domain, project, prefix, await readMetaExact(domain, project));
+  if (!t.rec) return { state: t.state, files: [], rec: null };
+  if (t.state === 'removed' || t.state === 'newer') return { state: t.state, files: [], rec: t.rec };
+  const agents = await listProjectAgents(domain, project, { orchestrator: t.orch && t.orch.on ? t.orch.orchestrator : null });
+  const ids = new Map();
+  for (const f of t.files) for (const c of f.computers) if (teamRepoKey(c.repo) === teamRepoKey(t.rec.repo)) ids.set(f.machine, c.id);
+  let host = '';
+  try { host = String(_hostnameOverride ?? hostname() ?? ''); } catch { host = ''; }
+  const files = composeTeamProject({
+    rec: t.rec, view: t.view, machine, computerOf: (m) => ids.get(m) || null, agents, reports: t.reports,
+    ownAnswers: t.files.filter((f) => f.machine === machine).flatMap((f) => f.answers),
+    handoffs: await ownTaskHandoffs(domain, prefix, agents, machine), hostnames: [host, host.replace(/\.(local|lan|home)$/i, '')].filter(Boolean),
+  });
+  return { state: t.state, files, rec: t.rec };
+}
+
+/**
+ * The COMPLETE branch of this computer for one repository, and everything the
+ * transport may send. Composed field by field (composeTeamProject); the same
+ * state gives the same bytes. A record that cannot be read stops the send: it
+ * must never look like a project somebody left.
+ */
+export async function buildTeamBranch({ repo, person, computer, appVersion } = {}) {
+  if (!isTeamRepo(repo) || !isPersonId(person)) return { ok: false, reason: 'invalid-repo', message: 'That is not a repository and account of a Team project.' };
+  if (!computer || !isComputerId(computer.id)) return { ok: false, reason: 'invalid-computer', message: 'This computer has no number for that repository yet.' };
+  const machine = machineId();
+  if (!machine || !installIdAvailable()) return { ok: false, reason: 'machine-unavailable', message: INSTALL_ID_UNAVAILABLE_NOTE };
+  const all = await listTeamProjects();
+  const bad = all.find((p) => p.state === 'unreadable' || p.state === 'newer');
+  if (bad) {
+    return { ok: false, reason: bad.state === 'newer' ? 'team-newer' : 'config_unreadable', domain: bad.domain, project: bad.project, message: `The team record of "${bad.project}" cannot be read on this computer, so nothing is sent.` };
+  }
+  const mine = all.filter((p) => teamRepoKey(p.repo) === teamRepoKey(repo) && p.person === person).sort((a, b) => (a.key < b.key ? -1 : 1));
+  if (!mine.length) return { ok: false, reason: 'no-team-project', message: 'No Team project uses that repository on this computer.' };
+  const files = []; const projects = []; const notes = []; const keys = new Set();
+  let name = null;
+  for (const p of mine) {
+    if (keys.has(p.key)) { notes.push(`${p.domain}/${p.project} is a second copy of the same Team project and is not sent.`); continue; }
+    keys.add(p.key);
+    const t = await teamFilesOf(p.domain, p.project, machine);
+    if (!t.rec) return { ok: false, reason: 'config_unreadable', domain: p.domain, project: p.project, message: 'A team record changed while it was read. Nothing is sent this time.' };
+    if (t.rec.me.name) name = t.rec.me.name;
+    if (t.files.length) { files.push(...t.files); projects.push({ domain: p.domain, project: p.project, key: p.key }); }
+  }
+  files.push(...composeMember({ name, computer, appVersion }));
+  // Over the cap: the oldest short handoffs stay here, and that is said.
+  const isH = (f) => matchTeamPath(f.path)?.kind === 'handoff';
+  const bytes = () => files.reduce((n, f) => n + Buffer.byteLength(f.text, 'utf8'), 0);
+  const old = files.filter(isH).sort((a, b) => ((/^saved: (.*)$/m.exec(a.text) || [])[1] < (/^saved: (.*)$/m.exec(b.text) || [])[1] ? -1 : 1));
+  let left = 0;
+  while (old.length && (files.length > TEAM_LIMITS.files || bytes() > TEAM_LIMITS.branchBytes)) { files.splice(files.indexOf(old.shift()), 1); left++; }
+  if (left) notes.push(`${left} older short handoff${left === 1 ? '' : 's'} not sent: the team's folder holds ${TEAM_LIMITS.files} files at most.`);
+  files.sort((a, b) => (a.path < b.path ? -1 : 1));
+  const vet = vetTeamTree(files.map((f) => ({ path: f.path, size: Buffer.byteLength(f.text, 'utf8') })));
+  if (!vet.ok) return { ok: false, reason: vet.reason, path: vet.path, message: 'This is too much to send to the team.' };
+  return { ok: true, files, projects, notes };
+}
+
+/** What would be sent now for one project, verbatim (S-API §4). */
+export async function teamPreview(domain, project) {
+  const inner = project !== undefined && project !== null && project !== '' ? String(project) : domain;
+  const machine = machineId();
+  if (!machine || projectPrefix(domain, inner) === null) return { ok: false, reason: 'invalid-state-project', message: 'That is not a project.' };
+  const t = await teamFilesOf(domain, inner, machine);
+  return { ok: true, state: t.state, files: t.files };
+}
+
+/** Append one line to THIS computer's own answers file, under the caller's lock. A torn last line is closed first, never edited. */
+async function appendTeamLine(domain, prefix, obj) {
+  const name = teamAnswersName(machineId());
+  const dirAbs = prefixDirOf(domain, prefix);
+  const abs = name ? resolveInsideState(domain, `${prefix}${name}`) : null;
+  if (!abs || !dirAbs) return { ok: false, reason: 'unsafe-path', message: 'Refusing to write outside the state folder.' };
+  try {
+    await mkdir(dirAbs, { recursive: true });
+    let lead = '';
+    try {
+      const st = await lstat(abs);
+      if (!st.isFile()) return { ok: false, reason: 'unsafe-path', message: 'The answers file is not an ordinary file. Nothing was written.' };
+      let last;
+      try { last = await readFile(abs); } catch { return { ok: false, reason: 'config_unreadable', status: 409, message: 'Your earlier answers cannot be read. Nothing was written.' }; }
+      if (last.length && last[last.length - 1] !== 10) lead = '\n';
+    } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+    await appendFile(abs, `${lead}${JSON.stringify(obj)}\n`, 'utf8');
+  } catch (err) { return { ok: false, reason: 'io', message: `Could not write: ${scrubPaths(String(err?.message ?? err))}` }; }
+  return { ok: true };
+}
+
+/**
+ * This computer's number in a repository, for this person's OTHER computers
+ * (they publish `codex@<number>`, never a machine name). One line, only when it
+ * is new. It has no task and no answer in it, so it can accept nothing.
+ */
+export async function noteTeamComputer(domain, project, { id } = {}) {
+  if (!isComputerId(id)) return { ok: false, reason: 'invalid-computer', message: 'That is not a computer number.' };
+  const target = await checkProjectTarget(domain, project);
+  if (!target.ok) return target;
+  if (!installIdAvailable() || !machineId()) return { ok: false, reason: 'machine-unavailable', message: INSTALL_ID_UNAVAILABLE_NOTE };
+  return withFoundationsLock(domain, 'team-computer', async () => {
+    const meta = await readMetaExact(domain, target.project);
+    const tm = meta.state === 'ok' ? normaliseTeam(meta.obj.team) : { state: 'none' };
+    if (tm.state !== 'ok') return { ok: false, reason: 'team-off', message: 'This is not a Team project.' };
+    const own = (await readTeamAnswers(domain, target.prefix)).find((f) => f.machine === machineId());
+    const last = own ? own.computers.filter((c) => teamRepoKey(c.repo) === teamRepoKey(tm.rec.repo)).pop() : null;
+    if (last && last.id === id) return { ok: true, changed: false };
+    const r = await appendTeamLine(domain, target.prefix, { kind: 'computer', repo: tm.rec.repo, id, at: new Date().toISOString() });
+    return r.ok ? { ok: true, changed: true } : r;
+  });
+}
+
+/**
+ * The store's own tools for team-record.js (the presses): the lock, the exact
+ * read of project.json, the write that keeps every other field. None of them
+ * knows what an acceptance is.
+ */
+export const __teamStore = Object.freeze({
+  checkProjectTarget, withLock: withFoundationsLock, readMetaExact, projectMetaPath, prefixDirOf, teamStateOf, appendTeamLine, agentPair, sha256Hex,
+});
+
+/** The `orchestration` field of get_project_context in a Team project. */
+async function teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor }) {
+  const { orch } = tb; const v = tb.team; const p = v.plan;
+  const open = (t) => t.state !== 'merged' && t.state !== 'canceled';
+  // YOUR TASKS: given by your own side's Spec, or accepted by your person for
+  // exactly this agent. Everything else that names you is waiting, not work.
+  const yours = [];
+  for (const t of v.tasks) {
+    if (!you || !open(t)) continue;
+    const own = t.answer === null && t.by === you && !!p && p.source === 'own';
+    if (own || (t.by === you && v.mine.some((m) => m.task === t.id && m.kind === 'build' && m.agent === you))) yours.push({ t, kind: 'build', asked: !own });
+    if (t.review === you && v.mine.some((m) => m.task === t.id && m.kind === 'review' && m.agent === you)) yours.push({ t, kind: 'review', asked: true });
+  }
+  const remote = !!p && p.source === 'team';
+  const text = !p ? null : !remote ? p.local.text : role === 'orchestrator' ? planTextFor(v) : null;
+  const others = remote ? v.tasks.filter((t) => !yours.some((y) => y.t.id === t.id) && !v.offers.some((o) => o.task === t.id))
+    .map((t) => ({ id: t.id, title: t.title, by: t.person ? personRefName(v, t.person) : null })) : null;
+  // For the one who plans: what the person who HAS a task says about it. Only
+  // open tasks, only from confirmed copies (O1), each part with whose it is.
+  const saidOf = (t) => {
+    if (role !== 'orchestrator' || !open(t) || t.person === v.me.id) return {};
+    const r = t.teamReport; const h = t.teamHandoff && t.teamHandoff.from.verified === true ? t.teamHandoff : null;
+    return {
+      ...(r && r.pr ? { pr: { from: r.from, saved: r.saved, authority_note: TEAM_PR_NOTE, link: r.pr } } : {}),
+      ...(r && r.note ? { note: { from: r.from, saved: r.saved, authority_note: TEAM_REPORT_NOTE, text: r.note, ...(r.removed.length ? { removed: r.removed } : {}) } } : {}),
+      ...(h ? { team_handoff: { from: h.from, saved: h.saved, authority_note: TEAM_HANDOFF_NOTE, text: h.text, ...(h.removed.length ? { removed: h.removed } : {}) } } : {}),
+    };
+  };
+  const said = role === 'orchestrator' ? v.tasks.map((t) => [t.id, saidOf(t)]).filter(([, x]) => Object.keys(x).length) : [];
+  // What was delivered, acceptance included: a newly accepted task is a change,
+  // and so is a question or a pull request that arrived.
+  const sha = sha256Hex(Buffer.from(JSON.stringify([...(said.length ? [said.map(([id, x]) => [id, x.pr && x.pr.link, x.note && x.note.text, x.team_handoff && x.team_handoff.text])] : []),
+    p ? p.version : 0, text, remote ? [v.spec.goal, v.spec.decisions, others] : null,
+    yours.map((y) => [y.t.id, y.kind, y.t.title, y.t.note, ...(y.t.pr ? [y.t.pr] : [])])]), 'utf8'));
+  const seenSpec = seenRaw && typeof seenRaw === 'object' && !Array.isArray(seenRaw) ? seenRaw[SPEC_FILENAME] : null;
+  const unchanged = !!(p && include === 'index' && typeof seenSpec === 'string' && seenSpec.toLowerCase() === sha);
+  // A pull request another person named for your task is handed on as one only
+  // on the project's OWN repository; anywhere else it is text, with its label.
+  let repoUrl = null;
+  if (!unchanged && yours.some(({ t }) => t.prFrom && /^https:/.test(t.pr))) {
+    const f = await listFoundations(domain, project, {}).catch(() => null);
+    const r = f && f.repo && f.repo.remote;
+    if (r && r.owner && r.repo) repoUrl = `https://github.com/${r.owner}/${r.repo}`;
+  }
+  const prFor = (t) => {
+    if (!t.prFrom || prIsOwn(t.pr, repoUrl)) return { pr: t.pr };
+    const words = prInWords(t.pr);
+    return { pr: null, ...(words ? { pr_elsewhere: { from: t.prFrom, authority_note: TEAM_PR_ELSEWHERE_NOTE, text: words } } : {}) };
+  };
+  const yourTasks = [];
+  for (const { t, kind, asked } of yours) {
+    if (unchanged) { yourTasks.push({ id: t.id, kind, state: t.state }); continue; }
+    const th = t.teamHandoff;
+    yourTasks.push({
+      id: t.id, kind, title: t.title, state: t.state, needs: t.needs, after: t.after, ...prFor(t), review: kind === 'review' ? you : t.review,
+      merge: t.merge, note: t.note, handoff: await handoffFor(t),
+      ...(asked ? { accepted: true, from: v.spec.from, ...((t.removed || []).length ? { removed: t.removed } : {}) } : {}),
+      ...(th ? { team_handoff: { from: th.from, saved: th.saved, authority_note: TEAM_HANDOFF_NOTE, text: th.text, ...(th.removed.length ? { removed: th.removed } : {}) } } : {}),
+    });
+  }
+  const o = v.orchestrator;
+  const field = {
+    role, you, orchestrator: o ? { agent: o.agent, person: personRefName(v, o.person), login: (v.people.find((x) => x.id === o.person) || {}).login || null, here: o.here } : null, source: 'team', team_note: TEAM_CONTEXT_NOTE,
+    ...(orch.notice ? { notice: orch.notice } : {}),
+    ...(v.notices.length ? { warnings: v.notices.slice() } : {}),
+    spec: !p ? { present: false } : unchanged ? { version: p.version, sha256: sha, unchanged: true } : {
+      present: true, version: p.version, saved: p.saved, sha256: sha, via: orch.spec.via, sentAt: orch.spec.sentAt,
+      ...(remote ? { from: v.spec.from, authority_note: TEAM_TASKS_NOTE, goal: v.spec.goal, decisions: v.spec.decisions, other_tasks: others, ...(v.spec.removed.length ? { removed: v.spec.removed } : {}), ...(text !== null ? { text } : {}) }
+        : { from: null, authority_note: SPEC_AUTHORITY_NOTE, text, warnings: p.parsed.warnings }),
+      ...(p.inherited ? { inherited_from: personRefName(v, p.person) } : {}),
+    },
+  };
+  if (you) field.your_tasks = yourTasks;
+  if (v.offers.length) {
+    field.waiting_note = TEAM_WAITING_NOTE;
+    field.waiting_for_your_person = v.offers.map((x) => ({ id: x.task, kind: x.kind, title: x.title }));
+  } else field.waiting_for_your_person = [];
+  field.people = v.people.map((q) => ({
+    person: q.id, login: q.login, name: q.shown, as_of: q.here ? null : q.asOf, here: q.here, verified: q.here ? true : q.verified, state: q.state,
+    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, answer: t.answer, ...(unchanged ? {} : saidOf(t)) })) } : {}),
+  }));
+  field.held_back = v.held.length;
+  if (role === 'orchestrator') {
+    field.agents = tb.agents.map((a) => ({
+      agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) ? 'excluded' : 'worker',
+      ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
+      tasks: v.tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state })),
+    }));
+  }
+  return { field, sha256: p ? sha : null };
 }
 
 /**
@@ -11090,6 +11740,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     }
     return h;
   };
+  if (tb.team) return teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor });
   const yourTasks = [];
   for (const t of mineAll) {
     if (unchanged) { yourTasks.push({ id: t.id, state: t.state }); continue; }

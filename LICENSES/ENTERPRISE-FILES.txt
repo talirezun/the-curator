@@ -13,7 +13,7 @@ each license is unambiguous. A file is enterprise-licensed only if its exact
 path appears in this list.
 
 
-THE LIST (10 files)
+THE LIST (13 files)
 -------------------
 
 src/brain/sharedbrain.js
@@ -25,6 +25,9 @@ src/brain/sharedbrain-revoke.js
 src/brain/sharedbrain-storage-factory.js
 src/brain/sharedbrain-storage.js
 src/brain/sharedbrain-synthesis.js
+src/brain/sharedbrain-team.js
+src/brain/sharedbrain-team-check.js
+src/brain/sharedbrain-token.js
 src/routes/sharedbrain.js
 
 

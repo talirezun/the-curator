@@ -259,6 +259,64 @@ try {
     L.noteWrite();
     const signalled = await sync.getStatus();
     ok(signalled.changesCount === 2, 'a write the app signals (the epoch) is seen at once', signalled);
+    // v4.19.0: a reading that a save dropped (or that expired) asks only what can have changed without
+    // a ref moving: the work-tree diff and the untracked files. Equal to a reading that kept nothing.
+    {
+      const said = ({ needs, needsCount, ...x }) => JSON.stringify(x);   // the needs carry times of now
+      const whole = async () => { sync.__resetStatusCache(); return sync.getStatus(); };
+      const again = async () => { L.noteWrite(); const n = spawned(); const v = await sync.getStatus(); return { v, n: spawned() - n }; };
+      await whole();
+      await writeFile(path.join(domains, 'alpha', 'wiki', 'concepts', 'c5.md'), '# c5\n');
+      const a = await again();
+      ok(a.n === 2 && a.v.changesCount === 3, `after a save: ${a.n} git children, and the save is counted (no backup recorded yet: that answer is kept too)`, [a.n, a.v.changesCount]);
+      ok(said(a.v) === said(await whole()), 'and it says what a reading that kept nothing says');
+      shg(gitDir, domains, ['add', 'alpha/wiki/concepts/c5.md']); shg(gitDir, domains, ['commit', '-q', '-m', 'five']);
+      const b = await again();
+      ok(b.v.unpushedCommits === 1 && b.n > 2, `CONTROL: a commit moves a ref: everything is asked again (${b.n})`, b.v);
+      const c = await again();
+      ok(c.n === 2 && c.v.unpushedCommits === 1 && c.v.changesCount === 3 && said(c.v) === said(await whole()), `a commit not on GitHub, asked again: ${c.n} children, the same answer`, c);
+      shg(gitDir, domains, ['push', '-q', 'origin', 'main']);
+      const d = await again();
+      ok(d.v.unpushedCommits === 0 && d.v.changesCount === 2, 'CONTROL: the push is seen at once', d.v);
+      shg(gitDir, domains, ['config', 'curator.lastSyncAt', '2026-12-15T09:00:00.000Z']);
+      ok((await again()).v.lastSync === '2026-12-15T09:00:00.000Z', 'CONTROL: a newer last backup is seen at once');
+      // git does not answer for a moment (no HEAD): said now, never kept.
+      const headFile = path.join(gitDir, 'HEAD'); const head = fs.readFileSync(headFile);
+      const st = fs.statSync(headFile);
+      fs.writeFileSync(headFile, 'x'.repeat(head.length)); fs.utimesSync(headFile, st.atime, st.mtime);
+      sync.__resetStatusCache(); await sync.getStatus();
+      fs.writeFileSync(headFile, head); fs.utimesSync(headFile, st.atime, st.mtime);
+      const e = await again();
+      ok(e.v.unpushedCommits === 0 && e.v.changesCount === 2, 'a git that did not answer is never kept as "none"', e.v);
+      fs.rmSync(path.join(domains, 'alpha', 'wiki', 'concepts', 'c5.md'));
+      shg(gitDir, domains, ['add', 'alpha/wiki/concepts/c5.md']); shg(gitDir, domains, ['commit', '-q', '-m', 'five again']); shg(gitDir, domains, ['push', '-q', 'origin', 'main']);
+    }
+    L.__resetGitLimit();
+    // v4.19.0: asking GitHub is not a write when GitHub had nothing new. Each page load asks once,
+    // and an open window every 10 minutes; each used to drop the reading and cost it again.
+    {
+      await sync.getStatus();
+      const r0 = await sync.getRemoteStatus({ maxAgeMs: 0 });
+      const n0 = spawned(); const ep0 = L.writeEpoch();
+      await sync.getStatus();
+      ok(r0.remoteChecked === true && spawned() === n0, `a check of GitHub that brought nothing keeps the status reading (${spawned() - n0} children after it)`, r0);
+      // CONTROL: another computer pushes; the next check moves origin/main and the reading is made again.
+      const other = await tmp('cpu-other-');
+      sh(other, ['clone', '-q', remote, 'c']);
+      const oc = path.join(other, 'c');
+      fs.writeFileSync(path.join(oc, 'from-another-computer.md'), '# x\n');
+      sh(oc, ['add', '-A']); sh(oc, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'other']); sh(oc, ['push', '-q', 'origin', 'main']);
+      const r1 = await sync.getRemoteStatus({ maxAgeMs: 0 });
+      const n1 = spawned();
+      await sync.getStatus();
+      ok(r1.behindFiles === 1 && L.writeEpoch() > ep0 && spawned() - n1 >= 5, `CONTROL: a check that brought a commit drops it at once (${spawned() - n1} children, epoch +${L.writeEpoch() - ep0})`, r1);
+      // CONTROL: a check that failed counts as a write, as before.
+      const ep1 = L.writeEpoch();
+      fs.renameSync(remote, remote + '-gone');
+      const r2 = await sync.getRemoteStatus({ maxAgeMs: 0 });
+      fs.renameSync(remote + '-gone', remote);
+      ok(r2.remoteChecked === false && L.writeEpoch() > ep1, 'CONTROL: a check that failed still drops it', r2);
+    }
     L.__resetGitLimit();
     delete process.env.CURATOR_NO_FOLDER_WATCH;
 
@@ -351,7 +409,7 @@ try {
     // (R2) gitFacts and repoFileFacts share ONE reading of the repository: asked
     // right after the reading above, gitFacts costs nothing; cold, at most 6.
     const g0 = spawned();
-    const logsAt = () => (L.spawnStats().bySite.find((x) => x.site === 'dateMemo:compute log' || /git-facts\.js:.*compute log$/.test(x.site)) || { n: 0 }).n;
+    const logsAt = () => (L.spawnStats().bySite.find((x) => x.site === 'git-facts.js:lastCommitDate log') || { n: 0 }).n;
     const d0 = logsAt();
     const ga = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
     const trackedAsked = ['CLAUDE.md', 'AGENTS.md'].filter((n) => ga.files[n].tracked).length;
@@ -370,6 +428,34 @@ try {
     gc.files['CLAUDE.md'].uncommitted = 'mutated';
     const gd = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
     ok(gd.files['CLAUDE.md'].uncommitted === true, 'gitFacts: a caller that changes its copy never changes the kept one');
+    // v4.19.0: a file's date belongs to its COMMIT. A reading dropped by a write epoch (any save, any
+    // mutating request) asks the repository again but never the dates again; a new commit asks them.
+    {
+      const ga = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
+      const e0 = logsAt(); const r0 = spawned();
+      L.noteWrite();
+      const again = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
+      ok(spawned() - r0 === 2 && logsAt() === e0 && JSON.stringify(again) === JSON.stringify(ga), `after a write that changed no file here, git status is asked again and nothing else (${spawned() - r0} children, ${logsAt() - e0} dates)`, L.spawnStats().bySite);
+      // CONTROL: what the fingerprint does not cover is the reason it is asked: an ignore rule from outside the repository.
+      const outside = path.join(await tmp('cpu-excl-'), 'ignore');
+      fs.writeFileSync(path.join(proj, 'LATER.md'), '# untracked\n');
+      const u0 = (await GF.gitFacts(proj, ['LATER.md'])).files['LATER.md'];
+      fs.writeFileSync(outside, 'LATER.md\n');
+      const cfgBefore = process.env.XDG_CONFIG_HOME;
+      process.env.XDG_CONFIG_HOME = path.dirname(outside);
+      fs.mkdirSync(path.join(path.dirname(outside), 'git')); fs.copyFileSync(outside, path.join(path.dirname(outside), 'git', 'ignore'));
+      L.noteWrite();
+      const u1 = (await GF.gitFacts(proj, ['LATER.md'])).files['LATER.md'];
+      if (cfgBefore === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = cfgBefore;
+      ok(u0.untracked === true && u1.ignored === true, 'CONTROL: a rule in the person\'s own ignore file is seen by the next reading', [u0, u1]);
+      fs.rmSync(path.join(proj, 'LATER.md'));
+      const name = ['CLAUDE.md', 'AGENTS.md'].find((n) => ga.files[n].tracked);
+      fs.writeFileSync(path.join(proj, name), '# dated again\n');
+      spawnSync('git', ['add', '-f', name], { cwd: proj });
+      spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'dated'], { cwd: proj, env: { ...process.env, GIT_AUTHOR_DATE: '2031-02-03T04:05:06Z', GIT_COMMITTER_DATE: '2031-02-03T04:05:06Z' } });
+      const moved = await GF.gitFacts(proj, [name]);
+      ok(moved.files[name].lastCommitAt === '2031-02-03T04:05:06Z' && logsAt() === e0 + 1, 'CONTROL: a new commit is another key: its date is asked and is the new one', { at: moved.files[name].lastCommitAt, logs: logsAt() - e0 });
+    }
   }
 
   // ═══════════════════════════════════════════════════════════════════════

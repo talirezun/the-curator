@@ -400,7 +400,7 @@
           },
           "summary": {
             "simple": "Connected · settings entry",
-            "pro": "claude-code · entry in ~/.claude.json · last call 2 h ago"
+            "pro": "Settings entry found · a session was seen here · skills found"
           },
           "mark": null,
           "route": {
@@ -413,7 +413,7 @@
           },
           "use": {
             "simple": "2 h ago",
-            "pro": "2026-12-12T07:00:00Z"
+            "pro": "2 hr ago"
           },
           "act": null
         },
@@ -427,7 +427,7 @@
           },
           "summary": {
             "simple": "Connected · settings entry",
-            "pro": "claude-desktop · settings entry (extension not installed)"
+            "pro": "Settings entry found · a session was seen here · skills not checked here"
           },
           "mark": null,
           "route": {
@@ -440,7 +440,7 @@
           },
           "use": {
             "simple": "yesterday",
-            "pro": "2026-12-11T16:00:00Z"
+            "pro": "17 hr ago"
           },
           "act": null
         },
@@ -454,7 +454,7 @@
           },
           "summary": {
             "simple": "Found on this computer · not connected",
-            "pro": "antigravity · installed, no my-curator entry"
+            "pro": "Its settings file has no entry for The Curator"
           },
           "mark": null,
           "route": {
@@ -558,7 +558,7 @@
           },
           "use": {
             "simple": "Claude Code, 2 h ago",
-            "pro": "claude-code · 2026-12-12T07:00:00Z"
+            "pro": "Claude Code (terminal), 2 hr ago"
           },
           "act": {
             "words": {
@@ -588,7 +588,7 @@
           },
           "summary": {
             "simple": "Can continue · Claude Code, yesterday",
-            "pro": "Can continue · claude-code · 2026-12-11T16:20:00Z"
+            "pro": "Can continue · Claude Code (terminal), 16 hr ago"
           },
           "mark": {
             "kind": "ready",
@@ -619,7 +619,7 @@
           },
           "use": {
             "simple": "Claude Code, yesterday",
-            "pro": "claude-code · 2026-12-11T16:20:00Z"
+            "pro": "Claude Code (terminal), 16 hr ago"
           },
           "act": null,
           "group": "in-use"
@@ -845,7 +845,7 @@
           },
           "summary": {
             "simple": "Last backup 3 min ago",
-            "pro": "last backup 2026-12-12T08:57:00Z · automatic"
+            "pro": "last backup 3 min ago · automatic"
           },
           "mark": null,
           "route": {

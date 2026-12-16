@@ -22,7 +22,7 @@
       "state": "ready",
       "words": {
         "simple": "Last backup 3 min ago",
-        "pro": "last backup 2026-12-12T08:57:00Z"
+        "pro": "last backup 3 min ago"
       },
       "route": {
         "route": "curator",
@@ -49,7 +49,7 @@
       "state": "ready",
       "words": {
         "simple": "2 computers",
-        "pro": "Mac mini (this) · MacBook Pro as of its backup 2026-12-12T08:40:00Z"
+        "pro": "This computer · another computer as of its backup 20 min ago"
       },
       "route": null,
       "act": null,
@@ -70,28 +70,6 @@
             "asOf": "2026-12-12T04:40:00Z"
           }
         ]
-      }
-    },
-    {
-      "id": "add-computer",
-      "state": "off",
-      "words": {
-        "simple": "Add another computer",
-        "pro": "run Setup on the other computer and choose \"Already using The Curator\""
-      },
-      "route": null,
-      "act": {
-        "words": {
-          "simple": "Add this computer",
-          "pro": "Add this computer"
-        },
-        "target": {
-          "section": "backup",
-          "item": "backup",
-          "flow": "add-computer",
-          "step": 1,
-          "args": {}
-        }
       }
     }
   ],

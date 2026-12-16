@@ -31,6 +31,8 @@ export async function makeWorld(tag, { root = ROOT, hostname = 'orch-suite-host'
   __setUserDataDirOverride(USER_DATA);
   __setDomainsDirOverride(DOMAINS);
   const WS = await import(mod('src/brain/working-state.js', root));
+  // The name macOS gives this computer is read for an agent's label: the same one on every computer a suite runs on.
+  (await import(mod('src/brain/computers.js', root))).__setOsNameForTest(() => 'Ana’s MacBook Pro');
   const makeDomain = (slug, readonly = false) => {
     mkdirSync(path.join(DOMAINS, slug, 'wiki'), { recursive: true });
     writeFileSync(path.join(DOMAINS, slug, 'CLAUDE.md'), `${readonly ? '---\nreadonly: true\n---\n\n' : ''}# ${slug}\n`);

@@ -29,6 +29,8 @@
  *   §6 AGENTS' BRAIN › Agent harnesses (07a/07b): Simple one line per agent
  *      (Setup's words), a line opens its card in Setup; Pro the table; the
  *      project sidebar says Setup's word per project; no "need a step".
+ *   §6b (v4.19.0) SETUP FOLLOWS THE PROJECT (F16) and the sidebar's status word
+ *      leads to its fix (F18): focus, the race, a typed path kept, Simple and Pro.
  *   §7 WINDOWS (08, 09): "Copy what happened" is the ONE press; Antigravity's
  *      card: numbered steps and "Copy the entry" (the entry is on the clipboard).
  *   --shots <dir> writes the approved pictures' states from this build.
@@ -275,11 +277,11 @@ try {
   step('…the link copied and the card stayed (no second screen)', await page.evaluate(() => !!document.querySelector('#su-card #su-card-do')));
   await pressAt('#su-card-do');
   await until('the outcome line', () => document.querySelectorAll('#setup-dock .su-done-line').length === 1, null, 20000);
-  await until('the next card', () => /field-notes/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
+  await until('the next card', () => /cedar-notes/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
   let dl = await doneLines();
   step('Connect → ONE outcome line "OpenCode connected" with its Undo, in place (' + (presses) + ' presses from the card)', dl.length === 1 && /OpenCode connected/.test(dl[0].text) && dl[0].undo, JSON.stringify(dl));
   card = await cardNow();
-  step('…and the next card appears: field-notes alone (the first instructions card is one project), Update available, 1 of 6', card.title === 'field-notes · agent instructions' && /Update available/.test(card.k) && /1 of 6/i.test(card.k), JSON.stringify(card));
+  step('…and the next card appears: cedar-notes alone (the first instructions card is one project), Update available, 1 of 6', card.title === 'cedar-notes · agent instructions' && /Update available/.test(card.k) && /1 of 6/i.test(card.k), JSON.stringify(card));
   await pressAt('#su-card-go');
   await until('the section diff', () => !!document.querySelector('#su-card .su-diff') && !!document.getElementById('su-ia-go'), null, 20000);
   const c3a = await page.evaluate(() => ({ go: document.getElementById('su-ia-go').textContent.trim(), primaries: document.querySelectorAll('#su-card .btn-primary').length, file: (document.querySelector('#su-card .su-card-file') || {}).textContent || '', list: document.querySelectorAll('#su-card .su-steps li').length, text: (document.querySelector('#su-card .su-card-s') || {}).textContent || '' }));
@@ -287,11 +289,11 @@ try {
   await shot('03a-card-what-changes-light-1440');
   await pressAt('#su-ia-go');
   await until('two outcome lines', () => document.querySelectorAll('#setup-dock .su-done-line').length === 2, null, 20000);
-  await until('the rest together', () => /lumina and conduit/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
+  await until('the rest together', () => /lumina and sluice/.test((document.querySelector('#setup-dock .su-card-t') || {}).textContent || ''), null, 20000);
   dl = await doneLines();
   card = await cardNow();
-  step('03b: outcome lines stack newest first, each with Undo (field-notes updated · OpenCode connected)', dl.length === 2 && /field-notes updated/.test(dl[0].text) && /OpenCode connected/.test(dl[1].text) && dl.every((d) => d.undo), JSON.stringify(dl));
-  step('03b: the next card covers the rest together — "lumina and conduit · agent instructions", "The same update as field-notes…", the team repositories asked on it', card.title === 'lumina and conduit · agent instructions' && /The same update as field-notes/.test(card.text) && /agentlink and emerald-shield are shared with your team/.test(card.text), JSON.stringify(card));
+  step('03b: outcome lines stack newest first, each with Undo (cedar-notes updated · OpenCode connected)', dl.length === 2 && /cedar-notes updated/.test(dl[0].text) && /OpenCode connected/.test(dl[1].text) && dl.every((d) => d.undo), JSON.stringify(dl));
+  step('03b: the next card covers the rest together — "lumina and sluice · agent instructions", "The same update as cedar-notes…", the team repositories asked on it', card.title === 'lumina and sluice · agent instructions' && /The same update as cedar-notes/.test(card.text) && /agentlink and silver-harbor are shared with your team/.test(card.text), JSON.stringify(card));
   await shot('03b-card-done-undo-light-1440');
   await pressAt('#su-card-go');
   await until('the team choices', () => document.querySelectorAll('#su-card .su-pick').length === 2 && !!document.getElementById('su-ia-go'), null, 20000);
@@ -301,7 +303,7 @@ try {
   await delay(300);
   await shot('06a-migration-preview-light-1440-tall');
   await page.setViewport(1440, 900, 1);
-  // Undo in place: the field-notes line's own Undo.
+  // Undo in place: the cedar-notes line's own Undo.
   await pressAt('#setup-dock .su-done-line [data-su-act="undo-done"]');
   await until('put back', () => /put back/.test((document.querySelector('#setup-dock .su-done-line') || {}).textContent || ''), null, 20000);
   step('Undo on an outcome line puts it back, in place ("· put back")', true);
@@ -310,7 +312,8 @@ try {
   world = macWorld();
   await reload('light');
   const rows5 = await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-opens-setup="1"]')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hm-need-title').textContent, level: r.getAttribute('data-level') })));
-  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'field-notes,lumina,conduit,Codex', JSON.stringify(rows5));
+  // v4.19.0 (owner: a name is introduced by what it is, shared/words.js projectRow): a project's row reads "Project ‹name›".
+  step('Home: 7 rows open Setup; within grey the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'Project cedar-notes,Project lumina,Project sluice,Codex', JSON.stringify(rows5));
   for (const r of rows5) {
     presses = 0;
     await pressAt('.hm-need[data-need="' + r.key + '"] [data-setup-door]');
@@ -332,10 +335,12 @@ try {
   step('Simple: one line per agent (5), Setup\'s one word each (OpenCode · Failed, Codex · Update available), only the line opens (one button)',
     ag.length === 5 && ag.find((a) => a.title === 'OpenCode').word === 'Failed' && ag.find((a) => a.title === 'Codex').word === 'Update available' && ag.every((a) => a.btns === 1), JSON.stringify(ag));
   await shot('07a-agents-page-simple-light-1440');
-  const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => ({ p: r.getAttribute('data-mem-project'), word: [...r.querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).join('|') })));
-  const want = { 'exhibit-site': 'Ready', 'lecture-series': 'Folder not set' };
+  const side = await page.evaluate(() => [...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => ({ p: r.getAttribute('data-mem-project'), word: [...(r.closest('.cur-sb-pair') || r).querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).join('|') })));
+  // v4.19.0 (F18): a need only the project's own page can answer raises its word over Setup's calm one, so exhibit-site's word is
+  // compared with its own tab in §6b (an amber count on the tab beside a calm word in the sidebar was the owner's finding).
+  const want = { 'exhibit-site': '', 'lecture-series': 'Folder not set' };
   const bad6 = Object.entries(want).filter(([p, w]) => { const r = side.find((x) => x.p === p); return !r || !r.word.includes(w); });
-  step('the project sidebar says Setup\'s ONE word per project (exhibit-site Ready, lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
+  step('the project sidebar says Setup\'s ONE word per project (lecture-series Folder not set) — never a ◆ count', bad6.length === 0 && side.every((x) => /^(Ready|Needs you|Update available|Folder not set|Not committed yet)(\||$)/.test(x.word)) && !side.some((x) => /need/.test(x.word)), JSON.stringify({ bad6, side }));
   step('no "need a step" anywhere on Agents\' brain or Home (C3/C5)', !(await page.evaluate(() => /needs? a step/.test(document.body.innerText))));
   await pressAt('.prj-agents-page [data-kit-row-open="here:opencode"]');
   await until('OpenCode\'s card in Setup', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'OpenCode', null, 20000);
@@ -346,9 +351,65 @@ try {
   await delay(300);
   const tb = await page.evaluate(() => ({ rows: document.querySelectorAll('.prj-agents-page tbody tr').length, head: [...document.querySelectorAll('.prj-agents-page thead th')].map((t) => t.textContent.trim()), door: !!document.getElementById('prj-agents-door'), claudeSkills: (() => { const r = [...document.querySelectorAll('.prj-agents-page tbody tr')].find((x) => /Claude app/.test(x.textContent)); return r ? r.children[3].textContent.trim() : null; })() }));
   step('Pro: the same 5 agents as a table (Connection, Settings file, Skills, Reads, Last asked) and ONE Fix in Setup', tb.rows === 5 && tb.head.join('|').includes('Settings file') && tb.head.join('|').includes('Last asked') && tb.door, JSON.stringify(tb));
-  step('…the Claude app\'s Skills cell reads "—"', tb.claudeSkills === '—', tb.claudeSkills);
+  step('…the Claude app\'s Skills cell reads "Not checked here" (v4.19.0, F15)', tb.claudeSkills === 'Not checked here', tb.claudeSkills);
   await shot('07b-agents-pro-light-1440');
   await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(false); });
+
+  console.log('\n§6b Setup follows the project, and the sidebar\'s status word (v4.19.0, F16 + F18)');
+  {
+    const ROW = (n) => '#mem-row-early-computing--' + n;
+    const WORD = (n) => '#mem-fix-early-computing--' + n;
+    const now = () => page.evaluate(() => { const a = document.activeElement; const d = document.getElementById('setup-dock'); return {
+      crumb: ((d.querySelector('.su-crumb-t') || {}).textContent || '').trim(), focus: a ? a.id : '', hidden: d.hidden, main: ((document.querySelector('.prj-page h1, .prj-page .kit-op-title') || {}).textContent || '').trim(),
+      path: (document.getElementById('su-folder-path') || {}).value || '', top: (d.querySelector('.su-scroll') || {}).scrollTop || 0 }; });
+    for (const pro of [false, true]) {
+      const mode = pro ? 'Pro' : 'Simple';
+      await page.evaluate(async (on) => { const m = await import('/next/shared/pro.js'); m.setPro(on); }, pro);
+      await delay(300);
+      await pressAt(ROW('exhibit-site'));
+      await until('exhibit-site', () => !!document.querySelector('#mem-row-early-computing--exhibit-site[aria-current="true"]') && !!document.getElementById('prj-setup'), null, 20000);
+      const f18 = await page.evaluate((s) => { const r = document.querySelector(s); const t = document.getElementById('prj-tab-now');
+        return { word: [...(r.closest('.cur-sb-pair') || r).querySelectorAll('.kit-mk-word, .visually-hidden')].map((x) => x.textContent).join('|'), tabNeeds: !!(t && t.querySelector('.kit-count-need')), tab: t ? t.textContent : '' }; }, ROW('exhibit-site'));
+      step(mode + ': the sidebar and the project agree: exhibit-site is “Needs you” exactly when its first tab counts a need', !!f18.tab && /Needs you/.test(f18.word) === f18.tabNeeds, JSON.stringify(f18));
+      await pressAt('#prj-setup');
+      await until('its setup', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'exhibit-site', null, 20000);
+      const y0 = await page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top, ROW('lecture-series'));
+      await pressAt(ROW('lecture-series'));
+      await until('the panel follows', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'lecture-series', null, 20000).catch(() => null);
+      await delay(600);
+      const a = await now();
+      const y1 = await page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top, ROW('lecture-series'));
+      step(mode + ': choosing lecture-series in the sidebar shows its setup; focus stays on the row; the row does not move', a.crumb === 'lecture-series' && a.focus === ROW('lecture-series').slice(1) && Math.abs(y1 - y0) < 1, JSON.stringify({ ...a, y0, y1 }));
+      await pressAt(ROW('exhibit-site')); await pressAt(ROW('lecture-series')); await pressAt(ROW('exhibit-site'));
+      await delay(1500);
+      step(mode + ': three quick presses end on the last one', (await now()).crumb === 'exhibit-site', JSON.stringify(await now()));
+      const size = await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { w: r.width, h: r.height }; }, WORD('lecture-series'));
+      step(mode + ': the status word is a comfortable target (≥ 28 × 28)', size.w >= 28 && size.h >= 28, JSON.stringify(size));
+      await pressAt(WORD('lecture-series'));
+      await until('its folder step', () => (document.querySelector('.su-crumb-t') || {}).textContent === 'lecture-series' && !!document.getElementById('su-folder-path'), null, 20000).catch(() => null);
+      const b = await now();
+      step(mode + ': “Folder not set” in the sidebar selects the project and opens its folder step, focus in Setup', b.crumb === 'lecture-series' && await page.evaluate((s) => document.querySelector(s).getAttribute('aria-current') === 'true' && document.getElementById('setup-dock').contains(document.activeElement), ROW('lecture-series')), JSON.stringify(b));
+      await shot('f18-folder-step-' + mode.toLowerCase());
+      // A closed fold's field still has an offsetParent (Chrome hides it by content-visibility): ask the fold itself.
+      if (await page.evaluate(() => !!document.getElementById('su-folder-path').closest('details:not([open])'))) await pressAt('#setup-dock .su-fold summary');
+      await delay(250);
+      await pressAt('#su-folder-path');
+      await page.send('Input.insertText', { text: '/tmp/typed-not-applied' });
+      await pressAt(ROW('exhibit-site'));
+      await delay(900);
+      const c = await now();
+      step(mode + ': a typed path is never lost: the panel stays on lecture-series', c.crumb === 'lecture-series' && c.path === '/tmp/typed-not-applied', JSON.stringify(c));
+      await pressAt('#su-level-back');
+      await delay(300);
+      step(mode + ': Back goes to the first level', await page.evaluate(() => document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') === '1'));
+      const before = await page.evaluate(() => document.querySelector('#setup-dock .su-body').innerHTML);
+      await pressAt(ROW('lecture-series'));
+      await delay(900);
+      step(mode + ': on the first level, choosing a project changes nothing in the panel', await page.evaluate((h) => document.querySelector('#setup-dock .su-body').innerHTML === h, before));
+      await closeSetup();
+    }
+    await page.evaluate(async () => { const m = await import('/next/shared/pro.js'); m.setPro(false); });
+  }
 
   console.log('\n§7 Windows (08, 09)');
   world = winWorld();
@@ -425,7 +486,7 @@ try {
     const al = await page.evaluate(() => (document.querySelector('#setup-dock #su-li-project-projects-agentlink') || {}).textContent || '');
     step('a fresh browser profile: agentlink reads "Left as it is" (never asked again)', /Left as it is/.test(al), al);
     const card = await cardNow();
-    step('…and the team card asks only about emerald-shield', !!card && !/agentlink/.test(card.text), JSON.stringify(card));
+    step('…and the team card asks only about silver-harbor', !!card && !/agentlink/.test(card.text), JSON.stringify(card));
     await closeSetup();
     world = null;
     await page.send('Fetch.disable');

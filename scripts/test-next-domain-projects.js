@@ -216,7 +216,7 @@ function beginDomainWrite(slug, op) { calls.gates.push({ slug, op, released: fal
 async function fetchJSON(url, opts) {
   calls.fetch.push({ url, opts });
   const r = fetchResponder(url, opts);
-  if (r && r.throwStatus) { const e = new Error(r.message || 'boom'); e.status = r.throwStatus; throw e; }
+  if (r && r.throwStatus) { const e = new Error(r.message || 'boom'); e.status = r.throwStatus; if (r.body) e.body = r.body; throw e; }
   if (r && r.throwPlain) { throw new Error(r.message || 'network down'); }
   return r;
 }
@@ -256,6 +256,8 @@ const {
 const { docsLinkHtml, DOCS_LINKS } =
   await import('../src/public/next/shared/docs-links.js');
 const { renderOverview } = await import('../src/public/next/shared/overview.js');
+const { teamBeforeDeleteHtml } = await import('../src/public/next/views/projects/team.js');
+const { button: kitButtonReal } = await import('../src/public/next/shared/button.js');
 const { SECTION_KIT_NAMES, SECTION_KIT_VALUES } = await import('./test-helpers/section-kit.js');
 // v3.71.1: THE REAL EXPLAINER KIT. It is import-free of the DOM (headless), so
 // every ⓘ this suite renders is the one the browser renders; the entries
@@ -297,6 +299,8 @@ try {
     // which a stub would quietly stop being.
     'renderOverview',
     'explainerHtml', 'explainerMark', 'explainerLabel',
+    // v4.19.0: the card for a live Team project (REAL, views/projects/team.js).
+    'teamBeforeDeleteHtml', 'kitButton',
     // v3.89.0: the section kit, real functions (scripts/test-helpers/section-kit.js).
     ...SECTION_KIT_NAMES,
     PREAMBLE +
@@ -325,7 +329,7 @@ try {
     null,
     docsLinkHtml,
     renderOverview,
-    explainerHtml, explainerMark, explainerLabel, ...SECTION_KIT_VALUES);
+    explainerHtml, explainerMark, explainerLabel, teamBeforeDeleteHtml, kitButtonReal, ...SECTION_KIT_VALUES);
 } catch (err) {
   console.log('FATAL: could not build the sandbox from domains.js -- ' + err.message);
   process.exit(1);
@@ -1428,6 +1432,26 @@ section('S6 -- The actions: what the view actually sends');
     __calls().gates.length === 1 && __calls().gates[0].released === true);
 }
 {
+  // v4.19.0: the server refuses a live Team project (409 team-live): the card becomes the one with Leave or Stop, in place of the bare refusal.
+  for (const [role, want] of [['owner', 'Stop the Team project'], ['member', 'Leave the Team project']]) {
+    __setState(freshState());
+    __reset();
+    openProjectLifecycle('delete', 'ticket-search');
+    __state().projectLc.confirmText = 'ticket-search';
+    __setFetch(() => ({ throwStatus: 409, message: 'x', body: { ok: false, reason: 'team-live', role } }));
+    await runProjectAction();
+    const card = renderProjectLifecycleCard();
+    ok(role + ': the card offers ' + want + ' as one Setup door', card.includes(want) && /data-setup-door="[^"]*team-leave/.test(card), card);
+    ok(role + ': no typed word, no Delete button, no bare refusal, a Cancel', !/dm-proj-confirm|dm-proj-submit|dm-lc-refusal|dm-lc-error/.test(card) && /id="dm-proj-cancel"/.test(card), card);
+  }
+  __setState(freshState());
+  openProjectLifecycle('delete', 'plain');
+  __state().projectLc.confirmText = 'plain';
+  __setFetch(() => ({ throwStatus: 409, message: 'busy', body: { ok: false, reason: 'busy' } }));
+  await runProjectAction();
+  ok('any other refusal stays the server\'s sentence, as before', /dm-lc-refusal/.test(renderProjectLifecycleCard()) && !/team-leave/.test(renderProjectLifecycleCard()));
+}
+{
   // A 5xx or a network drop is an ERROR, not a refusal: the user cannot act
   // on it by changing their input.
   __setState(freshState());
@@ -1883,7 +1907,7 @@ function parsePanel(html) {
 const WRITABLE = () => freshState({
   projects: {
     slug: 'alpha', loading: false, error: null,
-    rows: [ROW({ project: 'lumina' }), ROW({ project: 'field-notes' }), ROW({ project: 'curator' })],
+    rows: [ROW({ project: 'lumina' }), ROW({ project: 'cedar-notes' }), ROW({ project: 'curator' })],
     truncated: false, canWrite: true, readonly: false,
   },
 });

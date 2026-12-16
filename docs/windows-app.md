@@ -4,14 +4,14 @@
 
 **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** (Windows 10 or 11, 64-bit)
 
-1. **Open the downloaded file** (`TheCurator-Windows-Setup.exe`, in your Downloads folder).
-2. **A blue screen appears: "Windows protected your PC".** Click **More info** (the small link under
-   the text), then **Run anyway**. Windows shows this because the app is not code-signed yet.
-3. **Click Next, wait a moment, then click Finish.** The Curator opens in its own window.
+**The first install has a few extra screens**, because the app is not signed with a paid certificate yet: your browser and Windows do not
+know it and ask first. This happens only at the first install. Updates inside the app do not ask again.
 
-That is the whole install: no administrator rights, no folder to choose, nothing else to download.
-The app's [Setup panel](user-guide.md#5-first-run--the-setup-panel) then helps
-you add a key from an AI company. From then on **the app updates itself** ([§ Updating](#updating)).
+In short: **keep the download**, open it, **More info → Run anyway**, **Next**, **Finish**. Every screen is in the
+[table below](#the-install-screen-by-screen).
+
+There are no administrator rights to give, no folder to choose and nothing else to download.
+The app's [Setup panel](user-guide.md#5-first-run--the-setup-panel) then helps you go on. From then on **the app updates itself** ([§ Updating](#updating)).
 
 *The download link always gives you the newest version. It works from version 4.1.0 on; every
 file of every version is also on the [Releases page](https://github.com/talirezun/the-curator/releases).*
@@ -28,8 +28,8 @@ to open.
 |---|---|
 | **Works on** | Windows 10 or Windows 11, 64-bit (x64). There is no ARM build yet, and the x64 build has not been tried on an ARM PC. |
 | **Administrator rights** | Not needed. It installs for your Windows account only. |
-| **Also needs** | An API key from an AI provider ([how to get one](user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter)). Nothing else: no Node.js, no Git for Windows. |
-| **Code signing** | Not signed yet, so Windows warns you once, on the first install ([below](#the-blue-windows-protected-your-pc-screen)). |
+| **Also needs** | For adding sources and Ask: an API key from an AI provider ([how to get one](user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter)). For agents only: nothing. No Node.js, no Git for Windows. |
+| **Code signing** | Not signed yet, so your browser and Windows ask you once, at the first install ([screen by screen](#the-install-screen-by-screen)). |
 
 **Which Windows install should I use?** There are two, and they are the same program:
 
@@ -49,35 +49,43 @@ or [let your coding agent do it](user-guide.md#20-install-with-a-coding-agent).
 
 ## The install, screen by screen
 
-1. [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) and open it. Windows shows a blue screen first: see the next
-   section.
-2. The installer has three pages:
+<a id="the-browser-holds-the-download-back"></a>
+**First, your browser.** It may hold the download back. If it says nothing, go on with the next table.
 
-| Page | What you do |
-|---|---|
-| **Welcome** | Click **Next** |
-| **Installing** | Wait. There is no folder to choose and no administrator prompt. |
-| **Finish** | Leave **Run The Curator** ticked and click **Finish**. The app opens. |
+| Browser | You see | You click |
+|---|---|---|
+| **Edge** (the browser that comes with Windows) | In the list of downloads: the file is blocked, or it *isn't commonly downloaded*. List closed? Press **Ctrl + J** | Point at the file, **...** → **Keep**. On the next screen **Show more** → **Keep anyway** |
+| **Chrome** | *This file isn't commonly downloaded and it may be dangerous* | The arrow at the top right → the line of the file → **Download suspicious file** (older versions: **Keep**) |
+| **Firefox** | *This file is not commonly downloaded.* | The arrow at the top right → the line of the file → **Allow download** |
 
-The app's own [Setup panel](user-guide.md#5-first-run--the-setup-panel) takes over from there.
+**Then, Windows.**
 
-You get a **The Curator** shortcut on the Desktop and in the Start menu, and the app is listed in
-**Settings → Apps → Installed apps** (Windows 10: **Apps & features**) as **The Curator**.
-**You only download it once:** after that the app updates itself.
+| Step | You see | You click |
+|---|---|---|
+| 1 | The file `TheCurator-Windows-Setup.exe` in your Downloads folder | Open it |
+| 2 | A blue screen: **Windows protected your PC** | **More info**, the small link under the text |
+| 3 | The same screen, now with the name of the file and *Unknown publisher* | **Run anyway** |
+| 4 | The installer: **Welcome** | **Next**, then wait |
+| 5 | **Finish**, with **Run The Curator** ticked | **Finish**. The Curator opens in its own window |
 
-### The blue "Windows protected your PC" screen
+You get **The Curator** on the Desktop and in the Start menu, and the app is listed in
+**Settings → Apps → Installed apps** (Windows 10: **Apps & features**).
 
-The installer does not carry a paid code-signing certificate yet, so Windows cannot tell you who
-made it and SmartScreen stops it the first time:
+<a id="the-blue-windows-protected-your-pc-screen"></a>
+### When a screen looks different
 
-| You see | You do |
-|---|---|
-| **Windows protected your PC** · *Microsoft Defender SmartScreen prevented an unrecognized app from starting* | Click **More info** (the small link under the text) |
-| The same screen, now naming the file and *Publisher: Unknown publisher* | Click **Run anyway** |
+| You see | What it means | What to do |
+|---|---|---|
+| The blue screen has **no Run anyway** button, on a work or school PC | Your organization does not allow unknown apps | Ask the administrator to allow or install it. Do not try to go around it |
+| No **Run anyway**, on your own Windows 11 PC | **Smart App Control** may be on. Look in **Windows Security → App & browser control**. It allows no exception for a single app | The app cannot be installed on this PC today. You can try the [one-line browser installer](install-windows.md#1-open-powershell), which does not use this file; it has not been tested with Smart App Control on. Otherwise use another computer, or wait for a signed version |
+| Windows says only apps from the **Microsoft Store** can be installed | Windows may be in **S mode** (**Settings → System → Activation** names it) | Neither of the two installs works in S mode. Use another computer. Leaving S mode cannot be undone, so that is your own decision |
+| Chrome says **Dangerous download blocked** | This is a stronger warning than the ones above | Stop, and [tell us](https://github.com/talirezun/the-curator/issues) |
+| Your antivirus removed the file | Some are wary of installers without a signature | Download it again from the link on this page. If it is removed again, ask the maker of the antivirus, and [tell us](https://github.com/talirezun/the-curator/issues) |
 
-That is the whole of it. A signature is a statement about who built the file, not a verdict on
-it. Some antivirus products are also wary of unsigned installers; if yours removes the file, allow
-it and download it again.
+Continue only with the file from the link on this page. You never need to turn off SmartScreen, Smart App Control or your antivirus.
+
+*The words on the buttons come from the help pages and the source of the browsers (read on 16 December 2026) and can differ a little between
+versions.*
 
 ---
 
@@ -190,25 +198,21 @@ it runs a downloaded installer again, the app checks its SHA-256 again.
 
 ## The tray icon
 
-The app can show an icon in the notification area (by the clock) that answers one question without
-opening the window: **has my agent actually saved, and how long ago?** It carries the same facts as
-the Mac app's menu bar icon ([User Guide § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app)): the
-save pulse, the last 24 hours' active work, your domains, and Open Projects… · Open The Curator ·
-Settings · Quit (*Open Project Context…* until v4.6.0). On Windows the save pulse opens a small page
-whose first item is **Open Projects…**; a project row with more work-streams than fit ends in
-*N more in Projects…*.
+The app can show an icon in the notification area (by the clock) that answers three questions without opening the window: **what needs you**, **who is working where**, and **when your other computers and your team were last heard from**. It carries the same three sections, in the same order and words, as the Mac app's menu bar icon ([User Guide § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app)), then **Open The Curator** and **Quit The Curator**. One level, one press per row; it reads and never writes.
 
 | | |
 |---|---|
 | Turn it on | **Settings › General → Tray icon → Show the tray icon**. It is off by default. |
-| The icon | A ring, as on the Mac: **empty** while The Curator is running, with a **filled centre** while an agent is saving working state on this PC (within the last two minutes). White on a dark taskbar, black on a light one. |
-| **Left-click** the icon | Opens the **popover**: a small panel above the clock with everything the Mac menu shows, in the same order, with the same pictures (the save pulse at twice its size, the coloured freshness dots, each domain's bar in its own colour) and each item's second line under it. An item with a **›** opens its own page inside the panel (a project's actions and its details, the saves by tool, your domains); **‹** goes back. Click the icon again, press **Esc**, or click anywhere else to close it. It follows Windows' light or dark mode. **Open The Curator** opens the window. |
-| Keyboard | **Win+B** then the arrow keys reach the icon; **Enter** opens the popover. **↑ ↓** move, **→** or **Enter** opens a page, **←** or **Backspace** goes back, **Esc** goes back or closes. |
-| **Right-click** the icon | Opens the classic Windows menu with the same facts (as in 4.0.1). Windows menus cannot show a second line or hover text, so a second line follows the label after " — ", and the details the Mac shows on hover open in a submenu when you point at the item (or are listed at the end of the submenu the item is in). |
+| The icon | A ring, white on a dark taskbar and black on a light one, with a **dot in the centre** while something needs you. No count, no animation. |
+| **Left-click** the icon | Opens the **popover**: a small panel above the clock with the three sections, each row with its second line under it and a small mark (◆ needs you, ✓ done, a ring for work in progress, ● waiting, ○ nothing). Pressing a row opens The Curator at that row's place (Home, a project, Setup). It paints the last reading at once and refreshes in place; the window is created on first use and removed again after a minute hidden |
+| Keyboard | **Win+B** then the arrow keys reach the icon; **Enter** opens the popover. **↑ ↓**, **Home** and **End** move, **Enter** presses a row, **Esc** closes. |
+| **Right-click** the icon | Opens the classic Windows menu with the same rows. Windows menus cannot show a second line or a section header, so a second line follows the label after " — " and a section header is a greyed line. |
 | If the popover cannot open | That click opens the classic menu instead (a click always opens one or the other), and one line is written to `curator.log`. If that happens twice in a row, the left click opens the classic menu for the rest of the session; a popover that opened in between starts the count again. |
 | Can't see it? | Windows often puts a new icon with the hidden ones. Click the **^** arrow beside the clock, and drag the icon onto the taskbar to keep it in view. |
 | Close the window (X) **with the tray icon on** | The window hides; the app keeps running in the tray. Quit from the popover or the tray menu (**Quit The Curator**), or **File → Exit**. Quitting from the popover asks first if a write is running, as every quit does. |
 | Close the window (X) **with the tray icon off** | The app quits. If an add or another write is running, it asks first (**Quit now?**), with the window still open; **Keep working** keeps it open. |
+
+**Not tested.** The Windows popover and tray have not been run on a real Windows computer for v4.19.0 (the suites paint the rows with fakes and the CI runner has a self-test); how the popover sits at 125 and 150 % scaling, in light and dark taskbars, and with Narrator is unseen.
 
 The taskbar button always stays. The Mac app has an extra choice to hide its Dock icon; Windows
 has no such setting, because Windows often hides a new tray icon and an app with neither would be
@@ -230,7 +234,7 @@ Setup connects them: open **Setup** (the rail's bottom entry) › **Connect your
 | **OpenCode** | Writes `%USERPROFILE%\.config\opencode\opencode.json` (created if missing) and checks it with OpenCode's own `opencode-cli.exe` (found in `%APPDATA%\ai.opencode.desktop\cli\…`); skills into `%USERPROFILE%\.agents\skills`; `AGENTS.md` | Restart OpenCode |
 | **Any other** | Nothing: a **Custom agent harness** | **Let my agent do it** |
 
-Windows locations are verified one harness at a time on a real PC, so a cell that says *prompt* may become a press later. The Claude app's settings file is looked for in the places the app uses (`%APPDATA%\Claude`, and a packaged install's own folder); with more than one or none, Setup says so and does not guess. There is no **Reveal** button on Windows; open the path the row names in File Explorer.
+**Verified on a real Windows PC on 2026-12-15 with v4.18.1:** OpenCode, Codex, the Claude app and Antigravity each connected and each recorded a handoff in one project. At that version Antigravity got only one of the two skills (`my-curator`, in `%USERPROFILE%\.gemini\config\skills`); since v4.19.0 Setup installs both, and that has **not** been checked on Windows yet. The Claude app's skills copy was measured at `%APPDATA%\Claude\rpm\<id>\<id>` (Claude app 19.9903.1.0) and is read there since v4.19.0, also not yet checked on that PC. v4.19.0 also fixes a Windows-only fault in how a wiki page is named (backslashes against forward slashes): Ask called every cited page an unverified mention and a small domain showed no backlinks or map dots; the fix is tested in the suites and **not yet checked on Windows**. Windows locations are verified one harness at a time on a real PC, so a cell that says *prompt* may become a press later. The Claude app's settings file is looked for in the places the app uses (`%APPDATA%\Claude`, and a packaged install's own folder); with more than one or none, Setup says so and does not guess. There is no **Reveal** button on Windows; open the path the row names in File Explorer.
 
 The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; you never type it. Setup refuses, with the reason, when the app runs from Downloads or a temporary folder (a path that would later disappear): install it with the installer and open it from the Start menu. Every refusal is in [errors](errors.md#setup-refusals-when-connecting-an-agent-harness). The `my-curator` command is not on your PATH in the Windows app; the **Let my agent do it** prompt names this install's own command by its full path (PowerShell form, with `ELECTRON_RUN_AS_NODE=1` set first), so nothing has to be on PATH.
 
@@ -246,7 +250,7 @@ uses its own copy first, and so does everything else in the app that runs git (S
 setup check, the agents' working state and the `my-curator` command line).
 
 - It does not open a sign-in window: the app's token travels with each request, so a rejected token
-  is a plain message with **Replace token**, not a Windows sign-in window.
+  is a plain message with **Replace GitHub token**, not a Windows sign-in window.
 - It trusts the certificates Windows trusts, so a company network's own certificates work.
 - It handles file paths longer than Windows' old 260-character limit.
 - If the copy is damaged or removed, Backup and **Run system check** say so; running the latest
@@ -356,7 +360,7 @@ and [build-extra](https://github.com/git-for-windows/build-extra).
 
 | What you see | What to do |
 |---|---|
-| **Windows protected your PC** | **More info → Run anyway** ([above](#the-blue-windows-protected-your-pc-screen)) |
+| The browser holds the download back, **Windows protected your PC**, or no **Run anyway** button | [The install, screen by screen](#the-install-screen-by-screen) |
 | *The Curator could not start* … *its program files are incomplete* | [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) again and run it; your notes and settings are safe ([§ Where everything is](#where-everything-is)) |
 | *The Curator cannot be installed in …* | Run the installer again without choosing a folder |
 | The Domains page says your knowledge folder is inside The Curator's own folders | Move that folder with File Explorer into your user folder, then choose it again; nothing was moved or deleted |

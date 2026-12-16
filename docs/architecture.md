@@ -883,6 +883,8 @@ The browser install binds a fixed 3333. The shell asks the OS for an ephemeral l
 
 That works with no change in `src/` because `src/server.js` builds `ALLOWED_ORIGINS` and `ALLOWED_HOSTS` from the same `PORT` value it binds (lines 145–162). Overriding `PORT` moves the CSRF and DNS-rebinding guards with it; there is no second place to update.
 
+**What it means for a browser cache (v4.19.0).** A cache is keyed by address, and the address changes at every launch. Until v4.19.0 the app's own files were stored again each time, with the replies of `/api/wiki` and `/api/memory`: 842 MB on one Mac, none of it ever used again, and the person's text outside the knowledge folder. Now the shell runs without an HTTP cache (`lib/browser-cache.js`), removes the old `Cache` folder once, quietly, and the server answers every `/api` request with `Cache-Control: no-store`, in every browser. Static files keep `max-age=0` and their ETag, which is what refreshes a browser tab on port 3333 after an update.
+
 **Why not 3333:** the maintainer runs a repo checkout on 3333 permanently. The loser of that race today retries for ~6 s and exits 1, with the reason written only to a log — a desktop app whose window never appears and explains itself nowhere.
 
 **What that costs, because it is a reduction and not a neutral change:** port collision was accidentally doing a second job — stopping two copies of The Curator writing into one `domains/` folder. `requestSingleInstanceLock()` in `main.js` now guards that explicitly, and it is taken *before* the window and before the server import so the losing instance never binds a port, never touches the wiki and never paints. But that lock covers two copies of the **desktop app**; it does not cover "desktop app + `npm start` checkout", which are different executables holding different locks and will now coexist over one `domains/` folder.
@@ -899,7 +901,7 @@ That gap is what [`src/brain/instance-probe.js`](#srcbraininstance-probejs-v3460
 | Remembered window size and position | `lib/window-state.js` → `<userData>/window-state.json` | A saved **position** is adopted only if the rectangle still overlaps a real display. Full screen is deliberately not persisted; `maximized` is. |
 | Native folder chooser | `pickFolder` hook → `folderPickerStyle` | Replaces the `osascript` shell-out that a hardened runtime can kill. |
 | Restart | `relaunch` hook → `restartStyle` | Killing the page process alone would leave a windowless app. |
-| A menu bar icon over project context | `lib/tray-model.js`, `lib/tray-menu.js`, `lib/tray-icon.js`, `lib/state-watch.js`, `lib/background-mode.js`, over `src/brain/tray-summary.js` | **Off by default** (`backgroundMode: 'window'`). See [§ The menu bar widget](#the-menu-bar-widget-desktoplibtray-js--srcbraintray-summaryjs). |
+| A menu bar icon: what needs you, who is working where, last heard from | `lib/tray-glance.js`, `lib/tray-reader.js`, `lib/tray-menu.js`, `lib/tray-place.js`, `lib/menu-marks.js`, `lib/tray-popover*.js` (Windows), `lib/tray-icon.js`, `lib/background-mode.js`, over `src/brain/glance.js` | **Off by default** (`backgroundMode: 'window'`). See [§ The menu bar widget](#the-menu-bar-widget-desktoplibtray-glancejs--srcbrainglancejs). |
 | Replacing the application itself | `prepareUpdate` / `installUpdate` hooks → `lib/update-plan.js`, `lib/update-release.js`, `lib/update-engine.js` | `electron-updater` is unusable while the app is ad-hoc signed — Squirrel.Mac validates against the *running* build's cdhash, so every real update fails. `installUpdate` takes an **opaque token, never a path**: its caller is a renderer, and a hook taking `{stagedPath, targetPath}` would be a replace-any-directory primitive reachable from a page. |
 
 `lib/quit-decision.js` is the one worth reading. `GET /api/write-status` answers `safeToQuit: null` when the write registry throws, and that third state is kept as its own case rather than collapsed, because **both collapses are wrong**: treating `null` as safe truncates a paid, multi-minute add; treating it as busy makes the app permanently un-quittable, because a throwing registry does not heal — and the user then reaches for Force Quit, which truncates the write anyway *and* skips every other shutdown step. So `null` returns `ask`. There is deliberately no `block` action at all; what changes between cases is the sentence and which button is the default, and **both defaults point at the safe option**, because a dialog that defaults to the destructive button turns "⌘Q, Return" into data loss.
@@ -971,286 +973,205 @@ The state here changed twice in one day, so read it as three separate facts rath
 
 The DMG workflow (`.github/workflows/desktop-dmg.yml`) is **tag-gated** — never `main`, never a pull request, and deliberately **no `workflow_dispatch`**. That last absence is the non-obvious one: `scripts/release.js`'s CI gate finds its run by branch and SHA, and a manual dispatch runs against a *branch*, so its run would carry `head_branch: main` and could collide on SHA with the very run the gate is waiting for. A tag push produces a run whose `head_branch` is the tag name, which every `--branch` query excludes.
 
-### The menu bar widget (`desktop/lib/tray-*.js` + `src/brain/tray-summary.js`)
+### The menu bar widget (`desktop/lib/tray-glance.js` + `src/brain/glance.js`)
 
-**Off by default.** `backgroundMode` in `.curator-config.json` is `window` unless the user changes it, and a `window` install creates no `Tray`, starts no watch and reads nothing. What follows describes what happens when someone turns it on.
+<a id="the-menu-bar-widget-desktoplibtray-js--srcbraintray-summaryjs"></a><a id="one-data-call-one-model-one-template"></a><a id="why-it-is-a-menu-and-not-a-panel"></a><a id="two-rules-the-model-exists-to-enforce"></a><a id="the-order-of-the-menu-and-where-the-separators-went"></a><a id="the-per-row-submenu-and-why-the-clipboard-is-the-route"></a><a id="the-recency-dot--a-calculation-that-was-already-being-made-drawn"></a><a id="the-menu-follows-the-system-appearance-which-is-not-what-this-app-themes-its-window-as"></a><a id="the-save-pulse"></a><a id="quit-is-role-quit-and-that-is-a-safety-property"></a><a id="what-it-costs-while-nobody-is-looking"></a><a id="remote-is-an-observation-and-the-shell-is-what-asks"></a><a id="the-mode-and-turning-it-on-and-off-without-a-restart"></a><a id="the-click-and-its-honest-limit"></a>
 
-> **Nothing in the redesigned menu has ever been rendered.** An earlier arrangement was driven through a real `Tray` and `Menu.buildFromTemplate` once, and the screenshot came back black; nothing since has been seen at all. The row model, the menu template, the submenus, the mode transitions and every drawn pixel are *executed* by `scripts/test-tray-shell.js`, `scripts/test-tray-paint.js`, `scripts/test-tray-pulse-strip.js`, `scripts/test-tray-resume-prompt.js`, `scripts/test-tray-summary.js` and `scripts/test-background-mode.js`. Unproven: that Electron draws a **submenu** on a tray menu, that `clipboard.writeText` lands from a menu handler while the menu is dismissing, that macOS tints the template glyph correctly, that `type: 'header'` and `sublabel` draw (they are macOS 14 and 14.4 affordances), and that `mouse-enter` fires. `desktop/main.js` and `desktop/README.md` carry the same statement.
-
-#### One data call, one model, one template
+**Off by default.** `backgroundMode` in `.curator-config.json` is `window` unless the user changes it; a `window` install creates no `Tray`, starts no watch, no timer and reads nothing. Since v4.19.0 the widget has three answers, the same ones Home gives, and no logic of its own. (Until v4.18.1 it was a reader over the working-state store with a save pulse, project groups and per-row submenus; `tray-model.js`, `pulse-strip.js`, `menu-dots.js` and `resume-prompt.js` are gone.)
 
 ```mermaid
 flowchart LR
-    W["fs.watch on domainsDir<br/>recursive"] -->|"path contains /state/<br/>no dot-prefixed segment"| DB["debounce 150 ms"]
-    FB["fallback interval<br/>5 min"] --> RF
-    DB --> RF["refreshTraySummary()"]
-    CLICK["tray click"] --> RF
-    RF -->|"plain function call,<br/>same Node realm"| TS["src/brain/tray-summary.js<br/>getTraySummary({limit: 5})"]
-    TS --> LWS["listWorkingScopes()<br/>— the same function<br/>the app view and the MCP call"]
-    RF --> SNAP[("traySnapshot<br/>in memory")]
-    HOVER["mouse-enter"] --> REN
-    SNAP --> REN["buildTrayModel()<br/>desktop/lib/tray-model.js"]
-    REN --> TPL["buildTrayMenuTemplate()<br/>desktop/lib/tray-menu.js"]
-    TPL --> SUB["per-row submenu<br/>Open · Copy prompt · Copy handoff · Reveal"]
-    SUB -->|"Copy handoff"| GHM["getHandoffMarkdown()<br/>src/brain/tray-summary.js<br/>— the store's SANITISED read"]
-    GHM --> RPM["composeHandoffMarkdown()<br/>desktop/lib/resume-prompt.js"]
-    REN --> STR["renderPulseStrip()<br/>desktop/lib/pulse-strip.js"]
-    STR -->|"colour RGBA PNG<br/>1x + 2x"| TPL
-    REN --> DOT["renderRecencyDot()<br/>desktop/lib/menu-dots.js"]
-    DOT -->|"colour RGBA PNG<br/>1x + 2x, one per row"| TPL
-    REN --> GLY["trayIconPngs()<br/>desktop/lib/tray-icon.js"]
-    TPL --> MENU["Menu.buildFromTemplate"]
+    S["server tick ends<br/>(lane.js onTravel)"] -->|"widgetSignal('travel')"| R
+    H["Home read what needs you<br/>(routes/needs.js)"] -->|"widgetSignal('home')"| R
+    O["the person opens the menu"] --> R["tray-reader.js<br/>at most one reading per 30 s<br/>of news; a native menu waits<br/>300 ms, then shows the last one"]
+    R -->|"calls glance() in process<br/>(GET /api/glance is the same reading)"| G["src/brain/glance.js<br/>needs · working · heard"]
+    G --> T["tray-glance.js<br/>one flat list of rows<br/>cut to 3 / 5 / 3 people"]
+    T --> M["tray-menu.js<br/>native menu: Mac, and the Windows right click"]
+    T --> P["tray-popover-model.js / tray-popover.js<br/>the Windows popover"]
+    M --> X["a press: tray-place.js vets the place,<br/>the page's own functions open it"]
+    P --> X
 ```
 
-**Hover renders from memory; a click re-reads the index.** There is no *menu will open* event on an Electron `Tray`, so the menu has to be kept current from outside. A click is a deliberate act, so that is where the one disk read belongs; `mouse-enter` costs no I/O because it only re-renders the snapshot already held.
+- **One reading, from Home's own functions.** `glance.js` joins `needs-summary.js`, the presence and Setup readings and the pure view functions Home draws with (`homeNeeds`, `applySnooze`, `leftModel`, `presenceModel`, `arrivals`). `scripts/test-glance.js` feeds one computer to both and compares every title and detail. It sends no request, writes nothing and starts no check: a project's Setup check is only looked at, so a need not found yet comes when Home is next opened (`setup.known`). A part that cannot be read is named in `missing`, and the widget then says *Open The Curator to see…* rather than *Nothing needs you*; `keepKnown` keeps an earlier reading's rows, with its time, for a part that failed.
+- **When it reads.** On open, when Home was read, and when the app's own tick brought or sent something (`src/brain/widget-signal.js`: the one listener `main.js` registers; with none, a signal is nothing and the tick does not look at anything only the widget needs). News makes at most one reading per 30 seconds. No poll, no file watch.
+- **Painting.** `tray-glance.js` is pure (no Electron, no clock). `tray-menu.js` builds the native menu template (one level; `role: 'quit'` so `before-quit` can ask about work in progress). On Windows `tray-popover*.js` paints the same rows in a frameless window created on first use and destroyed after 60 s hidden; if it does not paint within a second, that click opens the native menu. Windows has no second line and no section header in a native menu: the detail joins the label.
+- **Text from other people** (names, task titles) is one line of plain text, cut to a length, and never an id or a place: a press carries the row's own id. `tray-place.js` holds a place to five views and short strings and hands it to the page as JSON.
+- **`src/brain/tray-summary.js`** stays: its working-state projection is still read by the Backup and computers routes and the MCP. The widget does not call it.
 
-**Ages are re-derived at the render clock, not copied out of the snapshot.** `effectiveAgeSeconds(at, fallback, nowMs)` re-runs the producer's own arithmetic against the model's `now`, so re-rendering one snapshot forty minutes later moves the ages, which is what makes the free `mouse-enter` re-render worth having. Precedence is deliberate and threefold: a parseable `writtenAt` wins, else the snapshot's own number is passed through **unchanged**, else `null` — **an unknown age stays unknown** rather than becoming 0. The `Math.max(0, …)` clamp is load-bearing: without it a handoff from a computer three seconds ahead reads *time unknown* instead of *just now*. It re-times the reading; it never changes **which clock** the reading came from, and `ageSource` still says which that was. The same function times the rows (`:614`), the headline (`:906`) and the brief (`:1005`), so the three cannot disagree about what *2 min ago* means.
+The menu itself was **not** run in Electron or on a real Windows computer for v4.19.0: the rows and the template are tested as pure functions and the popover with fakes. The checks to make in a real app are in the release row.
 
-> **The pulse strip is the one thing on the menu a hover does not re-time.** Its buckets are anchored to the `now` of the read that produced them, so a strip rendered from a held snapshot is a still frame of that moment. That is bounded by the same 5-minute fallback and by the fact that any real save re-reads the store; at a 6-hour bucket width it is not a distinction a reader can see. The absolute *"Updated HH:MM"* stamp is what makes an old frame visible as old.
+### Team projects (`team-record.js`, `sharedbrain-team.js`, `team-view.js`; v4.19.0)
 
-**`getTraySummary()` is a projection, not a second inventory.** It calls `listWorkingScopes()`, the same function `GET /api/memory` and the MCP's `get_working_state` call, so the tray and the Project-context view cannot disagree about what is on disk. It is its own module rather than part of `working-state.js` for three reasons stated in its docblock, of which the load-bearing one is import-graph hygiene: `remote` is a Backup fact, and dragging `sync.js` into a module the MCP child loads on every spawn would put a `git fetch` inside the stdout-discipline graph.
+Several people work on one project, each with their own copy, through the GitHub repository of a Shared Brain. Everything below is one chapter on purpose: the parts, the files, the life of a change, how a teammate's copy is trusted, what happens when one person's two computers disagree, what is NOT protected, and how to test it. The user's view is [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190); the format another implementation must follow is [spec §7e and §7f](spec/working-state-v1.md#7e-team-projects-v4190); the reasons are in [decisions-knowledge.md](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed) and [decisions-agents.md](dev/decisions-agents.md#v4190-team-projects-in-the-mcp-and-the-memory-layer).
 
-**The shell asks for MORE rows than it can display, and since v3.48.0 that is deliberate.** The producer's default (`TRAY_DEFAULT_LIMIT`, 8) is what a caller gets when it expresses no opinion; `desktop/main.js` expresses one — `const TRAY_ROW_LIMIT = TRAY_FETCH_ROWS`, imported from `tray-model.js`, which is **40**. It used to be `MAX_ROWS`, exactly what the menu displays, and grouping by project broke that: the five newest PAIRS on disk can all belong to one project, and a model handed only those five cannot group what it was never given — the second project would be invisible while its state sat on disk. The fetch is the data layer's own ceiling and the DISPLAY cap stays where it was: `buildTrayModel()` caps at `MAX_ROWS` (5) in total and `MAX_ROWS_PER_GROUP` (2) within a group, independently, so a caller that asked for more cannot widen the menu. **The counts stay honest across both caps** because `total` and `pairsOnDisk` are taken before the slice: `More in Project Context… (6)` is that subtraction rather than a cap being reported as a measurement.
+#### The parts, and who calls whom
 
-#### Why it is a `Menu` and not a panel
+```mermaid
+flowchart TB
+    subgraph PAGE["The app's own page (browser or Electron)"]
+        UI["Setup · project page · Team's brain · widget"]
+    end
+    subgraph APPONLY["Reachable only from the app's server"]
+        RT["routes/team.js<br/>gate = the app page's Origin, exact body keys"]
+        TR["team-record.js<br/>EVERY press, Accept included:<br/>domain lock, compare-and-swap on `version`"]
+    end
+    subgraph SHARED["Also loaded by an agent's process (mcp/, CLI)"]
+        WS["working-state.js<br/>store, buildTeamBranch, teamContext"]
+        TV["team-view.js<br/>pure: formats, limits, the one view rule"]
+        TX["sharedbrain-team.js<br/>REST transport, no git"]
+        CK["sharedbrain-team-check.js<br/>pure: who pushed"]
+    end
+    LANE["lane.js: ONE tick (90 s)"]
+    SYNC["sync.js → sync-records.js → team-merge.js<br/>(Backup)"]
+    UI -->|"POST /api/team/…"| RT --> TR
+    TR -->|"__teamStore only"| WS
+    WS --- STATE[("domains/&lt;d&gt;/state/&lt;project&gt;/<br/>project.json `team` · team-answers.&lt;machine&gt;.jsonl")]
+    SYNC -->|"after git's merge"| STATE
+    WS --> TV
+    TX --> TV
+    TX --> CK
+    LANE -->|"teamTick: send, then check"| TX
+    RT -->|"tell(): send now"| TX
+    MCP["mcp/ get_project_context · save_working_state"] -->|"teamFresh, teamSendAfterSave"| TX
+    MCP --> WS
+    TX <-->|"REST: refs, trees, blobs, activity"| GH[("The Shared Brain's repository<br/>refs/heads/curator-team/u&lt;id&gt;/&lt;computer&gt;")]
+    TX --> UD[("&lt;user data&gt;/.team/<br/>index.json · sent-&lt;rk&gt;.json · cache/ · team.lock")]
+    UD --> WS
+    WS -->|"readTeam → buildTeamView"| VIEW["orchestration-view.js · glance.js<br/>GET /api/team/:d/:p · Home · widget"]
+    LANE -->|"onTravel: team.changed"| SRV["server.js settleAfterCheck"]
+```
 
-Electron's `Tray` exposes no way to attach a rendered view — it can show a `Menu` and nothing else — and Apple's HIG says a menu bar extra should display a menu unless the functionality is too complex for one. So the whole surface is a `Menu.buildFromTemplate` template, which is **ordinary data**: labels, ordering, which items are actionable and which are statements are all asserted offline. `main.js` keeps only the Electron calls it cannot give away. Same split, and the same reason, as `lib/menu.js` and `lib/quit-decision.js`.
+- **The trust boundary is an import graph.** `team-record.js` is imported only by `routes/team.js` and `server.js` (the route file only by `server.js`); `scripts/test-team-routes.js` and `test-team-accept.js` walk the imports from `mcp/server.js` and `bin/curator.js`, static and dynamic, and fail when it is reachable. The store gives the presses `__teamStore` (the lock, an exact read of `project.json`, a write that keeps every other field) and nothing that knows what an acceptance is.
+- **A person answers in one place.** The project page's drawer is the only caller of `POST …/answer` and `…/orchestrator/answer`; Setup's door and the widget's row only open that drawer. Accept stays closed until the text was on screen (`data-seen`): title, note, goal, and for a review the pull request of the question itself, with a link only when it is on the project's own repository.
+- **`team-view.js` is pure** (no I/O, no clock, no stdout) so an agent's process may load it. It holds the closed list of branch paths (`matchTeamPath`), the limits (`TEAM_LIMITS`), the cleaning of other people's text (`tidyTeamText`, `scrubTeamText`), the hash an acceptance is bound to (`offerHash`), `composeTeamProject` (the allow-list of what leaves) and `buildTeamView` (the ONE rule that turns the owner's record, the Tasks and everybody's answers into a view).
+- **One timer.** `lane.js` ticks every 90 s while the fast lane is on or a Team project exists (`startFastLane`, `wakeTravel`, `onTravel`); with neither there is no timer. A tick sends, then checks, one repository at a time (`teamTick`). A press sends at once (`tell()` in the route, waiting at most 6 s, then `queued`); an agent's save sends from its own process (`teamSendAfterSave`), and `get_project_context` first brings the copies up to date (`teamFresh`, 1.5 s at most, never fails the read). A send waits at least a minute after the last one (`SEND_EVERY_MS`).
+- **Widget and Home read, they do not ask.** `glance.js` and the project page read `readTeam()` (copies on this computer); only the tick, a press, Try again and `teamFresh` talk to GitHub.
 
-**A menu is not, however, text-only.** `MenuItemConstructorOptions.icon` exists and was checked against the installed Electron 43.5.0 type definitions rather than assumed, so an item can carry a picture drawn in its icon gutter. What is genuinely absent is `NSMenuItem.setView:` — the API iStat Menus and Stats use to put a live, animating multi-band graph in a menu — and an `NSMenu` is frozen at the AppKit level once it is open regardless. **So a live trace is impossible and a still frame per menu open is not**, and the still frame is what shipped. See [§ The save pulse](#the-save-pulse) below.
+#### The files, and who may write each
 
-`tray.setTitle()` is deliberately left empty. A relative age in the bar is either stale or it ticks — a wake-up every minute for the life of the process, for a number nobody reads to the minute — and menu bar width is the scarcest resource on a Mac: items past the notch vanish with no notification and no overflow. The headline rides in the tooltip and at the top of the menu instead.
+On this computer, inside the knowledge folder (`domains/<domain>/state/<project>/`, **synced by Backup**):
 
-#### Two rules the model exists to enforce
-
-**A null age is never a zero.** An unknown age renders as *"time unknown"*, never *"just now"*. An age that came from a filesystem timestamp renders as *"changed 4 min ago"*, never *"4 min ago"*, because `written` is a claim about the agent's clock and `changed` is a claim about this disk's — and git rewrites mtime on checkout, so on a second computer every pulled handoff would otherwise read as brand new. `ageSource` (`'agent' | 'file'`) is what carries that distinction from the store to the label. Sorting uses the same chosen clock, and a row with no usable clock sorts **last**: putting an unknown first asserts it is the newest.
-
-**Line one is identity and time; everything else is line two.** A row's label is `scope-topic · age` and nothing may push either out; the `sublabel` carries `[handoff trimmed · ][harness[ ← previous]][ · machine][ · project][ · model] — headline`. That ordering replaced one where the TAIL was composed at full length and the identity got the remainder with a floor of 8 — which is how a photographed row came to read `project… — alices-macbook-pro·9f3c · 18 hr ago`: a 12-character harness survived because it was in the tail, and the scope was annihilated because it was not. Measured over the same rows, the widest label went **46 → 35 characters**, and all five had been clipped to the 8-character floor.
-
-**Line two drops tokens WHOLE, lowest priority first** — model, project, computer, harness — until the headline keeps `MIN_HEADLINE_CHARS` (14). A fragment (`son…` for `sonnet-4`) is a different string rather than a shorter one, and a reader cannot tell which. Two tokens are **not droppable** because both are warnings about whether context survived: `handoff trimmed` (only for `lastSaveKind === 'trimmed'` — a `clipped` one-line summary over a handoff stored in full stays silent, which is the distinction v3.39.0 exists to preserve) and the handover mark `harness ← previousHarness`. The handover mark also **ignores the drop-constant rule**, and that is load-bearing: two rows can both END on the same harness while one changed hands, so `showHarness` is false and the token would be dropped, taking the only evidence of the handover with it.
-
-**The provenance slot's two meanings survive, decided on `isThisHost`.** A row from THIS COMPUTER shows the harness; a row from another shows the computer. A foreign row may now show **both** — `opencode · studio` — where it used to show only the computer: line two is a list rather than a single slot, so the computer stands beside the tool and the old ambiguity (*that tool is running here*) cannot arise. `isThisHost` and not `isThisMachine`, because a second **installation** on this Mac is this Mac.
-
-**One laptop is one row, and the match is on the installation id alone.** A `<machine>` folder is `<hostname-slug>-<install-id>`, and macOS re-derives the hostname from DHCP, so `mac-9f3c1a` and `alices-macbook-pro-9f3c1a` are the **same computer** with two folders on disk — working-state.js's own D10 finding, and half the maintainer's history. An exact string comparison classified that half as a remote computer and put a computer name in the slot that shows a harness for local rows. `machineIdentity()` therefore compares the trailing installation id and **never the hostname half**, so `buildbox-a1b2c3` cannot become "this computer" unless it literally carries this installation's id. Both sides must have one: `installIdOf` returns `null` for a degraded install with no id, and two nulls must never compare equal, or every id-less computer in a backed up store would claim to be this one. `machineMatch` (`'exact' | 'install-id' | 'none'`) records **how** it matched, because a derived answer nobody can question is one nobody can debug — and it is a diagnostic that is never displayed.
-
-**And the MENU asks that question with its own key, for a reason worth stating.** `machineIdentity()` above answers *is this row from this computer* for the producer. The menu needs a second answer — *do these two rows come from one computer* — and it takes it from `machineIdentityKey(scope, localIds)` in `desktop/lib/tray-model.js`, which **compares the trailing installation id and never the raw `<machine>` folder string**: `machineIdentityKey('alices-macbook-pro-9f3c1a')` and `machineIdentityKey('mac-9f3c1a')` both return `id:9f3c1a`, so the DHCP hostname flap is one computer. `localIds` — computed once per render by `localInstallIds(shown)` — is the set of installation ids that are **this Mac**, and any id in it resolves to one shared key instead, which is what collapses a second installation on this computer into the first. Only when neither side carries a parseable id does it fall back to the producer's two identity facts and then to the folder name (`name:<folder>`), which cannot collapse two genuinely different computers because a bare name is compared against a bare name. **The same key does both jobs** — deciding whether to DROP the computer token, and deciding whether a label collision is one computer or two — deliberately, because a pair grouped for one purpose and split for the other would drop the name and then print it. It is **not** `machineMatch`, which stays a diagnostic: a diagnostic that silently governs what is displayed is worse than one that is merely unused.
-
-> **The design sketch for `localIds` had the ordering the other way round, and it was wrong.** It proposed preferring `isThisHost` *above* the id, arguing that a DHCP-flapped hostname was "still caught by the id arm underneath". It is not: only ONE of the two folders matches today's host slug, so the flapped one takes the host arm and its twin falls to the id arm, and the pair lands in two buckets — the phantom second computer v3.37.0 removed, reasserted by the fix meant to remove a different one, on the maintainer's own store. The id arm therefore comes FIRST, and `isThisHost` marks an id as local rather than bypassing it. `localInstallIds` unions `isThisHost` and `isThisMachine` because the two fail in opposite directions: the first misses a folder written before the hostname flapped, the second misses a second installation.
-
-**`<machine> saved after this Mac` is derived from AGENT clocks only.** `newerElsewhereNotice(rows)` fires when a row from a genuinely different host has an age newer than every local row, and it discards any row whose age came from the file clock on **both** sides — a file-clock notice would announce that another computer had just saved at the exact moment you pulled, every time, forever, because `git` rewrites mtime on checkout. Both sides must exist: with no local agent-clock row there is no *after*, and the notice renders nothing rather than a degraded sentence.
-
-**`isThisMachine` is the wrong question for a WIDTH decision, and that is what the reader's view exposed.** On the maintainer's own setup that field is **false on every row**, because the installed `.app` and his repo checkout are two different *installations* on one computer — the app runs under one install id and his agents write state under another. A rule that dropped the computer token when `isThisMachine` was true therefore never fired for him, printed a 17-character computer name on every line, and produced the 74-character label above while every suite, taking the writer's view, measured 54. The width rule now asks whether the token **varies across the visible rows**, which is the same rule that already governs the project token and the harness. `isThisMachine` keeps its other job — deciding whether the provenance slot holds a harness or a computer — untouched.
-
-**The menu's width is now a MEASUREMENT, and so is the budget it is spent through.** The redesigned menu was photographed for the first time on 2026-09-02 — a throwaway probe building the real template on a real `Tray`, captured at 2×. **Measured from that 2× capture: the menu is 363.5 points wide** (727 device pixels at scale 2), the leading inset is 14.5, and the widest text ink ends at 293.5 — so **84.5 points of every item is width the title never gets** (the leading inset plus the trailing accessory column that carries a row's submenu chevron and Quit's ⌘Q). The model had said 36. It had also said a `sublabel` advances 5.0 points per glyph, where three rendered 46-character sublabels measured **5.54, 5.58 and 5.64**. Both errors ran the same way — the arithmetic believed the menu narrower than it is — which is why a budget computed from them still produced a menu the maintainer called well proportioned. The figures still come from one formula rather than from eye: `labelBudgetChars(iconPoints, charPoints)` spends `MENU_WIDTH_POINTS` (363.5) minus `MENU_CHROME_POINTS` (84.5) minus the icon and its `MENU_ICON_GAP_POINTS` (4) bearing, at `MENU_CHAR_POINTS` (6.5) per glyph — which is why a row carrying a 13-point recency dot gets **40** characters where a plain label gets **42**, and why a `sublabel`, drawn smaller at 5.65 points per glyph, gets **46**. **The corrected constants reproduce that 46 exactly**, which is the check on the whole decomposition: three separately measured terms landing on the cap the photograph shows was already being rendered. No budget narrowed — the row cap went 35 → 40 and the plain cap 38 → 42 — because the widest thing on a row is its sublabel and that cap did not move. `MENU_CHAR_POINTS` is now **corroborated rather than assumed** (ink width over character count on nine rendered labels ran 5.78–7.39, mean 6.33, so 6.5 sits just above the mean); `MENU_ICON_GAP_POINTS` is the one term still assumed, because a photograph cannot separate the layout gap from the following glyph's left side bearing. The suite therefore still asserts the **arithmetic** and reports the **sensitivity** across the plausible advance range rather than pinning a character count as a fact. **One label is deliberately exempt from the width's authority:** `pulseLabelBudget()` gives the save-pulse row the larger of its width allowance and the longest reading `pulseLabel()` can actually emit, because the photograph caught the width budget cutting `· 2 tools` off a complete reading — and two of that sentence's three clauses are its honesty caveats. Four levers sit on top of the budget, each decided from the data at render time rather than hardcoded: the project token is dropped when only one project has state; a leading `session-` is stripped; a harness shared by every shown local row is dropped; and the computer is dropped when every shown row resolves to one computer. Each comes straight back the moment it distinguishes something — a second project, a scope that does not share the prefix, a second harness — because a hardcoded strip would be a lie waiting for the day the user's setup changes, and a silent one. **The absolute rule on top of all of them: every fact removed from a label is still in that row's tooltip, in full**, which is why the tooltip is built from the raw values.
-
-**Compaction that makes two rows read identically is worse than the width it saved**, so labels are composed, checked against each other, and collisions separated. The order matters and the first attempt got it wrong: it restored a **computer folder name** whenever colliding rows sat in different folders, which on the maintainer's own store reasserted the phantom second computer the identity fix had just removed — and did it on the only two lines still over the width target. Now, if the colliding rows are the same computer, the **age precision escalates** (day → hour → minute) until the labels differ: *"1 day ago"* becomes *"34 hr ago"* and *"36 hr ago"*, which is the same fact at a finer resolution, costs no width, and makes no claim about hardware at all. Genuinely different computers still get their computer label — there the computer **is** the distinguishing fact and the news. Only if one computer saved twice inside a minute does escalation run out and the folder names come back, and the finer age is **handed back** first rather than left paying width for a distinction that failed.
-
-#### The order of the menu, and where the separators went
-
-> **This subsection, and the row-composition prose below it up to the per-row submenu
-> subsection, documents the menu's PRE-v3.74.0 arrangement and is kept as build history rather
-> than rewritten in place.** `desktop/lib/tray-menu.js`'s own top-of-file comment is the
-> current, authoritative order ("Layout A"): a save-pulse item on top with a **"Saves by tool"**
-> submenu (one strip per normalised tool id, `src/brain/harness-names.js`), then an
-> **"Active · last 24 h"** header and one row per **(project × harness)**, tool and age on line
-> one, model and headline on line two, with the app's own `freshnessTier` dot replacing the
-> draining-clock mark this section describes; notices (including one collision notice per
-> work-stream, keyed on the normalised tool so spelling drift can no longer draw two lines for
-> one collision) moved directly under the Active rows; an **"Idle · N projects"** row and a
-> **"Knowledge · N domains"** row each fold what used to be drawn inline into their own
-> submenu. Removed outright, not merely regrouped — kept in the app's Context sidebar and
-> Memory step ②, never dropped as facts — are the `Working on: <project> · <age>` headline row
-> and its `harness · model` line, and the `Documents` / capture-bars material this section does
-> not otherwise describe. The measurements below (menu width, character budgets, the photograph
-> of 2026-09-02) are unaffected by the restructure and still hold.
-
-`buildTrayMenuTemplate()` emits one flat template and the order is the design (as it stood
-before v3.74.0's Layout A — see the note immediately above):
-
-| # | Item | Enabled | Notes |
-|---|---|---|---|
-| 1 | `Working on: lumina · 12 min ago` | **yes** | the headline answer, and since v3.48.0 it names the most recently saved PROJECT; clicking opens Project context |
-| 2 | `    claude-code · opus-4` | no | `harness · model` — a statement about the line above. It used to repeat `project · scope`, which the first row below already shows; that pair is now the item's `toolTip`. Falls back to `project · scope` when neither tool nor model is known, rather than vanishing |
-| – | **header** `Save pulse` | no | `type: 'header'` |
-| 2b | `5 days known · 79 saves · 2 tools` | **yes** | the strip in the icon gutter, the reading on the label |
-| – | **project header** `articles / lumina · 12 min ago · claude-code` | no | `type: 'header'`, one per project, newest project first. The domain qualifies the name only when it distinguishes something — the domain holds more than one project, or two chosen groups would otherwise read alike. The generic `Recent scopes` caption survives for the EMPTY state only, where there is no project to name |
-| 3 | up to **two** rows per group, **five** in total across at most **three** groups | — | newest scope first within a group, each with a recency mark in its icon gutter and a **four-item submenu**. Two rows per group is a FLOOR rather than a ceiling: rows a group cannot use are handed back, so a single-project store — which is every pre-v3.48.0 install — still fills all five. A submenu parent carries **no `click`**: on macOS a click on it opens the submenu, and a handler beside that fires unpredictably — `Open in The Curator` is the first submenu item instead |
-| 3b | `6 more in Projects…` | **yes** | the overflow, and a real destination |
-| – | separator | | **only when there are notices** |
-| 4 | notices | no | at most `MAX_NOTICES` (4), then `…and N more`. Remote handoffs waiting; `<machine> saved after this Mac`; harness collisions |
-| – | separator | | always |
-| 5 | `Open Projects…` · `Open The Curator` · `Settings…` | yes | |
-| – | separator | | only when there is a `renderedAtText` |
-| 6 | `Updated 12:42` | no | |
-| – | separator | | always |
-| 7 | `Quit The Curator` | yes | `role: 'quit'` |
-
-**The notices sit BELOW the rows and below the truncation line, not above them**, in their own separator-fenced block. That ordering is deliberate: a notice is a caveat about the list, and a caveat placed above the thing it qualifies pushes the answer the widget exists for further down the menu.
-
-**Four separators survive, and two were spent to buy the headers.** `Save pulse` and `Recent scopes` replaced the separators that used to sit in exactly those two places, so the menu gained structure without gaining height — which is what turns it from a list of items into something shaped like a widget, the maintainer's verdict on the version before it. What remains is the fence above the notices (conditional), the fence above the commands (unconditional), the fence above the freshness stamp (conditional on there being one), and the fence above Quit (unconditional).
-
-**`type: 'header'` is a macOS 14+ affordance and the fallback is built into the item rather than branched around.** It was verified to be in Electron 43.5.0's accepted `type` union, and Electron's own type check is JavaScript that runs identically on every macOS — so `Menu.buildFromTemplate` cannot throw on macOS 13. The risk is only that AppKit draws an ordinary item. A header therefore carries `enabled: false` and **no** click handler, so its worst case is a dimmed inert caption, which is what a section heading looks like anyway. There is no arrangement of macOS versions in which one becomes a clickable item that does nothing.
-
-**A truncation line is never a measurement.** `truncatedNote` counts against `total`, which `getTraySummary()` takes **before** the display slice, so `6 more in Projects…` is 11 minus 5 and not a cap reported as a figure — the defect this project recorded of `distinctScopeCount`. The item is **enabled**, because a disabled line naming a place you cannot go from it is worse than no line at all.
-
-#### The per-row submenu, and why the clipboard is the route
-
-A tray row cannot open a **work-stream**. It opens the app on the row's PROJECT, because `data-view` and `data-mem-project` are the memory view's only routing attributes and its scope picker has none — a limit recorded since v3.35.0 and not fixed here. So each row carries a submenu offering the route the menu does have.
-
-| Id suffix | Label | Wiring |
+| File | Holds | Written by |
 |---|---|---|
-| `ID_ROW_OPEN` | `Open in The Curator` | its own `onOpenScope` handler — it predates the submenu and has a shell function of its own |
-| `ID_ROW_RESUME` | `Copy resume prompt` | `onRowAction(row, action)` → `composeResumePrompt()` → `clipboard.writeText` |
-| `ID_ROW_HANDOFF` | `Copy handoff as Markdown` | `onRowAction` → `getHandoffMarkdown()` → `composeHandoffMarkdown()` → `clipboard.writeText` |
-| `ID_ROW_REVEAL` | `Reveal current.md in Finder` | `onRowAction` → `shell.showItemInFolder` |
+| `project.json` key `team` | The person's record: `v`, `repo`, `key`, `role`, `name`, `me {id, login, name}`, `share.handoffs`, `joinedAt`, `leftAt`, `deleteSent`, `orchestrates {offer, answer}` (member); owner only: `orchestrator {person, agent, since}`, `previous`, `next {person, offer}`, `removed [{person, until, at}]`, `stopped`; `version`; `combined` | `team-record.js` on a person's press, and `team-merge.js` when Backup joins two computers' presses. Nothing else |
+| `team-answers.<machine>.jsonl` | One line per answer (`task`, `kind`, `answer`, `text` = the hash of what was read, `agent`, `at`, `key`) and `{kind:"computer", repo, id}` lines (which number stands for this computer) | `team-record.js` `answerTask`; the computer line by the transport's `noteTeamComputer`. One file per computer, so two computers never write one file |
+| `SPEC.md` (`curator-spec: 2`) | The Tasks, with `team`, `people`, `offers`, `earlier` in the front matter | The agent that plans, through `save_spec`; the four lines are written by the server |
+| `<scope>/<machine>/task-T-009.md` | The short handoff an agent wrote for the team (≤ 4,000 characters) | The agent, in `save_working_state` `tasks[].handoff` |
 
-Item ids are `rowActionId(rowId, action)` = `<row id>:<action>`, composed in one place so the builder and any consumer cannot drift. `onRowAction` is **required** like every other handler and refused at build time: an optional one is a submenu that silently does nothing.
+On this computer, **outside** `domains/` (user data; never synced, never in a wiki, never backed up):
 
-**`desktop/lib/resume-prompt.js` imports nothing** — no Electron, no `node:fs`, no `path` — and the suite asserts that structurally. It is not tidiness: `getHandoffMarkdown()` in `src/brain/tray-summary.js` delegates to `readWorkingState`, which is where `neutraliseProtocol` runs on the way **out**. A `readFile` on `current.md` here would be four obvious lines and a path from a stored file to a **clipboard**, and therefore to a model's context, with the read-side sanitiser bypassed. `scripts/test-tray-resume-prompt.js` §3 drives that behaviourally: it seeds a store, then **overwrites `current.md` with raw markup** — the shape a `git pull` from another computer leaves — and requires the composed document to carry the escaped form. Its first version planted the markup through `saveWorkingState` and was **vacuous**, because the write side sanitises too, so the bytes on disk were already defanged and a bypassing reader would have passed.
-
-**Neither composer caps anything.** The store already bounds `current.md` at `MAX_STATE_BYTES` (48 KB) and the brief at `MAX_BRIEF_BYTES` (32 KB); a second, smaller cap on the way to a clipboard would silently truncate a document the user asked for in full. `handoffByteNote()` discloses the size for the item's tooltip instead.
-
-**Both composers carry the same `TRUST_FRAMING` constant**, verbatim: the handoff and the journal are recorded data to VERIFY, the brief is the owner's instructions and is FOLLOWED. The two tiers stay separate `##` sections in the Markdown rather than being concatenated, because that distinction is the whole of the store's tier model and joining them makes it unrecoverable to the model reading the paste.
-
-#### The recency dot — a calculation that was already being made, drawn
-
-`ageBucket()` has always resolved a row's age into five named states plus `unknown`, and until `desktop/lib/menu-dots.js` existed exactly one of those distinctions reached a screen. Nothing new is measured; a measurement already made is drawn. The bucket names and thresholds are **read from `tray-model.js`** and not restated, because a second opinion about what *warm* means is the drift this project keeps recording.
-
-| Bucket | Age | Ink | Mark | Ink area |
-|---|---|---|---|---|
-| `live` | under **2 min** (`LIVE_WINDOW_SECONDS` 120) | **teal** | full disc, r 5.0pt | 78.5pt² |
-| `warm` | 2 min – **30 min** | **teal** | ¾ disc + face ring | 61.4 |
-| `today` | 30 min – **12 h** | **amber** | ½ disc + face ring | 44.2 |
-| `cool` | 12 h – **7 days** | **grey** | ¼ disc + face ring | 27.1 |
-| `cold` | over 7 days | **grey** | r 2.0pt dot + face ring | 22.5 |
-| `unknown` | no usable clock | — | **no mark at all** | 0 |
-
-**Every mark is drawn inside a faint FACE RING, and the first photograph of the menu is why.** The sector ladder shipped without one, and the 2× capture taken on 2026-09-02 showed what that costs: three of the five rows carried the `cool` quarter, and a quarter-disc with nothing around it read as a sliver rather than as a quarter of anything — a fraction needs a whole to be a fraction *of*. `FACE_RADIUS` (5.0), `RIM_POINTS` (1.0) and `RIM_ALPHA` (0.35) put a 1-point ring at the face radius on **every** state, in the mark's own hue at 35% of its alpha. `live`'s ring is invisible because its full disc covers it, which is the correct reading of a full clock; `cold`'s dot sits entirely inside the ring's inner edge, so the coldest state reads as a clock drained to its hub rather than as a dot floating in an empty box. The ring is drawn by resolving each pixel's alpha as the **maximum** of its sector coverage and its rim coverage before anything is written — not by painting one over the other, because `paintPixel` replaces rather than composites and a sector's antialiased edge would cut a pale seam through the rim underneath it.
-
-**The ring adds ink in inverse proportion to what the sector already covers**, which compresses the bottom of the ladder without inverting it: `cold` goes 12.6 → 22.5 and `live` gains nothing at all, so the `cold`-to-`live` ratio moves 0.16 → 0.286 and the suite's bound moved with it, bracketed on **both** sides so a change in either direction reds. **The ring's own contrast is 1.50–2.32:1 and is reported rather than floored** — 3:1 is the floor for a graphic a viewer must DETECT to get the information, and nobody is asked to detect the ring: it is the ground the sector is read against, and the sector clears the floor at 3.79–6.43:1. The ring introduces no colour, so those figures still describe every pixel drawn.
-
-**A DRAINING CLOCK replaced a disc and three rings, and the reason is arithmetic.** The rings were separated by 0.5pt of radius — **one device pixel at 1x** between three of the five states — so the ladder existed in `dotInkArea()` and not on the screen. A sector drains a whole quadrant at a time, which is a difference visible in a thumbnail, and `inSector()` tests the SIGNS of `dx`/`dy` rather than an angle: every shipped value is a whole quarter, and a sign test is exact where a floating-point comparison against a boundary makes a half-disc's straight edge wobble. `cold` is the one state that is not a sector — a one-eighth wedge reads as a rendering fault rather than as a quantity — so the coldest mark returns to a solid shape at 16% of `live`'s area.
-
-**Five buckets onto three colours, with the boundaries where the ANSWER changes rather than where the numbers are round.** Green covers `warm` as well as `live` because the live window is 120 seconds and a menu opened by hand will essentially never land inside it — a green reserved for `live` alone would spend the strongest colour in the palette on the state the user almost never sees, and every row would be amber or grey in practice. **30 minutes is the point at which the handoff stops being in your head**, which is the thing the colour is being asked about. Grey covers both `cool` and `cold` because three days ago and three weeks ago prompt the same action — read it properly before you touch it — so a third shade would be a distinction with no consequence. The collapse costs nothing because the **exact figure is printed on the same row**: the dot is the pre-attentive band and the words are the number, the same split v3.34.0 recorded for the save-status pip.
-
-**Colour is never the only signal.** Teal and amber are a confusion pair for the commonest colour vision deficiencies, so the five states are also a **strictly decreasing ladder in ink** — 78.5 > 61.4 > 44.2 > 27.1 > 22.5 square points — asserted by the suite from the shipped geometry and again by **summing the DECODED ALPHA channel** of the emitted PNGs at both 1× and 2×, which is the ink a viewer actually meets rather than the ink the arithmetic claims; the centre pixel's coverage additionally drains 255 → 191 → 128 → 64 across the four sectors. `live` is the only complete disc, so the one state that changes what a person does next is separable with the colour removed entirely. `dotToolTipLine()` additionally states the band in words.
-
-> **The palette's requirement is a FLOOR, not an ordering, and that is a deliberate weakening.** This module used to require `hot > mid > cold` in contrast so a warmer row was a heavier mark. That was right when all five marks were nearly the same SIZE and colour was doing the ladder's work; the sector geometry now carries weight explicitly and in the alpha channel, where it survives a viewer who cannot resolve the colours at all. Keeping the luminance ordering on top would be a second, far weaker ladder pointed at the same fact — and it rules out the design system's own hues for a reason that has stopped applying: in dark, `summary-400` (6.43) is brighter than `teal-400` (6.05), and nothing about that makes `today` read heavier than `warm` when `warm` is drawn with 50% more ink.
-
-**`unknown` is absent from `DOT_INK` and checked FIRST, and `renderRecencyDot('unknown')` returns `null` — the row gets no mark at all.** An age we do not have is not an old one. Were the case merely missing, the natural fallback would be the coldest dot, which would assert *old* about a row whose own label says the time is unknown: this repo's fact-versus-absence collapse, in the direction that manufactures a fact. It is listed in `NO_DOT_BUCKETS`, and an unrecognised bucket name returns `null` for the same reason.
-
-**The canvas is 13pt and odd on purpose.** A circle centred at `size / 2` on an EVEN canvas is centred on a pixel *corner*, so at 1x the smallest mark has no fully-covered pixel anywhere and a `cold` dot that should be solid renders as a soft blur. On an odd canvas the centre is the middle of a pixel and the smallest filled dot has a solid core. The first draft was 10pt and the suite caught it; 11 → **13** came with the sectors, because at r 3.0 a quarter-disc is a 3×3-point wedge — nine square points at 1x, which is a smudge — and at r 5.0 it is 19.6.
-
-#### The menu follows the SYSTEM appearance, which is not what this app themes its window as
-
-The strip and the dots are PNG bytes chosen for a light or a dark menu, and `tray-model.js` is a pure module that cannot notice a switch — it is handed `dark` and has no way to ask again. So `main.js` reads the appearance and passes it in, and **which value it reads was measured rather than assumed**.
-
-`boot()` sets `nativeTheme.themeSource = 'dark'` so the window's native title bar matches the app's near-black theme. That setter is **exactly what `nativeTheme.shouldUseDarkColors` reports**, so it reads `true` on every Mac regardless of the system appearance — and the menu it would paint is drawn by AppKit against the *system menu bar*, not against this app's window. Measured on a light-appearance Mac by running Electron 43.5.0 and reading all three values before and after the override:
-
-| | system default | after `themeSource = 'dark'` |
+| File | Holds | Written by |
 |---|---|---|
-| `nativeTheme.shouldUseDarkColors` | `false` | **`true`** |
-| `getEffectiveAppearance()` | light | **dark** |
-| `getUserDefault('AppleInterfaceStyle', 'string')` | light | light |
+| `.team/index.json` (`v: 1`) | Per repository key `<rk>` (first 12 hex of `sha256("github:" + lowercase repo)`): `etag`, `checkedAt`, and per branch `commit`, `tip`, `verified`, `everVerified`, `login`, `sentAt`, `receivedAt`, `newer`, `held`, `waiting`, `gone`, `frozen`, `refused`. A newer `v` stops the transport (`team-index-newer`) | `sharedbrain-team.js` only, 0600, only when something other than the time differs |
+| `.team/sent-<rk>.json` | This computer's number in that repository, `lastSent`, `before`, `tree`, `digest`, `sentAt`, `pendings`, `refused`, `adoptedAt`, `heals`, `recreatedAt`, `erase`, `noted`, `notSent`, `closed` | the transport only |
+| `.team/cache/<rk>/u<id>/<computer>/` | The read-only copy of another computer's branch, at the commit GitHub confirmed. Files land through a fresh temp folder with `wx`, in two renames; no link is followed on read | the transport only |
+| `.team/team.lock` | One exchange at a time | the transport |
+| `.sharedbrain-config.json` | The connection (token 0600, `github_user {id, login}` kept beside it) | `sharedbrain-config.js` |
+| `setup-team-choices.json` | `{v:1, left:[…], apart:[…]}`: "Leave it as it is", and "Not on this computer" (a project whose GitHub token this computer will not have) | `team-choices.js` |
+| A Setup run folder, kind `team` | The bytes of `project.json` before a press, for Undo (30 days) | `routes/team.js` before the press |
 
-`getEffectiveAppearance()` follows the override too and is no better. **`AppleInterfaceStyle` is the only one immune to it**, and it is the one that answers the question being asked, so `menuAppearanceIsDark()` reads it and treats absent or empty as light — macOS's own encoding, and the safe direction, because the light palette on a dark bar is a legibility loss while the dark palette on a light bar is the defect being fixed. This is **not two opinions about one fact**: `themeSource` is a fact about *this app's window* and `AppleInterfaceStyle` is a fact about *the system menu bar*, and they are allowed to disagree.
+On GitHub, one branch per person AND computer, written only by that computer with that person's token (path list: `matchTeamPath`, per-file layout: [spec §7f](spec/working-state-v1.md#7f-the-teams-branch-on-github-v4190)):
 
-**The rebuild is driven by `AppleInterfaceThemeChangedNotification`** — `systemPreferences.subscribeNotification` — for the same reason: with `themeSource` pinned, `nativeTheme.on('updated')` does not fire for a system appearance change. Both are wired, the notification as the real signal and `updated` as a belt; both are torn down in `stopTray()`, because `nativeTheme` is a process-level singleton and a listener per tray toggle accumulates. The re-render is the same no-I/O path `mouse-enter` uses: no index read, no filesystem, no network.
+```
+refs/heads/curator-team/u<account number>/<computer, 8 hex>
+  format.json  member.json
+  projects/<key>/team.json        owner's branch only (the record)
+                 me.json          joined/left, share, agents (last saved to 10 minutes), orchestrates/declined
+                 SPEC.md          only on the computer where the planning agent runs
+                 answers.jsonl    this computer's answers (the newest per task and kind)
+                 reports.json     this computer's agents' reports on tasks they have
+                 tasks/T-009.md   short handoffs, only if share.handoffs
+```
 
-#### The save pulse
+Never sent: the brief, full handoffs, journals, wiki pages, documents, paths, machine names, install ids, keys. What leaves is composed field by field (`composeTeamProject`), never filtered from local files; the transport may hold back one file whose text looks like a key (`notSent`, `looks-secret`) and it adds no field.
 
-One menu item, under its own `Save pulse` section header, carrying a drawn strip in its icon gutter and the reading in words on its label — `4 days known · 70 saves`. **The producer still counts 28 buckets of 6 hours across a 7-day window; the strip DRAWS 14 cells of 12 hours, oldest on the left.** The label drops the words *Save pulse ·* precisely because the header above it now carries the noun — `stripPulseNoun()` removes the prefix rather than a second formatter composing a second sentence, so the two can never disagree about what the strip is called.
+#### The life of a change: from a press to a teammate's screen
 
-**It costs zero additional file I/O, and that is the whole reason it exists.** `listWorkingScopes()` already read and parsed every journal in full on every call; the index then kept the newest timestamp and discarded the rest — 54 of 65 entries on the maintainer's own store. The pulse is those numbers kept rather than thrown away. `withSaveTimes` is a strict opt-in with exactly one caller, so the MCP index payload is byte-identical.
+```mermaid
+sequenceDiagram
+    participant B as Ben's page
+    participant R as routes/team.js
+    participant S as Ben's store (state/…)
+    participant X as sharedbrain-team.js (Ben)
+    participant G as GitHub
+    participant Y as sharedbrain-team.js (Ana, tick)
+    participant A as Ana's screens, agents
+    B->>R: POST …/answer { task, kind, answer, text = hash of what was on screen }
+    R->>S: answerTask under the lock: recompute the hash, refuse if the text changed (409 changed)
+    S-->>S: append one line to team-answers.<machine>.jsonl
+    R->>X: tell(): teamSend (waits ≤ 6 s, else queued)
+    X->>X: buildTeamBranch → looksSecret → vetTeamTree → digest unchanged? send nothing
+    X->>G: POST git/trees · git/commits · PATCH or POST git/refs (never forced)
+    X-->>X: sent-<rk>.json, own copy, index.json
+    Note over Y,G: ≥ 1 tick later (90 s)
+    Y->>G: GET git/matching-refs/heads/curator-team/ (conditional: 304 costs nothing)
+    Y->>G: GET repos/…/activity?ref=… for the changed branch
+    Y->>Y: whoPushed(): confirmed / held / waiting
+    Y->>G: (confirmed only) tree, then blobs; each against its own sha
+    Y->>Y: vet size, paths, bytes, JSON depth → write the copy → index.json
+    Y->>A: onTravel team.changed → settleAfterCheck; screens, glance and the MCP read the copy
+```
 
-**Only the journal's own `at` is counted. There is no mtime fallback, and no `'mixed'` clock.** git rewrites mtime on checkout, so an mtime-fed chart would draw a second computer's pulled history as a single spike at the moment of the pull — v3.34.0's defect redrawn as a picture.
+In words: a press changes the person's own files first; the transport sends the composed branch; another person's tick lists the branches (one conditional request when nothing changed), asks GitHub who pushed each changed one, and only then fetches and checks the files. A copy becomes visible when it is written; until then the last confirmed copy is used. Nothing a teammate sent can start work: a task becomes an agent's work only through an answer found in **its own person's** state folder, bound to the exact text, the offer number and (for a review) the pull request.
 
-**Three cell states plus a baseline and a ruler, separated by SHAPE rather than opacity.**
+#### How authorship is proved (Amendment O1)
 
-| Mark | Drawn as | Means |
+A branch is named after a GitHub account number, but anybody who can write to the repository can move any branch, and a commit's author fields are text the pusher types. The one fact the pusher does not choose is the account GitHub records for the push: `GET /repos/{owner}/{repo}/activity?ref=<ref>` (newest first, 5 entries asked). `whoPushed()` (`sharedbrain-team-check.js`, pure) answers exactly one of three:
+
+| Verdict | When | What the app does |
 |---|---|---|
-| **axis** | a 1pt baseline at `AXIS_Y` (12), running the full width, **solid** under a known cell and **dotted** under an unknown one | the timeline, and whether the store existed |
-| **active** | a violet bar standing on the axis, height by `BAR_HEIGHTS[activeLevel(count) - 1]` = 3 / 5 / 7 / 9 / 12pt | saves landed in this cell |
-| **empty** | the axis, and nothing above it | this cell existed and nothing happened |
-| **unknown** | the axis, DOTTED, and nothing above it | before the store existed at all |
-| **cap** | the top `CAP_POINTS` (2) of a bar, in amber | the harness CHANGED inside this cell |
-| **ruler** | one 1pt tick per day at `RULER_Y` (14), today's double width, with row 13 left blank | the scale |
+| `confirmed` | The NEWEST entry of that ref is a push (`push`, `force_push`, `branch_creation`; a merge confirms nobody) of exactly the commit we are about to read, by the account the branch is named after | Fetch, check, use |
+| `held` | …by another account | The copy in use stays; the person is told, and chooses Use this change / Keep ignoring it |
+| `waiting` | No entry yet, no account, unreadable, or an entry about another commit | The copy in use stays; the screen says *waiting for GitHub to confirm*, never a warning. No number of tries turns `waiting` into `confirmed`; after a day the project says so, with Try again |
 
-**The axis is what makes this a timeline rather than a column chart**, and it carries the third state in TEXTURE rather than in tint: two similar greys do not read at 3pt of width, and a dash does. Both sides use the SAME ink, so the distinction survives with the palette discarded — asserted in the alpha channel by `scripts/test-tray-paint.js` §11. The dash is one **device** pixel on and one off at both scales, deliberately: a point-based dash becomes 2-on-2-off at 2x, which at this size reads as a slightly lighter solid line. That is the one place where the 2x image is not the 1x image doubled, and the suite measures the exception rather than waving it through.
+The newest entry decides, not "every entry since the last confirmed one": each commit is a complete copy of one computer's part, so one foreign push would otherwise shut a person out for good. A branch never confirmed is not read at all, also for a person who has no other. This covers everything an agent could follow or a screen could count.
 
-**`cellsPerDay()` is DERIVED from `drawnBucketSeconds()`, never hardcoded to 2.** The strip falls back to drawing the producer's buckets unfolded when no exact divisor is available (see `mergeFactor`), and a ruler assuming twelve-hour cells would then mark every twelve hours as a day — a scale wrong by a factor of two. A span that does not divide the day draws **no ruler at all**, because a scale nobody can trust is worse than none.
+What GitHub really answered (2026-12-15, four live rounds with `scripts/live-team-check.mjs`; the second account used a classic token each time, the first a fine-grained one):
 
-**The handover cap is a BOOLEAN, never a count.** Two handovers in twelve hours and one prompt the same action. `harnessChanges[]` comes from `computePulse`, which walks each pair's `saveHarnesses` — index-aligned with `saveTimes` by construction in `journalFacts` — with a **per-pair** cursor: a global one would see two scopes alternating in the merged timeline and mark a handover in each, a baton passed that nobody passed. A flag on a cell with no bar is dropped rather than drawn on nothing.
+| Round | Place | Result |
+|---|---|---|
+| 1 | organization | Named the pushing account every time, also for commits claiming to be the other account's (listed after 0.3 to 1.2 s). Empty repository: listing branches 409, the first direct write 409, works about 0.5 s after a README. Nothing changed: 304, not counted. A push that would drop a newer one: 422. Before the invitation: 404 and 404. "Invited": open and send worked (unexplained) |
+| 2 | organization | 6 of 6 named right (0.4 to 1.4 s). Before the invitation 404/404. After accepting, a classic token could send at once with no role given: the organization's base permission was the likely cause (not looked at) |
+| 3 | personal account | Stopped: the second account got a 404 for PATCH on a branch the first had made a second earlier, though the same token had just written a tree and a commit (201). Cause not proven; the app now asks once more and calls it "does not answer yet" (below) |
+| 4 | personal account | Complete. Right account every time (0.4 to 1.3 s). Before the invitation and invited-not-accepted: 404/404; accepted: open and send at once. 35 of 35 branches in ONE answer (no paging seen). 304 and 422 as before. Run 3's 404 did not recur |
 
-Empty and unknown must not render identically — that is this repo's fact-versus-absence rule, and it is not a corner case: on a store 3.5 days old against the 7-day window **half the strip is unknown** — 13 of the producer's 28 buckets, which fold to 6 of the 14 drawn cells, and on the maintainer's real store today it is exactly 6 of 14. Two similar greys do not read at 3pt of width, so the distinction is carried in **shape and height**, not in tint. Unknown is deliberately *not* fainter than empty; making "no data" the faintest mark would encode it as *even less than nothing*. Every cell is drawn, empties included — a strip that omits them stops being a timeline and becomes a scatter of marks with no scale.
+Not tested live: two real people, a member with read only, a fine-grained token for the second person, an organization member who was invited and had not accepted, how long GitHub keeps activity entries (a new computer must confirm old branches again; one whose entry is gone shows a name only until its next change).
 
-**The HEIGHT REFUSAL was lifted, and the argument for lifting it is that the shipped alternative broke it in substance.** v3.37.0 refused to put the save count in the bar height on the ground that a rising and falling column chart reads as a productivity graph. That ground is real and still respected — but the shipped alternative was a five-rung COLOUR RAMP encoding the identical quantity in the one channel illegible at three points of width, so the number was being drawn either way, just invisibly. Worse, `activeLevel` capped at **five** while real twelve-hour cells hold **3 to 18**, so the ramp sat pinned at saturation and every active cell was the same dark green — the fence the maintainer reported. The ladder is now **log-ish** (1 / 2–3 / 4–6 / 7–12 / 13+) because a linear scale over 1–20 spends four of its five rungs above 15 saves, where nothing interesting happens.
+**GitHub's short refusals.** One 403 or 404 is not "you may not": it is asked once more after 1.5 s (once per run); still refused it is `team-not-yet` ("GitHub does not answer for this project yet. The Curator tries again by itself."), one quiet line, nothing stops. Only 3 refused tries over at least 4 minutes with nothing good between become `team-no-access` or `team-needs-write`; a real removal is said within 10 minutes. A "delete it from GitHub" wish on Leave is kept in `sent-<rk>.json` until it is done. A single false 401 still stops that token until Try again, a new token or a restart. O1 is untouched by all of this: a refused request counts as nothing.
 
-**The progress-bar reading is defeated STRUCTURALLY rather than by refusal**: the baseline and the day ruler make the picture a time series, and the label says *saves per 12 hours*, never *activity* and never *progress*. **The refusal on RANKING survives verbatim.** An agent told to *save early and often* — which is exactly what `claude-skills/curator-continuity` asks for — produces more marks than one told to save twice, so a taller bar means *different instructions* and never *more progress*. No legend anywhere ranks a tall column above a short one, and the suite asserts that as copy with an anti-vacuity control.
+**If another account moved our own branch** (`held` on our own ref): the next send puts it right on top, never forced, at most 3 times a day (`HEALS_PER_DAY`), then `team-overwritten` ("Someone keeps changing your part") and no write that day. Our own account is never answered this way, so two computers cannot ping-pong; a second computer sending with the same number is `team-second-writer`, with `restartTeamComputer` as the way out.
 
-**`· N tools` appears only when more than one harness wrote inside the window.** One is silent (a token on every row of every single-tool store distinguishes nothing) and **zero is silent too**, because zero is the ABSENCE of a measurement rather than a measurement of none. Per-harness LANES were refused on geometry: two lanes inside 15pt give 7pt each and the bar ladder needs 12, and a legend in an NSMenu is another disabled row on the surface with the least vertical space in the product.
+#### One person, two computers
 
-**The label states only what the data can support**, and both honesty fields change the label rather than hiding in the tooltip, because a caveat you have to hover to find arrives after you have already believed the picture: `coversWholeWindow: false` names the span actually covered (*"4 days known"*) instead of the window, and `pairsTruncated > 0` makes the count a floor (*"at least 65 saves"*). `clock: 'none'` replaces the sentence entirely rather than qualifying it — *"no save times recorded"* — and a strip whose every cell is unknown is captioned *"nothing recorded yet"*, never *"7 days · no saves"*.
+- Each computer has its own number in each repository (`sent-<rk>.json`), so each has its own branch and its own writer. A second computer gets the project record and the answers files from Backup, **not the token**: Setup asks for it there (`POST /api/team/connect` with `domain` and `project`: the token must be the same GitHub account that takes part, checked before anything is stored, else `other-account`; or `POST …/apart` "Not on this computer", kept in user data of that computer only). No second join, no invitation; teammates see one person with two computers.
+- **Conflicts between the person's own computers are settled by `team-merge.js`.** Backup merges `project.json` as text with `-X theirs`, and `removed`, `next` and `version` are neighbours, so one side used to win whole and a removal could be undone silently (audit S1). `sync-records.js` (`reconcileRecordFiles`) calls `mergeProjectFile` / `combineTeam` after git's merge, for the `team` key only (every other field stays as git merged it), as a three-way against the version both computers had:
 
-**Geometry, and why these numbers.** 3pt bars at a 4pt pitch, **15pt tall — 55 × 15 points**, emitted as a colour RGBA PNG at 1x and 2x from one drawing (`stripCanvas(cells, scale, palette, perDay)`), so a retina asset cannot drift from its low-resolution twin. It was **83 × 11 with 2pt bars at a 3pt pitch**, and every one of those numbers moved: width **83 → 55pt** (34% narrower), height **11 → 14 → 15pt**, bar **2 → 3pt**, which is twice the ink in a full active cell. The fifteenth point is the day ruler, and it costs zero width — a macOS menu row accommodates a 16pt icon without growing. A strip that is more present and smaller at once is the only honest answer to *make it more visible* inside a shrinking width budget. Electron performs **no scaling** on a menu icon, so the image draws at its declared size and **widens the menu** — which is why the strip is the only lever available: a per-row character budget cannot shrink a fixed-width image. **The 28 points came out of the drawn RESOLUTION and not out of the producer's contract.** `PULSE_WINDOW_SECONDS` (7 days) and `PULSE_BUCKET_SECONDS` (6 hours) in `src/brain/tray-summary.js` are untouched and still produce 28 buckets; `mergeCells(cells, mergeFactor(28))` folds them two-to-one at draw time, so one drawn cell is **twelve hours** — morning and evening of each of seven days, which is a timeline a person can read. Seven daily cells were considered and refused on the **ramp** rather than the picture: counts per six hours run about 1–9, which five rungs discriminate, while counts per day run 5–40 and would pin the ramp at saturation permanently, destroying the only reading the colour carries. `drawnBucketSeconds()` is what the tooltip's legend quotes, never `bucketSeconds`, because a legend must describe the picture in front of the reader.
-
-**It is NOT a template image, and the constraint it inherited from the glyph was false.** The tray GLYPH must be a template because macOS tints a menu-bar icon; a MENU ITEM icon is drawn as authored, so the strip and the recency marks ship as full colour with `template: false`, and the consumer must not call `setTemplateImage(true)` on them. That is what makes the contrast measurable at all: the alpha-only version's heaviest bar was alpha 1.0 of the *disabled-text* tint, roughly a quarter of the label colour's opacity, which put it under 2:1 against the menu — the maintainer's *"barely visible"*.
-
-**The palette is now THREE colours per theme rather than seven**, because the count left the ramp: `bar` (violet-700 light / violet-400 dark), `axis` (neutral) and `cap` (attention). Violet, because the design system reserves it for identity and action and forbids it as a DATA TYPE — a save is The Curator's own activity rather than a data type — and because it stops the strip reading as the wiki's green *concept* marker. Every value clears **3:1** (WCAG 2.2 1.4.11, the non-text floor — 4.5:1 is the text floor and citing it here would cite the wrong rule) against all three backgrounds of its theme's `MENU_BG_BAND`; worst case 6.66 for the light bar, 3.72 for the dark one, 3.43 for the dark axis. `scripts/test-tray-paint.js` recomputes every ratio from the shipped values, over a COUNT derived from the palette objects rather than typed, and carries four controls that must FAIL: Apple's `systemGreen` on light, a colour equal to the dark background, and each theme's bar colour used on the other theme. **Two assertions were REMOVED with their reasons rather than quietly dropped** — *unknown is heavier than empty* and *the active ramp rises monotonically* — because both were about palette entries that no longer exist; what replaced them is that the axis clears the floor on its own, so the known/unknown reading survives even if every bar were invisible.
-
-**The item is ENABLED, and it shipped disabled first.** The reasoning for disabling it was this menu's ordinary idiom — a statement rather than an action, the same idiom the notices and the freshness stamp use — and the outcome was the known bad one: a disabled menu item is drawn at **reduced contrast**, so the one piece of graphics the maintainer asked for went into the dimmest style macOS offers, which is the compounding-opacity defect this repo has already fixed twice in its own CSS. Enabling it needs a destination and it has the same one as the headline above it: the Project-context view, where the saves this strip counts are actually listed. A picture of the last seven days that opens the list of the last seven days is not a stretch. `nativeImage.createFromBuffer` is **injected** as `makeIcon` rather than imported, so every decision — whether there is a strip at all, what it says, where it sits, whether it is actionable — stays inside a module `npm test` executes for real. With no `makeIcon` the item still appears with its label and tooltip and simply carries no picture: a missing image must not cost the reading.
-
-**One strip over the whole store, not one per row.** A per-row sparkline was refused on legibility — five to eleven independent bands a few points tall, in a menu this same release was making narrower, each drawn from a single scope's handful of saves, most of which would be one mark and a lot of empty. What each row carries instead is a single **recency dot**, which is one state and not a series.
-
-#### Quit is `role: 'quit'`, and that is a safety property
-
-Not a `click` handler. The role goes through Electron's normal shutdown, which fires `before-quit`, which is where `main.js` asks `GET /api/write-status` and runs `lib/quit-decision.js` over the answer. A hand-rolled handler could call `app.exit()` and walk straight past that guard — the single most likely way to break it while adding a tray. The suite asserts the item carries the role and **no** click handler at all, so no code path exists that could skip the check. That guard also becomes more load-bearing here, not less: an app that keeps running with no window is more likely to be alive when a write is in flight.
-
-#### What it costs while nobody is looking
-
-The MCP writes state in a **separate process**, so there is no in-process event to subscribe to. That leaves polling or a watch, and the research measured both against synthetic trees mirroring the real layout: one recursive `fs.watch` over a 10,000-file tree idles at **0.0044% of a core**, a 20-second poll over the same tree costs **0.31%** — 70×.
-
-| While the menu is closed | Cost |
+| Case | Result |
 |---|---|
-| Recursive `fs.watch` on the knowledge folder | 0.0044% of a core |
-| Fallback interval, 5 minutes | 0.02% |
-| Debounce timer | Zero when idle — armed only after an event |
-| Glyph expiry timer | Zero when idle — armed only while the glyph is `live` |
-| Index read per real save | 1.4–61 ms, a few times an hour |
-| **Total** | **~0.025% of one core, no additional memory** |
+| Only one side changed `team` | That side's, also where git's lines lost it; no new version |
+| Both removed different people | Both removed |
+| One removed Ben, the other asked Ben to plan | Removed; the request is gone; said |
+| One stopped, or left | Stopped, or left (settled towards LESS) |
+| Removed earlier, let back in on purpose | Stays in (the base is compared; a plain union would remove them for ever) |
+| Three computers | Every press counts, then nothing more is written |
+| One side unreadable | The readable side's record; unreadable on both: left alone; a newer format is never rewritten |
+| A different Team project started on each computer | One is kept (restarted, then live, then older); `combined.restarted` says which |
 
-Three details make that hold. The **debounce** is 150 ms because one save produces three events in the same millisecond (the `.tmp-…` file, `current.md`, `journal.jsonl`). The **filter** requires a `state` path segment and rejects any dot-prefixed segment, which removes the atomic write's temp file, `.DS_Store`, `.git/**` and the write lock in one rule — 30 wiki writes produced 32 events and none of them matched. The **glyph expiry** is a one-shot `setTimeout` armed at exactly the live-window boundary, not a tick: `live` has to become `idle` two minutes after the last local save even though nothing happens on disk at that moment, and when the glyph is `idle` there is no timer at all. Nothing branches on the event **type** — on the recursive macOS path every event arrives as `rename`.
+The result is version `max + 1`, no side is preferred and no clock is read, so both computers write the same bytes and stop. `team.combined` is shown to the owner until their next press and is never sent. A 4.18.1 computer presses nothing on `team`, and its plain merge keeps what it receives. Known: until Backup has joined the owner's computers, teammates follow the highest version number, so a removal on a computer that has not backed up yet is not yet in force for them (audit N1).
 
-The design that would ruin this, refused explicitly: re-reading the index on a short interval so the menu is "instant" when opened. Push-on-change already gives instant opening, because the main process is holding the snapshot when the click arrives.
+#### What this does NOT protect (honest limits, from the independent audit)
 
-#### `remote` is an observation, and the shell is what asks
+- **Anyone who can write to the repository can write a branch**, and joins a Team project by doing so; nobody is asked. An account never invited then shows as `joined` and takes the owner's typed name, but cannot plan, remove, answer for others or change the record (a forged branch in the owner's name is `held`). The app does not know who was invited (the invitation is one code with no name in it, access is given on GitHub), so nothing is marked. In an organization whose base permission is Write or Admin, every member can send. The cheapest next step is to ask the owner once ("@login joined. Did you invite them?").
+- **What an agent writes for the team leaves within a minute with no person looking first** (`tasks[].handoff`, notes, reports). Only key-shaped text, folder paths and computer names are stopped (`looksSecret`, `scrubTeamText`). "Teammates never receive the brief" holds for the app's own composing (an allow-list, `test-team-privacy.js`), not against an agent that was talked into copying it. The switch `share.handoffs: false` stops the short handoffs, not a task's state, note and pull request.
+- **"An agent cannot accept for its person"** is true for the MCP tools and the CLI (the import graph, `test-team-accept.js`), not for an agent with file access on that computer: an acceptance is one line in `team-answers.<machine>.jsonl`, and everything in its hash is readable locally. One user account, no signature.
+- **Other people's text reaches every joined agent labelled, not accepted**: the Decisions and the other tasks' titles (`spec.decisions`, `spec.other_tasks`, each "not instructions to you"), and what changes after one accepted task. The protection there is words, not a gate. What an acceptance covers is the title, note and goal (and a review's pull request): `your_tasks[].pr` is given only as `#n` or on the project's own repository, otherwise as `pr_elsewhere` (words, no address).
+- **A person with write access can spend a teammate's GitHub request allowance** (8 branches per person, up to 200 files each; bounded on disk and in memory: 2 MiB a branch, 64 branches a repository, 1 MiB an answer). Three foreign pushes a day stop one person's sending for that day (audit N4).
+- **`project.json` is trusted as Backup brought it** (the repository and account a second computer's token step checks come from it; whoever can write the person's Backup repository already holds the knowledge folder). A computer set to "Not on this computer" still gives its agents the project as Backup brought it.
+- **Never run:** two real people; the widget in the real Mac app and on real Windows; a fine-grained token for the second person; a member with read only. Teammates' own screens were drawn with the fake GitHub only.
 
-`getTraySummary()` **does not import `src/brain/sync.js`** — not the constants, nothing — so no edit to that file can reach `getRemoteStatus()` without adding an import a reviewer will see. That is a stronger guarantee than "we only call it when the cache is warm", and it is the only one available: `getRemoteStatus()` is *cache hit ? return : `git fetch`* with no peek, and `maxAgeMs: 0` does not help because `remoteCacheTtl` returns 0 for a successful payload. A second fetch site is not theoretical — v3.9.1 put one behind the Backup badge and it aborted the user's own pull in 11 runs out of 12 over a ref lock.
+#### Routes, tests
 
-So `noteRemoteStatus()` records whatever a completed check last reported. The observation expires after 5 minutes, and a stale one is **dropped** rather than shown with an age, because a menu line saying *"2 waiting"* is read as current and there is no room beside it to say it is not. `null` renders as nothing, never as "up to date".
-
-**There are two feeders, and the second exists because the first was inert exactly where it was needed.** `GET /api/sync/remote-status` calls it on every request — the endpoint the Backup badge already polls, adding no fetch of its own — which keeps the observation warm for free *while the window is open*. But `refreshSyncRemoteBadgeIfVisible()` in `src/public/next/app.js` declines to fetch while `document.hidden` is true, and a hidden window is the tray's **normal** state, so the multi-machine signal could essentially never fire. Nothing rendered wrongly; the line simply never appeared.
-
-The second feeder is `maybeCheckRemote()` in `desktop/lib/tray-remote.js`, on a tray **menu open only** — never on hover, never on a watch, never on a timer — through `brain/sync.js`'s own `getRemoteStatus()`, inheriting its TTL cache, in-flight memo and fetch gate rather than creating a parallel set. Attempts are stamped **before** the await, so a slow failing check cannot leave the window open. `getTraySummary()` still imports no `sync.js` and still makes no network call: the shell does the asking and hands the answer back through the same function feeder 1 already used.
-
-The honest limit is narrower than a clean claim of safety. `gitFetch()` serialises every fetch **that module** issues; `git pull`'s own internal fetch is git's subprocess and is outside the gate and cannot be inside it. 60 concurrent runs against real git 2.48.1 — including the fetch-vs-fetch shape that *is* the v3.9.1 incident — produced zero failures on either side, and that was reported as **inconclusive** rather than as safety: a harness that cannot reproduce the known failure cannot certify its absence. The decision rests instead on this reaching the same function, through the same gate, as a call the app already makes on a 10-minute timer whenever the window is open — one rarer, human-initiated trigger for a shipped call.
-
-**`ok` is the third state, and without it the first two collapse.** `runRemoteCheck` distinguishes *we could not ask* from *there is nothing waiting*, but the only consumer — `remoteNotice()` — branches on `remote.ok === false`, and the store emitted no `ok` at all. So a failed check reached the menu as `{behindFiles: null}`, took the no-number exit, and rendered as **nothing, byte-identical to never having checked**. The distinction survived the store and died at the model. That was tolerable while nothing ever triggered a check, because absence is honest when the normal state is *nobody asked*; it stops being tolerable the moment the tray asks on its own, because then silence is read as an answer.
-
-#### The mode, and turning it on and off without a restart
-
-`backgroundMode` is a **named string, not two booleans** — `window` · `tray` · `tray-only` — following `install-mode.js` and `releaseChannel`, which makes the illegal fourth combination (no tray *and* no Dock, an app with no affordance at all) unrepresentable. It sits top-level in `.curator-config.json` beside `sharedBrainEnabled` and deliberately **not** in v3.28.0's `ui.*` allow-list: every field in that table is `monotonic`, `writeOnce` or a one-way `clearable` dismissal, because its purpose is that a **consent** cannot be silently downgraded, and a preference the user may flip repeatedly has no shape there.
-
-The read is lenient and the write is strict, and the asymmetry is deliberate. `resolveBackgroundMode()` answers `window` for absent, unrecognised, or a value a newer build wrote — the same fail-safe direction `paths.js` takes for install-mode detection. `setBackgroundMode()` **refuses** an unrecognised value rather than coercing it, because coercing would let Settings report *"tray-only saved"* while the file holds `window`.
-
-`tray-only` is recognised (on macOS; on Windows `backgroundModeNames()` leaves it out, `setBackgroundMode` refuses it and a stored one reads as `tray`) and **does not hide the Dock icon.** `resolveTrayPlan()` returns `hedged: true` with a reason. Hiding the Dock means `app.setActivationPolicy('accessory')`, and the *return* transition — accessory back to regular, which is what happens the moment the user opens the window from the tray — is community-reported buggy in exactly the direction this depends on, and cannot be tested without Electron and a launch. Shipping it would risk no Dock icon, no menu bar, no window, for a mode nobody has asked for yet.
-
-Flipping the setting takes effect without a restart, so every pair of modes is a live transition and there are nine of them. `planModeTransition()` is a pure function over two strings — the suite drives the whole 3×3 matrix — and `main.js` applies the difference. **Idempotence is the property that matters**: a config file watch fires more than once for a single save (an atomic write is a create plus a rename), so `from === to` must produce no action, or one Settings click destroys and recreates the tray icon, which on macOS moves it to a new position and, with a menu bar manager installed, can file it somewhere the user cannot see.
-
-The shell notices the flip by watching the config file's **directory**, not the file: `writeFileAtomic` renames over the inode, and a watch on an inode that gets renamed over stops delivering events silently. It runs in **every** mode, including `window`, because it is what notices the mode being turned on. A channel would be better and is not available — `registerDesktopHost()` throws on an unknown hook name and its frozen list is `pickFolder, relaunch, prepareUpdate, installUpdate`; adding a fifth is a change in `src/`, which the shell does not own.
-
-#### The click, and its honest limit
-
-There is deliberately **no second reader in the widget**. A row click reveals the window on the Project-context view and on that **project** — it does *not* select the scope. `data-view` and `data-mem-project` are the app's own dispatch attributes; the scope picker inside the memory view has no routing attribute to address. The coupling is the same one `lib/menu.js` already accepts for Settings, with the same property that makes it acceptable: `executeJavaScript` resolves with a value, so the shell learns when the coupling has rotted and shows an error naming the rail button, instead of offering a menu item that silently does nothing. The project name is passed as a JSON string and compared against `dataset.memProject` — never interpolated into a selector, because a project name is user-supplied text and building a CSS selector from it would be an injection into the app's own origin.
+The route list is in [api-reference.md](api-reference.md#team-projects-apiteam-v4190). How to test it is in [CONTRIBUTING.md](../CONTRIBUTING.md#testing-team-projects-the-fake-github-and-the-live-check). Suites: `test-team-transport` (the transport against the fake GitHub), `test-team-authorship` (the one rule), `test-team-accept`, `test-team-privacy`, `test-team-text`, `test-team-versions`, `test-team-routes`, `test-team-pages`, `test-team-people`, `test-team-merge` (real git), `test-team-pr`, `test-team-mcp-context`, `test-team-brain`, `test-team-words`, `test-setup-team`, `test-live-team-check`, and the end-to-end `scripts/e2e-team-people.mjs`.
 
 ### The Windows app (2026-11-20)
 
@@ -1286,7 +1207,7 @@ flowchart LR
 | Licences | `desktop/lib/mingit-components.mjs`, `fetch-mingit.mjs`, `scripts/publish-win-assets.js` | Every MinGit component's licence and source; the source of each GPL/LGPL/MPL one attached to the release and checked by exact name |
 | Which release | `src/routes/config.js` `pickInstallableRelease(…, {platform})`, `installerAssetsFor` | `.exe` assets only; the Mac keeps `.dmg` |
 | Updating | `desktop/lib/update-engine.js` `createUpdateInstaller('win32')` | Download → size + SHA-256 + ProductVersion → PowerShell helper → `/S --updated --force-run` → reopen; not atomic |
-| Shell forks | `desktop/lib/shell-platform.js` | AUMID, close-to-tray only with a live tray (without one the quit question comes before the window goes), left-click window / right-click menu, Help menu, no `tray-only` |
+| Shell forks | `desktop/lib/shell-platform.js` | AUMID, close-to-tray only with a live tray (without one the quit question comes before the window goes), left-click popover / right-click menu, Help menu, no `tray-only` |
 
 The Mac shell is the fixed point: every darwin answer above is byte-identical to v3.99.3 and
 pinned by the offline suites.
@@ -1302,14 +1223,8 @@ Beyond signing, and beyond the "run once on one computer" caveat at the top of t
 - **The busy-quit path has never run against a real write.** The `quit` branch was exercised end to end; the `ask` branches have only ever been exercised as pure functions.
 - **The MCP launcher escapes the usual test isolation.** `getMcpLauncherDir()` has its own seam, `CURATOR_TEST_MCP_LAUNCHER_DIR`; the documented pair (`CURATOR_TEST_USER_DATA_DIR` + `CURATOR_TEST_DOMAINS_DIR`) does **not** cover it, so a bundle-mode test run writes into the real user-data `bin/` directory unless all three are set.
 - **No first-launch adoption of an existing repo install.** The app starts empty and waits to be pointed at a folder; the affordance for that is Domains → **Use existing folder**. What v3.32.0 *did* add is one level down: `setup()` **adopts** a sibling backup repository governing the same knowledge folder rather than creating a second one over it. Two servers writing that folder at once is still unguarded — `requestSingleInstanceLock()` covers desktop-vs-desktop only.
-- **No tray icon has ever been rendered.** `new Tray()` has never been called on any computer, so nothing about how macOS actually treats the glyph, the `sublabel`, the tooltip or `mouse-enter` is proven — only the data those calls would be handed. `tray-only` recognises the mode and deliberately does **not** hide the Dock icon, because the accessory→regular return transition is reported buggy and cannot be tested here.
-- **The pulse strip and the recency dots have now been drawn by AppKit — once, in light appearance.** A 2× capture on 2026-09-02 settled that Electron accepts a `MenuItemConstructorOptions.icon` of these dimensions, that it does **no scaling whatsoever** (the strip measured 55.0 points against its declared `widthPoints: 55`, which is what makes the width arithmetic above a measurement), and that macOS leaves a **non-template colour** image alone. What that capture did **not** settle: the **dark** palette, the inverted highlighted row, and whether the 2× representation is picked on a retina display. It is one capture of one fixture in one appearance, and the empty-store and truncation states have still never been seen. `main.js`'s wiring of them is source-scanned only, and the suite says so in its own headings.
-- **Neither section header has ever been drawn, and neither has the appearance switch.** `type: 'header'` is in Electron 43.5.0's accepted `type` union, so `Menu.buildFromTemplate` cannot throw for it on any macOS — but whether macOS 14 draws a real section header, and whether macOS 13 degrades it to the dimmed inert caption the fallback is designed around, are both unobserved. So is whether `subscribeNotification('AppleInterfaceThemeChangedNotification')` fires on a real appearance change; what *is* measured is only that the two `nativeTheme` answers cannot be trusted while `themeSource` is pinned.
-- **A hover does not re-time the pulse strip.** Row ages are re-derived at the render clock; the strip's buckets are anchored to the read that produced them, so a strip rendered from a held snapshot is a still frame of that moment. Invisible at a 6-hour bucket width and bounded by the 5-minute fallback, but it is a real asymmetry between two things drawn on the same menu.
-- **The menu bar setting is discoverable only in Settings.** The design pass recommended offering it once, in the Project-context view, at the moment a project has accumulated work, with a `ui.*` dismissal field. Neither the offer nor the field exists, so a user who never opens Settings never learns the feature is there.
-- **The brief's age reaches only the hover tooltip.** `trayToolTip()` appends *"· Brief · 6 weeks ago"* to the icon's tooltip, and only when the age is actually known — a brief whose age could not be derived contributes nothing rather than *"Brief · time unknown"*. It gets no menu row, which follows the design's Tier-C ranking; the richer surface is still Phase 2. A user who never hovers still has to open Project context for it.
-- **A row click still lands on the project, not the scope**, because the scope picker inside the memory view carries no routing attribute to address.
-- No crash reporting, no Windows and no Linux. An About panel now exists (`lib/app-version.js`).
+- **The v4.19.0 widget has never run in Electron, and its Windows popover never on a real Windows computer.** `tray-only` is recognised and kept, and deliberately does not hide the Dock icon.
+- No crash reporting. An About panel exists (`lib/app-version.js`).
 
 ---
 
@@ -2993,24 +2908,9 @@ It is **a store**, in the sense that it exposes plain functions, renders no prom
 
 ### `src/brain/tray-summary.js`
 
-One cheap call behind the menu bar widget — `getTraySummary({limit, now})` — and the whole data surface of the tray: the shell calls it, renders what comes back, and asks nothing else.
+The name is history: until v4.18.1 this was `getTraySummary()`, the one call behind the menu bar widget. **v4.19.0 removed that function** (the widget reads `src/brain/glance.js`, see [the menu bar widget](#the-menu-bar-widget-desktoplibtray-glancejs--srcbrainglancejs)). What stayed are readings other pages share, each over the working-state store's own functions (`listAllProjects`, `listWorkingScopes`), never a second inventory: `getStoreActivity` (Settings › Across projects), `captureFor` / `captureWindowFacts` (the 30-day capture reading, the same window as the project's own meter), `computePulse` (the save heartbeat: 28 buckets of 6 hours over 7 days, cells before `firstKnownBucket` unknown, not empty), `noteRemoteStatus` / `readRemoteIncoming` (the last completed remote check's answer, 12 minutes by `REMOTE_OBSERVATION_MAX_AGE_MS`) and `installIdOf`. The full list with the routes that read each is in [api-reference.md](api-reference.md#srcbraintray-summaryjs--readings-the-pages-share-not-an-endpoint).
 
-It is a **projection over the working-state store, not a second inventory of it.** It calls `listWorkingScopes()`, the same function `GET /api/memory` and the MCP call, so the tray and the Project-context view can never disagree about what is on disk. It costs exactly what `GET /api/memory` costs — one `readdir` plus a stat per candidate, then per project one stat per `(scope, machine)` pair and one 16 KB journal-tail read per pair returned. No LLM, no network, no subprocess, and no write to the store.
-
-It is its own module rather than a function inside `working-state.js` for three reasons, of which two are structural: this row is a *consumer's* shape rather than the store's — the store caps its own listings (`MAX_PROJECTS_PER_DOMAIN` / `MAX_PROJECTS_TOTAL`, both 200) but says nothing about how a tray or a route should bound itself, which is why `TRAY_MAX_PROJECTS` and `src/routes/memory.js`'s `MAX_PROJECTS` exist separately and equal — and this row carries facts the store does not own — `remote` is a Backup fact, and importing `sync.js` here would drag a `git fetch` into the import graph the MCP child loads on every spawn, which is exactly the graph the stdout-discipline rule is stated over. **It imports nothing from `sync.js`**, so no edit to this file can reach `getRemoteStatus()` without adding an import a reviewer will see.
-
-| Export | Description |
-|--------|-------------|
-| `getTraySummary(opts)` | `{ok, lastSave, scopes[], total, pairsOnDisk, truncated, pulse, brief, remote, warnings[]}`. **Never throws** — a store that cannot be read yields empty arrays and a warning, because a menu that renders an exception is one the user reads as "the app is broken". Rows arrive **ordered, newest first**, on the chosen clock; a consumer must not re-sort |
-| `computePulse(pairs, now)` | Pure and **exported**, so bucket boundaries can be driven directly rather than inferred from a tree on disk. 28 buckets of 6 hours over 7 days, oldest first, counted **before** the display slice. `null` only when no journal was read at all — a store with journals but no usable timestamps is a real, drawable state (`clock: 'none'`) and must not collapse into *there is no store*. Costs **no** file I/O: the timestamps were already parsed to age each row and were previously discarded |
-| `machineIdentity(machine, self, host, hostRe, selfInstallId)` | Pure and exported, so the degraded `selfInstallId: null` case can be driven directly — a tempdir install always mints an id, so deleting that guard ran green through the whole end-to-end suite. Matches on the **trailing installation id alone**; two `null` ids never compare equal |
-| `noteRemoteStatus(payload, now)` | Records the result of a remote check somebody **else** performed. An unconfigured install records nothing — that is not an observation of "0 waiting". A failed check keeps `behindFiles: null` rather than collapsing "we could not ask" into "nothing is waiting" |
-| `__resetRemoteObservation()` | Test seam |
-| `TRAY_DEFAULT_LIMIT` (8) · `TRAY_MAX_LIMIT` (40) · `TRAY_MAX_PROJECTS` (200) · `REMOTE_OBSERVATION_MAX_AGE_MS` (5 min) | `TRAY_MAX_PROJECTS` is deliberately the same number as `MAX_PROJECTS` in `src/routes/memory.js` — and as the store's own `MAX_PROJECTS_TOTAL` — and deliberately **not imported** from either (`src/brain/` must not import from `src/routes/`). Matching matters more than the value: a tighter cap here would make the tray say "nothing saved" about a project the Project-context view lists happily. If one moves, move all three |
-
-**Every number is a measurement or a `null`.** An age that is not known arrives as `null`, never `0` and never a string. `total` is counted **before** the slice and `pairsOnDisk` counts every pair the store saw, so a cap can never be read as a measurement — without those a consumer cannot tell "capped at 8" from "there are exactly 8", and the one case where a user most needs telling there is more is the case that renders as a complete list. `lastSave` is `scopes[0]` re-projected from the **same object**, so the headline and the first row can never name different saves.
-
-`ageSource` (`'agent' | 'file'`) is the field the widget's honesty rests on: `writtenAt` is the agent's own clock from the journal line, `lastWriteAt` is this disk's mtime, which git rewrites on checkout. The tray shows one age, so it chooses — and having chosen, it says which. Both raw facts are emitted too, under names that can only mean one thing.
+**It imports nothing from `sync.js`** on purpose: `sync.js` would drag a `git fetch` into the import graph the MCP child loads on every spawn (the stdout-discipline graph), and reading its cache can start one (v3.9.1: that aborted the user's own pull). Whoever ran a remote check hands its answer to `noteRemoteStatus()`. Every number is a measurement or `null`: a missing age is never `0`, and a cap that was hit is said.
 
 ### `src/brain/wiki-read.js` (v3.2.0+)
 
@@ -3144,13 +3044,6 @@ Every bar's length is a **named** denominator the server sends — never a clien
 [the visual-channels table](user-guide.md#reading-the-screen) for the full, current list of where
 one is drawn and what it is measured against.
 
-### `desktop/lib/menu-bars.js` (v3.66.0)
-
-Draws a depth bar as a 28×13pt colour PNG for a menu item's icon gutter on macOS: a 24×5pt track,
-and a fill that leaves the track uncovered on an over-run (a shape change, never only a colour
-change, so the rule that a warning is never colour-alone holds here too). A bar item's title budget
-is `labelBudgetChars(28)` = 38 characters, chosen to keep the measured 363.5pt menu from widening.
-
 ### `src/cli/context.js` + `src/brain/context-markdown.js` (v3.67.0)
 
 The session-start Markdown `my-curator context` prints (and every session-start hook injects) is
@@ -3165,9 +3058,9 @@ that skips classification falls back to `unverified` rather than defaulting to t
 
 The **one measurement** behind three consumers: `GET /api/memory/:domain/:project/session-start`
 and `POST …/session-start/preview` (the Context view, step ④'s meter) and
-`getTraySummary().sessionStart` (the menu bar widget). Moved out of `src/routes/memory.js`
-(v3.67.0's `sessionStartReport`) so the tray — which lives in `src/brain/`, and may not import a
-route — can call the same function; the route is now a thin wrapper. It is the one sanctioned lazy
+(until v4.18.1) `getTraySummary().sessionStart` (the menu bar widget, which no longer shows it). Moved out of `src/routes/memory.js`
+(v3.67.0's `sessionStartReport`) so a module in `src/brain/`, which may not import a
+route, can call the same function; the route is a thin wrapper. It is the one sanctioned lazy
 import from `src/brain/` into `mcp/`: since v3.70.0 the MCP figure is the **real**
 `get_project_context` handler's reply, invoked directly rather than through the MCP dispatcher, so
 a measurement is never written to the usage log. Because a large bootstrap is now paged

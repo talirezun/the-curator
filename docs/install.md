@@ -4,7 +4,7 @@ Every way to install The Curator, by platform. The [README](../README.md) has th
 
 ## Other ways to install
 
-**Most people only need the [Download](../README.md#download) buttons at the top of this page.** This section
+**Most people only need the [Download](../README.md#download) buttons in the README.** This section
 is the rest: more about the two apps, the browser installs, and Linux.
 
 | Your computer | Install | Guide |
@@ -20,13 +20,13 @@ a legacy path and is fully supported everywhere.
 ### More about the Windows app
 
 A normal Windows program in its own window, carrying its own runtime and its own git, so nothing
-else needs installing (64-bit Windows 10 or 11). **[Download it](../README.md#download)**; the three steps are
-in the table at the top.
+else needs installing (64-bit Windows 10 or 11). **[Download it](../README.md#download)**. At the first install your browser and Windows ask
+before they let it through: [the install, screen by screen](windows-app.md#the-install-screen-by-screen).
 
 No administrator rights and no folder to choose. Your notes, keys and settings live in
 `%LOCALAPPDATA%\TheCurator\App`, outside the program folder, so updates and uninstalling never
 touch them. **It updates itself** (Settings → General, or **Help → Check for Updates…**), can show
-an optional **tray icon** with what your agents just saved, connects your agent harnesses from **Setup**
+an optional **tray icon** (what needs you, who is working where, when the others were last heard from), connects your agent harnesses from **Setup**
 ([what a harness needs](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)), and **Backup works out of the box** with the git it carries
 (MinGit from Git for Windows; every component's licence is in the app's `THIRD-PARTY-NOTICES.txt`,
 and the source of each GPL, LGPL or MPL part is attached to the same release as the installer).
@@ -70,56 +70,12 @@ app carries its own runtime.
 Open the downloaded file and **drag The Curator onto the Applications folder** in the window that
 appears. Eject the disk image afterwards.
 
-**Nothing below is hard — it is three clicks, once.** macOS asks you to confirm the very first
-launch of any app it cannot yet identify, and The Curator is in that position until Apple
-Developer enrolment completes. After that first confirmation you never see it again, not even
-when the app updates itself. The honest detail:
+**The first start is stopped by macOS, and you allow it once.** The app is not signed with a paid Apple certificate yet, so your Mac does not
+know it. In short: open the app and click **Done**; then **System Settings → Privacy & Security → Open Anyway**; **Open Anyway** again; your Mac
+password. Some people have to do it twice. Every screen, and what to do when one looks different:
+[First start, screen by screen](mac-app.md#first-start-screen-by-screen).
 
-> **⚠️ First launch — you have to allow it explicitly.**
->
-> **The app is not yet signed with an Apple developer identity.** Apple Developer enrolment is
-> in progress; until it completes, macOS cannot verify who built The Curator, so Gatekeeper
-> refuses a plain double-click. That is a signing status, not a verdict on the app — everything
-> that goes into it is in this repository.
->
-> 1. Open **Applications** and double-click **The Curator**. macOS blocks it — dismiss the dialog.
-> 2. Open **System Settings → Privacy & Security**, scroll down to **Security**, and click
->    **Open Anyway**. Confirm, and enter your password if asked.
-> 3. Open the app again. The exception is remembered — you do this once, and **updates the
->    app installs for itself never ask again.**
->
-> Don't leave a long gap between steps 1 and 2: the button appears only for a while after a
-> blocked launch. If it isn't there, double-click the app again and go straight back.
->
-> **Control-click → Open no longer works.** Apple removed that shortcut in macOS Sequoia (15);
-> System Settings is the only route on Sequoia and later.
->
-> These steps are what the app's signature state *should* produce — Apple's own
-> `syspolicy_check` reports notarization as the only remaining problem — but nobody has yet
-> launched a quarantined copy of a current build to watch which dialog appears. If you see
-> something different, please [tell us](https://github.com/talirezun/the-curator/issues).
->
-> **If macOS instead says the app *"is damaged and can't be opened"*** — and offers no Open
-> Anyway button — **you have a build from `v3.30.0` or earlier.** Those shipped with a
-> *broken* signature (a header declaring sealed contents the bundle did not have), which is a
-> different and worse Gatekeeper class than "unidentified developer". **The fix is to download
-> `v3.31.0` or later**, where that class is gone. If you must open an old build first:
->
-> ```bash
-> xattr -dr com.apple.quarantine "/Applications/The Curator.app"
-> ```
->
-> then open it normally. (Don't disable Gatekeeper system-wide to get around this.)
-
-**One optional extra the browser install has no equivalent for:** a **menu bar icon** showing
-what your agents have just saved, so you can check your state is written without leaving
-what you are doing — a **save pulse** drawing the last seven days (with a "Saves by tool"
-submenu, one strip per tool), then the last 24 hours' active work — one row per project and
-tool, newest first, up to five rows with the rest behind a "+N more" — each with a coloured
-freshness dot. Idle projects and your domains fold into one row each, and a single notice
-appears when one tool's save replaced another's (since v3.74.0). It is **off by default** —
-a fresh install has no agent memory, so an on-by-default icon would have nothing to show — and
-lives in **Settings › General › Menu bar icon**.
+**One optional extra the browser install has no equivalent for:** a **menu bar icon** that shows, without opening the window, what needs you, who is working where, and when your other computers and your team were last heard from. It is **off by default** and lives in **Settings › General › Menu bar icon**.
 See [docs/user-guide.md § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app).
 
 **After that it updates itself.** **The Curator → Check for Updates…** (or Settings → General)
@@ -136,7 +92,7 @@ the first real update is the first real test.
 
 Your knowledge is plain markdown in a folder you chose, so nothing above affects it. Coming
 from the shell installer below? Your wiki comes across untouched; you re-paste your API key and
-press **Connect** in Projects → Connect an agent — and point the app at your existing folder, which is
+press **Connect** in **Setup › Connect your AI agent**, and point the app at your existing folder, which is
 [one button and one trap](user-guide.md#pick-the-folder-that-contains-your-domains). The
 decisions behind the packaging — and, for each, whether code exists yet — are in
 [docs/desktop-app-decisions.md](desktop-app-decisions.md).

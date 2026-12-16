@@ -119,9 +119,9 @@ const D = path.join(ROOT_TMP, 'pubfolder');
 mkdirSync(D);
 let clock = Date.parse('2026-12-04T09:12:03.000Z');
 const now = () => new Date(clock);
-const base = { domainsDir: D, installId: 'f8d40a', syncConfigured: true, setting: 'Mac mini', siblings: ['d4e5f6', 'f8d40a', 'zz'], platform: 'darwin', osName: 'x', now };
+const base = { domainsDir: D, installId: '7b2c90', syncConfigured: true, setting: 'Mac mini', siblings: ['d4e5f6', '7b2c90', 'zz'], platform: 'darwin', osName: 'x', now };
 let r = await comp.publishComputerFile(base);
-const file = computerFilePath(D, 'f8d40a');
+const file = computerFilePath(D, '7b2c90');
 const EXACT = '{\n  "v": 1,\n  "name": "Mac mini",\n  "nameSource": "user",\n  "platform": "darwin",\n  "siblings": [\n    "d4e5f6"\n  ],\n  "updatedAt": "2026-12-04T09:12:03.000Z"\n}\n';
 ok(r.written === true && readFileSync(file, 'utf8') === EXACT, 'exact bytes (own id and a bad id left out of siblings)', readFileSync(file, 'utf8'));
 const mtime1 = statSync(file).mtimeMs;
@@ -150,7 +150,7 @@ const D3 = path.join(ROOT_TMP, 'pub-link');
 mkdirSync(path.join(D3, '.curator', 'computers'), { recursive: true });
 const outside = path.join(ROOT_TMP, 'outside.json');
 writeFileSync(outside, 'ORIGINAL');
-symlinkSync(outside, computerFilePath(D3, 'f8d40a'));
+symlinkSync(outside, computerFilePath(D3, '7b2c90'));
 let linkErr = null;
 try { r = await comp.publishComputerFile({ ...base, domainsDir: D3 }); } catch (e) { linkErr = e; }
 ok(readFileSync(outside, 'utf8') === 'ORIGINAL', 'a symlinked file is never written through', linkErr && linkErr.message);
@@ -469,6 +469,38 @@ section('§9 v4.13.0 optional keys (seenAt, open, autoBackup), v stays 1');
   }
 }
 
+// ── §8 ──────────────────────────────────────────────────────────────────
+section('§8 v4.19.0 (F7) a computer is named from the copy of the backup already fetched here, else it has no name');
+{
+  const file = (id, name) => `${JSON.stringify({ v: 1, name, nameSource: 'user', platform: 'darwin', siblings: [], updatedAt: '2026-12-01T08:00:00.000Z' }, null, 2)}\n`;
+  const world = path.join(ROOT_TMP, 'f7'); const dom = path.join(world, 'domains'); const gitDir = path.join(world, 'git'); const bare = path.join(world, 'remote.git');
+  mkdirSync(path.join(dom, '.curator', 'computers'), { recursive: true }); mkdirSync(gitDir, { recursive: true });
+  const g = (a) => sh(`git --git-dir='${gitDir}' --work-tree='${dom}' ${a}`, dom);
+  sh(`git init -q --bare -b main '${bare}'`); g('init -q -b main'); g('config user.email a@b.invalid'); g('config user.name x'); g(`remote add origin '${bare}'`);
+  writeFileSync(path.join(dom, '.curator', 'computers', 'aa11aa11.json'), file('aa11aa11', 'Reading room'));
+  writeFileSync(path.join(dom, '.curator', 'computers', 'bb22bb22.json'), file('bb22bb22', 'Mac mini'));
+  writeFileSync(path.join(dom, '.curator', 'computers', 'cc33cc33.json'), '{"v":1,"name":"../x"}\n');
+  g('add -A'); g('commit -q -m one'); g('push -q origin main'); g('fetch -q origin');
+  // Here the files are not yet merged: only this computer's own one is in the folder.
+  rmSync(path.join(dom, '.curator', 'computers', 'bb22bb22.json')); rmSync(path.join(dom, '.curator', 'computers', 'cc33cc33.json'));
+  const cfg = path.join(world, 'sync.json'); writeFileSync(cfg, JSON.stringify({ repoUrl: 'file://' + bare, token: '', gitDir }));
+  __setDomainsDirOverride(dom); __setSyncTestOverrides({ gitDir, configFile: cfg });
+  const L = await import('../src/brain/git-limit.js');
+  const spawns = () => L.spawnStats().bySite.filter((x) => /readFetchedComputerFiles/.test(x.site)).reduce((n, x) => n + x.n, 0);
+  const n0 = spawns();
+  ok((await comp.knownComputerFiles(dom, ['aa11aa11'])).length === 1 && spawns() === n0, 'every computer named here: nothing more is read');
+  const two = await comp.knownComputerFiles(dom, ['aa11aa11', 'bb22bb22', 'cc33cc33']);
+  ok(two.map((f) => f.name).join() === 'Reading room,Mac mini', '★ the missing name comes from the fetched copy; a file that is not valid there gives none', two);
+  await comp.knownComputerFiles(dom, ['bb22bb22']); await comp.knownComputerFiles(dom, ['dd44dd44']);
+  ok(spawns() === n0 + 1, 'one local git read, kept until a ref moves', spawns() - n0);
+  // The project page's own reading (routes/setup.js): it asks for the computers of the saves it shows.
+  const { computerNamingFacts } = await import('../src/routes/setup.js');
+  const none = await computerNamingFacts(); const some = await computerNamingFacts(['travel-box-bb22bb22', 'no-id', null]);
+  ok(none.computerFiles.map((f) => f.name).join() === 'Reading room' && some.computerFiles.map((f) => f.name).join() === 'Reading room,Mac mini', '★ the project page names the computer of a save whose name file is still on GitHub', [none, some]);
+  const names = comp.namedComputers([{ key: 'a', files: [], machineIds: ['old-box'], here: false }, { key: 'b', files: [], machineIds: ['x-9z'], here: false }, { key: 'c', files: [{ name: 'Mac mini', nameSource: 'user', updatedAt: '2026-12-01T08:00:00Z' }], machineIds: [], here: false }]);
+  ok([...names.values()].map((x) => `${x.name}/${x.named}`).join() === 'Unnamed computer/false,Unnamed computer · 2/false,Mac mini/true', '★ no name anywhere: “Unnamed computer”, never “Another computer”, never a hostname', [...names.values()]);
+  __setSyncTestOverrides({});
+}
 
 __setSyncInstallIdForTest(null);
 rmSync(ROOT_TMP, { recursive: true, force: true });

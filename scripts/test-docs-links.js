@@ -191,5 +191,26 @@ section('§8  THE TWO MIGRATED CONSTANTS GO THROUGH THE MAP');
   ok(!existsSync(join(NEXT, 'views/mcp-wizard.js')), 'the second migrated constant, mcp-wizard.js\'s MCP_GUIDE_URL, went with the wizard (v3.85.0)');
 }
 
+section('§9  THE ENTERPRISE LICENCE LIST AND THE FILE HEADERS AGREE, BOTH WAYS');
+
+{
+  const list = readFileSync(join(ROOT, 'LICENSES/ENTERPRISE-FILES.txt'), 'utf8');
+  const listed = list.slice(list.indexOf('THE LIST'), list.indexOf('DELIBERATELY NOT')).split('\n').filter((l) => /^(src|mcp|scripts|bin|desktop)\/\S+\.js$/.test(l.trim())).map((l) => l.trim()).sort();
+  const withHeader = [];
+  const walk = (dir) => {
+    for (const n of readdirSync(join(ROOT, dir))) {
+      if (n === 'node_modules' || n.startsWith('.')) continue;
+      const rel = dir + '/' + n;
+      const st = statSync(join(ROOT, rel));
+      if (st.isDirectory()) walk(rel);
+      else if (n.endsWith('.js') && readFileSync(join(ROOT, rel), 'utf8').slice(0, 400).includes('licensed under the Curator Enterprise License')) withHeader.push(rel);
+    }
+  };
+  for (const d of ['src', 'mcp', 'scripts', 'bin', 'desktop']) if (existsSync(join(ROOT, d))) walk(d);
+  withHeader.sort();
+  ok(listed.length > 0 && JSON.stringify(listed) === JSON.stringify(withHeader), 'every file with the Enterprise header is on the list, and every listed file has the header', { onlyListed: listed.filter((x) => !withHeader.includes(x)), onlyHeader: withHeader.filter((x) => !listed.includes(x)) });
+  ok(new RegExp('THE LIST \\(' + listed.length + ' files\\)').test(list), 'the list states its own count (' + listed.length + ')');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -40,6 +40,7 @@
  * Isolated: CURATOR_TEST_USER_DATA_DIR / CURATOR_TEST_DOMAINS_DIR per computer,
  * HOME in a temp folder, GIT_CONFIG_GLOBAL=/dev/null.
  */
+import { readdirSync, statSync } from 'node:fs';
 import * as W from './test-helpers/lane-world.mjs';
 
 let passed = 0, failed = 0;
@@ -155,7 +156,26 @@ try {
   let rB = await W.read(B, 'curator', 'claude-code', { machine: A.machine });
   ok(/#2/.test(headOf(rB) || ''), 'B reads A\'s NEWEST handoff (sent by the lane, Backup has only #1 here)', headOf(rB));
   ok(rB.current.via === 'lane' && rB.current.lane && rB.current.lane.from === A.machine && rB.current.lane.sentAt, 'the read says via lane, from which computer and when it was sent', rB.current.lane);
-  ok(rB.current.lane.checkedAt, 'and when this computer\'s lane last checked');
+  ok(rB.current.lane.lastArrivalAt && rB.current.lane.connection === 'unknown' && !('checkedAt' in rB.current.lane), 'and when something last ARRIVED; never when it checked, which only the app knows', rB.current.lane);
+  {
+    const { getProjectContextHandler, getWorkingStateHandler } = await import('../mcp/tools/working-state.js');
+    const ST = { listDomains: async () => ['curator'] };
+    const { writeFileSync, readFileSync } = await import('node:fs'); const { join } = await import('node:path');
+    const { getStateLaneDir } = await import('../src/brain/paths.js');
+    W.activate(B);
+    const f = join(getStateLaneDir(), 'status.json'); const kept = readFileSync(f, 'utf8');
+    const fine = await getProjectContextHandler({ domain: 'curator', scope: 'claude-code', machine: A.machine }, ST);
+    ok(/The last change from another computer arrived .*Whether The Curator has looked for a newer one since is not known here\./.test(fine.report) && !/check(ed)? (just|\d)/.test(fine.report), 'no trouble: the report says what is known, and what is not', fine.report);
+    const day = new Date(Date.now() - 86400000).toISOString();
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(kept), paused: 'lane-token-refused', lastError: { code: 'lane-token-refused', at: day } }));
+    for (const r of [await getProjectContextHandler({ domain: 'curator', scope: 'claude-code' }, ST), await getWorkingStateHandler({ domain: 'curator', scope: 'claude-code', machine: A.machine }, ST)]) {
+      ok(r.report.includes(`KEEPING COMPUTERS IN STEP DOES NOT WORK on this computer (lane-token-refused, since ${day})`) && /may be missing here/.test(r.report) && r.laneTrouble.since === day, 'stopped for a day: the report says so, and since when', r.report);
+    }
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(kept), enabled: false, lastError: { code: 'lane-offline', at: day } }));
+    const off = await getProjectContextHandler({ domain: 'curator', scope: 'claude-code' }, ST);
+    ok(!('laneTrouble' in off) && !/DOES NOT WORK/.test(off.report), 'turned off: no trouble is claimed', off.report);
+    writeFileSync(f, kept);
+  }
   const latest = await W.read(B, 'curator', 'latest');
   ok(/#2/.test(headOf(latest) || ''), 'scope "latest" on B opens A\'s lane copy (the newest save)');
   W.activate(B);
@@ -181,6 +201,17 @@ try {
   const idle1 = await W.tick(A); const idle2 = await W.tick(B);
   ok(idle1.outcome === 'nothing' && idle2.outcome === 'nothing', 'an idle tick sends and receives nothing', [idle1.outcome, idle2.outcome]);
   ok(idle1.sent && idle1.sent.gitCalls === 0, 'an idle send runs no git at all');
+  // v4.19.0: an idle tick writes NOTHING: not a byte, not an inode, not a folder time.
+  W.activate(A);
+  const laneStamp = () => { const out = []; const walk = (d) => { for (const n of readdirSync(d).sort()) { const f = W.path.join(d, n); const s = statSync(f, { bigint: true }); out.push(`${f} ${s.ino} ${s.mtimeNs} ${s.ctimeNs}`); if (s.isDirectory()) walk(f); } }; walk(A.userData); const top = statSync(W.path.join(A.userData, '.state-lane'), { bigint: true }); return [...out, String(top.mtimeNs)].join('\n'); };
+  const s0 = laneStamp(); const c0 = (await lane.laneContractStatus()).connection;
+  for (let i = 0; i < 3; i++) ok((await lane.runLaneOnce()).outcome === 'nothing', 'idle');
+  const c1 = (await lane.laneContractStatus()).connection;
+  ok(laneStamp() === s0, 'three idle ticks write no file: no lock, no send record, no status');
+  // The widget's mark: from the walk the lane makes anyway.
+  const m1 = (await lane.runTravelOnce()).own; const m2 = (await lane.runTravelOnce()).own;
+  ok(typeof m1 === 'string' && m1 === m2 && laneStamp() === s0, 'a tick says the mark of this computer\'s own saves; the same while nobody saves, and still no write', [m1, m2]);
+  ok(c1.state === 'ok' && c1.checkedAt > c0.checkedAt && c1.arrivedAt, 'and the last check that worked is known, from memory', [c0, c1]);
   // No lane commit in main; main carries no lane path.
   const laneTip = W.git(['rev-parse', `refs/heads/curator-state/${A.machine}`], { gitDir: remote }).trim();
   W.activate(A); await W.sync.sync(); W.activate(B); await W.sync.sync();

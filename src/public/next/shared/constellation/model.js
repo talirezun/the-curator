@@ -61,6 +61,34 @@ export function numbersKey(domainLabel) {
 
 /** Ask's band while the asked domain has no map yet (CN-11). */
 export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its cited pages are not affected.';
+/** v4.19.0 (F23): the map is not there yet, or not all of it (wait.js). Every
+ *  place that would show it says which, in plain words; it then appears by itself. */
+const WAITS_FOR = Object.freeze({ ingest: 'the source being added is finished', backup: 'the backup is finished', update: 'the update is finished',
+  'wiki-write': 'the pages being saved are written', 'ai-comparison': 'the comparison of pages is finished', 'health-scan': 'the check of your pages is finished' });
+const BY_ITSELF = 'The map appears here by itself.';
+export const TRY_AGAIN = 'Try again';
+export function waitWords(o) {
+  const x = o || {};
+  const until = WAITS_FOR[x.waitingFor];
+  if (x.state === 'arranging') return { title: ARRANGING, line: 'Your pages are being placed by their links. ' + BY_ITSELF };
+  if (x.state === 'queued') return { title: 'Your map is being prepared', line: (until ? 'It is arranged as soon as ' + until + '. ' : 'It is arranged in a moment. ') + BY_ITSELF };
+  if (x.state === 'failed') return { title: 'The map could not be prepared', line: 'Your pages and your answers are not affected.', action: TRY_AGAIN };
+  if (x.state === 'empty') return { title: 'No pages to show yet', line: 'Add a source: its pages appear here.' };
+  return { title: 'Preparing your map…', line: BY_ITSELF };
+}
+/** The band's one line while the map is drawn but not whole: part = { missing, total, state, waitingFor } (wait.js),
+ *  or the asked domain's own state ('arranging' | 'queued' | 'failed' | 'stale'). */
+export function waitLine(o) {
+  const x = o || {};
+  if (x.missing > 0) {
+    const some = x.missing === 1 ? '1 of ' + x.total + ' domains' : x.missing + ' of ' + x.total + ' domains';
+    return x.state === 'failed' ? some + ' could not be added to the map.' : some + (x.missing === 1 ? ' is' : ' are') + ' still being added to the map.';
+  }
+  if (x.state === 'failed') return 'The map of this domain could not be prepared. The answer and its cited pages are not affected.';
+  if (x.state === 'stale') return 'Your newest pages are being added to the map.';
+  const until = WAITS_FOR[x.waitingFor];
+  return until ? 'The map of this domain is arranged as soon as ' + until + '.' : ARRANGING_LINE;
+}
 /** Quoted pages written after the map was arranged. */
 export function notOnMapYet(count) {
   const n2 = Math.max(0, Math.round(+count || 0));
@@ -656,7 +684,9 @@ export function stillLabel(o) {
 
 /** Every string this module can say, for the word guard (T6b). */
 export function allScreenWords() {
-  const out = [MAP, STILL_KICKER, TIER_LINE, ARRANGING, UNLINKED, UNLINKED_LEGEND, REGION_LABEL, VIEW_LABEL, ...Object.values(BUTTONS)];
+  const states = ['opening', 'arranging', 'queued', 'failed', 'empty'];
+  const waits = states.map((state) => ({ state })).concat(Object.keys(WAITS_FOR).map((waitingFor) => ({ state: 'queued', waitingFor })));
+  const out = [...waits.flatMap((w) => Object.values(waitWords(w))), ...waits.map(waitLine), waitLine({ state: 'stale' }), waitLine({ missing: 1, total: 6 }), waitLine({ missing: 2, total: 6, state: 'failed' }), MAP, STILL_KICKER, TIER_LINE, ARRANGING, UNLINKED, UNLINKED_LEGEND, REGION_LABEL, VIEW_LABEL, ...Object.values(BUTTONS)];
   for (const view of ['brain', 'answer', 'connect']) {
     for (const tier of ['full', 'light', 'still']) for (const streaming of [true, false]) out.push(kicker({ view, tier, streaming }));
     out.push(headline({ view, pages: 8, domains: 2, read: 50, quoted: 4, streaming: true, domain: 'Fermentation' }).text);

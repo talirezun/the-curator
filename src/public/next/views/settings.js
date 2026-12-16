@@ -3286,7 +3286,7 @@ function renderTextSize() {
  */
 const BACKGROUND_MODE_LABELS = {
   window:      ['Off',                    'No menu bar icon. The Dock icon and the window behave exactly as they do now.'],
-  tray:        ['On',                     'A menu bar icon showing what your agents have just saved, alongside the Dock icon.'],
+  tray:        ['On',                     'A menu bar icon, alongside the Dock icon. It says what needs you, who is working where, and when your other computers and your team were last heard from.'],
   'tray-only': ['On, hide the Dock icon', 'Menu bar only. The Curator leaves the Dock — reopen the window from the menu bar icon.'],
 };
 
@@ -3297,7 +3297,7 @@ const BACKGROUND_MODE_LABELS = {
 // desktop shell's); a list without it renders as the segmented fallback.
 const BACKGROUND_MODE_LABELS_WIN32 = {
   window:      ['Off',                         'No tray icon. The taskbar button and the window behave exactly as they do now.'],
-  tray:        ['On',                          'A tray icon showing what your agents have just saved, alongside the taskbar button.'],
+  tray:        ['On',                          'A tray icon, alongside the taskbar button. It says what needs you, who is working where, and when your other computers and your team were last heard from.'],
   'tray-only': ['On, hide the taskbar button', 'Tray only. The Curator leaves the taskbar — reopen the window from the tray icon.'],
 };
 const BACKGROUND_MODE_WORDS_WIN32 = {

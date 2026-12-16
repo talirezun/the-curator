@@ -121,6 +121,8 @@ export const flow = {
     st.now = Date.now();
     api.render();
   },
+  /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
+  back(st) { return st.done ? null : st.step === 2 ? 'prev' : st.changing ? 'cancel-change' : null; },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     const p = st.project || 'this project';
@@ -144,7 +146,8 @@ export const flow = {
         (st.done === 'on'
           ? '<p class="su-line" data-never-pro>Next: say “continue” to ' + esc(harnessOf(planner && planner.name) || 'the orchestrator') + esc(where) + '. It writes the first tasks.</p>' +
             '<p class="su-acts su-acts-main">' + copyButton({ id: 'su-orch-continue', label: COPY_CONTINUE, kind: 'primary', attrs: { 'data-su-act': 'copy-continue' } }) + '</p>' +
-            (away.length ? '<p class="su-line" data-never-pro>' + esc('Your ' + andList(away) + (laneOn ? ' learns this kept in step.' : ' learns this at the next Back up now on both computers.') + ' To turn it off later, open this same Orchestrate line.') + '</p>'
+            // Who plans is in project.json: only Backup carries it, also while the computers are kept in step (lane.js parseLanePath).
+            (away.length ? '<p class="su-line" data-never-pro>' + esc('Your ' + andList(away) + ' learns this at the next Back up now on both computers. To turn it off later, open this same Orchestrate line.') + '</p>'
               : '<p class="su-line" data-never-pro>To turn it off later, open this same Orchestrate line.</p>')
           : '');
     }
@@ -168,7 +171,7 @@ export const flow = {
         list.map((a) => optionButton({ cls: 'su-opt', radio: true, on: a.agent === st.planner, id: 'su-orch-p-' + idOf(a.agent), act: 'plan', value: a.agent,
           inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(a.name || a.agent) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
         '<p class="su-line" data-never-pro>' + icon('info', { size: 14 }) + ' ' + esc(MERGE_RULE) + '</p>' + err +
-        mainActs({ label: 'Continue', id: 'su-orch-next', disabled: !planner, attrs: { 'data-su-act': 'next' } }, st.changing ? { act: 'cancel-change' } : null);
+        mainActs({ label: 'Continue', id: 'su-orch-next', disabled: !planner, attrs: { 'data-su-act': 'next' } });
     }
     // ── Step 2: who builds (picture 02c) ──
     const note = computersNote(builders.filter((b) => !st.out.has(b.agent)), laneOn);
@@ -179,7 +182,7 @@ export const flow = {
         '<b>' + esc(a.name || a.agent) + '</b><span>' + esc(str(a.lab)) + '</span></label>').join('') + '</div>' +
       (note ? '<p class="su-line" data-never-pro>' + icon('curator', { size: 14 }) + ' ' + esc(note) + '</p>' : '') +
       '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>' + err +
-      mainActs({ label: st.busy ? 'Saving…' : 'Orchestrate ' + p, id: 'su-orch-go', disabled: st.busy || !planner, attrs: { 'data-su-act': 'go' } }, { act: 'prev' });
+      mainActs({ label: st.busy ? 'Saving…' : 'Orchestrate ' + p, id: 'su-orch-go', disabled: st.busy || !planner, attrs: { 'data-su-act': 'go' } });
   },
   async press(act, el, st, api) {
     const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';

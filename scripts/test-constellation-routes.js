@@ -23,8 +23,10 @@ import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'cst-routes-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'cst-routes-')));
 const UD = path.join(TMP, 'ud');
 process.env.CURATOR_TEST_USER_DATA_DIR = UD;
 process.env.HOME = path.join(TMP, 'home');
@@ -69,7 +71,7 @@ async function post(p, body) {
 
 writeSyntheticDomain(DOMAINS, 'ocean', 200, { seed: 4, shared: ['tidal-salt'] });
 writeSyntheticDomain(DOMAINS, 'ferment', 120, { seed: 5, shared: ['tidal-salt'] });
-writeSyntheticDomain(DOMAINS, 'shared-team', 30, { seed: 6 });
+writeSyntheticDomain(DOMAINS, 'shared-team', 80, { seed: 6 });
 writeFileSync(path.join(DOMAINS, 'shared-team', 'CLAUDE.md'), '---\nreadonly: true\n---\n# Domain: Team brain\n');
 
 // ── §1 ───────────────────────────────────────────────────────────────────
@@ -205,6 +207,38 @@ section('§3 the layout route');
   r = await get('/constellation/ocean/layout');
   ok(r.status === 200 && r.body.state === 'stale' && r.body.key === b.key, 'stale: the last arranged map is served at once, marked stale', r.body && r.body.state);
   ok(jobs.jobsStatus().requested.includes('ocean'), 'and a new layout is asked for');
+}
+
+// ── §3b ──────────────────────────────────────────────────────────────────
+section('§3b v4.19.0 (F23): a tiny domain never waits; a failure and a wait are said');
+{
+  const { mkdirSync: mk, rmSync: rm } = await import('node:fs');
+  const empty = path.join(DOMAINS, 'tiny', 'wiki');
+  for (const f of ['entities', 'concepts', 'summaries']) mk(path.join(empty, f), { recursive: true });
+  writeFileSync(path.join(DOMAINS, 'tiny', 'CLAUDE.md'), '# Domain: tiny\n');
+  let r = await get('/constellation/tiny/layout');
+  ok(r.status === 200 && r.body.count === 0, 'a domain with no page: an empty map, ready', r.text.slice(0, 120));
+  writeSyntheticDomain(DOMAINS, 'tiny', 16, { seed: 5 }); wr.__clearWikiReadCache('tiny'); __clearGraphMemoForTest();
+  jobs.__setConstellationSignalsForTest({ hasActiveWrites: () => true });   // the app is busy: the job may not start
+  const t0 = Date.now(); r = await get('/constellation/tiny/layout'); const ms = Date.now() - t0;
+  ok(r.status === 200 && r.body.state === 'ready' && r.body.nodes.length === 16, '★ mapped while empty, then filled with 16 pages: the whole map in the first answer, however busy the app is (' + ms + ' ms; it was 180 s)', r.text.slice(0, 200));
+  await cache.removeLayoutCache('tiny');
+  const lm = await get('/constellation/landmarks');
+  ok(lm.body.domains.find((d) => d.domain === 'tiny').ready === true && (await cache.readLayoutCache('tiny')).nodes.length === 16, '★ a new tiny domain is ready in the first landmarks answer, and kept');
+  const full = computeLayout(await cg.buildDomainGraph('tiny'));
+  ok(r.body.nodes.every((n, i) => n.x === full[3 * i] && n.y === full[3 * i + 1]), 'its picture is the job\'s own (same seed, same rule)');
+  // a larger domain waits, and says for what
+  r = await get('/constellation/shared-team/layout');
+  ok(r.status === 202 && r.body.state === 'queued' && r.body.waitingFor === 'wiki-write', '★ a larger one waits for the write to end, and the answer says so', r.text);
+  jobs.__setConstellationSignalsForTest({ hasActiveWrites: () => false, spawn: () => { throw new Error('no thread'); } });
+  jobs.requestLayout('shared-team');
+  for (let i = 0; i < 6; i++) { const t = await jobs.tick(); if (t.domain === 'shared-team') break; }
+  r = await get('/constellation/shared-team/layout');
+  ok(r.status === 202 && r.body.state === 'failed', '★ a layout that failed is said to have failed, not "queued" for an hour', r.text);
+  r = await get('/constellation/shared-team/layout?again=1');
+  ok(r.status === 202 && r.body.state === 'queued' && !jobs.layoutFailed('shared-team') && jobs.jobsStatus().requested.includes('shared-team'), '★ Try again ends the rest and asks for it', r.text);
+  jobs.__setConstellationSignalsForTest(null); jobs.__resetConstellationJobsForTest();
+  rm(path.join(DOMAINS, 'tiny'), { recursive: true }); await cache.removeLayoutCache('tiny'); __clearGraphMemoForTest();
 }
 
 // ── §4 ───────────────────────────────────────────────────────────────────

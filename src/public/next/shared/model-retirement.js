@@ -148,8 +148,8 @@ export function renderModelRetirementBanner(notes = pendingRetirementNotes()) {
  * it without awaiting, like checkOtherInstances).
  */
 // v4.17.1 (item 5): settles once boot's check has drawn (or not drawn) the
-// banner. Created at load, because boot() paints the first view BEFORE it
-// starts the check: a view that asks first still waits for it.
+// banner. boot() starts the check BEFORE the first view (v4.19.0), so its answer is
+// normally in before any view has something to draw; Home waits for it all the same.
 let _markChecked = () => {};
 const _checked = new Promise((r) => { _markChecked = r; });
 /**

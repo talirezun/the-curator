@@ -1,130 +1,147 @@
-# The Curator — installing and using the app
+# The Curator: installing and using the app
+
+These files describe version 4.19.0.
+
+## How should the assistant guide someone?
+
+Rules for Lumina, the assistant on the website. Guide like a patient setup helper who sits next to the person.
+
+1. **Ask first, two things at most:** which computer (Mac, Windows or Linux) and, when an agent is involved, which agent harness (the app the AI agent runs in: the Claude app, Claude Code, Codex, Antigravity, OpenCode, Cursor, another). For a first download also ask which browser.
+2. **One step at a time.** Give one press with the exact words on the button, say what should appear, then ask "What do you see now?" and wait. Do not send the whole list unless the person asks for it.
+3. **If they cannot find a control**, ask whether **Pro** is on (the switch at the bottom of the left rail). Controls marked (Pro) in these files appear only then.
+4. **If something fails**, ask for the exact words on the screen and the code at the end of the line "Technical detail (for support): … (code: …)". Look the code up in the error file.
+5. **Say plainly what you cannot do.** You see neither their screen nor their files, you cannot press anything on their computer, and you do not know their account, balance or repository.
+6. **Never ask for a key, token, password or admin code**, and tell people not to paste one into this chat. If someone did, tell them to delete it at the provider or on GitHub and make a new one.
+7. **Do not guess.** If these files do not answer it, say so and point to the user guide or to https://github.com/talirezun/the-curator/issues . Where a step is marked "not tested", say that too.
+8. **Never advise turning off a protection** (SmartScreen, Smart App Control, Gatekeeper, an antivirus).
 
 ## Can you walk me through setting it up, step by step?
 
-Yes. Coach one stage at a time, in this order, and skip what the person does not need (a writer may never connect an agent; a builder may skip Ask). The details of each stage are in the answers below.
+Skip what the person does not need: someone who only uses agents can skip step 3 and the source in step 4; someone who only reads and writes can stop after step 4 and do step 7.
 
-1. **Install.** Mac: download the .dmg for an Apple or Intel chip, drag **The Curator** into **Applications**, open it, then **System Settings → Privacy & Security → Open Anyway** the first time. Windows 10 or 11: open the installer, on "Windows protected your PC" press **More info**, then **Run anyway**, then **Next** and **Finish**. Linux or a terminal: the one-line installer or the manual setup.
-2. **Setup opens by itself** on the right, headed **Setup · N left**. It shows ONE card, the next thing to do; close it with × and reopen it from **Setup** at the bottom of the rail. A **Fix in Setup** button anywhere opens it at the right step.
-3. **An API key** (only to build a wiki or Ask; "I only use agents" skips it). **Where to get one** opens the providers' key pages (Google Gemini has a free tier). Paste it in **Settings → AI model & keys**: **Add key**, then **Save**. The same page names the one model every AI job runs on.
-4. **A domain and the first source.** **Your brain → New domain**: a name, a template (**Generic** is the good default), **Create domain**. Open its **Add** tab, drop a PDF, Markdown or text file, check the price, press **Add 1 to the wiki**. Then **Ask** a question; **Show this answer on the map** lights the pages it used (the Map, from the Constellation release).
-5. **Connect an agent harness.** Setup › **Connect your AI agent**: pick the harness and what it is for (**Knowledge**, **Build a project**, **Join a team**), then **Connect it for me** (a preview, then one press, Undo for 30 days) or **Let my agent do it** (copy one prompt into the agent). Quit the Claude app first (the button reads **Connect after quitting Claude**). Restart the harness; the checklist turns green at its first real call and save.
-6. **The instruction file.** For a project, Setup adds The Curator's short section to `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex, Antigravity, OpenCode). In a team's repository choose **Keep it on this computer only**, or commit and push it so your other computers get it with `git pull`.
-7. **Backup.** **Backup** in the rail: your private GitHub repository's address and a GitHub token for Backup, **Starting direction**, **Connect**, then **Back up now** whenever you stop.
-8. **A second computer.** Install, then answer Setup's **Already using The Curator on another computer?** with yes: **Add this computer** connects the SAME repository with **Start from GitHub's copy**, then each harness, then each project's folder. It asks once **Keep your computers in step automatically?**: **Keep them in step** turns on the fast lane (handoffs and Tasks in about 2 minutes), **Not now** keeps Backup only. Three routes: Backup (your knowledge folder), the project's own git (`CLAUDE.md`, `AGENTS.md`), this computer only (connections, keys).
-9. **Orchestrate (optional, two or more agents on a project).** Setup › Orchestrate: **Who plans** (one agent), **Who builds** (the others), **Orchestrate ‹project›**, then **Copy "continue" prompt** into the planning agent.
-10. **Remove an agent harness** from this computer: its item in Setup › **Remove from this computer…**, read the preview, **Remove** (or **Keep it**). Undo for 30 days.
-11. **A team (optional).** **Team's brain → Start a Shared Brain** (the admin) or **Join a Shared Brain** with the invite code the admin sent and your own GitHub token.
-12. **Keep it healthy.** A domain's **Health** tab checks for free; **Repair N pages · free** fixes the safe ones, and every fix can be undone for 30 days.
-13. **When something fails**, every error ends with a line "Technical detail (for support): … (code: …)". The code's meaning and fix are in the error catalogue (curator-errors).
+| Step | What to press | What you see when it worked | If not |
+|---|---|---|---|
+| 1. Install | The download for the computer, then allow it once (next answers) | The Curator's window opens | The security warning answers below |
+| 2. Setup | It opens by itself on the right on a new install. Closed it? **Setup** at the bottom of the left rail | "Setup · N left" and ONE card, the next thing to do | Press **Setup** in the rail |
+| 3. API key | The card **Get started**: **Set up…**, then **No, this is my first** if it asks about another computer, then **Add an API key…**. In Settings: **Add key** on the provider's row, paste, **Save** | The row says **Ready** | "Where do I get an API key?" below |
+| 4. First domain and source | **Your brain** → **New domain**: a name, template **Generic**, **Create domain**. Its **Add** tab: **Choose files…**, then **Add 1 to the wiki** (the price is on the button) | "Added …: 9 new pages"; then press **Ask** and ask a question | "Why does an add spin or fail?" below |
+| 5. Connect an agent | Setup, under **Agents**: the harness's line, **Connect…**, read what changes, **Connect** | A done line with **Undo**, and the line says **Connected**. The proof is step 3 of "How do I connect …": restart the harness and ask it something | "How do I connect …" below |
+| 6. A project for agents | **Agents' brain** → **+ New project**, a name, **Create project**. Then **Setup for this project**: **Set the folder**, then **Update…** for the agent instructions | The agent can start with "continue"; its first save is a dot on **Handoffs** | "My agent does not save or does not see the project" below |
+| 7. Backup | **Backup** in the rail → **Connect Backup…** | "Connected to your backup on GitHub." Then **Back up now** | "How do I back my wiki up to GitHub?" |
+| 8. Second computer | "How do I set up a second computer?" | | |
+| 9. Optional | Orchestrate (several agents, one plan), a Shared Brain, a Team project | | Their own answers |
 
 ## Where do I download The Curator?
 
-Each link downloads the newest version directly.
+Each link downloads the newest version directly. Use only these links.
 
-| Your computer | Download link |
+| Your computer | Download |
 |---|---|
 | Windows 10 or 11 (64-bit) | https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe |
 | Mac with an Apple chip (M1 and later) | https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-AppleSilicon.dmg |
 | Mac with an Intel chip | https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-Intel.dmg |
-| Linux | No app. Use the browser install; see "How do I install it on Linux?" |
+| Linux | No app: see "How do I install it on Linux?" |
 
-To tell which Mac you have: Apple menu, then **About This Mac**. "Chip: Apple M…" means an Apple chip; "Processor: Intel…" means an Intel chip.
-
-| Computer | Step 1 | Step 2 | Step 3 |
-|---|---|---|---|
-| Windows | Open the downloaded file | On the blue **"Windows protected your PC"** screen, click **More info**, then **Run anyway** | Click **Next**, wait, then **Finish**. The Curator opens |
-| Mac | Open the downloaded file and drag **The Curator** into **Applications** | Open The Curator. macOS stops it the first time: click **Done** | **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway**, confirm, then open The Curator again |
-
-The warning appears because the app is not yet signed by Microsoft or Apple. After the first install the app updates itself. Every file of every version is on the Releases page: https://github.com/talirezun/the-curator/releases
+Which Mac? Apple menu → **About This Mac**: "Chip: Apple M…" is an Apple chip, "Processor: Intel…" is Intel. The Intel build has never been run on Intel hardware. Every version: https://github.com/talirezun/the-curator/releases
 
 ## What do I need before I install it?
 
-| Requirement | Detail |
+- **A computer** with macOS, 64-bit Windows 10 or 11 (no ARM build), or Linux.
+- **An API key** from Google Gemini, Anthropic or OpenRouter, only if the app itself should read sources and answer in Ask. With agents only, no key is needed.
+- **Nothing else for the Mac and Windows apps.** Linux needs git and Node.js (the current LTS, 18 at least). Backup on a Mac uses the Mac's own git.
+- **Optional:** a free GitHub account (Backup, a second computer, teams) and Obsidian (the graph).
+
+The Mac app, the Windows app and the browser install are the same program with the same screens. They differ in how they start, update and where data lives.
+
+## How do I install the Mac app, and what is the security warning?
+
+Why it asks: The Curator is not signed with a paid Apple certificate yet, so your Mac does not know who made it and stops it the first time. This is only for the first install; updates inside the app do not ask again.
+
+**macOS 15 (Sequoia) and newer**, one screen at a time:
+
+1. Open the downloaded file (about 140 MB) and drag **The Curator** onto **Applications** in the same window.
+2. Open The Curator from Applications. A message says that Apple could not check or verify it. Click **Done**, not **Move to Trash**.
+3. Apple menu → **System Settings** → **Privacy & Security**. Scroll down to **Security**. Next to the message about The Curator click **Open Anyway**.
+4. A second question appears. Confirm with **Open Anyway** (some versions say **Open**).
+5. Type your Mac's login password if it asks, then **OK**. The Curator opens.
+
+Some people must do this twice. That is normal: start again at step 2.
+**The button is gone?** It stays for about an hour after the app was stopped. Open the app again: macOS stops it again and the button comes back.
+**macOS 13 and 14 (Ventura, Sonoma):** in Finder, hold Control and click the app, then **Open**, then **Open**. This shortcut does not work from macOS 15 on.
+**"is damaged and can't be opened":** that is a build from version 3.30.0 or older. Download the newest one.
+**A message that the app is malware and was moved to the Trash:** stop and report it at https://github.com/talirezun/the-curator/issues .
+
+Data lives in `~/Library/Application Support/The Curator/`, the log in `~/Library/Logs/The Curator/curator.log`. If the app opens empty although you already have a wiki, that is expected: choose your folder in **Settings → Knowledge folder → Choose folder**.
+
+## How do I install the Windows app, and what are the security warnings?
+
+Why it asks: The Curator is not signed with a paid certificate yet, so the browser and Windows do not know it. This is only for the first install; updates inside the app do not ask again. There can be two warnings: one for the download, one when you open the file.
+
+**1. The download is held back.** Which browser?
+
+| Browser | What to press |
 |---|---|
-| Computer | macOS, Windows or Linux. There is a Mac app and a Windows app; Linux uses the browser install. |
-| AI API key | One key from Google Gemini, Anthropic Claude or OpenRouter. Nothing works without one. |
-| Node.js 18 or later | Not needed for the Mac app or the Windows app, which bundle their own. Needed for the browser install; the one-line installers put it in for you on a Mac and on Windows. |
-| Obsidian | Optional, free, for the visual graph: https://obsidian.md |
-| git | Needed for Backup and for updating a browser install. The Windows app carries its own; the Mac app uses the Mac's. |
+| Edge (the Windows default) | Open the downloads list (Ctrl+J). Point at the file and click **…** (More actions), then **Keep**. On the second screen click **Show more**, then **Keep anyway** |
+| Chrome | Open the downloads list (the arrow at the top right) and the file's line. It says the file isn't commonly downloaded. Click **Download suspicious file** (older versions: **Keep**) |
+| Firefox | Open the downloads list (the arrow) and the file's line: "This file is not commonly downloaded." Click **Allow download** |
 
-| Computer | Use | Where |
-|---|---|---|
-| Mac | The Mac app | The download links above, and the next question |
-| Windows | The Windows app (recommended), or the one-line browser installer | See "How do I install the Windows app?" and "How do I install it on Windows?" |
-| Linux | The manual install, or let your coding agent do it | See "How do I install it on Linux?" |
+No warning? Go on. If the browser says the file is dangerous, contains a virus or is blocked by your organization, stop and tell us.
 
-All of them are the same program, one codebase and one release: the Mac app and the Windows app are a window around the same local server the browser install runs, so every screen looks the same. They differ in how they launch, update, where data lives by default, and how they start the MCP server.
+**2. Open the file.** The blue screen "Windows protected your PC" appears. Click **More info** (the small link under the text), then **Run anyway**.
+**3.** **Next**, wait, **Finish** with **Run The Curator** ticked. The app opens with its Setup panel.
 
-## How do I install the Mac app?
-
-1. Download the app for your Mac (links above; about 140 MB, because it carries its own runtime).
-2. Open the downloaded file and drag **The Curator** into **Applications** (the window includes an Applications shortcut).
-3. Open it. macOS refuses the first launch — see the next question.
-
-No Node.js and no Terminal needed. Data lives in `~/Library/Application Support/The Curator/`, the log in `~/Library/Logs/The Curator/curator.log`. You download it once; after that it updates itself. The Intel build comes from the same automated build but has never been run on Intel hardware.
-
-## Why does macOS say the app is blocked or damaged?
-
-The app is ad-hoc signed (sealed against tampering) but has no Apple certificate and is not notarized, so macOS cannot tell who built it. An Apple Developer enrolment is in progress. Until then you allow it once:
-
-| Step | What to do |
-|---|---|
-| 1 | Open the app. macOS says it cannot verify the developer. Click **Done**. |
-| 2 | Go to **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** next to the message about The Curator. |
-| 3 | Confirm. It opens normally from then on. |
-
-Do not leave a long gap between steps 1 and 2 — **Open Anyway** only appears for a while after a blocked launch. On macOS Ventura and Sonoma (13 and 14), right-click → **Open** → **Open** still works; on Sequoia (15) and later it does not. If you see a different dialog, report it on GitHub.
-
-If macOS says the app **"is damaged and can't be opened"** with no **Open Anyway**, you have a build from v3.30.0 or earlier, which shipped with a broken signature: download the current version. Later updates do not repeat any of this, because the app fetches its own updates.
-
-## How do I install it with one command on a Mac?
-
-Open Terminal and paste this single line:
-
-```
-curl -fsSL https://raw.githubusercontent.com/talirezun/the-curator/main/install.sh | bash
-```
-
-The installer installs Node.js and git if missing, downloads the project into `~/the-curator`, installs dependencies, builds **The Curator.app**, and opens the app in your browser. Then open Finder, go to `~/the-curator/`, and drag **The Curator** into your Dock; one click launches everything from then on. You run the command once.
-
-## How do I install the Windows app?
-
-1. Download the installer: https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe . It needs 64-bit (x64) Windows 10 or 11; there is no ARM build yet.
-2. Open it. Windows shows **"Windows protected your PC"** because the installer is not code-signed yet: click **More info**, then **Run anyway** (once, on the first install).
-3. **Welcome** (click **Next**), installing (wait), **Finish** with **Run The Curator** ticked. The app opens and its Setup panel takes over.
-
-No administrator prompt, no folder to choose, no terminal: the app carries its own Node.js and git. It installs for your Windows account only, in `%LOCALAPPDATA%\Programs\The Curator`, with a **The Curator** shortcut on the Desktop and in the Start menu.
+No administrator rights and no folder to choose. The app carries its own Node.js and git. It is installed for your Windows account, with a shortcut on the Desktop and in the Start menu. If an antivirus removes the file, allow that one file and download it again.
 
 | What | Where |
 |---|---|
-| Your knowledge, API keys, settings and Backup history | `%LOCALAPPDATA%\TheCurator\App` (knowledge in `App\domains`, unless you choose another folder). Never touched by an update or an uninstall. |
-| Logs | `%LOCALAPPDATA%\TheCurator\logs\curator.log` |
-| The bundled git (for Backup) | MinGit from Git for Windows, inside the program folder; you do not need Git for Windows and it never opens a sign-in window. Licences are in `resources\THIRD-PARTY-NOTICES.txt`; GPL, LGPL and MPL sources are attached to the same GitHub release. |
+| The program | `%LOCALAPPDATA%\Programs\The Curator` |
+| Knowledge, keys, settings, Backup history | `%LOCALAPPDATA%\TheCurator\App` (knowledge in `App\domains` unless you chose another folder). An update or uninstall never touches it |
+| Logs | `%LOCALAPPDATA%\TheCurator\logs` |
 
-**Uninstall:** Settings, Apps, Installed apps (Windows 10: Apps & features), **The Curator**, Uninstall. That removes the program and shortcuts only; your data stays in `%LOCALAPPDATA%\TheCurator\App`, so installing again brings everything back. To remove your data, delete that `App` folder — not the whole `%LOCALAPPDATA%\TheCurator` folder if you also have the browser install, whose private Node.js and git are there.
+## There is no "Run anyway" or "Open Anyway" button. What now?
 
-**Folders on Windows.** When you choose a knowledge folder the app checks Windows' rules and says in plain words what is wrong, changing nothing: OneDrive busy or not running; Controlled folder access blocking a protected folder (Documents, Desktop, Pictures, Music or Videos) (choose another, or allow The Curator in Windows Security, Virus and threat protection, Manage ransomware protection, Allow an app through Controlled folder access); a path over 247 characters (warning over 120); a reserved name such as CON; a whole drive such as `D:\`; an unreachable network folder; a read-only folder; no drive letter; or the app's own program or working folders, however the path is spelled. If the folder already set breaks a rule, the app reads and writes nothing there and the Domains page says why; move it with File Explorer into your user folder and choose it again.
+| Case | How to tell | What to do |
+|---|---|---|
+| A work or school computer that someone manages | Your organization can remove the button | Ask the administrator to allow or install it, or use your own computer |
+| Smart App Control (Windows 11) | Windows Security → **App & browser control** shows Smart App Control as on | It blocks unsigned apps it does not know, and Microsoft offers no exception for one app. The Windows app cannot be installed there until it is signed. You can try the one-line browser install below; with Smart App Control on it is **not tested** |
+| Windows in S mode | **Settings → System → Activation** names S mode | Only apps from the Microsoft Store run, and by Microsoft's list for S mode PowerShell is blocked too, so neither install works. Use another computer. Leaving S mode is free but cannot be undone: that is your own decision |
+| A managed Mac | No **Open Anyway** right after the app was stopped | Ask the administrator |
 
-**"The Curator could not start" because its program files are incomplete:** nothing was read or changed. Download the installer again and run it; the app finds your notes and settings.
+Do not turn a protection off for this.
 
-## How do I install it on Windows?
+## How do I install it on Windows in the browser, with one line?
 
-Two ways, neither needing administrator rights: **the Windows app** (recommended; previous question) or the **one-line browser installer**, which runs The Curator in a browser tab. For the browser installer, press Start, type `PowerShell`, open **Windows PowerShell** (not Command Prompt), paste this and press Enter:
+The second way on Windows: The Curator runs in a browser tab. Press Start, type `PowerShell`, open **Windows PowerShell** (not Command Prompt), paste this line and press Enter:
 
 ```
 irm https://raw.githubusercontent.com/talirezun/the-curator/main/install.ps1 | iex
 ```
 
-It takes 2 to 5 minutes and needs 64-bit Windows 10 (1809 or newer) or 11 and about 500 MB free. It downloads its own private Node.js (24 LTS) and git (checked against fixed checksums), puts the app in `%USERPROFILE%\the-curator`, and opens it in your browser. It leaves two icons, on the Desktop and in the Start menu folder **The Curator**: **The Curator** starts it, **Stop The Curator** stops it. With the Windows app also installed, all three names end in **(browser)**, so neither overwrites the other. Knowledge lives in `%USERPROFILE%\the-curator\domains`. To update, press Update in Settings or run the same command again (it repairs and updates, never touches notes, keys or settings). For another port, put `PORT=3334` in the `.env` file there. Logs: `%LOCALAPPDATA%\TheCurator\logs` (`server.log`, `install.log`). It stops with a plain message for a locked-down PowerShell, 32-bit or too-old Windows, under 500 MB free, a different signed-in account, or a program such as Claude Desktop still using its Node.js (quit it and re-run). If `irm` is "not recognized", you are in Command Prompt.
+It takes 2 to 5 minutes, needs 64-bit Windows 10 (1809 or newer) or 11 and about 500 MB, and no administrator rights. It ends with "Done. The Curator is installed." and the browser opens. Two icons stay on the Desktop and in the Start menu: **The Curator** starts it, **Stop The Curator** stops it (with "(browser)" in the name when the Windows app is installed too). Closing the tab does not stop it.
 
-## Can I have the Windows app and the browser install on the same PC?
+| What you see | What to do |
+|---|---|
+| `irm` is not recognized | You are in Command Prompt; open Windows PowerShell |
+| "The installation stopped." | Paste the line again. If it stops again, copy the text between "copy from here" and "copy to here" and send it to whoever helps you |
+| PowerShell is locked down | A work or school setting: ask the administrator |
+| A program is still using a file | Quit the Claude app from the tray by the clock, run the line again |
+| Port 3333 is used | Put `PORT=3334` in the `.env` file in `%USERPROFILE%\the-curator` |
 
-Yes. They keep separate settings and copy nothing from each other. To open your existing notes in the app: double-click **Stop The Curator**; in the app, **Settings → Knowledge folder → Choose folder** and pick `%USERPROFILE%\the-curator\domains` (nothing is copied or moved); paste your API key again; if you used Backup, connect it in the app to the same repository and it carries on the same history; then connect the Claude app again in **Setup › Connect your AI agent**. Run only one at a time; the app warns "Another Curator is running over this same knowledge folder".
+Knowledge lives in `%USERPROFILE%\the-curator\domains`. To update, press Update in Settings or run the same line again.
+
+## How do I install it with one command on a Mac?
+
+Only if you prefer a browser tab to the app. Open Terminal and paste:
+
+```
+curl -fsSL https://raw.githubusercontent.com/talirezun/the-curator/main/install.sh | bash
+```
+
+It installs Node.js and git if missing, puts the project in `~/the-curator`, builds a Dock launcher and opens the browser. Then drag **The Curator** from `~/the-curator/` into your Dock.
 
 ## How do I install it on Linux?
 
-Linux runs the browser install, the same program. You need git and Node.js (current LTS recommended, 18 minimum).
+Linux runs the browser install. You need git and Node.js (the current LTS, 18 at least).
 
 ```
 git clone https://github.com/talirezun/the-curator.git
@@ -133,70 +150,132 @@ npm install
 CURATOR_NO_OPEN=1 npm start
 ```
 
-Then open **http://localhost:3333** in any browser. Stop it with Ctrl+C.
-
-| Setting | What it does |
-|---|---|
-| `CURATOR_NO_OPEN=1` | Stops the server trying to open a browser for you. |
-| `DOMAINS_PATH=/path/to/your/knowledge` | Puts your knowledge folder somewhere other than `~/the-curator/domains`. The folder picker needs zenity, kdialog or yad on Linux; otherwise paste the full path. A folder set in **Settings → Knowledge folder** takes priority. |
-| `PORT=4000` | Changes the port if 3333 is taken. |
-
-To update, run `git pull && npm install` in the `the-curator` folder and restart the server.
+Then open **http://localhost:3333**. Stop it with Ctrl+C; start it again with the last line. Update: stop it, `git pull && npm install`, start it. `PORT=4000` changes the port; `DOMAINS_PATH=/path` puts the knowledge folder elsewhere (a folder set in **Settings → Knowledge folder** wins). The folder picker needs zenity, kdialog or yad; otherwise paste the path. The fast lane and the one-press connections are not measured on a real Linux computer.
 
 ## Can my coding agent install it for me?
 
-Yes, and on Linux it is the easiest route. On Windows, tell the agent to run the one-line PowerShell installer. Any CLI-aware coding agent (Claude Code, Cursor, Cline, Aider, GitHub Copilot CLI) can do the clone, `npm install`, the Mac app build and the first launch. The user guide on GitHub has a copy-paste prompt for this, which tells the agent not to ask for your API key: you paste that into the app yourself.
+Yes: any agent that can run shell commands (Claude Code, Cursor, Cline, Aider, GitHub Copilot CLI). On Linux it is the easiest way. The prompt to paste, which tells the agent not to ask for your API key: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#20-install-with-a-coding-agent
 
-## Where do I get an API key, and which provider should I pick?
+## Can I have the Windows app and the browser install on the same PC?
 
-| Provider | Free tier | Notes | Where |
+Yes. They share no settings. To open your existing notes in the app: double-click **Stop The Curator**; in the app **Settings → Knowledge folder → Choose folder**, pick `%USERPROFILE%\the-curator\domains` (nothing is moved); add your API key again; connect Backup to the same repository; connect the Claude app again in Setup. Run only one at a time.
+
+## Which folder rules does Windows have?
+
+The app checks the knowledge folder and says in words what is wrong, changing nothing. It refuses a whole drive, a path over 247 characters, a reserved name such as CON, a read-only or unreachable folder, and its own program or working folders. If Controlled folder access blocks Documents, Desktop, Pictures, Music or Videos, choose another folder or allow The Curator in Windows Security. With OneDrive, wait until the folder is up to date. "The Curator could not start" because program files are incomplete: download the installer and run it again; your notes and settings are found.
+
+## Where do I get an API key, what does it cost, and can I do without?
+
+| Provider | Free tier | Where | Notes |
 |---|---|---|---|
-| Google Gemini | Yes, with strict daily quotas | Recommended. The lowest pay-as-you-go cost and the app's default. | https://aistudio.google.com/app/apikey |
-| Anthropic Claude | No, paid only | Defaults to Claude Haiku 4.5. Claude Haiku 5.5 is far cheaper, can build the wiki, and is what Settings recommends for add: it kept 88% of the facts against 39% for Gemini's default on a 7 November 2026 test. | https://console.anthropic.com/ |
-| OpenRouter | Free `:free` models exist for Ask, with a daily request cap; none is listed for building the wiki | One key onto many vendors. It can build your knowledge on several hand-measured paid models, listed live in Settings. | https://openrouter.ai/keys |
+| Google Gemini | Yes, with strict limits | https://aistudio.google.com/app/apikey | The app's default. Sign in, **Create API key**, copy it. For more than a few articles set up billing there |
+| Anthropic | No, paid | https://console.anthropic.com/settings/keys | Claude Haiku 5.5 is the cheapest there and kept the most facts in our test |
+| OpenRouter | Some free models for Ask only | https://openrouter.ai/settings/keys | One key for many makers' models |
 
-Gemini key: sign in at the link, click **Create API key**, copy it (starts with `AIza`, about 40 characters). Strongly recommended: **Set up Billing** in the same console. The free tier is enough to try a few articles, but Gemini 2.5 Flash Lite there is capped at 15 requests per minute, 1,000 per day and 250,000 tokens per minute, and a batch of 5 to 10 PDFs can stall with `429 RESOURCE_EXHAUSTED`. Most paying users spend 1 to 10 euros a month.
+**Put it in:** **Settings → AI model & keys**, **Add key** on the provider's row, paste, **Save**. The row turns to **Ready**. To check it: **Settings → General → Verify AI connection** (one tiny paid request).
 
-An API key is like a password. Never share it or post it.
+**Cost:** the app is free; the provider bills you. One heavy month on a Gemini Flash Lite model (about 50 long articles and daily questions) came to about 5 euros; most people pay 1 to 3. The app shows the price before you add a source. Prices per model are in the overview file.
 
-## Where are my API keys stored?
+**Without a key** you can still: connect agents, keep projects, briefs and handoffs, read your pages, use Backup and the free Health repairs. Your own agent can also write wiki pages through The Curator, on its own plan. You cannot add sources in the app or use Ask. In Setup press **I only use agents**.
 
-In `.curator-config.json` on your own computer, written with permissions `0600` (only your user account can read it; on Windows the file is in your own user folder, readable only by you and administrators). Keys are never committed, never backed up, and sent only to the provider you call — directly, through no project server.
-
-The browser install can also read `GEMINI_API_KEY=...` from a `.env` file; keys saved in Settings take priority, and a `.env`-only key does not tick off Setup. The Mac and Windows apps use Settings only.
+A key is like a password: never share it, and never paste it into this chat. It is kept in a file on your computer that only your account can read (`.curator-config.json`), is never backed up, and goes only to its provider.
 
 ## What happens the first time I open it?
 
-A **Setup** panel opens on the right on a new install and never blocks the app. Its head reads **"Setup · N left"**: what Setup can fix on this computer. It opens on ONE card, the next thing to do: **Connect…** or **Update…** shows what will change, then one button writes it and leaves one line with **Undo**; **Let my agent do it** copies a prompt instead. The sections: **Get started** (an API key and a first domain; "I only use agents" skips the key), **Your brain** (a first source, then Ask), **Connect your AI agent**, **Team's brain** and **Messaging** (optional), **Agents' brain** (a project, its brief, its agent instructions and a first handoff), and **Orchestrate** (optional, never counted). **What you came for** (four ticks) decides what counts, so a first run reads "0 of 4 ready" on every computer; a section that is not ready is a Needs you row on Home with **Fix in Setup**. Close it with **Close Setup** or the ×; it does not reopen by itself. Reopen it from the **Setup** entry at the bottom of the rail (its ring shows N/M, with a ◆ when a section needs you) or any **Fix in Setup** door.
+The **Setup** panel opens on the right, once, and never blocks the app. Its head says **"Setup · N left"**: what Setup can fix on this computer. It shows one card, the next thing to do, and under it one line per project and per agent on this computer. A card's button (**Set up…**, **Connect…**, **Update…**, **Add…**) shows first what will change; a second press does it and leaves a line with **Undo**. **Let my agent do it** copies a prompt instead. **Fix everything on this computer…** does several at once.
 
-## How do I orchestrate several agents on one project?
+On a first run it asks "Already using The Curator on another computer?". **More, when you need it** holds Your brain, Team's brain, Backup, Messaging, Orchestrate, **Join a Team project** and **Recent changes** (Undo for 30 days). Close it with ×; open it again with **Setup** at the bottom of the rail or any **Fix in Setup** button.
 
-For one person. Open **Setup › Orchestrate**, or **Orchestrate this project** on the project's Setup line (offered once two or more agents have saved on it). Step 1 chooses the one agent that plans; step 2 lists the others, ticked. The app writes one setting and never the plan: the planning agent writes the Tasks (`SPEC.md`) when asked to continue, and the others report on their own tasks. The project's first tab then reads **Tasks**: a list in Simple, a Board in Pro, with six states (To do, In progress, In review, Merged, Blocked, Canceled). A blocked task, or a merge that touches money, security or your data, shows as Needs you. Home's **Who is working where** shows each agent's task. Undo works for 30 days, and turning it off keeps every file. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
+## How do I connect Claude Code, the Claude app, Codex, Antigravity, OpenCode or Cursor?
 
-## How do I connect my AI agent?
+An agent harness is the app an AI agent runs in. Connecting it adds The Curator's small local program (the MCP server) to its settings, and two skills. Do it on each computer.
 
-Setup's **Connect your AI agent** section: pick the agent harness (the app an AI agent runs in) and what it is for (**Knowledge**, **Build a project**, **Join a team**), then either **Connect it for me** (a preview, a kept copy of each file, Undo for 30 days, then a live checklist that turns green at the harness's first real call and save) or **Let my agent do it** (one prompt your agent runs as `my-curator setup`). Five harnesses are automatic (Claude app, Claude Code, Codex, Antigravity, OpenCode); every other one is Custom. Claude Code reads `CLAUDE.md`; Codex, OpenCode and Antigravity read `AGENTS.md`; the Claude app's chat reads none. Setup never installs hooks, commits, or edits text you wrote inside The Curator's section, prefers adding to an existing file, and "Keep it on this computer only" keeps a new file out of a team repository. The Claude app's settings are written only with the app fully quit (the button reads Connect after quitting Claude); its skills are two ZIP files you upload yourself. Restart the harness when Setup says to. What each press writes, per operating system: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do
+1. Open **Setup**. Under **Agents** press the harness's line, then **Connect…**.
+2. Read what changes, then press **Connect**. The card becomes a done line with **Undo**.
+3. Restart the harness (table). Ask it: "What domains does my Curator have?" When it answers with your domains, the connection works.
 
-An older agent-instructions section in `CLAUDE.md` or `AGENTS.md`, or older skills, show **Update available · still works**: one optional **Update** button, never a need, never counted in "N of M".
+**The harness is not in the list?** Open it once so that it creates its settings, then look again. Or use the full list: **Your brain**, at the bottom of the sidebar **Connect a chat app** (it lists every harness, not only chat apps): pick yours, choose **Knowledge** or **Build a project**, **Continue**, then **Connect it for me** or **Let my agent do it**.
 
-To undo a connection on one computer: Setup › the agent harness › **Remove from this computer**: a preview, only The Curator's entry and skills come out, Undo for 30 days.
+| Harness | What is special | After connecting | Project file it reads |
+|---|---|---|---|
+| Claude app | Quit it fully first (Mac: Command-Q; Windows: right-click its icon by the clock → **Quit**). The button reads **Connect after quitting Claude**. Then **Download the skills** and upload both ZIP files in the Claude app: Customize → Skills → Upload a skill | Open it again | None for its chat |
+| Claude Code | In Setup it is "Claude Code (terminal)"; the Code tab inside the Claude app belongs to the Claude app's line | Start a new session | `CLAUDE.md` |
+| Codex | | Restart Codex | `AGENTS.md` |
+| Antigravity | | Restart Antigravity | `AGENTS.md` (also `GEMINI.md`, never `CLAUDE.md`) |
+| OpenCode | | Restart OpenCode | `AGENTS.md`, else `CLAUDE.md` |
+| Cursor and every other | Not one press. In the full list pick **Custom agent harness** (or "Cursor (custom)"), type its name, **Copy the prompt**, paste it into that harness; it adds the entry after you agree | As the harness says | `AGENTS.md` |
+
+On Linux the Claude app has no official build. Verified on a real Windows PC with version 4.18.1: OpenCode, Codex, the Claude app and Antigravity each connected and saved. A website such as ChatGPT in the browser cannot connect: it cannot start a program on your computer.
+
+**Most likely problem:** "Waiting for … to start it" or "Not started yet". The harness reads its settings only when it starts: quit it completely, open it, ask it something about The Curator, then **Check again**. If Setup will not write a file it says why; then use **Let my agent do it**. If an agent "didn't confirm the connection", Setup took its change back: press **Copy what happened** and send it to us.
+
+Setup never installs hooks, never commits, never puts a key into these files, and keeps a copy of every file it changes. What each press writes: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do
+
+## How do I start a project that my agents continue?
+
+1. **Agents' brain** → **+ New project**. A project lives in a domain, so make one first if you have none. Type a name, **Create project**.
+2. **Setup for this project** (top of its page) → **Set the folder**: the folder on this computer that holds the project's files.
+3. Setup's card for agent instructions: **Update…**, read it, **Update**. It adds a short section to `CLAUDE.md` or `AGENTS.md` and a small file `.curator-project`. In a team's repository you can choose **Keep it on this computer only**.
+4. Open the harness in that folder and say "continue". Then ask it to "save where we are".
+5. The save appears as a dot on the project's **Handoffs** tab, and the harness says **Can continue**.
+
+Optional: write the **Brief** (tab **What they read**): what the project is, its rules, its settled decisions.
+
+## My agent does not see the project, or does not save. What do I check?
+
+Ask which agent harness, and whether the agent can name your domains ("What domains does my Curator have?").
+
+| What you find | Cause | What to do |
+|---|---|---|
+| It knows nothing of The Curator | Not connected here, or not restarted | Setup, the harness's line: **Connect…** or **Reconnect…**; then quit and reopen the harness |
+| It has old tools or old behaviour | It still runs the program from before an update | Quit and reopen the harness, not only its window |
+| It sees your domains but not this project | It was opened in another folder, or the folder has no `.curator-project` | Say it: "Continue project NAME from The Curator". Then set the folder and the instructions in **Setup for this project** |
+| It reads but never saves | Nothing can force an agent to save | Say "save where we are". Check in Setup that both skills and the instruction file are there. Some small models forget |
+| It saved, but the other computer does not show it | The handoff has not travelled | **Back up now** on the computer that saved, then on this one; or keep the computers in step |
+| "Saves under another name" | Two harnesses share one handoff | On the project page copy the fix message and paste it into that harness |
+| An instruction file is missing on this computer | It travels by the project's own git | Commit and push there, `git pull` here |
+| Antigravity says "models unavailable" | An old Curator section in `AGENTS.md` or `GEMINI.md` | Setup: **Update…** |
+
+In a terminal, `my-curator doctor` prints what is connected here (only with the browser or developer install).
+
+## Something is red or amber, or says "Needs you". What now?
+
+| Mark | Meaning | What to do |
+|---|---|---|
+| Red, "An agent can't work" | The last connection failed | Press its button in Setup; the card says what was tried |
+| Amber ◆, "Needs you" | A choice or a missing piece only you can settle | Press the row's one button (**Fix in Setup**, **Back up now**, **Review…**, **Read the task…**) |
+| Grey, "Update available" | It still works; a newer text or skill exists | Press it when you have time |
+| Grey, "Folder not set", "Not connected", "Not committed yet", "Not checked here", "Ready to start" | A fact, not a fault | Nothing, unless you want to work there |
+| A red banner "can't read its settings file" | A damaged settings file | Its own answer below |
+| An error with a code | | The error file |
+
+**Home** lists everything that needs you, one row each. An optional row offers **Not now · back in 3 days**. **Settings → General → Run system check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
 
 ## What do the states of an agent harness on a project mean?
 
-Every screen (Home, the sidebar, Setup, the project page) uses one state per harness and project. **Can continue**: everything is in place here and it has saved from this computer. **Needs you**: a piece is missing on this computer (◆, counted, with **Fix in Setup**). **Not here yet**: it saved the project on another computer, never here (quiet, not counted). **Not on this project**: it has never saved the project anywhere, so it raises no notices there until its first save or until the orchestrator gives it a task. **Not connected here · removed from this computer**: you used **Remove from this computer** (quiet). An earlier Curator section in an instruction file is a grey **Update available · still works**. **Claude Code (terminal)** is the command-line Claude Code, named apart from the Claude app's Code tab. A harness is **in use** on this computer when its connection is open now, it called The Curator from here in 14 days, saved this project from here in 30, or was added here; only those raise ◆, the others read "Set up later". Details: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#which-harnesses-count-on-a-project-v4180
+**Can continue**: everything is in place and it has read or saved the project from this computer. **Ready to start**: connected, nothing to fix, not used on this project here yet; say "continue" in it. **Needs you**: a piece is missing here. **Not on this project**: it never saved the project anywhere; quiet. **Not connected here · removed from this computer**: you removed it; quiet. **1 of 2 skills**: press **Add…** in Setup. **Update available**: it still works. **Connected · entry not found**: it works, but its settings entry is not where The Curator looks. Home's "in use now" means it asked The Curator in the last 10 minutes, "open now" that its connection is open. Another computer is always shown "as of its backup".
 
-## How do I connect a provider?
+## How do I go back, undo something, or remove The Curator?
 
-**Settings → AI model & keys**. Under **Providers** each provider has one row: its name, **Ready** or **Not connected**, the key's last four characters, and one button.
+| You want to | Do this |
+|---|---|
+| Undo a change Setup made | **Undo** on its line, or Setup → **More, when you need it** → **Recent changes**, for 30 days, on the computer that made it |
+| Disconnect one agent harness | Setup → its line under **Agents** → **Remove from this computer…** → **Remove** (or **Keep it**). Only The Curator's entry and skills come out; your files stay. The Claude app must be quit first; its uploaded skills you remove in the Claude app. For Cursor and other custom ones delete the `my-curator` entry in their MCP settings |
+| Undo a Health repair or merge | The domain's **Health** tab → **Recent changes** → **Undo**, 30 days |
+| Get a deleted domain or project back | **Settings → Trash → Restore** |
+| Undo adding a source | There is no button; only GitHub's history through Backup |
+| Stop Backup | **Backup** → **···** → **Disconnect…**; files on both sides stay |
+| Leave a Team project or Shared Brain | Their own answers |
+| Go back to an older version | No button for it. The apps: install an older version from the releases page the way you installed the first one. Your notes, keys and settings are outside the app and stay. The browser install: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#going-back-to-an-earlier-version |
+| Uninstall the Windows app | **Settings → Apps → Installed apps → The Curator → Uninstall**. Your data stays in `%LOCALAPPDATA%\TheCurator\App`; delete that folder only if you want the data gone too |
+| Uninstall the Mac app | First remove it from your agent harnesses in Setup, quit it, then drag The Curator from Applications to the Trash. Your data stays in `~/Library/Application Support/The Curator/` |
+| Uninstall the browser install | Copy `the-curator/domains` somewhere safe first: it is your knowledge. Then delete the `the-curator` folder and the icons |
 
-| Button | On which row | What it does |
-|---|---|---|
-| **Add key** | A provider with no key | Opens the field to paste one in. Click **Save**. |
-| **Replace key** | A provider that already has one | The same field, over the existing key. |
-| **Disconnect** | A provider that already has one | Removes that key entirely. |
-| **Test this key** | OpenRouter only | Checks the credential with OpenRouter. Spends nothing; confirms the key, not any model. |
+Your pages are plain Markdown files, so you can open them in any editor with or without The Curator.
 
-Local models (Ollama, LM Studio, llama.cpp) are not supported yet; Pro names them in one sentence.
+## How do I replace, test or remove an API key?
+
+**Settings → AI model & keys**: each provider has one row with **Ready** or **Not connected** and the key's last four characters. **Replace key** opens the field; in it are **Save**, **Disconnect** (removes the key) and, for OpenRouter, **Test this key** (free). The browser install also reads a key from a `.env` file; a key saved in Settings wins. Local models (Ollama, LM Studio, llama.cpp) are not supported yet.
 
 ## Which model builds my wiki, and how do I change it?
 
@@ -217,76 +296,48 @@ Ask is a separate lane, chosen per message in the composer.
 
 ## How is Claude Haiku 5.5 priced, and which Anthropic models are offered?
 
-Claude Haiku 5.5 costs $0.10 in and $0.50 out per million tokens, a tenth of Haiku 4.5, on any call whose prompt is up to 100,000 tokens; a call over that pays five times as much on every token. A conversation question stays far below the line; the first call of adding a source into a large wiki does not. The Curator charges each call at its own rate, and estimates and the budget cap assume the higher rate for any call that could cross. On a 3,300-page wiki it cost under half of Haiku 4.5 per add. The Anthropic default stays Haiku 4.5. Offered: the current generation and the one before (Haiku 5.5 and 4.5, Sonnet 5.5 and 5, Opus 5.5 and 5). A saved pick of a retired model moves forward to the same family's newest, with a one-time note.
+The low rate holds for any call whose prompt is up to 100,000 tokens; a longer prompt pays five times as much on every token of that call (prices: overview file). A question in Ask stays far below the line; the first call of adding a source to a large wiki does not. The Curator charges each call at its own rate and estimates with the higher one where a call could cross. On a 3,300-page wiki it cost under half of Haiku 4.5 per add. The Anthropic default stays Haiku 4.5. Offered: Haiku 5.5 and 4.5, Sonnet 5.5 and 5, Opus 5.5 and 5. A saved pick of a retired model moves forward to the newest of its family, with a one-time note.
 
 ## How do I start and quit the app?
 
-**The Mac app.** Open it from Applications or the Dock. It opens in its own window, no browser tab, and picks a free address each launch (no `localhost:3333`).
+| Install | Start | Closing the window or tab | Quit |
+|---|---|---|---|
+| Mac app | Applications or the Dock | Hides it; work goes on | Command-Q, or Dock icon → **Quit** |
+| Windows app | Start menu or Desktop | Quits; with the tray icon on it hides to the tray | **File → Exit**, or **Quit The Curator** in the tray |
+| Browser install | **The Curator** icon, or `node src/server.js`, then http://localhost:3333 | Keeps running | Mac: Dock icon → **Quit**. Windows: **Stop The Curator**. Terminal: Ctrl+C |
 
-| You do | What happens |
-|---|---|
-| Close the window, red button or Command-W | The window hides; the app and any work keep running. |
-| Click the Dock icon again | The same window comes back. |
-| Open The Curator a second time | "The Curator is already running"; the existing window comes forward. |
-| Quit, Command-Q or Dock icon → **Quit** | If an add, compile or update is running, **"Quit now?"** offers **Keep working** (default) and **Quit anyway**. |
-
-**The Windows app.** Open it from the Start menu or Desktop; one copy runs at a time. With the tray icon off (default), closing the window quits, asking first if a write is running. With the tray icon on, closing hides it to the tray; quit with **Quit The Curator** in the tray or **File → Exit**. **Help** holds **Check for Updates…** and **About The Curator**.
-
-**The browser install.** Click **The Curator** in your Dock, or run `node src/server.js`, then open http://localhost:3333.
-
-| You do | What happens |
-|---|---|
-| Close the browser tab | The server keeps running at near-zero CPU. |
-| Click the Dock icon again | The tab reopens and reconnects. |
-| Right-click the Dock icon → **Quit** | The server stops. |
-| Press Control-C in the terminal | The server stops. |
-
-There is no **Stop server** button, deliberately. Quitting the browser install does not warn about work in progress, so do not quit during a long add.
+The two apps ask "Quit now?" while a source is being added; **Keep working** is the safe answer. The browser install does not ask, so do not stop it during an add. "The Curator is already running" means a window is open: look in your other Spaces, the Dock or the tray.
 
 ## How do I update to a new version?
 
-**The Mac app updates itself.** **The Curator → Check for Updates…** in the menu bar, or **Settings → General → Software update → Check for updates**. It downloads, checks, swaps in and restarts, with no Gatekeeper prompt; your brain, keys and Backup settings are untouched. If a check fails it says why and your current copy keeps working. If it says the release list from GitHub did not arrive in full, the connection was slow: try again.
+**Settings → General → Software update → Check for updates**, then **Download and install**, then **Restart and finish**. The Mac app has the same in its menu (**The Curator → Check for Updates…**), the Windows app under **Help**. Your pages, keys and Backup stay, and there is no new security warning. Afterwards quit and reopen your agent harnesses, because they still run the old copy.
 
-**The Windows app updates itself.** **Help → Check for Updates…** or **Settings → General → Software update**, then **Download and install**. The setup program is downloaded to `%LOCALAPPDATA%\TheCurator\updates` and checked (size, SHA-256 and version must match GitHub's; a failing file is never run). **Restart and finish** closes the app, installs silently and reopens it; your data is never touched. If Claude Desktop is connected, it keeps a copy of the app running, so the update stops before changing anything and offers **Close the connection and update** (then quit and reopen Claude Desktop), or quit Claude Desktop and press **Restart and finish** again. If an update does not finish, the app says so; the log is `%LOCALAPPDATA%\TheCurator\logs\update-install.log`, and running the kept setup (or the installer downloaded again) repairs the app with your data intact. Let an agent's save finish before **Close the connection and update**. If your Windows user folder name contains an apostrophe, quit The Curator yourself before running an installer by hand.
-
-**The browser install updates in place.** **Settings → General → Check for updates**, then the install button; it replaces its program files, reinstalls dependencies and restarts. From the terminal: `cd ~/the-curator && git pull && npm install`, then restart. If your local build is newer than the published one (you work on the code), no install button is offered, so your commit is not discarded.
-
-With Pro on, **Settings → General** shows which install you have (the **This install** line, and **Install mode** in System check: "Source install (git checkout)" or "Packaged app").
+- **Mac app:** if a check or download fails, it says why and your current copy keeps working. "The release list did not arrive in full" means a slow connection: try again.
+- **Windows app:** if the Claude app is connected, the update stops before changing anything: wait until no agent is saving, then **Close the connection and update**, or quit the Claude app and press **Restart and finish** again. If an update does not finish, run the downloaded installer again; the log is `%LOCALAPPDATA%\TheCurator\logs\update-install.log`.
+- **Browser install:** the same page replaces the program files and restarts. In a terminal: `git pull && npm install` in the `the-curator` folder, then restart.
+- **No install button:** an old Mac app without the updater (use the download link), a local build newer than the published one, or an update error that the page names.
 
 ## How do I find my way around the app?
 
-A narrow icon rail down the left edge, each icon named underneath; then a contextual panel; then the main column. Under 1100px wide the panel narrows (and Setup sits across the top instead of the right side); under 800px it folds away and a **Sidebar** button at the top of the rail slides it out. The mark at the top of the rail takes you **Home**.
+A narrow rail on the left, a side panel, then the page. Under 800 px wide the panel folds behind **Sidebar**.
 
 | Rail item | What it is for |
 |---|---|
-| Home | **Who is working where** first: this computer live — each agent harness "in use now" (asked The Curator within 10 minutes), "open now" (connected, not asked yet) or "used 3 days ago"; harnesses not in use fold into "Set up later here: …". Each other computer "as of its backup", with which harnesses were open and their last saves. Then **Needs you**: one list across the brains and Backup, one row per need, one button (priced when it costs money). An optional need offers **Not now · back in 3 days** (this computer only; never on Backup needs, failures, refusals or costs). Then one card per brain. A Backup need and another computer's newer notes are ONE row with **Back up now**. Pro adds a 24-hour activity strip. |
-| Your brain | Your domains: pages, health, adding sources. |
-| Team's brain | Your **Shared Brains**: one table (Shared Brain · From your domain · You send · You get, one button per row) and one page per Shared Brain. |
-| Agents' brain | Your projects: a notebook your agent harnesses share. |
+| Home | **Who is working where** (this computer live; other computers as of their backup; people in a Team project as of their last update), then **Needs you** (one row per need, one button, with the price if it costs money), then a card per brain |
+| Your brain | Your domains: pages, health, adding sources |
+| Team's brain | Your Shared Brains and what waits to be sent or fetched |
+| Agents' brain | Your projects, and **Agent harnesses** on this computer |
+| Bottom | **Setup**, **Backup**, the **Pro** switch, light or dark, **Settings** |
 
-**Ask** is a button in each brain's header (and on Home); it answers one domain's wiki at a time. **Add** and **Health** are tabs of a domain's page. At the bottom of the rail: the theme toggle, **Setup**, **Backup** (the page "Backup and your computers", button **Back up now**), the **Pro** switch and **Settings**.
-
-The first launch lands on Domains; after that the app opens where you left off. Reading a wiki page is an overlay over the main column (close with Escape, a click outside, or its cross). Pages keep their scroll when you come back; Ask opens at the newest message.
+**Ask** and **Add a source** are buttons on Home; **Add**, **Pages** and **Health** are the tabs of a domain. A page opens beside or over the list; close it with Escape. "1 newer handoff waiting on GitHub" means **Back up now** brings it in.
 
 ## What is Pro mode? I can't find a control the guide describes
 
-One switch, **Pro**, on the rail directly above **Settings** (also in **Settings → General**, Appearance). Off (the default) is the **simple** layout: each screen answers in a sentence and gives the next step. On shows every detail and control, in tables. They are **two layouts of the same data**: a warning, cost, result, refusal or confirmation is never Pro-only, every task can be finished with Pro off, each thing has one name in both, and a non-default Pro setting is said in words in Simple. It is free and saved on this computer only. Pro adds, for example: in **Ask** the Project, length and Model pickers, the From filter, Select, and each answer's model, tokens and the What was read table; in **Settings** the full key rows, per-million rates, All models and Test on my knowledge, Spending limits fields and the System check table; on a **domain's page** and **Projects**, the full tables. Controls marked (Pro) in these files appear only with Pro on. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
-
-**When guiding someone through a screen, first ask whether Pro is on** (the Pro switch at the bottom of the left rail, or Settings → General). If they cannot find a control marked (Pro), tell them to turn Pro on; it changes nothing the app does.
+**Pro** is one switch at the bottom of the rail. Off (the default) each screen answers in a sentence and gives the next step; on, it shows every detail and control in tables. It is free, changes only the layout, and is saved on this computer. A warning, a cost, a refusal or a result is never Pro-only, and every task can be finished with Pro off. Controls marked (Pro) in these files appear only with it on. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
 
 ## What do the small dots and bars on a row mean?
 
-Five visual channels, the same everywhere (the Mac menu bar icon included):
-
-| Channel | What it shows | Example |
-|---|---|---|
-| **Identity dot** | Which domain — one of twelve colours, stored with the domain, so it never changes when other domains are added, deleted or renamed | A domain's dot in the sidebar or Ask |
-| **Freshness dot** | How recent a reading is, as a tier | The dot beside "saved 41 min ago" |
-| **Clock + age** | How recent, in words | "saved 41 min ago" |
-| **Depth bar** | Size or share against a named total | Issues per category in Health, a document against a 200 KB budget |
-| **Tone** | ok, warn, danger or quiet — only as a mark (border, rule, icon), never coloured text | A status line |
-
-No identity colour is used for freshness, danger or warnings. A depth bar turns danger-toned only when its named budget is exceeded, and says so in words too.
+A coloured **identity dot** says which domain; its colour never changes. A clock with words says how recent. A bar shows a size against a named total. Green tick, amber ◆ and red marks say done, needs you and failed, always with a word beside them.
 
 ## What is on a domain's page?
 
@@ -304,7 +355,7 @@ Every row opens in the right-side reader; a Source's reader shows its original f
 
 A domain is a focused knowledge silo: a dedicated wiki for one topic, with its own AI schema, pages, conversations and Obsidian graph cluster. Domains are siloed from each other by default.
 
-Click **Your brain** in the rail. The panel lists every domain under **KNOWLEDGE** with its page count. Markers: **RO** for a read-only Shared Brain; **◆ N** in amber when N choices wait in Health, a **tick** when the last check found nothing, a small hollow ring otherwise (free repairs only, not checked yet, or checked before the wiki changed). Above the list: **New domain** and **Use existing folder**.
+Click **Your brain** in the rail; the panel lists your domains. **RO** marks a read-only Shared Brain copy, **◆ N** that N choices wait in Health. Above the list: **New domain** and **Use existing folder**.
 
 | Action | What happens |
 |---|---|
@@ -357,7 +408,7 @@ Save `.txt` and `.md` as UTF-8. A file in another encoding is still added, but l
 3. Each file shows its own price (for example "≈ $0.020–$0.050"). Pricing is free: no AI call, nothing uploaded. A file already read says "$0 · no AI call".
 4. Press **Add N to the wiki**, which carries the total, for example "Add 2 to the wiki ≈ $0.030–$0.080". It waits while a price is being worked out, so nothing is spent unpriced.
 5. Progress runs in the file's row. Two or more files run as a batch; its spending cap and "re-read files already added" are under **Options**.
-6. One line says what happened — "Added "On Computable Numbers": 9 new pages · 4 updated · 1 note." — and the run tops **Added recently**.
+6. One line says what happened ("Added "On Computable Numbers": 9 new pages · 4 updated · 1 note."), and the run tops **Added recently**.
 
 **Added recently** lists what reached this domain, newest first (from all your computers): the source's file name, when, new and updated pages, and a tag with the run's notes. A row opens its report: new pages, updated ones, every note in full, and the cost (kept for recent runs on this computer).
 
@@ -401,7 +452,7 @@ A still percentage with a moving timer is normal (one AI request can take a whil
 
 ## Is it safe to add the same file twice?
 
-Yes. `report.pdf` always lands on `summaries/report.md`, and entity and concept pages are deduplicated, so a re-add merges. The Curator recognises the file under any name and says what a press would do before spending. A changed file, or one a different model has not read, gets a real reading that adds new pages and mostly-new sentences without changing what is written. An unchanged file on the same model has nothing to add: no button, no AI call — unless a gap remains (a stub page, no Key Takeaways), or it holds figures and was read before Key Facts existed, which gets one more reading with the cost shown first.
+Yes. `report.pdf` always lands on `summaries/report.md`, and entity and concept pages are deduplicated, so a re-add merges. The Curator recognises the file under any name and says what a press would do before spending. A changed file, or one a different model has not read, gets a real reading that adds new pages and mostly-new sentences without changing what is written. An unchanged file on the same model has nothing to add: no button, no AI call, unless a gap remains (a stub page, no Key Takeaways), or it holds figures and was read before Key Facts existed, which gets one more reading with the cost shown first.
 
 There is no list of previously added files in the app. Originals live in `domains/<domain>/raw/` on the computer you added them on.
 
@@ -597,165 +648,115 @@ A merge never loses text: the kept page is the base, bullets join same-named sec
 
 ## How do I back my wiki up to GitHub?
 
-**Backup**, in the rail footer, keeps your knowledge folder (wiki, conversations, project handoffs) in a free, private GitHub repository and shared between your computers. No subscription, no third party. About three minutes, once.
+Backup keeps your knowledge folder in your own private GitHub repository. It is free and takes about three minutes, once.
 
-**Step 1 — a private repository.** github.com/new, any name, **Private**, and leave it empty (no README, .gitignore or license, or the first push fails). Copy the URL.
+1. **A private, empty repository.** On https://github.com/new choose a name and **Private**, tick nothing else (no README, .gitignore or license), **Create repository**, and copy its address.
+2. **A GitHub token** (a password GitHub makes for one app). On https://github.com/settings/personal-access-tokens/new : **Only select repositories** and that one; **Contents: Read and write**; **Generate token**; copy it at once, it is shown only once. It starts with `github_pat_`. A classic token (`ghp_`, with `repo`) also works, but it opens all your repositories.
+3. **Connect.** In The Curator: **Backup** in the rail → **Connect Backup…**. Setup opens: paste the address and the token, choose **Send this computer’s folder** (this is your first computer) or **Start from GitHub’s copy** (another computer already sent it), press **Connect Backup**. You see "Connected to your backup on GitHub."
+4. Press **Back up now** when you start and when you stop working. It brings in what is new on GitHub, then sends what is new here.
 
-**Step 2 — a Personal Access Token.** Recommended: a fine-grained token with **Repository access → Only select repositories** (your repo) and **Contents: Read and write** (Metadata read-only is added automatically); it starts with `github_pat_`. A classic token with the `repo` scope also works and can be set never to expire; it starts with `ghp_`. Copy it immediately.
+**Most likely problems.** "This needs a choice about the files already here": press **Open the Backup page**, then "Files already here and on GitHub? Choose how they combine"; **Merge — keep both** deletes nothing. A refused token: it lacks **Contents: Read and write** or the right repository. Git missing on a Mac: run `xcode-select --install` in Terminal once. A failed connect leaves nothing behind.
 
-**Step 3 — connect.** Click **Backup**. **Connect a GitHub repository** has **Repository URL**, **Personal access token** and **Starting direction**: **Send this computer’s folder** (this computer has the knowledge), **Merge — keep both** (both have content; nothing here is deleted), or **Start from GitHub’s copy** (this computer is empty). Click **Connect** (about 30 seconds). A wrong address or token is named. A connect that does not finish leaves nothing behind. A stale git lock has its own message: quit every Curator window, delete `index.lock` inside `.knowledge-git`, back up again.
+**Back up automatically** (Backup, under Connection; per computer) sends every 15 minutes while the app is open. It only sends; **Back up now** also brings in.
 
-The golden rule: **Back up now** at the start and end of each work session. It brings in what is new on GitHub, then sends what is new here. **Send only** and **Get only** are on the **Changes** tab with Pro on.
+**Backup asks before it deletes a lot** (more than 5 files, a whole domain, or at least 3 files over 10%): "This back up would delete 41 pages from your GitHub backup", with **Cancel**, **Show the pages** and **Delete them**. Not intended? **Cancel** and check that the knowledge folder is the right one and complete. To keep pages another computer removed: Cancel, **···** → **Disconnect…**, connect again with **Merge — keep both**, then **Back up now**.
 
-Backup asks before it deletes a lot: more than 5 files, a whole domain, or at least 3 files over 10% of what it tracks stops with "This back up would delete 41 pages from your GitHub backup", **Cancel**, **Show the pages** and **Delete them**. If the person did not mean it, Cancel and check the knowledge folder is the right one and complete (drive plugged in, cloud folder downloaded). To keep pages another computer removed: Cancel, **Disconnect…** in the "···" menu beside Back up now, connect again with **Merge — keep both**, then **Back up now**.
-
-**Back up now** greys out while something else writes (an add, a Health fix, a Shared Brain send); the page says *Waiting on another write*.
-
-**Back up automatically** (opt-in, Backup › **Connection**, this computer only): every 15 minutes while the app is open it only sends, and pauses on anything that needs a decision ("Automatic backup paused · Back up now to decide").
+**Back up now** is grey while something else writes (*Waiting on another write*). To stop Backup: **···** → **Disconnect…**; your files and the repository stay.
 
 ## What does the Backup page show?
 
-**Backup and your computers.** The headline never says everything is backed up while originals are only here: "Your knowledge is backed up. 97 original files (412 MB) are only on this computer." A picture joins this computer, GitHub and each other computer: what waits to send and to bring in, any newer save waiting on GitHub ("1 newer handoff waiting on GitHub · Back up now brings it in"), and when each computer last backed up. Then rows: Changes (when there are some), the original files (○ Not in the backup · **See which files ›**: sizes by domain, **Show in Finder**, **Copy the list**), and Connection (GitHub token works › **Replace token…**, **Disconnect…**).
+**Backup and your computers**: this computer, GitHub and each other computer, with what waits to be sent, what waits to come in, and when each last backed up. Rows below: Changes, the original files (○ Not in the backup · **See which files ›**) and the connection. An amber ◆ appears only when Backup needs you: changes older than 3 days, a failed backup, a secret in the repository, a folder with its own git history, or connected but never backed up. A grey number is only a count of waiting changes. Pro adds the tabs Now, Changes (with **Send only** and **Get only**) and Connection.
 
-◆ appears only when the backup needs you: changes not on GitHub for 3 days or more, a failed backup, a secret in the repository, a folder with its own git history, or connected but never backed up. **Back up now** is the main button only when there is something to send or a need. Pro adds tabs Now · Changes · Connection. If status cannot be read, the page says so with **Try again**.
-
-The rail's Backup icon shows a grey number while changes wait and nothing is wrong, an amber **◆ N** only when the backup needs you, and nothing otherwise; Home and the Backup page show the same figure. Ask conversations are backed up, so one message adds one change.
-
-Each computer has a **friendly name** ("Mac mini"), changed with **Rename** wherever "This computer: …" appears; it travels by Back up now. Tokens never travel.
+Each computer has a friendly name; change it with **Rename** where "This computer: …" stands. It travels with Back up now.
 
 ## What does "Another install already backs up this folder" mean?
 
 Connect found a hidden `.knowledge-git` folder: another copy of The Curator backs up this folder to a different repository. **Use that repository instead** joins that history, files unchanged. **Set that connection aside…** renames the folder to `.knowledge-git-set-aside-<date>` (never deleted), then press Connect; to undo, disconnect and rename it back. It refuses while a backup, a git write or a page write runs.
 
-## What is backed up and what stays on my computer?
-
-| Backed up | Local only |
-|---|---|
-| All wiki pages | Original source files — your PDFs and text files in `raw/` |
-| Ask conversations | Your AI provider API keys and every other app setting |
-| Domain schemas | The app's own code |
-| Each project's brief, handoffs, journal and Foundations | Each agent harness's MCP entry, skills and hooks |
-| Health dismissals | Your project's code folder, including its `CLAUDE.md`, `AGENTS.md` and `.curator-project` — those travel by the project's own git |
-
 ## How do I set up a second computer?
 
-Install the app, add your API key, click **Backup** and enter the **same repository URL** and **same token**, with **Starting direction** set to **Start from GitHub’s copy**. Click **Connect**; everything downloads (no need to create a domain first). If you left **Send this computer’s folder**, the push is refused because GitHub already has a wiki: choose **Merge — keep both** or **Start from GitHub’s copy**. Setup's **Add this computer** walks the three steps (Backup, each harness, each project folder).
+The first computer must already use Backup and have pressed **Back up now**.
 
-That brings your knowledge folder only. A project's code and its `CLAUDE.md`, `AGENTS.md` and `.curator-project` come by its own git, and each agent harness's MCP entry and skills are connected again on the new computer. **Add this computer** also asks once whether to **Keep your computers in step** (the fast lane): handoffs and Tasks reach the other computer within about 2 minutes while The Curator is open on both, beside Backup and never touching your wiki.
+1. Install The Curator on the second computer. In Setup's first question choose **Yes, add this computer** (or **Setup → More, when you need it → Backup → Add this computer**).
+2. **Backup**: the address of the SAME repository and a GitHub token (tokens never travel; make a new one or use the same), **Connect Backup**. It starts from GitHub's copy; your domains and projects appear. Do not create a domain first.
+3. It asks once "Keep your computers in step automatically?". **Keep them in step** brings handoffs and tasks to your other computers within about 2 minutes while The Curator is open on both. **Not now**: they travel with **Back up now** only. Change it later on Home (**Keep computers in step…**) or in Setup under Backup. Do this on both computers.
+4. **Agent harness**: connect each one here too; a connection never travels. Add your API key here too, unless you only use agents.
+5. **Project folders**: get each project's code with its own git (`git clone` or `git pull`), then press **Use this folder** or choose it.
 
-If you worked on two computers without backing up, **Back up now** commits local changes, merges, then sends; usually cleanly. If the same part of the same page changed on both, it keeps the GitHub version of that section and reports success; your local version is in local git history, recoverable with a git client. Back up at the start and end of every session.
+When it worked, Home shows both computers, and an agent here that you tell "continue" names the newest handoff and the computer it came from.
 
-## Which things back up through The Curator, and which through my project's git?
+| Most likely problem | What to do |
+|---|---|
+| An older handoff opens | **Back up now** on the first computer after its last save, then here |
+| The push is refused, GitHub already has a wiki | Choose **Start from GitHub’s copy** or **Merge — keep both** |
+| `CLAUDE.md`, `AGENTS.md` or `.curator-project` is missing here | They travel by the project's own git: commit and push there, `git pull` here |
+| A harness has no Curator tools here | Connect it in Setup on this computer |
+| The other computer shows old news | It sends only while The Curator is open there |
 
-Three routes, which never mix:
+Keeping in step has been run between two real Macs, not on Windows or Linux.
 
-| What | Where it lives | How it reaches your other computer | What you do |
-|---|---|---|---|
-| A project's brief, handoffs, journal and Foundations; wiki pages; conversations; domain schemas; Health dismissals | Your knowledge folder | Backup, through your private knowledge repository on GitHub | **Back up now**, before you start and after the agent's last save |
-| The project's code, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and `.curator-project` | The project folder, a git clone | The project's own git repository | Commit and `git push` on one computer, `git pull` on the other (the first time, `git clone`) |
-| Each agent harness's MCP entry, the two skills, hooks, the project folder you chose, the Pro switch, API keys, the Backup connection and app settings | That computer | Nothing — they stay on the computer | Set them up once on each computer |
+## What is backed up, what travels by my project's git, and what stays on this computer?
 
-The fast lane, when on, also carries handoffs and Tasks between computers within about 2 minutes (marked "kept in step"). Rows show a route mark: *via Backup*, *from the project's repository*, *this computer only*. **Back up now** backs up your whole knowledge folder, every domain. Source files in `raw/` are never backed up. Full answer, with a diagram: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how
+| What | How it reaches your other computer | What you do |
+|---|---|---|
+| Wiki pages, Ask conversations, domain schemas, Health answers, and each project's brief, handoffs and foundations | Backup, through your private repository | **Back up now** before you start and after the agent's last save |
+| The project's code, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.curator-project` | The project's own git | Commit and `git push`; `git pull` on the other computer |
+| Each harness's connection, skills and hooks, API keys, GitHub tokens, the project's folder, app settings | Nothing: they stay here | Set them up once on each computer |
+| Original source files (your PDFs and texts in `raw/`) | Nothing: they are NOT backed up | Keep your own copy of them |
+
+Files that look like secrets and folders with their own git history are left out; the Backup page names them. The optional fast lane ("kept in step") carries only handoffs and tasks, beside Backup. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how
 
 ## What do I do when I switch computers?
 
-1. On the first computer, before you start: `git pull` in the project folder, then **Back up now**.
-2. Work. A new conversation reads the project's context first; the agent saves handoffs as it goes.
-3. When you stop: make sure the agent saved, then **Back up now** — after the last save — and commit and `git push` the code.
-4. On the second computer: **Back up now**, then `git pull`.
-5. Start a new conversation, or say "continue" in an open one. It opens the newest handoff and should say it came from another computer.
-6. When you stop there, repeat step 3.
+**Before you start:** **Back up now**, then `git pull` in the project's folder. **When you stop:** let the agent save ("save where we are"), then **Back up now**, then commit and `git push` the code. On the other computer do the first line again and say "continue". The agent should name the computer the handoff came from.
 
-| Mistake | What happens | What the app shows |
-|---|---|---|
-| No Back up now after the last save | The other computer opens an older handoff | Here: "N files are only on this computer" with Back up now |
-| No Back up now before starting | Same: an older handoff | "[computer] saved newer notes; they're waiting in your backup on GitHub", with Back up now |
-| Instructions added to `AGENTS.md` but not committed and pushed | The other computer's copy has none; its agent may save under another name | There: "AGENTS.md in [folder] has no Curator instructions". Here: "Not committed to the project's git yet" |
-| `.curator-project` not committed or not pushed | Agents on the other computer can't tell which project the folder is | Here: "isn't committed" or "is committed but not pushed". There: "[folder] has no .curator-project" |
-| No `git pull` on the second computer | It keeps the old files | The same lines, until you pull |
-| A harness never connected on the second computer | No Curator tools there | Its row is not "Can continue"; Setup shows the step left |
-
-## Why isn't my AGENTS.md or CLAUDE.md on my other computer?
-
-Those files live in your project folder and travel by the project's own git, never by **Back up now** (which moves only your knowledge folder). Commit and `git push` them where you changed them, then `git pull` on the other computer; the same for `.curator-project` and `GEMINI.md`. Until then, Setup on the other computer says the file "has no Curator instructions" (or older ones). MCP settings, skills and hooks travel by neither: connect them on each computer.
+If you worked on both without backing up, **Back up now** merges, usually cleanly. If the same part of one page changed on both, GitHub's version of that part stays; yours is in the local git history.
 
 ## Antigravity says "models unavailable" (HTTP 429, RESOURCE_EXHAUSTED) after I added The Curator's instructions. What do I do?
 
-Update the instructions section in `AGENTS.md` or `GEMINI.md`. Antigravity puts those files into the model's system prompt, and Google's service refuses every request while they hold a conditional line telling the reader which scope name to use when it is Claude Code; The Curator's instructions before version 4.16.0 had one. It is not a quota or billing problem, and the same section in `CLAUDE.md` is harmless. In Setup the file is marked "can stop Antigravity answering", with a one-press **Update The Curator instructions**. By hand, write that sentence as `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode, otherwise your agent harness's own name`.
-
-## How do I disconnect back up?
-
-**Backup**, **Disconnect…** in the "···" menu beside **Back up now** (Pro: also on the Connection tab), confirm. Your local files and the GitHub repository stay as they are; reconnect any time. To change the token, use Replace token instead.
+Update the Curator section in `AGENTS.md` or `GEMINI.md`: in Setup press **Update…** on that project. It is not a quota or billing problem. Antigravity puts those files into the model's instructions, and Google's service refused one sentence that The Curator's section had before version 4.16.0. The same section in `CLAUDE.md` is harmless.
 
 ## How do I replace the GitHub token Backup uses, or fix "GitHub rejected the token saved for Backup"?
 
-Without disconnecting. When the token expired or was deleted, Backup says "GitHub rejected the token saved for Backup… Nothing was lost" and opens **Replace the GitHub token**; to renew early, **Replace token…** in the "···" menu beside **Back up now**. Create a new token (Contents: Read and write on the repository, or classic with `repo`), paste it into **New personal access token**, press **Check and save**. It is checked with GitHub against the same repository and saved only if accepted: "GitHub token replaced. Backup uses the new GitHub token from now on." History, repository and files are unchanged. On github.com a read-only token is refused. Each refusal's code is in the error catalogue (curator-errors).
+The token expired or was deleted; nothing was lost. On GitHub make a new one (**Contents: Read and write** on the same repository). In The Curator: **Backup**, the panel **Replace the GitHub token** is open under the message (or **···** → **Replace GitHub token…**). Paste it into **New GitHub token**, press **Check and save**. It is checked with GitHub first and saved only if accepted; history and files stay. Do this on each computer that used the old token.
 
-## What is Shared Brain, and how do I join one?
+## What is Shared Brain, and how do I join or start one?
 
-Shared Brain (opt-in beta, in **Team's brain**) lets a group — a class, a research team, a company — build one shared wiki without merging private data. Solo users do not need it.
+A Shared Brain (opt-in beta, in **Team's brain**) is one wiki a group builds together. You send AI-written summaries of one domain you choose, never your original files; an admin combines them; everyone gets a read-only copy. Solo users do not need it. For shared tasks use a Team project instead.
 
-| | Backup | Shared Brain |
-|---|---|---|
-| People | Just you | Many |
-| What is shared | Your full knowledge folder | Only the domains you opt in |
-| Repository | Yours | The group's |
-| Direction | Both ways | Send to contribute, Get updates for your read-only copy |
-| What appears in your app | Your own pages | A new `shared-<slug>` domain, read-only |
+**Two things easy to confuse.** An **invite code** (starts with `sbi_`) comes from the admin, gives no access by itself and is safe to share in the group. A **GitHub token** is yours alone: make your own and give it to nobody.
 
-**Two things easy to confuse.** An **invite code** (starts `sbi_`) is made once by the admin, holds only metadata (repository, brain name, branch, folder), grants no access, and is safe to share with the group. A **GitHub token** (`github_pat_` or `ghp_`) is your identity: each member makes their own and shares it with nobody.
+**Which token:** if the repository belongs to an organization you are in, or to you, a fine-grained one for that repository with **Contents: Read and write**. If you are a collaborator on somebody's personal repository, a classic one with `repo`: it opens all your private repositories, so set an end date.
 
-**Which GitHub token.** If the group repository belongs to an organization you are in, or to you: a **fine-grained** token for that repository with **Contents: Read and write** (choose the repository's owner as Resource owner). If you are a **collaborator on someone's personal repository** or an **outside collaborator** on an organization's: a **classic** token with **repo** scope — it can read and write every private repository the account reaches, so set an expiry and delete it when you leave. (This follows GitHub's documented limits; not tested live.)
+**Join.** Accept GitHub's invitation. **Team's brain** → **Start or join** → **Join**, paste the invite code, **Continue to join**, paste your GitHub token, choose the domain you share, finish. A `shared-…` domain appears in **Your brain**, marked **RO** (read-only).
 
-**To join.** In **Team's brain**, **Start or join** → **Join** (or a domain's **··· › Join a Shared Brain…**). Paste the invite code, press **Continue to join**, and create your GitHub token at the wizard's token step. Invite codes are GitHub-only.
+**Start one.** **Start or join** → **Start a new one** and follow the wizard: Setup, Your token, Invite, Domains, Save. Save the **admin code** when it is shown: it is shown once and cannot be reissued. Invite people on GitHub as well.
 
-**To start one.** **Start or join** → **Start**, then the wizard: **Setup → Your token → Invite → Domains → Save**. The **admin code** is shown once and stored only when you finish, so save it then; a lost one cannot be reissued. It is a check on the admin's own computer only: who can change the repository is decided on GitHub (Settings → Collaborators). The repository field accepts a pasted GitHub link. The wizard never closes by an outside click; closing with typed text asks "Discard what you typed?" with **Keep editing** focused.
+**Use it.** On its page: **Send** (the price is on the button, it asks first), **Get updates** (free), and for the admin **Combine what people sent** (priced) and **Invite someone**. Nothing arrives by itself: you see others' pages after the admin combined and you pressed Get updates. You cannot edit the read-only copy; change your own domain and send again.
 
-**A Shared Brain's page** shows a picture (you → the shared wiki → your read-only copy) and:
+| Problem | What to do |
+|---|---|
+| GitHub refuses the token | On the Shared Brain's page **This connection** → **Replace token**, paste a new one, **Check and save**. You stay the same member |
+| "Can't send · read only" | Your token or role can only read: ask for write access, leave, join again with a token that can write |
+| You want to go | **This connection** → **Leave**. Only this computer's connection goes; pages already sent stay in the shared wiki |
 
-- **Send N**, the price inside the button ("about $0.015–$0.086 for 23 pages", an assumption, not a measurement) and "The group gets an AI summary of each page, never your original files". Send asks first. A send that sent nothing says "Nothing was sent." or "Nothing new to send."; a failed domain is a warning.
-- **Get updates** ("Pulled N days ago", or "Nothing to get yet").
-- For an admin, **Combine what people sent** ("● N people sent since", priced per conflicting fact, never a total) and **Invite someone** (the repository's Collaborators link, **Copy invite code**, and which token each person needs).
-- **Who wrote it** (shares adding to 100%; **Check again**).
-- **This connection**: the GitHub token's state ("GitHub token works · checked just now", "Can't send · read only", "Can't check now"), and a drawer with the token, what is shared, the admin code and **Leave**.
-- A new brain shows **Next steps**, each ticked when really done: Send your pages, Invite your group, Combine, Get the group's updates (a member sees Send and Get updates).
-
-Pro adds figures, the Members table and the Admin card (rotate the admin code, remove a member).
-
-**Leave** removes the connection from this computer: unsent pages stay unsent, and an admin's admin code goes with it. It is refused while that brain's send, update, combine or token replace runs.
-
-**When a Shared Brain's GitHub token stops working**, the page says so and opens **Replace the GitHub token**; to renew early, **This connection** → **Replace token**. Paste a new token (Contents: Read and write; a read-only member needs Read) and **Check and save**: checked against that brain's repository, saved only if accepted, same member, admin keeps the admin code. Replace token cannot turn a read-only membership into a contributing one: leave and join again with a write token, as a new member.
-
-A brain you join arrives in **Your brain** as a `shared-<slug>` domain marked **RO**. You can read it and Ask it, but not add to it, save to it or fix its health, because the next Get updates would overwrite it: fix things in your own domain, then send. Sends are managed on the Shared Brain's page, not in Backup. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7d-home-and-teams-brain
-
-## How do I connect The Curator to Claude Desktop?
-
-Setup › **Connect your AI agent**, choose **Claude app**. After a preview it writes the `my-curator` entry into the Claude app's settings file, keeps a copy of that file, and changes nothing else. Fully quit the Claude app and reopen it when Setup asks. The skills are ZIP files: **Download the skills** saves them, and you upload each in the Claude app (Customize › Skills › Upload a skill, or Plugins › Add › Upload plugin).
+Full guide: https://github.com/talirezun/the-curator/blob/main/docs/shared-brain-user-guide.md
 
 ## What is in Settings?
 
-**Settings** is the gear at the bottom of the rail: one page, four tabs, preferences only (nothing is set up there; that is Setup). A sentence at the top says how the install stands, for example "Up to date — v4.6.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash."
-
-| Tab | Simple | Pro adds |
-|---|---|---|
-| **General** | **Software update** ("You're up to date · running v4.6.0 · checked 2 min ago", **Check for updates**), going back to an earlier version, **Appearance** (Text size, Menu bar icon — Tray icon on Windows), **Map beside Ask**, **System check** (summary and every failed check; **Verify AI connection**), **Default domain for agents** | Every check in a table; a "This install" line |
-| **AI model & keys** | Every warning first; one row per provider; **Your AI model** with a typical-article price; an **Ask** row with "about $x–$y an answer"; spending limits in a sentence | Full key rows, per-million rates, **Change…**, **Used by**, **All models** (**Test on my knowledge**), **Spending limits** fields |
-| **Knowledge folder** | The folder, **Choose folder**, **Copy**, "4 domains · 5,202 pages", and the **GitHub read-only token** | Each domain's pages; the token's last four characters and kind |
-| **Trash** | The list, **Restore**, **Delete forever** with its typed name | Each item's folder and where the trash is kept |
-
-In Simple each tab ends with a quiet line naming what Pro adds and any non-default Pro setting, with **Turn on Pro ›**. The theme switch is on the rail. Text size applies across the app. The app honours **Reduce motion**; the add progress ring keeps turning on purpose, as the sign that a paid write is running.
+Preferences only; setting things up is in Setup. **General**: Software update, Appearance (text size, menu bar or tray icon), Map beside Ask, System check, default domain for agents. **AI model & keys**: your providers, your AI model, spending limits. **Knowledge folder**: the folder, **Choose folder**, a GitHub read-only token for foundations. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
 
 ## How do I add a GitHub read-only token, for read-only copies of foundations?
 
-**Settings → Knowledge folder → GitHub read-only token**. A project's Foundations step reads with it when you press **Add from GitHub**. **Add token**, paste, **Save** (never shown again). **Test** reads one repository with it; **Replace token** swaps it; **Disconnect** removes it.
+**Settings → Knowledge folder → GitHub read-only token**. A project's Foundations step reads with it when you add a document **From GitHub**. **Add token**, paste, **Save** (never shown again). **Test** reads one repository with it; **Replace token** swaps it; **Disconnect** removes it.
 
 Creating it on GitHub: Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Resource owner: whoever owns the repository. Repository access: only the repositories to copy (several can share one token). Repository permissions: Contents, Read-only. Fine-grained tokens expire within a year; set a reminder. A classic token (`ghp_…`) works but reads every repository your account owns.
 
-In **Add from GitHub**, **READ WITH** offers up to two saved tokens: this read-only token (selected automatically when saved) and Backup's own token (never the default, since a classic one can read everything). With none saved, **Add one in Settings** opens this row.
+There, **READ WITH** offers up to two saved tokens: this read-only token (selected automatically when saved) and Backup's own token (never the default, since a classic one can read everything). With none saved, **Add one in Settings** opens this row.
 
 ## What does the red "can't read its settings file" banner mean?
 
-`.curator-config.json` (API keys, the knowledge folder's location, other choices) or `.sharedbrain-config.json` (Shared Brain connections and tokens) is damaged — not valid JSON, the wrong shape, or not openable. Nothing is ever saved over it: each change is refused, and a byte-for-byte copy is kept as `<file>.unreadable-<12 characters>`. Either fix the file by hand, or press **Start fresh** and confirm: the damaged file is moved aside and the next save starts a new one. On the settings file that forgets the API keys and the folder's location (set them again; the pages are untouched); on the Shared Brain file it forgets every connection (join each again). If the file cannot be opened at all there is no Start fresh: fix its permissions, then quit and reopen. System check shows the same state.
+`.curator-config.json` (API keys, the knowledge folder's location, other choices) or `.sharedbrain-config.json` (Shared Brain connections and tokens) is damaged: not valid JSON, the wrong shape, or not openable. Nothing is ever saved over it: each change is refused, and a byte-for-byte copy is kept as `<file>.unreadable-<12 characters>`. Either fix the file by hand, or press **Start fresh** and confirm: the damaged file is moved aside and the next save starts a new one. On the settings file that forgets the API keys and the folder's location (set them again; the pages are untouched); on the Shared Brain file it forgets every connection (join each again). If the file cannot be opened at all there is no Start fresh: fix its permissions, then quit and reopen. System check shows the same state.
 
 ## How do I check that everything is working?
 
@@ -763,114 +764,102 @@ In **Add from GitHub**, **READ WITH** offers up to two saved tokens: this read-o
 
 **Verify AI connection** makes one tiny real request, naming the model and estimated cost first. On success it reports provider, model and response time; on failure the exact error, so you can tell a bad key from an outage. Disabled with no key.
 
-In the Mac app the **Git** row reads "Not required by this build" and does not warn if `git` is missing — but Backup needs it. System check answers "is the app working?"; a domain's **Health** answers "is my wiki clean?".
+In the Mac app the **Git** row reads "Not required by this build" and does not warn if `git` is missing, but Backup needs it. System check answers "is the app working?"; a domain's **Health** answers "is my wiki clean?".
 
-## What does a project's Agent harnesses tab show, and where do I fix a warning?
+## Why does Setup ask for the project's folder?
 
-State, read-only: one grid (Simple) or table (Pro) of harness by computer, each with its connection, skills, instruction file and whether it has saved from here, and a mark for how each piece travels. Another computer is "as of its backup". A need offers one door, **Fix in Setup**, which opens Setup beside the page (as does **Setup for this project** in the header). "Can continue" is green only after the harness's first real save from this computer. What the rest of a project's page shows is in the project-context answers.
-
-## What does each Setup warning mean, and what do I do?
-
-Press **Fix in Setup** on the row. *Waiting for the harness to start it*: quit and reopen the harness. *Not started yet* after five minutes: restart it and Check again. *not committed yet · your other computers won't get it*: commit and push the instruction file, or keep it on this computer only. *older here · update it with git pull*: run `git pull` in the project folder. A section you edited by hand is never replaced; Setup offers Copy the new text. A missing project folder: Choose… in Setup. A refusal such as *location unverified*: use Let my agent do it for that part. Every refusal and its fix: https://github.com/talirezun/the-curator/blob/main/docs/errors.md#setup-refusals-when-connecting-an-agent-harness
-
-## Why does Setup ask for the project's folder, and how does it find it?
-
-The instruction files and `.curator-project` live in the project's code folder, often at a different path on each computer. **Choose…** opens a folder picker, a field takes a pasted path, and a folder whose `.curator-project` names this project is a one-press pick. Your user folder, the knowledge folder and folders reached through a link are refused.
-
-## How do I add a harness that isn't in the list?
-
-It is a Custom agent harness (for example Cursor): Setup's Connect your AI agent, "Another agent harness…", a name, and one prompt that makes your agent add the entry to its own settings. ChatGPT's web app cannot connect, because it cannot run a local server.
-
-## Can I read my AGENTS.md or CLAUDE.md inside the app?
-
-Yes. Press an instruction file or `.curator-project` (from a harness's details or a notice) and it opens read-only in the side panel, The Curator's section framed and marked current, current with your edits, outdated, naming another project, or past what a tool reads; **Copy current instructions** sits on the frame. Only those files can be opened this way, never a harness's MCP settings.
+The instruction files and `.curator-project` live in the folder with the project's files, often at a different place on each computer. Press **Use this folder** on one Setup found, or **Choose the folder…**, or paste its path. Your user folder, the knowledge folder and folders reached through a link are refused. A project that only holds knowledge needs no folder.
 
 ## How do I set up DeepSeek Harness (dsh)?
 
-Put The Curator's entry in `~/.dsh/cordis.patch.yml` (every profile) or `~/.dsh/profiles/<name>/cordis.patch.yml` (one profile) — never in `cordis.yml`, which dsh empties on every launch. The entry is one `- insert:` item naming the `@deepseek-ai/dsh-mcp-client` plugin; merge it into the file. dsh reads both `AGENTS.md` and `CLAUDE.md`; its skills folders are `.dsh/skills`, `.agents/skills`, `~/.dsh/skills` and `~/.agents/skills`. Its hooks are unverified. Setup can tell whether the entry is there, not whether the file is well formed.
+Put The Curator's entry in `~/.dsh/cordis.patch.yml` (every profile) or `~/.dsh/profiles/<name>/cordis.patch.yml` (one profile), never in `cordis.yml`, which dsh empties on every launch. The entry is one `- insert:` item naming the `@deepseek-ai/dsh-mcp-client` plugin; merge it into the file. dsh reads both `AGENTS.md` and `CLAUDE.md`; its skills folders are `.dsh/skills`, `.agents/skills`, `~/.dsh/skills` and `~/.agents/skills`. Its hooks are unverified. Setup can tell whether the entry is there, not whether the file is well formed.
 
 ## What is "Your agent harness's share" on a project's What they read tab?
 
 Your own estimate of what your agent harness loads into the context window for itself (system prompt, tools, files such as `CLAUDE.md`): not set, Light about 20k tokens, Typical about 50k, Heavy about 120k. The Curator cannot measure it; it only changes the picture, is labelled "your estimate", and is never added to a measured figure. It and **Window** are set per computer in **Change window or budget…**; **Window size** chips (200k, 400k, 1M) compare without saving. The brief's editor (in the same tab) has Write · Preview · Side by side, an outline, a size meter and ⌘S; a brief over 32,768 bytes is refused with both numbers.
 
-## How do I turn on the tray icon in the Windows app?
+## How do I turn on the menu bar icon (Mac) or tray icon (Windows)?
 
-**Settings → General → Tray icon → Show the tray icon** (off by default). It carries the same facts as the Mac menu bar icon: a ring, filled while an agent is saving on this PC. A **left-click** opens a small popover above the clock (items with **›** open their own page, **‹** goes back, **Esc** closes; follows light or dark mode). A **right-click** opens the classic menu with the same facts. **Open The Curator** opens the window. If you cannot see it, click the **^** beside the clock and drag it onto the taskbar. While it is on, closing the window hides the app to the tray. The taskbar button always stays.
+**Settings → General → Menu bar icon** (on Windows **Tray icon**), **Show the menu bar icon**. It is off by default and only in the apps. It answers three questions without opening the window: **Needs you**, **Who is working where**, **Last heard from** (your other computers and your team). A press opens The Curator at that place; a dot means something needs you. It only reads. The option to hide the Dock icon is remembered but does nothing yet.
 
-## How do I turn on the Mac menu bar icon?
+Not visible? On a Mac it may be behind the notch, hidden by an organiser such as Bartender or Ice, or withheld under System Settings → Privacy & Security. On Windows click the **^** beside the clock and drag it out. While it is on, closing the Windows window hides the app to the tray. Not tested: this new version has not been run in the real Mac app or on a real Windows computer.
 
-**Settings → General → Menu bar icon → Show the menu bar icon** (off by default; Mac app only, takes effect at once). It answers in a second whether your agent has written its handoff, and how long ago; what its rows mean is in the project-context answers. **Hide the Dock icon while it is showing** is remembered but does not hide the Dock icon yet, because the macOS call for it could not be tested safely.
+## How do I orchestrate several agents on one project?
 
-If nothing appears, check three things: it may be behind the notch (quit some other menu bar apps); a menu bar organiser such as Bartender or Ice may have hidden it; or the menu bar items permission in System Settings → Privacy & Security may be withholding it.
+For one person whose two or more agents have already saved on the project. One agent plans, the others build.
 
-## Why does the Mac app open completely empty?
+1. **Setup** → the project's line → under **Optional**, **Orchestrate this project**.
+2. **Who plans**: choose one agent. **Who builds**: the others are ticked; untick one to leave it out.
+3. Press **Orchestrate** with the project's name, then **Copy “continue” prompt** and paste it into the planning agent. It writes the first tasks; the app never does.
 
-Expected on first launch: the app never goes looking for an existing wiki. Go to **Settings → Knowledge folder** and point it at your existing `domains/` folder; everything appears at once, nothing copied or moved.
+The project's first tab is now called **Tasks**: To do, In progress, In review, Merged, Blocked, Canceled. A blocked task, or a merge that touches money, security or your data, shows as **Needs you**. No agent wakes by itself: say "continue" in each one so that it reads its task. If nothing happens, check that the agent can continue the project on this computer. Turn it off on the same line (**Turn it off**); all files stay. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
 
-## Why does it say "The Curator is already running"?
+## How do I work on a project with a colleague (a Team project)?
 
-One copy at a time, on purpose. The existing window comes forward — check your other Spaces, or click the Dock icon. Command-W only hides the window; quit with Command-Q.
+For people who trust each other: one list of tasks, everyone with their own agents and their own copy. Both need version 4.19 or later and a GitHub account.
 
-## Why does my agent see old tools, or miss a new one?
+**You start it.**
+1. You need a project on which one of your agents has saved at least once.
+2. **Setup** → the project's line → under **Optional**, **Work with other people**.
+3. Choose people you already share a Shared Brain with, or **New people**. For new people: **Create a repository on GitHub** (private, empty, best in a free GitHub organization) and paste its address, **Continue**; **Create the GitHub token**, paste it, **Check and continue**.
+4. Read what the team sees, then **Start the Team project**. You see "This is now a Team project."
+5. Give each person access on GitHub (the button opens the right page; in an organization they need the role **Write**). The Curator cannot do this for you.
+6. **Copy the invitation** and send it. It holds no password.
 
-It is still talking to an MCP server process started before you updated. A harness keeps that process until the harness itself restarts (one was measured running two days across five updates, offering 22 tools instead of 24). Restart the harness that launched it, usually Claude Desktop; The Curator cannot restart another app's process.
+**Your colleague joins.**
+1. Accept GitHub's invitation (an email).
+2. **Setup** → **More, when you need it** → **Join a Team project**, paste the invite code, **Continue**.
+3. Create a GitHub token of their own, paste it, continue; check the name and what is shared; **Join the project**. Their copy needs a domain; with none yet, **New domain** is offered there. Joining starts no work.
 
-## Why can't Claude Desktop see the MCP tools after I set it up from the Mac app?
+**A task.** Your agent plans the tasks. A task for your colleague shows on their Home as **Read the task…**; their agent starts only after they press **Accept**. **Decline** sends it back.
 
-Most likely App Translocation: macOS runs an unsigned app that is still where it was downloaded from a randomised read-only location, and from there it cannot write the launcher Claude Desktop needs. Drag The Curator into `/Applications`, quit and reopen it, then connect again in Setup. Running it out of `~/Downloads` has the same problem.
+| The team sees | The team never sees |
+|---|---|
+| The tasks, their goal and decisions, how far each is; a short handoff per task that your agent writes (each person can switch it off); your name, agents and computer names | Your brief, full handoffs, wiki pages, conversations, keys and tokens |
 
-## Why does Backup say git is missing in the Windows app?
+| Most likely problem | What to do |
+|---|---|
+| "GitHub does not let you in yet." | Accept the email invitation; or **Copy a message to ask for access**; in an organization the owner may have to approve the token. Then **Try again** |
+| "You can read the team’s folder, but not write to it" | Ask for the role **Write** |
+| "waiting for GitHub to confirm" | Normal: a change counts only after GitHub names who sent it |
+| "No agent has worked on this project on this computer yet" | Connect one, say "continue" in it, let it save, come back |
+| "This computer needs your GitHub token" | On your second computer: **Add the GitHub token**, from the same GitHub account, or **Not on this computer** |
 
-The app's own git copy is damaged or was removed (an antivirus can do that). Download the installer again (https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) and run it; it repairs the app and keeps your notes and settings. System check's Git row shows the same.
+**Only for people you trust.** Everyone with access to the repository can read all of it and could change others' parts with other tools; The Curator keeps such a change away from your agents and tells you. In a personal GitHub account invited people need a classic token, which opens all their repositories: give it an end date. In an organization whose base permission is Write or Admin, every member can send to it.
 
-## Why does Backup fail in the Mac app with a git error?
+**Leave:** Setup → the project → **Work with other people** → **Leave the project**; your copy stays. The person who started it can remove someone or **Stop the Team project**. A removed person can still read the repository until you also remove them on GitHub.
 
-The Mac app does not bundle git, and a Mac without developer tools may have none. Run `xcode-select --install` in Terminal once, then try again.
+**Not tested yet:** two real people, a fine-grained GitHub token for the second person, and a member who may only read. It was tested against GitHub with two accounts, in an organization and in a personal account. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13g-team-projects-working-with-other-people-v4190
 
-## Why do I get "command not found: page"?
+## Why can't the Claude app see The Curator after I connected it from the Mac app?
 
-Node.js is not installed, or your terminal cannot find it. Install the LTS version from nodejs.org, then close and reopen your terminal. Browser install only.
+First quit the Claude app fully (Command-Q) and open it again. If it still sees nothing, The Curator was probably opened from Downloads: macOS then runs it from a temporary read-only place. Drag The Curator into **Applications**, quit and reopen it, connect again in Setup.
 
-## Why does "No LLM API key found" appear when I start the server?
+## Why does Backup say git is missing or fail with a git error?
 
-No API key is configured. Use **Settings → AI model & keys → Add key → Save** (Setup links there). Or check that `.env` exists in the `the-curator` folder with `GEMINI_API_KEY=your_key_here`.
+On a Mac without developer tools: run `xcode-select --install` in Terminal once, then try again. In the Windows app its own copy of git was damaged or removed, for example by an antivirus: run the newest installer again; your notes and settings stay.
 
-## Why does localhost:3333 say "This site can't be reached"?
+## The browser install does not start or the page does not open. What do I check?
 
-The server stopped or crashed. Run `node src/server.js` again in your terminal, or click the Dock launcher again.
+| What you see | What to do |
+|---|---|
+| "command not found: page" or node not found | Node.js is missing: install the LTS from https://nodejs.org , open a new terminal |
+| "No LLM API key found" | Add a key in **Settings → AI model & keys**, or go on without one if you only use agents |
+| localhost:3333 "can't be reached" | The server stopped: click the icon again, or run `node src/server.js` in the `the-curator` folder |
+| "Port 3333 is already in use" | Close the other program, or put `PORT=4000` in `.env`, restart, open http://localhost:4000 |
+| It stopped when you closed the terminal | Normal for a server started there; start it again, or use the icon |
+| Mac Dock icon: "The Curator could not start" | Node.js was moved or upgraded: `cd ~/the-curator && bash scripts/build-app.sh`, click again. Log: `~/Library/Logs/The Curator/curator.log` |
+| A blank page or "could not finish loading" | Reload, then quit and reopen. Your pages are safe; if it stays, send the error shown at the bottom |
 
-## Why does it say "Port 3333 is already in use"?
+## Why does an add spin or fail?
 
-Browser install only. Another process uses port 3333: close it, or set `PORT=4000` in `.env`, restart, and use http://localhost:4000.
+A still percentage with a moving clock is normal: one AI request can take a while.
 
-## Why did the app stop working when I closed the terminal?
+| What you see | What to do |
+|---|---|
+| 429 or "Rate limit exceeded" | The free tier's limit: wait, or set up billing at the provider |
+| The key was refused, or no credit | **Settings → AI model & keys → Replace key**, or add credit at the provider |
+| "Nothing was sent to the AI and nothing was charged" | It cannot write: the message names the file or folder to fix |
+| The PDF gives no text | It is scanned or protected: run text recognition first, or paste the text into a `.txt` file |
+| Nothing moves for minutes, no error | Check the internet connection, reload, try a smaller file |
 
-A server started manually from Terminal stops when the terminal closes. Open a new terminal, `cd the-curator`, run `node src/server.js` — or use the Dock launcher, which handles this.
-
-## Why does clicking the Dock icon give me "The Curator could not start"?
-
-Browser install with the Dock launcher. Check `cat "$HOME/Library/Logs/The Curator/curator.log"`, or if it never started, `cat /tmp/the-curator.log`. The usual cause is `nohup: node: No such file or directory`: Node.js was upgraded or moved. Rebuild with `cd ~/the-curator && bash scripts/build-app.sh`, then click the icon again.
-
-## Why does the app open to a blank page or say "could not finish loading"?
-
-Rare, usually an incompletely downloaded update file. Your knowledge is unaffected (plain markdown on disk). Reload; if it persists, quit and reopen; if it still fails, report the error shown at the bottom of the panel.
-
-## Why does "Updates" say there is a new version but show no install button?
-
-Three causes: an older Mac app build without the updater (it shows "Open the download page" — use the link); a local build newer than the published one (deliberate, so your commit is not discarded); or a failed update with a `git` or `npm` error, which the banner names — run `git pull && npm install` by hand to see it.
-
-## Why does an add spin for a long time and then fail?
-
-Check your internet connection and that your key is still valid in the provider's console; try a smaller file. If it is refused at once with "Nothing was sent to the AI and nothing was charged", it found something it cannot write to (a file where a page folder should be, `log.md` or `index.md` as a folder or link, a read-only folder); the message names the path. Fix it and add again.
-
-## Why do I get 429 or "Rate limit exceeded" during add?
-
-You hit a Gemini free-tier quota. Wait for it to reset, spread adds across days, or enable billing in Google AI Studio (the paid tier is still very cheap).
-
-## What will this cost me in practice?
-
-Add is where the money goes. Ask is a fraction of it, Health's structural scan is free, and the MCP server costs nothing.
-
-A heavy solo month on Gemini Flash Lite — about 50 articles of ten pages or more, plus daily Ask — came to roughly 5 euros, about 10 cents an article. Most casual users pay 1 to 3 euros a month. The same on Anthropic Haiku 4.5 would be roughly 40 to 60 euros.
-
-Start on the Gemini free tier to decide, enable billing as soon as you add a batch or a book, and set a budget alert on your Google Cloud project. Ask on a 2,000-page wiki costs cents. The overview file carries the full per-model price table.

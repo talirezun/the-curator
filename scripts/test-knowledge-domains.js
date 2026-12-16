@@ -335,6 +335,12 @@ section('7. THE ROUTE — a strict body, and no collision with the rename');
     eq(JSON.stringify(readDefault.body.knowledgeDomains), '["alpha"]', 'an unchosen project reads as its own domain over HTTP');
     eq(readDefault.body.knowledgeDomainsDefaulted, true, '...flagged');
 
+    // v4.19.0: THE LIST says it too, only for a project whose owner chose (Team's brain asks once, not once per project).
+    const rows = (await req('GET', '')).body.projects;
+    const row = (p) => rows.find((x) => x.domain === 'alpha' && x.project === p) || {};
+    eq(JSON.stringify(row('proj1').knowledgeDomains), '["beta"]', 'GET /api/memory: a chosen list rides on the project’s row');
+    eq(rows.filter((x) => 'knowledgeDomains' in x).length, 1, '...and every other row is what it was');
+
     // THE WRITE.
     const patched = await req('PATCH', '/alpha/proj1/knowledge/domains', { knowledgeDomains: ['gamma', 'beta'] });
     eq(patched.status, 200, 'the PATCH answers 200');

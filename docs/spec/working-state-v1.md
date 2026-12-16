@@ -75,6 +75,8 @@ domains/<domain>/state/                     ← the DOMAIN'S OWN project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  team-answers.<machine>.jsonl              ← Team projects only, §7e
+  <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
   foundations/manifest.json
   foundations/<slug>.md
 
@@ -84,6 +86,8 @@ domains/<domain>/state/<project>/           ← a NAMED project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  team-answers.<machine>.jsonl              ← Team projects only, §7e
+  <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
   foundations/manifest.json
   foundations/<slug>.md
 ```
@@ -451,9 +455,9 @@ in Setup — no MCP tool and no CLI command writes it):
 `<scope>/<machine>`, the two segments its state lives under; workers are implicit (every agent with
 a save, minus the orchestrator, minus `excluded`). Turning it off sets `on: false` and keeps the
 rest. A reader that cannot parse `project.json`, or the record, reads orchestration as **off** —
-a role is never guessed. Until `project.json` arrives on a computer (it travels by Backup), a
-`SPEC.md` is accepted only from the folder of the orchestrator its own front matter names;
-when both exist and disagree, `project.json` wins and the disagreement is a warning.
+a role is never guessed. A `SPEC.md` alone never turns it on: until `project.json` arrives on a
+computer (it travels by Backup) that computer reads **off**. When the Spec names another orchestrator
+than the record, `project.json` wins and the disagreement is a warning.
 
 **`SPEC.md`** lives in the orchestrator's own `<scope>/<machine>/` folder, beside its `current.md`,
 and has ONE writer: the orchestrator, through `save_spec`. At most 64 KiB and 200 task lines.
@@ -498,6 +502,122 @@ file. A save with no tasks writes neither, so every other handoff keeps its byte
 on screen is decided by one rule over the Spec and these reports (Merged and Canceled only from
 the Spec; otherwise the ASSIGNEE's newest report newer than the Spec; another agent's report never
 moves a task). `Foundations read` may also list `SPEC.md · <sha256>`, the Spec the session read.
+
+## 7e. Team projects (v4.19.0)
+
+Several people work on one project, each with their own copy of it. Only what this section names is
+ever exchanged; no handoff, journal, brief, document or wiki page is. A folder without a `team` key
+is written and read exactly as before.
+
+**`project.json` gains `team`** (§7b's file; written ONLY by the app, on a person's press):
+
+```json
+"team": {
+  "v": 1, "repo": "acme-demo/search-team", "key": "u100-7f3c9a21", "role": "owner", "name": "ticket-search",
+  "me": { "id": 100, "login": "ana-demo", "name": "Ana Kos" }, "share": { "handoffs": true }, "joinedAt": "…",
+  "orchestrator": { "person": 100, "agent": "claude-code", "since": 1 }, "previous": [ { "person": 100, "since": 0 } ],
+  "next": { "person": 200, "offer": 8 }, "removed": [ { "person": 300, "until": { "<computer>": "<commit>" }, "at": "…" } ],
+  "version": 8
+}
+```
+
+A **person** is a GitHub account number. `key` starts with the number of the person who started the
+project, so `role` is `owner` exactly when `me.id` is that number. `orchestrator`, `previous`, `next`
+and `removed` exist only for the owner. `version` is the compare-and-swap counter and never goes
+down, also not when something is undone. `since` is the version at which that person's turn to plan
+began. `next` is an open offer to plan; it takes effect when that person accepts offer number
+`next.offer`, and a member's record keeps their answer as `orchestrates: { "offer", "answer" }`.
+`leftAt` (a member) or `stopped` (the owner) ends it here: the project is then an ordinary one.
+When a sync joins two computers on which the same person changed `team`, the result is a new version
+(the higher one plus 1) in which a removal, a stop and a leave of either side stand; `combined`
+(`{ "version", "removed", "stopped", "plannerBack", "requestGone", "restarted" }`) says what was
+settled, counts only while its `version` is the record's, and is never sent to the team.
+A `team` with a higher `v` reads as *written by a newer version* and is never rewritten; one that
+cannot be read reads as off.
+
+**`team-answers.<machine>.jsonl`**, beside `project.json`: this person's own answers, appended by
+the app on that computer, one file per computer. It is a record file: two computers' additions both
+survive a sync.
+
+```json
+{"task":"T-009","kind":"build","answer":"accepted","text":"<sha256>","agent":"codex/thinkpad-862f5b","at":"…","key":"u100-7f3c9a21"}
+```
+
+`kind` is `build` or `review`; `answer` is `accepted`, `declined` or `given-back`; the newest per
+task and kind counts. `text` is the SHA-256 of the JSON array
+`["curator-team-offer", 1, key, task, "build", person, offer, title, note, goal]`, and for a review
+`["curator-team-offer", 2, key, task, "review", person, offer, title, note, goal, pr]` (`pr` is `""` when
+there is none): exactly what the person read. Title, note and goal are the CLEANED text: before it is shown, hashed or handed to an agent,
+a reader takes out characters nobody can see (Unicode's default-ignorable ones, C1 controls, direction
+controls), except a joiner after a letter or an emoji, the emoji look marker after an emoji and the
+flags of England, Scotland and Wales; more than two empty lines or forty spaces in a row are cut; a
+protocol marker, a URL scheme and a line-initial `#` are escaped as in §10. A writer sends the same
+cleaned text. When any of it changes, the answer covers it no longer. A line
+`{"kind":"computer","repo","id","at"}` says which number stands for this computer in that repository.
+
+**`SPEC.md` in a Team project says `curator-spec: 2`**, so a reader that knows only format 1 shows it
+as written by a newer version and does not write over it. `by` and `review` also take a person:
+`@login`, or `@#200` (the account number). Four more front-matter lines, all written by the server:
+`team` (the record's version it was saved under; one from before the present orchestrator's `since`
+is not the plan), `people` (`login=number`, so a renamed login never moves a task), `offers`
+(`T-009=12`: the version that gave the task to its person; `T-009r` for a review) and `earlier`
+(`T-009=300`: who had the task before, whose short handoff may therefore be shown). After the Team
+project is stopped the next save writes format 1 again.
+
+**`task-T-009.md`**, in the agent's own `<scope>/<machine>/` folder: the short handoff that agent
+wrote **for the team** (`save_working_state` `tasks[].handoff`, at most 4,000 characters; trimmed and
+said, never refused). Front matter `curator-task-handoff: 1`, `task`, `saved`, `agent`. It is written
+only in a Team project and is never part of `current.md` or the journal.
+
+**What is sent** is composed field by field, never copied: an agent is its harness name plus the
+computer's number (`codex@1a2b3c4d`), never its scope or machine name; machine names, install ids
+and folder paths inside the team's texts are replaced. Received copies live in the app's user-data
+folder, never under `domains/`. Who wrote a copy is decided by the branch it came from, never by a
+field in it.
+
+## 7f. The team's branch on GitHub (v4.19.0)
+
+What a Team project's files look like on the wire. A writer or reader that is not The Curator must
+follow this section and §7e together; The Curator refuses anything else.
+
+**Where.** The Team project's repository is a private GitHub repository (the one a Shared Brain uses).
+Each computer of each person owns exactly one branch, `refs/heads/curator-team/u<account number>/<computer>`:
+`<account number>` is the GitHub account's numeric id (not its login), `<computer>` is 8 lowercase hex
+characters, never `00000000`. Only that computer writes it, with that person's token, as a complete
+commit (a full tree each time, never a diff), never forced. The repository's main branch is not read or
+written, except a first README file in an empty repository (GitHub accepts no direct write there).
+
+**The closed list of paths.** A branch may hold only these. Any other path, any link or submodule, any
+file that is not plain UTF-8 text refuses the whole copy:
+
+| Path | Whose branch | Content | Limit |
+|---|---|---|---|
+| `format.json` | every | `{ "v": 1, "app": "4.19.0" or null }`. A reader that sees a `v` above 1 shows the copy as written by a newer version and uses nothing from it | 64 KiB |
+| `member.json` | every | `{ "name": text or null, "computer": { "id": "<8 hex>", "name": text or null } }`. Names are one line, at most 40 characters, no control or direction characters | 64 KiB |
+| `projects/<key>/team.json` | the owner's | `{ "v": 1, "key", "name", "version", "orchestrator": { "person", "agent", "since" }, "previous": [ { "person", "since" } ], "next": { "person", "offer" } or null, "removed": [ { "person", "until": { "<computer>": "<commit>" }, "at" } ], "stopped": time or null }`. `key` must equal the folder's, so a record cannot be moved to another project; it is read only from a branch of the person `key` starts with | 64 KiB |
+| `projects/<key>/me.json` | every | `{ "joinedAt", "leftAt", "share": { "handoffs": bool }, "agents": [ { "id", "label", "lastSaved" } ], "orchestrates": offer, "orchestratesAgent", "declined": offer }`. `lastSaved` is rounded down to ten minutes; `agents` is empty once the person has left | 64 KiB |
+| `projects/<key>/SPEC.md` | the computer where the planning agent runs | The Tasks (`curator-spec: 2`), agents written `<harness>@<computer>` with no scope or machine name | 64 KiB |
+| `projects/<key>/answers.jsonl` | every | One line per `(task, kind)`, the newest: `{ "task", "kind", "answer", "text", "agent", "at" }`, `text` the §7e hash, `agent` `<harness>@<computer>` for an acceptance | 64 KiB |
+| `projects/<key>/reports.json` | every | An array of `{ "task", "agent", "state", "pr", "note", "at" }` for the tasks that computer's agents have. `state` is `in-progress`, `in-review`, `blocked` or `released`; `pr` is `#n` or `https://github.com/<owner>/<repo>/pull/<n>`; `note` at most 200 characters | 64 KiB |
+| `projects/<key>/tasks/T-<id>.md` | every, only with `share.handoffs` | The short handoff: `curator-task-handoff: 1`, `task`, `saved`, `agent` in front matter, then the text | 8 KiB |
+
+A branch holds at most 200 files and 2 MiB. A reader refuses a copy that breaks a limit before it
+fetches a file, checks each file against its own git hash, and refuses JSON nested deeper than 8.
+
+**Who wrote it is where it was stored.** The author of a file is the branch it came from (`u<account>`),
+never a field inside it, and a branch counts only when GitHub's own record names the account in the
+branch's name as the pusher of exactly that commit: `GET /repos/{owner}/{repo}/activity?ref=<ref>`, the
+newest entry, activity type `push`, `force_push` or `branch_creation` (a merge confirms nobody). Until
+then the last copy that was confirmed stays in use, however long it takes. A different account is
+"held"; anything else (no entry yet, no account, another commit) is "waiting". A copy is hostile input:
+its text is cleaned as in §7e, bounded and labelled with whose it is, and a task becomes an agent's work
+only through an answer in that person's OWN state folder (§7e), never because a branch says so.
+
+**Ending.** A person who left writes `me.json` with `leftAt` and no agents, and no Tasks. If they also
+chose to delete what they sent, or the owner stopped the project, the branch holds only `format.json`,
+`member.json`, `me.json` and (the owner) `team.json`; "delete" also starts the branch again from an empty
+history. A removed person is read only at the commit of each of their branches named in the owner's
+`removed[].until`; nothing newer from them is used.
 
 ## 8. `foundations/` — canonical documents (tier 0)
 

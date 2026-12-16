@@ -105,6 +105,38 @@
 .cur-sb-row.active { background: var(--mat-row-active); color: var(--text); }
 .cur-sb-row.active .cur-sb-name { font-weight: var(--weight-medium); }
 
+/* ── A ROW WITH A PRESS OF ITS OWN AT ITS END (v4.19.0, F18) ──────────────
+   Two sibling buttons side by side: the row (selects) and its status word
+   (leads to its fix in Setup). Each answers its own hover, so it shows that
+   they are two presses; at rest the word is as quiet as a plain mark. The
+   SELECTED fill is the pair's, one shape under both. The word is as tall as
+   the row (a comfortable target however narrow the sidebar is) and never
+   shrinks: the name gives way. */
+.cur-sb-pair { display: flex; align-items: stretch; border-radius: var(--radius-md); }
+.cur-sb-pair.active { background: var(--mat-row-active); }
+.cur-sb-pair > .cur-sb-row { flex: 1; min-width: 0; }
+.cur-sb-pair > .cur-sb-row.active { background: transparent; }
+.cur-sb-fix {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cur-sb-fix:hover { background: var(--mat-row-hover); }
+.cur-sb-fix:active { background: var(--mat-row-active); }
+/* The marker's word (the marker's last child) underlines on hover. Written without the kit's class name: the kit is the only stylesheet that names a `kit-` class (v4.19.0). */
+.cur-sb-fix:hover [data-state] > span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+
 /* PRESS. A row in a vertical stack nudges along the axis it does NOT scroll
    in — a 1px vertical shift inside a 2px-gap list reads as the list breathing
    rather than as this row being pressed. The background step lands on the
@@ -198,11 +230,11 @@
 /* The figure ticks as pages are written or scopes are saved, so it takes
    tabular figures — restated on the figure itself so the rule reads alike
    whether or not the line above it is scoped. */
-.cur-sb-figure { flex: none; font-variant-numeric: var(--numeric-tabular); }
+/* Second review 8: the figure (the agents' names on a project row) gives way before the age does. */
+.cur-sb-figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: var(--numeric-tabular); }
 .cur-sb-sep { flex: none; color: var(--text-2); }
-/* The age is the one part of the line allowed to give way: a long phrase
-   ("12 months ago") must never push the dot or the figure out of the row. */
-.cur-sb-age { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The age is read whole (second review 8: "20 m…" said nothing): the figure before it gives way, never the age. */
+.cur-sb-age { flex: none; white-space: nowrap; }
 /* The clock glyph, styled by ELEMENT: shared/age.js emits it without a class
    because `tx-` belongs to shared/text.css and nothing else may define one.
    --text-2, not the --text-3 a pure graphic would be allowed — it reads the

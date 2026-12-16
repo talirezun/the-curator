@@ -301,9 +301,14 @@ try {
   }
 
   {
+    // v4.19.0: Home reads the list on every load, so with the flag off it is an answer, not a failed request.
     const r = await request('GET', '/list');
-    assertEq(r.status, 404, 'GET /list returns 404 while flag is off');
-    assert(/not enabled/i.test(r.body?.error || ''), 'error message mentions feature is not enabled');
+    assertEq(r.status, 200, 'GET /list answers 200 while flag is off');
+    assertEq([r.body?.enabled, r.body?.connections], [false, []], 'and says it is off, with no connection');
+    // Every other protected route keeps its gate.
+    const g = await request('GET', '/00000000-0000-4000-8000-000000000000/members');
+    assertEq(g.status, 404, 'a protected route returns 404 while flag is off');
+    assert(/not enabled/i.test(g.body?.error || ''), 'error message mentions feature is not enabled');
   }
 
   {

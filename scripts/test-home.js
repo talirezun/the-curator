@@ -65,7 +65,7 @@ section('§1 aggregation truth');
   // v4.12.0 (C-3, h1): ONE ROW PER NEED — tidepool's two needs are two rows.
   eq(n.length, 5, 'five things need you: Lab Notes send, Early Computing (3), Reading (1), tidepool’s two needs');
   eq(n.map((x) => x.brain).join(','), 'team,you,you,agents,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
-  ok(/23 pages are ready to send to Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
+  ok(/23 pages are ready to send to the Shared Brain Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
   ok(n[0].detail.includes('The group gets an AI summary of each page, never your original files'), 'it carries the reason line');
   ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (updated 6 days ago, nothing to send) is NOT a need (B-24)');
   ok(!n.some((x) => x.key === 'team:c3'), 'a pending count that could not be taken is not a need (and not "fine")');
@@ -104,7 +104,7 @@ section('§3 never-hide and Pro parity over the real render');
   // v4.12.0: with Who is working where (h1) and Pro's 24-hour strip (h2).
   const PRES = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
   const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator',
-    presence: HM.presenceModel(PRES, { now: Date.parse(PRES.now) }), activity: HM.activityModel(PRES, { now: Date.parse(PRES.now) }), backupLine: 'this computer backed up 12 min ago' });
+    presence: HM.presenceModel(PRES, { now: Date.parse(PRES.now) }), activity: HM.activityModel(PRES, { now: Date.parse(PRES.now) }) });
   const s = homePageHtml(model(false));
   const p = homePageHtml(model(true));
   const faults = pageParityFaults({ simpleTabs: { home: s }, proTabs: { home: p } });
@@ -222,6 +222,14 @@ section('§5b G2 — the backup state in the header, one source with Backup');
     const h = pg(pro);
     ok(/data-hm-backup-count="20"/.test(h) && /data-state="waiting"/.test(h) && /20 changes since your last backup/.test(words(h)) && /data-hm-act="back-up-now"/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip "● 20 changes since your last backup, ‹age› · Back up now" beside the header', words(h).slice(0, 300));
     ok(!/kit-btn-primary[^>]*hm-back-up-now|id="hm-back-up-now"[^>]*kit-btn-primary/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip’s Back up now is secondary');
+  }
+  // Third review 4: with "automatic backup is off…" as a LINK (not a .btn) and the Back up now press elsewhere, the chip has no .btn: its right edge gets room
+  {
+    const withAuto = { ...grey, auto: 'automatic backup is off · turn it on' };
+    const h = homePageHtml({ pro: false, needs: [{ key: 'n', brain: 'you', level: 'amber', title: 'x', fix: { kind: 'back-up-now', label: 'Back up now' } }], cards: HM.homeCards(DATA), sentence: 'x', chip: withAuto, flow: null, folder: '~/Curator' });
+    const chip = (/<span class="hm-backup-chip"[\s\S]*?<\/span><\/span>/.exec(h) || [''])[0];
+    const css = readFileSync(new URL('../src/public/next/views/home/home.css', import.meta.url), 'utf8');
+    ok(/hm-backup-auto/.test(chip) && !/class="btn /.test(chip) && /\.hm-backup-chip:not\(:has\(\.btn\)\)\s*\{[^}]*padding-right/.test(css), '★ third review 4: the words are a link, not a .btn, and the room at the chip\'s right end is asked of "no .btn", not "no button"', chip.slice(0, 300));
   }
 }
 
@@ -350,7 +358,7 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   // the newer notes are ONE Backup row whose primary is Back up now' — incoming
   // changes are never a Backup need (C-10). The row is the PROJECT's, tagged
   // Agents' brain with its name, and keeps Back up now as its press.
-  ok(alone.length === 1 && alone[0].brain === 'agents' && alone[0].fix.kind === 'back-up-now' && alone[0].primary === true && /^MacBook Pro saved newer handoffs$/.test(alone[0].title) && /^exhibit-site · waiting in your backup on GitHub/.test(alone[0].detail),
+  ok(alone.length === 1 && alone[0].brain === 'agents' && alone[0].fix.kind === 'back-up-now' && alone[0].primary === true && /^MacBook Pro saved newer handoffs$/.test(alone[0].title) && alone[0].detail === 'Project exhibit-site · Back up now brings them here',
     'F2: with no Backup need, the newer notes are an Agents’ brain row naming the project, its press Back up now', alone);
   ok(!alone.some((x) => x.brain === 'backup') && !alone.some((x) => /^backup:/.test(x.key)), 'F2: no row tagged Backup when the backup has no need', alone);
   // A backup that ran AFTER the reading was kept brought the notes in: no row.
@@ -378,7 +386,7 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   const PRES2 = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
   PRES2.logCovers = { from: ago(30), full14d: false };
   const { presenceHtml } = await import('../src/public/next/views/home/page.js');
-  const ph = presenceHtml(HM.presenceModel(PRES2, { now: Date.parse(PRES2.now) }), { pro: false, backup: 'x' });
+  const ph = presenceHtml(HM.presenceModel(PRES2, { now: Date.parse(PRES2.now) }), { pro: false });
   ok(!/covers less than 14 days/.test(words(ph)), 'E2: no "log covers less than 14 days" prose on Home (it is the presence ⓘ)');
   const EX = await import('../src/public/next/shared/explainers.js');
   const tip = JSON.stringify((EX.EXPLAINERS || EX.default || {})['home.presence'] || EX);
@@ -500,7 +508,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
       { id: 'opencode', label: 'OpenCode', kind: 'harness', state: 'used', inUseNow: false, openNow: false, lastUsedAt: ago(96), lastSavedAt: ago(100), project: { project: 'exhibit-site' } },
     ],
     hereIdle: [{ id: 'codex', label: 'Codex', lastUsedAt: ago(24 * 35) }, { id: 'cursor', label: 'Cursor', lastUsedAt: ago(24 * 60), openNow: true }],
-    others: [{ key: 'install:0a0b0c', name: 'Mac mini', asOf: ago(14 / 60), asOfKind: 'backup', autoBackup: true, open: [{ harnessId: 'antigravity', label: 'Antigravity' }],
+    others: [{ key: 'install:0a0b0c', name: 'Mac mini', asOf: ago(14 / 60), asOfKind: 'backup', autoBackup: true, backupAt: ago(14 / 60), open: [{ harnessId: 'antigravity', label: 'Antigravity' }],
       saves: [{ harnessId: 'antigravity', label: 'Antigravity', at: ago(72), project: 'exhibit-site' }] }],
   };
   const m = HM.presenceModel(P, { now: NOW });
@@ -517,7 +525,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
     'gate 8: a chat-only Claude app is ONE quiet row, "its chat only" + its chat line — never under Set up later', JSON.stringify({ idle: idleChat.idleLine, ca8 }));
   const ca = m.chips[0];
   ok(ca.line === 'Code tab · exhibit-site' && /^its chat: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
-  ok(m.chips[1].line === 'exhibit-site · no save here yet' && m.chips[3].used === 'used 4 days ago' && /last save/.test(m.chips[3].line), 'what saves prove: "no save here yet" / "last save …"; "used ‹age›" on the right');
+  ok(m.chips[1].line === 'exhibit-site' && m.chips[3].used === 'used 4 days ago' && /last save/.test(m.chips[3].line), 'what saves prove: "last save …"; a missing save is never said (v4.19.0 §10, retired: "no save here yet"); "used ‹age›" on the right');
   // A v4.12-shaped chat-app entry beside the same app's harness row: still ONE row.
   const P2 = JSON.parse(JSON.stringify(P));
   delete P2.here[0].chat;
@@ -527,20 +535,60 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   // Another computer: as of its backup, never live; open at that backup; automatic backup there.
   const o = m.others[0];
   ok(o.asOf === 'as of its backup 14 minutes ago' || o.asOf === 'as of its backup 14 min ago', 'N-5: "as of its backup ‹age›"', o.asOf);
-  ok(o.saves.length === 1 && /^open at that backup · last save exhibit-site 3 days ago$/.test(o.saves[0].line), 'what was open at that backup and its last save — one row per harness', o.saves);
+  ok(o.saves.length === 1 && /^open at that backup · exhibit-site · last save 3 days ago$/.test(o.saves[0].line), 'what was open at that backup and its last save — one row per harness', o.saves);
   ok(o.auto === 'Backs up automatically every 15 min while The Curator is open there', 'its automatic backup (from its file) is said');
   ok(HM.presenceModel({ ...P, others: [{ ...P.others[0], autoBackup: false }] }, { now: NOW }).others[0].auto === '', 'off or unknown there: nothing said');
   const { presenceHtml } = await import('../src/public/next/views/home/page.js');
   const h = presenceHtml(m, { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 20, lastSync: ago(2) }, NOW) });
   const t = words(h);
   ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
-  ok(/Antigravity exhibit-site · no save here yet open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
-  ok(/Your backup GitHub · you\/my-brain 20 changes from this computer waiting/.test(t), 'the backup node: where, and what waits from this computer (kept: storyboard s05/s06/s08 draw it)', t);
+  ok(/Antigravity exhibit-site open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
+  // v4.19.0 (pictures 01, 09): RETIRED BY NAME 'the backup node: … what waits from this computer' — the header's chip says that count, once.
+  ok(/Your backup GitHub · you\/my-brain handoffs travel only when you back up/.test(t) && !/20 changes/.test(t), 'the backup node: where, and how the connection stands', t);
   ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used 3 days ago when it last asked \(an example\)/.test(t), 'the legend (v4.15.1: a real example, never the template "‹age›")', t);
   const mac = (h.split('<article').find((x) => /Mac mini/.test(x)) || '').split('</article>')[0];
   ok(!/in use now|open now|\blive\b/.test(words('<article' + mac).replace(/open at that backup/, '')), 'another computer is never live, in use now or open now', words('<article' + mac));
   // A server without the v4.13 fields: in use now from inUseNow, else used.
   eq(HM.presenceStateOf({ inUseNow: true }) + ' ' + HM.presenceStateOf({ openNow: true }) + ' ' + HM.presenceStateOf({}), 'in-use-now open-now used', 'derived states for an older server');
+}
+
+section('§13b v4.19.0 — what a Team project adds to Needs you, as the server words it');
+{
+  const NSUM = await import('../src/brain/needs-summary.js');
+  const from = { person: 100, name: 'Ana Kos', agent: 'Claude Code', computer: 'MacBook Pro', as_of: ago(0.25) };
+  const view = { key: 'u100-7f3c9a21', owner: { id: 100, shown: 'Ana Kos' }, me: { id: 200 }, people: [{ id: 200, name: 'Ben Ito', shown: 'Ben Ito' }, { id: 300, name: 'Cara Lund', shown: 'Cara Lund' }],
+    offers: [{ kind: 'build', task: 'T-009', title: '<b>Highlight</b>', from }], orchestratorOffer: { person: { id: 200 }, number: 3, toYou: true }, held: [] };
+  const status = { state: 'stopped', held: [{ person: 200, computer: '1a2b3c4d', by: { id: 300 }, at: ago(0.1) }], notSent: [{ path: 'projects/u100-7f3c9a21/tasks/T-007.md' }] };
+  const rows = NSUM.teamNeedsRows([{ domain: 'work', project: 'ticket-search', view, status }], NOW);
+  eq(rows.map((x) => x.kind).join(), 'offer,offer,held-back,not-sent,team-stopped', 'control: the server’s own rows, every kind');
+  const needs = HM.homeNeeds({ taskNeeds: rows, now: NOW });
+  ok(needs.length === 5 && needs.every((n, i) => n.key === rows[i].key && n.title === rows[i].title && n.detail === rows[i].detail && n.fix.label === rows[i].fix.label), '★ title, detail, key and button exactly as the server sends them', needs.map((n) => n.title));
+  const split = HM.applySnooze(needs, { rule: { isSnoozable: () => true, isSnoozed: () => false }, items: [], now: NOW });
+  const lv = HM.homeLevels(split.active, { known: true, items: [], projects: [], count: 0 });
+  ok(lv.amber.length === 5 && lv.badge === 5 && split.active.every((x) => !x.snoozable), 'each is amber, counted once, and never offered "Not now"');
+  const { levelsHtml } = await import('../src/public/next/views/home/page.js');
+  const html = levelsHtml(lv, null);
+  const lis = html.split('<li class="hm-need"').slice(1);
+  ok(lis.every((l) => (l.match(/<button /g) || []).length === 1), '★ one press for each');
+  ok(!/<b>Highlight/.test(html) && /&lt;b&gt;Highlight/.test(html), 'a task’s title is another person’s text: drawn as text');
+  ok(/data-hm-act="tasks"[^>]*data-hm-task="T-009"/.test(lis[0]) && /data-hm-plan="1"/.test(lis[1]) && /data-hm-held="200-1a2b3c4d"/.test(lis[2]) && /data-hm-task="T-007"/.test(lis[3]), 'the press says where: the task, the role offered, the change held back', lis.map((l) => (/<button [^>]*>/.exec(l) || [''])[0]));
+  ok(/data-setup-door="[^"]*&quot;flow&quot;:&quot;team&quot;/.test(lis[4]) && /Fix in Setup/.test(lis[4]), 'a team that stopped: its door into Setup');
+  ok(HM.teamNeedRows([{ ...rows[0], fix: null }, { ...rows[0], kind: 'else' }, rows[0], rows[0]]).length === 1, 'a row with no place to go, of a kind nobody knows, or twice: not drawn');
+  const card = HM.homeCards({ projects: [{ domain: 'work', project: 'ticket-search', needs: [], needRows: [], keptAt: ago(0.1), resumes: true }], taskNeeds: [rows[0]], now: NOW }).agents.rows[0];
+  ok(card.kind === 'needs-you', 'the Agents’ brain card says Needs you for that project too', card);
+  const T = (teams) => HM.homeCards({ team: { enabled: true, connections: [{ id: 'c1', label: 'Platform team', local_domains: [], last_pull_at: ago(2) }] }, presence: { teams }, now: NOW }).team.rows[0].sub;
+  ok(T([{ project: 'ticket-search', brain: { id: 'c1' } }]) === 'used by your project ticket-search' && T([]) === 'member' && T([{ project: 'x', brain: { id: 'c2' } }]) === 'member', 'the Team’s brain card names the Team project that lives there (picture 09); without one, as it was');
+  // F7: one computer by its name, one nobody named or several by their number.
+  const inc = (names) => HM.homeNeeds({ sync: { configured: true, needs: [] }, now: NOW, projects: names.map((n, i) => ({ domain: 'work', project: 'p' + i, keptAt: ago(0.1), inUse: true, savedAnywhere: true, needs: ['x'], needRows: [{ title: 'newer', kind: 'sync-incoming', computerName: n, use: '' }] })) })[0];
+  eq(inc(['Mac mini']).title, 'Mac mini saved newer handoffs', 'one named computer: its name');
+  eq(inc([null]).title + ' | ' + inc(['Unnamed computer']).title, '1 computer saved newer handoffs | 1 computer saved newer handoffs', 'F7: one nobody named is counted, never a name that says nothing');
+  eq(inc(['Mac mini', 'Unnamed computer']).title + ' / ' + inc(['Mac mini', 'Unnamed computer']).detail, '2 computers saved newer handoffs / Projects p0 and p1 · Back up now brings them here', 'picture 01’s row');
+}
+
+section('§13c v4.19.0 — one presence answer: Home asks nothing more for a Team project');
+{
+  const SRC13 = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
+  ok(!/\/api\/team/.test(SRC13), 'no request to /api/team from Home: the presence answer carries its `teams`');
 }
 
 section('§14 v4.13.0 the chip from v4.12.1 kept, with this computer’s automatic backup (N-5, §6-4)');

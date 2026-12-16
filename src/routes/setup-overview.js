@@ -32,17 +32,20 @@ import {
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
-import { STATES, inspectInstructionFile, instructionLinkTo, skillsStatus, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { STATES, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
-import { projectUseOf, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere } from '../brain/in-use.js';
+import { projectUseByDomain, sessionsFromUsage, harnessOfSession, USED_WINDOW_MS, ENTRY_QUIET_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf, savesFromPairs, CLAUDE_APP_ROW, CLAUDE_CODE_ROW } from '../brain/in-use.js';
+import { normaliseHarness } from '../brain/harness-names.js';
 import { sharedNeedsSummary } from '../brain/needs-summary.js';
 import { backupFact, localFact, hereFact, travelPayload, movedFromJob } from '../brain/route-facts.js';
 import { gitFacts as realGitFacts, fileRouteFact } from '../brain/git-facts.js';
 import { projectMark, needClass, countsHere } from '../public/next/shared/project-mark.js';
-import { fmtAge, fmtCount } from '../public/next/shared/format.js';
-import { LANE_TROUBLE } from '../public/next/shared/words.js';
+import { fmtAge, fmtAgeSkew, fmtCount } from '../public/next/shared/format.js';
+import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD, UNNAMED_COMPUTER, READY_WORDS } from '../public/next/shared/words.js';
+import { arrivals } from '../public/next/shared/arrivals.js';
+import { laneInput, laneFacts, teamSeats } from '../brain/orchestration-view.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
 
@@ -165,8 +168,12 @@ export function countedNeedsOf(entry, { inUse = true, knowledgeOnly = false } = 
 }
 
 /** A project item with its counted needs (`needs`: null = not checked) and its folder fact. Pure. */
-export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet } = {}) {
+export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamToken } = {}) {
+  // v4.19.0: a Team project that Backup brought to a computer without the GitHub token: 'missing', or 'apart' (not on this computer).
+  if (teamToken) item.teamToken = teamToken;
   item.needs = countedNeedsOf(entry, { inUse: inUse !== false, knowledgeOnly: knowledgeOnly === true });
+  // F19: a counted need of this class IS an old section that can stop an agent (one that still works is never listed).
+  if (item.needs && item.needs.some((n) => n.cls === 'instructions-old')) { item.stops = true; item.stopsWords = W('An old Curator section can stop an agent from working here'); }
   item.folderSet = folderSet === true ? true : folderSet === false ? false : null;
   item.knowledgeOnly = knowledgeOnly === true;
   return item;
@@ -223,25 +230,11 @@ export function failureReport({ label, harness, platform, version, f }) {
   ].filter(Boolean).join('\n');
 }
 
-/**
- * A harness row's skills: 'missing' | 'older' | 'current' | 'newer' | null.
- * The Claude app (v4.18.0 P15): its account skills as judged from their local
- * copy (setup-check.js claudeAppSkillsState, the same server fact as the
- * project page) — 'older' | 'current' | 'newer' (changed), null when it can't
- * be checked here. Pure.
- */
-export function skillsWordOf(r, appVersion = null) {
+/** A harness row's skills: setup-check.js `skillsAnswer`, the one answer every screen gives (F24). null without a row. Pure. */
+export function skillsAnswerOf(r) {
   if (!r) return null;
-  if (r.id === 'claude-desktop') {
-    const sk = r.skills || {};
-    if (sk.source !== 'claude-account') return null;
-    return sk.state === STATES.OPTIONAL ? 'older' : sk.word === CLAUDE_APP_SKILLS_WORDS.changed ? 'newer' : 'current';
-  }
-  const installed = r.skills && Array.isArray(r.skills.installed) ? r.skills.installed : [];
-  try {
-    const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need: ['my-curator'], appVersion });
-    return st.status === 'newer-or-changed' ? 'newer' : st.status;
-  } catch { return null; }
+  const sk = r.skills || {};
+  return sk.answer || skillsAnswer(r.id === 'claude-desktop' && sk.source !== 'claude-account' ? { state: STATES.CANT } : sk);
 }
 
 /**
@@ -259,7 +252,7 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
     const e = p.entry && typeof p.entry === 'object' ? p.entry : null;
     const mark = projectMark({
       domain: p.domain, project: p.project, needs: e && Array.isArray(e.needs) ? e.needs : null,
-      checkedAt: e ? e.checkedAt : null, inUse, savedAnywhere: p.savedAnywhere !== false, knowledgeOnly: p.knowledgeOnly === true,
+      checkedAt: e ? e.checkedAt : null, inUse, savedAnywhere: p.savedAnywhere !== false, knowledgeOnly: p.knowledgeOnly === true, readHereAt: p.readHereAt,
     }, { snoozed, now, hereName });
     const id = `project:${p.domain}/${p.project}`;
     const checking = inUse && (mark.kind === 'unknown' || mark.kind === 'open-to-check');
@@ -296,7 +289,7 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
         id, kind: 'project', state,
         title: W(p.project, p.project + ' · ' + p.domain), summary, mark, route: null,
         use: p.use || null, act, group: inUse ? 'in-use' : 'idle',
-      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet }),
+      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet, teamToken: p.teamToken }),
     };
   });
   const inUse = rows.filter((r) => r.item.group === 'in-use').sort((a, b) => (b.sortNeed - a.sortNeed) || (b.lastAt - a.lastAt));
@@ -353,6 +346,18 @@ export async function sessionsOfThisComputer() {
   } catch { return []; }
 }
 
+/** The harnesses whose connection is open on this computer now (mcp-bridge-status openBridges, kept 15 s). Never throws. */
+async function openHarnessesHere() {
+  const seamed = dep('open');
+  if (seamed !== undefined) return new Set(seamed);
+  if (dep('sessions') !== undefined) return new Set();   // a suite's world: the real process list is never read
+  try {
+    const { openBridges } = await import('../brain/mcp-bridge-status.js');
+    const r = await openBridges();
+    return new Set(r && r.checked ? r.bridges.map((b) => b.harnessId).filter(Boolean) : []);
+  } catch { return new Set(); }
+}
+
 async function machineIdsHere() {
   let ids = [];
   try {
@@ -384,7 +389,7 @@ export async function projectInUseHere(domain, project, { sessions, pairs, now, 
     const ids = Array.isArray(machineIds) ? machineIds : await machineIdsHere();
     const { attachInUse } = await import('./setup.js');
     const result = { tools: [...new Set([...listHarnesses(), 'claude-desktop', 'claude-code'])].map((id) => ({ id })), toFix: [] };
-    await attachInUse({ project, pairs, machineIds: ids, result, facts: { sessions: sessions || [], open: [], connected: [] }, now });
+    await attachInUse({ domain, project, pairs, machineIds: ids, result, facts: { sessions: sessions || [], open: [], connected: [] }, now });
     return !!(result.projectUse && result.projectUse.inUse);
   } catch { return null; }
 }
@@ -487,10 +492,11 @@ async function snoozeEntries(now) {
   try { const { readSnoozes } = await import('./needs.js'); return await readSnoozes(now); } catch { return []; }
 }
 
-function needsReading() {
+/** `peek`: what is kept, without starting a check (the widget's reading, which writes nothing). */
+function needsReading(peek = false) {
   const seamed = dep('needs');
   if (seamed !== undefined) return seamed && Array.isArray(seamed.projects) ? seamed : { ok: true, computing: false, projects: [] };
-  try { return sharedNeedsSummary().read(); } catch { return { ok: true, computing: false, projects: [] }; }
+  try { return peek ? sharedNeedsSummary().peek() : sharedNeedsSummary().read(); } catch { return { ok: true, computing: false, projects: [] }; }
 }
 
 async function listProjectsRows() {
@@ -505,12 +511,42 @@ function labelOfHarness(id) {
   return L[id] || id;
 }
 
-function useWordsOf(useByName, project, now) {
-  const u = useByName && useByName.get(String(project).toLowerCase());
+function useWordsOf(useBy, domain, project, now) {
+  // A call that named no domain counts for the name (older lines of the log).
+  const u = useBy && (useBy.get(`${domain}/${project}`.toLowerCase()) || useBy.get(`/${String(project).toLowerCase()}`));
   if (!u || !u.lastUsedAt) return null;
   const h = Array.isArray(u.harnesses) && u.harnesses[0] ? u.harnesses[0].id : null;
   const age = u.inUseNow ? 'now' : (fmtAge(u.lastUsedAt, now) || 'earlier');
-  return { words: W((h ? labelOfHarness(h) + ', ' : '') + age, (h || 'agent harness') + ' · ' + u.lastUsedAt), lastUsedAt: u.lastUsedAt };
+  return { words: W((h ? labelOfHarness(h) + ', ' : '') + age), lastUsedAt: u.lastUsedAt };
+}
+
+/** A save's harness name → its adapter id, or null. */
+const harnessIdOf = (h) => { try { const n = normaliseHarness(h); return n && n.id ? n.id : null; } catch { return null; } };
+
+/** v4.19.0 (F17): every save made from THIS computer, over projectFacts' rows (read once, shared with Connect). */
+const savesOf = (facts) => (Array.isArray(facts) ? facts : []).flatMap((f) => (f && f.saves) || []);
+
+/** The proof reader for one request (in-use.js proofHereOf): harness id → {lastAt, savedAt}. */
+function proofReader(rows, { stamps, sessions, saves }) {
+  const connected = (rows || []).filter((r) => r && (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.bridge && r.bridge.state === STATES.OK).map((r) => r.id);
+  return (id) => proofHereOf({ stamps, sessions, saves, connected }, id);
+}
+
+/**
+ * v4.19.0 (F17): has this harness reached The Curator here, for a reader that
+ * has no project facts at hand (the Connect checklist)? → ms or null. One
+ * project's saves only; never throws.
+ */
+export async function lastProofHere(harnessId, { domain = null, project = null, stamps = null } = {}) {
+  try {
+    const saves = domain && project ? savesFromPairs(await pairsOf(domain, project), await machineIdsHere(), harnessIdOf) : [];
+    return proofHereOf({ stamps, sessions: await sessionsOfThisComputer(), saves }, harnessId).lastAt;
+  } catch { return lastCallMsOf(stamps, harnessId); }
+}
+
+/** v4.19.0 (F14): when an agent harness last read each project here. Null when it cannot be told. */
+async function readsHere(sessions) {
+  try { return await (await import('../brain/project-reads.js')).projectReadsHere({ sessions }); } catch { return null; }
 }
 
 /** The projects with every fact Agents' brain needs (also used by /item). */
@@ -519,26 +555,37 @@ async function projectFacts({ now, entries }) {
   if (!rows.length) return [];
   const sessions = await sessionsOfThisComputer();
   const ids = await machineIdsHere();
-  const useByName = projectUseOf(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s); } catch { return null; } } });
+  const reads = await readsHere(sessions);
+  const seats = dep('teamSeats') || await teamSeats();
+  const useBy = projectUseByDomain(sessions, { now, harnessOf: (s) => { try { return harnessOfSession(s); } catch { return null; } } });
   const out = [];
   for (const r of rows) {
     const pairs = await pairsOf(r.domain, r.project);
     const savedAnywhere = !!(r.lastWriteAt || r.writtenAt) || pairs.some((p) => Date.parse(p && (p.writtenAt || p.lastWriteAt)));
     const knowledgeOnly = (() => { try { return workingState.isDefaultProject(r.domain, r.project); } catch { return false; } })();
     const inUse = savedAnywhere ? await projectInUseHere(r.domain, r.project, { sessions, pairs, now, machineIds: ids }) : true;
-    const u = useWordsOf(useByName, r.project, now);
+    const u = useWordsOf(useBy, r.domain, r.project, now);
     const entry = entries.find((e) => e && e.domain === r.domain && (e.slug === r.project || e.project === r.project)) || null;
     out.push({
-      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs, folderSet: folderSetOf(r.domain, r.project),
+      domain: r.domain, project: r.project, inUse, savedAnywhere, knowledgeOnly, pairs, folderSet: folderSetOf(r.domain, r.project), teamToken: seats.get(r.domain + '/' + r.project) || null,
+      saves: savesFromPairs(pairs, ids, harnessIdOf),
       lastUsedAt: u ? u.lastUsedAt : null, lastWriteAt: r.lastWriteAt || null, use: u ? u.words : null, entry,
+      readHereAt: reads ? reads.newest(r.domain, r.project) : null,
+      readBy: reads ? MANUAL_LISTED.filter((h) => reads.at(r.domain, r.project, h)) : [],
     });
   }
   return out;
 }
 
-/** Connect's rows: every harness with a my-curator entry here, or used here. */
-async function connectFacts(rows, now) {
+/**
+ * Connect's rows: every harness with a my-curator entry here, or used here.
+ * `saves` = savesOf(projectFacts): a save from this computer is proof of a session.
+ */
+async function connectFacts(rows, now, saves = [], readBy = new Set()) {
   const stamps = dep('usage') || await sessionStampsById();
+  const proofOf = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves });
+  let openSet = null;
+  const openHere = async () => openSet || (openSet = await openHarnessesHere());
   const items = [];
   let proven = null;
   let connected = 0;
@@ -559,56 +606,70 @@ async function connectFacts(rows, now) {
     // group) is listed only when it is actually connected or used here.
     const ownFileHere = (r.files || []).some((f) => f && f.present === true && f.via === 'own');
     const entryBroken = !!(r.bridge && r.bridge.state === STATES.FIX);
-    const usedHere = !!(seenAt && now - seenAt <= USED_WINDOW_MS);
+    // v4.19.0 (F17): calls without a name of their own (Antigravity's) are proven by its save from here; the project page asks the same.
+    const proof = proofOf(r.id);
+    // …and an open connection proves itself (the project page says "open now"). Asked only where it decides: no entry, no call for 3 days.
+    const quietCall = stillCallsHere(proof.lastAt, now);
+    const openNow = !quietCall && !bridgeOk && (await openHere()).has(r.id);
+    const callsHere = stillCallsHere(proof.lastAt, now, openNow);
+    const usedHere = callsHere || !!(seenAt && now - seenAt <= USED_WINDOW_MS);
     // v4.17.1 (owner A32): its entry not found here — quiet ONLY while it
     // still calls The Curator (in-use.js stillCallsHere, 3 days); after that
     // it LOST its connection: a need whose Reconnect opens its Connect flow.
     const noEntry = !bridgeOk && !entryBroken;
     // v4.18.0 (P8b): removed here and still no entry — the quiet not-connected line, never a need.
     const removedHere = noEntry && removedSet.has(r.id);
-    const entryQuiet = noEntry && !removedHere && stillCallsHere(seenAt, now);
+    const entryQuiet = noEntry && !removedHere && callsHere;
     if (!bridgeOk && !entryBroken && !ownFileHere && !usedHere && !removedHere) continue;
     // v4.18.0 (P7): Claude Code in the TERMINAL, not connected and never used on
     // this computer, is not a "when you have time" row (the never-used rule, P5):
     // people who use Claude Code in the Claude app's Code tab are not asked to set up a CLI they never run.
-    if (r.id === 'claude-code' && !bridgeOk && !entryBroken && !seenAt && !removedHere) continue;
+    if (r.id === 'claude-code' && !bridgeOk && !entryBroken && !seenAt && !callsHere && !removedHere) continue;
     if (!SLUG_RE.test(r.id || '')) continue;
     // v4.17.1 (A31, picture 09): a harness installed here that Setup cannot
     // connect by itself is LISTED (quiet, never counted), so its card can say why.
     const manual = !isAutomatic(r.id, platformNow());
     // A32 + R1: a need only where Setup can reconnect it by itself (a manual one stays a quiet line).
-    const lost = noEntry && !removedHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
+    const lost = noEntry && !removedHere && !callsHere && lostConnectionHere({ lastCallMs: seenAt, nowMs: now, automatic: !manual, ownFileHere });
     // Only the five harnesses Setup knows by name (never the custom group, review M5).
     if (!bridgeOk && !entryBroken && !usedHere && !removedHere && manual && !(ownFileHere && MANUAL_LISTED.includes(r.id))) continue;
     ids.add(r.id);
     // v4.18.0 (P7): the terminal Claude Code is named apart from the Claude app's Code tab.
     const label = r.id === 'claude-code' ? labelOfHarness(r.id) : r.label || labelOfHarness(r.id);
-    const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
+    const skills = skillsAnswerOf(r);
     const wroteAt = connectWrittenAt(r.id);
-    const sessionSeen = !!seenAt && (wroteAt === null || seenAt > wroteAt);
-    const skillsOk = r.id === 'claude-desktop' ? true : names.has('my-curator');
+    // v4.19.0 (F17): the same proof as the project page's "can continue": a session
+    // here since Setup last wrote the entry, or a save from here (unless the last
+    // connect failed: then only what came after it counts).
+    const seenSince = !!proof.lastAt && (wroteAt === null || proof.lastAt > wroteAt);
+    const sessionSeen = seenSince || (proof.savedAt !== null && lastConnect(r.id).failed !== true);
+    // One of two still works; none is said (the Claude app's, and a folder nobody could read, are not known to be missing).
+    const skillsOk = skills.status !== 'missing';
     const ready = bridgeOk && sessionSeen && skillsOk;
     if (bridgeOk) connected++;
     if (ready && !proven) proven = { id: r.id, label };
     const id = `harness:${r.id}`;
     let state; let summary;
+    // Pro's facts, each once and in words: never the harness's id beside its name, never a code.
+    const sessionWords = proof.savedAt !== null && proof.savedAt === proof.lastAt ? 'it saved here' : 'a session was seen here';
+    const skillsWords = skills.status === 'not-checked' ? 'skills not checked here' : skills.status === 'part' || skills.status === 'missing' ? skills.word.toLowerCase() : 'skills found';
     // A harness found but never connected or used is "Not yet" (off), never
     // ◆: nothing needs you for a harness you do not use (A-rules).
-    if (removedHere) { state = 'off'; summary = W('Not connected here', `${r.id} · removed from this computer (Setup › Remove); no my-curator entry`); }
-    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', `${r.id} · no my-curator entry found · last call ${new Date(seenAt).toISOString()}`); }
-    else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `${r.id} · no my-curator entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
-    else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', `${r.id} · its own settings file · no my-curator entry`); }
-    else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', `${r.id} · my-curator entry needs a fix`); }
-    else if (ready) { state = 'ready'; summary = W('Connected · settings entry', `${r.id} · settings entry · a session was seen · skills found`); }
-    else if (sessionSeen) { state = 'waiting'; summary = W('Connected · skills not found', `${r.id} · settings entry · skills missing`); }
-    else { state = 'waiting'; summary = W('Waiting for it to start My Curator', `${r.id} · settings entry · no session yet`); }
+    if (removedHere) { state = 'off'; summary = W('Not connected here', 'Removed from this computer in Setup'); }
+    else if (entryQuiet) { state = 'waiting'; summary = W('Connected · entry not found', openNow ? 'No settings entry found · its connection is open now' : `No settings entry found · it last called The Curator ${fmtAge(proof.lastAt, now) || 'earlier'}`); }
+    else if (lost) { state = 'needs-you'; summary = W(label + ' lost its connection', `No settings entry found · no call for ${ENTRY_QUIET_DAYS} days`); }
+    else if (!bridgeOk && !entryBroken) { state = 'off'; summary = W('Found on this computer · not connected', 'Its settings file has no entry for The Curator'); }
+    else if (!bridgeOk) { state = 'needs-you'; summary = W('Found on this computer · its entry needs a fix', 'Its settings entry for The Curator needs a fix'); }
+    else if (ready) { state = 'ready'; summary = W('Connected · settings entry', `Settings entry found · ${sessionWords} · ${skillsWords}`); }
+    else if (sessionSeen) { state = 'waiting'; summary = W('Connected · ' + skills.word.toLowerCase(), `Settings entry found · ${sessionWords} · ${skillsWords}`); }
+    else { state = 'waiting'; summary = W('Waiting for it to start My Curator', 'Settings entry found · no session here yet'); }
     items.push(mkItem({
       id, kind: 'harness', state, title: W(label, r.id), summary,
       route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null),
-      use: seenAt ? W(fmtAge(seenAt, now) || 'earlier', new Date(seenAt).toISOString()) : null,
+      use: proof.lastAt ? W(fmtAge(proof.lastAt, now) || 'earlier') : null,
       act: state === 'ready' || entryQuiet || removedHere || (manual && !bridgeOk && !entryBroken && !usedHere) ? null : { words: W(lost ? 'Reconnect' : 'Connect ' + label), target: tgt('connect', id, 'harness', { harness: r.id }) },
     }));
-    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && sessionSeen });
+    harnessExtras(items[items.length - 1], r, { entryBroken, manual: manual && !bridgeOk, working: bridgeOk && seenSince, onProject: proof.savedAt !== null || readBy.has(r.id) });
     // A32: the entry-not-found facts, said once here and only read by views/setup/left.js.
     if (entryQuiet) items[items.length - 1].entry = 'not-found';
     if (lost) items[items.length - 1].lost = true;
@@ -619,13 +680,17 @@ async function connectFacts(rows, now) {
   return { items, proven, connected };
 }
 
+/** Connect's Pro summary: each harness by its name and how it stands. */
+const CONNECT_STATE = Object.freeze({ ready: 'connected', waiting: 'waiting', 'needs-you': 'needs you', off: 'not connected' });
+const connectWords = (items) => items.map((i) => i.title.simple + ' ' + (CONNECT_STATE[i.state] || 'not known')).join(' · ');
+
 const ENTRY_QUIET_DAYS = Math.round(ENTRY_QUIET_MS / 86400000);
 
 /** The harnesses a quiet "can't be connected automatically yet" line may name (picture 09). */
 const MANUAL_LISTED = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);
 
 /** v4.17.1 (package UI): what "left" needs to know about one harness item. */
-function harnessExtras(item, r, { entryBroken = false, manual = false, working = false } = {}) {
+function harnessExtras(item, r, { entryBroken = false, manual = false, working = false, onProject = false } = {}) {
   let appVersion = null;
   try { appVersion = appVersionNow(); } catch { appVersion = null; }
   // v4.17.1 (picture 08): a connect the agent did not confirm, and what happened, for "Copy what happened".
@@ -636,7 +701,12 @@ function harnessExtras(item, r, { entryBroken = false, manual = false, working =
     item.failure = entryBroken ? { how: 'entry', undone: false, report: '' }
       : { how: lc.how, undone: lc.undone === true, report: failureReport({ label: r.label || labelOfHarness(r.id), harness: r.id, platform: platformNow(), version: appVersion, f: lc }) };
   }
-  item.skills = skillsWordOf(r, appVersion);
+  // F24: the one answer; amber only for an agent that has read or saved a project here.
+  const skills = skillsAnswerOf(r);
+  item.skills = skills.status;
+  item.skillsWord = skills.word;
+  item.skillsMissing = skills.missing;
+  item.skillsNeeded = skillsNeedNow(skills, onProject);
   item.manual = manual === true;
   // v4.17.1 (picture 07b, Pro): where its settings live, which instruction file it reads.
   const files = Array.isArray(r.files) ? r.files : [];
@@ -656,7 +726,7 @@ function folderSetOf(domain, project) {
 // GET /overview (v2)
 // ─────────────────────────────────────────────────────────────────────────
 
-export async function buildOverview({ agentsOnly = false } = {}) {
+export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const now = dep('now') ? dep('now') : Date.now();
   const { home } = target();
   const computer = await computerFacts();
@@ -727,7 +797,7 @@ export async function buildOverview({ agentsOnly = false } = {}) {
     const last = c.last_pull_at || c.last_push_at || null;
     return mkItem({
       id: `sharedbrain:${c.id}`, kind: 'sharedbrain', state: refused ? 'needs-you' : 'ready', title: str(c.label) || 'Shared Brain',
-      summary: refused ? W('GitHub token refused · Fix in Setup') : W(c.read_only === true ? 'Reads only' : 'Member', (c.read_only === true ? 'reads only' : c.has_admin_token === true || (typeof c.admin_token === 'string' && c.admin_token) ? 'admin' : 'member') + (last ? ' · last update ' + last : '')),
+      summary: refused ? W('GitHub token refused · Fix in Setup') : W(c.read_only === true ? 'Reads only' : 'Member', (c.read_only === true ? 'reads only' : c.has_admin_token === true || (typeof c.admin_token === 'string' && c.admin_token) ? 'admin' : 'member') + (last ? ' · last update ' + (fmtAge(last, now) || 'earlier') : '')),
       route: last ? { route: 'curator', via: 'backup', at: last, from: null, state: 'ok', detail: {} } : null,
       act: refused ? { words: W('Replace the GitHub token…'), target: tgt('team', `sharedbrain:${c.id}`, 'sb-token', { id: c.id }) } : { words: W('Open'), target: tgt('team', `sharedbrain:${c.id}`, null, {}) },
     });
@@ -742,24 +812,25 @@ export async function buildOverview({ agentsOnly = false } = {}) {
 
   // Connect your AI agent
   const rows = machineRowsFor(home, '');
-  const cf = await connectFacts(rows, now);
+  // The projects first: their saves from this computer prove a harness's session (F17).
+  const reading = needsReading(peek);
+  const entries = Array.isArray(reading.projects) ? reading.projects : [];
+  const projects = await projectFacts({ now, entries });
+  const cf = await connectFacts(rows, now, savesOf(projects), new Set(projects.flatMap((p) => p.readBy || [])));
   // M8 (owner, 2026-12-13): an agent that already talks to The Curator here
   // (a session in this computer's usage log) means agents are connected —
   // "no agent connected" alone is never ◆ for someone whose agents work.
   const agentsWork = !cf.proven && (await sessionsOfThisComputer()).length > 0;
   const sConnect = mkSection('connect', 'Connect your AI agent', {
     state: cf.proven || agentsWork ? 'ready' : 'needs-you',
-    summary: agentsWork ? W('Your agents already use The Curator here', 'a session in this computer’s usage log; ' + (cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ') || 'no harness entry read'))
-      : !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')) : W('Not connected yet', cf.items.map((i) => i.id.slice(8) + ': ' + i.state).join(' · ')),
+    summary: agentsWork ? W('Your agents already use The Curator here', 'a session in this computer’s usage log; ' + (connectWords(cf.items) || 'no settings entry read'))
+      : !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', connectWords(cf.items)) : W('Not connected yet', connectWords(cf.items)),
     items: cf.items,
     actions: [action('connect', 'Connect an agent harness', tgt('connect', null, 'connect', {}))],
     nowYouCan: cf.proven ? W(`Now you can ask ${cf.proven.label} what your brain knows.`, `${cf.proven.id} reads your brain.`) : null,
   });
 
   // Agents' brain: projects on this computer (ONE rule with Home / sidebar / page).
-  const reading = needsReading();
-  const entries = Array.isArray(reading.projects) ? reading.projects : [];
-  const projects = await projectFacts({ now, entries });
   const snoozed = await snoozeEntries(now);
   const sAgents = agentsSection(projects, { now, hereName: computer.name, snoozed, computing: reading.computing === true });
 
@@ -771,7 +842,7 @@ export async function buildOverview({ agentsOnly = false } = {}) {
     items: [mkItem({
       id: 'backup', kind: 'backup', state: !bk.configured ? 'off' : bk.tokenRefused || !bk.lastBackupAt ? 'needs-you' : 'ready', title: 'Backup',
       summary: !bk.configured ? W('Not connected', 'Backup is not connected on this computer')
-        : bk.lastBackupAt ? W('Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier'), 'last backup ' + bk.lastBackupAt + (bk.autoBackup ? ' · automatic' : ' · by hand')) : W('Not backed up yet'),
+        : bk.lastBackupAt ? W('Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier'), 'Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier') + (bk.autoBackup ? ' · automatic' : ' · by hand')) : W('Not backed up yet'),
       route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null,
       act: !bk.configured ? { words: W('Connect Backup…'), target: tgt('backup', 'backup', 'backup-connect', {}) }
         : bk.tokenRefused ? { words: W('Replace the GitHub token…'), target: tgt('backup', 'backup', 'backup-token', {}) }
@@ -830,12 +901,17 @@ export async function orchestrateItems() {
     const id = `orchestrate:${r.domain}/${r.project}`;
     const workers = r.agents.filter((a) => a.agent !== r.orch.orchestrator && !r.orch.excluded.includes(a.agent)).length;
     let summary;
+    let names = new Map();
+    try { names = await view.namesFor(r.agents); } catch { /* keep */ }
     if (r.on) {
       let lead = 'The orchestrator';
-      try { const n = (await view.namesFor(r.agents)).get(r.orch.orchestrator); if (n) lead = n.harnessLabel; } catch { /* keep */ }
+      { const n = names.get(r.orch.orchestrator); if (n) lead = n.harnessLabel; }
       summary = W(`${lead} plans · ${plural(workers, 'agent builds', 'agents build')}`, `orchestrator ${r.orch.orchestrator} · ${workers} worker(s) · version ${r.orch.version}`);
     } else {
-      summary = W(`${plural(r.agents.length, 'agent uses', 'agents use')} this project`, `${r.agents.length} agents · orchestration off`);
+      // v4.19.0 (F17): an agent is a harness ON a computer, so the agents of every computer are
+      // counted here, beside a page that counts the harnesses on THIS one — the words say so.
+      const pcs = new Set(r.agents.map((a) => (names.get(a.agent) || {}).computer || a.machine)).size;
+      summary = W(`${plural(r.agents.length, 'agent uses', 'agents use')} this project` + (pcs > 1 ? `, on ${fmtCount(pcs)} computers` : ''));
     }
     out.push(mkItem({
       id, kind: 'orchestrate', state: r.on ? 'ready' : 'off', title: W(r.project, r.project + ' · ' + r.domain), summary,
@@ -931,6 +1007,10 @@ export function parseItemId(id) {
   return null;
 }
 
+/** An age that stands alone under its row's title ("Last backup" · "2 hr ago"): said once, shared/format.js's words. */
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const sentenceAge = (t, now = Date.now()) => { const a = fmtAge(t, now) || 'earlier'; return a.charAt(0).toUpperCase() + a.slice(1); };
+
 /** One DetailRow (§3.4). */
 export function mkRow({ id, state, words, sub, route = null, act = null, facts, never_pro }) {
   return { id, state, words, ...(sub ? { sub } : {}), route, act, ...(facts ? { facts } : {}), ...(never_pro ? { never_pro: true } : {}) };
@@ -952,7 +1032,8 @@ async function projectItem(p, now) {
   const computer = await computerFacts();
   const reading = needsReading();
   const entries = Array.isArray(reading.projects) ? reading.projects : [];
-  const [f] = await projectFacts({ now, entries: entries.filter((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)) }).then((all) => all.filter((x) => x.domain === p.domain && x.project === p.project));
+  const facts = await projectFacts({ now, entries: entries.filter((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)) });
+  const f = facts.find((x) => x.domain === p.domain && x.project === p.project);
   const id = `project:${p.domain}/${p.project}`;
   const repo = getProjectRepo(p.domain, p.project);
   const out = [];
@@ -969,6 +1050,10 @@ async function projectItem(p, now) {
   }
   // instruction files (route = git with WHEN)
   if (repo) {
+    let domainNeeded = false;
+    try { domainNeeded = ((await workingState.ambiguousProjectNames()).get(p.project) || []).length > 1; } catch { domainNeeded = false; }
+    // F19: the same verdict as the sidebar's: the section can stop an agent AND the project's own check counts it.
+    const counted = countedNeedsOf(f.entry, { inUse: f.inUse !== false, knowledgeOnly: f.knowledgeOnly });
     const gf = dep('gitFacts') ? await dep('gitFacts')(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) : await realGitFacts(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
     for (const name of ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) {
       const ff = gf && gf.ok && gf.files ? gf.files[name] : null;
@@ -976,34 +1061,38 @@ async function projectItem(p, now) {
       if (!present) continue;
       let block = 'none';
       let linkTo = null;
+      let stops = null;
       try {
         // v4.18.0 (P9): the ONE classifier's word (classifySection, through
         // analyseInstructionText): current · older (an earlier section the app
         // wrote) · own (the person's: nothing to do) · problem.
-        const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE });
+        const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE, domainNeeded });
+        stops = counted === null || counted.some((n) => n.cls === 'instructions-old') ? oldSectionStops(ins, name) : null;
         linkTo = ins.linkTo || null;
         block = !ins.hasBlock ? 'none' : ins.current ? 'current' : ins.updateReady ? 'older' : ins.blockState === 'custom' ? 'own' : 'problem';
       } catch { block = 'unreadable'; }
       // A link to another instruction file in this folder is ONE file: said on its target's row.
       if (linkTo) continue;
       const links = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].filter((n) => n !== name && (() => { try { return instructionLinkTo(path.join(repo, n)) === name; } catch { return false; } })());
-      const alsoAs = links.length ? W(` (${links.join(', ')} ${links.length > 1 ? 'link' : 'links'} to it)`, ` (${links.join(', ')} → ${name})`) : W('', '');
+      const alsoAs = links.length ? ` (${links.join(', ')} ${links.length > 1 ? 'link' : 'links'} to it)` : '';
       if (name === 'GEMINI.md') {
         if (block === 'none' || block === 'unreadable') continue;
-        out.push(mkRow({ id: 'file:GEMINI.md', state: 'info', words: W('GEMINI.md has a Curator section', 'GEMINI.md · ' + (block === 'current' ? 'current' : 'older') + ' block (read-only)'),
-          sub: W('The Curator never edits this file. An old section can stop Antigravity answering.', 'Read-only; remove the block by hand'), route: fileRouteFact(gf, name) }));
+        out.push(mkRow({ id: 'file:GEMINI.md', state: 'info', words: W('Has a Curator section', 'Has ' + (block === 'current' ? 'the current' : 'an earlier') + ' Curator section (read-only)'),
+          sub: W('The Curator never edits this file. An old section can stop Antigravity answering.', 'Remove the section by hand'), route: fileRouteFact(gf, name) }));
         continue;
       }
-      const say = (simple, pro) => W(simple + alsoAs.simple, pro + alsoAs.pro);
+      // The row's title IS the file's name: the words never say it again.
+      const say = (words) => W(words + alsoAs);
       out.push(mkRow({
         // A13: a current block is Done; an older one is a quiet "Update available" (never ◆);
         // the person's own section is nothing to do (no chip, no press: P9).
-        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' ? 'update' : block === 'own' ? 'info' : 'needs-you',
-        words: block === 'current' ? say(`${name} is up to date`, `${name} · block current`)
-          : block === 'older' ? say(`${name} · Update available · still works`, `${name} · older block`)
-            : block === 'own' ? say(`${name} has your own working-state section`, `${name} · custom section (left as it is)`)
-              : block === 'problem' ? say(`${name}’s Curator section needs a look`, `${name} · section names another project or appears twice`)
-                : say(`${name} has no Curator section`, `${name} · no block`),
+        id: `file:${name}`, state: block === 'current' ? 'ready' : block === 'older' && !stops ? 'update' : block === 'own' ? 'info' : 'needs-you',
+        words: block === 'current' ? say('Curator section up to date')
+          : stops ? say(stops === 'domain' ? 'An earlier Curator section · it names no domain, so an agent’s calls are refused' : 'An earlier Curator section · it can stop Antigravity answering')
+          : block === 'older' ? say('An earlier Curator section · still works')
+            : block === 'own' ? say('Your own working-state section · left as it is')
+              : block === 'problem' ? say('Its Curator section names another project or appears twice')
+                : say('No Curator section'),
         route: fileRouteFact(gf, name),
         act: block === 'current' || block === 'own' ? null : { words: W(block === 'older' ? 'Update…' : block === 'problem' ? 'Open…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
       }));
@@ -1011,17 +1100,18 @@ async function projectItem(p, now) {
   }
   // agent harnesses on this computer
   const { home } = target();
-  const cf = await connectFacts(machineRowsFor(home, repo || ''), now);
+  const cf = await connectFacts(machineRowsFor(home, repo || ''), now, savesOf(facts));
   for (const h of cf.items) {
-    out.push(mkRow({ id: h.id, state: h.state, words: W(h.title.simple + ' · ' + h.summary.simple, h.title.pro + ' · ' + h.summary.pro), route: h.route, act: h.act }));
+    out.push(mkRow({ id: h.id, state: h.state, words: W(h.title.simple + ' · ' + h.summary.simple, h.summary.pro), route: h.route, act: h.act }));
   }
   // first handoff (route The Curator)
   const lastSave = f.pairs.map((x) => x && (x.writtenAt || x.lastWriteAt)).filter((v) => Number.isFinite(Date.parse(v))).sort().pop() || f.lastWriteAt || null;
   out.push(mkRow({
-    id: 'first-handoff', state: f.savedAnywhere ? 'ready' : 'waiting',
-    words: f.savedAnywhere ? W('First handoff saved', 'a save exists' + (lastSave ? ' · ' + lastSave : '')) : W('Waiting for its first handoff'),
+    // v4.19.0 (F14): reading is enough; a save comes when there is something to hand over.
+    id: 'first-handoff', state: f.savedAnywhere || f.readHereAt ? 'ready' : 'waiting',
+    words: f.savedAnywhere ? W('First handoff saved') : f.readHereAt ? W(cap(READY_WORDS.readAgo(fmtAge(f.readHereAt, now)))) : W('Waiting for its first handoff'),
     route: f.savedAnywhere ? localFact(lastSave) : null,
-    act: f.savedAnywhere ? null : { words: W('Copy the start prompt'), target: tgt('agents-brain', id, null, { domain: p.domain, project: p.project }), copy: 'start-prompt' },
+    act: f.savedAnywhere || f.readHereAt ? null : { words: W('Copy the start prompt'), target: tgt('agents-brain', id, null, { domain: p.domain, project: p.project }), copy: 'start-prompt' },
   }));
   // brief (info only, never a need)
   let brief = false;
@@ -1038,7 +1128,7 @@ async function projectItem(p, now) {
 
 function sAgentsMark(f, now, hereName, snoozed) {
   const e = f.entry;
-  return projectMark({ domain: f.domain, project: f.project, needs: e && Array.isArray(e.needs) ? e.needs : null, checkedAt: e ? e.checkedAt : null, inUse: f.savedAnywhere === false ? true : f.inUse === true, savedAnywhere: f.savedAnywhere !== false, knowledgeOnly: f.knowledgeOnly }, { snoozed, now, hereName });
+  return projectMark({ domain: f.domain, project: f.project, needs: e && Array.isArray(e.needs) ? e.needs : null, checkedAt: e ? e.checkedAt : null, inUse: f.savedAnywhere === false ? true : f.inUse === true, savedAnywhere: f.savedAnywhere !== false, knowledgeOnly: f.knowledgeOnly, readHereAt: f.readHereAt }, { snoozed, now, hereName });
 }
 
 /**
@@ -1051,11 +1141,18 @@ function sAgentsMark(f, now, hereName, snoozed) {
 export function claudeAppSkillsRow(r) {
   const sk = (r && r.skills) || {};
   const per = (sk.accountCopy && Array.isArray(sk.accountCopy.skills) ? sk.accountCopy.skills : []).map((x) => x.skill + ': ' + x.status + (x.to ? ' (' + (x.from === x.to ? x.to : x.from + '–' + x.to) + ')' : '')).join(' · ');
+  // v4.19.0: the versions, said as on the project page ("v4.17.1 in your account · v4.18.0 here").
+  const vers = sk.have ? sk.have + ' in your account' + (sk.here ? ' · ' + sk.here + ' here' : '') : '';
   if (sk.source !== 'claude-account') {
-    return mkRow({ id: 'skills', state: 'unknown', words: W('can’t check here', 'in your Claude account; no local copy of them on this computer' + (sk.unverified ? ' (its place on this system is unverified)' : '')), route: hereFact() });
+    return mkRow({ id: 'skills', state: 'unknown', words: W(CLAUDE_APP_NO_COPY_WORD, sk.unverified ? 'in your Claude account; its place on this system is unverified' : 'in your Claude account'), sub: W(CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORDS), route: hereFact() });
+  }
+  const ans = skillsAnswerOf({ id: 'claude-desktop', skills: sk });
+  // One of the two in the account (F24): the same words as everywhere, and the same way forward, an upload.
+  if (ans.status === 'part') {
+    return mkRow({ id: 'skills', state: 'update', words: W(ans.word, ans.word + ' · missing: ' + ans.missing.join(', ')), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
   }
   if (sk.state === STATES.OPTIONAL) {
-    return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + per), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
+    return mkRow({ id: 'skills', state: 'update', words: W(CLAUDE_APP_SKILLS_WORDS.older, CLAUDE_APP_SKILLS_WORDS.older + ' · ' + (vers || per)), sub: W(CLAUDE_APP_REUPLOAD_HINT), route: hereFact() });
   }
   const changed = sk.word === CLAUDE_APP_SKILLS_WORDS.changed;
   return mkRow({ id: 'skills', state: 'ready', words: W((changed ? CLAUDE_APP_SKILLS_WORDS.changed : CLAUDE_APP_SKILLS_WORDS.current), (changed ? CLAUDE_APP_SKILLS_WORDS.changed + ' (changed, or newer than this app — left as it is)' : CLAUDE_APP_SKILLS_WORDS.current) + (per ? ' · ' + per : '')), route: hereFact() });
@@ -1066,11 +1163,14 @@ export async function harnessItem(p, now) {
   const rows = machineRowsFor(home, '');
   const r = rows.find((x) => x && x.id === p.harnessId);
   const stamps = dep('usage') || await sessionStampsById();
-  const lastCall = Math.max(Date.parse((stamps.used || {})[p.harnessId] || '') || 0, Date.parse((stamps.started || {})[p.harnessId] || '') || 0) || null;
+  // v4.19.0 (F17): the same proof as the lists — a save from this computer is a call.
+  const projects = await projectFacts({ now, entries: [] });
+  const proof = proofReader(rows, { stamps, sessions: await sessionsOfThisComputer(), saves: savesOf(projects) })(p.harnessId);
+  const lastCall = proof.lastAt;
+  const skills = skillsAnswerOf(r || { id: p.harnessId });
+  const short = skills.status === 'part' || skills.status === 'missing';
   if (!r && !lastCall) return null;
   const bridgeOk = !!(r && r.bridge && r.bridge.state === STATES.OK);
-  const names = new Set(((r && r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
-  const skillsOk = p.harnessId === 'claude-desktop' ? true : names.has('my-curator');
   const label = (r && r.label) || labelOfHarness(p.harnessId);
   const id = `harness:${p.custom ? 'custom:' : ''}${p.harnessId}`;
   const wroteAt = connectWrittenAt(p.harnessId);
@@ -1083,15 +1183,17 @@ export async function harnessItem(p, now) {
   } catch { runs = []; }
   const where = bridgeOk ? 'settings' : 'none';
   const rowsOut = [
-    mkRow({ id: 'mcp', state: bridgeOk ? 'ready' : 'needs-you', words: bridgeOk ? W('Connected · settings entry', `my-curator entry in ${p.harnessId}’s settings`) : W(`${label} is not connected`, `${p.harnessId} · no my-curator entry`),
+    mkRow({ id: 'mcp', state: bridgeOk ? 'ready' : 'needs-you', words: bridgeOk ? W('Connected · settings entry', `The Curator’s entry is in ${label}’s settings`) : W(`${label} is not connected`, 'No entry for The Curator in its settings'),
       route: hereFact(wroteAt ? new Date(wroteAt).toISOString() : null, r && r.bridge && r.bridge.display ? r.bridge.display : null),
       act: bridgeOk ? null : { words: W('Connect ' + label), target: tgt('connect', id, 'harness', { harness: p.harnessId }) },
       // `extension` is the installer's reading (package I); null here until it is wired.
       facts: { where, settings: bridgeOk, extension: p.harnessId === 'claude-desktop' ? null : false } }),
     p.harnessId === 'claude-desktop' ? claudeAppSkillsRow(r)
-      : mkRow({ id: 'skills', state: skillsOk ? 'ready' : 'needs-you', words: skillsOk ? W('Skills installed', 'my-curator skill present') : W('No skills', 'my-curator skill not found'),
-        route: hereFact(), act: skillsOk ? null : { words: W('Add the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } }),
-    mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W('Last call ' + (fmtAge(lastCall, now) || 'earlier'), new Date(lastCall).toISOString()) : W('No call from it yet') }),
+      : mkRow({ id: 'skills', state: short ? (skillsNeedNow(skills, proof.savedAt !== null || projects.some((x) => (x.readBy || []).includes(p.harnessId))) ? 'needs-you' : 'update')
+        : skills.status === 'older' ? 'update' : skills.status === 'not-checked' ? 'unknown' : 'ready',
+      words: W(skills.word, skills.word + (skills.missing.length ? ' · missing: ' + skills.missing.join(', ') : '')),
+      route: hereFact(), act: short || skills.status === 'older' ? { words: W(skills.status === 'part' ? 'Add the missing skill…' : short ? 'Add the skills…' : 'Update the skills…'), target: tgt('connect', id, 'skills', { harness: p.harnessId }) } : null }),
+    mkRow({ id: 'last-call', state: lastCall ? 'ready' : 'off', words: lastCall ? W(sentenceAge(lastCall, now)) : W('No call from it yet') }),
     mkRow({ id: 'last-save', state: 'off', words: W('Its saves show on each project’s page') }),
     // v4.17.0 review M4: the newest change Undo can still put back gets ONE
     // "Undo the last change…" (the undo flow: preview, then put back).
@@ -1117,7 +1219,7 @@ async function domainItem(p, now) {
     rows: [
       mkRow({ id: 'pages', state: pagesN ? 'ready' : 'needs-you', words: pagesN === null ? W('Pages not counted') : W(plural(pagesN, 'page', 'pages')) }),
       mkRow({ id: 'folder', state: 'ready', words: W('In your knowledge folder', `${p.slug}/ in the knowledge folder`), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : hereFact() }),
-      mkRow({ id: 'backup', state: bk.configured ? 'ready' : 'off', words: bk.configured ? W('Backed up' + (bk.lastBackupAt ? ' ' + (fmtAge(bk.lastBackupAt, now) || '') : ''), 'Backup · ' + (bk.lastBackupAt || 'not yet')) : W('Not backed up · Backup is not connected'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
+      mkRow({ id: 'backup', state: bk.configured ? 'ready' : 'off', words: bk.configured ? W(bk.lastBackupAt ? 'Backed up ' + (fmtAge(bk.lastBackupAt, now) || 'earlier') : 'Not backed up yet') : W('Not backed up · Backup is not connected'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
       mkRow({ id: 'sources', state: sources ? 'ready' : 'needs-you', words: sources === null ? W('No source added yet') : W(plural(sources, 'source', 'sources')), act: sources ? null : { words: W('Add a source…'), target: tgt('your-brain', `domain:${p.slug}`, 'first-source', { domain: p.slug }) } }),
       mkRow({ id: 'projects', state: projects ? 'ready' : 'off', words: W(projects ? plural(projects, 'project', 'projects') : 'No project in this domain') }),
     ],
@@ -1139,7 +1241,7 @@ async function sharedBrainItem(p) {
     ok: true, id, kind: 'sharedbrain', title: W(str(c.label) || 'Shared Brain'),
     rows: [
       mkRow({ id: 'members', state: 'ready', words: W(c.read_only === true ? 'You read this Shared Brain' : 'You are a member', c.has_admin_token === true ? 'admin' : c.read_only === true ? 'reads only' : 'member') }),
-      mkRow({ id: 'last-update', state: last ? 'ready' : 'off', words: last ? W('Last update ' + (fmtAge(last) || 'earlier'), last) : W('No update yet'), route: last ? { route: 'curator', via: 'backup', at: last, from: null, state: 'ok', detail: {} } : null }),
+      mkRow({ id: 'last-update', state: last ? 'ready' : 'off', words: last ? W(sentenceAge(last)) : W('No update yet'), route: last ? { route: 'curator', via: 'backup', at: last, from: null, state: 'ok', detail: {} } : null }),
       mkRow({ id: 'token', state: refused ? 'needs-you' : 'ready', words: refused ? W('GitHub refused the saved GitHub token for this Shared Brain') : W('GitHub token saved'), act: refused ? { words: W('Replace the GitHub token…'), target: tgt('team', id, 'sb-token', { id: c.id }) } : null, never_pro: refused }),
       mkRow({ id: 'shares', state: shares.length ? 'ready' : 'off', words: shares.length ? W('Shares ' + shares.join(', ')) : W('Shares no domain') }),
       mkRow({ id: 'send-get', state: 'off', words: W('Send and get updates on Team’s brain') }),
@@ -1157,7 +1259,7 @@ async function sharedBrainItem(p) {
  * (LANE_CARD), never a silent switch-on. No other lane control exists (G1).
  * Only with Backup connected (the route refuses on:true without it).
  */
-export async function laneSwitchRow(bk) {
+export async function laneSwitchRow(bk, now = Date.now()) {
   if (!bk || !bk.configured) return null;
   let st = dep('laneStatus');
   if (st === undefined) {
@@ -1165,16 +1267,21 @@ export async function laneSwitchRow(bk) {
   }
   if (!st || typeof st.on !== 'boolean') return null;
   const on = st.on === true;
+  const conn = on ? arrivals({ lane: laneInput(st, dep('laneFacts') || await laneFacts()), now }).connection : null;
   // v4.18.0 audit M4: a lane that is ON but not running says so, in both
   // layouts, with plain words and the one press that resolves it — never a
   // ✓ "within about 2 minutes" over a stopped lane, never a code in Simple.
-  const trouble = on && typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off' ? laneTrouble(st) : null;
+  const trouble = conn && conn.state === 'stopped' ? laneTrouble({ ...st, state: conn.trouble }) : null;
   if (trouble) {
-    return mkRow({ id: 'lane', state: 'needs-you', words: W(trouble.simple, 'Fast lane on · state ' + st.state + (st.words && st.words.pro ? ' · ' + st.words.pro : '')),
+    return mkRow({ id: 'lane', state: 'needs-you', words: W(trouble.simple, trouble.simple + (st.detail && typeof st.detail.why === 'string' && st.detail.why && !trouble.simple.includes(st.detail.why) ? ' ' + st.detail.why : '')),
       act: { words: W(trouble.act), target: tgt('backup', 'backup', 'lane', {}) }, never_pro: true });
   }
-  return mkRow({ id: 'lane', state: on ? 'ready' : 'off', words: W(on ? 'Handoffs and Tasks reach your other computers within about 2 minutes' : 'Handoffs and Tasks travel with Back up now',
-    (on ? 'Fast lane on' : 'Fast lane off') + ' · state ' + (typeof st.state === 'string' ? st.state : 'unknown')),
+  // v4.19.0 (F4): ✓ only when a check worked lately AND something has arrived; before that it is
+  // on and waiting, in the words every other screen uses (shared/arrivals.js). Never a code.
+  const times = conn && conn.state === 'ok' && st.lastSent ? ' · sent ' + (fmtAge(st.lastSent, now) || 'earlier') : '';
+  return mkRow({ id: 'lane', state: !on ? 'off' : conn.state === 'ok' ? 'ready' : 'waiting',
+    words: on ? W(cap(conn.words), cap(conn.words) + times) : W('Handoffs and Tasks travel with Back up now'),
+    ...(on ? { sub: W('Handoffs and Tasks reach your other computers within about 2 minutes'), facts: { connection: conn.state } } : {}),
     act: on ? { words: W('Turn off'), lane: 'off' } : { words: W('Turn on…'), target: tgt('backup', 'backup', 'lane', {}) } });
 }
 
@@ -1192,17 +1299,18 @@ export function laneTrouble(st) {
 
 async function backupItem(now) {
   const bk = await backupFacts();
-  const lane = await laneSwitchRow(bk);
-  const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || 'A computer', here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
+  const lane = await laneSwitchRow(bk, now);
+  const computers = (bk.computers || []).map((c) => ({ name: str(c.name) || UNNAMED_COMPUTER, here: !!c.here, lastBackupAt: c.lastBackupAt || null }));
   return {
     ok: true, id: 'backup', kind: 'backup', title: W('Backup'),
     rows: [
       mkRow({ id: 'repository', state: bk.configured ? 'ready' : 'off', words: bk.configured ? W('Connected to a GitHub repository', bk.repoUrl || 'GitHub repository') : W('Not connected'), act: bk.configured ? null : { words: W('Connect Backup…'), target: tgt('backup', 'backup', 'backup-connect', {}) } }),
-      mkRow({ id: 'last-backup', state: !bk.configured ? 'off' : bk.lastBackupAt ? 'ready' : 'needs-you', words: bk.lastBackupAt ? W('Last backup ' + (fmtAge(bk.lastBackupAt, now) || 'earlier'), bk.lastBackupAt) : W('Not backed up yet'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
+      mkRow({ id: 'last-backup', state: !bk.configured ? 'off' : bk.lastBackupAt ? 'ready' : 'needs-you', words: bk.lastBackupAt ? W(sentenceAge(bk.lastBackupAt, now)) : W('Not backed up yet'), route: bk.configured ? backupFact({ configured: true, lastBackupAt: bk.lastBackupAt }) : null }),
       mkRow({ id: 'automatic', state: bk.autoBackup ? 'ready' : 'off', words: W(bk.autoBackup ? 'Automatic backup is on' : 'Automatic backup is off') }),
       ...(lane ? [lane] : []),
-      mkRow({ id: 'computers', state: computers.length ? 'ready' : 'off', words: computers.length ? W(plural(computers.length, 'computer', 'computers') + ' seen by Backup', computers.map((c) => c.name + (c.here ? ' (this one)' : ' · as of its backup ' + (c.lastBackupAt || 'not known'))).join(' · ')) : W('No computer has backed up yet'), facts: { computers } }),
-      mkRow({ id: 'add-computer', state: 'off', words: W('Using The Curator on another computer too?'), act: { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) } }),
+      mkRow({ id: 'computers', state: computers.length ? 'ready' : 'off', words: computers.length ? W(plural(computers.length, 'computer', 'computers') + ' seen by Backup', computers.map((c) => c.name + (c.here ? ' (this one)' : ' · as of its backup ' + (fmtAgeSkew(c.lastBackupAt, now) || 'not known'))).join(' · ')) : W('No computer has backed up yet'), facts: { computers } }),
+      // F6: offered only while Backup knows one computer.
+      ...(computers.length > 1 ? [] : [mkRow({ id: 'add-computer', state: 'off', words: W('Using The Curator on another computer too?'), act: { words: W('Add this computer'), target: tgt('backup', 'backup', 'add-computer', {}) } })]),
     ],
     actions: [{ id: 'open-page', words: W('Open the page'), href: '#/sync' }],
     checkedAt: new Date(now).toISOString(),
@@ -1248,7 +1356,7 @@ router.get('/item', sameSiteOnly, async (req, res) => {
  * `{on: false, state: 'off', byName: {}}` when the lane is off or unreadable.
  */
 export async function laneTravelSeam() {
-  const off = { on: false, state: 'off', byName: {} };
+  const off = { on: false, state: 'off', byName: {}, changeAt: {}, input: null };
   if (dep('laneTravel') !== undefined) return dep('laneTravel');
   try {
     const { laneContractStatus } = await import('../brain/lane.js');
@@ -1259,13 +1367,16 @@ export async function laneTravelSeam() {
     const machines = Object.keys(lf.machines || {});
     const names = machines.length ? await namesFor(machines.map((m) => ({ agent: `lane/${m}` }))) : new Map();
     const byName = {};
+    const changeAt = {};   // when that computer last SENT a change, beside when it arrived here
     for (const m of machines) {
       const n = names.get(`lane/${m}`);
       const at = lf.machines[m].receivedAt || lf.machines[m].sentAt;
       if (!n || n.here || !at) continue;
       if (!byName[n.computer] || Date.parse(at) > Date.parse(byName[n.computer])) byName[n.computer] = at;
+      const sent = lf.machines[m].sentAt;
+      if (sent && (!changeAt[n.computer] || Date.parse(sent) > Date.parse(changeAt[n.computer]))) changeAt[n.computer] = sent;
     }
-    return { on: true, state: st.state, byName };
+    return { on: true, state: st.state, byName, changeAt, input: laneInput(st, lf) };
   } catch { return off; }
 }
 
@@ -1277,9 +1388,10 @@ export function withLaneTravel(payload, lane) {
     ...payload,
     others: (payload.others || []).map((o) => {
       const at = l.on && typeof by[o.name] === 'string' ? by[o.name] : null;
-      return { ...o, via: at ? 'lane' : (o.via || 'backup'), laneAt: at };
+      const change = l.on && l.changeAt && typeof l.changeAt[o.name] === 'string' ? l.changeAt[o.name] : null;
+      return { ...o, via: at ? 'lane' : (o.via || 'backup'), laneAt: at, ...(change ? { changeAt: change } : {}) };
     }),
-    lane: { on: l.on === true, state: typeof l.state === 'string' ? l.state : 'off' },
+    lane: { on: l.on === true, state: typeof l.state === 'string' ? l.state : 'off', ...(l.connection ? { connection: l.connection } : {}) },
   };
 }
 
@@ -1309,7 +1421,9 @@ router.get('/travel', sameSiteOnly, async (req, res) => {
         git = { state: present.length ? order.find((x) => present.includes(x)) : 'ok' };
       }
     }
-    res.json(withLaneTravel(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, now }), await laneTravelSeam()));
+    const lane = await laneTravelSeam();
+    if (lane.on && lane.input) lane.connection = arrivals({ lane: lane.input, now }).connection;
+    res.json(withLaneTravel(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, lane: lane.connection ? { connection: lane.connection } : null, now }), lane));
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }

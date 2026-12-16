@@ -48,6 +48,8 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
+import { createRequire } from 'node:module';
+const { removeOnExit } = createRequire(import.meta.url)('./test-helpers/own-temp.cjs');
 import fs from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 
@@ -171,7 +173,7 @@ section('§2  Install-form detection — against a REALISTICALLY built tree');
 // detection rule that treated `domains/` as proof-of-checkout made bundle mode
 // unreachable and would have written inside the read-only bundle. If the tree
 // you test against isn't the tree you'd ship, the test proves nothing.
-const tmpBase = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'curator-paths-test-')));
+const tmpBase = removeOnExit(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'curator-paths-test-'))));
 const realPathsSrc = read('src/brain/paths.js');
 
 /**
@@ -749,7 +751,7 @@ section('§9  MCP domains-path precedence now matches the app (config outranks D
 // regex) with a real temp config file and real env vars, and separately proves
 // config.js's real getDomainsDir() resolves the SAME folder on the same inputs —
 // the actual guarantee this fix exists to provide.
-const p9Base = fs.mkdtempSync(path.join(os.tmpdir(), 'curator-mcp-precedence-'));
+const p9Base = removeOnExit(fs.mkdtempSync(path.join(os.tmpdir(), 'curator-mcp-precedence-')));
 const p9ConfigDomains = path.join(p9Base, 'from-config');
 const p9EnvDomains = path.join(p9Base, 'from-env');
 const p9CliDomains = path.join(p9Base, 'from-cli-arg');

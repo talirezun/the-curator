@@ -10,6 +10,7 @@ import { moveToTrash, countFiles } from './trash.js';
 import { composeMergedPage, composeReusedPage, findLostLines } from './page-merge.js';
 import { isWindowsReservedName } from './reserved-names.js';
 import { PUBLISHED_VALUE_RE } from './published-date.js';
+import { relPathOf, readSavedAnswer } from './page-path.js';
 
 // v3.0.1-beta.8: every wiki write goes through writeFileAtomic so a
 // process-kill mid-write (e.g. /api/restart killing the old process while
@@ -213,8 +214,8 @@ async function collectMarkdown(baseDir, dir, pages) {
       await collectMarkdown(baseDir, full, pages);
     } else if (entry.name.endsWith('.md')) {
       const content = await readFile(full, 'utf8');
-      const relativePath = path.relative(baseDir, full);
-      pages.push({ path: relativePath, content });
+      // The page's identity: `/` on every system (page-path.js).
+      pages.push({ path: relPathOf(baseDir, full), content });
     }
   }
 }
@@ -1647,6 +1648,8 @@ function linkNameKey(name) {
 export async function writePage(domain, relativePath, content, opts = {}) {
   // opts.repeatSource: this same source was ingested into this domain before: the
   // existing page takes no new wording, and opts.onLeftOut(count) hears what went.
+  // opts.authored: compile_to_wiki only. Text a person asked to save: composeReusedPage
+  // leaves out a list item, or text in a new section, only when the page holds it word for word.
   // opts.keepLines: the caller read this page and rewrote it (hub linkification);
   // used with opts.replace, the dedup still may not drop a line.
   // opts.foldedFrom: the slug the model proposed, when ingest's spelling guard
@@ -1914,6 +1917,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
     warn(`Page "${relativePath}" is a spelling variant of the existing "${canonPath}" — redirected to canonical "${canonPath}"; its content was merged into that page.`);
   }
   const leftOut = [];
+  const repeats = [];
   if (guarded) {
     // A composer that throws must not fall through to a plain overwrite of the
     // page this exists to protect: it ends at the refusal below.
@@ -1921,7 +1925,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
       const keepFolder = canonPath.split('/')[0];
       final = (isFold && !opts.repeatSource)
         ? (__foldComposeForTest || composeMergedPage)(rewriteLinks(existingContent), rewriteLinks(processed), { sourceLabel: foldLabel, keepFolder })
-        : (__foldComposeForTest || composeReusedPage)(rewriteLinks(existingContent), rewriteLinks(processed), { keepFolder, dropped: leftOut, repeatSource: opts.repeatSource === true });
+        : (__foldComposeForTest || composeReusedPage)(rewriteLinks(existingContent), rewriteLinks(processed), { keepFolder, dropped: leftOut, repeatSource: opts.repeatSource === true, authored: opts.authored === true, repeats });
     } catch {
       final = null;
     }
@@ -1981,8 +1985,14 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   if (opts.repeatSource) {
     if (leftOut.length && typeof opts.onLeftOut === 'function') opts.onLeftOut(leftOut.length);
   } else if (leftOut.length) {
-    const sample = leftOut[0].length > 80 ? `${leftOut[0].slice(0, 80)}…` : leftOut[0];
+    const short = (x) => (x.length > 80 ? `${x.slice(0, 80)}…` : x);
+    // An agent reads this reply and can act on each passage, so it gets more than one example.
+    const sample = opts.authored === true ? leftOut.slice(0, 10).map(short).join('"; "') : short(leftOut[0]);
     warn(`Page "${canonPath}": ${leftOut.length} passage${leftOut.length === 1 ? '' : 's'} not added, because ${leftOut.length === 1 ? 'it' : 'they'} looked mostly like what the page already says (for example "${sample}"). A real new point can be among them: compare the source with the page.`);
+  }
+  if (repeats.length) {
+    const named = repeats.slice(0, 10).map((x) => `"${x.length > 80 ? `${x.slice(0, 80)}…` : x}"`).join('; ');
+    warn(`Page "${canonPath}": ${repeats.length} passage${repeats.length === 1 ? '' : 's'} not added, because the page already has ${repeats.length === 1 ? 'it' : 'them'} word for word (${named}${repeats.length > 10 ? `; and ${repeats.length - 10} more` : ''}).`);
   }
 
   await writeFileAtomic(fullPath, final, 'utf8');
@@ -2269,7 +2279,10 @@ export async function listAllConversations(opts = {}) {
 export async function readConversation(domain, id) {
   const file = path.join(conversationsPath(domain), `${id}.json`);
   if (!existsSync(file)) return null;
-  return JSON.parse(await readFile(file, 'utf8'));
+  const conversation = JSON.parse(await readFile(file, 'utf8'));
+  // An answer saved on Windows up to v4.18.1 holds `entities\x.md` (page-path.js).
+  if (conversation && Array.isArray(conversation.messages)) conversation.messages = conversation.messages.map(readSavedAnswer);
+  return conversation;
 }
 
 export async function writeConversation(domain, conversation) {

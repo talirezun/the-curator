@@ -41,7 +41,7 @@
       "part": "skills",
       "method": "dir-copy",
       "action": "none",
-      "basis": "<token>2ca53c7e3c4c9ea3",
+      "basis": "<token>2c74aedbe960b086",
       "display": "~/.agents/skills/my-curator",
       "skillName": "my-curator",
       "replacingEdited": false,
@@ -56,6 +56,33 @@
       "words": {
         "simple": "Skills — my-curator already there",
         "pro": "~/.agents/skills/my-curator — already the shipped version"
+      },
+      "restart": false
+    },
+    {
+      "id": "skills:curator-continuity:~/.agents/skills",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "none",
+      "basis": "<token>2fb5bf02f44e027c",
+      "display": "~/.agents/skills/curator-continuity",
+      "skillName": "curator-continuity",
+      "replacingEdited": false,
+      "replacingNewer": false,
+      "installedVersion": null,
+      "appVersion": null,
+      "target": {
+        "abs": "/tmp/curator-world/home/.agents/skills/curator-continuity",
+        "display": "~/.agents/skills/curator-continuity",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "Skills — curator-continuity already there",
+        "pro": "~/.agents/skills/curator-continuity — already the shipped version"
       },
       "restart": false
     }

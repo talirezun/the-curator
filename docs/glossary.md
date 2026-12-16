@@ -52,6 +52,18 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Start from GitHub's copy | The first-connect choice that starts from what is already in the repository | "Pull" |
 | Shared Brain | One wiki several people build together | "collective"; "collective wiki"; "cohort"; "group" (for the item) |
 | Team project | A project several people work on. A Team project runs on a Shared Brain. | "Shared project"; "Team brain" (for the project) |
+| Owner | The person who started the Team project. Simple says the name; "Owner" is for docs and Pro. | "admin" (that is a Shared Brain's) |
+| Invitation | What the owner copies and sends: an invite code and two lines of help. A person joins with it in Setup › Join a Team project. | "invite link" |
+| Accept · Decline | The person's own press on a task offered to them. Nothing is accepted automatically. | "Take"; "Claim"; "Assign to me" |
+| waits for ‹person› to accept | A line on a task, never a state: the task is To do. Code and docs may say "offered". | "Pending"; "Offered" (on screen) |
+| as of their last update | Another person's time: when their newest change was sent. Never "live", never "in step". | "live"; "online"; "in step" (for a person) |
+| last change ‹age› | A computer's time: when its newest change was sent. Never carries a mark. | "last seen"; "last active" |
+| kept in step · checked ‹age› | The connection's time: our own last check that worked. A ✓ only when that check is 5 minutes old or less and something has arrived at least once; otherwise a grey dot. Never "kept in step" without an arrival. | "synced"; "in step" with nothing arrived |
+| Unnamed computer | A computer whose name is not known here yet. Setup says "open The Curator there to name it". | "Another computer" (as a name) |
+| Ready to start | A harness connected here, nothing to fix, that has not read or saved this project here yet. A ring, never amber: it is not a need. | "Not here yet"; "Waiting for its first handoff" (for a harness) |
+| waiting for GitHub to confirm | Another person's new or changed copy that GitHub has not confirmed yet. It is not followed; the last confirmed copy stays in use. Quiet, never a warning. | "not checked"; "unverified" |
+| Repository | A folder on GitHub that only people you invite can open. Said once, where it first appears. | — |
+| Pull request · Merge | A pull request is a finished change that waits on GitHub. Merging it puts it into the project. | — |
 | Shared wiki | The combined pages of a Shared Brain | "collective wiki" |
 | Your read-only copy | The read-only copy of a Shared Brain on this computer | "mirror" (on screen); "read-only domain" |
 | Send / Get updates | Moving pages to and from a Shared Brain | "Push" and "Pull" (for a Shared Brain) |
@@ -76,7 +88,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | MCP server entry | The lines in a harness's settings that start the MCP server (Pro). Simple says "setup text". | "entry" alone |
 | Connect | Connecting a harness. "Connection steps" is the list. | "Set it up for me"; "Setup check" |
 | Connection | What a harness has to The Curator, always said in full: "MCP server connection", "GitHub remote", "Shared Brain membership" | A bare "Connection" |
-| Setup | The one right-side panel, headed "Setup · N of M ready". It is the **only** place anything is set up, connected or fixed, and it is about this computer. It opens on first launch for new users only, never blocks and can be closed. It is reopened from the rail's Setup entry and from any **Fix in Setup** door. | "Getting started"; "Setup guide"; "first-run panel"; "wizard"; "Show Setup"; a Setup chip on Home |
+| Setup | The one right-side panel, headed "Setup · N left". It is the **only** place anything is set up, connected or fixed, and it is about this computer. It opens on first launch for new users only, never blocks and can be closed. It is reopened from the rail's Setup entry and from any **Fix in Setup** door. | "Getting started"; "Setup guide"; "first-run panel"; "wizard"; "Show Setup"; a Setup chip on Home |
 | Setup entry (rail) | The permanent entry in the rail's bottom group. Its ring shows "N/M"; a ◆ appears when a counted section needs you. One press opens or closes Setup. | "Getting started" |
 | Setup sections | The parts of the Setup panel, shown by need: Get started · Your brain · Connect your AI agent · Team's brain · Agents' brain · Backup · Messaging (optional) · Orchestrate (optional, v4.18.0) | "Setup guide sections" |
 | What you came for | Four ticks in Setup (Your brain, Team's brain, Connect your AI agent, Agents' brain) that decide which sections count. The default gives "0 of 4" on a first run, on every computer. | "Goals" (on screen) |
@@ -101,7 +113,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Always read · When needed · Hidden | How an agent is handed a foundation at the start | "read first"; "on request"; "not at start"; "index only" |
 | Reading budget | The limit on what is read at the start | — |
 | Context window | The model's window. The field term. | "Window" alone |
-| Handoff | One saved state that the next agent continues from | "note"; "Latest note"; "journal" (on screen); "checkpoint" |
+| Handoff | One saved state that the next agent continues from. In a Team project, "a short handoff for each task" is what the next person needs to know; your agent writes it for the team. | "note"; "Latest note"; "journal" (on screen); "checkpoint" |
 | Save | One act of writing a handoff. "Save history" is the list. | "Journal" (on screen) |
 | Scope | The name a handoff is saved under. A technical word: Pro, the MCP and the skills only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
 | Session | One run of an agent in a harness. Only this meaning. | "Recent sessions"; "Next session"; "Session start" (for a handoff or a list) |
@@ -122,8 +134,26 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Orchestrator | The one agent that plans the Tasks, assigns them and reviews the work. One neutral tag on that agent's row, never a marker or a colour. | "manager"; "lead" |
 | Worker | Every agent that is not the orchestrator. Docs, skill and MCP only; no tag on screen. | "seat"; "helper" |
 | Orchestrate this project | The Setup flow that turns orchestration on; also the item's title | — |
-| kept in step | Arrived by the fast lane (Pro only calls it the fast lane) | "synced" |
+| kept in step | The fast lane's state: handoffs reach your other computers without a backup (Pro only calls it the fast lane). Said with the connection's own check time; see "kept in step · checked ‹age›" | "synced" |
 | Keep your computers in step | The fast lane's one consent card, in Setup › Add this computer | — |
+
+## Names (v4.19.0, owner rule)
+
+A name never stands alone. The name of a Shared Brain, project, repository, organization or domain is introduced by what it is:
+in a sentence, in typographic quotes (in your Shared Brain “Platform team”); as a row's title, without quotes (Project ticket-search).
+A name never goes on a button or into a Setup title ("Leave the project", never "Leave ticket-search"). People and task numbers may
+("Remove Cara", "Accept T-009"); two people with one first name show the full name everywhere, buttons too. Names wrap in Setup,
+drawers, the needs list and the link node; lists and cards may shorten them, with the full name on hover.
+`scripts/test-names-introduced.js` holds this.
+
+## Retired in v4.19.0
+
+| Word | Use instead | Held by |
+|---|---|---|
+| Not here yet | Ready to start | `RETIRED_WORDS_V419` in `shared/words.js` (the views merge it into `RETIRED_WORDS` when they stop using it) |
+| Another computer (as a name) | Unnamed computer | the same |
+| first save · its first save (a need or a to-do) | Can continue once the harness has read the project; "No save from here yet" is a quiet sentence | `RETIRED_NEED_CLASSES` in `shared/project-mark.js` |
+| Held back · orchestrator (outside its tag) · activity · scope · branch · pushed | never in Simple | `NEVER_IN_SIMPLE` |
 
 ## Coming next
 
@@ -132,6 +162,5 @@ words when they arrive. Until then, do not expect them to appear.
 
 | Term | Meaning | Never say |
 |---|---|---|
-| Team project | As above: a project several people work on, running on a Shared Brain | "Shared project" |
 | Copy message for ‹person› | As above | "Send to ‹person›" |
 | Messages (AgentLink) | As above | "Connect messaging" |

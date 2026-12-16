@@ -12752,6 +12752,7 @@ const NOT_EXECUTED = {
   prjTasksResp: 'reads the tasksStore cache for the open project (module state); its consumers are executed through tasks.js in test-projects-page.js',
   prjTasksModel: 'a one-line call of tasks.js tasksModel with isPro() and the open project; tasksModel is executed in test-projects-page.js',
   taskDrawer: 'composes taskDrawerParts (executed in test-projects-page.js) with the tasksStore handoff read and drawerContent (DOM); driven in the browser pass',
+  teamDrawer: 'v4.19.0 — lifted and pressed, with showPrjDrawer and refreshPrjDrawer, over a live document in test-team-pages.js',
   taskPress: 'opens a PR link or copies replyPrompt (executed in test-projects-page.js) through prjCopy (clipboard, DOM)',
   // v4.2 — the simple step 4's reader and step 5's in-place repaint.
   sessionFullReaderContent: 'composes sessionReceivesMonitor + sessionReachMonitor (both executed here) into a reader payload over module state; its output is rendered in the headless browser pass (build-shots/K)',
@@ -12949,6 +12950,8 @@ for (const n of ['prjKitSlotHtml', 'prjMountWhatTheyRead', 'prjUnmountWhatTheyRe
 EXECUTED.delete('bindFoldToggles'); NOT_EXECUTED.bindFoldToggles = 'v4.13.0: its executing blocks (the brief editor) were retired; its fold-map write is pinned off live source in §16';
 
 
+// v4.19.0 (F18): the sidebar's one state per project and its press into Setup.
+for (const n of ['prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjOpenNeedQuiet']) NOT_EXECUTED[n] = 'EXECUTED, pressed over a live document, in test-setup-follow.js §6-§7 (the status word, the stronger state, the tab at the same level)';
 NOT_EXECUTED.viewedProject = 'v4.16.1: the project Agents\' brain shows, for Setup; overviewQuery is EXECUTED in test-setup-overview-project.js and the read is driven with real pointer presses by e2e-setup.mjs (the panel opened from Agents\' brain › a project names THAT project)';
 
 // v4.13.0 (P3): a drawer's identity for a repaint — its body AND its title, EXECUTED.

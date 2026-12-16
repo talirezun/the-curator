@@ -8,7 +8,7 @@
  * "as of its backup 23 hr ago" over a save from 2 min ago). Pure; no DOM, so
  * the server reads it too.
  */
-import { AS_OF_BACKUP, KEPT_IN_STEP } from './words.js';
+import { AS_OF_BACKUP, KEPT_IN_STEP, LAST_CHANGE } from './words.js';
 
 const ms = (x) => (typeof x === 'string' && x ? Date.parse(x) : NaN);
 
@@ -30,3 +30,12 @@ export function asOfWords(kind, age) {
   if (kind === 'save' || kind === 'saves') return 'as of its newest save, ' + a;
   return AS_OF_BACKUP(a);
 }
+
+/**
+ * v4.19.0 (contract §9.1): TWO times, never mixed. A COMPUTER (and a person) says
+ * when its newest change was SENT: "last change 9 min ago". The CONNECTION says
+ * its own last check that worked: "kept in step · checked 1 min ago" (arrivals.js).
+ * `asOfWords('lane', …)` above is the old one-time form; views move to
+ * arrivals() and this when the view packages land.
+ */
+export function lastChangeWords(age) { return LAST_CHANGE(age); }

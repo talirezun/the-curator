@@ -162,7 +162,7 @@ writeFileSync(stubLog, '');
 
 /** The audit's scale.mjs: large synthetic domains beside the demo ones. */
 function scaleWorkspace(dir) {
-  const sizes = [['scale-lab', 1500], ['field-notes', 600], ['reading-room', 300], ['workshop', 300]];
+  const sizes = [['scale-lab', 1500], ['cedar-notes', 600], ['reading-room', 300], ['workshop', 300]];
   const convDir = path.join(dir, 'early-computing', 'conversations');
   const conv = JSON.parse(readFileSync(path.join(convDir, readdirSync(convDir).filter((f) => f.endsWith('.json'))[0]), 'utf8'));
   const words = 'signal model archive lattice harbor vector ledger meadow quartz relay canopy beacon fjord cipher orbit prism tundra ember'.split(' ');

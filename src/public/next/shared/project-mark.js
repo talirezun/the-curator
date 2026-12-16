@@ -15,6 +15,7 @@
  * @property {number} snoozed
  * @property {Words} word        "N need a step" · "Can continue" · "Waiting for its first handoff" · "Not checked here" · "Open to check"
  * @property {Words} setupWord   what Setup's marker says for the same kind ("Needs you" for needs; "To do" retired, v4.17.0)
+ * @property {{count: number, needClass: string}} [page]  kind 'needs' only: the needs that make the project "Needs you" whatever Setup's line says (raisesProject)
  * @property {FirstNeed|null} first  the first need that HAS a Setup flow; a need without one → flow: null
  *
  * ── The input (B amendment, §3.3) ────────────────────────────────────────
@@ -54,6 +55,26 @@ export const NEED_CLASSES = Object.freeze(['folder', 'instructions', 'instructio
 export const FLOW_OF_CLASS = Object.freeze({
   folder: 'folder', instructions: 'instructions', 'instructions-old': 'instructions', skills: 'skills', connect: 'connect',
 });
+
+/** The need classes Setup owns (one row per project or agent: views/setup/left.js). Every other need is the page's own. */
+export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save']);
+
+/**
+ * Does a need of this class make its project "Needs you" whatever Setup's line
+ * says? Every need Setup does not own, and `instructions-old`: the server lists
+ * that one only for a section that no longer works (an earlier section that
+ * still works is an optional update, never a need: A9). ONE rule for the
+ * sidebar's word and the Handoffs tab's colour.
+ */
+/**
+ * v4.19.0 (contract §10): `first-save` is RETIRED. A project that was read here
+ * (`p.readHereAt`) is "Can continue" with no save; "no save yet" is never a need.
+ * projectMark() skips these classes; the constants stay until the Setup views
+ * stop using them (listed in W-API.md for removal).
+ */
+export const RETIRED_NEED_CLASSES = Object.freeze(['first-save']);
+
+export const raisesProject = (cls) => cls === 'instructions-old' || !SETUP_OWNED_CLASSES.includes(cls);
 
 /**
  * v4.17.0 (storyboard idle rule, integration): the classes that are a setup step
@@ -101,7 +122,7 @@ const CLASS_OF_REASON = Object.freeze({
   'Folder not set': 'folder',
   'No instructions': 'instructions', 'Instructions cut off': 'instructions',
   'Instructions old': 'instructions-old',
-  'No skills': 'skills', 'Skills old': 'skills-old',
+  'No skills': 'skills', '1 of 2 skills': 'skills', 'Skills old': 'skills-old',
   'Not connected': 'connect', 'Not connected here': 'connect',
   'Saves under another name': 'wrong-scope', 'Wrong project': 'wrong-scope',
   'No save yet': 'first-save',
@@ -198,7 +219,9 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
     kind, count: 0, snoozed: 0, word, setupWord: kind === 'needs' ? W('Needs you') : W(word.simple), first: null, ...extra,
   });
   // A project never saved anywhere: the first-run walk (DESIGN §4).
-  if (q.savedAnywhere === false) return mark('waiting', W('Waiting for its first handoff'));
+  // v4.19.0 (§10): read here and never saved is not "waiting": it can continue.
+  const readHere = typeof q.readHereAt === 'string' ? Number.isFinite(Date.parse(q.readHereAt)) : Number.isFinite(q.readHereAt);
+  if (q.savedAnywhere === false && !readHere) return mark('waiting', W('Waiting for its first handoff'));
   const rows = needRowsOf(q);
   const at = typeof q.checkedAt === 'string' ? Date.parse(q.checkedAt) : (Number.isFinite(q.checkedAt) ? q.checkedAt : NaN);
   if (rows === null || !Number.isFinite(at)) return mark('unknown', W('Not checked here'));
@@ -208,12 +231,15 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   let nSnoozed = 0;
   let firstFlow = null;
   let firstAny = null;
+  let page = null;
   for (const row of rows) {
     if (isStaleIncoming(row, q.checkedAt, lastSyncAt)) continue;   // a later backup brought them in
     const cls = needClass(row);
+    if (RETIRED_NEED_CLASSES.includes(cls)) continue;   // v4.19.0 (§10): no such row
     if (!countsHere(cls, q)) continue;   // A9 · v4.14.2 · the idle rule (THIS_COMPUTER_CLASSES)
     if (isSnz(snoozeKeyOf(q, row), row)) { nSnoozed++; continue; }
     count++;
+    if (raisesProject(cls)) page = { count: (page ? page.count : 0) + 1, needClass: page ? page.needClass : cls };
     const flow = FLOW_OF_CLASS[cls] || null;
     const words = W(firstWords(cls, row, hereName));
     const needId = cls === 'other' && str(row.needId) ? row.needId : cls;
@@ -224,7 +250,7 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   if (count > 0) {
     // v4.17.1 (C3/C5): ONE word per state — "Needs you"; the count is `count`, never "N need a step".
     const w = 'Needs you';
-    return mark('needs', W(w, w + tail), { count, snoozed: nSnoozed, first: firstFlow || firstAny });
+    return mark('needs', W(w, w + tail), { count, snoozed: nSnoozed, first: firstFlow || firstAny, ...(page ? { page } : {}) });
   }
   return mark('ready', W('Can continue', 'Can continue' + tail), { snoozed: nSnoozed });
 }

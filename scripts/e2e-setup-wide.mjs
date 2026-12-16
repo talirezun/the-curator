@@ -57,8 +57,8 @@ const LONG_PROJECT = 'community-allotment-garden-planner-north-district-2026';
 const LONG_PATH = '/Users/demo/Documents/Clients/North-District-Allotments/' + LONG_PROJECT + '/apps/web-frontend';
 const LONG_HARNESS = 'Visual Studio Code Insiders · GitHub Copilot Agent Mode (Preview)';
 // The MacBook fixture's project names are replaced in EVERY answer (ids and words alike, so the world stays consistent).
-const RENAME = [['emerald-shield', 'harbor'], ['mv-travel-mcp', 'trip-planner'], ['field-notes', 'recipes'], ['agentlink', LONG_PROJECT], ['lumina', 'orchard'],
-  ['conduit', 'beacon'], ['talirezun', 'notes'], ['"curator"', '"demo-app"'], ['/curator"', '/demo-app"'], ['"ott"', '"garden"'], ['/ott"', '/garden"'],
+const RENAME = [['silver-harbor', 'harbor'], ['bay-travel-mcp', 'trip-planner'], ['cedar-notes', 'recipes'], ['agentlink', LONG_PROJECT], ['lumina', 'orchard'],
+  ['sluice', 'beacon'], ['talirezun', 'notes'], ['"curator"', '"demo-app"'], ['/curator"', '/demo-app"'], ['"ott"', '"garden"'], ['/ott"', '/garden"'],
   ['"OpenCode"', '"' + LONG_HARNESS + '"'], ['OpenCode', 'Copilot Agent Mode']];
 const renameJson = (o) => JSON.parse(RENAME.reduce((s, [a, b]) => s.split(a).join(b), JSON.stringify(o)));
 const unrename = (o) => (o ? JSON.parse(RENAME.slice(0, 11).reduce((s, [a, b]) => s.split(b).join(a), JSON.stringify(o))) : o);

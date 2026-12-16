@@ -35,6 +35,9 @@ function variants(raw) {
   const s = String(raw == null ? '' : raw).trim();
   if (!s || s.length > 512) return out;
   withMd(s);
+  // `entities\the-page.md`: an answer written on Windows up to v4.18.1, where the
+  // model was shown its pages that way. Never a path with both separators.
+  if (s.indexOf('\\') !== -1 && s.indexOf('/') === -1) return out.concat(variants(s.replace(/\\/g, '/')).filter((v) => !/(?:^|\/)\.\.?(?:\/|$)/.test(v)));
   let t = s.replace(/^\.?\/+/, '').replace(/^wiki\//, '');
   const m = t.match(FOLDERS);
   if (m) {

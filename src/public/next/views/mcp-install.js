@@ -43,6 +43,7 @@
 //   · every path, app name and server name is escaped.
 
 import { ageWordsFor } from '../shared/age-ticker.js';
+import { SKILLS_UPDATE_WORD } from './setup-step.js';
 import { machineWord as platformMachineWord } from '../shared/platform.js';
 import { renderStatus, renderDescription } from '../shared/text.js';
 // v3.99.2 plain-language errors: the sentence, and its technical detail kept
@@ -1258,7 +1259,7 @@ export const SKILL_WORDS = Object.freeze({
 });
 // v4.17.0 (owner rule A9): 'outdated' retired — an earlier shipped copy is
 // 'update-available' (still works), one that matches nothing known 'newer'.
-const SKILL_STATE_WORDS = Object.freeze({ current: 'up to date', 'update-available': 'update available · still works', newer: 'newer than this app, or changed by you', 'not-installed': 'not installed' });
+const SKILL_STATE_WORDS = Object.freeze({ current: 'up to date', 'update-available': SKILLS_UPDATE_WORD.toLowerCase(), newer: 'newer than this app, or changed by you', 'not-installed': 'not installed' });
 
 /**
  * Section ② "Skills": one fold row per skill — its download, then one line

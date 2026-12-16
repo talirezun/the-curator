@@ -180,7 +180,7 @@ section('§4 v4.15.0 (audit 1): a Claude Code save credited to the Claude app\'s
   const t = Date.parse(hereAt);
   writeFileSync(path.join(process.env.CURATOR_TEST_USER_DATA_DIR, '.mcp-usage.jsonl'), [
     { ev: 'session', ts: new Date(t - 60e3).toISOString(), sid: 'aaaaaaaaaaaa', client: 'other', app: 'claude-desktop' },
-    { ts: new Date(t - 1e3).toISOString(), tool: 'save_working_state', sid: 'aaaaaaaaaaaa', project: 'curator' },
+    { ts: new Date(t - 1e3).toISOString(), tool: 'save_working_state', ok: true, sid: 'aaaaaaaaaaaa', project: 'curator' },
   ].map((x) => JSON.stringify(x)).join('\n') + '\n');
   const w = await get('/saves?days=7');
   const mine = w.body.saves.find((x) => x.headline === 'here code-tab save');

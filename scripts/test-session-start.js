@@ -473,27 +473,8 @@ try {
   assert(!/\b204800\b/.test(routeSrc) && !/PRESET_BYTES/.test(routeSrc), 'the route holds no second copy of the ladder or the old cap');
 
   // ═══════════════════════════════════════════════════════════════════════
-  section('7. The tray — the app\'s reading, projected; no network');
+  section('7. The measurement reaches no network');
   // ═══════════════════════════════════════════════════════════════════════
-  // Make `two` the newest save so it is the tray's open project.
-  await WS.saveWorkingState('alpha', { project: 'two', scope: 'main', headline: 'newest', nowState: 'Now.', harness: 'suite', model: 'none' });
-  const { getTraySummary } = await import('../src/brain/tray-summary.js');
-  const tray = await getTraySummary({ limit: 8 });
-  const st = tray.sessionStart;
-  assert(st && st.domain === 'alpha' && st.project === 'two' && tray.lastSave.project === 'two', 'sessionStart is for the open project (lastSave\'s)', JSON.stringify(st && { d: st.domain, p: st.project }));
-  r = await req('GET', '/api/memory/alpha/two/session-start');
-  const app2 = r.body;
-  eq(st.tokens, app2.tokens.mcp, 'its total is the app\'s total');
-  eq(JSON.stringify(st.layers.map((l) => [l.key, l.label, l.bytes, l.tokens])), JSON.stringify(app2.layers.map((l) => [l.key, l.label, l.bytes, l.tokens])), 'its layers are the app\'s layers, figure for figure');
-  assert(st.delivery.replies === app2.delivery.replies && st.window.tokens === app2.window.tokens && st.harness.tokens === app2.harness.tokens
-    && st.onDemand.tokens === app2.onDemand.tokens && st.budget.preset === app2.budget.preset,
-    'replies, window, harness, on-demand and preset agree with the app');
-  eq(JSON.stringify(st.meter), JSON.stringify(app2.meter), 'the widget\'s meter model IS the app\'s');
-  // NO WIDGET-ONLY FACT: every leaf of the brief is a value the app's report carries.
-  const brief = SS.sessionStartBrief(app2);
-  eq(JSON.stringify(st), JSON.stringify(brief), 'sessionStart is exactly sessionStartBrief(the route\'s reply) — nothing the app does not show');
-  eq((await getTraySummary({ limit: 8, sessionStart: false })).sessionStart, null, 'the test switch turns it off (null, not a zero)');
-
   // The graph: session-start.js statically, AND the handler it imports lazily.
   const graph = (entries) => {
     const seen = new Set(); const ext = new Set(); const stack = [...entries];
@@ -513,11 +494,11 @@ try {
   const ssSrc = readFileSync(path.join(ROOT, 'src/brain/session-start.js'), 'utf8');
   const lazy = [...ssSrc.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m2) => path.normalize(path.join('src/brain', m2[1])));
   eq(JSON.stringify(lazy), JSON.stringify(['mcp/tools/working-state.js']), 'session-start.js imports exactly ONE module lazily: the handler it measures');
-  const gr = graph(['src/brain/tray-summary.js', ...lazy]);
+  const gr = graph(['src/brain/session-start.js', ...lazy]);
   assert(gr.seen.has('src/brain/session-start.js') && gr.seen.has('mcp/tools/working-state.js'), 'the walk includes session-start.js and the handler');
   assert(!gr.seen.has('src/brain/sync.js') && !gr.ext.has('child_process') && !gr.ext.has('https') && !gr.ext.has('http'),
-    'the tray + the measured handler reach no sync.js, no child_process, no http(s)', JSON.stringify([...gr.ext]));
-  const ctl = graph(['src/brain/tray-summary.js', ...lazy, 'src/brain/sync.js']);
+    'session-start.js and the measured handler reach no sync.js, no child_process, no http(s)', JSON.stringify([...gr.ext]));
+  const ctl = graph(['src/brain/session-start.js', ...lazy, 'src/brain/sync.js']);
   assert(ctl.seen.has('src/brain/sync.js'), '(control) the walker does find an injected sync.js');
 } finally {
   server.close();

@@ -102,7 +102,21 @@ section('§2  TRAVEL — motion only from a real event; honest; neutral');
     const on = JSON.parse(JSON.stringify(two)); on.lane = { on: true, state: 'ok' };
     on.others = on.others.map((c) => ({ ...c, via: 'lane', laneAt: new Date(NOW - 60000).toISOString() }));
     const t = drawn(on).querySelector('[data-travel-computer="other"]').textContent;
-    ok(/kept in step · 1 min ago/.test(t) && !/as of/.test(t), 'the lane ON: the other computer reads "kept in step · 1 min ago"', t);
+    ok(/last change 1 min ago/.test(t) && !/as of|kept in step/.test(t), 'the lane ON: the other computer says its last change, never a check (v4.19.0 §9.1)', t);
+    const chg = JSON.parse(JSON.stringify(on)); chg.others = chg.others.map((c) => ({ ...c, changeAt: new Date(NOW - 4 * 60000).toISOString() }));
+    ok(/last change 4 min ago/.test(drawn(chg).querySelector('[data-travel-computer="other"]').textContent), '★ when it was made there (`changeAt`) wins over when the copy arrived');
+    // Picture 12 (F12): two ways through GitHub, each with its own name and its own time, once.
+    const both = JSON.parse(JSON.stringify(on));
+    both.header = { simple: 'kept in step · checked 1 min ago', pro: 'kept in step · checked 1 min ago' };
+    both.lanes = [{ route: 'curator', id: 'lane', title: { simple: 'Kept in step', pro: 'Kept in step' }, through: 'GitHub', carries: ['handoffs', 'Tasks'], state: 'ok', connection: 'ok', moved: null, words: { simple: 'kept in step · checked 1 min ago', pro: 'kept in step · checked 1 min ago' } },
+      { route: 'curator', id: 'backup', title: { simple: 'Backup', pro: 'Backup' }, through: 'GitHub', carries: ['brief', 'foundations', 'pages'], state: 'ok', moved: null, words: { simple: 'last backup 21 hr ago', pro: 'last backup 21 hr ago' } }];
+    for (const pro of [false, true]) {
+      const x = drawn(both, { pro }); const tx = x.textContent;
+      ok([...x.querySelectorAll('.kit-lane-h b')].map((b) => b.textContent).join() === 'Kept in step,Backup' && (tx.match(/checked 1 min ago/g) || []).length === 1 && (tx.match(/last backup 21 hr ago/g) || []).length === 1 && !/kept in step ·/.test(tx),
+        (pro ? 'Pro' : 'Simple') + ': “Kept in step · checked 1 min ago” and “Backup · last backup 21 hr ago”, each time once', tx);
+    }
+    const wait = JSON.parse(JSON.stringify(both)); wait.lanes[0].connection = 'waiting'; wait.lanes[0].words = { simple: 'on · sent 2 min ago · nothing has arrived yet', pro: 'on · sent 2 min ago · nothing has arrived yet' };
+    ok(!/kept in step/i.test(drawn(wait).textContent) && /Keep your computers in step/.test(drawn(wait).textContent), '★ before anything arrived nothing is called “kept in step” (F4)', drawn(wait).textContent);
     const off = JSON.parse(JSON.stringify(on)); off.lane = { on: false };
     ok(/as of/.test(drawn(off).querySelector('[data-travel-computer="other"]').textContent), 'CONTROL: the lane OFF: still "as of …"');
   }
@@ -111,7 +125,8 @@ section('§2  TRAVEL — motion only from a real event; honest; neutral');
   ok(/MacBook Pro was last seen 3 days ago/.test(drawn(closed).textContent), 'a quiet computer is named with when it was last seen (the model\'s own sentence)');
   ok(d.querySelector('[data-travel-computer="other"]').textContent.includes('as of 20 min ago') && /via Backup/.test(d.querySelector('[data-travel-computer="other"]').textContent), 'another computer is always "as of …", with how it reaches here');
   ok(d.querySelector('[data-travel-computer="here"]').textContent.includes('Mac mini') && /this computer/.test(d.querySelector('[data-travel-computer="here"]').textContent), 'this computer is named, live');
-  ok(/by Backup only/.test(d.textContent) && !/last backup 3 min ago/.test(d.textContent) && /last backup 3 min ago/.test(drawn(two, { pro: true }).textContent), 'Pro swaps in the Pro header words; Simple has the same facts in fewer words');
+  // RETIRED BY NAME (v4.19.0, F12): the head's sentence ("by Backup only · last backup …"), which contradicted the ways under it.
+  for (const pro of [false, true]) ok(!/by Backup only/.test(drawn(two, { pro }).textContent), (pro ? 'Pro' : 'Simple') + ': the head says no sentence of its own');
   ok(/Your knowledge folder came in: 2 domains, 6 projects/.test(d.querySelector('[data-travel-moved-words]').textContent), 'the moved line says what moved, from the server\'s words');
   // Neutral: nothing is coloured by route.
   const lanes = rules('shared/travel.css').concat(rules('shared/route-mark.css'));
@@ -152,7 +167,7 @@ section('§2  TRAVEL — motion only from a real event; honest; neutral');
 section('§3  THE VOCABULARY ADDITIONS (§3.7) and the `curator` glyph');
 {
   ok(MARKER_KINDS.includes('update') && MARKER_KINDS.includes('info'), 'two new quiet kinds: update, info');
-  ok(MARKER_WORDS.update.join() === 'Update available' && MARKER_WORDS.info.join() === 'Not committed yet,Older here', 'update says "Update available"; info says "Not committed yet" · "Older here"');
+  ok(MARKER_WORDS.update.join() === 'Update available,1 of 2 skills,No skills' && MARKER_WORDS.info.join() === 'Not committed yet,Older here', 'update says "Update available"; info says "Not committed yet" · "Older here"');
   ok(MARKER_WORDS.waiting.includes('Waiting for its first handoff'), 'waiting: "Waiting for its first handoff"');
   ok(MARKER_WORDS.ready.includes('Connected · settings entry') && MARKER_WORDS.ready.includes('Connected · extension') && MARKER_WORDS.ready.includes('Can continue'), 'ready: "Connected · settings entry", "Connected · extension", "Can continue"');
   ok(MARKER_WORDS.unknown.includes('Not checked here') && MARKER_WORDS.unknown.includes('Checking…'), 'unknown: "Not checked here", "Checking…"');

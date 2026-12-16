@@ -2,8 +2,8 @@
 
 This page is for developers, people who change the code, and people who run The Curator on several computers or with
 several agent harnesses. It explains where each piece of a project is stored, which channel carries it to
-another computer, who may write it, and why the design is shaped that way. For the step-by-step version,
-read the user guide's chapter [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)
+another computer, who may write it, and why the design is shaped that way. For the version for
+everybody, with steps and examples, read [One project, several AI agents](multi-harness-guide.md); for connecting, the user guide's chapter [Connect an agent harness: what it needs, and what you do](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)
 and the [Setup panel](user-guide.md#5-first-run--the-setup-panel). This page does not repeat those steps.
 Words follow [the glossary](glossary.md).
 
@@ -20,13 +20,13 @@ Every section opens with a status line:
 
 ## 1. The goal
 
-**Status: Shipped for one person in v4.18.0 (several harnesses, several computers, orchestration and the fast lane); teams are Planned for v4.19.0. Each part is marked below.**
+**Status: Shipped for one person in v4.18.0 (several harnesses, several computers, orchestration and the fast lane); teams in v4.19.0. Each part is marked below.**
 
 One person often has several frontier subscriptions, from different labs, and more than one computer. The
 goal is to let that person point all of them at ONE project: an agent harness on the main computer plans
 and reviews, another on a second computer builds or runs heavy jobs, a third writes the docs, and every
 one of them starts from the same project context and leaves a handoff the next can continue from. Work is
-routed to the model that fits it, and code can be reviewed by a model that did not write it. Later, the
+routed to the model that fits it, and code can be reviewed by a model that did not write it. The
 same model extends to teams: different people, each with their own agents, working on one Team project.
 The bar is simplicity: if connecting a second computer or a second agent harness is complex, nobody will
 do it.
@@ -232,7 +232,7 @@ Antigravity answering.
 ## 6. Setup
 
 **Status: Shipped. The panel, one-press Connect, `my-curator setup` and the live checklist in v4.16.0; one place
-to do, the four automatic agent harnesses, the two directions, skills status and the folder picker in v4.17.0.
+to do, the automatic agent harnesses, the two directions, skills status and the folder picker in v4.17.0.
 The Claude app's desktop extension is Built, not on.**
 
 ### One place to do, many places to see
@@ -246,7 +246,7 @@ join") stay on their pages as doors into the same Setup flow. Settings keeps pre
 
 | Since v4.17.0 | What it means |
 |---|---|
-| "What you came for" | Four ticks (Your brain, Team's brain, Connect your AI agent, Agents' brain) decide what counts; Get started always counts, and the default gives "0 of 4" on a first run, on every computer |
+| What is counted | Each project and agent that needs something, changes to commit, and the sections Get started and Your brain until they are ready; Backup once a second computer has backed up (the goals of v4.17.0 still decide it underneath, with their default) |
 | Every item can be opened | Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a filter box over 8 items |
 | Agents' brain | Projects in use on this computer first (an agent harness here named it within 14 days, or saved it from here within 30), from the same need source as Home, the sidebar and the project page, then every other project; there is no Setup chip on Home, and a counted section that is not ready is a Home Needs-you row with Fix in Setup |
 | First question at first run | "Already using The Curator on another computer?" Yes → Add this computer: connect Backup → connect each agent harness → set the project folders |
@@ -265,7 +265,7 @@ flowchart TB
     A["Setup › Connect your AI agent › an agent harness"] --> B["① Connect it for me<br/>one press · preview · backup · Undo"]
     A --> C["② Let my agent do it<br/>copy one prompt into the agent harness"]
     C --> D["the agent runs my-curator setup<br/>(preview, then --yes)<br/>and may commit the instructions file"]
-    B --> E["The live checklist<br/>green only at that harness's first real call and save"]
+    B --> E["The live checklist<br/>green at that harness's first real call"]
     D --> E
 ```
 
@@ -345,14 +345,14 @@ no symlinked parents, identity by device and inode rather than spelling.
 ### The live checklist
 
 After either direction, a checklist turns green by itself: MCP server connection, skills, agent
-instructions. A connection is **green only when that agent harness's first real call and save arrive**:
+instructions. A connection is **green only when that agent harness's first real call arrives** (since v4.19.0 a read is enough):
 an agent harness reads its MCP list only when it starts, so a written entry proves nothing yet.
 
 ---
 
 ## 7. Backup and the fast lane
 
-**Status: Backup shipped (automatic backup in v4.13.0). The fast lane: Shipped in v4.18.0 (`src/brain/lane.js`, `src/brain/lane-read.js`; off by default; switched on in Setup › Add this computer, and shown as the route mark "kept in step"). Verified against local test repositories only; not run on Windows or Linux.**
+**Status: Backup shipped (automatic backup in v4.13.0). The fast lane: Shipped in v4.18.0 (`src/brain/lane.js`, `src/brain/lane-read.js`; off by default; switched on in Setup › Add this computer, and shown as the route mark "kept in step"). Verified against local test repositories and once between two real Macs on real GitHub (2026-12-15: five projects, no errors); not run on Windows or Linux.**
 
 ### Backup today
 
@@ -406,7 +406,7 @@ a deletion record (`deleteWorkStream`, `deleteProject`; lifted by a trash restor
 `.curator-lane/deletions.jsonl`; a pair over 16 MB per file is held back whole; the receiver caps are 64
 computers, 5,000 files and 64 MB per branch. Limits: a work stream that exists here only as a lane copy can
 be deleted only after Backup brings its folder, and a project created on another computer appears after
-Backup (its brief travels by Backup). A pause or refusal is shown in plain words (`GET /api/sync/lane`). It has been exercised against local test repositories only, not on Windows or Linux.
+Backup (its brief travels by Backup). A pause or refusal is shown in plain words (`GET /api/sync/lane`). It has been exercised against local test repositories and once between two real Macs (2026-12-15), not on Windows or Linux.
 
 ---
 
@@ -420,7 +420,7 @@ Every travelling thing carries a small **route mark** and a "when" (`shared/rout
 |---|---|---|
 | Backup | "via Backup · 4 days ago"; from another computer, "from ‹computer› via Backup · as of …" | The backup's own record |
 | This computer's own save | "saved on this computer · 2 hr ago" | Its usage log, live |
-| The project's own git | "from the project's repository · changed today"; "not committed yet · your other computers won't get it"; "not pushed yet …"; "older here · update it with git pull" | The last commit; git keeps no pull time, so none is shown |
+| The project's own git | "from the project's repository · changed today"; "not committed yet · your other computers won't get it"; "not pushed yet …"; "older here · update it with git pull" | The last commit, as an age (Pro adds the branch and the commit); git keeps no pull time, so none is shown. One time per mark |
 | This computer only | "this computer only" | — |
 | The fast lane | "kept in step · 1 min ago" | The lane's receive time |
 
@@ -432,7 +432,7 @@ project from the same facts. Words follow [the glossary](glossary.md).
 
 ## 9. Orchestration, then Team projects and messages
 
-**Status: Orchestration for one person: Shipped in v4.18.0. Team projects: Planned for v4.19.0. Messages (AgentLink signals): Planned.** The glossary's "Coming next" lists the words not built yet.
+**Status: Orchestration for one person: Shipped in v4.18.0. Team projects: Shipped in v4.19.0 (not yet tested with two real people). Messages (AgentLink signals): Planned.** The glossary's "Coming next" lists the words not built yet.
 
 - **Multi-harness orchestration.** An **Agent** is one agent harness on one computer, run by one person. A
   **Spec** (`SPEC.md`) says what is being built and who does which part; it is markdown, written only by the
@@ -454,9 +454,14 @@ project from the same facts. Words follow [the glossary](glossary.md).
   state of its own); there is no self-claiming of tasks and no editing of tasks in the app; the plan reaches
   another computer by the fast lane or Backup, so the lane's limits apply (not verified on Windows or Linux).
   Format: `docs/spec/working-state-v1.md` §7c–§7d.
-- **Team projects** run on the Shared Brain transport and guards: one shared GitHub repository, **each person
-  with their own GitHub token**, invite codes that carry metadata only, each person's reports in their own
-  folder (identity comes from the storage path), and another person's text is data, never instructions.
+- **Team projects** (v4.19.0) run on the Shared Brain's GitHub repository, **each person with their own GitHub
+  token**: one branch per person and computer (`curator-team/u<account number>/<computer>`), a copy of another
+  person's part used only after GitHub names the account that pushed it, invite codes that carry metadata only,
+  and another person's text is data, never instructions: a task they offer starts only after its person reads it
+  and presses Accept. The owner's agent plans; the team sees tasks, names and a short handoff, never the brief,
+  full handoffs or pages. For people who trust each other: everyone in the repository can read it all. The
+  decisions are in [dev/decisions-knowledge.md](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed),
+  the format in `docs/spec/working-state-v1.md` §7e, the user's view in [the guide](multi-harness-guide.md#situation-3-several-people-a-team-project).
 - **Messages (AgentLink)** carry signals with pointers ("task 7 is yours"), never the work.
 
 ---
@@ -476,7 +481,7 @@ project from the same facts. Words follow [the glossary](glossary.md).
 | The `my-curator` command | Not on PATH in the Mac app; a source install has `bin/curator.js` and `npm link` | Not on PATH in the Windows app | The same as a source install |
 | The Claude app's chat | Needs a full quit | Refused while running (quit from the system tray) | The app has no official Linux build; the settings-file cell exists and is written only where the app is found |
 | Verified write locations | Every automatic cell | Cells observed on a real Windows PC; the others stay prompts | Per `src/brain/harness-locations.js` |
-| The fast lane | Shipped (v4.18.0); system git ≥ 2.29; local bare repositories only, real GitHub not exercised | Shipped; bundled MinGit (2.56) passes the gate; NOT run on Windows | Shipped; system git ≥ 2.29; NOT run on Linux |
+| The fast lane | Shipped (v4.18.0); system git ≥ 2.29; run once between two real Macs on real GitHub | Shipped; bundled MinGit (2.56) passes the gate; NOT run on Windows | Shipped; system git ≥ 2.29; NOT run on Linux |
 
 Computer identity files (`.curator-install-id`, `.curator-machine-id`) live in the user-data folder. A cloned
 disk or a full restore copies them, so two computers would claim one identity; a new identity on the copy is
@@ -497,7 +502,7 @@ the fix and is never minted automatically.
 | Setup is per computer; "What you came for" decides what counts | v4.17.0 | Counts differed between computers and confused | `test-setup-panel-v2.js`; `setup-overview.js` |
 | One place to do, many places to see ("Fix in Setup") | v4.17.0 | Setup flows were scattered across six pages | `test-doors-agents.js`, `test-doors-others.js`, `test-one-control-per-action.js` |
 | Two directions: Connect it for me / Let my agent do it, both via the one installer | v4.17.0 | Covers unverified combinations and computers nobody presses on | `src/cli/setup.js`; `test-cli-setup.js` |
-| Four automatic agent harnesses; everything else custom | v4.17.0 | No growing named list | `test-setup-four-harnesses.js` |
+| A fixed list of automatic agent harnesses (four in v4.17.0; Claude Code counted apart since v4.18.0); everything else custom | v4.17.0 | No growing named list | `test-setup-four-harnesses.js` |
 | Skills status by known version; older = quiet "Update available" | v4.17.0 | An equality check called newer skills old and could downgrade | `skill-versions.js`; `test-skills-status.js` |
 | Prefer adding to an existing instruction file; "Keep it on this computer only" through `.git/info/exclude` | v4.17.0 | Creating a file can switch another harness off its file | `instructions-scan.js`; `test-instructions-scan.js` |
 | A second computer with a current section after `git pull` is done once its folder is known | v4.17.0 | Only what never travels should be asked again | `test-setup-panel-v2.js` |
@@ -506,4 +511,4 @@ the fix and is never minted automatically.
 | One control per action per screen; one control type per label; kit-adoption ratchet | v4.17.0 | The same action appeared twice on one screen, green in every suite | `test-one-control-per-action.js`, `test-kit-adoption.js` |
 | Fast lane: own branch per computer, parented history, lease, private ref, cache outside the knowledge folder; one explicit press per computer | v4.18.0 | Automatic backup sends only, which stalls with two active computers | `lane.js`, `lane-read.js`; `test-lane.js`, `test-lane-safety.js` |
 | The Spec is markdown with one writer, the orchestrator; with orchestration on, the task is the unit of continuity | v4.18.0 | Brief and foundations would splice; parallel agents opened each other's handoffs | `spec.js`, `save_spec`; `test-save-spec.js` |
-| Team project runs on the Shared Brain transport; only for different people | designed (v4.19.0) | Backup is one person's private repository | Not built |
+| Team project runs on the Shared Brain's repository, one branch per person and computer; a copy is followed only when GitHub confirms who pushed it; for people who trust each other | v4.19.0 | Backup is one person's private repository | `sharedbrain-team.js`, `team-record.js`, `team-view.js`; `test-team-*.js`; four live runs with two accounts of one person (organization and personal account), none with two real people |

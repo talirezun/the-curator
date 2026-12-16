@@ -9,9 +9,9 @@
  *          re-wrapped / CRLF / tabs / no final newline → planSection "update",
  *          and the bytes around it untouched. Plus the SHAPES found in the
  *          owner's real files (scripts/fixtures/instruction-sections, names and
- *          prose replaced): a re-wrapped v3.76.1 (conduit), v3.76.1 with the
- *          person's domain note inside (emerald-shield), the v4.16.0 four
- *          paragraphs (field-notes) → update; the person's own section under
+ *          prose replaced): a re-wrapped v3.76.1 (sluice), v3.76.1 with the
+ *          person's domain note inside (silver-harbor), the v4.16.0 four
+ *          paragraphs (cedar-notes) → update; the person's own section under
  *          its own heading (lumina) and a team's bullet (agentlink) → left.
  *   §2 B4  ONE classifier: the overview's word (analyseInstructionText), the
  *          scan's word and the installer's action agree on every fixture.
@@ -117,10 +117,10 @@ try {
 
     // The SHAPES the owner's real files had (B1's four repositories).
     const real = [
-      ['rewrapped-claude.md', 'harbor', false, 'update', 'v3.76.1', 'conduit CLAUDE.md: v3.76.1 re-wrapped by an editor'],
-      ['rewrapped-agents.md', 'harbor', false, 'update', 'v3.76.1', 'conduit AGENTS.md: the same, below the person\'s own lines'],
-      ['domain-note-claude.md', 'beacon-yard', true, 'update', 'v3.76.1', 'emerald-shield CLAUDE.md: v3.76.1 with the person\'s domain note inside'],
-      ['v4160-claude.md', 'quiet-notes', false, 'update', 'v4.16.0', 'field-notes CLAUDE.md: the v4.16.0 four paragraphs'],
+      ['rewrapped-claude.md', 'harbor', false, 'update', 'v3.76.1', 'sluice CLAUDE.md: v3.76.1 re-wrapped by an editor'],
+      ['rewrapped-agents.md', 'harbor', false, 'update', 'v3.76.1', 'sluice AGENTS.md: the same, below the person\'s own lines'],
+      ['domain-note-claude.md', 'beacon-yard', true, 'update', 'v3.76.1', 'silver-harbor CLAUDE.md: v3.76.1 with the person\'s domain note inside'],
+      ['v4160-claude.md', 'quiet-notes', false, 'update', 'v4.16.0', 'cedar-notes CLAUDE.md: the v4.16.0 four paragraphs'],
     ];
     for (const [file, project, dn, want, id, label] of real) {
       const dir = folder({ 'CLAUDE.md': fx(file) });
@@ -228,12 +228,12 @@ try {
     const t = d.tools.find((x) => x.id === 'antigravity');
     ok(!(t.saved && t.saved.at), 'SETUP: antigravity has never saved this project');
     const st = M.harnessState(t, d);
-    ok(st.kind === 'off' && st.word === 'Not on this project', 'only its first save left, never saved here or anywhere: "Not on this project", off', st);
+    ok(st.kind === 'off' && st.word === 'Ready to start', 'nothing missing, never saved here or anywhere: "Ready to start", off (v4.19.0 §10)', st);
     ok(!M.needsItems(d).some((it) => (it.tools || []).includes('antigravity')), '…and it names no need (Home, the sidebar and Setup count needsItems)', M.needsItems(d).map((x) => x.reason));
     const d2 = fxd('saved-only-elsewhere.json');
     const t2 = d2.tools.find((x) => x.id === 'antigravity');
-    // v4.18.0 (P12): saved on another computer only — "Not here yet", a quiet line, never a need here.
-    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'Not here yet' && M.harnessState(t2, d2).kind === 'off', 'P12: a harness that saved this project on another computer only: "Not here yet", not a need here');
+    // v4.18.0 (P12): saved on another computer only — "Ready to start" (v4.19.0 §10), a quiet line, never a need here.
+    ok(t2.saved && t2.saved.at && M.harnessState(t2, d2).word === 'Ready to start' && M.harnessState(t2, d2).kind === 'off', 'P12: a harness that saved this project on another computer only: "Ready to start", not a need here');
     // v4.17.1 FIX1 (B7 on the owner's real folder): the same rule for the
     // instructions step, and an earlier section that still works is never
     // "its instructions don't mention this project yet".

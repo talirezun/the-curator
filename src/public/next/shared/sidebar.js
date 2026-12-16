@@ -382,7 +382,12 @@ export function renderSidebarGroup(o) {
  *                          // one is not the whole of it
  *   alias?: string,
  *   data?: Object,         // data-* attributes, keys filtered, values escaped
- * }} o
+ *   id?: string,           // v4.19.0: the button's id — a patched sidebar then keeps
+ *                          // the pressed row's node, and so its focus
+ *   asideHtml?: string,    // TRUSTED — v4.19.0 (F18): one control of its own at
+ *                          // the row's right end (a status that leads to its
+ *                          // fix). A SIBLING of the row's button, never inside it
+ * }} o  (without `asideHtml` the row is exactly the one button it always was)
  * @returns {string} HTML — '' when there is no name.
  */
 export function renderSidebarRow(o) {
@@ -464,10 +469,13 @@ export function renderSidebarRow(o) {
   // attribute assembled entirely from a call yields that scanner NO tokens at
   // all, and it SKIPS the occurrence rather than failing it, so the check
   // silently stops covering this button.
-  return '<button type="button" class="cur-sb-row' +
+  const aside = trusted(opts.asideHtml);
+  const id = typeof opts.id === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.id) ? opts.id : '';
+  const rowBtn = '<button type="button" class="cur-sb-row' +
       (a && a.row ? ' ' + a.row : '') +
       (opts.active === true ? ' active' : '') + (stateClass ? ' ' + stateClass : '') + '"' +
       data.join('') +
+      (id ? ' id="' + id + '"' : '') +
       (opts.ariaCurrent === true ? ' aria-current="true"' : '') +
       (typeof opts.ariaLabel === 'string' && opts.ariaLabel
         ? ' aria-label="' + escapeHtml(opts.ariaLabel) + '"' : '') + '>' +
@@ -487,4 +495,6 @@ export function renderSidebarRow(o) {
     '</span>' +
     trusted(opts.badgesHtml) +
   '</button>';
+  // The pair is one row to the eye: the wrapper carries the row's fill, the two buttons sit on it.
+  return aside ? '<div class="cur-sb-pair' + (opts.active === true ? ' active' : '') + '"' + (id ? ' id="' + id + '-pair"' : '') + '>' + rowBtn + aside + '</div>' : rowBtn;
 }

@@ -11,11 +11,33 @@
  * and names agents through computers.js. It writes nothing, anywhere. Not
  * reachable from mcp/ (no stdout rule applies, but it logs nothing anyway).
  */
+import path from 'node:path';
+import { readdir } from 'node:fs/promises';
 import * as ws from './working-state.js';
-import { agentNames } from './computers.js';
+import { agentNames, knownComputerFiles } from './computers.js';
+import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName } from './config.js';
 import { prOf } from './spec.js';
 import { loadLaneView, readLaneStatusFile } from './lane-read.js';
+import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath, prIsOwn } from './team-view.js';
+import { getGithubConnectionForRepo, getSharedBrains } from './sharedbrain-config.js';
+import { readTeamApart } from './team-choices.js';
+
+// ── v4.19.0: THE ONE DOOR TO THE TEAM TRANSPORT ──────────────────────────
+//
+// sharedbrain-team.js carries a Team project's files over GitHub. It is loaded
+// at the first use (a computer without a Team project never needs it), and a
+// suite can replace its functions here. Every answer is { ok, … }; none throws.
+const NET_FUNCTIONS = ['teamAccount', 'teamComputer', 'teamSend', 'teamCheck', 'teamStatus', 'teamSent', 'findTeamProjects', 'heldChange', 'decideHeld', 'restartTeamComputer'];
+let _net = null;
+/** TEST-ONLY: replace some of the transport's functions; null restores. */
+export function __setTeamNetForTest(o) { _net = o || null; }
+export const teamNet = Object.freeze(Object.fromEntries(NET_FUNCTIONS.map((name) => [name, async (...args) => {
+  try {
+    const real = await import('./sharedbrain-team.js');
+    return await ((_net && _net[name]) || real[name])(...args);
+  } catch { return name === 'teamStatus' ? { ok: true, repos: [] } : { ok: false, reason: 'team-io', message: 'The team’s files could not be read on this computer.' }; }
+}])));
 
 /** An agent counts as in use now when it saved within this window. */
 export const IN_USE_NOW_MS = 10 * 60 * 1000;
@@ -35,7 +57,9 @@ export async function namesFor(agentRows) {
   let setting = null;
   try { setting = getComputerName(); } catch { setting = null; }
   try {
-    return await agentNames({ domainsDir: getDomainsDir(), agents: agentRows, setting, ...hereIds() });
+    const here = hereIds();
+    const ids = (agentRows || []).map((a) => installIdOfMachine(String((a && a.agent) || '').split('/')[1] || '')).filter((id) => id && !here.installIdsHere.includes(id));
+    return await agentNames({ domainsDir: getDomainsDir(), agents: agentRows, setting, files: await knownComputerFiles(getDomainsDir(), ids), ...here });
   } catch { return new Map(); }
 }
 
@@ -68,7 +92,11 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const tb = await ws.readTaskBoard(domain, project);
   const { orch } = tb;
   const names = await namesFor(tb.agents);
-  const nm = (a) => (a && names.get(a) ? names.get(a) : null);
+  // v4.19.0: in a Team project another person's agent is `u200:codex@1a2b3c4d`, a
+  // person alone `u200`. Both are named by the person, never by those numbers.
+  if (tb.team) for (const [ref, n] of refNames(tb.team)) if (!names.has(ref)) names.set(ref, n);
+  const teamOf = (id) => personOf(tb.team, id);
+  const nm = (a) => (a && names.get(a) ? names.get(a) : (tb.team && /^u\d/.test(String(a || '')) ? { name: teamOf(Number(/^u(\d+)/.exec(a)[1])) } : null));
   const nameOf = (a) => (nm(a) ? nm(a).name : a || null);
   const agentRow = (a) => {
     const n = nm(a.agent) || {};
@@ -94,7 +122,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const repoUrl = specPresent ? await repoUrlOf(domain, project) : null;
   const route = !spec ? null : o.here
     ? { route: 'curator', via: 'local', from: null, at: spec.saved }
-    : { route: 'curator', via: spec.via === 'lane' ? 'lane' : 'backup', from: o.computer || null, at: spec.sentAt || spec.saved };
+    : { route: 'curator', via: spec.via === 'lane' || spec.via === 'team' ? spec.via : 'backup', from: spec.via === 'team' ? spec.from : o.computer || null, at: spec.sentAt || spec.saved };
   // The task's latest handoff: whose (agent + name), and how it got here
   // (a shared/route.js RouteFact), so the drawer can open its full text
   // (GET /api/memory/:domain/:project/handoff with the agent's scope/machine).
@@ -114,7 +142,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const tasks = (tb.board ? tb.board.tasks : []).map((t) => ({
     id: t.id, title: t.title, state: t.state, needsYou: t.needsYou,
     by: t.by ? nameOf(t.by) : null, byAgent: t.by,
-    pr: prOf(t.pr, repoUrl),
+    pr: tb.team ? teamPr(t.pr, repoUrl) : prOf(t.pr, repoUrl),
     review: t.review ? nameOf(t.review) : null, reviewAgent: t.review,
     needs: t.needs, after: t.after, note: t.note, merge: t.merge,
     since: iso(t.since), source: t.source,
@@ -123,6 +151,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     // Pro: reports from agents that are not the assignee never move a task (§2.4 rule 4).
     otherReports: t.otherReports.map((r) => ({ agent: r.agent, by: nameOf(r.agent), state: r.state, at: iso(r.at) })),
     handoff: handoffOf(t),
+    ...(tb.team ? teamTask(tb.team, t, repoUrl) : {}),
   }));
   const counts = tb.board ? tb.board.counts : { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0 };
   return {
@@ -144,10 +173,13 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
       ...(spec.parsed.newer ? { newer: true } : {}),
       ...(!spec.parsed.ok && !spec.parsed.newer ? { error: spec.parsed.error } : {}),
       sha256: spec.sha256,
+      // Whose words the title, goal, decisions and every task's title and note are. Null: your own side's.
+      ...(tb.team ? { from: fromWire(tb.team.spec.from) } : {}),
     },
     tasks,
     counts,
     needsYou: tb.board ? tb.board.needsYou : [],
+    ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), apart: isApart(domain, project) }) } : {}),
   };
 }
 
@@ -171,11 +203,233 @@ export async function orchestrationOverview({ withBoards = true, onlyOn = false 
         : { orch, agents: await ws.listProjectAgents(p.domain, p.project, { orchestrator: orch.orchestrator }), board: null, reports: [] };
       out.push({
         domain: p.domain, project: p.project, on: tb.orch.on, eligible: tb.agents.length >= 2,
-        orch: tb.orch, agents: tb.agents, board: tb.board, reports: tb.reports || [],
+        orch: tb.orch, agents: tb.agents, board: tb.board, reports: tb.reports || [], ...(tb.orch.team ? { team: tb.orch.team } : {}),
       });
     } catch { /* skipped, never thrown */ }
   }
   return out;
+}
+
+// ── v4.19.0: A TEAM PROJECT, FOR THE SCREENS (contract v4190 §6, Amendment O1) ──
+//
+// Everything below is built field by field. A person's account number leaves
+// only where a press needs it (`person`); a branch name, the project's key, a
+// computer's number and a token never do. Text another person wrote sits beside
+// `from` (who, which agent and computer, as of when), and nothing of it is ever
+// used as a path, a key or HTML.
+
+const iso2 = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null);
+const personOf = (view, id) => { const p = view && view.people.find((x) => x.id === id); return p ? p.shown : 'Someone'; };
+/** A FROM of the store → what a screen needs of it. Null when the words are one's own. */
+export const fromWire = (f) => (f ? { person: f.person, name: f.name, agent: f.agent || null, computer: f.computer || null, asOf: iso2(f.as_of) } : null);
+
+/** The names of other people's agents by their reference, for the rows a board holds. */
+function refNames(view) {
+  const out = new Map();
+  for (const p of view.people) {
+    if (!p.here) out.set(`u${p.id}`, { name: p.shown, here: false });
+    for (const a of p.agents || []) {
+      if (!isComputerId(a.computerId)) continue;
+      const computer = a.computer || null;
+      out.set(`u${p.id}:${a.id}@${a.computerId}`, { name: [p.here ? null : p.shown, a.label, computer].filter(Boolean).join(' · '), harness: a.id, computer, here: p.here });
+    }
+  }
+  const o = view.orchestrator;
+  if (o && !o.here && o.agent && !out.has(o.agent)) out.set(o.agent, { name: [o.name, o.label, o.computer].filter(Boolean).join(' · '), computer: o.computer, here: false });
+  return out;
+}
+
+/** A pull request somebody names is a link only on the project's OWN repository; anywhere else it is text that names the other one. Pure. */
+export function teamPr(v, repoUrl) {
+  const p = prOf(v, repoUrl);
+  if (!p || !p.url) return p;
+  if (prIsOwn(p.url, repoUrl)) return p;
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(p.url);
+  return { label: m ? `${m[1]}#${m[2]}` : p.label, url: null };
+}
+/** What the store's one cleaning took out of a text (S-API §7): the accept screen says so before the button. */
+const removedWire = (v) => (Array.isArray(v) ? v.filter((x) => x === 'hidden-characters' || x === 'long-gaps') : []);
+/** A task somebody asks this person to take, as the screens get it. `text` is the hash that goes back with the answer. */
+export const askedWire = (a) => ({ task: a.task, kind: a.kind, title: a.title, note: a.note || null, goal: a.goal || null, text: a.text, state: a.state || 'waiting', again: a.again === true, ...(a.kind === 'review' ? { pr: teamPr(a.pr, null) } : {}), removed: removedWire(a.removed), at: iso2(a.at), from: fromWire(a.from) });
+
+/** What a task row gains in a Team project. */
+function teamTask(view, t, repoUrl) {
+  const who = (id) => (isPersonId(id) ? { person: id, name: personOf(view, id), here: id === view.me.id } : null);
+  return {
+    person: who(t.person), answer: t.answer || null,
+    offeredTo: who(t.offeredTo), offeredReview: who(t.offeredReview), declinedBy: who(t.declinedBy),
+    reviewPerson: who(t.reviewPerson), reviewAnswer: t.reviewAnswer || null,
+    waitsFor: isPersonId(t.waitsFor) ? personOf(view, t.waitsFor) : null,
+    ...(t.reportNote && t.person && t.person !== view.me.id ? { reportNoteFrom: personOf(view, t.person) } : {}),
+    teamHandoff: t.teamHandoff ? { from: fromWire(t.teamHandoff.from), saved: iso2(t.teamHandoff.saved), text: t.teamHandoff.text, removed: removedWire(t.teamHandoff.removed) } : null,
+    // What the person who has it says about it (confirmed copies only: the store decides).
+    teamReport: t.teamReport ? { from: fromWire(t.teamReport.from), saved: iso2(t.teamReport.saved), state: t.teamReport.state || null, pr: teamPr(t.teamReport.pr, repoUrl), note: t.teamReport.note || null, removed: removedWire(t.teamReport.removed) } : null,
+  };
+}
+
+/** This repository's line of the transport's status, or null. No request, no write. */
+export async function teamStatusOf(repo) {
+  const r = await teamNet.teamStatus(repo);
+  const key = teamRepoKey(repo);
+  return (r && Array.isArray(r.repos) ? r.repos : []).find((x) => x && teamRepoKey(x.repo) === key) || null;
+}
+/** The changes GitHub reports as another account's, not decided yet. */
+export function heldOf(view, status) {
+  const list = status && Array.isArray(status.held) ? status.held : view.held || [];
+  return list.filter((h) => h && h.ignored !== true && isPersonId(h.person) && isComputerId(h.computer) && view.people.some((p) => p.id === h.person)).map((h) => {
+    const by = h.by && isPersonId(h.by.id) ? view.people.find((p) => p.id === h.by.id) : null;
+    return { id: `${h.person}-${h.computer}`, name: personOf(view, h.person), by: by ? by.shown : (h.by && typeof h.by.login === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(h.by.login) ? h.by.login : null), at: iso2(h.at) };
+  });
+}
+/** "200-1a2b3c4d" → { person, computer } or null. */
+export function parseHeldId(id) {
+  const m = /^(\d{1,12})-([0-9a-f]{8})$/.exec(String(id || ''));
+  return m && parseTeamBranch(`u${m[1]}/${m[2]}`);
+}
+/** Has GitHub confirmed this person's newest copy? confirmed | waiting (the last confirmed one is in use) | never. */
+function confirmationOf(p, status) {
+  if (p.here) return 'confirmed';
+  if (p.verified === false) return 'never';
+  return status && Array.isArray(status.waiting) && status.waiting.some((w) => w && w.person === p.id) ? 'waiting' : 'confirmed';
+}
+/** A person as shared/arrivals.js takes them: { name, asOf, confirmation }, plus the number a press needs. */
+export function arrivalOf(p, status) {
+  const confirmation = confirmationOf(p, status);
+  // Amendment O1: of a first copy GitHub never confirmed, only GitHub's own name of the account is shown.
+  return confirmation === 'never' ? { person: p.id, name: p.login || 'Someone', asOf: null, confirmation } : { person: p.id, name: p.shown, asOf: iso2(p.asOf), confirmation };
+}
+/** People whose first copy waits for GitHub and who are not in the view yet: their GitHub name and nothing else. */
+export function unconfirmedOf(view, status) {
+  const out = [];
+  for (const w of (status && Array.isArray(status.waiting) ? status.waiting : [])) {
+    const login = w && typeof w.login === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(w.login) ? w.login : null;
+    if (login && !view.people.some((p) => p.id === w.person) && !out.some((x) => x.name === login)) out.push({ name: login, asOf: null, confirmation: 'never', long: w.long === true });
+  }
+  return out;
+}
+
+/** The Shared Brain a repository belongs to on this computer: { id, label } or null. Never a token. */
+export function brainOfRepo(repo) {
+  try {
+    const key = teamRepoKey(repo);
+    const c = getSharedBrains().find((x) => x && x.storage_type === 'github' && teamRepoKey(`${x.github_repo_owner}/${x.github_repo_name}`) === key);
+    return c ? { id: c.id, label: c.label } : null;
+  } catch { return null; }
+}
+
+/** What this project's handoffs left unsent (a credential-shaped file): { tasks: [task ids], count }. The same rule as the needs list. Pure. */
+export function notSentOf(view, status) {
+  const hits = (status && Array.isArray(status.notSent) ? status.notSent : []).map((x) => matchTeamPath(String((x && x.path) || ''))).filter((m) => m && m.key === view.key);
+  return { count: hits.length, tasks: [...new Set(hits.map((m) => m.task).filter(Boolean))] };
+}
+
+/** The team's part of every answer. Pure but for brainOfRepo. `status` = teamStatusOf(). */
+export function teamFacts(view, { state = 'active', status = null, apart = false } = {}) {
+  const o = view.orchestrator;
+  return {
+    state, owner: view.owner.shown, you: view.me.shown, login: view.me.login || null, youAreOwner: view.owner.id === view.me.id, brain: brainOfRepo(view.repo),
+    unconfirmed: unconfirmedOf(view, status),
+    people: view.people.map((p) => (confirmationOf(p, status) === 'never' ? { ...arrivalOf(p, status), login: p.login || null, here: false, state: 'waiting', owner: p.id === view.owner.id, agents: [], computers: [] } : {
+      ...arrivalOf(p, status), login: p.login || null, here: p.here, state: p.state, owner: p.id === view.owner.id,
+      agents: (p.agents || []).map((a) => ({ id: a.id, label: a.label, computer: a.computer || null, lastSaved: iso2(a.lastSaved) })),
+      computers: (p.computers || []).map((c) => ({ name: c.name || null, asOf: iso2(c.asOf) })),
+    })),
+    planner: o ? { person: o.person, name: o.name, agent: o.label || null, computer: o.computer || null, here: o.here, gone: o.gone } : null,
+    plannerOffer: view.orchestratorOffer ? { person: view.orchestratorOffer.person.id, name: view.orchestratorOffer.person.shown, number: view.orchestratorOffer.number, toYou: view.orchestratorOffer.toYou, declined: view.orchestratorOffer.declined === true } : null,
+    asked: view.asked.map(askedWire),
+    moved: view.moved.map((m) => ({ task: m.task, to: m.to ? m.to.shown : null, since: iso2(m.since) })),
+    held: heldOf(view, status),
+    connection: status ? { state: status.state, reason: status.reason || null, ...(status.reason === NO_TOKEN ? { apart } : {}), checkedAt: iso2(status.checkedAt), sentAt: iso2(status.sentAt), secondWriter: status.secondWriter === true, message: typeof status.message === 'string' && status.message ? status.message : null, notSent: notSentOf(view, status), waitingLong: (status.waiting || []).some((w) => w && w.long === true) } : null,
+    notices: view.notices.slice(0, 20),
+    // The same by code, with the person's name as a field: a screen builds its sentence from these.
+    noticeItems: (Array.isArray(view.noticeItems) ? view.noticeItems : []).slice(0, 20).map((n) => ({ code: n.code, person: isPersonId(n.person) ? personOf(view, n.person) : null, task: n.task || null, text: n.text })),
+  };
+}
+
+/**
+ * The Team projects among orchestrationOverview()'s rows, each with the
+ * transport's status, for the needs and presence. A Team project that is on is
+ * always one of those rows, so nothing is read twice. [] without one, and then
+ * the transport is not even loaded. Never throws.
+ */
+export async function teamsOf(projects) {
+  const out = [];
+  for (const p of projects || []) if (p && p.team) out.push({ domain: p.domain, project: p.project, view: p.team, status: await teamStatusOf(p.team.repo), apart: isApart(p.domain, p.project) });
+  return out;
+}
+
+/**
+ * v4.19.0: A PERSON'S OTHER COMPUTER. Backup brings the Team project; GitHub
+ * tokens never travel, so there is no connection for it here.
+ */
+export const NO_TOKEN = 'team-no-connection';
+const isApart = (domain, project) => readTeamApart().includes(`${domain}/${project}`);
+/** The Team projects on this computer without a GitHub token: Map "domain/project" → 'missing' | 'apart' (the person said: not on this computer). Local; never throws. */
+export async function teamSeats() {
+  const out = new Map();
+  try {
+    for (const p of await ws.listTeamProjects()) if (p.state === 'active' && p.repo && !getGithubConnectionForRepo(p.repo)) out.set(`${p.domain}/${p.project}`, isApart(p.domain, p.project) ? 'apart' : 'missing');
+  } catch { /* said nowhere rather than wrongly */ }
+  return out;
+}
+
+/** GET /api/presence's `teams`: where each Team project's work travels, and when that was last checked. Local; pure but for brainOfRepo. */
+export function teamPlacesOf(teams) {
+  return (teams || []).filter((t) => t && t.view).map(({ domain, project, view, status }) => ({ domain, project, brain: brainOfRepo(view.repo), repo: view.repo, checkedAt: status ? iso2(status.checkedAt) : null }));
+}
+
+/**
+ * The Team projects of one domain that are on, for the two places that delete
+ * it or ask before: { ok: true, teams: [{ project, role }] }. `{ ok: false }`
+ * when that cannot be told: the folder, or a project's own record, cannot be
+ * read, or was written by a newer version. "Could not look" is never "none".
+ */
+export async function liveTeamsIn(domain) {
+  try {
+    try { await readdir(path.join(getDomainsDir(), domain, 'state')); } catch (err) { if (err && err.code === 'ENOENT') return { ok: true, teams: [] }; throw err; }
+    const listed = await ws.listProjects(domain, { namesOnly: true });
+    if (!listed || listed.ok !== true || listed.truncated) return { ok: false };
+    const teams = [];
+    for (const project of new Set([domain, ...listed.projects.map((p) => p.project)])) {
+      const t = await ws.readTeam(domain, project);
+      if (!t.ok || t.error) return { ok: false };
+      if (t.on) teams.push({ project, role: t.role === 'owner' ? 'owner' : 'member' });
+    }
+    return { ok: true, teams };
+  } catch { return { ok: false }; }
+}
+
+/**
+ * GET /api/presence's `people`: the others, with what each of their agents last
+ * did. One row per person over every shared project. Pure over teamsOf().
+ */
+export function peopleFrom(teams) {
+  const by = new Map();
+  for (const { domain, project, view, status } of teams || []) {
+    for (const p of view.people) {
+      if (p.here || (p.state !== 'joined' && p.state !== 'newer')) continue;
+      const a = arrivalOf(p, status);
+      if (!by.has(p.id)) by.set(p.id, { ...a, saves: [] });
+      const e = by.get(p.id);
+      if (a.asOf && (!e.asOf || Date.parse(a.asOf) > Date.parse(e.asOf))) Object.assign(e, { name: a.name, asOf: a.asOf });
+      if (a.confirmation === 'waiting' && e.confirmation === 'confirmed') e.confirmation = 'waiting';
+      if (a.confirmation === 'never') continue;   // Amendment O1: the name and nothing else
+      // A task accepted by the person, not by a named agent of theirs, is shown once: on the agent that saved last.
+      const latest = (p.agents || []).filter((x) => iso2(x.lastSaved)).sort((x, y) => Date.parse(y.lastSaved) - Date.parse(x.lastSaved))[0];
+      for (const ag of p.agents || []) {
+        if (!iso2(ag.lastSaved)) continue;
+        const ref = `u${p.id}:${ag.id}@${ag.computerId}`;
+        const t = view.tasks.find((x) => (x.by === ref || (ag === latest && x.by === `u${p.id}` && x.answer === 'accepted')) && TASK_RANK[x.state] !== undefined && x.state !== 'todo');
+        e.saves.push({
+          harnessId: ag.id, label: ag.label, computer: ag.computer || null, at: ag.lastSaved, domain, project,
+          role: view.orchestrator && view.orchestrator.person === p.id && view.orchestrator.agent === ref ? 'orchestrator' : null,
+          task: t ? { project, id: t.id, title: t.title, state: t.state, as: 'build', from: fromWire(view.spec.from) } : null,
+        });
+      }
+    }
+  }
+  return [...by.values()].map((e) => ({ ...e, saves: e.saves.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 10) }))
+    .sort((a, b) => (Date.parse(b.asOf || 0) || 0) - (Date.parse(a.asOf || 0) || 0));
 }
 
 /** "1 needs your review · 1 blocked" from a board. Pure. */
@@ -211,6 +465,45 @@ export async function laneFacts() {
     }
     return { on: true, machines };
   } catch { return { on: false, machines: {} }; }
+}
+
+const newestIso = (...list) => list.filter((x) => typeof x === 'string' && Number.isFinite(Date.parse(x))).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
+
+/**
+ * v4.19.0 (F4, contract v4190 §9.1): the facts shared/arrivals.js needs to say
+ * how the CONNECTION stands, the one shape for Home, Setup, How it travels and
+ * the widget: { on, trouble, sentAt, checkedAt, arrivedAt, openSince }.
+ * `checkedAt` is the last check that WORKED: a failed one is not a check. Pure.
+ *   st     lane.js laneContractStatus(), or null
+ *   facts  laneFacts(): a copy already here proves an arrival after a restart too
+ *
+ * `st.state` still answers "ok" of a lane that never received anything, so it is
+ * read for trouble only. Whether a quiet lane merely slept or has stopped is
+ * lane.js's own verdict (`connection.state`): the hour rule of arrivals() is for
+ * a caller that does not have it.
+ */
+export function laneInput(st, facts = null, { openSince = new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString() } = {}) {
+  if (!st || st.on !== true) return { on: false, trouble: null, sentAt: null, checkedAt: null, arrivedAt: null, openSince };
+  const c = st.connection && typeof st.connection === 'object' ? st.connection : null;
+  const d = st.detail && typeof st.detail === 'object' ? st.detail : {};
+  const copies = facts && facts.machines ? Object.values(facts.machines).map((m) => m && m.receivedAt) : [];
+  const bad = typeof st.state === 'string' && st.state !== 'ok' && st.state !== 'off';
+  const stopped = c && c.state === 'stopped';
+  return {
+    on: true, trouble: c ? (stopped ? (bad ? st.state : 'refused') : null) : bad ? st.state : null,
+    sentAt: newestIso(c ? c.sentAt : null, st.lastSent),
+    checkedAt: c ? newestIso(c.checkedAt) : d.lastError ? null : newestIso(d.lastCheckedAt),
+    arrivedAt: newestIso(c ? c.arrivedAt : null, st.lastReceived, ...copies),
+    openSince: c ? null : openSince,
+  };
+}
+
+/** laneInput read on this computer. Files and memory only: no git, no request, no write. Never throws. */
+export async function readLaneInput(facts = undefined) {
+  try {
+    const { laneContractStatus } = await import('./lane.js');
+    return laneInput(await laneContractStatus(), facts === undefined ? await laneFacts() : facts);
+  } catch { return laneInput(null); }
 }
 
 /**

@@ -15,14 +15,20 @@
  *   §4 Hubs: max(30, 1.4 × p99 degree), nearest rank.
  *   §5 Same-name bridges: only across domains, only for the same name, only
  *      entity/concept link targets; deterministic.
+ *   §6 The browser suites' stubbed answers quote pages that exist: every
+ *      citation of fixtures/constellation/answers.json, read by the app's own
+ *      rule, is a page of the demo brain those suites write (a slug renamed in
+ *      one file and not in the other lost 3 of the 8 quoted pages, v4.19.0).
  *
  * Isolated: temp CURATOR_TEST_USER_DATA_DIR + a domains override, fake HOME.
  */
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'cst-graph-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'cst-graph-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'ud');
 process.env.HOME = path.join(TMP, 'home');
 process.env.CURATOR_NO_OPEN = '1';
@@ -205,6 +211,25 @@ section('§5 same-name bridges');
   const all = await cg.buildAllGraphs(['zz-ocean', 'zz-ferment']);
   const disk = cg.bridgesFromGraphs(all);
   ok(disk.length === 2 && disk.every((b) => /tidal-salt|deep-rhythm/.test(b.a)), 'on disk: exactly the two shared names bridge', JSON.stringify(disk));
+}
+
+// ── §6 ───────────────────────────────────────────────────────────────────
+section('§6 the stubbed answers of the browser suites quote pages the demo brain has');
+{
+  const { writeConstellationDomains } = await import('./fixtures/constellation/write-world.mjs');
+  const { extractCitations, citedPagesOnDisk } = await import('../src/brain/chat.js');
+  const answers = JSON.parse(readFileSync(new URL('./fixtures/constellation/answers.json', import.meta.url), 'utf8'));
+  const { world } = writeConstellationDomains(DOMAINS, { scale: 0.3 });
+  const domains = world.landmarks.domains.map((d) => d.domain);
+  for (const a of answers) {
+    const cited = [...new Set(extractCitations(a.answer))];
+    const lost = cited.filter((c) => !domains.some((d) => citedPagesOnDisk(d, [c]).length === 1));
+    ok(cited.length > 0 && lost.length === 0, `"${a.match}": every quoted page exists in the demo brain`, lost.join(', ') || 'nothing cited');
+  }
+  const koji = answers.find((a) => a.match === 'koji');
+  const quoted = citedPagesOnDisk('fermentation', extractCitations(koji.answer));
+  ok(JSON.stringify([...quoted].sort()) === JSON.stringify(world.answer().cited.map((c) => c.ref.path).sort()),
+    'the koji answer quotes exactly the 8 pages the world names as its answer', JSON.stringify(quoted));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

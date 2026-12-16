@@ -735,6 +735,36 @@ function leadTarget(bulletLine) {
   return m ? m[1].trim().replace(/\.md$/, '').replace(/^(entities|concepts)\//, '').toLowerCase() : null;
 }
 
+// ── Text a person asked an agent to save (compile_to_wiki) ──────────────────
+
+const ITEM_RE = /^([ \t]*)(?:\d+[.)]|[*+])[ \t]+\S/;
+
+/** A paragraph's numbered or starred items, each with its own further lines, and any prose before them. */
+function listParts(lines) {
+  const parts = [];
+  let indent = Infinity;
+  for (const line of lines) {
+    const m = line.match(ITEM_RE);
+    if (m && m[1].length <= indent) {
+      indent = m[1].length;
+      parts.push({ item: true, lines: [line] });
+    } else if (parts.length) parts[parts.length - 1].lines.push(line);
+    else parts.push({ item: false, lines: [line] });
+  }
+  return parts;
+}
+
+/**
+ * The text of a line or an item, for "word for word". Only the list marker, bold
+ * marks, letter case, spacing, quote style and the closing full stop are ignored.
+ * Every word stays, `not`, `only` and `over` included, and so does every other sign:
+ * "x > 5" is not "x < 5".
+ */
+const sameWords = (lines) => lines.map((l) => l.trim()).join(' ')
+  .replace(/^(?:\d+[.)]|[-*+])[ \t]+/, '')
+  .replace(/\*\*/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"')
+  .replace(/\s+/g, ' ').trim().replace(/[.;,]$/, '').toLowerCase();
+
 /**
  * Exact-name reuse: the model named a page that exists. The page's text always
  * stays, title and opening first; in any `##` section the incoming page repeats,
@@ -758,9 +788,16 @@ function leadTarget(bulletLine) {
  *   characters a round; +5,500 with new link targets still allowed).
  * @param {string[]} [opts.dropped] receives each passage left out for repeating the
  *   page, so the caller can say so. An exact repeat is not listed: nothing is lost.
+ * @param {boolean} [opts.authored] compile_to_wiki only: a person asked for this text to
+ *   be saved and there is no source to read again, so a list item, and any text in a
+ *   section the page lacks, is left out only when the page holds it word for word.
+ *   isMostlyNew cannot judge such text: short rules about one subject share their words
+ *   with the page (0 of 24 new rules survived it, v4.19.0). Prose in a section the page
+ *   has, and links in the link sections, keep the rules above.
+ * @param {string[]} [opts.repeats] with `authored`, receives each word-for-word repeat.
  * @returns {string}
  */
-export function composeReusedPage(keepText, incomingText, { keepFolder, dropped = [], repeatSource = false } = {}) {
+export function composeReusedPage(keepText, incomingText, { keepFolder, dropped = [], repeatSource = false, authored = false, repeats = [] } = {}) {
   const original = String(keepText ?? '');
   const bom = original.startsWith('\ufeff') ? '\ufeff' : '';
   const crlf = (original.match(/\r\n/g) || []).length;
@@ -784,6 +821,16 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
     for (const w of ws) pageWords.add(w);
     if (ws.length) pageLines.push(new Set(ws));
   };
+
+  const asSent = authored && !repeatSource;
+  const held = new Set();           // what the page says, line by line and item by item
+  const hold = (lines) => { for (const l of [...lines.map((x) => [x]), lines]) held.add(sameWords(l)); };
+  if (asSent) {
+    for (const t of keepTokens) {
+      if (t.kind === 'bullet') hold(t.lines);
+      else if (t.kind === 'para') { hold(t.lines); for (const part of listParts(t.lines)) hold(part.lines); }
+    }
+  }
 
   // Where the opening ends: before the first `##`, or a second `#`.
   let openingEnd = 0;
@@ -839,7 +886,11 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
     }
   };
 
+  let afterItem = false;            // an indented paragraph after a list item belongs to it
   for (const t of incTokens) {
+    const followsItem = afterItem;
+    afterItem = t.kind === 'bullet' || (t.kind === 'para'
+      && (listParts(t.lines).some((x) => x.item) || (followsItem && /^[ \t]/.test(t.lines[0]))));
     if (t.kind === 'heading' && t.level === 2) {
       pending = [];
       const key = headingKey(t.text);
@@ -856,8 +907,9 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
       continue;
     }
     if (t.kind === 'bullet' && group) {
-      if (bulletHeld(group.key, t)) continue;
+      if (bulletHeld(group.key, t)) { if (asSent) repeats.push(t.lines.join(' ')); continue; }
     } else if (hay.includes(hayOf(t.lines))) {
+      if (asSent) repeats.push(t.lines.join(' '));
       continue;
     }
 
@@ -865,7 +917,26 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
     // goes (above). A table is one unit. Prose goes sentence by sentence.
     let lines = t.lines;
     const whole = t.lines.join(' ');
-    if (t.kind === 'bullet') {
+    const newSection = asSent && Boolean(group) && !sections.has(group.key);
+    const linkItem = t.kind === 'bullet' && group && LINK_SECTIONS.has(group.key) && leadTarget(t.lines[0]);
+    const parts = t.kind === 'para' ? listParts(t.lines) : [{ item: t.kind === 'bullet', lines: t.lines }];
+    if (t.kind === 'para' && followsItem && /^[ \t]/.test(t.lines[0])) parts[0].item = true;
+    if (asSent && t.kind !== 'fence' && !linkItem && (newSection || parts.some((x) => x.item))) {
+      lines = [];
+      for (const part of parts) {
+        const text = part.lines.join(' ');
+        if (newSection || part.item) {
+          if (held.has(sameWords(part.lines))) { repeats.push(text); continue; }
+          hold(part.lines);
+          lines.push(...part.lines);
+        } else {                    // the sentence before a list, in a section the page has
+          const units = splitSentences(text);
+          const fresh = units.filter((u) => isMostlyNew(u, pageWords, pageLines) || !dropped.push(u));
+          if (fresh.length) lines.push(...(fresh.length === units.length ? part.lines : [fresh.join(' ')]));
+        }
+      }
+      if (!lines.length) continue;
+    } else if (t.kind === 'bullet') {
       const target = group && LINK_SECTIONS.has(group.key) ? leadTarget(t.lines[0]) : null;
       if (repeatSource) {
         if (!BARE_LINK_BULLET_RE.test(t.lines[0].trim())) dropped.push(whole);
@@ -902,7 +973,7 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
 
     const direct = !group || group.direct;
     for (const h of pending) {
-      if (!hay.includes(`\n${h[0].trimEnd()}\n`)) { remember(h); absorb(h[0]); place(h, direct); }
+      if (newSection || !hay.includes(`\n${h[0].trimEnd()}\n`)) { remember(h); absorb(h[0]); place(h, direct); }
     }
     pending = [];
     remember(lines);

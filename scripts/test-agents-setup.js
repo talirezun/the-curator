@@ -62,11 +62,12 @@ const CAUSES = {
   'first save missing (saved on another computer)': {
     f: (d) => { d.tools[0].saved = { state: 'ok', at: iso(60 * 86400e3), scope: 'antigravity', machine: 'travel-air', thisMachine: false }; },
     // v4.18.0 (P12): saved on another computer only — a quiet line here, not a need (R1).
-    reason: /^Has not saved from this Mac yet — it last saved .+ on travel-air\.$/, next: 'save', kind: 'off' },
+    // v4.19.0 (§10): nothing is missing, so it is "Ready to start" — where it saved elsewhere is the drawer's other-computers part.
+    reason: /^Nothing to fix\. Start it once on this computer\.$/, next: null, kind: 'off' },
   'first save missing (never saved: not on this project, B7)': {
     // v4.17.1 (B7): never saved this project anywhere, only the first save left → not on this project: off, not a need.
     f: (d) => { d.tools[0].saved = { state: 'none', at: null }; },
-    reason: /^Has not saved this project yet\.$/, next: 'save', kind: 'off' },
+    reason: /^Nothing to fix\. Start it once on this computer\.$/, next: null, kind: 'off' },
   'saved under another name': {
     f: (d) => { d.tools[0].saved.wrongScope = true; d.toFix = [{ tool: 'antigravity', kind: 'wrong-scope', text: 'Antigravity saved under “main”, not under its own name.', fixes: [{ kind: 'copy-block' }] }]; },
     reason: /^It saved under another name\.$/, next: 'save', kind: 'needs-you' },
@@ -249,13 +250,16 @@ section('§4 a Ready agent folds (decision 10)');
   // items', '…Copy the instructions and "Open this project in Antigravity",
   // nothing else' and '…the ticks say what is done, in words' — the v4.9.0
   // folded card is replaced by the one drawer pattern: four STATUS checks
-  // with no connecting line, then one group per thing. Re-pinned:
-  ok(card.ready && (html.match(/class="kit-drawer-check is-ready"/g) || []).length === 4 && !/data-viz="steps"/.test(html), 'a Ready harness: four status checks, all done, and NO steps rail (status, not a to-do)');
+  // with no connecting line, then one group per thing.
+  // RETIRED BY NAME (v4.19.0, pictures 12b and 12c): the four checks of a harness
+  // that lacks nothing; what is in place is ONE group, "Already done". Re-pinned:
+  ok(card.ready && /aria-label="Already done"/.test(html) && !/kit-drawer-check/.test(html) && !/data-viz="steps"/.test(html), 'a Ready harness: one "Already done" group, no checks and NO steps rail (status, not a to-do)');
   // RETIRED BY NAME (release 6.1): '…Copy the instructions and the door to
   // its checklist, nothing else' — the card is IN the harness drawer, so it
   // has no door to itself; the drawer adds "Open this project in ‹harness›".
-  ok(/data-setup-act="open-in-agent"/.test(html) && !/Open its checklist/.test(html) && !/data-setup-act="copy-block"/.test(html), '…"Open this project in Antigravity"; nothing to fix, so no fix button', (html.match(/<button[^>]*>/g) || []).join(' '));
-  ok(/Connected/.test(words(html)) && /Knows this project/.test(words(html)) && /Saved from here/.test(words(html)) && /AGENTS\.md · current/.test(words(html)) && doc, '…the checks and the lines say what is done, in words');
+  // v4.19.0: that press is the drawer's footer (memory.js harnessDrawer, pictures 12b and 12c).
+  ok(!/data-setup-act="open-in-agent"/.test(html) && !/Open its checklist/.test(html) && !/data-setup-act="copy-block"/.test(html), '…"Open this project in Antigravity" is the footer\'s; nothing to fix, so no fix button', (html.match(/<button[^>]*>/g) || []).join(' '));
+  ok(/Connection/.test(words(html)) && /Agent instructions/.test(words(html)) && /Up to date in AGENTS\.md/.test(words(html)) && doc, '…its lines say what is done, in words');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -269,12 +273,9 @@ section('§5 the reader — the one step left first');
   const r = S.toolReaderContent(d, 'antigravity', { pro: false, word: 'Mac' });
   const b = r.bodyHtml;
   const at = (s) => b.indexOf(s);
-  ok(at('mem-setup-todo') > 0 && at('mem-setup-todo') < at('mem-setup-done"') && at('mem-setup-done"') < at('mem-setup-other') && at('mem-setup-other') < at('mem-setup-evfold'),
-    'to-do box → Done on this Mac → On your other computer → the evidence (folded)');
-  ok(/^1 step left on this Mac\. Last saved .+ on travel-air\./.test(words(b)), 'the head: one step left on this Mac, last saved on travel-air', words(b).slice(0, 120));
-  const todo = (/<section class="mem-setup-todo[\s\S]*?<\/section>/.exec(b) || [''])[0];
-  ok(/Let it save once, from this Mac/.test(words(todo)) && /data-setup-act="copy-path" data-path="\/u\/code\/harbor-api"/.test(todo) && /Show in Finder/.test(todo)
-    && /Copy the first message/.test(todo) && /data-setup-act="open-in-agent"/.test(todo), '…the to-do box: the exact folder, Copy, Show in Finder, Copy the first message, Which folder');
+  ok(at('mem-setup-todo') === -1 && at('mem-setup-done"') > 0 && at('mem-setup-done"') < at('mem-setup-other') && at('mem-setup-other') < at('mem-setup-evfold'),
+    'no to-do box (v4.19.0: a first save is nothing to do) → Done on this Mac → On your other computer → the evidence (folded)');
+  ok(/^Nothing left to do on this Mac\. Last saved .+ on travel-air\./.test(words(b)), 'the head: nothing left on this Mac, last saved on travel-air', words(b).slice(0, 120));
   ok(/Done on this Mac · 3 of 3/.test(words(b)) && (b.match(/data-travels="this-computer"/g) || []).length >= 2 && /data-travels="project-git"/.test(b), '…three done items, each with its route');
   ok(/travel-air/.test(words((/mem-setup-other[\s\S]*?<\/section>/.exec(b) || [''])[0])) && /can’t read that computer’s settings/.test(words(b)), '…the other computer: what a save proves, the rest it can\'t read');
   ok(r.typeLabel === 'Agent' && !/agent harness|partly checked|Connection \(MCP\)|not measured/.test(words(b)), 'Simple words: "Agent", no "agent harness", "MCP", "not measured"');
@@ -284,8 +285,8 @@ section('§5 the reader — the one step left first');
   ok(!/mem-setup-todo/.test(ready) && /^Nothing left to do on this Mac\./.test(words(ready)), 'Ready: the same layout, no to-do box');
   const two = build('skills missing'); two.tools[0].saved = { state: 'none', at: null };
   const tb = S.toolReaderContent(two, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
-  ok(/mem-setup-todo[^>]*id="mem-setup-gstep-skills"/.test(tb) && /aria-label="Then"[\s\S]*data-setup-act="open-in-agent"/.test(tb),
-    'two steps left: the skills lead, and the save under Then still offers "Which folder, and how to check?"');
+  ok(/mem-setup-todo[^>]*id="mem-setup-gstep-skills"/.test(tb) && !/aria-label="Then"/.test(tb),
+    'the skills missing is the ONE step left: the first save is none (v4.19.0 §10)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -531,14 +532,14 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
     const e = load('saved-elsewhere-other-name');
     const c2 = M.agentChecklist(ag(e), e, { ...o, simple: true });
     // v4.18.0 (P12): saved only on another computer — not a need on this one; the reason still says where and under which name.
-    ok(c2.kind === 'off' && /^Has not saved from this Mac yet — it last saved .+ on travel-air, under “main”\.$/.test(c2.reason) && c2.items.find((i) => i.key === 'save').state === 'todo',
-      'M4 saved only on travel-air under “main”: this Mac has not saved — said with where and under which name', JSON.stringify([c2.kind, c2.reason]));
+    ok(c2.kind === 'off' && c2.reason === 'Nothing to fix. Start it once on this computer.' && c2.items.find((i) => i.key === 'save').state === 'start' && /under “main”/.test(JSON.stringify(M.harnessDrawerModel(ag(e), e, o).others)),
+      'M4 saved only on travel-air under “main”: ready to start here (v4.19.0 §10); the drawer says where it saved and under which name', JSON.stringify([c2.kind, c2.reason]));
     ok(simpleNotices(e).filter((x) => x.tool === 'antigravity').every((x) => !x.pointsTo), '…and its notice points to no line of this Mac');
     // CONTROL: a save under another name FROM THIS Mac is still this Mac's fix, with the folder and the first message.
     const hereD = load('saved-here-other-name');
     const c3 = M.agentChecklist(ag(hereD), hereD, { ...o, simple: true });
     const box = (/<section class="mem-setup-todo[\s\S]*?<\/section>/.exec(reader(hereD, false)) || [''])[0];
-    ok(c3.kind === 'needs-you' && c3.items.find((i) => i.key === 'save').state === 'fix' && /data-setup-act="copy-first-task"/.test(box) && /data-setup-act="copy-path"/.test(box) && /from this Mac/.test(words(box)) && !/from this computer/.test(words(box)),
+    ok(c3.kind === 'needs-you' && c3.items.find((i) => i.key === 'save').state === 'fix' && /data-setup-act="copy-first-task"/.test(box) && /data-setup-act="copy-path"/.test(box) && /on this Mac/.test(words(box)) && !/this computer/.test(words(box)),
       'CONTROL M4: a save under another name from THIS Mac stays this Mac\'s fix; its box names the folder, the first message, "this Mac"', words(box).slice(0, 400));
     ok(!/“antigravity”|demo-mac-4d3e2f/.test(c3.items.find((i) => i.key === 'save').reason), 'minor 4: Simple\'s save line carries no internal id', c3.items.find((i) => i.key === 'save').reason);
   }
@@ -590,7 +591,7 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
       'X16: "N commits behind" is never said when git knows none (null) or 0');
     const so = load('saved-only-elsewhere');
     const line = M.agentChecklist(ag(so), so, o).items.find((i) => i.key === 'save').reason;
-    ok(line.includes('Open ~/code/exhibit-site in Antigravity'), 'X18: the save line names the SET folder', line);
+    ok(/^Say “continue” in it\./.test(line), 'X18 (v4.19.0 §10): the line says what starts it; the folder is named by "Open this project in Antigravity"', line);
   }
 
   // REAUDIT minor 3 (v4.11.1): a WRONG MARKER, over every real payload. The
@@ -913,8 +914,8 @@ section('§RP "Can continue, proven by its save" (owner decision 2026-12-02): an
       // line says "not checked" in its title and what to do in its sub line.
       const body = P.harnessDrawerBody(M.harnessDrawerModel(tool(d, 'claude-code'), d, { ...o, pro }))
         .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ \./g, '.');
-      ok(/[A-Z]+\.md · not checked/.test(body) && /Set this project’s folder to check it\./.test(body) && !/Can’t check here\W+Can’t check here/i.test(body) && !/AGENTS\.md · not checked: Can’t be seen from here/.test(body),
-        '(a) R7 (round 3): the drawer (' + (pro ? 'Pro' : 'Simple') + ') says "not checked" and "Set this project’s folder to check it." — never twice, never "can’t be seen" (that is another computer\'s)', body.slice(0, 400));
+      ok(/Not checked here/.test(body) && /Already done/.test(body) && /Set this project’s folder to check it\./.test(body) && !/Can’t check here\W+Can’t check here/i.test(body) && !/AGENTS\.md · not checked: Can’t be seen from here/.test(body),
+        '(a) R7 (round 3): the drawer (' + (pro ? 'Pro' : 'Simple') + ') says "Not checked here" (apart from what is done) and "Set this project’s folder to check it." — never twice, never "can’t be seen" (that is another computer\'s)', body.slice(0, 400));
     }
     ok(card.kind === 'ready' && card.ticks === null && card.foldAction === null && ins.noFolder === true && Array.isArray(ins.actions) && ins.actions.some((x) => x.attrs && x.attrs['data-setup-act'] === 'file-open'),
       '(a) …and the Ready card does NOT fold: the unchecked line is drawn with its pair (Show the file → the folder prompt)', JSON.stringify([card.kind, card.ticks, ins.actions]));
@@ -932,6 +933,7 @@ section('§RP "Can continue, proven by its save" (owner decision 2026-12-02): an
     const sentence = M.statusSentence({ read: { scopes: [{ scope: 'claude-code', machine: 'demo-mac-4d3e2f', savedAt: tool(d, 'claude-code').saved.at }] },
       harnessRows: M.harnessRows(d, o), thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
     ok(/^Claude Code can continue from /.test(sentence) && !/Antigravity/.test(sentence), '(a) the status sentence agrees: Claude Code resumes (Antigravity’s step is the ◆ count’s, not a second sentence)', sentence);
+    ok(/ handoff( of [^,]*)?\.$/.test(sentence) && !/handoff, /.test(sentence), '★ B7: the sentence ends "…handoff of 4 min ago.", no commas and no computer', sentence);
     // The window: 7 days back from the check, inclusive of 6.9 days, not 7.1.
     const aged = (days) => {
       const x = load('folder-not-set');

@@ -69,7 +69,7 @@ function makeDomain(slug) {
   writeFileSync(path.join(DOMAINS, slug, 'wiki', 'index.md'), '# Index\n');
 }
 makeDomain('acme');
-await WS.createProject('acme', 'conduit', {});
+await WS.createProject('acme', 'sluice', {});
 const stateDir = (...p) => path.join(DOMAINS, 'acme', 'state', ...p);
 const setMtime = (abs, iso) => { const t = new Date(iso); utimesSync(abs, t, t); };
 
@@ -88,17 +88,17 @@ section('§1  F1 — "written <writtenAt>", and the file time only when it diffe
   // THE MEASURED CASE, end to end: a real save, then the file's mtime moved
   // nine days forward (what a restore or a pull does), read through the REAL
   // get_working_state and get_project_context handlers.
-  const saved = await WS.saveWorkingState('acme', { project: 'conduit', scope: 'main', headline: 'restored handoff',
+  const saved = await WS.saveWorkingState('acme', { project: 'sluice', scope: 'main', headline: 'restored handoff',
     nowState: 'x', harness: 'Claude Code' });
   ok(saved.ok, 'CONTROL: a real save');
-  const cur = stateDir('conduit', 'main', saved.machine, 'current.md');
+  const cur = stateDir('sluice', 'main', saved.machine, 'current.md');
   const later = new Date(Date.now() + 9 * 86400_000).toISOString().replace(/\.\d+Z$/, '.000Z');
   setMtime(cur, later);
-  const r = await tools.getWorkingStateHandler({ domain: 'acme', project: 'conduit', scope: 'main' }, STORAGE);
+  const r = await tools.getWorkingStateHandler({ domain: 'acme', project: 'sluice', scope: 'main' }, STORAGE);
   ok(r.current && r.current.writtenAt && r.current.savedAt === later, 'CONTROL: the file clock moved, the agent clock did not');
   ok(r.report.includes(`, written ${r.current.writtenAt} (arrived on this disk ${later}).`) && !/, saved \d{4}-/.test(r.report),
     '★ get_working_state\'s report: "written <writtenAt> (arrived on this disk <file time>)", never "saved <file time>"', r.report);
-  const c = await tools.getProjectContextHandler({ domain: 'acme', project: 'conduit' }, STORAGE);
+  const c = await tools.getProjectContextHandler({ domain: 'acme', project: 'sluice' }, STORAGE);
   ok(c.report.includes(`, written ${c.current.writtenAt} (arrived on this disk ${later}).`) && !/, saved \d{4}-/.test(c.report),
     '★ get_project_context\'s report says the same', c.report.slice(0, 300));
 }
@@ -106,24 +106,24 @@ section('§1  F1 — "written <writtenAt>", and the file time only when it diffe
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2  F2 — the brief\'s own stamp, beside the file\'s mtime');
 {
-  const w = await WS.saveProjectBriefText('acme', 'conduit', '# conduit\n\n## Goal\n\nShip it.\n', { authoredBy: { kind: 'human' }, allowCreate: true });
+  const w = await WS.saveProjectBriefText('acme', 'sluice', '# sluice\n\n## Goal\n\nShip it.\n', { authoredBy: { kind: 'human' }, allowCreate: true });
   ok(w.ok, 'CONTROL: a brief written through the store');
-  const briefAbs = stateDir('conduit', 'project.md');
+  const briefAbs = stateDir('sluice', 'project.md');
   const stamp = WS.parseBriefProvenance(readFileSync(briefAbs, 'utf8')).at;
   ok(typeof stamp === 'string', 'CONTROL: the store stamped it (provenance `on=`)');
   const restored = new Date(Date.now() + 7 * 3600_000).toISOString().replace(/\.\d+Z$/, '.000Z');
   setMtime(briefAbs, restored);
-  const b = await WS.readProjectBrief('acme', 'conduit');
+  const b = await WS.readProjectBrief('acme', 'sluice');
   eq(b.writtenAt, stamp, '★ readProjectBrief.writtenAt is the brief\'s OWN stamp');
   eq(b.updatedAt, restored, '...and updatedAt stays the file\'s mtime (unchanged contract)');
-  const st = await WS.readWorkingState('acme', { project: 'conduit' });
+  const st = await WS.readWorkingState('acme', { project: 'sluice' });
   eq(st.brief.writtenAt, stamp, '★ the project read\'s brief carries the same stamp');
   const lp = await WS.listProjects('acme');
-  const row = (lp.projects || []).find((p) => p.project === 'conduit') || {};
+  const row = (lp.projects || []).find((p) => p.project === 'sluice') || {};
   ok(row.briefWrittenAt === stamp && row.briefUpdatedAt === restored, '★ the index row: briefWrittenAt beside briefUpdatedAt',
     JSON.stringify({ w: row.briefWrittenAt, u: row.briefUpdatedAt }));
   const mcp = await tools.listProjectsHandler({ domain: 'acme' }, STORAGE);
-  const mrow = (mcp.projects || []).find((p) => p.project === 'conduit') || {};
+  const mrow = (mcp.projects || []).find((p) => p.project === 'sluice') || {};
   eq(mrow.briefWrittenAt, stamp, '★ list_projects carries briefWrittenAt on the wire');
 
   // The structured door writes `_Updated: <ISO>_` and no provenance comment.
@@ -132,12 +132,12 @@ section('§2  F2 — the brief\'s own stamp, beside the file\'s mtime');
   eq(WS.briefStampOf('# Typed by hand\n\nNo stamp anywhere.\n'), null, 'a hand-typed brief has NO stamp — never the mtime');
 
   // THE CLI / HOOK HEADER (context-markdown): both clocks, named.
-  const md = CM.renderContextMarkdown({ project: 'conduit', domain: 'acme',
+  const md = CM.renderContextMarkdown({ project: 'sluice', domain: 'acme',
     brief: { present: true, text: 'x', writtenAt: '2026-09-16T10:00:00.000Z', updatedAt: '2026-09-25T08:51:00.000Z',
       authoredBy: { kind: 'human' } }, current: { present: false } }, { authority: 'owner' });
   ok(/written 2026-09-16T10:00:00\.000Z · changed on this disk 2026-09-25T08:51:00\.000Z/.test(md) && !/· updated 2026/.test(md),
     '★ the markdown header: "written <stamp> · changed on this disk <mtime>", never "updated <mtime>"', md.slice(0, 600));
-  const md2 = CM.renderContextMarkdown({ project: 'conduit', domain: 'acme',
+  const md2 = CM.renderContextMarkdown({ project: 'sluice', domain: 'acme',
     brief: { present: true, text: 'x', writtenAt: null, updatedAt: '2026-09-25T08:51:00.000Z' }, current: { present: false } }, { authority: 'owner' });
   ok(/file last changed on this disk 2026-09-25T08:51:00\.000Z \(no written stamp\)/.test(md2), '...an unstamped brief says the file\'s time as the file\'s');
 }
@@ -170,30 +170,30 @@ section('§4  F15 — computer folders sharing an install id are named in the de
 // ═══════════════════════════════════════════════════════════════════════════
 section('§5  The default scope — no scope + a harness → that tool\'s own scope');
 {
-  const s1 = await WS.saveWorkingState('acme', { project: 'conduit', headline: 'no scope, Claude Code', nowState: 'a', harness: 'Claude Code' });
+  const s1 = await WS.saveWorkingState('acme', { project: 'sluice', headline: 'no scope, Claude Code', nowState: 'a', harness: 'Claude Code' });
   eq(s1.scope, 'claude-code', '★ omitted scope + harness "Claude Code" → claude-code');
   eq(s1.scopeChosenBy, 'harness', '...and the result says why');
-  const s2 = await WS.saveWorkingState('acme', { project: 'conduit', headline: 'variant', nowState: 'b', harness: 'Claude Code (desktop app)' });
-  const s3 = await WS.saveWorkingState('acme', { project: 'conduit', headline: 'lowercase', nowState: 'c', harness: 'claude-code' });
+  const s2 = await WS.saveWorkingState('acme', { project: 'sluice', headline: 'variant', nowState: 'b', harness: 'Claude Code (desktop app)' });
+  const s3 = await WS.saveWorkingState('acme', { project: 'sluice', headline: 'lowercase', nowState: 'c', harness: 'claude-code' });
   ok(s2.scope === 'claude-code' && s3.scope === 'claude-code', '★ spelling variants of ONE tool land in ONE scope');
-  const s4 = await WS.saveWorkingState('acme', { project: 'conduit', headline: 'agy', nowState: 'd', harness: 'Antigravity' });
+  const s4 = await WS.saveWorkingState('acme', { project: 'sluice', headline: 'agy', nowState: 'd', harness: 'Antigravity' });
   eq(s4.scope, 'antigravity', '★ a second tool gets its OWN scope — the two no longer overwrite each other');
-  const s5 = await WS.saveWorkingState('acme', { project: 'conduit', headline: 'unknown tool', nowState: 'e', harness: 'Zeta Agent 2' });
+  const s5 = await WS.saveWorkingState('acme', { project: 'sluice', headline: 'unknown tool', nowState: 'e', harness: 'Zeta Agent 2' });
   eq(s5.scope, 'zeta-agent-2', 'an unknown tool gets its own name, slugified');
-  const s6 = await WS.saveWorkingState('acme', { project: 'conduit', scope: 'main', headline: 'explicit main', nowState: 'f', harness: 'Claude Code' });
+  const s6 = await WS.saveWorkingState('acme', { project: 'sluice', scope: 'main', headline: 'explicit main', nowState: 'f', harness: 'Claude Code' });
   ok(s6.scope === 'main' && s6.scopeChosenBy === 'given', '★ an EXPLICIT main is honoured, harness or not');
-  const s7 = await WS.saveWorkingState('acme', { project: 'conduit', headline: 'no harness', nowState: 'g' });
+  const s7 = await WS.saveWorkingState('acme', { project: 'sluice', headline: 'no harness', nowState: 'g' });
   ok(s7.scope === 'main' && s7.scopeChosenBy === 'default', '★ no scope and no harness → main, as before');
-  const s8 = await WS.saveWorkingState('acme', { project: 'conduit', headline: 'reserved', nowState: 'h', harness: 'foundations' });
+  const s8 = await WS.saveWorkingState('acme', { project: 'sluice', headline: 'reserved', nowState: 'h', harness: 'foundations' });
   eq(s8.scope, 'main', 'a harness that slugs to a RESERVED name falls back to main, never refused');
 
   // THE MCP REPLY SAYS WHICH SCOPE AND WHY.
-  const r = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'conduit', headline: 'via mcp', now_state: 'i', harness: 'Antigravity' }, STORAGE);
+  const r = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'sluice', headline: 'via mcp', now_state: 'i', harness: 'Antigravity' }, STORAGE);
   ok(r.ok && r.scope === 'antigravity' && r.scope_chosen_by === 'harness', '★ save_working_state: scope + scope_chosen_by');
   ok(/No scope was given, so it was saved under your agent harness's own scope `antigravity`/.test(r.report), '...and the report says it in words', r.report);
-  const r2 = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'conduit', headline: 'mcp no harness', now_state: 'j' }, STORAGE);
+  const r2 = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'sluice', headline: 'mcp no harness', now_state: 'j' }, STORAGE);
   ok(r2.scope === 'main' && r2.scope_chosen_by === 'default' && /No scope and no harness were given/.test(r2.report), '...and for main by default');
-  const r3 = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'conduit', scope: 'main', headline: 'mcp explicit', now_state: 'k', harness: 'Antigravity' }, STORAGE);
+  const r3 = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'sluice', scope: 'main', headline: 'mcp explicit', now_state: 'k', harness: 'Antigravity' }, STORAGE);
   ok(r3.scope === 'main' && r3.scope_chosen_by === 'given' && !/No scope/.test(r3.report), '...and says nothing extra for an explicit scope');
   const desc = tools.saveWorkingStateDefinition.inputSchema.properties.scope.description;
   ok(/your agent harness's scope/.test(desc) && !/Default 'main'/.test(desc), 'the scope argument\'s description states the new default');
@@ -201,7 +201,7 @@ section('§5  The default scope — no scope + a harness → that tool\'s own sc
     'save_working_state stays under the 3,200-byte tool ceiling');
 
   // READS ARE UNCHANGED: no scope → the newest work-stream.
-  const c = await tools.getProjectContextHandler({ domain: 'acme', project: 'conduit' }, STORAGE);
+  const c = await tools.getProjectContextHandler({ domain: 'acme', project: 'sluice' }, STORAGE);
   eq(c.scope, 'main', 'a read that names no scope still opens the NEWEST scope (here main, saved last)');
 }
 
@@ -218,7 +218,7 @@ section('§6  F13 — a reopened conversation\'s project, from its own messages'
   const conversationProject = new Function(fnSrc('conversationProject') + '\nreturn conversationProject;')();
   eq(JSON.stringify(conversationProject([{ role: 'user', content: 'q' },
     { role: 'assistant', content: 'a', project: 'curator' }, { role: 'user', content: 'q2' },
-    { role: 'assistant', content: 'b', project: 'conduit' }])), '{"recorded":true,"project":"conduit"}',
+    { role: 'assistant', content: 'b', project: 'sluice' }])), '{"recorded":true,"project":"sluice"}',
   '★ the NEWEST answer\'s recorded project wins');
   eq(JSON.stringify(conversationProject([{ role: 'assistant', content: 'a', project: 'curator' },
     { role: 'assistant', content: 'b', project: null }])), '{"recorded":true,"project":null}',
@@ -230,13 +230,13 @@ section('§6  F13 — a reopened conversation\'s project, from its own messages'
   // a state object, with the pin in a fake localStorage.
   const mk = (over = {}) => {
     const state = { activeDomain: 'projects', projectsFor: 'projects', projectsState: 'ready',
-      projectRows: [{ project: 'curator' }, { project: 'conduit' }], activeProject: 'conduit',
+      projectRows: [{ project: 'curator' }, { project: 'sluice' }], activeProject: 'sluice',
       activeProjectFrom: 'pin', activeProjectScope: null, projectLastUsed: null, projectKnowledge: null, ...over };
     const log = { patched: 0, knowledge: [], pinWrites: 0 };
     const api = new Function('state', 'readPinnedProjects', 'patchProjectPicker', 'ensureProjectKnowledge',
       fnSrc('conversationProject') + '\n' + fnSrc('applyConversationProject') + '\n' + fnSrc('restorePinnedProject')
       + '\nreturn { applyConversationProject, restorePinnedProject };')(
-      state, () => ({ projects: 'conduit' }), () => { log.patched++; },
+      state, () => ({ projects: 'sluice' }), () => { log.patched++; },
       async (d, p) => { log.knowledge.push(p); });
     return { state, log, api };
   };
@@ -244,10 +244,10 @@ section('§6  F13 — a reopened conversation\'s project, from its own messages'
     const { state, log, api } = mk();
     api.applyConversationProject('projects', [{ role: 'assistant', content: 'a', project: 'curator' }], 1);
     ok(state.activeProject === 'curator' && state.activeProjectFrom === 'conversation',
-      '★ opening a conversation that used `curator` shows `curator`, not the pinned `conduit`');
+      '★ opening a conversation that used `curator` shows `curator`, not the pinned `sluice`');
     ok(log.patched === 1 && JSON.stringify(log.knowledge) === '["curator"]', '...the pill is repainted and its knowledge read');
     api.restorePinnedProject(1);
-    ok(state.activeProject === 'conduit' && state.activeProjectFrom === 'pin', '★ a NEW chat goes back to the pin — today\'s behaviour');
+    ok(state.activeProject === 'sluice' && state.activeProjectFrom === 'pin', '★ a NEW chat goes back to the pin — today\'s behaviour');
   }
   {
     const { state, api } = mk();
@@ -257,13 +257,13 @@ section('§6  F13 — a reopened conversation\'s project, from its own messages'
   {
     const { state, api } = mk({ activeProject: 'curator', activeProjectFrom: 'conversation' });
     api.applyConversationProject('projects', [{ role: 'assistant', content: 'old answer' }], 1);
-    ok(state.activeProject === 'conduit' && state.activeProjectFrom === 'pin',
+    ok(state.activeProject === 'sluice' && state.activeProjectFrom === 'pin',
       'an older conversation (nothing recorded) opens on the pin — even after another thread restored its own');
   }
   {
     const { state, api } = mk();
     api.applyConversationProject('elsewhere', [{ role: 'assistant', content: 'a', project: 'curator' }], 1);
-    eq(state.activeProject, 'conduit', 'CONTROL: an answer for a domain that is no longer active changes nothing');
+    eq(state.activeProject, 'sluice', 'CONTROL: an answer for a domain that is no longer active changes nothing');
   }
   // A restored project is never written into the per-browser pin: the only
   // pin writer, selectChatProject, is the USER's pick.

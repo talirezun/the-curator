@@ -292,6 +292,20 @@ export function encodeInviteToken(metadata) {
   if (!VALID_DATA_HANDLING_TERMS.includes(payload.data_handling_terms)) {
     throw new Error(`encodeInviteToken: data_handling_terms must be one of ${VALID_DATA_HANDLING_TERMS.join(' | ')}`);
   }
+  // v4.19.0: an invitation to a Team project also names it. Still version 1: an
+  // older Curator ignores the two fields and joins the Shared Brain only. The
+  // checks are written out here for the reason given at `name` above. The field is
+  // not called `project`: Setup's Join a team (setup-connect.js parseSetupInvite,
+  // also in 4.18) reads an OBJECT there and refuses anything else.
+  if (metadata.team_project !== undefined || metadata.team_project_name !== undefined) {
+    if (!/^u[1-9][0-9]{0,11}-[0-9a-f]{8}$/.test(String(metadata.team_project))) throw new Error('encodeInviteToken: team_project is not a Team project');
+    if (typeof metadata.team_project_name !== 'string' || !metadata.team_project_name.trim() || [...metadata.team_project_name].length > 64
+      || /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(metadata.team_project_name)) {
+      throw new Error('encodeInviteToken: team_project_name must be a single line of at most 64 characters');
+    }
+    payload.team_project = metadata.team_project;
+    payload.team_project_name = metadata.team_project_name;
+  }
   return INVITE_PREFIX + base64UrlEncode(JSON.stringify(payload));
 }
 
@@ -371,6 +385,15 @@ export function decodeInviteToken(token) {
   if (!VALID_DATA_HANDLING_TERMS.includes(parsed.data_handling_terms)) {
     throw new Error(`Invite code: unsupported data_handling_terms "${parsed.data_handling_terms}"`);
   }
+  // v4.19.0: the Team project this invitation is for (see encodeInviteToken). The
+  // values are pasted text from outside, so a bad one is refused, never echoed.
+  if (parsed.team_project !== undefined || parsed.team_project_name !== undefined) {
+    if (typeof parsed.team_project !== 'string' || !/^u[1-9][0-9]{0,11}-[0-9a-f]{8}$/.test(parsed.team_project)
+      || typeof parsed.team_project_name !== 'string' || !parsed.team_project_name.trim() || [...parsed.team_project_name].length > 64
+      || /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(parsed.team_project_name)) {
+      throw new Error('Invite code: the project in it is not valid. Ask for a new invite code.');
+    }
+  }
   return parsed;
 }
 
@@ -391,7 +414,10 @@ router.post('/enable-flag', (_req, res) => {
 
 // ── List, save, remove ───────────────────────────────────────────────────
 
-router.get('/list', gate, async (_req, res) => {
+// Read by Home on every load, also before anybody uses a Shared Brain: off is an
+// answer here (no connections), not a failed request. Every other route keeps the gate.
+router.get('/list', async (_req, res) => {
+  if (!getSharedBrainEnabled()) return res.json({ enabled: false, connections: [] });
   try {
     const connections = getSharedBrains();
     // v3.0.4 (M14): cheap local pending-push count per connection —
@@ -427,7 +453,7 @@ router.get('/list', gate, async (_req, res) => {
         c.estimate = estimateSharedBrain({ pages: Number.isInteger(c.pending_pages) ? c.pending_pages : 0 });
       } catch { c.estimate = null; }
     }));
-    res.json({ connections });
+    res.json({ enabled: true, connections });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -557,7 +583,7 @@ router.delete('/:id', gate, (req, res) => {
 
 function openSseStream(res) {
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
   return (data) => {

@@ -451,7 +451,7 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     // ACTIVE mode's consequence line" — the Menu bar icon is ONE row whose
     // switch states the mode; the per-mode sentence is drawn only for the
     // segmented fallback (N modes). Its absence with the switch is pinned:
-    ok(!panels.out.includes('A menu bar icon showing what your agents have just saved'),
+    ok(!panels.out.includes('A menu bar icon, alongside the Dock icon. It says what needs you'),
       'with the switch (one row), the per-mode consequence line is not a fourth stacked line');
   }
 }

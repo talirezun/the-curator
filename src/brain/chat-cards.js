@@ -55,6 +55,7 @@ import { readLogFirstDates, datedSummaries } from './chat-recency.js';
 import { statedDateInSummary, statedDateInSource, PUBLISHED_VALUE_RE, readDateAt, validStatedDate } from './published-date.js';
 import { localDateStamp } from './local-date.js';
 import { wikiPath } from './files.js';
+import { relPathOf } from './page-path.js';
 
 export const PLAN_CARDS_BUDGET_CHARS = 40_000;
 /** Of the card budget: source cards in full up to this share (the stable block)… */
@@ -676,7 +677,7 @@ export async function domainNeedsPlanning(domain) {
         const full = path.join(dir, e.name);
         if (e.isDirectory()) await walk(full);
         else if (e.name.endsWith('.md')) {
-          const rel = path.relative(base, full);
+          const rel = relPathOf(base, full);
           if (rel === 'index.md' || rel === 'log.md') continue;
           files.push({ full, rel });
           if (files.length > SMALL_WIKI_MAX_PAGES) return;

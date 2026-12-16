@@ -41,6 +41,25 @@
         "simple": "Skills — add my-curator",
         "pro": "~/.agents/skills/my-curator — add (copy of the shipped skill)"
       }
+    },
+    {
+      "id": "skills:curator-continuity:~/.agents/skills",
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "add",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "outcome": "created",
+      "reason": null,
+      "detail": null,
+      "display": "~/.agents/skills/curator-continuity",
+      "backedUp": false,
+      "words": {
+        "simple": "Skills — add curator-continuity",
+        "pro": "~/.agents/skills/curator-continuity — add (copy of the shipped skill)"
+      }
     }
   ],
   "writtenAt": "<iso>",

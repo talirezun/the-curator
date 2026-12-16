@@ -34,6 +34,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 let passed = 0;
 let failed = 0;
@@ -46,7 +48,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'curator-read-words-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-read-words-')));
 const USER_DATA = path.join(TMP, 'userdata');
 const DOMAINS = path.join(TMP, 'domains');
 const HOME = path.join(TMP, 'home');
@@ -62,7 +64,6 @@ const AI = await import('../src/public/next/shared/agent-instructions.js');
 const S = await import('../src/brain/setup-check.js');
 S.__setSetupPlatform('darwin');
 const { renderContextMarkdown } = await import('../src/brain/context-markdown.js');
-const RP = await import('../desktop/lib/resume-prompt.js');
 
 mkdirSync(path.join(DOMAINS, 'projects', 'wiki', 'entities'), { recursive: true });
 writeFileSync(path.join(DOMAINS, 'projects', 'CLAUDE.md'), '# Domain: projects\n');
@@ -84,12 +85,6 @@ section('§1  the headings an agent reads say what the block says');
   const none = renderContextMarkdown({ domain: 'projects', project: 'harbor', brief: { present: false } });
   ok(none.includes('## Brief\n\n_None yet._') && !RETIRED_HEADINGS.test(none), 'a project with no brief says "## Brief … None yet", not the old heading');
   ok(/ALWAYS READ/.test(md) && /when needed/.test(md) && !/READ FIRST|on request/.test(md), 'a foundation is marked ALWAYS READ or "when needed" (the words of paragraph 4)');
-
-  const doc = RP.composeHandoffMarkdown({ domain: 'projects', project: 'harbor', scope: 'main', brief: 'Goal.', current: 'State.' });
-  ok(doc.includes('\n## Brief\n') && doc.includes('\n## Latest handoff\n') && !RETIRED_HEADINGS.test(doc), 'the tray\'s resume prompt: ## Brief then ## Latest handoff, no retired heading');
-  ok(doc.indexOf('## Brief') < doc.indexOf('## Latest handoff'), '…the brief first (the tier that is followed)');
-  const empty = RP.composeHandoffMarkdown({ domain: 'projects', project: 'harbor', scope: 'main', brief: 'Goal.', current: null });
-  ok(empty.includes('## Latest handoff\n\nNo handoff has been saved here yet.'), '…and an absent handoff is still said out loud, under the new heading');
 
   // The three templates a new brief starts from open on the SAME heading, and
   // none of them tells an agent to look for "read first".

@@ -471,26 +471,8 @@ section('§5  formatAge — one vocabulary in three files, pinned');
     'shared/age.js\'s formatAge is BYTE-IDENTICAL to views/memory.js\'s — the copy is only ' +
     'safe because it is pinned');
 
-  // THE BRIEF FOR THIS WORK SAID THE TRAY'S COPY WAS BYTE-IDENTICAL TOO. IT
-  // IS NOT: desktop/lib/tray-model.js's took a second `precision` parameter,
-  // so a byte comparison there would be a permanent false red. What is still
-  // true — and what scripts/test-tray-shell.js itself asserts — is that the
-  // two AGREE over a matrix when the extra argument is not supplied. That is
-  // the property worth having, so it is the one asserted.
-  const trayMod = await import(pathToFileURL(path.join(ROOT, 'desktop/lib/tray-model.js')).href);
-  const MATRIX = [
-    -1, 0, 1, 59, 60, 61, 119, 3599, 3600, 86399, 86400,
-    2 * 86400, 6 * 86400, 7 * 86400, 34 * 86400, 35 * 86400,
-    364 * 86400, 365 * 86400, 800 * 86400,
-    null, undefined, NaN, Infinity, '60', {},
-  ];
-  const mismatches = MATRIX.filter((v) => formatAge(v) !== trayMod.formatAge(v));
-  eq(mismatches.map(String), [],
-    `shared/age.js and desktop/lib/tray-model.js agree on all ${MATRIX.length} inputs — ` +
-    'the tray copy carries an extra `precision` argument, so this is asserted ' +
-    'behaviourally rather than by bytes');
   ok(formatAge(60) === '1 min ago' && formatAge(30) === 'just now',
-    'CONTROL — the function returns real answers, so agreement means something');
+    'CONTROL — the function returns real answers, so the comparison means something');
   ok(formatAge(-1) === null && formatAge('x') === null,
     'CONTROL — …and it can still say "unknown", so the matrix is not all-null');
 }

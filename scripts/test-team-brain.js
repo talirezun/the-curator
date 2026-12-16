@@ -136,7 +136,7 @@ section('§3 B-12 — the list: one action per row; the first need is the one pr
   ok(rows[3].readOnly && rows[3].send.kind === 'none' && rows[3].from.length === 0, 'a read-only row sends nothing and draws "—"');
   eq(TM.sendState({ ...LAB, pending_pages: null }).kind, 'unknown', 'a pending count that could not be taken is "Not counted", never "All sent"');
   eq(TM.sendState({ ...LAB, pending_pages: 0, last_contribution_at: null }).kind, 'off', 'nothing sent yet and nothing waiting: "Nothing to send yet"');
-  ok(TM.rowMeta({ people: 0, pages: null }) === 'nobody has sent yet', 'zero people reads "nobody has sent yet", never "0 people" (gate F10)');
+  ok(TM.rowMeta({ people: 0, pages: null }) === 'nobody has sent pages yet', 'zero people reads "nobody has sent pages yet", never "0 people" (gate F10)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -396,7 +396,7 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
   const empty = { 'c-lab': { members: [], self: 'f-you', at: ago(48) } };
   const L = both('list, empty old reading', { connections: [LAB], people: empty });
   const P = both('page, empty old reading', { connections: [LAB], open: 'c-lab', people: empty });
-  ok(!/nobody has sent yet/.test(L.sw) && !/nobody has sent yet/.test(P.sw), 'the list and the page agree: neither says "nobody has sent yet" after this computer sent');
+  ok(!/nobody has sent/.test(L.sw) && !/nobody has sent/.test(P.sw), 'the list and the page agree: neither says "nobody has sent yet" after this computer sent');
   // Audit survivor m22: the Combine confirm keeps its cost sentence.
   const C = both('Combine confirm open', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { synthesizeConfirmOpen: true } } });
   const confirmSrc = C.simple.slice(C.simple.indexOf('Combine the new sends now?'));
@@ -461,6 +461,47 @@ section('§4c fix round A (audit M5) — model-read and user-read text names Tea
   const util = readFileSync(join(ROOT, 'mcp/util.js'), 'utf8');
   ok(/then press "Send" on that Shared Brain's page, from the Team’s brain view\./.test(util) && mcpGuide.includes('then press "Send" on that Shared Brain\'s page, from the Team’s brain view.'),
     'docs/mcp-user-guide.md quotes mcp/util.js’s refusal as it is');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§4d v4.19.0 — the projects that use a Shared Brain, and the Team projects to join');
+{
+  const FOUND = [{ key: 'u100-7f3c9a21', name: 'ticket-search', owner: 'Ana Kos', joined: false }, { key: 'u100-00000001', name: 'docs-site', owner: 'Ana Kos', joined: true }];
+  const withP = (projects, o = {}) => { const v = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, ...o }); v.box.tb.projects = { 'c-lab': projects }; return v.box.teamMainHtml(); };
+  const none = withP(undefined);
+  ok(none === withP({ found: [], readers: [] }) && !/Projects<\/h2>/.test(none), '★ no Team project and no reader: the page is byte for byte the page it was');
+  const h = withP({ found: FOUND, readers: ['notes'] });
+  const t = words(h);
+  ok(t.includes('Used by your projects notes and docs-site') && t.includes('Ana Kos works on the project “ticket-search” with this team Join…'), 'one row says which projects use it; one per Team project to join', t.slice(-400));
+  const doors = [...h.matchAll(/data-setup-door="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"')));
+  ok(doors.length === 1 && doors[0].flow === 'team-join' && doors[0].section === 'team' && doors[0].args.key === 'u100-7f3c9a21' && doors[0].args.connection === 'c-lab', 'ONE Join, a door into Setup with the project’s key and this connection', doors);
+  ok(h.startsWith(none.slice(0, none.indexOf('tb-conn-card'))) , 'it stands below everything that was there: nothing above it moves when it arrives');
+  eq(primaryCount(h), 1, 'and Join is never a primary');
+  ok(withP({ found: FOUND, readers: [] }, { pro: true }).includes('Join…'), 'Pro and Simple alike');
+  const evil = withP({ found: [{ key: 'u1-00000001', name: '<img src=x>', owner: '<img src=y>', joined: false }], readers: [] });
+  ok(!/<img/.test(evil), 'a project’s and a person’s name are text');
+  ok(TM.projectRows('c', { found: [{ key: 'k', name: 'a · b', owner: null, joined: false }] })[0].title === 'Someone works on the project “a · b” with this team', 'a name with the separator in it stays whole');
+
+  // WHEN it asks: the real teamAskProjects over recorded requests.
+  const calls = []; let answer = { ok: true, projects: FOUND };
+  const st = { loading: false, connections: [LAB, STAR] };
+  const mk = new Function('state', 'findConnection', 'mirrorDomainFor', 'isCurrentMount', 'render', 'fetch', 'teamCache', 'let viewMounted = true; let tb = { openId: null, projects: {} };\n' + extract(SRC, 'teamAskProjects') + '\nreturn { ask: () => teamAskProjects(7), get tb() { return tb; } };');
+  let box = null;
+  box = mk(st, (id) => st.connections.find((c) => c.id === id), (c) => 'shared-' + c.shared_brain_slug, () => true, () => { box && box.ask(); },
+    (url, o) => { calls.push((o && o.method ? o.method + ' ' : '') + url); return Promise.resolve({ ok: !!answer || !/find/.test(url), json: async () => (/find/.test(url) ? answer : { projects: [{ domain: 'd', project: 'notes', knowledgeDomains: ['d', 'shared-lab-notes'] }, { domain: 'd', project: 'own' }, { domain: 'd', project: 'else', knowledgeDomains: ['d'] }] }) }); }, { projects: {} });
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); };
+  const finds = () => calls.filter((c) => c === 'POST /api/team/find').length;
+  box.ask(); await settle();
+  eq(calls.length, 0, 'the list asks nothing');
+  box.tb.openId = 'c-lab'; box.ask(); box.ask(); await settle(); box.ask(); await settle();
+  ok(finds() === 1 && box.tb.projects['c-lab'].found.length === 2 && box.tb.projects['c-lab'].readers.join() === 'notes', '★ opening the page asks GitHub once, however often it repaints; who reads it comes from one local request', calls);
+  eq(calls.join(' | '), 'POST /api/team/find | /api/memory', 'two requests in all, whatever the number of projects');
+  box.tb.projectsAsked = null; answer = null; box.ask(); await settle();
+  ok(finds() === 2 && box.tb.projects['c-lab'].found.length === 2, 'a failed ask keeps the last answer');
+  ok(box.tb.projects['c-lab'].findFailed === true && withP(box.tb.projects['c-lab']).includes('The Curator could not look for Team projects just now.'), '★ second review 11: a failed search says so in Projects (it never looks like "no Team projects"), and keeps the last answer');
+  ok(withP({ found: [], readers: [], findFailed: true }).includes('could not look for Team projects') && !withP({ found: [], readers: [] }).includes('could not look'), '…and a search that answered "none" does not');
+  const wire = extract(SRC, 'wireTeam');
+  ok(/was === 'pull' && tb\.projectsAsked === id\) tb\.projectsAsked = null/.test(wire) && wire.indexOf('tb.projectsAsked = null') < wire.indexOf('teamAskProjects(token)') && !/setInterval|setTimeout/.test(extract(SRC, 'teamAskProjects')), 'after Get updates it asks again; there is no timer in it');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -533,7 +574,7 @@ section('§5b0 R2 (v4.11.2 fix round) — "your first send" only when the member
 
 section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Combine ⓘ; "Not run yet"; "Nothing to get yet"');
 {
-  const FIELD = { ...LAB, id: 'c-field', label: 'Field Notes', github_repo_owner: 'field', github_repo_name: 'field-notes', shared_brain_slug: 'field-notes',
+  const FIELD = { ...LAB, id: 'c-field', label: 'Field Notes', github_repo_owner: 'field', github_repo_name: 'cedar-notes', shared_brain_slug: 'cedar-notes',
     local_domains: ['night-sky'], pending_pages: 6, last_push_at: null, last_pull_at: null, last_synthesis_at: null, last_contribution_at: null, pushed_count: 0,
     estimate: { ...EST, push: { pages: 6, usdLow: 0.004, usdHigh: 0.022 } } };
   const T3 = both('t3 first send', { connections: [FIELD], open: 'c-field', people: { 'c-field': { members: [], self: 'f-you', at: ago(0.01) } } });
@@ -789,7 +830,7 @@ section('§5e owner bug (live v4.11.0) — a long Shared Brain name stays INSIDE
     }
     return out;
   }
-  const LONG = { ...LAB, label: 'Emerald Shield Shared Brain' };
+  const LONG = { ...LAB, label: 'Silver Harbor Shared Brain' };
   for (const [label, conn, extra] of [
     ['the owner’s long name', LONG, {}],
     ['a longer name still', { ...LAB, label: 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain' }, {}],
@@ -805,7 +846,7 @@ section('§5e owner bug (live v4.11.0) — a long Shared Brain name stays INSIDE
     ok(words(html).includes(conn.label + ' (Team’s brain)') || words(html).includes(conn.label + ' ('), label + ': …and in the text alternative', words(html).slice(0, 200));
   }
   // CONTROL: the check sees a line that overflows (the pre-fix geometry).
-  const bad = '<svg><rect class="kit-flow-box" x="8" y="8" width="176" height="60" rx="12"/><text class="kit-viz-t-name" x="50" y="34">Emerald Shield Shared Brain</text></svg>';
+  const bad = '<svg><rect class="kit-flow-box" x="8" y="8" width="176" height="60" rx="12"/><text class="kit-viz-t-name" x="50" y="34">Silver Harbor Shared Brain</text></svg>';
   ok(faults(bad).length === 1, 'CONTROL: the geometry check catches the owner’s overflow', faults(bad).join('; '));
   const W = both('long-name page', { connections: [LONG], open: 'c-lab', people: PEOPLE_LAB });
   ok(faults(W.simple).length === 0 && />get updates</.test(W.simple) && !/>pull</.test(W.simple), 'the REAL page: the long name fits; the pull edge says "get updates", never "pull"', faults(W.simple).join('; '));

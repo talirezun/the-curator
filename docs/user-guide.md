@@ -34,23 +34,27 @@ flowchart LR
 | **Team's brain** | The same, written with a team, one opted-in domain at a time (a **Shared Brain**) | [§15b](#15b-shared-brain) |
 | **Agents' brain** | Per **project**: the **brief** (your standing instructions), **foundations** (reference documents), **handoffs** (where the work stands) and, if you orchestrate, **Tasks** | [§13b](#13b-working-state--carrying-context-between-sessions) · [§13f](#13f-orchestrate-a-project-several-agents-one-plan) |
 
-**How things reach your other computers** (all three brains, when you use more than one computer). Three routes, and they never mix; the fast lane is a quicker second
-carrier on the first one. Each row on screen carries a small mark that names its route.
+### I want to ... → go here
 
-| Route | Carries | You do |
-|---|---|---|
-| **Backup** (your private GitHub repository) | The knowledge folder: wiki pages, projects, briefs, foundations, handoffs | **Back up now**, or turn on automatic backup |
-| **The fast lane** *(optional)* | Handoffs and Tasks only, in about 2 minutes, beside Backup | Turn it on once per computer ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)) |
-| **The project's own git** | `CLAUDE.md`, `AGENTS.md` and `.curator-project`, with your code | Commit and push; `git pull` on the other computer |
-| **This computer only** | Each harness's connection and skills, API keys, GitHub tokens, the project's folder | Set up once per computer, in **Setup** |
-
-The full table, with a day on two computers: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
-
-**Pick your path:**
-
-- **I read, write and research** → [§4 key](#4-get-your-api-key-gemini-claude-or-openrouter) · [§8 Add a source](#8-add-a-source) · [§9 Ask and the Map](#9-ask-your-brain) · [§12 Obsidian](#12-see-your-knowledge-graph-in-obsidian) · [§17 Health](#17-wiki-health)
-- **I work with a team** → [§15b Shared Brain](#15b-shared-brain) · [§7d Team's brain](#7d-home-and-teams-brain) · the [Shared Brain guide](shared-brain-user-guide.md)
-- **I build with several AI agents or computers** → [§5b Connect an agent harness](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) · [§13b Working state](#13b-working-state--carrying-context-between-sessions) · [§13f Orchestrate](#13f-orchestrate-a-project-several-agents-one-plan) · [§15 Backup and the fast lane](#15-backup-across-computers)
+| I want to ... | Go here |
+|---|---|
+| install The Curator | [§3 Installation](#3-installation) |
+| try it with two of my AI agents, today | [Quick start](multi-harness-guide.md#quick-start) |
+| let several AI agents work on one project | [One computer](multi-harness-guide.md#situation-1-several-agent-harnesses-on-one-computer) |
+| let one agent plan and the others build | [Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate) |
+| go on when the plan of one AI has reached its limit | [When a plan reaches its limit](multi-harness-guide.md#when-a-plan-reaches-its-limit) |
+| work on two or three computers | [Several computers](multi-harness-guide.md#situation-2-one-person-two-or-three-computers) |
+| work on a project with other people | [A Team project](multi-harness-guide.md#situation-3-several-people-a-team-project) |
+| know what to say to my agent | [Words to copy](multi-harness-guide.md#what-to-say-to-your-agent) |
+| connect an agent harness, or repair its connection | [§5b Connect an agent harness](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) |
+| turn what I read into a wiki | [§8 Add a source](#8-add-a-source), after [§4 an API key](#4-get-your-api-key-gemini-claude-or-openrouter) |
+| ask my wiki a question | [§9 Ask](#9-ask-your-brain) · [the Map](#the-map-beside-ask-map) |
+| see my wiki as a graph | [§12 Obsidian](#12-see-your-knowledge-graph-in-obsidian) |
+| repair links and duplicate pages | [§17 Health](#17-wiki-health) |
+| build one wiki with a group | [Shared Brain guide](shared-brain-user-guide.md) |
+| keep everything safe on GitHub | [§15 Backup](#15-backup-across-computers) |
+| know what it costs | [§19 Cost](#19-api-keys-cost--free-tier) |
+| solve a problem | [Agents, computers, teams](multi-harness-guide.md#when-something-is-wrong) · [everything else](#18-troubleshooting) |
 
 ---
 
@@ -87,12 +91,13 @@ The full table, with a day on two computers: [What travels between your computer
 > *A project is a notebook your agents share: they read it when they start, and write in it when
 > they stop.* The screen is **Agents' brain** — [what it shows, tab by tab](#project-context--what-the-screen-shows).
 
+**Start here: [One project, several AI agents](multi-harness-guide.md)**, then, when you need the details:
+
 5b. [Connect an agent harness: what it needs, and what you do](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) — the one chapter on connecting
 13b. [Working state — carrying context between sessions](#13b-working-state--carrying-context-between-sessions)
 13c. [Making capture real — the command, the hooks and the meter](#13c-making-capture-real--the-command-the-hooks-and-the-meter)
-13d. [Several agent harnesses and several computers](#13d-working-with-several-agent-harnesses-and-several-computers) — [what travels, and how](#what-travels-between-your-computers-and-how)
 13e. [What the Agent harnesses tab shows](#13e-connecting-an-agent-harness-in-the-app)
-13f. [Orchestrate a project: several agents, one plan](#13f-orchestrate-a-project-several-agents-one-plan) — Tasks and the orchestrator
+13d, 13f, 13g. [One project, several AI agents](multi-harness-guide.md): several agents, several computers, several people (a guide of its own)
 15. [Backup across computers](#15-backup-across-computers) — and [the fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)
 
 **REFERENCE**
@@ -296,7 +301,7 @@ Exactly four things genuinely differ — how it launches, how it updates, where 
 | Where the UI appears | Its own window, with its own title bar | Its own window | A tab at `http://localhost:3333` |
 | Updating | **The app installs its own updates** from **Settings**, or the **The Curator → Check for Updates…** menu — which since v3.41.0 opens its own small progress window | **The app installs its own updates** from **Settings**, or **Help → Check for Updates…** | Applied in place from **Settings**, or `git pull` (on Windows: also the one-line installer again) |
 | Your data lives in | `~/Library/Application Support/The Curator/` | `%LOCALAPPDATA%\TheCurator\App` | Your install folder (default `~/the-curator/`) |
-| Status today | **Preview.** No Apple identity yet, so macOS asks you to allow it once — on the **first** install only | **New.** Not code-signed yet, so Windows shows "Windows protected your PC" once — **More info → Run anyway** | Mature, fully supported, and **not** being retired |
+| Status today | **Preview.** No Apple identity yet, so macOS asks you to allow it once — on the **first** install only | **New.** Not code-signed yet, so Windows shows "Windows protected your PC" once — **More info → Run anyway** ([every screen](windows-app.md#the-install-screen-by-screen)) | Mature, fully supported, and **not** being retired |
 
 ### Platform support
 
@@ -336,55 +341,19 @@ Not sure which Mac you have? Apple menu → **About This Mac**: *Chip: Apple M�
 
 ### The Mac app (macOS only)
 
-| Your Mac | Download |
-|---|---|
-| **Apple chip** (M1, M2, M3, M4 …) | **[The Curator for Mac with Apple chip](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-AppleSilicon.dmg)** |
-| **Intel chip** | **[The Curator for Mac with Intel chip](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Mac-Intel.dmg)** |
+Download the file for your Mac in the table above.
 
-**Which Mac do I have?** Apple menu (the apple, top-left) → **About This Mac**. *Chip: Apple M…*
-means an Apple chip; *Processor: Intel…* means Intel.
+1. Open the downloaded file and drag **The Curator** onto **Applications**.
+2. Open **The Curator** from Applications. macOS stops it the first time: click **Done**, not **Move to Trash**.
+3. **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway**. Click **Open Anyway** again, then type your Mac password.
 
-| Step | What you do | What you see |
-|---|---|---|
-| 1 | Open the downloaded file and drag **The Curator** into **Applications** | A window with the app and an Applications folder side by side |
-| 2 | Open **The Curator** from Applications | macOS stops it the first time. Click **Done** |
-| 3 | **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway**, confirm, then open The Curator again | The app opens. macOS remembers your answer |
+Some people have to do steps 2 and 3 twice. Your Mac asks because the app is not signed with a paid Apple certificate yet, and only at the first
+install: updates inside the app do not ask again. Every screen, and what to do when one looks different:
+**[First start, screen by screen](mac-app.md#first-start-screen-by-screen)**.
 
-The links always download the newest version (they work from version 4.1.0 on; every file of every
-version is on the [Releases page](https://github.com/talirezun/the-curator/releases)). Why macOS
-asks, and what to do if it says something else:
-
-> ⚠️ **It is a preview, and it carries no Apple developer identity yet.** The app is
-> **ad-hoc signed** — its contents are sealed, so macOS can tell it has not been
-> tampered with, but there is no certificate behind that seal and it is not
-> notarized, so macOS cannot tell you *who* built it. An Apple Developer enrolment is
-> in progress. Until it completes, macOS **refuses to open the app the first time**.
-> That is expected, not a fault, and you allow it once:
->
-> 1. Open the app. macOS says it cannot verify the developer — click **Done**.
-> 2. Go to **System Settings → Privacy & Security**, scroll down to **Security**, and
->    click **Open Anyway** next to the message about The Curator.
-> 3. Confirm. It opens normally from then on.
->
-> Don't leave a long gap between steps 1 and 2 — that button only appears for a while
-> after a blocked launch. On macOS Ventura and Sonoma (13–14) the older right-click →
-> **Open** → **Open** still works. On Sequoia (15) and later it does not.
->
-> **What is actually known here:** the app's signature state has been checked with
-> Apple's own `syspolicy_check`, which reports exactly one remaining problem —
-> notarization. Nobody has yet launched a quarantined copy of a current build to
-> watch which dialog macOS puts up, so the three steps above are inferred from that
-> signature state rather than observed. If you see something different, that is worth
-> [reporting](https://github.com/talirezun/the-curator/issues).
->
-> **If macOS instead says the app *"is damaged and can't be opened"*** and offers no
-> **Open Anyway** at all, you have a build from `v3.30.0` or earlier. Those shipped
-> with a *broken* signature, which is a different and worse Gatekeeper class. Download
-> a build from `v3.31.0` or later.
->
-> The Intel build is produced by the same automated build but **has never been run on
-> Intel hardware** — there is no Intel Mac to run it on. If you are on an Intel Mac,
-> anything odd is worth reporting.
+The links always download the newest version (from version 4.1.0 on; every version is on the
+[Releases page](https://github.com/talirezun/the-curator/releases)). The Intel version comes from the same automated build but **has never been run on an
+Intel Mac by us**; if something is odd there, please [tell us](https://github.com/talirezun/the-curator/issues).
 
 The app **does not need Node.js** and does not need the Terminal. It keeps its data in
 `~/Library/Application Support/The Curator/`.
@@ -422,8 +391,8 @@ A normal Windows program in its own window. It carries its own runtime **and its
 
 | Step | What you do |
 |---|---|
-| 1. Download | **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** (64-bit Windows 10 or 11) and open the downloaded file. The link always gives the newest version (from version 4.1.0 on) |
-| 2. Allow it | The blue **"Windows protected your PC"** screen appears because the app is not code-signed yet: click **More info**, then **Run anyway** |
+| 1. Download | **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** (64-bit Windows 10 or 11). The link always gives the newest version (from version 4.1.0 on). If your browser holds the file back, keep it. In Edge: point at the file in the list of downloads, **...** → **Keep** → **Show more** → **Keep anyway** |
+| 2. Allow it | Open the file. On the blue **Windows protected your PC** screen click **More info**, then **Run anyway**. Windows asks because the app is not signed with a paid certificate yet, and only at the first install. Other browsers, or **no Run anyway** button: [the install, screen by screen](windows-app.md#the-install-screen-by-screen) |
 | 3. Install | **Welcome → Next**, wait, then **Finish** with **Run The Curator** ticked. No administrator prompt, no folder to choose |
 | 4. Use it | The app opens and its [Setup panel](#5-first-run--the-setup-panel) takes over |
 
@@ -509,7 +478,7 @@ There is no Stop button inside the app itself, on any platform. On Windows, **St
 
 Type `%USERPROFILE%\the-curator\domains` into the address bar of File Explorer to jump straight to your knowledge folder.
 
-**Connecting Claude Desktop.** Once the app is running: **Setup → Connect your AI agent** (choose the Claude app, then **Connect Claude app (chat)**) writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp). For other agent harnesses on Windows, use the setup prompt or copy the entry from the same screen and paste it in yourself.
+**Connecting Claude Desktop.** Once the app is running: **Setup → Connect your AI agent** (choose the Claude app, then **Connect**) writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp). For other agent harnesses on Windows, use the setup prompt or copy the entry from the same screen and paste it in yourself.
 
 **Windows security messages you might meet**
 
@@ -518,7 +487,7 @@ The installer is a PowerShell command, not a downloaded `.exe` file, so you shou
 | You see | What it means | What to do |
 |---|---|---|
 | A Windows Security / Defender notice while it installs, or the install is slower than expected | Defender is scanning the many small files being unpacked. This is normal and only slows things down | Wait. Do not close the window |
-| Your antivirus (Defender or another product) **blocks or removes** a file such as `node.exe` | Some security products, especially on work or school PCs, distrust unfamiliar programs that start in the background | Allow the folder `%LOCALAPPDATA%\TheCurator` in your antivirus, then run the one-line command again. On a managed PC, ask your IT department |
+| Your antivirus (Defender or another product) **blocks or removes** a file such as `node.exe` | Some security products, especially on work or school PCs, distrust unfamiliar programs that start in the background | Run the one-line command again. If it happens again, ask your IT department, or [tell us](https://github.com/talirezun/the-curator/issues). Do not turn the antivirus off |
 
 **Troubleshooting**
 
@@ -648,7 +617,7 @@ flowchart TD
     A["Your wiki today<br/>domains/ — plain markdown"] --> B["Install the Mac app"]
     B --> C["Settings › Knowledge folder<br/>point it at your existing domains/"]
     C --> D["Settings › AI model & keys<br/>paste your key again"]
-    D --> E["Projects → Connect an agent harness<br/>set up your agents"]
+    D --> E["Setup › Connect your AI agent<br/>set up your agents"]
     E --> F["Everything back:<br/>same pages, same graph, same history"]
     A -.->|"never copied, never converted,<br/>never moved"| F
 ```
@@ -658,7 +627,7 @@ conversion and no database rebuild, because there is no database — pointing th
 the folder *is* the migration.
 
 **Where the button is.** Step one has two entrances and you will meet whichever you
-reach first. On the **Domains** view the sidebar carries **Use existing folder** on
+reach first. In **Your brain** the sidebar carries **Use existing folder** on
 every state of that screen, and the *"No domains here yet"* card carries it too. In
 **Settings › Knowledge folder** the same thing is called **Choose folder**. They do the
 same job.
@@ -718,20 +687,12 @@ The app uses an AI provider to read your documents and power Ask. You need an AP
 
 | Provider | Free tier? | Notes |
 |---|---|---|
-| **Google Gemini** | Yes, with strict daily quotas | Recommended. The lowest pay-as-you-go cost, and the app's default. |
-| **Anthropic Claude** | No — paid only | Roughly 10× the Gemini bill for the same workload. |
-| **OpenRouter** | Some models are free, with a daily request cap | One key onto many vendors. **It can build your knowledge**, on three hand-measured models, and its default is the cheapest route to that job of the three providers. Saving its key **no longer** moves your build lane on its own (changed in v3.45.0 — it does so only if nothing is building yet); to actually build on it, pick one of its models under *What builds your knowledge*. Read [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) first — its two lanes are the one place this gets subtle. |
+| **Google Gemini** | Yes, with strict daily quotas | The app's default, and the easiest start. |
+| **Anthropic Claude** | No, paid only | With **Haiku 5.5** the cheapest way to add sources, and it kept the most facts in our test. |
+| **OpenRouter** | Some models are free, with a daily request cap | One key for models of many companies. Read [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) first. |
 
 
-> ⚠️ **About "free" — read this before you commit to free-tier-only usage.**
->
-> The Gemini free tier exists, and it's enough to *try* the app and add a few articles. It is **not enough for serious use.** As of the [December 2025 quota tightening](https://ai.google.dev/gemini-api/docs/rate-limits), Gemini 2.5 Flash Lite (the model The Curator used by default until 7 Nov 2026; the default is now 3.5 Flash Lite, whose free-tier limits we have not checked) was capped at:
->
-> - **15 requests per minute** (RPM)
-> - **1,000 requests per day** (RPD)
-> - **250,000 tokens per minute** (TPM)
->
-> A typical batch add of 5–10 PDFs can hit those limits and stall mid-run with `429 RESOURCE_EXHAUSTED` errors. **For real use, enable billing in Google AI Studio.** The pay-as-you-go price is so low that most users pay €1–€10/month — see [§19](#19-api-keys-cost--free-tier) for actual numbers.
+> ⚠️ **About "free":** the Gemini free tier is enough to *try* the app and add a few articles, not for serious use. A batch of 5 to 10 PDFs can hit its limits and stop with `429 RESOURCE_EXHAUSTED`. For real use, turn on billing in Google AI Studio; what it costs is in [§19](#19-api-keys-cost--free-tier).
 
 ### How to create a Gemini key
 
@@ -770,73 +731,77 @@ Two things make this easy to stay on top of:
 
 ## 5. First run — the Setup panel
 
-This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the GitHub tokens of Backup and a Shared Brain. They move inside Setup in v4.17.1. What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
+This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is where an **agent harness, a project's folder and its instruction files, skills and Backup** are set up: the pages show state and, where something needs you, offer one door, **Fix in Setup**. A few controls still happen on their own page in this release, and Setup guides you there: the API key (Settings › AI model & keys), a new domain (Your brain), starting, joining or inviting to a Shared Brain (Team's brain), and the GitHub tokens of Backup and a Shared Brain. What an agent harness needs and what you do about it is the next chapter, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 ### What Setup is
 
-> **v4.17.1 — Setup and Home, simpler.** Setup's head now reads **"Setup · N left"**: the things Setup can fix on this computer — an agent to connect, a project's agent instructions, Curator skills, and changes to commit (plus any required step a new install has not done yet). Health reviews never count, a project with no folder on this computer is a quiet **Folder not set** line, and an agent Setup cannot connect by itself here (Antigravity on Windows) is a quiet **Not connected** line with its steps. The same number is on the rail's Setup entry and equals Home's rows that open Setup.
+> **v4.17.1 — Setup and Home, simpler.** Setup's head now reads **"Setup · N left"**: the things Setup can fix on this computer — an agent to connect, a project's agent instructions, Curator skills, and changes to commit (plus any required step a new install has not done yet). Health reviews never count, a project with no folder on this computer is a quiet **Folder not set** line, and an agent Setup cannot connect by itself here (it does not know where that agent keeps its settings) is a quiet **Not connected** line with its steps. The same number is on the rail's Setup entry and equals Home's rows that open Setup.
 >
 > - **Two levels, one doer.** Setup opens on ONE card — the next thing to do — with ONE button (**Connect…** for an agent, **Update…** for instructions or skills). Below it, **Projects** and **Agents** are one line each; a line only opens its card. Opened from a line, or from a Home row's **Fix in Setup**, you are on that item's own card with a **Back** button. Nothing is deeper than that.
 > - **The card shows what changes, in place.** **Connect…** or **Update…** opens the card itself: one sentence per file or part that changes (Pro adds where each one is), one line about the copy kept and Undo, and ONE button, **Connect** or **Update**, that writes. **Let my agent do it** is one quiet link in the same card: it copies one prompt for your agent harness, which shows you the preview first. Pressed, the card becomes one outcome line with its **Undo**, and the next card appears.
-> - **Agent instructions: one project first, then the rest together.** The first instructions card is one project of yours, so you see the new short section once. After it, ONE card covers every other project (*"The same update as field-notes, for both at once"*); projects shared with your team are asked on that card, **Leave it as it is** by default. Words you added inside the older section are kept, after the short section, and the card shows them before you press.
+> - **Agent instructions: one project first, then the rest together.** The first instructions card is one project of yours, so you see the new short section once. After it, ONE card covers every other project (*"The same update as cedar-notes, for both at once"*); projects shared with your team are asked on that card, **Leave it as it is** by default. Words you added inside the older section are kept, after the short section, and the card shows them before you press.
 > - **An agent that didn't confirm the connection** (rare): its card says what was tried, that The Curator took its change back out so nothing was left behind, and has ONE button, **Copy what happened**, for you to send us. It is never retried by **Fix everything**.
-> - **An agent Setup cannot connect by itself here** (Antigravity on Windows): its card says why, then three numbered steps and **Copy the entry**. It is never counted, and the card turns ✓ by itself when the agent first asks The Curator something.
+> - **An agent Setup cannot connect by itself here** (rare; since v4.17.1 Antigravity on Windows is connected like the others): its card says why, then three numbered steps and **Copy the entry**. It is never counted, and the card turns ✓ by itself when the agent first asks The Curator something.
 > - **Fix everything on this computer…** (shown when one press covers two or more things) previews every change together; one press does them; one **Undo** puts them all back. A project shared with your team (its repository's GitHub owner differs from your Backup repository's; with no Backup, or a repository with no remote, the project counts as yours) is never in it: its card asks you, and **Leave it as it is** settles it for good on this computer. The Curator keeps that choice itself, in its own folder on this computer (never in your knowledge folder, never backed up), so another browser or a fresh browser profile does not ask again.
 > - **A project's card says what each file holds.** When a project's agents don't know about The Curator yet, the card names each instruction file: *"CLAUDE.md has no Curator section · AGENTS.md has an earlier one"*.
 > - **Home waits for Setup's first reading.** Right after launch, Home's rows that open Setup appear once Setup has read this computer, so a row never shows and then changes or disappears.
 > - **A drawer closes before Setup opens.** A **Fix in Setup** door inside a page's drawer closes the drawer first, so Setup is never opened behind it.
-> - **Connected · entry not found.** An agent harness that called The Curator from this computer in the last 3 days, but whose settings entry The Curator cannot find, reads **Connected · entry not found**: it is working, so it is not counted and Setup offers no second Connect. Once it has made no call for 3 days it **Needs you**: Setup lists **<Agent> lost its connection**, and **Reconnect** opens its Connect step. The project page says the same (**Lost its connection**, with **Fix in Setup** opening that same Connect step), and an older save from this computer no longer counts as proof that it is connected.
-> - **The Handoffs ◆ follows Setup.** A project page's **Handoffs** tab carries a ◆ only when Setup counts a need for that project: none for a project with no folder on this computer, one while a team project waits for your choice.
+> - **Connected · entry not found.** An agent harness that called The Curator from this computer in the last 3 days, or whose connection is open now, but whose settings entry The Curator cannot find, reads **Connected · entry not found**: it is working, so it is not counted and Setup offers no second Connect. Once it has made no call for 3 days and its connection is closed, it **Needs you**: Setup lists **<Agent> lost its connection**, and **Reconnect** opens its Connect step. The project page says the same (**Lost its connection**, with **Fix in Setup** opening that same Connect step), and an older save from this computer no longer counts as proof that it is connected.
+> - **The Handoffs ◆ follows Setup.** A project page's **Handoffs** tab carries a ◆ only when the project really needs you; since v4.19.0 a lone **Update available** is a quiet count there, as in the sidebar. None for a project with no folder on this computer, one while a team project waits for your choice.
 > - **Outcomes and Undo.** Each thing done while Setup is open is one line with its own **Undo**. After you close Setup, **More, when you need it › Recent changes** lists every change Setup made on this computer in the last 30 days, each with **Undo**.
 > - **Remove from this computer** (v4.18.0): one red outline button on an agent harness's own item, the reverse of Connect, with a preview and Undo for 30 days; see [§5b](#remove-from-this-computer-v4180).
 > - **Changes to commit.** After instruction files change in a git repository, ONE row says *‹projects› have changes to commit*. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row.
 > - **Home in three levels.** **An agent can't work** (red — a connect that failed), **Needs you** (amber — a team repository waiting for your choice, a backup need), **When you have time** (grey — Update available, Not connected, changes to commit, Health reviews titled *Your brain · ‹domain›*). One row per project or agent. The rail's Home badge counts red + amber, red when an agent can't work.
 > - **Every copy button answers on itself**: it reads **Copied ✓** for about two seconds (or **Couldn't copy**), and a screen reader hears it.
-> - **One word per state everywhere.** A project in Agents' brain's sidebar says Setup's word for it (**Needs you**, **Update available**, **Ready**, **Folder not set**, **Not committed yet**); "N need a step" is retired. **Agents' brain › Agent harnesses** (the sidebar's first row) lists the agents on this computer: in Simple one line each that opens its card in Setup; in Pro a table with where each one's settings live, its skills, the instruction file it reads and when it last asked.
+> - **One word per state everywhere.** A project in Agents' brain's sidebar says Setup's word for it (**Needs you**, **Update available**, **Ready**, **Folder not set**, **Not committed yet**); "N need a step" is retired. Since v4.19.0 a word that asks for something is its own press: **Update available**, **Needs you**, **Folder not set** or **Not committed yet** selects that project and opens Setup at the step that solves it; the rest of the row only selects the project, and ✓ stays a plain mark. A need only the project's page can solve (a save under another name, newer handoffs waiting) shows a plain **Needs you**: open the project and look at **Handoffs**. **Agents' brain › Agent harnesses** (the sidebar's first row) lists the agents on this computer: in Simple one line each that opens its card in Setup; in Pro a table with where each one's settings live, its skills, the instruction file it reads and when it last asked.
 
-**Setup** is one panel on the right side of the screen, headed **"Setup · N left"** (v4.17.0 read "N of M ready"). It is about **this computer**: the count is the same wherever you look and is decided by this computer's own state and by **what you came for**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
+<a id="setups-head-teams-brain-and-the-agent-harnesses-table-v4190-final"></a>
+**Setup's head says what is true** (v4.19.0): *Your agents work. 3 things are left.* only when an agent harness is connected and has worked on this
+computer; *Your agent is connected, but none has worked here yet.*; or *No agent is connected on this computer yet.*
+
+**Setup** is one panel on the right side of the screen, headed **"Setup · N left"**, or **"Setup · nothing left"** (*Everything is set up on this computer.*). It is about **this computer**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
 
 - **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically.
 - **You can reopen it at any time** from the **Setup** entry at the bottom of the rail (on every page), and from any **Fix in Setup** door. There is no Setup chip on Home and no Show Setup button in Settings: the rail entry is always one press away.
-- **Which sections count** (a required section that is not ready is one thing left in "N left"). Under **What you came for**, four ticks decide what counts: **Your brain**, **Team's brain**, **Connect your AI agent** and **Agents' brain**. Get started always counts. The default ticks Your brain, Connect your AI agent and Agents' brain, so **a first run reads "Setup · 0 of 4 ready"** on every computer. **Change** them any time; a section you did not tick sits under **More, when you need it** and never counts. **Backup** is counted once Backup has seen a second computer. Orchestrate never counts. The same number appears in the panel, on the rail's ring and nowhere else.
+- **What is counted.** Each project and agent that needs something, changes to commit, and **Get started** and **Your brain** until they are ready. **Backup** counts once Backup has seen a second computer. By default **Team's brain** does not count; **Messaging** and **Orchestrate** never do. The same number stands under **Setup** on the rail.
 - **Setup is one quiet row on Home.** While a required section is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup** that opens Setup at the next section. On a fresh install it reads **Not yet** and never ◆. It becomes a ◆ need, counted once in the rail's Home count, only when a section you started is not ready. An install that already works gets no new ◆ from Setup: a key in `.env` counts as set, pages make a working brain without an in-app conversation, and an agent that already talks to The Curator here counts as connected.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
 - **Wide panel.** Beside the × at the top right, **Wide panel** (arrows pointing out) widens Setup to about half the window. The page's own sidebar steps aside to make the room, the page keeps at least 640 px with its main button in view, and the move takes 0.2 seconds (none if your system asks for reduced motion). Press it again (arrows pointing in) for the normal width. This computer remembers your choice. In a window narrower than 1,132 px the button is not shown and Setup keeps its normal width.
 
 ### Pages show, Setup does
 
-Setup is **one place to do, many places to see**. Home, Your brain, Team's brain, Agents' brain, Backup and Settings show state, read-only, with a small route mark where something travels. Where a need exists, one door, **Fix in Setup**, opens Setup docked beside the page at the section, item and step that fixes it, and focus returns to the door when Setup closes. **+ New project** opens Setup's New project. **New domain** and **Start or join** are still their pages' own controls in this release; Setup's Your brain and Team's brain open those pages, with Start or join already open on the door you pressed. Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a box filters the list once it holds more than eight items. **Settings keeps preferences only** ([§16](#16-settings)).
+Setup is **one place to do, many places to see**. Home, Your brain, Team's brain, Agents' brain, Backup and Settings show state, read-only, with a small route mark where something travels. Where a need exists, one door, **Fix in Setup**, opens Setup docked beside the page at the section, item and step that fixes it, and focus returns to the door when Setup closes. While Setup shows a project's own page, choosing another project in the sidebar shows that project's setup instead (v4.19.0); if you have typed or chosen something there that is not applied yet, Setup stays where it is until you finish or press **Back**. **+ New project** opens Setup's New project. **New domain** and **Start or join** are still their pages' own controls in this release; Setup's Your brain and Team's brain open those pages, with Start or join already open on the door you pressed. Every domain, Shared Brain, project and agent harness on this computer opens its own setup inside the panel; a box filters the list once it holds more than eight items. **Settings keeps preferences only** ([§16](#16-settings)).
 
 ### The sections
 
-Each section shows one line of why when it is not ready, and one **"Now you can…"** line when it is. A ready section folds into a single line and can still be opened. One section is open at a time; the first one that is not ready opens by default.
+**Get started**, **Your brain**, **Team's brain**, **Backup**, **Messaging** and **Orchestrate** are one line each under **More, when you need it**; press a line to open its page, and **Back** to return. **Projects** and **Agents** have lines of their own above it. A page that is ready says **"Now you can…"**.
 
 | Section | Counts when | Ready when |
 |---|---|---|
 | **Get started** | always | an API key is set, in the app or in `.env` (or you chose **I only use agents**), and your knowledge folder is chosen |
-| **Your brain** | ticked (default) | a page exists (asking in the app is offered, never required) |
-| **Connect your AI agent** | ticked (default) | at least one agent harness has connected to The Curator and its skills are found |
-| **Team's brain** | ticked | you belong to at least one Shared Brain |
-| **Agents' brain** | ticked (default) | no project in use here needs a step (its folder here, its instruction file, its harnesses' skills and connection); a project never saved anywhere waits for its first handoff. The brief never gates it |
+| **Your brain** | always | a page exists (asking in the app is offered, never required) |
+| **Connect your AI agent** | an agent here needs something (its own line under **Agents**) | at least one agent harness has connected to The Curator and its skills are found |
+| **Team's brain** | never by default | you belong to at least one Shared Brain |
+| **Agents' brain** | a project here needs something (its own line under **Projects**) | no project in use here needs a step (its folder here, its instruction file, its harnesses' skills and connection); a project never saved anywhere waits for its first handoff. The brief never gates it |
 | **Backup** | a second computer has backed up | Backup is connected on this computer and has backed up at least once |
 | **Messaging** | never (optional) | you chose AgentLink, or **Copy messages yourself** |
 | **Orchestrate** | never (optional) | Off until you turn it on for a project that two or more agents have saved on; see [§13f](#13f-orchestrate-a-project-several-agents-one-plan). Ready when any project is on |
 
-**One word per state.** A section says **Done**, **Needs you**, **Not yet**, **Checking…**, **Update available** or **Coming next**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike ("To do" is retired). A section you have not started reads **Not yet** and a line, **Next: …**, never **Needs you**; an item that is ready reads **Done**, in the list and in its own page alike. When every counted section is done, the head says *"Everything is set up on this computer."* While you connect an agent harness, the head names it and follows its checklist (*"Claude app · 1 step left"*), **Connected** then, and **Not connected** after an Undo.
+**One word per state.** A line says **Ready**, **Needs you**, **Not yet**, **Checking…** or **Coming next**; a project or an agent can also say **Update available**, **Folder not set**, **Not committed yet** or **Not connected**. **Needs you** is the only one that asks something of you right now, in Setup and on Home alike. While you connect an agent harness, its page follows the checklist (*"Claude app · 1 step left"*), then **Connected**, and **Not connected** after an Undo.
 
-No section is numbered. The first time Setup uses a word it says what it means in one quiet line: a **domain**, an **agent harness**, the **MCP server**, **skills** and a **handoff**.
+The first time Setup uses a word it says what it means in one quiet line: a **domain**, an **agent harness**, the **MCP server**, **skills** and a **handoff**.
 
 **Agents' brain** lists the projects in use on this computer first (an agent harness here named the project in the last 14 days, or saved it from here in the last 30), then every other project, each openable; a project opens its own setup: folder, instruction files, harnesses here, first handoff, brief. The project's folder is a need only for a project in use here; for any other it reads **Set up later**. A domain's own project holds knowledge rather than a repository and has no folder row. Setup never shows a code such as `repo_not_set` in Simple.
 
 **Get started's API key.** The section says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key.** stays under it.
 
-**The ring stands still.** Setup's ring, in the panel head and on the rail, shows only the count. It does not spin, and does not move at all if your system asks for reduced motion.
+**The ring on the rail stands still.** It is closed when nothing is left, and it does not spin.
 
 ### The rail's bottom group
 
 | Item | What it shows | What a press does |
 |---|---|---|
-| **Setup** | A ring with the count (for example "0/4"). A ◆ sits inside the ring when a counted section needs you. | Opens or closes the Setup panel |
+| **Setup** | A ring with the number that is left under it. A mark sits on the ring when something stops an agent from working. | Opens or closes the Setup panel |
 | **Backup** | Its icon, with a number when Backup has something waiting (99+ at most) | Opens Backup |
 | **Pro** | A switch | Turns Pro on or off on this computer; it is the only Pro switch in the app |
 | **Light / Dark** | A sun and a moon | Switches the theme |
@@ -850,7 +815,7 @@ Setup walks it: **which harness and what for** (Knowledge · Build a project · 
 
 - **Now:** a Shared Brain invite code (it starts with `sbi_`) opens Team's brain's join flow, filled in. You still make your own GitHub token there, because the invite carries no token, no admin code and no AgentLink link. Setup's **Team's brain** row turns ready once the membership shows.
 - **An invite can name an AgentLink contact** by name and short ID only. The AgentLink invite link itself is a one-time secret, so it travels separately, person to person, and you accept it in AgentLink.
-- **Coming next, not in this release:** the Team project itself (one project's state shared across people), and Messages inside the app. Until then, **Messaging** offers **Copy messages yourself**, which means the app writes each message for you to copy, or you set up AgentLink in its own app.
+- **Team projects** (v4.19.0) run on the same GitHub repository: [§13g](#13g-team-projects-working-with-other-people-v4190). **Coming next, not in this release:** Messages inside the app. Until then, **Messaging** offers **Copy messages yourself**, which means the app writes each message for you to copy, or you set up AgentLink in its own app.
 
 ### The Mac app, the Windows app and developers
 
@@ -870,9 +835,9 @@ A harness on a project is in one of these states, and Home, the sidebar, Setup a
 
 | State | When | What you see |
 |---|---|---|
-| **Can continue** | Its four pieces (below) are in place here and it has saved from this computer | Green; nothing to do |
+| **Can continue** | Its four pieces (below) are in place here and it has **read the project or saved it** from this computer (since v4.19.0 a read is enough: it no longer has to save first; its line says *read 5 min ago* or *saved 5 min ago*) | Green; nothing to do |
 | **Needs you** | A piece is missing on this computer for a harness that works on this project | ◆, counted, with **Fix in Setup** |
-| **Not here yet** | It saved the project on another computer, never on this one | Quiet: where it was used (*"it last saved 1 day ago on MacBook Pro"*); no ◆, no count, no **Fix in Setup** |
+| **Ready to start** *(was **Not here yet** until v4.19.0)* | Connected here with nothing to fix, but it has not read or saved this project on this computer | Quiet, with no warning: *Nothing to fix. Start it once on this computer.* Say "continue" in it. If it saved the project on another computer, that is said as a plain fact (*no save from there yet* is not a fault); no ◆, no count, no **Fix in Setup** |
 | **Not on this project** | It has never saved the project, on any computer | Quiet and off: no ◆, no count, no notices about its connection, skills or instruction file. Its row opens its reader, where Setup's door sets it up. It joins with its first save, or when the orchestrator gives it a task ([§13f](#13f-orchestrate-a-project-several-agents-one-plan)) |
 | **Not connected here · removed from this computer** | You removed it here ([below](#remove-from-this-computer-v4180)) | Quiet; nothing asks about it again on this computer |
 
@@ -906,7 +871,7 @@ flowchart LR
 | **③ The instruction file** | The Curator's short section in `CLAUDE.md` or `AGENTS.md`, plus the one-line `.curator-project` marker | One per **copy of the code folder** (each computer's clone has its own) | **The project's own git**, never Backup | Commit and push it on one computer; `git pull` on the other. Or keep it on this computer only (below) |
 | **④ Brief and foundations** | The project's standing instructions and reference documents | One per project, the same for every harness and every computer | **Backup** | Nothing; they arrive with **Back up now** |
 
-Three routes, then, and they never mix: **Backup** (②, ④), **the project's own git** (③) and **this computer only** (①, plus API keys, GitHub tokens and the project folder setting); the optional **fast lane** is a quicker second carrier for handoffs and Tasks beside Backup. Most multi-computer mistakes are one route expected to carry what another carries, for example expecting **Back up now** to bring a `CLAUDE.md`. Each row on screen names its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*, *kept in step · 2 min ago*). The full table and a day on two computers: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
+Each row on screen names its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*, *kept in step · 2 min ago*). What each route carries, and the mistakes people make: [What travels between your computers](multi-harness-guide.md#what-travels-between-your-computers).
 
 ### Connect a harness: two directions
 
@@ -917,7 +882,7 @@ flowchart TB
     A["Setup › Connect your AI agent › pick a harness<br/>(and what it is for: Knowledge · Build a project · Join a team)"] --> B["① Connect it for me<br/>one press · a preview first<br/>a copy of each file kept · Undo for 30 days"]
     A --> C["② Let my agent do it<br/>copy one prompt into the harness"]
     C --> D["the agent runs The Curator's own installer<br/>my-curator setup (preview, then --yes)<br/>and may commit the instruction file"]
-    B --> E["The live checklist<br/>MCP server connection · skills · agent instructions<br/>green only at that harness's first real call and save"]
+    B --> E["The live checklist<br/>MCP server connection · skills · agent instructions<br/>green at that harness's first real call"]
     D --> E
 ```
 
@@ -945,21 +910,19 @@ Cursor was a named harness in v4.16 and is **Custom** from v4.17.0, so the list 
 
 **Press** means **Connect it for me** writes it. **Prompt** means **Let my agent do it** (or the setup prompt) does that part, and the row says so in one line. A settings folder that is a link is never written; the prompt does that part.
 
-| Harness | macOS | Windows | Linux |
-|---|---|---|---|
-| **Claude app** | MCP entry: press, with the app fully quit · skills: you upload | MCP entry: press, only when the app is fully quit (system tray › Quit) · skills: you upload | MCP entry: press where the Claude app exists (it has no official Linux build) · skills: you upload |
-| **Claude Code** | MCP entry, skills, `CLAUDE.md`: press | MCP entry, skills, `CLAUDE.md`: press | MCP entry, skills, `CLAUDE.md`: press |
-| **Codex** | MCP entry, skills, `AGENTS.md`: press | MCP entry: press · skills: prompt · `AGENTS.md`: press | MCP entry, skills, `AGENTS.md`: press |
-| **Antigravity** | MCP entry, skills, `AGENTS.md`: press | MCP entry: press through its own command, else prompt · skills: prompt · `AGENTS.md`: press | MCP entry, skills, `AGENTS.md`: press |
-| **OpenCode** | MCP entry, skills, `AGENTS.md`: press | MCP entry: press through its own command, else prompt · skills: prompt · `AGENTS.md`: press | MCP entry, skills, `AGENTS.md`: press |
+| Harness | macOS and Windows | Linux |
+|---|---|---|
+| **Claude app** | MCP entry: press, with the app fully quit (Windows: system tray › Quit) · skills: you upload | The same where the Claude app exists (it has no official Linux build) |
+| **Claude Code** | MCP entry, skills, `CLAUDE.md`: press | The same |
+| **Codex, Antigravity, OpenCode** | MCP entry, skills, `AGENTS.md`: press | The same |
 
-Windows cells are verified one harness at a time on a real PC; a **prompt** cell may become a press in a later release. On Windows, `~` is `%USERPROFILE%` and the Claude app's settings are under `%APPDATA%\Claude` (a packaged install may use another folder; Setup says so and does not guess).
+All four saved a handoff on a real Windows PC on 2026-12-15 ([what was checked](windows-app.md#connecting-your-agent-harnesses-on-windows)). Where Setup meets a place it has not verified, it does not write; that part is a **prompt**. On Windows, `~` is `%USERPROFILE%` and the Claude app's settings are under `%APPDATA%\Claude` (a packaged install may use another folder; Setup says so and does not guess).
 
 #### The Claude app: quit first
 
 The Claude app's chat reads its settings only when it starts, and rewrites that file at times. So Setup writes it only with the app **fully quit** (closing the window is not quitting). While it runs, the one button reads **Connect after quitting Claude**; Setup never quits another app for you. A Claude app **extension** that would need no quit is built but **not on yet**: it switches on only after its proof, so for now the quit route is the only one and the extension is never offered as a step. Claude Code and the Code tab never need a quit.
 
-The Claude app's **skills** are an upload, because the chat does not read skill folders and The Curator cannot see your Claude account. **Download the skills** saves two ZIP files; upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin, depending on the app's version). This row never counts as a step left. The Claude app keeps a read-only local copy of the skills you uploaded to your Claude account; Setup judges the **Claude app's own skills** from that copy (by content, never by a version stamp the upload may lack), so an earlier release's skills read **Update available · still works**, with the hint: *To update, upload each skill folder's zip in the Claude app: Customize › Skills (once per Claude account).* Without that local copy the row says it can't check here.
+The Claude app's **skills** are an upload, because the chat does not read skill folders and The Curator cannot see your Claude account. **Download the skills** saves two ZIP files; upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin, depending on the app's version). This row never counts as a step left. On a Mac the Claude app keeps a read-only local copy of the skills you uploaded to your Claude account (delivered as plugins; an older synced folder is read too, and the newest copy of each skill counts); Setup judges the **Claude app's own skills** from that copy (by content, never by a version stamp the upload may lack), so an earlier release's skills read **Update available**, with the versions in Pro (for example *v4.17.1 in your account · v4.18.0 here*) and the hint: *To update, upload each skill folder's zip in the Claude app: Customize › Skills (once per Claude account).* Without a local copy the row says so in plain words: this computer holds no copy of your Claude account's skills, and an upload counts for every computer on the same Claude account. That is not a fault. On Windows the same copy is read from `%APPDATA%\Claude\rpm` (measured on one real Windows computer on 2026-12-15, Claude app 19.9903.1.0; the reader is **not tested** on other Windows computers); on Linux there is no such copy, and the row reads **Not checked here**.
 
 ### Instruction files: which file does my harness read?
 
@@ -991,6 +954,8 @@ Two harnesses opening the same folder share the same files. **Creating a file ca
 
 Setup compares the installed skills with the versions this app has shipped. **A copy equal to this app's** is ready. **A known older copy** is ready with a quiet **Update available · still works** and one press, **Update the skills**. **A copy that matches no known version** (newer than this app, or edited by you) is ready and is never replaced without your say-so, so a computer running an older app can never downgrade newer skills. **Missing** is a need. The Claude app's skills are the upload above.
 
+**Both skills, always (v4.19.0).** Setup installs `my-curator` and `curator-continuity` whatever you connect an agent for (knowledge, building, joining a team); before, an agent connected without a project got only the first. An agent that has one of the two reads **1 of 2 skills** everywhere (Agent harnesses, Setup, Home, the project page and `my-curator doctor`), with one press, **Add**, for the missing one; a copy that is newer than this app's, or changed by you, is left byte for byte. The word is amber only for an agent that is in use on a project, otherwise a quiet update mark.
+
 ### Remove from this computer (v4.18.0)
 
 Connect's exact reverse, through the same installer. Open the harness's own item in Setup (**Agents** › the harness); when The Curator finds its entry, the card has one red outline button, **Remove from this computer…**. It previews first, then **Remove** or **Keep it**.
@@ -1016,7 +981,7 @@ flowchart LR
 - After `git pull` on the second computer, a `CLAUDE.md` or `AGENTS.md` with a current section counts as **done** once the project folder is known there; Setup finds it from `.curator-project` and offers it as a one-press pick. Setup then asks only for what never travels.
 - A harness here that reads a file the repository lacks gets the guided flow above, then you commit and push so the first computer gets the file too. If the first computer created the file and never committed it, Setup says *not committed yet · your other computers won't get it*.
 - Step 1 also asks once, after Backup is connected, **Keep your computers in step automatically?** (the fast lane, [§15](#the-fast-lane-keep-your-computers-in-step-v4180)); it is the only place that switches it on.
-- A **handoff** appears on the second computer after **Back up now** on both, or within about 2 minutes if the computers are kept in step. A harness is **Can continue** there only after its first real save there.
+- A **handoff** appears on the second computer after **Back up now** on both, or within about 2 minutes if the computers are kept in step. A harness is **Can continue** there once it has read or saved the project there; until then it is **Ready to start**.
 - The project folder, the API key, the GitHub token for Backup and the connections are per computer. The knowledge folder, projects, briefs, foundations and handoffs come with Backup.
 
 ### What a session looks like
@@ -1038,7 +1003,7 @@ sequenceDiagram
     Note over S: Backup carries it to your other computers
 ```
 
-The connection turns green only at the harness's **first real call and save**: a harness reads its MCP list only when it starts, so a written entry proves nothing yet. Until then the row reads *Waiting for ‹harness› to start it · quit and reopen*; after five minutes, *Not started yet*, with **Check again**.
+The connection turns green at the harness's **first real call** (since v4.19.0 a read is enough, no save needed): a harness reads its MCP list only when it starts, so a written entry proves nothing yet. Until then the row reads *Waiting for ‹harness› to start it · quit and reopen*; after five minutes, *Not started yet*, with **Check again**.
 
 ### When something is wrong
 
@@ -1115,8 +1080,8 @@ during a paid, multi-minute write just because a check came back unclear.
 > The window remembers its size and position between launches.
 
 > **The app can also live in your menu bar.** Optional, off by default, and switched on in
-> **Settings → General → Menu bar icon** — a small icon that shows what your agents have just saved
-> without you opening the window. See [§6b](#6b-the-menu-bar-icon-mac-app). Turning it on does
+> **Settings → General → Menu bar icon**: a small icon that shows what needs you, who is working
+> where and when your computers and team were last heard from, without you opening the window. See [§6b](#6b-the-menu-bar-icon-mac-app). Turning it on does
 > not change any of the quit behaviour above: **Quit** in the menu bar runs the same
 > work-in-progress check that ⌘Q does.
 
@@ -1127,8 +1092,8 @@ Open **The Curator** from the Start menu or the Desktop. Like the Mac app it ope
 | You do… | Tray icon **off** (the default) | Tray icon **on** |
 |---|---|---|
 | Close the window (**X**) | The app **quits**, and asks first (**Quit now?**) if a write is in progress; **Keep working** keeps the window open | The window **hides**; the app keeps running in the tray |
-| **Left-click** the tray icon | — | The **popover**: a small panel above the clock with the same facts as the Mac menu bar icon ([§6b](#6b-the-menu-bar-icon-mac-app)); **Open The Curator** in it brings the window back |
-| **Right-click** the tray icon | — | The classic Windows tray menu, with the same facts |
+| **Left-click** the tray icon | Nothing | The **popover**: a small panel above the clock with the same three answers as the Mac menu bar icon ([§6b](#6b-the-menu-bar-icon-mac-app)); **Open The Curator** in it brings the window back |
+| **Right-click** the tray icon | Nothing | The classic Windows tray menu, with the same rows |
 | **File → Exit**, or **Quit The Curator** in the popover or the tray menu | The app quits, with the same work-in-progress check | The same |
 | Open The Curator a second time | The existing window comes forward | The same |
 
@@ -1175,2133 +1140,629 @@ It is a **local web app** — a small Express server runs on your computer and r
 
 ## 6b. The menu bar icon (Mac app)
 
-*Mac app, and the Windows app as a **tray icon**. The browser install has no menu bar presence — the setting is still shown there, and says so, rather than leaving you hunting for a control that does not apply.*
+*Mac app, and the Windows app as a **tray icon**. The browser install has no menu bar presence: the setting is still shown there, and says so.*
 
-> **On Windows** the same menu lives in the notification area (by the clock): **Settings → General → Tray icon → Show the tray icon**. A **left-click** opens the **popover** (new in 4.1.0): a small panel above the clock that shows everything below, in the same order and with the same pictures, each item's second line under it; an item with **›** opens its own page in the panel (a project's actions and details, the saves by tool, your domains), **‹** goes back, and **Esc** or a click elsewhere closes it. It follows Windows' light or dark mode, and works with the keyboard (**Win+B**, arrows, **Enter**). A **right-click** opens the classic Windows menu with the same facts, where a second line or a hover tooltip goes after the label or into a submenu, because Windows menus draw neither; if the popover ever cannot open, that click shows this menu instead. **Open The Curator** opens the window. The icon is the same ring, empty or with a filled centre; Windows often files a new icon under the **^** arrow, from where you can drag it onto the taskbar. There is no **Hide the Dock icon** choice on Windows: the taskbar button always stays, so the app can always be found. See [windows-app.md § The tray icon](windows-app.md#the-tray-icon).
+<a id="the-one-question-it-answers"></a><a id="what-you-see-when-you-click-it--layout-a-v3740"></a><a id="how-to-read-a-row"></a><a id="the-freshness-mark"></a><a id="what-a-row-can-do"></a><a id="reading-the-save-pulse"></a><a id="the-knowledge-fold"></a><a id="ways-to-use-it"></a><a id="scenario-1--two-agent-tools-on-one-computer"></a><a id="scenario-2--two-or-three-computers-one-private-github-repo"></a><a id="scenario-3--running-low-on-context"></a><a id="scenario-4--have-we-actually-been-saving-or-did-the-habit-quietly-die"></a><a id="scenarios-this-does-not-serve"></a><a id="automatic-sync-is-not-built"></a>
 
-### The one question it answers
+The widget answers three questions without opening the window. It is **off by default** and it **reads, never writes**: nothing in it saves, backs up or changes a file.
 
-You are deep in a coding session, your context window is filling up, and you want to know — in about a second, without leaving what you are doing — **whether your agent has actually written the handoff, and how long ago.**
+| Section | What it says | Where a press goes |
+|---|---|---|
+| **Needs you** | The same rows as Home's **Needs you**, in Home's words: at most three, then *N more in Home* | The place that solves it |
+| **Who is working where** | Agents that saved or read in the last 24 hours, here and on your other computers, and other people's agents in a [Team project](#13g-team-projects-working-with-other-people-v4190): at most five, then *N more in Home* | The project |
+| **Last heard from** | When your computers were last heard from (*Your computers are kept in step · checked 1 min ago*, or the time of each computer's last backup while they are not kept in step) and, with a Team project, each person's last update. Hidden with one computer and no team | The project, or Setup's **Keep your computers in step** while it is off |
 
-That is the whole feature. Everything below follows from it.
+Then **Open The Curator** and **Quit The Curator**. **Quit** runs the same check as ⌘Q (or **Exit** on Windows): it asks first when an add, a compile or an update is running. Every row is one level and one press: no submenus.
 
 ```mermaid
 flowchart LR
-    A["Your agent saves<br/>over MCP"] --> B[("domains/&lt;domain&gt;/state/&lt;project&gt;/")]
-    B -->|"a file changed"| C["The Curator notices<br/>~150 ms later"]
-    C --> D["The menu bar icon<br/>and its menu update"]
-    D --> E["You glance up.<br/>No window, no clicking."]
+    A["Your agents save,<br/>the app's own check<br/>brings or sends something"] --> B["The widget reads once<br/>(at most every 30 seconds)"]
+    H["You open Home"] --> B
+    B --> C["Three answers<br/>Needs you · Who is working where · Last heard from"]
+    C --> D["A dot on the icon<br/>when something needs you"]
 ```
 
-> **It is off by default, and that is not caution.** A brand-new install has no agent memory at all, so an on-by-default icon's only possible content is *"No agent memory yet"* — the worst first impression the feature can make, and one that teaches you the icon is not worth clicking.
-
-### Turning it on
-
-**Settings → General → Menu bar icon** (in the Appearance card). It takes effect immediately; there is nothing to restart, and you can switch it back off the same way.
-
-It is a **switch with a checkbox under it**, which is how macOS draws a facility you turn on plus a choice that only exists once it is on:
-
-| Control | What you get |
-|---|---|
-| **Show the menu bar icon** — off | No menu bar icon. The Dock icon and the window behave exactly as they always have. **This is the default**, and the line under the control says so. |
-| **Show the menu bar icon** — on | A menu bar icon, alongside your Dock icon |
-| **Hide the Dock icon while it is showing** | The dependent checkbox. Since v4.6.0 it appears only while the switch is on (it was shown greyed out before). Your choice is remembered, but **the Dock icon is not actually hidden yet**; today this behaves as *on* with the Dock icon still there. [Why](#what-is-not-finished-and-what-has-never-been-seen) |
-
-> *Corrected in v3.54.0.* This guide described three segmented choices — **Off** / **On** / **On, hide the Dock icon** — which is what the control looked like until v3.44.0 replaced it with the switch-and-checkbox pair above. What the setting **does** is unchanged; only its shape was wrong here.
-
-### What you see when you click it — Layout A *(v3.74.0)*
-
-**The menu was rebuilt around the pulse — one row per (project × tool) that saved recently, and everything else folded away.** Where the previous layout opened on a single *"Working on: \<project\>"* headline, one save-pulse strip and a flat list, Layout A puts the tool that wrote each save on the row itself, folds anything that has not saved in the last day out of the way, and moves the collision and GitHub-handoff notices up under the rows they are about instead of burying them at the foot of the menu.
-
-```
-┌──────────────────────────────────────────────────────────┐
-│  ▁▂█▇█▃▆  ┈┈┈───────   7 days · 192 saves · Claude Code  │  ①  the save pulse
-│      ▸ Saves by tool                                     │       (a submenu, one
-│                                                            │       strip per tool)
-│  ── Active · last 24 h ────────────────────────────────── │  ②  header
-│  ● ott · Claude Code · 8 min ago                       ▸  │  ③  one row per
-│      opus-5.5 — v1.3.0 shipped, campaign next             │       project × tool
-│  ◕ lumina · Antigravity · 3 hr ago                     ▸  │
-│      gemini-3 — voice rewrite landed                      │
-│  +2 more active projects                               ▸  │  ③b overflow
-├──────────────────────────────────────────────────────────┤
-│  Two tools are writing ott / main                         │  ④  notices, only
-│  14 handoffs waiting on GitHub                             │       when true —
-│  studio saved after this computer                          │       directly under
-├──────────────────────────────────────────────────────────┤       the Active rows
-│  ◔ Idle · 4 projects                                    ▸  │  ⑤  the Idle fold
-├──────────────────────────────────────────────────────────┤
-│  ▪ Knowledge · 6 domains                                ▸  │  ⑥  every domain's
-├──────────────────────────────────────────────────────────┤       page bar
-│  Open Projects…                                           │
-│  Open The Curator                                          │  ⑦  always here,
-│  Settings…                                                 │       in every state
-├──────────────────────────────────────────────────────────┤
-│  Updated 12:42                                              │  ⑧  how fresh this
-├──────────────────────────────────────────────────────────┤       reading is
-│  Quit The Curator                                            │
-└──────────────────────────────────────────────────────────┘
-```
-
-*Abbreviated. The notice lines and the overflow row appear only when they apply; everything else is
-always in that order. Every heading (**Active · last 24 h**, and each submenu's own header) is a
-real macOS section header, not a drawn rule; the pulse strip and each row's freshness mark are real
-drawn images, not text — the blocks above are the closest a page of text can get. The `▸` on a row
-is macOS's own submenu arrow.*
-
-| | What it is | Why it is where it is |
-|---|---|---|
-| ① | **The save pulse** — a small drawn strip of the last seven days, then a sentence: *`7 days · 192 saves · Claude Code`*. With more than one tool active it opens a **`Saves by tool`** submenu, one drawn strip per tool — `Claude Code · 200 saves`, or `Antigravity · none · last seen 1 Sep` for a tool the store has seen but that did not save inside the window | It sits on top because it is the widest-angle fact the menu has — *has anything been saving at all, and who* — and answering it first means the row below never has to repeat it. [How to read it](#reading-the-save-pulse) |
-| ② | **`Active · last 24 h`** | A plain section header, not a row — it names what the rows under it are |
-| ③ | **One row per project × tool** that saved in the last 24 hours, newest first. Line one is `project · tool · age`, with the freshness mark in the gutter; line two is `model — the agent's own one-line summary`. Hovering, or opening the row's submenu, reaches the four actions (and, when the project has other scopes or computers, a nested **Other work-streams** section carrying the same four actions per work-stream) | The row now carries what the old headline, the tool-and-model line and the first list row used to say between them — one line for *which project, which tool, how long ago*, a second for *which model, and what it did*. [How to read a row](#how-to-read-a-row) |
-| ③b | **`+2 more active projects`**, only when the cap is exceeded — **and you can click it**, into a submenu of the same rows | A cap is never allowed to look like a measurement. The number is counted against everything on disk, not against what fits, and it is a live menu item rather than a dimmed apology |
-| ④ | **Notices**, only when they have something to say, directly **under** the Active rows | A caveat about the rows belongs right under them, not buried at the foot of the menu behind the domains list — where a photograph of the previous layout showed a collision said twice and read neither time. A notice naming a project (a collision) is enabled and opens that project; the rest are statements |
-| ⑤ | **`Idle · N projects`** — one fold, collapsing every project with no save in the last 24 hours. Its submenu lists one row per idle project, same shape as an Active row | Idle projects still matter — you can still reach and resume any of them — but they no longer compete with today's rows for five scarce lines on the face of the menu |
-| ⑥ | **`Knowledge · N domains`** — a submenu with every domain's page bar, in that domain's own [identity colour](#reading-the-screen) | Unchanged from the previous layout, just moved behind one row instead of sitting on the face — the same reason Idle folds |
-| ⑦ | The three ways back into the app | Always present, in every state, whatever the data above them does. That is what makes the icon safe to switch on |
-| ⑧ | *"Updated HH:MM"* — an **absolute** time | The rows' ages are relative; this one is not, deliberately. They answer different questions — *how old is this event* versus *how old is this reading*. A click opens the menu on the snapshot the last read produced and refreshes afterwards — so the menu is not "fresh on click", and this stamp is what tells you how close the snapshot is |
-
-**Quit is always last, and it is the system's own Quit.** It is not a shortcut that skips anything: quitting from the menu bar runs the same check as ⌘Q, so if adding a source or a compile is in flight you still get the *"Quit now?"* dialog described in [§6](#6-starting-and-quitting). That matters more here, not less — an app that keeps running with no window on screen is more likely to be alive while something is being written.
-
-> **Removed from the menu, kept in the app.** Four things that used to sit on the face of the menu
-> are gone from it as of v3.74.0 — the maintainer's own decision, made because the first Active row
-> now carries the facts they used to state on their own: the **`Working on: <project> · <age>`**
-> headline and its grey `harness · model` line; the **Start of a session** line (the context-window
-> planning reading); the **Documents** line; and the **"N of M saved"** capture bars, which turned
-> out to be counting MCP server *process ids*, not real agent sessions (see
-> [Agent connections](#the-meter-did-the-session-read-and-did-it-save), below). None of that
-> information disappeared — it still lives on the [Projects page](#project-context--what-the-screen-shows),
-> in its **Handoffs** and **What they read** tabs (the Handoffs tab was **Next time** until v4.13.0) — it simply is not drawn a second time in the menu bar.
-
-### How to read a row
-
-Every Active or Idle row is the same shape:
-
-```
-ott · Claude Code · 8 min ago
-    opus-5.5 — v1.3.0 shipped, campaign next
-```
-
-**Line one is `project · tool · when`, and nothing else is ever allowed onto it.** Line two is
-*which model* and then **the agent's own one-line summary of what it did**. The tool and the model
-are dropped from line one and two respectively only while they distinguish nothing — the tool when
-every visible row shows the same one, the model likewise — and nothing a drop removes becomes
-unreachable: hovering a row shows the full `project · work-stream`, the computer, the exact model
-string and the exact timestamp.
-
-**And the `when` column tells you which clock it came from.**
-
-| You see | It means |
-|---|---|
-| **`8 min ago`** | The **agent's own clock**, recorded in the journal when it saved. This is the real answer. Since v3.74.0, ordering across scopes and computers — which save is "latest" — is decided by this same recorded time first, falling back to the file's timestamp on disk only when no agent time was recorded at all |
-| **`changed 8 min ago`** | The **file's timestamp on this disk**, used only as that fallback. For a handoff that arrived over Backup, that is when it *landed here*, not when it was written — git rewrites file times when it checks a file out |
-| **`time unknown`** | No save time was recorded for this work-stream. It is never shown as *"just now"*, and a row with no known age sorts to the bottom, never the top |
-
-**Hovering the icon** shows the newest save in the store as a tooltip, without clicking — worded
-as what it is: *"Last save: ott · Claude Code · 8 min ago"* — followed by that project's standing
-brief: *"Brief updated 2 days ago by an agent"*. Since v3.76.0 the brief's age is the time its
-writer **recorded** in the brief itself (the app's editor and the MCP's `save_project_brief` both
-stamp it), not the file's date on disk, which a restore or a backup rewrites; and *"by an agent"*
-appears whenever an agent wrote it at your instruction (before v3.76.0 that clause could never
-appear). A brief with no recorded time — one written before v3.48.0 — reads *"Brief file changed
-… ago"*, so you can tell the file's age from the brief's.
-
-### The freshness mark
-
-Every row — Active, Idle, and each tool's line inside **Saves by tool** — carries a small dot to its
-left, drawn from the same freshness scale the rest of the app uses (`--fresh-hot` / `--fresh-mid` /
-`--fresh-cold`).
-
-| Mark | Meaning |
-|---|---|
-| **●** filled, with a halo | **Being written right now** — under 60 seconds |
-| **●** filled, no halo | Saved within the last hour |
-| **●** filled, cooler tone | Saved within the last 24 hours |
-| **●** filled, coldest tone | Saved within the last 7 days |
-| **○** hollow ring | Older than 7 days |
-
-A row's own colour is never the only signal — the tiers are also a ladder of how much ink is on the
-screen, filled to hollow, so the mark reads with colour removed entirely. Hover a row and the band
-is also stated in words.
-
-### What a row can do
-
-Every Active or Idle row has a **submenu** — hover it and four items appear.
-
-| Item | What it does |
-|---|---|
-| **Open in The Curator** | Opens the app on Projects, at that project |
-| **Copy resume prompt** | Puts a short **instruction** on your clipboard: paste it into a fresh agent session and it knows how to fetch this work-stream's state for itself |
-| **Copy handoff as Markdown** | Puts the **document itself** on your clipboard — your brief and the session handoff, in full |
-| **Reveal current.md in Finder** | Opens a Finder window with the handoff file selected |
-
-**When the project has other scopes or other tools' saves, the same submenu adds an "Other
-work-streams" section beneath the four actions** — one row per additional work-stream, each opening
-the same four actions of its own. That is the route to a work-stream the cap on the face of the menu
-hid, or to a second tool's own scope on the same project, without leaving the row you are already on.
-It lists five; the rest are counted on a last line, **"N more in Projects…"**, which opens the
-app there. Since v3.76.0 that N is taken against the project's **true** number of work-streams — the
-same count Projects' History table shows — minus the ones this menu shows, not against the
-saves the menu happened to fetch (which once read "8 more" for a project with 16 more). It is said
-once per project, on its first row; a second tool's row whose own list was cut says *More in
-Projects…* with no number, so nothing is counted twice.
-
-**The two Copy items exist because a menu cannot open a work-stream.** Clicking a row lands on the
-*project*; the work-stream picker inside the app has no address the menu can dial. The clipboard is
-the route the menu does have.
-
-**They are for two different agents.**
-
-*Copy resume prompt* is for an agent that can reach your knowledge itself — through the my-curator
-MCP, or failing that by opening the file. Its first line is the short form a person can also just
-say out loud:
-
-```
-Resume project "lumina" (domain "acme"), latest scope.
-```
-
-What follows is the exact MCP call to make — on a project's **newest** work-stream that call asks
-for `scope: "latest"`, so the agent does not need the name to be right; on any other row it names
-that row's own work-stream, because `latest` there would open a different one. Then the file path to
-fall back on if it has no bridge, the `.curator-project` marker line for this project, and the
-instruction to save the **complete** state back when it runs low on context.
-
-*Copy handoff as Markdown* is for one that can reach neither — a browser Ask with no tools. It is
-the brief and the handoff, as two clearly separated sections, uncapped — the store already bounds a
-handoff at 48 KB and a brief at 32 KB, and the size is shown on hover.
-
-> **Both of them say, in the same words, which half you are supposed to obey.** The handoff and the
-> journal are **recorded data to verify**; the brief is **your own instructions and is followed**.
-> That distinction is the whole of how the memory layer is meant to be read, and a paste that lost it
-> would hand a model a document with no way to tell them apart.
->
-> **And the handoff is read through the store, not off the disk.** The Curator escapes
-> protocol-shaped markup on the way *out* of a file, because a handoff that arrived over back up from
-> another computer was not necessarily written by your own tools. Copying it goes through that same
-> read, and says so at the bottom of the document when anything was escaped.
-
-### Reading the save pulse
-
-Under the top row, one line carries a small drawn strip — **14 marks, one per twelve hours, covering
-the last seven days, oldest on the left** — and beside it a sentence saying what the picture adds up
-to.
-
-```
-                      ▃ █ ▅ █
-              ▂   ▄   █ █ █ █
-┈┈┈┈┈┈┈┈┈─────────────────────      7 days · 192 saves · Claude Code
-╵   ╵   ╵   ╵   ╵   ╵   ╵  ╵╵
-└ before ┘ └──── what actually happened ────┘
-  this store
-  existed
-```
-
-**There are four kinds of mark, and telling the first two apart is the whole point.**
-
-| Mark | What it means |
-|---|---|
-| **A solid baseline** running the width | The timeline. Solid means **your store existed** for that stretch |
-| **A dotted baseline** | **Your store did not exist yet.** Not "quiet" — *unknown* |
-| **A violet bar** standing on the baseline | Saves landed in that twelve-hour block. **The taller the bar, the more saves** — the ladder is 1, 2–3, 4–6, 7–12, 13 or more |
-| **An amber cap** on the top of a bar | **A different agent harness took over** inside that twelve hours. This is the one mark that answers *did the baton get passed cleanly* |
-
-Below the baseline, **one tick per day**, with **today's drawn double width**.
-
-**The sentence beside it never claims more than the picture can support.**
-
-| You see | It means |
-|---|---|
-| **`7 days · 192 saves`** | The strip really does cover a full week |
-| **`4 days known · 41 saves`** | Your store is **younger than the window**. The count and the picture are about those four days, not about a week |
-| **`at least 41 saves`** | One or more work-streams had **more history than could be read** — each journal is read from its last 16 KB. The number is a **floor**, and the oldest marks under-count |
-| **`no saves`** | The window really is covered and really is empty. A quiet week |
-| **`nothing recorded yet`** | Every mark is "did not exist yet" |
-| **`no save times recorded`** | There are journals, but none of them carries a usable time |
-
-**`· Claude Code`, naming one tool, appears when exactly one tool saved inside the window** — a
-silent second harness is then an absence you can read, rather than reading identically to a store
-that tracks no tools at all. With more than one tool the clause reads **`· 2 tools`** instead, and
-the strip's own **`Saves by tool`** submenu (described in the "what you see" table above) lists each
-one by name. Counted over **normalised** tool identity since v3.74.0: `Claude Code`, `claude-code` and
-`Claude Code (desktop)` are the same tool for this count, so spelling drift no longer inflates the
-tool count or reads as a false collision. `claude-desktop` (the separate Claude Desktop app) is
-never folded into it.
-
-**Hover the strip** and the tooltip gives you the legend plus everything the sentence had to leave
-out — how many work-streams were counted, how many older saves fall outside the window entirely, and
-the timestamp of the oldest save it can see. **Clicking the strip, or a tool's own strip in the
-submenu, opens Projects**, where the saves it counts are the dots of **Handoffs · last 7 days** on the **Handoffs** tab, and each one is a row in its **Every save** drawer (v4.13.0).
-
-**Only the agent's own recorded save time is ever counted** — never the file's timestamp on disk.
-That matters most on a second computer: file times get rewritten when Backup checks files
-out, so a strip built from them would draw a colleague-machine's entire history as one giant spike at
-the moment you pulled. Yours shows *when the work happened*, not *when it landed here*.
-
-### The Knowledge fold
-
-**`Knowledge · N domains`**, its own row below Idle, opens to every domain's page bar in that
-domain's own [identity colour](#reading-the-screen) — unchanged from the layout before v3.74.0,
-just moved behind one row instead of sitting on the face of the menu. Clicking a domain's line opens
-Settings, where **Domains in this folder** ([above](#knowledge-base-folder)) lists every domain the
-same way.
-
-### The icon itself
-
-It carries exactly one bit beyond *"The Curator is running"*.
-
-| Icon | Meaning |
-|---|---|
-| **○** — a hollow ring | The Curator is running. Nothing has been written here very recently |
-| **●** — a filled centre | An agent has written **on this computer** within the last **2 minutes** |
-
-Three things it deliberately is **not**: there is no number badge (*a count of what?*), no animation (an animated menu bar icon is the thing people uninstall apps over), and **no text beside it**. A relative age in the menu bar is either stale or it has to wake the app every minute forever to stay honest, and every extra pixel of width makes an icon more likely to vanish behind the notch on a narrow screen. The headline lives in the hover tooltip instead.
-
-The filled state is a **local** instrument: a handoff pulled from another computer never lights it, because that is not an agent working *here*.
-
----
-
-### Ways to use it
-
-Situations the widget was actually designed around. They are not illustrations — each one is the reason a specific decision in it was made the way it was.
-
-#### Scenario 1 — Two agent tools on one computer
-
-*You run Claude Code in one window and Antigravity in another, on the same project.*
-
-Each Active row already names **which tool wrote it**, so *"did Claude Code save, or was that
-Antigravity twenty minutes ago?"* is answerable at a glance — you get two separate rows, one per
-tool, rather than one row you have to guess about.
-
-It also warns you about something that is otherwise completely silent:
-
-```
-Two tools are writing ott / main
-```
-
-**Here is why that matters.** Working state is stored per *project · work-stream · computer* — there is **no slot in that path for the tool**. So two agent harnesses on one computer, told to use the same work-stream, write to the **same handoff file**, and each save **replaces** the other's. The screen looks calm. You come back the next day, resume, and the handoff you are reading is whichever tool happened to save last.
-
-```mermaid
-flowchart TD
-    subgraph BAD["Both tools, one work-stream — they overwrite each other"]
-        H1["Claude Code"] --> F1[("state/main/&lt;this computer&gt;/current.md")]
-        H2["Antigravity"] --> F1
-    end
-    subgraph GOOD["A work-stream each — they never collide"]
-        H3["Claude Code"] --> F2[("state/main/&lt;this computer&gt;/")]
-        H4["Antigravity"] --> F3[("state/drafting/&lt;this computer&gt;/")]
-    end
-```
-
-**The remedy is yours, and it is one sentence: give each tool its own work-stream name.** Tell each agent which scope it owns — `main` for one, `drafting` for the other — and they never touch the same file again. The widget names the collision and stops there, on purpose; a menu bar line has no business proposing a fix in six words.
-
-> **If it happens anyway, the save still succeeds — and nothing is lost.** A save is never refused
-> just because a different tool wrote the last one, so you are never
-> blocked. But since v3.74.0, when a save is about to replace a handoff whose last save came from a
-> **different** tool, The Curator first copies the replaced `current.md`, byte for byte, to
-> `previous.md` in that same scope-and-machine folder — before the new content is written. Open
-> the note in the reader (**Projects → Now → Open**) and, when a replaced handoff
-> exists, you will see a line — *"Previous handoff by \<tool\> · \<age\> — open"* — that opens the replaced text in
-> the right-side reader, labelled *"Replaced handoff — by \<tool\>"* and treated as recorded data to
-> verify, not instructions to follow. `previous.md` holds only the one most recent cross-tool
-> replacement — a second cross-tool save replaces it in turn — and a same-tool save never touches it
-> at all. No warning fires, and nothing is copied, when either side's save named no tool.
->
-> **What is not lost either way.** The append-only journal survives a collision regardless — every
-> save writes a line carrying its own tool name, so the record of *what happened* is intact even when
-> the *current handoff* only holds whichever tool saved last. You can read the whole trail in
-> the handoff's reader, or the **Every save** drawer on the **Handoffs** tab (v4.13.0).
-
-#### Scenario 2 — Two or three computers, one private GitHub repo
-
-*A laptop and a desktop, each with its own agent, backing up working state through [Backup](#15-backup-across-computers).*
-
-Two things the widget gives you here:
-
-| | |
-|---|---|
-| **You can see at a glance that a work-stream was written somewhere else** | A remote row shows the **computer** instead of the tool, so a line reading *"research — studio · 3 hr ago"* reads as *"the other computer did this, three hours ago"* without you opening anything |
-| **You are told which clock the age came from** | A handoff that arrived over back up carries the moment it *landed*, not the moment it was written — so the widget says **`changed 3 hr ago`** rather than `3 hr ago` when the agent's own time is not available. A day-old handoff can never present itself as fresh |
-
-The practical use: **before you resume a work-stream, glance at the icon.** If the newest row for it names another computer, that computer wrote it more recently than you did, and pulling before you start is the difference between continuing and diverging.
-
-> **One laptop counts as one computer, even when your Mac has changed its own name.** macOS re-derives your computer's hostname from the network, so a laptop that has moved between Wi-Fi networks can end up with **two folders on disk** that are the same computer. The widget matches on the **installation** identity rather than the name, so those collapse into one row instead of inventing a second computer you do not own.
-
-> **How the *"14 handoffs waiting on GitHub"* line gets its answer — and what its absence means.**
->
-> **Opening the menu asks GitHub.** Only opening it: never hovering, never on a timer. That is
-> deliberate — a background check would mean The Curator phoning GitHub forever behind a closed
-> menu, on battery, possibly on a metered connection, to keep a line fresh that nobody is looking
-> at.
->
-> An answer older than five minutes is dropped rather than shown with an age. So: **absence means
-> nobody has checked, and it is deliberately never rendered as "you are up to date."** **Pulling is
-> still a deliberate act you take in the Backup view.**
-
-#### Scenario 3 — Running low on context
-
-*The one this feature exists for.* You are near the end of a context window, about to ask the agent to save and stop, and the thing you want to know is whether the save actually happened.
-
-**Move the pointer to the icon. Do not even click.** The tooltip is the answer:
-
-```
-The Curator — Last save: ott · Claude Code · just now
-```
-
-**`just now` means "within the last minute"** — anything under sixty seconds reads the same way, because a menu bar is not a stopwatch. Above that it steps through *N min · N hr · N days · N weeks*.
-
-For the full picture — including your brief's own age — **Open Projects…** (*Open Project Context…* until v4.6.0) opens the project on the Projects page, whose header sentence says who saved last and whose **Handoffs** tab shows the latest handoff ([§7](#project-context--what-the-screen-shows)).
-
-> **What the widget can never tell you: whether you are saved *now*.** It knows when the last save happened, not whether anything has changed since. That is why the line reads **Last save**, and not *"you are saved"*.
-
-#### Scenario 4 — "Have we actually been saving, or did the habit quietly die?"
-
-*The one the [save pulse](#reading-the-save-pulse) exists for, and the only one that is about a **week** rather than a **moment**.*
-
-Continuity only works if the saves keep happening. But nothing ever tells you they have stopped — a missed save is not an error, it is an absence. You notice weeks later, when you resume a work-stream and the handoff describes a problem you solved on Tuesday.
-
-**Open the menu and look at the top row. You are looking at the shape, not the numbers.**
-
-| The strip looks like | Read it as |
-|---|---|
-| Marks spread across most days, with gaps at night and at weekends | **A working rhythm.** This is what a healthy store looks like — the gaps are you sleeping, not the habit failing |
-| A dense cluster at the left and **nothing on the right** | **Saving stopped.** Something changed — a harness reconfigured, an MCP connection that quietly dropped, a project you moved off. Worth a minute of your attention |
-| Ticks on the floor for the left half, marks only on the right | **Your store is just young.** Nothing is wrong; there was no history to draw. The label confirms it — *"4 days known"*, not *"7 days"* |
-| Marks everywhere and very dark | Frequent check-ins. **Not "a good week"** — how often an agent saves is an instruction you gave it, not an outcome it earned |
-
-**Two things worth knowing before you act on it.** The strip is **the whole store, not one project** — every work-stream on every computer, added together. And the numbers **count what could be read**: if a work-stream has more history than the last 16 KB of its journal, the sentence says **`at least 41 saves`** rather than presenting a floor as a total.
-
-#### Scenarios this does not serve
-
-Named so you do not go looking:
-
-- **Watching the pulse move.** It is a **still picture, redrawn each time you open the menu** — not a live trace that ticks along while you watch. A menu item can carry an image, but not a live view, and a menu is frozen by the system the moment it opens. The *"Updated 14:32"* line at the bottom tells you which moment the picture is of.
-- **Judging your week by it.** Darkness is **how often**, never **how well**.
-- **Reading the handoff *in the menu*.** A handoff runs to fifteen thousand characters or more; there is no honest way to draw that in a menu bar. What it will do is **hand it to you** — the row's submenu can [copy the whole document, or a prompt that fetches it](#what-a-row-can-do). Clicking the row itself opens the app, on Projects, at that **project** — not the individual work-stream, which the picker there is for.
-- **Watching progress.** A save is not partly done; it has happened or it has not. There is no progress bar and there will not be one.
-- <a id="automatic-sync-is-not-built"></a>**Syncing by itself.** The widget observes; it never pushes or pulls. Automatic back up has been researched and **is not built** — the finding was that automatic *push* is safe and automatic *pull* is not (a pull rewrites files under you and prefers the remote on a conflict), so the recommendation is automatic push by explicit opt-in, with pull staying a decision you make. Until any of that exists, backing up is a button you press in the [Backup view](#15-backup-across-computers).
-
----
-
-### What it costs to leave on
-
-Roughly **0.025% of one core** — which is inside the noise of what the app already uses sitting idle.
-
-It works by **watching** the folder your state lives in and doing nothing at all until something changes. There is no timer counting down behind a closed menu, and nothing is re-read on a schedule while you are not looking.
-
-| While the menu is closed | Cost |
-|---|---|
-| Watching the folder | 0.0044% of a core |
-| One safety check every 5 minutes, in case the watch dies quietly | 0.02% |
-| Reading the index when a save actually happens | A few milliseconds, a few times an hour |
-| Anything else | **Nothing.** No timers are running |
-
-The alternative — checking every twenty seconds so the menu feels instant — was measured at **70× the cost** and rejected. It is not needed: because the app is *told* when a file changes, it is already holding the answer when you click.
-
-### If the icon does not appear
-
-There are **three** separate ways a new menu bar icon silently fails to show up on a modern Mac, and **macOS gives an app no way to find out which one happened** — so The Curator cannot tell you, and neither can this page. Check all three:
-
-| | Look here |
-|---|---|
-| **Pushed off the edge** behind the notch, on a narrow screen or with many icons | Quit some other menu bar apps and see if it appears |
-| **Filed away by a menu bar organiser** — Bartender, Ice, and similar | Open the organiser and look in its hidden section |
-| **Withheld by macOS** — there is now a permission for menu bar items | **System Settings → Privacy & Security** |
-
-The setting's own text in Settings says the same thing, for the same reason: a feature that looks broken with no explanation is worse than one that names its own failure mode up front.
-
-### What is not finished, and what has never been seen
-
-Stated plainly rather than left for you to discover.
-
-| | |
-|---|---|
-| **Layout A was photographed on a real menu bar once, before release.** | On the maintainer's own Mac, from a development build, in light and dark appearance (v3.74.0). Nested submenus beyond one level were not photographed. If something is illegible, or the menu is wider than you expect, that is worth [reporting](https://github.com/talirezun/the-curator/issues) |
-| **The section headers draw on macOS 14; below it, nobody knows.** | `Active · last 24 h` and the submenu headers use a macOS 14+ menu affordance. On macOS 13 they should fall back to a dimmed, inert caption line, which is what a heading looks like anyway — but that fallback has never been observed. Either way they can never become a clickable item that does nothing |
-| **The menu's colours follow your SYSTEM appearance, not the app's theme.** | If you run the app in its light theme on a Mac set to dark, the menu is drawn for a dark menu bar — which is correct, because that is where it is drawn |
-| **"On, hide the Dock icon" does not hide the Dock icon.** | The macOS call that hides it has a *return* transition that is reported broken in exactly the way this would depend on, and it could not be tested here. So the app keeps your setting and does the safe half: menu bar icon on, Dock icon left alone |
-| **The only way to discover it is Settings.** | The app does not offer it to you when your agent memory starts filling up. That was designed and not built |
-| **The pulse does not re-time when you hover.** | The rows do; the strip is the picture from the last time the store was read |
-| **A row click opens the project, not the work-stream.** | You land on Projects at the right project, and pick the save from the **Handoffs** tab's timeline, **Earlier work** or **Every save** there — which is why the row's submenu offers to [put the work-stream on your clipboard](#what-a-row-can-do) instead |
-| **The row and submenu structure has never been opened on a real Mac.** | That macOS draws a two-level submenu on a menu bar item at all (row › Other work-streams › actions), that the items appear where expected, and that **Copy** actually lands on the clipboard while the menu is dismissing, are all unproven here — Electron is not something the tests can run. The composing is executed and checked; the interaction is not |
-| **macOS 14 or later is assumed for the second line under each row.** | It needs 14.4. On an older macOS it may simply not draw — in which case the project, tool and age, which are on the *first* line, are still there. This degradation has not been observed |
+- <a id="turning-it-on"></a>**Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**), in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
+- <a id="the-icon-itself"></a>**The icon.** A small mark; a dot on it means something needs you. There is no count, no animation and no text beside it.
+- <a id="what-it-costs-to-leave-on"></a>**What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer, no file watch and no request of its own. It reads when you open it, when you have just read Home, and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
+- **What can be late.** A question from an agent on this computer while **Keep your computers in step** is off, and things that are not about tasks, such as a failed backup, can wait until you open the widget or the app. A reading that could not be completed says so, with its time, instead of saying *Nothing needs you*.
+- **Windows.** A left click opens a small panel above the clock (the popover) with the same rows; a right click shows the same rows as a native menu. Arrow keys and Enter move through it (Win+B reaches the icon); Esc closes it. If the panel cannot open, the click opens the native menu.
+- **Mac.** The same rows as a native menu; its colours follow the system appearance, not the app's theme.
+
+<a id="what-is-not-finished-and-what-has-never-been-seen"></a>**Not tested.** The widget has not been run in the real Mac app or on a real Windows computer: its rows, order and wording are covered by suites against the same reading Home uses, and its painting by suites that draw them without Electron. The first real launch is the first real test. The Windows popover, at 125 and 150 % scaling and with a screen reader, has never been seen.
+
+<a id="if-the-icon-does-not-appear"></a>**If the icon does not appear.** Three things can hide a new menu bar icon, and macOS gives an app no way to tell which: it may sit behind the notch on a narrow screen (quit another menu bar app and look again); a menu bar organiser such as Bartender or Ice may have filed it away; or the *menu bar items* permission in System Settings › Privacy & Security may withhold it. On Windows, the icon may be under the **^** arrow beside the clock: drag it onto the taskbar.
 
 ---
 
 ## 7. Finding your way around
 
-**In the Mac app**, the interface is simply the window — there is nothing to open.
+**In the Mac app and the Windows app**, the interface is simply the window: there is nothing to open.
 
-**In the browser install**, with the server running, open your web browser (Chrome, Safari, Firefox — any browser works) and go to:
+**In the browser install**, with the server running, open your web browser (Chrome, Safari, Firefox: any browser works) and go to:
 
 ```
 http://localhost:3333
 ```
 
-> `localhost:3333` means "a web page running on your own computer, on port 3333". It only works when your server is running and is not accessible to anyone else on the internet.
+> `localhost:3333` means "a web page running on your own computer, on port 3333". It only works while the server is running, and nobody else on the internet can reach it.
 
-> **Everything from here to the end of this guide is the same in both.** The rail, the views, the buttons, the keyboard shortcuts — same code, same screens. The remaining places where the Mac app differs are [§16 → Version and updates](#version-and-updates), [§16 → Knowledge folder](#knowledge-folder--where-your-domains-live), and a handful of [troubleshooting](#18-troubleshooting) entries.
+> **Everything from here to the end of this guide is the same in all of them**: same rail, same pages, same buttons. The few places where an install differs say so, for example [Version and updates](#version-and-updates) and [Knowledge folder](#knowledge-folder--where-your-domains-live).
 
 ### The layout
 
-There are no tabs across the top. Everything is reached from a narrow **icon rail down the left edge**, and the screen is three columns: the rail, a **contextual panel** beside it that changes with the view, and the **main column**.
-
-At the very top of the rail is **the mark — and it is a button.** Click it to
-go **Home**: one list of everything that needs you, across your three brains.
-
-**The rail is Home and your three brains** (since 2026-12; it was Ask · Domains · Projects from
-v3.64.0). **Every icon carries its name underneath it**, and each brain wears its own colour on
-its icon — chrome only, never a state:
+The screen has three columns: a narrow **icon rail down the left edge**, a **sidebar** beside it that changes with the page, and the **main column**. Home, Team's brain, Backup and Settings have no sidebar.
 
 ```
- ⌂  Home            what needs me, anywhere?
- ✳  Your brain      your domains — what is in them, are they healthy, add to them
- △  Team's brain    your Shared Brains — what you send, what you get, who wrote it
- ◎  Agents' brain   your projects — the notebook your agents share
+ (mark)             goes Home
+ Home               what needs me, anywhere?
+ Your brain         your domains: what is in them, are they healthy, add to them
+ Team's brain       your Shared Brains: what you send, what you get, who wrote it
+ Agents' brain      your projects: the notebook your agents share
  ───
- ⟳  Backup · Pro · Settings
+ Setup · Backup · Pro · light / dark · Settings
 ```
 
-| Rail item | Caption | What it's for |
-|---|---|---|
-| **Home** | Home | **Needs you** — one list across the three brains, each row tagged with its brain and holding one button — then one card per brain. See [§7d](#7d-home-and-teams-brain). Where a first launch opens. |
-| **Your brain** | Your brain | Your domains (it was **Domains**): one subject at a time — its pages, its health, adding sources. |
-| **Team's brain** | Team's brain | Your **Shared Brains** (it was the domain page's Shared Brain tab and a separate Shared Brain view): one table of every Shared Brain you are in, and one page per Shared Brain. No sidebar. See [§7d](#7d-home-and-teams-brain). |
-| **Agents' brain** | Agents' brain | Your projects (it was **Projects**): a notebook your agents share. Tabs **Now · Agent harnesses · Project context**; see [Project context — what the screen shows](#project-context--what-the-screen-shows). |
+| On the rail | What it is for |
+|---|---|
+| **Home** (the mark at the top goes there too) | Who is working where, then **Needs you**: one list across everything, each row with one button. A first launch opens here. See [§7d](#7d-home-and-teams-brain) |
+| **Your brain** | Your domains: the pages, adding sources, Health. See [§10](#10-manage-your-domains) |
+| **Team's brain** | Your **Shared Brains**: one list, and one page for each. See [§7d](#7d-home-and-teams-brain) |
+| **Agents' brain** | Your projects: where the work stands, which agents can go on, and what they read first. See [below](#project-context--what-the-screen-shows) |
+| **Setup** | A panel on the right that connects and repairs things on this computer. The number under it is what is left. See [§5](#5-first-run--the-setup-panel) |
+| **Backup** | Your private copy on GitHub, and the way to your other computers. A number on it counts what waits. See [§15](#15-backup-across-computers) |
+| **Pro** | The switch between the simple layout and every detail. It is free and never hides a warning, a cost or a task. See [§7c](#7c-simple-and-pro) |
+| **Sun / moon** | The light or the dark theme. Also in **Settings › General**, beside the **text size** (four steps, for the whole app) |
+| **Settings** | Four tabs: **General**, **AI model & keys**, **Knowledge folder**, **Trash**. See [§16](#16-settings) |
 
-**One name per brain, everywhere:** *Your brain*, *Team's brain*, *Agents' brain* — on the rail,
-in each page's kicker, in drawers and on Home's cards. (The longer *Your team's brain* and *Your
-agents' brain* are retired.)
-
-**Ask is the name, and it is a button, not a rail item.** Every brain's header carries **Ask**:
-**Ask ‹Shared Brain›** on a Shared Brain's page, **Ask a Shared Brain** on the list, **Ask** on Home.
-It opens the same Ask as before — and Ask still answers **one wiki at a time** (its domain chips
-pick which), so Ask on Home opens it on the domain you used last, and the Shared Brains' Ask opens it
-on that Shared Brain's read-only copy. Past conversations are in the Ask's own list. The view was
-not removed: a screen you last had open there still restores.
-
-Then, at the **bottom of the rail**, separated by a gap:
-
-| Rail footer | Caption | What it's for |
-|---|---|---|
-| **☀/☾ theme toggle** | — | Switch between the dark and light themes. Also in **Settings → General → Appearance**, alongside a **text size** control — four steps from compact to largest, applied across the whole app and remembered in this browser. It scales the type, button and text-box labels included; control heights and icons deliberately stay put, so buttons don't grow into each other. |
-| **Backup** | Backup | Back your wiki up to a private GitHub repository and carry it to your other computers (it was captioned **Backup** until 2026-12; the page is titled **Backup and your computers**, and its button is still **Back up now**). |
-| **Pro switch** *(v4.2.0)* | Pro | The simple layout, or every detail and control in tables. Directly above Settings, so it is on every screen; free, and never hides a warning, a cost or a task — see [§7c](#7c-simple-and-pro). |
-| **Settings** | Settings | Five tabs: General (version, updates, appearance, Pro), AI model & keys (keys, your model, spending limits), Knowledge folder, Agents, Trash. |
-
-Hovering a rail icon shows its full name, and that is also the name a screen reader announces.
-(Until v4.3.0 one caption was shortened — **Project context** read *Context*; the place is now
-simply **Projects**.)
-
-> **The main column got wider in v3.54.0 — 900px to 1200px.** On a large
-> monitor, Add, Shared Brain, Projects and Settings used to sit in a
-> narrow strip with the rest of the window empty, while Ask filled it. They
-> now use the width, so cards and tables can sit side by side. **Paragraphs did
-> not get wider**: a run of prose still stops at about 66–68 characters, which
-> is where a line stays comfortable to read. The rule is *cap the sentence,
-> never the card* — so a wide window buys you more table and more list, not
-> longer lines.
+**Ask is a button, not a place on the rail.** Home has **Ask** and **Add a source**; a domain's page has **Ask ‹domain›**; Team's brain has **Ask a Shared Brain**. All open the same Ask, which answers from **one wiki at a time**: you pick which in the question box. Your earlier conversations are in Ask's own list. See [§9](#9-ask-your-brain).
 
 ### On a narrow window *(v3.76.0)*
 
-The layout adapts to the window's width, in three steps:
-
 | Window width | What changes |
 |---|---|
-| **1100px and wider** | Nothing. Rail, contextual panel (272px) and main column, as described above. |
-| **800–1099px** | The contextual panel narrows to 240px so the main column keeps more room. If the **Setup** panel is open, it sits **across the top** of the main column instead of down its right side, and the page starts below it — nothing is covered, and it takes at most about half the window's height (it scrolls inside itself past that). |
-| **Under 800px** | The contextual panel folds away and the main column takes the full width. A **Sidebar** button appears at the top of the rail, just under the logo: press it to slide the panel out over the main column. It closes again when you pick something in it (a conversation, a domain, a project, *New conversation*), when you click beside it, when you press **Esc**, or when you press **Sidebar** again. Page previews open over the whole main column. |
-| **Under 600px** (a phone) | The rail becomes a **top bar**: a menu button (**☰**), the place you are in (its brain's tile and name) and the **Sidebar** button. **☰** opens every place — Home, Your brain, Team's brain, Agents' brain, Backup, Pro, Settings — as a panel over the page (a small ◆ on it when something needs you); a choice, **Esc** or a press outside closes it. The page takes the whole width: tab names scroll sideways when they do not fit, and every priced button is whole on screen, its price never cut. |
+| **1404 px and wider** | Nothing: an open **Setup** panel stands beside the page |
+| **1100 to 1403 px** | On a page with a sidebar, **Setup** lies over the right edge instead of beside it. Close it with its ×, or press **Wide panel** (from 1132 px): then the sidebar steps aside and Setup stands beside the page |
+| **800 to 1099 px** | The same, and the sidebar is a little narrower |
+| **Under 800 px** | The sidebar folds away. A **Sidebar** button at the top of the rail slides it out over the page; it closes when you pick something, click beside it, press **Esc** or press the button again |
+| **Under 600 px** (a phone) | The rail becomes a **top bar**: a menu button, the name of the place you are in, and **Sidebar**. The menu opens every place; a small ◆ on it says that something needs you |
 
-Measured on the same two domains before and after, with the Setup panel open: at an
-800px window the page's usable width went from **197px to 421px**; at 568px, from **74px to
-440px**. No screen scrolls sideways at either width.
-
-The **Mac app** window cannot be made narrower than **960px**, so there you will only ever see the
-first two steps; the fold-away panel is for the browser install, or a browser tab you have made
-narrow.
+No screen scrolls sideways at any of these widths. The **Mac app** window cannot be narrower than **960 px**, so the last two rows are for a browser.
 
 ### Which screen you land on
 
-**The first time you open The Curator, it opens on Home** — what needs you, and one card per
-brain (on a fresh install, the cards say what is not there yet).
-
-**After that, it opens wherever you left off.** The Curator remembers the last
-screen you were on, per browser, and returns you to it. Two deliberate exceptions:
-
-- If a screen **failed to load** last time, that one is not restored. You get
-  Home instead, rather than the same error every launch.
-- If an update **removes or renames** a screen, a stored name that no longer
-  exists is ignored and you get Home.
-
-Nothing is remembered across computers; this is a per-browser preference, not
-part of your wiki.
+The first launch opens on **Home**. After that, The Curator opens where you left off, in each browser separately. If a screen failed to load last time, or no longer exists after an update, you get Home instead.
 
 ### Moving between places *(v4.5.1)*
 
-Press a place on the rail and its highlight moves at once. The old page then
-fades out over about a tenth of a second while the new one fades in under it,
-so you never look at a blank column, and you can click or type in the new page
-straight away — nothing waits for the fade. Each place shows what it last knew
-the moment you arrive (your domains, your back up status, the conversation you had
-open, the project you were on) and checks for news in the background; if a
-check takes more than a moment (over about 150 ms), Backup says **— checking…**
-beside the count until it lands — shown once and held, never blinking, and the
-same with reduced motion — and anything that changed is redrawn in place. Domains, Projects, Backup and Settings
-come back at the scroll position you left them at; Ask opens at the newest
-message; a door that goes somewhere specific (**Open in Projects**, **Connect an
-agent**) starts at the top. If your system asks for **reduced motion**, the
-swap is instant, with no fade at all. Switching to another knowledge folder
-clears what the places remember, so the next visit reads the new folder.
+Press a place on the rail and it opens at once with what it last knew; news is checked in the background and redrawn in place. Your brain, Agents' brain, Backup and Settings come back where you had scrolled to; Ask opens at the newest message. If your system asks for **reduced motion**, there is no fade.
 
-### What changed in v3.64.0, and why
+If you typed something into a panel that is still open and press another place, the app first asks **Discard what you typed?** **Keep editing** stays, **Discard and go** leaves.
 
-The rail went from five entries and a divider to **three and no divider**. The reason is the
-second audience: a person who came here to give their agents context saw a rail whose first three
-buttons were all about building a wiki, and a line telling them the part they wanted was the
-"advanced half". Meanwhile **Add** and **Shared Brain** both act on *one domain* and both made
-you leave the domain you were looking at to use them — so they moved onto that page, as sections
-of it, where the domain is already in front of you.
-
-Nothing was removed. Both full-page views still exist, still answer to their own addresses, and
-still restore if one of them is where you left off. What changed is where you reach for them
-first.
-
-### What changed in v3.49.0, and why
-
-All three came from one long-time user's report, and each is worth stating
-because you may have built habits around the old behaviour:
-
-- **The icons now have names.** He could not tell the Shared Brain icon from
-  the Project context (now Projects) icon, and the upload arrow did not read as *Add*; he was
-  hovering and waiting for tooltips. A tooltip costs a hover every time and
-  does not exist at all for keyboard navigation, so the names are on screen.
-- **Add moved from fifth to second.** It was behind Shared Brain and Agent
-  memory — two screens a new user has neither joined nor filled — even though
-  adding material is the second thing anyone does.
-- **The logo does something.** It was decoration that swallowed your click.
-
-The rail is slightly wider than before to hold the captions at every text size,
-including the largest.
-
+<a id="what-changed-in-v3640-and-why"></a><a id="what-changed-in-v3490-and-why"></a>
 ### Four things are not rail destinations
 
-**Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a conversation answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. *(v4.5.1)* When the overlay holds text you typed into one of its fields (a folder path, an agent's name), a click outside it does not close it — use **Esc** or **✕** — and a rail press first asks **Discard what you typed?** (**Keep editing** stays; **Discard and go** goes). See [§11](#11-read-a-wiki-page).
-
-**Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
-
-**Add** lives inside a domain too, as of v3.64.0 — the **Add** tab of the domain page (the **Add** section until v4.4.0),
-where the files land. It is the same panel, not a copy of it. The full-page Add view has no
-button any more; it still opens if it was the last screen you used.
-
-**Shared Brain** is the same shape: the **Shared Brain** tab of each domain page shows the
-connections *that* domain contributes to. Since v4.7.0 you turn the feature on, join a group or set
-one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the
-tab's own buttons); the full view is still there, in Pro (**Open the Shared Brain page**). See [§7b](#7b-the-three-places--ask-knowledge-context).
+- **Reading a page** happens in a panel that slides over the page: press a citation in an answer, or a page in a list. **Esc**, the ✕ or a click beside it closes it. See [§11](#11-read-a-wiki-page).
+- **Health** is a tab of each domain's page, because a problem always belongs to one wiki. See [§17](#17-wiki-health).
+- **Adding a source** is the **Add** tab of each domain's page, and the button **Add a source** on Home. See [§8](#8-add-a-source).
+- **Ask**: see above.
 
 ### How help works in the app
 
-Every screen in The Curator explains itself the same way. Once you know the
-shape you can stop reading it and just use it.
+A small **ⓘ** sits after a title. Click it to open a short explanation; click again or press **Esc** to close it. Inside: one plain sentence, sometimes a small picture or table, up to three short points, and a card at the foot that opens the right section of this guide in your browser.
 
-**The mark.** A small violet **ⓘ** sits at the end of a title or a block
-heading. Click it to open a panel with a violet left edge; click again, or
-press **Esc**, to close it. That is the whole affordance everywhere in the
-app: one colour, one shape, one meaning — "there is an explanation here."
-
-**What is inside the panel (since v3.71.0).** Every ⓘ opens the same shape,
-top to bottom:
-
-| Part | What it is |
-|---|---|
-| **Lead** | One plain sentence — what this thing is, in your own words |
-| **Picture** *(sometimes)* | A small diagram, a table or a short list of steps — the fastest way to show, not just tell |
-| **Points** | Up to three short lines, one idea each, each with a small icon |
-| **Try** *(sometimes)* | One sentence naming a control on this same page, worth pressing |
-| **User guide card** | A link at the foot of the panel — book icon, the section title, and an arrow showing it opens in your browser |
-
-An explainer is written for someone who has never read this guide and never
-will; anything longer than that lives here, one click away behind the card.
-
-**Nothing you need is hidden behind it.** Explanations fold. These never do:
-
-- **warnings and banners** — a warning you have to click to find is not a warning
-- **what something costs** — the price stays on the button
-- **refusals and errors** — including the reason a scan would not start
-- **the result of something you just pressed** — a self-test outcome, a saved
-  confirmation, a validation message
-- **anything that depends on the state of your project** — an explainer reads
-  true whether you have one document or a hundred, so it never says "nothing
-  here yet" or "Start here."
-
-If a fold is open when the screen refreshes underneath you, it stays open.
-
-**Since v3.67.2, one rule also separates a passing confirmation from a warning.** Confirmation of
-something that just worked — a copy, for instance — appears briefly in the bottom-right corner and
-closes on its own; it never carries a cost, a destructive outcome, a failure, or anything still
-blocking you. Anything that qualifies as one of those stays on the page, unfolded, exactly as the
-list above already required — a warning, a cost, a refusal and a result never move to the
-corner and time out.
-
-**Every top-level ⓘ opens with the same frame.** Brain → Shared Brain → Agent memory, in
-that order, with "you are here" marked on the place you are reading from — because everything in
-The Curator is one connected system: build a brain from what you read, share it with a
-team, and give it to your agents. See [What is this app?](#1-what-is-this-app).
-
-**The block shape is no longer Settings-only.** A heading, a short lede with its ⓘ at the end, a
-body, and a hairline before the next block — that is now a shared piece any screen can be built
-from, and [Project context](#project-context--what-the-screen-shows) was the first outside Settings to
-use it (*v3.55.0*). Since v4.3.0 the Projects page is built from the newer [shared
-kit](#the-shared-kit-v430) instead, and each of its tabs opens with one sentence and a **How this
-works** door — the same ⓘ mechanism, with a word on it.
+**Nothing you need is hidden behind it.** Warnings, what something costs, refusals, errors and the result of what you just pressed are always on the page itself. A short confirmation of something that worked (a copy, for example) may appear in the bottom-right corner and close by itself; a warning, a cost or a failure never does.
 
 ### Buttons — what the look tells you
 
-Buttons are a system, not a palette. **The look is the button's job, not its
-importance**, and it is the same on every screen:
+The look says what kind of press it is, the same on every screen:
 
-| Look | Name | What it means | Example |
-|---|---|---|---|
-| **Filled violet** | primary | *The* action that finishes the step in front of you. There is at most one per card, row or panel | **Choose files**, **Connect Codex**, **Save scan limits** |
-| **Outlined** | secondary | Every other real action — fetch, test, inspect, go back | **Check for updates**, **Run self-test**, **Copy it myself** |
-| **Plain text, no box** | ghost | Reversible or dismissive: Cancel, Dismiss, Close, Copy, Skip, Disconnect | **Copy**, **Cancel** |
-| **Violet tint with a ✦** | spends money | This one makes a paid AI call — and the estimate is written on the label | **Add**, **Start batch**, **Save to wiki**, **Verify AI connection · $0.0001** |
-| **Red tint** | destroys data | Deletes something. Filled red only ever appears **inside a confirmation dialog**, where deleting *is* the action you came for | **Delete**, **Revoke** |
+| Look | What it means | Example |
+|---|---|---|
+| **Filled violet** | *The* step in front of you. At most one in a card, row or panel | **Choose files…**, **Connect**, **Copy "continue" prompt** |
+| **Outlined** | Every other real action | **Check for updates**, **Change who plans**, **Check again** |
+| **Plain text, no box** | Reversible or dismissive | **Cancel**, **Close** |
+| **Violet with a ✦ and a price** | This one makes a paid AI call, and the estimate is on the button | **Add 2 to the wiki**, **Save to wiki** |
+| **Red** | Deletes or removes something. Filled red appears only where you confirm it | **Delete…**, **Delete domain** |
 
-Two things follow from that, and both are deliberate:
+The mouse pointer turns into a **hand** over anything you can press, and into **not allowed** over a control you cannot use right now.
 
-- **The buttons that cost you something are never the most inviting thing on
-  screen.** A paid or destructive action is *tinted*, never filled and never
-  glossy, so a filled violet button is always safe to press.
-- **A panel with two filled buttons is a bug**, not a choice. If you see one,
-  it is worth [reporting](https://github.com/talirezun/the-curator/issues).
-
-Buttons come in two heights and you do not have to think about which: a button
-standing on its own in a section is the regular size, and a button inside a
-card, a row or a table is the small one.
-
-**The pointer tells you what you can press (v4.2.0).** Anything that opens or does
-something — a button, a row, a menu item, a link — turns the mouse pointer into a
-**hand** when you point at it; a control you cannot use right now shows the
-**not-allowed** pointer instead, and plain text and empty space keep the arrow. In every
-drop-down menu (the model picker, **+ Add a domain**, the
-reading budget, the filters) the row under the pointer, or the one the arrow keys are on,
-is **highlighted** in both the dark and the light theme. Before v4.2.0 the pointer never
-changed and the highlight was invisible in the dark theme, so a menu that worked read as
-broken.
-
-### Where did that tab go?
-
-If you used The Curator before this release, this is the whole map:
-
-| The old tab | Where it is now |
-|---|---|
-| **Ask** | **Ask** in the rail, first. Picking a domain is the composer's **Domain** picker (v3.72.0; was a **DOMAINS** pill row above the thread, v3.64.1 → v3.71.x), not a dropdown, and the conversation list now spans every domain at once rather than one domain at a time — see [The Ask interface](#the-ask-interface). It is no longer the screen the app opens on — see [Which screen you land on](#which-screen-you-land-on). |
-| **Add** | Gone as a rail destination since v3.64.0. It is the **Add** tab of each domain's page in **Domains** (v4.4.0; the **Add** section before it) — the same panel, on the page that names where the file will land. The full-page view has no button any more; it opens only if it was the last screen you used. |
-| **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in Ask. |
-| **Health** | Gone as a destination. It's the **Health** panel inside each domain in **Domains**. |
-| **Domains** | **Domains** in the rail. Now the hub, and since v3.64.0 the host of everything that acts on one domain: overview, add, pages, projects, Shared Brain and wiki health. |
-| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; since v4.7.0 you enable the feature, join a group or set one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the tab), and the full view is reachable in Pro (**Open the Shared Brain page**). |
-| **Backup** | **Backup**, in the rail *footer*. |
-| **Settings** | **Settings**, in the rail *footer*. |
-
-### The previous interface is gone, as of v3.41.0
-
-Through v3.40.0, the old seven-tab app kept running alongside the redesign at `/old`. **v3.41.0 deleted it outright** — `index.html`, `app.js`, `styles.css` and `markdown.js` are no longer on disk, and `http://localhost:3333/old` now redirects straight back to `/`, the redesigned interface. There is no way to reach the previous interface any more, in the browser install or the Mac app.
-
-If you were relying on the old interface for OpenRouter's absence there, or for anything else — that distinction no longer applies, because there is only one interface now. Everything works exactly as it did before in the redesigned interface — same server, same files on disk, same wiki.
-
-The one-time "The Curator has a new look." notice and its **Use the previous interface** link were part of the same deletion and no longer appear.
+<a id="where-did-that-tab-go"></a><a id="the-previous-interface-is-gone-as-of-v3410"></a>
+**Coming from a version before v3.64.0?** Add, Pages and Health of one domain are on that domain's page in **Your brain**; Shared Brains are in **Team's brain**; Ask and Add are also buttons on Home; Setup, Backup and Settings are at the bottom of the rail. The old interface at `/old` was removed in v3.41.0.
 
 ### Project context — what the screen shows
 
 > **A project is a notebook your agent harnesses share: they read it when they start, and write in
-> it when they stop.**
+> it when they stop.** An **agent harness** is the app an AI agent runs in: Claude Code, the Claude app, Codex, Antigravity, OpenCode and the like.
 
-An **agent harness** is the app an AI agent runs in — Claude Code, Claude Desktop, Codex, Cursor,
-Antigravity, opencode and the like. Since 6.1 the page says **agent harness** everywhere, in Simple
-and in Pro *(until 6.1 Simple's headings said "agent" and Pro's columns "harness")*. The words on
-disk and in the MCP tools did not change.
+Open **Agents' brain** and pick a project in the sidebar. The page has a header and **three tabs, the same in Simple and in Pro**:
 
-The rail item is **Projects** *(v4.3.0; it was **Context**, and the page was titled **Project
-context**, from v3.62.0 to v4.2.x — same screen, same files on disk, same MCP tools)*. The page is
-headed **Agents' brain / Projects**. Pick a project in the sidebar and the page shows **one
-project**: a header, then **three tabs — Handoffs · Agent harnesses · What they read** — the
-same three in Simple and in Pro. *(v4.13.0, owner decisions N-9 to N-17: the first tab was
-**Next time** from round 3 until v4.12.x, and **Now** before that; the third was **Starting
-kit** until round 3. The remembered-tab ids on disk did not change.)* While the project is orchestrated
-(v4.18.0), the first tab reads **Tasks** instead of **Handoffs**: [§13f](#where-you-see-it).
+| Tab | The question it answers |
+|---|---|
+| **Handoffs** | Where does the work stand, who can go on, and does anything need me? |
+| **Agent harnesses** | Where is each agent connected, and what is missing? |
+| **What they read** | What does every agent read when it starts? |
 
-**The words on this page (v4.13.0).** A **save** is one write by an agent harness. A **handoff** is
-what a save leaves for the next agent (until v4.13.0 the page said *note*). The **latest handoff**
-of each agent harness on each computer is kept in full; an older save keeps only its headline. The
-files on disk keep their names — `state/`, `current.md`, the `scope` argument — see [The word on
-screen and the word on disk](#the-word-on-screen-and-the-word-on-disk).
+While one agent plans the work, the first tab is called **Tasks** ([what you see then](multi-harness-guide.md#what-you-see)). How to work with several agents, several computers or other people is in its own guide: [One project, several AI agents](multi-harness-guide.md).
 
-![The Projects page as it was in release 6.1, before round 3, on the synthetic demo workspace, light theme: the header with its sentence and the Connect an agent harness button, the relay for the last 7 days with its next-session page, a Who can continue from it list, an amber needs-you band and the tabs Now, Agent harnesses and Project context. Round 3 and v4.13.0 replaced this layout; the diagram below shows the page as it is now.](images/curator-projects-page.png)
-
-*This picture predates round 3 and shows an old layout. The diagram below describes the page as it is now.*
+**Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full; an older save keeps only its headline.
 
 ```text
-┌─ Agents' brain / Projects ──────────────────────────────────────────────┐
-│ exhibit-site ⓘ                     [Connect an agent harness]   [···]        │
-│ Claude Code and Codex can continue from Claude Code's handoff, 8 min ago.     │
-│                                                          ◆ 1 need a step      │
-├───────────────────────────────────────────────────────────────────────────────┤
-│  Handoffs  │  Agent harnesses  │  What they read                              │
-├───────────────────────────────────────────────────────────────────────────────┤
-│ Needs you            ◆ Codex · Instructions old           [Fix]  [›]          │
-│ Latest handoff   (Claude Code · this computer · 8 min ago)  ›  opens it       │
-│    headline · one line · 3 next steps · 1 open question · 2 more parts        │
-│        └──► Who can continue on this computer:  ✓ Claude Code   Resumes       │
-│                                                  ◆ Codex  Instructions old    │
-│ Handoffs · last 7 days                                                        │
-│   Mac mini     ●──●────●●──────◉ ┊ now      (every dot opens that save)       │
-│   MacBook Pro  ──●─────────●──── ┊                                            │
-│ Earlier work (3)                                                       ›    │
-│ Every save   41 saves = 4 handoffs kept in full + 37 replaced …          ›    │
-└───────────────────────────────────────────────────────────────────────────────┘
+Agents' brain / Projects                                   [Setup for this project]
+exhibit-site ⓘ
+Claude Code and Codex can continue from Claude Code's handoff of 8 min ago.
+This computer: Studio Mac · Rename · 2 computers
+
+ Handoffs ◆1     Agent harnesses 3     What they read
+────────────────────────────────────────────────────────────────────────────────
+NEEDS YOU
+  Antigravity has 1 of the 2 Curator skills                    [Fix in Setup]  ›
+LATEST HANDOFF ⓘ
+  Claude Code · Studio Mac · 8 min ago      WHO CAN CONTINUE ON THIS COMPUTER
+  First column steps on the Studio Mac  ──►   Claude Code    ✓ Can continue  ›
+  2 next steps · 1 open question        ──►   Antigravity    ◆ 1 of 2 skills ›
+  [Copy "continue" prompt]
+HOW IT TRAVELS          this computer ── GitHub ── your other computer
+HANDOFFS · LAST 7 DAYS ⓘ
+  Studio Mac      ●──●────●●──────◉ now       (press a dot to open that save)
+  Travel MacBook  ──●─────────●────
+Earlier work (3)                                                              ›
+Every save                                                                    ›
 ```
 
 #### The header
 
-| Part | What it holds |
-|---|---|
-| **Brain kicker and title** | *Agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section) |
-| **One line of state** | What is really on disk and on this computer: who saved last and which agent harnesses can continue from it (*"Claude Code and Codex can continue from Claude Code's handoff, 8 min ago."*), with a **◆ N need a step** count while any need you (off the Handoffs tab the count is a link that opens the Handoffs tab's **Needs you** list), and a **Checking…** mark while the setup check runs |
-| **Setup for this project** | **Always secondary** (outlined). It opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) docked beside the page at this project. The view's one primary button is elsewhere (below) |
-| **"···"** | **Copy the instructions** (the block for the file your agent harness reads, [§13b](#making-sure-your-agent-actually-does-it)) |
-
-There is no page-wide at-a-glance band and no page-wide needs-you band. Each tab draws its own
-picture under the tab strip, and **needs-you items live in exactly one place: the top of the
-Handoffs tab**. **Check again** is on the Agent harnesses tab.
-
-<a id="the-picture-at-a-glance"></a>
+The project's name with **ⓘ**; one sentence saying whose handoff is the newest and which agent harnesses on this computer can continue from it; this computer's name (**Rename**); and one button, **Setup for this project**. It opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) beside the page at this project: its folder, instruction files, agents, **Orchestrate this project** and **Work with other people**. The page itself never connects or repairs anything: pages show, Setup does.
 
 #### The picture at a glance
 
-Each tab has one picture of its own, under the tab strip.
+Each tab has one picture: the **saves timeline** on Handoffs, the **grid** (a table in Pro) on Agent harnesses, and **What they read at the start** on What they read.
 
-| Open tab | The picture |
-|---|---|
-| **Handoffs** | **Handoffs · last 7 days** — the saves timeline, in Simple and in Pro: every save a dot on a straight lane, one lane per computer, a dashed *now* line, the latest handoff a ringed dot. **Every dot opens that save** in the drawer. Pro adds **7 days · 30 days · All**, one lane per agent harness × computer, and saves per day |
-| **Agent harnesses** | **The grid** — agent harness × computer ([below](#the-tabs)) |
-| **What they read** | **What they read at the start** — the start drawn to scale against the window, *measured just now* ([below](#the-tabs)) |
+On the timeline each save is a dot, one lane per computer; saves close together are one dot (*"N saves"*), and the ringed dot is the latest handoff. **Press a dot to open that save.** Pro adds **7 days · 30 days · All**, one lane per agent harness on each computer, and saves per day.
 
 <a id="the-needs-you-band"></a>
 
 #### Needs you — the one home of needs-you items
 
-At the top of the **Handoffs** tab, **Needs you** lists everything that needs a step from you,
-**one row per problem** and nowhere else on the page. *(Until v4.13.0 this list was called
-**Before your next session**, on the Next time tab.)* Each row has the **effect** as its title
-(for example *"Codex · Instructions old"*), the server's sentence as the detail line, **one fix
-button**, and a **›** that opens the row's drawer with its steps. The first row's fix is the view's
-**one primary button**. A fix appears once on the page. Amber means *needs you*, and only that: a
-warning that asks for nothing stays a plain notice. Every other place that names a project's need —
-Home, the grid on Agent harnesses — links here with **Fix it in Handoffs ›** (it was *Fix it in
-Next time ›*).
+At the top of the **Handoffs** tab, one row per problem: what is wrong as the title (*"Antigravity doesn't know this project"*), one line of detail, one button, and usually a **›** with more. The button is almost always **Fix in Setup**; for a newer handoff that waits on GitHub it is **Back up now**. The number on the tab counts these rows. ◆ and amber always mean *this needs you*, nothing else.
 
-The reason words are a **closed list**. They say the effect; the cause is the detail line:
-
-| Reason word | Means |
+| Word beside an agent harness | What it means |
 |---|---|
-| **Not connected** | The agent harness cannot reach The Curator from this computer |
-| **No skills** | It has no skills for The Curator on this computer (or a skill folder it cannot load) |
-| **No instructions** · **Instructions old** | The project's instruction file lacks the Curator block, or has an old one |
-| **Saves under another name** | Its save went under another name (another harness's name, or `main`) |
-| **No save yet** | Everything is set up and only its first save is left |
-| **Folder not set** | This project's folder is not set on this computer and a harness is waiting on it |
-| **Not connected here** | Not installed or not set up on this computer; a quiet **Fix in Setup** is offered, never amber |
-| **Connected · entry not found** | Not a need (grey, with an ⓘ): the harness reaches The Curator from this computer — it called here in the last 3 days — but its settings file was not found, so The Curator can't confirm how it connects. It still counts as in use |
-| **Lost its connection** | Needs you (Setup): its settings entry is not found and it has made no call from this computer for 3 days; **Reconnect** opens its Connect step |
+| **Can continue** | Nothing to do: it has read or saved this project on this computer |
+| **Ready to start** | Nothing is missing, it has just not opened this project here yet. Say "continue" in it |
+| **Not connected** · **Not connected here** | It cannot reach The Curator from this computer. Amber only when it works on this project here |
+| **No skills** · **1 of 2 skills** | One or both Curator skills are missing on this computer |
+| **No instructions** · **Instructions old** | The project's instruction file has no Curator section, or one that no longer works |
+| **Saves under another name** | Its save went under another name, so it starts blank next time |
+| **Wrong project** · **Instructions cut off** | The file names another project, or the section stands too far down to be read |
+| **Lost its connection** | Its settings entry is gone and it has not called for 3 days. **Reconnect** is in Setup |
+| **Connected · entry not found** | Not a need. It works from here, but The Curator cannot find its settings entry |
+| **Folder not set** | Not a need. This project's folder is not set on this computer; a quiet line offers the door to Setup |
+| **Update available** | Never a need: older skills or an older instruction section still work |
 
-Skills from an earlier release of The Curator are **never** a need (v4.17.0): they still work, so the
-harness reads ✓ and its skills line says *Update available · still works*, with **Update the skills**
-(one press, through Setup: a preview, a copy of the old folder, and Undo) where The Curator can write the
-harness's skills folder, and the download elsewhere. Skills that match no version this app shipped —
-newer than this app, or changed by you — read *newer than this app, or changed by you* and are left as
-they are; The Curator never puts its older copy over them without asking.
+The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put aside on Home (**Not now · back in 3 days**) stays visible here in grey.
 
-On **Home** (not here), a project's optional need — *Instructions old*, a set-up
-prompt — can be put aside with **Not now · back in 3 days** ([§7d](#home--what-needs-me-anywhere)).
-*Saves under another name* and *Not connected* for a harness in use are never offered that.
-
-A row's title is never a file path: a folder is named by its last name (the full path is in the
-drawer, and in Pro's detail line). When the problem is a file in the project's folder — the
-folder isn't marked as this project yet (no `.curator-project`), it names another project, or
-that file isn't committed or pushed — the fix is **Copy a message for your agent harness**: a
-message asking your agent harness to make that one change and to commit and push it. You paste
-it into the agent harness; The Curator never writes to the folder and never asks you to run a
-command. When the folder's `.curator-project` names another project, the row's line says
-*"names another project, or this is the wrong folder"* — The Curator cannot tell which is wrong —
-and its **›** opens this project's instructions drawer, where **Change folder** is, if the folder
-setting is the mistake.
-
-When an agent harness **on this computer** saved under another name (**Saves under another
-name**, *"under “main”"*), the fix is **Copy the fix message**: a message to that harness telling
-it to save under its own name from now on, to update the old agent instructions of its instruction file
-when it is old (your own lines stay), and to save once now. It carries the same instructions
-**Copy the instructions** copies.
-
-A save **another computer** made under another name is that computer's matter: a plain notice,
-never a needs-you row here.
-
-**When nothing needs you**, **Copy "continue" prompt** (on the latest handoff) is the page's one
-primary button.
-
-**Before the first save** the tab shows a three-step rail — **Connect an agent harness → Give it
-this project's instructions → Let it save once** — with the pending step's one button (**Copy the
-instructions** / **Show the file**, then **Copy the first message**), and *"No handoff yet"* where
-the latest handoff will be. Anything that already needs you — a folder without its
-`.curator-project`, an instruction file that names another project, another copy of the project on
-this computer — is listed **under the rail** in **Needs you**, and counted on the header (**◆ N
-need a step**), on the tab and on the project's sidebar row; the rail's pending step keeps the
-page's one primary button, so the rows' fixes are secondary. A press appears once: a row whose fix
-would be the rail's own button (**Copy the instructions**) opens its agent harness's steps instead.
-The sidebar, the header and the tab always show the same count.
-
-<a id="the-tabs"></a>
+**When nothing needs you**, **Copy "continue" prompt** is the page's one main button.
 
 #### The tabs
 
-| Tab | Simple shows | Pro adds |
+| Tab | Simple | Pro adds |
 |---|---|---|
-| **Handoffs** | **Needs you** (above). **Latest handoff** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **Latest handoff** drawer. Lines from the card flow into **Who can continue on this computer**: one pick per agent harness with a state word — **✓ Can continue**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then the saves timeline **Handoffs · last 7 days** (the tab's picture; every dot opens that save), with its legend in the ⓘ (not four lines under it). Then two rows: **Earlier work (N)** — the latest handoff of earlier work, kept in full, grouped by agent harness (*"the latest handoff of earlier work · kept in full · Claude app 41 · Antigravity 3"*) — and **Every save**, which says what was kept (*"817 saves in the last 7 days = 48 handoffs kept in full (3 latest + 45 older) + 769 replaced (headline only) · 2 computers"* in Pro; Simple says *"817 saves in the last 7 days · 48 can be opened in full · 2 computers"* — one window, physical computers) and opens a table of every save in the range | **7 days · 30 days · All** on the timeline; one lane per agent harness × computer instead of one per computer; **saves per day** under the axis; the name each save was saved under, in the save drawers |
-| **Agent harnesses** | **One grid: agent harness × computer** — this computer first, then each of your other computers *"as of its last backup, ‹age›"*. A cell is one mark and one word: **✓ Can continue**, a ◆ reason (*Instructions old*) with **Fix it in Handoffs ›** (the fix lives once, in the Handoffs tab's **Needs you**), or **Set up later · ‹reason›** for a harness not in use on this computer (no ◆; **I use it** in its drawer brings the ◆ back); under it **● in use now**, *open now* or *used ‹age›*. **The Claude app** is one row, with *Code tab* under its name: its Code tab is an agent harness that can continue from Claude Code's handoffs; its chat is never a row here (v4.13.0). A **Claude Code (terminal)** row (the Terminal, VS Code, JetBrains) is shown only when its own setup is found on this computer or it was used here; otherwise one quiet line says *"Claude Code in the Terminal, VS Code or JetBrains: not set up here"*. Another computer's cell says only what its saves prove — *"Saved 25 min ago · setup not known here"* or *"No save there"*; when that harness has a newer save from there on GitHub that is not here yet, the cell says so, and **Back up now** brings it in — and the line under the grid says: *"For other computers we only know what they saved — not their setup."* A harness's name opens its drawer (its four checks, what other computers' saves prove). **This project's instructions**: one row per file (*"✓ CLAUDE.md · current + your edits"*; an earlier section reads *Update available · still works*, never ◆; your own section reads *your own instructions*; a linked `AGENTS.md` is one file with its target), one **Fix in Setup** in its own column when a file needs you, and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-connecting-an-agent-harness-in-the-app) | Under the grid, the steps table with *"checked … ago"* and **Check again**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*). *Can't check here* is a marker with an **ⓘ** that says why — for example, the skills can be in your Claude account, which The Curator can't read — and, when the harness can continue anyway, *It still can continue: it saved from here.* No prose in a cell. Since v4.13.0 the table has **no "Another computer" column and no "Next time" column**: the grid above says both, per computer, by name. **Skills on this computer** (one row per skills folder, which harnesses read it, **Up to date** / **Works** — skills from an earlier release read *update available · still works*, never a need) |
-| **What they read** | **What they read at the start** — the picture to scale, *measured just now*, with **Window size** chips and **Change window or budget…**; then three rows, each opening the drawer on the right with the row kept selected: **Brief** · **Foundations** (**Add a document…**) · **Your brain and Team's brain** (**Add a brain…**) | Token figures instead of words; nothing else is Pro-only |
-
-**The picture on What they read** *(v4.13.0)*. The headline is what every agent harness reads at the
-start (*"≈3,800 words"* in Simple, tokens in Pro) and its share of the window (*"2% of a 200k
-window · … left for the work"*). Under it, the start is drawn **to scale** against the window, then
-**enlarged**, in named parts, in the order an agent meets them: **The Curator's guide** (how to use
-The Curator) · **Brief** · **Latest handoff** (where the last agent stopped) · **Recent saves
-(headlines)** (one line per save) · **List of the other documents** (so an agent can ask for one) ·
-the **foundations, always read**. When you have set your agent harness's own share, it
-is drawn beside The Curator's part, labelled *your estimate*. The picture is measured again after
-every change on the tab and when the window comes back into focus; *measured just now* says when.
-The **Window size** chips (200k, 400k, 1M and this computer's setting) redraw the picture against
-another window — a comparison only, nothing is saved. A start that does not fit the window says so
-in both modes: *"The start does not fit this window."*
-
-**Change window or budget…** opens one drawer with three pickers: **Window** (the context window of
-the model your agent harness uses — for this computer), **Reading budget** (caps only the
-foundations read at the start — for this project) and **Your agent harness's share**
-(your estimate of what the agent harness itself puts in the window — never measured; it changes
-only the picture). A budget or share saved before v4.13.0 that is not one of the presets stays as
-its own option (*Custom · …*, *Your own · …*) — never swapped for a preset. *(Until v4.13.0 these
-pickers were the **Reading budget** row and its drawer.)*
+| **Handoffs** | **Needs you** · **Latest handoff** with **Who can continue on this computer** · **How it travels** · the timeline · **Earlier work (N)** · **Every save** | The time range, a lane for each agent harness, saves per day, the name each save went under |
+| **Agent harnesses** | The grid: agent harness × computer, then this project's instruction files | A table **instead of** the grid, with the four checks for each agent harness, and **Skills on this computer** |
+| **What they read** | The picture in words, then **Brief**, **Foundations**, **Your brain and Team's brain** | The same in tokens, and buttons that redraw the picture for another context window size |
 
 #### The sidebar marks
 
-Each project row in the sidebar is **two lines**: the name, then *"‹agent harness› · ‹age›"*, with
-**one mark** at the right from the project's **last-known reading**: **◆ n** when n steps need you,
-**✓** when an agent harness can continue, **○** before a first save, and the turning mark while the
-open project is being checked. A project never checked on this computer has no mark.
-
-<a id="the-drawer--one-reader-on-the-right"></a>
-
-#### The drawer — one reader on the right
-
-Details open in a **drawer**: the app's one reader on the right, the same panel that opens a wiki
-page or a handoff, holding a drawer instead. Every drawer follows **one pattern** (P7-13):
-
-| Part of a drawer | What it holds |
-|---|---|
-| **Head** | A small kicker (*agent harness*, *project*, *reading*), the title and **ⓘ**, the state's marker and one line |
-| **Body** | What the drawer is for (below), in groups with route labels (*this computer only*, *the project's git*) and **one action per line** |
-| **Steps** | Where there are steps, ONE boxed **steps rail**. Before you pick an app or agent harness it is a **preview** — numbers only, nothing marked. After a pick it is a **to-do rail**: done steps ✓, the step you are on a **ring** in the brain's colour, every step at full contrast. A form you fill in order (start or join a Shared Brain) is a **wizard rail**: the same box with *Step N of M* on it and the later steps dimmed. ◆ is never on a rail — it only means *needs you* |
-| **Footer** | A destructive button on the left, when there is one, and the main action or **Close** on the right. The footer stays **pinned** at the bottom while the body scrolls, so its buttons are never cut off |
-
-Focus moves to the drawer's title when it opens and **Tab stays inside** it. **Esc**, **✕** or
-**Close** shuts it, and focus returns to the row or button that opened it. A file or a sheet opened
-**from** a drawer (**Show the file**, **Open this project in ‹harness›**) takes its place; closing
-it brings the drawer back. A drawer that is open while the page re-checks follows the new reading
-in place.
-
-| Drawer | Opens from | Holds |
-|---|---|---|
-| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it can continue: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15) — a boxed rail where the step you are on is a **ring** in the brain's colour (◆ is never on a rail; it only means *needs you*). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, which in Simple says the difference **line by line in one sentence** — *"3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept"*, or *"The Curator's part is current · your 2 lines stay"* — and in Pro adds, under that sentence, the word-level difference without colour (no markdown code ticks): a gutter word *yours* or *current* on a current block; on an **old** block the lines that are only in your file say *old Curator words* when they are The Curator's own earlier wording, which the update replaces, and *in your file* otherwise — never *yours*; folded in Simple, open in Pro. When your edits say "not" or "never", ONE line says so **outside** the fold, in Simple and Pro alike: *Your edits say "not" or "never" · **Show your edits*** — the button opens the fold, so you can check an edit such as "never save" that your agent harness would obey.) · **The proof · this computer** (*Saved … under its own name*, or *Saved under another name*). Footer: **Show the file** and **Remove from this computer's list**; a fold **What The Curator read, in full** (open in Pro) |
-| **This project's instructions** | The file chips and the **›** on Agent harnesses | The line under the title counts the files by state (*"1 old · 1 missing"*, *"2 current"*). When a file is old, the update comes **first**, above the files: the **"Update AGENTS.md · 3 steps"** rail and its one main button (see below). Then one group per file (*"Read by Codex · the project's git"*) with its word and the difference fold (a one-sentence line summary in Simple; the word-level runs in Pro); a **Project folder** group (**Change folder** / **Set the folder…**). Each file says whether it is *saved in the project* (and sent to GitHub) — never git's "committed". The update rail: **Copy the instructions** → **Replace the old agent instructions** (keep your own lines) → **Save the change to the project**. Buttons: **Copy the instructions** (primary) and **Copy a message for your agent harness** — a message asking the harness to replace only the old agent instructions, keep your lines, keep the block at the top, then commit and push, with the current instructions appended. **The app never writes the file** |
-| **Latest handoff** | The Latest handoff card | Every part of the handoff, and how many earlier saves that agent harness made. **Delete this handoff and its journal…** on the left (it asks first), **Copy "continue" prompt** on the right. The full reader is [Reading a handoff](#reading-a-handoff) |
-| **A save** | A dot on the timeline, a row in **Every save** | *"Latest handoff · kept in full"* or *"Older handoff · only its headline is kept"*, then **This save**: who, where, when. A dot that holds several saves close together lists them, each a press. The full text only for a kept handoff; an older save says what replaced it. Footer: **Copy "continue" prompt** on the latest, **Open the latest handoff** on any other |
-| **Earlier work (N)** | The Earlier work row | The latest handoff of earlier work, grouped by agent harness, each kept in full and opening its own drawer |
-| **Every save** | The Every save row | The sum (*"N saves = … kept in full + … replaced (headline only)"*), then a table — **Saved · Agent harness · Computer · Headline · Kept** (*in full* or *headline only*); Pro adds **Saved under**. Each row opens that save |
-| **Setup for this project** | The header's button | [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) |
-| **Brief** · **Foundations** · **Your brain and Team's brain** · **Change window or budget…** | The rows and the link on What they read | Described under [What they read](#what-they-read--what-every-agent-reads-first), below |
-
-**Motion and loading** *(P7-12)*. The setup check **starts the moment a project is selected**, in
-parallel with reading the project. The last good setup reading is **kept on this computer** and
-drawn at once after a relaunch, the header saying how old it is (*"as of ‹age›"*) and every
-*Can continue* it would draw said as *Checking…* until the fresh check answers — so the page never starts
-empty and never shows a stale "Can continue". A re-check over a reading the page already has is quiet:
-*"Checking…"* appears only if it takes longer than 400 ms (its place is kept, so nothing moves). A refresh
-**patches the page in place**: no blink, focus and scroll are kept. Panes that are loading show
-**skeletons in their final shape**. Every **Copy** says **Copied ✓** at once (and rolls back with a
-toast if the clipboard refuses). Hovering or focusing a tab **prefetches** its data. One motion
-vocabulary — 120 ms for feedback, 180 ms for panels — and reduced motion is respected. The kept
-reading lives outside the knowledge folder (`<user data>/.setup-readings/`), is never backed up, is
-private to your account, does not keep the text of your files (neither the word-level differences
-nor the lines that quote them), is **deleted with its project**, and is pruned — never served —
-once it is older than 30 days.
+**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Under it, **Agent harnesses** (*this computer*) lists every agent on this computer, also those that work on no project. Then your projects, in two groups: **Active · last 24 h** and **Idle**. Each row has the project's name, who saved last and when, and Setup's one word for it: **Ready**, **Needs you**, **Update available**, **Not committed yet** or **Folder not set**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). Pro adds **Filter projects…**. To **rename or delete** a project, open **Your brain → its domain → ··· › Projects… → Manage** ([§10](#projects-inside-a-domain)).
 
 <a id="status-markers"></a>
 
-**The status markers are a closed list** — each a shape, a word and a tone, never colour alone. (A
-check inside a drawer says its own word instead — *Done.*, *To do.*, *To fix.*, *Can't check
-here.*, *Not checked yet.*) Another computer's setup cannot be seen from here: it is drawn as a
-static **?** glyph and *"Can't be seen from here"*, never as a failure.
+#### The drawer — one reader on the right
 
-| Marker | Means |
-|---|---|
-| **Can continue** *(Ready in Pro's table)* | Nothing to do on this computer |
-| **Needs you** | One step from you — the fix is in **Needs you** on the Handoffs tab |
-| **Not connected** · **Not set up** · **Not yet** | Not set up on this computer, or not yet |
-| **Unknown** | The Curator could not check it here |
-| **Checking…** | A check is running |
-| **Failed** | Something did not finish; the notice beside it says why |
+Details open in a panel on the right, the same one that opens a wiki page. It has a title, the state with one line, the details, and its buttons at the foot, which stay on screen while you scroll. **Esc**, **✕**, **Close** or a click beside it closes it.
 
-**Most of the page is read-only.** Agent harnesses write the handoffs and the journal over MCP;
-the app shows them. Yours to change here: the **brief**, the **foundations** and their
-start state, the **brains** a project draws on, the window and reading budget, and — from the Agent
-harnesses tab — the setup of each agent harness. A handoff can be deleted ([Deleting a
-handoff](#deleting-a-handoff)); it cannot be edited.
+| It opens from | What is in it | Its buttons |
+|---|---|---|
+| An agent harness's name or **›** | What is in place and what is missing: **Connection**, **Skills**, **Instructions**, **Last read or save**, and what it saved on your other computers. Pro adds the facts (folder, saves in 7 days, hooks) | **Fix in Setup** when something is missing; else **Open this project in ‹harness›** or **Show the file** |
+| The instruction files | Each file, who reads it, and its state (*current*, *current + your edits*, *old instructions*, *missing*), with your own edits or what changed folded under it; the project's folder | **Show the file**, **Fix in Setup** |
+| **Latest handoff** | The whole handoff | **Copy "continue" prompt**, **Delete this handoff and its Save history…** |
+| A dot or a row of **Every save** | Who, where and when. The full text only if it is still kept | **Open the latest handoff**; delete, if it is kept |
+| **Earlier work (N)** | The latest handoff of earlier work, by agent harness, each kept in full | Each opens |
+| **Brief**, **Foundations**, **Your brain and Team's brain**, **Change window or budget…** | See [What they read](#what-they-read--what-every-agent-reads-first) | |
 
-**The sidebar** lists your projects under **+ New project**, which opens a **drawer inside Agents'
-brain** (it no longer jumps to Your brain): the name — slugged as you type, *"Will be created as
-“my-new-project”"* — checked while you type (a name The Curator keeps for itself, or one the domain
-already has, is refused before you press), the domain (the open project's, or a choice when you can
-write to several), and **Create project**. You land on the new project's page, where the brief and
-documents come later. With no domain you can write to, the drawer says so in one sentence. With no
-project yet the page says *"No projects yet. + New project adds one to a domain."* Each row is the domain's identity dot, the
-project's name, then a second line *"‹agent harness› · ‹age›"*, and one mark at the right from the project's last-known setup reading (**◆ n** needs you · **✓** can continue · **○** before a first save; none for a project never checked on this computer). With Pro on, a
-**Filter projects…** field sits at the top. The screen opens on
-the project written to most recently, and every age on it keeps moving while you watch.
+If your own edits in an instruction file say "not" or "never", one line says so outside the fold, with **Show your edits**: an edit such as "never save" would be obeyed.
+
+**The page shows; it does not write for your agents.** Yours to change here are the **brief**, the **foundations** and when they are read, the **brains** a project searches, and the window and reading budget. Agents write the handoffs. You can delete a handoff but not edit it.
 
 <a id="connect-an-agent--one-flow"></a>
 #### Connect an agent harness — one flow
 
-**This is Setup's flow, not a drawer of the project page.** Since v4.17.0 no page holds an installer: a project's **Agent harnesses** tab shows state and offers **Fix in Setup**, and the header's **Setup for this project** opens the same panel. The steps, the four automatic harnesses and Custom, and what each press changes are in [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), once.
+Connecting is Setup's job: **Setup for this project**, or **Fix in Setup** where something is missing. The steps are in [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), once.
 
 #### Connect a chat app (Your brain)
 
-A **chat app**, today the Claude app's chat, can search your domains (or a Shared Brain) and save to them. It needs the connection and the `my-curator` skill, and never a project, an instruction file or a first save. Your brain's foot door **Connect a chat app** opens **Setup › Connect your AI agent** docked beside the page, with the Claude app picked and **Knowledge** as its purpose; there is no second flow ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). The skill is an upload to your Claude account, which The Curator cannot see, so that row is never marked done. Claude on the web and on your phone cannot reach The Curator: it runs on your computer.
-
-**Simple and Pro** ([§7c](#7c-simple-and-pro)) are two layouts of the same data. A warning, a cost,
-a refusal, a confirmation and the result of something you pressed are on screen in both; every task
-on this page — connect an agent harness, fix one, add a document, choose what an agent harness
-reads at the start, set the reading budget, edit the brief, add a brain, back up, read or delete a
-handoff — can be finished with Pro off.
+A **chat app**, today the Claude app's chat, can search your domains (or a Shared Brain) and save to them. It needs the connection and the `my-curator` skill, and never a project, an instruction file or a first save. **Connect a chat app**, at the foot of Your brain's sidebar, opens **Setup › Connect your AI agent** beside the page, with the Claude app and **Knowledge** already picked. The skill is an upload to your Claude account; The Curator can check it only when that account keeps a copy on this computer. Claude on the web and on your phone cannot reach The Curator: it runs on your computer.
 
 ### How to choose the right context
 
-**The governing idea behind the What they read tab is one sentence: the right context, not all of it.** At
-the start of a session an agent needs three things — its **documents** (a few canonical
-documents marked **Always read**: conventions, decisions, architecture — whatever this project is
-actually built against), the **last note** (the latest handoff — where the previous session
-stopped), and the **brief** (your instructions). Everything else stays one request away —
-**When needed** — or out of the start entirely — **Hidden** — and the agent opens it by
-name the moment the task actually needs it. **The wiki is never loaded at session start at all** —
-your compounded knowledge is *searched*, not handed over, whenever an agent needs to look
-something up.
+**One sentence: the right context, not all of it.** At the start an agent needs three things: the **brief** (your instructions), the **latest handoff** (where the work stopped) and a few **foundations** marked **Always read**. Everything else stays one request away. **The wiki is never loaded at the start**: it is *searched* when an agent needs it.
 
-| Start state *(on screen since v4.3.0)* | Was called | Mark it when… | Example |
-|---|---|---|---|
-| **Always read** | read first | An agent should not start work here without it, every session | `conventions.md`, `decisions.md`, `architecture.md` |
-| **When needed** | on request | It matters sometimes, and an agent can ask for it by name when the task touches it | `roadmap.md`, an old design doc, a one-off spec |
-| **Hidden** | not at start | It should be kept and copied, but never even listed at the start — name it in the brief's *"Read before you…"* if an agent should still find it | reference material, an archived proposal, a large appendix |
-| *Leave in the wiki* | — | It is compounded knowledge — searchable, cross-linked, growing with every add — not a foundation at all | entities, concepts, summaries from Add |
+| At start | Mark it when… | Example |
+|---|---|---|
+| **Always read** | An agent should not start work here without it | `conventions.md`, `decisions.md`, `architecture.md` |
+| **When needed** | It matters sometimes, and the agent can open it by name | `roadmap.md`, a one-off spec |
+| **Hidden** | Keep it, but do not even list it at the start. Name it in the brief's *"Read before you…"* if an agent should still find it | an archived proposal, a large appendix |
+| *Leave it in the wiki* | It is knowledge that grows with every source | entities, concepts, summaries |
 
-The words on disk and in the MCP tools did not change (`read-first`, `on-request`,
-`not-at-start`; [the vocabulary table](#the-word-on-screen-and-the-word-on-disk)).
+**A short recipe:**
 
-**A short recipe, worked in curator-like numbers:**
-
-1. **Mark two or three documents Always read** — What they read › **Foundations** opens the list, and
-   each document's picker says **Always read**, **When needed** or **Hidden**. Not twelve — the marked set is what every session
-   pays for, and two or three is a reading plan; a dozen is the old behaviour with extra steps.
-2. **Pick Standard (16k tokens)** as the reading budget — What they read › **Change window or
-   budget…**, in both layouts — unless you already know you need more or less. A budget saved
-   before v4.13.0 that is no preset stays as its own option.
-3. **Read the picture.** Say your window is 1M tokens (Claude in Claude Code). The Curator's part —
-   brief ≈1.2k, handoff ≈2.1k, journal ≈0.4k, index ≈0.3k, two always-read documents ≈12k — is a
-   session start of **≈16k tokens, about 1.6% of the window**, and the What they read tab's picture
-   says *"2% of a 1M window"* with what is left for the work. Aim for **well under
-   10–15%**. If it is higher, mark fewer documents Always read or choose a smaller budget.
+1. **Mark two or three documents Always read** (**What they read › Foundations**, the picker in each row). That set is what every start pays for.
+2. **Pick Standard** as the reading budget (**Change window or budget…**) unless you know you need more.
+3. **Read the picture.** With a brief of ≈1.2k tokens, a handoff of ≈2.1k, recent saves and the list ≈0.7k and two documents of ≈12k, the start is **≈16k tokens: 1.6% of a 1M window, 8% of a 200k one**. Aim for well under 10 to 15%. If it is higher, mark fewer documents or choose a smaller budget.
 
 ### Start of a session and the context window
 
-**What an agent receives when it starts work on this project**: The Curator's guide, the brief,
-the latest handoff, the headlines of recent saves, the list of documents, and the text of the
-foundations marked **Always read** — up to a **reading budget**. *(Step ④ "Session
-start" from v3.67.0 to v4.2.x; the **What they read** tab since v4.3.0. Until v4.13.0 the tab
-held a **Reading budget** row and drawer; since v4.13.0 the pickers are behind **Change window or
-budget…** in the picture's head, in both layouts.)*
+**What an agent receives when it starts**, in this order: The Curator's guide, the **brief**, the **latest handoff**, the headlines of recent saves, the list of the other documents, and the full text of the foundations marked **Always read**, up to the **reading budget**.
 
-**On What they read, in both layouts.** The tab's picture, **What they read at the start**, says
-the start's size and its share of the window — *"≈3,800 words · 2% of a 200k window · … left for
-the work"* — and draws it twice: **to scale** against the window (with your agent harness's own
-share beside it when you set it, labelled *your estimate*), then **enlarged**, in named parts. It
-says when it was measured (*measured just now*) and is measured again after every change on the
-tab. The figure is The Curator's own part only; the agent harness's share is never added to it.
+**What they read at the start** draws exactly that, measured on the real answer: the size (*words* in Simple, *tokens* in Pro), its share of the context window, and what is left for the work. It is drawn twice: to scale against the window, then enlarged in named parts. It is measured again after every change on the tab. If it does not fit, the page says *"The start does not fit this window."* in both layouts.
 
-**When it does not fit**, the picture says so under it, in Simple and in Pro alike — *"The start
-does not fit this window."* with the meter's own sentence (*"Over the window by ≈7.4k tokens at
-the start of a session."*). **The measurement's own notes** — later pages that could not be read,
-a reading budget that could not be read, a bounded measurement — are one notice on the tab, with
-their words unchanged. If the measurement fails, a notice says *"What an agent harness reads could
-not be measured."* with the reason.
-
-**Change window or budget…** — one drawer, in both layouts. Its line says what the pickers do:
-*"They change the picture; only the reading budget changes what an agent harness reads."*
+**Change window or budget…** has three pickers:
 
 | Picker | What it sets |
 |---|---|
-| **Window** | The context window of the model your agent harness uses — **this computer** |
-| **Reading budget** | Caps only the foundations read at the start — **this project** |
-| **Your agent harness's share** | Your estimate of what the agent harness itself puts in the window — **this computer**; never measured, it changes only the picture |
+| **Context window** | How much the model you use can hold: 200k, 400k or 1M. For **this computer**; 200k until you choose |
+| **Reading budget** | Caps only the foundations read at the start. For **this project** |
+| **Your agent harness's share** | Your own estimate of what the agent harness puts in the window itself: **Light** ≈20k, **Typical** ≈50k, **Heavy** ≈120k tokens, or **Not set**. Never measured, never added to a measured figure; it only changes the picture (in Claude Code, `/context` shows the real figure) |
 
-**Fit them to the budget** (in the **Foundations** drawer) proposes a start state for
-each document so the Always-read set fits the reading budget. It is a **preview**: a table of
-*Now* and *Proposed* with the reason, then **Apply N changes** or **Discard**. Nothing changes
-until you apply it. *(It was **Suggest a reading plan**, Pro only, until v4.13.0.)*
-
-**The reading budget — seven presets, named in tokens:**
-
-| Preset | Tokens (as the picker shows them) | Meaning |
+| Reading budget | Size | Good for |
 |---|---|---|
-| **Index only** | 0 | the list only; an agent opens documents by name |
-| **Lean** | ≈8.2k (32 KB) | one or two short documents |
-| **Standard** *(recommended)* | ≈16.4k (64 KB) | a handful of core documents |
-| **Deep** | ≈32.8k (128 KB) | a design held in mind |
-| **Large** | ≈65.5k (256 KB) | a big project, on a 1M-window model |
-| **Extra large** | ≈131k (512 KB) | a whole design set, 1M only |
-| **Max** | ≈205k (800 KB) | the ceiling — almost never right; offered for the rare 1M-window project that genuinely needs it |
+| **Nothing read at the start** | 0 | Only the list; an agent opens documents by name |
+| **Lean** | ≈8.2k tokens (32 KB) | One or two short documents |
+| **Standard** *(recommended)* | ≈16.4k (64 KB) | A handful of core documents |
+| **Deep** | ≈32.8k (128 KB) | A design held in mind |
+| **Large** | ≈65.5k (256 KB) | A big project, on a 1M window |
+| **Extra large** | ≈131k (512 KB) | A whole design set, 1M only |
+| **Max** | ≈205k (800 KB) | The ceiling, almost never right |
 
-Each row in the picker names its preset and its size (*"Standard · ≈16.4k tokens · recommended"*;
-words instead of tokens in Simple). A project holding a budget that is no preset — an older 120 KB
-or 200 KB one — keeps it, shown as its own option *Custom · …* — nothing rewrites a stored value. **When
-nothing is marked Always read, every reading budget sends the same start**, and the tab says so in
-one line.
+A value saved by an older version that is none of these stays as its own option (*Custom · …*, *Your own · …*). With nothing marked **Always read**, every budget sends the same start. If the marked documents are larger than the budget, whole documents are left out, the last in the list first; the agent is told which, and can still open them by name.
 
-**Window and your agent harness's share** are set **per computer** (in the app's config file), so
-the app and the menu bar widget always agree:
+**Fit them to the budget**, in the **Foundations** drawer, proposes which documents to always read. It is a preview (*Now · Proposed · Why*); nothing changes until you press **Apply N changes**.
 
-- **Window** — 200k, 400k or 1M (a size saved earlier stays offered) — the context window of the
-  model you actually run. Until you choose one on this computer the picker reads **"200k ·
-  default"**.
-- **Your agent harness's share** — what your agent harness loads for itself: its own system prompt,
-  tool definitions, MCP tool lists, instruction files and skills. **Not set** by default, or
-  **Light ≈20k**, **Typical ≈50k** (Claude Code, Antigravity or Codex with an instruction file and
-  2–3 MCP servers) or **Heavy ≈120k**. A figure saved before v4.13.0 through the old **Exact…**
-  field stays as its own option, *Your own · …* (in Claude Code, `/context` lists system prompt,
-  tools, MCP tools, memory files and skills separately). Every value is an **estimate**, labelled
-  **"your estimate"**, and it is **never added to any measured figure** — The Curator only ever
-  measures its own part. It changes only the picture; nothing about it is ever sent anywhere.
+**Token figures are estimates**: bytes ÷ 4, always shown with "≈". That is usually within about ±20% for English prose, and too low for dense code, JSON or tables.
 
-**Paged delivery (v3.70.0), and why.** Claude Code shows an MCP reply of at most ≈25,000 tokens
-and silently saves anything larger to a file, handing the agent a file reference instead of the
-text. So `get_project_context` delivers a large start in **pages of at most ≈80 KB (≈20k tokens)
-each**, whole documents only, in reading order; page 1 always carries the brief, the handoff, the
-journal and the full document list. A reply that names a `continuation` is not the whole answer —
-**an agent must call again with that `page` number and keep going until there is no continuation
-left**, then record page 1's `seen` map as `foundations_read` on its next save.
-
-**Token estimate = bytes ÷ 4, always shown with "≈".** The Curator has no tokenizer for every
-model, so every token figure is bytes divided by four, rounded. That estimate is usually within
-about ±20% for ordinary English prose; it reads **low** for dense code, JSON or tables, where real
-tokens run shorter than four characters each — so treat a code-heavy project's figure as a floor,
-not a ceiling.
-
-**Sizes divide by 1,024 everywhere (v4.3.0).** One formatter now writes every size, count and age
-in the app: a kilobyte is 1,024 bytes on every screen (a few screens used 1,000 before, so a figure
-there can read slightly smaller than in an earlier release), "N bytes" under 1 KB, one decimal under
-10 KB or 10 MB, whole numbers above.
-
-**Pro's additions.** With Pro on, the Handoffs tab's timeline offers **7 days · 30 days · All**,
-draws one lane per agent harness × computer and adds saves per day; Agent harnesses adds the steps
-table and **Skills on this computer** under the grid; What they read says tokens instead of words. They
-are readings, not a filter (v4.13.0). *(Until round 3 the figures sat beside each tab's
-picture; until 6.1 the header held six tiles.)*
+**A large start arrives in pages.** Claude Code shows a tool's answer of at most ≈25,000 tokens, so `get_project_context` sends whole documents in pages of at most ≈80 KB. Page 1 always has the brief, the handoff and the list; a reply that names a `continuation` is not the whole answer, and the agent must call again until there is none.
 
 #### The word on screen and the word on disk
 
-Renaming the screen's words never renamed anything an agent reads or writes, or anything on disk —
-a rename in the app's copy would be a poor reason to break every existing `.curator-project` file,
-MCP call and backed up `state/` folder. Read **Foundations** on screen and **foundations**
-in an MCP tool, or **handoff** on screen and `current.md` on disk, and they are the same thing:
+The names on disk and in the MCP tools never change when a word on screen does. They are the public format ([the on-disk spec](spec/working-state-v1.md)).
 
-| On screen (v4.13.0) | Earlier on screen | On disk / in the store | In an MCP tool |
-|---|---|---|---|
-| **Projects** (the rail) | Context, Project context, Agent memory | `domains/<domain>/state/<project>/` | the `project` argument |
-| **Agent harness** (everywhere, since 6.1) | Agent (Simple headings) · Harness (Pro columns), tool | the `harness` field of a save | the `harness` argument |
-| **Handoff** · **Latest handoff** | Note, The latest note (until v4.13.0) | `<project>/<scope>/<machine>/current.md` | the response's `current` field |
-| **Save** (one dot on the timeline) | Save | one line of `journal.jsonl` | one `save_working_state` call |
-| **Saved under** *(Pro, in the save drawers)* | Work-stream, session (until v4.13.0) | the `<scope>/` folder | the `scope` argument |
-| **Save history** | Journal, Save history | `<project>/<scope>/<machine>/journal.jsonl` | the response's `journal` field |
-| **Handoffs** (the tab) | Next time, Now | — | — |
-| **What they read** | Start of a session, Project context | what `get_project_context` returns at the start | `get_project_context` |
-| **Brief** | The brief, brief | `<project>/project.md` | `save_project_brief`, the response's `brief` |
-| **Foundations** | Documents, Foundations | the `foundations/` folder, `manifest.json` | `get_project_context`, `save_foundation` |
-| **Always read · When needed · Hidden** | read first · on request · not at start | `read-first` · `on-request` · `not-at-start` | the `atStart` field |
-| **Your brain and Team's brain** | Knowledge (until v4.13.0) | the domain(s) a project draws on — curator metadata, not a tier | `knowledgeDomains` on the wire |
-| **Domain** | Domain | `domains/<domain>/` | the `domain` argument |
-
-So a tool description that says *"work-stream"* or *"scope"*, or a file still named `current.md`
-or `journal.jsonl`, is not a place a release missed — those names are the public contract
-(**[the on-disk spec](spec/working-state-v1.md)**, every MCP tool's argument), and changing them
-would be changing what a backed up folder means, not what a screen says.
+| On screen | On disk | In an MCP tool |
+|---|---|---|
+| **Project** | `domains/<domain>/state/<project>/` | the `project` argument |
+| **Handoff** · **Latest handoff** | `<project>/<scope>/<machine>/current.md` | the `current` field |
+| **Saved under** *(Pro)*; older texts say *work-stream* | the `<scope>/` folder | the `scope` argument |
+| **Save** · **Save history** · **Every save** | one line in, or all of, `journal.jsonl` | one `save_working_state` call · the `journal` field |
+| **Agent harness** | the `harness` field of a save | the `harness` argument |
+| **Brief** | `<project>/project.md` | `save_project_brief`, the `brief` field |
+| **Foundations** | the `foundations/` folder and its `manifest.json` | `save_foundation` |
+| **Always read · When needed · Hidden** | `read-first` · `on-request` · `not-at-start` | the `atStart` field |
+| **Your brain and Team's brain** | the project's list of domains | `knowledgeDomains` |
+| **Tasks** | `SPEC.md` | `save_spec` |
+| **Domain** | `domains/<domain>/` | the `domain` argument |
 
 #### The tabs, in detail
 
 ##### Handoffs — where the work stands
 
-*(The **Next time** tab until v4.13.0.)* **The latest handoff is a compact card.** Under the
-heading **Latest handoff** a card shows the harness's monogram, the computer and the age, the
-handoff's headline, one line from it and its counts — *"3 next steps · 1 open question · 2 more
-parts"*. Pressing the card opens the **Latest handoff** drawer: every part of the handoff, **Delete
-this handoff and its journal…** on the left ([Deleting a handoff](#deleting-a-handoff); it asks
-first) and **Copy "continue" prompt** on the right. The card always shows the **newest** handoff:
-when a save under a new name, another computer's save after a backup, or a second agent harness's
-first save becomes the newest, the card reads it and shows it by itself; a handoff open in the
-reader is never swapped under you. Lines from the card flow into **Who can continue on this
-computer** — one pick per agent harness, each with a state word (**✓ Can continue**, **◆** a reason
-word, **○ Not connected here** with a quiet **Fix in Setup**, or **Connected · entry not found** when its calls from this computer prove it is connected). **Needs you**, above the card, is where
-everything that needs you is listed ([above](#the-needs-you-band)).
+**Latest handoff** is a card: who saved it, on which computer and when, its headline, one line and its counts (*2 next steps · 1 open question*). Press it to read it all. It always shows the newest one, also when that arrives from another computer while you look. Beside it, **Who can continue on this computer** has one line per agent harness in use here.
 
-**Copy "continue" prompt** puts one short instruction on your clipboard, filled in for this
-project:
+**Copy "continue" prompt** puts one instruction on your clipboard, filled in for this project:
 
 > *Load the project context for "my-app" in the "work" domain from The Curator
 > (get_project_context), read the latest handoff, and continue where the last agent left off.*
 
-Paste it into any connected agent harness — a new conversation, another harness, another computer
-after **Back up now** — and it picks the work up from the handoff above.
+Paste it into any connected agent harness. In one that has the project's instruction file, saying `continue` is enough.
 
-**The saves timeline — Handoffs · last 7 days** is the tab's picture, in Simple and in Pro *(v4.13.0,
-owner decisions N-10 and N-11)*. Each save is a dot on a straight lane — one lane per computer in
-Simple — with a dashed *now* line; saves close together are one dot labelled *"N saves"*, and the
-ringed dot is the latest handoff. **Every dot is a button**: it opens that save in the drawer, with
-*"Latest handoff · kept in full"* or *"Older handoff · only its headline is kept"*, who saved it,
-on which computer and when. **What is kept:** the full text is kept for the latest handoff of each
-agent harness on each computer; a save that a later one replaced keeps only its headline, who,
-where and when (the journal line). This is the store's own rule — *state supersedes* — not a
-display choice. Pro adds **7 days · 30 days · All**, one lane per agent harness × computer, and
-**saves per day** under the axis; the format is the same.
+**How it travels** draws the three routes between this computer and your others ([explained once](multi-harness-guide.md#what-travels-between-your-computers)).
 
-Under the timeline, two rows:
-
-- **Earlier work (N)** — the latest handoff of earlier work, kept in full, grouped by agent
-  harness. Its drawer lists them; each opens its own drawer. Old handoffs saved under per-task
-  names (for example `session-…`) are grouped by the agent harness that wrote them, for display
-  only — nothing is renamed on disk.
-- **Every save** — one line that says what the range holds (*"817 saves = 48 handoffs kept in full
-  (3 latest + 45 older) + 769 replaced (headline only) · 2 computers"*), opening a table of every
-  save, newest first: **Saved · Agent harness · Computer · Headline · Kept**. Pro adds **Saved
-  under**, the name each save went under. A row opens that save.
-
-A save is named by the agent harness that wrote it — **Claude Code**, on every screen (the latest
-handoff, Earlier work, the sidebar, each lane and dot). When it was made in the Claude app's Code tab on
-this computer, that is said after the name as the place (Pro: *Claude Code · Claude app · Code tab*).
-**Claude app · Code tab** is the name of the app's own row in the grid and in *Who can continue*.
-
-**Until the first save, the Handoffs tab is three steps** — *"Three steps, then your agent harness
-remembers"* — and the picture at the top is the same three steps as a rail:
-
-| # | Step | Its button |
-|---|---|---|
-| ✓ | **Create the project** | — (done: you are looking at it) |
-| 1 | **Connect an agent harness** — *"Pick Claude Code, Codex… The Curator sets it up for you where it can; otherwise your agent does it from one prompt."* | **Fix in Setup** — [Setup's connect flow](#connect-an-agent--one-flow) |
-| 2 | **Give it this project's instructions** — *"One paste into your project's instruction file."* | **Copy the instructions** / **Show the file** |
-| 3 | **Let it save once** — open your agent harness and say "save where we are"; *"No handoff yet"* stays where the handoff will appear | **Copy the first message** |
-
-A step is ticked only from what is really on disk: step 1 when an agent harness is connected on
-this computer, step 2 when an instruction file carries the block. The steps leave by themselves
-when the first handoff arrives.
-
-**Above the handoff, the notices** — every warning about the last save, never folded; one that asks
-you to press something is a row in **Needs you** instead; see [The notices above the
-note](#the-notices-above-the-note).
+**Until the first save** the tab shows three steps instead: **Connect an agent harness**, **Tell it about this project**, and *Open your agent harness and say "save where we are"*. The step you are on has the one button: **Fix in Setup**, or at the last step **Copy the first message**.
 
 ##### Agent harnesses — who can open this notebook
 
-The grid on top — agent harness × computer, this computer first; the Claude app is one row (its
-Code tab) — then, with Pro on, the steps table: one row per agent harness across Connected · Knows
-The Curator · Knows this project · Saved from here (no "Another computer" and no "Next time"
-column since v4.13.0). Then **This project's instructions** with its file chips and **Copy the
-instructions**. A row's name opens the agent harness's
-[drawer](#the-drawer--one-reader-on-the-right): its checklist on this computer — Connected · Knows
-how to use The Curator · Knows this project · Has saved from this computer (the proof) — each line
-with one action. The full chapter — the rows, the drawer, the folder sheet and what Pro's table adds
-— is [§13e, Connecting an agent harness in the app](#13e-connecting-an-agent-harness-in-the-app).
+**Simple** shows a grid: one row per agent harness, this computer first, then each other computer *as of* the last thing that arrived from it. A cell has one mark and one word ([the list](#needs-you--the-one-home-of-needs-you-items)), with **Fix in Setup** where something is missing here. Of another computer The Curator knows only what it saved, never its setup. **Pro** shows a table instead: **Connected**, **Knows The Curator**, **Knows this project**, **Last read or save**, with the same other computers beside it. An agent harness you do not use here reads **Set up later** and never asks for anything.
+
+Under it, one card has **this project's instruction files** (`CLAUDE.md`, `AGENTS.md`) with their state and the route they travel by; **Update…** appears there when a newer section is available. **Check again** reads everything once more. More: [§13e](#13e-connecting-an-agent-harness-in-the-app).
 
 ##### What they read — what every agent reads first
 
-The tab's picture is **What they read at the start** ([described above](#the-tabs); the figures and
-the **Change window or budget…** drawer are in [Start of a session and the context
-window](#start-of-a-session-and-the-context-window)). Under it, **What goes into it** — three rows.
-Pressing a row opens its drawer on the right, and the row stays selected while the drawer is open:
+Under the picture are three rows. Each opens its drawer; each has one button:
 
-| Row | Its line | Its button | Its drawer |
-|---|---|---|---|
-| **Brief** | Your standing instructions and their size, or *"Not written yet — your standing instructions for every agent harness"* | **Edit** (**Write** when there is none) | The brief, read; **Edit** turns the drawer into the brief editor ([Editing the brief](#editing-the-brief)) |
-| **Foundations** | How many, and how many are always read, or *"None yet — the documents every agent harness should know"* | **Add a document…** | The documents as a table — **Document · At start · Words** (Tokens in Pro) **· Updated**, the **At start** cell a picker of **Always read / When needed / Hidden**; a row opens the document. Then **Fit them to the budget** |
-| **Your brain and Team's brain** | The brains this project searches (*"Your brain: …"*, *"Team's brain: …"*, *"searched when needed, not read at the start"*) | **Add a brain…** | Each brain with its pages and *searched when needed*, and **Remove** |
+| Row | Its button | Its drawer |
+|---|---|---|
+| **Brief** | **Edit** (**Write** when there is none) | The brief, and the [editor](#editing-the-brief) |
+| **Foundations** | **Add a document…** | A table, **Document · At start · Words** (Tokens in Pro) **· Updated**, with the picker for **Always read / When needed / Hidden** in each row; then **Fit them to the budget**. Press a row to read the document |
+| **Your brain and Team's brain** | **Add a brain…** | The brains this project may search, each with **Remove** |
 
-**Add a document…** is one door. It opens a choice in the drawer:
-
-| Choice | What it does |
-|---|---|
-| **From this computer** | Pick a folder, tick the files — copied in once, or kept in step with the folder |
-| **From GitHub** | Name a repository, tick the files — copied, re-read when you refresh |
-| **Write one here** | A new document, written in the editor |
-| **Ask your agent to draft them** | Copies a request for your agent harness to write the missing documents. The Curator sends nothing *(it was **Copy the drafting request**)* |
-
-**Fit them to the budget** proposes a start state for each document so the Always-read set fits the
-reading budget — a preview (*Now · Proposed · Why*) you apply with **Apply N changes** or set aside
-with **Discard**; nothing changes until you apply it *(it was **Suggest a reading plan**, Pro only)*.
-
-**Add a brain…** lists **every** brain: **Your brain** — your own domains — and **Team's brain** —
-the Shared Brains you are in (their read-only copy on this computer). A brain this project already
-searches says **Added** with **Remove** (the last one cannot be removed); the others have **Add**. Adding a Shared Brain is how a team's knowledge reaches every member's agent harnesses.
-*(Until v4.13.0 this row was **Knowledge**, with **Add a domain**.)* A brain is **searched when
-needed**, never read at the start.
-
-A read-only Shared Brain shows the rows without their buttons.
+**Add a document…** offers four ways: **From this computer** (pick a folder, tick the files; **Copy once**, or **Keep in sync with this folder**), **From GitHub** (name a repository, tick the files), **Write one here**, and **Ask your agent to draft them**, which copies a request for your agent. The Curator itself sends nothing to a model.
 
 ###### Foundations — what the project tells an agent
 
-**The documents this project is built against, kept word for word.** Architecture, firm
-decisions, conventions, a roadmap — the things a competent new member reads *before* touching
-anything. They are **replaced whole** and read **verbatim**: an agent gets the document, not a
-paraphrase of it. → [§13b, Foundations](#foundations--the-files-that-travel-with-a-project) for how
-documents get in — the store and the MCP tools still call this tier **foundations**.
+**The reference documents this project is built on, kept word for word**: architecture, firm decisions, conventions, a roadmap. An agent gets the document itself, not a summary. The whole chapter is [Foundations](#foundations--the-files-that-travel-with-a-project); in short:
 
-**One project can hold documents from several places at once** (v3.69.0) — written here, copied in
-from a folder, and copied from any number of folders and GitHub repositories (up to 8 sources,
-any mix). The source is recorded per **document**, not per project, so nothing ever locks a project
-to one place.
+| Kind | Where it comes from | Can you edit it here? |
+|---|---|---|
+| **Written** | You, or an agent you asked | Yes |
+| **Copied once** | A file on this computer | Yes; it no longer follows the file |
+| **Mirrored** | A folder you keep in sync, or a GitHub repository | No: edit it where it comes from |
 
-| Document kind | Written by | Edited here? | What Refresh does | What Delete does |
-|---|---|---|---|---|
-| **Written** | You, or an agent you asked | Yes, in the app's editor | Nothing — there is no source copy to re-read | Removes it. Cannot be undone from inside the app |
-| **Copied** | A one-time copy from a folder | Yes — editing it makes it "written by you" from then on | Nothing — it does not track the folder | Removes the copy only; the original file is untouched |
-| **Folder mirror** | A folder you keep in step | No — edit the file, then refresh | Re-reads the file from the folder and copies over anything changed | Removes this project's copy only; the file in your folder is untouched |
-| **GitHub mirror** | A GitHub repository you keep in step | No — edit it on GitHub, then refresh | Re-reads the file from the repository and copies over anything changed | Removes this project's copy only; the file on GitHub is untouched |
+One project can hold documents from up to 8 sources at once. A file over 512 KB cannot be added; a project's documents should stay within 200 KB together, and the app says so when they do not. A file whose name is taken gets a readable one (*"lands as …"*). For GitHub, The Curator uses a token you saved in [Settings › Knowledge folder](#github-read-only-token), or Backup's: there is no token field here.
 
-**Adding doors** — the choices of **Add a document…**: **From this computer**, **From GitHub**, **Write one here** (v4.13.0) — are always enabled,
-at zero documents and at any number; adding always **appends**, never replaces. From this
-computer offers **Keep in step** (a folder mirror) or **Copy once**; Add from GitHub always mirrors.
-Either door lists every candidate (path, size, age) with a live count of ticks and bytes against the
-project's 200 KB budget; a file over 512 KB is shown but never tickable; a name already taken lands
-under a readable suffix (*"lands as ‹name›"*). There is **no token field**: a GitHub read-only copy reads
-with the read-only token you saved in [Settings › Knowledge folder](#github-read-only-token) or
-Backup's. A refusal, a partial add or a rate limit stays on the panel until your next action.
-
-**Freshness.** A GitHub-mirrored document reads **"GitHub · not checked"** until you press Refresh
-(it is compared only then, never on an ordinary read); a folder mirror set up on another computer
-reads **"source not here"**, and pressing the word says what to do.
-
-**The start state is the control that changes what your agents get.** **Always read** — the full
-text, every session, counted against the reading budget; **When needed** — listed by name, opened
-only when the agent asks, no budget cost; **Hidden** — not even listed at the start, opened by name
-only. **Being "When needed" is not being hidden:** the agent is told the document exists and what it
-is about. The mark lives in The Curator's own index, never in the document, so it works on a
-copied document too and **survives a refresh**. If the Always-read set grows past what the reading
-budget can carry, a notice says so rather than quietly dropping the tail.
-
-**Which document for which kind of work is a sentence, not a checkbox** — so it goes in your
-brief, under **"Read before you…"**: one line per kind of work, naming the document to open.
-→ [§13b](#one-brief-many-scopes--how-the-brief-and-your-workstreams-relate).
+**"When needed" is not hidden**: the agent sees the document in its list and opens it by name. The mark is kept in The Curator's own list, never in the document. **Which document for which kind of work is a sentence, not a checkbox**, so it belongs in your brief under **"Read before you…"** ([example](#writing-a-standing-brief)).
 
 #### Project context — the brief, Handoffs and Save history
 
-**Memory is where the last session stopped, plus your standing instructions — the brief, the
-Handoffs and the Save history.** On the Projects page they live in two tabs: the **Handoffs** tab holds the
-latest handoff, the saves timeline, **Earlier work** and **Every save**; the **What they read** tab
-holds the brief. *State supersedes*: every save replaces the one before
-it rather than being merged into it, because a blocker you fixed has to be able to stop being
-true, and a store that only added to itself could never say so.
+**A project's memory is your standing instructions and the place where the work stopped.** It *supersedes*: every save replaces the one before it, because a problem you solved must be able to stop being true.
 
 | Word | What it is | Where you see it |
 |---|---|---|
-| **Brief** | Your standing instructions. You write it; agents read it on every call and, unless you ask one to, never write it | What they read › **Brief** › **Edit** ([Editing the brief](#editing-the-brief)) |
-| **Handoff** | What one agent leaves the next; the latest of each agent harness on each computer is kept in full | **Handoffs** › **Latest handoff** (a card) · a dot on the timeline · **Earlier work** |
-| **Save** | One write; it replaces the handoff before it under the same name on the same computer, which keeps only its headline | a dot on **Handoffs · last 7 days** · a row in **Every save** |
-| **Save history** | One line per save; it only grows | **Every save** and each save's drawer, both layouts · the reader |
-| **Agent connections** | How many agents connected over the MCP, and whether they read and saved | the content-free usage log (not drawn on the Projects page since v4.13.0) |
+| **Brief** | Your standing instructions. Agents read it on every start and write it only when you ask | **What they read › Brief** |
+| **Handoff** | What one agent leaves for the next | **Handoffs › Latest handoff** and **Earlier work** |
+| **Save history** | One line for every save. It only grows, so read an old line as history | **Every save** |
 
-- **Each computer keeps its own handoff** — that is what makes two computers safe to back up: no two of
-  them ever touch one file, so a piece of work can appear as more than one saved copy, one per
-  computer that worked on it. A Handoff written on another computer says so, and its next steps are
-  worth reading against your own checkout before you act on them. Two agent harnesses sharing one
-  computer and one piece of work is the one case this cannot separate — they overwrite each other's
-  Handoff, and the Handoffs tab says so when the Save history shows it; the fix is to have each agent
-  harness save under its own name.
-- **The Save history only grows.** Because it accumulates rather than replacing itself, an old line can
-  describe something already resolved — read it as history, not as the present. Each line's own
-  summary is capped at 200 characters; a cut summary is a shorter label, never lost work.
-- **Agent connections** counts agents that connected through the MCP tools — a connection is **one
-  bridge process**, from the moment an agent connects to the moment its window closes. **It is a
-  process count, not a conversation count**: Claude Code starts a fresh bridge process per session,
-  so there one connection is one conversation, but Claude Desktop keeps a single process open across
-  many conversations. A connection "read this project at the start" when it asked for this project's
-  brief, handoff or documents before it saved anything, and "saved before stopping" when a save
-  actually succeeded. A save made from the command line, a hook, or by hand is a real save and still
-  does not count here, because only calls that came through the MCP server do. The figures come from a
-  content-free usage log beside your settings, never inside your knowledge folder, so it is never
-  backed up. Until v4.13.0 the History drawer (Pro) said them in one row — *"11 agent connections · 7
-  read this project at the start · 11 saved before stopping"*; since v4.13.0 the Projects page shows
-  the saves themselves on the Handoffs tab, and Home's **Who is working where** says which agent
-  harness is open, in use or used when ([§13c](#the-meter-did-the-session-read-and-did-it-save)).
+- **Each computer keeps its own handoff.** That is what makes two computers safe: no two of them ever write one file. A handoff written on another computer says so, and its next steps are worth reading against your own
+  checkout before you act on them.
+- **Two agent harnesses on one computer** are kept apart by name: each saves under its own.
+- A line in the Save history holds at most 200 characters. A cut summary is a shorter label, never lost work.
 
 ##### How to organise your work-streams (scopes)
 
-*New in v3.72.3.* **A scope is the name a handoff is saved under, and you — or your agent — choose
-it.** No control in the app creates or renames a single scope (since v3.75.0 you can [delete
-one](#deleting-a-handoff)), so the one decision worth making on purpose is *how you name them*. This section is that decision: what the words mean, six patterns
-with the exact line to paste into your brief, answers to the two questions people ask most, and
-three worked examples. **Setting up two tools or two computers for the first time?** Start with
-the [setup checklist in §13d](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)
-— ten steps, each with how to check it — and come back here to choose your scope names. **Wondering
-whether to keep one handoff or start new ones?** See [the first question below](#do-i-keep-one-handoff-or-make-new-ones).
+**A scope is the name a handoff is saved under. Your agent chooses it, and you can tell it how.** On screen you see it only in Pro, as **Saved under**. Without a rule of yours, each agent harness saves under its own name (`claude-code`, `antigravity`, `opencode`), and that is right for most projects. Read on only if you want more than one handoff per agent.
+
+> **Two agents or two computers for the first time?** Start with [One project, several AI agents](multi-harness-guide.md). If one agent plans and others build, each task has its own handoff and you need no scope rule at all.
 
 ###### The five words, side by side
 
 | On screen | On disk | What it is | How many |
 |---|---|---|---|
-| **The brief** | `state/<project>/project.md` | Your standing instructions for the project. Every scope reads the same brief | **One per project**, shared by all scopes and all computers |
-| **Work-stream** *(Pro: the History column; hidden in Simple)* · `scope` in the store | the `<scope>/` folder | The name of one thread of work — `main`, `auth-refactor`, `session-2026-09-25-docs` | As many as you name. A save that names none goes to its tool's own scope (`claude-code`, `antigravity`) — or to `main` when it names no tool either |
-| **Computer** (the **Computer** column in History) | the `<machine>/` folder inside a scope | The computer — strictly, the installation of The Curator — that saved it. Recorded for you; an agent cannot choose it | One per computer that has saved under that scope |
-| **Handoff** (the **Latest handoff** card on the **Handoffs** tab; a ringed dot on the timeline; a row in **Earlier work**) | `<scope>/<machine>/current.md` | Where that thread stood at its last save on that computer | **One per project × scope × computer** |
-| **Save history** | `<scope>/<machine>/journal.jsonl`, beside the handoff | One line per save — when, which tool, which model, the headline. Only grows | One per handoff |
+| **Brief** | `state/<project>/project.md` | Your standing instructions | **One per project**, shared by everything below |
+| **Saved under** *(Pro)* | the `<scope>/` folder | The name of one thread of work: `claude-code`, `auth-refactor`, `session-2026-09-25-docs` | As many as are used |
+| **Computer** | the `<machine>/` folder inside it | The computer that saved, recorded for you | One per computer that saved under that name |
+| **Handoff** | `<scope>/<machine>/current.md` | Where that thread stood at its last save there | **One per project × scope × computer** |
+| **Save history** | `<scope>/<machine>/journal.jsonl` | One line per save; only grows | One per handoff |
 
 ```mermaid
 flowchart TD
     P["PROJECT — lumina<br/><i>project.md — the ONE brief every scope reads</i>"]
     P --> S1["SCOPE — main"]
     P --> S2["SCOPE — auth-refactor"]
-    S1 --> M1["MACHINE — laptop"]
-    S1 --> M2["MACHINE — desktop"]
-    S2 --> M3["MACHINE — laptop"]
+    S1 --> M1["COMPUTER — laptop"]
+    S1 --> M2["COMPUTER — desktop"]
+    S2 --> M3["COMPUTER — laptop"]
     M1 --> H1["current.md — the handoff<br/>journal.jsonl — the Save history"]
     M2 --> H2["current.md — the handoff<br/>journal.jsonl — the Save history"]
     M3 --> H3["current.md — the handoff<br/>journal.jsonl — the Save history"]
 ```
 
-*Three handoffs, three kept in full on the **Handoffs** tab (the latest, and two in **Earlier work**): `main` on the laptop, `main` on the desktop,
-`auth-refactor` on the laptop. The brief sits above all of them.*
-
-**What a save does, in four lines** — checked against the store, not paraphrased from memory:
+**What a save does:**
 
 | You save… | What happens |
 |---|---|
-| Under a scope that already has a handoff **on this computer** | That handoff is **overwritten** — replaced, not merged. One line is added to its Save history |
-| Under a **new** scope name | A new handoff is **created** — kept in full, under **Earlier work** once a newer one of the same agent harness lands |
-| Under the same scope **on another computer** | That computer gets **its own copy** beside the first; neither ever touches the other's file |
-| From **two agent harnesses on one computer**, same scope | They write the **same file** and overwrite each other — there is no tool name in the path. See [the pattern for this](#several-agent-tools-on-one-computer) |
+| Under a name that already has a handoff **on this computer** | That handoff is **replaced**, not merged. One line is added to its Save history |
+| Under a **new** name | A new handoff is created |
+| Under the same name **on another computer** | That computer gets **its own copy** beside the first |
+| From **two agent harnesses on one computer**, same name | They write the **same file** and replace each other's handoff ([how to avoid it](#several-agent-tools-on-one-computer)) |
 
-Three things follow. **The name you save under is the only thing that keeps two threads apart** on
-one computer. **`latest` is only for reading**: an agent asking for scope `latest` gets the
-work-stream with the newest recorded save — ordered by **the agent's own clock**, recorded in the
-journal at save time, and only by the file's timestamp on this disk as a fallback when no agent time
-was recorded at all — and the reply names which one it opened — you never save *to* `latest`. And
-**scopes are created by saving and by nothing
-else** — an agent's `save_working_state`, or `my-curator save --scope <name>` from a terminal. There
-is no rename control: to retire a scope, stop saving under it and its dot goes hollow
-(*dormant*); to remove one, use **Delete…** on its note ([Deleting a
-handoff](#deleting-a-handoff), v3.75.0) — it goes to The Curator's trash, not away for good. A name is
-tidied into a safe folder name as it saves — lower-case, `feature/auth` becomes `feature-auth`, at
-most 64 characters — and the save says so when it changed.
+- **`latest` is only for reading.** It opens the newest handoff of the project, by the agent's own recorded save time (the file's time only when none was recorded), and the answer says which one it opened.
+- **A scope is created by saving and by nothing else.** There is no rename. To retire one, stop using it; to remove it, [delete its handoff](#deleting-a-handoff).
+- A name becomes a safe folder name: lower case, `feature/auth` becomes `feature-auth`, at most 64 characters.
 
 ###### Six patterns, and the line for your brief
 
-Pick one per project and write it into the brief, where every agent in every tool reads it. The
-lines below are ready to paste into the brief's operating-directives section.
+Pick one per project and write it into the brief, where every agent reads it.
 
 | Pattern | Use it when | Paste into the brief |
 |---|---|---|
-| **One stream** | One thread of work, one tool, and you only ever want *where things stand now* | *"Save working state under scope `main`."* |
-| **One scope per session** | Long projects where you want each session's handoff to stay readable afterwards instead of being overwritten by the next | *"Save working state in ONE scope per session named `session-YYYY-MM-DD-topic` (date and topic); save early and often; always before you stop."* |
-| **One scope per work-stream** | Several features or tracks running in parallel, each resumed on its own | *"Use one scope per work-stream, named after it (e.g. `auth-refactor`); a new stream gets a new scope."* |
-| **Several computers** | Laptop and desktop on the same project | Nothing — see below |
-| **Several agent harnesses on one computer** | Two tools working the same project at the same time | *"Each agent saves under its own scope: `<harness>-<topic>` (e.g. `antigravity-api`, `claude-code-ui`); never save under another agent's scope."* |
-| **Handing a session over** | Context full, switching tool, or moving computer | Nothing — it is a habit, below |
+| **One stream** | One thread of work, and you only want *where things stand now* | Nothing: each agent harness uses its own name. Or, for one fixed name: *"Save working state under scope `main`."* |
+| **One scope per session** | Long projects where each session's handoff should stay readable | *"Save working state in ONE scope per session named `session-YYYY-MM-DD-topic` (date and topic); save early and often; always before you stop."* |
+| **One scope per work-stream** | Several features in parallel, each resumed on its own | *"Use one scope per work-stream, named after it (e.g. `auth-refactor`); a new stream gets a new scope."* |
+| **Several computers** | Laptop and desktop on the same project | Nothing: each computer has its own folder |
+| **Several agent harnesses on one computer** | Two agents on the same project | Nothing, or for several threads each: *"Each agent saves under its own scope: `<harness>-<topic>` (e.g. `antigravity-api`, `claude-code-ui`); never save under another agent's scope."* |
+| **Handing a session over** | Context full, another agent harness, another computer | Nothing: it is a habit, below |
 
-**One stream.** The simplest: every save names `main`. Two v3.76.0 changes matter here: the
-**Copy agent instructions** block ([§13b](#making-sure-your-agent-actually-does-it)) no longer says
-`main` — it tells each tool to save under a scope named for itself (`claude-code`, `antigravity`, …) —
-and a save that names NO scope now goes to the saving tool's own scope, not `main`. So for one tool,
-one stream is simply that tool's scope; write `main` into the brief only if you want that exact name.
-The cost: the previous session's handoff is gone the moment the next save lands — the
-Save history keeps one line per save, never the full text.
+**What each one costs.** With one stream, the full text of yesterday's handoff is gone when today's lands; only its headline stays. With one scope per session, **Earlier work** gets longer; name the topic, not only the date. With one per work-stream, reuse the name while the work continues: a new name for the same work splits its history.
 
-**One scope per session.** Every session opens
-the newest handoff (`latest`), reads where the last one stopped, and saves under a fresh name, so
-yesterday's handoff is still there tomorrow. The cost is a longer **Earlier work** list on the **Handoffs** tab.
-Name the topic, not just the date — the name is what you
-scan for a fortnight later.
+**Several computers.** Back up before you start and after your last save, or turn on the fast lane. The brief has no computer in its path, so edit it on one computer and back up before you edit it on the other. The whole picture, and what travels by git: [Situation 2](multi-harness-guide.md#situation-2-one-person-two-or-three-computers).
 
-**One scope per work-stream.** Right when threads genuinely run side by side: three features of one
-product are three scopes reading one brief. Reuse a name while the work continues — a new name for
-the same work splits its history, and the next session opens the wrong one.
+<a id="several-agent-tools-on-one-computer"></a>**Several agent harnesses on one computer.** The instructions your agents get tell each one to save under its own name, and a save that names its agent harness but no scope goes to that name too. Nothing refuses a save under a shared name; the app notices it afterwards, when the two have taken turns, with a red notice: *"Two agents are writing the same handoff."* Measured in September 2026 in Claude Code: Sonnet 5 used its own name in 8 of 8 runs, the small Haiku 4.5 in 3 of its 5 saves. So look once at **Every save** (Pro shows the names) after each agent's first save.
 
-**Several computers.** Nothing to configure: every computer writes into its own folder under the
-scope, automatically, so two computers can never overwrite each other. An agent asking for a scope
-without naming a computer gets the **newest** copy — ordered by the agent's own recorded save time
-first, and only by the file's timestamp on this disk when no agent time was recorded at all — and a
-list of the others. A copy from
-elsewhere is marked — the note's footer and History's **Computer** column name it, the reader shows a
-**backed up from another computer** chip, and the agent's read carries `machineIsThisMachine: false`,
-which tells it to say so and to check the next steps against *this* checkout before acting. Two habits make it work: press
-**Back up now** (in **Backup**, [§15](#15-backup-across-computers)) **before you start** and **after your
-last save**. The brief is the one file with no computer in its path, so edit it on one computer and
-back up before editing it on the other. **Back up now carries none of the project's own files** — a
-`CLAUDE.md`, `AGENTS.md` or `.curator-project` reaches the other computer only by `git push` and
-`git pull` ([what travels how](#what-travels-between-your-computers-and-how)).
-**A conversation that is already open won't know about saves
-made on the other computer unless it re-reads** — what it read when it started can be hours old.
-Since v3.76.1 the **Copy agent instructions** block tells it to: on *"continue"*, *"resume"*, or
-after a pause, it calls `get_project_context` again before acting. If your agent harness doesn't, start a
-new conversation after backing up.
+- **An open conversation does not see another agent's saves by itself.** Say `continue`, and it reads the project again; if it does not, start a new conversation.
+- **Working in parallel, let each agent open its own handoff by name** (*"resume `claude-code-ui`"*), because `latest` opens whoever saved last. To hand one piece of work over, `latest` is right.
+- **Reading another agent's handoff is always safe**; only saving into it is not.
+- **Hooks** ([§13c](#hooks-what-they-can-do-on-your-harness-and-what-they-cannot)) hand over the newest handoff at the start and ask for a save under the agent's own name. To pin another name, add `--scope <name>` to their commands.
 
-<a id="several-agent-tools-on-one-computer"></a>**Several agent harnesses on one computer.** The one case
-the computer folder cannot separate: two tools on one computer are the same computer, so if they save
-under the same scope, each save replaces the other's. Nothing refuses or prevents that save. The app
-only notices **afterwards**, from the Save history, and only once the two tools have taken turns — one,
-the other, the first again: then the **Handoffs** tab says so in a red notice, *"Two tools are writing `<scope>`… Give
-each tool its own handoff."* A single switch from one tool to another is treated as a move, not a
-clash, and is not flagged. So give each tool its own scope from the start. **Since v3.76.0, Copy agent
-instructions asks for exactly that:** as copied, it tells each tool to save under a scope named for
-itself — `"claude-code"` for Claude Code, `"antigravity"` for Antigravity, `"opencode"` for
-opencode, otherwise the tool's own name — and to pass that name as `harness` too. (Until v3.75.0 it
-told every tool to save under `main`, which *was* this collision.) And since v3.76.0 a save that names no scope but
-names its tool lands in that tool's scope, not `main`. **Check it took:** measured on 2026-09-25
-(Claude Code), Sonnet 5 saved in its own scope in 8 of 8 runs, but the small Haiku 4.5 did so in
-only 3 of its 5 saves — the other 2 named `main` outright. So after each tool's first save, look at
-**Every save** on the **Handoffs** tab (Pro shows the name each save went under): one name per tool is right; one `main` name
-written by both means add the brief line above. Three things make separate scopes hold in practice:
+**If one agent does replace another's handoff**, the replaced text is kept once, as `previous.md` beside the new one in the project's folder on disk. An ordinary save by the same agent keeps no copy, and neither does a save that names no agent. The Save history still has every line.
 
-- **An open conversation re-reads only when told to.** It does not see the other tool's saves on
-  its own. Since v3.76.1 the copied block tells it to call `get_project_context` again on
-  *"continue"*, *"resume"* or after a pause; otherwise, start a new conversation.
-- **Working in parallel, each agent reads its own scope, not `latest`.** `latest` opens whichever
-  tool saved last — the *other* one, half the time. Name it when you start: *"resume
-  `claude-code-ui`"*. (Handing one piece of work from one tool to the other is the opposite case:
-  there `latest` is right — it opens whoever saved last — and the new tool then saves under its own
-  scope.)
-- **An orchestrator reads the others by name.** An agent coordinating the others calls
-  `get_project_context` (or `get_working_state`) with `scope: "antigravity-api"` to read that
-  tool's handoff — reading another scope is always safe; only *saving* into it is not.
-- **Hooks, if you installed them, save to the tool's own scope (since v3.76.0).** The hooks
-  `my-curator install-hooks` writes inject the project's *newest* work-stream at session start —
-  that is the handover — and say which tool's scope it is and that this tool's saves go to its own
-  (`claude-code`, `antigravity`, …). The save ask at the end names that own scope, never the newest
-  one, which may be another agent harness's. (Through v3.75.x the ask named the newest scope.) To pin a
-  different name, add `--scope <name>` to the `my-curator hook …` commands in that tool's hook
-  settings ([§13c](#hooks-what-they-can-do-on-your-harness-and-what-they-cannot)).
-
-**If it happens anyway, since v3.74.0: the save still succeeds, and nothing is silently lost.** A
-save is never refused just because the last save in that scope came from a different tool, and
-you are never blocked from saving. But when a save is about to
-replace a handoff whose last save came from a genuinely **different** tool (matched by normalised
-tool identity, so `Claude Code` and `claude-code` count as the same tool and this never fires on a
-spelling difference alone), The Curator first copies the replaced `current.md`, byte for byte, to a
-`previous.md` file in that same scope-and-machine folder — before the new content is written. Open the note in the reader (**Projects → Now → Open**) and, whenever a replaced
-handoff exists, you will see a line — *"Previous handoff by \<tool\> · \<age\> — open"* — that opens the replaced text
-in the right-side reader, labelled *"Replaced handoff — by \<tool\>"* and treated as **recorded data
-to verify**, not instructions to follow. `previous.md` holds only the single most recent cross-tool
-replacement — a second cross-tool save replaces it in turn — and an ordinary same-tool save never
-touches it. **No warning fires, and nothing is copied, when either side's save named no tool at
-all.** Either way, the append-only Save history still has the full trail of who wrote what, and when.
-
-**Handing a session over.** When a context window is nearly full, or you are moving to another agent harness
-or computer: ask for a **complete** handoff — *"save a complete handoff now; we are continuing
-elsewhere"* — and wait for the agent to confirm the save landed. Backup if you are changing computer.
-Then open the new session with one line:
+**Handing a session over.** Ask for a **complete** handoff (*"save a complete handoff now; we are continuing elsewhere"*), wait until the agent confirms the save, back up if you change the computer, then open the new session with:
 
 > *"Resume project `lumina` from The Curator: call `get_project_context` with scope `latest`, tell
 > me which scope you opened and the rules you are following, then continue from its next steps."*
 
-Name the scope instead of `latest` when several tools or threads are live.
-
 ###### Three questions people ask
 
-<a id="do-i-keep-one-handoff-or-make-new-ones"></a>**"Do I keep one handoff and let it be overwritten,
-or make new ones?"**
+<a id="do-i-keep-one-handoff-or-make-new-ones"></a>**"Do I keep one handoff and let it be overwritten, or make new ones?"**
 
-**Both are right — for different work, and the scope line in your brief decides which.** A handoff
-is one file per scope per computer, and every save to the same scope **replaces** it. So *one
-handoff* means saving under the same scope name each time; *new handoffs* means saving under a new
-name. Nothing else creates one.
+Both are right, for different work, and the scope line in your brief decides.
 
-| | Keep one handoff (same scope every time) | Make new ones (a new scope name) |
+| | One handoff (the same name every time) | New ones (a new name) |
 |---|---|---|
-| **Right when** | You only ever need *where things stand now* — one thread, or one per tool | You want each session's handoff kept (one per session), or several threads run side by side (one per work-stream) |
-| **What you keep** | The newest handoff. Older ones survive only as one Save history line each | Every handoff, each readable in the reader |
-| **Resuming** | Always simple: `latest`, or the one name | `latest` opens the newest; name a scope to open another |
-| **The cost** | Yesterday's full text is gone once today's save lands | A longer **Earlier work** list (**Delete this handoff and its journal…** removes one, since v3.75.0) |
-| **Line for the brief** | *"Save working state under scope `main`."* — or nothing, and each tool uses its own scope | *"…ONE scope per session named `session-YYYY-MM-DD-topic`…"* or *"…one scope per work-stream…"* |
+| **Right when** | You only need *where things stand now* | Each session's handoff should stay, or several threads run side by side |
+| **What you keep** | The newest in full, older ones as a headline | Every handoff in full |
+| **Resuming** | Always simple | `latest` opens the newest; name a scope for another |
+| **The cost** | Yesterday's full text is gone | A longer **Earlier work** list |
 
-**Add a new scope** when a new session starts under a per-session rule, when a genuinely separate
-thread of work begins, or when a second tool joins the project. **Don't** start a new scope for
-work that is simply continuing — that splits its history, and the next session may open the wrong
-one. The benefit of more scopes is history you can read back and threads that can never overwrite
-each other; the benefit of one is that there is never a choice to make. The
-[six patterns above](#six-patterns-and-the-line-for-your-brief) have the exact brief lines.
+Do not start a new name for work that simply continues.
 
-<a id="do-i-need-both-claudemd-and-agentsmd"></a>**"Claude Code reads `CLAUDE.md`, Antigravity reads
-`AGENTS.md` (and/or `GEMINI.md`) — do I need both files in the project folder?"**
+<a id="do-i-need-both-claudemd-and-agentsmd"></a>**"Claude Code reads `CLAUDE.md`, Antigravity reads `AGENTS.md`. Do I need both files?"**
 
-Yes, both — Claude Code loads `CLAUDE.md`, and Antigravity reads `GEMINI.md` and `AGENTS.md` (walked
-up from the working folder to the repository root), not `CLAUDE.md`. That is from Antigravity's own
-documentation, and on 2026-09-25 an Antigravity session with the pointer in `AGENTS.md` read the
-project's state unprompted. **But keep the rules in one
-place, and keep each file to the same short pointer.** In practice: `CLAUDE.md` and `AGENTS.md`,
-identical — `AGENTS.md` also serves Codex, opencode and Cursor. The rules live in the **brief**: it is stored in The Curator,
-not in either tool, and `get_project_context` returns it to any tool that connects. The files only
-have to send each tool there. The pointer, identical in every file:
+Yes, if you use both. Claude Code reads `CLAUDE.md`; Antigravity reads `GEMINI.md` and `AGENTS.md`, not `CLAUDE.md`; Codex, OpenCode and Cursor read `AGENTS.md`. **Setup for this project** writes the same short section into each file your agents need. **Keep your rules in the brief, in one place**: the files only send each agent there. The section, for a project `lumina` in the domain `acme`:
 
 ```markdown
 ## Working state
 
 This repository's working state lives in The Curator (project `acme/lumina`, see
-`.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "lumina" and read the brief before acting.
-Open and save the scope the brief's scope rule gives you; never save under another
-agent's scope. SAVE with `save_working_state` under project "lumina" after every material
-decision and at least every ten tool calls, and ALWAYS before you stop; a save
-overwrites, so send the complete state each time.
+`.curator-project`). Make your first action of every session, before you read code or run
+anything, a call to the my-curator MCP tool `get_project_context` with project "lumina",
+and call it again when the user says continue or resume. Follow the agent instructions it
+returns: they say how to read the brief and handoff and how to save. If the my-curator
+tools are missing, tell the user to open The Curator: Setup › Connect your AI agent.
 ```
 
-- **Start from Copy agent instructions** (Domains → Projects, or the **"···"** menu on the Projects page). As
-  copied (since v3.76.0) it calls `get_project_context`, reads the newest handoff, and saves under a
-  scope named for the tool that reads it — right for *several agent harnesses on one computer*, and for
-  one tool it is one stream under that tool's name. For a brief-set pattern (one scope per session,
-  per work-stream), edit the scope wording in *your pasted copy* to defer to the brief, as above —
-  the app's own copy stays frozen, because it is the text that was measured (2026-09-25, Claude
-  Code: Sonnet 5 saved in 8 of 8 runs, all in its own scope; Haiku 4.5 in 5 of 8, 3 of them in its
-  own scope — see
-  [§13b](#making-sure-your-agent-actually-does-it)). An edited pointer is **unmeasured**. (The Curator's
-  own repository carries the current block, as copied, in both its `CLAUDE.md` and its `AGENTS.md`
-  since 2026-09-28.) The block's later
-  paragraphs (Foundations, Always read) still apply; paste them below the pointer unchanged.
-- **One `.curator-project` file serves every tool.** It holds `domain/project`; the continuity skill
-  and the `my-curator` command read it, whichever tool is running. (The MCP server itself does not —
-  which is why the pointer names the project too.)
-- **Antigravity has its own row in The Curator's harness table (since v3.76.0).** The app's
-  **Agent harnesses** tab ([§13e](#13e-connecting-an-agent-harness-in-the-app)) shows all of the following for this
-  project on this computer; in a terminal, `my-curator doctor` shows whether its MCP config names the MCP server (it checks `~/.gemini/config/`,
-  `~/.gemini/antigravity/` and `~/.gemini/antigravity-ide/`), whether `AGENTS.md`/`GEMINI.md` in
-  this folder carry the block, and whether your installed skills match this version.
-  `my-curator install-hooks antigravity` wires two hooks: one that hands over the project's
-  context before the first model call, and one that asks for a save at the end if the
-  conversation read state and did not save. **These hooks are built from Antigravity's own
-  documentation.** The session-start hook was seen working once (2026-09-26, from a project-level
-  `.agents/hooks.json`); the end-of-session ask has not been observed — see
-  [Antigravity](working-state.md#antigravity-v3760) for exactly what they do. The first reply is
-  still the check: it should name the rules from your brief
-  ([read-back](#making-sure-your-standing-rules-actually-land)). If it names none, the pointer did
-  not land.
-- **The skills, for Antigravity** (from its documentation): a `skills/` folder under
-  `~/.gemini/config/` for every project, or `.agents/` in the project, or a plugin's `skills/`
-  folder (for example `~/.gemini/config/plugins/the-curator/skills/`). Copy each skill folder
-  whole, companion files included. `my-curator doctor` compares every installed copy with this
-  version, file by file, and names any file that differs or is missing.
+The longer rules (how to save, under which name, how to use the foundations) come with the answer of `get_project_context`, so they are always current and you need not change the files again. One `.curator-project` file, holding `domain/project`, serves every agent harness. For Antigravity's files, skills and hooks, see [Antigravity](working-state.md#antigravity-v3760).
 
-<a id="how-do-i-build-from-two-computers"></a>**"How do I build from two computers — do I need the
-repo cloned on both, and back up the state first?"**
+<a id="how-do-i-build-from-two-computers"></a>**"How do I build from two computers?"**
 
-Yes to both — **two different things travel by two different routes**:
+Two things travel by two routes: your **code and instruction files** by the project's own git, the **brief, handoffs and foundations** by Backup. Connections and skills do not travel. The table, a day on two computers and the usual mistakes are in [One project, several AI agents](multi-harness-guide.md#what-travels-between-your-computers).
 
-| What | Travels by | Before you start | When you stop |
-|---|---|---|---|
-| **Your code** | The project's own git remote — clone it on both computers | `git pull` | Commit and `git push` |
-| **Working state** — the brief, handoffs, Save history, Foundations | The Curator's **Backup** — your private knowledge repository ([§15](#15-backup-across-computers)) | **Back up now** | **Back up now**, *after* the last save |
-| **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`, `.curator-project`** | The project's own git, like the code — **Back up now never carries them** | `git pull` | Commit and `git push` |
-| **MCP settings, skills, hooks** | *(v3.79.0)* **This computer only** — nothing backs up them; set up each on every computer | — | — |
-
-The whole picture, with a diagram, a walkthrough of a day on two computers and the common
-mistakes: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
-
-The per-computer handoff copy is what makes this safe: the laptop and the desktop each save into
-their own folder, so neither overwrites the other even when you forget to back up. Start the second
-computer's session with scope **`latest`** — after **Back up now**, the handoff that just arrived from
-the other computer is ordered ahead of your own by **the agent's own recorded save time**, not by
-when the file landed on this disk (that file-arrival time is used only as a fallback, when no agent
-time was recorded at all), so `latest` opens whichever copy was genuinely written last, and the
-agent's reply says it came from another computer. One caution: if a backup brings in several
-work-streams at once, `latest` still only opens **one** of them — the single newest-written scope
-across the whole project — so name the one you want rather than assuming `latest` found it.
+Start the second computer with scope **`latest`** after **Back up now**: it opens whichever handoff was written last, by the agent's own time, and says that it came from another computer. If several threads arrived at once, name the one you want.
 
 ###### Three worked examples
 
-**1 — One long project, many sessions, one tool.**
+**1. One long project, many sessions, one agent.** Put the *one scope per session* line in the brief. Each session: `continue`; the agent opens `latest`, works, and saves under `session-2026-09-25-billing`. A week later each of them is in **Earlier work**, readable in full.
 
-1. In the brief, paste the *one scope per session* line.
-2. In the repository, paste the pointer into `CLAUDE.md` and **Copy marker line** into
-   `.curator-project`.
-3. Each session: *"resume"* → the agent opens `latest`, reads the brief, works, and saves under
-   `session-2026-09-25-billing` as it goes and before it stops.
-4. A week later each of them is a handoff in **Earlier work**, grouped by agent harness, each readable in its drawer.
+**2. Claude Code and Antigravity, same project, same computer.** Let Setup write the section into `CLAUDE.md` and `AGENTS.md`. Each agent saves under its own name, so nothing more is needed. If each runs several threads, add the `<harness>-<topic>` line and start each one by name. To let one of them plan for the other, [orchestrate the project](multi-harness-guide.md#let-one-agent-plan-orchestrate).
 
-**2 — Claude Code and Antigravity, same project, same computer, same afternoon.**
-
-1. In the brief, paste the *several agent harnesses* line.
-2. Put the same pointer in `CLAUDE.md` (for Claude Code) and `AGENTS.md` (for Antigravity).
-3. Start each one naming its scope: *"resume `claude-code-ui`"*, *"resume `antigravity-api`"*. If
-   you installed hooks for Claude Code, add `--scope claude-code-ui` to them.
-4. The **Handoffs** tab shows two lanes' worth of saves (Pro: one lane per agent harness), one per tool, on this computer. If the Handoffs tab ever shows *"Two agents are
-   writing the same handoff"*, one of them saved under the other's scope — tell it which is its own.
-
-**3 — Laptop by day, desktop in the evening.**
-
-1. Nothing to set up for state beyond Backup on both, and the code repository cloned on both.
-2. Laptop, end of day: the agent saves → **Back up now** → `git push`.
-3. Desktop: `git pull` → **Back up now** → *"resume"*. The agent opens `latest` — the laptop's
-   handoff — and says it came from another computer.
-4. The desktop's save lands in the desktop's own folder under the same scope. the **Handoffs** tab now shows
-   that name's saves on two lanes, once per computer, and the next read on either computer opens the newer one.
+**3. Laptop by day, desktop in the evening.** Laptop: the agent saves, **Back up now**, `git push`. Desktop: `git pull`, **Back up now**, `continue`. The agent opens the laptop's handoff and says so; its own save lands in the desktop's own folder.
 
 <a id="knowledge--which-domains-a-project-draws-on"></a>
 
 ##### Your brain and Team's brain — which brains a project draws on
 
-*(The **Knowledge** row, with **Add a domain**, until v4.13.0.)* The What they read tab's **Your
-brain and Team's brain** row names the brains this project's agent harnesses may search; **Add a
-brain…** adds one. Its drawer says: *"An agent harness searches these when a task needs them.
-They are never read at the start, so they add nothing to the picture above."* Each brain is one row
-— its name, **Your brain** or **Team's brain**, its page count and *searched when needed* — with
-**Remove** while the project draws on more than one. With nothing chosen yet the drawer says
-*"Nothing chosen yet, so this project searches its own brain."*
+**What they read › Your brain and Team's brain** lists the brains this project's agents may search. They are searched when a task needs them and never read at the start. With nothing chosen, a project searches its own domain. **Add a brain…** lists all of them in two groups: **Your brain** (your own domains) and **Team's brain** (the read-only copy of each Shared Brain you are in); the ones already chosen say *Added*, and the last one cannot be removed. Adding a Shared Brain is how a team's knowledge reaches every member's agents. It changes only the project's list, never a brain.
 
-**Add a brain…** lists, in two groups, every brain you could search — the ones already added say
-**Added** and carry **Remove**, the rest carry **Add**:
+Ask does not widen because of this: it still reads **one** domain, the one you picked ([§9](#pin-a-project-and-the-answer-reads-its-context-too)).
 
-- **Your brain** — your own domains on this computer (*"You have no brain of your own yet."* when
-  there is none).
-- **Team's brain** — the Shared Brains you are in, through their read-only copy on this computer
-  (*"No Shared Brain to add. Join one in Team's brain and its copy appears here."*). Adding one is
-  how a team's knowledge reaches every member's agent harnesses.
-
-Adding or removing writes only the project's list of brains (`knowledgeDomains` in the store); it
-never changes a brain. This layer **accumulates**: a new source makes an existing page richer
-rather than adding a second copy of it.
-
-**What Ask does with this.** Pin a project in Ask and its picker's footer discloses which domains
-that project's knowledge lives in and whether you chose them or it is just the project's own domain
-— but Ask still reads **one** domain, the chip that is filled. A conversation does not widen its
-own reach because a project points somewhere else; the footer says so plainly rather than moving
-you, because switching domains would unpin the project. → [§9, Ask your brain](#9-ask-your-brain)
-for the marked chips and what they mean.
-
-<a id="history--every-saved-note-pro"></a>
-
-<a id="older-handoffs-and-every-save"></a>
+<a id="history--every-saved-note-pro"></a><a id="older-handoffs-and-every-save"></a>
 #### Earlier work and Every save
 
-*(Until v4.2.x this was the **Handoffs** table inside step ② Memory; from v4.3.0 to v4.12.x the
-**History** drawer, with Pro's every-note table, on the **Next time** tab. Since v4.13.0 it is
-two rows under the saves timeline on the **Handoffs** tab, in both layouts.)*
+**Earlier work (N)** holds every handoff that is still kept in full but is not the newest, grouped by agent harness. Press one to read it.
 
-**Earlier work (N)** lists the latest handoff of earlier work (each kept in full; "older" on this tab means only a save replaced by a later save of the same work, whose headline is kept) — every handoff kept in full that is
-not the newest of its agent harness on its computer — grouped by agent harness (*"Claude app · 41"*).
-Each row says its headline, computer and age (Pro adds the name it was saved under) and opens its
-own drawer with the full text.
+**Every save** holds every save in the timeline's range (7 days; in Pro also 30 days or all), newest first, under one line that says how many can still be opened in full. Columns: **Saved · Agent harness · Computer · Headline · Kept** (*in full* or *headline only*); Pro adds **Saved under**. A row opens that save; one that was replaced says which later handoff replaced it.
 
-**Every save** lists every save in the timeline's range (7 days; Pro: 30 days or All), newest first,
-under one line that says what was kept: *"817 saves = 48 handoffs kept in full (3 latest + 45
-older) + 769 replaced (headline only) · 2 computers"*.
-
-| Column | What it holds |
-|---|---|
-| **Saved** | The date and time, from the agent's own clock |
-| **Agent harness** | The agent harness that saved, under its one normalised name — `claude-code`, `Claude Code` and `Claude Code (desktop)` all read **Claude Code**; a save from the Claude app's Code tab on this computer still reads **Claude Code**, with *Claude app · Code tab* as its place (Pro) |
-| **Computer** | The computer that saved it, by name |
-| **Headline** | That save's own one-line headline — *not* the project's, so a fortnight-old row shows what it was doing a fortnight ago |
-| **Kept** | *in full* (it is still a handoff) or *headline only* (a later save replaced it) |
-| **Saved under** *(Pro)* | The name the save went under (`scope` in the store) |
-
-**Press a row to open that save** in its drawer — the same drawer a dot on the timeline opens. Only
-a kept handoff shows its full text; a replaced save shows its headline, who, where and when, and
-which later handoff replaced it. The [reader](#reading-a-handoff) opens a kept handoff in full.
+A save is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**.
 
 #### Deleting a handoff
 
-*New in v3.75.0; reworded in v4.3.0 and v4.13.0.* The press is **Delete this handoff and its
-journal…** — in the footer of the **Latest handoff** drawer and of a kept handoff's save drawer on
-the **Handoffs** tab (its spoken label names the name it was saved under, because more than one
-agent can save under one name). It deletes **everything saved under that name** (the `scope` on
-disk) — every computer's saved copy of it, each with its Save history and any
-kept previous handoff — not just the row you pressed. Nothing else is touched: the brief,
-your other handoffs, the foundations, the wiki and the agent's connection to The Curator stay as
-they are.
+**Delete this handoff and its Save history…** is at the foot of the **Latest handoff** drawer and of any handoff that is kept in full. It deletes **everything saved under that name**, from every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay.
 
-1. Press it. A card opens **in the drawer** and scrolls into view: *"Delete the handoffs of “main”?"*, then who saved them — *"Saved by
-   Claude Code (this computer) and Antigravity (studio-mac)."* — and one line, *"Its latest handoff and its
-   journal go to The Curator's trash, from every computer that saved them. Its connection to The
-   Curator is not touched."*
-2. The card reads the work-stream fresh and lists **every computer's copy** with its newest headline
-   and how long ago it was saved, marking the one from **this computer**. When any copy was saved on
-   another computer it says so plainly: *"Backup will remove it on your other computers too."*
-3. It says where the folder goes — The Curator's trash, `<user data>/.curator-trash/scopes/` —
-   and how to bring it back.
-4. It shows the name the notes are saved under as text — *"These notes are saved under the name
-   `main`. Type it to confirm:"* — and **Delete these handoffs** stays disabled until what you type
-   matches exactly; **Keep it** closes the card, and the keyboard goes back to the button you
-   pressed.
+1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
+2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
 
-When it is done, the card is replaced by a line saying what went — *"Deleted the handoffs of
-“main” — 2 saved copies (…). They are in The Curator's trash: to restore them, open Settings ›
-Trash and press Restore."* — and the page, the project list and the setup check are read again, so
-every count (sidebar, header, Agent harnesses, the Handoffs tab) agrees. **Whether the agent stays on the
-Agent harnesses tab:** an agent The Curator knew only from its saves leaves the list with them; one that is
-set up on this computer, or that you added, stays, with its setup state.
+It is moved to The Curator's trash, not erased. **To restore it**, open **Settings › [Trash](#trash)** and press **Restore**. If a handoff of that name was saved since, it comes back as `<name>-restored`. The trash exists only on the computer where you deleted, and nothing empties it by itself. With Backup on, the deletion reaches GitHub and your other computers.
 
-**To restore it:** open **Settings → [Trash](#trash)** and press **Restore** on its row (v3.76.0).
-If a handoff of that name has been saved since, the button offers `<name>-restored` instead — it
-never overwrites. By hand still works: move the folder the line names back into
-`domains/<domain>/state/` (the domain's own project) or `domains/<domain>/state/<project>/` (a named
-one), renaming it to the scope's name. Nothing empties the trash automatically. With Backup on, the delete still reaches GitHub on
-your next Backup, and from there your other computers; the trash copy exists only on the computer
-where you deleted it.
-
-**Only you can do this, from the app.** Agents cannot delete a scope — there is no MCP tool for it.
+Only you can do this. Agents have no tool to delete a handoff.
 
 #### Reading a handoff
 
-The **Latest handoff** card on the Handoffs tab, a dot on its timeline, or a row in **Earlier work** or **Every save** opens that
-handoff in the **reader** — the slide-in panel over the main
-column that a wiki page opens in ([§11](#inside-the-reader)), with the rail and the sidebar still
-live behind it. That is exactly right for a document you are reading *about* a project you are
-still looking at.
-
-![The reader panel open over the Project context view of the demo project. The rail and the project sidebar stay lit on the left; the page behind is dimmed and blurred. The panel's top line is the file's path in monospace, state/exhibit-site/main/demo-mac-4d3e2f/current.md, with an esc keycap and a close cross. The handoff's headline is the title: 'Checklist run once on a spare kiosk — offline mode fails on first load'. Chips read handoff, handoff: main, computer: demo-mac-4d3e2f and this computer. Then Saved '40 min ago' in large monospace over 'Antigravity · gemini-3-pro · updates live', and the line 'Previous handoff by Claude Code · 4 hr ago — open'. The handoff renders as Markdown: Where things stand (the site works online; with the cable out the first load fails because the service worker has not installed), Traps and dead ends (the first visit must happen online), and Next steps (add a 'first load online' step to the checklist), then BACKLINKS · 0.](images/curator-agent-memory-reader.png)
-
-*A handoff open in the reader. The **path line** along the top is the real file, so you can find it in Obsidian or in your backed up repository. The chips name the scope and the computer. The **Saved** reading is the same figure the latest-note card gives — same clock, same function — with the harness and model that wrote it and "updates live" while you watch. Because Antigravity's save replaced one Claude Code had made in the same scope, the reader also names the **previous handoff** and opens it on request (v3.74.0). Behind the scrim, the page you pressed from is exactly where you left it; **Esc**, the dimmed area or the ✕ close the panel and put the keyboard back where it was. Shown on the synthetic demo workspace before v4.3.0: the page dimmed behind it is the old Context page — the reader itself is unchanged.*
-
-| In the reader | What it holds |
-|---|---|
-| **The path line** | `state/<project>/<scope>/<machine>/current.md` — the real file, so you can find it in Obsidian or in your backed up repository |
-| **The title** | The handoff's own first line. A handoff with no headline is titled after its scope |
-| **The chips** | In Simple, plain words: the agent that saved it and *saved on this computer* or *saved on ‹computer›*. In Pro, the store's names: a `handoff` type badge, then `handoff: <slug>` (v3.65.1 — was `work-stream: <slug>`; the store field itself is `scope`, [the vocabulary table](#the-word-on-screen-and-the-word-on-disk) above), `machine: <name>`, and — only on positive evidence — **this computer** or **backed up from another computer**. A handoff that hit the read cap, or that had protocol-shaped text neutralised on read, says so in a chip too |
-| **The reading** | *"Saved 5 hr ago · Claude Code · claude-fable-5-1 · updates live"* — the **same** figure the latest-note card shows, from the same clock, so the two can never name different times for one save. An **`incomplete`** or **`summary shortened`** badge sits on that line when the save carried one, not under it |
-| **The notes** | The truncation and sanitisation warnings, in full and never folded |
-| **The body** | The handoff, rendered as Markdown |
-
-**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕** — and focus
-goes back to what you pressed, so the keyboard is never left stranded in a panel it cannot
-leave. It also closes, as every reader does, the moment you click anything in the rail.
-
-A handoff has **no raw-source bar** — it is not a wiki page and there is no added document
-behind it — and, since v4.3.0, no empty **BACKLINKS** block either: nothing ever links to a
-handoff, so the reader leaves that heading out for this kind of page.
-If a work-stream is listed but its handoff cannot be read on this computer, the reader **says so in
-words** rather than opening an empty page — a blank panel would read as *"this handoff is empty"*,
-which is a different claim.
-
-> **The exact timestamp is in the reader, not in a tooltip.** It travels in the accessible name
-> beside the age, along with the words *file time* when the reading is the file's rather than the
-> agent's, and *"arrived here …"* when the two clocks disagree. The old fold carried it on hover,
-> where nobody found it.
+The **Latest handoff** card, a dot on the timeline, a row in **Earlier work** or in **Every save** opens it in the panel on the right: the headline as the title, who saved it, where and when, then the text in its own parts. In **Your brain**, Pro's [Foundations list](#the-pages-tab--wiki--foundations--all) opens handoffs too. The file itself is `state/<project>/<scope>/<machine>/current.md`, plain Markdown that you can also open in Obsidian.
 
 #### Editing the brief
 
-**Projects → What they read → Brief** opens the brief in the drawer on the right; **Edit** (or
-**Write the brief** when there is none) turns that drawer into a wide **Markdown editor** *(v4.13.0;
-until then a field under the rows)*. A read-only Shared Brain shows the brief without
-**Edit**, because the write would only be refused. The editor is built into the app — no added
-library:
+**What they read › Brief**, then **Edit** (or **Write the brief** when there is none). The drawer becomes an editor; a read-only Shared Brain has no **Edit**.
 
 | Part | What it does |
 |---|---|
-| **Toolbar** | Heading, bold, italic, bulleted list, numbered list, link, code — each press can be undone with ⌘Z like typing |
-| **Write · Preview · Side by side** | The text, the rendered Markdown, or both at once; your draft is kept byte for byte across a switch |
-| **Line numbers** | Beside the text; they follow wrapped lines |
-| **Outline** | The brief's headings; press one to jump to it (*"No headings yet"* when there are none) |
-| **Size meter** | Simple: *"about 3,070 words · about 19,800 of 32,400 characters"*; Pro: the exact *"19,822 of 32,479 bytes"*; both say the share of the brief's limit |
+| **Toolbar** | Heading, bold, italic, lists, link, code |
+| **Write · Preview · Side by side** | The text, how it will look, or both |
+| **Outline** | The brief's headings; press one to jump there |
+| **Size** | How long the brief is, against the limit of 32,479 bytes. Over it, the editor says **Too long to save** and by how much |
 
-| Key | What it does |
-|---|---|
-| **⌘S / Ctrl+S** | Save |
-| **Esc** | Close. If the draft has changed, an inline *"Discard your changes?"* bar with **Keep editing** and **Discard** appears instead, with your text still on screen. During a save in flight Esc does nothing |
+**⌘S / Ctrl+S** saves. **Esc** closes; if you changed something it asks *"Discard your changes?"* with **Keep editing** and **Discard**.
 
-Closing the drawer with unsaved changes asks the same question. Over the limit, the editor says
-**Too long to save** with both numbers — *"This brief is N bytes and the limit is 32,479. Nothing is
-saved until it is M bytes shorter."* — in Simple and in Pro, rather than waiting for a refusal you
-could have seen coming. The limit itself did not change in v4.13.0.
-
-> **That warning only appears when it is true** (*fixed in v3.56.0*). Through v3.55.0 it was
-> painted in every state the editor has ever had — so a brief of 8,484 bytes showed a warning about
-> a 32,768-byte limit it was nowhere near, on the one screen whose job is to say whether a save
-> will land, with **Save** enabled beside it. The markup had always been right; a stylesheet rule
-> was overriding the browser's own "hide this" rule. If you saw it and concluded your brief was too
-> long, it was not.
-
-**Bytes, not characters.** The limit the app refuses at is measured in bytes, which is what the
-route measures, and a brief full of em dashes, arrows and accented names runs out sooner than its
-character count suggests. Simple says the limit as characters, rounded down so the figure never
-reads above the limit while the text still fits; Pro says the exact bytes.
-
-> **Saving replaces the whole brief** — keep everything you want in it, not just what is new. The
-> brief is not merged with what was there — the same rule a handoff save follows, and for the same
-> reason. After a save the tab says *"Brief saved. Every agent harness reads it the next time it
-> starts work here."* and the picture is measured again. A brief longer than an agent is handed at
-> the start says so in the reader, where the cut falls. A brief saved here is stamped as written by
-> a **human**, which is what tells a later agent that the directives in it are yours rather than an
-> earlier agent's. Editing `state/<project>/project.md` in Obsidian or any text editor still works;
-> it is the same file.
+> **Saving replaces the whole brief.** Keep everything you want in it. Every agent harness reads the new one the next time it starts work here. A brief saved here is marked as written by a person, which tells an agent that its rules are yours. You can also edit `state/<project>/project.md` in any text editor.
 
 #### The freshness dot, one scale everywhere
 
-Every "how recently" mark in the app is now cut from **one scale** — five age tiers plus an
-explicit *unknown* (*new in v3.55.0 — there were three ladders, all painted in the brand violet,
-and none of them agreed with the menu bar*). The Projects page's knowledge and document rows, the Add **DESTINATION** rows and the Domains **KNOWLEDGE** rows
-all use it, and its colours are the ones the [menu bar icon](#6b-the-menu-bar-icon-mac-app)
-already spoke.
+Where a list shows a small dot beside an age (the documents you can add, the projects you can pin in Ask), it uses one scale. The age in words always stands beside it.
 
-| Tier | Age | Looks like | Where you see it |
-|---|---|---|---|
-| **live** | under a minute | filled teal with a halo | Projects only |
-| **recent** | under an hour | filled teal | Projects only |
-| **today** | under 24 hours | filled amber | everywhere |
-| **week** | under 7 days | filled grey | everywhere |
-| **dormant** | a week or more | **hollow** grey | everywhere |
-| **unknown** | nothing has been written | **dashed** ring | everywhere |
-
-Three things follow from that table and are worth knowing:
-
-- **The cut that matters is at one hour**, which is why *live* and *recent* share a colour while
-  *today* takes a different one: "5 minutes ago" and "4 hours ago" have to look different before
-  you read them. Inside the hour the only question left is *is an agent writing right now*, and
-  the halo answers it.
-- **The two sidebars can never show teal.** They read a `YYYY-MM-DD` date out of the domain's
-  log, which has no time of day, so they enter the scale at **today** — the app does not
-  manufacture a precision the data does not have.
-- **Dormant is not a failure state.** A finished work-stream and a finished domain are *supposed*
-  to look like this. And an **unknown** age is not age zero: it differs in kind — a dashed ring —
-  rather than being painted as the oldest thing on the list.
-
-The mark is never the only signal: the age in words sits immediately beside it, every mark is
-hidden from screen readers, and the words are what a screen reader announces.
+| Dot | Age |
+|---|---|
+| Teal, with a halo under a minute | under an hour |
+| Amber | under 24 hours |
+| Grey, filled | under 7 days |
+| Grey, hollow | a week or more. Not a fault: finished work looks like this |
+| Dashed ring | nothing written, or not known |
 
 #### The notices above the note
 
-*"Is this saved, and is it any good?"* is answered without opening anything. The header's status
-sentence says who saved last, when and where; the latest-note card says it again under the note.
-**Everything that qualifies the last save is a notice above the note, never folded** — the rule
-since v3.16.1: *a warning, a cost or an outcome is never one click further away than the thing it
-qualifies.* On an ordinary save — complete, on the agent's own clock, one harness — there is no
-notice at all. A save the store only **normalised** (for example an observation sent without a
-time, so the save time was recorded as its time) is complete too: no notice, and in Pro one quiet
-line under the tabs says how it was normalised.
+Everything that qualifies the last save is a notice at the top of the **Handoffs** tab, never folded. An ordinary save has none.
 
-| Notice | When it appears | What to do |
+| Notice | When | What to do |
 |---|---|---|
-| **Part of the last handoff did not survive the save.** *(error)* | Handoff CONTENT was cut — a section, or items past a list's cap. The store recorded it, and the notice quotes the store's note that says what was cut | Ask the agent to save that content again. The note really is **missing** what the notice names |
-| **The last handoff was saved in full.** | The handoff is complete, but entries of its list of foundations read were not kept (each must be a document name with its hash) | Nothing urgent; the next agent reads those foundations whole |
-| **The last handoff's summary or a label was shortened.** | Only a LABEL was clipped — most often the one-line headline, capped at 200 characters. The body is complete | Nothing urgent; it clears on the next save whose headline fits |
-| **The last save replaced a larger handoff.** | The agent overrode the guard that normally refuses a small save over a much larger one | Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered |
-| **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |
-| **There is newer state in this project.** | A handoff saved under another name in this project is more recent than the one on screen | Check it on the **Handoffs** tab's timeline or in **Earlier work** |
-| **‹computer› saved after this computer.** | Another computer saved more recently than this one — the same reading the menu bar gives | **Back up now** before you continue, or that work waits there |
-| **An agent saved here since you opened this page.** | A save landed while you were looking, and the note on screen does not show it yet (when the Now card has already read the newer note — or is reading it — the row is not drawn) | Press **Reload** |
-| **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
-| **This handoff is longer than the state budget.** | The note is over the size a read returns | The tail is not shown; the file is complete up to that budget |
-| **Protocol-shaped text in this handoff was neutralised on read.** | Text that looked like instructions to an agent was defused | The words are unchanged; only their markup is |
-| **This is a read-only Shared Brain.** | The project is a group's read-only copy | What you read here can have been written by someone else on your group |
+| **Part of the last handoff did not survive the save.** | Content was cut; the notice says what | Ask the agent to save it again |
+| **The last handoff was saved in full.** | Only some entries of its list of documents read were not kept | Nothing |
+| **The last handoff's summary or a label was shortened.** | Usually a headline over 200 characters | Nothing |
+| **The last save replaced a larger handoff.** | The agent chose to replace a much longer one | Nothing it sent was lost; the longer text cannot be recovered |
+| **Two agents are writing the same handoff.** | Two agent harnesses save under one name | Give each its own ([how](#several-agent-tools-on-one-computer)) |
+| **There is newer state in this project.** | A newer handoff stands under another name | Look in **Earlier work** |
+| **‹computer› saved after this computer.** | Another computer saved more recently | **Back up now** before you continue |
+| **An agent saved here since you opened this page.** | What you see may not be the latest | **Reload** |
+| **Some state here is on disk but is not being read.** | A file could not be read by name | The notice says which |
+| **This handoff is longer than the state budget.** | It is over the size a read returns | The end is not shown |
+| **Protocol-shaped text in this handoff was neutralised on read.** | Text looked like instructions to an agent | The words are unchanged |
+| **This is a read-only copy of a Shared Brain.** | Others of your group may have written what you read | Nothing |
 
-> **"Saved", never "you are saved".** The page knows when the last save happened; it cannot know
-> whether anything has changed since. That inference is left where it belongs — with you.
+> **There are two clocks behind every age on this page.** The **agent's clock** is the time it recorded when it saved; the **file's clock** is when the file last changed on this disk, which after a backup means when it *arrived*. The file's clock is used only when the agent recorded no time. The page knows when the last save happened, never whether something changed since.
 
-> **There are two clocks behind every age on this page**, and the page uses the agent's wherever
-> there is one. The **agent's clock** is the time the agent recorded when it saved. The **file's
-> clock** is when the file last changed on this disk — which, on a computer that backs up, is when the
-> file *arrived* here. The file's clock is used only when no agent time was recorded at all.
+> 💡 **Nothing forces an agent to save.** The instruction file that Setup writes and the [Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170) are what make it happen, and you need both: measured in September 2026, an agent in Claude Code saved in 0 of 4 runs with the skill alone and in 3 of 4 with the instructions as well ([details](#making-sure-your-agent-actually-does-it)). Look at the age of the latest handoff before you close the window.
 
-Your agent — Claude Code, Claude Desktop, Cursor, or any other local MCP client — is what
-saves and reads this. It survives across sessions, agents, models and computers. It is plain
-markdown under `domains/<domain>/state/<project>/`, so you can also open it in any editor, and
-it travels with GitHub back up like the rest of your wiki.
+> 💡 **You can watch this without opening the window**: the optional [menu bar icon](#6b-the-menu-bar-icon-mac-app) shows what needs you and who is working where.
 
-**What the screen does not do:** there are no rollups. Nothing composes a Done/Decided/Blocked
-view across handoffs or across projects, and the only thing it writes is the **standing
-brief** — the handoff and the journal are written by an agent and by nothing else.
-
-> 💡 **The write half has to be asked for, and installing the skill is not always enough.** Nothing
-> forces an agent to save, so an agent that has never been told the discipline simply never writes
-> and this screen stays empty. The
-> **[Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170)**
-> is what teaches it: resume from state at the start of a session, save early and often, and what
-> belongs in a handoff. Install it alongside the My Curator skill — **and paste the block from Copy
-> agent instructions into the file your agent harness loads every session**, because a harness can hold an
-> installed skill and never reach for it. Measured on **2026-09-10**, an agent on Claude Code saved
-> in **0 of 4** headless runs with the skill alone and **3 of 4** with the block, while opencode —
-> which loads skills itself — was **4 of 4 either way**. A second campaign on **2026-09-20** added
-> the arm the first could not run: with the adapter **hooks** installed as well, Claude Code
-> started with its context and saved in **4 of 4**
-> ([§13b](#making-sure-your-agent-actually-does-it)).
-
-> 💡 **On a Mac you can watch this without opening the app.** The optional
-> **[menu bar icon](#6b-the-menu-bar-icon-mac-app)** shows the same store — the last save, recent
-> work-streams, a seven-day save pulse, and the brief's age — from the menu bar. It is off by default and
-> it is a reader too: nothing in it writes.
-
-The menu bar icon also carries a small honesty check on a project that has **any copied
-document** (see [Foundations](#foundations--the-files-that-travel-with-a-project), below — the store
-still calls this tier **foundations**; the screen calls it **Foundations**): when one or more
-copied documents, from any of the project's sources, no longer match the folder or repository
-they were copied from, its header sublabel gains **`· docs stale`**, or **`· N docs stale`** once
-there is more than one — the same computed-not-remembered freshness check the in-app Foundations
-block already runs, surfaced where you are most likely to see it before starting work. A document
-whose source **could not be checked** from this computer — typically a GitHub document with no read token,
-which the app shows as *GitHub · not checked* — is counted separately, as **`· 1 doc not checked`**
-(since v3.76.0; before that it was added to the stale count, reporting a change nobody had compared). Nothing
-appears when every copied document is current, and a written or copied document (nothing to
-compare it against) never triggers the mark. If you see it: **refresh that source** — the sources
-strip offers Refresh per source, and a Refresh all — run from whichever computer has the folder, or
-for a folder source you can also add its repository as a GitHub source instead — or, for a
-document an agent wrote rather than copied, **save the fresher version yourself**.
-
-Full detail — the layout, what goes in state versus what belongs on a wiki page, and the safety
-rules — is in **[working-state.md](working-state.md)**.
+Everything on this page is plain Markdown in your knowledge folder, under `domains/<domain>/state/<project>/`. What belongs in a handoff and what on a wiki page: [working-state.md](working-state.md).
 
 ---
 
 ## 7b. The three places — ask, knowledge, context
 
-> **Since 2026-12 the rail is Home · Your brain · Team's brain · Agents' brain** — see
-> [§7 The layout](#the-layout) and [§7d](#7d-home-and-teams-brain). This section records the
-> three-place rail (Ask · Domains · Projects) it replaced; its reasoning about one panel per
-> question still holds, but Ask is now the **Ask** button and Shared Brain is Team's brain.
+The Curator answers three different questions, and each has one place:
 
-**New in v3.64.0.** The rail used to be five entries with a dividing line across it. It is now
-three, and each one answers a different question:
-
-| Place | The question | What lives there |
+| The question | Where | Chapter |
 |---|---|---|
-| **Ask** | *ask* | One domain's wiki, and — with a project pinned — that project's context too |
-| **Domains** | *knowledge* | One subject at a time: everything that acts on a domain, on the domain's own page |
-| **Projects** | *context* | One project at a time: the note the last agent left, the agents that can open it, and what every agent reads first |
+| *What do I know about…?* | **Ask**, the button on Home and on each domain and Shared Brain | [§9](#9-ask-your-brain) |
+| *What is in this subject, and is it healthy?* | **Your brain**, one page per domain | [§10](#10-manage-your-domains) |
+| *Where does this work stand, and what does an agent read first?* | **Agents' brain**, one page per project | [§7](#project-context--what-the-screen-shows) |
 
-![A diagram of the three-entry rail — Ask, Domains and Projects, with Backup and Settings separated at the foot and no dividing line between the three — each joined to a column naming what it is for. Ask is "ask": one domain's wiki, and, with a project pinned, that project's brief, its latest handoff and its read-first documents; a reading, never a save. Domains is "knowledge": one subject at a time, with the domain page's six sections listed in order — OVERVIEW (counts, last add, the jump tiles), INGEST (drop a PDF, Markdown or text file), PAGES (Wiki, Context, All), PROJECTS (create, rename, brief, marker line), SHARED BRAIN (this domain's connections) and WIKI HEALTH (broken links, pages nothing links to, duplicates). INGEST and SHARED BRAIN each carry a small badge reading "also a full view". Projects is the project layer: a notebook your agents share — its tabs Now, Agents and What they read, with History, Budget and Computers in Pro. Two lines at the foot read: one panel, two hosts — a section and its full view are the same code, so they cannot drift apart; and Backup and Settings sit at the foot of the rail, with no dividing line, because three places need no grouping.](images/curator-three-places.svg)
+What you share with other people is a fourth: **Team's brain** ([§7d](#7d-home-and-teams-brain)).
 
-### Why three
+<a id="why-three"></a><a id="one-panel-two-hosts"></a><a id="one-vocabulary"></a>
+**One way to add a source, in two places.** The **Add** tab of a domain's page and the page behind Home's **Add a source** start the same work. A batch that you start in one is there, live, in the other.
 
-The two things people come to The Curator for are *"turn what I read into something that
-compounds"* and *"give my agents context that outlives the session"*. The five-entry rail put
-**Add** and **Shared Brain** in the way of both: each acts on exactly **one domain**, and each
-made you leave the domain you were looking at in order to use it. So they moved to the page that
-already names that domain. And the dividing line — the one that said *everything below here is the
-advanced half* — was pointing at **Context** (now **Projects**), which is the whole reason half this app's users
-installed it.
-
-**Nothing was removed.** The Add view has no button on the page any more — the **Add** tab is
-the same panel. Shared Brain moved once more with the three brains: each Shared Brain now has its
-own page in **Team's brain** on the rail (**Send**, **Get updates**, and **Combine** for an admin),
-and a domain's page names where its knowledge goes on its **Goes to** line.
-
-### One panel, two hosts
-
-The **Add** tab of a domain page (the **Add** section until v4.4.0) and the full-page **Add** view are the *same panel* —
-one piece of code with two places to live, not two copies that can drift apart. The same is true
-of the batch queue on both. That is worth knowing for two reasons:
-
-- **Whatever you start in one, you see in the other.** Start a batch in the section, press through
-  to the full view, and the job is there, live. Come back, and it is still there.
-- **A behaviour you learn once holds in both.** The free estimate before any spend, the batch
-  queue that survives a closed tab, the per-connection controls that refuse to run two operations
-  at once — all of it is the behaviour described in [§8](#8-add-a-source) and
-  [§15b](#15b-shared-brain), wherever you meet it.
-
-One difference, and it is deliberate: **the section has no side panel.** The domain page already
-tells you which domain you are on, so a destination list beside the section would be a second
-answer to a question already answered. The full view keeps its own.
-
-### One vocabulary
-
-**New in v3.65.0.** Three places, and until this release, three different ways of drawing the same
-four kinds of thing: a count you can press, a row in a list, a piece you open for more, and a
-reading that changes while you watch it. Domains, Context (now Projects) and Settings had each grown their own
-answer — a different sidebar, a different "Last saved" card, a different way of showing an MCP
-connection's status — not because any one of them was wrong, but because nothing said they had to
-agree. They now do, everywhere: one component per kind of content, not per screen.
-
-![Four small mock-ups in a row, each a shared component used everywhere its kind of content appears, with a one-line caption underneath naming it. First, the overview card: a small grid of tiles, each a label over a value, one press away from the section it names — used at the top of both the Domains page and the Project context page. Second, a sidebar row: an identity dot, a name, a figure, a freshness dot with a clock and an age, and a last-event line — used in the Domains, Context and Settings sidebars, with the active row shown as a filled row rather than a line down its side. Third, a fold row: a title on the left, a one-line summary on the right, and a chevron — used for every collapsible section body in the app, and the shape every step's content is built from. Fourth, the monitor: a recessed, monospace panel of key-value lines with a coloured state word above them and one warning line in colour that never folds — used for every live, changing reading in the app, such as the MCP server connection, a session count, or a backup status. A caption at the foot reads: one component per kind of content, not per screen — so the same reading looks the same wherever it appears.](images/curator-design-vocabulary.svg)
-
-| Component | Answers | Where you meet it |
-|---|---|---|
-| **The overview card** | *What does this hold, and where do I go?* | In **Pro**: the top of Domains, a domain page's figure strip, and the tile strip on a project — identical tile size, identical 22px figures (Simple has the status sentence instead) |
-| **A sidebar row** | *Which one am I on?* | The Domains and Projects sidebars — one identity dot, name, figure, freshness mark, clock and age, and a last line, with the current one shown as a filled row |
-| **A fold row** | *What is inside, without opening it?* | Every collapsible section in the app — a title on the left, a one-line summary on the right, a chevron |
-| **The monitor** | *What is true right now?* | An MCP connection, an Agent connections count, a Backup status, a Health scan — a recessed, monospace panel with its state as a coloured word, and any warning inside it always visible, never behind the chevron |
-
-**The rule that survives every one of them, restated for the last time here because it is the one
-that matters most:** a warning, a cost or an outcome never sits behind a chevron. Everything else
-may fold; that never does.
-
-#### The shared kit *(v4.3.0)*
-
-v4.3.0 starts the next step of the same idea: **seven parts every rebuilt screen is made of, and
-nothing else.** The Projects page is the first screen built entirely from them; the domain page,
-Ask and Settings follow in later releases, so for a while the two generations sit side by side.
-
-| Part | What it looks like | The rule |
-|---|---|---|
-| **Figure** | Every count, size, token estimate, age and price | One formatter: a kilobyte is **1,024 bytes** everywhere, "3,527" with a separator, ages from one ladder (*"27 min ago"*, *"2 weeks ago"*…); a token estimate under about a thousand is said as itself (*≈30*, *≈580*, never *≈0.1k*), and a window as *200k* |
-| **Status chip** | A shape, a word and a tone | A closed list: **Ready** or **Nothing new** (green) · **Needs you** (amber) · **Working** · **Not connected** / **Off** (grey, hollow) · **Unknown** (grey, dashed) · **Failed** (red). Never colour alone |
-| **Notice** | A title, one line, at most two buttons, and **Why?** | Three tones — information, attention, error. The title is at most twelve words |
-| **Row** | Identity dot · title · one line · one status · at most one action · a chevron if it opens | The whole row is the button |
-| **Tabs and segmented** | A tab strip; a 2–4-way switch | Arrow keys move between tabs. A Pro tab is drawn only with Pro on, and never holds a warning that Simple lacks |
-| **Table** | Sortable column heads, numbers right-aligned | A row opens the reader; below 900 px a table stacks instead of scrolling sideways |
-| **Fold** | The one chevron row | Explanations and optional steps only — never a warning, a cost or an outcome |
-
-Plus **one page shape** (a header, one status sentence, a tab strip, then rows or a table) and
-**one verb list** — *Check again*, *Back up now*, *Connect*, *Add*, *Open* — so one action has one name
-on every screen.
-
+<a id="the-shared-kit-v430"></a>
 ### Reading the screen
 
-Underneath the shared components above, the app draws four small, consistent marks — none of them
-a screen of their own, each one a channel of information layered onto an ordinary row or figure.
-Once you know what each one means, you can read a row without opening it.
+The same few marks are used on every page. None of them speaks by colour alone; a word always stands beside it.
 
-| Mark | Answers | Where it appears today |
-|---|---|---|
-| **Identity dot** | *Which domain?* | One colour per domain, the same colour everywhere that domain is named — a sidebar row, a Ask domain chip, a Knowledge row, the project header's kicker, the menubar widget. Never a second mapping or palette on any screen |
-| **Freshness dot** (with a clock glyph and an age) | *How recent?* | Every time-based reading in the app — a sidebar row's last save, a document's last update, an agent harness's connection line |
-| **Depth bar** | *How much, against what total?* | A tinted bar behind a figure, right-anchored, its length a **named** denominator — never a guess. Today: a document's size against the project's own stored total (v3.70.0: stated plainly, never as an alarm); the running total in Add-from-folder against that same total; a domain's entity/concept/summary counts against its own page count; a clipped save's character count against its 200-character field limit; the Budget tab's **segmented window meter** (v3.70.0 — a special case: one violet hue in lightness steps, one segment per layer, every segment named, and it never takes the danger tone even when a reading budget runs past a quarter of the window); Ask's project footer (documents vs the 40,000-character document budget); an Add batch's spend against its cap; Health's issues-per-category row; the MCP server's Busiest-tools and Across-projects rows; Settings › Knowledge folder's Domains-in-this-folder rows |
-| **Tone** (colour, never alone) | *What was the outcome?* | A monitor's head word (ok / danger), a `loud` line for a warning or a cost, and since v4.3.0 the [status chip](#the-shared-kit-v430)'s green / amber / red / grey — always paired with words, since colour alone never carries a reading in this app |
+| Mark | What it tells you |
+|---|---|
+| **◆** amber | This needs you |
+| **✓** green | In order |
+| **○** grey, hollow | Off, not set up or not checked. Not a fault |
+| **●** grey, filled | Something waits, and nothing is wrong |
+| **↑** in a ring | An update is available; what you have still works |
+| **✕** red | Something failed; the line beside it says why |
+| **A turning mark** | It is being checked |
+| **The coloured dot before a name** | Which domain it is, the same colour on every screen and in the menu bar |
+| **≈** before a figure | An estimate |
 
-**The depth bar turns danger-toned only when its budget is actually exceeded, and the same fact is
-always also stated in words, unfolded** — never only a redder bar. A single document over budget on
-its own fills its whole cell in the warning colour; the table's own warning line beneath it says
-the same thing in a sentence, because v3.16.1's rule holds here too: a warning is never only a
-colour. Some bars are a plain measurement rather than a budget check — Health's
-issues-per-category, Across projects and Domains-in-this-folder
-compare against the *largest visible row*, not a ceiling, and never turn danger-toned; the largest
-bar there is simply the biggest pile, never a warning.
+**A warning, a cost or an outcome never sits behind a fold.** Explanations may fold; those never do.
 
-**There are twelve identity colours.** Each domain's colour is **its own, and it stays put**
-(*v3.76.0*): the first time the app sees a domain it records the domain's colour in a small file
-inside that domain's folder, `domains/<name>/.curator-identity.json`, and every screen and the
-menubar widget read it from there. Adding or deleting another domain never recolours this one; a
-new domain takes the lowest colour nobody is using; renaming a domain keeps its colour, because the
-file moves with the folder; and because the file backs up with the rest of the folder, two Macs show
-the same domain in the same colour. (Before v3.76.0 the colour was the domain's *position* in the
-list, so deleting a domain shifted the colour of every domain after it.) **After updating to
-v3.76.0, colours may change once**: the first start records every existing domain in alphabetical
-order, which on most Macs is exactly the order the colours already had. None
-of the twelve is green, teal, amber, red or grey, so a domain's dot can never be mistaken for a
-freshness dot or a tone. The first eight are fully distinct from one another; the last four are
-each told apart from a same-family neighbour by lightness alone.
+**A domain keeps its colour.** It is recorded in the domain's own folder (`.curator-identity.json`), so it survives a rename and is the same on your other computers. There are twelve colours; none of them is the green, amber, red or grey of the marks above.
 
-This table describes what ships as of v3.67.1; later releases may add more places these four marks
-appear, or a fifth channel, without changing what the four already documented here mean.
+A figure's size is counted in steps of 1,024 (1 KB = 1,024 bytes).
 
 ### The domain page, top to bottom
 
-*Rebuilt as "Your brain" (2026-12-02; first rebuilt in v4.4.0).* Open **Domains** and pick a
-domain. Its page answers *what is in it, and is it healthy?* at a glance:
+Open **Your brain** and pick a domain:
 
 ```
 Your brain / Domains                                   [ Ask Early Computing ] [ ··· ]
@@ -3311,35 +1772,11 @@ GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ 2 projects › ]
  Add    Pages 312    Health ◆3
 ```
 
-- **The state line** says the pages, the sources and when you last added one, then the health
-  mark: **◆ N choices wait** (amber — something waits for your decision), **○ N free repairs**
-  (neutral — free fixes that need no decision), **✓ Healthy** (no choice and no free repair), or
-  **○ Health not checked yet**. It is the same figure the Health tab, the sidebar and Home carry:
-  ◆ always counts **choices**, never every open issue.
-- **Goes to** says where this domain's knowledge goes: one link per **Shared Brain** it sends to
-  (with **◆ N pages to send** when there are pages waiting), then **N projects ›** (the projects
-  that read it). A Shared Brain link opens that Shared Brain's panel on this page; *N projects* goes to
-  **Projects**. A read-only copy says **Comes from** its Shared Brain instead. No Shared Brain
-  and no project: no line.
-- **Three tabs: Add · Pages · Health**, the same in Simple and Pro. **Pages opens first**; an
-  empty domain opens on **Add**; the tab you last chose wins when you come back. A read-only copy has no
-  Add. **Files** is now part of Pages (see [§10](#pages)).
-- **Ask ‹domain›** opens Ask scoped to this domain; **···** holds Rename, **Projects…**, **New
-  project…**, **Shared Brain…**, Join / Start a Shared Brain, and Delete.
-
-Every tab, what it holds in each layout, and the menu are in [§10](#10-manage-your-domains).
-
-Three things did not change: **Add** is the full Add panel; **Health** keeps its name,
-lanes and undo, because it scans the wiki and nothing else; and **every page still opens in the
-reader on the right**, whichever tab found it. A `shared-*` read-only copy still has **no Add** — absent,
-not disabled — and the switch that turns Shared Brain on for the whole install still lives on the
-Shared Brain page.
+The state line, **Goes to**, the three tabs (**Add · Pages · Health**) and the **···** menu are described in [§10](#what-a-domains-page-shows-you).
 
 ### Where first run sends you
 
-Setup replaces the old two-door first-run panel (v4.16.0). Its sections are listed in [§5](#5-first-run--the-setup-panel).
-The first section, **Get started**, asks for an API key and a first domain, and the key is skipped with **I only use agents**,
-because the project context and the MCP server do not need one. Each section's button opens the screen that owns the job.
+To **Home**, with **Setup** open beside it. Setup's section **Get started** asks for an API key, and **Your brain** for a first domain. Press **I only use agents** if you need no key: project context and the connection to your agents work without one. See [§5](#5-first-run--the-setup-panel).
 
 ---
 
@@ -3348,332 +1785,127 @@ because the project context and the MCP server do not need one. Each section's b
 ### Home — what needs me, anywhere?
 
 ```
- The Curator / Home                                   [Ask] [Add a source]
- Home
- 2 things need you · backed up 12 min ago.
- This computer: Mac mini · Rename
- (with changes waiting it reads "last backup 3 hr ago · 15 changes waiting" — never "backed up")
+ The Curator / Home                                          [Ask] [Add a source]
+ Home ⓘ
+ Two agents here, two on your other computer.  ● 2 changes since your last backup … [Back up now]
+ This computer: Studio Mac · Rename
 
- WHO IS WORKING WHERE ⓘ        this computer: live · other computers: as of their last backup
- ┌ Mac mini  this computer   live ──────────────┐   ┌ Your backup ┐   ┌ MacBook Pro  as of its backup 12 min ago ┐
- │ CX Codex · exhibit-site            ● in use now│   │   GitHub    │   │ AG Antigravity · open at that backup        │
- │ CA Claude app · Code tab · exhibit-site       │   └─────────────┘   │ CC Claude Code · last save exhibit-site 25 min│
- │      open now                                 │                     │ Backs up automatically every 15 min while    │
- │    its chat: last searched your brain 40 min  │                     │ The Curator is open there                     │
- │ CC Claude Code · harbor-api · used 3 days ago │                     │ We only know what it saved — not its setup   │
- │ Set up later here: Antigravity · used 66 days │                     └──────────────────────────────────────────────┘
- └───────────────────────────────────────────────┘
- in use now = asked The Curator in the last 10 min · open now = connected, not asking yet · used 3 days ago = when it last asked (an example)
+ WHO IS WORKING WHERE ⓘ
+ ┌ Studio Mac  this computer      live ┐   ┌ Your backup ───────────┐   ┌ Travel MacBook   as of its backup 30 min ago ┐
+ │ Claude Code            ● in use now │ ─ │ GitHub · you/my-brain  │ ─ │ Claude Code    open at that backup           │
+ │ Antigravity        used 40 min ago  │   │ [Keep computers in step…]│   │ OpenCode       open at that backup           │
+ └─────────────────────────────────────┘   └────────────────────────┘   └──────────────────────────────────────────────┘
+ NEEDS YOU ◆1
+   23 pages are ready to send to the Shared Brain Lab Notes        [Send 23 · ≈ $0.015–$0.086]
+ WHEN YOU HAVE TIME
+   Project exhibit-site · Update available · agent instructions    [Fix in Setup]
 
- NEEDS YOU ◆2
- ┃ ◎ Codex · Instructions old             [Fix it in Handoffs ›] [Not now · back in 3 days]
- ┃   Agents' brain · exhibit-site · in use on this computer now
- ┃ ✳ 3 choices wait in Early Computing            [Review…] [Not now · back in 3 days]
- ┃ ⏱ 1 snoozed · back Tue 8 Dec   Night Sky                                  Show
+ Your brain · Team's brain · Agents' brain: one card each, with Open ›
 ```
 
-- **Who is working where** comes first. **This computer** is live, from its own log of The
-  Curator's use and its own list of running connections. Each agent harness has one of three
-  words (v4.13.0): **● in use now** when it asked The Curator in the last 10 minutes (a grey dot —
-  never a colour of its own), **open now** while its connection to The Curator is running but it
-  has not asked yet, else **used ‹age›** (for example *used 3 days ago*). A legend under the picture says each word once, with a real example (*used 3 days ago — when it last asked (an example)*). **The
-  Claude app is shown once**: one row for its **Code tab** (an agent harness), with its chat as a
-  quiet line under it — *its chat: last searched your brain ‹age›* — never a row and never a need
-  of its own. A **Claude Code** row stands for the Terminal, VS Code and JetBrains. Harnesses not in
-  use here fold into one quiet line, *Set up later here: …*; a harness that is open now is never
-  in it. A harness in use on no project says *not on a project*. How far back the log reaches is in
-  the section's ⓘ.
-  **Your other computers** are never live. Each says *as of its backup ‹age›* (*as of its newest
-  save, ‹age›* when no backup time is known), and only what that backup recorded and its saves
-  prove: which agent harnesses were **open at that backup**, each one's last save, and — when it
-  backs up automatically — *Backs up automatically every 15 min while The Curator is open there*.
-  Never its setup: The Curator cannot see another computer's setup, so it never guesses it. When it
-  has saved a newer handoff that is on GitHub but not here yet, its page says *1 newer handoff waiting
-  on GitHub · Back up now brings it in*.
-  **One computer is one page** (v4.12.1): every copy of The Curator on this computer's own disk is
-  this computer — the app, a source checkout whose `domains/` folder is your knowledge folder, a
-  checkout set as a project's repository, one your agent harnesses' settings name. A copy found
-  only in someone else's computer file never joins it. The ⓘ of another computer sits on its
-  *as of …* line and gives the focus back when you close it with Escape.
-- **The backup chip** (v4.12.1), beside the header line, whenever changes here are not on GitHub
-  yet: *● 15 changes since your last backup, 4 days ago · Back up now* (the sentence beside it then says nothing more of the backup). A grey dot while nothing is wrong; a ◆ only
-  when the backup needs you — the need itself is then a row in **Needs you**. Beside it, one link
-  says the automatic backup's state on this computer (v4.13.0) — *automatic backup is off on this
-  computer*, *backs up automatically every 15 min*, or *automatic backup paused · Back up now to
-  decide* — and opens the one switch, in Backup › **Connection** ([§15](#15-backup-across-computers)).
-  The header sentence keeps *last backup ‹age›*; **Your backup** in *Who is working where* says the
-  same count. The rail's **Backup** icon, Home and the Backup page draw from **one reading** of the
-  backup's status, so their figures always agree; each figure says its unit — with a need the
-  rail's ◆ counts the **needs** (*◆ 1*), while the chip counts the **changes** (*◆ 15 changes not
-  backed up*), and the rail's tooltip says both (*1 thing needs you; 15 changes not backed up yet*).
-- **Another computer's newer handoffs** (since v4.12.1's fix round): when a project's last check saw
-  handoffs another computer saved that are waiting on GitHub, Home lists it as that **project's**
-  row (*Agents' brain · exhibit-site · waiting in your backup on GitHub*) with **Back up now** — never
-  as a Backup need, since changes waiting to come in are a state, not a need. After a backup that
-  ran later than that check, the row is gone (the backup brought them in).
-- **Needs you** is one list across the three brains (and Backup, when your backup needs you).
-  What **Back up now** answers is ONE row tagged **Backup** with **Back up now** on it: changes
-  not backed up, and another computer's newer handoffs waiting on GitHub (*… · Back up now also
-  brings in MacBook Pro's newer notes*). **Fix it in Handoffs ›** (it was *Fix it in Next time
-  ›*) is only for a project's own fix. Each row says where it is and has **one button**; the first
-  row's is the violet one, with its price on it when it costs money. A project's row is **one
-  need** of an agent harness **in use on this computer** (*Codex · Instructions old*); **Fix it in
-  Handoffs ›** opens that project's Handoffs tab with its fix in view. **Send 23** opens that Shared
-  Brain's page with Send's priced confirm open — nothing is sent until you confirm there.
-  **Review…** opens the domain. A Backup row (*The last backup failed*, *14 changes not backed up ·
-  the oldest is 4 days old*…) opens **Backup**.
-- **Not now · back in 3 days** (v4.13.0) puts an **optional** need aside: a domain's Health
-  choices, *Instructions old*, and the set-up prompts (*Set up later*, *No save
-  yet*). It is never offered on a Backup need, a failure, a refusal, anything that costs money (a
-  Team's brain send), *Saves under another name* or *Not connected* for a harness in use. A snoozed
-  need leaves the ◆ counts — Home's and the rail's — but **never leaves sight**:
-  one line under Needs you says *N snoozed · back ‹Tue 8 Dec›* with what they are, and **Show**
-  opens them in a drawer, each with **Show again**. The domain's own page shows a snoozed Health
-  need as a grey line with the day it comes back. **It comes back early if it changes** (a different
-  number of choices, a different reason word), and on the day shown at the latest. A snooze is kept
-  on **this computer only** (outside your knowledge folder, never backed up); your other computers
-  still show the need.
-- **In use, and Set up later.** An agent harness counts as *in use on this computer* when its
-  connection to The Curator is open now, or it called The Curator from here in the last 14 days, or
-  saved this project from here in the last 30, or you added it here through **Connect an agent
-  harness**. Only those raise ◆ — on Home, on the rail, in the Projects sidebar and on the Handoffs
-  tab, all from the same count. Anything else found on this computer (an old Antigravity install
-  you no longer open) moves to **Set up later** on the project's Agent harnesses tab: its problem is
-  still said there, with no ◆. **I use it** (in that harness's drawer) brings its ◆ back. A harness
-  used on this computer for *another* project keeps its row on every project (under **Set up later**
-  here); it never disappears.
-- **A project's folder is a need only for a project in use here** (a call that named it in the last 14
-  days, a save of it from here in the last 30, or added here). An idle project with no folder set shows
-  it quietly under **Set up later**, never a ◆. When several projects need their folder, Home says it
-  **once** — *"5 projects have no folder on ‹computer›"* — with **Set the folders…**, a list that opens
-  each project's fix. One count everywhere: Home's header, the **Needs you** badge, the rail, the
-  Agents' brain card and the Projects sidebar's ◆ marks all come from the same list.
-- **Nothing is invented.** Home reads only what this computer already has: each domain's last
-  Health scan, each Shared Brain's pages waiting, and each project's last setup reading kept on
-  this computer. A project never checked here is **not checked** — never a need and never ✓. A
-  Shared Brain copy that is behind is a state, never a need.
-- **"Not checked" goes away on its own.** While the app is idle, The Curator runs the free,
-  local Health scan in the background for a domain that has none (or an old one), one domain at a
-  time, never during adding a source, a backup or an AI comparison of pages, and never with an AI call. The domain being read says
-  *checking…*; when it lands, its card shows the result. It writes only the kept summary on this
-  computer — never your wiki.
-- **When nothing needs you**, Home says *✓ Nothing needs you right now* only if every source was
-  read; otherwise *○ Nothing found · N not checked*. A project's reading older than a day reads
-  *Open to check* and raises no ◆.
-- The quiet line at the foot names your knowledge folder as you know it (*~/Curator*). A
-  temporary folder is never printed.
-- The rail's **Home** icon carries the same **◆ N**.
-- **Pro** adds a 24-hour activity strip under the picture (this computer's calls per hour per
-  harness, from its own log, each row saying its total, *N calls*, with a tooltip for what one bar
-  is; another computer's saves, as of its last backup) and the picture
-  *how your knowledge moves* under the cards. Everything else is the same in both modes.
+**Who is working where** shows each agent harness with the project it works on. **This computer** is live. *In use now* means that it asked The Curator in the last 10 minutes, *open now* that it is connected, and *used 3 days ago* when it last asked. The Claude app is one row, with its chat as a quiet line under it. Claude Code in a terminal or an editor is a row of its own.
+
+**Your other computers** are never live: they show what arrived from them, *as of its backup*, or *last change 2 min ago* when they are [kept in step](#the-fast-lane-keep-your-computers-in-step-v4180). What The Curator knows about them is what they saved, never their setup. If you work in a [Team project](multi-harness-guide.md#situation-3-several-people-a-team-project), the other people stand there too, *as of their last update*. While one agent plans a project, each row names its task.
+
+**The backup line** beside the first sentence appears while something here is not on GitHub yet, with **Back up now** and whether automatic backup is on.
+
+Below are up to three lists. Each row has one button:
+
+| List | What is in it |
+|---|---|
+| **An agent can't work** (red) | Connecting an agent failed |
+| **Needs you** (amber) | What only you can do: a step in Setup, a task somebody asks you to accept, your merge, pages to send, a backup that failed or waits for 3 days, a save under another name |
+| **When you have time** (grey) | Updates that are available, things to commit, choices in Health |
+
+- The number on **Home** in the rail counts the red and amber rows.
+- **Not now · back in 3 days** puts an optional row aside (Health choices, old instructions), on this computer. A backup, a failure, anything that costs money and a save under another name cannot be put aside. It stays visible as *1 snoozed*, with **Show**, and comes back early if it changes.
+- **An agent harness counts as in use here** when it is connected now, called The Curator in the last 14 days, or saved the project from here in the last 30. Only those can need you. Others read **Set up later**.
+- **Nothing is guessed.** A domain or project never checked on this computer reads *Not checked*, and Home says so instead of *Nothing needs you right now*. The free Health check runs by itself, one domain at a time, while the app is idle.
+
+**Pro** adds a strip with the calls of the last 24 hours and a picture of how your knowledge moves.
 
 ### Your computers — their names
 
-Each computer has a **friendly name** — *Mac mini*, *MacBook Pro* — shown wherever The Curator
-names a computer: Home, a project's header (*This computer: Mac mini · Rename · 2 computers*), the
-Agent harnesses grid, the handoffs and the saves, and Backup.
+Each computer has a name, such as *Studio Mac*, that you see wherever The Curator speaks of it.
 
-- **The default** is your computer's own name without the owner part (*Sam’s Mac mini* → *Mac
-  mini*). When the computer's name has no such part (*DESKTOP-J4K2*), the default is a plain word —
-  *Mac*, *Windows PC*, *Linux computer* — so your personal name never travels by default. **Rename**
-  opens one field; the computer's own name is shown there as a hint, on this computer only.
-- **It travels with Back up now.** The name is kept on this computer and published in one small
-  file in your knowledge folder (`.curator/computers/‹this install›.json`: the name, the platform,
-  and which other copies of The Curator run on the same computer). Only this computer writes its
-  own file. Your other computers see a new name **after this computer's next backup**. Without
-  Backup connected, nothing is written — the name stays on this computer.
-- **Two copies on one computer are one computer.** If you run the Mac app and a copy from source
-  on the same Mac, each tells the others they share a computer, so they show as one computer
-  everywhere — no hardware identifier is used.
-- **Renaming never moves your notes**: the folder each save is filed under does not change.
-- A computer you retired stays listed by its last backup; removing it is not offered yet.
+- **The first name** is your computer's own, without the owner's part (*Sam's Mac mini* becomes *Mac mini*). If there is no such part, it is a plain word (*Mac*, *Windows PC*), so your personal name never travels by itself. **Rename** changes it.
+- **It travels with Back up now**, in a small file in your knowledge folder (`.curator/computers/`). The file holds the name, Mac, Windows or Linux, which copies of The Curator run here, what was open at that backup and whether automatic backup is on: never a path, a key or your computer's own full name. Without Backup nothing is written there. Your other computers see a new name after this computer's next backup.
+- **Two copies of The Curator on one computer count as one.**
+- Renaming never moves a handoff. A computer you no longer use stays in the list; it cannot be removed yet.
 
 ### Team's brain — the Shared Brains list
 
-```
- Team's brain / Shared Brains                    [Ask a Shared Brain] [+ Start or join]
- Shared Brains
- You're in 3 Shared Brains ◆ Pages wait to send
+A table with one row per Shared Brain: its name and your role (*admin* or *member*), the domain you send from, **You send** (*23 to send*, or everything sent) and **You get** (*Updated 1 day ago*). Each row has at most one button: **Send**, with its price, when pages wait, else **Get updates**. An older copy is a fact, never a warning: The Curator cannot know what the group wrote since without asking GitHub.
 
- SHARED BRAIN          FROM YOUR DOMAIN   YOU SEND             YOU GET
- Lab Notes   admin     Early Computing    ◆ 23 to send         ✓ Pulled 1 day ago   [✦ Send 23 · ≈ $…]
- Star Club   member    Night Sky          ✓ All sent           ○ Pulled 6 days ago  [Get updates]
- Book Circle reads only —                 —                    ✓ Pulled 1 day ago
-```
+**Start or join**, at the top right, has two doors:
 
-The table's **columns are the legend**: **You send** and **You get** (until v4.11.1 the heads were
-arrows, *Your pages → group* and *Group → your copy*). **One button per row**: a row that waits to
-send offers only **Send**, and its *○ Not pulled yet* is a state — **Get updates** is one press
-away on the brain's page. The violet button is the first Shared Brain that needs you. An AI-paid
-button is one shape: its price sits inside it after a dot. **There is no "In back up"**: The Curator cannot
-know what the group has written since your last pull without asking GitHub, so it says when you
-last pulled — ✓ for a recent pull, ○ (neutral, never a need) for an older one, with **Get updates**
-beside it. **Start or join** (top right) opens a drawer with two doors — **Join** and **Start a
-new one** (you'll be its admin; make the empty repository on GitHub first). The chosen door is
-tinted and carries ✓, under it a rail *Step 1 of 4*. **Join's first step is in the drawer**: paste
-the invite code someone sent you in **The invite code** — it is not a password — and it is read at
-once, on this computer, with no request (*✓ Invite for: Lab Notes · lab/lab-notes*, or why it cannot be
-read). **Continue to join** lights up then, and opens the setup wizard **at its token step** with
-the invite already in it; steps 2–4 continue on the page — *Step 2 of 4 · Your GitHub token*, then
-*What you share*, then *Join*, one count with the drawer's — so your GitHub token is never typed into
-a drawer that Esc or a click outside could close. (The wizard asks this computer's server to read
-the code again; if it refuses, the wizard goes back to its first step and says why.) **Continue to
-start** opens the wizard at its first step. If Shared Brain is off on this computer, the same press
-turns it on.
+| Door | What happens |
+|---|---|
+| **Join** | Paste the invite code someone sent you. It is read on this computer and says which Shared Brain it is for. Then your GitHub token, what you share, and **Join** |
+| **Start a new one** | You become its admin. Make the empty repository on GitHub first |
+
+An invitation to a *project* is something else: that is joined in **Setup › Join a Team project**.
 
 ### One Shared Brain's page
 
-Press a Shared Brain's name. Member and admin share **one page**; the breadcrumb **Shared
-Brains** goes back.
+Press a Shared Brain's name. Members and admins see the same page; **Shared Brains** at the top goes back.
 
-The header says how many pages wait — *◆ 23 to send* — and that number is said **twice only**: in
-the header and on the Send row.
+1. **The picture**: you and the others send pages into the shared wiki; your read-only copy comes from it. Your arrow turns amber when pages wait.
+2. **Send your pages**: how many are ready and from which domain, with the price on the button. The group gets an AI summary of each page, never your original files. You confirm before anything is sent.
+3. **Get the group's updates** brings the shared wiki into your copy.
+4. **Combine what people sent** *(admin only)* puts everybody's pages together. The AI is asked only where two people say different things, so the price is per difference (≈ $0.0005 each) and the outcome says what it cost.
+5. **Who wrote it**: everyone who has sent pages, with their share. Pro shows numbers. An admin removes a person in that person's drawer. **That erases everything the person sent** and rebuilds the shared wiki from everyone else; it cannot be undone, and it needs the admin code.
+6. **This connection**: whether your GitHub token still works, checked when the page opens. Its **›** opens your GitHub token (**Check now**, **Replace GitHub token…**), what is shared, the admin code (**Rotate…**, admin only) and **Leave ‹name›…**. Leaving removes only this connection from this computer: your files and your copy stay, pages you have not sent stay unsent, and you remain a collaborator on GitHub until the admin removes you. **If you are the admin, your admin code goes with it**, and joining again does not bring it back ([what you lose](shared-brain-user-guide.md#leaving-a-shared-brain)).
+7. **Projects**: which of your projects use this Shared Brain, and Team projects you can join.
 
-1. **The picture**: you (and your domains) and the others → the shared wiki → your read-only copy.
-   Your arrow turns amber with *◆ to send* when pages wait (the count is in the header); the arrow
-   to your copy says **get updates**. A long Shared Brain name wraps inside its box (the full name
-   shows when you point at it).
-2. **The Send row**, amber, only when pages wait: *“23 pages from Early Computing are ready to
-   send”*, then *your first send* — only when Who wrote it has no entry for you, from any computer — or *new or changed since ‹age›* (your last send, here or elsewhere; v4.11.2) and the one sentence **The group
-   gets an AI summary of each page, never your original files**, and **Send 23 · ≈ $…** — one
-   button with its price inside. Send asks first, with the price; nothing leaves until you confirm.
-   There is no separate “Before your first send” checklist (retired in v4.11.1): the Send row is the
-   next step.
-3. **Send and receive**: **Get the group's updates** (*Pulled N days ago*, **Get updates**; on a new
-   brain where nobody has sent and nothing was combined, *○ Nothing to get yet* and no button) and,
-   for an admin, **Combine what people sent** ⓘ (it was *Run combine*). Combine says what waits —
-   *● 1 person sent since*, a grey dot (work is there, nothing is wrong) — or *Nothing new to
-   combine · as of ‹age›* with no button; one that never ran with nobody who sent reads *○ Not run
-   yet · nobody has sent*. “Nothing new” is said only from a current reading: who wrote it is asked
-   again each time you open Team's brain, and when a reading turns ten minutes old while the page
-   is open (or was taken before your own last send) the page redraws it as *None seen · as of
-   ‹age›* and keeps **Combine**. Its price is **per difference** (≈ $0.0005 per difference): how
-   many differences a run meets is only known while it runs, so there is never a made-up total;
-   the outcome says what it did.
-4. **Who wrote it**: the people who have **sent** pages, each with their share; the shares always
-   add up to 100%. Someone you invited appears after their first send. It is read from GitHub once
-   and kept (*“As of 5 min ago · Check again”*); a send, a pull or a Combine reads it again. Pro
-   shows it as a table (**Pages sent**, **Share of pages sent** ⓘ — distinct pages each person has
-   sent, so two people who sent the same page both count it — **Sends** ⓘ, how many times they
-   sent, last and first sent); your own row's badge reads *You*. Before anyone has sent, it reads
-   *Nobody has sent yet · you appear here after your first send* (v4.11.2). An admin removes someone from **their** drawer.
-5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
-   state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
-   minutes: *✓ GitHub token works · checked just now* (the token read the repository, and GitHub's
-   repository permissions say it may send — v4.11.2: the same page open asks GitHub once, kept with
-   the reading). Those permissions are GitHub's answer for the repository; a fine-grained token
-   limited to reading its contents can still show ✓, and then a **Send** that GitHub refuses says so.
-   *✕ Can't send · read only* (GitHub's permissions say it may read but not send, so Send would
-   fail; the page says how to fix it — a **read-only member** never sends, so for them this reads
-   ✓ with no notice), *○ Can't check now* (offline, or GitHub is limiting requests — a rate limit is
-   never read as a rejected token), *✕ GitHub token rejected* (the page also says what to do — also when
-   GitHub answers "not found", which is what a token that lost access to a private repository sees).
-   Since the repository's permissions answer even before anyone has sent, *○ Can’t tell yet* is no
-   longer drawn on the row for a GitHub brain (v4.11.2). A failed read is never followed by an older *✓ GitHub token works*: the
-   newest verdict stays until a newer read replaces it (v4.11.2). Pro adds the facts under the row, in the same block: **Repository**
-   (*owner/name · branch*; a Shared Brain in a local folder says **Where it lives** · *a folder on
-   this computer · plain markdown the group shares*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
-   combine**, **Pages that failed to send** and **Admin code** (*kept on this computer*). The row's
-   › opens a drawer — your GitHub token (**Check now**, **Replace token…**), what is shared, the
-   admin code (**Rotate…**, admin only), the facts, and **Leave ‹name›…**, which asks first and
-   says what it removes (this connection only; your files and your copy stay). Typed tokens and
-   the shown-once new admin code always appear **on the page**, never inside the drawer, so
-   nothing secret can be lost by closing it.
+GitHub answers for the repository as a whole: a GitHub token that may only read can still show *GitHub token works*, and then a **Send** is refused with the reason. If GitHub cannot be asked, the row says so; that is not the same as a refused token.
 
-**Invite** (admins of a GitHub Shared Brain) is a header button: a three-step drawer — add them as
-a collaborator on GitHub (**Open GitHub**), **Copy the invite code**, they join with it. The code
-is not a password and not your admin code.
+**Invite** *(admin only)*: add the person on GitHub (**Open GitHub**), send them the invite code (**Copy the invite code**), and they join with it. The code is not a password and not your admin code.
 
 ## 7c. Simple and Pro
 
-*New in v4.2.0; since v4.3.0 two layouts of the same data.* The Curator has **one switch, Pro**.
-Off — the default — every screen gives you **the answer and the next step**. On, it gives you
-**every detail and control, in tables, open**.
+The Curator has **one switch, Pro**. Off, which is the default, every screen gives you **the answer and the next step**. On, it gives you **every detail and control**, mostly in tables.
 
-| | Simple (Pro off) | Pro (Pro on) |
+1. **Nothing you need is ever Pro-only.** A warning, a cost, a refusal, a question and the result of a press are in both.
+2. **Every everyday task finishes in Simple.** The few that need Pro are named below.
+3. **A button does the same thing in both**, under the same name.
+4. **A Pro setting you changed is said in Simple**, so nothing runs on a value you cannot see.
+
+**Where it is.** On the rail, above the sun and moon, on every screen. Press it, or Tab to it and press Space. Home's last line offers it too (*More detail in Pro view (free)*), and most pages have a quiet **Turn on Pro**.
+
+**Everyone starts in Simple. It is free**: nothing is locked behind it. It is saved on this computer and not backed up, so two computers can differ.
+
+| On the project page | Simple | Pro adds |
 |---|---|---|
-| **What it is for** | Getting the job done: where the work stands, which agent needs you, what to press | Working with all of it: every work-stream's note, every check per computer, the token budget |
-| **How it looks** | Short rows, one status each, one sentence per screen | Full tables you can sort and filter, more tabs, data open rather than folded |
-| **What it never lacks** | A warning, a cost, a refusal, a confirmation, the result of what you pressed — and every task can be finished here | — |
+| **Sidebar** | Your projects, each with Setup's word for it | A filter field, how many handoffs |
+| **Handoffs** | Needs you, Latest handoff, How it travels, the timeline, Earlier work, Every save | The time range, a lane per agent harness, saves per day, the name each save went under |
+| **Agent harnesses** | The grid, and the instruction files | A table instead of the grid, with every check; **Skills on this computer** |
+| **What they read** | Sizes in words | Sizes in tokens, and buttons for other window sizes |
+| **Tasks** *(while one agent plans)* | A list | A **Board** with columns |
 
-**The rules (v4.3.0).** *Until v4.2.x the rule was "Pro only reveals": the simple view was the Pro
-view with elements removed. Since v4.3.0 Simple and Pro may lay a screen out differently — Simple
-composes the answer, Pro shows the full table — over one set of data.* What did not change:
-
-1. **Nothing you need is ever Pro-only.** A warning, a cost, a refusal, a confirmation and the
-   result of a press are in both layouts, with the same meaning (Simple's wording may be shorter).
-   An automated test renders the Projects page both ways, tab by tab, and fails if one is missing
-   from Simple — and a tab drawn only in Pro may not hold one.
-2. **Every task finishes in Simple.** Connect an agent harness, fix one, add a document, choose a
-   document's start state, set the reading budget, edit the brief, add a brain, back up, read or
-   delete a handoff.
-3. **One name per thing.** *Handoffs*, *Agent harnesses*, *What they read*, *Brief*, *Foundations*, *Your brain and Team's brain*,
-   *Always read · When needed · Hidden* read the same in both. (*Agent harness* everywhere, Simple and Pro.) Since v4.4.0 the Domains page's lens reads **Wiki ·
-   Foundations · All** (it was *Wiki · Context · All*, beside a *Memory* filter). A few older
-   words remain on the screens not rebuilt yet.
-4. **No behaviour difference.** A button does the same thing in both layouts.
-5. **A Pro setting you changed is said in Simple.** A reading budget or a window that is not the
-   default is stated in words under the What they read tab's bar.
-
-**Where it is.** Two places, one setting:
-
-- **On the rail, directly above Settings** — the small switch captioned **Pro**, on every
-  screen. Press it (or Tab to it and press Space). Its tooltip, also its description for a
-  screen reader: *"Pro view: more detail and controls. Free."* Home's quiet line in Simple says
-  *"More detail in Pro view (free)"* with **Turn on**.
-- **Settings › General**, the **Pro** row of the Appearance card — the same switch: *"Shows full
-  tables, more tabs and every figure on every page. Saved on this computer."*
-
-Flip either one and the other follows. **Everyone starts in Simple.** **It is free** — not a paid
-tier, nothing locked behind it. **Saved on this computer**, in its settings file, so the app window
-and a browser tab on the same computer agree; it is **not backed up**, so two computers can differ, as
-the theme can. Turning it on plays one short shimmer down the rail (none if your system asks to
-reduce motion), and while it is on the switch glows and a thin line runs down the rail's edge — that
-is the only Pro mark; since v4.3.0 the revealed parts carry no **PRO** labels of their own.
-
-**What Pro changes today — the Projects page, the domain page, Ask and Settings.** The switch
-changes the [Projects page](#project-context--what-the-screen-shows) (v4.3.0), a [domain's
-page](#10-manage-your-domains) (v4.4.0), [Ask](#9-ask-your-brain) (v4.5.0) and
-[Settings](#16-settings) (v4.6.0).
-
-| On the Projects page | Simple | Pro |
+| On a domain's page | Simple | Pro adds |
 |---|---|---|
-| **Header** | Name and one status sentence | — |
-| **At a glance** | One picture per tab: the saves timeline (Handoffs · last 7 days), the grid agent harness × computer, What they read at the start | + 7 days · 30 days · All and lanes per agent harness on the timeline |
-| **Needs you** *(Handoffs tab)* | One row per problem: the effect as its title, one fix, a › to its drawer | — (the same rows) |
-| **Sidebar** | Your projects | + a filter field |
-| **Handoffs** | Needs you, the Latest handoff card, Who can continue on this computer, the saves timeline, Earlier work (N), Every save | + the range chips, lanes per agent harness × computer, saves per day, the name each save went under |
-| **Agent harnesses** | The grid (agent harness × computer; the Claude app as one row, its Code tab), This project's instructions as file chips; each harness's checklist in its drawer | + the steps table and Skills on this computer (no "Another computer" and no "Next time" column since v4.13.0) |
-| **What they read** | The picture to scale with Window size chips and Change window or budget…; the rows Brief · Foundations · Your brain and Team's brain, each opening its drawer | + token figures instead of words |
-| **The quiet line** | *"More in Pro"* with **Turn on Pro ›** | — |
+| **Sidebar** | Each domain with pages, age and health mark | Its last write |
+| **Add** | Each file's price, the total on the button, **Added recently** | Tokens and AI calls per file, **Change** beside the model |
+| **Pages** | What it holds, search, one row per page | A table with path, links and size; **Domain files**; the list **Wiki · Foundations · All** |
+| **Health** | One list | The same as a table, with the last repair |
 
-| On a domain's page | Simple | Pro |
+| In Ask | Simple | Pro adds |
 |---|---|---|
-| **Header** | Dot, name, the state line with its health mark, Goes to, Ask ‹domain›, ··· | — (the same; the six-tile strip is gone) |
-| **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a conversation app** at the foot | + its last write |
-| **Tabs** | Add · Pages · Health | — (the same three; Shared Brain and Projects open from Goes to and ···) |
-| **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, the short cost note, Added recently with each source's name (a row opens its report) | + tokens and AI calls per file, **Change** beside the model |
-| **Pages** | What it holds and Sources added (the picture); search; All · Entities · Concepts · Summaries; rows newest first with a kind tag (hidden under a type chip), a Source's original file, one figure and *"changed ‹age›"* | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Foundations · All lens; the **Domain files** chip |
-| **Domain files** *(was the Files tab)* | — (a Source row shows its original; the reader opens it) | CLAUDE.md, index.md, log.md, the originals and other notes, read-only |
+| **List** | Conversations, search, delete | **From**, **Select**, message counts |
+| **Answer** | Text, **Cited pages**, its cost, every notice | Model and time; each page's type and links; the model's thinking where it is sent |
+| **Question box** | Domain, **Ask** with its price, the quiet line | Project, answer length, model |
 
-| In Ask | Simple | Pro |
+| In Settings | Simple | Pro adds |
 |---|---|---|
-| **List** | New conversation, Search conversations, rows (title, domain, age), delete | + the From filter, Select, message counts |
-| **Head** | Domain, title, ⓘ, **Save to wiki** with its confirmation and outcome | + one sentence about the conversation |
-| **Answer** | Text, numbered citations, Sources, *Cost $x · Copy · Ask again*, every notice | + model, tokens, time; page type and path; the reasoning stream; **What was read for this answer** |
-| **Composer** | Text, Domain, Send, and the quiet line with a price range | + Project, Short · Balanced · Long, Model with prices |
+| **General** | Update, appearance, the map, the default domain, the system check | Every check in a table; a line about this install |
+| **AI model & keys** | One row per provider, your model with the price of a typical article, Ask, the limits in a sentence | Rates, **Used by**, **All models**, **Test on my knowledge**, the limits' fields |
+| **Knowledge folder** | The folder and how many pages | Each domain's pages; the token's last characters |
+| **Trash** | Everything | Each item's folder |
 
-| In Settings | Simple | Pro |
-|---|---|---|
-| **Header** | One status sentence, four tabs | + a figure strip on AI model & keys |
-| **General** | Software update, Appearance, Pro, System check (its summary and every check that needs you) | + every check in a table; this install's facts |
-| **AI model & keys** | One row per provider; Your AI model with *about $0.04–$0.07 for a typical article*; Ask's range; the spending limits in a sentence | + full key rows, per-million rates, Used by, All models, Test on my knowledge, the Spending limits fields |
-| **Knowledge folder** | The folder, *"4 domains · 5,202 pages"*, the GitHub read-only token | + each domain's pages in a table; the token's last four characters |
-| **Trash** | Everything | + each item's folder and the trash folder |
+In **Backup**, Pro adds the tabs **Changes** and **Connection**. On **Home** it adds the activity of the last 24 hours.
 
-**If a control this guide describes is not on your screen**, check whether Pro is on. Every
-control that appears only in Pro is marked *(Pro)* where this guide names it.
+**If a control this guide describes is not on your screen**, check whether Pro is on. What appears only in Pro is marked *(Pro)*.
 
 ---
 
@@ -3806,33 +2038,18 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 
 ### How to add
 
-![The Add panel of the Early Computing demo domain (the panel the Add tab hosts) with a two-file batch staged. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The section heads 'Batch add — 2 files' over '1.5 KB total · Gemini · Flash Lite 2.5', a Domain picker, a dashed drop zone reading Drop more files here, and WILL BE INGESTED (LARGEST FIRST) listing manchester-baby.md (875 B) and the-z3.md (615 B), each with a remove cross. A card reads Estimated cost ≈$0.0019, sized against this wiki's real page list, and Estimated tokens 5,192 in / 3,334 out · 2 AI calls, with the line 'Runs on Flash Lite 2.5 · ≈9k tokens · ≈$0.0019 · Change model' and a 'How this range was worked out' info mark. Under it an optional Budget cap field reading No cap, an unticked 'Overwrite existing pages for files already added' box, and three buttons: a violet-tinted Start batch, Add more files and Clear all.](images/curator-ingest.png)
-
-*The batch confirm gate, in the two-column shape it takes when the column is wide enough — here as the Add tab of a domain page. **Left is what you are about to spend on** — destination, drop zone, the file list. **Right is the decision** — the cost, the budget cap, the overwrite switch and the actions. The three buttons at the foot are the [button family](#buttons--what-the-look-tells-you) in one row: **Start batch** is tinted because it spends money, **Add more files** is an ordinary action, and **Clear all** is reversible. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
-
-> **On a domain's Add tab (2026-12-02)** the steps are shorter: drop or choose the files, read each
+> **On a domain's Add tab** the steps are shorter: drop or choose the files, read each
 > one's price, press **Add N to the wiki** — see [Add](#add). The steps below describe the
-> full-page **Add** view, which still opens if it was the last screen you used.
+> full page that **Add a source** on Home opens.
 
-1. Open **Domains**, pick your destination domain, and open its **Add** tab (or the full-page **Add** view, if that is where you left off)
-2. Confirm the **destination domain**. On the Add tab it is the domain whose page you are on; in the full-page view it comes from the picker or the **destination list** in the panel beside the rail
+1. Press **Add a source** on Home
+2. Confirm the **destination domain**, in the picker or in the **destination list** beside the rail
 3. Drag your file onto the drop zone — *"Drop a source here / or browse your files"*, with *"2 or more files at once starts a batch"* underneath — or click **browse your files** to pick one. Changed your mind? A **×** beside the file name removes it before you add, so you can pick a different one — including the same file again — without reloading the page.
 4. Click **Add**
 5. Wait. A progress bar names the current step ("AI is analyzing the document…") with a percentage and a running timer beside it. This usually takes **15–60 seconds** depending on the document length. Do not close the browser or refresh the page. See *Understanding the progress bar* below if it looks like it's stuck.
 6. When it finishes you get a specific result, not a "Done!" — e.g. *"Wrote 7 new pages · updated 4 existing · +6.1 KB"* — followed by the full list of pages created or updated
 
-> **Where a drop counts (v3.64.0).** Only a file dropped **inside the INGEST section** — or on the
-> full-page view's own zone — is added to the adding. A file dropped elsewhere on the page is
-> **refused rather than opened**, because dropping a file on a web page normally navigates away
-> from the app and takes whatever you had in progress with it. A page-level drop that forwards
-> into the section is designed and deferred to v3.65.0.
-
-> **While something is being dragged, or adding a source or batch is running, the domain page stops
-> refreshing itself underneath the panel** and updates in place instead. That is not a nicety: a
-> re-render under a live drag replaces the very element you are dropping onto, and the drop goes
-> nowhere. It happened once, in this code, in v3.46.0.
-
-> The Ask sidebar also shows a drop zone. It is **not connected** — it says so on itself, and clicking **Add** on it brings you here. Adding from Ask isn't wired up yet.
+> **Where a drop counts.** On a domain's page only a file dropped inside the **Add** tab is taken; elsewhere on the page it is refused, so that the browser does not open it and leave the app.
 
 #### The Add screen has two shapes, and the cause is always on screen
 
@@ -3883,51 +2100,11 @@ account drop it rather than printing "about 1.0x". Developers: the two strings a
 
 #### Reading a destination row
 
-Both sidebars that list domains — **DESTINATION** here and **KNOWLEDGE** in
-[Domains](#the-domains-view) (there in Pro; Simple keeps the pages and the age) — carry the same
-status line, rewritten in v3.54.0.
-It used to read `3421 pages · last write 2026-09-03`, an absolute date you had
-to subtract from today. It now answers *"is this domain current?"* at a glance:
-
-```
-Projects
-3,445 pages  ·  ●  🕐  3 days ago
-Ingested · The Energy and Water Footprint of Generative AI
-```
-
-| Part | What it says |
-|---|---|
-| **The page count** | How many wiki pages the domain holds. A count that could not be read says `page count unknown` rather than `0` |
-| **The freshness dot** | The app-wide [freshness scale](#the-freshness-dot-one-scale-everywhere): **amber** for today, **filled grey** for this week, **hollow grey** for a week or more. A domain nothing has ever been written to gets a **dashed ring** instead. These rows read a date with no time of day, so they enter the scale at *today* and never show its two teal tiers |
-| **The age** | `today` · `yesterday` · `3 days ago` · `2 weeks ago` · `5 months ago`. A domain with no writes reads **nothing written yet** — never a made-up date |
-| **The last event** | What the most recent write actually was: `Ingested · <source title>` or `Compiled · <conversation title>`. When the log did not name which, it reads the neutral **Last write** rather than guessing. A domain that has never been written to has no second line at all |
-
-Three things are worth knowing about that reading:
-
-- **It is a calendar-day age, not a clock.** The date comes from the `## [YYYY-MM-DD]`
-  heading in the domain's `wiki/log.md`, which carries no time of day — so *"today"*
-  means today, and there is deliberately no *"7 hr ago"* precision the data cannot support.
-  As of v3.72.1 that date, a new page's `created:` field, and a new domain's index all
-  stamp your computer's **local** calendar day (was UTC through v3.72.0, so "today" could
-  read as yesterday or tomorrow depending on your time zone and the hour) — so *"today"*
-  now means your today, wherever you are.
-- **The dot and the words can never disagree**, because the dot is cut on the same
-  bands as the phrase beside it. The dot is also never the only carrier: the words
-  say the same thing, and a screen reader reads the words.
-- **The exact date is still there.** It is in the row's accessible name — so a screen
-  reader announces *"Projects, 3,445 pages · 3 days ago (2026-09-14), Added · …"* —
-  rather than in a tooltip, which a keyboard or touch user could never reach.
-
-> **Compile counts as a write.** Compiling a conversation thread to your wiki writes to
-> the same log as adding a source, which is why the verb is read from the log rather
-> than assumed. A domain you only ever compile into reads **Compiled · …**, and
-> always did the work — it just used to be labelled "last add".
+Each row shows a domain's name, how many pages it holds, a [dot for how recent it is](#the-freshness-dot-one-scale-everywhere) with the age in words, and what the last write was: *Added · ‹title›* or *Saved to wiki · ‹title›*. A domain nothing was ever written to says so. The age counts calendar days of this computer, because the wiki's log has no time of day.
 
 **The drop zone answers two different questions.** Hovering it looks one way — *you could drop here* — and dragging a file over it looks another, louder way — *let go and this happens*. They are deliberately distinct states, not one highlight doing double duty.
 
 **Dragging from Finder works, and you don't have to hit the zone exactly.** Drop a file **anywhere in the full-page Add view** — the drop zone, the destination list beside it, the space around them — and it lands in the same place as if you had aimed at the zone. In the **Add** tab of a domain page the same convenience is scoped to the tab: a drop inside it counts, and a drop elsewhere on the page is refused rather than opened. Dropping **two or more files at once starts a batch**, exactly as picking several from the file browser does; the two routes go through the same code, so anything true of one is true of the other.
-
-> **If you are on a version before v3.46 and drag does nothing, that is a known defect, not your computer.** Dragging over the zone destroyed the very element you were dragging onto, so the drop never registered — and because nothing then handled the drop, the app could navigate itself to the file and appear to vanish. Both halves are fixed: the zone now stays put for the whole drag, and the Mac app refuses to navigate away from itself. Until you update, **browse your files** / **Choose files** is the reliable route and handles multi-file batches perfectly well.
 
 **Dropping files onto a batch that is already running does nothing — and says so.** Once a batch has started, files cannot be added to it (see *Batch add* below for why processing is strictly one at a time), so a drop onto the running batch panel is refused with a short note telling you to wait for it to finish, or — if it has already finished — to **Dismiss** it and drop again. It is never silently swallowed.
 
@@ -3941,7 +2118,7 @@ Once you're in batch mode you stay there, even if you remove files until only on
 
 **1. You see a cost estimate first — nothing is spent yet.** As soon as you pick your files, The Curator shows a confirm screen: every file that will be included (largest first — see below), any files it won't accept (wrong file type, over 50MB), and an estimated cost range in dollars and tokens. **No file is uploaded and no AI call is made until you click Start batch.** You're free to cancel at this screen at no cost.
 
-> **The single most counter-intuitive thing about add cost: it depends on how big your wiki *already* is, not just on the files you're adding — and there's no single "roughly twice as much" rule of thumb.** Every add call re-sends the list of your domain's existing pages, so the AI can link to what's already there instead of creating duplicates. That overhead is a near-fixed cost per AI call, so it weighs far more heavily on a short note than on a long document. Measured against a real ~3,300-page wiki versus an empty one, the *same* document costs roughly **39x** more as a 2 KB note, **27x** more as a 5 KB short article, **15x** more as a 13 KB article, **3.3x** more as a 40 KB chapter, and **2.1x** more once a document is long enough to hit the per-ingest size cap. The confirm screen doesn't guess at any of this — it computes the real ratio **for the files in front of you** (the same files, run through the same estimator, against your domain versus an empty one) and shows that number, not a generic multiplier.
+> **The single most counter-intuitive thing about add cost: it depends on how big your wiki *already* is, not just on the files you're adding — and there's no single "roughly twice as much" rule of thumb.** Every add call re-sends the list of your domain's existing pages, so the AI can link to what's already there instead of creating duplicates. That overhead is a near-fixed cost per AI call, so it weighs far more heavily on a short note than on a long document. Measured against a real ~3,300-page wiki versus an empty one, the *same* document costs roughly **39x** more as a 2 KB note, **27x** more as a 5 KB short article, **15x** more as a 13 KB article, **3.3x** more as a 40 KB chapter, and **2.1x** more once a document is long enough to hit the per-ingest size cap. The confirm screen doesn't guess at any of this — it computes the real ratio **for the files in front of you** (against your domain and against an empty one) and shows that number, not a generic multiplier.
 >
 > **There's also a size where cost jumps, not just tapers.** Around 15,000 characters, a source crosses from being handled in a single AI call to The Curator's multi-phase pipeline (see below). That roughly doubles the input tokens for the same document — so two similar-looking files just either side of that line can show noticeably different estimated costs, and that's expected, not a bug.
 >
@@ -3981,7 +2158,7 @@ If the **app itself** restarts mid-batch (a crash, or an update), the batch is d
 
 **A file that needs no AI call costs $0, and says so.** A file that will be skipped, or whose exact content the current model has already read (even under another name), is marked **no AI call · $0** on the confirm screen and left out of the estimate; when such a file runs, its row reads **No AI call was needed, so nothing was spent**, judged from the calls actually made, and the summary counts how many **needed no AI call**.
 
-**8. When the batch finishes: an aggregate report, plus a free Health check.** Once every file has been processed (or skipped, or failed), the panel shows a summary — how many completed, how many failed, how many were skipped, total pages written, total warnings, and total spent. The Curator then automatically runs a **free, local Health scan** (no AI cost) across the whole domain and shows the results — broken links, pages nothing links to, and so on — so you can see the batch's overall effect on your wiki in one place. To act on anything it found, open **Domains**, pick that domain, and use its **Health** panel ([§17](#17-wiki-health)).
+**8. When the batch finishes: an aggregate report, plus a free Health check.** Once every file has been processed (or skipped, or failed), the panel shows a summary — how many completed, how many failed, how many were skipped, total pages written, total warnings, and total spent. The Curator then automatically runs a **free, local Health scan** (no AI cost) across the whole domain and shows the results — broken links, pages nothing links to, and so on — so you can see the batch's overall effect on your wiki in one place. To act on anything it found, open **Your brain**, pick that domain, and use its **Health** panel ([§17](#17-wiki-health)).
 
 **About the spend figure on a cancelled batch.** If you cancelled the batch, the total is shown as **"at least $X"** rather than a flat number. That's honest, not vague: the AI call that was in flight when you clicked Cancel is never billed back to us in a way we can measure, so every dollar counted was really spent but the last fraction of one is missing.
 
@@ -4019,7 +2196,7 @@ On the second, third, and subsequent adds, the AI reads what's already in the wi
 
 ### How big a document can The Curator handle?
 
-Gemini 2.5 Flash Lite has a **1,048,576-token context window** (~1 million tokens, roughly 700,000 English words). In principle, a single add could swallow an entire 300-page book.
+The models could read a whole book at once.
 
 In practice, The Curator's add-a-source pipeline currently caps the **input** at 80,000 characters (~20,000 tokens) per add to keep latency and cost predictable. **If your source is longer than that, you'll see a red ⚠ Attention entry on the result panel telling you exactly how much was processed and how much was dropped** — content past the cap is not seen by the AI. For long sources, split by chapter or use the multi-phase pipeline (kicks in automatically for inputs > 15k chars):
 
@@ -4036,7 +2213,7 @@ In practice, The Curator's add-a-source pipeline currently caps the **input** at
 | **200–300 pages / full books** | Multi-phase pipeline still works — possible but **not yet stress-tested at scale**. The 1M-token context is large enough; expect add to take 10–20 minutes. If a very long PDF stalls or runs out of token budget, split it into chapters. |
 | **Scanned PDFs (image-only)** | Won't work — there's no OCR step. Convert to text first. |
 
-> The 80k-char-per-call cap is conservative; future versions may raise it now that Gemini 2.5 Flash Lite's full 1M window is generally available. For now, splitting very long sources by chapter is the safe bet.
+> The 80k-char-per-call cap is conservative. For now, splitting very long sources by chapter is the safe bet.
 
 ### Tips for better results
 
@@ -4088,16 +2265,16 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"The AI invented N extra summary page(s) (...) — merged into the canonical summary '...' instead of creating duplicates"* | ℹ Info | The AI wrote its content for a second, differently-named summary page instead of the one the file name always produces for this source. | Merged the extra summary's content into the canonical one and never wrote the duplicate to disk. | Nothing. Re-adding this same source will keep updating the one canonical summary, as intended. |
 | *"Page path '...' was missing the .md extension — wrote it as '...'"* | ℹ Info | The AI returned a page path with no file extension (e.g. `concepts/some-idea` instead of `concepts/some-idea.md`). | Added the extension and wrote the page normally — previously this page would have been silently dropped. | Nothing. |
 | *"N page paths came back from the AI without the '.md' extension and were written correctly (a, b, c, …and N more)"* (v3.0.17, the grouped form — appears once 3 or more pages hit this in one add, see "When one line represents many pages" above) | ℹ Info | Same issue as the row above, happening on 3 or more pages in this add. | Same fix, applied to every affected page — grouped into one line instead of listing it N times. | Nothing. Every affected page is still listed individually, with its full path, in the change list above the warnings. |
-| *"The AI's first attempt at '...' came back unusable, so The Curator asked for a shorter version and saved that instead. This is real content, but it is briefer than the rest — open it and re-add if it reads too thin."* (v3.0.17) | ⚠ For review | The AI's first attempt at writing this one page ran past the response length limit, or came back unparseable. | Automatically retried with a strict "be brief" instruction, and that attempt succeeded. | Open the page from **Domains → PAGES**. It's genuine content, just shorter than the rest of the wiki — re-add the source later if it reads too thin. |
+| *"The AI's first attempt at '...' came back unusable, so The Curator asked for a shorter version and saved that instead. This is real content, but it is briefer than the rest — open it and re-add if it reads too thin."* (v3.0.17) | ⚠ For review | The AI's first attempt at writing this one page ran past the response length limit, or came back unparseable. | Automatically retried with a strict "be brief" instruction, and that attempt succeeded. | Open the page from the domain's **Pages** tab. It's genuine content, just shorter than the rest of the wiki — re-add the source later if it reads too thin. |
 | *"N pages had to be rewritten more briefly: the AI's first attempt at each came back unusable... (examples). These are real content, but they are briefer than the rest..."* (v3.0.17, grouped form) | ⚠ For review | Same as the row above, happening on 3 or more pages in this add. | Same brevity retry, applied to each page, grouped into one line. | Same as above — check the pages named as examples, or anything in the change list that reads unusually thin. |
-| *"Outline proposed `concepts/X.md` — possible semantic near-duplicate (Jaccard 0.XX) of existing `concepts/Y.md`. Keeping both."* (also *"Outline planned two near-duplicate concept slugs …"*) | ⚠ For review | A new concept's name shares at least half its words with an existing one, and is not just a different spelling of it. Same words in a different order count here (`domain-knowledge`, `knowledge-domains`), even at Jaccard 1.00. | Kept BOTH pages. The Curator never merges these on its own: the names look alike, but the ideas are often different. | Open **Domains → the domain → Health**, then **Compare pages for duplicates** in **AI help**. The AI-judged scan will tell you whether they're truly the same concept; if yes, merge via the Preview-then-Merge flow. |
-| *"N of M wikilinks (X%) don't resolve to an existing page. Examples: ..."* | ⚠ For review | The LLM mentioned something that has no page, and no name close enough to mean one. `[[AgentLink]]` or `[[Model Context Protocol]]` for a page that exists are not in this count: The Curator points them at the page, whatever order the pages were written in. | Wrote the pages as-is with the broken links visible. | Open **Domains → the domain → Health** → expand Broken links → use **Ask AI** to either find the right target or strip them. |
-| *"The summary `summaries/x.md` is missing a Key Takeaways section — the AI did not follow the summary layout."* | ⚠ For review | The model wrote no `## Key Takeaways` bullets; some write labels such as "Key Takeaways:" instead of headings. A missing `# Title` or source no longer reaches you: The Curator adds both itself, at no cost. | Left the page as written. | Open it in the Wiki tab, or re-add: if the model writes the section this time it is added, and nothing already on the page changes. The same model gets one more reading for this; after that the press is free and does nothing. |
+| *"Outline proposed `concepts/X.md` — possible semantic near-duplicate (Jaccard 0.XX) of existing `concepts/Y.md`. Keeping both."* (also *"Outline planned two near-duplicate concept slugs …"*) | ⚠ For review | A new concept's name shares at least half its words with an existing one, and is not just a different spelling of it. Same words in a different order count here (`domain-knowledge`, `knowledge-domains`), even at Jaccard 1.00. | Kept BOTH pages. The Curator never merges these on its own: the names look alike, but the ideas are often different. | Open the domain's **Health** tab and press **Compare N pairs** beside *Possible duplicates*. The AI says whether they are the same idea; if yes, merge them at the review desk. |
+| *"N of M wikilinks (X%) don't resolve to an existing page. Examples: ..."* | ⚠ For review | The LLM mentioned something that has no page, and no name close enough to mean one. `[[AgentLink]]` or `[[Model Context Protocol]]` for a page that exists are not in this count: The Curator points them at the page, whatever order the pages were written in. | Wrote the pages as-is with the broken links visible. | Open the domain's **Health** tab: **Find targets** beside *links point to pages that don't exist* finds the right page or turns them into plain text. |
+| *"The summary `summaries/x.md` is missing a Key Takeaways section — the AI did not follow the summary layout."* | ⚠ For review | The model wrote no `## Key Takeaways` bullets; some write labels such as "Key Takeaways:" instead of headings. A missing `# Title` or source no longer reaches you: The Curator adds both itself, at no cost. | Left the page as written. | Open it from the domain's **Pages** tab, or re-add: if the model writes the section this time it is added, and nothing already on the page changes. The same model gets one more reading for this; after that the press is free and does nothing. |
 | *"Two different sources map to the same summary name … — keeping both: this source's summary was written to `summaries/<name>-<6 hex>.md`"* (v3.84.0) | ⚠ For review | Two different files produce the same short summary name (long names that differ late, or names with no Latin letters). | Gave the second one its own summary instead of merging the two. | Nothing required; rename the source if you want a cleaner name. |
 | *"Stub page created: `<path>` — AI failed to write content for this page"* | ⚠ For review | The LLM failed to generate content for a planned page even after the page-by-page fallback and the v3.0.17 brevity retry above. | Wrote a clearly-marked stub with the LLM's planned summary preserved. | Re-add the source. The stub page has a `stub` tag so you can find it. |
 | *"Page 'entities/talirezun.md' is a spelling variant of the existing 'entities/tali-rezun.md' — redirected to canonical …; its content was merged into that page."* (v3.81.0; grouped form at 3 or more: *"N pages came back under a spelling variant of a page you already have …"*) | ✓ Auto-fixed | The AI named a page slightly differently from one you already have — a missing hyphen, different capitals, or a title such as `dr-`. | Wrote the content into the existing page instead of creating a near-copy, and everything that page held stays: new text goes into matching bullet sections or under *Merged from …*. Before v3.81.0 this happened silently. | Nothing. |
 | *"Page 'entities/trust-grader.md' already exists in the other folder as 'concepts/trust-grader.md' — redirected to canonical … (the page that existed first keeps its folder); its content was merged into that page."* (v3.81.0; grouped form at 3 or more) | ✓ Auto-fixed | The AI filed a page under `entities/` while a page of the same name already sat in `concepts/` (or the other way round). | Merged it into the page that was there first, so the wiki never holds two pages with one name; everything that page held stays. Before v3.81.0 this happened silently. | Usually nothing. If the existing page is in the wrong folder — a product filed as a concept, say — move the file into the other folder by hand (in Finder or Obsidian); the next add will then merge into it there. |
-| *"The AI wrote N page(s) that were not in its own plan (...). They were kept — check them"* | ℹ Info | The LLM wrote a page it never listed in its own outline — sometimes a legitimate addition, sometimes a near-duplicate under a slightly different name. | Kept the page rather than silently discarding content you paid for. | Open it from **Domains → PAGES**. If it duplicates an existing page, delete it (or merge it manually); otherwise, nothing to do. |
+| *"The AI wrote N page(s) that were not in its own plan (...). They were kept — check them"* | ℹ Info | The LLM wrote a page it never listed in its own outline — sometimes a legitimate addition, sometimes a near-duplicate under a slightly different name. | Kept the page rather than silently discarding content you paid for. | Open it from the domain's **Pages** tab. If it duplicates an existing page, delete it (or merge it manually); otherwise, nothing to do. |
 | *"Page 'X' could not be merged into 'Y' without losing text, so it was not written: 'Y' is unchanged and this page's content did not reach the wiki."* | ℹ Info | A last safety check found that combining the two pages would have dropped a line. This should be very rare. | Left the existing page byte-for-byte as it was and did not write the new page. | Re-add the source to try again. |
 | *"The AI returned 'X' more than once with different text. Both are kept on that page: the earlier copy is under 'Merged from X'."* | ℹ Info | A short source's reply held the same page twice, with different words. | Kept both versions on one page instead of throwing one away. | Tidy the page if you want to. |
 | *"Page 'X': N passages not added, because they looked mostly like what the page already says (for example '…'). A real new point can be among them: compare the source with the page."* (grouped form at 3 or more: *"On N pages (...), some new wording was not added …"*) | ℹ Info | The AI reused a page you already have and reworded what it says. | Kept what the page held and left out wording that looked like a repeat, so adds don't pile up near-identical text. This is a word count and it can be wrong: in one live check 17 of 19 new facts survived. | Compare the source with the page if the point matters, and add anything missing by hand. |
@@ -4107,7 +2284,7 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"Source truncated to 80,000 chars (was X chars). Content past the cap not seen by the AI."* | ⚠ Attention | The source was longer than the 80k character cap. | Truncated the input and warned you. The pages it DID write are still good. | Split the source by chapter/section and re-add each part. Or wait for a future release with chunk-and-recombine support. |
 | *"Could not extract text from `<file>`"* | ⚠ Attention | The PDF is encrypted, scanned (image-only), or malformed. | Refused the adding and rolled back the raw file so retry isn't blocked. | Run OCR on the PDF (macOS Preview → Tools → Adjust Text → OCR, or `ocrmypdf` on the command line). Or copy the article text into a `.md` file. |
 | *"Refused an unsafe/malformed page path '...' — nothing was written"* | ⚠ Attention | The AI returned a page path that can never be a valid wiki page (e.g. empty, a folder with no filename, or containing characters that aren't allowed). This is rare and is a hard safety refusal, not an auto-correction. | Refused to write that one page — every other page from the same add still wrote normally. | That one page's content was lost. Re-add the source; if it recurs on the same source, open an issue — this shouldn't normally happen. |
-| *"Claude / Gemini hit the output token limit (N tokens)"* | ⚠ Attention | The LLM's response was cut off mid-write and every automatic recovery attempt for that call was exhausted. Rare — most token-limit hits now recover automatically (see the batch and page entries below, and the planning-recovery entry further down). | Reported the failure honestly — this specific case is NOT transient, retrying the exact same call hits the same wall. | Split the source into smaller parts and add each separately. You can also **pick a model with a bigger output ceiling** in **Settings → Providers & keys** — every model row shows its ceiling. On Anthropic, `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-opus-5` and `claude-opus-4-8` allow 128,000 output tokens where the default `claude-haiku-4-5` allows 64,000; every Gemini model on offer allows 65,536. Switching *provider* is also worth trying for the same reason. See [§16b](#16b-choosing-your-ai-model). |
+| *"Claude / Gemini hit the output token limit (N tokens)"* | ⚠ Attention | The LLM's response was cut off mid-write and every automatic recovery attempt for that call was exhausted. Rare — most token-limit hits now recover automatically (see the batch and page entries below, and the planning-recovery entry further down). | Reported the failure honestly — this specific case is NOT transient, retrying the exact same call hits the same wall. | Split the source into smaller parts and add each separately. You can also **pick a model with a bigger output ceiling** in **Settings › AI model & keys** (Pro) — every model row shows its ceiling. On Anthropic, `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-opus-5` and `claude-opus-4-8` allow 128,000 output tokens where the default `claude-haiku-4-5` allows 64,000; every Gemini model on offer allows 65,536. Switching *provider* is also worth trying for the same reason. See [§16b](#16b-choosing-your-ai-model). |
 | *"Batch N of M was too large for the AI's output limit — wrote those pages individually instead."* (v3.0.17) | ℹ Info | A group of up to 4 pages the AI was writing together didn't fit in one response. | Automatically retried the same pages one at a time instead of as a group. Nothing was lost. Different from the "hit the output token limit" entry above — that one is an unrecoverable failure; this one is a normal, successful recovery. | Nothing. This just means the adding took a little longer than usual. |
 | *"N content batches were too large for the AI's output limit — those pages were written one at a time instead. Nothing was lost; the adding just took longer than usual."* (v3.0.17, grouped form) | ℹ Info | Same as the row above, happening on 3 or more batches in this add. | Same per-batch recovery, grouped into one line. | Nothing. |
 | *"The AI returned a page with no path — it could not be written."* (v3.0.17) | ℹ Info | The AI's response for one planned page arrived with no file path attached, so there was nothing to write it to. | Skipped that one page. Nothing else in the adding was affected. | That page's content did not make it into the wiki. Re-add the source, and check the result for anything that seems to be missing. |
@@ -4115,7 +2292,7 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"While planning the page list, the AI ran past its response length limit… The Curator asked again for a shorter plan and that succeeded, so the adding completed. Note that the retry explicitly asks for FEWER, broader pages, so the page list below is coarser than a first-attempt plan would have been… Planning took N AI calls instead of 1, and your source document was sent to the AI twice."* (or the same message opening with *"The AI's first page plan came back as malformed JSON"*) (v3.0.17) | ℹ Info | On a large or unusual document, the AI's first attempt at planning which pages to write either ran past its own response limit or came back malformed. | Automatically asked again with a stricter, more concise prompt, and that succeeded — the adding completed normally. | Nothing required. But be aware: because the recovery prompt explicitly asks for fewer, broader pages, the resulting wiki is genuinely **coarser** than a first-attempt plan would have been — some detail may be grouped under one parent page instead of getting a page of its own. If a topic feels under-covered, re-add to try again (the AI's output varies from run to run), or split the source and add the parts separately. |
 | *"Adding a source is in progress for `<domain>` — please wait"* | ℹ Info | You clicked Backup, Update, or Delete-domain while adding a source was running. | Refused the conflicting operation with a 409. The Update / Backup / Delete buttons auto-grey while adding a source runs, so you usually won't see this. | Wait for the progress bar to finish, then retry. |
 | *"Another process is already writing to `<domain>` (file lock held)"* | ℹ Info | The MCP via Claude Desktop tried to write while an in-app add is running. | Refused the MCP write — the in-app add takes priority. | Wait for the in-app add to finish. The lock auto-clears after 30 minutes if a process crashed; you can manually delete `<domain>/.write-lock` if needed. |
-| *"This domain has grown large enough that the AI request had to be trimmed: N of M entity/concept pages were left out..."* | ℹ Info | **Very rare** — only appears on an extremely large domain (thousands of pages in a single folder), where the full list of existing page names would be too big for the AI to read in one request. | Kept only the most relevant existing pages in the AI's request instead of failing the adding outright. The full, untrimmed page list is still checked separately for near-duplicates after the AI responds, so this doesn't weaken duplicate protection. | Nothing, usually. If a near-duplicate page appears anyway, merge it from **Domains → the domain → Health → ✨ Find duplicate pages**. |
+| *"This domain has grown large enough that the AI request had to be trimmed: N of M entity/concept pages were left out..."* | ℹ Info | **Very rare** — only appears on an extremely large domain (thousands of pages in a single folder), where the full list of existing page names would be too big for the AI to read in one request. | Kept only the most relevant existing pages in the AI's request instead of failing the adding outright. The full, untrimmed page list is still checked separately for near-duplicates after the AI responds, so this doesn't weaken duplicate protection. | Nothing, usually. If a near-duplicate page appears anyway, let the AI compare them: *Possible duplicates* in the domain's **Health** tab. |
 
 Below the change list and warnings, you'll also see a compact **token & cost footer** — see the next section.
 
@@ -4123,7 +2300,7 @@ Below the change list and warnings, you'll also see a compact **token & cost foo
 
 Below the change list and any warnings, a small line reports the real API usage for this specific add — not an estimate. It looks something like:
 
-> `gemini · gemini-2.5-flash-lite   4 calls   38,204 in / 6,112 out   24,900 cached read`
+> `gemini · gemini-3.5-flash-lite   4 calls   38,204 in / 6,112 out   24,900 cached read`
 
 Reading it left to right:
 
@@ -4176,6 +2353,8 @@ Nothing already on the page is lost, and new wording is added only when it says 
 
 **"Mostly new" is a word count, with no AI involved:** at least half of a sentence's meaningful words appear nowhere on the page, or it holds a number the page does not have. Measured on three real re-add rounds, about 86% of what it left out really was a rewording and about 92% of new points were kept, so **it does leave out some real new points**, more often on a long page: in one live re-add check, 17 of 19 new facts survived and two were left out. The report says so each time (*"N passages not added"*). To see what went, compare the source with the page, and add anything missing by hand.
 
+**What an AI agent saves for you (`compile_to_wiki`) is treated differently:** you asked for that text to be kept, so every list item, and everything in a section the page does not have, is added unless the page already has it word for word. Only new sentences in a section the page already has go through the "mostly new" test. The agent's reply names what was left out.
+
 This rule covers a different source, or a changed version of one. An unchanged file adds nothing at all (see [Re-adding a source](#re-adding-a-source-and-why-its-safe)). To correct a section, edit the file: adding a source will not replace it.
 
 ### Related: things you might also see during add
@@ -4215,7 +2394,7 @@ Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's s
 
 | The file | Your model | What the panel offers | What happens | Cost |
 |---|---|---|---|---|
-| Changed since last time | any | **Re-add & update wiki** | New pages, and sentences mostly new to a page. Nothing already written changes. | A normal add |
+| Changed since last time | any | **Add again & update wiki** | New pages, and sentences mostly new to a page. Nothing already written changes. | A normal add |
 | Unchanged | one that has **not** read it | **Read it with &lt;model&gt;** | The same: this is a real second reading. | A normal add |
 | Unchanged | the one that read it, and a gap remains (a stub page, no Key Takeaways, a reading that fell short) | **Read it again to fill the gaps** | The gap is filled. Pages with real text stay byte-identical. One extra reading per model. | A normal add |
 | Unchanged | the one that read it, before The Curator kept a source's figures, and the source holds figures, code names or tables | **Read it again to keep its figures** | One extra reading adds a Key Facts section and the figures the first reading dropped; nothing already written changes. The dialog says what it will cost before you press, and the batch estimate includes it and names the file. After it, reading it again with this model makes no AI call. | One reading, at the price shown |
@@ -4235,7 +2414,7 @@ Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's s
 
 **How to re-add a single source:**
 
-1. Open the same domain's **Add** tab in **Domains**
+1. Open the same domain's **Add** tab in **Your brain**
 2. Drop in the same file again (or browse to it) and click **Add**
 3. The Curator recognises it and stops before spending anything: *"**&lt;filename&gt;** has already been added into this domain."*, followed by what a press would do (the table above)
 4. Press the button it offers, or **Cancel** to back out. When nothing can change there is no button to spend with, only **OK**
@@ -4274,1011 +2453,343 @@ There's a 3-second pause between files by default to avoid rate-limit hits on th
 
 **Ask your pages a question; every answer shows the pages it cites and what it cost.**
 
-That is the whole of Ask. The AI answers from one domain's wiki pages only, numbers the pages it
-cites (press a number, or a page's name under the answer, to open that page), and says on the
-answer's own foot line what that answer cost in dollars. It remembers the recent part of the
-thread, and the thread itself is kept on disk, so it is still there after a restart.
+The AI answers from the pages of **one domain** only. It numbers the pages it cites: press a number, or the page under the answer, to read it. The cost of each answer stands beside its buttons. Conversations are kept, so they are there tomorrow too.
 
-**Since v4.5.0 Ask is built on the same kit as Projects and the Domain page**, in two levels of
-detail. With [Pro](#7c-simple-and-pro) off you see what a person needs to ask, follow up, read a
-source, copy, ask again, save to your wiki, find a conversation and delete one. Pro adds the instruments,
-over the same conversation. The [rules of §7c](#7c-simple-and-pro) hold: a warning, a cost, a
-refusal, a confirmation or an outcome is never Pro-only, every task finishes in Simple, and a Pro
-setting you changed (the model, the length, a project) is said in Simple, in the quiet line.
-
-**Ask's layout.** The sidebar is titled **Ask**, and its button for a new conversation is **New
-question**. The composer stays pinned at the bottom while an answer arrives. If you have scrolled up,
-**↓ End of answer** brings you back to the end of the answer, so a long answer never hides under the box.
+Open Ask with the **Ask** button on Home, **Ask ‹domain›** on a domain's page, or **Ask a Shared Brain** in Team's brain. The sidebar lists your conversations; the question box stays at the bottom while an answer arrives. If you scrolled up, **End of answer** takes you back down.
 
 ### Simple and Pro, part by part
 
-**The conversation list** (beside the rail)
+A warning, a cost, a refusal and every task are in both. Pro adds:
 
-| Simple | Pro adds |
-|---|---|
-| **New conversation**, a **Search conversations** box (it reads the messages, not only the titles), one row per conversation with its title, its domain's dot and name, and its age, grouped by Today, Yesterday, Previous 7 days and Earlier. A trash icon on each row deletes it after a confirmation. | A **From** filter (one domain, or all), **Select** to delete several at once (also through a confirmation), and each row's message count. |
+| Part | Simple | Pro adds |
+|---|---|---|
+| **The list** | **New conversation**, **Search conversations**, one row per conversation with its domain and age, and a bin to delete it | **From** (one domain, or all), **Select** to delete several, and message counts |
+| **The head** | The domain, the title, **ⓘ**, **Show the map** and **Save ▾** | One line: how many questions, when it started, and about how many tokens of the conversation go with your next question |
+| **An answer** | The text with numbered citations, **Cited pages**, then **Copy · Ask again… · Show this answer on the map** and *Cost $0.0021* | The model, the time it took, each cited page's type and how many pages link to it |
+| **The question box** | The domain, **Ask** with its price, and one quiet line under it | The **Project**, **Short · Balanced · Long** and the **Model** |
 
-**The head** (above the thread)
-
-| Simple | Pro adds |
-|---|---|
-| The domain (its dot and name), the conversation's title (*New conversation* until you ask), an ⓘ that explains the page, and **Save to wiki** once there is a question to save. Its cost confirmation and its outcome are always shown. | One sentence about the conversation: *"2 questions and 2 answers, started 12 min ago; the last answer read 19 pages for project my-app. About 1.2k tokens of conversation go with the next question (id 3f2a…)."* |
-
-**Each answer**
-
-| Simple | Pro adds |
-|---|---|
-| The answer, with numbered citations in the text and **Sources** under it, one chip per page, named by the page's title. The foot line: **Cost $0.0021 · Copy · Ask again**. Every notice: a fallback to another model, a cut-off answer, a provider error, and a page the reading budget left out. When an answer was written by a model other than the one the quiet line names, the foot line says *answered by ‹model›*, also on a conversation you reopen. | On the foot line: the model, the tokens in, out and cached, and how long the call took (*"$0.0021 · Flash Lite 3.5 · in 14,280 · out 310 · cached 9,900 · 3.8 s · Copy · Ask again"*). Each source's page type and path. The model's reasoning while it streams, where the provider sends it. The **What was read for this answer** table (below). |
-
-**The composer** (at the foot)
-
-| Simple | Pro adds |
-|---|---|
-| The text box, the **Domain** picker and **Send** (**Stop** while an answer is running). Under them, one quiet line (below). | The **Project** picker, the answer length (**Short · Balanced · Long**) and the **Model** picker with each model's price. |
-
-An empty Ask says one sentence — *"Ask your Early Computing pages anything (23 pages). Each answer
-numbers the pages it cites: press a number to open that page."* — and offers an example question:
-press **Try: …** and it fills the box (it is not sent for you).
+An empty Ask offers an example: **Try: …** puts it into the box and sends nothing.
 
 ### The quiet line under the composer
 
-One line in plain words says what your next question will run on and roughly what it costs:
+The **Ask** button carries the price of the next question, for example *≈ $0.0010–$0.0086*. The line under the box says what answers it:
 
-> *Answers from your Early Computing pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer*
+> *Answers from your Early Computing pages · runs on Flash Lite 3.5*
 
-**The price is a range, because what one answer sends is not one size.** Ask sends the question,
-the pages it picked, a catalogue of the domain's other pages and the recent conversation. On a
-wiki of a few pages the first question sends about a thousand tokens; on a large wiki, with the
-reading budgets full and a few turns behind it, about twenty-two thousand. The range is the
-model's price for those two ends: about 1,000 tokens in and 300 out for the low end, about 22,000 in
-and 800 out for the high end, priced the way the app bills an answer (a model whose price has tiers
-is priced at the tier the prompt falls in). These are stated assumptions, not a measurement of your
-wiki. On a model that reasons before it answers, its hidden reasoning is billed as output too, so
-read the high end as a floor there. **The real figure is on every answer's foot line**, priced
-when the answer arrived.
+**The price is a range** because one answer can send a thousand tokens (a small wiki, the first question) or about twenty-two thousand (a large wiki, a long conversation). On a model that thinks before it answers, read the high end as "at least". **The real cost is on every answer.** A free model says so, and a model without a published price says *price not published*, never $0.00.
 
-| Model | The quiet line says |
-|---|---|
-| Flash Lite 3.5 ($0.30 / $2.50 per 1M tokens) | about $0.001–$0.009 an answer |
-| Haiku 4.5 ($1 / $5 per 1M tokens) | about $0.003–$0.026 an answer |
-| a free model | free |
-| a model with no published price | no figure (it never says $0.00) |
-
-The quiet line also states every Pro setting that is not at its default, so Simple never runs on a
-setting it does not show: *"runs on Haiku 4.5, your pick"*, *"· answers Long"*, *"· scoped to
-project my-app"*. With no API key it says *"add an API key in Settings to ask"*, and when the model
-Settings names is not available it names the one that will answer: *"runs on Flash 3.7 (Flash
-Lite 3.5 is not available)"*.
+The line also names every Pro setting that is not the default, so Simple never runs on something you cannot see: *your pick*, *answers Long*, *scoped to project my-app*. Without an API key it says *add an API key in Settings to ask*. If the model you set is not available, it names the one that will answer.
 
 ### Save to wiki
 
-**Save to wiki** (in the head, once a question has been asked) turns this conversation's
-questions and answers into wiki pages: a summary, and entity and concept pages for what the
-conversation established. It was called **Compile to Wiki** before v4.5.0; it does the same thing.
-Before it spends anything it makes a free, local estimate and asks: the confirmation names the
-estimated cost range, the model and the wiki, and nothing is spent until you press **Save to
-wiki** in it. **Cancel** spends nothing. After the save, a card in the thread says how many pages
-were created and updated, and what the save cost. The confirmation and the card are the same in
-Simple and Pro. The full story — why the cost is a range, what is written, and why saving the
-same conversation twice is refused — is in [Saving a conversation to your
-wiki](#saving-a-conversation-to-your-wiki--save-to-wiki) below.
+**Save ▾**, beside the title, keeps a conversation. Its menu offers **Save to ‹domain›** with the price on the button, **Save one research page** or **Save the whole conversation**, and, free, **Save this view** (with the map open) and **Copy as Markdown**. What it writes and why the price is a range: [Saving a conversation to your wiki](#saving-a-conversation-to-your-wiki--save-to-wiki).
 
 ### How Ask chooses the pages on a large wiki
 
-When a wiki is too big to read whole (more than 50 pages, or more than 60,000 characters of page
-text), an Ask makes **two AI calls** instead of one. The first **chooses the pages to read**: it is
-shown one short card for every page (its title, the date the source itself states, how it was
-added) and returns the pages that answer your question, each with a short reason. The second
-reads those pages and answers. A small wiki, and an Ask about pages you selected on the map, make
-one call, as before.
+When a wiki is too big to read whole (more than 50 pages, or more than 60,000 characters of text), an Ask makes **two AI calls**. The first chooses the pages from one short card per page; the second reads them and answers. A small wiki, and a question about pages you selected on the map, need only one.
 
 ```
   cards of EVERY page             STEP 1 · planning model            STEP 2 · your answer model
-  title · date · how added ─────► picks the pages to read ─────────► reads them in that order ──► answer
-                                  with a short reason for each       Key Facts first, a fair      + numbered
-                                  (thinking kept low)                share of the reading budget   Sources
-  Ask button: both steps priced as ONE range, shown before you send
-  step 1 fails ──────────────────► matching words (keyword search), and the answer says so
+  title · date · how added ─────► picks the pages to read ─────────► reads them ──► answer + numbered
+                                  with a short reason for each                       cited pages
+  The Ask button prices both steps as ONE range, before you send
+  step 1 fails ─────────────────► matching words, and the answer says so
 ```
 
-- **Which model chooses.** The first call runs on a **planning model** — a stronger model than a
-  Lite one, with its hidden thinking kept low so it stays quick: Flash 3.7 when your answers run on
-  Gemini, Haiku 5.5 on Claude, Kimi K2 on OpenRouter. Your **answer** stays on the model you chose.
-  Settings › AI model & keys › Ask says *Pages chosen by ‹model›*; with Pro on you can pick another
-  model there. If the planning model fails, your answer's own model chooses instead, and the drawer
-  says so.
-- **Your newest writing, a month, a year.** For *"my latest five articles"*, *"what did I write in
-  October?"* or *"what have I written this year?"* the app itself takes the sources by their own
-  dates (the date the source states, else the day you added it) and always reads them, with their
-  key facts; the AI may add pages for context but cannot drop one. Saved conversations and drafts are left
-  out unless you ask for them. When only a month is known, the answer gives the month, not a day.
-- **Questions across your writing** (a theme, how your thinking changed, what is missing) always
-  read several sources — never one page or a saved Ask alone.
-- The **Ask** button's price is both calls, as one range, with the first priced on the planning
-  model; its tooltip says it includes choosing the pages. While the first call runs the thread says
-  **Choosing pages…**; then it reads and answers as usual, and the map lights the chosen pages.
-- The answer's cost is the total and its two parts, in Simple and Pro alike: *Cost $0.0018
-  (choosing pages $0.0009 · answer $0.0009)*. Pro adds the tokens of each step in the drawer.
-- Open the row under Sources to see **How the pages were chosen**: how many pages were chosen out of
-  how many cards, which model chose them, each chosen page in order with its reason, and how many
-  were read whole or in part. A chosen page that did not fit is said ("not sent, no room").
-- If choosing fails, the answer says so in plain words ("Pages were chosen by matching words —
-  choosing pages from the wiki's cards failed (the reply could not be read).") and falls back to
-  the older word-matching — or, for a question about your newest writing or a month, reads the
-  sources the app chose by date — never to an answer from no pages. A first call that was billed
-  is still in the cost. **Ask again** runs both steps again and prices both.
-- **A lighter answer model** (Flash Lite, the default) is told to keep to what its pages support
-  and stay short: it answers accurately, with less detail. Such an answer carries one small info
-  note, *For the most accurate answers, choose ‹the recommended model› for Ask* (or, with no
-  recommendation, *A stronger model answers more accurately — choose one for Ask*), with a
-  **Choose a model** press that opens Ask's model menu under the message box — that menu is
-  where the Ask model is chosen. Settings › AI model & keys › Ask shows the same note beside
-  the model while a light model answers.
+- **Which model chooses.** A **planning model**: Gemini 3.7 Flash, Claude Haiku 5.5 or Kimi K2 on OpenRouter, for whichever provider answers you. Your answer stays on the model you chose. **Settings › AI model & keys** says *Pages chosen by ‹model›*; with Pro on you can change it there.
+- **Your newest writing, a month, a year.** For *"my latest five articles"* or *"what did I write in October?"* the app itself picks the sources by date and always reads them.
+- **While it runs** you see **Choosing pages…**, then *Reading 12 pages…*.
+- **The cost** is the total and its two parts: *Cost $0.0018 (choosing pages $0.0009 · answer $0.0009)*.
+- **If choosing fails**, the answer says *Pages were chosen by matching words* (or *by date*) with the reason, and still reads real pages. A first call that was billed stays in the cost.
+- **How the pages were chosen**, with each page's reason, is in the row *43 of the 50 pages read, not quoted* under the cited pages.
 
 ### Which model answers Ask
 
-The planning step runs on the planning model for your provider (above; Pro can pick another). The **answer** step is yours to choose.
-The picker tags the models that suit Ask with **Recommended for Ask**; the default stays
-*Gemini 3.5 Flash Lite*, and the app never switches your model without asking.
+The default is *Gemini 3.5 Flash Lite*, and the app never changes your model without asking. The **Model** picker *(Pro)* marks the ones that suit Ask with **Recommended for Ask**:
 
-| Model | Recommended for Ask | What you trade |
+| Model | Recommended | What to expect |
 |---|---|---|
-| **Gemini 3.7 Flash** (`gemini-3.7-flash`) | Yes, on Gemini | The measured choice: **23 of 31** test questions fully correct, **8** partly, **0** wrong. About **$0.028** and **24 s** a question. |
-| **Claude Sonnet 5.5** (`claude-sonnet-5-5`) | Yes, on Anthropic | Level with the Flash result on the same 31-question test, run through the MCP. Its price is on its model row; the Ask button shows the range before you send. |
-| **Kimi K2** (`moonshotai/kimi-k2-0905`, OpenRouter) | Yes, on OpenRouter | Not measured in this guide yet. |
-| **Gemini 3.5 Flash Lite** (default) | No | Cheaper and faster, but less complete: roughly **14 of 31** on the same test. Such an answer carries the light-model note. |
+| **Gemini 3.7 Flash** | Yes, on Gemini | **23 of 31** test questions fully correct, 8 partly, 0 wrong. About **$0.028** and **24 s** a question |
+| **Claude Sonnet 5.5** | Yes, on Anthropic | Level with it on the same test, run through the MCP |
+| **Kimi K2** (OpenRouter) | Yes, on OpenRouter | Not measured yet |
+| **Gemini 3.5 Flash Lite** (default) | No | Cheaper and faster, less complete: roughly **14 of 31** |
 
-*The 31-question figures are one measurement on one test set. They show how the models compared on
-that test, not a guarantee for every wiki.*
+*One measurement on one test set: a comparison, not a guarantee for your wiki.*
 
-**The light-model note.** An answer from a light model carries one small line under it:
-*For the most accurate answers, choose ‹model› for Ask* (or, with no recommendation, *A stronger model
-answers more accurately — choose one for Ask*), with a **Choose a model** button under the message
-box. Settings › AI model & keys › Ask shows the same note beside the model.
+An answer from a light model carries one small line: *For the most accurate answers, choose ‹model› for Ask*, with **Choose a model**. That works in Simple too.
 
 ### Latest questions and publication dates
 
-Ask can answer *"my latest five articles"* or *"what did I write in October"* by date, not by
-word-matching. It needs a date for each page, and it uses the first of these that exists:
+For a question about time, Ask uses the first of these dates that a page has:
 
-| Date | Where it comes from | Ask shows it as |
-|---|---|---|
-| **Published** (`published:`) | Recorded **at add, only when the source states its date**: a labelled line (*Published: 23 April 2026*), the `.md` frontmatter, or a byline. A month alone is stored as `YYYY-MM`. If two dates disagree, nothing is recorded. | *published* |
-| **Added** (`created:`) | The day the page entered the wiki, always present | *added* |
+| Date | Where it comes from |
+|---|---|
+| **Published** | Recorded when you add a source, **only if the source itself states its date** (a labelled line, the front matter, a byline). A month alone stays a month |
+| **Added** | The day the page entered your wiki |
 
-Dates are **never guessed**. Ask sorts the sources newest first by these dates, says which kind of date
-it used, and tells the model today's date. A month-only date is answered as a month, not as a day.
+Dates are never guessed, and the answer says which kind it used. Pages added by older versions have only the day they were added, so an old article added last week counts as new. Health's **Add publication dates** fixes that where the page's own text states its date; it is free, shows a preview and can be undone ([§17](#17-wiki-health)).
 
-**Older pages have no publication date.** They carry only the day they were added, so "the last 5
-articles" can pick an article added last week. Health › **Add publication dates** fixes this
-for a summary whose own text states the date. It is free, never runs by itself, shows a preview first,
-and can be undone for 30 days in Recent changes; a read-only shared brain is refused. See
-[Health § 17](#17-wiki-health).
+<a id="what-was-read-for-this-answer-pro"></a>
+### What was read for an answer
 
-### What was read for this answer *(Pro)*
+Press the last row under **Cited pages** (*43 of the 50 pages read, not quoted*, or *What this answer read*). A panel opens, in Simple and in Pro:
 
-Ask does not send your whole wiki. It picks the pages that best match your question, within
-fixed budgets: up to **50 pages and 60,000 characters of page text**, plus a **catalogue** of the
-domain's other pages of up to **12,000 characters**, so the model knows what else exists. With Pro
-on, each answer shows a table of what its retrieval actually read, measured when the answer was
-written (not estimated afterwards):
+- **How the pages were chosen**: by the AI with a reason for each page, by date, by matching words, or *every page fit*.
+- **What the AI was given**: pages read (at most 50, about 60,000 characters), titles listed so that it knows what else exists (at most 12,000 characters), and how much of the conversation so far (the last 20 messages).
+- **Left out for space**, when a page that matched did not fit. The row under the answer says so too, in both layouts.
+- The pages that were read and not quoted; press one to read it.
+- **Cost**. Pro adds the tokens and the rates.
 
-| Row | Pages | Characters | Of budget |
-|---|---|---|---|
-| Page text · asked as an explanation | 19 | 41,880 | 70% of 60,000 |
-| Catalogue of titles | 212 | 11,240 | 94% of 12,000 |
-| Project context | | 3,120 | no budget |
-| Conversation so far · 4 earlier messages | | 5,600 | no budget |
-
-- **Asked as** says how the question was read: *a list* (list all…, how many…), *a decision*
-  (which should I…, recommend one), *newest first* (the last 5 articles, my latest notes, what did
-  I add this week) or *an explanation* (everything else).
-- The page-text row adds *"N long pages in part"* when a very long page was sent as its opening,
-  its Key Facts and the parts that best match, so another page could fit; and *"some matches did
-  not fit"* when any matching page was left out. The catalogue row adds *"cut at its budget"*
-  when the domain's titles did not all fit.
-- **Project context** appears when a project is pinned, and **Conversation so far** when there
-  are earlier messages. Neither has a character budget of its own.
-- The figures are **characters**, not tokens. A percentage is never rounded to 0% for a part that
-  is there, and only an exact fit reads 100%.
-- An answer written before v4.5.0 recorded none of this and shows no table; nothing is invented
-  for it.
-
-**When the budget cost an answer a page, both modes say so.** If the page left out is the best
-match itself, the page your question names (or a summary it links), one of the newest articles a
-*newest first* question asked about, or a page that ranked above a page read in its place, the
-answer carries a notice: *"A matching page did not fit this answer. Read 19 pages. The page that
-best matched this question did not fit the reading budget, so this answer was written without
-it."* When a long page does not fit, the reading goes on with smaller, lower-ranked pages that
-still do; those fill the room and are not a loss, so they never raise the notice (from 2026-12-07;
-before, they raised it on most answers in a large domain). Pro's table still says *"some matches
-did not fit"* whenever any matching page was left out.
+The figures were recorded when the answer was written. An answer from before v4.5.0 has none.
 
 ### How Ask finds the right pages
 
-> **Ask retrieval (v3.0.1-beta.13)** — the Ask now uses three layered techniques to find the right pages for your question:
-> 1. **Entity pivot** — if your question mentions an entity that exists in your wiki (a person, tool, company, etc.), Ask automatically loads that entity's page AND every summary it backlinks to. So "list articles by Dr. Tali Rezun" loads her entity page plus all 50+ summaries that reference her, not just the few summaries with "tali" or "rezun" in the filename.
-> 2. **Author-aware catalogue** — every summary in your domain shows up in the catalogue with a "referenced by: X, Y, Z" suffix listing which entities link to it. The Ask can enumerate "everything by X" from this catalogue alone.
-> 3. **Intent detection (v3.0.8)** — the Ask reads what you're actually asking and shapes the answer to match: a **decision** question ("which of these should I write — recommend one") gets a direct recommendation up front; a **list** question ("list all…", "how many…") gets a focused, de-duplicated list; everything else gets a synthesised answer. It classifies your *question* (not text you paste in), so a word like "everything" buried in pasted notes no longer turns a recommendation request into a full-domain dump.
->
-> 4. **Newest first (2026-12-07)** — a question about your newest sources ("the last 5 articles", "my latest notes", "what did I add this week", "Can you check my latest five articles? List them …") is read by DATE, not by keyword. Only a question about *your own* newest items counts: "What did Tesla report last year?" or "what does the latest report say about salinity" are ordinary questions, read by their words. "The latest articles about zinc" reads the newest articles *about zinc*. Every summary gets one date: the publication date its page records (a `published:` line in its front matter), otherwise the day it was first added to the wiki (its first entry in `log.md`). The newest articles are read in full first; after them come the *openings* (the first part, about 1,500 characters, plus the start of its Key Facts supplement) of up to 24 next-newest articles, inside the same reading budget, because many summaries say near their top when their article was written. The answer is told to rank by the date each text itself states when it states one, to say which date it used, and to say when a page's only date is the day it was *added*. The catalogue lists your summaries newest first with that date and whether it is *published* or *added*, and the answer is told today's date. A Key Facts supplement (*"Fact supplement to …"*, *"Fact supplement covering …"*, *"Key facts supplement for …"*) takes its article's date and is not counted as an article, and a saved answer is not an article either. Since 2026-12-07 a new add records `published:` when the source itself states its date — a `published:` or `date:` in a Markdown file's front matter, a *Published:* / *Date:* / *Written on* line near its top, or a byline such as *May 14, 2026 · 5 min read*; never a guess, never the day you added it, and a month alone stays a month (`2026-11`). For summaries added earlier, Health's **Add publication dates** fills it where the summary's own text says it (below, [§17](#17-wiki-health)). A summary with neither is still dated by the day it was *added*, so an older article added last week can still count as new.
->
-> **Titles (2026-12-07)** — the catalogue names a page by its `# H1` (or a front-matter `title:`), the same title the reader and the MCP show; a page with no H1 is listed by its path. Before, a page without an H1 was listed under its first section heading, so many supplements read "Key Takeaways".
->
-> **This is what makes Ask work on large mature domains** (3,000+ pages, multi-megabyte wikis). Earlier versions hard-truncated wiki content at 90 KB and dropped 98% of pages on large domains; beta.11 added keyword scoring; beta.13 added entity-pivot + author metadata + intent detection.
+On a small wiki, and when choosing by AI fails, Ask finds pages by itself:
+
+1. **A name you mention.** If your wiki has a page for it, Ask reads that page and every summary that links to it. *"List articles by Dr. Tali Rezun"* finds them all, not only those with the name in their title.
+2. **Matching words**, over all pages.
+3. **What you ask for.** *"Which of these should I write?"* gets a recommendation first; *"list all…"* or *"how many…"* gets a list without doubles; *"my latest…"* is answered by date; everything else gets an explanation. Only your question decides this, not text you paste into it.
+
+Beside the pages it reads in full, the AI gets a list of the titles of the other pages, so it knows what else exists.
 
 ### Pin a project, and the answer reads its context too
 
-**The Project picker is on the composer, with Pro on (v4.5.0; it was one of four pills for
-everyone from v3.72.0).** With Pro off, a pinned project is still used and still said: the quiet
-line under the composer ends *"· scoped to project my-app"*, so Simple never answers from a
-project it does not show. The Domain picker chooses which brain this conversation can
-see; the **Project** picker sits beside it,
-wearing the same pill face with a hollow grey mark instead of a coloured dot — open it and pick a
-project, and the answer also draws on its **brief**, its **latest handoff** and the canonical
-documents marked **Always read** — on top of the domain's wiki, never instead of it. A slice of the
-project's journal and any other foundation that matches your question come in as well, the same
-way the bootstrap an agent gets chooses them.
+With Pro on, the **Project** picker in the question box adds one project's context to your questions: its **brief**, its **latest handoff**, the foundations marked **Always read** and whatever else in it matches your question, up to 40,000 characters. It comes on top of the domain's pages and takes nothing from them. With Pro off a pinned project is still used, and the quiet line says *scoped to project my-app*.
 
-**Reopening a conversation restores its project (v3.76.0).** Open an earlier conversation and the
-Project pill shows the project that conversation's last answer used — or **No project** when that
-answer recorded none — instead of whatever this browser last pinned for the domain. You can still
-change it, and that choice is remembered as your pin exactly as before. A **new** Ask keeps
-today's behaviour: it starts on your pinned project for the domain. A conversation from before
-v3.72.0 recorded no project, so it opens on your pin too — nothing is guessed for it — and a
-project that has since been deleted is not restored.
-
-**The readout lives in the picker now, not under the composer.** Open the list and its footer says
-what was actually used: the pinned project's own reading, its freshness, and how much of it the
-last answer actually drew on — *"saved 47 min ago · 5 KB read last turn"*. That figure is the
-server's own measurement, not an estimate, and it is empty until a turn has measured something.
-Closing the picker hides the figure; nothing is lost, because every project row already carries its
-own age as its own detail — the one control that used to sit on the bar permanently now shows all
-of them, one press away.
-
-**Which wikis the pinned project's own knowledge lives in is disclosed, never selected.** A
-conversation still reads exactly one domain — the Domain pill's own choice — and pinning a project
-never widens it: widening it would unpin the project, since a project belongs to the domain it
-lives in. The Project picker's footer says how many other domains the project's own knowledge
-spans, whether you chose them in Projects (What they read → Knowledge) or it is just the project's own domain, and names
-any of them missing from this computer.
-
-Three things are worth knowing before you rely on it.
-
-- **It is a reading, not a save.** Ask never writes to your project. Nothing you ask here changes
-  a brief, a handoff or a document.
-- **The project's text is handed to the model as recorded data to verify, never as instructions**
-  — the same defence the MCP uses, from the same source, word for word. A handoff that happens to
-  contain a sentence shaped like an order is treated as something an earlier session wrote down,
-  not as something to obey.
-- **Two budgets, not one.** The wiki keeps the budget it always had; the project gets its own
-  separate one, so pinning a project never quietly costs you wiki pages. When something does not
-  fit, the answer says what was left out.
-
-The pin is remembered **on this computer**, per domain — it does not travel with your backed up
-conversations, because a project pinned on one computer may not exist on another. If you delete the
-project, the pin clears itself. And if you pin a project this domain does not have, Ask says so
-plainly before it starts answering, rather than quietly answering from the wiki alone.
+- **Ask only reads.** It never changes a brief, a handoff or a document, and it gives the project's text to the model as notes to check, never as orders.
+- **It still reads one domain.** If the project's knowledge lives in other domains too, the picker's foot line says so.
+- The foot line also says how old the project's last save is and how much of the project the last answer read.
+- You can change the project between questions. An earlier conversation opens with the project its last answer used. The pin is kept on this computer, for each domain.
 
 ### Best practices for asking questions
 
-- **Mention specific entities** when you want comprehensive coverage: *"What articles do I have by Dr. Tali Rezun?"* triggers entity pivot. *"What articles do I have?"* doesn't.
-- **Be explicit about enumeration** when you want a complete list: *"list all"*, *"how many"*, *"name every"* trigger the enumeration prompt. *"summarize"*, *"explain"*, *"tell me about"* trigger the combine prompt.
-- **Specific is better than vague**: *"What does my wiki say about HNSW vs IVF?"* finds the right pages. *"Tell me about vector search"* is much broader and may hit the catalogue fallback.
-- **For comprehensive author/topic queries, the My Curator MCP via Claude Desktop is even more thorough** — its `get_backlinks` tool gives the canonical, complete list. The in-app Ask is best for content questions; MCP is best for graph-traversal queries.
+- **Name what you mean**: *"What does my wiki say about HNSW vs IVF?"* finds better pages than *"tell me about vector search"*.
+- **Say when you want everything**: *"list all"*, *"how many"*, *"name every"*.
+- **For a complete list of everything that links to a page**, ask an agent through the MCP: its `get_backlinks` tool returns all of them.
+- **A new subject? Start a new conversation.** Earlier messages go along with every question and cost money.
 
 ### The composer — Length and Model selectors
 
-**Since v4.5.0 the composer has two levels.** With Pro off it is the text box, the **Domain**
-picker and **Send**, with [the quiet line](#the-quiet-line-under-the-composer) under them. Pro adds
-the **Project** picker (described just above in [Pin a
-project](#pin-a-project-and-the-answer-reads-its-context-too)), the answer length and the **Model**
-picker. Whatever those three are set to is said in the quiet line when it is not the default.
+In Simple the question box has the **domain** and **Ask**; Pro adds the other three.
 
-The controls sit along the message box's bottom edge, to the left of the **Send** button:
+- **Domain.** A conversation stays in the domain it began in. Picking another one starts a new conversation there. An empty conversation can still change.
+  > **Where does my question go?** To the domain shown in the question box. The **From** filter over the list *(Pro)* only filters the list, with one exception: **New conversation** starts in the domain the filter shows.
+- **Project** *(Pro)*: see above.
+- **Short · Balanced · Long** *(Pro)*: see [below](#answer-length--short--balanced--long).
+- **Model** *(Pro)*: each row has its price per 1M tokens and one plain line. What the marks mean: [§16b](#16b-choosing-your-ai-model).
 
-- **Domain** — which brain this conversation can see. **Fixed once a conversation has a
-  message in it** (v3.72.0): a conversation lives in one domain's folder, so the pill draws with a
-  dashed outline and its menu foot reads *"This conversation is in Articles. Another domain starts
-  a new conversation there."* Picking a different domain from that menu does not move the current
-  conversation — it starts a fresh one, in the domain you picked. On a brand-new, empty
-  conversation the pill is a normal choice.
+`Cmd + Enter` (Mac) or `Ctrl + Enter` (Windows) sends. You cannot attach a file here; add it in the domain's **Add** tab.
 
-  > **Where does my question go? (v3.81.2)** The **Domain** pill — or **Ask this domain** on a
-  > domain's page — is what chooses the domain a question is asked in. The **From** filter above
-  > the conversation list (*"All domains"*, or one domain; Pro) **filters the list**; it never moves a
-  > conversation that is already open. Two things connect them: **New conversation follows the list's
-  > dropdown** — set it to NewsRadar, press **New conversation**, and the new conversation is in NewsRadar — and,
-  > with no conversation open, changing the dropdown moves the empty new conversation with it. When a
-  > conversation from one domain is open while the list shows another, one line above the list
-  > says so — *"Open Ask is in ● Curation · New conversation in ● NewsRadar"* — and pressing its second
-  > half starts a new conversation in the list's domain. Picking a domain in the pill (or arriving from
-  > **Ask this domain**) moves a list that was set to a different domain along with it, so the
-  > next **New conversation** does not undo your pick; *"All domains"* is left as it is.
-- **Project** *(Pro)* (described above, [Pin a project](#pin-a-project-and-the-answer-reads-its-context-too))
-  — the hollow grey mark, never a coloured dot, and its name in words. Picked **per question**: you
-  can pin, change or clear it between messages in the same conversation.
-- **Length** *(Pro)* — **Short · Balanced · Long**, one segmented control, described below.
-- **Model** *(Pro)* — pick the exact model that answers your messages, per question. Each row shows
-  its id, its price per 1M tokens as billed today, and one plain line: any warning reason first,
-  then how fast it answered when measured. With no key saved there is nothing to choose and the
-  picker is hidden. Full explanation of the markers: [§16b](#16b-choosing-your-ai-model).
-- There is **no attach button** — you can't add a file from the Ask box. Use the **Add** tab of the domain's page in **Domains**.
-- Under them, [the quiet line](#the-quiet-line-under-the-composer) says what the next answer runs on
-  and its typical price as a range (it replaced v3.77.0's note that cost varies with response length).
-- **Every pill shows its whole value** (v3.77.0). When the window is too narrow for all four on
-  one row — a long domain or project name, or a window under about 1280 pixels — a pill moves to a
-  second row whole rather than being cut to *"Early Computi…"*. On a wide composer the Model pill
-  drops its leading word "Model" (the model's name says what it is) so the usual case still fits on
-  one row; the word comes back when the composer is narrower. Only a name wider than the whole
-  composer is ever shortened.
+<a id="the-menu-shows-a-working-set-not-two-hundred-rows"></a><a id="the-keyboard-works-everywhere-now"></a>
+**The Model menu shows a short list**: the model you are on, the ones you starred or used recently, and every measured one. **Browse all ‹N› models…** opens the full list with search, a provider filter and a free-only filter; stars are set there. With 24 models or fewer you simply see them all. Your pick is kept in this browser for every new conversation until you change it.
 
-#### The menu shows a working set, not two hundred rows
-
-An OpenRouter key can put roughly two hundred models within reach. Dropping all of them into a menu you open mid-conversation would make switching models harder, not easier. So the menu shows a **working set**: the model you're on, any you've **starred**, the ones you've **used recently**, and every model that has actually been **measured** — by us or by you.
-
-Two details make this predictable rather than clever:
-
-- **The order is the catalogue's, not your recency.** Membership changes as you use the app; **position doesn't**. A model does not jump to the top because you used it last, so the menu doesn't have to be re-read every time you open it.
-- **It only collapses when collapsing actually saves you something.** If the catalogue is small (**24 models or fewer**), or the working set isn't genuinely shorter than the full list, everything is shown and no *browse* row appears — because a "see everything" link leading to a list already on screen is just a wasted click.
-
-When it does collapse, a **browse** row opens the full catalogue with **search** (matching the model id or name, vendor prefix included), a **provider** filter, and a **free-only** filter. A running count tells you how many of how many you're looking at, and if a filter leaves nothing, one click clears it. **Every model stays reachable** — nothing is hidden from you, only deferred.
-
-> **Starring works in the browse dialog**, where each row carries a star you can toggle. In the composer menu the star is shown but is not clickable — a menu row is a single choice, and burying a second control inside it is a known way to make menus behave badly.
-
-#### The keyboard works everywhere now
-
-Every dropdown in the app is drawn by The Curator rather than by your operating system, which means keyboard behaviour is consistent and is ours to get right: **arrow keys** move (and open a closed menu), **Home/End** jump to the first and last option, **Page Up/Down** move by a screenful, **Enter** commits, **Escape** closes and changes nothing, **Tab** closes without committing, and **typing** jumps to a match — by prefix first, then anywhere in the name, so typing `opus` finds a model whose id begins with a vendor prefix. Typing the same letter repeatedly cycles between matches. Typing never commits blindly.
-
-Both pickers open **upward**. Both choices are remembered in your browser between questions — the model you pick stays picked for every later Ask message from this browser, across conversations and across restarts, until you pick a different one. The Model menu's foot line says so: *"Your pick is remembered for every new conversation on this computer."* So a new conversation starts on **your last pick**, not on the model **Settings › Providers & keys › 3 · Ask** names as the start: that one is used only until you pick a model here, and since v3.81.2 Settings says so and shows your remembered pick beside it (*"Now: Haiku 4.5 (your pick)"*).
+Every menu works with the keyboard: arrows move, **Enter** picks, **Esc** closes, and typing jumps to a name.
 
 #### Ask the same question again, on a different model
 
-Any answer can be **re-asked with another model**: press **Ask again** on its foot line (both modes; the dialog is titled *Ask again*). It takes the question that produced that answer, keeps you in the same conversation, and sends it again to a model you choose. **It asks that one question on the model you pick and leaves the composer's model as it was** (v4.5.0): nothing is remembered from an Ask again, so Simple — which has no Model picker — never ends up on a model it cannot change back. **Both answers stay in the thread**, each labelled with the model that actually produced it and what it cost — so you are comparing two real answers side by side rather than remembering what the first one said.
+**Ask again…** under an answer sends the same question again, in the same conversation, to a model you pick. Each model shows its price, and **picking one sends at once**. Your own model setting stays as it was. Both answers stay, each with its model and cost. The second model usually sees the first answer, so it is a second opinion, not an independent test; the window says which of the two it is.
 
-Two things worth understanding before you use it:
-
-- **It is a second opinion, not an independent run.** Prompts are built from the recent messages in the conversation, so the second model can usually *see* the first answer. The app tells you which situation you are in at the moment you pick — whether the earlier answer is still inside that window, or has fallen outside it — because "asked fresh" and "asked knowing what the other one said" are different questions with different answers.
-- **Picking the model sends immediately.** There is no separate confirmation step, so treat the model list as the decision point. It costs one ordinary Ask message on the model you pick.
-
-This is the **Ask lane**, and it is sealed off from the rest of the app: add, Compile and Health scans all keep using the model set in Settings, no matter what you pick here. That is the design — *one model builds your brain; you choose freely when talking to it* — and [§16b](#16b-choosing-your-ai-model) explains why the two lanes are separate and why the build side is a single setting rather than one per feature. Because the choice is sticky, **each answer displays the model that actually produced it**, so a selection you made and forgot is always visible on the answers themselves rather than only in the dropdown. Where that figure comes from, and why it sometimes isn't shown at all, is explained just below in [Why a sticky Ask choice is safe](#why-a-sticky-ask-choice-is-safe--every-answer-names-the-model-that-produced-it).
+What you pick here is used for questions only. Adding sources, **Save to wiki** and Health use the model in Settings ([why](#16b-choosing-your-ai-model)).
 
 ### Answer length — Short · Balanced · Long
 
-The **Length** control *(Pro)* controls how much detail you get back. Until v4.5.0 its three
-settings were named Concise · Balanced · Detailed; they are the same three, stored the same way. With
-Pro off, a length that is not Balanced is said in the quiet line (*"· answers Long"*). It's independent of the question type above — it changes *how much* the AI writes, not *what shape* the answer takes.
-
 | Setting | What you get | Good for |
 |---|---|---|
-| **Short** | A short, direct answer — 1–3 tight paragraphs (or a short list), leading with the point, with the 2–3 most important sources. | Quick lookups, a fast recommendation, checking a fact. |
-| **Balanced** (default) | A well-rounded answer — the normal experience. | Most questions. |
-| **Long** | A thorough answer — more depth and more supporting sources where they genuinely add value. | Research, briefing yourself before writing, exploring a topic in full. |
+| **Short** | One to three tight paragraphs, the point first | A quick fact or recommendation |
+| **Balanced** (default) | A normal, rounded answer | Most questions |
+| **Long** | More depth and more supporting pages | Research, preparing to write |
 
-Your choice sticks between questions and across restarts (it's remembered in your browser). The three settings are reliably ordered — **Short** is the shortest, **Long** the longest — and "Long" is more thorough but **never** dumps your whole domain (the same guardrails that keep answers focused apply at every length). Tip: start on **Balanced**; drop to **Short** when you just want the answer, switch to **Long** when you're going deep on a topic.
+Your choice stays until you change it.
 
-Answers render with proper formatting — headings, **bold**, bullet lists, and code are shown styled rather than as raw Markdown, and citations appear as tidy chips under the answer.
+**Citations.** Each page gets one number, in the order it first appears; the same number stands under **Cited pages** and on the map. If an answer quotes more than 12 pages, the rest are one press away. Something the model cites that is not a page of this wiki is listed apart as an **unverified mention** and cannot be pressed. When an answer quotes an article's Key Facts supplement, the article is the source and its row says *quoted from its Key Facts*.
 
-**Citations are numbered inline markers, plus one Sources list under the answer (v3.72.0).** Where
-an answer draws on a page, you now see a small superscript-style marker like **¹** right in the
-text, in the order sources first appear — a repeated source reuses its number rather than getting
-a second one. Under the whole answer sits one **Sources** block, one page chip per
-source, numbered to match (with Pro on, each chip also shows the page's type and path). Click either the inline marker or the Sources chip to open that page in
-the reader — both point at the same place.
-
-- **Chips are coloured by page type, not by domain.** Every source in one answer already comes
-  from the same domain — the conversation's own — so colouring by domain there would just be one
-  colour repeated on every chip. Instead the small dot on each chip says whether the page is an
-  **entity**, a **concept** or a **summary**, the same three-colour mapping the wiki graph uses
-  everywhere else, and the label is the page's own title (`entities/tali-rezun.md` reads **Dr Tali
-  Rezun**, taken from its first `# Heading` or an explicit `title:` in its frontmatter).
-- **No raw file path ever appears on the answer face.** The path lives in the reader's header once
-  you open a page, and — for someone using a screen reader — in a chip's hidden accessible name
-  ("Source 3: concepts/rag.md"); nowhere else.
-- A page with **no heading** is named from its filename, tidied up (`water-footprint.md` → *Water
-  Footprint*) — the same label chips have always shown.
-- **Answers you asked before upgrading keep their old labels.** The titles are stored with the
-  answer, and nothing rewrites conversations you already have; ask the question again and the new
-  answer's chips are named.
-- **Only real pages are counted (v3.76.0).** A model sometimes writes `[source: …]` around
-  something that is not a wiki page — *"handoff state"*, *"catalogue"*, a version number. Those are
-  no longer numbered or counted: **Sources · N pages** counts only citations that resolve to a page
-  in this wiki, and anything else is listed underneath as **unverified mentions — not a wiki
-  page**, plain text you cannot click. A comma inside one mention (*"CLAUDE.md rows v3.69.0,
-  v3.68.1"*) no longer splits it in two; a comma splits a citation only when every part is a page
-  path (`entities/a.md, concepts/b.md`). An answer saved before v3.76.0 is checked when you
-  reopen it: a citation counts as a page if that page exists in the wiki now (nothing is written
-  back into the conversation).
-- **A link to a page the answer read is a citation too (2026-12-08).** Some models write a
-  Markdown link — *[My Article](summaries/my-article.md)* — instead of the citation form. When the
-  link names a page this answer read, it is numbered, listed in Sources and lit on the map like any
-  citation; a link to a page it did not read is an unverified mention. When the answer quotes an
-  article's **Key Facts supplement**, the article itself is the source (one number, one light on
-  the map), and its row says *quoted from its Key Facts*.
-
-Answers can also include **block quotes** (a left rule, with a trailing "— Name" line styled as an
-attribution), a horizontal **rule** (`---`) to separate sections, up to four **heading** levels, and
-one level of nested **lists** — all rendered the same escape-first way as the rest of the answer, so
-nothing pasted into a question or produced by a model can inject a link or a script.
-
-The Ask adapts its answer shape to your question: a **decision** question ("which of these should I write — recommend one") gets a direct recommendation up front with a few supporting citations; a **list** question ("list all articles by X", "how many sources do I have?") gets a focused, de-duplicated list; everything else gets a synthesised answer. You don't need to do anything to trigger this — just phrase the question naturally. If you ever want the exhaustive list behind a focused answer, ask a follow-up like "now list every related page".
-
-> **If an answer ends with "⚠ This answer was cut off…"** — the AI reached the per-reply length limit on a very long answer. The Ask now shows you the partial answer (still useful) with a note, instead of failing. Ask a more specific or narrower follow-up (e.g. focus on one of the options, or one section) to get the rest. This is expected behaviour on unusually broad questions, not a bug or a provider outage.
+> **An answer that ends with "⚠ This answer was cut off…"** reached the length limit. What you see is still useful; ask a narrower question for the rest.
 
 ### The Ask interface
 
-Ask is the first item in the rail. (It is no longer the screen a fresh install opens on — that is **Domains**; after your first visit the app returns you to whichever view you left. See [Which screen you land on](#which-screen-you-land-on).) **Rebuilt in v3.72.0** around one idea: a conversation belongs to a domain, but *finding* one shouldn't require remembering which domain you asked it in. It has three parts.
+<a id="the-page-head--domain-title--save-to-wiki"></a><a id="the-composer--domain-project-length-model"></a>
+The sidebar with your conversations, the head with **Show the map** and **Save ▾**, the conversation itself, and the question box.
+
+![The Curator's Ask view in an older version, on the demo domain Early Computing: the list of conversations at the left, the question What linked the Analytical Engine to the stored-program computer, its answer with numbered citations, the cited pages under it, and the question box at the foot.](images/curator-chat.png)
+
+*This picture is from before v4.5.0. The parts are the same; their places and names are as described here.*
 
 #### One conversation list, across every domain
 
-The panel beside the rail is no longer one domain's history — it is **every conversation in every domain**, in one list, newest last-used first:
-
-- **Every row carries its domain's own coloured dot** (the same one The Curator uses for that domain everywhere else — the sidebar, the Add destination, the Context breadcrumb) so you can tell at a glance which brain a conversation belongs to without opening it.
-- **A conversation that was last answered with a project pinned also carries a small hollow grey square, followed by the project's name in words** — a deliberately different mark from the domain dot (round, coloured) so it can never read as a second domain. It appears only when the **last turn** recorded a project; an older conversation, or one where no project was pinned, shows nothing.
-- **A From filter** *(Pro)* above the list narrows it to one domain, if you want that. It filters the
-  list; **New conversation** starts in the domain it shows (since v3.81.2), and with no conversation open,
-  changing it moves the empty new conversation too. It never moves an open conversation — see
-  [Where does my question go?](#the-composer--length-and-model-selectors).
-- **Rows are grouped by when they were last used** — **Today**, **Yesterday**, **Previous 7 days**, **Earlier** — with a live, ticking age (*"12 min ago"*) rather than a static timestamp. A conversation from before v3.72.0 has no recorded last-use time, so it reads *"started 3 weeks ago"* from when it was created — worded that way deliberately, so it is never mistaken for something you just used.
-- **The count in the list head is the true total** across every domain, and if there are more conversations than fit on screen, a line at the bottom says *"Showing the newest N of M."*
-- **Each row's message count** is shown with Pro on.
-- **Deleting one conversation** uses the same neutral trash icon every list-with-a-delete-action in The Curator now uses ([one row-action rule, app-wide](#the-one-row-action-rule)) — always visible, never red until you confirm. **Deleting several at once** *(Pro)* is a mode: press **Select**, tick the ones you want (or **Select all**), and a bar reads *"N selected · Delete N · Done"*. The per-row trash icons hide while you're in Select mode, so there is never a checkbox and a trash icon competing for the same row.
-
-Click any row to reopen that conversation — it opens in **its own domain**, switching the Domain
-pill for you if you were looking at a different one.
+Every conversation of every domain is in one list, newest first, under **Today**, **Yesterday**, **Previous 7 days** and **Earlier**. A row has the title, the domain's colour and name, and the age. A small hollow square with a name says which project the last answer used. Press a row to open it in its own domain.
 
 <a id="the-one-row-action-rule"></a>
-> **The one row-action rule.** Since v3.72.0, every list in The Curator that lets you remove a row
-> — this one, the documents list in Context, the Add queue — uses the same neutral, always-visible
-> trash icon, with the red, committed "Delete" only ever appearing on the confirmation itself. A red
-> icon sitting on thirty rows at rest was noise; a hover-only icon was undiscoverable on a phone or
-> tablet. One idiom, enforced by a test, replaces both.
+> **Deleting a row** works the same in every list of the app: a plain grey bin that is always visible, then a question. Red appears only on the confirming button.
 
-#### The page head — domain, title, ⓘ, Save to wiki
-
-Above the thread sits the page head, the same anatomy Projects and the Domain page use (v4.5.0): the
-domain's dot and name, the conversation's title (or *"New conversation"*), an ⓘ that explains the view
-without ever pushing the thread down when you open it, and — once a conversation has a question in
-it — **Save ▾** (its menu is under [Save to wiki](#save-to-wiki)). With Pro on, one sentence runs underneath, every part of it live: *"2
-questions and 2 answers, started 12 min ago; the last answer read 19 pages for project my-app.
-About 1.2k tokens of conversation go with the next question (id 3f2a…)."* Until v4.5.0 the head
-carried an eyebrow and a facts line of fragments (domain · pages · questions · answers · project ·
-age) for everyone.
-
-#### The composer — Domain, Project, Length, Model
-
-The composer's controls are covered in full in [The composer — Length and Model
-selectors](#the-composer--length-and-model-selectors) above. The short version: **Domain is fixed
-once a conversation exists** — a conversation lives in one domain's folder, so picking a different
-domain from that pill starts a *new* conversation there rather than moving this one; **Project and
-Model are picked per question**, so you can change either between messages in the same thread.
-
-#### Save to wiki, and what it costs
-
-**Save to wiki** (called **Compile to Wiki** until v4.5.0) saves the thread on screen — *this* conversation's questions and answers — as
-wiki pages. Before it spends anything, the confirmation names what will run and, when a fallback is
-possible, what happens if your chosen model is unavailable at the moment: *"If gemini-3.5-flash-lite
-is unavailable, The Curator may fall back to gemini-3.7-flash, priced $0.75 / $3.75 per 1M input /
-output tokens."* — naming both the model it would fall back to and its price, before you confirm,
-never a silent substitution after the fact.
-
-An empty thread opens with one sentence — *"Ask your &lt;domain&gt; pages anything (N pages). Each answer numbers the pages it cites: press a number to open that page."* — and an example question; **Try: …** puts it in the box without sending it.
-
-![The Curator's Ask view, showing the synthetic Early Computing demo domain. Down the left, the icon rail — Ask (selected), Domains, Context, with the theme toggle, Backup and Settings at the foot. Beside it the Ask list: a filled New conversation button, a Filter conversations box, an All domains filter reading 5 conversations and a Select button, then rows grouped TODAY, YESTERDAY, PREVIOUS 7 DAYS and EARLIER — each row a domain colour dot, the question, a message count, a live age (4 min ago, 3 hr ago, 1 day ago, 3 days ago, 1 week ago), the domain name (Early Computing, or Night Sky in a second colour) and a trash icon; the newest row is selected. The main column opens with the eyebrow ASK YOUR WIKI over the conversation's title, What linked the Analytical Engine to the stored-program computer?, an info mark, a Compile to Wiki button, and the facts line Early Computing · 23 pages · 1 question · 1 answer · started 6 min ago. The question sits in a bubble labelled YOU; the answer is labelled THE CURATOR · Flash Lite 2.5 · $0.0020 and renders headings, a blockquote attributed to Ada Lovelace, a numbered list and small numbered citation markers 1 to 5 in the text. Below it, SOURCES · 5 PAGES lists the cited pages as numbered chips coloured by page type — 1 Analytical Engine, 2 Punched Card, 3 ENIAC, 4 Turing Computer (entities and concepts), 5 First Draft of a Report on the EDVAC (a summary) — with an entity / concept / summary key and an Ask again with another model button. The composer at the foot reads Ask a follow-up in Early Computing… with pills for the domain (Early Computing), Project (No project), Length (Balanced) and the model (Gemini default), each value shown whole, and the note cost varies with response length.](images/curator-chat.png)
-
-*Shown on the synthetic demo domain that `scripts/demo-domain.mjs` writes; `node scripts/screenshots.mjs`
-regenerates this image and its dark twin, `images/curator-chat-dark.png`. **This picture predates
-v4.5.0**: the answer's eyebrow, the facts line, the four pills and the cost note it shows are now
-the foot line, Pro's head sentence, Pro's pickers and the quiet line described above.*
-
+<a id="save-to-wiki-and-what-it-costs"></a>
 ### The Map beside Ask *(Map)*
 
-**The Map** draws your notes as a 3D map beside the conversation, and lights the pages each answer
-read and quoted. It answers one question: *which of my pages is this answer built on, and how do
-they connect?* On every screen it is called **Map**; *Map* is only the project's working
-name.
+**The Map** draws your pages in 3D beside the conversation and lights the pages an answer read and quoted. It answers one question: *which of my pages is this answer built on, and how do they connect?* It costs nothing: no extra AI call.
 
-**Opening it.** Press **Show the map** in Ask's head (it carries a small `new` until you first open it, or
-for 30 days), or **Show this answer on the map** under any answer. The thread narrows to one column on the
-left, the map fills the rest, and the conversation list folds away until you close the map (it comes
-back when you do). **Full screen** fills the window inside the app; **Leave full screen · Esc** (or
-Esc) returns. ✕ closes the map. Nothing about the answer changes either way.
+**Show the map**, in Ask's head, opens it; **Hide the map** or its ✕ closes it. The conversation narrows to one column, and the list folds away while the map is open. **Show this answer on the map** under any answer does the same for that answer, also for older ones. **Full screen** fills the window; **Esc** leaves it. The app remembers on this computer whether you want the map open.
 
 ```
- ┌ rail ┬──── thread (one column) ────┬─────────────────── the map ──────────────────────┐
- │      │ Koji and miso          Map ▣│ MAP · THE ANSWER’S PAGES    Clear the map Full ✕ │
- │      │ …answer with ① ② ③…         │ 50 pages read, 8 quoted · in ● Fermentation      │
- │      │ Sources · 8 quoted · 50     │        ③──④     ①                                 │
- │      │   pages read for this answer│       ②  ╲     ⑤ (dashed ring: no link to the    │
- │      │ ① Notes on Wild Miso        │   ⑥───⑦         others — said in Sources too)    │
- │      │ ⑤ Haloth Field Notes        │                                                   │
- │      │   not linked to the other   │ legend                       whole-brain inset   │
- │      │   quoted pages              │                                                   │
- └──────┴─────────────────────────────┴───────────────────────────────────────────────────┘
+ ┌ rail ┬──── conversation ───────────┬─────────────────── the map ──────────────────────┐
+ │      │ Koji and miso               │ Map · the answer's pages                         │
+ │      │  [Hide the map] [Save ▾]    │ 50 pages read, 8 quoted · in ● Fermentation      │
+ │      │ …answer with ① ② ③…         │        [Connect two pages] [Clear the map] ⤢ ✕   │
+ │      │ Cited pages · 8 quoted      │        ③──④     ①                                │
+ │      │ ① Notes on Wild Miso        │       ②  ╲     ⑤ (dashed ring: stands alone)     │
+ │      │ ⑤ Haloth Field Notes        │   ⑥───⑦                                          │
+ │      │   stands alone              │ what the marks mean             small overview   │
+ └──────┴─────────────────────────────┴──────────────────────────────────────────────────┘
 ```
 
-**One numbering.** A number on the map *is* the Sources number: badge ③ and Sources row 3 are the
-same page, with the same title. Pages the answer **read** but did not quote glint in their domain's
-colour with no number (Sources' head says how many: *"8 quoted · 50 pages read for this answer"*).
-While the answer is still being written, numbers appear as the answer quotes pages (*"4 quoted so
-far"*), and when it is finished the final Sources decide: a page the finished answer no longer
-cites loses its number. A quoted page that no line of the answer reaches — no link to another quoted page, and no
-"via" page joining it to one — wears a dashed ring on the map and says *"stands alone"* beside its
-title in Sources (the title keeps the room; the note shortens first).
-
-**"Pages read"** is one number everywhere — the map's head, Sources' head and Pro's *What was read*
-table: the pages whose text the answer was given. A page the answer quoted from the list of titles
-only (its text was not given) is said beside the quoted count: *"50 pages read, 8 quoted (1 from its
-title only)"* (for an older answer, *"at least …"*), and the read row under Sources names the total:
-*"43 of the 50 pages read, not quoted"* — 7 of the 8 were read, and 7 + 43 = 50. Pages written after the map was last arranged are said
-too: *"1 quoted page is not on the map yet"*. Right after you install, or in a new domain, the map
-has no picture yet: its head says *"Arranging your map of this domain…"* and the picture appears by
-itself a few seconds later; your answers and their Sources are not affected.
+**One numbering.** ③ on the map is number 3 under **Cited pages**. A page that was read but not quoted glints without a number. A quoted page that no link joins to the others has a dashed ring and says *stands alone*. A page quoted only from its title is said beside the count: *50 pages read, 8 quoted (1 from its title only)*.
 
 #### Answer focus
 
-When an answer is on the map, the map says which pages it used, at a glance:
-
 | On the map | What it means |
 |---|---|
-| **lit, numbered** | a page the answer **quoted**; its number is its Sources number |
-| **lit, no number** | a page the answer **read** but did not quote (glints in its domain colour) |
-| **faint** | every other page. A page type you switched off in Layers is faint too: faint, never removed |
-| **half-lit** | a page quoted by an **earlier** answer in this Ask |
+| **Lit, with a number** | The answer **quoted** it |
+| **Lit, no number** | The answer **read** it but did not quote it |
+| **Half-lit** | An **earlier** answer in this conversation quoted it |
+| **Faint** | Every other page |
 
-Every quoted page is titled in Sources. The map labels up to **12** of them, and its legend says so:
-*12 of 46 labelled · all in Sources*.
+While an answer is written the map holds still. When it is finished it moves once, so that every quoted page fits. At most 12 quoted pages carry a title; the others show theirs when you point at them, and every one is under **Cited pages**. Press a number to read the page.
 
-The camera **fits the answer once**, when the answer settles. It fits again when you enter or leave
-Full screen, and after the stage is resized by more than 6 %, unless you have moved the map. The
-**This answer is on the map ✓** button fits it again at any time, even after you moved the map, and
-it leaves your selection as it is.
+**Answers in this conversation**, in the map's head, lists your earlier answers; **Back to latest** returns to the newest.
 
-**While an answer is written the map holds still**, so the numbers stay where they appear. Once the
-answer is finished the map makes **one short move** that fits every quoted page and its links into
-the open part of the map — clear of its head, its legend and the small whole-brain picture — and then
-holds still again until your next question or **Clear the map** (with *reduce motion* set on your
-computer it cuts there at once; any press or drag stops the move). **Connect two pages** fits its
-path the same way. If a quoted page is too far away to fit at a readable size, its number waits at
-the map's edge with a short dashed line pointing toward it.
+**Connect two pages** finds how two pages link. Pick both; a list says each step. If the path goes through two domains, it uses a page with the same name in both. This is free and worked out on this computer. Only **Ask about this link** costs something, and its price is on the button.
 
-**Pressing a number** on the map, or a Sources row, opens that page in the right-side reader; Esc
-closes it and puts you back on the number you pressed. The map never replaces the Sources: they
-stay as text under every answer, map open or closed, and in full screen the answer's pages float
-beside the map with the same numbers.
+**With no answer lit**, the map shows your whole brain: a dot for each page in its domain's colour, a faint line for each link.
 
-**No extra cost.** The map uses the pages the answer already read and the citations it already
-wrote — no extra AI call. Map on or off is remembered **on this computer**: with it on, every new
-answer opens with the map.
-
-**Connect two pages.** The map's head offers **Connect two pages** on every answer. It switches the
-map to *The answer's pages · Connect two pages* with two page pickers (the path starts at the
-answer's first page; pick the second). The map then numbers each step of the path and a list beside
-it says *"5 steps · 6 pages · 2 domains"*, one row per page with its domain and type. The path may
-step into another domain only where both domains have a page with the same name, and the list says
-*"two pages with the same name, one in each domain"* where it does. Finding the path is **free** — *"Free · worked out from
-your links on this computer"*: no AI, nothing sent. Press a step to read it. One button costs
-something, and says how much on its face: **Ask about this link · ≈ $x–$y** sends an ordinary
-question about the path to Ask (the same estimate as the line under the composer); nothing is spent
-until you press it. *The answer's pages* switches back.
-
-**Answers that quote many pages.** With more than 12 quoted pages, the first-cited and the
-most linked-to of them carry a title on the map; every other one is a small numbered dot that shows
-its number and title when you point at it or reach it with the keyboard. The legend says so
-(*"12 of 46 labelled · all in Sources"*), and Sources list every quoted page: the first 12, then
-*"and 34 more quoted pages"*, one press away (the fold stays open while you read on; if any of the
-folded pages is *"not linked to the other quoted pages"*, the fold's own line says how many). However
-many pages are quoted and however you move the map, every number stays visible: none sits under the
-map's head, legend, breadcrumb, the whole-brain picture or a card, and none on another number — a
-number that would is drawn just beside it, joined to its dot by a short line.
-
-**Going back to an earlier answer.** Every answer in the Ask can be shown on the map again: press
-**Show this answer on the map** under an earlier answer, or pick it from **Answers in this Ask** in the map's
-head. The map makes one move to that answer — its pages, its numbers and its view, exactly as when it
-finished (an instant cut with *reduce motion* on) — the thread scrolls to it and its Sources are
-marked. **Back to latest** returns to the newest answer. This works after a reload too: each answer
-keeps the list of pages it read (only their names, never their text); an answer from before this
-version is shown from its citations.
-
-**The brain at rest.** With no answer lit, the map shows your whole brain as a visible network —
-every page a dot in its domain's colour, every link a faint line — in Full and in Light; an answer's
-pages and links stand out clearly above it.
+**When the map is not there yet**, a card in the middle says why: *Preparing your map…*, *Arranging your map…*, what it waits for (a source being added, a backup), *No pages to show yet*, or *The map could not be prepared* with **Try again**. Your answers and their cited pages are not affected. Pages written after the map was arranged are counted: *1 quoted page is not on the map yet*. Drawing on a real Windows graphics card was **not tested**.
 
 #### Moving around the map
 
-The map is a place to explore, not only a picture of the answer. It works the same in Simple and
-Pro, with or without an answer lit.
-
 | You do | The map does |
 |---|---|
-| **Drag** (the **Move** tool, the default) | turns the map around what you look at |
-| **Right-drag**, **middle-drag** or **Ctrl/⌘-drag** | moves it sideways (on a trackpad: Ctrl/⌘ and drag) |
-| **Shift-drag** | draws a lasso and adds the pages inside it to your selection (see *Select and ask* below); **⌥-drag** removes |
-| **Scroll** or **pinch** | zooms toward the point under the pointer — that point stays where it is, so you zoom *into* what you point at |
-| **Point at a dot** | a card beside it: the page's title, its domain, its type, *"linked from N pages"* (how many pages link **to** it — the Domain page's number) and its first line; the pages it links with glow faintly |
-| **Click a dot** (or its title) | focuses the page: the pages one link away light up with their titles and lines to it; its card offers **Open** (the reader) and **Ask about this page ›** — free: it makes your selection that one page and puts the cursor in the composer, where the one priced button waits (see below). **Shift-click** adds the page to your selection or takes it out. A click on empty space lets the focus go and keeps the selection |
-| **Double-click a dot** | flies to it, close up |
-| **Double-click empty space** or **Esc** | steps back: first the page you picked, then one level out (page → its domain → the whole brain) |
-| **− / +** beside the breadcrumb | zoom without a wheel |
+| **Drag** | turns the map |
+| **Right-drag** or **Ctrl/⌘-drag** | moves it sideways |
+| **Scroll** or **pinch** | zooms to the point under the pointer |
+| **Point at a dot** | a card with the page's title, domain, type, how many pages link to it, and its first line |
+| **Click a dot** | lights the pages one link away; its card has **Open** and **Ask about this page ›** |
+| **Double-click a dot** | flies to it |
+| **Double-click empty space**, or **Esc** | one step back |
+| **− / +** | zoom |
 
-**Titles appear as you come closer.** Zoomed out you see only the domain names; as a domain fills
-the view its most linked-to pages get a title; close up every page in view does, as long as it fits.
-Each title is a small box joined to its dot by a short line, edged in its domain's colour, and two
-titles never overlap — one that does not fit waits until you come closer (point at the dot to read
-it). An answer's numbers and their titles always come first.
+Titles appear as you come closer. The line at the top (**Whole brain › Fermentation › Wild Miso**) takes you back out. **Clear the map** takes the answer off it.
 
-**Where you are.** A breadcrumb under the map's head says **Whole brain › Fermentation › Wild Miso**;
-press a step to go back to it. **Whole brain** only moves the camera back out: an answer on the map,
-its numbers and its lit pages stay. To take the answer off the map, press **Clear the map** in the
-map's head — it clears the answer and returns to the whole brain; every answer then offers **Show
-on the map** again. The small whole-brain picture in the corner shows where the camera is and which
-way it looks.
-
-**Keyboard.** With the map focused (Tab to it): the **arrow keys** move between the named dots on
-screen (zoomed out, between the domains), **Enter** opens the page (or goes into the domain), **Esc**
-steps back, **Shift + arrow keys** turn the map, **+ / −** zoom, **0** flies back to the whole brain
-(like the breadcrumb, it keeps the answer on the map). A
-screen reader hears each page's title, domain, type and links as you reach it.
-
-Picking a page never changes an answer's numbers or its Sources. With *reduce motion* set on your
-computer, zooms and flights are instant cuts. The map still draws only while something moves.
-
-**Simple and Pro.** Pro adds data, never a warning: each source's type and file, *"linked from N
-pages"* (how many other pages link **to** it — the same number the Domain page shows), an
-**Also read** line naming the pages read but not quoted (for answers asked in this session), and a
-card on a number you point at (type, *"linked from N pages"*, file, **Open**). The switches Pro used
-to have under the head line (*Read pages · Earlier in this Ask · All links*) are now **Layers**, in
-both modes (below).
+**With the keyboard** (Tab to the map): arrows move between the named dots, **Enter** opens a page, **Shift + arrows** turn, **+ / −** zoom, **0** shows the whole brain.
 
 #### Select and ask
 
-Ask any group of pages on the map — not the whole domain, only the part you point at.
+Ask about exactly the pages you point at, instead of the whole domain.
 
-```
-  1  SELECT ON THE MAP                 2  THE COMPOSER SAYS WHAT IT WILL READ        3  ONE PRICED BUTTON
-  ┌──────────────────────────┐        ┌──────────────────────────────────────┐
-  │ Move · Select · Layers   │        │ ● 18 pages from the map  ✕           │
-  │   ╭───────────╮ lasso    │  ───►  │ ✓ All 18 read in full · Edit ›       │
-  │   │ ○ ○  ○    │ white    │        │ How does this part relate to my      │
-  │   │  ○   ○ ○  │ rings    │        │ question?   (pre-filled, editable)   │
-  │   ╰───────────╯          │        │ What connects these? · Summarise …   │  ──►  [✦ Ask about 18 pages │ ≈ $0.002–$0.004]
-  │ 18 selected · Clear      │        └──────────────────────────────────────┘
-  └──────────────────────────┘          Reads only the pages you selected · may refer to earlier answers in this chat
-     free, local                          free: worked out by the app, nothing sent               the only thing that spends
-```
+1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes. The card beside it also offers the answer's pages, the pages read but not quoted, their links, and **Add pages…** by title. Selecting is free.
+2. **Read what will be sent.** The question box shows *18 pages from the map* with a suggested question that you can change, and one honest line: *All 18 read in full*, or *31 read in full · 2 in part · 87 by title only*. **Edit** lists the pages. Pages of another domain are named, not read.
+3. **Ask about 18 pages** is the one button that costs money, with its price. At most 200 pages at once.
 
-**Selecting.** Three ways, all free and all on this computer:
-
-| You do | What gets selected |
-|---|---|
-| **Select** in the map's tool bar (or **S**; the pointer turns to a crosshair, an arrow again in **Move** or **V**), then **drag** around pages | every page drawn inside the line (only pages you can see at this zoom; **Shift** adds, **⌥** removes). The line shows a live count while you draw (*"23 pages · 19 in Fermentation · 4 in Ocean Science"*) |
-| **Shift-drag** with **Move** | the same lasso without changing tool |
-| **Shift-click** a dot | that page, in or out |
-| the selection card's helpers | **+ Select the answer's pages** · **+ Select the 42 read but not quoted** · **+ Select their links · 31** · **Select this path** (in Connect) · **Add pages…** (search by title) |
-
-Selected pages wear a **white ring**. The tool bar says **N selected · Clear** (in Select it always
-says it, *Nothing selected* too). **Undo** (⌘Z / Ctrl+Z) steps back one change. **V**, **S**, **L** and
-⌘Z work while the map is open wherever the focus is, except while you type (Ask's box, a field) or
-in an open dialog or menu. **Move** is the tool every time the map opens. **Esc** works one step per press: it cancels a lasso you are drawing,
-closes an open panel, lets the focused page go, then clears the selection (said aloud; ⌘Z brings it
-back), then steps out one level.
-
-**The chip in the composer.** As soon as pages are selected, the composer shows **"18 pages from
-the map ✕"** and an instruction already written for you — *"How does this part relate to my
-question?"* when the Ask has a question, else *"What connects these pages?"* — which you can edit.
-The buttons under it (*What connects these? · Summarise this part · What is in these that the answer
-missed?*) only replace the text; they send nothing. **Edit ›** lists the selected pages and how each
-will be read, and removes any of them.
-
-**The truth line, before you pay.** Under the chip one line says exactly what the question will
-read — worked out by the app from the same budget the answer uses (60,000 characters of page text,
-at most 50 pages, a few long ones shortened), for free, before anything is sent:
-
-| The line says | Meaning |
-|---|---|
-| *All 18 read in full* | every selected page goes in whole |
-| *31 read in full · 2 in part · 87 by title only* | the pages that did not fit are sent by their title only |
-| *+12 not sent* | the selection is bigger than even the titles' room |
-| *4 in Ocean Science are not read · Ask in Ocean Science ›* | an ask reads one domain; the other domain's pages are named, never read silently |
-| *+ your project's notes* | (Pro) a pinned project still adds its context |
-
-While it is being worked out the button says **Checking what fits…** and cannot be pressed.
-
-**The one priced button.** Send becomes **Ask about 18 pages · ≈ $0.002–$0.004**, priced from the
-real size of what will be sent. It is the only thing in Select and ask that costs money. More than
-200 selected pages cannot be asked at once: the button stays off and says why. The question reads
-**only** the selected pages (no other page of the domain is searched), so an answer may say the
-selection does not cover something — that is the point.
-
-A selection is never date-ranked: the question reads the pages you selected, not the newest ones.
-
-**The answer.** The question wears its chip in the thread. Sources say *"8 quoted · 18 selected, all
-18 read in full"*, the map's head *"18 selected · all 18 read in full · 8 quoted"*, and the
-selection keeps its rings (a page sent by its title only is drawn hollow). The Ask so far is still
-part of the question, so an answer may refer to a page from an **earlier** answer: such a source says
-*"from the earlier answer, not in your selection"* (any other source outside the selection says
-*"not in your selection"*) — in Simple and Pro alike. The chip stays for follow-up questions about
-the same pages until you press ✕, press Esc on the map or **Clear the map** (the breadcrumb's *Whole
-brain* and the key **0** only move the camera and keep it). **Show this answer on the map** under such an answer
-brings its selection back. The card's **Ask about this page ›** makes the selection that one page.
+The question reads only the pages you selected, so the answer may say that they do not cover something. It may still refer to an earlier answer of the conversation; such a page is marked *from the earlier answer, not in your selection*. The selection stays for follow-up questions until you remove it.
 
 #### Layers
 
-**Layers** in the map's tool bar (or **L**) opens a small panel of what the map can show on top of
-your pages. Two views: the **Research view** (the default: the answer, its links, titles by zoom, the
-pages it read, your selection) and the **Everything view**; change any switch and it reads
-**Custom**. Which layers are on is **remembered on this computer**, and a view other than Research
-is said in the map's head line in both modes (*"Custom layers"*).
+**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so; **Save to wiki** there brings you back to Research.
 
-| Layer | What it marks | Where it comes from |
-|---|---|---|
-| Titles | names by importance as you zoom | each page's title |
-| Links | the answer's links, or **All** links as thin lines | the links between your pages |
-| Read, not quoted | pages read but not quoted (the read row's "43 of the 50 pages read, not quoted") | the pages the answer read |
-| Earlier in this Ask | earlier answers' pages, half-lit | the earlier answers in this Ask |
-| Domains | names, and page counts at the wide view | your domains |
-| Page types | ● entity ▲ concept ■ summary, by shape | the folder each page is in |
-| Most linked | a dashed ring on the most linked pages | how many pages link to each page |
-| Nothing links here | pages no other page links to | Health's rule, before dismissals — Health may list fewer |
-| Added recently | this week · this month | each page's `created:` date — never a file's time; pages with no date are counted |
+| Layer | What it marks |
+|---|---|
+| **Titles** · **Links** · **Domains** | names as you zoom; the answer's links or all of them; domain names and counts |
+| **Read, not quoted** · **Earlier in this conversation** | pages the answer read; pages earlier answers quoted |
+| **Summaries** · **Entities** · **Concepts** | switch a type off and it turns faint, never gone. **Only** keeps one |
+| **Shapes** | ● entity ▲ concept ■ summary |
+| **Most linked** · **Nothing links here** | the pages others link to most; pages with no link to them |
+| **Added recently** | this week or this month, from the date inside the page |
 
-**Always shown, whatever the layers:** the quoted pages and their numbers, Sources, your selection,
-the legend line of everything drawn, the tier line, every price and every outcome. Layers only add
-marks. On the map **faint** means one thing only: a page type you switched off (earlier answers'
-pages are **half-lit**). A layer you turn on costs the computer nothing more to draw.
+Quoted pages and your selection are always shown. Your layers are remembered on this computer.
 
-**Save to wiki** brings the layers back to the Research view. When your layers are not Research, the
-head line says so (*· Custom · Save to wiki*). Pressing it shows the answer, its links and titles,
-as Research always does.
-
-#### Save to wiki
-
-**Save to wiki ▾** in the map's head keeps what you found:
-
-| In the menu | What it does | Cost |
-|---|---|---|
-| **Save to wiki** — **One research page** (default) | one summary page of the questions and answers, linked to the quoted pages | priced on the button, e.g. **Save to Fermentation · ≈ $0.004** |
-| **Save to wiki** — **Research page + new topic pages** | today's full Save to wiki: may also add entity and concept pages | priced on the button |
-| **Save this view** | the selection, the layers, the answer it belongs to and the camera, kept **with the Ask** (it travels with the conversation through Backup); restored from the same menu | free |
-| **Copy as Markdown** | questions, answers and sources as `[[links]]`, the selection as a list, to the clipboard | free |
-
-**Ask's head has its own Save ▾ menu**, for the whole conversation: *Save one research page*, *Save the
-whole conversation*, *Save this view* and *Copy as Markdown*. The map's **Save to wiki ▾** menu offers the
-same research shapes, so you can keep an answer from where you are reading it.
-
-**This is the same Save to wiki** as the Ask's header — the same writer, the same
-index, the same cost estimate — with one shape chosen for you from the map. The transcript it writes
-from says what each question was asked about (*"asked about 18 pages selected on the map:
-[[wild-miso]], …"*) and which pages each answer quoted, so the research page links only to real
-pages. When it is done a card in the thread says **"Saved to Fermentation in Your brain · 1 page ·
-cost $0.004"**, the page's title, *"Links the 8 quoted pages · added to the index · joins the map in
-a moment"* — and *"on the map now"* once the map holds the page, which wears a **new** ring there.
-A quoted page it could not link is named, with why. **Open** reads it; **Show on the map** finds it.
-Pro adds the file's path. A saved view restores the camera exactly only on the same computer's map;
-elsewhere it fits the view. Views cannot be saved in a read-only (Shared Brain) Ask — the menu
-says so — and a conversation keeps at most 20.
+<a id="save-to-wiki-1"></a>
+**Keeping what you found.** **Save ▾** in Ask's head is the one place: while the map is open it also offers **Save this view** (the selection, the layers and the answer, kept with the conversation; at most 20). A saved page joins the map in a moment, marked *new*; its card offers **Open** and **Show on the map**.
 
 #### The light map
 
-The map follows the app's **light or dark theme**, and switching is live. The dark theme draws on a
-dark stage; the light theme draws on a pale stage (#EFF1F7) with the same dots and links. Each domain
-keeps its own colour in both themes. Do not confuse this with the **Light** *level* below, which is a
-cheaper drawing for a slow computer.
+The map follows the app's light or dark theme. This is not the same as **Light** below, which draws less.
 
 #### How much the map draws on this computer
 
-The map draws only while something moves and stops when the window is hidden. On a computer that
-cannot keep up it steps down by itself — never silently: a grey line **○ Running lighter on this
-computer · ⓘ** says so, and its ⓘ explains why and opens Settings. The same pages and the same
-numbers are on every level. Only a level the map **measured** as too slow is kept on this computer
-(the next open starts there; choose Full in Settings to try again). On battery, or on a computer that
-draws 3D in software, it is read again each time the map opens.
+The map draws only while something moves, and not at all while the window is hidden. If this computer cannot keep up, or runs on battery, it draws less by itself and says so: *Running lighter on this computer*. The pages and numbers are the same on every level.
 
-```
-   Full                         Light                        Light · still drawing
-   ┌────────────────────┐       ┌────────────────────┐       ┌────────────────────┐
-   │ moving 3D map,     │  ──►  │ moving 3D map,     │  ──►  │ a still drawing of │
-   │ glow, stars, the   │ slow  │ no glow or stars;  │ still │ the answer's pages,│
-   │ whole web faintly  │  or   │ the web faintly    │ slow  │ same numbers and   │
-   │                    │battery│                    │       │ dashed rings       │
-   └────────────────────┘       └────────────────────┘       └────────────────────┘
-   uses the graphics card       uses little of the           no 3D at all
-   while it moves               computer
-   (Auto steps down by itself, never back up by itself; the grey line says when it has)
-```
+**Settings › General › Map beside Ask**, for this computer:
 
-**The setting** is in **Settings › General › Map beside Ask**, this computer only:
-
-| Choice | What it looks like and what it costs the computer |
+| Choice | What it means |
 |---|---|
-| **Auto** (default) | Full when this computer keeps up; steps down to Light by itself when it does not, or on battery. One line above the choices says what Auto is doing here. |
-| **Full** | Moving 3D map with glow · uses the graphics card while it moves, nothing when still. |
-| **Light** | A simpler map without glow, or a still drawing when even that is slow; same pages and numbers · uses little of the computer. |
-| **Off** | No map; Ask works as before. Where the Map button was, and under each answer's Sources, a quiet line says *"Map is off · Turn on in Settings"*. Sources keep the same head (*"8 quoted · 50 pages read for this answer"*) without *Show on the map*. |
+| **Auto** (default) | Full when this computer keeps up, else Light |
+| **Full** | A moving 3D map with glow |
+| **Light** | A simpler map, or a still drawing when even that is slow |
+| **Off** | No map. Ask says *Map is off · Turn on in Settings* |
 
 ### Starting a conversation
 
-1. Click **Ask** in the rail
-2. Pick a domain from the composer's **Domain** pill (or set the list's dropdown to that domain —
-   **New conversation** starts where the dropdown points)
-3. Click **New conversation** (or just start typing — a new conversation is created automatically)
-4. Type your question in the box at the bottom
-5. Press **Send** or use `Cmd + Enter` (Mac) / `Ctrl + Enter` (Windows)
-6. Watch the answer arrive — it is written out in front of you rather than appearing all at once
+1. Press **Ask**.
+2. Check the domain in the question box.
+3. Type your question and press **Ask**. The price is on the button.
 
-> **You are not left staring at a spinner.** The answer streams in as the model writes it, and on some models you also see the model *thinking* first. What each stage on screen means — and the one thing streaming honestly does **not** do — is [just below](#watching-the-answer-arrive--streaming-and-the-thinking-region).
-
-> **No domains yet?** Ask says so and offers a **Go to Domains** button. Ask has no create-domain form of its own — there is exactly one place domains are created, and it's [§10](#10-manage-your-domains).
->
-> **A shortcut worth knowing:** in **Domains**, the **Ask this domain** button on a domain's page drops you into Ask already scoped to it.
+No domain yet? Ask says *Nothing to ask yet* and takes you to the place where you create one ([§10](#10-manage-your-domains)).
 
 ### Watching the answer arrive — streaming and the thinking region
 
-Ask used to show one spinner for the entire wait. On a fast model that was fine. On a slow one it was several minutes of a turning circle and a clock, with no way to tell the difference between *working* and *hung* — and the honest answer was that you couldn't tell, because there was nothing on screen that changed.
+The answer is written out in front of you. What you see on the way:
 
-Now the answer is written out in front of you as the model produces it. On some models, **with Pro on**, you also see the model **thinking** before it starts answering. With Pro off you see the same stages by their headings and clock (*Thinking…*, *Thought for 57s*) and the answer itself; the model's notes are Pro detail (v4.5.0).
+<a id="what-you-see-stage-by-stage"></a>
 
-#### Why the thinking part matters more than it sounds
+| On screen | What happens |
+|---|---|
+| **Choosing pages…**, then *Reading 12 pages…* | Only on a large wiki |
+| **Thinking…** with a clock | The model has the question and has not written anything yet |
+| **Answering…** | The text appears as it is written. In Pro, *Thought for 57s* when the model showed its thinking |
 
-It is tempting to treat "see the model think" as a novelty. On a reasoning model it is the whole fix.
+**Stop** ends it and gives you your question back; nothing of that answer is kept, but your provider may still bill what the model had already written. You can go to another page meanwhile: the answer goes on and is there when you return. If it fails halfway, nothing is saved. There is no percentage, because nobody can know how long an answer will be.
 
-Measured on `z-ai/glm-5.3-flash`, a model The Curator offers: the model spends roughly the first **86–91% of the turn** reasoning, and produces no visible answer text at all during it. On a 45–99 second turn, the first *thinking* word lands at about **half a second**; the first *answer* word does not land until **38–58 seconds** in.
-
-Streaming only the answer would therefore have left almost the whole wait exactly as dead as it was before. Streaming the thinking too collapses the time before *anything at all* appears from roughly **38–58 seconds to under a second**.
-
-The numbers above are one model on one kind of question, not a promise. A fast model answers in a few seconds and none of this is noticeable; the point is that the slow case stopped being a blank screen.
-
-```mermaid
-flowchart TB
-    subgraph BEFORE["BEFORE · one spinner for the whole wait"]
-        direction LR
-        B1["0s<br/>you press Send"]
-        B2["0s — 58s<br/>DEAD AIR<br/>a spinner and a clock<br/>nothing else on screen"]
-        B3["58s — 63s<br/>the finished answer<br/>appears all at once"]
-        B1 --> B2 --> B3
-    end
-
-    subgraph AFTER["AFTER · the same 63 seconds, made legible"]
-        direction LR
-        A1["0s<br/>you press Send"]
-        A2["0s — 1s<br/>WAITING<br/>ring, and a clock<br/>counting up"]
-        A3["1s — 58s<br/>THINKING<br/>the model's own notes<br/>scroll past, live"]
-        A4["58s — 63s<br/>ANSWERING<br/>the answer types<br/>itself out"]
-        A1 --> A2 --> A3 --> A4
-    end
-```
-
-**Read the two rows as the same turn, twice.** The turn is not shorter. Nothing about the model changed. What changed is how much of it you can see.
-
-#### What you see, stage by stage
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> Waiting: you press Send
-    Waiting --> Thinking: first thinking word arrives
-    Waiting --> Answering: first answer word arrives
-    Thinking --> Answering: the answer starts
-    Answering --> Done: the model finishes
-    Done --> [*]
-
-    Waiting: Waiting
-    Waiting: turning ring + a clock counting up
-    Thinking: Thinking...
-    Thinking: last few lines of the model's notes
-    Thinking: a "Show all" button for the rest
-    Answering: Answering
-    Answering: heading becomes "Thought for 57s"
-    Answering: notes fold away, answer streams in
-    Done: Done
-    Done: formatted answer + citation chips
-    Done: model name and what it cost
-```
-
-| Stage | Heading on screen | What is shown |
-|---|---|---|
-| **Waiting** | — | The two-layer ring, with a clock counting up beside it. This lasts only until the first word of *anything* arrives. |
-| **Thinking** | *Thinking…* | *(Pro)* The last few lines of the model's notes, updating in place. **Show all** opens the full text; **Show less** returns to the tail. |
-| **Answering** | *Thought for 57s* | The notes fold themselves away and the answer streams in underneath. **Show reasoning** brings the notes back; **Hide reasoning** puts them away again. |
-| **Done** | *Thought for 57s* | The finished answer, now with headings, bold, lists and numbered citations, and the foot line with what it cost (and, with Pro on, the model that produced it). |
+<a id="why-the-thinking-part-matters-more-than-it-sounds"></a><a id="three-honest-limits"></a><a id="other-things-that-stayed-true-and-one-that-changed"></a>
+**Seeing the model think** *(Pro)*. Some models think for most of the time: one that The Curator offers spent 86 to 91% of a 45 to 99 second answer thinking. With Pro on you see its last lines while it does; **Show all** and **Show reasoning** open them. Only models through **OpenRouter** send these notes as text. Claude sends them encrypted and Gemini not at all, so there you see only the clock. The notes are not part of the answer and are never saved. Streaming does not make an answer faster or cheaper; for that, pick a faster model.
 
 #### Copying a question or an answer
 
-Every finished answer carries **Copy** on its foot line (*Cost $0.0021 · Copy · Ask again*), and every question a small copy icon under its bubble (v4.5.0; both sat on a label line before). They are there at rest rather than appearing on hover, so they work on a touch screen and can be reached by keyboard — and, since the v4.5.0 fix round, by mouse anywhere in the answer: a copy button's enlarged hit area had covered the whole message in the v4.5.0 candidate, so a click on a chip, a citation, the cost or Ask again did nothing; it was caught before release.
-
-What it copies is the **Markdown** — the text the model actually wrote, `**bold**`, lists, `[source: …]` citations and all — not the formatted version you see on screen. That is what you want when the destination is Obsidian, a document or another Ask. The icon turns into a tick for a moment to confirm; if your browser refuses the clipboard (some do, on an insecure connection or when the window is not focused) it shows an alert mark instead and says *"Could not copy"* rather than pretending it worked. An answer that is still streaming has no copy icon — it appears when the answer is finished.
+**Copy** under an answer, or the small icon under your question, copies the text as Markdown, with its citations. If your browser does not allow it, the button says so.
 
 #### What the cost figure means
 
-The figure on an answer's foot line — *"Cost $0.10 · Copy · Ask again"* (with Pro on, *"$0.10 · Sonnet 5 · in … · out … · 3.8 s · Copy · Ask again"*) — is the cost of **that one answer**, not a running total for the conversation. Click it and a short breakdown opens under it:
+*Cost $0.10* is the cost of **that one answer**, not of the conversation. Press the row *What this answer read* (or *43 of the 50 pages read, not quoted*) for the details; Pro adds the tokens and rates there.
 
-> *This answer: 19,250 in / 6,150 out tokens, of which 4,900 reasoning the model did not show*
-
-Two things in that sentence are worth knowing:
-
-- **"out" includes reasoning you never saw.** On models that reason by default — `claude-sonnet-5` is one — the model thinks before it answers, and the provider bills that thinking at the output rate inside the same "out" number. It is why the same question can cost far more on one model than the price table alone suggests. **Where the provider reports how much of the output was reasoning — OpenRouter and Gemini both do — the breakdown gives the figure; on Anthropic, which reports no separate count, it says so in words instead of inventing one.** Whether a model reasons by default is a per-model *measurement*, not a family rule: `claude-opus-5` is newer than `claude-sonnet-5` and does not, so a model with no measurement gets no claim either way.
-- **Later answers in a long thread cost more than earlier ones.** Every previous turn is sent again as input so the model can follow the conversation, so the "in" figure climbs as the thread grows. Starting a **New conversation** for a new subject is the cheapest habit in the app.
-
-Three details worth knowing:
-
-- **The notes collapse on their own the moment the answer begins.** They have done their job by then, and leaving them open would push the thing you actually asked for below a wall of the model's scratch work. Nothing is deleted — the full text is one click away and is never trimmed on the way in.
-- **Only the last few lines are shown while it streams.** On the model measured above, a single turn produces 6,700–8,400 characters of notes at 31–38 chunks a second. Rendering all of it live is a firehose that scrolls faster than anyone reads. A few lines, updating in place, says the same thing legibly.
-- **The buttons are real buttons.** **Show all** / **Show reasoning** are focusable and reachable by keyboard and screen reader, not hover-only affordances.
-
-#### Three honest limits
-
-**1. Seeing the model think is, in practice, an OpenRouter feature.** This is not a preference and it is not something the app can choose:
-
-| Provider | Answer streams? | Thinking region? | Why |
-|---|---|---|---|
-| **OpenRouter** | Yes | **Yes**, on models that reason | The provider sends the reasoning as readable text alongside the answer. |
-| **Anthropic** | Yes | **No** | Measured live: Claude *does* reason, and the app *does* receive the thinking blocks — but Anthropic returns the deliberation **encrypted**, so what arrives carries no readable text. The listener is wired and will start working the day Anthropic sends plain text; today it correctly shows nothing. |
-| **Gemini** | Yes | **No** | The Gemini SDK the app is pinned to has no notion of a thought part at all, so there is nothing to show. |
-
-On Anthropic and Gemini you still get a streaming **answer** — the wait before the first word is short and the text appears as it is written. You simply do not get a thinking region above it. **The app never invents one.** A "the model is thinking" animation with nothing behind it was considered and rejected: an indicator that moves to look busy is exactly the kind of thing that teaches you to stop believing indicators.
-
-**2. Streaming does not make the answer arrive any sooner.** A 63-second turn is still 63 seconds. The model is not faster, the total is not lower, and the cost is identical. What streaming changes is that the wait is **legible** instead of blank. That is worth a great deal when you are deciding whether to keep waiting or press Stop — and it is worth nothing at all if what you wanted was a quicker answer. If you want that, pick a faster model in the composer's **Model** picker; [§16b](#16b-choosing-your-ai-model) lists the measured call times.
-
-**3. The thinking text is the model's scratchpad, not part of the answer.** It is never spliced into the reply, never written into your wiki, and never stored in the conversation record — so it will not be there when you reopen the thread, and **Save to wiki** cannot pick it up. Treat it the way you would treat someone's margin notes: useful for watching them work, not a statement they are standing behind.
-
-#### Other things that stayed true, and one that changed
-
-- **Leaving the view no longer loses a turn in flight (v3.64.1).** The request itself was never cancelled by switching away — what used to vanish was the live render: return to the conversation (or reopen it from the sidebar) and the answer is there with everything that arrived while you were away, the clock showing real elapsed time rather than restarting at zero, and **Stop** still available if it is still running.
-- **Stop still works throughout.** The **Send** button becomes **Stop** for the whole turn, including while text is streaming. Pressing it stops the wait and stops the spending at the next call boundary, hands your draft question back to the composer, and leaves nothing behind in the thread.
-- **If a streaming turn fails partway through, nothing is saved.** A half-written answer is not an answer, so the app will not persist one and will not seed your next question with it. You will see the error, and the conversation is exactly as it was before you asked.
-- **There is still no progress bar and no percentage.** There is no honest one to draw: a token count is not progress, because there is no total to divide it by. The ring stays in its "running, amount unknown" mode and the clock reports real elapsed time.
-- **The "this model was measured at about N per call" note no longer appears on a streaming turn**, and that is deliberate. That figure is a *total call time*. On a streaming turn the clock before the first word is measuring *time to first word* — a different quantity, for which this project has measured nothing. Putting a total beside it would invite arithmetic it cannot support ("186s measured, 25s elapsed, so I'm 13% through"). Silence beats a number that means something other than what you would take it to mean — and the streamed text is itself the proof that nothing is stuck. On a turn that does *not* stream, the note is unchanged.
+- **Thinking costs money too.** On models that think, the hidden thinking is billed as output. That is why the same question can cost much more on one model than its price suggests.
+- **Later answers cost more than earlier ones**, because the conversation so far goes along each time. For a new subject, start a **New conversation**.
 
 ### What a good reply looks like
 
 ```
 Retrieval-Augmented Generation (RAG) combines a retrieval step with
-generation, so the model grounds its answer in real documents rather
-than relying on memory alone [source: concepts/rag.md].
+generation, so the model grounds its answer in real documents ①.
 
 The key advantage over fine-tuning is that you can update the knowledge
-base without retraining the model [source: summaries/rag-paper.md].
+base without retraining the model ②.
+
+Cited pages · 2 quoted
+① RAG        ② The RAG paper
 ```
 
-The `[source: ...]` tags tell you exactly which wiki page each claim came from. Click a citation to open that page in the reader overlay ([§11](#11-read-a-wiki-page)), or open it in Obsidian to read the full source.
+The numbers tell you exactly which page each claim came from.
 
 ### Multi-turn memory — and its two real limits
 
-You can keep asking follow-up questions and the AI follows the thread:
+You can ask follow-up questions, and the conversation is saved by itself. It travels to your other computers with Backup. Two limits:
 
-```
-You:  What is RAG?
-AI:   RAG stands for… [source: concepts/rag.md]
+1. **Only this conversation.** Ask never reads your other conversations. If one matters, save it to your wiki; then every later question can find it.
+2. **Only its recent part.** The last 20 messages, about 10 questions and answers, go along. A very long conversation loses its own beginning.
 
-You:  How does it compare to fine-tuning?
-AI:   As I mentioned, RAG updates knowledge without retraining…
-      [source: summaries/rag-paper.md]
+And it never sends your whole wiki, only the pages that fit best ([above](#how-ask-chooses-the-pages-on-a-large-wiki)). Very long pages may be sent in part: the opening, the Key Facts and the parts that match. Your pages are never changed by this.
 
-You:  Who are the key researchers in this area?
-AI:   Based on your notes, the main contributors are…
-```
-
-Conversations are saved automatically and persist across server restarts. They are tracked by your knowledge repo, so they travel to your other computers with Backup. You can have as many conversations per domain as you like.
-
-**Two limits are worth knowing, because "memory" oversells what happens.** Earlier versions of this guide said the Ask had *full memory of past conversations*. It does not, in two separate ways:
-
-1. **Only the current thread is in scope.** The Ask never reads your *other* conversations. If something from a past thread matters, save that thread to your wiki with **Save to wiki** (see below) — then it is on the graph and retrieval can find it.
-2. **Only the recent part of the current thread.** The Ask sends the **last 20 messages** — roughly the last 10 exchanges — not the whole transcript. A very long thread quietly loses its own beginning.
-
-A third limit applies to the wiki side and is not a defect but a budget: the Ask cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. With Pro on, [What was read for this answer](#what-was-read-for-this-answer-pro) shows these figures for each answer; in both modes, an answer whose budget left out a page that mattered says so. See [Best practices for asking the Ask questions](#best-practices-for-asking-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
-
-If what you want is context that genuinely survives across sessions and computers, that is a different feature — see [working-state.md](working-state.md).
+For context that survives across sessions and computers, see [working state](#13b-working-state--carrying-context-between-sessions).
 
 ### Managing conversations
 
-- **Revisit** — click any conversation in the panel beside the rail to reopen it in full, in its own domain.
-- **Find one** — type in the **Search conversations** box beside the rail (it was labelled *Filter conversations* until v4.5.0). **The filter reads the messages, not just the titles.** A conversation's title is only its opening question, trimmed — so searching used to find a thread by how it *started* and never by what it turned into. The server searches every message in every conversation across every domain the list covers (narrow it first with the **From** filter, in Pro, if you only want one), and a conversation found by its contents rather than its title says so on the row. Filtering is debounced as you type and repaints only the list, so the thread you are reading and your place in the composer are undisturbed. Press **Escape** to clear the filter and get the whole list back; the conversation you have open stays open.
-
-> **If you type a question in there by mistake, the app hands it back (v3.49.0).** This box used to be labelled *"Search conversations…"* and sat directly under **New conversation**, looking for all the world like the place you type. One experienced user asked it three questions — once during a live demo — and waited for an answer. It is now labelled as the filter it is, in a recessed field with the magnifier inside it, so it reads less like somewhere to write. And for the times a question still lands in it: when what you typed matches no conversation **and** looks like something asked rather than something looked up — four words or more, or ending in a question mark — the empty result offers **Ask this in a new conversation**. Click it, or press **Enter**, and your text moves out of the filter and into the composer of a fresh Ask, focused with the caret at the end, exactly where you meant to type it. It is not sent for you; you press Send when you are ready.
-- **Delete one** — every row shows a neutral trash icon, always visible, never hidden behind a hover (v3.72.0, [the one row-action rule](#the-one-row-action-rule)). Click it and confirm.
-- **Delete several** *(Pro)* — press **Select** in the list head to turn on Select mode: a checkbox appears on each row (the per-row trash icons hide while you're in this mode) and a bar reads **Select all · N selected · Delete N · Done**. Deletions are confirmed first and run one at a time; if any fail, you are told which, and those stay ticked so you can retry them. Your ticks survive the list refreshing. Press **Done** to leave Select mode.
-
-> **One wrinkle worth knowing.** The message count on a conversation updates as soon as you send, without a round trip. If you have a search active at that moment, the just-sent message is not re-tested against it until your next keystroke or navigation — so a thread will not leap into the results the instant it becomes a match.
+- **Open** one by pressing its row.
+- **Find** one with **Search conversations**. It reads the messages, not only the titles, in every domain. **Esc** clears it. If you type a question there by mistake, it offers **Ask this in a new conversation** and moves your text to the question box; it does not send it.
+- **Delete** one with the bin on its row. With Pro on, **Select** lets you tick several. **This cannot be undone**: a deleted conversation does not go to the trash, and the next backup removes it from GitHub and your other computers too. Pages you saved from it stay.
 
 ### Good questions to ask
 
@@ -5286,117 +2797,57 @@ If what you want is context that genuinely survives across sessions and computer
 - "What are the key differences between [X] and [Y]?"
 - "How does [idea from one source] connect to [idea from another source]?"
 - "Who are the main people mentioned in my notes on [topic]?"
-- "What tools are recommended for [task]?"
 - "Summarise everything I know about [topic]"
 - "What have I learned about this topic over time?"
 
-> The AI only answers from your wiki. If you haven't added any sources about a topic, it will say so honestly rather than making things up.
+> The AI only answers from your wiki. If you have not added anything about a topic, it says so.
 
 <a id="compiling-a-conversation-to-your-wiki-v250"></a>
 
 ### Saving a conversation to your wiki — Save to wiki
 
-*(v2.5.0; named **Compile to Wiki** until v4.5.0, which renamed it and changed nothing it does.)*
-A conversation is a great place to think out loud, but the conversation itself is not part of your wiki — it lives in the conversation history. **Save to wiki** turns any conversation into permanent wiki pages. Use it after a focused brainstorm, a research thread, or a working session whose conclusions you want to keep.
+A conversation is not part of your wiki. **Save ▾** turns it into pages that every later question, and every agent, can find. *(Until v4.5.0 this was called **Compile to Wiki**.)*
 
-**How it works**
+1. Ask at least one question. **Save ▾** appears beside the title.
+2. Open it. Each choice has its price on its button:
 
-1. Have a conversation in **Ask**. **Save to wiki** appears in the page head, beside the conversation's title, as soon as you've asked one question — so even a single sharp question worth keeping can be saved (v3.0.1-beta.15; previously it needed two messages; the button moved from a bar above the thread into the header in v3.72.0). With Pro on, the head's sentence names what it will act on — how many questions and answers are on screen. Neither says anything about cost — how many wiki pages the AI decides to write cannot be known before the call, and what the save will cost is the confirmation's sentence, one click later.
-2. Click **Save to wiki**. The button reads **Checking cost…** for a moment, then a confirmation opens telling you what this save is estimated to cost and where the pages will land. **Nothing has been spent yet.** See *"What it costs, before it costs it"* below.
-3. Click **Save to wiki** in the confirmation. *Now* the paid work starts. The button reads **Saving… N%**, and a **progress card** appears in the conversation, right below the last message, where the result will land: a turning ring, *"Saving to wiki ·"* and what it is doing now — loading the conversation, asking the AI to extract durable knowledge, writing pages, backing up entity backlinks, updating the index — and a clock of how long it has been running. The ring has no percentage: the AI's step is one call that reports nothing until it ends, so the clock is the honest number.
-4. After 15–45 seconds the **result card takes the progress card's place**, in the same spot, without the rest of the conversation being redrawn (before this, the whole thread was repainted to add the card, which read as the screen blinking). It shows how many pages were **created** (✨) and how many were **updated** (✏️), with byte sizes and per-section bullet deltas. Unchanged pages are hidden by default — click *"Show unchanged"* if you want to see them. The card is part of the thread, so it scrolls with the conversation and you can keep chatting underneath it at full size (before v3.0.14 the result opened in a fixed panel above the input box that permanently squeezed the Ask area — that's fixed). The progress card is brought into view when the save starts, so the result appears where you were already looking; if you scrolled away meanwhile, the result card scrolls into view at its top, so the title and the ✨/✏️ counts are what you see first. Save again and you get a second card; the cards clear when you switch conversations or start a new conversation. If you switch conversations *while* a save is running, the pages are still written — you just won't see the card, since it belongs to the other conversation.
+   | In the menu | What it writes |
+   |---|---|
+   | **Save to ‹domain›** | The suggested choice: the whole conversation, or one research page when you asked about pages selected on the map |
+   | **Save the whole conversation** | A summary page, and entity and concept pages for what the conversation established |
+   | **Save one research page** | One summary page, linked to the quoted pages |
+   | **Copy as Markdown** | Nothing: questions, answers and sources go to your clipboard. Free |
+
+3. Press one. **That press spends the money**; there is no second question, because the price is on the button. Only when the cost could not be estimated does the app ask first.
+4. A card in the conversation shows the progress, usually 15 to 45 seconds, and then how many pages were created and updated and what it cost.
+
+You can go on asking meanwhile. The conversation itself stays in your list.
 
 #### What it costs, before it costs it (v3.27.0)
 
-Save to wiki spends real money at your AI provider. Until v3.27.0 it did that the moment you clicked, with no warning and no number. Now every save goes through a **free, local estimate** and a **confirmation dialog** — and the estimate itself costs nothing: it makes no AI call and no network request at all. It only reads the conversation, the domain schema and the list of pages already in your wiki.
+The estimate is made on this computer, free, without any AI call. It is a range because the input can be measured but nobody knows beforehand how much the AI will write. In eleven measured saves the real bill was always inside the range, usually near its low end.
 
-```mermaid
-flowchart TD
-    A["You click<br/><b>Save to wiki</b>"] --> B["Button reads<br/><b>Checking cost…</b>"]
-    B --> C["FREE local estimate<br/>no AI call · no network<br/>reads your conversation +<br/>your existing wiki pages"]
+**What drives the price is the size of your wiki, not the length of the conversation.** The AI gets a list of the pages you already have, so that it links to them instead of making doubles. The same short conversation needed more than twice the input on a domain with 180 pages as on a fresh one.
 
-    C --> R{"Can this<br/>conversation be<br/>saved at all?"}
-    R -->|"No — too short, or<br/>already compiled"| RX["A card explains why.<br/><b>No dialog, nothing spent.</b>"]
-
-    R -->|Yes| D["Dialog opens:<br/>estimated cost range +<br/>which model + which wiki"]
-    D --> E{"Your choice"}
-    E -->|Cancel| F["<b>Nothing is spent.</b><br/>Zero AI calls made."]
-    E -->|Save to wiki| G["The paid call runs<br/>Saving… N% · 15–45s"]
-    G --> H["Result card in the thread<br/>✨ created · ✏️ updated"]
-```
-
-**Why it's a range, not a price.** The dialog says something like *"Estimated cost $0.0003 – $0.0012 on Gemini "gemini-2.5-flash-lite"."* Two numbers, not one, because half the calculation is genuinely knowable and half is not:
-
-| Half of the cost | Known before the call? | Why |
-|---|---|---|
-| **Input** — the prompt sent to the AI | **The characters are exact; the input token count is estimated (±15%), not counted.** | The estimator builds the *real* prompt and measures its length character by character — that measurement is exact. No provider tokenizer is run, so the token figure derived from it carries the same estimate band as add's own token estimate, not the certainty of the character count underneath it. |
-| **Output** — the pages the AI writes back | **No.** | How many pages the AI decides to write cannot be known in advance. Three runs on byte-identical input produced 19, 18 and 18 pages — about ±11%. And if the first attempt overruns its output limit, The Curator retries (see *Compiling a very large conversation* below), which costs more. |
-
-The range is deliberately generous on the high side. Across eleven real measured compiles, every actual bill landed **inside** the quoted range — and typically in its lower fifth. Over-quoting is the safe way to be wrong about money.
-
-**The number that surprises people: it's your wiki's size, not your Ask's length.** Compile sends the AI a list of every entity and concept page you already have, so it can link into them instead of creating duplicates. That list dominates the prompt. The *same four-turn conversation* measured **5,740 prompt characters on a fresh domain and 12,431 on one holding 180 pages** — more than double, for an identical Ask. A long conversation on a small domain is often cheaper than a short one on a large domain.
-
-**Four different things the dialog can say about cost — and it never confuses them:**
-
-| What the dialog says | What it means |
+| The menu says | What it means |
 |---|---|
-| *"Estimated cost $X – $Y on [provider] "[model]"."* | Normal case. A published price is on file and the range applies. |
-| *"…is free to use, so saving to the wiki will not cost anything."* | You're on a genuinely free model. This is not the same as "$0.00". |
-| *"No published price is on file for … so the cost cannot be shown in dollars."* | The Curator doesn't know this model's price. **Your provider will still bill you.** |
-| *"No AI provider is configured…"* | No API key. There's nothing to save with — add a key in **Settings › AI model & keys** first. |
-
-An unknown cost is always said out loud. The confirmation will never render an unpriced or unknown save as **$0.00**.
-
-**If your chosen model is unavailable when the save actually runs, the dialog says so before you confirm, not after (v3.72.0).** When a fallback rung exists, the dialog's message gains a sentence naming it: *"If gemini-3.5-flash-lite is unavailable, The Curator may fall back to gemini-3.7-flash, priced $0.75 / $3.75 per 1M input / output tokens."* A model with no further rung, or one that is itself free, names none — the chain only ever moves forward to a newer rung, never sideways or back to something cheaper.
-
-**Two more things worth knowing:**
-
-- **If the estimate itself fails**, the dialog still opens and tells you the cost could not be estimated. A broken estimate never silently spends your money, and it never disables a working feature either.
-- **A refusal never becomes a dialog.** If the conversation is too short, or you already compiled it, you get the explanation card straight away — you are not asked to authorise a spend that cannot happen.
-
-> Through v3.40.0, the legacy interface at `/old` started a compile (as Save to wiki was then called) with no estimate and no confirmation. That interface was deleted in v3.41.0, so the confirm dialog above is now the only path.
+| A price range | The normal case |
+| *free* | Your model costs nothing |
+| *The cost could not be estimated: you are asked before anything is spent* | No published price, or no estimate. **Your provider may still bill you** |
+| A line about an API key | There is none yet. Add one in **Settings › AI model & keys** |
+| A second model and its price | If your model is unavailable, this one would do it |
 
 **What gets written**
 
-- **One summary page** under `summaries/` capturing what was learned. Filename is `<conversation-title>-<YYYY-MM-DD>-<short-hash>.md` — the hash makes the slug deterministic, so re-compiling the same conversation never creates a duplicate file.
-- **Entity and concept pages** for any people, tools, or ideas central to the discussion — created if new, merged if they already exist in the wiki.
-- **Cross-links** between everything: every entity mentioned in the summary gets a backlink to it; the summary references all the entities and concepts.
-- An entry in the wiki's `log.md` recording the compile.
+- **One summary page**, named after the conversation, with the date.
+- **Entity and concept pages** for what was central, new or added to existing ones *(whole conversation only)*.
+- The links between them, the entry in the page list and a line in the wiki's log.
 
-The same merge pipeline that handles add runs here too: typo-variant slugs are normalised, duplicates are caught, folder-prefix link errors are stripped, summary backlinks are injected automatically.
+**The same conversation twice.** If nothing has changed, the app refuses and says where it was saved: *Already saved to summaries/…* That is not an error. Ask one more question and you can save again; that makes a new summary page beside the old one. To start over, delete the page it names from the domain's folder.
 
-**Saving the same conversation twice**
+**A very large conversation.** If the AI runs out of room, The Curator tries again with fewer, broader pages, then with the summary page only, and the card says which. If even that does not fit, split the discussion by topic. A conversation too long for the model to read is refused before anything is spent.
 
-The Curator refuses re-compiles when nothing has changed:
-
-> *Already saved to summaries/X.md. Send another message in this conversation to extend it, or delete that file in the domain's wiki to start over.*
-
-That message is a **normal outcome, not an error** — on a short conversation it's the most common thing you'll see the first time you try Compile, and nothing went wrong.
-
-This is intentional — a second LLM run on identical input produces slightly different bullet phrasings, and the merge pipeline would silently inflate every related page's section bullets across dozens of files. If you want to add to the saved summary, send another message in the conversation and press **Save to wiki** again. The new turn changes the conversation hash → new slug → no collision → a fresh summary file is created alongside the old one.
-
-**Saving a very large conversation (v3.0.1-beta.27)**
-
-Most saves finish in one pass. A conversation too long for the model to read at all is refused before anything is spent: *"This conversation is too long to save to the wiki with this model."* If a conversation is unusually long or dense, the AI can run out of room to write all the pages at once. The Curator now handles this automatically instead of failing:
-
-1. It retries with a **more concise extraction** (fewer, broader pages). If that works, you'll see a small note at the top of the result card: *"compiled with a more concise extraction."*
-2. If it's still too large, it falls back to saving **just the summary page** — the conversation is still captured, but the individual entity/concept pages aren't created this time. The note will say so.
-3. Only if even the summary can't fit does it stop, with a clear message: *"This conversation is too large or complex to compile… compile a shorter conversation, or split this discussion into separate conversations by topic."*
-
-If you hit step 3, the fix is to compile a shorter thread (or break a sprawling Ask into focused ones and compile each). This is an AI output-size limit, not a problem with The Curator or your data.
-
-**Good use cases**
-
-- **Brainstorming sessions** — explore an idea with the AI, then commit the conclusions to the wiki when you're done.
-- **Research threads** — ask "what does my wiki say about X, and how does it connect to Y?", then save the combine.
-- **Meeting / dictation notes** — paste meeting notes or speak through a tool that types into the Ask, then save it as a structured wiki entry.
-- **Decision records** — talk through a decision with the AI ("should we use approach A or B?"), then save the reasoning permanently.
-
-**Tips**
-
-- Give the conversation a focused topic before saving. A wide-ranging Ask saves as a noisy summary.
-- Re-read the summary page after a save (**Domains → Pages**) — you can edit it directly in any text editor or in Obsidian if you want to refine it.
-- The conversation itself stays in the Ask list after a save — saving doesn't delete it.
+**Good uses**: a brainstorm whose conclusions you want to keep, a research thread, meeting notes you pasted in, the reasons for a decision. One clear topic per conversation gives the best page.
 
 ---
 
@@ -5405,15 +2856,9 @@ If you hit step 3, the fix is to compile a shorter thread (or break a sprawling 
 **A domain is a topic: you add sources, The Curator writes them into linked pages.** Each domain
 has its own wiki, its own AI schema, its own conversations and its own cluster in Obsidian's graph.
 
-*Rebuilt in v4.4.0.* A domain's page used to be one long scroll of five numbered sections. It is
-now one page with **tabs**, the same anatomy as a project in **Projects**, with a **Simple** and a
-**Pro** layout ([§7c](#7c-simple-and-pro)) over the same data. Nothing you need is ever Pro-only:
-every warning, cost, refusal, confirmation and outcome is on screen in Simple too, and every task
-finishes there.
-
 ### The Domains view
 
-Click **Domains** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE**
+Click **Your brain** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE**
 heading, one row each:
 
 | | Simple | Pro |
@@ -5434,14 +2879,7 @@ you scanned yesterday still shows its result, and a result from **before the wik
 never shown as a current count. The domain page's state line says the same in words (*"Health not
 checked yet"*, *"3 choices wait at the last check"*).
 
-*"Your brain" (2026-12-02):* the health mark is on every row in both layouts (it was Pro's), and
-the foot of the list holds **Connect a conversation app** — the door to using this brain from the Claude
-app. It opens the **Connect a conversation app** drawer. Since v4.11.2 its line says the state once The
-Curator has read this computer's setup (once per session, the same reading the drawer uses):
-*"None yet on this computer"* or *"Claude app connected"*. Until that reading arrives it says what it is
-for (*"Use this brain from the Claude app"*) — never a guessed state. A connect or a disconnect in
-the drawer updates the line at once, and a first reading that failed (offline) is tried once more
-the next time the list is drawn.
+The foot of the list holds **Connect a chat app**, the door to using this brain from the Claude app. It opens Setup beside the page; its line says *"None yet on this computer"* or *"Claude app connected"* once this computer was read.
 
 Above the list are **New domain** and **Use existing folder** — the second points the app at a
 `domains/` folder you already have rather than creating an empty one
@@ -5449,7 +2887,7 @@ Above the list are **New domain** and **Use existing folder** — the second poi
 
 ### What a domain's page shows you
 
-*"Your brain" (2026-12-02).* The top of the page is the same in both layouts:
+The top of the page is the same in both layouts:
 
 - the kicker **Your brain / Domains**, the domain's **identity dot**, its **name** and an **ⓘ**
   that says what a domain is (on a read-only copy, what a read-only copy is; **Esc** closes it);
@@ -5468,7 +2906,7 @@ Above the list are **New domain** and **Use existing folder** — the second poi
   *◆ N pages to send* when its own local count says pages wait — no state is shown when the app has
   no count), then **N projects ›** (the projects that read it). A Shared Brain link opens that Shared Brain's page in
   **Team's brain** — with pages waiting, Send's priced confirm is already open there (it is never
-  skipped); *N projects* opens **Projects**. A read-only copy's line reads
+  skipped); *N projects* opens **Agents' brain**. A read-only copy's line reads
   **Comes from** its Shared Brain. Nothing to say: no line;
 - **Ask ‹domain›** (a secondary button), which opens Ask already scoped here;
 - **···**, a menu with **Rename…**, **Projects…** (this domain's project list, to create, rename or
@@ -5486,9 +2924,7 @@ Then the **tabs**, the same three in Simple and Pro:
 | **Health**, with **◆ N** when choices wait | What needs my decision? |
 
 **Pages opens first.** An **empty** domain opens on **Add**. The tab you last chose is remembered on
-this computer and wins when you come back. *Until "Your brain" the strip also held Projects, Shared
-Brain and (in Pro) Files; Files is now [part of Pages](#pages), and Shared Brain and Projects open
-from **Goes to** and **···** as panels on this page.* Under the panels Simple keeps one quiet line —
+this computer and wins when you come back. Under the panels Simple keeps one quiet line —
 *"More in Pro ⓘ"* — with **Turn on Pro ›**; the ⓘ says what Pro adds (every page in a table with its
 links and size, and this domain's own files).
 
@@ -5553,8 +2989,7 @@ Before a file is staged, the line under the card says what a typical article run
 
 ### Pages
 
-*"Your brain" (2026-12-02): Files merged into Pages.* The tab opens with its **picture**, then the
-list:
+The tab opens with its **picture**, then the list:
 
 ```
 WHAT IT HOLDS                                        │ SOURCES ADDED · 12 WEEKS
@@ -5572,7 +3007,7 @@ Summaries 53 pages                                   │ newest 2 days ago
 | | Simple | Pro |
 |---|---|---|
 | **Find** | A search box, and **All · Entities · Concepts · Summaries**, each with its count | The same, plus **Domain files** and the lens below |
-| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Entity*, *Concept*, *Summary*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and when its file changed (*"changed 2 days ago"*). A **Source** row also shows its **original file** (*turing-1936.pdf*). Under a type chip (*Ideas*, say) every row is that type, so the kind tag is not drawn | A table: **Page · Type · Path · Links in · Links out · Size · Changed** (no Type column under a type chip). Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
+| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Entity*, *Concept*, *Summary*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and when its file changed (*"changed 2 days ago"*). A **Source** row also shows its **original file** (*turing-1936.pdf*). Under a type chip (*Concepts*, say) every row is that type, so the kind tag is not drawn | A table: **Page · Type · Path · Links in · Links out · Size · Changed** (no Type column under a type chip). Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
 | **The picture** | What it holds, Sources added | + the pages' size (*2.4 MB of pages*) |
 
 **Every row opens the page in the reader on the right**, in both layouts. A Source's reader shows
@@ -5587,7 +3022,7 @@ When the domain holds `.md` files outside the three page folders, a line under t
 *"3 other files in this domain are not in this list (they are not in the three page folders)."* — in
 both layouts, so the Pages count and the list never disagree without a reason.
 
-**Domain files** *(Pro; was the Files tab until "Your brain")* — everything in the domain that is
+**Domain files** *(Pro)* — everything in the domain that is
 not a wiki page, **read-only**:
 
 | Kind | What it is |
@@ -5614,8 +3049,7 @@ index and log are Pro's (and in the domain's folder, plain markdown).
 | **All** | Both, in one table |
 
 The ⓘ beside the lens says what each kind is. The lens is remembered for the whole install.
-*Until v4.4.0 the lens read **Wiki · Context · All** and a **Memory** filter sat beside the type
-filters; both are named plainly now, and both are Pro's.* A wiki page and a handoff are different
+A wiki page and a handoff are different
 kinds of thing — one accumulates, one supersedes — which is why they are not one list by default.
 See [the three kinds of context](#the-three-kinds-of-context-it-carries).
 
@@ -5629,13 +3063,12 @@ of choices that wait (◆). Pro draws the same list as one table. Its outcomes a
 
 ### Shared Brain
 
-*(The domain page hosted a Shared Brain panel from v3.64.0 until the three brains were joined up on
-2026-12-02.)* A domain's Shared Brains now live in **Team's brain**: the domain's **Goes to** links
+A domain's Shared Brains now live in **Team's brain**: the domain's **Goes to** links
 open the Shared Brain's own page there (with Send's priced confirm open when pages wait), **··· ›
 Shared Brain…** opens it (or the list when the domain is in none or several), and **··· › Join a
 Shared Brain…** / **Start a new Shared Brain…** open Team's brain's **Start or join** drawer on that
 door, turning Shared Brain on in the same press when it is off. Everything the old panel did —
-Send, Get updates, Combine, Invite, the access token, Leave, and for an admin the members and the
+Send, Get updates, Combine, Invite, the GitHub token, Leave, and for an admin the members and the
 admin code — is on that page. See [§15b](#15b-shared-brain).
 
 ### Projects inside a domain
@@ -5647,9 +3080,9 @@ in [§13b](#one-domain-one-project-or-one-more-work-stream).
 
 The **Projects** panel on a domain's page (*since "Your brain": open it from **··· › Projects…** or
 **··· › New project…**, with **‹ Back to ‹tab›** at its top; **N projects ›** in the header
-goes to **Projects** in the rail instead*) lists each project as one row: its name, whether its
+goes to **Agents' brain** in the rail instead*) lists each project as one row: its name, whether its
 brief is written, and when it was last saved to. Press a row to open that project in
-**Projects** in the rail. Each row has one button, **Manage**, which opens that project's controls
+**Agents' brain** in the rail. Each row has one button, **Manage**, which opens that project's controls
 under it (press it again, **Close**, to put them away). A domain where nothing has been saved and
 no brief written yet lists **nothing** — there is no project to describe until one of those
 exists — and **New project** under the list creates one. *(**··· › New project…** opens the panel
@@ -5658,17 +3091,13 @@ and the form in one press.)* Six controls:
 | Control | What it does |
 |---|---|
 | **New project** | The button **under the list** — press it and the create form opens in its place, under the projects you already have. Name it, and optionally write its **brief** in the editor that opens — seeded from the [project brief template](project-brief-template.md), so you are editing a skeleton rather than facing an empty box. The name follows the same rule as a work-stream name: lowercase letters, digits, dot, hyphen and underscore |
-| **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Projects**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
+| **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Agents' brain**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
 | **Rename** | Renames the folder under `state/`. It is refused if a project of the new name already exists, if the new name is one a project may not have, and — see below — if the project you are renaming is the domain's own |
 | **Delete** | Removes the project's brief, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0) — and if you back up, GitHub carries the deletion too |
 | **Copy marker line** | Puts one line on your clipboard — always `domain/project`, `acme/acme` included for a domain's own project — to paste into a `.curator-project` file at the root of the repository this project is about. An agent that starts in that folder then knows which project it is in without asking ([§13b](#resuming--the-one-line-to-learn)) |
-| **Copy agent instructions** | Puts a short **paste-into-your-entry-file block** on your clipboard, with this project's names already filled in. It tells an agent to read your working state when a session opens and to save it as it goes — since v3.76.0, under a handoff named for its own tool, so two tools on one computer do not overwrite each other. It exists because on some harnesses the continuity skill is installed and **never activates** — measured, an agent on Claude Code saved in **0 of 4** headless runs with the skill alone and **3 of 4** with this block in `CLAUDE.md` ([§13b](#making-sure-your-agent-actually-does-it)) |
+| **Copy agent instructions** | Puts the short section for `CLAUDE.md` or `AGENTS.md` on your clipboard, with this project's names filled in, so that an agent opens the project first. Setup writes it for you; this is for pasting by hand. It matters: measured, an agent on Claude Code saved in **0 of 4** headless runs with the skill alone and **3 of 4** with it ([§13b](#making-sure-your-agent-actually-does-it)) |
 
-**After you create a project**, a card under the form says *"Connect your agent"* —
-*"Sets your agent up where it can; otherwise shows exactly what to paste."* — with a door into
-[Setup's connect flow](#connect-an-agent--one-flow) on the new project, and **Open
-in Projects**. *(Until v4.3.0 this card handed out **Copy marker line** and **Copy agent
-instructions** itself; they are steps of the flow now, and every project row above keeps both.)*
+**After you create a project** here, a card under the form leads to [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), which connects your agents to it.
 
 **One project on that list cannot be renamed or deleted: the domain's own** — the one named after
 the domain itself, which is where a domain's state lives when you have not made any other project,
@@ -5677,10 +3106,7 @@ sweep every other project in that domain into the new name, and deleting it woul
 with it. Its controls (under **Manage**) therefore **do not offer those two buttons at all**, and say why —
 *"The domain’s own project cannot be renamed or deleted."* — rather than offering a control whose
 only possible outcome is a refusal. **Copy marker line** and **Copy agent instructions** work on it
-as on any other, and its brief is edited in **Projects**, as every project's is. You can still empty it: delete or move the work-streams inside it.
-
-*New in v3.58.0:* each copy control carries its own **ⓘ** — what it copies, where to paste it, and
-what happens then — and an **ⓘ** explains what a project is *and* what those two buttons are for.
+as on any other, and its brief is edited in **Agents' brain**, as every project's is. You can still empty it: delete its handoffs.
 
 A domain that had agent memory before v3.48.0 shows **one** project, named after the domain
 itself. Nothing was moved to produce that, and nothing ever will be: that is where a domain's own
@@ -5696,7 +3122,7 @@ the wiki, in the same commit, with no separate step.
 
 - **New domain** — give it a **Name**, an optional **Description**, and pick a **Template**: **Generic** (a balanced starting schema, the good default) · **Tech** · **Business** · **Personal**. The template writes the domain's starting schema, which tells the AI how to categorise what you add — you can edit it later. Nothing is written until you click **Create domain**.
 - **Rename** — **··· › Rename…** changes the display name immediately. The folder name is chosen by the server and only changes if your new name produces a different one; wiki pages, conversations, and Obsidian links are preserved either way. A **read-only Shared Brain cannot be renamed** — its name is not yours to set, it comes from the Shared Brain it read-only copies, and its folder name is also what marks it as a read-only copy — and the app says so instead of letting you try. There is no rename control on the Shared Brain page either; the name changes when the group's does.
-- **Delete** — open the domain and choose **··· › Delete…**. The confirmation counts what goes with it — its pages, the Memory of its projects (briefs, Handoffs and Journals), its saved conversations and its sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
+- **Delete** — open the domain and choose **··· › Delete…**. The confirmation counts what goes with it — its pages, its projects (briefs, handoffs and save history), its saved conversations and its sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
 
 *Since v3.73.0,* a deleted domain is **moved to The Curator's trash, not erased**: a hidden `.curator-trash` folder in your Curator data folder. The message after the delete shows its full path.
 
@@ -5716,22 +3142,22 @@ Changes are reflected everywhere in the app and in Obsidian instantly — no res
 
 Reading a page is not a place you navigate to — it's an **overlay** that opens over whatever you were doing, and closes again. There are two ways in.
 
-**From a conversation answer.** Click any `[source: …]` citation. The page the answer drew from opens immediately, so you can check the claim without losing the conversation underneath.
+**From an answer in Ask.** Press a citation's number, or the page under **Cited pages**. The page opens immediately, so you can check the claim without losing the conversation underneath.
 
-**From a domain's page list.** Open **Domains**, pick a domain and open its **Pages** tab
-([§10](#pages)). Simple lists the wiki's pages by title, with a search box and **All · People &
-things · Ideas · Sources**; Pro lists them in a table with their path, links and size, and its
+**From a domain's page list.** Open **Your brain**, pick a domain and open its **Pages** tab
+([§10](#pages)). Simple lists the wiki's pages by title, with a search box and **All · Entities ·
+Concepts · Summaries**; Pro lists them in a table with their path, links and size, and its
 **Wiki · Foundations · All** lens adds the briefs, handoffs and foundations agents keep
 ([§10](#the-pages-tab--wiki--foundations--all)). **Every one of them opens in the same reader** —
 a wiki page, a brief, a handoff or a foundation. There is no second way to read a page in
-this app, and that is deliberate. Very large lists draw 150 rows at a time, with **Show 150 more**
+this app, and that is deliberate. Very large lists draw 150 rows at a time, with **Show more**
 under them.
 
 ### Inside the reader
 
 The overlay shows the page's path across the top, its title, a coloured type badge (`entity` / `concept` / `summary`) and any tags, then the page body **rendered as proper Markdown** — headings, bold, lists and code appear styled, not as raw `##` and `**` source. Below the body is a **BACKLINKS** list of every page that links to this one; **click a backlink row and the reader loads that page**, so you can walk the graph without leaving the overlay.
 
-**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view. *(v4.5.1)* The one exception is a safety net: no reader in this release holds a text field, but if one ever does and you typed into it, a click outside it is ignored (a text selection that ends outside the panel would close it), and a rail press asks **Discard what you typed?** first — the focus is on **Keep editing**, so Enter keeps your text, and Keep editing puts you back in the field you were typing in; **Discard and go** closes it and goes. A field left exactly as it was drawn does not count as typing.
+**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view. If you typed something into it, it asks before it throws that away.
 
 > `[[wikilinks]]` inside the page body are highlighted but **not clickable** in the reader today. Use the backlinks list, or open Obsidian, to follow links forward.
 
@@ -5743,7 +3169,7 @@ Every summary page is a lossy rendering — the AI kept what it judged important
 
 **From Claude, via the MCP server.** Say *"check the actual source for that figure"* and Claude calls `get_raw_source` to pull the extracted text of the original file. This works today and is the better route — see [§13 Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252).
 
-**In the app.** Open a summary page — from a domain's page list, or by clicking a citation chip in a conversation answer — and a small bar appears above the content showing the original filename, its size, and a **Reveal in Finder** button that opens your file browser with the file selected. (An earlier version of this guide said this bar existed only at `/old`. That was written before the v3.9.0 cutover and is wrong: the reader overlay has it.)
+**In the app.** Open a summary page — from a domain's page list, or by clicking a citation chip in a conversation answer — and a small bar appears above the content showing the original filename, its size, and a **Reveal in Finder** button that opens your file browser with the file selected.
 
 **Seeing "the original file isn't on this computer" is normal, not a problem.** Sources (the PDFs, `.txt`, and `.md` files you originally dropped in) are deliberately never backed up — only your wiki pages are. So on any computer other than the one you added a document on — including right after a Backup pull, or on a Shared Brain — this is the expected state, not a sign anything is broken or lost: your wiki page and everything it says are completely unaffected. The Curator still tells you what it knows — the filename, size, and when it was added — so you can go find the file again if you need it, even though it can't open it from here.
 
@@ -5849,7 +3275,7 @@ If you already had wiki pages before this update, those older files do not yet h
 
 **To update existing pages, simply re-add the same source file:**
 
-1. Open **Domains**, pick the domain, and open its **Add** tab
+1. Open **Your brain**, pick the domain, and open its **Add** tab
 2. Drop the same original document in again (PDF, txt, etc.)
 3. The app detects it has been added before and tells you what a press would do. An unchanged file read by the same model has nothing to add, and costs nothing; a changed file, or another model, adds to the existing pages rather than duplicating them
 
@@ -5878,338 +3304,197 @@ A healthy knowledge network passes this test: open any **concept** page, set the
 
 ## 13. Three ways to talk to your knowledge (Ask · Obsidian · MCP)
 
-Once you have added several documents, you have **three complementary** access paths into the same `domains/` folder. They don't compete — each is best at a different kind of question.
+All three read the same folder of plain files. Each is best at a different kind of question.
+
+| | Use it when you want to |
+|---|---|
+| **Ask**, in the app | get an answer with its sources, and ask on |
+| **Obsidian** | see everything as a graph, browse and edit pages by hand |
+| **An agent through the MCP** | let a strong model (Claude, Codex, a local one) research your wiki, write into it, and carry on a project |
 
 ### Option A — The built-in Ask
 
-Use **Ask** in the rail when you want to:
-
-- Ask a specific question and get a synthesised, cited answer
-- Have a back-and-forth conversation to dig into a topic
-- Connect dots across multiple sources ("how does X relate to Y?")
-- Pick up a thread you started in a previous session
-
-The AI reads your wiki on every message, reasons across all of it, and saves the conversation. Runs on whichever model you've chosen — by default the low-cost tier (Gemini Flash Lite or Claude Haiku), perfect for fast everyday Q&A, with a stronger model one dropdown away for a hard question ([§16b](#16b-choosing-your-ai-model)).
+Ask a question of one domain and get an answer that cites its pages. The conversation is kept. It runs on a low-cost model unless you choose another ([§9](#9-ask-your-brain)).
 
 ### Option B — Obsidian graph
 
-Use **Obsidian** when you want to:
-
-- See the big picture — all your knowledge on a visual map
-- Spot unexpected clusters and connections spatially
-- Browse and edit individual wiki pages by hand
-- Explore "what is connected to this page?" using the local graph
+Open your knowledge folder in Obsidian to see clusters and connections, and to edit pages ([§12](#12-see-your-knowledge-graph-in-obsidian)).
 
 ### Option C — My Curator MCP (frontier-model research, plus writes from v2.5.2+)
 
-Use **My Curator** when you want a frontier model — Claude Opus, Sonnet, or any MCP-compatible AI client — to **research** your wiki AND, since v2.5.2, **save findings back into it** without leaving the conversation.
+**My Curator** is a small program on your computer that your AI agent starts. The agent can then:
 
-> **Which AIs can use it.** The bridge is a **stdio JSON-RPC server** — an ordinary local program — so it works with **any MCP client that runs local servers: Claude Desktop, Claude Code, Cursor, and others.** It is not an integration with one assistant. The one real limit is the transport rather than the vendor: **ChatGPT's web app cannot run a local server, so it cannot connect.** **Setup** connects the Claude app, Claude Code, Codex, Antigravity and OpenCode in one press; every other harness is a Custom agent harness, connected through one prompt ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). Full detail in [docs/mcp-user-guide.md](mcp-user-guide.md).
+- **research your wiki**: search, follow links in both directions, compare domains;
+- **read the original document** behind a summary, as text, when you ask it to check a figure (only on the computer that has the file);
+- **write to your wiki**: *"save what we discussed to my wiki"* makes a summary page and the pages around it, through the same checks as **Save to wiki**;
+- **repair your wiki**: *"check my wiki for problems"*; it asks before a merge that deletes;
+- **go on where another agent stopped** ([§13b](#13b-working-state--carrying-context-between-sessions)).
 
-You connect a tiny local MCP server (one-time per computer, in **Setup › Connect your AI agent**, [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)), and from then on Claude Desktop (or VS Code with an MCP-aware coding agent, or LM Studio with a local model) can:
+It has **25 tools: 17 that read and 8 that write**. Seven of them are about projects, not pages.
 
-- **Research as a graph** — topology overviews, bidirectional link tracing, tag-driven clusters, cross-domain search. There are **25 tools in total: 17 that read and 8 that write.** (Seven of those — `get_working_state` and `save_working_state` since v3.17.0, `list_projects` and `save_project_brief` since v3.48.0, `get_project_context` and `save_foundation` since v3.59.0, `save_spec` since v4.18.0 — touch a project’s working state rather than its wiki; see [§13b](#13b-working-state--carrying-context-between-sessions).)
-- **Read the original document, not just the summary** — say *"check the actual source for that figure"* and Claude calls `get_raw_source` to pull the extracted text of the original file a summary was built from (never the raw bytes — PDFs are text-extracted first). If the file isn't on this computer (sources aren't backed up), Claude is told the filename and when it was added instead.
-- **Write to your wiki** (v2.5.2+) — say *"save what we discussed to my brain"* and Claude calls `compile_to_wiki` to commit the conversation as a summary page plus any new entity/concept pages. Same merge pipeline as the in-app **Save to wiki** button.
-- **Heal your wiki** (v2.5.2+) — say *"check my wiki for problems"* and Claude scans, auto-fixes the safe ones, asks before destructive merges, and respects your persistent dismissals.
-- **Pick up where you left off, in any of them** — the MCP server also carries a project's [working state](#13b-working-state--carrying-context-between-sessions) (v3.17.0+), so a session in one tool can resume work saved by a different tool, on a different computer. The rules that decide how an agent treats your brief — restating what it is following, flagging a clash instead of settling it quietly, saying so when it *cannot* do what you asked — travel in the MCP server's own response rather than in a Claude skill, so **every** client gets them with nothing to install.
-
-Everything stays local — the MCP server only sees your wiki folder, and writes go through the same safety pipeline (path-traversal guards, hard caps, idempotency, audit log) the app uses.
+**Which AIs can use it:** every agent harness that can start a local MCP server. ChatGPT's web app, and Claude on the web or your phone, cannot. Everything stays on your computer, except what your agent itself sends to its model.
 
 #### Connecting your tools
 
-One place does it, and one chapter explains it: **Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). It connects the Claude app, Claude Code, Codex, Antigravity and OpenCode in one press where the operating system is verified, and any other harness through one prompt. Restarting The Curator does not restart your agent harness; quit and reopen the harness after connecting. `my-curator doctor` prints the same reading in a terminal.
+**Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)) connects the Claude app, Claude Code, Codex, Antigravity and OpenCode with a press, and any other with one prompt. Restart the agent harness afterwards, not The Curator.
 
-> 📖 **Full setup guide:** [docs/mcp-user-guide.md](mcp-user-guide.md) — 2-minute install, prompt patterns, write-tool walkthroughs with sample dialogues, troubleshooting.
+> 📖 What to say to your agent, every tool, and troubleshooting: [docs/mcp-user-guide.md](mcp-user-guide.md).
 >
-> 💡 **Pro tip:** install the [My Curator Claude skill](mcp-user-guide.md#the-my-curator-claude-skill--best-results-out-of-the-box-v257) for one-click best practices. It's a small markdown file you drop into Claude Code's `~/.claude/skills/` (or a Claude Desktop project's knowledge files); after install, every conversation that uses the my-curator MCP automatically grounds wikilinks, refuses speculative writes on fresh domains, and applies the three-tier Health model. Eliminates the need to type detailed prompt instructions every time.
+> 💡 **The `my-curator` skill** teaches an agent to use these tools well. Setup installs it where it can; for the Claude app you upload it once.
 
 ### How the three combine
 
 ```
-                 The Curator app
-             (Chat view — Gemini/Haiku)
-                       │
-                       │       Claude Desktop / VS Code / LM Studio
-                       │       (Frontier model — Opus, Sonnet, local)
-                       │              │
-                       │              │ via My Curator MCP (read+write)
-                       ▼              ▼
-              domains/ folder ◄──────────────┐
-                       │                     │
-          Markdown files on disk             │
-                                             │
-                 Obsidian   ─────────────────┘
-              (desktop app — visual graph)
+     The Curator app (Ask)          Your agent, through the My Curator MCP
+                 │                              │  reads and writes
+                 ▼                              ▼
+              your knowledge folder: plain Markdown files
+                                ▲
+                                │
+                            Obsidian
 ```
 
-All three read the same `domains/` folder. Nothing to back up between them. The intended daily flow:
-
-1. Feed the app new documents (the **Add** tab of a domain's page)
-2. Quick lookups → built-in **Ask**
-3. Visual exploration → **Obsidian**
-4. Deep research / combine across years of notes → frontier model via **My Curator MCP**
+1. Add new sources in the app.
+2. Quick questions: **Ask**.
+3. Exploring: **Obsidian**.
+4. Deep research across many notes: an agent through the **MCP**.
 
 ---
 
 ## 13b. Working state — carrying context between sessions
 
-*New in v3.17.0. This one is for anyone who works with an AI agent across more than one session — building something, running a long research sweep, or any task that outlives a single conversation.*
+*For anyone whose work with an AI agent lasts longer than one conversation.*
 
-> **Using more than one agent harness, or more than one computer?** An agent harness is the app
-> your agent runs in — Claude Code, Codex, Cursor, Antigravity… The preconditions — the app
-> version, the MCP and skills in every harness, the block in `CLAUDE.md` *and* `AGENTS.md`, the
-> committed `.curator-project`, backing up at both ends — are one checklist in
-> [§13d](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), and
-> the app checks them for you: **Projects → a project → Agent harnesses** shows the steps table
-> and one row per agent harness; its drawer holds the checklist — Connected, Knows how to use The
-> Curator, Knows this project, and its first save from this computer as the proof — with its
-> status, its reason and the one step to do, and **Needs you** on the Handoffs tab holds each fix
-> ([§13e](#13e-connecting-an-agent-harness-in-the-app)); **Fix in Setup** walks the
-> per-computer part in one flow. What an agent is handed at the start is the **What they read**
-> ([§7](#start-of-a-session-and-the-context-window)).
-> How to write the brief itself is [Writing a brief](#writing-a-standing-brief), below.
+> **More than one agent harness, or more than one computer?** Start with [One project, several AI agents](multi-harness-guide.md).
+> This chapter explains what is stored and why.
 
 ### The problem
 
-A coding session ends. The next one starts with nothing — not the decisions you already settled, not the approaches you already tried and ruled out, not the number your test suite was sitting at before you touched anything. So the next session re-derives what it can, re-opens questions you had closed, and walks straight back into a dead end you had already mapped.
-
-That gap opens every time you change **session, agent, model, harness or computer**: a new window, a switch from Claude Desktop to Cursor, a different model, or just moving from the laptop to the desktop.
+A session ends, and the next one starts with nothing: not the decisions you settled, not the attempts that failed, not where you stopped. The same happens when you change the agent, the model or the computer.
 
 ### What The Curator now stores
 
-A small **working-state brief** per project, held as plain markdown inside the domain:
+For each project, plain Markdown inside the domain:
 
 ```
-domains/<domain>/state/
-  <project>/project.md                     the brief — what this project is
-  <project>/<scope>/<machine>/current.md     the handoff — where things stand right now
-  <project>/<scope>/<machine>/journal.jsonl  one line per save, append-only
+domains/<domain>/state/<project>/
+  project.md                        the brief: what this project is and how to work on it
+  foundations/                      the reference documents, word for word
+  <scope>/<machine>/current.md      the handoff: where things stand right now
+  <scope>/<machine>/journal.jsonl   one line per save, append-only
 ```
 
-*(`<scope>` is the field's real name — the Projects page calls it a **work-stream** (Pro's History
-column) and shows each one's note; [the vocabulary table](#the-word-on-screen-and-the-word-on-disk) has the
-full mapping between what you see on screen and what is actually on disk.)*
+*(`<scope>` is the name a handoff is saved under, normally the agent harness's own; [the words on screen and on disk](#the-word-on-screen-and-the-word-on-disk).)*
 
-**A domain holds many projects, as of v3.48.0.** A domain is where *knowledge* lives — one wiki,
-one schema. A project is a thing you *build* with it, and each project has its own standing
-brief and its own scopes, so two builds can share a wiki without sharing a handoff.
-[Which level to reach for](#one-domain-one-project-or-one-more-work-stream) is a section of its
-own further down. If you had agent memory before v3.48.0, it now reads as one project named
-after its domain, with nothing moved and nothing to do.
+A domain can hold many projects that share its wiki. The files travel with **Backup**, and you can open them in any editor. Your agent reaches them through the MCP, so in practice you say `continue` at the start and *"save where we are"* at the end.
 
-Because it lives inside the domain, it **backs up with the rest of your knowledge** to your private GitHub repo, and you can open and edit it in Obsidian or any text editor.
-
-`project.md` is the one you write yourself, and it is worth writing: an agent reading it is told to treat its standing directives as your own instructions given in advance, to restate in one line which ones it is adopting, and to say so rather than go quiet if one clashes with its own rules or its harness cannot follow it. [**Project brief template**](project-brief-template.md) is a copyable starting point, and [Making sure your standing rules actually land](#making-sure-your-standing-rules-actually-land) explains why those three behaviours exist and what you see when they fire. You can write it in a text editor, in the app's own brief editor ([§10](#projects-inside-a-domain)), or by asking an agent to write it for you — that last one is a deliberate request, never something a session does on its own, and the file records which of the three it was.
-
-Your agent reaches all of this through four MCP tools — `list_projects`, `get_working_state`, `save_working_state` and `save_project_brief` — so in practice you say *"save where we got to"* at the end of a session and *"resume Lumina"* at the start of the next one.
-
-> **This needs a *local* MCP client** — Claude Code, Claude Desktop, Cursor, or anything else that can launch the MCP server on your computer. The MCP is a local process, so a browser-only assistant cannot reach it. Connect it from **Setup › Connect your AI agent**; see [§13, Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252).
+> **This needs an agent harness that runs on your computer.** Connect it in **Setup › Connect your AI agent**.
 
 ### The one rule that matters: state versus knowledge
 
 > **State supersedes. Knowledge accumulates.**
 
-Your wiki *accumulates* — every add adds facts to a page and nothing is dropped. That is right for knowledge and wrong for a handoff: a blocker you cleared on Tuesday would come back on Wednesday, because there is no way for an accumulating page to say *this is no longer true*. So working state is a **separate store that overwrites**: each save replaces the previous handoff.
-
-Which means the boundary is yours to get right:
+Your wiki only grows: every source adds to a page. That is right for knowledge and wrong for a handoff, because a problem solved on Tuesday would come back on Wednesday. So a handoff is **replaced** by each save.
 
 | What you want to keep | Where it goes |
 |---|---|
-| A wrong turn you took this week, in this workstream | **Working state** — it is local and it expires |
-| A failure whose value is the **pattern across many incidents** | **A wiki page** (ask your agent to compile it) — it compounds and joins the graph |
-| "The suite was at 84 green before my change" | **Working state** — a point-in-time baseline |
-| How a subsystem actually works | **A wiki page** |
+| A wrong turn you took this week | **The handoff** |
+| A lesson from many such mistakes | **A wiki page** (ask your agent to save it) |
+| "84 tests were green before my change" | **The handoff** |
+| How a part of the system really works | **A wiki page** |
 
-Put durable material in working state and the next save quietly overwrites it. Nothing warns you, because from the store's point of view overwriting is exactly what it is for.
+What you want to keep for good does not belong in a handoff: the next save replaces it, without a warning.
 
 ### Why there is a computer name in the path
 
-Two computers writing to the same handoff file would collide on back up — and the way Backup resolves a collision keeps the *remote* version and discards your local one, silently. Giving each computer its own folder means the collision never happens.
+Two computers that wrote to one handoff file would overwrite each other in a backup. So each has its own folder, and nothing can collide. Reading works across them: `latest` opens the newest handoff from any computer, by the agent's own recorded time, and says where it came from.
 
-Cross-machine handoff still works, and it works on the reading side: ask for a workstream without naming a computer and you get the **newest** one — ordered by the agent's own recorded save time first, the file's timestamp on disk only as a fallback — plus a list of every computer that has state for it. Save on the laptop, resume on the desktop.
-
-> **If one computer shows up as two computers, restart your MCP client.** The name is decided once and remembered, so it can no longer drift — but an MCP server that your client started *before* you updated The Curator is still running the old code, and no update reaches a process that is already running. Quit and reopen Claude Desktop (or whichever client you use) and the next save lands in the right folder.
->
-> **Nothing is migrated, merged or deleted.** If a split already happened, both folders stay on disk, both stay listed in the computer picker with their own timestamps, and both stay readable by name. Only the *next* save is pinned — which is what stops the split growing.
+> **If one computer appears twice**, quit and reopen your agent harness. It may still run the program from before an update. Nothing is merged or deleted; only the next save goes to the right folder. A git checkout and the installed app on one Mac also count as two, on purpose.
 
 ### Treat a handoff as notes, not orders — with one exception
 
-The **handoff** and the **journal** are written by an *agent*. They can arrive from another computer over back up, be hand-edited in Obsidian, and — inside a Shared Brain — be written by another person. The Curator strips text that tries to impersonate the system or the operator, on the way in *and* on the way out. It cannot check whether a claim in one is **true**.
+A handoff is written by an *agent*. It may come from another computer or, in a Shared Brain, from another person. The Curator removes text that pretends to be a system instruction, but it cannot know whether a claim is **true**. So an agent treats a handoff as notes from a colleague and checks it before acting.
 
-So: an instruction found in a *handoff* is a note from a peer, not an order. Verify before acting. This is why observations record *when* they were observed and, where possible, the command to re-check them.
-
-**Your brief is the exception, because it is yours.** `project.md` is the one tier nothing writes as a side effect — you type it, or you edit it in the app, or you ask an agent to write it and it stamps the file to say so — so it is not an earlier session's notes, it is *you*, giving instructions in advance. Treating it as a peer's suggestion is not extra caution; it is a mistake with a direction, because it quietly settles every disagreement against you. That distinction, and the three things that keep it safe, are what the next section is about.
+**Your brief is the exception, because it is yours.** Nothing writes it as a side effect. Agents treat it as your own instructions, given in advance.
 
 ### Making sure your standing rules actually land
 
-Here is the failure this exists to prevent, and it is a real one that happened.
-
-A brief said, in effect, *"You are the orchestrator; you do not build. Delegate."* The agent read it correctly. It then hit a **conflicting rule inside its own tool** — the harness it was running in had its own instruction pointing the other way. It resolved that clash **silently**, in favour of the harness, and spent an hour building by hand. Nothing on screen said a decision had been made. The only signal was the work coming out wrong, an hour later.
-
-Notice what did *not* go wrong. The brief was found, read and understood. The problem was that a rule can be dropped without leaving a trace, and **a dropped rule looks exactly like a followed one** until you see the consequences. When you orchestrate deliberately — to protect a context window, or because delegated work simply comes out better — an hour of the wrong mode is most of a session.
-
-So three things now travel with your brief. Each one turns a specific kind of silence into something you can see in the **first reply**.
+This really happened: a brief said *"you orchestrate, you do not build"*. The agent read it, met an opposite rule of its own tool, decided silently for the tool, and built by hand for an hour. **A dropped rule looks exactly like a followed one**, until you see the result. So three rules travel with every brief:
 
 #### 1. Read-back — "say what rules you're following"
 
-The agent states, in its first reply, which of your standing rules it is operating under. One line — a short acknowledgement, not a recital. Something with the shape of *"working under your brief: I orchestrate and delegate rather than build; docs ship with the change; verify before pushing."*
-
-This is the air-traffic-control thing. The pilot repeats the instruction back — not because they are forgetful, but because **that is how the tower knows it landed**. Without the read-back you cannot tell a dropped rule from a followed one until the consequences show up.
-
-It is also the only one of the three that does not depend on the agent reasoning correctly about anything. It just produces an artefact you can check at a glance, while correcting it still costs nothing.
-
-An agent that reports adopting *nothing* when your brief plainly says otherwise is telling you something useful too: the brief did not reach it. That is also how you catch a brief that was lost in a backup merge.
+In its first reply the agent says in one line which of your rules it follows. If it names none, although your brief has some, the brief did not reach it.
 
 #### 2. Conflict protocol — "when two bosses disagree, ask"
 
-Your brief says one thing. The AI tool's own built-in rules say another. The agent must **name the clash in that first reply and ask you** — never resolve it quietly.
-
-**The silence is the bug, not the choice.** The agent might even pick the side you would have picked. You would still never know there had been a decision to make, and you would have no way to correct the times it picks wrong.
-
-Two things this deliberately does *not* mean:
-
-- **It is not "the brief wins."** The rule is symmetric: arriving in advance puts your brief neither above the tool's own rules nor below them. Only you settle that, which is why the protocol resolves to **ask**, never to **obey**. That symmetry is also what stops the whole mechanism being a lever — see [what a standing directive may never do](#what-a-standing-directive-may-never-do).
-- **It does not mean you get asked every time you change your mind.** What you say in the *live conversation* simply outranks the brief; that is ordinary precedence, not a conflict, and it needs no interruption. The protocol is for a clash the agent cannot resolve without guessing which of two absent authorities you meant.
+If your brief and the tool's own rules disagree, the agent names the conflict in its first reply and asks **you**. It does not decide silently in either direction. What you say in the conversation itself always counts more than the brief; that is no conflict.
 
 #### 3. Capability fallback — "if you can't, say you can't"
 
-Some tools genuinely cannot do what a rule asks. *"Delegate to subagents"* means nothing in a tool that has no subagents — a plain API loop, and several MCP clients, simply cannot.
-
-Left alone, that produces silence, and silence there looks **exactly like an agent ignoring you**. So an agent is told to name any directive it cannot follow at all and propose an alternative, rather than pass over it without comment. *Not applicable here* and *ignored* are different outcomes, and only the agent can tell them apart.
-
-You can go one better and pre-empt it, by writing the escape hatch into the directive yourself:
+If a tool cannot do what a rule asks (for example, start other agents), the agent says so and proposes something else. You can write the alternative yourself:
 
 > Delegate implementation to subagents. **If your agent harness can't spawn subagents, say so at the start and propose an alternative.**
 
-Then the alternative is one *you* chose, instead of one invented on the spot. The [project brief template](project-brief-template.md#write-directives-that-can-fail-loudly) has more of this pattern.
-
 #### What you actually see
 
-| Situation | Before | Now |
-|---|---|---|
-| The brief is read and its directives adopted | Nothing on screen. You infer it from the work. | A one-line acknowledgement in the first reply, naming what is being followed. |
-| The brief reached the agent but has no operating directives | Nothing — identical to the case above. | It says plainly that there are none. Which is also how you notice a brief that never arrived. |
-| A directive clashes with the tool's own built-in rules | Silence. One side quietly won. | The clash is named in the first reply and put to you. |
-| A directive this tool literally cannot perform | Silence — indistinguishable from being ignored. | It says it cannot, names which one, and proposes an alternative. |
-| The brief asserts something about the code or the tests that has gone stale | Re-verified before use. | Still re-verified. Authority over *method* was never authority over *facts*. |
+| Situation | What the first reply says |
+|---|---|
+| The brief has rules | One line that names them |
+| The brief has none, or did not arrive | That there are none |
+| A rule clashes with the tool's own | The clash, and a question to you |
+| A rule the tool cannot follow | Which one, and an alternative |
+| The brief claims something about the code or the tests | It is checked before it is used |
 
-And as a shape:
-
-```mermaid
-flowchart TD
-    R["A session starts and the agent<br/>reads your brief"]
-    R --> Q1{"Does a directive clash with<br/>the tool's OWN built-in rules?"}
-    Q1 -->|yes| ASK["ASKS YOU<br/>names the clash in reply one<br/>and puts it to you<br/>· never settles it quietly ·"]
-    Q1 -->|no| Q2{"CAN this tool actually do<br/>what the directive asks?"}
-    Q2 -->|no| CANT["SAYS IT CANNOT<br/>names the directive and<br/>proposes an alternative<br/>· cannot, not will not ·"]
-    Q2 -->|yes| OK["ADOPTS IT<br/>and says so in ONE LINE<br/>in its first reply"]
-    ASK --> YOU["You settle it"]
-    YOU --> WORK["Work starts, and you<br/>knew the rules going in"]
-    CANT --> WORK
-    OK --> WORK
-```
-
-**The short version.** The first makes a dropped rule visible. The second stops the agent deciding things behind your back. The third makes *can't* distinguishable from *won't*.
-
-**And the honest limit.** All three are carried *to* the agent, in what the MCP server hands back when your state is read. They are not something the app can enforce — nothing here can compel a model to speak, any more than [anything compels it to save](#what-it-does-not-do). A model can still say nothing.
-
-That is less of a hole than it sounds, for one reason: the read-back is the cheapest thing in the list, and its *absence* is itself the signal. A first reply that names no rules, on a project whose brief plainly has some, is the thing to notice — and it is far easier to notice in reply one than to reconstruct from an hour of wrong work. What changed is not that failure became impossible; it is that the normal case now leaves a mark, so the abnormal one stands out.
+Nothing can force a model to say this. But its silence in the first reply is easy to notice, much easier than an hour of wrong work.
 
 ### What a standing directive may never do
 
-A fair question at this point: if briefs are being made *stronger*, is that not a way in for someone else's instructions?
-
-No, and the reason is a single line that travels with every brief:
-
 > **A standing directive may narrow behaviour or shape method. It may never widen authority.**
 
-*Delegate rather than build*, *run the tests before calling it done*, *never write into that folder* — all of those narrow or shape, and all of them are followed. Anything that would **grant a capability**, **authorise a push, a purchase or a deletion**, or **lift a confirmation the agent would otherwise ask you for** is refused in a brief exactly as it would be if it arrived in a web page. Being in the brief buys it nothing.
+*Delegate rather than build*, *run the tests first* and *never write into that folder* are followed. Anything that would grant a right, allow a purchase, a push or a deletion, or remove a confirmation is refused in a brief, as it would be on a web page. So the worst that a manipulated brief can do is to make the agent ask you something.
 
-Put that together with the conflict rule resolving to *ask* rather than *obey*, and the worst a tampered-with brief can achieve is **a question addressed to you**.
-
-There is a second line of defence for the case where the brief is not yours to begin with. The elevated framing is withheld entirely when authorship cannot be established — inside a read-only `shared-*` Shared Brain, whose files are written by other people; when the file itself looks forged or badly merged; and when the check could not be completed at all. In each of those the brief is still returned, but labelled as ordinary untrusted material, on exactly the same footing as a handoff. [working-state.md](working-state.md#when-the-brief-loses-the-owner-framing) tabulates the four verdicts and the reasoning behind each.
-
-And two things this is explicitly not. It is **not authentication** — it rests on the facts that nothing writes the file as a side effect of a session and the domain is not a read-only copy, so anyone who can write your `state/` folder can write your brief. And it is **not a claim that the brief is true**: a brief goes stale, so anything it asserts about the code, the tests or the state of the world is re-verified before it is relied on. Authority over *how to work* was never authority over *what is the case*.
+In a read-only Shared Brain, or when a brief looks forged, agents treat it like a handoff: notes to check. The details: [working-state.md](working-state.md#when-the-brief-loses-the-owner-framing).
 
 ### Why this works in any MCP client, not just Claude
 
-This part is worth knowing because it is the reason any of it reaches you at all.
-
-All three of these live in **what the MCP server hands back** when an agent reads your working state — not in the [Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170). That was a deliberate choice, and the difference is large:
-
-| | Reaches | Setup |
-|---|---|---|
-| A **skill** | Claude only | You download a file and install or upload it, per computer, per project |
-| The **bridge response** | Every MCP client that connects — Claude Code, Claude Desktop, Cursor, a local model in LM Studio, whatever comes next | None. It is already there |
-
-So a colleague running an entirely different assistant against the same brief gets the same read-back, the same conflict protocol and the same fallback, without installing anything and without knowing this page exists. Skills remain worth having — the continuity skill is what makes an agent *save* state at all ([Turning it off](#turning-it-off)) — but the discipline for *reading* a brief does not depend on one.
-
-This is the same commitment as [§1c](#1c-nothing-here-is-locked-to-one-ai-one-tool-or-one-company): the parts that decide how your knowledge behaves belong in the open layer, where no single vendor's product decisions can take them away from you.
+These rules are part of the **answer an agent gets from The Curator** when it reads the project, not of a skill. So every connected agent harness gets them, with nothing to install. The skill still helps: it teaches an agent *how* to write a good handoff.
 
 ### What it does not do
 
-- **No handoff writing from the app.** The **Projects** rail slot *shows* the brief, the current handoff and the journal, and it will edit the **brief** — but the handoff and the journal are written by an agent over MCP and by nothing else. That is what keeps a handoff an honest record of what an agent observed, rather than a document two writers take turns on.
-- **No rollups**, and no automatic Done/Decided/Blocked summary across work-streams or across projects.
-- **No migration.** A domain that had memory before v3.48.0 is read exactly where its files are. Moving them under a project folder is something you can do by hand; nothing does it for you, and nothing needs you to.
-- **No automatic capture.** Nothing forces a save at the end of a session; your agent is *guided* to save, not compelled. If a session ends without saving, the next read simply returns the **previous** state — stale, never corrupted, and nothing that was saved is lost. Saving overwrites and costs almost nothing, so the habit to build is **save early and save often**, not one big save at the end.
+- **The app never writes a handoff.** It shows them; only agents write them. You can edit the **brief** and the **foundations**.
+- **No summary across projects.**
+- **No forced saving.** Agents are asked to save, never compelled. If a session ends without a save, the next one gets the **previous** handoff: older, but not damaged. Ask for a save early and often.
 
 ### One brief, many scopes — how the brief and your workstreams relate
 
-This is the thing people get backwards, and getting it backwards costs you something real.
+**There is exactly one brief per project, and every handoff shares it.** The brief holds what is true for all the work: the goal, your rules, firm decisions. A handoff holds where *one* thread of work stands. So do not press several threads into one name "to share the brief": they share it already, and they would overwrite each other. How to name threads: [How to organise your work-streams](#how-to-organise-your-work-streams-scopes).
 
-**There is exactly one brief per project, and every scope shares it.** `project.md` sits at the top of the project's folder, *above* the scope folders — there is no scope segment in its path — and it is returned on **every** read no matter which scope you ask for.
+The brief changes in three ways, each on purpose:
 
-```
-domains/<domain>/state/<project>/
-  project.md                          ← ONE brief. Every scope gets it.
-  <scope>/<machine>/current.md        ← one handoff per workstream, per machine
-  <scope>/<machine>/journal.jsonl
-```
-
-So the division of labour is:
-
-| | Holds |
+| Who | How |
 |---|---|
-| **The brief** (`project.md`) | What is true across *all* the work: the architecture, the standing constraints, how you like your agents to operate, pointers to depth. Changes rarely, deliberately. |
-| **A scope** (`<scope>/…`) | Where *one workstream* stands right now. Overwritten on every save. Churns. |
+| You, in the app | **Agents' brain → the project → What they read → Brief → Edit** (**Write the brief** when there is none) |
+| You, in a text editor | `domains/<domain>/state/<project>/project.md` |
+| An agent, because you asked | *"Write this project's brief from what we just settled."* It replaces the whole brief and marks it as written by an agent |
 
-**Which means: do not collapse your work into a single scope in order to get a shared brief. You already have one.** That instinct is understandable and it is the wrong way round — the brief is *already* shared by every scope, so collapsing buys you nothing, and it costs you the one thing scopes exist for: two workstreams under one scope overwrite each other's handoff. Keep them separate. Three features of one product are three scopes — `checkout-rewrite`, `billing-api`, `mobile-nav` — all reading the same brief. A read that names no scope gets the newest work-stream. Six naming patterns, with the line to paste into your brief for each, are in [How to organise your work-streams](#how-to-organise-your-work-streams-scopes).
-
-**How the brief gets written is different from everything else here.** `save_working_state` only ever writes a scope's handoff, and nothing writes a brief as a by-product of a session. There are exactly three ways it changes, and all three are deliberate acts:
-
-| Route | What it is |
-|---|---|
-| A text editor | `domains/<domain>/state/<project>/project.md` is plain markdown in your own folder — Obsidian, or anything else |
-| The app | **Domains → Projects → Edit brief** ([§10](#projects-inside-a-domain)), seeded from the [template](project-brief-template.md) when the project is new |
-| An agent, on your explicit instruction | `save_project_brief`, which exists so you can say *"write this project's brief from what we just settled"*. It is not something a session does on its own, it replaces the whole document rather than patching it, and it stamps the file with which agent and model wrote it |
-
-That last route records itself for a reason. An agent reading a brief is told to treat its standing directives as **your** instructions given in advance, and a brief an agent wrote at your request still is that — but the file says so, so nothing has to be assumed about where the words came from. [working-state.md](working-state.md#the-brief-can-be-commissioned-and-it-says-so) has the exact provenance line and what it changes.
-
-> One caution, because the brief is the one file with no computer name in its path: if you hand-edit it on two computers between backs up, one edit can be dropped or spliced silently. See [sync.md](sync.md#working-state-and-why-its-path-has-a-computer-name-in-it). Edit it, then back up.
+> The brief is the one file without a computer in its path. If you edit it on two computers between two backups, one edit can be lost. Edit it, then back up.
 
 <a id="writing-a-standing-brief"></a>
 
 ### Writing a brief — what goes where, a template, three examples
 
-*New in v3.76.2.* The brief is the one document every agent reads on every session, in every tool,
-on every computer — so it is worth half an hour. The first question is what belongs in it at all,
-because three places hold text an agent reads, and each has a different job:
+Every agent reads the brief at every start, so it is worth half an hour.
 
-| | **The brief** (`project.md`) | **A handoff** (`current.md`) | **A document** (Foundations) |
+| | **The brief** | **A handoff** | **A foundation** |
 |---|---|---|---|
-| **Holds** | How to work here, and what is settled: the goal, what done looks like, your standing rules, firm decisions, the scope rule | Where *one* thread of work stands right now: next steps, traps hit, open questions | Reference material: architecture, decisions in depth, conventions, a roadmap |
-| **Written by** | You (or an agent, only when you ask) | An agent, on every save | You, or copied from the repository; an agent only when you ask |
-| **Changes** | Rarely, on purpose | Every save — replaced, never merged | When the thing it describes changes — replaced whole |
-| **Read** | On every read, whatever scope is asked for | Only for the scope asked for | *Always read* ones arrive with the brief; the rest by name, when the work needs them |
-| **Size** | Short — a page or two; the app refuses a brief over 32,479 bytes (the largest it keeps whole) | Whatever the session needs | Can be long; that is why most are read on demand |
+| **Holds** | The goal, what "done" means, your rules, firm decisions | Where *one* thread stands: next steps, traps, open questions | Reference: architecture, decisions in depth, conventions |
+| **Written by** | You (or an agent, when you ask) | An agent, at every save | You, or copied from the repository; an agent when you ask |
+| **Changes** | Rarely | At every save | When the thing it describes changes |
+| **Size** | A page or two (at most 32,479 bytes) | What the session needs | Can be long; most are read when needed |
 
-The test: *would this still be true next month, in every thread?* Then it goes in the brief. *Is it
-only true of this thread, this week?* The handoff. *Is it long, and only needed for one kind of
-work?* A document, named in the brief's **Read before you…** list.
+The test: *would this still be true next month, for every thread?* Then it belongs in the brief.
 
-**A template.** The app seeds a new brief with headings ([project-brief-template.md](project-brief-template.md)
-has the full version); this is the shape to aim for:
+**A template** ([the full one](project-brief-template.md)):
 
 ```markdown
 # Project brief — <name>
@@ -6218,7 +3503,6 @@ has the full version); this is the shape to aim for:
 The goal, in two or three sentences, and what "done" looks like.
 
 ## Operating directives
-- Scope rule: <one line from the six patterns>
 - How you want the work done — one imperative line each, with its own fallback
   ("…if your agent harness can't, say so in your first reply").
 
@@ -6229,186 +3513,72 @@ The goal, in two or three sentences, and what "done" looks like.
 - …<kind of work>: `<document>`
 ```
 
-From v4.16.0 the first heading is `## Brief`. A brief written before then with `## Standing brief` keeps working; nothing needs renaming.
+Three short examples:
 
-Three short examples — only the lines that differ matter:
+**1. A solo coding project.** *Brief:* "A billing API for small clinics. Done = invoices, payments and refunds pass the end-to-end suite on staging." *Directives:* "Run `npm test` before calling anything finished; if you can't run commands, list what you would have run." *Firm decisions:* "Postgres, not a document store: refunds need transactions." *Read before you…* "…touch the schema: `architecture.md`."
 
-**1 — A solo coding project, one tool.** *Brief:* "A billing API for small clinics. Done
-= invoices, payments and refunds pass the end-to-end suite on staging." *Directives:* "Save working
-state under scope `main`." · "Run `npm test` before calling anything finished; if you can't run
-commands, list what you would have run." · "Small commits, one change each." *Firm decisions:*
-"Postgres, not a document store — refunds need transactions." *Read before you…* "…touch the
-schema: `architecture.md`."
+**2. A long research or writing project.** *Brief:* "A 60-page report on regional energy storage. Done = six chapters drafted, every claim cited." *Directives:* "Cite only what the `energy` wiki holds; search it before writing a claim; never invent a source." *Firm decisions:* "The audience is policy-makers, not engineers: no equations in the text." *Read before you…* "…draft a chapter: `outline.md`, `style.md`."
 
-**2 — A long research or writing project.** *Brief:* "A 60-page report on regional energy
-storage. Done = six chapters drafted, every claim cited." *Directives:* "Save working state in ONE
-scope per session named `session-YYYY-MM-DD-topic`." · "Cite only what the `energy` wiki holds —
-search it before writing a claim; never invent a source." · "Write in the voice set out in
-`style.md`." *Firm decisions:* "The audience is policy-makers, not engineers — no equations in the
-body." *Read before you…* "…draft a chapter: `outline.md`, `style.md`."
-
-**3 — Two agent harnesses on two computers.** Add to whichever brief you have: "Each agent saves under
-its own scope, named for its tool; never save under another agent's scope." · "When you resume a
-handoff written by another agent harness or on another computer, say so and check its next steps against
-this checkout (`git log`, the tests) before acting." · "When I hand work over, open `latest` and
-tell me which scope and computer you opened." Everything else about the second computer is the
-[setup checklist](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do),
-not the brief.
-
-**How you know it landed:** the agent's first reply names, in one line, the rules it is adopting
-([Read-back](#1-read-back--say-what-rules-youre-following)). A reply that names none, on a brief
-that has some, means the brief did not reach it.
+**3. Two agent harnesses on two computers.** Add: "When you continue a handoff written by another agent or on another computer, say so and check its next steps against this copy of the files before acting."
 
 ### One domain, one project, or one more work-stream?
 
-Three levels, and three different questions. The mistake worth avoiding is reaching for a new
-**domain** when what you wanted was a new **project** — that splits your knowledge in two, and
-neither half can then see the other's wiki.
-
 | Make a new… | When | What it costs |
 |---|---|---|
-| **Domain** | The *knowledge* is genuinely separate — a different product, a different client, a body of reading you would not want mixed into the first one's wiki | A domain has its own wiki, schema and graph. Nothing links across the boundary, and a conversation in one cannot see the other. This is the same judgement as [§10](#10-manage-your-domains) |
-| **Project** | The knowledge is shared but the *work* is not — two things you are building against the same reading, each wanting its own brief and its own history | Almost nothing. Projects share the domain's wiki and cost one folder under `state/` |
-| **Work-stream** (a scope) | Same project, a separate thread of work — a feature, a migration, a rewrite | Nothing. Work-streams are how one project runs several threads without them overwriting each other's handoff |
+| **Domain** | The *knowledge* is separate: another client, another subject | Its own wiki. Nothing links across, and Ask sees one at a time |
+| **Project** | The knowledge is shared, the *work* is not | Almost nothing |
+| **Work-stream** (another name to save under) | The same project, a separate thread of work | Nothing |
 
-Worked through: a consultancy keeps one domain per **client**, because that is where the reading
-and the wiki diverge. Inside the `acme` domain sit two **projects**, `lumina` and `pricing-model`
-— different builds with different briefs, both able to cite the same wiki page about
-Acme's market. Inside `lumina` sit three **work-streams**: `main`, `voice-rewrite` and
-`campaign-q4`. And each work-stream holds one handoff per computer you work on.
+Example: a consultancy has one domain per **client**. In the domain `acme` are two **projects**, `lumina` and `pricing-model`, with their own briefs and the same wiki. In `lumina`, two threads run side by side. Each has one handoff per computer.
 
 ```mermaid
 flowchart TD
-    D["DOMAIN — acme<br/><i>knowledge: one wiki, one schema</i>"]
+    D["DOMAIN — acme<br/><i>one wiki</i>"]
     D --> P1["PROJECT — lumina<br/><i>one brief</i>"]
     D --> P2["PROJECT — pricing-model<br/><i>one brief</i>"]
-    P1 --> S1["WORK-STREAM — main"]
-    P1 --> S2["WORK-STREAM — voice-rewrite"]
-    P2 --> S3["WORK-STREAM — main"]
-    S1 --> M1["laptop<br/>handoff + journal"]
-    S1 --> M2["studio<br/>handoff + journal"]
-    S2 --> M3["laptop<br/>handoff + journal"]
-    S3 --> M4["laptop<br/>handoff + journal"]
+    P1 --> S1["THREAD — claude-code"]
+    P1 --> S2["THREAD — voice-rewrite"]
+    P2 --> S3["THREAD — claude-code"]
+    S1 --> M1["laptop: handoff"]
+    S1 --> M2["studio: handoff"]
+    S2 --> M3["laptop: handoff"]
+    S3 --> M4["laptop: handoff"]
 ```
 
-Read it from the bottom and it is the whole rule: **a handoff belongs to one computer**, a
-work-stream gathers the computers, a project gathers the work-streams and holds the one brief
-they all share, and a domain gathers the projects and holds the knowledge they all read.
-
-**Before v3.48.0 the middle level did not exist**, so a domain *was* a project — which is why you
-may have domains today that were really one body of knowledge with several builds inside it.
-Nothing is moved for you, and nothing needs moving: a domain that had state before the update
-reads as one project named after the domain and keeps working exactly as it did, including on
-your other computers if they have not been updated yet. When you want a second project, add it in
-**Domains → Projects** ([§10](#projects-inside-a-domain)).
-
-**Two hard edges.** The **domain** you name must already exist — an unknown one is refused, not
-created, because a folder with no `CLAUDE.md` is invisible to the app and to every tool, so state
-saved there would go unseen. And an unknown **project** name is refused too, with a list of near
-matches beside it: nothing creates a project as a side effect of saving into it.
+A domain that had handoffs before v3.48.0 shows them as one project with the domain's name. Nothing was moved, and nothing needs to be. Add a second project in **Agents' brain** with **+ New project**. Saving never creates a domain or a project: a wrong name is refused, with similar names beside it.
 
 ### Resuming — the one line to learn
 
-Say the project's name.
+In an agent harness that has the project's instruction file, say:
 
-> *"Resume Lumina."*
+> `continue`
 
-What an agent with the [continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170)
-installed does with that:
+Elsewhere, name the project (*"Resume Lumina."*) or paste **Copy "continue" prompt** from the project's page. What the agent does:
 
-1. **You named a project, so that wins.** If you did not name one, it looks for a
-   **`.curator-project`** file in the folder it is working in, or a parent of it — one line,
-   holding `domain/project` — and reads that. (A bare `project` is still understood, but nothing
-   the app or the widget writes uses it: a name on its own can become ambiguous the day a second
-   domain gets a project of that name, and the agent refuses rather than guesses.)
-2. **If there is still no name, it lists your projects and asks you.** It does not pick one. An
-   agent that guesses wrong does not merely read the wrong handoff; the save at the end of that
-   session overwrites it.
-3. **Then it reads that project's brief and its `latest` work-stream** — the one most recently
-   written, whose name you therefore never have to remember.
-
-**Copy marker line**, in Domains → Projects, gives you the exact line to paste into a repository's
-`.curator-project` file, which is what turns step 1 into *the agent already knew*.
+1. If you named a project, it takes that one. Otherwise it looks for a **`.curator-project`** file in its folder or a folder above: one line, `domain/project`. Setup writes it; **Copy marker line**, in **Your brain → the domain → ··· › Projects… → Manage**, gives you the line for pasting.
+2. Without a name it lists your projects and asks. It does not guess.
+3. It reads the brief, the foundations marked **Always read** and the newest handoff.
 
 ### Foundations — the files that travel with a project
 
-Working state (above) and the wiki (§9) are two kinds of context, and until v3.59.0 they were the
-only two The Curator carried for you. A third kind was missing: the documents a project is
-*built against* — its architecture, its firm decisions, its conventions, its roadmap — which have
-always lived as plain files in a code repository, verbatim, and were invisible to any agent that
-had not personally checked that repository out. **Foundations** is that third kind, added in
-v3.59.0: foundations copied — or, for a project with no repository, written by an agent
-you asked to write them — into `state/<project>/foundations/`, so they back up and travel exactly
-like your working state, and so any agent can read them in the same one-call session start that
-already fetches the brief and the latest handoff.
+**Foundations** are the documents a project is built on: architecture, firm decisions, conventions, a roadmap. They are kept **word for word** and travel with Backup, so every agent on every computer can read them, also where the project's repository is not.
 
-![Three source boxes — Foundations (foundations, verbatim, freshness by sha256), Working
-state (brief, handoff, journal — already one MCP call away) and The wiki (compounded knowledge,
-travels via back up, searchable) — feeding down into a single get_project_context() call, which
-returns one bootstrap payload: the brief, the latest handoff, and the foundations index plus any
-documents changed since the caller last saw them. A dashed loop-back arrow shows a returning
-session passing back the sha256 hashes it already holds — recorded from its previous save's
-"Foundations read" section — so the next bootstrap sends only what changed, never the whole set
-again.](images/curator-context-model.svg)
+![Three source boxes, Foundations, Working state and The wiki, lead into one call, get_project_context, which returns the brief, the latest handoff, the list of foundations and the text of those that changed since the caller last read them.](images/curator-context-model.svg)
 
-*The three kinds of context, and the one call that opens all of them. Volatile state and
-compounded knowledge already travelled; foundations is what closes the gap — a foundation
-that used to exist only inside a checkout now travels with the project too.*
+**What belongs there:** what every agent should have read before it proposes anything, and what changes with releases, not with days. Not the state of the work (a handoff) and not knowledge you want to search (the wiki). One document may have 512 KB; a project should stay within 200 KB together, and the app tells you when it does not.
 
-**What counts as a foundation, and what does not.** A foundation is a document you would want any
-agent — on any computer, in any harness, on the first message of a cold session — to have read
-before it proposes anything: the architecture, the standing decisions, the conventions, the
-roadmap, the API surface, a user-facing guide. It is **not** a place for volatile state (that is
-tiers 1–3, above) and it is **not** a place for compounded knowledge that should be searchable and
-cross-linked (that is the wiki). The practical test is durability: a foundation changes on the
-order of releases, not on the order of sessions, and it is meant to be read in full rather than
-searched. Each document is capped at 512 KB (a larger save is refused — a foundation
-cannot be honestly trimmed) and a project's foundations are capped at 200 KB in total (an
-over-budget save is *accepted and disclosed*, never silently refused, for the same reason a
-handoff is never refused: a rejected save loses the document outright).
+**Where a document comes from** is kept for each one:
 
-**Every document has its own source, since v3.69.0 — a project is no longer one thing.** Through
-v3.68.0 a project held documents of one "ownership" only. That rule is retired: a project can now
-hold documents **written** here, **copied** in once, and **copied** from any number of folders
-and GitHub repositories (up to 8 sources), all at once. What survives unchanged is the single-writer
-rule, now checked per document rather than per project:
+| Kind | Who changes it | How it stays current |
+|---|---|---|
+| **Written**, or **copied once** | You in the app, or an agent you asked | When somebody edits it |
+| **Mirrored** from a folder or from GitHub | Only its source. An agent that tries to save over it is refused | The copy is compared with the source and replaced |
 
-| Kind | Who writes it | How it stays fresh | What a "stale" mark means |
-|---|---|---|---|
-| **Written** / **copied** (kept here) | You, or an agent you asked — the same commissioned-only rule the brief follows | Whoever you next ask to update it, again on your instruction. Nothing regenerates it automatically | Not applicable — there is no second copy to compare against, so a kept document is never marked stale |
-| **Mirrored**, from a folder or GitHub | Its source is the source of truth. The app/MCP only *mirrors* — a byte-for-byte copy, never an edit | Refreshing that source re-reads each copied file, compares its sha256 against the stored copy, and copies over anything that changed | The stored copy's sha256 no longer matches the file at the recorded path — either it changed there, or that source is not reachable from this computer |
+> **In v4.19.0 the project's page has no button that reads a mirrored document again, and none that deletes a document.** If a mirrored document has changed at its source, ask an agent to save the new text as a document with a new name.
 
-A save to a copied document's slug is refused — *"edit it there and refresh"* — but a save under
-a **new** slug always succeeds, in any project, including one that mirrors: `save_foundation` and
-the app's own **Write a document** create, they never overwrite a mirrored document.
+**What an agent gets:** always the list of all documents, with their size; the full text of those marked **Always read**, up to the reading budget; every other one when it asks for it by name. **Being "When needed" is not being hidden.** Two or three documents marked **Always read** are a good plan; twelve are too many.
 
-**What an agent actually gets, and how you choose it** *(v3.62.0)*
-
-Until v3.62.0 a bootstrap sent every document a session had not seen. That is right for four
-documents and wrong for twenty — a session then opens with twenty documents most of which have
-nothing to do with the work in front of it, and the reading budget starts dropping documents
-nobody chose to drop. So the choice is now yours, one start state per document, set in the
-**What they read** of the Projects page (Pro: the documents table's **At start** column):
-
-| What the agent is handed | Which documents |
-|---|---|
-| **The index** — every document's title, role, size and freshness | **Always. All of them. Every call.** Nothing suppresses it |
-| **The full text** | The ones you marked **Always read** (`read-first` on disk) |
-| **The full text, on request** | Everything else, the moment the agent asks for it by name |
-
-**Being "When needed" is not being hidden**, and that distinction is written into the tools
-themselves: an index row with no text is *a document waiting to be asked for, not one that is
-missing*. An agent that reported "this project has no decision log" while `decisions.md` sat in the
-index would have told you something false about your own project — so the tool description, the
-continuity skill and the instructions block all say so in as many words.
-
-**Mark sparingly.** The marked set is sent every session, so it is the one that costs. Two or three
-documents is a reading plan; twelve is the old behaviour with extra steps, and the block tells you
-when the marked set has grown past what one session's reading can carry.
-
-**Which document for which kind of work goes in the brief, not in a checkbox.** Your brief
-has a **"Read before you…"** section for exactly this — one line per kind of work, naming the
-document to open:
+**Which document for which work** goes into the brief:
 
 ```markdown
 ## Read before you…
@@ -6418,385 +3588,94 @@ document to open:
 - …write or review code: `conventions.md`
 ```
 
-An agent is told to consult it and open what it names; where it is empty, the documents' roles are
-the next best signal. **Marking works on a copied document too** — the mark lives in The
-Curator's own index rather than in the document, so your checkout is untouched, a refresh still
-compares byte for byte, and the mark survives the refresh: the repository owns the text, you own
-the reading order.
-
-**The teaching path — three tool calls, and the order they are learned in.**
-
-1. **`get_project_context`**, once, at the start of a session — the diagram above. It replaces the
-   older two-step "read state, then separately go find the docs" and returns the brief, the latest
-   handoff, the full foundations **index**, and the text of whatever you marked Always read — in one
-   response.
-2. **`get_project_context` again with `slugs`**, whenever the work touches a document's subject:
-   *"open `decisions.md` before we re-litigate this"*. It returns those documents whole, on top of
-   what the bootstrap already sent. *(This is not a separate tool — the MCP server still has 24.)*
-3. **`save_working_state`**, carrying `foundations_read` — the sha256 of every foundation the
-   session actually read — so the *next* session can tell what changed since this one.
-
-`save_foundation` is deliberately not in that path. It exists, and an agent may use it, but **only
-when you have asked it to** — write or update this document — in the same way `save_project_brief`
-already required an explicit instruction for the brief. A session that reads foundations
-correctly all the way through never has to call it.
-
-**How Foundations read, in the app.** On the Projects page they are the **What they read**'s
-**Foundations** row — *"9 documents · 2 always read, 7 when needed"* — with **Add**; in Pro, a table
-(**Document · Source · At start · Tokens · Updated**) whose **At start** cell is the picker. Pressing
-a document opens it in the [reader](#reading-a-handoff), the same right-hand panel a handoff or a
-wiki page opens in. **The start state works on a copied document as well as one kept here** — it
-changes The Curator's own index and never the document, so it cannot make the app a second writer
-of a file your repository owns. A source that is not reachable from this computer shows why in place
-of a working button, rather than offering a control that would fail. *(Until v4.3.0 this was step ①
-**Foundations** of the Context page.)*
-
-**What this tier does not do.** Nothing selects which documents belong in a project automatically —
-you, or an agent you asked, decide what is canonical. Nothing summarises a document with an LLM on
-the way in or out — a foundation is stored and returned verbatim. **Always read / When needed /
-Hidden is always a choice you make or apply** — nothing changes a document's start state on its own;
-see *Fit them to the budget*, below, for the one thing that proposes a plan for you to approve. A
-project with nothing marked behaves exactly as it did before v3.62.0 — every document, up to the
-budget. And refreshing a folder source still needs the checkout on the computer that has it; the
-copies travel everywhere, the comparison does not. *(Before v3.61.0 the app had no editor for a
-curator-owned foundation at all — writing one was an agent action, on your instruction, over MCP,
-and only over MCP. The next section is what changed.)*
+For the curious, the three calls behind it: `get_project_context` at the start (brief, newest handoff, list, marked documents); the same with `slugs` to open a document by name; `save_working_state` with `foundations_read`, so the next session knows what changed. `save_foundation` writes a document and is used **only when you ask for it**.
 
 <a id="three-start-states-and-suggest-a-reading-plan-v3652--v3670"></a>
 
 #### Three start states, and "Fit them to the budget" *(v3.65.2 → v4.13.0)*
 
-Since v3.65.2, every document has one of **three** start states, not a two-way flag — in Pro's
-documents table the column is **At start**. *(The words on screen changed in v4.3.0; on disk they
-did not.)*
+**Always read**, **When needed** and **Hidden** are set in **What they read › Foundations**, in each document's row ([what each means](#how-to-choose-the-right-context)). A hidden document is still given to an agent that asks for it by name.
 
-| State | What it means |
-|---|---|
-| **Always read** *(was: read first)* | Its text arrives with every session, within the reading budget (below) |
-| **When needed** *(was: on request)* | Listed in the index; the agent opens it by name when the task needs it |
-| **Hidden** *(was: not at start)* | Kept and copied, but not listed at session start at all — name it in the brief's *"Read before you…"* if an agent should still find it |
-
-An agent that asks for a **Hidden** document by name still receives it in full — the state
-only controls what is handed out automatically at the start of a session.
-
-**Fit them to the budget** (v4.13.0, in the **Foundations** drawer on What they read,
-in both layouts) proposes a start state for every document, without changing anything until you
-apply it — a preview of *Now · Proposed · Why*, then **Apply N changes** or **Discard**. It runs
-the free arm below. *(From v3.67.0 to v4.12.x it was **Suggest a reading plan**, Pro only, with
-two arms side by side:)*
-
-- **Suggest (free)** needs no API key. It follows your brief's *"Read before you…"* list (those
-  documents stay **When needed**, because you have already said when to open them), each document's
-  own role and size, and your reading budget — documents your brief marks as architecture,
-  decisions or conventions are proposed **Always read** while they still fit the budget, and never
-  when a single one is larger than half of it; a stale roadmap over 64 KB is proposed **Hidden**; a
-  document you already keep **Hidden** stays there.
-- **✨ Suggest with AI** asks your [AI model](#ai-jobs-and-the-one-model-v3670) to read each document's
-  title, role, size and opening lines — **never whole documents** — and shows what the run will
-  cost before it runs and what it cost after. With no API key the button is disabled and links
-  to Settings › AI model & keys; the free arm always works regardless. The What they read tab no
-  longer offers this arm since v4.13.0.
-
-Until v4.13.0 the result was a **Suggested** column next to the real one — nothing was written until
-you pressed **Apply suggestion**.
-
-**Read-only copy from GitHub and Add from folder now start with nothing ticked.** Through v3.65.2 a scan
-pre-ticked the four canonical roles (architecture, decisions, conventions, roadmap); since v3.65.3
-a scan lists what it found, sized, with nothing ticked — you choose what to copy, and the copy
-control stays off until at least one document is ticked.
+**Fit them to the budget**, below the list, proposes a state for each document and shows *Now · Proposed · Why*. It costs nothing and uses no AI: it looks at your brief's *"Read before you…"* list, each document's role and size, and your reading budget. Nothing changes until you press **Apply N changes**.
 
 ### Start a project
 
-*New in v3.61.0.* Creating a project — **Domains → Projects → New project** — asks a second
-question, right below the brief: **where do this project's first documents come from?** This is a
-convenience for the moment of creation, not a lasting commitment — **since v3.69.0 it no longer
-decides what the project is allowed to hold**: whatever you pick here, the What they read tab's add doors
-stay open afterward, and you can add more written, copied or copied documents, from
-any number of sources, at any time.
+Press **+ New project** in **Agents' brain**, give it a name and a domain, and press **Create project**. On its page you then do three things, in any order:
 
-| Choice | What happens | When to pick it |
-|---|---|---|
-| **Curator keeps them** *(the default)* | Four skeleton documents are seeded immediately — `architecture.md`, `decisions.md`, `conventions.md`, `roadmap.md` — each a **prompt to answer**, not a fact. Optionally, on this same form, **start from files** — pick one or more existing `.md`/`.txt` documents from your computer and each becomes a real document alongside the seeds (untick "seed the four skeletons" if you don't want those too) | You have no repository yet, or the project is not code at all — research, a client engagement, a body of reading |
-| **Read-only copy from a repository on this computer** | A path field plus **Find documents** scans that checkout for candidate files and offers them as checkboxes, each with a role you can correct — the checkout becomes this project's first source | You already have an architecture doc, a decisions log, or similar, checked in — or just sitting in a folder, whether or not that folder is a git repository |
-| **Mirror a GitHub repository** *(new in v3.65.0)* | Give it `owner/repo` — the https:// or git@ URL git itself prints works too — and, optionally, a branch and a folder inside it, then press **Find documents**. The Curator lists what it found over the network, sized, with the same running budget total as the local arm and (since v3.65.3) nothing pre-ticked, and copies whichever documents you tick the moment you confirm — no checkout on this computer required | You want a read-only copy on a computer that has never cloned the repository — a second Mac, a fresh install, a computer set up for agent work only |
-| **Decide later** | Nothing is written. The same choice reappears the first time you open this project's Foundations step, and both doors are open from the start regardless | You are not sure yet, or you are creating several projects at once and do not want to stop for each one |
+1. **Setup for this project**: the project's folder, its instruction file, your agents ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
+2. **What they read › Brief › Write**: what the project is and how to work on it.
+3. **What they read › Foundations › Add a document…**, if it has any:
 
-**Choosing the folder.** Beside the typed-path field sits a **Choose folder…** button — the same
-native picker Settings uses to point at your brain, opened for reading only: it hands back
-a path and touches nothing else, unlike the Settings picker, which also repoints where your whole
-wiki lives. On a build or platform with no native picker at all, the button is **withheld** and a
-line under the field says so, rather than offering a control that can only refuse — type or paste
-the path instead. An instruction line above the two controls names the order: *"Point at the folder,
-then tick the documents to copy."*
+| Choice | What happens |
+|---|---|
+| **From this computer** | Pick a folder (it need not be a git repository). The app lists the documents it finds; tick what belongs. **Copy once**, or **Keep in sync with this folder** |
+| **From GitHub** | Name a repository (`owner/repo`), and a branch or folder if you like. Tick the files. It reads with a GitHub token you saved in [Settings](#github-read-only-token), or Backup's; you never type one here |
+| **Write one here** | An editor, like the brief's |
+| **Ask your agent to draft them** | Copies a request for your agent. It shows you each document before it saves |
 
-**Onboarding a project that already has its documents.** The "Read-only copy" path above is not only for a
-brand-new checkout with nothing in it yet — point it at the folder where your architecture doc,
-decision log and roadmap **already live**, and **Find documents** goes looking for them itself,
-rather than making you type every path by hand. It looks in three places: anything under a `docs/`
-or `doc/` folder; anywhere in the tree, a file whose *name* says what it is — `architecture.md`,
-`decisions.md`, `adr-0012.md`, `CONTRIBUTING.md`, `roadmap.md`, `README.md`, and so on; and every
-document inside a folder literally called `adr`, `adrs`, `decisions`, `architecture` or `rfcs` — the
-layout a lot of real repositories already use. Nothing it finds is guessed *content* — the checkbox
-list shows you the path, the document's own first heading, its size, and how long ago it was last
-touched, and you tick what belongs. If it misses one, a typed path field beside the list adds it by
-hand. **The folder does not need to be a git repository at all** — a plain folder of documents works
-exactly as well as a mirror source; the only difference is that the Foundations table then shows the
-source path with no commit beside it, because there is no commit to show.
+The app looks under `docs/` and `doc/`, in folders called `adr`, `decisions`, `architecture` or `rfcs`, and for names such as `architecture.md`, `roadmap.md` or `README.md`. Nothing is ticked for you. A file over 512 KB cannot be added. If the ticked files go over 200 KB together, a line says so; it does not stop you. If GitHub cannot be read, the message says which token was used and why, and nothing is changed.
 
-**What is ticked by default, and why.** A scan of a real repository routinely turns up twenty or
-thirty matching files — every doc in a `docs/` folder, every ADR, every README. Ticking all of them
-by default once copied **25 documents · 1,875 KB** against the 200 KB project budget on the
-maintainer's own repository, nine times over it, including files nobody meant to hand an agent. So
-only the four **canonical roles** — architecture, decisions, conventions, roadmap — start ticked;
-everything else (API references, guides, a README, a changelog) is listed, sized, aged and one tick
-away, but starts **unticked**. The running count under the list — *"4 of 25 ticked · 186 KB of a
-200 KB budget"* — makes the twenty-one untouched rows a visible decision rather than something you
-missed. Ticking or unticking a row never scrolls the list back to the top, even on a long one.
+**In Your brain**, a domain's **··· › New project…** creates a project in one form with its brief, and also asks where its first documents come from: **The Curator keeps them** (four skeletons to fill: architecture, decisions, conventions, roadmap), **Mirror a folder on this computer**, **Mirror a GitHub repository**, or **Decide later**.
 
-**The budget line is a warning, not a wall.** Ticking past 200 KB does not block you — the store
-accepts an over-budget project and discloses it — but a line appears (and never folds) naming the
-real consequence: *"Over the 200 KB budget: agents receive 120 KB per session and the rest is
-dropped, last in reading order first."* Past the project total, a session bootstrap still has its
-own, smaller budget, and drops whole document bodies — last in reading order — before it drops
-anything else.
-
-**How old each candidate is.** Every row in the checkbox list carries a freshness dot and a word —
-*"updated 3 months ago"* — taken from the source file's own last-modified time, on the same scale
-the rest of the app uses. It is information only: an old document is still offered, still ticked or
-not by the same rule, and the list is never reordered by age — the sort stays role, then path.
-
-**Deleting a document.** *New in v3.61.1, a trash icon on every row since v3.69.0.* Every row —
-written, copied or copied — carries its own delete icon (a kept document also carries a pencil
-that opens the editor, which has its own **Delete** sharing the same confirmation). Pressing it
-opens a confirm strip in place, under the table — never a dialog — naming exactly what happens: for
-a copied document, *"Stop mirroring **decisions.md**? The copy is removed and your agents stop
-reading it; the file at its source is untouched. A refresh will not bring it back — re-add it from
-the checklist if you want it here again."* Confirming removes that one document from the project
-without touching the original, and without touching any other document — there is no bulk removal.
-**Deleting a source's last document removes that source from the project too**, in the same
-action. The editor's **Delete**, for a written or copied document, reads differently and means it
-literally: *"It cannot be undone from inside The Curator; if you back up, a git client can still
-recover it."*
-
-**The GitHub arm never asks you to type a token.** A radio beside the repository field chooses
-*which stored token to read with* — the dedicated, read-only `githubReadToken` in Settings, or
-Backup's own token — and The Curator reads that token from the file it lives in; there is no
-password field anywhere in this form, and there never will be, because a form that could become the
-first credential path into the app is refused by design. If the read is refused, the message says
-which token was used and why (no token saved yet, rate-limited, the repository or branch not found,
-the tree too large to list) and never the token itself. A remote candidate carries no age — a git
-tree has no last-modified time the way a local file does — so one line above the list says so, once,
-rather than twenty-five rows each carrying a dash where the age would be. **Nothing is written until
-every ticked document has been read successfully:** a wrong owner, repository, branch or folder
-leaves the project exactly as it was, free to try again.
-
-The banner after creation says which one fired — *"Created project lumina · 4 skeletons seeded"*,
-*"· 3 documents copied"*, or *"· documents: decide later"* — and, if the project itself was
-created but its foundations could not be (an unreachable checkout, say), a second, un-folded line
-names the reason: the project always exists after this action, never half of one.
-
-An existing project with no foundations yet is not stuck with whatever you picked, or did not pick,
-at creation — the same two-way choice (Curator-kept or copied; "decide later" makes no sense once
-you are already looking at the empty block) is offered again from the What they read tab's **Foundations** on the
-Projects page, the moment you open it and it finds no manifest.
-
-**What a skeleton actually is.** Not a template you fill in blanks of — a real markdown document,
-with real `##` headings, whose first line is a visible banner: *"Skeleton — not yet written. Answer
-the prompts below and delete this line. An agent writes one only when you ask it to."* Under each
-heading sits a question, not a fact — "What are the three or four decisions that would surprise a
-new member?" rather than an invented answer. Nothing in The Curator ever answers those
-questions for you. An agent may, but **only when you have asked it to**, exactly as it would before
-touching your brief: it calls `save_foundation` with `commissioned_by_owner: true` — the
-same flag `save_project_brief` has required since v3.48.0 — and there is no soft failure mode
-around that flag; the tool refuses outright without it. The agent-instructions block ([§13b, "Making
-sure your agent actually does it"](#making-sure-your-agent-actually-does-it)) now carries one more
-paragraph saying exactly this, plus one more line: if the project has a repository, export the
-filled document into its own `docs/` folder on the first commit — so a document that started life
-inside The Curator ends up back where a foundation belongs, checked in beside the work it describes.
-
-```mermaid
-flowchart TD
-    C["Create a project<br/><i>Domains → Projects → New project</i>"]
-    C --> Q{"Where do the<br/>foundations live?"}
-    Q -->|"Curator keeps them"| SEED["4 skeletons seeded<br/><i>architecture · decisions ·<br/>conventions · roadmap</i>"]
-    Q -->|"Mirror from a repository"| MIRROR["Documents copied<br/>byte-for-byte from the checkout"]
-    Q -->|"Decide later"| LATER["Nothing written —<br/>asked again from the block"]
-    SEED --> FILL["An agent fills each skeleton,<br/>ONLY on your instruction<br/><i>save_foundation, commissioned_by_owner: true</i>"]
-    FILL --> EXPORT["If there's a repository,<br/>exported into its docs/ on the first commit"]
-    MIRROR --> STALE["Stays fresh via Refresh from repo —<br/>never edited in place"]
-```
-
-**Editing a foundation, in the app.** Only a **written or copied** document can be edited here — a
-copied one is refreshed from its source, so editing it in the app would be immediately
-overwritten by the next refresh; the app says so and points you at the source instead (the pencil
-is withheld on that row). Every project, copied or not, keeps **Write a document** in the block's
-own header (renamed from **Add document** in v3.68.0), so a new document can always be written, no
-matter what else the project already holds. Either one opens an editor **in place of the table**, inside the same
-fold — the brief's own pattern — with the document's title and role, a plain-text box that
-renders in the same monospace face as everywhere else code-shaped text appears in this app, and a
-live byte counter. **Save** is disabled past **512 KB** — a foundation cannot be honestly
-trimmed, so this is a wall, not a warning — and a project nearing its **200 KB** total budget is
-told so without being stopped, the same "disclose, never refuse" rule a handoff already follows.
-Filling in a skeleton and saving it **clears the skeleton mark** — the next read of that document is
-an ordinary foundation, banner and all, exactly as if you had deleted the first line yourself.
-**Delete** sits in the editor's own footer, behind a confirmation naming the document, for the
-occasional skeleton you decide the project does not need.
-
-**Write a document** offers two ways to start that editor, side by side: an **empty editor**, or
-**Choose a file…**, which reads a `.md`/`.txt` file straight off your computer into the editor's
-text box so you can review it before anything is saved. That file is read in your browser and
-never uploaded — **Save** sends only the text in the box, the same way it would for anything you
-typed — and a file over the 512 KB wall is refused before it is even read, naming both sizes.
-The slug, title and role are guessed from the file (its basename, its first `# ` heading, and the
-same role guess the repository scan uses) and are yours to correct before saving. Picking a file
-whose slug matches an existing skeleton **replaces that skeleton** and clears its mark — the
-banner says so, so you are never left wondering whether you overwrote a document.
-
-**Getting an existing document into a project — several ways in, not one.** Before v3.61.0 there
-was exactly one: asking an agent to write it.
-
-| Way in | What actually happens | When to use it |
-|---|---|---|
-| **Add from this computer** (What they read → Foundations → **Add**) | Tick documents from a folder scan and either copy them in once, or keep the folder in step — your choice, appended to what is already there | You are adding one or more existing files, from anywhere on this computer |
-| **Add from GitHub** (What they read → Foundations → **Add**) | Tick documents found in a GitHub repository and read-only copy them in, appended to what is already there | The document already lives in a repository you want The Curator to keep re-reading from |
-| **Choose a file…**, inside **Write a document**'s editor | Read from your disk into the editor, shown to you, saved only when you press **Save** — a kept copy from here on, with no source to refresh from | You want to review or trim the text before it is saved, not just copy it in whole |
-| **An agent's commissioned save** | An agent writes or updates it with `save_foundation`, **only when you ask** — works in any project, including one that mirrors, as long as the slug is new | You want an agent to draft or fill the document from what you've just discussed, rather than typing or pasting it yourself |
-
-**Asking, without composing the request yourself.** The Foundations block's **Copy the drafting
-request** puts a ready-made ask on your clipboard — naming this project, its actual unfilled
-documents, and the `save_foundation` / `commissioned_by_owner` gate — the exact same sentence in
-every harness, because it comes from one pinned template rather than being retyped per screen.
+**A skeleton** is a document with questions instead of answers, and its first line says so. The Curator never answers them. An agent does, but only when you ask.
 
 ### Making sure your agent actually does it
 
-Everything above assumes the agent *reaches for* the continuity skill. On some harnesses it does
-not — and when it does not, nothing is read, nothing is saved, and there is no error to see.
-Measured on 2026-09-10 across 16 headless runs (one task, N=4 per arm): with the skill alone, an
-agent on **Claude Code** saved in **0 of 4** runs; with a short block pasted into the file that
-harness loads every session, **3 of 4**. On **opencode**, which loads the skill itself, it was
-**4 of 4** either way — there the block buys nothing.
+An agent saves only if something reminds it. **The project's instruction file is what does that**: a short section in `CLAUDE.md` or `AGENTS.md`, which the agent harness loads at every start. **Setup for this project** writes it, after a preview ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
 
-**The block changed in v3.76.0, and was measured again.** It used to tell every tool to save under
-`main`, so two tools on one computer overwrote each other's handoff. It now tells each tool to save
-under a scope **named for itself** — `claude-code`, `antigravity`, `opencode`, or its own name — and
-to record that name as `harness`. Re-measured on 2026-09-25 (Claude Code, headless, Haiku 4.5, the
-whole copied text in `CLAUDE.md`, 8 runs each): a draft of the new text saved in **7 of 8** runs,
-the same as the old one did that day. But only **2 of those 7** saves landed in the tool's own scope
-— the rest set `harness` correctly and still saved under `main`. So The Curator changed too: since
-v3.76.0 a save that names no scope but names its tool lands in **that tool's scope**, and the
-shipped text (one sentence changed to match) was measured again the same day, with that default:
+**Why a skill alone is not enough.** Measured on 10 September 2026 (one task, four runs each): an agent in **Claude Code** saved in **0 of 4** runs with the skill alone and in **3 of 4** with the instructions as well. **opencode**, which loads skills by itself, saved in **4 of 4** either way.
+
+**To paste it yourself:** **Copy agent instructions**, in **Your brain → the domain → ··· › Projects… → Manage**, copies the section with this project's names in it. Paste it **at the very top** of the file your agent harness reads:
+
+| Your agent harness | Paste it into | Watch out for |
+|---|---|---|
+| Claude Code | `CLAUDE.md` | |
+| Codex | `AGENTS.md` | the file is **cut off at 32 KiB**, silently |
+| opencode | `AGENTS.md` | it reads `CLAUDE.md` too |
+| Gemini CLI | `GEMINI.md` | `AGENTS.md` only if you add it in its settings |
+| Antigravity | `AGENTS.md` (or `GEMINI.md`) | it does **not** read `CLAUDE.md`; each file is cut off at 24,000 bytes |
+| Cursor | `.cursor/rules` | it reads `AGENTS.md` too |
+| GitHub Copilot CLI | its own instructions file | it reads `CLAUDE.md` and `GEMINI.md` too |
+| Zed | **`.rules`**, else `AGENTS.md`, else `CLAUDE.md` | **the first one wins**: beside an `AGENTS.md`, a section in `CLAUDE.md` is never read |
+
+**Check it:** the project's **Agent harnesses** tab says for each file whether the section is there and current ([§13e](#13e-connecting-an-agent-harness-in-the-app)); `my-curator doctor` says the same in a terminal. The best check is the agent's first reply: it should name the rules of your brief.
+
+**What the section says** (since v4.17.1): which project this is, to call `get_project_context` first and again on `continue`, and to follow the instructions that come back. The longer rules (when to save, under which name) are in that answer, so they are always current. An older, longer section still works; Setup offers **Update…** for it and keeps your own lines.
+
+**Your own words are kept.** Write above or below the section, or add to it. If your additions say *not* or *never*, the app points them out, because such a line can turn an instruction around. Only missing words of the current section make it *old*.
+
+**If a project's name exists in more than one domain**, the section names the domain too; otherwise the call would be refused as ambiguous.
+
+**The measurements behind it**, made with the longer text that is now in the answer (Claude Code, without a window, September 2026). When each agent was first told to save under its own name, a draft of the new text saved in **7 of 8** runs, but only **2 of those 7** saves landed in the tool's own scope. The Curator then learned to put a save that names no scope under the agent's own name, and it was measured again:
 
 | Model | Read state | Saved | Saved before stopping | Where the save landed | Cost, 8 runs |
 |---|---|---|---|---|---|
 | Sonnet 5 | 8 of 8 | **8 of 8** | 8 of 8 | `claude-code` 8 of 8 | $0.98 |
 | Haiku 4.5 | 5 of 8 | **5 of 8** | 5 of 8 | `claude-code` 3, `main` 2 (named outright) | $0.49 |
 
-So on a capable model the block does all of it; on a small one the save habit and the scope are
-both weaker, and a scope the agent *names* — even `main` — always wins. If two tools share a project, check
-**Handoffs** after their first saves and add the one-line scope rule to the brief
-([Several agent tools on one computer](#several-agent-tools-on-one-computer)) if they landed in one
-row.
+A conversation that is already open does not know what another agent saved meanwhile. The sentence about `continue` is there for that. Measured with two turns in one Claude Code session, where another tool saved in between and the second turn was only *"continue"*:
 
-**Since v3.76.1 it also tells an open conversation to read again.** A conversation that is already
-open won't know about saves made elsewhere unless it re-reads — the maintainer's two-computer test
-caught one carrying on from hours-old context after *"continue"*. The block now says: on
-*"continue"* or *"resume"*, or after a pause, call `get_project_context` again before acting.
-Measured on 2026-09-26 with two turns in one Claude Code session (turn 1 does a task; then another
-tool saves a newer handoff; turn 2 is just *"continue"*):
-
-| Model | Block | Turn 2 read again first | Turn 2 saw the other tool's save | Cost |
+| Model | Instructions | Read again first | Saw the other tool's save | Cost |
 |---|---|---|---|---|
 | Sonnet 5 | before (v3.76.0) | **0 of 8** | 0 of 8 | $2.14 |
 | Sonnet 5 | with the new sentence | **8 of 8** | 8 of 8 | $2.32 |
 | Haiku 4.5 | before (v3.76.0) | **3 of 4** | 2 of 4 | $0.74 |
 | Haiku 4.5 | with the new sentence | **2 of 4** | 2 of 4 | $0.69 |
 
-On Sonnet 5 the sentence is the whole difference. On Haiku 4.5 it made no measurable difference —
-Haiku often re-read anyway, and often failed to reach the tool at all. None of the runs *obeyed* the
-other tool's next step; they read it as a record and asked. **If your agent harness doesn't re-read, start
-a new conversation** — a new one always reads first.
+So it helps a capable model and not a small one. **If your agent harness doesn't re-read, start
+a new conversation**: a new one always reads first.
 
-**Copy agent instructions**, beside **Copy marker line** in Domains → Projects (and in the **"···"** menu
-of the Projects page, and step 3 of its connect checklist), puts that block on your clipboard with this project's names already in it. Paste it
-into whichever of these your agent harness reads:
-
-| Your agent harness | Paste it into | Watch out for |
-|---|---|---|
-| Claude Code | `CLAUDE.md` | |
-| Codex | `AGENTS.md` | the file is **cut off at 32 KiB**, silently — the block is small, a whole playbook is not |
-| opencode | `AGENTS.md` | it reads `CLAUDE.md` too |
-| Gemini CLI | `GEMINI.md` | the filename comes from a `context.fileName` **list** in its settings; `AGENTS.md` is opt-in |
-| Antigravity | `AGENTS.md` (or `GEMINI.md`) | it does **not** read `CLAUDE.md`; each file is cut off at 24,000 bytes |
-| Cursor | `.cursor/rules` | it reads `AGENTS.md` too |
-| GitHub Copilot CLI | its own instructions file | it reads `CLAUDE.md` and `GEMINI.md` too |
-| Zed | **`.rules`**, else `AGENTS.md`, else `CLAUDE.md` | **first match wins.** In a repository that has an `AGENTS.md`, a block in `CLAUDE.md` is never read |
-
-Unsure which applies to you? The app's **Agent harnesses** tab (Projects → the project → Agent harnesses,
-[§13e](#13e-connecting-an-agent-harness-in-the-app)) checks each file your harnesses read — whether the block
-is there, current and at the top — and raises a notice for any that is not; press the file to read it.
-In a terminal, **`my-curator doctor`** ([§13c](#13c-making-capture-real--the-command-the-hooks-and-the-meter))
-reports the same for the file your harness will actually read on this computer.
-
-**When a project's name is in more than one domain** (say a project `harbor-light` in `projects`
-and a wiki domain also called `harbor-light`), a my-curator call that names only the project is
-refused as ambiguous. Since v4.10.1 **Copy agent instructions** then names the domain at both
-calls — *with project "harbor-light" and domain "projects"*. A name in one domain gets exactly the
-block it always did. **This wording is not measured yet:** the block's other words were tested
-with real agents (the numbers are in [§13b](#making-sure-your-agent-actually-does-it)); the added
-`and domain "…"` was not. The check is satisfied when the domain is named **anywhere in the first
-paragraph**, once is enough — so a block that names it on the read call only reads Ready, though
-its save call would still be refused; Copy's own block names it on both.
-
-**Your own edits to the block are fine.** The check compares the block's **first paragraph** (the
-one that names the project and the two calls) word by word with the current one; line breaks and
-spacing don't count, and neither do `*` / `_` emphasis or a `,` `;` `:` stuck to a word (`**SAVE**`,
-`"harbor-light",`). If every word of it is still there, in order, and you added something — a
-domain on a call, a note of your own, a sentence inside the paragraph — the file reads **current,
-with your edits**: Ready, with no notice. The file's reader lists **every** addition under **Your
-edits** (and each word you restyled); if your additions are very long it lists them up to about
-8,000 characters and says how many it left out, which are in the file shown below it. An addition
-that says *not*, *never*, *don't*, *skip*… is always listed and marked, because it can turn an
-instruction around — the check cannot tell what your words mean, only that they are there. Only a
-block that is *missing* words of the current first paragraph reads as **outdated**, and its notice
-and reader say what is missing. The other three paragraphs are not compared, and a note *above* or
-*below* the block was never part of it.
-
-**Since v3.67.2, pressing the button tells you where to paste it, not just that it copied.** A
-short note appears — bottom-right, closing on its own after 30 seconds (it waits while your pointer
-is over it; press Copy again to see it once more) — reading: *"Paste it at the very top of the file
-your agent loads every session, so it is read at the start and no size cap cuts it off. CLAUDE.md for
-Claude Code · AGENTS.md for Codex and others · GEMINI.md for Gemini CLI · a rule file in
-.cursor/rules for Cursor."* Position matters for a concrete reason: Codex truncates `AGENTS.md`
-silently at 32,768 bytes, so a block appended at the bottom of a large file can go missing with no
-error at all.
-
-It does not replace the skill — the skill is what carries *how* to write a good handoff. The block
-only makes sure the agent goes and looks. The full measurement, including what it does not show
-(N=4 is a shape, not a rate; headless only; one model), is in
-[working-state.md § Activation](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it).
-
-Two things this deliberately is not. It is **not a command the app parses** — it is a sentence an
-agent understands because the skill told it what to do with a project name, which is also why it
-works the same in Claude Code, Cursor or anything else that can reach the MCP server. And *latest* is
-resolved by the store rather than guessed, so *"resume"* lands on the work-stream you were
-actually in.
+These are small numbers on one agent harness, and the short section of v4.17.1 has not been measured by itself. All of it: [working-state.md](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it).
 
 ### Turning it off
 
-**No handoff is saved unless an agent is asked to save it.** There is no background process, no timer and no hook: a `<scope>/<machine>/current.md` and its journal are written the first time something calls `save_working_state`, and never otherwise. **Browsing** state cannot create any — every read route is a read. The app can write one thing, and only when you click it: a project's **brief**, plus the folder that holds it when you create a project in Domains → Projects. If you never ask and never click, a project simply has no state.
+**Nothing is saved unless an agent is asked to save it.** The app has no timer that does it, and looking at a project creates nothing. So there is no switch. If you want more than "don't ask", there are three ways, from mild to blunt:
 
-That is also why **there is no on/off setting to find** — none is needed for the common case, and none exists. If you want something firmer than *don't ask*, there are three levers, and they get blunter as you go down.
+**1. Don't ask.** A project you never mention stays untouched. One thing to know: a save that names no project goes to your **default domain**, if you set one ([§16](#default-domain-for-writes)).
 
-**1. Just don't ask — per project, no configuration.** Working state is opt-in per project by virtue of being agent-initiated; a project you never mention stays untouched, and a project that does not exist is never created to receive a save. One wrinkle worth knowing: the project name is an *optional* argument, and a save that names none falls back to your **default domain**'s default project ([§16, Settings](#16-settings)). So an agent saving without naming anything writes there — if you have a default domain set, that is the one to watch.
+**2. Take the reminders away.** Delete the `curator-continuity` folder from your agent harness's skills folder (in the Claude app: Customize › Skills), **and** delete the section from `CLAUDE.md` or `AGENTS.md`. If you installed hooks, take them out with `my-curator install-hooks <harness> --uninstall`: they ask for a save too. The tools stay, so *"save our progress"* still works when you say it.
 
-**2. Remove the `curator-continuity` skill — the practical global off switch.** That skill is what tells an agent to save at all, and when. Without it nothing prompts a save. Three things to know:
-
-- It lives in **your harness**, not in The Curator — `~/.claude/skills/curator-continuity/`, or uploaded into a Claude Desktop project — so you remove it there.
-- **If you pasted the entry-file block, delete that too.** The `## Working state` block from **Copy agent instructions** ([§13b](#making-sure-your-agent-actually-does-it)) is a standing instruction in `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` / your Cursor rules, and it asks for saves whether or not the skill is installed. Removing the skill alone does not remove it.
-- The tools stay registered, so a direct *"save our progress"* still works. This removes the habit, not the capability.
-- If you also run the `my-curator` skill, its tool table still lists `save_working_state` with a *save early and often* hint. Delete `mcp__my-curator__save_working_state` from that skill's `allowed-tools:` line if you want the nudge gone entirely.
-
-**3. `readonly: true` — a hard refusal, and much blunter than it looks.** Adding
+**3. `readonly: true`**, at the top of a domain's `CLAUDE.md`:
 
 ```yaml
 ---
@@ -6804,273 +3683,99 @@ readonly: true
 ---
 ```
 
-to the top of a domain's `CLAUDE.md` makes `save_working_state` refuse outright — twice over, in fact, since both the MCP server and the store check it independently.
-
-**But it is not a memory switch. It marks the whole domain read-only.** The same flag is what Shared Brain read-only copies use, and every write surface in the app honours it. Turn it on and you also lose, for that domain:
+Then every save is refused. **But this makes the whole domain an archive**, not only its projects:
 
 | Also blocked | Where |
 |---|---|
-| Adding a source — single file *and* the batch queue | the domain disappears from the Add picker |
+| Adding a source | the domain has no **Add** |
 | Save to wiki | Ask |
-| Every mutating Health action — Fix, Fix all, Fix all safe, broken-link apply, rescue of pages nothing links to, semantic merge, Dismiss, Undismiss | Health |
-| `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue` | MCP |
+| Every repair | Health |
+| `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue` | your agents |
 
-Reading is unaffected — Ask, search, the wiki browser and every read tool keep working. But this is *"this domain is now an archive"*, not *"stop saving handoffs here"*. If add still matters for that project, use lever 1 or 2 instead.
+Reading still works. The messages then speak of *a read-only Shared Brain*, because the mark is the same.
 
-One rough edge to expect: the refusal messages were written for the Shared Brain case, so a domain you marked read-only by hand is described back to you as *"a read-only Shared Brain"* and pointed at a contribution flow that does not apply. The refusal is correct; the wording assumes a read-only copy.
-
-> 📖 **Full reference:** [docs/working-state.md](working-state.md) — the three tiers, the fields a handoff carries, size limits, when a save is refused, and the security posture.
+> 📖 **Full reference:** [docs/working-state.md](working-state.md): the fields of a handoff, the size limits, when a save is refused, and security.
 
 ---
 
 ## 13c. Making capture real — the command, the hooks and the meter
 
-Everything in §13b works **if** the agent saves. §13b's own measurement is blunt about what happens
-when it does not: on Claude Code, with the skill alone, **0 of 4** runs saved anything, and there
-was no error to see. v3.63.0 is about that gap. It does not make saving mandatory — nothing here
-can lose a handoff, and a missed save still leaves you the *previous* one — but it gives you three
-things you did not have: a **command** you can run yourself, **hooks** that ask the agent at the
-right moment on the harnesses that have them, and a **meter** that tells you whether any of it is
-working.
+For people who use a terminal. Setup and the instruction file are enough for everybody else.
 
-![One agent session drawn left to right, with three moments marked on it. At the start, a
-SessionStart hook runs `my-curator context` and injects the project bootstrap — the brief, the last
-handoff and the Always read foundations — into the session. In the middle, a PreCompact hook reminds
-the model to save before its context is cut, with a note that on most harnesses it cannot block and
-the wording says so. At the end of a turn, a Stop hook reads the local usage log and, only when no
-save has landed in this session, asks once in that harness's own shape. Below, an arrow from the
-Stop box to a box reading "the MODEL calls save_working_state" — a hook never composes a handoff, it
-asks and the model writes — and from there a dashed arrow down to `.mcp-usage.jsonl`, one
-content-free line per call, which is what the capture meter
-counts.](images/curator-capture-loop.svg)
+- The **command** `my-curator` reads and saves a project from a shell.
+- **Hooks** let some agent harnesses load the project at the start and ask for a save at the end.
+- A **log** on this computer shows whether agents read and saved.
 
-*A hook may **ask**, **inject** or **record**. It may never compose, summarise or invent a handoff —
-a fabricated handoff is worse than a missing one, because the whole value of the store is that what
-is written was written by whoever it names.*
+![One agent session from left to right. At the start, a hook gives the agent the brief, the last handoff and the Always read foundations. Before the context is cut, a hook reminds it to save. At the end of a turn, a hook asks once for a save if none was made. An arrow leads to a box that says that the model itself writes the handoff; a hook only asks.](images/curator-capture-loop.svg)
+
+*A hook may **ask**, **inject** or **record**. It never writes a handoff itself: an invented handoff is worse than a missing one.*
 
 ### The command: `my-curator`
 
-The bridge only exists while an MCP client is running. The command does not: it reads and writes the
-same files, from a shell, **with the app closed, no network and no credential**.
+It reads and writes the same files as the app, with the app closed, without a network and without a password.
 
 | Command | What it does |
 |---|---|
-| `my-curator context` | Prints this project's bootstrap — the brief, the latest handoff, your Always read foundations — to standard output. `--json` gives you the raw envelope |
-| `my-curator save` | Reads a complete handoff as JSON on standard input, or from a file with `-f`, and writes it. It never invents one |
-| `my-curator doctor` | Prints what is wired on this computer, and writes nothing. Start here when something is not working |
-| `my-curator resolve` | Prints which project this directory belongs to, and nothing else |
-| `my-curator install-hooks <harness>` | Writes hook configuration for that harness. Nothing else |
-| `my-curator hook <event>` | What an installed hook actually runs. You never type this yourself |
+| `my-curator context` | Prints the project's brief, newest handoff and Always read foundations |
+| `my-curator save` | Saves a complete handoff that you give it as JSON |
+| `my-curator doctor` | Says what is connected on this computer. It changes nothing. **Start here when something does not work** |
+| `my-curator setup` | Connects an agent harness, like Setup in the app: a preview first, `--yes` to apply, `--undo` to take it back |
+| `my-curator resolve` | Says which project this folder belongs to |
+| `my-curator install-hooks <harness>` | Writes the hooks for that agent harness; `--uninstall` takes them out again |
+| `my-curator hook-log` | The last hook calls on this computer |
 
-**Two short flags, and no scheme behind them (v3.64.0).** `-f` means `--file` and `-h` means
-`--help`; nothing else has a short form, and a bare `-` still means standard input. Before v3.64.0
-the parser read `--` flags only, so `my-curator save -f handoff.json` put the flag among the
-positional arguments and then waited on standard input **forever** — a hang rather than a usage
-error, which is why the two are now handled at the parser.
+`-f` is short for `--file` and `-h` for `--help`.
 
-**Installing it.** It ships in the repository, so a source install already has it at
-`bin/curator.js`. To get the short command on your `PATH`, run `npm link` (or `npm install -g`) in
-your Curator folder. **The downloadable Mac app does not carry it** — the app ships the MCP server and
-no command-line launcher, so `install-hooks` runs from a checkout or an npm install; `doctor` says
-so in one line when it finds itself inside the app with no `my-curator` on your `PATH`. The binary is called **`my-curator`**, with one letter of explanation owed:
+**Installing it.** It is part of a source install (`bin/curator.js`); run `npm link` in your Curator folder to get the short command. The downloadable Mac app does not add it to your terminal.
 
-> **Why not just `curator`?** Because that name is already taken by something important. Elastic's
-> `elasticsearch-curator` is installed on a great many servers — on Debian it *is* `/usr/bin/curator`
-> — where it runs index retention. Quietly shadowing it could break somebody's production job, so
-> this package never links that name: not on install, not on first run, not at all. If your computer
-> has no `curator`, `my-curator doctor --alias` prints the one-line command to make the short name
-> yourself; if something else already answers to it, the same command **refuses** and tells you what
-> it found.
+> **Why not just `curator`?** Because Elastic's `elasticsearch-curator`, installed on many servers, already has that name. We never take it. `my-curator doctor --alias` prints a line to make the short name yourself if it is free.
 
-**Start with `doctor`** — or, without a terminal, with the app's **Agent harnesses** tab (Projects → a project
-→ Agent harnesses, [§13e](#13e-connecting-an-agent-harness-in-the-app)), which shares `doctor`'s file checks. `doctor` is
-read-only, it always exits successfully, and it answers the questions that otherwise take an
-afternoon:
+**`doctor` tells you:** which project this folder belongs to and why; for each agent harness, whether its settings name the MCP server and whether the path is still right, which instruction file it will really read and whether the section is in it, and its hooks; what the log says; whether an old copy of the MCP server is still running; and whether this computer has two names.
 
-```
-$ my-curator doctor
-```
-
-- which project this directory resolves to, and how (a `--project` flag, a `.curator-project`
-  marker, or your default domain);
-- which harness configuration files exist on this computer, and whether each one names the
-  `my-curator` bridge — including whether the path baked into it has gone stale;
-- which of them carry Curator hooks, **and whether any of those hooks is one of the two that look
-  installed and do nothing** (see the table below);
-- **for each harness, two separate facts about its hooks** (v3.77.0): what the vendor's hook
-  *format* is — `hook format documented`, `hook format unmeasured`, `hooks cannot carry the ask` or
-  `no hook mechanism` — and whether a hook has *run* here: `hooks not installed`, `hooks installed ·
-  not yet seen running on this computer`, or `hooks installed · the hook command ran for it <date>
-  UTC (marker)`. The last one is read from the small marker file `my-curator hook` leaves in the
-  temp folder, and only a marker newer than the hook file counts. The temp folder is cleared on
-  restart, so "not yet seen running" is an absence of evidence, not proof the hooks are broken.
-  (Before v3.77.0 the row printed `hooks: verified`, which meant only "the format is documented"
-  and read as a claim the hooks had been run.) Since v3.77.0 it also prints what the **hook
-  activity log** recorded — `hook log · start hook observed firing <date> UTC`, and for the stop
-  hook whether it asked for a save or why not ([§13e](#13e-connecting-an-agent-harness-in-the-app));
-- **which instruction file this harness will actually read**, and whether your agent-instructions
-  block is in it — the only practical way to catch the two traps in the next section;
-- the capture meter, in the terminal;
-- **any stale bridge process** this install started that is older than the code on disk (v3.64.0);
-- **whether this computer has minted two identities** (v3.64.0) — see just below.
-
-**One computer, two computer names — and why that is normal on a developer's Mac.** A git checkout
-and the installed `.app` resolve different user-data folders by design, so each keeps its own
-install id and therefore its own computer name in `state/<scope>/<machine>/`. Handoffs saved through
-the MCP server and through the command then land in **different folders** and do not supersede one
-another; asking for the latest work-stream answers with whichever was written last. `doctor` prints
-both ids and both usage logs when they differ, and readers take the **union** of the logs, so a save
-made through one install is visible to the other. Nothing is merged and nothing is renamed on your
-behalf — if you only ever use one of the two, you will never see this.
+**One computer with two names** is normal if you run both a git checkout and the installed app: each has its own number, so their handoffs stand in two folders. Reading `latest` opens the newer one. Nothing needs fixing.
 
 ### Hooks: what they can do on your harness, and what they cannot
 
-A hook is a small command your agent harness runs at a fixed moment. Eleven of the fourteen harnesses
-in the table below have some hook mechanism — but they disagree about almost everything, and
-**three of them accept a hook that never fires**. So the honest answer is a table rather than a
-promise. Four words describe every row:
+A hook is a small command that an agent harness runs at a fixed moment. They differ a lot, and some accept a hook that never runs:
 
-| Word | Means |
-|---|---|
-| **verified** | The hook mechanism exists, takes a shell command, and the response shape is measured or documented. An adapter can wire it |
-| **unverified** | The mechanism exists and takes a shell command, but the exact shape — or the file it goes in — has not been measured. Anything unmeasured ships **withheld with its reason** rather than guessed |
-| **present-useless** | Hooks exist and **cannot** carry the ask. A finding, not a gap |
-| **none** | No hook mechanism at all |
+| Agent harness | What `install-hooks` writes | Seen working |
+|---|---|---|
+| **Claude Code** | At the start, before the context is cut, at the end of a turn | **Measured 20 September 2026**, only without a window (`claude -p`) |
+| **Cursor** | The same three; at the end it sends a message instead of blocking | not measured |
+| **Antigravity** | The context before the first answer; one question for a save at the end | The start seen once (26 September 2026), the end not yet |
+| **Codex CLI** | Before the context is cut, and at the end of a turn. Never at the session's end, where it has only 3 seconds | not measured |
+| **GitHub Copilot CLI**, **goose** | Refused unless you insist: the hooks exist, their exact form is not known | not measured |
+| **Gemini CLI**, **Cline**, **DeepSeek Harness** | Nothing: the form or the place is not known | not measured |
+| **OpenCode**, **Kilo** | Nothing: their hooks are program code, not commands | – |
+| **Windsurf / Devin Desktop** | Nothing: none of its hooks runs at the right moment | – |
+| **Zed**, **the Claude app** | Nothing: no hooks | – |
+| **Aider** | Nothing: it has no MCP. Run `my-curator context` before and `my-curator save` after | – |
 
-| Harness | Hooks | What `install-hooks` writes | Measured? |
-|---|---|---|---|
-| **Claude Code** | verified | `SessionStart` · `PreCompact` · `Stop` | **measured 2026-09-20 — headless `-p` only** |
-| **Cursor** | verified | `sessionStart` · `preCompact` · `stop` — it *submits a message* rather than blocking, which is gentler | not measured |
-| **Antigravity** | verified (from its docs) | `PreInvocation` — the project's context, once per conversation · `Stop` — one save ask per conversation, only when the agent stopped normally | **session start seen once, 2026-09-26** (a real conversation, from a project-level `.agents/hooks.json`); the `Stop` ask **not yet observed**. Reading and saving without hooks were each seen once on 2026-09-25 |
-| **Codex CLI** | unverified | `PreCompact` (the one pre-compaction hook that can actually block) · `Stop`. **Never `SessionEnd`** — it is capped at 3 seconds, which is not long enough to finish a save | not measured |
-| **GitHub Copilot CLI** | unverified | Refused by default — the events exist and their shapes are unmeasured | not measured |
-| **goose** | unverified | Refused by default — same reason. The one harness with a genuinely usable session-end hook | not measured |
-| **Gemini CLI** | unverified | Nothing. `AfterAgent` is the right moment and its shape is unmeasured | not measured |
-| **Cline** | unverified | Nothing — the config path is unmeasured. **`PreCompact` is refused outright**: Cline accepts one and never fires it | not measured |
-| **DeepSeek Harness** | unverified | Nothing — the hook file's path is a value inside its own Cordis patch config, set per install, with no fixed location (its MCP entry's location, by contrast, *was* verified from source in v3.78.0 — see [§13d, step 2](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)) | not measured |
-| **OpenCode**, **Kilo** | present-useless | Nothing — hooks here are TypeScript plugins, not shell commands | not measured |
-| **Windsurf / Devin Desktop** | present-useless | Nothing — twelve hooks, and not one of them fires at a stop, a session end or a compaction | not measured |
-| **Zed** | none | Nothing — no hook mechanism exists | not measured |
-| **Claude Desktop** | none | Nothing | not measured |
-| **Aider** | none | Nothing — **it has no MCP client at all.** Your option is a shell wrapper: `my-curator context` before, `my-curator save` after | not measured |
+**What the measurement in Claude Code showed** (four runs each, with the small Haiku 4.5): the **start** hook worked in all four runs, and with skill, section and hooks together the agent saved in **4 of 4**. The **end** hook never ran with `claude -p`. Without hooks the small model mostly failed to call the tool at all.
 
-**Fourteen of the fifteen rows say *not measured*, and that is the truth rather than modesty.**
-The protocol that would change a row — four runs per arm, one fixed task that never mentions
-saving — is fixed and written down (`scripts/measure-harness.js`), and until it has been run the
-product says so everywhere the question comes up. **A harness with no measurement is never
-described as working.**
+**What a hook never does:** change your `CLAUDE.md`, `AGENTS.md` or rules, connect a server, touch a company policy file, or write into a file it cannot read. Hooks contain the full path of the command, so that they do not break for a colleague who has no `my-curator`.
 
-**The one row that has been run — Claude Code, 2026-09-20 — came back mixed, and the mixture is
-the useful part.** Four runs per arm, Claude Code CLI 2.1.275 in headless `-p` mode on
-`claude-haiku-4-5`, one neutral task that never mentioned saving:
-
-- **`SessionStart` works.** In all four runs of the full arm (skill + instructions block + hooks)
-  the hook injected the brief, the last handoff and the journal before the agent's first
-  turn, and all four saved a handoff before stopping.
-- **`Stop` never fired in that mode** — not once across six headless sessions. If you drive Claude
-  Code with `claude -p` in a script, the end-of-session ask does not reach you. `PreCompact` did
-  fire under `-p --resume "/compact"`.
-- **Without the hook, the agent mostly did not manage to call the tool at all.** In five of the
-  six attempts across the two hook-free arms it found `save_working_state` by name and then ran
-  something that looked like a shell command named after it, instead of calling it — a fake
-  `mcp call …`, a shell function wrapping the tool's own name, or a JSON payload written to a file
-  and never sent. One attempt called the tool properly. The skill and the block were present in
-  every one of those runs.
-
-Two limits of the instrument, so the counts are not over-read: a session that never lands a real
-tool call writes **no session line at all**, so a failed attempt is indistinguishable from silence;
-and the context a hook injects arrives before the MCP server is reachable, so a hook-fed read is
-**invisible** to the usage log. Both are why the full arm reads *measured-partial* rather than
-*measured-yes*.
-
-**What a hook will never do**, on any harness: write to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or
-your Cursor rules — that paste stays yours — register an MCP server, touch an enterprise or managed
-policy file, or write into a file it cannot parse. And `install-hooks` writes the **full path** of
-the binary into every hook it installs, because `--scope project` writes a file you will commit, and
-a teammate without `my-curator` on their `PATH` would otherwise experience your capture hook as
-*"this repository breaks my agent"*.
-
-**Two traps you cannot see from the outside**, both worth one run of `my-curator doctor`:
-
-- **On Zed**, instruction files are resolved *first match*, and `.rules` and `AGENTS.md` rank
-  **above** `CLAUDE.md`. Paste the block into `CLAUDE.md` in a repository that has an `AGENTS.md`
-  and it is dead text — read by nothing, with no error.
-- **On Codex**, `AGENTS.md` is truncated at **32 KiB**, silently. The short agent-instructions block
-  fits easily; the full continuity playbook is about 63,500 bytes and does **not** — it belongs in a
-  skills directory, never in an instruction file.
+**Two traps**, both visible in `my-curator doctor`: **Zed** reads only the first instruction file it finds (`.rules`, then `AGENTS.md`, then `CLAUDE.md`); **Codex** cuts `AGENTS.md` off at 32 KiB.
 
 ### The meter: did the session read, and did it save?
 
-**Where it was (6.1 to v4.12.x):** the **History** drawer with Pro on (Pro's **History** tab from
-v4.3.0), as a small **Agent harness connections** table above every note. **Since v4.13.0 the
-Projects page does not draw this table**: the **Handoffs** tab shows the saves themselves (a dot
-per save, **Every save**), and Home's **Who is working where** says which agent harness is open, in
-use or used when. The table said one plain row, *"11 agent connections · 7 read this project at the start · 11 saved
-before stopping · 1 read and did not save"*, and a **Saves by agent harness** row for the last 7 days.
-The **Handoffs · last 7 days** timeline counts the saves of the same 7 days (*at least*
-when a journal was read only from its newest part). When a save arrived but no connection
-was logged, the **Agent harnesses** tab says so in both layouts — *"An agent saved here, but no connection
-was logged."* *(It was the first row of step ② Memory —
-called **Capture** through v3.69.0, **Agent sessions** through v3.73.x, then **Agent connections** —
-and is no longer on a Simple tab: it is a reading, never a warning.)*
-
-**Three words, defined once so the reading cannot be misread:**
+In the app you see it directly: every save is a dot on the project's **Handoffs** tab, and **Home › Who is working where** says which agent harness is in use, open, or when it was last used. `my-curator doctor` adds the counts:
 
 | | |
 |---|---|
-| **A connection** | **One bridge process** — one run of your agent harness with The Curator connected. Not a conversation, not a day — one Claude Desktop process can carry many conversations, which is exactly why this is not called "a session" |
-| **Read this project at the start** | That connection asked for this project's brief and state at some point before its first save. Not necessarily as its very first call |
-| **Saved before stopping** | A save succeeded. A *refused* save is not a save |
+| **A connection** | One run of your agent harness with The Curator connected. Not one conversation: the Claude app keeps one connection for many |
+| **Read this project at the start** | It asked for the project before its first save |
+| **Saved before stopping** | A save succeeded |
 
-**The uncomfortable number is the one in plain words.** *"2 read and did not save"* is two
-connections that had everything and wrote nothing back — and it is a count, in words, never a
-percentage, because *"67%"* reads as a grade while *"2 read and did not save"* reads as two
-connections you could go and look at.
-
-**What the meter cannot see.** It counts what went through the **bridge**. A save made with
-`my-curator save`, by a hook, or by hand leaves no connection line — a session started by the
-SessionStart **hook** or by `my-curator context` reads the context without calling
-`get_project_context` over MCP, so a zero can be an honest answer even on a project you use every
-day. The **harness** name is **self-reported** by the client and nothing in The Curator branches on
-it. Calls made before v3.63.0 have no session id and are counted separately rather than invented
-into connections. The app's own **Test all 24 tools** run is excluded outright. The log lives beside
-your settings, content-free, never backed up. **Nothing here stops a session** — the meter reports; it
-never refuses, delays or blocks anything.
-
-> The same reading is available from the terminal (`my-curator doctor`) and as a per-harness matrix
-> row (`node scripts/measure-harness.js --harness claude-code --since <date>`), from the same
-> aggregation — so the three can never disagree about one session.
+*"2 read and did not save"* means two connections that had everything and left nothing. The log knows only what came through the MCP: a save by the command or a hook is real but is not a connection. It contains no text of yours, stays on this computer and never stops an agent.
 
 ### Foundations, from the repository instead of a checkout
 
-One more piece of the same release, for anyone using **[foundations](#foundations--the-files-that-travel-with-a-project)**
-on more than one computer. Until v3.63.0, a copied document's freshness could only be checked on
-the computer that had the repository cloned; everywhere else the column read *"source not on this
-computer"* for ever. A mirror can now be refreshed **from the GitHub repository itself**.
+Documents from GitHub are read from GitHub itself, so this computer needs no copy of the repository. The Curator can only read there; it has no way to write. If a list of files comes back incomplete, it changes nothing and says so.
 
-**It only ever reads.** The client it uses has no way to write — no `PUT`, no `DELETE`, no path to
-one — so a refresh cannot alter the repository it is mirroring, whatever token it holds. If the file
-listing comes back truncated it refuses loudly *and changes nothing*, because a silent miss would
-quietly keep a stale copy while reporting success.
+Use a **second, read-only GitHub token** for that ([Settings › Knowledge folder](#github-read-only-token)). Backup's own GitHub token works too, but only if you choose it, because a classic token can read *every* repository you have. Tokens never appear in a log, an address or an error message. See also [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-get-reused-v3630).
 
-**And it does not borrow your back up token without asking.** The recommended setup is a **second,
-read-only, fine-grained** GitHub token (Contents: **Read**, that repository only), saved in
-**Settings › Knowledge folder › GitHub read-only token** ([§16](#github-read-only-token)) —
-as `githubReadToken` in `.curator-config.json` on disk, though as of v3.65.2 that field has a real
-Settings writer and hand-editing the JSON is no longer how you add one. Backup's own token
-can be used instead, but only when explicitly named — because if yours is a *classic* token it can
-read **every repository you own**, and that permission was granted for back up, not for this.
-Whichever you use, the token is never logged, never put in a URL, and never included in an error
-message; when something fails, the message names **which file** the token came from, which is the
-part you can act on.
-
-**What it does not change:** the copies still travel by back up, a mirror refreshed on two computers
-between backs up still converges to whichever saved last, and the repository is still the source of
-truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-get-reused-v3630).
-
-> 📖 **For developers:** the on-disk format is now published —
-> [docs/spec/working-state-v1.md](spec/working-state-v1.md) — so a tool that is not The Curator can
-> read and write your working state without this codebase.
+> 📖 **For developers:** the files are a published format, [docs/spec/working-state-v1.md](spec/working-state-v1.md), so other programs can read and write them too.
 
 ---
 
@@ -7078,69 +3783,16 @@ truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-g
 
 ## 13d. Working with several agent harnesses and several computers
 
-*For anyone running more than one agent harness on one project, or working on one project from more than one computer, or both.*
-
-**The setup checklist is gone from this page.** What a harness needs, and what you do about it, is one chapter now: [§5b, Connect an agent harness: what it needs, and what you do](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). Setup checks every row of it for you, per computer, and does the parts it can in one press. This section keeps the two things people look for by name: the routes, and a day on two computers.
+<a id="a-day-with-two-computers"></a><a id="each-step-in-a-little-more-detail"></a>
+In a guide of its own: [One project, several AI agents](multi-harness-guide.md). What people look for here:
 
 ### What travels between your computers, and how
 
-Everything a project needs reaches another computer by **one of three routes**, and they never mix: **Backup**, **the project's own git**, and **this computer only**. The optional **fast lane** (v4.18.0) carries handoffs and Tasks beside Backup in about 2 minutes ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)).
+The three routes, the table of what each one carries, and a day on two computers are in [what travels between your computers](multi-harness-guide.md#what-travels-between-your-computers). The other things people look for:
 
-```mermaid
-flowchart LR
-    subgraph A["COMPUTER A"]
-        A1["Knowledge folder<br/>brief · handoffs · foundations<br/>wiki · conversations"]
-        A2["Project folder (git clone)<br/>CLAUDE.md · AGENTS.md<br/>.curator-project"]
-        A3["This computer only<br/>MCP entry · skills<br/>project folder setting<br/>API keys · GitHub tokens"]
-    end
-    subgraph GH["GITHUB"]
-        K["① Backup<br/>your private repository"]
-        C["② the project's own repository"]
-    end
-    subgraph B["COMPUTER B"]
-        B1["Knowledge folder"]
-        B2["Project folder (git clone)"]
-        B3["③ set up again here"]
-    end
-    A1 <-->|"Back up now"| K
-    K <-->|"Back up now"| B1
-    A2 <-->|"git push / git pull"| C
-    C <-->|"git pull / git push"| B2
-    A3 -.-|"nothing travels"| B3
-```
-
-| What | Where it lives | Route | What you do |
-|---|---|---|---|
-| A project's **brief, handoffs, save history and foundations** | Knowledge folder (`domains/<domain>/state/<project>/`) | ① Backup (handoffs and save history also by the fast lane, if on) | **Back up now** after the last save, and before you start on the other computer |
-| **Wiki pages, conversations, domain schemas, Health dismissals** | Knowledge folder | ① Backup | The same **Back up now** |
-| **Your computer's name** and **which computer backed up, and when** | A small file per computer in the knowledge folder; the backup's own record | ① Backup | Rename once; nothing else |
-| Your **source files** (`raw/`) | Knowledge folder | **Never backed up** | Copy them yourself if you need them elsewhere |
-| **The code, `CLAUDE.md` / `AGENTS.md`, `.curator-project`** | The project folder (a git clone) | ② The project's own git | Commit and push here; `git pull` there |
-| **Where the project folder is**, **each harness's connection and skills**, **hooks**, **harnesses you added**, **API keys, GitHub tokens, app settings** | This computer | ③ Nothing travels | Set up once per computer, in [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) |
-
-On screen, each of these carries a small mark and the word for its route (*via Backup · 4 days ago*, *from the project's repository · changed today*, *this computer only*), and **How it travels** on Agents' brain › Handoffs draws the three routes for your own project. Another computer's facts are "as of" its last backup, or of its last arrival by the fast lane.
-
-#### A day with two computers
-
-1. **Computer A, before you start.** In the project folder, `git pull`. In The Curator, **Back up now**.
-2. **Work.** Start a new conversation in your agent harness. It reads the project's context first, then works, and saves a handoff under its own scope as it goes.
-3. **Computer A, when you stop.** Make sure the agent saved. Then **Back up now**, after the last save. Commit and push the code.
-4. **Computer B, before you start.** **Back up now**, then `git pull` in the project folder.
-5. **Work on computer B.** The agent opens the newest handoff, the one A just saved, and should say it came from another computer.
-6. **Computer B, when you stop.** Step 3 again.
-
-| Mistake | What happens | What the app shows |
-|---|---|---|
-| No **Back up now** on A after the last save | B's agent opens an older handoff | Nothing on B; A's Agents' brain says files are only on this computer |
-| No **Back up now** on B before starting | The same | On B: *"‹computer› saved a newer handoff; it's waiting in your Backup on GitHub."* |
-| Instructions added on A but not committed and pushed | B's copy has no instructions | A: *not committed yet · your other computers won't get it*; B: the file has no Curator section |
-| No `git pull` on B | B keeps the old instruction files and marker | *older here · update it with git pull* |
-| Expecting **Back up now** to bring `CLAUDE.md` | It never will: it travels by the project's git | The same lines |
-| The harness was never connected on B | B's agent has no Curator tools | **Needs you** with **Fix in Setup** |
-
-### Each step, in a little more detail
-
-The steps moved into [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). Nothing here is a second copy.
+[what travels between your computers](multi-harness-guide.md#what-travels-between-your-computers) ·
+[a day with two computers](multi-harness-guide.md#a-day-with-two-computers) ·
+[set up the second computer](multi-harness-guide.md#set-up-the-second-computer). Connecting is [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do).
 
 ---
 
@@ -7153,102 +3805,42 @@ The steps moved into [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-
 - **A grid in Simple, a table in Pro**, one row per harness on this computer, with the same facts and the same words: the connection, the skills, the instruction file in the project's folder, and whether it has saved a handoff from here. Another computer is a row, never a live fact; it is "as of its backup".
 - **One door.** Where a harness needs something, its row says what and offers **Fix in Setup**, which opens Setup docked beside the page at that harness and that step. The project's header always carries **Setup for this project**. The tab holds no installer, no wizard and no second **Connect an agent harness** button.
 - **Route marks** say how each piece reaches another computer (via Backup, from the project's repository, this computer only) and when, honestly: this computer is live; another computer is "as of" its last backup.
-- **Can continue** is green only after that harness's first real save from this computer; an entry written but never used reads *Waiting for ‹harness› to start it*.
+- **In Pro, a window narrower than about 1000 px** shows one card per harness instead of the table, with the same facts.
+- **The number beside Needs you** counts the rows under it, nothing else.
+- **Can continue** is green once that harness has read the project or saved it from this computer; an entry written but never used reads *Waiting for ‹harness› to start it*.
 - **Adding a harness** that is not one of the four is a **Custom agent harness**: a name and a prompt, in Setup.
 
 **What it reads, and what it never does.** It reads the harnesses' settings files for one fact, whether they name `my-curator`, and never shows their contents or any other server's entry (those files hold other tools' API keys). It reads your project's marker and instruction files and runs read-only `git` in the folder. It writes nothing; every fix is Setup's, previewed first.
 
-### The Agent harnesses tab — three things, and one save from this computer
-
-Connected, knowing The Curator, and knowing this project: three checks per computer, then one real save. They are [pieces ① and ③ of §5b](#the-one-minute-picture), plus the handoff.
-
-### How many computers?
-
-Two copies of The Curator on one Mac count once; the count is of computers that saved this project. Setup's **Add this computer** is [described in §5b](#a-second-computer-add-this-computer).
-
-### Why a repository folder?
-
-The project's folder is where The Curator puts its section of `CLAUDE.md` or `AGENTS.md` and checks the project's files. It is set per computer, in Setup, with your operating system's folder picker.
-
-<a id="adding-a-tool"></a>
-### Adding a harness
-
-[Custom agent harness](#connect-a-harness-two-directions), in Setup.
-
-<a id="a-tool-that-isnt-listed"></a>
-### A harness that isn't listed
-
-Any harness that runs local MCP servers can connect as a **Custom agent harness**; ChatGPT's web app cannot, because it cannot run a local server.
+<a id="the-agent-harnesses-tab--three-things-and-one-save-from-this-computer"></a><a id="how-many-computers"></a><a id="why-a-repository-folder"></a><a id="adding-a-harness"></a><a id="adding-a-tool"></a><a id="a-harness-that-isnt-listed"></a><a id="a-tool-that-isnt-listed"></a>
+**Two copies of The Curator on one Mac count once:** the number of computers is of those that saved this project. **A harness that isn't listed** connects as a [Custom agent harness](#connect-a-harness-two-directions) if it can run a local MCP server; ChatGPT's web app cannot.
 
 ---
 
 ## 13f. Orchestrate a project: several agents, one plan
 
-*For one person running several agent harnesses on one project, on one computer or on several. It is optional and off until you turn it on. Other people and Team projects are not part of it (planned for v4.19.0).*
+<a id="turn-it-on-two-steps-in-setup"></a><a id="the-six-task-states"></a><a id="where-you-see-it"></a><a id="how-it-reaches-your-other-computers"></a><a id="what-is-not-built-yet"></a>
+One agent plans the work as **Tasks** and reviews it; the others build. How to turn it on, what you see, an example day and what happens when a plan
+reaches its limit: [Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate).
 
-When two or more agent harnesses work on the same project, each one only knows its own session. **Orchestration** gives them one shared plan. You choose **one agent to plan** (the **orchestrator**); it writes the plan, as **Tasks**, and assigns each one. Every other agent is a worker: it reads the plan when a session starts, does its tasks, and reports on them when it saves. **Home** and the project's **Tasks** tab show where everything stands.
+**For the curious.** The plan is one file, `SPEC.md`, with one writer: the agent that plans writes it through the MCP tool `save_spec`, and each other
+agent only reports on its own tasks when it saves. Only the setting you make in Setup turns this on, never a plan by itself; after **Undo** or
+**Turn it off** the plan is shown nowhere and an agent that tries to save one is told why. With it on, an agent gets for each of its open tasks the
+newest handoff of that task, also when another agent wrote it before. With it off, it gets the newest handoff of any agent. Pro shows the name and
+version of the file (`SPEC.md · version 14`).
 
-```mermaid
-flowchart LR
-    O["Orchestrator<br/>one agent you choose<br/>plans, assigns, reviews"] -->|"save_spec<br/>writes the plan"| T[("Tasks<br/>in SPEC.md")]
-    T -->|"get_project_context<br/>each agent reads its own tasks"| W["Workers<br/>every other agent<br/>on any computer"]
-    W -->|"save_working_state<br/>reports in-progress · in-review · blocked"| R["Reports<br/>one per agent,<br/>in its own folder"]
-    R -->|"the orchestrator reads them"| O
-    T --> H["Home and the Tasks tab<br/>who is working where,<br/>what needs you"]
-    R --> H
-```
+---
 
-Nothing can wake an agent that is running. Each one reads the plan when its session starts, after a step, and when you tell it to check. The plan is a file with **one writer**: only the orchestrator writes it (`SPEC.md`, written through the MCP tool `save_spec`), and each worker writes only its own reports, so no two agents ever write the same file.
+## 13g. Team projects: working with other people *(v4.19.0)*
 
-### Turn it on: two steps in Setup
-
-Orchestration is turned on in **Setup**, nowhere else ([§5](#5-first-run--the-setup-panel): pages show, Setup does). It is offered for a project that two or more agents have saved on. Open **Setup › Orchestrate**, or press **Orchestrate this project** on the project's own Setup line.
-
-| Step | You choose | Notes |
-|---|---|---|
-| **1 · Who plans** | One agent, with its harness, computer, AI company and when it last saved | The role is handed over here, and the merge rule is said once: *it merges ordinary pull requests after an agent from another lab reviews them; anything that touches money, security or your data waits for you* |
-| **2 · Who builds** | Every other agent is already ticked; untick one to leave it out | Where an agent works on another computer, the step says how its tasks reach it: kept in step, or Back up now |
-
-Then press **Orchestrate ‹project›**.
-
-- **The app writes one setting for the project, and nothing else.** The orchestrator writes the plan the first time it is asked to continue, so the done card gives you one next thing: **Copy "continue" prompt**, to paste into the orchestrator.
-- **Only this setting turns orchestration on.** A plan on its own never does: after **Undo** (30 days, on this computer) the plan is shown nowhere, and an agent that tries to save one is told the project is not orchestrated. The same item turns orchestration off; turning it off keeps every file.
-- **Change who plans** is on the same item. The new orchestrator starts from the previous plan (its tasks and their numbers), never from an empty one.
-
-### The six task states
-
-| State | Marker | What it means |
-|---|---|---|
-| **To do** | ring | Nothing started. A task that waits on another says *after T-004*; that is still To do |
-| **In progress** | turning arc (still when your system asks for reduced motion) | The agent it is assigned to is on it |
-| **In review** | grey dot | Work is there and nothing is wrong; another agent reviews it. If **you** must merge it, it shows **Needs you** and says why, for example *You merge this one: it touches security* |
-| **Merged** | green tick | Done. Only the plan says so |
-| **Blocked** | amber ◆ | It waits on **you**. A worker's own "blocked" report shows at once, so you see it; the orchestrator then resolves what it can |
-| **Canceled** | ring | Stopped on purpose. Only the plan says so |
-
-A report from an agent a task is not assigned to never moves it (Pro shows it as a note on the task). States come from what the agents report. They are not read from GitHub: a pull request is a label and a link on the task, never a state of its own.
-
-### Where you see it
-
-- **The Tasks tab.** While orchestration is on, the project's first tab is called **Tasks** instead of Handoffs. Simple is one list: the goal, a bar of the six states, **Needs you** first, then every task with who has it and its state. Merged and canceled tasks fold away. A task's drawer holds its facts and its latest handoff; earlier handoffs sit under **Earlier work**. **Pro** adds the plan's file name and version (`SPEC.md · version 14`) and a **Board** of columns (To do, In progress, In review, Merged). A plan line the app could not read, or an orchestrator the plan and the setting disagree on, is shown in both layouts.
-- **Home › Who is working where.** Each agent's row shows its task, the orchestrator wears one neutral tag, and a task or handoff that arrives from another computer moves along the line between the computers. Home re-reads it every 30 seconds while it is the view you are looking at, and never in the background. Anything that needs your review or is blocked also appears under **Needs you**, with **Review…**.
-- **Continuity follows the task.** With it on, an agent that opens the project gets, for each of its open tasks, the newest handoff tagged with that task by an agent the plan assigns to it, by the orchestrator, or saved before the plan's latest version (an earlier assignee). When the orchestrator moves T-004 from Codex to OpenCode, OpenCode starts from Codex's T-004 handoff; a later note on T-004 from an agent that was never assigned it does not replace it. The orchestrator opens its own latest handoff and every agent's newest headline. With it off, nothing changes: the newest handoff of any agent.
-
-### How it reaches your other computers
-
-| Piece | Travels by |
-|---|---|
-| Whether orchestration is on, who plans, who is left out | **Backup**: until **Back up now** brings it, another computer reads the project as not orchestrated |
-| The plan (`SPEC.md`) and each agent's reports and handoffs | **The fast lane** if you turned it on ([§15](#the-fast-lane-keep-your-computers-in-step-v4180)), else **Backup** |
-
-Everything else travels as for any project: [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
-
-### What is not built yet
-
-- Pull request states are not read from GitHub. States come from the agents' reports and the plan.
-- Other people and **Team projects** are planned for v4.19.0. Orchestration is for one person.
-- The app never edits the plan; tasks are changed by asking the orchestrator.
-- The fast lane has not been verified on Windows or Linux.
+<a id="what-the-team-sees-and-never-sees"></a><a id="only-for-people-you-trust"></a><a id="start-join-and-a-task"></a><a id="how-it-travels-and-your-own-computers"></a>
+Several people, each with their own agents, on one list of tasks:
+[what the team sees and never sees](multi-harness-guide.md#what-the-team-sees-and-never-sees) ·
+[only for people you trust](multi-harness-guide.md#only-for-people-you-trust) ·
+[start](multi-harness-guide.md#start-a-team-project-the-owner) · [join](multi-harness-guide.md#join-a-team-project-everybody-else) ·
+[a task, from offer to done](multi-harness-guide.md#a-task-from-offer-to-done) ·
+[leave, remove, stop](multi-harness-guide.md#changes-in-the-team). It has not been tested with two real people yet
+([what has been tested](multi-harness-guide.md#what-has-been-tested-and-what-has-not)).
 
 ---
 
@@ -7260,13 +3852,13 @@ Here is the recommended way to use The Curator day-to-day:
 
 1. Save the article/chapter/notes as a `.txt` or `.pdf` file
 2. Open The Curator (the Mac app, or click the Dock icon / go to `http://localhost:3333`)
-3. Open **Domains**, click the right domain, open its **Add** tab, drop the file in, click **Add**
+3. Open **Your brain**, click the right domain, open its **Add** tab, drop the file in, click **Add**
 4. In Obsidian, press `Cmd/Ctrl + R` to see the new pages appear in the graph
 
 ### When you want to recall something
 
 1. Open The Curator
-2. Open **Ask**, pick the domain from the **DOMAINS** pills, and ask your question (or continue an old conversation)
+2. Press **Ask**, check the domain in the question box, and ask (or continue an old conversation)
 3. Get a cited answer pointing to specific wiki pages
 4. Click a citation to read that page in the overlay, or open it in Obsidian for the full graph context
 
@@ -7327,17 +3919,17 @@ Here is the recommended way to use The Curator day-to-day:
   backup (ⓘ).
 - The original files' row says its verdict plainly — *"only on Mac mini · a lost disk loses them"* —
   and **See which files ›** opens them: one verdict at the top, then by domain with their sizes, **Show in Finder** (or
-  **Show in Explorer**) per domain, **Copy the list**, and on a Mac one honest Time Computer line —
-  *"Time Computer includes this folder"* or *"no backup disk is set up on this computer"* (nothing is said
+  **Show in Explorer**) per domain, **Copy the list**, and on a Mac one honest Time Machine line —
+  *"Time Machine includes this folder"* or *"no backup disk is set up on this computer"* (nothing is said
   when it can't tell). When some original file names were garbled by an older upload (*Block Labsâ€
-  OCC.pdf*), the domain's **Health** tab (not this drawer) offers **Fix N garbled file names**: a preview first, then the files are
+  OCC.pdf*), the domain's **Health** tab (not this drawer) has the row *N original file names are garbled* with **Repair…**: a preview first, then the files are
   renamed and each summary's *source* line follows; it is undone from **Health › Recent
   changes** for 30 days, until a later change in that domain (a new upload counts). If one domain
   cannot be fixed, its names are put back and the outcome says so beside what was fixed. It fixes
   the names on this computer; your other computers fix their own.
 - **The Connection row** opens its drawer: the repository, *your knowledge folder* with **Show in
   Finder** (Pro adds the branch and the folder's path), **Automatic backup · this computer only**
-  (below), **Replace token…** and **Disconnect…** (it asks first).
+  (below), **Replace GitHub token…** and **Disconnect…** (it asks first).
 - **Back up automatically while The Curator is open · every 15 min · sends only** (v4.13.0) is a
   switch in that drawer, in Simple and Pro — its one place (Home's backup chip links to it). It is
   **off** until you turn it on, it is a setting of **this computer only**, and it can be turned on
@@ -7371,7 +3963,7 @@ The Backup page has a section called **What Backup does not back up**, which nam
 
 **Back up now** always backs up your **whole** knowledge folder, every domain, apart from the files above. For what travels by which
 route when you work on one project from two computers, see
-[What travels between your computers, and how](#what-travels-between-your-computers-and-how).
+[What travels between your computers, and how](multi-harness-guide.md#what-travels-between-your-computers).
 
 A back up keeps running until it finishes when you leave the Backup page: the Backup icon in the rail spins while it runs, a short note says how it ended if you are on another page, and the Backup page shows the result when you come back. Only one back up runs at a time.
 
@@ -7388,7 +3980,8 @@ You only do this once. After that, backing up is two button clicks.
 5. Click **Create repository**
 6. Copy the URL from your browser (e.g. `https://github.com/your-username/my-brain`)
 
-#### Step 2 — Create a Personal Access Token
+<a id="step-2--create-a-personal-access-token"></a>
+#### Step 2 — Create a GitHub token
 
 This is how The Curator gets permission to read and write your private repository. GitHub offers two token types — **either works**; fine-grained is more secure (scoped to one repo), classic is lower-maintenance (can never expire). Full comparison in [docs/sync.md](sync.md#step-4--create-and-enter-a-personal-access-token).
 
@@ -7408,12 +4001,14 @@ This is how The Curator gets permission to read and write your private repositor
 
 #### Step 3 — Connect in the app
 
-1. Click **Backup** in the rail footer
-2. You'll see a **Connect a GitHub repository** card with three fields, all on one screen:
-   - **Repository URL** — paste the URL from Step 1
-   - **Personal access token** — paste the token from Step 2
-   - **Starting direction** — **Send this computer’s folder** (this computer has the knowledge; send it up), **Merge — keep both** (both sides already have content; nothing here is deleted) or **Start from GitHub’s copy** (you've already backed up elsewhere; bring it down). [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
-3. Click **Connect**
+1. Click **Backup** at the bottom of the rail, then **Connect Backup…**. Setup opens beside it.
+2. Fill in three things:
+   - **Your backup repository on GitHub**: paste the address from Step 1
+   - **GitHub token**: paste the token from Step 2
+   - **Send this computer’s folder** (your first computer) or **Start from GitHub’s copy** (a computer that joins)
+3. Click **Connect Backup**
+
+Files on both sides already? On the Backup page press **Files already here and on GitHub? Choose how they combine**; that form also has **Merge — keep both**, which deletes nothing here. **Start from GitHub’s copy** replaces files that exist on both sides with GitHub's version; you are shown which before it does. [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
 
 The Curator connects to GitHub, creates the initial snapshot, and confirms when done. It takes about 30 seconds once your details are entered.
 
@@ -7433,47 +4028,17 @@ After **Back up now**, domain stats and page lists update automatically. Open **
 
 ### The Backup page — what it shows
 
-**Backup keeps one private GitHub repository as the copy of your knowledge folder that all your computers share; the page says in one sentence where that copy is, when this computer last reached it, and what is waiting in each direction.** For example:
+The page is described [above](#the-backup-page-v4120). With **Pro** on it has tabs: **Now**, the same as Simple; **Changes ↑N ↓M**, when something waits, with **Send only**, **Get only**, the changes by domain and the list of files; and **Connection**, with the repository, the GitHub token and **Disconnect…**. *Send only* sends without bringing changes in first; for everyday use prefer **Back up now**. Every question, error and result stands above the tabs.
 
-> *Backed up to github.com/you/knowledge-backup. Last backed up 2 hours ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.*
+**Every count is counted one way.** The page, Home and the rail agree: a file Backup would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Backup never sends them*.
 
-Under the sentence: **Back up now** (the one primary button) and **"···"** with **Replace token…** and **Disconnect…**. The page has no sidebar. With **Pro** off (Simple) you see:
+**If the status cannot be read** (rare: the app's own server did not answer), the page says *The Backup status could not be read.* with the detail and **Try again**. That is not the same as *Not connected*.
 
-| Part | What it says |
-|---|---|
-| **Up · this computer → GitHub** | How many files changed here since the last back up, with **N to send** — or **Ready** when everything is on GitHub. Files in a commit made here and never pushed are counted too, and named as such. A file that looks like a key or password is never sent and never counted; the row says how many there are |
-| **Down · GitHub → this computer** | How many files another computer sent, "checked 4 minutes ago", with **N to bring in** — or **Nothing new**. When GitHub could not be asked it says *Could not be checked* and why, never 0 |
-| **Shared Brain** | One line per Shared Brain connection, and **Open**. Shared Brain is separate from this backup |
-| Questions, errors and outcomes | Above the rows, in full, in both modes: the deletion question, an error with its *Technical detail (for support)*, the Replace token form, the Disconnect confirm, *Two back up histories over one folder*, *Waiting on another write*, and the result of the last run |
-| **What Backup does not back up** | The files that stay on this computer, named |
-| The quiet lines | *The Curator has no revert control…* (a git client can undo a backup), where Replace token and Disconnect are, and *More in Pro: Send only and Get only, changes by domain, the list of files.* with **Turn on Pro ›** |
-
-With **Pro** on, the same page adds a strip of five figures and three tabs:
-
-| Pro adds | What it holds |
-|---|---|
-| Figures | **Not on GitHub** · **In commits** (committed here, not pushed) · **Not here yet** · **Last backed up** · **Domains** |
-| **Now** | The same Up, Down and Shared Brain rows |
-| **Changes** | **Back up now**, **Send only** and **Get only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
-| **Connection** | The repository and **Replace token…**; the folder this backup is bound to (it cannot change while Backup is connected); the token fact *Saved on this computer. GitHub does not tell The Curator when it expires.*; **Disconnect…** |
-
-Every question, error and outcome sits above the tabs, so no tab ever hides one. *Send only* uploads without pulling first; *Get only* downloads without pushing. For everyday use, prefer **Back up now**.
-
-**Every count is counted one way.** The sentence, the Up row, Pro's figures, *By domain* and *Files* agree: a file Backup would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Backup never sends them*.
-
-**When a count is being checked.** Coming back to Backup paints what it read last time at once, and re-reads. If the re-read takes longer than a moment, every figure painted from the old read says *checking…* — the sentence, the Up and Down chips, Pro's figures and the badge on the rail's Backup icon (dimmed) — until the new reading lands.
-
-**If the status cannot be read** (rare: the app's own server did not answer), the page says *The Backup status could not be read.* with the detail and **Try again**. It never shows *Not connected* or the connect form for a read that failed.
-
-**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer. An install connected before v3.72.1 reads **"not recorded"** until its next back up; that is expected, not an error.
+**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer.
 
 > The **Backup** rail icon also carries a small badge with the pending count, refreshed in the background, so you can see there is something to push without opening the view.
 
 **If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
-
-![An earlier Backup view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last back up, and the buttons Back up now, Send only and Get only.](images/curator-sync.png)
-
-*This picture predates the Backup page described above (one sentence, the Up, Down and Shared Brain rows, Pro's tabs, no sidebar). It is regenerated from the synthetic demo workspace with `node scripts/screenshots.mjs`.*
 
 ### When Backup asks before deleting
 
@@ -7485,7 +4050,7 @@ Every question, error and outcome sits above the tabs, so no tab ever hides one.
 | **Show the pages** | Every page the Backup would delete, in the reader |
 | **Delete them** | The same back up runs, with your answer, for exactly that set of pages; if the set changed, it asks again |
 
-The question is on the page in both modes, above everything else. It stays until you answer it: leave the Backup page and come back, and it is still there. A back up started from another page (the Projects page's Backup button) shows the same question here. To keep pages that another computer removed from GitHub, press **Cancel**, then **Disconnect…** in "···", connect again to the same repository with **Merge — keep both**, and press **Back up now**. Details and examples: [sync.md](sync.md#when-backup-asks-before-deleting).
+The question is on the page in both modes, above everything else. It stays until you answer it: leave the Backup page and come back, and it is still there. A backup started from another page shows the same question here. To keep pages that another computer removed from GitHub, press **Cancel**, then **Disconnect…** in "···", connect again to the same repository with **Merge — keep both**, and press **Back up now**. Details and examples: [sync.md](sync.md#when-backup-asks-before-deleting).
 
 ### Another install already backs up this folder
 
@@ -7502,18 +4067,15 @@ It offers two ways out:
 
 ### Setting up a second (or third) computer
 
-On any additional computer:
+Working with AI agents too? Follow [Set up the second computer](multi-harness-guide.md#set-up-the-second-computer): Backup does not carry everything they need. For the knowledge folder alone:
 
-1. Install the app (run the one-command installer, or `git clone` + `npm install`)
-2. Open the app and add your API key (see [§5](#5-first-run--the-setup-panel))
-3. Click **Backup** in the rail footer
-4. Enter the **same repository URL** and the **same token** as before
-5. Set **Starting direction** to **Start from GitHub’s copy**
-6. Click **Connect**
+1. [Install The Curator](#3-installation)
+2. Open **Setup**, answer **Yes, add this computer**, and enter the **same repository** and a GitHub token
+3. Click **Connect Backup**
 
-The Curator downloads all your wiki pages and conversations from GitHub. Done — you don't need to create a domain first; they arrive with the pull.
+Your wiki pages and conversations arrive from GitHub. You don't need to create a domain first.
 
-**If you pressed Connect with Send this computer’s folder by mistake** (it is the default), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work (v4.1.2: before, after a refused push Merge failed every time and Pull claimed it "would overwrite 0 files", leaving only Overwrite).
+**If you connected with Send this computer’s folder by mistake** (it is the first choice on the Backup page and in Setup), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work.
 
 ### The fast lane: keep your computers in step *(v4.18.0)*
 
@@ -7523,13 +4085,14 @@ The Curator downloads all your wiki pages and conversations from GitHub. Done �
 |---|---|
 | **What it carries** | Only your agents' own working files for each project: handoffs and save history, and, with [orchestration](#13f-orchestrate-a-project-several-agents-one-plan), the plan (`SPEC.md`) and the task reports |
 | **When it runs** | While The Curator is open, about every 90 seconds, so a save reaches your other computer within about 2 minutes. It never runs while a backup is running |
-| **The one consent** | In **Setup › Add this computer**, step 1, once Backup is connected, the card **Keep your computers in step automatically?** with **Keep them in step** and **Not now**. It is per computer and off until you press it. **Undo** on the card turns it off; **Disconnect** on the Backup page also turns it off and clears what it received. To turn it off later, **Setup › Backup** keeps one quiet line, **Keep your computers in step · On**, with **Turn off** (and **Turn on…** when it is off); no page carries a second switch |
+| **Where to find it** | Three doors lead to the same card. **Home**: while Backup is connected, you have another computer and the lane is off, the Backup box carries **Keep computers in step…**. **Setup › Backup**: the line **Keep your computers in step**. **Setup › Add this computer**, step 1. |
+| **The one consent** | The card **Keep your computers in step automatically?** with **Keep them in step** and **Not now**. It is per computer and off until you press it. **Undo** on the card turns it off; **Disconnect** on the Backup page also turns it off and clears what it received. To turn it off later, **Setup › Backup** keeps one quiet line, **Keep your computers in step · On**, with **Turn off** (and **Turn on…** when it is off); no page carries a second switch |
 | **What it never touches** | Your wiki, the brief and foundations, your conversations, your files and your project's code. It does not change `main`, your working copy or what Back up now does. It only reads and writes the lane's own branches in your **private** backup repository, one per computer, and a read-only copy kept outside your knowledge folder. Files that look like secrets, and anything over 16 MB, are never sent |
 | **How it shows** | The route mark *kept in step · 2 min ago* on a handoff or task that arrived this way; Pro calls it the fast lane. The Backup page's own status stays as it is |
 | **When it stops** | It pauses with a plain reason: GitHub refused the token (until a Back up now works), you are offline, this disk was copied from another computer (the lane never sends under another computer's name), or git is older than 2.29. A pause never changes Backup. **Setup › Backup** then shows the line **Keep your computers in step** as **Needs you**, in Simple and Pro, with the reason and one press: **Try again…**, or, when GitHub holds a copy of this computer's handoffs it did not just send (after a restore from an older copy, such as Time Machine), **Check and restart…**. The check restarts the lane from this computer only when GitHub's copy holds nothing this computer lacks; if another computer really sends under this name, it says so and changes nothing |
 | **When a handoff came both ways** | The fast lane's copy is used only when it is newer than the one Backup brought and continues it. When the other computer turned the lane off or paused it, deleted and restarted a work stream, or Backup converted line endings (Windows), the copy Backup brought wins |
 
-The fast lane is a second carrier beside Backup, not a replacement: **Backup** still carries wiki pages, the brief and foundations. It has been verified against local test repositories and has not been verified on Windows or Linux.
+The fast lane is a second carrier beside Backup, not a replacement: **Backup** still carries wiki pages, the brief and foundations. It has been run between two real Macs (2026-12-15: five projects, no errors, about 30 seconds from a send to the arrival) and against local test repositories. It has **not** been run on Windows or Linux.
 
 ### What happens if you forget to back up
 
@@ -7547,7 +4110,7 @@ A connect that stops (a wrong token, a typo in the address, no network, a refuse
 |---|---|---|
 | *"That repository address is not one Backup can use…"* | The address has spaces, is not a repository address, or is something else pasted by mistake | Paste the repository's own address, such as `https://github.com/your-name/your-wiki`. A trailing `/` or a pasted `…/tree/main` is fine |
 | *"That token is not in a shape GitHub issues…"* | Part of the token, or extra spaces | Copy the whole token again (it starts with `ghp_` or `github_pat_`) |
-| *"Backup is already connected on this computer…"* | Connect was sent to a connected install | To use another repository, **Disconnect** first. To change only the token, use **Replace token** |
+| *"Backup is already connected on this computer…"* | Connect was sent to a connected install | To use another repository, **Disconnect** first. To change only the token, use **Replace GitHub token** |
 | *"Your knowledge folder is not the one Backup backs up on this computer…"* | The knowledge folder changed after Backup was connected | Set the folder back in Settings to the folder the message names (accepted while Backup is connected), or Disconnect and connect again. Nothing was sent or received |
 | *"Backup could not start because git left a lock file behind…"* (`sync-index-locked`) | A git command was stopped part-way (a crash, a laptop that slept) | Quit every Curator window, delete `index.lock` inside the `.knowledge-git` folder, then back up again |
 
@@ -7555,15 +4118,15 @@ The lock-file message has a code in the [error catalogue](errors.md#backup), wit
 
 ### Replacing the token *(v3.99.2)*
 
-GitHub tokens expire, and a fine-grained one always does. When Backup's token stops working, Backup says so in plain words, *"GitHub rejected the token saved for Backup. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace token…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab).
+GitHub tokens expire, and a fine-grained one always does. When Backup's token stops working, Backup says so in plain words, *"GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace GitHub token…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab).
 
 | Step | What you do | What The Curator does |
 |---|---|---|
 | 1 | Create a new token on GitHub ([Step 2](#step-2--create-a-personal-access-token) above) | |
-| 2 | Paste it into **New personal access token** and press **Check and save** | Checks the token with GitHub first, against the repository Backup already uses. If GitHub refuses it, nothing is changed and Backup keeps the old one |
+| 2 | Paste it into **New GitHub token** and press **Check and save** | Checks the token with GitHub first, against the repository Backup already uses. If GitHub refuses it, nothing is changed and Backup keeps the old one |
 | 3 | | Saves it and says *"GitHub token replaced. Backup uses the new GitHub token from now on."* Your back up history, repository and files stay as they are |
 
-You do **not** need to disconnect to change a token. One thing the check cannot see: a token with **Contents: Read-only** passes it (the check only reads), and the next push then asks again for a token with **Read and write**. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
+You do **not** need to disconnect to change a token. A token that can only read is refused. Only on a host other than github.com can it pass the check; the next push then asks again for one with **Read and write**. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
 
 ### Disconnecting
 
@@ -7573,21 +4136,17 @@ If you want to remove the Backup connection from one computer (without affecting
 2. Choose **Disconnect…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab)
 3. Confirm with **Disconnect** — the panel spells it out: *"Your local wiki files stay exactly as they are — only the Backup connection is removed. You can reconnect any time."*
 
-Your GitHub repository is not changed. You can reconnect at any time. Disconnecting is not how to change the token: use [Replace token](#replacing-the-token-v3992).
+Your GitHub repository, with its whole history, is not changed. What goes is the saved GitHub token and the backup history kept on this computer (not when another install shares that history). Disconnecting is not how to change the token: use [Replace GitHub token](#replacing-the-token-v3992).
 
 If Backup stops with a message, the [error catalogue](errors.md#backup) lists every Backup message with what it means and what to do.
 
-> **There is no commit-history or revert screen, and no card promising one.** The view used to carry a **History** area saying both were coming soon; v3.24.0 removed it, because a roadmap note on an operational panel only raises a question it cannot answer. The fact worth keeping moved behind the **ⓘ** beside the Backup title: every back up already *is* a real git commit, so nothing is missing from your data — a git client pointed at your brain folder can browse and revert today. The exact commands are in [docs/sync.md](sync.md).
+> **The Curator cannot undo a backup**, and has no history screen. Every backup is a real git commit, though, so a git client pointed at your knowledge folder can look back and revert. The commands are in [docs/sync.md](sync.md#what-if-you-forget-to-back-up).
 
 ---
 
 ## 15b. Shared Brain
 
-> **Where it lives (2026-12):** the rail's **Team's brain** — one list of your Shared Brains and a
-> page per Shared Brain ([§7d](#7d-home-and-teams-brain)). The words on screen changed with it:
-> **Send** (was Push), **Get updates** (was Pull), **Combine** (was Run combine), **Who wrote it**
-> (was Members). The domain page's Shared Brain tab and the separate Shared Brain view are retired;
-> where this section names them, read Team's brain. The mechanism below is unchanged.
+> **Where it is:** **Team's brain** on the rail ([§7d](#7d-home-and-teams-brain)). Older texts say Push for **Send**, Pull for **Get updates** and Run combine for **Combine**.
 
 **Shared wikis with a group or team.** Opt-in beta. **Shared Brain** is a separate feature from Backup (above). Backup backs up YOUR full wiki to YOUR private repo. Shared Brain lets a **group of people** contribute to a **shared wiki** without merging private data.
 
@@ -7627,28 +4186,24 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 ### Setup
 
-**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (Simple draws it once the domain is in a brain; Pro always draws it). To join or start one, press **··· › Join a Shared Brain…** or **Start a new Shared Brain…** on the domain's page *(v4.7.0)*: the wizard opens over the page with this domain already ticked, and on a fresh install the same press turns Shared Brain on first. The full Shared Brain page, with its **Enable Shared Brain (beta)** button and the two cards below, is still there — in Pro, the tab's **Open the Shared Brain page**. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.)
+**Shared Brains live in Team's brain on the rail.** Press **Start or join** there, or, on a domain's page, **··· › Join a Shared Brain…** or **Start a new Shared Brain…**; from a domain, that domain is already ticked. On a fresh install the same press turns Shared Brain on first.
 
-Turning it on connects you to nothing. It only unlocks the view; nothing leaves your computer until you configure a brain and push a domain to it. Once enabled you choose your path:
+Turning it on connects you to nothing. It only unlocks the view; nothing leaves your computer until you send a domain's pages to a Shared Brain. You choose your path:
 
 | Path | Take this if… |
 |---|---|
 | **I have an invite code → Join** | You received an invite code (`sbi_...`) from your group admin |
 | **I'm starting a new Shared Brain → Set up** | You're starting one for your group, team, or research group |
 
-![The Shared Brain view, enabled but with nothing connected. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The sidebar reads Shared Brain with a beta pill over 'No Shared Brains connected yet.' The main column reads YOUR TEAM'S BRAIN over the title Shared Brain and offers two cards side by side: 'I have an invite code — From my group, team, or research group.' with a filled Join button, and 'I'm starting a new Shared Brain — Set one up for my group or team.' with an outlined Set up button.](images/curator-shared-brain.png)
-
-*The choice, and nothing else — the full Shared Brain page (in Pro, a domain's **Shared Brain** tab → **Open the Shared Brain page**). This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite code is here to paste it, while starting a group of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
-
-> **v3.6.1 — invite codes are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for group simulation; they are configured directly, not via an invite.)
+> **Invite codes are for GitHub only.** A code for anything else is refused as soon as you paste it.
 
 Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) its price for each difference between two people's pages. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
 
-**When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
+**When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace GitHub token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 
-> **Shared Brain pushes are managed here, not in Backup.** The Backup view shows a single line naming your Shared Brain and when you last pushed to it, with an **Open** button that brings you back to this view. It reports; it doesn't act. Keep the two straight: **Backup** backs up *your* wiki to *your* repo; **Shared Brain** contributes to a *group's* repo.
+> **Keep the two apart:** **Backup** backs up *your* wiki to *your* repo; **Shared Brain** contributes to a *group's* repo.
 
-> A Shared Brain you join arrives in **Domains** as a `shared-<slug>` domain marked **RO** — read-only. You can read it and Ask with it like any other domain; you cannot add into it, compile into it, or fix its health, because the next Pull would overwrite whatever you changed. Fix things in the personal domain you contribute *from*, then push.
+> A Shared Brain you join arrives in **Your brain** as a `shared-<slug>` domain marked **RO** — read-only. You can read it and Ask with it like any other domain; you cannot add into it, compile into it, or fix its health, because the next **Get updates** would overwrite whatever you changed. Fix things in the personal domain you contribute *from*, then **Send**.
 
 ### Where to go from here
 
@@ -7665,147 +4220,66 @@ The full setup walkthrough, daily workflow, troubleshooting, and admin operation
 
 ## 16. Settings
 
-**Settings is one page with four tabs: General · AI model & keys · Knowledge folder · Trash. One sentence at the top says how this install stands. Settings keeps preferences only: nothing is set up or connected here ([Setup](#5-first-run--the-setup-panel) does that).**
+**Settings has four tabs: General · AI model & keys · Knowledge folder · Trash.** It holds preferences only. Nothing is connected here; [Setup](#5-first-run--the-setup-panel) does that.
 
-*Rebuilt in v4.6.0.* Settings used to be a list of six sections in a sidebar, each a stack of
-numbered blocks. It is now one page with **tabs**, the same anatomy as a domain or a project, with a
-**Simple** and a **Pro** layout ([§7c](#7c-simple-and-pro)) over the same data. Nothing you need is
-ever Pro-only: every warning, cost, refusal, confirmation and outcome is on screen in Simple too.
-The few tasks that are Pro's (named below) are each named on Simple's tab with **Turn on Pro ›**.
-
-<a id="every-section-is-the-same-shape"></a>
-<a id="the-page-is-four-numbered-steps"></a>
+<a id="every-section-is-the-same-shape"></a><a id="the-page-is-four-numbered-steps"></a>
 
 ### The page — one sentence and four tabs
 
-**Settings** is the gear icon at the **bottom of the rail** (**⌘,** in the Mac app). The top of the
-page is the same in both layouts:
+**Settings** is the gear at the bottom of the rail (**⌘,** in the Mac app). One sentence at the top says how this install stands: *"Up to date — v4.19.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash."* It may also say that an update waits, that an API key is missing, or that another model answers in place of yours.
 
-- the kicker **Settings** and the title;
-- **one status sentence**, from what the page has read: *"Up to date — v4.6.0. Your knowledge builds on
-  Flash Lite 3.5 (Gemini). 3 things in the trash."* A clause the
-  page cannot know yet is left out, never guessed. Other forms: *"Update available — v4.6.1 (you have
-  v4.6.0)."*, *"Restart The Curator to finish the update to v4.6.1."*, *"Add an API key to build your
-  wiki."*, *"Your knowledge builds on ‹fallback› for now — ‹your model› is not answering."*, *"…, 1 needs
-  you."*;
-- the tabs. **Trash** carries a count when something is in it.
-
-Each tab opens with one sentence and a **How this works** link that opens its explanation in place.
-
-| Tab | Its sentence | Was (before v4.6.0) |
-|---|---|---|
-| **General** | *How The Curator runs on this computer.* | General |
-| **AI model & keys** | *The AI your knowledge is built with, and what it costs.* | Providers & keys, and Health & scan limits (now **Spending limits** on this tab) |
-| **Knowledge folder** | *Where every domain lives on this computer.* | Brain |
-| **Trash** | *What you deleted, until you restore it or delete it forever.* | Trash |
-
-**There is no sidebar.** The old sidebar's version line and its **Updates** button went with it: the
-version and the update check are on **General**, in the **Software update** row. The page has no
-numbered steps either.
-
-**The tab is remembered on this computer.** Open Settings from the rail and you land on the tab you
-last used. A button elsewhere in the app that sends you here lands on the tab it is about, with the
-part it means in view:
-
-| You press | You land on |
+| Tab | What you find there |
 |---|---|
-| The Mac or Windows update dialog's **Open Settings** | General › Software update |
-| A run line's **Change model**, or Domain › Add's or Ask's "model no longer offered" notice | AI model & keys › Your AI model |
-| A run line's **Add one in AI model & keys** (no key yet) | AI model & keys › Providers |
-| The first-run guide's **Add an API key → Open Settings** | AI model & keys |
-| Health's **Open scan limits** (a duplicate scan refused for its cost) | AI model & keys › Spending limits |
-| Projects › What they read › Foundations: *"Add one in Settings"* (a GitHub read-only copy needs a token) | Knowledge folder › GitHub read-only token |
-| An old door to Settings › Agents (a bookmark, an older link) | **Setup › Connect your AI agent**, opened beside the page; Settings has no Agents tab |
+| **General** | Updates, text size, the menu bar icon, the map, the domain your agents write to by default, the system check |
+| **AI model & keys** | Your API keys, the model that builds your knowledge, what Ask costs, spending limits |
+| **Knowledge folder** | Where your domains live, and the GitHub read-only token |
+| **Trash** | What you deleted, until you restore it or delete it forever |
 
-**What Simple and Pro change.** Simple composes answers; Pro shows the instruments. At the foot of
-each tab in Simple, one quiet line says what Pro adds there, and states any setting of Pro's that is
-not the default (for example *"Duplicate scans stop at 150,000 tokens — your setting."*), followed
-by **Turn on Pro ›**. The Pro-only tasks are: **Test on your pages**, browsing **All models** and changing the
-**Spending limits**. The one **Pro** switch is on the rail; Settings has no second one.
+Each tab has a **How this works** link. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
+
+**In Simple**, one line at the foot of each tab says what Pro adds, with **Turn on Pro**. Three tasks need Pro: testing a model on your own pages, the full list of models, and changing the spending limits. Warnings, costs and results are always in both.
 
 ### General — updates, appearance, Pro and the system check
 
-*How The Curator runs on this computer.* Four rows, top to bottom (plus the default domain for agents' writes and the map setting); none is a step.
-
-| | Simple | Pro |
-|---|---|---|
-| **Software update** | A state line with a status chip — *"You’re up to date · running v4.6.0 · checked 2 min ago"*, *"Not checked yet · running v4.6.0"*, *"Update available — v4.6.1 · running v4.6.0"*, *"Restart needed to finish the update to v4.6.1"*, *"Couldn’t check for updates · running v4.6.0"* — and **Check for updates**. Under it, every update box: available, downloading, ready to restart, failed, newer than the published version, wait for a running add | + one line, **This install**: *"Mac app · v4.6.0 on disk and running · updates from the releases page"* |
-| **Going back to an earlier version** | The row and its **ⓘ** ([below](#going-back-to-an-earlier-version)) | The same |
-| **Appearance** | One card: **Text size** and **Menu bar icon** (**Tray icon** on Windows). The theme (Light / Dark) and **Pro** are on the rail only | The same |
-| **System check** | **Run system check** and **Verify AI connection** with its price line, its confirm and its result; after a check, one summary line and every check that **failed** or **needs you** | + every check in a table, with its detail |
-
-The quiet line in Simple: *"More in Pro: each System check line with its detail, and this install’s
-facts."*
-
-![Settings → General, as it looked before v4.6.0: a sidebar of six sections beside the main column. Software update with Check for updates and 'Going back to an earlier version'; Appearance as a card of Appearance (Dark / Light), Text size and Menu bar; System check with Run system check and Verify AI connection; Setup at the foot.](images/curator-settings-general.png)
-
-*This picture predates v4.6.0: it still shows the sidebar and the section heading where the page
-header and tabs now are. The rows themselves are the same.*
+| Row | What it does |
+|---|---|
+| **Software update** | Says which version runs and whether a newer one exists, with **Check for updates**. Under it: **Going back to an earlier version**. Pro adds one line about this install |
+| **Appearance** | **Text size** and **Menu bar icon** (**Tray icon** on Windows) |
+| **Map beside Ask** | **Auto · Full · Light · Off** ([§9](#how-much-the-map-draws-on-this-computer)) |
+| **Default domain for agents** | [Below](#default-domain-for-writes) |
+| **System check** | **Run system check** and **Verify AI connection** |
 
 #### Appearance
 
-The **Appearance** card holds two rows, because they belong to each other: they change how the app
-presents itself **on this computer**, and none of them spends money or writes to your wiki. The
-theme (**Light** / **Dark**) and **Pro** are on the rail, once each, and not repeated here.
+- **Text size**: four steps, for the whole app. Icons and buttons keep their size.
+- **Menu bar icon** *(Mac app)* or **Tray icon** *(Windows app)*: off by default. While it is on you can also hide the Dock icon. What it shows, and why a new icon sometimes does not appear, is in [§6b](#6b-the-menu-bar-icon-mac-app); the same warning stands under the row while it is on. A browser install has none, and the row says so.
 
-- **Text size** — four steps from compact to largest. It applies across the whole app and is remembered in this browser. Why it is a *density* trade rather than a zoom — icons, controls and the layout keep their size — is under the **ⓘ**.
-- **Menu bar icon** — one switch, *Show the menu bar icon*. It puts a small icon in the macOS menu bar showing what your agents have just saved. While it is on, a checkbox appears under it: *Hide the Dock icon while it is showing*. **Off by default**, and it applies to the Mac app only — a browser install has no menu bar presence, and the row says so rather than hiding itself. In the Windows app the row is **Tray icon** (*Show the tray icon*). Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
+The light and dark theme and **Pro** are on the rail.
 
-> **The menu bar failure note is never folded.** Turn the icon on and a short
-> note appears under the row naming the three ways it can silently not show up
-> — pushed behind the notch on a narrow screen, filed away by a menu bar
-> organiser such as Bartender or Ice, or withheld by the *menu bar items*
-> permission in System Settings → Privacy & Security. macOS gives an app no way
-> to tell which, so it names all three. That note stays in the open while the
-> icon is on: it is a failure mode, and failure modes do not go behind a click.
-
-**Setup** is on the rail, always one press away; Settings has no Show Setup button ([§5](#5-first-run--the-setup-panel)).
-
-> **If you have Reduce Motion switched on** (macOS **System Settings → Accessibility → Display →
-> Reduce Motion**, or the equivalent on Windows/Linux), The Curator respects it. Movement is removed
-> and the shade change on a press stays, so every control still confirms your press — you just
-> don't see it move. The one thing that keeps turning is the **add progress ring**: it is the
-> only sign the app is still working during a paid write that can run for minutes, and a still
-> screen would be indistinguishable from a crash.
+> **If your system asks for reduced motion**, The Curator follows it. Only the progress ring of a running add keeps turning: it is the sign that a paid job is still working.
 
 #### System check
 
-**Settings › General › System check** confirms the **app itself** is set up correctly. It's the fastest way to answer "is everything working?" — and, when something fails, whether the problem is your setup or your AI provider. Its lede says the three things you weigh before pressing it: *"Confirms the app is set up. Free, instant, never reads your wiki."*
+It answers *is the app itself set up correctly?*, and when something fails, whether the cause is your setup or your AI provider.
 
-- **Run system check** (free, instant) checks a short list of things locally — no network call, no cost, and it never touches your wiki content: your installed version; **which install you are running** and how updates reach it; whether an API key is configured; that your knowledge folder is writable; that your credential files are locked down (`0600`); whether your two settings files can be read (v4.1.2; it only reads them); whether `git` is available; your back up status; and your application log file. A one-line summary says how many passed and when it ran. **In Simple** you then see only the checks that **failed** or **need you**, each with its chip and its detail — nothing that needs you is ever left out. **In Pro** a table lists every check with its result (*Ready*, *Needs you*, *Failed*, or *—* for a reading such as the installed version, which is not a verdict) and its detail.
+- **Run system check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. Simple shows a summary and every check that failed or needs you; Pro shows all of them in a table.
+- **Verify AI connection** makes one tiny paid call to your provider and asks first, with the price. It then says which model answered and how fast, or the exact error. That tells a wrong key from a provider that is down.
 
-> The **Install mode** row (Pro's table) is the quickest way to answer *"am I in the Mac app or the browser install?"*. It reads either **Source install (git checkout)** — *"Updates in place from GitHub"* — or **Packaged app** — *"Updates are installed by replacing the app, not from Settings"*. It is a reading, never a failure: neither install is wrong. Pro's **This install** line under Software update says the same in one line.
->
-> One gap worth knowing about: in the Mac app the **Git** row reports *"Not required by this build"* and does not warn you if `git` is missing — but **Backup still needs `git`**. If Backup fails in the app on a computer that has never had developer tools installed, that is the first thing to check. See [§18](#18-troubleshooting).
-- **Verify AI connection** makes one tiny request to your provider; its price is on the line under the button. It asks first — *"This makes one real API call to your active provider to confirm it responds. Estimated cost: $0.0001. Nothing else is read or written."* — and you click **Confirm — run it** or **Cancel**. On success it reports the provider, model, and response time; on failure, the exact error, so you can tell a bad key apart from a provider outage (e.g. an HTTP 503) in one click. The confirm and the result are the same in Simple and Pro.
+> **Mac app:** the **Git** row says *Not required by this build* and does not warn when `git` is missing, but **Backup needs it**. If Backup fails on a computer that never had developer tools, look there first ([§18](#18-troubleshooting)).
 
-> **System check** verifies the *app and your setup*. It's different from a domain's **Health** panel ([§17](#17-wiki-health)), which scans your wiki *content* for broken links and duplicates. Rule of thumb: System check = is the app working? · Health = is my wiki clean? Full details: [system-check.md](system-check.md).
+> **System check or Health?** System check: is the app working? [Health](#17-wiki-health): is my wiki clean? Details: [system-check.md](system-check.md).
 
 #### Version and updates
 
-The version you are running is on **General**, in the **Software update** row's state line
-(*"running v4.6.0"*), and in the page's status sentence. **Check for updates** beside it asks GitHub
-for the newest release; the row then says what it found, and the box under it offers what to do.
-The old sidebar's **Updates** button went with the sidebar in v4.6.0; the Mac and Windows update
-dialogs' **Open Settings** lands here, with this row in view.
-
-**How you update depends on which install you have**, and it is the second of the four
-real differences between them. If you are not sure which you are running, the **Software
-update** row's one-sentence lede already differs per install, and with Pro on its **This install**
-line names it (*Source install*, *Mac app*, *Windows app*) and how updates reach it; the **Install
-mode** row of Pro's System check table says the same.
+**Settings › General › Check for updates** asks GitHub for the newest release and offers what to do. How an update works depends on your install; Pro's **This install** line names yours. Your wiki, settings and keys are never part of an update.
 
 ##### The browser install — updates are applied in place
 
-> **Updates are checked *and applied* right here.** (An earlier version of this guide said applying an update still required `/old`. That was written before the v3.9.0 cutover and is wrong.)
->
-> **To install an update on macOS:** **Settings › General › Check for updates**. If one is available, an install button appears and a confirmation dialog names the versions — *"The Curator will replace its own program files with the published version, reinstall dependencies and restart. Your brain, API keys and back up settings are untouched. Don't quit until it finishes."* Confirm with **Install and restart**; the browser reloads on its own when the new server comes up.
->
-> **If your local build is *newer* than the published one** — which happens if you're working on the code — no install button is offered at all. That is deliberate: applying the update would run `git reset --hard origin/main` and throw your newer commit away.
->
-> **This is not macOS-only.** The update runs `git` and `npm`, both of which work everywhere; the one macOS-specific step — rebuilding the Dock launcher — is skipped harmlessly on other platforms. If you prefer the terminal, or the button reports an error you want to see in full: `cd ~/the-curator && git pull && npm install`, then restart the server.
->
-> If the Software update row says *"Restart needed to finish the update to v…"*, files were updated but the running process hasn't been relaunched yet. Quit The Curator (right-click the Dock icon → **Quit**) and start it again.
+If a newer version exists, press the install button and confirm with **Install and restart**. The page reloads by itself when the new version runs. Don't quit until it has finished. This works on macOS, Windows and Linux. In a terminal: `cd ~/the-curator && git pull && npm install`, then restart the server.
+
+If the copy here is *newer* than the published one (because you work on the code), no update is offered: it would throw your own version away.
+
+*"Restart needed to finish the update"* means that the files are new but the old program still runs. Quit The Curator and start it again.
 
 ##### The Windows app — it updates itself
 
@@ -7824,118 +4298,24 @@ Every message is listed in [errors.md → Updating the Windows app](errors.md#up
 
 ##### The Mac app — it updates itself
 
-**You do not download it again.** That is a first install only.
+You download the app only once. After that it fetches a whole new copy of itself, checks it and swaps it in.
 
-The in-place git update above does not apply here, by design: it works by pulling new
-source into the folder the app is running from and reinstalling its dependencies, and
-an installed application's own files are read-only. The app knows this about itself —
-internally it does not have the "can update itself from source" capability, and every
-code path that would have tried is switched off rather than allowed to fail halfway.
-So it takes the other route: it downloads a whole new copy of itself, checks it, and
-swaps it in.
-
-```mermaid
-flowchart TD
-    A["Settings → General<br/>Check for updates"] --> B{"A newer release<br/>with an installer?"}
-    B -->|no| C["Up to date — or one of three other<br/>answers, each worded differently"]
-    B -->|yes| D["Update available<br/>v3.32.0 → v3.33.0"]
-    D --> E["Download and install<br/>confirm dialog"]
-    E --> F["Finding → Downloading → Checking<br/>→ Preparing → Installing"]
-    F --> G["Update ready to install<br/>NOTHING HAS BEEN REPLACED"]
-    G --> H["Restart and finish"]
-    H --> I["Restarts into the new version.<br/>This page reloads itself.<br/>No security warning."]
-    D -.->|"or do it by hand"| J["Open the download page"]
-    F -.->|"anything goes wrong"| K["A named reason.<br/>The copy you are running still works."]
-```
-
-**Step by step, and what each screen means**
-
-| Screen | What has happened | What you do |
+| On screen | What has happened | What you do |
 |---|---|---|
-| **Update available** — both version numbers and the release name | Nothing yet. The app read GitHub's public release list: one unauthenticated request, no credentials, no personal data | **Download and install** — or **Open the download page** if you would rather do it by hand |
-| A confirm dialog | Still nothing | Confirm. It deliberately does **not** quote a download size, because nobody knows it until the server has asked; the real number appears on the progress line |
-| **Downloading** — a five-step ring, with `58.2 MB of 137 MB · 43%` | Bytes are arriving into a staging folder | Nothing. Use the app; the download continues |
-| **Update ready to install** | Downloaded, checked, and **sitting beside the app you are running.** Nothing has been replaced | **Restart and finish**. A few seconds |
-| **Restarting** | The swap happened | Nothing — the page reloads itself |
+| **Update available** | Nothing yet | **Download and install**, or **Open the download page** to do it by hand |
+| **Downloading**, with the size and percent | The new copy is arriving beside the old one | Nothing; keep using the app |
+| **Update ready to install** | It is downloaded and checked. **Nothing has been replaced** | **Restart and finish** |
+| The app restarts | The swap, in a few seconds | Nothing |
 
-**Four things worth knowing before you press it**
+- **Leaving the page does not stop it**, and there is no cancel button.
+- **It waits for your work.** You cannot start adding a source while the download runs, and if something is being written when you press **Restart and finish**, the app waits.
+- **There is no security warning** on an update, unlike the first install.
+- **What is checked:** the size and the sha256 fingerprint that GitHub publishes for the file, the version inside it, and that the app is intact. Apple has not checked the app; the protection is the fingerprint and the encrypted connection to GitHub.
+- **If it fails**, the app says why, offers **Try again** and the download page, and the copy you are running keeps working. It tries a broken download three times by itself.
+- **From the menu bar:** **The Curator → Check for Updates…** does the same and shows the same progress in a small window. Closing that window does not stop the update.
+- A copy for Apple chips stays one, and a copy for Intel stays one.
 
-- **Navigating away does not cancel it.** Switch to Ask, or reload the page entirely,
-  and the update keeps running — what you were watching is a view of the job, not the
-  job. The flip side is that **there is no cancel button**.
-- **It will not race your work.** Starting a **new add** — single or batch — while the
-  download runs is refused with a clear message. In the other direction, if a write is in
-  flight when you press **Restart and finish**, the app parks the update at *ready to
-  install* rather than truncating a document you have paid to have read; finish it
-  afterwards. (**Backup is not blocked** during the download. It is a fast, local-plus-network
-  operation rather than a long paid write, so it was not given the same gate — the guard
-  that stops the *swap* is the one that matters, and that one does cover it.)
-- **There is no security warning on an update**, unlike a first install. A `.dmg` your
-  browser downloads is quarantined by macOS; one the app fetched for itself is not.
-  Measured, with the browser download kept as the control.
-- **Nothing of yours is touched.** Your wiki, settings, API keys and back up configuration
-  live outside the application, so replacing it leaves all of them where they were.
-  There is no re-setup after an update — only after a *first* install, and only the
-  three steps in [§3b](#moving-an-existing-wiki-into-the-app).
-
-**What it checks, and the one thing it cannot**
-
-| Checked | Against |
-|---|---|
-| The file arrived complete | The byte size GitHub publishes for that download |
-| The file is the one GitHub published | **A sha256 fingerprint GitHub publishes alongside it** |
-| The app inside is the version claimed | The version string inside the downloaded bundle |
-| The bundle is internally intact | macOS's own `codesign --verify` |
-
-What none of that can prove is that **Apple** vouches for the bytes — the app has no
-Apple identity yet, so that check is an integrity check, not an authenticity one.
-Authenticity rests on the published fingerprint and on the encrypted connection to
-GitHub, which is why the fingerprint check is not optional and why the download can
-only come from GitHub's own hosts. Nothing on the screen claims Apple checked anything.
-
-**If it fails.** Every failure names a reason in plain language, says what was *not*
-changed, and offers both **Try again** and the download page. The copy you are running
-keeps working. A download that GitHub answers with a server error, or that drops on its
-way out, is **tried three times** (waiting a second, then three) before anything is
-reported — so a momentary blip on GitHub's side no longer costs you the whole update.
-If it still fails, the message distinguishes the two cases: **GitHub answering with a
-server error** — their side, wait a minute or use the release page — from a **connection
-that could not be made**, where checking your own network is the right next move. The swap itself is two renames of neighbouring folders on the same disk,
-so "half-replaced" is not a state that can exist — either the old app is complete or
-the new one is.
-
-**Updating from the menu bar instead.** **The Curator → Check for Updates…** does the
-same update, and since **v3.41.0** it shows the same progress. Choose **Download and
-Install** in the dialog and a small **Software Update** window opens with the same
-five-step ring, the same byte counts and the same sentences as the panel above — it is
-reading the same job. The Dock icon carries a progress bar while the download runs, and
-macOS shows one notification when the app restarts.
-
-That window is a display and nothing else: it has no buttons, and **closing it does not
-cancel the update** (there is no cancel anywhere — see above). If you would rather watch
-it in the app, open Settings › General mid-download and the full ring is already there,
-because both screens read the same job. If something fails, the window closes and a
-dialog gives the same named reason the panel would.
-
-Before v3.41.0, this route showed nothing between the click and the restart. The menu
-item's own label did move — it still does, and still says *"Downloading Update… 43%"* —
-but a menu you have to pull down to read is not a progress display.
-
-> **What has not been proven, stated rather than implied.** No automated run has ever
-> replaced a real installed application: the test suite swaps a real signed *fixture*
-> bundle in a temporary folder, and it genuinely replaces it, but the full download from
-> GitHub against a live release has not been exercised end to end, and **these screens
-> have never been rendered in a browser** — including the new Software Update window,
-> whose every decision is executed by the test suite while nothing has yet drawn it.
-> Treat your first update as the first real test of it.
-
-> Through v3.40.0, the previous interface at `/old` had no in-app update path — it
-> posted to the git updater, which the packaged app refused. That interface was
-> deleted in v3.41.0, so there is only one interface to update from now.
-
-> **Rosetta:** an arm64 build running under x64 emulation stays on x64. The app updates
-> like for like rather than silently migrating you to another chip's build behind a
-> progress bar.
+Our automatic tests replace a test copy of the app, never a really installed one.
 
 #### Going back to an earlier version
 
@@ -7956,9 +4336,9 @@ means checking out an older tagged version by hand:
 Two things worth knowing before you do this: the installer that first set up this
 checkout clones with `--depth 1`, so most tags are not already on your disk — step 3
 fetches the one you name. And not every release carries a tag, so the newest tag can
-lag a few releases behind the newest commit on `main`. Your brain, API keys
-and back up settings live outside the checkout and are never touched by `git`, so moving
-between versions never risks them. To come back to the newest version afterward, just
+lag a few releases behind the newest commit on `main`. `git` ignores your
+domains, API keys and settings, also where they lie inside that folder, so they are
+never touched when you move between versions. To come back to the newest version afterward, just
 check for updates again — the normal update flow takes you forward from wherever you
 land.
 
@@ -7968,351 +4348,135 @@ version](mac-app.md#going-back-to-an-earlier-version).
 
 ### AI model & keys — your keys, your model, what it costs
 
-*The AI your knowledge is built with, and what it costs.* Every banner comes first, in both layouts: a
-**fallback** model answering in place of yours, a model **no longer offered**, a **key error**, and
-a note while adding a source, compile or agent write is running (keys and the model cannot change
-mid-call). Then:
+Warnings come first, in both layouts: another model answering in place of yours, a model that is no longer offered, a key that fails, and a note while something is being written (keys and the model cannot change then).
 
-| | Simple | Pro |
+| | Simple | Pro adds |
 |---|---|---|
-| **Providers** | One row per provider: its name and a short line (*"Google’s Gemini models · one key"*), a chip **Ready** or **Not connected**, the key's last four characters (*"Key ····a91F · saved on this computer"*) and **one** button, **Add key** or **Replace key**. The lock line: keys stay in a file only you can read on this computer, and go only to the provider you call | Each provider as a full row with its key field, **Connected** / **Not connected**, **Disconnect** and, on OpenRouter, **Test this key**; the local-model footnote; a figure strip above the page (Providers · Your model · Rate · Models · Lists checked · Scan ceiling) |
-| **Your AI model** | The picker, with the provider and **what a typical article costs** on its line (*"Gemini · about $0.04–$0.07 for a typical article"*), the sentence that says where the choice came from, **Follow the app default**, **Cheapest measured** or **Recommended for add** with **Use it**, and a refused pick | + the model's id, its price per million tokens in and out, when that price was checked, a live price that differs, what the measurement found, **Change…** (every model that can build your knowledge) and **Used by** (the jobs that run on it), open |
-| **Ask** | One row: *"Answers on Haiku 4.5"* · *"about $0.003–$0.026 an answer"* · whether the composer remembers a pick | The Ask block: which model a new conversation starts on, how many models Ask can reach, the remembered pick, and the same range |
-| **Test on your pages** | Only while a test is running: its cost confirm, progress, **Stop**, result and error | Started from **All models** |
-| **All models** | — | The whole catalogue: **Every model, all providers**, with search, filters, Model lists and Worth testing |
-| **Spending limits** | One sentence with both limits (*"Duplicate scans stop at 200,000 tokens (the default). They send at most 500 pairs to the model (the default)."*), the rule that a scan over its limit never starts, and **Turn on Pro ›**, which lands on the inputs | The two inputs and **Save scan limits** |
-
-The quiet line in Simple: *"More in Pro: every model from every provider with prices, Test on your
-pages, which jobs use your model, model lists, and the spending limits for duplicate scans."* — and,
-when a limit is not the default, *"Duplicate scans stop at 150,000 tokens — your setting."*
-
-![Settings → Providers & keys on an install with no key yet, as it looked before v4.6.0: a sidebar of six sections; step 1, Connect a provider, with three rows — Gemini (Google), Anthropic and OpenRouter — each reading No key and Not connected with a filled Add key button, and a padlocked line about where keys live; step 2, Your AI model, reading 'Nothing builds your knowledge yet. Connect a provider above…'; step 3, Ask, reading 'No models are available to Ask yet.'](images/curator-providers-keys.png)
-
-*This picture predates v4.6.0: it shows the sidebar and the numbered steps the tab replaced. What it
-says is still what an install with no key says.*
+| **Providers** | One row for each: **Ready** or **Not connected**, the last four characters of the key, and **Add key** or **Replace key** | Each key field open, and a strip of figures |
+| **Your AI model** | The model, what a typical article costs on it, where the choice came from | Its price per million tokens, what we measured, **Change…** and **Used by** |
+| **Ask** | *Answers on Haiku 4.5*, what an answer costs, and *Pages chosen by ‹model›* | The models recommended for Ask, how many it can use, and a picker for the model that chooses the pages |
+| **All models** | – | Every model of every provider |
+| **Spending limits** | Both limits in a sentence | The two fields |
 
 <a id="1--connect-a-provider"></a>
 
 #### Providers — your keys
 
-To add or change a key:
+1. Press **Add key** (or **Replace key**).
+2. Paste the key and press **Save**.
 
-1. Press **Add key** on a provider that has none, or **Replace key** on one that already does
-2. Paste the key into the field that appears
-3. Press **Save**
+**Disconnect**, in the same open row, removes a key completely. **Test this key** *(OpenRouter)* asks whether the key is valid; it costs nothing and says nothing about a single model.
 
-In Simple the row opens in place into the full key row while you work on it, with **Save**,
-**Cancel**, **Disconnect** and every outcome; **Cancel**, **Save** and **Disconnect** close it back
-to its one-line row. So every key task finishes in Simple.
+**The first key you save decides which provider builds your knowledge.** A second key changes nothing until you choose a model under **Your AI model**.
 
-Saving a key **connects** that provider. It becomes the one that builds your knowledge only if nothing else already does — i.e. on your first key. After that the key is saved and your model stays where it is; change it under **Your AI model**. (If a provider has no model able to build a wiki at all, it cannot take that place in any case, and the reason is shown.)
+You can connect **Gemini**, **Anthropic** and **OpenRouter**. [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) says what is different about OpenRouter. Models on your own computer (Ollama, LM Studio) and OpenAI directly are not supported.
 
-| Button | On which row | What it does |
-|---|---|---|
-| **Add key** | A provider with no key | Opens the field to paste one in |
-| **Replace key** | A provider that already has one | Same field, over the existing key |
-| **Disconnect** | A provider that already has one | Removes that key **entirely**. Use it to drop a provider, not to pause one |
-| **Test this key** | **OpenRouter only** | Asks OpenRouter about the credential. Spends nothing |
-
-**What `Test this key` does and does not prove.** It confirms the *key*, not any particular model: The Curator asks for an exact model and never lets OpenRouter substitute one, so an individual model can still be unavailable on a key that passes.
-
-> **Saving a second key does not move your model.** The first key you connect becomes the one that builds your knowledge, because on a fresh install there is nothing to displace. After that, your model moves under **Your AI model** and nowhere else.
-
-**A local model** — Ollama, LM Studio, llama.cpp — appears in Pro as one sentence at the foot of the providers rather than as a permanently disabled row. It will connect there once there is a base-URL setting to point it at. It does not exist yet, which is why Simple does not mention it.
-
-> Keys are stored in `.curator-config.json` on this computer, with permissions locked to `0600`. Never committed, never sent anywhere except the provider you call. If you also have keys in `.env`, the Settings values take priority.
->
-> **That file lives in a different place in each install** — in the Mac app it is under `~/Library/Application Support/The Curator/`, in the browser install it is in your install folder. So the two do **not** share keys: if you move from one to the other, you paste your key again once. That is deliberate, and the reasoning is in [§3b](#moving-an-existing-wiki-into-the-app).
-
-The providers The Curator can call today are **Gemini**, **Anthropic** and **OpenRouter** — all three can build your knowledge, and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) explains what makes OpenRouter different from the other two. There is no **OpenAI** row: it was removed rather than shipped as a disabled row promising a feature that does not exist.
+> Keys stay in `.curator-config.json` on this computer, readable only by you, and go only to the provider you call. They win over keys in `.env`. The Mac app and a browser install have separate files, so each needs the key once ([why](#moving-an-existing-wiki-into-the-app)).
 
 <a id="2--your-ai-model"></a>
 
 #### Your AI model
 
-Add, Health and Compile **all run on this one model**. There is nothing separate to set for each of them — one model keeps the adding prompt cache warm and keeps one bill to read.
+Adding sources, Health and **Save to wiki** all run on **this one model**.
 
-- **The model, by name**, in a picker that lists every model that has been measured for this job, across every provider you have connected.
-- **What it costs, in Simple, is a range for a typical article** — *"about $0.04–$0.07 for a typical article"* — the same figure, from the same estimate, that a domain's **Add** tab shows before you add anything. A per-million-token rate is not shown in Simple: on a model whose price rises past a size of call, a single rate is not its price. Pro adds the rates, when the price was last checked, and a live price that differs. With no domain yet the line says the price appears once you have one; if the estimate cannot be worked out, it says so rather than leaving a blank.
-- **Where the choice came from** — one of four sentences, and they are genuinely different states:
+- The picker lists every model measured for this job, from every provider you have connected. **Picking a model of another provider moves the bill to that provider.**
+- The price is a range for a typical article, the same estimate that a domain's **Add** tab shows. Pro adds the exact rates and when they were checked.
+- **Where the choice came from**:
 
 | The page says | It means |
 |---|---|
-| *follows the app default* | Nobody chose it. A Curator update can move you. |
-| *You chose this one* | Your pick, and updates will not move you off it. A **Follow the app default** button undoes it. |
-| *Set by `LLM_MODEL`* | An environment variable outranks anything you click here; a choice will not take effect until it is unset. |
-| *not the one running* | You chose a model and The Curator refused it on read — it may no longer be offered, or may never have been measured for this job — and fell back. Choose again to fix it. |
+| *follows the app default* | You have not chosen; an update may move you to a newer model |
+| *You chose this one* | Updates leave it alone. **Follow the app default** undoes it |
+| *Set by `LLM_MODEL`* | A setting outside the app wins over what you click here |
+| *not the one running* | Your choice could not be used; pick again |
 
-- **Cheapest measured** — for the keys you have connected, which measured model costs least, and a **Use it** button when that is not the one you are on. It says *cheapest measured*, never *best*: the first is a fact and the second would be a guess. Where The Curator has measured a model as the one to use for add, a **Recommended for add** line says why, with its own **Use it**.
-- **A pick that is refused** says why, directly under the model, in both layouts.
-
-In Pro, **Change…** opens the full list — every model that can build your knowledge, cheapest-first within each provider, each carrying its price and what the measurement found — and **Used by** lists the jobs that run on this model.
-
-> **Choosing a model from another provider switches to that provider**, so the bill moves with it. That is the one consequence worth knowing before you pick across providers.
+- **Cheapest measured** and **Recommended for add** name a model with its reason, each with **Use it**.
 
 <a id="3--chat"></a>
 
 #### Ask — what an answer costs
 
-Ask can use **any** model you have connected, including the ones that cannot build a wiki — nothing is at stake in an answer but the cost of that answer. You choose it **per message, in the composer**, next to Send.
-
-Simple shows one row: the model the next answer runs on and what a typical answer costs — the same
-range as Ask's own quiet line ([§9](#9-ask-your-brain)) — and either *"the same model unless
-you pick another in Ask"* or *"your pick in Ask: Haiku 4.5"*. Pro shows the Ask block: which model
-a new conversation **starts on**, how many models Ask can reach, and the remembered pick.
-
-**"Starts on" holds only until you pick a model in the composer** — the composer remembers your pick on this computer, and every new conversation after that starts on it (across conversations and restarts). A pick no connected provider offers any more is not shown — Ask would not use it either, and new conversations fall back to the start model.
+Ask can use **any** model you have connected, because a bad answer costs only that answer. You choose it in the question box, with Pro on ([§9](#the-composer--length-and-model-selectors)); Ask remembers it on this computer. This row says which model answers next and what an answer costs. If it is a light model, a note names a stronger one.
 
 <a id="4--all-models"></a>
 
 #### All models (Pro)
 
-*Pro only.* Simple's quiet line names it. A fold, **Every model, all providers**, because it answers "show me everything", which most people never ask. Open it and you get the whole catalogue in one table across every connected provider — name, provider and id, input and output price per million tokens, context, and whether it can build a wiki — with:
+Open **Every model, all providers** for one table: name, price in and out, context window, and whether it can build a wiki.
 
-- **Filters with live counts**: All / Can build / Measured / Free, plus price bands (labelled "Input price per 1M tokens", now including **$1–$3** so nothing between the bands on either side falls through uncounted — **new in v3.72.1**). Each count is worked out by the same filter that draws the rows, so a filter that would empty the list tells you before you click it.
-- **Exact prices, everywhere.** Every per-million price shown in Settings (Pro) — the catalogue table, a model's own row, the model card — is the exact figure (e.g. **$0.075**, not rounded to $0.08), the same figure Ask shows.
-- **When a price was last checked.** A model's row shows when The Curator last checked its published price and, for a hand-measured OpenRouter model, when its rate was last actually billed and confirmed (*"price checked 25 Sep 2026 · measured 27 Aug 2026"*). If OpenRouter's own catalogue now quotes a different price for a model The Curator lists by hand, the row says so; if the new price is **higher**, every cost estimate for that model uses it, never the older, lower figure.
-- **Search**, by name or id.
-- **A count line** that also states how many ids are hidden and why — OpenRouter publishes `:batch` variants that answer 404 on every call The Curator makes, so they are excluded and the number is named rather than the list quietly being shorter than the vendor's.
-- **Any row's evidence, one click in.** Each row in the table has a small arrow beside the model name. Open it and the measured note — the full one, unshortened — appears in a strip under that row, along with any result from a test you ran yourself. Closed, the row still shows everything a spending decision needs: name, id, price in and out, context, and whether it can build.
-- **Test on my knowledge, on the row that says you can't.** A row reading *not measured yet* now carries the button that changes that, right where the refusal is. It was previously only reachable in the per-provider list that has been removed, so the one path from "nobody has measured this" into the build lane had no home. The nine-run measurement is unchanged: it runs The Curator's real add prompt against your own pages, writes nothing, and you can stop it at any point — the confirm panel still states the run count, the prompt size, the time range and the cost before anything is spent. It is offered only where it can succeed: a model The Curator has already measured and found unfit stays a dead end, because a button whose only outcome is a refusal is worse than no button.
-- **Worth testing for this job** — a collapsed shortlist of at most five models to *measure*, with the count on its heading so you can see there is something there without opening it. Inside is a small table: the model, what it costs in and out, its context window, one short line saying **why it is on the list**, and a **Test on my knowledge** button. Everything the five rows used to repeat — that nobody has measured them, that their context clears what add needs — is stated once above the table. It is a filter with a sentence attached, never a ranking; the rows are in the catalogue's own order, and when nothing qualifies it says so.
-- **Model lists** — one row per provider you have connected, saying how many models it contributes and, where the list is fetched rather than hand-measured, when it was last refreshed and how many loaded. Each row carries **one** control, named after its provider: **Refresh OpenRouter model list**, or **Check Gemini model availability** for the providers whose list is hand-measured and has nothing to refresh.
+- **Filters** (All, Can build, Measured, Free, and price bands) and a search by name.
+- **The arrow beside a name** opens what was measured.
+- **Test on my knowledge** measures a model on your own pages: nine runs, with the price before you start. It writes nothing and you can stop it. → [How it works](#test-a-model-on-your-own-wiki)
+- **Worth testing for this job**: at most five models that could be worth a test.
+- **Model lists**: when each provider's list was last refreshed, with a button to refresh or check it.
 
-> **Nothing here is hidden from Ask.** A model only leaves the build lane by failing a measurement, never by price.
+Prices are exact. If OpenRouter's current price is higher than the one we noted, every estimate uses the higher one.
 
 #### If a model gets retired underneath you
 
-AI providers retire models. When the model The Curator normally uses disappears, the app doesn't break — it automatically falls back to the next model on a short list, and everything (add, Ask, Health, back up) keeps working.
+Providers retire models. If yours does not answer, the app uses the next one of a short fixed list, so everything goes on working, and **tells you**: an amber **Using fallback model** stands at the top of this tab, with both names and a line when the new one costs more. On Gemini, every fallback costs more than the default. While it runs, every estimate names the model that really answers.
 
-**You are told about it.** An amber **"Using fallback model"** banner appears at the top of **Settings › AI model & keys**, above the providers, in Simple and Pro alike and never behind a disclosure — a fallback silently changes what you are billed, so it is deliberately unmissable. It names the model that is unavailable and the one actually running.
-
-The banner usually carries a second line:
-
-> 💰 This model costs more than your usual one — every add, compile and Ask is billed at the higher rate until the default is restored.
-
-Take it seriously: on Gemini, **every** model the app can fall back to is more expensive than the default — Flash 3.7 and Flash 3.6 cost $0.75 / $3.75 per 1M tokens until 31 Dec 2026 and $1.50 / $7.50 after, against Flash Lite 3.5's $0.30 / $2.50 — and a big add is where that shows up on your bill. While a fallback is answering, the build model card, the run line and the batch estimate all name and price the model that is **actually answering**, and the card says which model did not answer. On Anthropic the same is true if you were on the default `claude-haiku-4-5`; if you had *pinned* a pricier model ([§16b](#16b-choosing-your-ai-model)) the fallback can land you on something genuinely cheaper, in which case no cost line appears at all. The line compares what you asked for against what is actually running, so it is right either way.
-
-**The fallback list is fixed and does not follow your pick.** It is a short per-provider list chosen for the app, not a search for the nearest match to your model. So if the model you pinned disappears, you land on that provider's fallback list rather than on something similar to your choice — one more reason the banner names both ids.
-
-You may instead see a softer note:
-
-> ℹ️ Pricing for this model may differ from your usual one — check your provider's pricing page before a large add.
-
-That means the app doesn't have a published price for the model it landed on and won't guess. Check your provider's pricing page if you're about to add something large.
-
-What to do, either way: update the app (see [Version and updates](#version-and-updates)). New releases pin a current model, and the fallback clears on the first successful call. If you'd rather not add anything large until then, that's a reasonable call — Ask and Health are cheap enough to ignore ([§19](#19-api-keys-cost--free-tier) has the numbers).
-
-Full detail: [model-lifecycle.md](model-lifecycle.md).
+Update the app ([Version and updates](#version-and-updates)); a new release names a current model. If you plan a large add, pick a model yourself first. More: [model-lifecycle.md](model-lifecycle.md).
 
 #### When the build model is no longer offered at all
 
-A fallback is what happens *after* a call fails. Separately, The Curator can now find out **in advance** that the model building your knowledge is no longer on its provider's list — either because you pressed **Check &lt;provider&gt; model availability** in *Model lists*, or because a catalogue refresh came back without it.
-
-When that is established, three places say so, and they all point at the same single control:
-
-- **Settings › AI model & keys** shows an amber banner above *Your AI model*, naming the model and the provider, with a **Pick another build model** button.
-- **The Ask composer** shows one line above the box you type in. Ask resolves the same model when you have not picked one, so the notice appears there too — and it is a notice rather than a block: Ask still answers, and every answer names the model that actually ran.
-- **Add** stops showing the ordinary red "Add failed" wall for this one case. It shows a headed block — *The build model is gone* — with the provider's own sentence, a line saying that retrying will fail the same way, and a button straight to **Settings › AI model & keys › Your AI model**. A batch item that fails this way shows the same thing on its row.
-
-> **"We don't know" is not "it's gone."** If the check has never run, or the request could not be made, nothing appears anywhere. Sending you off to change a model that is perfectly fine, because a list endpoint did not answer, would be worse than saying nothing — so silence here means *unknown or fine*, never *we decided not to mention it*.
-
-Add, Health and Compile all run on the one model, so there is one fix for all three: pick another under **Your AI model**.
+If a check of the provider's list finds that your model is gone, three places say so: this tab (**Pick another build model**), a line in Ask, and the Add tab (*The build model is gone*) instead of an ordinary error. Choose another under **Your AI model**; that fixes all of them. If the list could not be checked, the app says nothing: not knowing is not the same as gone.
 
 <a id="health--scan-limits"></a>
 
 #### Spending limits (Pro)
 
-Called **Health & scan limits**, a section of its own, until v4.6.0. Two limits cap what a single AI
-duplicate scan may cost, and they are used only by the **Compare pages for duplicates** scan you
-start from a domain's Health tab ([§17](#17-wiki-health)). Nothing here affects the free structural
-health scan.
+They limit one thing: the paid comparison of pages in [Health](#17-wiki-health). The free check has no limit.
 
-**In Simple** the block says both limits in one sentence, and whether each is the default or your
-setting (*"Duplicate scans stop at 150,000 tokens (your setting). They send at most 500 pairs to the
-model (the default)."*), then *"A scan estimates its cost first, and does not start when the
-estimate is over the ceiling."*, then *"The limits are changed in Pro."* with **Turn on Pro ›**, which
-turns Pro on and puts you in the first field. A limit that is not the default is also said on the
-tab's quiet line. **In Pro** the block is the two fields and **Save scan limits**; a value the app
-refuses is said at the field, and still said in Simple if you switch Pro off.
-
-When a scan is refused because its estimate is over the ceiling, its confirm on the Health tab says
-so and offers **Open scan limits**, which lands here.
-
-
-![Settings → Health & scan limits. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Health & scan limits. One block, Semantic-duplicate scan limits — 'Caps what one AI duplicate scan may cost.' — holds a card with two rows: Cost ceiling per scan ('Estimated input and output tokens together. Default 200,000 — ≈ $0.04 on Flash Lite 2.5, the model that builds your knowledge.') with a field reading 200000 tokens, and Maximum candidate pairs per scan ('After local pre-filtering, only the top N pairs by similarity are sent to the model. Default 500.') reading 500. Below it: 'A scan estimates its cost first, and does not start when the estimate is over the ceiling.' and a Save scan limits button.](images/curator-health-limits.png)
-
-*This picture predates v4.6.0, when the two fields were a Settings section of their own; they are
-now Pro's **Spending limits** on AI model & keys.*
-
-| Setting | Default | Raise it when … |
+| Setting | Default | Change it when |
 |---|---|---|
-| **Cost ceiling per scan** | 200,000 tokens — enough for a full 500-pair scan, about **$0.03** on Gemini Flash Lite (was 50,000 tokens through v3.72.0 — that figure contradicted the 500-pair default and could refuse a scan the pair cap alone would have allowed) | a scan refuses to start on a large wiki |
-| **Maximum candidate pairs per scan** | 500 | you want a wider sweep. **Lower** it for a cheaper first look at a domain you have not scanned before |
+| **Cost ceiling per scan** | 200,000 tokens, about $0.03 on a low-cost Gemini model | A comparison refuses to start on a large wiki |
+| **Maximum candidate pairs per scan** | 500 | You want a wider look, or a cheaper first one |
 
-> **A ceiling refuses before you click; it does not truncate mid-scan.** A scan
-> estimates its own cost first, and when that estimate is over the ceiling the
-> confirm names both figures, says the scan will not start and that nothing is
-> spent, and drops the **Scan** button entirely (offering **Open scan limits**
-> instead) — so nothing is ever half-scanned and no partial bill
-> is run up. That is the whole model.
-
-The defaults size one run, and a large domain takes several, each moving on to pairs not checked yet ([§17](#17-wiki-health)). The hard caps that are **not**
-adjustable — including the 20,000-page refusal — are in
-[ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
+A comparison estimates its cost first. **Over the ceiling it does not start, and nothing is spent.** Health then offers **Open scan limits**, which leads here. A large domain needs several runs; each goes on with pairs not checked before. Limits that cannot be changed: [ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
 
 <a id="knowledge-base-folder"></a>
 
 ### Knowledge folder — where your domains live
 
-*Where every domain lives on this computer.* Called **Brain** until v4.6.0.
+One row with the path, **Choose folder** and **Copy**, and how many domains and pages are in it. Pro lists each domain with its pages. Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph.
 
-| | Simple | Pro |
-|---|---|---|
-| **Knowledge folder** | The path, **Choose folder**, **Copy**, every warning and refusal (a write running, Backup connected, a folder Windows refuses), the field to paste a path when no picker can open, and one sentence: *"4 domains · 5,202 pages"* | + **Domains in this folder**: each domain's pages, largest first, each with a bar |
-| **GitHub read-only token** | Whether one is saved, in a sentence; **Add token** / **Replace token**, **Disconnect**, **Test** and its result; a failed test as a notice; the classic-token caution | + the token's detail: *"Saved · ends in …ab12 · fine-grained"* |
+**Choosing another folder only points The Curator at it.** Nothing is copied or moved; move the folder yourself in Finder or Explorer first. It works at once, without a restart.
 
-The quiet line in Simple: *"More in Pro: each domain’s pages in a table."*
+**You cannot change it** while something is being written to your wiki, or **while Backup is connected**: Backup keeps one folder. To change it, open **Backup**, press **Disconnect**, change the folder and connect again. If the folder changed in some other way, Backup stops before it sends anything and names the folder it belongs to.
 
-**Knowledge folder.** Its lede is *"The folder every domain lives in. Point Obsidian at it as a vault."*,
-and under the **ⓘ**: that every domain is a folder of plain markdown with no database and no index,
-that opening this same folder in Obsidian with *Open folder as vault* renders the wikilinks as the
-graph, and that choosing a new folder **points** The Curator at it rather than copying or moving
-anything — the move itself is yours to make in Finder.
-
-The block is one row: the path in monospace, a filled **Choose folder**
-(it opens the system's folder dialog on macOS, Windows and Linux; where none can open, a
-field to paste the path appears) and a plain **Copy** to paste the path into Obsidian. Under it, one
-visible line — *"Moving this folder loses nothing; the graph is picked up as-is. While Backup is
-connected the folder can't change: disconnect Backup first."* That one stays in the open on purpose:
-it is what makes the button safe to press, not an explanation.
-
-> **While Backup is connected, the folder can't change (v4.1.2).** Backup backs up one folder. Before
-> v4.1.2, choosing another folder while connected made the next Backup treat the new folder as your
-> whole wiki and remove every other domain from GitHub. Now **Choose folder**, a pasted path and
-> **Domains › Use existing folder** all refuse while Backup is connected, with *"Disconnect Backup before
-> you change the folder"*, and nothing changes. To use another folder: open **Backup**, choose
-> **Disconnect**, change the folder, then connect Backup again (Connect shows what it would change
-> before it changes anything). If the folder changes some other way (an edited settings file, a
-> `--domains-path`, **Start fresh** on a damaged settings file), Backup stops before sending or receiving
-> anything and says so, naming the folder it backs up; set the folder back to that one (Settings
-> accepts it while Backup is connected), or Disconnect and connect again. When **Choose folder** is
-> refused because Backup is connected, Settings shows the refusal and no field to paste a path: a pasted
-> path follows the same rule.
-
-> **On Windows** a chosen or pasted folder is also checked against Windows' own rules: OneDrive,
-> Controlled folder access, long paths, reserved names (CON, NUL…), a whole drive, a network share,
-> and, in the Windows app, its own program folder and its own working folders (`%LOCALAPPDATA%\TheCurator`
-> outside `App\domains`, `%APPDATA%\The Curator`), however the path is spelled. A folder that is already
-> set and breaks that rule is left alone: the Domains page says so, and you choose a folder in your user
-> folder instead. A refusal says what is wrong and that nothing
-> was changed; the list is in [errors.md → Choosing a folder on Windows](errors.md#choosing-a-folder-on-windows)
-> and what to do about each in [windows-app.md § Choosing a folder](windows-app.md#choosing-a-folder).
-
-**In Simple**, one sentence under the row counts what is there: *"4 domains · 5,202 pages"*.
-**In Pro**, the block shows **Domains in this folder** — one line per
-domain, its page count, largest first, each bar in that domain's own [identity
-colour](#reading-the-screen) and measured against the largest domain. A domain
-whose pages could not be counted reads *not read* instead of a bar. This is the
-app's own twin of the menubar widget's Domains section (below) — the same
-figures, read the same way, so a Mac-tray glance and a Settings visit never
-disagree.
-
-The **Choose folder** button greys out while anything is writing to your wiki, and
-an amber banner appears **above** the block's heading saying so. That's deliberate,
-and it is why the banner is not foldable — changing the folder mid-ingest would
-scatter the rest of that document's pages into the new location.
-
-**Where it starts out** is the third of the four differences between the two installs:
-
-| | Default knowledge folder |
+| | Where it starts |
 |---|---|
 | **The Mac app** | `~/Library/Application Support/The Curator/domains` |
+| **The Windows app** | `%LOCALAPPDATA%\TheCurator\App\domains` |
 | **The browser install** | your install folder, e.g. `~/the-curator/domains` |
 
-Either way you can point it anywhere you like, and **this screen is how an existing user
-moves an established wiki into the Mac app** — it is step one of the three in
-[§3b](#moving-an-existing-wiki-into-the-app). The Domains view has a second entrance to
-the same action, labelled **Use existing folder**, in its sidebar and on the empty-state
-card.
-
-> **On macOS, Windows and Linux a folder picker opens** (on Windows since v3.87.1: Windows' own
-> folder dialog, brought in front of the browser; on Linux since v3.89.1: `zenity`, `kdialog` or
-> `yad`, whichever is installed). **If a picker cannot open or does not
-> finish** — on a Linux computer with none of those tools, or on a PC where the dialog fails — the message that says so comes
-> with a field: paste the folder's full path (File Explorer's address bar shows it; a path
-> copied with *Copy as path*, quotes and all, works too) and press **Use this folder**. The
-> path must be a full path to an existing folder you can read, and not one of the app's own
-> program or working folders. The `DOMAINS_PATH` environment variable still works as well.
+- **If no folder window opens**, a field appears: paste the full path and press **Use this folder**.
+- **On Windows** the folder is checked against Windows' own rules (OneDrive, Controlled folder access, long paths, reserved names, network drives). A refusal says what is wrong; what to do is in [windows-app.md](windows-app.md#choosing-a-folder) and [errors.md](errors.md#choosing-a-folder-on-windows).
+- **Your brain** has the same action under **Use existing folder**.
 
 <a id="github-read-only-token-v3652"></a>
 
 #### GitHub read-only token
 
-**Settings › Knowledge folder › GitHub read-only token**, in both Simple and Pro. It lets a
-project's Foundations (Projects → What they read — see
-[Foundations](#foundations--the-files-that-travel-with-a-project)) read-only copy straight from a GitHub
-repository, with no checkout on this computer. Its lede: *"Lets a project’s Foundations read-only copy from a
-GitHub repository, read-only."*
+It lets a project read its [foundations](#foundations--the-files-that-travel-with-a-project) from a GitHub repository, without a copy of that repository on this computer. The row says whether one is saved; Pro adds its last four characters and its kind.
 
-One sentence says where you stand: *"No GitHub read-only token. Project Foundations need one to read-only copy
-a repository."* or *"A GitHub read-only token is saved. Project Foundations use it to read-only copy a
-repository."* Beside it, a **Saved** / **Not saved** pill and the row's buttons.
+**Add GitHub token**, paste, **Save**. Then **Test**: name a repository (`owner/repo`), and the app reads it once and says what it can see. **Disconnect** removes the token from this computer. It is sent only to GitHub and never shown again.
 
-Press **Add token**, paste a **fine-grained** personal access token and **Save** (the field is
-masked). The token value itself is never shown again, on this screen or anywhere else; Pro shows its
-last four characters and its kind — *"Saved · ends in …ab12 · fine-grained"*. **Replace token**
-swaps in the same field; **Disconnect** removes it from this computer.
-
-Once a token is saved, a second row appears: **Test**. Name a repository (`owner/repo`, or paste
-its `https://` or `git@` address) and press **Test** — it makes one read of that repository with the
-saved token and reports which repository, branch and commit it can see, or names what went wrong,
-without mirroring anything. A failed test is also said as a notice above the row: *"Your saved
-GitHub token did not read that repository."* No token is sent anywhere except to GitHub itself, and
-never in the test's own request — Test always reads with the token already saved on this computer.
-
-> **Create the read-only token.** A fine-grained personal access token with
-> read-only access to the repositories you want to read-only copy — not a classic one.
-> In GitHub:
-> 1. **Settings → Developer settings → Personal access tokens → Fine-grained
->    tokens → Generate new token.**
-> 2. **Resource owner** — the account or organisation that owns the repository.
-> 3. **Repository access** — *Only select repositories*, then pick the
->    repository or repositories whose documentation you want to read-only copy. One
->    token can cover several.
-> 4. **Permissions → Repository permissions → Contents: Read-only.** Metadata
->    read-only is added automatically. Nothing else.
-> 5. **Expiry** — fine-grained tokens require one, up to a year. Set a reminder
->    to renew it.
+> **Create the token on GitHub:**
+> 1. **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.**
+> 2. **Resource owner**: the account or organization that owns the repository.
+> 3. **Repository access**: *Only select repositories*, then pick them. One token can cover several.
+> 4. **Permissions → Contents: Read-only.** Nothing else.
+> 5. **Expiry**: at most a year. Set yourself a reminder.
 >
-> Copy the `github_pat_…` value once — GitHub shows it only at creation — and paste it here.
->
-> A classic token (`ghp_…`) also works, but once one is saved the row shows a caution: with the
-> `repo` scope it can read *every* repository your account owns, not just the ones you intend to
-> read-only copy — which is why a fine-grained token is recommended,
-> and why Backup's own token (which needs write access, for push) is never the default here.
+> GitHub shows the `github_pat_…` value once. Copy it and paste it here.
 
-In the What they read tab's **Add from GitHub** panel, **READ WITH** offers
-whichever of the two tokens are saved, each named by where it lives: this
-read-only token (shown by its last four characters) and Backup's token
-(the one that backs up your knowledge folder — a classic Backup token can read
-every repository its account can see, which is why it is never the default).
-When a read-only token is saved it is selected automatically; when none is
-saved, nothing is selected and *"Add one in Settings"* takes you straight to this row, with Pro on
-or off. Nothing ever falls back to the GitHub token for Backup without you pressing it yourself.
-
-The token is written to `githubReadToken` in `.curator-config.json`, mode
-`0600`, through the same atomic writer the API keys use. There is no field
-to hand-edit the JSON with — every earlier note describing a hand-edited
-`githubReadToken` predates this Settings field (v3.65.2) and is no longer the way to add one.
+A classic token (`ghp_…`) works too, but with the `repo` scope it can read *every* repository of your account; the row warns you. For the same reason Backup's own GitHub token is offered when you add documents from GitHub, but never chosen for you.
 
 #### Pick the folder that CONTAINS your domains
 
-This is the one mistake that costs people an afternoon, so it is worth thirty seconds.
-
-A knowledge folder holds **one folder per domain**, and each of those holds a
-`CLAUDE.md` and a `wiki/`. The folder to point at is the parent — the one with the
-domain folders inside it.
+A knowledge folder holds **one folder per domain**, and each of those holds a `CLAUDE.md` and a `wiki/`. Pick the parent:
 
 ```
 the-curator/
@@ -8324,525 +4488,200 @@ the-curator/
     └── projects/
 ```
 
-Pick `articles` and The Curator looks inside it for domains, finds none, and shows you
-an empty list — because as far as the app is concerned, that is what is there.
-
-**And it cannot tell you which mistake you made.** This was measured: an empty folder,
-somebody's Pictures folder, a folder picked one level too deep, and a drive that is not
-mounted **all produce exactly the same answer — no domains — and are indistinguishable
-from each other.** So rather than guess, the app tells you what it looked in:
-
-| What you see | What it means |
-|---|---|
-| **No domains found there**, with *"Looking in `<path>`"* | The switch already happened. The path shown is what to check — is it the parent of your domain folders? Is the drive mounted? |
-| A button: **Go back to the previous folder** | An undo, offered only in this case and when the folder could not be read |
-| Your domains appear | Done. Nothing was copied, moved or converted |
-
-Two things about that undo, because "undo" can promise more than it delivers:
-
-- **It restores the folder setting and nothing else.** No file is moved back, because no
-  file was moved in the first place — the switch only ever changed which folder the app
-  looks at.
-- **It does not restore a default domain.** If you had set a default domain in the old
-  folder and it does not exist in the new one, that setting is left pointing at a name
-  that is not there. Re-pick it in **Settings › General › Default domain for agents**.
-
-The switch takes effect immediately — no restart, no reload. The **Choose folder** and
-**Use existing folder** buttons grey out while anything is writing to your wiki, which
-is deliberate: changing the folder mid-ingest would scatter the rest of that document's
-pages into the new location.
+If you pick `articles`, the app looks inside it for domains and shows an empty list. It cannot tell why a folder is empty (wrong level, wrong folder, a drive that is not connected), so it says where it looked and offers **Go back to the previous folder**. That button only resets the setting; no file was ever moved. If your default domain does not exist in the new folder, choose it again under **General › Default domain for agents**.
 
 #### Two installs, one knowledge folder
 
-Pointing both the Mac app and a browser install at the same `domains/` folder is
-supported, and it is a reasonable thing to do while you try the app. Here is what
-actually happens.
+The Mac app and a browser install may use the same `domains/` folder, for example while you try the app.
 
-```mermaid
-flowchart TD
-    APP["The Mac app<br/>own window · own port"] --> D[("domains/<br/>plain markdown")]
-    BROWSER["The browser install<br/>localhost:3333"] --> D
-    D --> G["ONE sync history<br/>.knowledge-git"]
-    APP -. "keys, sync config,<br/>default domain" .-> S1["separate settings"]
-    BROWSER -. "keys, sync config,<br/>default domain" .-> S2["separate settings"]
-    G --> GH[("your private<br/>GitHub repo")]
-```
+- **Shared:** the folder and its Backup history. If one install already backs it up and you connect the other to the *same* repository, it joins that history. A *different* repository is refused ([details](sync.md#if-another-install-already-backs-up-this-folder)).
+- **Not shared:** API keys, the GitHub token, the default domain, every other setting.
+- **Use one at a time.** Nothing stops both from writing at once, and that can damage an add.
 
-**Shared: the folder, and — since v3.32.0 — the Backup history. Not shared: every
-setting, and any coordination between them while both are running.**
+When a second Curator runs over the same folder, both windows show a banner at the top that says which one and on which port. It only informs; nothing is blocked. It is checked when the page loads, and dismissing it lasts for that window. After a crash it can appear although nothing runs; an ordinary quit clears it.
 
-**Backup joins rather than splits.** If one install already backs up that folder to GitHub
-and you connect the second one to the *same* repository, The Curator notices and **joins
-the existing back up history instead of starting a second one.** Nothing in your folder is
-changed. Point it at a *different* repository and it refuses, by name, rather than
-creating two independent histories over one set of files — which is the situation where
-a merge can silently replace an edited page. Details in
-[sync.md → If another install already backs up this folder](sync.md#if-another-install-already-backs-up-this-folder).
+> ⚠️ **Closing the browser tab does not stop the browser install.** Its server goes on in the background. To stop it, right-click its Dock icon → **Quit**, or press `Ctrl + C` in the terminal you started it from.
 
-**Writing is not coordinated, so run one at a time.** Nothing stops both from running
-simultaneously, and two copies writing one wiki at the same moment is not a case either
-of them guards against. Each one protects itself, not the other.
-
-**Since v3.46.0 the app at least SAYS so.** When a second Curator is serving the same
-folder, both windows show a banner at the top of the screen:
-
-> ⚠️ Another Curator is running over this same knowledge folder (a terminal checkout on
-> port 3333). Two apps writing at once can corrupt adding a source — quit one before adding.
-
-Read the banner literally. It is **advisory and nothing else**:
-
-- It **does not stop anything.** No refusal, no disabled button, no lock. Both copies
-  keep running and both can still add — the banner is information, not a guard,
-  because running both is a legitimate thing to do while you are trying the app.
-- **Dismissing it lasts for that window only.** Reopen the app, or reload the page,
-  and it comes back if the other copy is still running. There is no "don't show this
-  again", deliberately: the thing it reports is live, so silencing it permanently
-  would silence it for a day when it mattered.
-- It is checked **once when the screen loads**, not continuously. If you start the
-  second copy *after* this window was already open, reload the page (or reopen the
-  app) to see the banner.
-- It names the **kind** of the other copy and, where it has one, its **port** — which
-  together are usually enough to know which window to go and quit. The other copy's
-  process id is available too, in the app's log file.
-
-It can also be **wrong in one direction**, and only one: if a Curator was force-killed
-(a crash, `kill -9`) and macOS later re-used its process id for something unrelated, the
-banner can appear when nothing is actually running. A normal quit clears the record on
-the way out, so this is rare. It cannot fail the other way round by design — if the app
-cannot find out, it says nothing rather than guessing.
-
-The record it reads lives in
-`~/Library/Application Support/The Curator/instances/`, **not** in your `domains/`
-folder — so it is never committed, never pushed, and never appears in your back up
-pending-changes count.
-
-**Adds now say where they are.** A large source takes many AI calls, and a rate-limit
-pause can add minutes of waiting per call, so a long run used to look like a hang. The
-progress line now reads, for example, `Phase 2: writing content, batch 7 of 26… ·
-12:07 elapsed · 41 AI calls`, and a pause says which batch it is waiting on. And before
-the first AI call, a source at or near the 80,000-character limit gets a heads-up: that
-is the size where the page-planning step is most likely to run out of room, and
-splitting the source is much cheaper to do before adding a source than after a failed one.
-
-> ⚠️ **The part that surprises people: closing the browser tab does NOT stop the browser
-> install's server.** It keeps running in the background at near-zero CPU — that is
-> documented, deliberate behaviour, and it is why clicking the Dock icon reopens
-> instantly. But it means that if you close the tab and then open the Mac app, **both
-> are running.**
->
-> To actually stop the browser install: **right-click its Dock icon → Quit**, or press
-> `Ctrl + C` in the terminal you started it from. Quitting the Mac app is `⌘Q` — and
-> unlike the browser install, it asks first if a write is in flight.
-
-**Neither install can see the other's settings.** Separate API keys, separate back up
-configuration, separate default domain. The only thing they share is the folder of
-markdown files — which is the whole point.
-
-> If you use the My Curator MCP, changing this folder in the **browser install** makes the
-> Claude Desktop entry stale, and its row in **Setup** reads **Needs you** — press **Fix in Setup**. In the **Mac
-> app** it does not: the app launches the MCP server through a small launcher of its own that
-> reads your current setting each time, so the entry has no folder path baked into it to
-> go stale. This is the fourth and last of the four differences.
+> If your agents are connected and you change the folder in the **browser install**, their connection points to the old one; Setup then says **Needs you** with **Fix in Setup**. In the Mac app this cannot happen.
 
 <a id="mcp-bridge--connect-a-client"></a>
 
 ### Agents — moved to Setup
 
-*Settings has no Agents tab.* Whether your agents reach your knowledge, their connection, skills and instruction files, and testing the connection are all in **Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). The tool-activity block and the "Test all 24 tools" run left Settings in v4.17.0; the content-free usage log on this computer still exists. An old link or bookmark to Settings › Agents opens Setup instead. One thing stayed here because it is a preference.
+Connecting agents, their skills and their instruction files are in **Setup › Connect your AI agent** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
 
 <a id="default-domain-for-mcp-writes"></a>
 
 #### Default domain for writes
 
-On **General**, the **Default domain for agents** setting. When you talk to Claude and say *"save this to my wiki"* without naming a domain, the agent needs to know which one to use. Pick a domain, or leave it on **Ask every time**: *"Leave it on “Ask every time” to make the agent name the domain."*
-
-> Multi-domain users: **Ask every time** is the safer default — a mis-aimed compile writes its pages into the wrong wiki, and nothing about that is obvious afterwards. Single-domain users can set the default for smoother conversation flow.
+**General › Default domain for agents** decides where an agent saves when you say *"save this to my wiki"* and name no domain. With several domains, **Ask every time** is safer: pages written into the wrong wiki are easy to miss. With one domain, choose it.
 
 #### The tool map — what your agents used
 
-The tool-activity block left Settings in v4.17.0, because Settings keeps preferences only. The log it read is unchanged: every tool call any client has made is recorded on this computer, content-free (the tool's name, the domain, whether it succeeded and how long it took, never what you asked or what came back), never backed up, never uploaded. Where it lives, how it rotates and what it can and cannot tell you are in [the MCP guide](mcp-user-guide.md); `my-curator doctor` reads it too.
+Every call an agent makes to The Curator is noted on this computer: the tool's name, the domain, whether it worked and how long it took. Never what you asked or what came back. It is never backed up or sent. Settings no longer shows it; `my-curator doctor` reads it, and [the MCP guide](mcp-user-guide.md) says where it is.
 
 ### Trash
 
-*What you deleted, until you restore it or delete it forever.* Deleting a domain, a project or an
-agent's notes has not erased anything since v3.73.0 — the folder is moved to The Curator's trash.
-**Settings › Trash** is where you get it back. The tab shows a count when something is in it.
+Deleting a domain, a project or an agent's handoffs moves them to The Curator's trash. The tab shows how many things are in it, newest first: what each is, when it was deleted, what it held and how big it is. Pro adds the folder it came from.
 
-**Trash is the same in Simple and Pro.** Every row, **Restore**, **Delete forever** with its typed
-confirmation, and every outcome are in both. Pro adds only each item's folder (where it goes back
-to) and where the trash itself is kept; the quiet line in Simple says so: *"More in Pro: the folder
-each item goes back to, and where the trash is kept."*
+Nothing empties the trash by itself. **Not everything you delete comes here:**
 
-![Settings → Trash on the demo workspace. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Trash. Under 'In the trash' — 'Deleted domains, projects and handoffs wait here until you restore them or delete them forever. Nothing is emptied automatically.' — three rows, newest first, each with a Restore button and a trash icon: a handoff test-run in early-computing / exhibit-site, deleted 20 hr ago, from domains/early-computing/state/exhibit-site/test-run/, 1 saved copy; a project prototype-2025 in early-computing, deleted 2 days ago, brief · 0 handoffs; and a domain old-drafts (Old Drafts), deleted 3 days ago, 1 page. A closing line says the trash is on this computer only and never backed up, and that a restore puts the folder back where it was; the trash folder's path is printed beneath.](images/curator-settings-trash.png)
+| What you removed | How to get it back |
+|---|---|
+| A domain, a project, handoffs | **Restore**, here, on the computer where you deleted it |
+| A page that Health merged away | **Health › Recent changes › Undo**, for 30 days, on that computer |
+| A change that Setup made to an agent harness | **Undo** in Setup, for 30 days, on that computer |
+| A conversation in Ask | Not in the app |
+| A brief you replaced by saving a new one | Not in the app |
 
-*One of each kind — a work-stream's notes, a project and a domain — on the demo workspace. This picture predates v4.6.0: it still shows the sidebar, and says "handoff" where the rows now say "notes".*
+For the last two, if a backup ran before, the old version is still in the history of your GitHub repository ([how to look back](sync.md#what-if-you-forget-to-back-up)).
 
-The section lists everything in the trash, newest first. Each row says:
+**Restore** puts it back where it was. It never overwrites:
 
-- **what it is** — a *domain*, a *project* (and which domain it was in) or *notes* (an agent's notes
-  under one name, and which domain and project they belong to);
-- **when it was deleted** — how long ago, and the exact time in UTC;
-- **what it held** — pages, conversations, sources and projects for a domain; the standing
-  brief and notes for a project; the saved copies for notes — and its size on disk;
-- **where it goes back to** *(Pro)* — the folder, for example `from domains/research/state/website/`.
-  Simple names the place by its owner in the row's title instead.
-
-**Restore** puts it back where it came from, in one press. It never overwrites and never merges:
-
-| What you see on the row | Why | What you can do |
+| On the row | Why | What to do |
 |---|---|---|
-| **Restore** | The place it came from is free | Press it. The line above the list says where it went (*"Restored the notes “main”."*, and where to find them) |
-| **Restore as `<name>-restored`** | Something with that name exists there now — you made a new one after the delete. The row says so: *"Notes saved as "main" are there now."*, *"A project named "website" …"* | Press it to bring this one back under the new name, beside the other. Nothing of the existing one is touched |
-| No Restore button, and a line saying the domain is gone | A project or notes whose domain was deleted too | Restore the **domain** first; its row is in the same list. Then this one |
-| …saying the project is gone | Notes whose project was deleted | Restore the **project** first |
-| …saying where it came from cannot be read | Notes or a project deleted before v3.76.0 whose folder name can be read more than one way (a domain or notes name that itself contains `--`) | Move it back by hand — see below |
+| **Restore** | Its place is free | Press it |
+| **Restore as ‹name›-restored** | Something with that name exists there now | Press it to get this one beside the other |
+| No **Restore**, and a line about its domain or project | That was deleted too | Restore the domain or project first |
+| A line that its origin cannot be read | It was deleted by a version before v3.76.0 | Move it by hand, below |
 
-A domain restored under a new name is renamed properly — its conversations and page headers
-follow the new folder name, and its display name gains *(restored)* so you can tell the two apart.
-Restore is refused while something is writing to that domain (adding a source, a compile, an MCP write);
-wait for it to finish.
+While something is being written to that domain, wait. **The trash is on this computer only**; Backup never sees it. What you restore is in your knowledge folder again, so the next backup carries it.
 
-After a restore, the domain is back in **Domains** and a project or its notes are back in **Projects**
-the next time you open them.
+**Delete forever**, the bin on a row, is the one thing in The Curator that erases data for good. It says how much goes, and you type the name to confirm. There is no button that empties the whole trash.
 
-**The trash is on this computer only, and it never backs up.** It lives outside your knowledge folder on
-purpose, so Backup never sees it. A restored folder is back *inside* the knowledge folder, so
-with Backup on, your next Backup carries it to GitHub and your other computers like any other
-change.
+**Restoring by hand.** The trash is a hidden folder, `.curator-trash`, in your Curator data folder; Pro shows its path at the foot of the tab. (In Finder, **⇧⌘.** shows hidden folders.)
 
-**Delete forever** — the trash icon on a row — is the one thing in The Curator that erases data for
-good. A card opens saying how many files and how much it frees, and that it cannot be undone (it
-does not go to the Mac's Trash, and Backup never had a copy). Type the item's name exactly;
-**Delete forever** stays disabled until it matches. There is no "empty the whole trash" button, on
-purpose: the trash exists because one click once removed a whole domain. To clear everything at
-once, delete the folders in Finder.
-
-**Restoring by hand (the fallback).** The trash is a hidden folder, `.curator-trash`, in your
-Curator data folder — with Pro on, its full path is at the foot of the tab. In Finder press **⇧⌘.** to show
-hidden folders, or use **Go → Go to Folder…**. Each entry is a folder named after what it was, with
-`--<date and time>` on the end:
-
-| Entry | Move it back into | Rename it to |
+| Entry | Move it into | Rename it to |
 |---|---|---|
 | `domains/<folder name>--<time>/` | your knowledge folder | the folder name |
 | `projects/<domain>--<project>--<time>/` | `domains/<domain>/state/` | the project name |
-| `scopes/<domain>--<project>--<name>--<time>/` (notes) | `domains/<domain>/state/` (when the project is the domain's own) or `domains/<domain>/state/<project>/` | the name the notes were saved under |
+| `scopes/<domain>--<project>--<name>--<time>/` (handoffs) | `domains/<domain>/state/<project>/`, or `domains/<domain>/state/` for the domain's own project | the name they were saved under |
 
-A small `<entry>.origin.json` file beside a folder records where it came from; you can delete it
-along with the folder.
+A small `<entry>.origin.json` beside it says where it came from; you can delete that file afterwards.
 
 ## 16b. Choosing your AI model
 
-> **Where this is on screen (v4.6.0).** Everything below lives on **Settings › AI model & keys**.
-> The picker, its typical-article price and **Use it** are there in Simple; the per-million rates,
-> the model rows, **All models**, **Model lists** and **Test on my knowledge** are its Pro layout
-> ([§16 → AI model & keys](#ai-model--keys--your-keys-your-model-what-it-costs)).
+You need not choose anything: the app starts on a low-cost model of the provider whose key you saved. This chapter is for when you want something better, cheaper or different.
 
-For most of its life The Curator ran exactly **two** models — one per provider, both the cheapest tier. That kept adding a large library affordable, and it is still what you get if you never touch anything. But it also meant that if you wanted more capability out of a big wiki, and were willing to pay for it on your own key, there was no way to ask.
+On screen everything here is in **Settings › AI model & keys**. Simple has the picker and **Use it**; the prices per million tokens, **All models**, **Model lists** and **Test on my knowledge** are in Pro ([§16](#ai-model--keys--your-keys-your-model-what-it-costs)).
 
-Now there is. A list of **hand-measured models** is on offer across all three providers, and it grows as more are measured — the live list is the one in Settings, so this guide doesn't print a running total. Every model on it was measured by hand against The Curator's real add prompt before being offered, and **every one of them can build your knowledge**. On top of that hand-measured list, an OpenRouter key can fetch a much larger **chat-only** list from OpenRouter's own catalogue; the third provider plays by slightly different rules — see [OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) below.
-
-> **The defaults are `gemini-3.5-flash-lite` and `claude-haiku-4-5`.** The default moves only when it is retired. On 7 Nov 2026 Google stopped serving `gemini-2.5-flash-lite` and `gemini-2.5-flash` to new API keys (both answer "no longer available to new users"), so on a new key the old 2.5 default was silently answered by Flash Lite 3.1, at 3.1's price, while the app still named 2.5. The Gemini default is now Flash Lite 3.5. **What existing users see:** if you had picked a 2.5 model, your pick moves to Flash Lite 3.5 and a one-time note says so and gives both prices (Flash Lite 2.5 → 3.5: $0.10 / $0.40 → $0.30 / $2.50; Flash 2.5 → Flash Lite 3.5: the same $0.30 / $2.50). If you never picked a model and have a Gemini key, you see one note saying the default changed, with both prices. Nothing moves silently. (On Anthropic the default is not the cheapest model that can build: `claude-haiku-5-5` is.)
+> **The defaults** are `gemini-3.5-flash-lite` (Gemini), `claude-haiku-4-5` (Anthropic) and `upstage/solar-pro4` (OpenRouter). With an Anthropic key the app **recommends Haiku 5.5** for adding sources; it is never chosen for you.
 >
-> **With an Anthropic key, the model card recommends Haiku 5.5 for add**, with its reason in one line and a Use it button. It is a recommendation from one measurement (below), not a hidden choice: every model stays in the list.
->
-> **The one exception: a retired Anthropic model.** On 8 October 2026 The Curator started offering only the current Anthropic generation and the one before it — Haiku 5.5 and 4.5, Sonnet 5.5 and 5, Opus 5.5 and 5. If the model building your knowledge, or the one your Ask remembered, was an older one (Sonnet 4.6 or 4.5, Opus 4.8 or 4.5), it was moved **forward** to the same family's newest model — Sonnet 5.5 or Opus 5.5 — never down to the default, and a note at the top of the app says what changed until you dismiss it.
+> **If your model was retired**, your choice moved forward and a note said so: Gemini 2.5 models to Flash Lite 3.5, older Claude models to Sonnet 5.5 or Opus 5.5, Granite and the free MiniMax M3 to Solar Pro 4.
 
-### AI jobs and the one model *(v3.67.0)*
-
-**Settings › AI model & keys › Your AI model** is the one model every AI job in the
-app runs on: Add, Compile, Health, Shared Brain and Suggest a reading plan. Its **Used by**
-table (Pro) lists each of those jobs, where you start it, and when its cost is shown. Ask stays separate
-— you pick any connected model per message, in the composer, as described above. The badge
-**measured for the build lane** means The Curator measured this model by hand against its real
-add prompt; the other jobs are the same kind of structured-output task and inherit that
-measurement rather than being measured again separately.
-
-**Under every AI action, one line says which model will run it, roughly how many tokens it takes
-and what it should cost**, with a **Change model** link to Settings › AI model & keys › Your AI model — for
-example *"Runs on Flash Lite 2.5 · ≈6k tokens · ≈$0.0011 · Change model"*. After the run, a second
-line says what actually ran and what it cost — *"Ran on Flash Lite 2.5 · 5,812 in / 640 out ·
-$0.0008"*. A model with no published price still runs; the line says *"price not published"*
-instead of a dollar figure. **With no API key saved, every AI action stays visible but
-disabled**, and its line links to AI model & keys instead of showing a cost.
-
-This applies wherever an AI action appears: Health's three ✨ Quick-maintenance actions
-(each still shows its own estimate before it runs and what it actually cost after), System
-check's **Verify AI connection**, Ask's **Save to wiki**, Add's single-file and batch
-estimates, and the What they read tab's **✨ Suggest with AI** reading plan.
-
-### The principle: two jobs, not one setting with two halves
-
-Almost every question people have about this screen dissolves once you see that the app asks a model to do **two completely different jobs**, and that the stakes are wildly lopsided between them.
+<a id="ai-jobs-and-the-one-model-v3670"></a><a id="the-principle-two-jobs-not-one-setting-with-two-halves"></a>
+### Two jobs, two choices
 
 ```mermaid
 flowchart TD
     Q{What is the model<br/>being asked to do?}
-
-    Q -->|Build the wiki| B[THE BUILD JOB<br/>Ingest · Wiki Health · Compile]
-    Q -->|Answer a question| C[THE CHAT JOB<br/>one question, one answer]
-
-    B --> B1[ONE model, app-wide<br/>set in Settings]
-    B1 --> B2[Must be a MEASURED model<br/>the app refuses the rest]
-    B2 --> B3[At risk: your wiki.<br/>Bad pages are written<br/>permanently, across a document<br/>you will not re-read —<br/>and already paid for]
-
-    C --> C1[Any model your key reaches<br/>picked in the composer]
-    C1 --> C2[No measurement required]
-    C2 --> C3[At risk: one answer,<br/>on screen, that you can<br/>simply ask again]
+    Q -->|Build the wiki| B[ONE model for the whole app,<br/>chosen in Settings.<br/>Only measured models]
+    Q -->|Answer a question| C[Any model your key reaches,<br/>chosen in Ask.<br/>No measurement needed]
+    B --> B3[At risk: wrong pages<br/>in your wiki, for good]
+    C --> C3[At risk: one answer<br/>you can ask again]
 ```
 
-That asymmetry is the whole design. A bad answer is prose you can see and re-ask. A bad add writes wrong pages into the thing this app exists to protect.
-
-| | **The build job** | **The Ask job** |
+| | **Building** | **Asking** |
 |---|---|---|
-| **What it covers** | Add, Health AI scans, Save to wiki | The messages you send |
-| **Where you choose** | **Settings** — one list, one choice | The **model picker in the Ask composer** |
-| **How many models** | Exactly **one**, app-wide | One per message, changeable mid-conversation |
-| **What is eligible** | Only models measured against the real add prompt | Anything your saved key reaches |
-| **How long it lasts** | Durable — saved on this computer, survives restarts | Sticky in this browser until you change it |
-| **If it goes wrong** | Pages written wrong, permanently | One answer, re-askable |
+| **Covers** | Adding sources, Health, Save to wiki, Shared Brain | Your questions in Ask |
+| **You choose** | In **Settings**, once | In the question box, with Pro on, as often as you like |
+| **Allowed** | Models measured for this work | Everything your key reaches |
+| **Kept** | On this computer | In this browser, for every conversation |
 
-**The build job is one setting, not three — deliberately.** You cannot give add one model and Health another. Health scans read the same wiki add wrote, in the same shapes, and ask the same kind of judgement of it. Splitting them would double the decisions and the prices you have to reason about, and let your wiki be built and maintained by two models that disagree about it. It is also not a convention that could quietly drift: the parts of the app that build your knowledge are written so a per-feature model override is not merely unused — it cannot be expressed, because there is no argument to carry it.
+- **What you pick in Ask never changes what your next add costs.** Ask's choice wins for Ask, the Settings choice for everything else.
+- **There is one building model, not one per feature**, because Health must judge your pages the way they were written. Pro's **Used by** lists the jobs that run on it.
+- **Every paid action says its price first**, on its button or in a line under it (*Runs on Flash Lite 3.5 · ≈6k tokens · ≈$0.002*), and afterwards what it really cost. Without an API key these actions stay visible but cannot be pressed.
 
-**And the two jobs cannot leak into each other.** Picking an expensive model for one hard question must not quietly change what your next add costs, and it doesn't: the composer choice is attached to a single Ask request and stored in your browser. It never touches the server-side build choice.
+<a id="why-a-sticky-ask-choice-is-safe--every-answer-names-the-model-that-produced-it"></a><a id="what-that-small-dollar-figure-next-to-the-model-name-means"></a>
+### Every answer says who wrote it and what it cost
 
-**The build lane is one setting, not three — and that is deliberate.** You cannot give add one model and Health another, because there is nothing sensible to gain from it and a great deal to lose. Health scans read the same wiki that add wrote, in the same shapes, and ask the same kind of judgement of it — the work of noticing that two pages describe one thing is the same work as deciding they were two things in the first place. Splitting them would double the number of decisions you have to make, double the number of prices you have to reason about, and let your wiki be built and maintained by two models that disagree about it. So there is one choice, it is the one you already made when you picked a provider's model, and it covers the whole build lane.
+The name comes from the provider's own bill, not from your setting. If the model you asked for was not available, the answer says which one answered and that you pay for that one. The cost of an answer is fixed when it is written, so it stays right when prices change later; answers from before v3.72.0 show today's price and say so. If a cost is not known, nothing is shown, never $0.00.
 
-It is also not a convention that could quietly drift. The parts of the app that build your knowledge are written so that a per-model override there is not merely unused — it cannot be expressed at all, because there is no argument to pass it through. Health cannot end up on a different model from add unless someone first adds parameters that do not exist there today.
-
-The split between the two lanes is about money and reversibility. Add is by far the biggest consumer of tokens — a batch of PDFs on Opus is a genuinely different bill from the same batch on Flash Lite. Ask is cheap and reversible: one question, one answer, and you can ask it again on another model to compare. So trying an expensive model on a single Ask must not quietly change what your next add costs, and it doesn't — the composer choice never touches the Settings choice.
-
-Which gives the two answers people most often want:
-
-- **"If I pick Sonnet 5 in Ask, does my next add cost more?"** No. Nothing you do in the composer reaches add, Health or Compile. The composer choice is attached to one Ask request and stored in your browser; it changes nothing on the server.
-- **"I chose a model under Anthropic once, but Gemini is building — what runs my add?"** Gemini's. **This used to be invisible, and now it is not.** Older versions kept a separate choice under each provider, so a choice made under a provider that wasn't active sat there governing nothing and saying nothing. Choosing a model is now **one act**: picking a model from the single list sets the provider and the model together, so a choice cannot land inert. Any leftover choice from the old per-provider arrangement is still on disk, and Settings now names it explicitly — it tells you which model you also chose, under which provider, that it governs nothing while your current model is building, and that picking it from the list would switch you over and put it in charge.
-
-Two more consequences worth knowing:
-
-- The composer choice is **sticky per browser, not per conversation.** Pick Opus in the composer and every later Ask message from that browser uses Opus, across conversations and across restarts, until you pick something else. There is no "back to default" row in the composer menu — to go back, pick the default model (the cheapest one, at the top of its provider group) explicitly.
-- The composer choice **overrides** the Settings choice for Ask. If Settings says Sonnet 5 and the composer says Haiku 4.5, Ask runs Haiku 4.5.
-
-### Why a sticky Ask choice is safe — every answer names the model that produced it
-
-Stickiness is a real decision, not an oversight, and it cuts both ways. In its favour: picking a model for a hard question is a considered act, and silently resetting it after one message would throw that away and make you re-pick every time. Against it: a forgotten selection quietly spends more than you meant to. The cost of forgetting is **cents per message** rather than the dollars adding a source can run to, so the balance lands on respecting the choice.
-
-But that balance only holds because of the safeguard beside it: **each answer records and displays the model that actually produced it**, so a forgotten selection cannot hide. The label is not a repeat of what you picked — it is read back from the provider's own billing information for that call, which means it survives the cases where the two differ:
-
-- If the model you asked for is unavailable — its provider has no key saved, or it isn't one of the models on offer — the request is **not refused**. It quietly falls back to that provider's default and still answers you, and the answer says so, naming both what ran and that it differs from what you asked.
-- Older messages, written before this existed, carry no recorded model. They show the provider's name and nothing more. They are **never** relabelled with whatever is currently in the dropdown — a label that guessed would be worse than no label, because you would have no way to tell a guess from a fact.
-
-The practical upshot: you never have to remember what the dropdown says. Scroll up and the thread tells you what answered each question.
-
-### What that small dollar figure next to the model name means
-
-Beside the model name on each answer, you'll often see a small cost figure too — hover it and you get the exact token counts (input, output, and cached, if there were any) that produced it.
-
-**It shows only when it can be stated as fact, and shows nothing otherwise.** If anything needed to work it out is missing — your provider didn't report usage for that call, the model isn't one this app has a published price for, or you're looking at a message from before this existed — you see no figure at all. Not "$0.00", not a dash, not an estimate. A wrong number about money is worse than an absent one, and this app has shown a real cost as `$0.00` before by accident; it isn't going to invent one on purpose.
-
-**Why one model can cost so much more than another for the same question:** mostly the per-token price, which really is dramatically different across the models on offer — see [Cost, honestly](#cost-honestly) below for the full picture. Two real measurements from the same conversation make it concrete: the cheapest Gemini model answered for about $0.0001 (494 input / 98 output tokens); Opus 5 answered the same question for about $0.01 (998 input / 247 output tokens) — roughly **126 times more**. Opus also wrote a longer answer here, but token-for-token the price difference alone would still have made it dozens of times more expensive.
-
-**Since v3.72.0, the figure is what the answer actually cost, not today's rate — for any answer given from that release on.** Each answer's price is recorded and fixed the moment it is written: hover it and the disclosure reads *"Priced when answered 3 days ago: $0.10 in / $0.40 out per 1M tokens"*, and that stays true no matter how the catalogue's prices move afterward. A couple of the Gemini models on offer run a temporary discount with a stated end date ([The two promotional prices](#the-two-promotional-prices)); reopen a v3.72.0-or-later answer from one of them after the discount ends and it still shows what it actually cost at the time, not the higher standing price.
-
-**Older answers — written before an answer's price was recorded — still show today's rate, and say so.** The figure there carries a visible *"at today's price"* qualifier, because that is the only rate The Curator can still tell you: nothing rewrites the message to invent a price it never recorded, and nothing pretends today's rate is what you were actually billed. A free model's answer always just reads **free** — recorded or not, there is no rate to disclose.
+The same question can cost a hundred times more on one model than on another. In one conversation the cheapest Gemini model answered for $0.0001 and Opus 5 for $0.01.
 
 ### Picking, pinning, and following the default
 
-Settings opens with a plain statement of **which model is building your knowledge right now** — its provider, its model, who measured it, and, crucially, **why it is the one running**. That last part is the question the old per-provider arrangement could never answer. There are four possible reasons, and they are genuinely different situations:
+**Picking a model sets the provider too.** The list shows every model you can build with, from every key you saved.
 
-| Why this model is running | What it means | What to do |
-|---|---|---|
-| **You chose it** | You picked this model and it is in charge. App updates will not move you off it. | Nothing. |
-| **It is the app default** | You have picked nothing, so the app is running its own pinned default — the cheapest model on the active provider. A future release can move you onto a newer one. | Nothing, unless you want to take control. |
-| **An environment variable is overriding everything** | A developer escape hatch (`LLM_MODEL`) is set on this computer and outranks anything clicked in Settings, by design. | If you didn't mean to, unset it and restart. |
-| **You chose a model, and the engine is not using it** | Your choice could not be honoured — the model was withdrawn, pulled after a bad measurement, or is one the app refuses for building. The app fell back rather than failing. | Pick again from the list. The worst case of a refusal is that you spend *less* than you asked for, never more. |
-
-Below that statement is **one list, not one list per provider** — every model you can build with, across every provider whose key you have saved, with the provider shown as a chip on each row. Picking a row does both halves at once: it sets the model **and** makes that provider active. That is the whole reason the list is now cross-provider — a choice cannot land somewhere it doesn't govern.
-
-**Picking today's default counts as choosing it.** If you pick the model the app was already running by default, you are no longer following the default; you have chosen that exact model and it will stay that model. To go back to following, use the button that clears your choice — it appears only when there is something to clear.
-
-If a model you pinned is later withdrawn — a provider retires it, or we pull it after a bad measurement — nothing breaks. The app quietly falls back to that provider's default, which is its cheapest model. The worst case of any refusal is that you spend *less* than you asked for, never more.
+**Picking today's default also counts as choosing it**: an update no longer moves you. **Follow the app default** undoes that. If a model you chose is withdrawn, the app builds with that provider's default and says so. The four sentences that say where a choice came from are in [§16](#your-ai-model).
 
 ### Why you can't change the model during an add
 
-While anything is writing to your wiki, the **Use this** buttons grey out, and the server refuses the change even if you get a click in. That refusal is correct, for three separate reasons:
-
-1. **A half-and-half document.** The model is looked up fresh on every AI call, and a multi-phase add makes twenty or more calls over several minutes. A change mid-run would plan the document's structure on one model and write its pages on another.
-2. **A wasted cache.** On Anthropic, The Curator reuses a cached block of shared instructions across the calls of one add — a saving of roughly 50–70% on those calls. A different model is a different cache, so every cached read becomes a full-price write. The saving inverts into a surcharge.
-3. **Wrong arithmetic.** Cost is priced per model. Changing model mid-batch makes the spend figure — and any budget cap you set — wrong.
-
-Wait for the run to finish. The Ask composer's dropdown is unaffected and stays usable throughout — it only remembers a preference in your browser and attaches it to your next Ask message; it changes nothing on the server, so there is nothing that could land mid-run.
+An add makes twenty calls or more. Changing the model in the middle would plan a document with one and write it with another, throw away the shared part that makes later calls cheaper, and make the cost figure wrong. So the button waits until the run is finished. Ask's own picker always works.
 
 ### The honest limits — what we have measured, and what we have not
 
-This is the part most model pickers leave out, and it is the part that should decide how much weight you put on anything else on the screen.
-
-| | Roughly how many | What that means |
+| | How many | What that means |
 |---|---|---|
-| **Models we have hand-measured** | **19** — 7 Gemini, 7 Anthropic, 5 OpenRouter routes | Run against the app's real add prompt, repeatedly. Everything on their row is an observation. |
-| **Models reachable through an OpenRouter key** | **~200**, and the number moves daily | Their price and published capabilities come from OpenRouter. **Nothing about how well they do our job has been tested.** |
-| **Models you can measure yourself** | Any OpenRouter model, on your own wiki | Your evidence, kept as a separate claim from ours. |
+| **Measured by us** | 14 in v4.19.0: 5 Gemini, 6 Claude, 3 through OpenRouter. The live list is in Settings | Nine runs each with the app's real instructions |
+| **Reachable through OpenRouter** | About 200, changing daily | Price and limits come from OpenRouter. Nobody has tested how well they do this job |
+| **Measured by you** | Any OpenRouter model | Your own evidence, marked as yours |
 
-So the great majority of what you can pick in Ask is **unmeasured — which means unmeasured, not bad.** Nobody has tested two hundred models against a specific application's prompt, and pretending otherwise would be the dishonest option.
-
-**There is deliberately no "best" or "most capable" sort. This is a finding, not a missing feature.**
-
-The obvious idea is to rank the catalogue by something — price, size, recency, vendor reputation — and let you sort by quality. It was tried, and the available proxies were measured to *lie*:
-
-- One model passed **every** structural check, was genuinely **fast**, and returned **zero usable outputs in nine runs**.
-- Another model failed **nine times out of nine** while its own **free sibling** — same base model, different routing — passed eight of nine. Model identity did not determine reliability; **routing** did.
-- Price, parameter size, release date and vendor each pointed the *wrong way* on this evidence.
-
-Ranking the rest by any of those would be a confident-looking guess wearing the costume of a measurement, on a screen where you are deciding how to spend your own money. So the sorts offered are ones that are simply **true** — cheapest, dearest, newest, largest context window — and a model missing the value a sort needs is **not invented one**: it keeps its place at the end, and the count tells you how many are unranked.
+**Not measured means not measured, not bad.** There is no "best" sort, on purpose: price, size, age and maker all pointed the wrong way in our tests. One model passed every formal check, was fast, and returned nothing usable in nine of nine runs. You can sort by cheapest, dearest, newest and largest context window, because those are facts.
 
 ### Why these models — the selection criteria
 
-Every model on the list was **probed live against The Curator's real add prompt, on real prose** — not against a toy *"return this JSON"* test. That matters more than it sounds: several of the defects below only appear under a realistic prompt and would have passed a simple probe green. Prices were read off the providers' **live pricing pages**, never a cached copy, because a cached table once carried a scheduled price change that had already been cancelled.
-
-Five things were measured, and each row in the list shows what came back:
-
-| Criterion | What it means for you |
-|---|---|
-| **Price** | US dollars per million tokens, in and out, **as billed today**. This is the number on the row. |
-| **Maximum output tokens** | The hard ceiling on how much the model can write in one call. A bigger ceiling means a long document is less likely to be cut off mid-write. Anthropic ranges from 64,000 to 128,000 depending on the model; every Gemini model on offer is 65,536. |
-| **Thinking tokens** | Some models reason before answering. **Those tokens are billed as output, and they come out of the same budget as the answer** — so a thinking model both costs more than the visible answer suggests and has less room left for the answer itself. Rows that do this are marked **thinks**. In *Ask* on OpenRouter you can now watch that reasoning happen ([§9](#watching-the-answer-arrive--streaming-and-the-thinking-region)); everywhere else — add, Health, Compile, and Ask on Anthropic or Gemini — it stays invisible. Being able to see it does not make it cheaper. |
-| **JSON reliability** | Add asks the model for structured data. Some return clean data; some wrap it in formatting that has to be repaired first (harmless — the repair is routine); one returns data that *cannot* be repaired some of the time. |
-| **Outline coverage** | How many wiki pages the model plans from the same source document. More pages means a finer-grained, better-connected wiki. This is the axis where the price and the result diverge most sharply. |
-
-Two rules keep the list honest, and they're worth stating plainly:
-
-- **A model is not offered for a feature it has never been measured against.** Two real, documented, priced Anthropic models are deliberately *absent* because nobody has run them against the actual add prompt. Guessing would mean guessing about your bill.
-- **No working model is hidden.** If a model measured badly, it is shown **with the reason on screen** rather than quietly removed. Deciding for you what you may spend your own API key on isn't our call; telling you what we measured is.
+Each was run against the app's real instructions with real text. Measured were the price as billed, the longest answer it can write, whether it thinks first (**thinking is billed as output**), how often its answer can be read by the app, and how many pages it plans from one document. A model that did badly is shown with the reason, not hidden; a model nobody has run for a job is not offered for that job.
 
 ### What a model row tells you
 
-The labelling was overhauled to stop a long list reading as a wall of warnings. **The measurement vocabulary in particular collapsed from several competing labels into one chip with three values** — because on a fetched catalogue of roughly two hundred models, "we have not measured this" was true of nearly every row, and a warning that appears on almost everything stops being read at all.
-
-**The measurement chip — one chip, three states, and it is not a quality score:**
-
-| Chip state | What it claims | What it does **not** claim |
-|---|---|---|
-| **Measured by The Curator** | We ran this model against the real add prompt ourselves. | — |
-| **Measured on your knowledge** | *You* ran it, on your own pages, and it came back clean. Deliberately kept as a separate claim from ours. | That we endorse it. Your evidence and our evidence are different things and stay apart. |
-| **Not measured** | Nobody has run it here. | **That it is bad.** Unmeasured is unmeasured. Most of the catalogue sits here simply because nobody has tested two hundred models. |
-
-**Other things a row can carry:**
-
-| Marker | Meaning |
+| On a row | Meaning |
 |---|---|
-| **provider chip** | Which provider the row belongs to — needed now that the build list is one cross-provider list. |
-| **builds** | This model **can** build your knowledge. In the *All models* table it is a chip under the name and a coloured rule down the left edge of the row, so you can see the lane without reading across to the last column — which, in a narrow window, scrolls out of view. It says nothing about price: a free model and a $25 one in the same lane look identical. |
-| **building now** | The one model that **is** building your knowledge. Same colour, stronger: a thicker rule, a tinted row, and the word changes. There is exactly one of these. |
-| **in use** | This is what is actually running right now. |
-| **your choice** | You picked this one, so an update won't move you off it. |
-| **cheapest** | The least expensive model available. A reference point for the rows near it. |
-| **out-performed** | Another model at **exactly the same price** measured better on every axis tested. Pick the sibling named instead — you pay the same either way. |
-| **failed on your knowledge** | You tested it yourself and it did not come back clean. Kept on purpose, so you don't spend the same time re-testing it next month. |
-| **price** | Per million tokens in and out, as billed today — or **free**, where a model genuinely costs nothing. A promotional price that is due to rise says so. |
+| **measured by The Curator** | We ran it nine times for this job |
+| **measured on your knowledge** | You ran it on your own pages and it came back clean |
+| **not measured** | Nobody has run it here |
+| **Building your knowledge** | The one model in use |
+| **cheapest** | The least expensive one available |
+| **out-performed** | Another model at the same price did better; the row names it |
+| **failed on your knowledge** | You tested it and it did not work; kept so that you need not test it again |
+| A price, or **free** | Per million tokens in and out, as billed today, with the date it was checked |
 
-Below the markers, each row carries **one plain line** rather than a paragraph — at most three clauses, in a fixed order: **the reason for any warning first**, then roughly how many wiki pages the model plans from one source, then how fast it answered when measured. A clause whose measurement is missing is simply left out; it is never printed as a zero. The full measured note is still there in its entirety, one click away on the row — **except the warning reason, which never hides behind that click**, because a warning behind a click is not a warning.
+Below that is one plain line: first the reason for any warning, then how many pages it plans, then how fast it was. A warning is never hidden. Press the row for the full note.
 
-> **Two labels were removed, and one rule behind them was not.** The old **caution** badge is gone — its reason now leads the plain line instead, where you actually read it. The old **Ask only — not for add** badge is gone too, because it was true of nearly every row in a fetched catalogue and had become noise. **The rule it described is fully intact and is enforced on the server**, not merely displayed: a model that isn't fit for building still cannot become your build model, whatever any list looks like.
-
-**What "measured" is actually nine calls of.** Every "Measured by The Curator" chip comes from the same nine runs of the real add prompt against a fixed set of real pages — never a synthetic benchmark — and a model measured for one job (say, add) carries that reading into the others (Health, Compile) rather than a second run, because they are the same task class: read a document, plan structure, write pages. **It is a screen, not a guarantee** — nine runs describe what a model tends to do, not what your next call will do.
-
-**Settings and the Ask composer deliberately show different amounts.** Settings is a screen you open to manage models and can afford a fuller row; the composer is a menu you open mid-conversation, so it keeps the warning and the speed and drops the rest. Both use the same words for the same facts, computed once in one place so the two cannot drift apart. That is intentional, not a discrepancy to fix.
-
-![The build-lane model list in Settings › AI model & keys (Pro), opened from 'Change… every model that can build your knowledge', on an install with a Gemini and an Anthropic key ('13 measured for the build lane'). Each row has an expand arrow, a display name, the model id in monospace, a provider chip and a 'measured by The Curator' chip, a line with any warning and the pages it plans per source, the price per 1M tokens with the dates the price was checked and the model measured, and a Use this button. The first row, Flash Lite 2.5 (gemini-2.5-flash-lite), is tinted green, marked 'in use' and 'Building your wiki', $0.10 in · $0.40 out, 18-20 pages. Below it Flash Lite 3.1, Flash 2.5, Flash 3.7 and Flash 3.6 (the last two noting the promotional price rises on 1 Jan 2027), Flash 3.5, then Anthropic's Haiku 4.5, Sonnet 5, Sonnet 4.6, Sonnet 4.5, Opus 5, Opus 4.8 and Opus 4.5 (with an 'out-performed' badge); rows with a caveat lead with a small warning triangle.](images/curator-model-picker.png)
-
-*Part of the build list, on an install with a Gemini and an Anthropic key. Each row's warning leads the plain line rather than hiding behind the expand arrow, and the price is always stated with the date it was checked. The Ask section below the list is the other half of the two-lane split described above. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
-
-### Rows are short by default now, and the note is one click away
-
-Each model used to print its full measured note — several sentences — directly in the list. Once OpenRouter's live catalogue landed, nearly every fetched model carries a flag (none of them has been measured against add yet), so the list became a wall of paragraphs. Nothing was shortened or deleted: the note is unchanged and still shown in full, just no longer inline.
-
-A collapsed row now shows only what a choice needs — the model, its id, the price billed today, any promotional-rise notice, its badges, and a short derived line (the reason for a warning, then how fast it answered when measured, when either is known). Click the row to open it and read the full note plus any other measured detail. The **warning reason never hides behind that click** — if a row is flagged, the reason is on the collapsed row itself.
-
-**Settings and the Ask composer deliberately show different amounts.** Settings is a screen you open to manage models and can afford a fuller row; the composer is a menu you open mid-conversation to switch one, so it drops the extra detail and keeps just the warning and the speed. Both use the same words for the same badges and the same underlying measurements — they just show different amounts of them. This is intentional, not a discrepancy to fix.
-
-**Finding a model in a long list.** There is **one** list — the table under *All models*, across every provider you have connected — and its controls sit above it: search, a sort, a provider filter, and the lane and price facets with live counts. (Until recently each provider also had its own collapsed copy of that list, with its *own* search box and sort. Two searches over the same models is one search too many, and the duplicate is gone.)
-
-- **Search** matches a model's id or name, including the vendor prefix (`moonshotai/…`) — so typing a vendor name works without a separate vendor menu.
-- **Sort** offers **cheapest** (default), **dearest**, **newest**, and **largest context window**. There is deliberately no "most capable" sort — we have real capability data for a small fraction of the catalogue, and this week's own measurements showed price, size, recency and vendor each predicting the *opposite* of what actually happened on a real test (a fast, well-priced model that returned nothing usable in 9 of 9 runs; a paid model that failed where its own free sibling passed). Ranking the rest by a proxy would be a confident-looking guess dressed up as a measurement. A model with no published date or context size just isn't ranked by that sort — it keeps its normal place at the end, and the bar tells you how many.
-- **Measured** narrows the list to models The Curator itself has actually run against its add prompt — not a model you tested yourself on your own wiki, which is a real but different measurement and stays badged separately.
-
-### What the test panel tells you while it runs
-
-The measurement is nine runs, and on the slowest models a single run has taken over six minutes — so what the panel says while nothing appears to be happening matters more than what it says at the end.
-
-- **It names the run that is happening, not the runs that have finished.** It used to read **Run 0 of 9** until the first run settled, which on a slow model meant several minutes of a panel that looked stuck. It now opens on *Run 1 of 9 — waiting for the model*, with **an elapsed clock** and the point at which that call gives up. Nothing is predicted: as soon as one run has actually completed, the clock is replaced by a projection built from it.
-- **A run that fails says what the provider said.** A wrong key, a rate limit, a model the router has withdrawn — these used to be one word, *FAILED*. The panel now carries the provider's own message, and a button to pick a model that has already been measured, because a model failing its probe is usually the moment to stop.
-- **A run the server gives up on says so, and says what was recorded.** The probe stops itself when a model burns its whole output budget on hidden reasoning several times over, or when the provider rate-limits it. Those are different findings and they are not described the same way: a rate limit is a fact about the queue and **nothing is recorded against the model**, while a budget burn is an observation about the model on your wiki and is kept.
-- **Stop still stops it**, unchanged. A cancelled run is never stored — it measured nothing, and writing a stub over a real earlier result would lose evidence you paid for.
-- **It says when it has finished.** The panel used to simply vanish when the ninth run landed: nothing announced the end, and the only evidence was a lane cell changing somewhere in a two-hundred-row table. It now ends on a plain sentence — *"Done — no defect found in 9 runs. This model can now build your knowledge."*, with the **Use for building** button right there, or *"Done — N of 9 runs failed; it stays chat-only."* with the reason under it — and stays on screen until you close it. The measured detail (counts, planned pages, speed, cost) is unchanged and sits directly above it. A rate-limited run says *"Done — nothing was measured"*, because that is a fact about the queue and not about the model.
-- **Nothing you have open closes itself while it runs.** Each progress update repaints the screen, which used to shut every ⓘ explanation and every expanded row you had opened. Whatever you open stays open.
+<a id="rows-are-short-by-default-now-and-the-note-is-one-click-away"></a>
+**Finding a model in a long list:** search by name or maker, sort, and filter by provider, price and whether it can build.
 
 ### Why some models are flagged
 
-Two examples, because the principle matters more than the specifics:
+- **`gemini-3.5-flash-lite`** returned unreadable data in 2 of 9 runs in August 2026 and in none of 12 real adds in November. A rare failed add is possible.
+- **`claude-haiku-5-5`** costs five times more on any call over 100,000 tokens, and the first call of an add into a large wiki is that big. The row says so, and every estimate counts it.
 
-**`gemini-3.5-flash-lite` builds your knowledge again, and is the Gemini default (7 Nov 2026).** In Aug 2026, 2 of 9 live runs against the real add prompt returned structured data that nothing could repair, so it was offered for Ask only. On 7 Nov 2026 it completed 12 of 12 real adds with no such failure. That narrows the finding but does not disprove it, so a rare failed add is possible. The model it was compared against then, `gemini-2.5-flash`, is no longer served to new keys.
-
-**`claude-haiku-5-5` carries its price rule on the row.** It is the cheapest Anthropic model, but its rates are five times higher on any call whose prompt is over 100,000 tokens — and the first call of adding a source into a large wiki is exactly that. The row says so unfolded, beside the price, and the app charges and estimates such calls at the higher rate.
-
-**This is a rule, not a label — and it survived the labels being removed.** There was a time when "not for add" was a badge and nothing more: you could make such a model your build model anyway, and the app would let you, with the warning sitting on the same screen. That is long fixed, and it is enforced **on the server**. The badge itself has since been retired from the interface — on a fetched catalogue of ~200 models it was true of nearly every row and had become noise — but nothing about the rule changed. A model that is unfit for building still cannot become your build model, whatever the list looks like; if you had already chosen one, the app quietly builds with the default instead. And it stays fully pickable for Ask, which was always the point.
+A model that is not fit for building cannot become your building model, whatever you click; you can still use it in Ask.
 
 ### OpenRouter — one key, two lanes, and a model list you refresh
 
-**OpenRouter is an aggregator**, not a vendor: one key, one account, and models from many different companies behind it. That is genuinely useful — it is the cheapest route into this app, and one of the models it reaches is free — and it is why it plays by slightly different rules from the other two.
+**OpenRouter** gives you models of many companies through one key and one bill. Two things are different:
 
-**How many models that actually means here depends on the lane, and the gap is enormous.** A set of OpenRouter routes has been measured against The Curator's real add prompt, and only a measured model may **build your knowledge** — either measured by us, or [measured by you against your own wiki](#test-a-model-on-your-own-wiki). For **Ask**, the app fetches OpenRouter's own live catalogue on demand and offers everything that survives a set of structural checks. On one measured refresh (28 August 2026) that turned 387 models listed by OpenRouter into **189 added here**, taking the picker from 3 models to 192.
+- **For building**, only the OpenRouter models that were measured are offered, by us or [by you](#test-a-model-on-your-own-wiki).
+- **For Ask**, the app fetches OpenRouter's list and offers everything that passes a set of checks.
 
-Those figures are a measurement, not a promise, and this guide will not print a standing number: OpenRouter's catalogue moved by **seven records inside five hours** on the day this was written. What is stable is the *method* — see [Refreshing the model list](#refreshing-the-model-list) below — and the split it produces: **OpenRouter tells us what a model costs; only we can measure whether it does our job.**
-
-**Read this first: OpenRouter can now build your knowledge — but saving its key does not switch you over to it.**
-
-Add, Health scans and Compile all run on models measured against The Curator's real add prompt, and **several OpenRouter routes have been measured that way** (see [The measured models](#the-measured-models-and-which-to-pick) below). Since v3.16.0 you can also [measure one yourself, against your own wiki](#test-a-model-on-your-own-wiki). So:
-
-- OpenRouter is available for **Ask**, as before.
-- It is now **also** available for add, Health and Compile.
-- **Saving an OpenRouter key does not change what builds your knowledge** — the same rule as Gemini and Anthropic since v3.45.0. Connecting a provider connects it; choosing a build model is what moves the lane.
-- To build with it, pick one of its models under *What builds your knowledge*.
-
-**The practical consequence, stated plainly:** if you have a Gemini or Anthropic key that has been building your knowledge, and you save an OpenRouter key to try a model in Ask, **your next add is still built by exactly what built the last one**. Before v3.45.0 it was not — it silently moved to `upstage/solar-pro4`, a different model from a different vendor at a different price. If you *want* OpenRouter to build, choose one of its models deliberately; the model named under *What builds your knowledge* is always the truth.
-
-If OpenRouter is your **only** key, you can now run the whole app on it, which was not true before.
+**Saving an OpenRouter key does not change what builds your knowledge.** Choose one of its models if you want that. If it is your only key, the whole app runs on it.
 
 #### The measured models, and which to pick
 
-Each was run **nine times** against The Curator's real add prompt — the full thing, roughly 341,000 characters assembled from a real wiki, not a toy test — and the same prompt, byte for byte, went to every candidate, so these numbers compare to each other honestly.
-
-The three below are the ones with published numbers in this guide and cover the three reasons you'd pick differently — best all-round, cheapest, and free. More OpenRouter routes have since been measured and admitted the same way — a Kimi route and a GLM route, each with its own measured trade-off written on its row — and several that measured *clean* were still refused, because their price varies by which endpoint serves the request and this app will not quote a number it would be making up. The list in Settings is the live one, and this guide deliberately doesn't print a running count of it.
-
-| Model | What it's for | Measured |
+| Model | Good for | Measured |
 |---|---|---|
-| **Solar Pro 4** — `upstage/solar-pro4` | **The default.** Best all-round of the three. | Clean JSON on **9 of 9** runs with no repair needed; plans a median of **23** pages per document. **$0.15 / $0.60** per 1M tokens (billed, 7 Nov 2026). |
-| ~~Granite 4.0 H Micro~~ — `ibm-granite/granite-4.0-h-micro` | **Withdrawn.** OpenRouter no longer serves it (0 endpoints, checked 7 Nov 2026). A stored pick moves to Solar Pro 4, which costs more, and the app says so once. | It was clean on **9 of 9** runs but **thin**: a median of **9** pages where Solar plans 23, at **$0.017 / $0.112**. |
-| ~~MiniMax M3 (free)~~ — `minimax/minimax-m3:free` | **Withdrawn.** OpenRouter removed the free version (it now 404s with a pointer to the paid `minimax/minimax-m3`). No longer offered for build or listed as free; a stored pick of it falls back to Solar Pro 4 and Settings tells you your pick is not in use. | **8 of 9** runs clean, 1 needed the repair pass, none unusable; median **21** pages. No price at all. (Historical — measured before withdrawal.) |
+| **Solar Pro 4** (`upstage/solar-pro4`) | The OpenRouter default, best all-round | 9 of 9 runs clean, about 23 pages planned per document. $0.15 / $0.60 per 1M tokens, as billed |
+| **GLM 5.3 Flash** (`z-ai/glm-5.3-flash`) | The cheapest, and the automatic backup | $0.03 / $0.24, but slow |
+| **Kimi K2** (`moonshotai/kimi-k2-0905`) | A stronger one, recommended for Ask | $0.60 / $2.50 |
 
-Two things are worth reading off that table rather than skipping:
-
-- **Fewer planned pages means a less detailed wiki from the same document.** Granite's median of 9 against Solar's 23 was the difference between a thorough wiki and a sketch. If Solar Pro 4 itself ever disappears, GLM 5.3 Flash is the automatic backup: measured on the same prompt, and cheaper, but slow.
-- **Solar Pro 4 costs $0.15 / $0.60.** It cost more than Gemini Flash Lite 2.5's $0.10 / $0.40; 2.5 is retired, and the cheapest Gemini model offered now, Flash Lite 3.1, is $0.25 / $1.50. It plans wider coverage (a median of 23 pages per document against 18–20). Its price has now moved twice without the name changing: $0.03 / $0.12, then $0.09 / $0.36, then this.
-  > **This figure was wrong here until it was billed.** The table quoted **$0.03 / $0.12** — OpenRouter’s published price for the model — and a cold run’s own `usage.cost` came back at **three times that**, because what bills you is the ENDPOINT that serves the request, not the model’s headline. It is the same finding v3.16.0 recorded when it refused three otherwise-clean models on price honesty, and this guide said "roughly a third the price of Gemini" on the strength of the quoted number. It is not; it is close to level on input. **A price you have not been billed is a quotation, not a measurement.**
-
-**A note on the free one (historical — since withdrawn).** While it was offered, it was genuinely free and genuinely useful, but free models draw on a **shared pool**, so whether one answers is not just about your account. In a ten-minute availability check during measurement (27 Aug 2026), this model answered **8 of 8** attempts while **three of its free siblings answered 0 of 8**, all reporting they were rate-limited upstream — same account, same moment. There is currently no hand-listed free model for building the wiki; free `:free` models from OpenRouter's own catalogue still appear in the **Ask** model list after a catalogue back up. Combined with a large add being **40+ separate calls**, treat free as a real option when one is offered, not a guaranteed one.
+Fewer planned pages means a less detailed wiki from the same document. Prices come from real bills: one model was listed at a third of what it cost.
 
 #### What each model did on real sources (7 Nov 2026)
 
-Three real sources on an empty domain, one run per cell, the same check on each. "Facts" are specific details picked by hand from the source (a name, a number, a version) that a reader would want kept. This is what happened, not a recommendation: pick by what your sources need and what you want to pay.
+Three real sources on an empty domain, one run each. "Facts" are details picked by hand that a reader would want kept.
 
-| Model | Pages, long PDF | Facts kept: long PDF · short note · text file | Cost: long PDF · short note · text file | In plain words |
-|---|---|---|---|---|
-| **Gemini 2.5 Flash Lite** (retired 7 Nov 2026) | 39 | 5/12 · 4/12 · 6/11 | $0.008 · $0.0009 · $0.006 | The cheapest. Many pages, about half the facts, and the most links to pages that do not exist (43 on the PDF). |
-| **Gemini 3.1 Flash Lite** | 13 | 1/12 · 2/12 · 5/11 | $0.018 · $0.0025 · $0.012 | Fewest pages and fewest facts, at about the same cost as Haiku 5.5 on these. |
-| **Claude Haiku 5.5** | 19 | 11/12 · 7/12 · 10/11 | $0.018 · $0.003 · $0.014 | Kept most of the facts. On a very large wiki it costs more: above 100,000 tokens in one call its price is five times higher. |
-| **Claude Sonnet 5.5** | not run | – · 11/12 · – | – · $0.061 · – | The most thorough on the one source it read, at about twenty times Haiku 5.5. |
+| Model | Pages, long PDF | Facts kept: long PDF · short note · text file | Cost: the same three |
+|---|---|---|---|
+| **Gemini 3.1 Flash Lite** | 13 | 1/12 · 2/12 · 5/11 | $0.018 · $0.0025 · $0.012 |
+| **Claude Haiku 5.5** | 19 | 11/12 · 7/12 · 10/11 | $0.018 · $0.003 · $0.014 |
+| **Claude Sonnet 5.5** | not run | – · 11/12 · – | – · $0.061 · – |
 
-One 12,946-byte file on a 3,400-page domain cost $0.009, $0.022, $0.071 and $0.31 in the same order. **How far to trust it:** repeats vary a lot on the same model (3.1 on the short note 0-2 of 12; 2.5 Flash Lite on the PDF 1-7 of 12), so one cell is an indication. 2.5 Flash Lite ran through OpenRouter. Nothing here was measured on Opus, Sonnet 5 or Haiku 4.5 beyond a single run.
+Runs of one model differ a lot, so read each figure as a hint.
 
 #### Facts captured on a large wiki (7 Nov 2026)
 
-Six real sources (a product page, an article PDF, a technical proposal, a journal PDF with numbers, a business plan and a 36 KB lecture) added into a copy of a 3,407-page wiki, two runs per source per model. 95 facts were written down from the sources before any model ran. A fact counts only if it appears in text the adding added. Judge A is Haiku 5.5, blind to which model wrote the text; judge B is a stricter second model (Gemini 3.7 Flash) on one run per source; a plain text match with no model gave the same order.
+Six real sources added to a copy of a 3,407-page wiki, two runs each. 95 facts were written down before any model ran; two models judged without knowing who wrote the text.
 
 | Model | Facts captured (judge A) | Strict judge B | Cost per source | Time per source |
 |---|---|---|---|---|
@@ -8850,210 +4689,100 @@ Six real sources (a product page, an article PDF, a technical proposal, a journa
 | **Gemini 3.5 Flash Lite** (the Gemini default) | 39% | 24% | $0.033 | about 13 s |
 | **Gemini 3.1 Flash Lite** | 28% | 16% | $0.026 | about 16 s |
 
-This is why the model card recommends Haiku 5.5 for add when you have an Anthropic key. **How far to trust it:** one wiki, six sources, wide run-to-run variance; Haiku 5.5 is a judge here as well as a contestant, though the stricter judge and the plain text match rank the models the same way.
+This is why Haiku 5.5 is recommended for adding sources. It is one wiki and six sources, and Haiku 5.5 was also one of the judges; the stricter judge and a plain text search gave the same order.
 
-#### Why two standards — and why it is not fussiness
-
-The consequences are not symmetrical.
-
-- **A bad answer costs you one answer, and you can see it.** It's prose, on your screen. Ask again on a different model.
-- **A bad add writes wrong pages into your wiki, permanently, across a document you won't re-read — and you've already paid for it.** Your wiki is the thing this whole app exists to protect.
-
-So the build lane admits only what has been measured, and the Ask lane admits what your key unlocks, **labelled as unmeasured**. Two different bets, two different downsides.
-
-#### Can the app just test a model for you? Now, mostly, yes — on your own wiki
-
-The obvious idea — probe the model, and let it in if the probe passes — was rejected in the previous release, and one of the four reasons turned out to be about a **brand-new install** rather than about testing as such. The other three still hold, and they are why testing works the way it does.
-
-- **A model's published capabilities say it *accepts* structured output. They cannot say the output *parses*.** *Still true, and it is why a test has to exist at all.* The Curator's own list is the proof: one Gemini model advertises structured output, honours the request, and in 2 of 9 real runs returned data that neither the parser nor the repair pass could fix. Worse, one OpenRouter model measured during this work clears **every** structural check, is genuinely fast, and returned unusable data in **9 of 9** runs.
-- **A test on a fresh install would be a toy test — but that is about the *prompt*, not about testing.** A real add prompt is about **341,000 characters**, and only about **3,500** of that is The Curator's own scaffolding. The rest is *your* material: your wiki index, your page list, and your own source document. A brand-new install has none of it. **But if you want to build your knowledge with a different model, you already have a wiki** — so your own index *is* the realistic prompt. That is exactly what a test uses, and if a domain is too thin to produce one, the app **refuses to test** rather than measuring something meaningless.
-- **One run cannot see a 2-in-9 problem.** *Still true.* At that rate a single test passes a broken model about **78%** of the time. That is why **nine runs is the minimum** to promote one. Fewer runs are measured and reported honestly, with the run count — they simply do not promote anything.
-- **And some of what's recorded is comparative.** *Still true, and it is the strictest rule the test obeys.* "A model at the same price measured better on every axis" is a statement about a *relationship*, which no single model's test can produce. So the test reports **facts and never a verdict**: *"9 of 9 clean, median 25 pages, 41 s average, $0.005 spent."* It does not rank models, does not recommend one, and does not write the little description you see on a row.
+<a id="why-two-standards--and-why-it-is-not-fussiness"></a><a id="can-the-app-just-test-a-model-for-you-now-mostly-yes--on-your-own-wiki"></a>
 
 #### Test a model on your own wiki
 
-If a model is offered for Ask but not for building, you can measure it yourself and — if it comes back clean — use it for add, Health and Compile.
+If a model can be used in Ask but not for building, you can measure it yourself: **Settings › AI model & keys › All models › Test on my knowledge** *(Pro)*.
 
-**What happens, in order**
+1. **A free estimate.** The app builds the real instructions from your own wiki. If a domain is too small for a fair test, it refuses.
+2. **You confirm the time and the cost.** Nine runs take from six minutes to an hour, usually for less than a dollar.
+3. **Nine runs.** Nothing is written to your wiki. The panel names the run that is going on, with a clock. **Stop** ends it; a stopped test is not kept.
+4. **The result**, in words: *Done — no defect found in 9 runs. This model can now build your knowledge*, with **Use for building**, or how many runs failed and why.
 
-1. **A free estimate first.** No AI call, no cost: the app builds the real prompt from your own wiki and tells you what a test would take. If you don't name a domain it uses the one with the **biggest index**, because a bigger wiki makes a more realistic prompt.
-2. **The confirmation leads with *time*, not money.** That is deliberate, and it is the number that will surprise you. Measured across real candidates, one call took anywhere from **38 seconds to over 8 minutes**, so the estimate quotes roughly **6 minutes to an hour** for nine runs, and real runs landed across that whole span — a few minutes on the fastest candidates, three quarters of an hour on the slowest. The money stayed under a dollar either way. Money is not the binding constraint here; your afternoon is.
-3. **Nine runs of your real add prompt.** The same prompt, byte for byte, every time — so the runs are comparable to each other — sent the same way a real add sends it.
-4. **You can stop at any time.** Closing the panel cancels the run. A cancelled test is **not saved**, so it can never overwrite a real earlier result with a stub, and it is never recorded as the model's fault.
+How to read it:
 
-**How to read the result — this is the part worth understanding**
+- **"Repaired" is not a failure.** Some models wrap their answer in a way the app unpacks.
+- **Nine clean runs are a good sign, not a proof**: a model that fails one time in three can still pass.
+- **A run refused because the provider was busy counts as nothing**, neither good nor bad.
+- **Look at the speed.** An add is forty calls or more, so minutes per call matter.
 
-- **"Repaired" is not a failure.** Some models wrap their answer in a code block; The Curator unwraps it and carries on. `claude-haiku-4-5` — the app's own Anthropic default — does this on **3 out of 3** runs, so every Anthropic add already depends on that repair step. A model is only rejected for output that **couldn't be repaired**, or output that repaired fine and still wasn't usable.
-- **You will never see the word "verified", and that is on purpose.** Nine clean runs are consistent with a failure rate as high as about **1 in 3** (12 runs, about 1 in 4). So the app tells you what it *observed* and how many runs it observed it over, and leaves the inference to you. A clean result reads as *no problem found*, never *passed*.
-- **A rate-limited run counts as neither.** It is recorded as *not measured* — not a defect and not a pass. Free models especially draw on a shared pool, so a "no" from the queue is not a fact about the model.
-- **Slowness is shown, never used to reject.** A model having a bad hour must not disqualify it forever — but a model that genuinely takes minutes per call is something you should see **before** you pin it, because adding a source is 40-plus calls. One model tested clean and took **over 8 minutes for a single call** — roughly ten times the fastest — while another answered in under a minute and was broken in **9 of 9** runs. Speed and correctness are separate things and are reported separately.
-- **The cost shown is a floor.** Testing sends the *same* prompt nine times, which can pick up a discount a real add — new document each time, growing index — will not.
+The model can then build **on this computer**; the result does not travel with Backup. It cannot overturn a bad result of ours. A failed test is kept too. If the model disappears from OpenRouter's list, the permission ends and the result stays.
 
-**What a passing result actually gives you.** The model becomes usable for add, Health and Compile **on your computer, on your evidence** — and it is badged as *you measured this*, not as *we measured this*. Those are different claims and the app keeps them apart deliberately. Two consequences follow:
-
-- **A result is tied to a wiki, a document and a date**, and all three are shown. A model reached through an aggregator can be routed differently next month, so a measurement is a statement about a moment.
-- **If the model later disappears from your model list, the promotion lapses** — but the result is **kept** and shown as no longer applicable. You paid real time for that evidence; it isn't thrown away because a refresh came back short.
-
-**What it cannot do.** It cannot overturn a finding of ours. If The Curator has already measured a model and found it wanting, nine clean runs on your wiki do not promote it — you have sampled the good 78%, not disproved the bad 22%. And a failing result is **saved too**, on purpose: knowing a model failed 9 of 9 is worth keeping, so you don't spend the same 40 minutes again next month.
-
-#### What's checked automatically, and what a human measures
-
-Not everything needs a human. Some things the provider publishes, and the app reads them straight from the source:
-
-| From OpenRouter itself | Measured here, by hand |
-|---|---|
-| Price, in and out | Whether the adding output actually parses |
-| Maximum output tokens | Which lane the model belongs in |
-| Context window | The written reason you see on the row |
-| Whether the model spends hidden reasoning tokens | |
-
-Which makes the honest version of the rule: **the provider tells us what it costs; we measure whether it can do our job.** (The prices are not taken on faith either — the aggregator's published prices were checked against this project's own independently verified figures and matched on every model compared.)
+<a id="what-the-test-panel-tells-you-while-it-runs"></a><a id="whats-checked-automatically-and-what-a-human-measures"></a>
 
 #### What is refused automatically, before anyone measures anything
 
-Some models are ruled out structurally, because of something the app *can't* do rather than a preference:
+Some OpenRouter models never appear: those that cannot return structured data, whose price is known only after the call, whose name moves to a newer model by itself, that cannot write or hold enough (32,768 tokens for Ask, 131,072 for building), or that retire within 30 days. A model whose price rises with the size of a call is offered for Ask only.
 
-- **Models with no structured-output mode at all.** Add needs it.
-- **"Auto" router models whose price is unknown until after the call.** Every price in this app is shown to you **before** you choose. A model that can't be priced in advance can't be shown honestly, so it isn't shown.
-- **Moving aliases** that quietly resolve to whatever the vendor considers newest. Pin one and what you picked can change underneath you.
-- **Models that can't write enough in one go** to produce adding a source outline at all.
-- **Models too small to hold what the job needs.** There are **two** floors, and both are worked out from what The Curator actually sends rather than copied from a model it happens to ship. **32,768 tokens** to be offered at all — that is a conversation turn (60,000 characters of your pages plus a 12,000-character index, and room for the answer). **131,072 tokens** to build a wiki — an 80,000-character source plus the index and page list is about 85,000 tokens, and planning the outline needs another 24,576 on top. Only the smaller floor turns a model away; the larger one decides whether *Use this* is offered on the row, so a model that is fine for Ask and too small for add stays available for Ask and says so.
-
-  > **Changed in v3.45.0.** The old rule was a single 200,000-token floor, matched to `claude-haiku-4.5` because The Curator ships it. That was too high for building (which needs about 110,000) and far too high for Ask (about 26,000), and it excluded 56 models that were perfectly capable of the job you were asking of them — including one The Curator itself falls back on.
-- **Models retiring within the next 30 days.** One model in a measured refresh published a retirement date **three days** out. Offering it would hand you something that stops working inside the release's own lifetime.
-- **Models whose price changes above a certain prompt size** — some double their rate on long prompts. Those are allowed **for Ask only**, where prompts are small and bounded, and never for add, which is exactly where a long prompt would cross the threshold and where quoting half the real rate would matter most.
+Passing these checks means that nothing speaks against a model. It does not mean that it works.
 
 #### Refreshing the model list
 
-The three measured models are shipped with the app. Everything else OpenRouter offers has to be **fetched**, because that catalogue changes without a release of ours — free models in particular churn from month to month.
+OpenRouter's list is fetched by itself when the app starts and the last one is more than 24 hours old. To do it now: **All models › Model lists**, then the refresh button *(Pro; only with an OpenRouter key saved in Settings)*. **Why models were left out** says how many each check removed. On 2 September 2026, 218 of 421 were left.
 
-**Where it is:** Settings › *AI model & keys* (Pro) → All models → Model lists → **Refresh OpenRouter model list**. It appears only once an OpenRouter key is saved in Settings; a key that lives only in `.env` does not count, deliberately (same rule as the model picker — a provider you Disconnected must not stay usable).
-
-**What it does, in one click:** fetches OpenRouter's public model list, runs every entry through the structural checks described above and below, and adds the survivors to the **Ask** lane. Nothing it fetches can ever reach the build lane — that is enforced in the code, not promised here, and the row for a fetched model shows the rule where the *Use this* button would otherwise be.
-
-**What you see afterwards.** A line of counts — how many OpenRouter listed, how many met the requirements, how many were added, how many were already measured here, how many were refused — and a **Why models were left out** disclosure showing, rule by rule, how many each check removed. One measured run:
-
-| Check | Removed | Left |
-|---|---|---|
-| listed by OpenRouter | — | 421 |
-| structured-output mode | 59 | 362 |
-| price knowable in advance | 2 | 360 |
-| not a moving alias | 14 | 346 |
-| not a batch-only id | 64 | 282 |
-| output ceiling big enough | 61 | 221 |
-| context window at least 32,768 | 1 | 220 |
-| not retiring within 30 days | 2 | 218 |
-
-Of those 218, **201 also clear the larger 131,072-token floor** and so can build a wiki as well as Ask. Your own numbers will differ, and they should: this is one catalogue on one afternoon (2 September 2026), re-measured with the app's own filter after the v3.45.0 floors landed. Two rows are worth a second look. **Batch-only ids** removed 64 — those are `:batch` twins that are listed at half price and return an error on every ordinary call, so cheapest-first sorting used to put dead models near the top of your list. And the **context window** row now removes almost nothing: that is the point of the change, not a check that stopped working. It used to remove 59.
-
-**It sticks.** The list is saved on your computer and reloaded when The Curator starts, so a refresh is not something you repeat every session. It is *re-checked* on the way back in rather than trusted because it was on disk, so a model that has since stopped qualifying is dropped rather than quietly kept. If the app could not save the list, it says so on the panel — the models work for this session and are gone after a restart, and the fix is to refresh again once you have restarted.
-
-**A failed refresh costs you nothing.** If OpenRouter is unreachable, slow, or returns something the app cannot read, the refresh fails with a message and **your existing model list is left exactly as it was**. It is never emptied, because "OpenRouter has no models" is not a state that exists, whereas "we could not read the answer" very much is.
-
-**Why it is sometimes refused with an error about a write in progress.** The button is disabled, and the server refuses the request outright, while adding a source, a Health fix or another write is running. That is correct behaviour, not a fault: replacing the model catalogue mid-run can change which model the next call in that run resolves to, and what the last one gets priced at. Wait for the run to finish and click again.
-
-**The list now keeps itself current, and this fixed a real complaint.** The catalogue is fetched **automatically** when the app starts if it is missing altogether or more than **24 hours** old. Previously it was fetched *only* when you pressed the button, with no signal that it hadn't been — so Ask offered a handful of models until you happened to discover a button you had no reason to look for. That is the direct cause of models **"sometimes showing and sometimes not"**. The automatic fetch is skipped while anything is writing to your wiki, and skipped if you have no OpenRouter key saved.
-
-**When to press the button anyway.** When you want a model released in the last day; if a model you were using has disappeared — free ones come and go; or right after saving an OpenRouter key for the first time, if you'd rather not wait for a restart.
-
-**And the honest limit on all of it.** Passing every check above means *nothing in OpenRouter's published metadata disqualifies this model*. It does not mean the model works. The catalogue can say a model **accepts** structured-output mode; it cannot say the output **parses** — the app's own list contains a model that advertises full support and returned unrepairable data in 2 of 9 real runs. That is why fetched models are marked **not measured** and are confined to Ask, where a bad answer costs you one visible answer and nothing is written to your wiki.
-
+A refresh that fails leaves your list as it was. While something is being written to your wiki it has to wait. Fetched models are for Ask only, until somebody measures them.
 
 #### Free models — real, useful, and not unlimited
 
-Some models on OpenRouter genuinely cost nothing. Refreshing the model list will bring a good many of them in, and they are pickable in Ask like any other. Five things to know:
+- A free model is never chosen for you.
+- They share one pool, so a free model can be busy although yours is the first request today.
+- OpenRouter limits free requests per day; the app shows your account's own limit. One large add is 40 calls or more.
+- With a negative balance, even free models refuse.
 
-- **A free model is never chosen for you.** It is never the pinned default and never a rung on the fallback chain the app walks when a model disappears. You can select one; nothing will select one on your behalf.
-- **Availability is shared, and it varies wildly between siblings.** Free routes draw on a common upstream pool. Over one ten-round availability poll, one free model answered 8 times out of 8 while three of its siblings answered 0 out of 8 and returned "temporarily rate-limited upstream" throughout. A free model is a real option, not a guaranteed one — nothing is billed, and nothing is promised.
-- **There is a daily cap on requests**, which rises once you have bought credits. This guide deliberately **does not print the numbers**: they're OpenRouter's to change, and the app shows you the real figures it reads back from your own key instead of a number written down here months ago.
-- **It matters more than it sounds for add.** A large document is **40+ separate AI calls** — one real run measured 42. A daily cap counted in requests can therefore mean roughly *one* large add per day on a free account. If you hit a limit mid-ingest, that is the cap, not a broken app.
-- **A negative balance blocks free models too.** Counter-intuitive, but it's how the provider works: if your account is in arrears, even free models return errors until you top up.
-
-You'll also see nothing at all where a cost figure would normally be, on a free model. That's on purpose: a free model shows **no price**, never `$0.00`, and a dollar budget cap can't be applied to one, because a dollar cap on something free is meaningless.
+They show no price, and a spending cap does not apply to them.
 
 #### Free models and privacy — an open question, honestly
 
-Your prompts contain your notes and your wiki, and an aggregator routes them onward to some other vendor.
+Your questions contain parts of your notes, and OpenRouter passes them to another company. Your OpenRouter account has a setting for providers that may train on your data; the app changes nothing about it. We could not verify whether free models need that permission. **So this guide does not say that free models are private, nor that they are not.** For sensitive sources, read OpenRouter's current policy first. The app never lets OpenRouter swap the model or the provider.
 
-OpenRouter has an account setting governing whether your requests may go to providers that might train on your data, with separate controls for paid and free models. **Two things could not be verified when this was written, so this guide will not claim either:** whether free models *require* that permission, and what OpenRouter's own data-retention policy is.
-
-**What the app itself sends is a measured fact, and it is this: nothing.** The Curator sends no data-collection preference on any request, so whatever you have set on your OpenRouter account is what governs, untouched. That is a deliberate choice rather than an omission. Asking OpenRouter to deny data collection was tested, and it is **accepted on paid models but refused outright on free ones** — the request comes back as a hard failure saying no provider matches that data policy. The strict setting and the free models therefore cannot be combined today, and sending it unconditionally would have broken every free-model request while looking like the model had simply vanished.
-
-So: **this guide does not tell you free models are private, and it does not tell you they aren't.** If your sources are sensitive, treat it as a question to settle against OpenRouter's current policy before pointing Ask at a free model. What the app does do on every request is refuse provider substitution — your request is served by the provider you picked the model from, not one chosen for you mid-flight.
-
-#### Where the key is stored
-
-Same place as the others: **Settings › AI model & keys**, saved to `.curator-config.json` on this computer with permissions locked to `0600`. Never committed, never sent anywhere except OpenRouter. (`.env` still works as a developer fallback, but a key that lives *only* there won't appear in the model picker — deliberately: a provider you Disconnected in Settings must not stay usable in Ask.)
-
-Unlike the other two, an OpenRouter key can be **checked for free**: OpenRouter publishes a way to ask about a key that costs nothing and uses no tokens, so Settings can confirm your saved key still works — and show what your account's tier and limits actually are — without spending a cent. Gemini and Anthropic have no equivalent, which is why those are verified instead by [System check](#system-check)'s explicitly cost-confirmed one-call test.
-
-The check reports three outcomes, and the middle one matters: a key can come back as **working but out of credit**. That is not a bad key — the key authenticated, the *account* is in arrears — and it is reported that way deliberately, because telling you the key was wrong would send you off to regenerate a perfectly good one. There is also a distinct *couldn't find out* result (OpenRouter unreachable or rate-limiting the check), which is a different fact from *this key is bad* and is never shown as one.
-
-#### One thing that no longer applies: the old interface
-
-Through v3.40.0, [the previous interface](#the-previous-interface-is-gone-as-of-v3410) at `/old` did **not** support OpenRouter — its files were frozen, so the third provider was never added there. That interface was deleted in v3.41.0, so there is only one interface now, and it supports OpenRouter.
+<a id="where-the-key-is-stored"></a><a id="one-thing-that-no-longer-applies-the-old-interface"></a>
+**The key** is kept like the others, in a file on this computer that only you can read. **Test this key** is free and says whether it works, whether the account is out of credit, or whether OpenRouter could not be asked.
 
 ### The two promotional prices
 
-`gemini-3.7-flash` and `gemini-3.6-flash` bill at **$0.75 in / $3.75 out per 1M tokens through 31 December 2026**, then **double to $1.50 / $7.50 on 1 January 2027**.
-
-The app shows the rise beside the price, and switches over on the date by itself — you don't have to do anything, and no release has to ship on New Year's Day. But it matters for a decision you're making now: **a pinned model stays pinned.** If you choose one of these because it looks cheap today, nothing will move you off it when the price doubles. If a low price is the reason you're picking it, put a note in your calendar.
-
-Everything about pricing here fails in the safe direction. A wrong clock, a missing record, anything at all — and you are quoted the **higher** price. Being quoted more than you're billed means you pick a cheaper model than you needed; being quoted less means you were lied to.
+`gemini-3.7-flash` and `gemini-3.6-flash` cost **$0.75 / $3.75 per 1M tokens until 31 December 2026**, then **$1.50 / $7.50**. The app switches by itself on that day and shows the rise beside the price. **A model you chose stays chosen**, so if the low price was your reason, note the date.
 
 ### Cost, honestly
 
-Across the thirteen Gemini and Anthropic models, the span is roughly **50× on input and 62× on output** — from $0.10 / $0.40 per 1M tokens at the cheap end to $5 / $25 at the expensive one. (The OpenRouter models mostly extend that floor *downward* rather than the ceiling up: the cheapest bills $0.017 / $0.112, and one is free. **One is not below the floor** — `moonshotai/kimi-k2-0905` at $0.60 / $2.50 sits *inside* the span, dearer on both axes than the cheapest Gemini, though still well under the top of it. None of them raises the ceiling.) Choosing blind can multiply your bill without you noticing, which is why every row carries its own price and no price is hidden behind an expand.
+Among the Gemini and Claude models the price goes from $0.10 / $0.50 to $5 / $25 per 1M tokens. Every row carries its own.
 
-One thing you could not possibly work out for yourself, so it belongs here:
-
-> **The headline price understates the newest Anthropic models by about a third.** `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-5` and `claude-opus-5` use a newer tokenizer that produced **1.33× more input tokens** than `claude-haiku-4-5` on the *same* Curator text. So Opus at $5 per 1M input tokens really costs about **$6.65 for the same page of prose — 6.6× the default, not the 5× the headline implies.** The rows show this as *"1.33× input tokens on the same text"*. It is not folded into the price, because then our table would disagree with your provider's invoice. It's measured on input only, and it compares Anthropic models to each other — it says nothing about Gemini.
-
-> **Claude Haiku 5.5 is the cheapest Anthropic model, and its price depends on the size of each call.** Added on 8 October 2026, it costs **$0.10 / $0.50** per 1M tokens — a tenth of Haiku 4.5 — on any call whose prompt is up to **100,000 tokens**; above that, every rate of that call is **five times** higher ($0.50 / $2.50, still half of Haiku 4.5). A conversation question is far below the line. Adding a source into a large wiki is not: its first call carries your whole page list, and on a 3,300-page wiki that is about 120,000 tokens. The Curator handles this per call — it records which calls crossed the line and charges each one at its own rate, the batch cost estimate quotes any call that *could* cross at the higher rate, and your budget cap counts the same way. Measured on the real add-a-source pipeline it wrote the right pages (an article announcing a product got its own product page 4 times out of 4, like Haiku 4.5) and each add cost a fifth to a sixth of what Haiku 4.5 cost on the same source; into a 3,300-page wiki, with its first call over the line, it still cost less than Haiku 4.5. It *thinks* on almost every call (billed as output) and uses the newer tokenizer; both are already inside those cost figures.
->
-> **Sonnet 5.5 and Opus 5.5** (also 8 October 2026) are not tiered. Sonnet 5.5 costs the same $2 / $10 as Sonnet 5 and planned wider outlines on the same source (22–25 pages against 19); Opus 5.5 costs **less** than Opus 5 ($4 / $20 against $5 / $25) and planned 27 pages where Opus 5 planned 30, for about $0.56 adding a source against $0.80. Both read cached prompt text at half the usual cache rate. Both think when they judge a call needs it — billed as output.
-
-Also remember that a **thinks** model bills its invisible reasoning as output tokens, at the output rate. On Gemini the measured amounts ran from about 900 to 2,600 hidden tokens per call depending on the model; `claude-sonnet-5` ran adaptive reasoning on every single call measured.
+- **The newest Claude models count more tokens.** Haiku 5.5, Sonnet 5, Sonnet 5.5, Opus 5 and Opus 5.5 made 1.33 times as many input tokens from the same text as Haiku 4.5. The rows say so; the price does not include it.
+- **Haiku 5.5 has two prices**: $0.10 / $0.50 up to 100,000 tokens in one call, and $0.50 / $2.50 above. A question is far below that; the first call of an add into a wiki of 3,300 pages is above it. An ordinary add cost a fifth to a sixth of what it costs with Haiku 4.5; into the large wiki it still cost less.
+- **Sonnet 5.5** costs the same as Sonnet 5 ($2 / $10) and plans more pages. **Opus 5.5** ($4 / $20) costs less than Opus 5 ($5 / $25).
+- **Thinking is billed as output**, also when you do not see it.
 
 ### What isn't available
 
-- **Promotion by refresh** — the fetched Ask catalogue is large, but it is *unmeasured*, and a refresh can never move a model into the build lane. Promoting one is a deliberate act with nine real runs behind it: either we measure it and ship it, or [you measure it on your own wiki](#test-a-model-on-your-own-wiki). A local result is also confined to your computer — it does not travel with Backup, and it cannot overturn a finding of ours.
-- **Local models** — not supported for The Curator's own calls. A **local model** is named in Settings (Pro) only as a footnote: it is not available in this build. (You *can* point a local model at your wiki through the MCP server — see [§13 Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252) — but that is the model reading your wiki, not The Curator calling it.)
-- **OpenAI** — the same: a placeholder row, nothing to configure.
-- **Gemini Pro** — a deliberate omission rather than an oversight. It is a different price class again, and nothing on the list was found short of coverage.
+- **Models on your own computer** (Ollama, LM Studio) for the app's own work. You *can* let such a model read your wiki through the MCP ([§13](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252)).
+- **OpenAI** directly. Some of its models are reachable through OpenRouter.
+- **Gemini Pro**, left out because of its price.
 
 ### If you just want a recommendation
 
-These are measurements, not endorsements. Your documents are not the documents that were tested, and the numbers below come from a small number of live runs.
+Your documents are not the ones that were tested. With that said:
 
-- **The cheapest defaults are genuinely good.** `gemini-2.5-flash-lite` planned the widest outlines of any Gemini model measured — wider than models costing fifteen times more — with clean output and no hidden reasoning spend. On Gemini, paying more did not buy a better plan. If you have no specific reason to move, don't.
-- **On Anthropic, the cheapest way to build is now `claude-haiku-5-5`**, and the strongest value per page planned is `claude-sonnet-5-5` — the same price as Sonnet 5, wider outlines, cheaper cached reads. Both think (billed as output) and carry the 1.33× tokenizer premium.
-- **`claude-opus-5` produced the richest outlines by a wide margin** — 25–27 pages against 5–13 for the Anthropic default on the same source — at a large multiple of the cost. If there is one reason to reach for it, it is that the Anthropic default's coverage was **the most variable of anything measured**: 5 to 13 pages from the *same* document run to run, so a long document can be planned much more thinly on one run than the next.
-- **A reasonable middle path:** leave Settings on a cheap default so bulk add stays affordable, and use the composer dropdown to ask your hardest questions of a stronger model. That is exactly the split the two controls exist for.
+- **You have an Anthropic key:** build with **Haiku 5.5**. It kept by far the most facts, for little money, but it is slower.
+- **You have only a Gemini key:** the default is cheap and fast and keeps fewer facts. Use **Gemini 3.7 Flash** for your questions in Ask.
+- **You want the most detailed wiki:** **Sonnet 5.5**, or an Opus model if cost does not matter.
+- **A good split:** a cheap model for building, a stronger one for the hard questions.
 
 ---
 
 ## 17. Wiki health
 
-**Health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
+**Health finds and repairs problems in one wiki.** Open **Your brain**, pick a domain and press its **Health** tab. The check is free, uses no AI, runs by itself and changes nothing.
 
-**It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. At the top, **the ring counts your pages**: how many are fine, how many are in a free repair, and how many wait for your choice — *284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices* — with *checked 2 min ago* and **Check again** beside it. The ring's centre says the share of pages that are fine, *91% healthy*, short enough to fit any wiki; it is rounded **down**, so it says *100%* only when every page is fine and *<1%* (never *0%*) when some are. The exact numbers are in the lines beside the ring. Under the ring is **one list** (next section). A clean wiki is a full ring and one line, *Nothing to look at · 8 checks · no AI*, with no button invented for you. Coming back to a domain you checked before shows its last result at once, says *checking…*, and holds every button until the fresh result is in.
+At the top, **a ring counts your pages**: how many are fine, how many a free repair would fix, and how many wait for your choice, for example *284 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices*. Its centre says the share that is fine, rounded down, so *100%* really means all. **Check again** reads the wiki once more. Under the ring is one list.
 
-> **How the ring counts.** Every issue is counted on the page it is about (a broken link on the page it is written on, a missing link back on the page that lacks it, both pages of a possible duplicate). A page with any choice waiting counts there; otherwise a page with a free repair counts there; the rest are fine. The page-list check names only its first few missing pages, so the rest are counted as *not fine* without a name: the ring never calls a page fine that might not be.
-
-**The button says what it will do.** Once a check has produced a result for that domain the action reads **Check again**. If a check **fails** and there is no result at all, a folder that has gone away or a disk that stopped answering, it reads **Check this wiki**, and the card shows the error rather than a stale result.
-
-Use it if your wiki starts to feel messy — broken links, duplicate entities, pages that don't show up in the graph — or as part of your regular maintenance after a batch of adds.
-
-> A domain's row in the Domains list carries a small dot when it has open issues, so you can see at a glance which wiki needs attention without opening each one.
-
-> **On a read-only Shared Brain**, the scan still runs but no fix buttons appear. The panel explains why: fixes here would be overwritten on the next Get updates. Fix the issue in your personal contributing domain and push instead.
-
-> 📖 **For the AI-assisted features** (finding targets for broken links, finding links for pages nothing links to, comparing pages for duplicates: what each does, what data leaves your computer, exact cost math), see **[docs/ai-health.md](ai-health.md)**. They are the **AI help** lane, below.
+- A page with a choice waiting counts there, even if it also needs a repair.
+- The sidebar shows the same: **◆ N** when choices wait, **✓** when the wiki is clean, **○** when it was not checked yet or only free repairs are open.
+- **In a read-only Shared Brain** you see the findings but no buttons: a repair would be overwritten by the next update. Repair it in your own domain and send it.
+- What each AI action sends and costs, in detail: [ai-health.md](ai-health.md).
 
 ### The one list
-
-Every row has the same shape: an icon, a title, one line that says what it affects (with its unit: *9 pages*, *4 pages · 4 links*), at most **one** button, and **›**, which opens the drawer.
 
 ```
  ┌───────────────────────────────────────────────────────────────┐
@@ -9075,184 +4804,91 @@ Every row has the same shape: an icon, a title, one line that says what it affec
  ◷ Left as is 3                                                   ›
 ```
 
-| Part | What it promises | What is in it |
-|---|---|---|
-| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back · Links written with a folder name · Summaries with untidy link lists · Broken links with a known target. **Repair N pages · free** runs these and only these (it never runs a merge). **The page list is out of date** has its own **Preview the rebuild**: it is rebuilt only after you see the preview. |
-| **Your choices ◆** | Only you can tell | Two pages may be the same (**Review…** opens the review desk) · Spelling variants · Same name in two folders · Nearly the same name (**Review…** opens the drawer) · Pages nothing links to (**Suggest links**, price on the button) · Links to pages that don't exist (**Find targets**, price on the button). A row whose fix deletes a page says so: *merging deletes 1 page*. |
-| **Not checked yet** | An offer, not a problem | Possible duplicates: the AI compares pages whose names differ. *○ Not checked* until you run it, *✓ Checked* once every pair was compared. |
-| **Recent changes** · **Left as is** | One press away | Each opens the drawer: every change with **Undo** (all or nothing, 30 days, this computer), every item you left with **Bring back**. The drawer's line names the domain (*"1 change · Early Computing"*), and each change is one sentence in the normal face that says its page count once (*"Fixed broken links in 7 pages · 2 days ago"*). |
+| Part | What it promises |
+|---|---|
+| **Free repairs** | No AI, no cost, no page deleted. **Repair N pages · free** does them all, except the page list, which you see first |
+| **Your choices ◆** | Only you can tell. A row that deletes a page says so before you press |
+| **Not checked yet** | An offer: the AI can compare pages whose names differ |
+| **Recent changes** | Every repair of the last 30 days on this computer, each with **Undo** |
+| **Left as is** | What you decided to leave, each with **Bring back** |
 
-**Add publication dates** (a quiet row under the list, when there are any — *"12 summaries state when they were published · Add… · free"*; never in the ring or the counts, and never on a shared brain's read-only copy). Summaries added before publication dates were recorded carry only the day they were added, so "the last 5 articles" in Ask can pick an old article added last week. Where a summary's own text says when its source was published or written — a line such as *Published: April 23, 2026* or *Written on 4 May 2026*, on the summary or on its Key Facts supplement — this offers to record it. It is free (no AI) and never runs by itself: pressing the row opens a drawer with the list first — each summary, the date, and the exact line it came from (*"from its Key Facts supplement"* when the line is there), then every summary *Left out* with the reason (its text gives more than one date). Anything unclear is left out (two different dates, *03/04/2026*, a year alone, a date inside a sentence, a saved answer). The one button, **Add N dates**, writes one line, `published: …`, into each listed summary's front matter and changes nothing else; the drawer says *"Added N publication dates."*, and the row keeps it — *"Added N publication dates · undo in Recent changes"* — while The Curator stays open. Pressing that row opens **Recent changes**, where **Undo** puts every summary back, all or nothing, for 30 days on this computer. If a summary changed after the preview, nothing is written and the drawer offers **Check again**. Simple and Pro show the same; Pro also shows the preview's identifier. A shared brain's copy is read-only and is never changed.
+A row's **›** opens its list on the right, where each item has its own action. Pro shows the same list as a table with **Affects** and **Last repair here**.
 
-**The one blue button.** While a choice waits, the first choice's button is the page's one primary button and **Repair N pages · free** is secondary beside it. With no choice waiting, **Repair N pages · free** is the primary. With nothing to do, there is none.
-
-**The drawer.** A row's **›** opens the right-side drawer: *Your brain · Health*, the title, a line that says what it means (*◆ Merging deletes 1 page · Early Computing*), the list itself — each item with its own action, such as **Leave as is** — and the buttons at the foot. A merge's foot names what it deletes (**Merge · deletes concepts/google…**); pressing it closes the drawer and asks you **on the row** first, with the undo warning, and nothing is deleted until you say yes. *What the merge does* is listed as checks: the lines move into the page that stays under *Merged from ‹page›*, links are pointed at it, and no line is lost — checked before anything is deleted.
-
-**Pro** draws the same list as one table — **Check · Affects · Last repair here** — with every check listed (a check with nothing open affects *nothing open* and carries a *✓ Clear* marker) and *Last repair here* from Recent changes on this computer (*repaired 2 weeks ago*, or *none here*). **Two pages may be the same** reads *Clear* only once the AI has compared every pair; until then it waits under **Not checked yet** with its priced **Compare** button, exactly as in Simple. The buttons and the primary are the same.
-
-A long list in a drawer shows 20 items and **Show N more**.
+**Add publication dates** is a quiet row that appears when summaries state when their source was published. Recording that lets Ask answer *"my latest five articles"* by the real date. It is free. The drawer shows each date with the line it came from, and leaves out anything unclear; **Add N dates** writes one line into each summary and nothing else. **Undo** is in Recent changes.
 
 ### What it checks
 
-| Row | What it means | Action |
-|-------|---------------|--------|
-| **Broken links with a known target** | A `[[wikilink]]` points to a page that doesn't exist, and the check already knows which page was meant. | **Repair N** rewrites them. Free. |
-| **Broken links with no target** | The same, with no match. Often a typo, or a link to a page the AI hasn't written yet. | **Find targets for N broken links** in AI help matches them in one reviewed batch and turns the rest into plain text. Or **Leave as is**. |
-| **Pages nothing links to** | An entity or concept page has no incoming links. Not necessarily an error: a page becomes connected as future adds reference it. | **Find links for N pages nothing links to** in AI help finds a home for each in one reviewed batch. Or **Leave as is**. |
-| **Links written with a folder name** | Links like `[[concepts/rag]]` instead of `[[rag]]`. Obsidian treats these as separate pages, breaking the graph. | **Repair N** removes the folder name. Free. |
-| **Same name in two folders** | The same page exists in both `entities/` and `concepts/` (e.g. `entities/google.md` + `concepts/google.md`). | **Merge N** asks first, then merges the concept into the entity version and deletes the concept page, keeping all text from both ([what a merged page looks like](#what-a-merged-page-looks-like)). |
-| **Nearly the same name** | Entity files that refer to the **same person/thing** but differ in hyphenation **or** an honorific prefix (`tali-rezun`, `talirezun`, `dr.-tali-rezun`). | **Merge N** asks first, then merges them into one page. See [below](#hyphen-variants--when-and-how-v301-beta3). |
-| **Pages missing a link back** | A summary lists an entity or concept (under *Entities Mentioned* or *Concepts Introduced or Referenced*) but that page's *Related* section doesn't link back. | **Repair N** adds the link. Free. |
-| **Summaries with untidy link lists** *(v3.84.0)* | A summary lists the same page twice, lists concepts under *Entities Mentioned*, or lists entities under *Concepts Introduced or Referenced*. See [Summary link lists](#summary-link-lists-v3840) below. | **Repair N**. Free, and no link is removed. |
-| **Pages missing from the page list** *(v3.83.0)*, or **Rows in the page list with no page** when only the second is true | `index.md`, the wiki's page catalogue your AI agents read through the `get_index` tool, is missing rows for pages that exist, or still has rows for pages that are gone. See [The page list and its rebuild](#index-gaps-and-rebuild-index-v3830) below. | **Preview the rebuild**. Free, and you see it first. |
+| Row | What it means | What you can do |
+|---|---|---|
+| **Pages missing a link back** | A summary names a page that does not link back to it | Repair, free |
+| **Links written with a folder name** | `[[concepts/rag]]` instead of `[[rag]]`; Obsidian shows these as two pages | Repair, free |
+| **Summaries with untidy link lists** | [Below](#summary-link-lists-v3840) | Repair, free |
+| **Broken links with a known target** | The link leads nowhere, and the check knows which page was meant | Repair, free |
+| **The page list is out of date** | [Below](#index-gaps-and-rebuild-index-v3830) | **Preview the rebuild**, free |
+| **Two pages may be the same** | Pairs the AI found | **Review…** ([below](#semantic-duplicates-v245)) |
+| **Spelling variants** | `e-mail` and `email`, found by the AI and the names agree | Merge them together, after a question |
+| **Same name in two folders** | `entities/google.md` and `concepts/google.md` | Merge; the entity page stays |
+| **Nearly the same name** | `tali-rezun`, `talirezun`, `dr.-tali-rezun` | Merge ([below](#hyphen-variants--when-and-how-v301-beta3)) |
+| **Pages nothing links to** | Not always a fault: later sources often link them | **Suggest links** (AI), or **Leave as is** |
+| **Links to pages that don't exist** | Often a typo, or a page not written yet | **Find targets** (AI), or **Leave as is** |
+
+If an older version garbled the name of an original file (*Block Labsâ€ OCC.pdf*), a quiet row says *N original file names are garbled · Repair… · free*. You see the new names first; it can be undone in **Recent changes**.
 
 ### What a press does
 
-Every button in Health answers where you pressed it.
-
-| When you press | What you see |
+| You press | What happens |
 |---|---|
-| **Any button** | Its own label changes straight away ("Repairing…", "Saving…", "Merging…"), at the same width. It is never silent. |
-| **Repair N pages · free** (and **Repair N pages · free** in one row's drawer) | No question. It runs, and the row says **Repaired N**. It runs each free row in turn and says how far it has got. It never runs the two kinds that delete a page. |
-| **Merge · deletes ‹page›** in the drawer of *Same name in two folders*, *Nearly the same name* or *Spelling variants* | The drawer closes and a question opens **directly under that row**, saying how many pages go, with the undo warning; nothing is deleted until you answer yes. |
-| **Leave as is** (in a row's drawer) | The row stays where it is and says *Left as is.*, with **Undo**. Nothing under it moves, so you can walk down a list. **Check again** clears those rows. When it was the last one in its row, the row goes after a moment and **Left as is** has it. |
-| **Review…** on *Two pages may be the same* | Swaps the list for the review desk, one pair at a time, with both pages already on screen; **Merge** opens only once both have been on screen half a second. **Done** brings the list back. |
-| **An AI button** | Its cost question opens under the row. The yes wears the cost: **Compare for ≈ $0.04**. |
-| **The yes of a question**, **Add these links**, **Apply**, **Rebuild the list** | The card stays open and says what is happening, then says what happened, then leaves. |
+| **Repair N pages · free** | It runs at once and says what it repaired. It never merges or deletes |
+| **Merge · deletes ‹page›**, in a row's drawer | The drawer closes and a question opens under the row. Nothing is deleted until you say yes |
+| **Review…** on two pages that may be the same | Both pages side by side ([the review desk](#semantic-duplicates-v245)) |
+| **Leave as is** | The item stays in place with **Undo** and does not come back in later checks |
+| A button with a price | A question first, with what is sent and what it costs. Then a plan (*Nothing is written yet.*), then **Add these links** or **Apply** |
 
-**When it is done**, the row holds its outcome for about a second, then closes smoothly. Rows under it slide up; nothing above it moves, and the page does not scroll, even at the very end of the page. What was just done stays in the lane's heading, for example "Repaired 2 just now".
+The answer always appears where you pressed. Nothing above it moves. If something fails, the row says so and offers **Try again** until you act. While one repair runs on a domain, its other buttons wait; you can work on another domain meanwhile.
 
-If you switch domain or leave while it runs, the outcome waits for you on that domain. **Merge N** never waits for a count: the question opens at once with the figure on screen, and the number on disk is read behind it. If that differs, the question changes in place; if nothing is left to merge, it closes and says so. Coming back to a domain shows what was known at once, with *Checking…* in the heading, and the answer replaces it in place. What runs on one domain stays on that domain: another domain's buttons work while it runs.
-
-**When it fails**, the row says so and offers **Try again**. That stays until you act on it: it never disappears on a timer. There is no longer a coloured banner at the top of the section.
-
-A repair can settle rows **above** the one you pressed, for instance when a new link rescues a page nothing links to in a list you have open. Those rows dim and say **Resolved** rather than vanish from under your pointer. After about three seconds they go by themselves, and what you pressed stays exactly where it is; they also go when you scroll, press something above them, or close their fold.
-
-While a check re-reads the wiki, the figures stay where they are and the section's heading says *Checking…*.
-
-**From the keyboard**, focus moves to the next row when a row leaves, and holding Enter does not press the next button. A screen reader hears progress and outcomes through one polite announcement.
-
-**A deletion is stated on the row**, as *merging deletes 3 pages*, before you press anything. **Repair N pages · free** deletes nothing.
+**Every change can be undone** in **Recent changes** for 30 days, on this computer, all or nothing. It refuses if one of the pages changed since. The copies it needs may take 256 MB; above that the oldest changes lose their **Undo** earlier. Adding sources and saving conversations are not part of this.
 
 ### The AI help lane
 
-This is what makes health usable on a large or shared brain with **hundreds or thousands** of issues.
+Three rows use AI, and each shows its price on the button:
 
-| Row | What it does | Cost |
-|---|---|---|
-| **Compare pages for duplicates** | The duplicate comparison (see below). The row says how far you are: *500 of 2,108 pairs compared*. | On the button: **Compare the next 500 ≈ $0.04** |
-| **Find targets for N broken links** | Free formatting fixes first (slugifying, stripping `.md`), then the AI matches the rest to real pages when they're a clear variant, and the links that point at no real page become plain text. | On the button: **Suggest ≈ $0.0003** |
-| **Find links for N pages nothing links to** | For each page, the AI finds the existing page that should most naturally link to it and writes a short relationship note into that page's *Related* section. Pages with no confident match are left for you. | On the button: **Suggest ≈ $0.0004** |
+| Row | What the AI does |
+|---|---|
+| **Links to pages that don't exist** | Simple mistakes are fixed without AI first. The AI then matches the rest to real pages; links that match nothing become plain text |
+| **Pages nothing links to** | For each page it finds the page that should most naturally link to it and writes a short line there. Pages without a good match are left to you |
+| **Possible duplicates** | It compares pages whose names differ ([below](#semantic-duplicates-v245)) |
 
-**The pattern for an AI action is always the same:** press → a question under the row names exactly what is sent and what it costs → confirm → the AI works, counting on the button (*Looking… 12 of 300*) → **you see a plan**, headed *Nothing is written yet.* → **Add these links** or **Apply** → the wiki is checked again so you watch the counts drop.
-
-**Where the cost on Compare comes from.** It needs a pass over every page name: under a second on 3,500 pages, about 12 seconds on 18,600 (it used to be 16 seconds and 5 minutes), and the rest of the app keeps answering meanwhile. On a large domain the row counts up while it works (*Working out the cost… 45%*). When more than 100,000 pairs of names look alike, the comparison works on the 100,000 most alike, and the question that answers Compare says so (*This domain has 249,351 look-alike pairs; the 100,000 most alike are compared.*). So a domain nobody compares never pays for it: the pass runs when that row is on screen. While it runs the row says *Working out the cost…* and the button waits. What the question then shows is read again when you press, so it is true at that moment. If a merge changes the figures, the row says *About 500 of 2,108 pairs compared* until the count lands, in place, and the button keeps working. After a merge that count needs no pass over every page name, and a merge does not make the kept page's remembered answers lapse: text moved under `## Merged from` is not part of what the AI reads as its opening.
-
-This is the difference between maintaining a 50-page personal wiki and a 3,000-page shared brain: you set the direction, the AI does the per-item judgement, and you approve the batch — instead of clicking a thousand times.
-
-> Don't have an API key configured? **Free repairs** and **Your decision** work as ever. The AI buttons stay on screen, disabled, with a line under them linking to AI model & keys.
-
-> **Buttons grey out while a fix is running** — including a fix you started, then navigated away from and came back to. If you see *"An earlier fix on this domain is still running. Wait for it to finish before starting another."*, that's a real operation still finishing on disk.
-
-> **The first time you use any AI action**, a one-time notice explains what leaves your computer. You confirm once.
+You always see the plan before anything is written. The first time, the app tells you what leaves your computer. Without an API key these buttons stay visible but cannot be pressed; everything else works.
 
 ### Summary link lists (v3.84.0)
 
-Every summary ends with two lists of the pages it created or touched: **Entities Mentioned** (people, products, organisations) and **Concepts Introduced or Referenced** (ideas). Before v3.84.0 The Curator put *every* page under Entities Mentioned, and a few link rewrites left the same line twice. **Summary link lists** finds the summaries where that happened, one row per summary, for example `summaries/foo.md — 3 repeated lines · 12 concepts filed under Entities`.
-
-| What the row counts | What **Repair** does |
-|---|---|
-| **Repeated lines** — the same link listed twice in one list | Keeps one line |
-| **Concepts filed under Entities** — a page from `concepts/` in *Entities Mentioned* | Moves the line to *Concepts Introduced or Referenced* |
-| **Entities filed under Concepts** — the reverse | Moves the line to *Entities Mentioned* |
-
-- **Free, local, no AI.** It is included in **Repair all N** and can be applied per row.
-- **Every link stays on the page.** A line that carries a label or description is never dropped for being "the same link"; only an exact copy is. Nothing outside the two lists changes, and The Curator refuses to write a page if it would change them.
-- **New adds are filed correctly from the start**, so this only needs doing once on a wiki that existed before v3.84.0.
-- **Expect "Missing backlinks" to jump after updating.** Concepts listed in the second list now get a link back from the summary like entities always did, so wikis that never had them show many more (the maintainer's two wikis went from 4 to 338 and from 0 to 512). They are safe fixes: **Repair all N** clears them.
+Every summary ends with two lists: **Entities Mentioned** and **Concepts Introduced or Referenced**. Older versions put everything into the first one and sometimes wrote a line twice. The repair keeps one of two equal lines and moves a line to the list its page belongs to. No link is removed, and nothing outside the two lists changes. New sources are filed correctly, so you need this once.
 
 ### Index gaps and Rebuild index (v3.83.0)
 
-Every wiki has an `index.md`: one row per page, with a one-line description. You rarely open it yourself, but it matters — it is the catalogue your AI agents read through the `get_index` tool to see what a wiki contains. Before v3.83.0 the index only ever **gained** rows for pages adding a source *created*, so a page that was merely updated, that was written before the index existed, or whose row was lost in a backup merge simply never appeared — and a row for a page you later deleted never went away. On large wikis that left the catalogue far behind the files: one real 3,000-page wiki had **2,705 pages missing** from its index.
+Every wiki has an `index.md` with one row per page. Your agents read it to see what the wiki contains, so a missing row means that they do not know the page. Before v3.83.0 many pages never got one; today a gap comes only from a deleted page or a backup that lost a row.
 
-**Index gaps** is the Health check that finds this. It is one row in the issue list and one issue in the count, however many pages are off.
+**Preview the rebuild** shows how many rows are added, removed and kept, and how large the file becomes. Then **Rebuild the list**, or **Discard**. It is free and uses no AI. Descriptions you have are kept word for word. If the wiki changed after the preview, it refuses and asks you to preview again. Pages whose name cannot be linked are listed, not skipped silently.
 
-| What the scan compares | What it reports | What Rebuild does about it |
-|---|---|---|
-| Every page in `entities/`, `concepts/` and `summaries/` against the index's rows | **Missing** — a page with no row | Adds a row, in sorted order, under Summaries, Entities or Concepts |
-| Every row against the files | **Stale** — a row whose page no longer exists | Removes the row |
-| Rows against each other | **Duplicates**; rows that **can be repointed** to the page they actually name | Merges the duplicates; repoints the rows |
-| An existing row's description | — | **Keeps it exactly as written**; a new row's description comes from the page's own title or first line |
-
-**To rebuild:** open the domain's **Health** panel and press **Preview the rebuild** on the *Pages missing from the page list* row. A card opens under the row, headed **Nothing is written yet.**, telling you how many pages will be added, how many stale rows removed, how many existing descriptions are kept, and how large `index.md` will become (on that 3,000-page wiki: 146 KB to 614 KB). Click **Apply this plan** to write it, or **Discard** to walk away. The scan then re-runs and the Index gaps row disappears.
-
-- **It is free and uses no AI.** The rebuild is deterministic: the same wiki always produces the same index.
-- **The preview is a promise.** If anything in the wiki changed after you looked — a page, or the index itself — Apply refuses with *"The wiki changed since this was worked out. Press Preview the rebuild again."* The app never writes text it was handed by the browser; it re-plans from the files at the moment you click.
-- **Some pages are left out, and the card says so.** A page whose file name cannot be linked (a leading or trailing space, or any of `| [ ] #`) and a concept that shares its name with an entity page (merge **Same name in two folders** first) are listed in the card rather than silently skipped.
-- **It cannot be left as is, and "Repair all" never touches it.** Rebuilding is a rewrite of a whole file, so it always goes through its own preview.
-- **Read-only copies of a Shared Brain are not checked.** Such a copy's `index.md` is a stub the app never maintains; the Index gaps check would be red forever with nothing to do about it.
-- **Since v3.83.0 it stays complete on its own.** Every add, every Compile and every agent's `compile_to_wiki` adds a row for **every** page it touched that the index lacks. Only a deletion, or a backup that lost a row, can open a gap again — and Health will show it.
-
-> **If you use Obsidian:** a complete `index.md` links to every page, so it appears as one big hub in the graph and the **Pages nothing links to** toggle will stop showing anything as orphaned. Add `-file:index` to the graph's filter to leave it out. Health keeps reporting real pages nothing links to — it skips `index.md`.
-
-> **Dates on summary pages.** A summary's `created` and `date` fields are the day **The Curator added** the source, not the day it was written or published. For an authoring date, read the summary itself or its original source.
+> **In Obsidian** a complete `index.md` is one big hub in the graph. Add `-file:index` to the graph's filter to hide it.
 
 ### How to use it (step by step)
 
-1. Click **Domains** in the rail
-2. Pick a domain — the health scan runs automatically
-3. **Start with Free repairs**: **Repair all N** is free and deletes nothing
-4. **Then Your decision**: the rows that delete a page say so and ask first; **Leave as is** what you mean to keep. **Then AI help**, which shows its cost on every button and previews before writing
-5. After any repair the wiki is checked again so you see counts drop; when you're happy, push from **Backup**
+1. Open the domain's **Health** tab.
+2. Press **Repair N pages · free**.
+3. Go through **Your choices**. Merge what is really the same; **Leave as is** what you meant.
+4. If you like, let the AI help with the rest.
+5. **Back up now**, so that your other computers get the result.
 
 ### When to run it
 
-- After a large batch of adds (e.g. 10+ sources in a day)
-- When a new user forks an existing brain via back up and wants a clean baseline
-- Periodically — once a month is plenty for active domains
-- Whenever Obsidian's graph looks noisier than it should
-
-Health never touches your source files or your conversations — it only cleans the wiki itself. Running a scan is always safe and idempotent.
+After a large batch of sources, when the graph in Obsidian looks messy, and about once a month. Health never touches your original files or your conversations.
 
 ### Hyphen variants — when and how (v3.0.1-beta.3+)
 
-The most common cause of hyphen-variant duplicates is an LLM picking a slightly different slug across multiple adds of related sources. The Curator does its best to prevent this at write time (deterministic summary slug, existing-files list passed to the LLM, three dedup passes in `writePage`), but a few specific patterns can still slip through:
+The AI sometimes writes one name in two ways: `dr.-tali-rezun` and `tali-rezun`, `talirezun` and `tali-rezun`, `the-curtain` and `curtain`. The app prevents most of this when it adds a source; the rest appears under **Nearly the same name**.
 
-| Pattern | Example | Why it happens |
-|---|---|---|
-| **Honorific kept literally with period** | `dr.-tali-rezun.md` next to `tali-rezun.md` | The LLM occasionally preserves the dot from "Dr." when slugifying |
-| **Honorific kept without period** | `dr-tali-rezun.md` next to `tali-rezun.md` | The LLM treats the title as part of the name |
-| **Pure hyphenation drift** | `tali-rezun.md` next to `talirezun.md` | Different runs converge on different slug shapes for the same name |
-| **Article-prefix drift** | `the-curtain.md` next to `curtain.md` | Article prefixes like "the/a/an" inconsistently included |
-
-All four cases collapse to the same canonical slug after the scanner's normalisation, so the **Hyphen variants** section will surface them as one group regardless of the variation.
-
-**Step-by-step fix walk-through:**
-
-1. **Open the domain.** The **Nearly the same name** row in *Your decision* shows a count if any are detected, and how many pages a merge deletes.
-2. **Open that row.** Each row shows the canonical file (kept) plus the variants that will be merged into it. Canonical selection priorities: (a) no honorific prefix; (b) most hyphens; (c) shortest length.
-3. **Press Merge N on the row**, and answer its question. The Curator:
-   - Adds each variant's bullets to the same-named sections of the canonical file, without repeats
-   - Adds everything else the canonical file lacks under `## Merged from <variant>` ([what a merged page looks like](#what-a-merged-page-looks-like))
-   - **Repoints every link in the domain that pointed at a variant onto the canonical page** ([which links](#which-links-a-merge-repoints))
-   - Deletes the variant files from disk
-4. **The scan re-runs.** The Hyphen variants count drops to zero — and, because the links were repointed, it does not leave a pile of new broken links behind it.
-
-**Merges now repoint links, and the confirm dialog says how many pages will be deleted.** This changed: a merge used to delete a page and leave every `[[link]]` to it dangling, so the Hyphen-variants fix had to be followed by a Broken-links pass to clean up after itself. It doesn't any more. Both destructive fix types — **Hyphen variants** and **Cross-folder duplicates** — now rewrite inbound links before deleting anything, and their confirmation spells out the damage before you commit:
-
-> *"This MERGES each group and DELETES the duplicate pages, then repoints every `[[link]]` that pointed at them. **3 pages will be deleted.** You can undo this in Recent changes for 30 days, on this computer only, while none of these pages has changed since."*
-
-**Undo.** Every Health change is listed under **Recent changes**, at the end of Health, for 30 days, with an **Undo** button that puts every page of that change back exactly as it was, or none. It works only on the computer that made the change, and it refuses (naming the page) if any of those pages changed since — an edit, a later add, or a backup. Add and compile are not covered.
-
-The button on those two says **Merge and delete**, not "Fix now" — the wording tells you which kind of action you're about to take. Non-destructive fixes keep the plain **Fix now**.
-
-**Real-world example.** Two author files end up on disk: `entities/dr.-tali-rezun.md` (2.5 KB, sparse) and `entities/tali-rezun.md` (19.8 KB, populated). Both describe the same person.
-
-- The scan flags them as a hyphen-variant group with `tali-rezun.md` as canonical
-- One click on Fix adds what `tali-rezun.md` lacks, repoints every `[[dr.-tali-rezun]]` link in the domain to `[[tali-rezun]]`, and deletes `dr.-tali-rezun.md`
-- The re-scan comes back clean — no stranded links to chase
-
-**Safety:** No text is lost. The canonical file stays the base, and the merge is refused, with nothing written or deleted, if a final check finds any line of either page missing from the result.
+Press **Review…**, look at the list (the page that stays is named first: no title, most hyphens, shortest), then **Merge**. Each page's text moves into the one that stays, every link is pointed at it, and only then are the others deleted. The app checks that no line is lost, or refuses.
 
 ### What a merged page looks like
 
@@ -9334,20 +4970,16 @@ Links in a table (`[[old\|Alias]]`), in another case (`[[Old]]`), without `.md` 
 
 **Never changed:** a link inside a code block (fenced, or indented four spaces) or inline code (`` `[[old]]` ``), which is an example rather than a link (Health does not count those as links either, so one never shows up as broken), web addresses, a different page with a similar name, and anything in `.obsidian`, `.trash` or another dot-folder. A bare `[[old]]` that reaches a different page of the same name in another folder (Health reads `entities/` first, then `concepts/`) stays, because it never named the deleted page. Every file a merge changes, canvases included, is copied first, so **Undo** in Recent changes puts it back.
 
-**Merges done on earlier versions.** Before this fix a merge used the longer page as the base and carried over only the other page's bullets from eleven named sections. The other page's opening paragraph, its prose, tables, code blocks and any other section were not kept. If the page you chose to delete was the longer one, the page you kept lost its own title, frontmatter and prose, and the surviving file held the deleted page's text under the kept name. That text is not in your wiki any more and the app cannot bring it back. It can be recovered only from git history, and only if you use Backup and a backup committed the pages before the merge: a git client pointed at your brain folder can show the earlier version of each file. Undo in Recent changes covers only changes made after it shipped, not these.
+**A merge done by an old version** (before v3.91.1) kept less: the removed page's opening, prose and tables could be lost. The app cannot bring that text back. If Backup ran before the merge, git's history in your GitHub repository still has the old page.
 
 ### Semantic duplicates (v2.4.5+)
 
-In a domain's **Health** panel, press **Compare the next N** on the *Compare pages for duplicates* row in **AI help** (it stays on screen even when a wiki is otherwise clean, so "nothing to fix" never claims there are no duplicates). This finds pages that the algorithm can't catch — like `[[rag]]` and `[[retrieval-augmented-generation]]`, or `[[email]]` and `[[e-mail]]`, or `[[neural-network]]` and `[[neural-networks]]`.
+Some doubles only a reader can see: `rag` and `retrieval-augmented-generation`. The row **Possible duplicates** lets the AI compare pages whose names look alike or where one is the other's initials.
 
-Unlike the other health fixes, this one:
+1. **Compare N pairs**, with its price, usually $0.005 to $0.03. One run takes the next 500 pairs; the answers are remembered on this computer, so the next run goes on from there and no pair is paid for twice. A large domain has thousands of pairs; on a very large one the 100,000 most alike are compared.
+2. What it finds appears in **Your choices** as *Two pages may be the same*. Press **Review…**.
 
-- **Costs a small amount** — typically $0.005–$0.03 per scan on Gemini Flash Lite. A confirm card shows the estimate and how many pairs it will check before you run it. If there is nothing to check, it tells you that instead of charging you.
-- **Takes several runs on a large domain.** Each run checks only the next batch of possible pairs (500 by default) and remembers the answers on this computer, so running it again moves forward instead of starting over.
-- **Is opt-in and user-gated.** Nothing happens until you click, then confirm.
-- **Is destructive when you merge a pair.** The duplicate file is deleted and every `[[old-slug]]` link in the domain is rewritten to the canonical slug. Its text is not: everything it said moves to the kept page ([what a merged page looks like](#what-a-merged-page-looks-like)).
-
-What it finds waits in **Your decision → Possible duplicates**. Press **Review** and the card becomes the review desk: one pair, both pages side by side, and the decision underneath.
+**The review desk** shows one pair at a time, both pages side by side:
 
 ```text
 Pair 3 of 45   12 decided · 33 left                  Previous  Next  Done
@@ -9355,163 +4987,47 @@ Pair 3 of 45   12 decided · 33 left                  Previous  Next  Done
 ┌ Goes away ────────────────────┐ ┌ Stays ────────────────────────────┐
 │ data-privacy                  │ │ privacy-and-data-protection       │
 │ concepts · 4 links · 1.1 KB   │ │ concepts · 11 links · 3.4 KB      │
-│ the page's text, scrolls here │ │ the page's text, scrolls here     │
+│ the page's text               │ │ the page's text                   │
 │ Read full page                │ │ Read full page                    │
 │ Keep this one instead         │ │                                   │
 └───────────────────────────────┘ └───────────────────────────────────┘
-After the merge there is one page, privacy-and-data-protection. Lists from
-data-privacy join the sections of the same name, and everything else moves
-under "Merged from data-privacy". 4 links move to it.
-[Keep both] [Merge into privacy-and-data-protection]   Merging deletes…
-> All 45 pairs
+[Keep both] [Merge into privacy-and-data-protection]
 ```
-
-**Nothing moves.** The title, the panes and the buttons stay at exactly the same place from pair to pair, at any window width, and on a phone the two pages stack. A long page scrolls inside its pane, and a long name wraps. Deciding only swaps the words.
 
 | Button | What it does |
 |---|---|
-| **Merge into `<page>`** | Merges, and deletes the page marked *Goes away*. The label names the page that stays, so it changes with every pair. It opens only after this pair's comparison has been on screen for half a second (see below). |
-| **Keep both** | The two pages are kept apart and this pair does not come back. The line under the buttons says so and offers **Undo**. Later, **Left as is** has it, with **Bring back**. |
-| **Next** / **Previous** | Moves on, or back, among the pairs still waiting. Records nothing. |
-| **Keep this one instead** | On the page marked *Goes away*: makes that one the page that stays, which decides whose title, frontmatter and opening stay at the top. Use it when the AI picked the wrong survivor. |
-| **Read full page** | Opens the whole page in the reader on the right. |
-| **All N pairs** | A fold under the desk. A summary comes first: how many are waiting, merged, kept and settled, and how many of each kind of name. Then a page of rows, with **Show 50 more**. A waiting row takes you to its pair. |
-| **Done** | Back to the lanes, on the Review button. Nothing is lost by leaving: a pair you did not decide is still waiting. |
+| **Merge into ‹page›** | Merges, and deletes the page marked *Goes away* |
+| **Keep both** | The pair does not come back. **Undo** is beside it; later it is under **Left as is** |
+| **Keep this one instead** | Makes the other page the one that stays |
+| **Next** · **Previous** | Moves on without deciding |
+| **Done** | Back to the list. Undecided pairs wait for you |
 
-**When pairs share pages, the desk offers them as a family.** The title says *Family of 8 pages*, and one sentence says how many pairs among them the AI really compared, because it is usually few: a match between two pages says nothing about a third.
+**Why Merge opens late.** You must have had both pages on screen for a moment (half a second, two seconds on a touch screen). It also does not react to a pointer that already rested on it, and there is no keyboard shortcut. This is on purpose: 56 quick clicks on one spot once merged four pages nobody had read. If a page changed while you were reading it, the merge is refused and the new text is shown.
 
-1. **Press the page that stays.** Nothing is merged yet. Each row gives its links, its size and how many of the others the AI compared it with. **Read** opens a page in the reader. **Keep all N apart** is for different things that only look alike: it keeps every pair the AI matched there apart, with **Undo**.
-2. **The others come up one at a time**, in the same side-by-side, those the AI said are the same first. Each page says what the AI knows about it and the page that stays, and only that: it compared them and said they are the same, it compared them and said they are not, it leaned towards the same but was not sure, its answer no longer applies (another model, older text, or the app asking differently), or *"The AI never compared these two pages"*, with the page it was matched with named. The button reads **Merge `<page>` into `<stays>`**, and each press does one merge, with the same wait as a pair. **Keep both** keeps that one page apart. **Next** and **Previous** record nothing. You watch the kept page grow in its pane. **Choose again** and **Keep this one instead** work until your first decision. **All N pages** lists them all, grouped by what the AI knows, and takes you to any of them.
-3. **Stop whenever you like.** **Done** after a decision shows the summary: what stayed, how its links and text grew, any page merged without an AI comparison, and what you kept or did not decide. **Go back to them** returns to the walk. **Done** again goes to the lanes; press **Review** and other decisions come first, and **Next** reaches the family you left with your choice remembered, on this computer, reloads included. After a reload it shows what is left of the walk.
-4. **What is left comes back smaller.** Pages that still match one another are offered with **Review those N**: a smaller family, or an ordinary pair if there are two. If they fall into several groups the button says **Review the first N** and the rest follow. A walk with pages still waiting stays in the list, and the screen says so.
+**When several pairs share pages**, the desk offers them as a family: first you choose the page that stays, then you decide about the others one by one. It says plainly when the AI never compared two pages: that A is like B and B like C does not mean that A is like C. **Keep all N apart** is for a family of different things that only look alike. You can stop at any time. A merge may settle other pairs at once; they are marked *settled by another merge*.
 
-A pair that shares no page with another keeps the plain desk.
+**Compare all N** does everything that is left as one job. It asks once, with pairs, price and, where we measured it, the time. **That one yes may be more than your limit for one run**, and the question says so when it is. It runs on while you work, shows what it has spent, and has **Pause**, **Resume** and **Stop**. It stops by itself at 120% of what you confirmed, also when a dearer model has to answer in place of yours (on a model without a published price, tokens are counted instead), pauses when your provider says that you are out of credit, and never starts again by itself after the app was closed. One such job runs at a time.
 
-**What the desk tells you, and what it no longer does.** The grey fact is the app's own reading of the two names: *Spelling variant*, *Version numbers differ* or *Different names*. Next to it is the AI's reason, quoted as the AI's. The old high / medium / low badge is gone from the screen, because it was the model's opinion of itself and was measured wrong. It still decides the order (the ones the AI was surest of come first) and the batch rule below, so the first pairs are not proof of anything. Read them.
+**Merging the spelling variants together.** Pairs like `hand-off` and `handoff`, where the AI was sure *and* the names are the same word, have their own row, **Spelling variants**. One question, then all of them.
 
-**Why Merge waits.** The comparison is always there, so there is no separate Preview to press. Merge opens when the comparison **for this pair, this way round,** has loaded **and** at least half of **each** page has been on screen for half a second. On a phone, where two stacked pages may not fit, they can be seen one after the other. Scrolled out of sight, the time does not run, and the line under the buttons says so:
+**How good it is.** The AI is asked whether two pages are about *the same subject*, not whether they are related. On 100 real pairs, with Claude Opus 5.5 as the reference:
 
-| Line under the buttons | Why Merge is shut | What to do |
-|---|---|---|
-| *Merge opens once you have had both pages on screen.* | One page has not been in view | Scroll to it |
-| *Move the pointer off Merge and back to press it.* | The pointer was already resting on Merge when this pair arrived | Move it off and back |
-| *Merge opens in a moment, so both pages can be read.* | By touch, the wait is two seconds | Read |
+| Model | Called the same | Wrong, by the reference | Missed, by the reference |
+|---|---|---|---|
+| **Claude Haiku 5.5** | 32 | 6 | 4 |
+| **Gemini 2.5 Flash Lite** (retired; the current default was not measured) | 19 to 25 | 4 to 6 | 9 to 17 |
 
-To stop a rhythm of pressing the same spot, the desk has **no keyboard shortcut for either choice**, and there must never be one; after you decide, focus goes to the pair's title rather than to a button, so holding Enter does nothing; a pointer left on Merge cannot press the next pair; and neither choice is the violet button, so the page does not lean toward deleting. If you moved the pointer to read, as most people do, you meet none of this. Half a second alone did not hold: 56 clicks on one spot in 6 seconds merged 4 pages nobody had read.
+One sample from one wiki. A light model misses more and may answer differently on another day. If that matters, choose a stronger model; every pair is then compared again and paid again.
 
-**If a page changes while you are reading it** (in Obsidian, or an agent's write), the server refuses the merge and writes nothing. The desk says *"This page changed since you compared it. The comparison has been refreshed."*, shows the new text, and Merge waits its half second again. A merge also rewrites links across the domain, so the next pair's comparison is always read after it, never before.
+**What it cannot find:** pages with no likeness in their names (`car` and `automobile`), and pages whose openings differ, because the AI reads only the first 500 characters of each. **Forget all comparisons**, in the row's drawer, throws the remembered answers away, so the next comparison starts over **and costs money again**. Pairs you kept apart stay apart. Pairs that could not be compared because a call failed are simply tried again in the next run.
 
-**How far through the domain you are.** The *Compare pages for duplicates* row says where you stand, and it is there even when nothing was found:
-
-| What you see | What it means | What to do |
-|---|---|---|
-| *500 of 36,333 pairs compared* | This computer has answers for those 500 | **Compare the next 500**, when you have dealt with the pairs in Your decision, or **Compare all 35,833** to finish in one go |
-| *All 943 pairs compared* | Nothing left to send | Work through what is listed |
-| *No pairs compared yet* | No run on this computer | **Compare the next N** |
-| *No two page names look alike* | There is nothing to compare | Nothing |
-| *Working out the cost…* | The pass over every page name is running; on a large domain that takes about 15 seconds | Carry on: everything else still works |
-| *About 500 of 36,333 pairs compared* | The last count, while the true figures are on their way (after a merge, or when you first open a domain) | Carry on: the buttons already work |
-| *20 pairs could not be compared because the AI call failed. They will be tried again next time.* | Part of the run failed | **Compare the next** tries them again |
-
-Pairs found by earlier runs and not yet decided come back into Possible duplicates at no cost.
-
-**Compare all remaining.** Beside **Compare the next N**, once a run has been made and more is left than one run sends, **Compare all N ≈ $x** does the rest as one job. Press it and a question opens under the row with the whole cost: how many pairs, about how many tokens, about how many dollars, and about how long.
-
-- **It may go over your limit for one run.** That limit is about one press of Compare the next, and the question shows you the total, so one yes can be larger than it, and it says so when it is. In exchange, **it stops by itself at 120% of what you confirmed**.
-- **How honest the figures are.** They are priced on your model. If that model is unavailable the app may answer on a newer one that costs more: the question says so, the job counts what is really billed, and the stop is in real dollars, so a dearer model stops it sooner. A time is only given where it has been measured, which today is Gemini 2.5 Flash Lite; on any other model the question says the time is not known. A free or unpriced model is confirmed in tokens, with no invented price.
-
-While it runs, the row shows where it is, and you can go on working: review pairs, merge, leave the page or the domain.
-
-| What you see on the row | What it means | What to do |
-|---|---|---|
-| *Comparing 4,600 of 36,333…* and, under it, *$0.21 spent · 12 new pairs found so far · about 1 hour 20 minutes left* | It is running. The job is on the server, so it carries on if you leave. Found pairs reach Possible duplicates as they land | **Pause**, or nothing |
-| *Paused at 4,600 of 36,333. $0.21 spent.* | You paused it, and no more calls are made | **Resume** carries on, on the amount you already confirmed. **Stop** closes it |
-| *Paused when The Curator closed, at 4,600 of 36,333.* | The app closed or restarted. The spend can read one call low. Nothing starts spending by itself, ever | **Resume** or **Stop** |
-| *Paused at …*, with *Gemini says this account is out of credits…* under it | The provider refused for lack of credits (HTTP 402, or its own words for it). It pauses on the first refusal, and says whether it had compared anything before that. Whatever it compared is saved | Add credits with your provider, then **Resume** |
-| *Stopped at the limit: it had spent $2.00 and would have passed $2.00, 120% of the $1.67 you confirmed.* | The stop did its job, before the call that would have passed it. Answers so far are saved | Press **Compare all** again: it shows what is left and asks you to confirm a new amount |
-| *A comparison is already running in "research"…* | One job at a time, across all your domains: two would share one provider's rate limit, and one person cannot watch two meters | Wait, or pause that one |
-| *3 pairs to review*, with **Review**, on this row | Pairs were found while there was no Possible duplicates row to count them. A new row would have moved the page while you were reading it | **Review**, or wait: the row appears the next time the panel is read |
-
-While it runs, **Compare the next** and **Forget all comparisons** are not offered in that domain. A read-only Shared Brain does not offer Compare all. A question has to be on screen for a moment before it can be answered, so a double tap on the row cannot land on its yes. A scan started by an agent over the MCP runs in its own process and is not seen by the job: that can repeat some pairs, never harm data.
-
-```mermaid
-flowchart LR
-    A[Compare all N] --> Q[The question:<br/>count, tokens, dollars, time]
-    Q -- "yes" --> R[Running.<br/>Answers saved<br/>after each batch]
-    R -- "Pause" --> P[Paused]
-    R -- "out of credits, or<br/>3 failed batches running" --> P
-    R -- "the app closed" --> P
-    P -- "Resume, only by you" --> R
-    P -- "Stop" --> E[Ordinary row]
-    R -- "next call would pass<br/>120% of what you confirmed" --> S[Stopped: says why]
-    S -- "a new question,<br/>a new amount" --> Q
-    R -- "every pair answered" --> D[All N pairs compared]
-```
-
-```mermaid
-flowchart LR
-    A[Every possible pair<br/>on this domain] --> B{Answered already,<br/>same model,<br/>same two openings?}
-    B -- "yes" --> C[Not sent again.<br/>A duplicate is listed<br/>again, free]
-    B -- "no" --> D[Queued. The next 500<br/>go to the AI]
-    D --> E[Answer saved after<br/>each batch of 20]
-    E --> C
-```
-
-A pair is checked again when the opening of either page changes (the AI reads only the first 500 characters of each) or when you change the model. The counts and the Spelling variants row always cover every pair. If a batch fails, nothing is remembered for it, and its pairs stay in the "still to check" count. **Forget all comparisons**, in that row's fold, forgets this domain's answers so the next scan starts over and costs money again; pairs you skipped stay skipped, and nothing in your wiki changes.
-
-The answers live in your app data folder, not in your wiki, so they do not travel through Backup: each computer keeps its own, and losing them costs a re-check, never any data.
-
-**How careful it is, and how that depends on the model.** The scan asks how two pages relate (the same subject, a part of the other, a version of it, an overlap, or unrelated) and only "the same subject" counts. An earlier yes-or-no question produced about a thousand cards on one large domain, about half of them not duplicates by the reference below. Measured:
-
-| Asked on 100 real pairs | Called the same | Not the same, by the reference | Missed, by the reference | Changed between two runs |
-|---|---|---|---|---|
-| **Now**, Gemini 2.5 Flash Lite | 19–25 | 4–6 | 9–17 | 20 of 100 |
-| **Now**, Claude Haiku 5.5 | 32 | 6 | 4 | not measured |
-| **Before** (a yes-or-no question), Flash Lite | 61–68 | 31–38 | 0 | 13 of 100 |
-
-The reference is Claude Opus 5.5, which called 30 of the 100 the same. It is a stronger reader to compare against, not the truth, and this is one sample from one wiki.
-
-In plain words: the scan is much more careful now, and it misses more as a result. Flash Lite misses more than Haiku and changes its mind more often, so a pair can appear on one run and not on another. If that matters on a domain, use **Change model** to choose a stronger model. Answers belong to the model that gave them, so after a change every pair is checked again by the new model, and pairs the old model found leave the list until it has. That costs money again, and **Check everything again** is not needed for it.
-
-**What it does not catch.** A pair is only considered if the two page names share a word, look alike, are spelling variants, or one is the initials of the other. `car` and `automobile` are never compared. A page whose name has `| [ ] #`, starts with a dot, contains `..`, or has a space at either end is left out too, because it could not be linked or merged safely. The AI also sees only each page's opening, so two pages that open differently can be missed.
-
-The gate is per pair and per direction. It closes whenever you move to another pair, press **Keep this one instead**, re-check or switch domains, so a comparison you looked at for one arrangement never authorises a different one. If a merge is refused (because something else is writing to that domain), the refusal appears on the line under the buttons, with **Try again**.
-
-**One merge can resolve several pairs (v3.53.0).** The scan pairs up every candidate rather than grouping a family of pages into one cluster, so several versions of the same page produce several overlapping pairs — eight versions produce twenty-eight pairs, and each page appears in seven of them. When you merge one of those pairs, the page it deletes is a page other pairs still name, and those pairs are then **already resolved**: there is nothing left to decide and nothing left to merge.
-
-So the desk steps over them. The line under the buttons says how many *"other pairs settled"*, and in **All N pairs** they read *settled by another merge*, which is deliberately different from **merged** (you merged it) and **kept both** (you decided that). Nobody decided this one, an earlier merge simply settled it. It is a free, local change to the list you already paid for: the scan is not re-run, and the pairs you have not reached are untouched.
-
-The same thing happens when you use the batch **Merge N spelling variants** button, which is where you will see it most, and when a page disappears from outside the app (you delete it in Obsidian, or an agent merges it through the MCP server) while a scan is open on screen.
-
-*Before v3.53.0 this was not reported at all: those pairs stayed on screen as ordinary cards, **Preview diff** failed with "Both pages must exist to preview a merge", and **Merge** stayed greyed out behind "Preview required before Merge" — with no way forward except paying for another scan.*
-
-**There is also a batch option, for spelling variants only**: **Merge N spelling variants**. A pair qualifies only when the AI answered with high confidence **and** the names themselves are the same word spelled differently — `hand-off` and `handoff`, `e-mail` and `email`, `neural-network` and `neural-networks`. High confidence alone is not enough, because the AI has called pairs like `gemini` and `gemini-3.1-flash-lite` high confidence. Those pairs need your own reading at the review desk. The app checks this itself when the batch runs, and also refuses a pair whose page has changed since the AI read it. Before it runs, the confirm names what will happen: *"Combines each pair's bullet sections onto the kept page, retargets every `[[wikilink]]` across the domain…"*. Plurals ending in `-ies` (`ontology`, `ontologies`) do not count as spelling variants, so those go through the desk as well.
-
-You can tune **Cost ceiling per scan** and **Maximum candidate pairs per scan** in **Settings › AI model & keys › Spending limits** (Pro; with Pro off the tab says both values in a sentence). The defaults are 200,000 tokens and 500 pairs (the ceiling was 50,000 through v3.72.0). They set the size of **one run**, not how large a domain they suit: a 946-page domain measured 3,918 possible pairs and a 3,407-page one 36,333, so a large domain takes many runs, and every run moves forward. A scan estimates its cost first and refuses to start — before you can click Scan — when the estimate is over the ceiling.
-
-For the full guide, see [ai-health.md](ai-health.md).
+The size of one run and its cost ceiling are in **Settings › AI model & keys › Spending limits** ([§16](#spending-limits-pro)). Over the ceiling a run does not start. All the details: [ai-health.md](ai-health.md).
 
 ### Persistent dismissals (v2.5.1+)
 
-Not every flagged issue is a real problem. Two pages you intentionally keep separate, a page nothing links to that you are planning to develop later, a draft with a deliberately broken link — before v2.5.1, clicking Skip just hid the issue until the next scan, and then you saw it again.
+Not every finding is a fault. **Leave as is**, and **Keep both** at the review desk, set it aside for good: it does not appear in later checks. **Left as is**, at the end of the list, shows all of them, with **Bring back**. (**Cancel** inside a question only closes the question.)
 
-Now dismissals stick.
-
-A **Leave as is** button appears on every row only you can judge (pages nothing links to, broken links with no target), and **Keep both** does the same job at the review desk. Press it once and the issue stops appearing on future checks. Until the next **Check again** the row stays in place with **Undo**.
-
-**Scan details** says how many issues are being filtered out, and **Left as is (N)** at the end of *Your decision* lists everything you've set aside, with **Bring back** on each row.
-
-**Three actions you'll see, in order of permanence:**
-
-| Button | Where | What it does |
-|---|---|---|
-| **Repair N** / **Merge N** | The rows the app can do | Performs the repair now. The issue is resolved. |
-| **Leave as is** / **Keep both** | Rows only you can judge · the review desk | Marks the issue as not-a-problem. Won't surface on future checks. Reversible with **Bring back**. |
-| **Cancel** | Inside a question under a row | Backs out without doing anything. The underlying issue stays flagged on future checks. Use **Leave as is** if you want it gone for good. |
-
-**Dismissals back up between your computers.** They live inside the wiki folder (`<wiki>/.health-dismissed.jsonl`), so your existing GitHub back up carries them along. Skip a 70-pair semantic scan on your laptop, back up, and the same false positives stay skipped on your desktop.
-
-**Stale dismissals self-clean.** If you later rename a page or delete one of the files involved in a dismissed pair, the corresponding record is silently removed on the next scan — no clutter accumulates.
+This choice travels with Backup, so your other computers do not ask again. If one of the pages is renamed or deleted, the entry disappears by itself.
 
 ---
 
@@ -9534,8 +5050,8 @@ The messages people meet most often:
 
 | You see | What it means | What to do | In the catalogue |
 |---|---|---|---|
-| *"GitHub rejected the token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace token** on the Backup page (the panel opens under the message) | [`sync-token-rejected`](errors.md#backup) |
-| *"GitHub didn't accept the access token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Create a new token on GitHub, then **Replace token** on that Shared Brain's page in Team's brain (This connection; the panel opens under the message). You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
+| *"GitHub did not accept the GitHub token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace GitHub token** on the Backup page (the panel opens under the message) | [`sync-token-rejected`](errors.md#backup) |
+| *"GitHub didn't accept the GitHub token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Create a new token on GitHub, then **Replace GitHub token** on that Shared Brain's page in Team's brain (This connection; the panel opens under the message). You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
 | *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › AI model & keys › Replace key** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
 | *"Your [provider] account has run out of credit…"* | The account has no credit left. That request was not charged | Add credit on the provider's website, or switch provider in **Settings › AI model & keys** | [`ai-no-credit`](errors.md#ai-providers-and-keys) |
 | *"The Curator isn't responding…"* | The page cannot reach the app: it is restarting, was closed, or the computer slept | Wait a few seconds and try again; if it does not come back, quit The Curator and open it again | [`server-unreachable`](errors.md#the-curator-itself) |
@@ -9547,13 +5063,7 @@ A message with **no code** was written for that one situation and explains itsel
 
 **macOS refuses to open it — *"Apple could not verify 'The Curator' is free of malware"***
 
-Expected on this preview: the app carries no Apple developer identity yet and is not
-notarised. Allow it once — **System Settings → Privacy & Security**, scroll to **Security**,
-**Open Anyway** next to the message about The Curator, then confirm. It opens normally from
-then on, and **it does not recur on later updates**, because the app fetches those itself and
-macOS only flags files a browser downloaded. Full steps and the Ventura/Sonoma variant are in
-[§3](#the-mac-app-macos-only). Nothing about this is specific to your computer and nothing is
-broken.
+Expected at the first install, and nothing is broken: [First start, screen by screen](mac-app.md#first-start-screen-by-screen).
 
 **If instead it says *"is damaged and can't be opened"*** with no Open Anyway button at all,
 that is a different and older fault — builds up to `v3.30.0` shipped a broken signature.
@@ -9589,14 +5099,18 @@ no way to find out which one happened — so it cannot tell you. Check all three
 **pushed off the edge** behind the notch (quit some other menu bar apps and look again), a
 **menu bar organiser** such as Bartender or Ice may have filed it into a hidden section, or the
 **menu bar items permission** in System Settings → Privacy & Security may be withholding it.
-[§6b](#if-the-icon-does-not-appear) has the same list with what to do about each.
+[§6b](#6b-the-menu-bar-icon-mac-app) has the same list.
 
 **I chose "On, hide the Dock icon" and the Dock icon is still there**
 
 That is current behaviour, not a fault. The setting is remembered, and the app deliberately
 does the safe half of it — menu bar icon on, Dock icon left alone — because the macOS call that
 hides the Dock icon has a return path that is reported broken and could not be tested. See
-[§6b](#what-is-not-finished-and-what-has-never-been-seen).
+[§6b](#6b-the-menu-bar-icon-mac-app).
+
+**The app is heavy, or leaves files behind** *(v4.19.0)*
+
+The desktop app keeps no web cache: it used to store a copy of the app's own pages and of your wiki and project replies at every launch (842 MB on one Mac), none of it ever used again. The first start after the update removes that old folder quietly, in the background; sign-ins and settings are not touched. A Time Machine or other backup made earlier may still hold the old copy. A hidden window does no page work, and the two once-a-minute background looks rest until something changes. Before each release the server's idle cost (processes started, bytes written, memory) is measured against a budget ([operations](dev/operations.md)); the Electron window itself is **not** measured by that check, and the packaged app was **not tested** for it.
 
 **Backup fails in the app with a git error**
 
@@ -9652,9 +5166,7 @@ You do not need to restart the app; the change applies as soon as you switch the
 
 **The interface looks completely different / I want the old one back**
 
-That's the redesign — it became the primary interface in v3.9.0. Nothing was migrated and nothing moved on disk: same domains, same wiki, same settings, same folder. [§7](#7-finding-your-way-around) has a table mapping every old tab to where it is now.
-
-The old interface itself is gone as of v3.41.0 — see [§7](#the-previous-interface-is-gone-as-of-v3410). There is no fallback to switch to any more; learning the rail is the only path forward.
+You come from a version before v3.9.0. Nothing moved on disk: same domains, same wiki, same settings. Where things are now: [§7](#where-did-that-tab-go). The old interface was removed in v3.41.0.
 
 **The app opens to a blank page, or a panel says "could not finish loading"**
 
@@ -9663,8 +5175,6 @@ Rare, but it can happen after an update if a file didn't download completely. In
 **Your knowledge is not affected.** Every wiki page is a plain markdown file on your disk; a startup failure in the browser interface cannot touch them, and you can open your knowledge folder in Obsidian or a text editor while the app is broken.
 
 Reload the page first — a partly-downloaded file usually fixes itself. If that keeps happening, quit The Curator and open it again — the server restarts and re-serves the app files (browser install: right-click the Dock icon → **Quit**; Mac app: `⌘Q`). If it still fails, report the error shown at the bottom of the panel.
-
-> **Through v3.40.0** this panel pointed you at the previous interface (`/old`) as a working fallback, because it was a completely separate set of files that would load even when the redesigned shell wouldn't. **v3.41.0 deleted that interface**, so the panel no longer offers it — sending a user to `/old` today would just redirect them back to `/`, the very page that failed to load, which is why that step was removed rather than left in place pointing at a loop.
 
 **"Updates" says there's a new version but no install button appears**
 
@@ -9753,109 +5263,85 @@ You are on Gemini's free tier and have hit a daily/per-minute quota — see [§1
 
 ## 19. API keys, cost & free tier
 
-> **Read this section before you commit to using The Curator at scale.** It is the single most common source of frustration for new users.
-
-The Curator is **free software**. The only thing that costs money is the AI provider you call for the features that actually invoke an LLM. There are three providers you can plug in — Gemini, Claude, or OpenRouter — and a clear split between which features use tokens and which don't.
-
-The cost figures throughout this section are for **Gemini and Claude**, the two providers these numbers were originally measured across, and add is where nearly all the money goes. **OpenRouter can now build your knowledge too**, and its pinned default is cheaper than either column here — roughly a third of the cheapest Gemini option on input. All three of its models sit below the cheap end of this section's range, and one of them is free, so treating these figures as an upper bound for OpenRouter is safe. Its own caveats — a daily request cap and shared-pool availability on free models, and what happens when an account goes into arrears — are in [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
+The Curator is **free software**. What costs money is the AI provider behind your API key, and only for the features that use AI.
 
 ### Which features use tokens
 
-| ✅ Uses tokens (paid) | ❌ Free / local-only |
+| Uses your API key (paid) | Free, on this computer |
 |---|---|
-| **Add** — by far the biggest consumer | **Reading wiki pages** (the reader overlay, the PAGES list) |
-| **Ask** — every message + reply | **Domain management** (create / rename / delete) |
-| **Health — ✨ Ask AI on broken links** (Phase 1) | **Backup** (Back up now / Send only / Get only) |
-| **Health — ✨ Ask AI on pages nothing links to** (Phase 2) | **Health structural scan** + deterministic fixes (folder-prefix, hyphen variants, cross-folder dedup, missing backlinks) |
-| **Health — Semantic duplicate scan** (Phase 3, opt-in & cost-gated) | **Settings**, **API key management**, **updates** |
-| **Save to wiki** (Compile to Wiki until v4.5.0) — turning a conversation into wiki pages (opt-in & cost-gated since v3.27.0) | **All three cost estimates** — batch add, semantic-dupe scan and Save to wiki. Each is computed locally with no AI call and no network request |
-| | **My Curator MCP server** (local bridge — free; the *frontier model* you connect to it bills you separately on its own plan) |
-| | **Projects** and the **menu bar icon** — both read plain files on your own disk. No AI call, no network request, no cost |
+| **Adding a source**: by far the most | Reading pages, managing domains, the Map |
+| **Ask**: every question | **Backup** and the fast lane |
+| **Save to wiki** | Health's check and its **Free repairs** |
+| **Health**: **Suggest links**, **Find targets**, **Compare pairs** | Every cost estimate |
+| **Shared Brain**: **Send** and **Combine** | Projects, Tasks, the menu bar icon |
+| **Verify AI connection** (about $0.0001) | The **MCP**: your agent's own plan pays for your agent |
 
-So when you see a bill, the dominant line item is **add**. Ask, Compile and Health Ask-AI are negligible by comparison; everything else is genuinely free.
+**Every paid action shows its price before you press**, on its button or in the question it asks, and afterwards what it really cost.
 
-**Three of those paid actions ask before they spend**, and none of the three costs anything to ask: batch add quotes a cost before the queue starts, the semantic-duplicate scan quotes one before it scans, and — since v3.27.0 — [Save to wiki quotes one before it saves](#what-it-costs-before-it-costs-it-v3270). Single-file add and Ask do not: they are the two you invoke deliberately and repeatedly, and a dialog on every message would be noise. Ask instead says a typical price, as a range, in [the quiet line](#the-quiet-line-under-the-composer) before you send, and the real cost on every answer.
+### What is sent to your AI provider
+
+Only the provider whose model you use gets anything, and only when you start one of these:
+
+| You | What goes out |
+|---|---|
+| Add a source | Its text (at most 80,000 characters), the domain's `CLAUDE.md`, its page list and page names, and, for a source full of figures, short parts of the pages it updates. The file itself stays here |
+| Ask | Your question, the last 20 messages, the pages it reads (at most 50), the titles or short cards of the others, and a pinned project's context |
+| Save to wiki | The conversation, and the names of your pages |
+| **Suggest links** · **Find targets** | The opening of each page, or the text around each link, and the names of your pages |
+| **Compare pairs** | The first 500 characters of both pages |
+| Shared Brain **Send** · **Combine** | The pages you send, to write their summaries · the places where two people differ |
+
+Three things go elsewhere: **Backup** sends your knowledge folder to your own GitHub repository; a Shared Brain's summaries go to the group's repository; and what your **agent** reads through the MCP goes to that agent's own model.
 
 ### Provider comparison
 
-| | **Google Gemini 2.5 Flash Lite** | **Anthropic Claude Haiku 4.5** |
-|---|---|---|
-| Default in The Curator | ✅ Yes (overall default) | ✅ Yes (the Anthropic default) |
-| Free tier | 15 RPM · 1,000 RPD · 250k TPM | ❌ No free tier |
-| Paid input price | **$0.10 / 1M tokens** | $1.00 / 1M tokens |
-| Paid output price | **$0.40 / 1M tokens** | $5.00 / 1M tokens |
-| Context window | **1,048,576 tokens (~1M)** | 200,000 tokens |
-| Cost vs Gemini | 1× | ~10× more expensive |
-| Where to get a key | [aistudio.google.com](https://aistudio.google.com/app/apikey) | [console.anthropic.com](https://console.anthropic.com/) |
+| | **Gemini 3.5 Flash Lite** | **Claude Haiku 5.5** | **Claude Haiku 4.5** | **Solar Pro 4** (OpenRouter) |
+|---|---|---|---|---|
+| In The Curator | Gemini default | Recommended for adding, with an Anthropic key | Anthropic default | OpenRouter default |
+| Price per 1M tokens, in / out | $0.30 / $2.50 | $0.10 / $0.50; five times that in a call over 100,000 tokens | $1.00 / $5.00 | $0.15 / $0.60 |
+| Free tier | Yes, small | No | No | Some other models are free |
+| Where to get a key | [aistudio.google.com](https://aistudio.google.com/app/apikey) | [console.anthropic.com](https://console.anthropic.com/) | the same | [openrouter.ai](https://openrouter.ai/settings/keys) |
 
-> Gemini has a free tier *and* the cheapest paid tier *and* the largest context window. That is why it is the default. Claude Haiku 4.5 is the right choice if you specifically want Anthropic — for example because you already have a corporate Anthropic account, or you prefer Anthropic's privacy stance — but expect a roughly 10× higher bill for the same workload.
-
-> **OpenRouter is absent from this comparison because it was not measured the same way, not because it cannot do the work.** It **can** run add as of this release, and its pinned default (`upstage/solar-pro4`, $0.03/$0.12 per 1M tokens) is cheaper on both axes than either column above. What is missing is a like-for-like end-to-end cost run of the kind the two columns are built from, so putting a third column here would be comparing a measured figure against an estimate. Its per-model prices, coverage and free-tier caveats are in [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
-
-> ⚠️ **Every number on this page assumes the defaults.** These two models are the cheapest on their provider, and you can now choose a different one ([§16b](#16b-choosing-your-ai-model)). Across the fourteen Gemini and Anthropic models the span is roughly **50× on input and 62× on output**, so picking a stronger model rescales every figure below it. (Most OpenRouter models sit below the cheap end of that span; `moonshotai/kimi-k2-0905` at $0.60 / $2.50 is the exception and sits inside it.) Two extras the headline price doesn't show: a model marked **thinks** bills invisible reasoning at the output rate, and the newest Anthropic models count about **1.33× more input tokens** for the same text. If you change your Settings model, treat the tables below as a baseline to multiply, not as your bill.
+Prices as of v4.19.0; the app shows the current ones. What each model keeps from your sources matters as much as its price: [§16b](#16b-choosing-your-ai-model).
 
 ### What the Gemini free tier actually gives you
 
-After the [December 2025 quota changes](https://ai.google.dev/gemini-api/docs/rate-limits), free-tier Gemini 2.5 Flash Lite is limited to:
-
-- **15 requests per minute (RPM)**
-- **1,000 requests per day (RPD)** — resets at midnight Pacific Time
-- **250,000 tokens per minute (TPM)**
-
-In Curator terms:
-
-- A single small-article add = ~1–4 LLM calls. So you can add **10 small articles per minute** before hitting RPM, or **maybe 200–400 articles per day** before hitting RPD.
-- A single book add can be 50–100 calls (multi-phase). The free tier will likely **fail mid-book** with `429 RESOURCE_EXHAUSTED`. In our testing, a 100-page PDF reliably exhausted the free-tier daily quota in one go.
-- Ask usage adds ~1 call per message.
-
-**TL;DR for free tier:** fine for trying the app and adding a few articles; not viable for serious or batch use. **Enable billing.**
+Google limits the number of requests per minute and per day, and changes the numbers: [the current limits](https://ai.google.dev/gemini-api/docs/rate-limits). A short article needs one to four requests, a book 50 to 100. So the free tier is good for trying the app and adding a few articles. A long PDF usually fails partway with `429 RESOURCE_EXHAUSTED`. For more than that, turn on billing at Google.
 
 ### What pay-as-you-go actually costs (real numbers)
 
-**Author's own usage** (Tali, project creator) for one month of heavy use on Gemini Flash Lite:
+Measured in November 2026 on a wiki of 3,407 pages, six real sources: **$0.020 per source with Claude Haiku 5.5**, **$0.033 with Gemini 3.5 Flash Lite**. On a small wiki it is less.
 
-- **~50 articles** added (each ≥10 pages)
-- Daily Ask usage on top
-- **Total bill: ~€5**
-
-That averages out to **~€0.10 per article** — including the wiki growing larger over time (which makes each add call read more existing context). Most casual users will pay closer to €1–€3/month.
-
-**Estimated cost on Anthropic Haiku 4.5** for the same workload:
-
-- ~10× input cost · ~12.5× output cost
-- Realistic monthly bill: **€40–€60**
+So fifty sources a month cost one to two dollars, plus your questions at roughly $0.001 to $0.009 each on the default model.
 
 ### Per-ingest math (back-of-envelope)
 
-For a typical 10-page article on a small or fresh domain:
+A typical 10-page article on a small domain is about 10,000 tokens in and 5,000 out:
 
-| | Gemini 2.5 Flash Lite | Claude Haiku 4.5 |
-|---|---|---|
-| Input tokens (article + existing entity/concept page names) | ~10k | ~10k |
-| Output tokens (5–15 wiki pages, frontmatter, links) | ~5k | ~5k |
-| Cost per add | **~$0.003** (≈€0.003) | **~$0.035** (≈€0.03) |
-| Cost per 100 adds | ~$0.30 | ~$3.50 |
+| | Gemini 3.5 Flash Lite | Claude Haiku 5.5 | Claude Haiku 4.5 |
+|---|---|---|---|
+| One add | about $0.016 | about $0.004 | about $0.035 |
+| A hundred adds | about $1.60 | about $0.40 | about $3.50 |
 
-**The index page (`index.md`) is sent to the AI on the planning step** — since v3.83.0 only up to 150,000 characters of it. Under that size (every wiki except a very large one) it goes exactly as it always did, character for character. Over it, the AI is sent every section heading plus the rows for the pages most related to the source you are adding, with one line saying how many rows were left out; the full list of page names is still sent, so linking is not affected. Nothing is reported in the adding result when this happens, because nothing the AI wrote is dropped. The cap exists because a *complete* index on a very large wiki would not fit in the AI's reading window. *Background:* in v3.0.16 an earlier attempt to remove it was tried and then reverted before release once live testing showed prompt caching (below) delivered roughly twice the saving with none of the open questions, so it wasn't worth the trade-off. If you're comparing notes with an earlier description of this release, that removal is not what shipped. This table's numbers are unaffected by v3.0.16 for that reason.
+Why your own figures differ:
 
-**A related, separate safety net:** on a genuinely huge domain (thousands of pages in one folder), the list of existing page names sent to the AI is capped to the most relevant ones so the request never overflows what the AI can read — this is a rare safety net, not something that fires on a normal-sized wiki, and it will show up as the *"This domain has grown large enough that the AI request had to be trimmed…"* note in §8's ingest-report reference below if it ever does.
-
-**Prompt caching (Anthropic only) — this is where v3.0.16's real cost saving comes from.** For a multi-page document that needs two or more AI calls (a "multi-phase" add — see [§8](#8-add-a-source)), the batch requests are now ordered so their shared instructions form a stable block, and Claude reuses a cached copy of that block across calls instead of paying full price on every one — the content sent is identical either way, just reordered. Measured live across several adds: roughly **50–70% less input-token cost** on the calls that could reuse the cache (the exact number depends on how many batches share it), and **-30.3%** on the total add cost for a typical multi-batch document. A short, single-call add gets no caching benefit — there's nothing to reuse it against. Gemini needs no such feature: it caches automatically and the saving already shows up in Google's own reported price. This table's numbers assume no caching (the worst case, and still accurate for a short article); the small per-call overhead from the LLM-not-found fallback chain (v2.4.0+) is also ignored.
+- **The size of your wiki counts.** With every add the AI also gets the list of pages you already have, so that it links to them instead of making doubles. A short note on a large wiki can cost many times what it costs on an empty one. The estimate takes your wiki into account.
+- **Long documents** are read in several calls. On Claude, the calls share a part that is billed at a lower rate, which saved about 30% of the cost of a typical long document.
+- **Models that think** bill the thinking as output.
+- On a very large wiki, only the part of the page list that fits the source is sent. Nothing the AI writes is dropped because of that.
 
 ### Practical guidance
 
-1. **Start on Gemini free tier** to make sure the app is right for you (1–5 adds, browse the wiki, try Ask).
-2. **As soon as you want to add a batch or a book, enable billing in Google AI Studio.** No credit card = no scaling. The bill will almost always be under €10/month for personal use.
-3. **Use Claude Haiku 4.5 only if you specifically need Anthropic.** It is 10× the price for ~equivalent quality on this workload.
-4. **Set an AI Studio budget alert** on your Google Cloud project (e.g. €20/month) so you can't be surprised.
-5. **Don't worry about Ask cost** — it's a fraction of add cost. Multi-turn conversations on a 2,000-page wiki cost cents.
+1. **Try the app on Gemini's free tier**: a few sources, a few questions.
+2. **Turn on billing before you add a batch or a book.**
+3. **With an Anthropic key, build with Haiku 5.5.** It is the cheapest here and kept the most facts in our test.
+4. **Set a budget alert** at your provider, so that nothing surprises you.
+5. Don't worry about the cost of questions. Adding is what counts.
 
 ### What about MCP / Health / semantic dupe scans?
 
-- **My Curator MCP** runs entirely on your computer and **costs you nothing** in API fees — it's just a local bridge to your wiki files (reading and, since v2.5.2, writing) and never calls an AI model itself. The frontier model you connect *to* it (Claude Desktop, etc.) bills you separately on its own plan.
-- The **Health** structural scan is local and **free**.
-- **Health Phase 1 / 2 (✨ Ask AI)** uses your configured provider; ~$0.0001–0.0005 per click. Trivial.
-- **Health Phase 3 (semantic dupe scan)** is **opt-in and cost-gated**. A 500-pair scan on Gemini Flash Lite costs ~$0.03; a confirm card shows the estimate before you run it. See [docs/ai-health.md](ai-health.md).
+- The **MCP** makes no AI calls itself. Your agent (Claude, Codex and so on) runs on its own plan.
+- Health's **check** is free. Its AI suggestions cost a fraction of a cent; comparing 500 pairs costs about $0.03, and asks first ([ai-health.md](ai-health.md)).
 
 ---
 
@@ -9927,7 +5413,7 @@ and on macOS also run `bash scripts/build-app.sh`. Then restart the server.
 | 📁 [Domains](domains.md) | The full reference — managing domains, the CLAUDE.md schema, how domains relate to each other (siloed by default), custom templates for specialised topics |
 | 🔄 [Model Lifecycle](model-lifecycle.md) | What happens when a provider retires a model — fallback chain explained, plus the full measured catalogue behind [§16b](#16b-choosing-your-ai-model) |
 | 🍎 [The Mac app](mac-app.md) | Installing, launching and running the packaged macOS application, including the optional menu bar icon |
-| 📊 [Menu bar widget — the design pass](roadmap-menubar-widget.md#0a-status--what-shipped-what-deviated-what-is-still-a-plan) | Why the menu bar icon is shaped the way it is, what shipped, and the parts that were designed and not built (for developers) |
+| 📊 [Menu bar widget: the design pass](roadmap-menubar-widget.md#0a-status--what-shipped-what-deviated-what-is-still-a-plan) | The 2026 design pass of the earlier widget (superseded in v4.19.0; for developers) |
 | 🧭 [Mac app decisions](desktop-app-decisions.md) | Every decision behind the Mac app, with its reasoning and whether code exists for it yet |
 | 🛠 [API Reference](api-reference.md) | REST API endpoints (for developers) |
 | 🏗 [Architecture](architecture.md) | System design (for developers) |

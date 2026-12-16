@@ -113,19 +113,8 @@ function noThrow(label, fn) {
   try { const v = fn(); passed++; console.log(`  ✓ ${label}`); return v; }
   catch (err) { failed++; console.log(`  ✗ ${label}\n        threw: ${err && err.message}`); return 'THREW'; }
 }
-/**
- * The async twin, for `getTraySummary` — which the module docblock promises
- * NEVER THROWS, on the stated grounds that a menubar panel rendering an
- * exception reads to the user as "the app is broken". That promise now spans
- * the pulse as well, and a mutation inside `computePulse` escaping through it
- * is exactly the way it would quietly stop being true. On a throw this hands
- * back a summary-shaped sentinel whose values no correct implementation can
- * produce, so every later assertion still reds under its own name.
- */
-const SUMMARY_SENTINEL = Object.freeze({
-  ok: false, lastSave: null, scopes: [], total: -1, pairsOnDisk: -1,
-  truncated: false, pulse: null, brief: null, remote: null, warnings: [],
-});
+/** The async twin: on a throw, a value no right answer has. */
+const SUMMARY_SENTINEL = Object.freeze({ ok: false, pulse: null });
 async function noThrowAsync(label, fn) {
   try { const v = await fn(); passed++; console.log(`  ✓ ${label}`); return v; }
   catch (err) {
@@ -173,7 +162,7 @@ ok(fpBefore.length > 0, 'real credential files fingerprinted before the run');
 const { getDomainsDir } = await import('../src/brain/config.js');
 const WS = await import('../src/brain/working-state.js');
 const {
-  getTraySummary, computePulse, machineIdentity,
+  getStoreActivity, computePulse,
   PULSE_WINDOW_SECONDS, PULSE_BUCKET_SECONDS, PULSE_BUCKET_COUNT,
   __resetRemoteObservation,
 } = await import('../src/brain/tray-summary.js');
@@ -556,319 +545,23 @@ eq(noThrow('computePulse does not THROW on a pair whose journal could not be rea
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§7  End to end — a real store on disk, and NO mtime reaches a bucket');
+section('§7  End to end through getStoreActivity — a save is dated by the agent, never by the file');
 // ═══════════════════════════════════════════════════════════════════════════
-
-const T0 = Date.now();
-function mkDomain(name) {
-  fs.mkdirSync(path.join(TMP_DOMAINS, name), { recursive: true });
-  fs.writeFileSync(path.join(TMP_DOMAINS, name, 'CLAUDE.md'), `# ${name}\n`);
-}
-/**
- * One (scope, machine) pair. `mtimeAgoSec` drives the FILE clock; `atsAgoSec`
- * drives the AGENT clock. They are set INDEPENDENTLY, which is the whole point:
- * that independence is the bug this module has to report honestly.
- */
-function mkPair(project, scope, machine, { mtimeAgoSec, atsAgoSec = null, badStamps = 0, extraLines = 0 }) {
-  const dir = path.join(TMP_DOMAINS, project, 'state', scope, machine);
-  fs.mkdirSync(dir, { recursive: true });
-  const cur = path.join(dir, 'current.md');
-  fs.writeFileSync(cur, '## Now\n- handoff\n');
-  const lines = [];
-  for (const a of (atsAgoSec || [])) {
-    lines.push(JSON.stringify({ at: new Date(T0 - a * SEC).toISOString(), headline: 'h', harness: 'claude-code' }));
-  }
-  for (let i = 0; i < badStamps; i++) {
-    lines.push(JSON.stringify({ at: 'not-a-date', headline: 'hand edited', harness: 'claude-code' }));
-  }
-  for (let i = 0; i < extraLines; i++) {
-    lines.push(JSON.stringify({
-      at: new Date(T0 - (2 * DAY) - i * 60 * SEC).toISOString(),
-      headline: 'x'.repeat(200), harness: 'claude-code',
-    }));
-  }
-  if (lines.length) fs.writeFileSync(path.join(dir, 'journal.jsonl'), lines.join('\n') + '\n');
-  const t = (T0 - mtimeAgoSec * SEC) / 1000;
-  fs.utimesSync(cur, t, t);
-}
-
-for (const d of ['aa', 'bb', 'cc']) mkDomain(d);
-
-// aa · local — three saves, SPREAD ACROSS THREE CELLS, file and agent clocks
-// agreeing. The spread is load-bearing: the first draft put all three within
-// one hour, and since a cell is SIX HOURS wide they all landed in cell 27 —
-// which made the "the newest cell holds only the genuinely-recent save"
-// assertion below unable to distinguish anything at all.
-mkPair('aa', 'local', 'boxa-aaaa11', { mtimeAgoSec: 120, atsAgoSec: [3 * 86400, 2 * 86400, 120] });
-
-// bb · pulled — THE REGRESSION FIXTURE FOR THE HEARTBEAT. This is what a
-// handoff looks like after `git pull` on a second machine: the file landed on
-// this disk two seconds ago, and the agent wrote it FIVE DAYS ago on another
-// computer. If any mtime reaches the buckets, this save appears in the newest
-// cell instead of the five-day-old one.
-mkPair('bb', 'pulled', 'boxb-bbbb22', { mtimeAgoSec: 2, atsAgoSec: [5 * 86400] });
-
-// bb · blind — a journal whose every `at` is unusable, with a FRESH mtime. An
-// implementation that "fell back to mtime when the stamp was bad" would put
-// three events in the newest cell here. It must contribute none.
-mkPair('bb', 'blind', 'boxb-bbbb22', { mtimeAgoSec: 5, badStamps: 3 });
-
-// cc · nojournal — current.md with NO journal.jsonl beside it. Contributes a
-// row but no journal, so it must not be counted as a pair that fed the strip.
-mkPair('cc', 'nojournal', 'boxc-cccc33', { mtimeAgoSec: 900 });
-
-// cc · ancient — one save older than the window. Establishes coverage and is
-// disclosed as outside rather than being dropped.
-mkPair('cc', 'ancient', 'boxc-cccc33', { mtimeAgoSec: 30 * 86400, atsAgoSec: [30 * 86400] });
-
-// An INDEPENDENT, DELIBERATELY DUMB count of what the fixture contains, so the
-// assertions below are compared against something other than a second run of
-// the code under test. Same rule v3.1.0 recorded after a clever lexer was
-// silently blind twice while reporting green.
-const EXPECT_IN_WINDOW = 3 /* aa·local */ + 1 /* bb·pulled */;
-const EXPECT_OUTSIDE = 1;   /* cc·ancient */
-const EXPECT_PAIRS_WITH_JOURNAL = 4;   // aa·local, bb·pulled, bb·blind, cc·ancient
-
-const full = await noThrowAsync('getTraySummary NEVER THROWS over a store holding an unreadable journal',
-  () => getTraySummary({ limit: 40, now: T0 }));
-ok(full.pulse !== null, 'a store with journals produces a pulse');
-const FULL = P(full.pulse);
-eq(FULL.buckets.length, 28, 'the end-to-end strip is 28 cells');
-eq(FULL.buckets.reduce((s, n) => s + n, 0), FULL.events,
-  'sum(buckets) === events end to end');
-eq(FULL.events, EXPECT_IN_WINDOW,
-  'events matches an independent hand-count of the in-window journal lines');
-eq(FULL.eventsOutsideWindow, EXPECT_OUTSIDE,
-  'the pre-window save is disclosed, not dropped');
-eq(FULL.pairsCounted, EXPECT_PAIRS_WITH_JOURNAL,
-  'pairsCounted is the pairs whose journal was READ — the journal-less pair is excluded');
-eq(FULL.clock, 'agent', 'the end-to-end clock is the agent clock');
-
-// ── NO MTIME REACHES A BUCKET, asserted as a PAIR of readings. ───────────
 {
-  const newest = FULL.buckets[27];
-  // aa·local has one save 120 s ago; that is the only thing legitimately in
-  // the newest cell. bb·pulled (mtime 2 s ago) and bb·blind (mtime 5 s ago)
-  // must contribute nothing there.
-  eq(newest, 1, 'the newest cell holds ONLY the genuinely-recent save');
-  const fiveDayCell = 27 - Math.floor((5 * DAY) / BUCKET_MS);
-  eq(FULL.buckets[fiveDayCell], 1,
-    `the pulled handoff sits in the FIVE-DAY-OLD cell (${fiveDayCell}), where the agent wrote it`);
-  // CONTROL: the two cells are different, so "it landed somewhere" is not what
-  // is being asserted.
-  ok(fiveDayCell !== 27, 'CONTROL: the five-day cell is not the newest cell');
-  // CONTROL: the file clock for that pair really IS fresh — otherwise the
-  // assertion above would be satisfied by a fixture that never posed the
-  // problem.
-  const pulledRow = full.scopes.find(r => r.scope === 'pulled');
-  ok(pulledRow && pulledRow.fileChangedAgeSeconds !== null && pulledRow.fileChangedAgeSeconds < 120,
-    `CONTROL: the pulled pair's FILE clock is genuinely fresh (${pulledRow && pulledRow.fileChangedAgeSeconds}s)`);
-  ok(pulledRow != null && pulledRow.writtenAgeSeconds > 4 * 86400,
-    'CONTROL: and its agent clock is genuinely five days old');
-}
-
-// ── COVERAGE end to end.
-eq(FULL.coversWholeWindow, true,
-  'the 30-day-old save proves this store predates the window');
-eq(FULL.firstKnownBucket, 0, 'so no leading cell is unknown');
-
-// ── A CAP IS NOT A MEASUREMENT. The display limit must not move the strip.
-{
-  const one = await noThrowAsync('getTraySummary NEVER THROWS at limit 1 either',
-    () => getTraySummary({ limit: 1, now: T0 }));
-  const ONE = P(one.pulse);
-  eq(one.scopes.length, 1, 'CONTROL: the limit really did bite — one row shown');
-  ok(full.scopes.length > one.scopes.length,
-    `CONTROL: the unlimited call really does show more rows (${full.scopes.length} vs ${one.scopes.length})`);
-  eq(ONE.events, FULL.events, 'a limit of 1 does not change `events`');
-  eq(ONE.pairsCounted, FULL.pairsCounted, 'a limit of 1 does not change `pairsCounted`');
-  eq(ONE.eventsOutsideWindow, FULL.eventsOutsideWindow,
-    'a limit of 1 does not change `eventsOutsideWindow`');
-  eq(JSON.stringify(ONE.buckets), JSON.stringify(FULL.buckets),
-    'a limit of 1 produces a byte-identical strip');
-  eq(ONE.coversWholeWindow, FULL.coversWholeWindow,
-    'a limit of 1 does not change coverage');
-}
-
-// ── pulse IS null when a store holds no journal at all, and that is different
-//    from a store with journals holding nothing.
-{
-  const TMP2 = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'curator-pulse-empty-')));
-  const prev = process.env.CURATOR_TEST_DOMAINS_DIR;
-  process.env.CURATOR_TEST_DOMAINS_DIR = TMP2;
-  try {
-    fs.mkdirSync(path.join(TMP2, 'dd', 'state', 'only', 'boxd-dddd44'), { recursive: true });
-    fs.writeFileSync(path.join(TMP2, 'dd', 'CLAUDE.md'), '# dd\n');
-    fs.writeFileSync(path.join(TMP2, 'dd', 'state', 'only', 'boxd-dddd44', 'current.md'), 'x\n');
-    const s = await noThrowAsync('getTraySummary NEVER THROWS over a store with no journal at all',
-      () => getTraySummary({ limit: 8, now: T0 }));
-    eq(s.scopes.length, 1, 'CONTROL: the journal-less store still produces a row');
-    eq(s.pulse, null, 'a store with no journal at all yields pulse: null');
-  } finally {
-    process.env.CURATOR_TEST_DOMAINS_DIR = prev;
-    fs.rmSync(TMP2, { recursive: true, force: true });
-  }
-}
-
-// ── pairsTruncated is DERIVED FROM readTail's OWN SIGNAL, over a real file.
-{
-  const bigDir = path.join(TMP_DOMAINS, 'aa', 'state', 'huge', 'boxa-aaaa11');
-  fs.mkdirSync(bigDir, { recursive: true });
-  fs.writeFileSync(path.join(bigDir, 'current.md'), '## Now\n- big\n');
-  // > INDEX_JOURNAL_TAIL_BYTES (16 KB) so readTail really truncates.
-  const many = [];
-  for (let i = 0; i < 300; i++) {
-    many.push(JSON.stringify({
-      at: new Date(T0 - (i + 1) * 600 * SEC).toISOString(),
-      headline: 'p'.repeat(120), harness: 'claude-code',
-    }));
-  }
-  const bytes = many.join('\n').length + 1;
-  fs.writeFileSync(path.join(bigDir, 'journal.jsonl'), many.join('\n') + '\n');
-  ok(bytes > WS.INDEX_JOURNAL_TAIL_BYTES,
-    `CONTROL: the fixture journal (${bytes} B) really exceeds the ${WS.INDEX_JOURNAL_TAIL_BYTES} B tail cap`);
-  const t = T0 / 1000;
-  fs.utimesSync(path.join(bigDir, 'current.md'), t, t);
-
-  const s = await noThrowAsync('getTraySummary NEVER THROWS with an over-cap journal in the store',
-    () => getTraySummary({ limit: 40, now: T0 }));
-  const SP = P(s.pulse);
-  eq(SP.pairsTruncated, 1, 'exactly the over-cap pair is reported truncated');
-  eq(SP.pairsCounted, EXPECT_PAIRS_WITH_JOURNAL + 1, 'and it is counted as a pair that fed the strip');
-  ok(SP.events > FULL.events,
-    'the truncated pair still contributes the events the tail COULD see');
-  eq(SP.buckets.reduce((sum, n) => sum + n, 0), SP.events,
-    'sum(buckets) === events with a truncated journal in the mix');
-  // CONTROL: the flag is not simply "any pair with many lines". The pairs that
-  // fit inside the cap must still report false.
-  const asked = await WS.listWorkingScopes('aa', { withSaveTimes: true });
-  const small = asked.scopes.find(r => r.scope === 'local');
-  const huge = asked.scopes.find(r => r.scope === 'huge');
-  eq(small.journalTailTruncated, false, 'CONTROL: the small journal is not flagged');
-  eq(huge.journalTailTruncated, true, 'the over-cap journal IS flagged, from readTail\'s own signal');
-  ok(huge.saveTimes.length < 300,
-    `the truncated pair reports FEWER saves than the file holds — a lower bound (${huge.saveTimes.length} of 300)`);
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§8  One laptop, two folder names — the install-id identity fix');
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// Measured on the maintainer's own store: `mac-9f3c1a` and
-// `alices-macbook-pro-9f3c1a` are ONE computer. macOS re-derived the hostname
-// from DHCP and the folder name followed; working-state.js's D10 block records
-// the same pair. The tray compared the WHOLE slug, so half his own history was
-// rendered as a remote machine. The rule keys on the trailing installation id
-// and on nothing else.
-
-const SELF = WS.machineId();
-const SELF_ID = /-([0-9a-f]{4,16})$/.exec(SELF) ? /-([0-9a-f]{4,16})$/.exec(SELF)[1] : null;
-ok(typeof SELF === 'string' && SELF.length > 0, `this installation's machine segment resolved (${SELF})`);
-ok(SELF_ID !== null, `and it carries a parseable installation id (${SELF_ID})`);
-
-{
-  mkDomain('ident');
-  // The SAME laptop under a renamed hostname: a different host slug, the same
-  // installation id. This is the maintainer's `mac-9f3c1a` case exactly.
-  const RENAMED = `oldname-${SELF_ID}`;
-  ok(RENAMED !== SELF, 'CONTROL: the renamed folder is a different STRING from this machine\'s own');
-  // A genuinely different computer: a different host AND a different id.
-  const OTHER = 'buildbox-9f9f9f';
-  ok(!OTHER.endsWith(SELF_ID), 'CONTROL: the foreign machine does not share this installation id');
-  // Two machines that both LACK an installation id. Neither may match the
-  // other, and neither may match this install.
-  const BARE_A = 'plainbox';
-  const BARE_B = 'otherbox';
-
-  mkPair('ident', 'own', SELF, { mtimeAgoSec: 60, atsAgoSec: [60] });
-  mkPair('ident', 'renamed', RENAMED, { mtimeAgoSec: 70, atsAgoSec: [70] });
-  mkPair('ident', 'foreign', OTHER, { mtimeAgoSec: 80, atsAgoSec: [80] });
-  mkPair('ident', 'barea', BARE_A, { mtimeAgoSec: 90, atsAgoSec: [90] });
-  mkPair('ident', 'bareb', BARE_B, { mtimeAgoSec: 100, atsAgoSec: [100] });
-
-  const s = await noThrowAsync('getTraySummary NEVER THROWS over the identity fixtures',
-    () => getTraySummary({ limit: 40, now: T0 }));
-  const by = Object.fromEntries(s.scopes.filter(r => r.project === 'ident').map(r => [r.scope, r]));
-  eq(Object.keys(by).length, 5, 'all five identity fixtures are present');
-  // A missing row must fail under its own label rather than throwing on a
-  // property of undefined — same reason the pulse sentinel exists.
-  const MISSING_ROW = Object.freeze({ isThisMachine: 'ROW MISSING', machineMatch: 'ROW MISSING' });
-  for (const k of ['own', 'renamed', 'foreign', 'barea', 'bareb']) if (!by[k]) by[k] = MISSING_ROW;
-
-  eq(by.own.isThisMachine, true, 'the exact folder is this machine');
-  eq(by.own.machineMatch, 'exact', 'and it says it matched exactly');
-
-  eq(by.renamed.isThisMachine, true,
-    'THE FIX: a folder carrying the SAME installation id under a renamed host is this machine');
-  eq(by.renamed.machineMatch, 'install-id', 'and it discloses HOW it matched');
-
-  eq(by.foreign.isThisMachine, false,
-    'a genuinely different computer is COMPLETELY unaffected');
-  eq(by.foreign.machineMatch, 'none', 'and reports no match');
-
-  eq(by.barea.isThisMachine, false,
-    'a machine id with no parseable install id does not match this install');
-  eq(by.bareb.isThisMachine, false,
-    'and a SECOND id-less machine does not match either — two nulls are not equal');
-  eq(by.barea.machineMatch, 'none', 'the first id-less machine reports no match');
-  eq(by.bareb.machineMatch, 'none', 'the second id-less machine reports no match');
-
-  // ── ANTI-VACUITY. Without these, an implementation returning `true` for
-  //    everything, or `false` for everything, would satisfy some subset above.
-  const flags = ['own', 'renamed', 'foreign', 'barea', 'bareb'].map(k => by[k].isThisMachine);
-  ok(flags.includes(true) && flags.includes(false),
-    'CONTROL: the fixture produces BOTH verdicts, so neither constant answer passes');
-  ok(new Set(['own', 'renamed', 'foreign'].map(k => by[k].machineMatch)).size === 3,
-    'CONTROL: all three match reasons are reachable and distinct');
-}
-
-// ── THE DEGRADED INSTALL — the one arm the store fixture cannot reach.
-//
-// The `selfInstallId !== null` guard only fires when THIS install has no
-// parseable id: an install whose home could not hold `.curator-install-id`,
-// where `machineId()` falls back to a bare hostname. Every tempdir install
-// mints an id, so a mutation DELETING that guard ran GREEN through all of §8
-// above — masked by the fixture, not redundant. It is chased here by driving
-// the pure function directly, which is why it is exported.
-{
-  const anyRe = /^never-matches-anything$/;
-  const a = machineIdentity('plainbox', 'otherbox', 'otherbox', anyRe, null);
-  eq(a.isThisMachine, false,
-    'DEGRADED INSTALL: with no id on THIS side, an id-less folder is not adopted');
-  eq(a.machineMatch, 'none', 'and it reports no match rather than an install-id match');
-  const b = machineIdentity('plainbox', 'plainbox', 'plainbox', anyRe, null);
-  eq(b.isThisMachine, true,
-    'CONTROL: a degraded install still recognises its own EXACT folder name');
-  eq(b.machineMatch, 'exact', 'and calls that an exact match');
-  const c = machineIdentity('renamed-9f3c1a', 'alices-macbook-pro-9f3c1a',
-    'alices-macbook-pro', anyRe, '9f3c1a');
-  eq(c.isThisMachine, true, 'CONTROL: with an id on both sides the adoption still happens');
-  eq(c.machineMatch, 'install-id', 'and is reported as an install-id match');
-  const d = machineIdentity('renamed-999999', 'alices-macbook-pro-9f3c1a',
-    'alices-macbook-pro', anyRe, '9f3c1a');
-  eq(d.isThisMachine, false, 'CONTROL: a DIFFERENT id is not adopted');
-}
-
-// ── The near-miss cases, driven through the same store rather than argued.
-//    A hostname whose own last segment merely LOOKS hex must not be adopted
-//    unless it carries THIS install's id.
-{
-  mkDomain('nearmiss');
-  // `beef` is four hex characters and satisfies INSTALL_ID_RE, but it is not
-  // this installation's id, so it must not match.
-  mkPair('nearmiss', 'hexlike', 'web-server-beef', { mtimeAgoSec: 60, atsAgoSec: [60] });
-  // A machine whose name ENDS with this install's id but as part of a longer
-  // non-hex tail. `lastIndexOf('-')` takes only the final segment, so
-  // `boxa-zz${SELF_ID}` has tail `zz<id>` which is not hex and must not match.
-  mkPair('nearmiss', 'suffixish', `boxa-zz${SELF_ID}`, { mtimeAgoSec: 61, atsAgoSec: [61] });
-  const s = await noThrowAsync('getTraySummary NEVER THROWS over the near-miss fixtures',
-    () => getTraySummary({ limit: 40, now: T0 }));
-  const by = Object.fromEntries(s.scopes.filter(r => r.project === 'nearmiss').map(r => [r.scope, r]));
-  for (const k of ['hexlike', 'suffixish']) if (!by[k]) by[k] = { isThisMachine: 'ROW MISSING' };
-  eq(by.hexlike.isThisMachine, SELF_ID === 'beef',
-    'a hex-looking tail that is not THIS install\'s id does not match');
-  eq(by.suffixish.isThisMachine, false,
-    'an id embedded in a longer non-hex final segment does not match');
+  const now = Date.now();
+  const self = WS.machineId();
+  fs.mkdirSync(path.join(TMP_DOMAINS, 'alpha', 'state', 'main', self), { recursive: true });
+  fs.writeFileSync(path.join(TMP_DOMAINS, 'alpha', 'CLAUDE.md'), '# alpha\n');
+  const dir = path.join(TMP_DOMAINS, 'alpha', 'state', 'main', self);
+  fs.writeFileSync(path.join(dir, 'current.md'), 'handoff\n');
+  fs.writeFileSync(path.join(dir, 'journal.jsonl'), [5 * DAY, 2 * DAY, HOUR].map((back, i) => JSON.stringify(
+    { at: new Date(now - back).toISOString(), headline: 'h' + i, harness: i === 1 ? 'opencode' : 'claude-code' })).join('\n') + '\n');
+  const act = await noThrowAsync('getStoreActivity does not throw', () => getStoreActivity({ now }));
+  const p = act.pulse || {};
+  eq(p.events, 3, 'three saves counted');
+  eq((p.buckets || []).reduce((a, b) => a + b, 0), 3, '…and every one of them is in a cell');
+  const old = new Date(now - 30 * DAY); fs.utimesSync(path.join(dir, 'current.md'), old, old); fs.utimesSync(path.join(dir, 'journal.jsonl'), old, old);
+  eq(JSON.stringify((await getStoreActivity({ now })).pulse.buckets), JSON.stringify(p.buckets), 'a file date 30 days old moves nothing');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

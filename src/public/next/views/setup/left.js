@@ -32,6 +32,8 @@
 //   x.commit  the last all-projects run's commit summary ({count, projects,
 //             prompt}) while its changes wait to be committed, or null.
 
+import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
+
 const str = (v) => (typeof v === 'string' && v ? v : '');
 const W = (w) => (w && typeof w === 'object' ? str(w.simple) : str(w));
 
@@ -45,7 +47,7 @@ export const LEFT_WORDS = Object.freeze({
   instructionsLine: 'Agent instructions',
   noInstructions: 'No Curator section yet · agent instructions',
   skills: 'Update available · Curator skills',
-  skillsMissing: 'Curator skills not found',
+  skillsMissing: 'Curator skills',
   failed: 'Failed · the last connect did not finish',
   unconfirmed: 'Failed · it didn’t confirm the connection',
   notConnected: 'Not connected',
@@ -97,6 +99,13 @@ export function instructionsNeed(needs, states) {
 const LABELS = Object.freeze({ 'claude-code': 'Claude Code (terminal)', 'claude-desktop': 'Claude app', codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', cursor: 'Cursor' });
 export const labelOfHarness = (id) => LABELS[id] || str(id);
 
+/** What is wrong in a section, said by its first item that is not ready: "No pages yet · add a source", never the section's "1 domain" (second review 4). '' when none. */
+export function firstUnready(sec) {
+  const items = sec && Array.isArray(sec.items) ? sec.items.filter((i) => i && W(i.title)) : [];
+  const it = items.find((i) => i.state === 'needs-you') || items.find((i) => i.state !== 'ready' && i.state !== 'off' && i.state !== 'coming');
+  return it ? (W(it.summary) || W(it.title)) : '';
+}
+
 /** Every project item of the overview (in use first, then the idle fold). */
 export function projectItems(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'agents-brain') : null;
@@ -138,6 +147,13 @@ function projectEntry(it, x) {
   const committing = !!(x.commit && Array.isArray(x.commit.projects) && x.commit.projects.some((c) => c && c.domain === ids.domain && c.project === ids.project));
   const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false };
   const target = (flow) => ({ section: 'agents-brain', item: it.id, flow: flow || null, args: { domain: ids.domain, project: ids.project } });
+  // v4.19.0: Backup brought a Team project and its GitHub token cannot travel: this computer neither reads nor sends
+  // until the token is added here, or the person says "Not on this computer" (then the line is as for any project).
+  if (it.teamToken === 'missing') {
+    const need = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: TEAM_SEAT.needs(name), sub: TEAM_SEAT.sub, verb: TEAM_SEAT.add, group: 'team-token' };
+    Object.assign(line, { word: need.word, markKind: need.markKind, sub: need.sub, counted: true });
+    return { line, item: Object.assign(need, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target('team') }) };
+  }
   // No folder on this computer: a quiet line, never a need (A31 rule 4).
   if (it.folderSet === false && it.knowledgeOnly !== true) {
     return { line: Object.assign(line, { word: 'Folder not set', markKind: 'off', dim: true }), item: null };
@@ -151,6 +167,9 @@ function projectEntry(it, x) {
     const need = instructionsNeed(needs, pf ? pf.states : null);
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: need ? need.sentence : LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', adds: true,
       files: need ? need.files : pf ? pf.states : null, ...(need ? { file: need.file, need: need.sentence } : {}) };
+  } else if (it.stops === true) {
+    // v4.19.0 (F19): an old section that can really stop an agent is a need on every screen.
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: W(it.stopsWords), sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions', stops: true };
   } else if ((pf && pf.older.length) || (!pf && has('instructions-old'))) {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.update, sub: LEFT_WORDS.instructionsLine, verb: 'Update', group: 'instructions' };
   }
@@ -169,7 +188,7 @@ function agentEntry(it) {
   const name = W(it.title) || labelOfHarness(id);
   const line = { key: 'harness:' + id, kind: 'agent', harness: id, title: name, sub: '', word: 'Connected', markKind: 'ready', dim: false, counted: false,
     // The Pro table's facts (picture 07b) — read, never decided here.
-    facts: { settingsFile: str(it.settingsFile), reads: str(it.reads), skills: str(it.skills), lastAsked: W(it.use), summary: it.summary && typeof it.summary === 'object' ? str(it.summary.pro) : '' } };
+    facts: { settingsFile: str(it.settingsFile), reads: str(it.reads), skills: str(it.skills), skillsWord: str(it.skillsWord), skillsNeeded: it.skillsNeeded === true, lastAsked: W(it.use), summary: it.summary && typeof it.summary === 'object' ? str(it.summary.pro) : '' } };
   const target = (flow) => ({ section: 'connect', item: 'harness:' + id, flow, args: { harness: id } });
   let item = null;
   const f = it.failure && typeof it.failure === 'object' ? it.failure : null;
@@ -197,8 +216,13 @@ function agentEntry(it) {
     item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.lostLine, sub: LEFT_WORDS.lostLine, verb: 'Reconnect', group: 'connect', flow: 'harness', lost: true };
   } else if (it.state === 'needs-you' || it.state === 'off') {
     item = { level: 'grey', word: 'Not connected', markKind: 'off', detail: LEFT_WORDS.notConnected, sub: '', verb: 'Connect', group: 'connect', flow: 'harness' };
-  } else if (it.skills === 'missing') {
-    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: LEFT_WORDS.skillsMissing, sub: LEFT_WORDS.skillsMissing, verb: 'Update', group: 'skills', flow: 'skills' };
+  } else if (it.skills === 'missing' || it.skills === 'part') {
+    // v4.19.0 (F24): the server's one answer and its one word. Amber only for an agent in use on a project; else quiet.
+    const need = it.skillsNeeded === true;
+    const word = str(it.skillsWord) || SKILLS_WORDS[it.skills];
+    const missing = Array.isArray(it.skillsMissing) ? it.skillsMissing : [];
+    item = { level: need ? 'amber' : 'grey', word: need ? 'Needs you' : word, markKind: need ? 'needs-you' : 'update', detail: it.skills === 'part' ? SKILLS_PART(name, missing[0]) : SKILLS_NONE(name),
+      sub: need ? word : LEFT_WORDS.skillsMissing, verb: 'Add', group: 'skills', flow: 'skills', adds: true };
   } else if (it.skills === 'older') {
     item = { level: 'grey', word: 'Update available', markKind: 'update', detail: LEFT_WORDS.skills, sub: 'Curator skills', verb: 'Update', group: 'skills', flow: 'skills' };
   }
@@ -228,7 +252,7 @@ export function filesSentence(files) {
   return parts.join(' · ');
 }
 
-/** "field-notes", "field-notes and lumina", "a, b and 2 more". */
+/** "cedar-notes", "cedar-notes and lumina", "a, b and 2 more". */
 export function namesOf(list) {
   const n = (Array.isArray(list) ? list : []).filter(Boolean);
   if (n.length <= 2) return n.join(' and ');
@@ -286,7 +310,7 @@ export function leftModel(ov, x) {
     const sum = W(sec.summary);
     const line = { key: 'section:' + sec.id, kind: 'section', section: sec.id, title: str(sec.title) || sec.id, sub: sum.trim().toLowerCase() === word.toLowerCase() ? '' : sum, word, markKind: kind, dim: !need && sec.state !== 'ready', counted: need };
     sections.push(line);
-    if (need) items.push({ key: line.key, kind: 'section', section: sec.id, level: 'amber', word, markKind: kind, title: line.title, detail: W(sec.summary) || 'Not set up yet', verb: 'Set up', group: 'section', target: { section: sec.id, item: null, flow: null, args: {} } });
+    if (need) items.push({ key: line.key, kind: 'section', section: sec.id, level: 'amber', word, markKind: kind, title: line.title, detail: firstUnready(sec) || 'Not set up yet', verb: 'Set up', group: 'section', target: { section: sec.id, item: null, flow: null, args: {} } });
   }
   items.sort((a, b) => (RANK[a.level] - RANK[b.level]) || (KIND_RANK[a.kind] - KIND_RANK[b.kind]));
   // Lines: what needs something first (in the items' order), then the rest as listed; quiet lines last.
@@ -312,7 +336,14 @@ export function leftTitle(m) {
 export function leftSentence(m) {
   if (!m || !m.known) return 'Setup could not be read just now.';
   if (!m.count) return 'Everything is set up on this computer.';
-  return m.red ? m.red + (m.red === 1 ? ' stops an agent from working.' : ' stop agents from working.') : 'Nothing stops an agent.';
+  if (m.red) return m.red + (m.red === 1 ? ' stops an agent from working.' : ' stop agents from working.');
+  // Nothing is red. That is "your agents work" only when one is connected and has worked here (owner, second review Q1).
+  const left = m.count === 1 ? '1 thing is left.' : m.count + ' things are left.';
+  const connected = (Array.isArray(m.agents) ? m.agents : []).filter((a) => a && a.kind === 'agent' && a.markKind === 'ready' && a.removed !== true);
+  const worked = connected.filter((a) => a.facts && str(a.facts.lastAsked));
+  if (!connected.length) return 'No agent is connected on this computer yet. ' + left;
+  if (!worked.length) return (connected.length === 1 ? 'Your agent is connected' : 'Your agents are connected') + ', but none has worked here yet. ' + left;
+  return (worked.length === 1 ? 'Your agent works.' : 'Your agents work.') + ' ' + left;
 }
 
 /**
@@ -338,6 +369,7 @@ export function nextCard(m, o) {
   const own = group.filter((i) => !i.team);
   const names = (own.length ? own : group).map((i) => i.title);
   const title = group.length > 1 ? namesOf(names) + ' · agent instructions'
+    : first.group === 'team-token' ? first.title + ' · Team project'
     : first.kind === 'project' ? first.title + ' · agent instructions'
       : first.kind === 'agent' && first.group === 'skills' ? first.title + ' · Curator skills'
         : first.unconfirmed ? first.title + ' didn’t confirm the connection'

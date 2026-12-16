@@ -1,4 +1,4 @@
-# mycurator.xyz — page map for the assistant
+# mycurator.xyz: page map for the assistant
 
 Upload this file to Lumina → Knowledge so the assistant can send visitors to the right part of the page.
 When a section of mycurator.xyz answers the question, include its link in markdown form, for example
@@ -12,10 +12,10 @@ When a section of mycurator.xyz answers the question, include its link in markdo
 | Three brains | One set of markdown files read by you, your group and your agents, and the three kinds of context it holds: compounded knowledge (accumulates), volatile state (supersedes), foundations (replaced whole) | https://mycurator.xyz/#brains |
 | The Map (Map) | New in 4.14: Ask draws your brain as a 3D map beside the answer and lights the pages it read and quoted, numbered like its sources; select a cluster and ask only it; keep the research; a measured result (23 of 31 right, 8 partly, none wrong) | https://mycurator.xyz/#map |
 | The context engine | Foundations, the brief and the handoff: how a project's context is added verbatim, read in one get_project_context call at the start of a session, and saved whole before the stop; Agents' brain (Handoffs, Agent harnesses, What they read) shows which agent harnesses and computers are ready | https://mycurator.xyz/#context |
-| How it works | Two four-step paths through the same files — knowledge: connect a provider, add a source, the wiki is written, Ask with the Map / Obsidian / share; context: create a project, add the foundations, connect the harness, agents read and save | https://mycurator.xyz/#how |
+| How it works | Two four-step paths through the same files. Knowledge: connect a provider, add a source, the wiki is written, Ask with the Map / Obsidian / share. Context: create a project, add the foundations, connect the harness, agents read and save | https://mycurator.xyz/#how |
 | The bridge | The 25 MCP tools and the my-curator shell command as two front doors to the same local files, and a per-tool record of what is measured (Claude Code measured; Antigravity observed; the rest not measured) | https://mycurator.xyz/#bridge |
 | The app | Four screenshots of the app (The Map, Home, Agents' brain, Your brain). Rail: Home, Your brain, Team's brain, Agents' brain, then Backup, Pro and Settings; Ask is a button in a brain's header | https://mycurator.xyz/#app |
-| Menu bar widget | The macOS menu bar readout of agent handoffs: one row per project and tool that saved in the last day, and the save pulse | https://mycurator.xyz/#widget |
+| Menu bar widget | The optional menu bar readout: what needs you, who is working where, when others were last heard from | https://mycurator.xyz/#widget |
 | Why files | Curation vs retrieval (RAG); why knowledge is kept as plain markdown you own | https://mycurator.xyz/#files |
 | Articles & research | The essay timeline, newest first ("Map: an answer you can see", then "My brain learned to remember the numbers", "The right context, not all of it" and older), each with a one-line teaser, in a panel that scrolls beside the research column; and the research column: the research/ folder on GitHub, the founding essay "Knowledge immortality and the brain", the research paper "Knowledge accumulates, state supersedes" (why the wiki and working state are two stores), Working state, Shared Brain architecture, Field Notes | https://mycurator.xyz/#compounding |
 | Who & contact | Dr. Tali Režun, Co-Lab at COTRUGLI Business School, community; X, LinkedIn, Substack, GitHub issues | https://mycurator.xyz/#people |

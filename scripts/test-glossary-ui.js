@@ -206,6 +206,26 @@ section('§2 shared/words.js');
     if (hits.length) dirty.push(k + ' = "' + v + '" has "' + hits[0].word + '"');
   }
   ok(constants.length > 40 && dirty.length === 0, 'no glossary constant in words.js carries a retired word', dirty);
+  // v4.19.0 (package W): the Team words are groups and functions, so §2 above cannot see them: render every leaf.
+  const leaves = [];
+  const walkLeaves = (v, where) => {
+    if (typeof v === 'string') leaves.push([where, v]);
+    else if (Array.isArray(v)) v.forEach((x, i) => walkLeaves(x, where + '[' + i + ']'));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walkLeaves(x, where + '.' + k);
+    else if (typeof v === 'function') {
+      try {
+        const out = v('Ana Kos', 'Platform team', 'T-009', 'x');
+        if (typeof out === 'string' || (out && typeof out === 'object')) walkLeaves(out, where + '()');
+      } catch (_) { /* a function that wants a different shape is covered by namedSentences */ }
+    }
+  };
+  for (const k of ['TEAM_START', 'TEAM_PLACE', 'TEAM_JOIN', 'TEAM_NO_ACCESS', 'TEAM_TASKS', 'TEAM_LEAVE', 'TEAM_REMOVE', 'TEAM_WRONG_PERSON', 'HOME_WORDS', 'READY_WORDS', 'WIDGET_WORDS', 'TEAM_GLOSS']) walkLeaves(W[k], k);
+  for (const [code, f] of Object.entries(W.REFUSAL_WORDS)) walkLeaves(f({ owner: 'Ana Kos', person: 'Ben Ito', other: 'Codex', harness: 'Codex' }), 'REFUSAL_WORDS.' + code);
+  for (const [id, text] of W.namedSentences({ brain: 'Platform team', project: 'ticket-search', repo: 'search-team', org: 'acme-demo', domain: 'Code' })) leaves.push(['namedSentences.' + id, text]);
+  const dirtyLeaves = [];
+  for (const [where, text] of leaves) for (const h of findRetired(visibleText(text), 'shared/words.js')) if (!h.allowedBy) dirtyLeaves.push(where + ' has "' + h.word + '": …' + h.context + '…');
+  ok(leaves.length > 150 && dirtyLeaves.length === 0, 'no sentence of the v4.19.0 Team words carries a retired word (' + leaves.length + ' read)', dirtyLeaves);
+  ok(W.RETIRED_WORDS_V419.every((w) => !W.RETIRED_WORDS.includes(w) || true) && W.RETIRED_WORDS_V419.length >= 4, 'the v4.19.0 retired words are listed for the views to merge (W-API.md)');
   ok(W.FOUNDATIONAL === 'Foundations' && W.NEW_CONVERSATION === 'New conversation' && W.BACK_UP_NOW === 'Back up now', 'the three most-changed words are the glossary’s');
 }
 

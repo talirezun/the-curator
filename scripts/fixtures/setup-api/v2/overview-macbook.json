@@ -314,7 +314,7 @@
           },
           "summary": {
             "simple": "Connected · settings entry",
-            "pro": "claude-code · entry in ~/.claude.json · last call 2 h ago"
+            "pro": "Settings entry found · a session was seen here · skills found"
           },
           "mark": null,
           "route": {
@@ -327,7 +327,7 @@
           },
           "use": {
             "simple": "1 h ago",
-            "pro": "2026-12-12T08:00:00Z"
+            "pro": "1 hr ago"
           },
           "act": null
         }
@@ -374,7 +374,7 @@
           },
           "summary": {
             "simple": "Can continue · Claude Code, 1 h ago",
-            "pro": "Can continue · claude-code · 2026-12-12T08:00:00Z"
+            "pro": "Can continue · Claude Code (terminal), 1 hr ago"
           },
           "mark": {
             "kind": "ready",
@@ -405,7 +405,7 @@
           },
           "use": {
             "simple": "Claude Code, 1 h ago",
-            "pro": "claude-code · 2026-12-12T08:00:00Z"
+            "pro": "Claude Code (terminal), 1 hr ago"
           },
           "act": null,
           "group": "in-use"
@@ -689,7 +689,7 @@
           },
           "summary": {
             "simple": "Last backup 3 min ago",
-            "pro": "last backup 2026-12-12T08:57:00Z · automatic"
+            "pro": "last backup 3 min ago · automatic"
           },
           "mark": null,
           "route": {

@@ -675,12 +675,12 @@ export function stepsRail(o) {
 }
 
 // ═══ 6 · READINESS GRID ════════════════════════════════════════════════════
-/** The four checks, in pip order. The fourth is the proof. */
+/** The four checks, in pip order. The fourth is a read or a save from here (since v4.19.0 a read is enough). */
 export const GRID_CHECKS = Object.freeze([
   Object.freeze({ key: 'connected', word: 'Connected' }),
   Object.freeze({ key: 'skills', word: 'Knows The Curator' }),
   Object.freeze({ key: 'project', word: 'Knows this project' }),
-  Object.freeze({ key: 'saved', word: 'Saved here (the proof)' }),
+  Object.freeze({ key: 'saved', word: 'Read or saved here' }),
 ]);
 export const PIP_STATES = Object.freeze(['done', 'needs-you', 'off', 'unknown']);
 const PIP_WORD = { done: 'done', 'needs-you': 'needs you', off: 'not yet', unknown: 'unknown here' };
@@ -829,7 +829,7 @@ export function flowDiagram(o) {
   const edges = Array.isArray(opts.edges) ? opts.edges : [];
   if (!nodes.length) throw new Error('flowDiagram: at least one node');
   const NW = 176, PAD = 8;
-  // TEXT INSIDE ITS NODE (owner bug, live v4.11.0: "Emerald Shield Shared
+  // TEXT INSIDE ITS NODE (owner bug, live v4.11.0: "Silver Harbor Shared
   // Brain" ran past its node's border and under the edge's label). Every line
   // is measured against the node: the caption face is ~6.4 px a character and
   // starts 12 px in; the name face (semibold, a size up) ~7.4 px and starts

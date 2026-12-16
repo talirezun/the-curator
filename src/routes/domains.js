@@ -4,6 +4,7 @@ import { listDomains, createDomain, deleteDomain, renameDomain, getDomainStats, 
 import { isConfigured } from '../brain/sync.js';
 import { listProjects } from '../brain/working-state.js';
 import { getTrashDir } from '../brain/paths.js';
+import { liveTeamsIn } from '../brain/orchestration-view.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import { identityMap, recordDomainIdentities } from '../brain/domain-identity.js';
 import { readHealthSummaries, forgetHealthSummary, renameHealthSummary } from '../brain/health-summary.js';
@@ -254,10 +255,11 @@ router.get('/:domain/delete-preview', async (req, res) => {
     }
     // A figure that cannot be read is `null` (shown as nothing), never 0 —
     // "0 raw sources" over a folder we failed to read is a false promise.
-    const [stats, rawSources, projects] = await Promise.all([
+    const [stats, rawSources, projects, live] = await Promise.all([
       getDomainStats(domain),
       countRawSources(domain).catch(() => null),
       listProjects(domain).then((r) => (r && r.ok ? r.total : null)).catch(() => null),
+      liveTeamsIn(domain),
     ]);
     res.json({
       slug: domain,
@@ -269,6 +271,8 @@ router.get('/:domain/delete-preview', async (req, res) => {
       projects,
       trashDir: getTrashDir(),
       syncConfigured: isConfigured(),
+      // v4.19.0: the live Team projects in it, or null when that cannot be told; absent when there is none.
+      ...(!live.ok ? { teams: null } : live.teams.length ? { teams: live.teams } : {}),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -289,6 +293,8 @@ router.get('/:domain/delete-preview', async (req, res) => {
 // Unicode-normalisation ambiguity to argue about, and it is what the confirm
 // shows next to the input. Anything else is a 400 `confirm_required`, in the
 // project route's shape, and nothing on disk changes.
+//
+// v4.19.0: 409 `team-live` ({ projects: [{ project, role }] }) and 409 `team-unchecked`: see below.
 //
 // The folder is MOVED to the trash (see deleteDomain in files.js), and the
 // response names where: `{ deleted, trashPath, syncWarning }`.
@@ -313,6 +319,18 @@ router.delete('/:domain', async (req, res) => {
   if (isDomainActive(domain)) {
     const { status, body } = conflictResponse(`delete domain "${domain}"`);
     return res.status(status).json(body);
+  }
+  // v4.19.0: a live Team project is left or stopped first (the project route's rule, memory.js `team-live`):
+  // the others would only see this person go silent, with their tasks still on them. When that cannot be
+  // told, the delete is refused too, until the person has read that and says so (`teamsUnchecked: true`).
+  // That word never passes over a Team project that WAS found.
+  const live = await liveTeamsIn(domain);
+  if (live.ok && live.teams.length) {
+    return res.status(409).json({ ok: false, reason: 'team-live', projects: live.teams,
+      error: 'Other people work on a project in this domain. Leave or stop the Team project first, then delete the domain.' });
+  }
+  if (!live.ok && req.body.teamsUnchecked !== true) {
+    return res.status(409).json({ ok: false, reason: 'team-unchecked', error: 'It could not be checked whether other people work in this domain, so nothing was deleted.' });
   }
   try {
     const { trashPath } = await deleteDomain(domain, { confirm });

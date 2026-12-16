@@ -5,6 +5,8 @@
 
 > 📚 **New to The Curator?** Read the [main user guide](user-guide.md) first — install, add, Ask, personal back up. Shared Brain is an opt-in feature on top of the basic app, still in beta as of v3.65.0. You won't need it if you're a solo user.
 
+> **Team projects (v4.19.0) use the same repository.** A Team project is one list of tasks for people who trust each other; it travels on separate branches (`curator-team/…`) and never touches the wiki. Everyone in the repository can read everything in it. In an organization whose **Base permissions** (GitHub: the organization's Settings › Member privileges) are **Write** or **Admin**, every member can send to the repository, not only the people you meant. How to start and join one: [the guide](multi-harness-guide.md#situation-3-several-people-a-team-project).
+
 ---
 
 ## What you'll do — pick your path
@@ -27,7 +29,7 @@ Before any of these, you need a working Curator install on your computer (Mac/Wi
 Shared Brain is an **opt-in beta feature** (introduced in v3.0.0-beta.1). New installs don't see it until you enable it.
 
 1. Open The Curator — a browser install serves it at `http://localhost:3333`; the packaged Mac app opens in its own window.
-2. Open **Domains** and pick the domain you want to share.
+2. Open **Your brain** and pick the domain you want to share.
 3. Press **···** beside the domain's name and choose **Join a Shared Brain…** (you have an invite) or **Start a new Shared Brain…** (you are setting one up) *(v4.7.0)*. With Shared Brain off, that same press turns it on and opens the wizard over the domain page, with this domain already ticked as the one you contribute. (With Shared Brain off, **Team's brain** on the rail offers the same two as buttons, worded *Turn on Shared Brain and join…* / *…and start one…*.)
 
 The full **Shared Brain** page still has its **Enable Shared Brain (beta)** button; it is reached from **Team's brain** on the rail.
@@ -81,9 +83,9 @@ On the page of the domain you will contribute, press **··· › Join a Shared 
 paste your invite code (`sbi_...`) into **The invite code** — it is not a password. It is read at
 once, on this computer, with no request: *✓ Read: ‹brain› · ‹owner/repo›*, or a plain reason it
 cannot be read. **Continue to join** lights up then. Steps 2–4 continue on the page: the wizard sheet
-comes down from the top of the window **already at its token step** (*Your token*), with the invite
+comes down from the top of the window **already at its token step** (*Your GitHub token*), with the invite
 in it and the cursor in the token field, so your GitHub token is never typed into the drawer. The
-wizard has a 5-step progress bar (Token → Access → Your token → Domains → Save) and a **Step N of
+wizard has a 5-step progress bar (GitHub token → Access → Your GitHub token → Domains → Save) and a **Step N of
 5** counter under the title; **← Back** reaches *Access* (accept GitHub's email invitation) and the
 token step. The wizard asks this computer's server to read the code again as it opens; if the server
 refuses it, or this computer is already connected to that brain, the wizard goes back to its first
@@ -123,15 +125,16 @@ Filled from the drawer when you came that way. Otherwise (or after **← Back**)
 token (`sbi_...`) into the field. After ~300ms a green preview appears showing the brain name, the
 repository, the branch and the folder inside the repository. Click **Continue →**.
 
-If you come back and **change** this token later, the wizard clears the access token you pasted on
+If you come back and **change** this token later, the wizard clears the GitHub token you pasted on
 step 3 and says why: that token was checked against the *previous* repository, and that answer says
-nothing about this one. Paste it again and press **Check token**.
+nothing about this one. Paste it again and press **Check GitHub token**.
 
 #### Step 2 — Access
 
 The wizard reminds you to accept the GitHub email invitation. Click the **Open the repo on GitHub** link to verify you can see the repo. If you can, click **"I've accepted — continue →"**. If you can't (404 or "you don't have access"), go back to your email and accept the invitation, then click the link again.
 
-#### Step 3 — Your token (your GitHub access token)
+<a id="step-3--your-token-your-github-access-token"></a>
+#### Step 3 — Your GitHub token
 
 This is the most technical step, and it is the one that stops cohorts. Take your time.
 
@@ -188,7 +191,7 @@ fine-grained tokens; the collaborator case was not tested live.*
 4. Switch back to The Curator wizard and paste into the **"Paste your token here"** field.
 
 The wizard checks the token against the group repo about 400ms after you stop typing. You can
-also ask for the check yourself with the **Check token** button beside the field — useful when you
+also ask for the check yourself with the **Check GitHub token** button beside the field — useful when you
 have pasted something and are not sure whether anything happened. Either way the answer appears in
 the same place, in the same words. Three possible outcomes:
 
@@ -268,7 +271,7 @@ You can do this before OR after running the admin wizard. Order doesn't matter �
 
 ### Step C — Run the admin wizard
 
-On the page of the domain you will contribute, press **··· › Start a new Shared Brain…** (or **Start a new Shared Brain…** from **Team's brain** on the rail). The same 5-step wizard appears, but the progress bar labels change to admin mode: **Setup → Your token → Invite → Domains → Save**. Your own token comes BEFORE the invite (since v3.65.3): checking it is what proves the repository exists and that you can write to it, so the invite is made only once there is something real for it to name. The wizard's closing rules are the member flow's — clicking outside never closes it, and only **Discard** throws away what you typed (see [§2](#step-by-step-wizard)).
+On the page of the domain you will contribute, press **··· › Start a new Shared Brain…** (or **Start a new Shared Brain…** from **Team's brain** on the rail). The same 5-step wizard appears, but the progress bar labels change to admin mode: **Setup → Your GitHub token → Invite → Domains → Save**. Your own token comes BEFORE the invite (since v3.65.3): checking it is what proves the repository exists and that you can write to it, so the invite is made only once there is something real for it to name. The wizard's closing rules are the member flow's — clicking outside never closes it, and only **Discard** throws away what you typed (see [§2](#step-by-step-wizard)).
 
 #### Step 1 — Setup
 
@@ -282,9 +285,10 @@ The panel is headed **"Name your Shared Brain and its repository"**. Fill in the
 
 Click **Continue →**.
 
-#### Step 2 — Your token (the admin's own)
+<a id="step-2--your-token-the-admins-own"></a>
+#### Step 2 — Your GitHub token (the admin's own)
 
-Make your own GitHub token exactly as a member does — [§2 → Step 3 — Your token](#step-3--your-token-your-github-access-token): a **fine-grained** token (that repository only, **Contents: Read and write**) when the repository belongs to you or to an organization you are a member of, or a **classic** token with the `repo` scope when it is someone else's personal repository on which you are a collaborator, or an organization's repository on which you are an outside collaborator — with its breadth in mind (every private repository you can reach; set an expiry). The **Resource owner** and **Expiration** warnings apply to your token as they do to everyone's. Paste it and press **Check token**: a verified token is the proof the repository exists and you can write to it. Click **Continue →**.
+Make your own GitHub token exactly as a member does — [§2 → Step 3 — Your GitHub token](#step-3--your-token-your-github-access-token): a **fine-grained** token (that repository only, **Contents: Read and write**) when the repository belongs to you or to an organization you are a member of, or a **classic** token with the `repo` scope when it is someone else's personal repository on which you are a collaborator, or an organization's repository on which you are an outside collaborator — with its breadth in mind (every private repository you can reach; set an expiry). The **Resource owner** and **Expiration** warnings apply to your token as they do to everyone's. Paste it and press **Check GitHub token**: a verified token is the proof the repository exists and you can write to it. Click **Continue →**.
 
 #### Step 3 — Invite code + admin code
 
@@ -375,8 +379,8 @@ which GitHub token they need. Nothing about inviting needs Pro.
 | **Combine what people sent** ⓘ *(admin, both modes; it was *Run combine*)* | What waits (*● 1 person sent since*, a grey dot: work is there, nothing is wrong), *Nothing new to combine · as of ‹age›*, or *○ Not run yet · nobody has sent*, and its price **per difference**. **Combine…** asks first, then merges every pending contribution into the shared wiki. A reading that turns ten minutes old while the page is open is redrawn as *None seen · as of ‹age›* and keeps Combine. |
 | **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite code with **Copy invite code**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last got updates and the read-only `shared-…` domain it fills. **Get updates** runs at once (it spends nothing). |
-| **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next push**. |
-| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ GitHub token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ GitHub token rejected* (v4.11.2). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin code *kept on this computer*. The › opens a drawer: that GitHub tokens expire without notice, **Check now** (the same read again) and **Replace token…**. A rejected token is a notice on the page as well. |
+| **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next send**. |
+| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ GitHub token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ GitHub token rejected* (v4.11.2). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin code *kept on this computer*. The › opens a drawer: that GitHub tokens expire without notice, **Check now** (the same read again) and **Replace GitHub token…**. A rejected token is a notice on the page as well. |
 | **Leave this Shared Brain…** | **Leave ‹name›…** (in **This connection**) shows today's consequences before anything happens (see [Leaving a Shared Brain](#leaving-a-shared-brain)). |
 
 **The price of a Send** is a typical range for the pages waiting, on the model that will summarise
@@ -440,7 +444,7 @@ Detailed admin operations (combine cadence, member management, admin-token secur
 
 Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curator alongside your personal domains. You can:
 
-- **Read** it from **Domains** — pick the `shared-<slug>` domain and open a page (the reader opens as an overlay; Esc closes it)
+- **Read** it from **Your brain** — pick the `shared-<slug>` domain and open a page (the reader opens as an overlay; Esc closes it)
 - **Ask** with it in the Ask view (it's a domain like any other)
 - **Explore** it in Obsidian (open `domains/shared-<slug>/wiki/` as a vault folder)
 - **Search** it from Claude Desktop via the My Curator MCP
@@ -462,19 +466,14 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
   when they were created, GitHub's default is 30 days, and neither GitHub nor The Curator warns
   you beforehand.
 - Check it: the Shared Brain's page in **Team's brain** → **This connection** → **Check now** (or the full
-  Shared Brain page's card → **Your access token** → **Check now**). If GitHub rejects the stored
+  Shared Brain page's card → **Your GitHub token** → **Check now**). If GitHub rejects the stored
   token, the page says so.
-- The fix is a new token, put in place with **Replace token** (v3.99.2). Create one on GitHub (same
+- The fix is a new token, put in place with **Replace GitHub token** (v3.99.2). Create one on GitHub (same
   steps as wizard step 3: **Contents: Read and write** on the brain's repository; a read-only
-  member's token only needs **Contents: Read**). Then use **Replace token** on the connection's
+  member's token only needs **Contents: Read**). Then use **Replace GitHub token** on the connection's
   card. When GitHub has rejected the stored token, the **Replace the GitHub token** panel is already
-  open under the message (a new refusal opens it again, even after **Cancel**). To open it yourself,
-  the small **Replace token** button is in a different place on each kind of card:
-  - **Team's brain** → the Shared Brain's name → **This connection**: under the **Access
-    token** row, beside **Check now**.
-  - A read-only member's page is the same: the **Access
-    token** row. A read-only member with no domain of their own uses this page.
-  - Details of the token (the connection's drawer): **Check now** and **Replace token…**.
+  open under the message (a new refusal opens it again, even after **Cancel**). To open it yourself:
+  **Team's brain** → the Shared Brain's name → **This connection** → **Your GitHub token**, beside **Check now**. A read-only member's page is the same.
 
 
   Paste the token and press **Check and save**.
@@ -489,10 +488,10 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
   are connected, and leaving first would make you a second, new member identity.
 - Next time, pick a longer expiry and put the date in your calendar.
 - Since v3.99.2 a send, get-updates or check that GitHub refuses says so in plain words: *"GitHub didn't
-  accept the access token for this Shared Brain. Create a new token on GitHub, then use Replace token
+  accept the GitHub token for this Shared Brain. Create a new GitHub token on GitHub, then use Replace GitHub token
   on this Shared Brain's page in Team's brain (This connection)."* Under it,
   the **Technical detail (for support)** line keeps GitHub's own answer and ends with
-  `(code: github-token-rejected)`, and Replace token opens right there. An **admin** sees their own
+  `(code: github-token-rejected)`, and Replace GitHub token opens right there. An **admin** sees their own
   wording for the same code (see the admin guide, *Your own GitHub token stopped working*). Every
   Shared Brain message is in the [error catalogue](errors.md#shared-brain).
 
@@ -504,10 +503,10 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
 
 **"GitHub token works but is read-only" warning**
 - You created the PAT with **Contents: Read-only**. If you intend to contribute, regenerate with **Contents: Read AND write** and paste again. If you're joining a Pull-only (read-only) tier, this is expected — since v3.0.4 you can click **Continue** and save; your card shows a **read-only member** pill and only the Pull button.
-- **Decide before you save.** Read-only is fixed when you join. **Replace token** changes only the token and keeps you read-only, and the Join wizard refuses a brain this computer is already connected to.
+- **Decide before you save.** Read-only is fixed when you join. **Replace GitHub token** changes only the token and keeps you read-only, and the Join wizard refuses a brain this computer is already connected to.
 
 **I joined as a read-only member and now want to contribute**
-- There is no in-place upgrade (v3.99.2). If you try to push, The Curator refuses with *"This Shared Brain connection is read-only: it can Get updates but not Send, so nothing was sent."* and the steps below; a combine is refused the same way. **Replace token** cannot change it, even with a write token: read-only is fixed when you join.
+- There is no in-place upgrade (v3.99.2). If you try to push, The Curator refuses with *"This Shared Brain connection is read-only: it can Get updates but not Send, so nothing was sent."* and the steps below; a combine is refused the same way. **Replace GitHub token** cannot change it, even with a write token: read-only is fixed when you join.
 - Create a new GitHub token with **Contents: Read and write** on the brain's repository. If GitHub won't give it write access, ask the admin for write access to the repository.
 - Open the brain's page in **Team's brain** and use **Leave this Shared Brain…** (in **This connection**). Then join again with the **same invite code** and the new token, and tick the domains you want to contribute.
 - What it costs: you join as a **new member** with a new member id. Nothing is lost: a read-only connection never pushed anything, so nothing was stored under the old id. Your own wiki and the read-only copy stay on this computer, and the next Pull reuses the read-only copy.
@@ -532,7 +531,7 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
 - *"That doesn't look like a GitHub token…"*: copy the whole token again (it starts with `ghp_` or
   `github_pat_`).
 - *"GitHub did not answer in time…"* or *"…couldn't reach GitHub…"*: check your connection and press
-  **Check token** again (the check gives up after 30 seconds instead of showing "Checking…" forever).
+  **Check GitHub token** again (the check gives up after 30 seconds instead of showing "Checking…" forever).
 - *"GitHub is limiting requests right now…"*: nothing is wrong with the token; wait a few minutes. Before
   v4.1.2 this read as a rejected token.
 
@@ -565,7 +564,7 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 - Your contributing domain's pages were added before your `last_push_at` timestamp. Either edit one page (touches mtime) to force re-push, OR ask the admin to run combine — they may have backed up after your last push without you knowing.
 
 **A page was "marked permanent_skip" — is it gone forever?**
-- No. A page moves to permanent_skip after 3 genuine pre-processing failures. Since v4.7.0 the Shared Brain's page in **Team's brain** shows a **Skipped pages** row — press **Retry on next push** to re-queue them with a fresh strike counter. (The older recovery also still works: **edit the page** — any change updates its timestamp — and it retries automatically, v3.0.2+.) Temporary provider outages (503 / rate limits) never count toward the 3-failure limit — those pages just retry next time.
+- No. A page moves to permanent_skip after 3 genuine pre-processing failures. Since v4.7.0 the Shared Brain's page in **Team's brain** shows a **Skipped pages** row — press **Retry on next send** to re-queue them with a fresh strike counter. (The older recovery also still works: **edit the page** — any change updates its timestamp — and it retries automatically, v3.0.2+.) Temporary provider outages (503 / rate limits) never count toward the 3-failure limit — those pages just retry next time.
 
 **Send or Get updates says another operation is in progress**
 - Shared Brain operations now coordinate with add, app updates, and Backup (v3.0.2+): you can't start Get updates while an add is writing, and you can't update/restart the app mid-Pull. Wait for the running operation to finish; the buttons re-enable automatically.
@@ -597,7 +596,7 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 - They don't. Each member creates their own PAT and pastes it into their own Curator. Never share PATs. See [`shared-brain.md` §4](shared-brain.md#4--the-two-primitives--invite-code-vs-pat).
 
 **Conflicting facts in the shared wiki**
-- After a Combine, look for `## CONFLICTING SOURCES` markers when reading the read-only copy's pages from **Domains**. Since v3.0.4 the Combine's summary on the Shared Brain's page names the affected pages directly ("2 unresolved contradictions flagged in concepts/x.md, entities/y.md"). Each marker shows the members who disagreed (UUIDs or names). To resolve: discuss with the group. The member whose fact is correct edits their personal opted-in domain, then Send and Combine again. The marker disappears once consensus is reached.
+- After a Combine, look for `## CONFLICTING SOURCES` markers when reading the read-only copy's pages from **Your brain**. Since v3.0.4 the Combine's summary on the Shared Brain's page names the affected pages directly ("2 unresolved contradictions flagged in concepts/x.md, entities/y.md"). Each marker shows the members who disagreed (UUIDs or names). To resolve: discuss with the group. The member whose fact is correct edits their personal opted-in domain, then Send and Combine again. The marker disappears once consensus is reached.
 
 **Want to remove a member**
 - See [`docs/shared-brain-admin.md` §6](shared-brain-admin.md#6--removing-a-member-without-revoking) — typically remove them as GitHub collaborator (stops future pushes but keeps past contributions). For full GDPR Article 17 erasure, see [§3 Revoking a member](shared-brain-admin.md#3--revoking-a-member-article-17).
@@ -618,8 +617,8 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 | Invite people (admin) | The page's **Invite someone** button (the invite helper, both modes, any time); on a new brain also Next steps → **Invite…** |
 | See the group's size / your share | Pro: the page's figure strip and **Who wrote it** table |
 | Revoke a member (admin) | Pro: the page's **Who wrote it** table → a person's drawer → **Revoke…** (shown only when the connection has an admin code). The curl equivalent is in [`shared-brain-admin.md` §3](shared-brain-admin.md#3--revoking-a-member-article-17) |
-| Check whether your access token still works | The page → **This connection** → **Check now** |
-| Replace the access token | The page → **This connection** → **Replace token…** |
+| Check whether your GitHub token still works | The page → **This connection** → **Check now** |
+| Replace the GitHub token | The page → **This connection** → **Replace GitHub token…** |
 | Leave the brain on this computer | The page → **This connection** → **Leave ‹name›…** (removes the connection only; your local files, including the read-only copy, stay) |
 
 > Through v3.40.0 the same actions lived in **Settings → Shared Brain (beta)** (enable) and the **Backup** tab's "Shared Brains" block (everything else), in the pre-redesign shell at `/old`. That shell was deleted in v3.41.0.

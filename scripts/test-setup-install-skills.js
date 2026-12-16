@@ -66,7 +66,7 @@ section('§1 create, de-duplicated, none when equal');
   eq('files 0644', mode(path.join(AGENTS, 'my-curator', 'SKILL.md')), 0o644);
   eq('folders 0755', mode(path.join(AGENTS, 'my-curator')), 0o755);
   const k = await apply(input({ role: 'knowledge' }));
-  eq('knowledge role: my-curator only, already there → none', k.preview.items.map((i) => [i.skillName, i.action]), [['my-curator', 'none']]);
+  eq('knowledge role: both as for every role (v4.19.0, F24), already there → none', k.preview.items.map((i) => [i.skillName, i.action]), [['my-curator', 'none'], ['curator-continuity', 'none']]);
   ok('only our two folders exist in the root', readdirSync(AGENTS).sort().join(',') === 'curator-continuity,my-curator');
 }
 
@@ -181,6 +181,7 @@ section('§6 the Claude app, Windows');
 {
   const p = planSetup(input({ harnesses: ['claude-desktop'], role: 'knowledge' }));
   eq('Claude app skills → upload_only (manual)', [p.items[0].method, p.items[0].reason], ['manual', 'upload_only']);
+  eq('…and ONE line for both skills, whatever the role: it is one step, said once (v4.19.0)', ['knowledge', 'build'].map((role) => planSetup(input({ harnesses: ['claude-desktop'], role })).items.filter((i) => i.reason === 'upload_only').length), [1, 1]);
   const w = planSetup(input({ platform: 'win32' }));
   ok('Windows skills folders are not verified → location_unverified', w.items.every((i) => i.reason === 'location_unverified'));
 }

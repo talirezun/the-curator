@@ -288,6 +288,10 @@
             "pro": "changes waiting from another computer"
           },
           "flow": null
+        },
+        "page": {
+          "count": 1,
+          "needClass": "sync-incoming"
         }
       }
     },

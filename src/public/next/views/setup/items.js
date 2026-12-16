@@ -9,7 +9,8 @@
 // Opening an item never leaves the panel: its drill-in is GET /item's rows,
 // each a drawer line with ≤ 1 action (a SetupTarget) and its route mark.
 
-import { KEEP_COMPUTERS_IN_STEP } from '../../shared/words.js';
+import { KEEP_COMPUTERS_IN_STEP, OPEN_TO_NAME_IT, SKILLS_WORDS, UNNAMED_COMPUTER } from '../../shared/words.js';
+import { fmtAgeSkew } from '../../shared/format.js';
 import { kindOfState, wordsOf, allItems } from './model.js';
 import { routeOf } from '../../shared/route.js';
 import { sectionOfItem } from './target.js';
@@ -25,9 +26,8 @@ export const KIND_ICON = Object.freeze({ domain: 'domain', sharedbrain: 'team', 
 /** The frame's label over a section's list (STYLE-AUDIT §7: open-able rows inside a drawer group's frame). */
 export const GROUP_LABEL = Object.freeze({ 'your-brain': 'Domains', team: 'Shared Brains', connect: 'On this computer', backup: 'Backup', 'get-started': 'On this computer' });
 
-/** The section's "back" words in a drill-in (s02: "‹ All projects"). */
-export const BACK_WORDS = Object.freeze({ 'agents-brain': 'All projects', 'your-brain': 'All domains', team: 'All Shared Brains',
-  connect: 'All agent harnesses', backup: 'Backup', 'get-started': 'Get started', messaging: 'Messaging', orchestrate: 'Orchestrate' });
+/** Do these words already say an age (shared/format.js's ladder)? Then the row's route mark leaves its own out: one time per row. */
+export const saysAge = (s) => /\b(just now|dated ahead|\d+ [a-z]+ ago)\b/i.test(String(s || ''));
 
 const lc = (s) => String(s || '').toLowerCase();
 
@@ -46,12 +46,12 @@ export function itemRow(it, o) {
   // A project's mark is the ONE projectMark word (Home, the sidebar, the page, Setup agree).
   let meta = summary;
   if (it.kind === 'project' && markWord && !idle && summary.indexOf(markWord) !== 0) meta = markWord + (summary ? ' · ' + summary : '');
-  const route = it.route ? routeOf(it, it.route) : null;
+  const route = it.route ? routeOf(it, it.route, { aged: saysAge(summary) }) : null;
   return {
     id: it.id, kind: it.kind, title, meta, idle, state: it.state, markKind: idle ? null : kind,
     markWord: idle ? '' : (markWord || ''), opens: OPENABLE.indexOf(it.kind) !== -1,
     // Pro adds facts, not controls: the path / ids on a second meta line (s08).
-    proLine: pro && it.title && it.title.pro && it.title.pro !== title ? wordsOf(it.title, true) : '',
+    proLine: pro && it.title && it.title.pro && lc(it.title.pro) !== lc(title) ? wordsOf(it.title, true) : '',
     act: it.act && it.act.words ? { words: wordsOf(it.act.words, false), target: it.act.target || null, href: it.act.href || null, copy: it.act.copy || null } : null,
     route,
     icon: KIND_ICON[it.kind] || 'page',
@@ -103,9 +103,10 @@ const ROW_TITLES = Object.freeze({
   mcp: 'Connection', skills: 'Skills', 'last-call': 'Last call', 'last-save': 'Last save', runs: 'Setup’s changes',
   pages: 'Pages', sources: 'Sources', projects: 'Projects', backup: 'Backup', members: 'Members', 'last-update': 'Last update',
   token: 'GitHub token', shares: 'What it shares', 'send-get': 'Send and get', repository: 'Repository', 'last-backup': 'Last backup',
-  automatic: 'Automatic backup', computers: 'Computers', 'add-computer': 'Another computer', lane: KEEP_COMPUTERS_IN_STEP,
+  automatic: 'Automatic backup', computers: 'Computers', 'add-computer': 'Use The Curator on another computer', lane: KEEP_COMPUTERS_IN_STEP,
 });
 
+const SHORT_SKILLS = Object.freeze([SKILLS_WORDS.part, SKILLS_WORDS.missing]);
 /** Split "Claude Code · Can continue, 2 h ago" into a title and the rest. */
 function splitDot(t) {
   const s = String(t || '');
@@ -127,18 +128,53 @@ export function detailRow(r, o) {
     if (/^file:/.test(id)) { title = id.slice(5); }
     else { const sp = splitDot(wordsOf(r.words, false)); title = sp.title || id; sub = pro ? words : sp.rest; }
   }
-  const extra = r.sub ? wordsOf(r.sub, pro) : '';
+  // v4.19.0 (picture 01c): the lane's line says its state once; what it does is its card's business.
+  const extra = r.sub && id !== 'lane' ? wordsOf(r.sub, pro) : '';
   if (extra) sub = sub ? sub + ' · ' + extra : extra;
-  const route = r.route ? routeOf(r, r.route) : null;
+  const route = r.route ? routeOf(r, r.route, { aged: saysAge(sub) }) : null;
   const thing = r.state === 'info';
   return {
     id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
     // v4.18.0: the lane switch says its own state word (On / Off), never "Done".
-    word: id === 'lane' && r.state !== 'needs-you' ? (r.state === 'ready' ? 'On' : 'Off') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? 'Update available' : r.state === 'ready' ? 'Done' : undefined,
+    word: id === 'lane' && r.state !== 'needs-you' ? (r.state === 'off' ? 'Off' : 'On') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? (id === 'skills' && SHORT_SKILLS.indexOf(wordsOf(r.words, false)) !== -1 ? wordsOf(r.words, false) : 'Update available') : r.state === 'ready' ? 'Done' : undefined,
     act: r.act && r.act.words ? { words: wordsOf(r.act.words, false), target: r.act.target || null, copy: r.act.copy || null, lane: r.act.lane === 'off' ? 'off' : null } : null,
     route, never: r.never_pro === true,
     facts: r.facts && typeof r.facts === 'object' ? r.facts : null,
   };
+}
+
+/**
+ * v4.19.0 (F4, F5, F6; picture 01c) — BACKUP'S PAGE: this computer's lines and
+ * your other computers, each with ONE plain time. "Last backup" is said on the
+ * Automatic backup line (its own line only while nothing was backed up yet);
+ * "Use The Curator on another computer" only while Backup knows one. Pure.
+ */
+export function backupGroups(rows, pro) {
+  const by = (id) => rows.find((r) => r.id === id) || null;
+  const here = [];
+  const repo = by('repository');
+  if (repo && repo.kind === 'ready') {
+    const name = pro ? /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(repo.sub) : null;
+    here.push(Object.assign({}, repo, { title: 'Connected to GitHub', sub: name ? 'repository ' + name[1] : '' }));
+  } else if (repo) here.push(repo);
+  const on = !!repo && repo.kind === 'ready';
+  const last = by('last-backup');
+  const auto = by('automatic');
+  const said = last && last.kind === 'ready' ? 'last backup ' + last.sub.charAt(0).toLowerCase() + last.sub.slice(1) : '';
+  if (on && last && !said) here.push(Object.assign({}, last, { route: null }));
+  if (on && auto) here.push(Object.assign({}, auto, { title: auto.sub || auto.title, sub: said }));
+  const lane = by('lane');
+  if (lane) here.push(Object.assign({}, lane, { route: null }));
+  const add = by('add-computer');
+  if (on && add) here.push(add);
+  const pcs = by('computers');
+  const list = pcs && pcs.facts && Array.isArray(pcs.facts.computers) ? pcs.facts.computers : [];
+  const others = list.filter((c) => c && c.here !== true).map((c, i) => {
+    const age = c.lastBackupAt ? fmtAgeSkew(c.lastBackupAt) : '';
+    const unnamed = !c.name || c.name === UNNAMED_COMPUTER;
+    return { id: 'computer-' + i, icon: 'computer', title: unnamed ? UNNAMED_COMPUTER : c.name, sub: [age ? 'last backup ' + age : 'no backup yet', unnamed ? OPEN_TO_NAME_IT : ''].filter(Boolean).join(' · ') };
+  });
+  return [{ label: 'On this computer', rows: here }].concat(others.length ? [{ label: 'Your other computers', rows: others }] : []);
 }
 
 /** The drill-in: {title, rows, actions, gone, checkedAt}. `ans` is GET /item's answer. */
@@ -160,11 +196,15 @@ export function drillModel(ans, o) {
     // Simple shows how a thing travels only when it travels (git, The Curator); Pro shows every route.
     if (!pro && r.route && r.route.route === 'here') r.route = null;
   }
+  const groups = ans.kind === 'backup' ? backupGroups(rows, pro) : null;
+  // Backup's own page is offered here only while something there needs a press (the first backup).
+  const own = groups && rows.some((r) => r.id === 'last-backup' && r.kind === 'ready');
   return {
+    ...(groups ? { groups } : {}),
     id: ans.id, kind: ans.kind, section: sectionOfItem(ans.id),
     title: wordsOf(ans.title, false) || ans.id, proTitle: pro ? wordsOf(ans.title, true) : '',
     rows,
-    actions: (Array.isArray(ans.actions) ? ans.actions : []).filter((a) => a && a.words).map((a) => ({ id: a.id, words: wordsOf(a.words, false), href: a.href || null, target: a.target || null })),
+    actions: (Array.isArray(ans.actions) ? ans.actions : []).filter((a) => a && a.words && !(own && a.id === 'open-page')).map((a) => ({ id: a.id, words: wordsOf(a.words, false), href: a.href || null, target: a.target || null })),
     checkedAt: ans.checkedAt || null,
     mark: ans.mark || null,
   };

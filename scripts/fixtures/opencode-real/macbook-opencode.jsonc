@@ -6,15 +6,15 @@
       "url": "https://example.invalid/mcp",
       "enabled": true
     },
-    "mv-travel": {
+    "bay-travel": {
       "type": "local",
       "command": [
         "/usr/local/bin/node",
-        "/Users/owner/.mv-travel-mcp/mountvacation-mcp-server.js"
+        "/Users/owner/.bay-travel-mcp/harbortravels-mcp-server.js"
       ],
       "enabled": true,
       "environment": {
-        "MOUNTVACATION_API_KEY": "SCRUBBED-SECRET-VALUE"
+        "HARBORTRAVELS_API_KEY": "SCRUBBED-SECRET-VALUE"
       }
     }
   },

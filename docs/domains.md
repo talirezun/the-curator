@@ -32,26 +32,21 @@ No domains ship with the app — a fresh install starts empty ("No domains yet")
 
 ### `state/` — working state, not wiki content
 
-Since v3.17.0 a domain may also carry a `state/` folder. It's a genuine **sibling** of `wiki/`, not a path inside it — a standing project brief plus per-machine session handoffs that an agent reads and writes over MCP (`get_working_state`, `save_working_state`), so a build session on one computer can hand its context to the next session on any computer, harness, or model. Since v3.48.0 a single domain can hold **many projects**, each with its own brief and its own work-streams under `state/<project>/…`; the domain's own project stays at the state root and can be neither renamed nor deleted. Since v3.59.0 it also carries a project's **foundations** — the foundations an agent must not act without, kept verbatim. You can read all of it in the app: the **Projects** rail item — one of the shell's three places since v3.64.0, called *Context* until v4.3.0 — shows one project at a time: **Now** (the latest handoff), **Agents**, and **Project context** (the brief, the foundations as *Documents*, and the knowledge this project draws on), with History, Budget and Computers in Pro. **The handoffs and the journal are agent-only, deliberately** — agents are the single writer, which is what keeps two computers from ever writing the same file, and a browser writer would also stamp your edit with the last agent's provenance. **The brief is yours**: edit it in the app under **Domains → Projects in this domain**, or open `state/project.md` in Obsidian; it is plain markdown in your own folder either way.
+Since v3.17.0 a domain may also carry a `state/` folder. It's a genuine **sibling** of `wiki/`, not a path inside it — a standing project brief plus per-machine session handoffs that an agent reads and writes over MCP (`get_working_state`, `save_working_state`), so a build session on one computer can hand its context to the next session on any computer, harness, or model. Since v3.48.0 a single domain can hold **many projects**, each with its own brief and its own work-streams under `state/<project>/…`; the domain's own project stays at the state root and can be neither renamed nor deleted. Since v3.59.0 it also carries a project's **foundations** — the foundations an agent must not act without, kept verbatim. You can read all of it in the app: **Agents' brain** shows one project at a time: **Handoffs**, **Agent harnesses** and **What they read** (the brief and the foundations). **The handoffs and the journal are agent-only, deliberately** — agents are the single writer, which is what keeps two computers from ever writing the same file, and a browser writer would also stamp your edit with the last agent's provenance. **The brief is yours**: edit it in the app under **Agents' brain → the project → What they read**, or open `state/project.md` in Obsidian; it is plain markdown in your own folder either way.
 
 It deliberately sits **outside the wiki graph**: nothing in `state/` goes through `writePage`, so none of it carries frontmatter or `[[wikilinks]]`, none of it is scanned by Health, none of it is folded into `index.md`, and none of it counts toward a domain's page counts (those are all computed by walking `wiki/` only). Where the wiki's merge model *accumulates* — every add adds to a page's bullets and nothing is dropped — working state *supersedes*: each save overwrites the previous handoff, because yesterday's resolved blocker should not be resurrected by today's read.
 
-Nothing needs to create the folder by hand — the first save makes `state/` and every path segment under it on demand. See [`working-state.md`](working-state.md) for the full layout, the two MCP tools, and how it's kept safe to read back into a conversation.
+Nothing needs to create the folder by hand — the first save makes `state/` and every path segment under it on demand. See [`working-state.md`](working-state.md) for the full layout, the MCP tools, and how it's kept safe to read back into a conversation.
 
 ---
 
 ## 2. Managing domains (recommended path: the UI)
 
-The easiest way to create, rename, or delete a domain is from within the app — no Finder or terminal needed. Open The Curator (a browser install serves it at `http://localhost:3333`; the packaged Mac app opens in its own window on a port it picks fresh each launch) and go to **Domains**.
+The easiest way to create, rename, or delete a domain is from within the app — no Finder or terminal needed. Open The Curator (a browser install serves it at `http://localhost:3333`; the packaged Mac app opens in its own window on a port it picks fresh each launch) and go to **Your brain**.
 
-Opening a domain shows one page with **tabs** (v4.4.0): its name, one status sentence (*"23 pages
-from 4 sources. Last added 2 weeks ago. 9 things to look at."*), **Ask this domain** and a **···**
-menu (**Rename…**, **Delete…**), then **Add** (where sources go in), **Pages** (every page, opening
-in the reader) and **Health** (Health) — plus **Projects** and **Shared Brain** when the domain
-has one. Pro draws all of them, adds a read-only **Files** tab (the schema, `index.md`, `log.md`,
-the originals in `raw/` and any other note) and turns Pages into a sortable table with a **Wiki ·
-Foundations · All** lens. Through v4.3.0 the page was an OVERVIEW card and five numbered
-sections; [user-guide §10](user-guide.md#10-manage-your-domains) has the page in full. The
+Opening a domain shows one page with three tabs, **Add** (where sources go in), **Pages** (every page, opening in the reader) and **Health**, the button
+**Ask ‹domain›** and a **···** menu (**Rename…**, **Projects…**, **New project…**, **Shared Brain…**, **Delete…**).
+[user-guide §10](user-guide.md#10-manage-your-domains) has the page in full. The
 screenshot below predates the tabs:
 
 ![The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow 'not checked' health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Add — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace.](images/curator-domains.png)
@@ -92,7 +87,7 @@ Open the domain and click **Delete** next to its title. The confirmation names t
 
 Since v3.73.0 a deleted domain is **moved to The Curator's trash, not erased**. The trash is a `.curator-trash` folder in your Curator data folder (the app's folder for a browser install, `~/Library/Application Support/The Curator/` for the Mac app), and the confirmation and the message afterwards show its full path. Each deleted domain sits in `.curator-trash/domains/` as `<folder name>--<date and time>`.
 
-**To restore a deleted domain:** with the app open or closed, move that folder from `.curator-trash/domains/` back into your knowledge folder and rename it to the original folder name (drop the `--<date and time>` part). It reappears in **Domains** on the next refresh. If a domain with that name exists by then, give the restored folder a different name, or rename the other one first. (`.curator-trash` is a hidden folder: in Finder press **⇧⌘.** to show hidden files, or use **Go → Go to Folder…** with the path from the message.)
+**To restore a deleted domain:** with the app open or closed, move that folder from `.curator-trash/domains/` back into your knowledge folder and rename it to the original folder name (drop the `--<date and time>` part). It reappears in **Your brain** on the next refresh. If a domain with that name exists by then, give the restored folder a different name, or rename the other one first. (`.curator-trash` is a hidden folder: in Finder press **⇧⌘.** to show hidden files, or use **Go → Go to Folder…** with the path from the message.)
 
 Nothing empties the trash automatically. When you are sure you no longer need a deleted domain, delete its folder from `.curator-trash/domains/` in Finder.
 
@@ -119,7 +114,7 @@ printf '# Ingest Log — My Domain\n\n' > domains/$SLUG/wiki/log.md
 # Then write the schema (see § 3)
 ```
 
-The app discovers domains on every request — no restart needed. Open **Domains** and check that your new domain appears.
+The app discovers domains on every request — no restart needed. Open **Your brain** and check that your new domain appears.
 
 To delete or rename manually:
 

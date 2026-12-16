@@ -44,6 +44,17 @@
  * (no Pro switch, no theme control, no Show Setup on any Settings tab) and by
  * the e2e press world, package T1).
  *
+ * v4.19.0 (F8): EVERY screen rendered here is also read for a RAW TIME (an ISO
+ * timestamp a person would see, in text, a label or a tooltip), Simple and Pro:
+ * a time on screen is an age or a date from shared/format.js. §2c renders the
+ * places that showed one: Setup's item pages, the instruction files' route
+ * marks and the Agent harnesses page.
+ *
+ * v4.19.0 (F18): §2d renders the Projects SIDEBAR with its status presses. The
+ * sidebar is its own place: one line per project, each with the one press for
+ * that project's own state, while the page beside it shows ONE project. It is
+ * checked as a screen of its own, and nothing was added to the allow-list.
+ *
  * THE ALLOW-LIST. A violation the audit already knows is listed in ALLOW with
  * its finding and the package that removes it; the suite is green today and
  * the list can only shrink. A NEW duplicate anywhere fails.
@@ -53,6 +64,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { screenFaults, controlsOf } from './test-helpers/screen-controls.js';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 {
@@ -107,6 +119,20 @@ export const ALLOW_TYPES = [
   // the kind filter chips are two pickers over one list (SIMPLIFY #35, P2-later).
   { label: 'all', finding: 'audit §3 (choice ×7) and SIMPLIFY #35 — "All" is a kit-filter chip on Agents’ brain and a segmented option on the Domain page’s Pro lens', owner: 'P2' },
 ];
+const RAW_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+/** The raw times a person would meet on a screen: its visible text, and every label, tooltip and placeholder. */
+function rawTimes(html, pro) {
+  const tree = parseHtml(String(html || ''));
+  const out = textOf(tree, { skipPro: !pro }).split(/\s{2,}/).filter((t) => RAW_TIME.test(t));
+  const walk = (n) => {
+    if (!n || n.tag === '#text' || (!pro && n.attrs && n.attrs['data-detail'] === 'pro')) return;
+    for (const k of ['title', 'aria-label', 'aria-description', 'placeholder']) if (n.attrs && RAW_TIME.test(String(n.attrs[k] || ''))) out.push(k + '=' + n.attrs[k]);
+    for (const c of n.children || []) walk(c);
+  };
+  walk(tree);
+  return out;
+}
+const withRawTime = [];
 const faultsSeen = new Map();   // key → [screen]
 const allowHits = new Map(ALLOW.map((a, i) => [i, 0]));
 const keyMatch = (k, key) => (k instanceof RegExp ? k.test(key) : k === key);
@@ -138,8 +164,9 @@ function screen(name, htmlOrFn, pro) {
     try { html = htmlOrFn(); } catch (e) { ok(false, name + ' — DID NOT RENDER', e && e.message); return ''; }
   }
   for (const c of controlsOf(html, { pro })) {
-    // A row's open door is labelled by its ITEM (a harness's name), not by a verb.
-    if (!c.label || /(^| )data-kit-row-open=/.test(c.action)) continue;
+    // A row's open door is labelled by its ITEM (a harness's name), not by a verb —
+    // a list row of the kit, and a project's row in the sidebar.
+    if (!c.label || /(^| )data-(kit-row-open|mem-project)=/.test(c.action)) continue;
     if (!kindsByLabel.has(c.label)) kindsByLabel.set(c.label, new Map());
     const k = faceOf(c.kind);
     if (!kindsByLabel.get(c.label).has(k)) kindsByLabel.get(c.label).set(k, name);
@@ -155,6 +182,8 @@ function screen(name, htmlOrFn, pro) {
     faultsSeen.get(f.key).push(name);
   }
   ok(fresh.length === 0, name + ' — one control per action (' + controlsOf(html, { pro }).length + ' controls)', fresh.map((f) => f.key + '  ::  ' + f.detail).join('\n      '));
+  const raw = rawTimes(html, pro);
+  if (raw.length) withRawTime.push(name + ' — ' + raw[0].trim().slice(0, 160));
   // G7: one md primary per screen (an xs primary inside a row is a row's step, not the screen's).
   const prim = (String(html).match(/\bclass\s*=\s*"[^"]*\bbtn-primary\b[^"]*"/g) || []).filter((c) => !/\bbtn-xs\b/.test(c));
   primaries.push([name, prim.length]);
@@ -213,6 +242,26 @@ for (const [name, d] of PAYLOADS) {
   }
 }
 
+// v4.19.0 (package U2): the Tasks tab with several people, and the drawers a press in it opens (pictures 05 to 08c, 12b, 12c).
+{
+  const TT = await import('../src/public/next/views/projects/tasks.js');
+  const TM = await import('../src/public/next/views/projects/team.js');
+  const { drawerContent, drawerMarkup } = await import('../src/public/next/shared/drawer.js');
+  const { teamTasks, heldAnswer } = await import('./fixtures/team-v419/tasks.mjs');
+  for (const pro of [false, true]) {
+    const mode = pro ? 'Pro' : 'Simple';
+    for (const [name, o] of [['Ana', { viewer: 'ana', t9: 'accepted' }], ['Ana, a held change', { viewer: 'ana', t9: 'accepted', held: true, waiting: true }], ['Ben, asked', { viewer: 'ben', plan: true }], ['Ben, accepted', { viewer: 'ben', t9: 'accepted' }]]) {
+      const m = TT.tasksModel(teamTasks(o), { domain: 'code', project: 'ticket-search', pro });
+      screen('Agents’ brain · Tasks with people · ' + name + ' · ' + mode, () => P.renderProjectsPage({ pro, tab: 'now', tasksOn: true, title: 'ticket-search', sentence: m.sentence, needs: m.needs.length, panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs: [], every: { line: 'x' }, tasks: m }) }), pro);
+      const dr = (n, parts) => parts && screen('Drawer · ' + n + ' · ' + name + ' · ' + mode, () => drawerMarkup(drawerContent({ ...parts, brain: 'agents' })), pro);
+      dr('asked', TM.offerDrawerParts(m.team, 'build:T-009', { seenAll: true }, { pro }));
+      dr('who plans', TM.planDrawerParts(m.team, {}, { pro }));
+      dr('a change', o.held ? TM.heldDrawerParts(m.team, '200-1a2b3c4d', { held: heldAnswer() }, { pro }) : null);
+      dr('task', TT.taskDrawerParts(m, 'T-009', { pro, resp: teamTasks(o) }));
+    }
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 the Setup panel — every section open in turn (Simple and Pro)');
 {
@@ -235,6 +284,31 @@ section('§2 the Setup panel — every section open in turn (Simple and Pro)');
   for (const pro of [false, true]) {
     const st = Object.assign(CF.flow.init({ args: {}, flow: 'connect' }), { harnesses: JSON.parse(readFileSync(path.join(dir, 'harnesses.json'), 'utf8')).harnesses });
     screen('Setup · Connect step 1 · ' + (pro ? 'Pro' : 'Simple'), '<div class="su-panel">' + LVL.crumbHtml('Connect your AI agent') + SP.sectionBodyHtml(clone(OV2), { pro, view: { section: 'connect', kind: 'flow', flow: 'connect', flowHtml: CF.flow.html(st, { pro }) } }, 'connect') + '</div>', pro);
+  }
+}
+
+// v4.19.0 (package U1): Work with other people and Join a Team project. Every step of both is pressed in test-setup-team.js (with
+// the same check on each screen); here their controls take part in the app-wide one-label-one-type rule (G2) and the one primary (G7).
+{
+  const { flow: team } = await import('../src/public/next/views/setup/flows/team.js');
+  const { flow: join } = await import('../src/public/next/views/setup/flows/team-join.js');
+  const base = { ...team.init({ args: { domain: 'code', project: 'ticket-search' } }), planner: { agent: 'codex/mac-1', name: 'Codex · Mac mini' }, agents: [{ agent: 'codex/mac-1', name: 'Codex · Mac mini' }] };
+  const opts = { ok: true, brains: [{ id: 'b1', label: 'Platform team', repo: 'acme-demo/search-team', canWrite: true }], sees: { name: 'Ana Kos', computer: 'MacBook Pro' }, version: 0 };
+  const off = { data: { ok: true, on: false, state: 'none' }, opts, name: 'Ana Kos', known: true };
+  const person = (id, name, x) => ({ person: id, name, asOf: new Date(Date.now() - 840000).toISOString(), confirmation: 'confirmed', state: 'joined', here: false, owner: false, agents: [], ...x });
+  const teamOn = { owner: 'Ana Kos', you: 'Ana Kos', youAreOwner: true, brain: { id: 'b1', label: 'Platform team' }, people: [person(100, 'Ana Kos', { here: true, owner: true }), person(200, 'Ben Ito'), person(300, 'Cara Lund')], unconfirmed: [], planner: { name: 'Ana Kos', here: true }, plannerOffer: null, noticeItems: [], connection: { state: 'stopped', reason: 'team-token-refused' } };
+  const on = { data: { ok: true, on: true, state: 'active', version: 3, shareHandoffs: true, repo: 'acme-demo/search-team', team: teamOn }, connection: 'b1' };
+  const place = { repo: 'acme-demo/search-team', owner: 'acme-demo', name: 'search-team', ownerKind: 'organization' };
+  const inv = { invitation: { message: 'm', repo: place.repo }, place };
+  const J = { ...join.init({}), place };
+  const found = { ok: true, connected: 'b1', project: { name: 'ticket-search' }, brain: { label: 'Platform team', repo: place.repo }, domains: ['work'], domain: 'work' };
+  const asked = { ...on, data: { ...on.data, team: { ...teamOn, youAreOwner: false, connection: null, plannerOffer: { person: 100, name: 'Ana Kos', number: 3, toYou: true, declined: false } } } };
+  const sent = { sentAt: new Date().toISOString(), files: [{ kind: 'member', path: 'member.json', text: JSON.stringify({ name: 'Ana Kos', computer: { id: '9256112a', name: 'MacBook Pro' } }) }] };
+  for (const [name, flow, st] of [['join, what you share', join, { ...J, code: 'x', step: 3, found, domain: 'work', login: 'ben-demo' }], ['asked to plan', team, { ...base, ...asked }], ['what the team sees', team, { ...base, ...on, page: 'sent', sent }], ['start, one step', team, { ...base, ...off, who: 'b1' }], ['start, new people', team, { ...base, ...off, who: 'new' }], ['GitHub token', team, { ...base, ...off, who: 'new', step: 2, place }],
+    ['started', team, { ...base, ...off, started: true, runId: 'r', ...inv }], ['started, new people', team, { ...base, ...off, started: true, newPeople: true, runId: 'r', ...inv }], ['how it stands, stopped', team, { ...base, ...on }],
+    ['who plans', team, { ...base, ...on, page: 'planner', agent: 'person:200' }], ['remove', team, { ...base, ...on, page: 'remove', person: { id: 300, name: 'Cara Lund', label: 'Cara' }, open: ['T-007', 'T-008'] }], ['leave', team, { ...base, ...on, page: 'leave', open: ['T-009'] }], ['stop', team, { ...base, ...on, page: 'stop' }],
+    ['join, invitation', join, J], ['join, no access', join, { ...J, step: 2, blocked: { reason: 'no-access', login: 'ben-demo' } }]]) {
+    for (const pro of [false, true]) screen('Setup · Team project · ' + name + ' · ' + (pro ? 'Pro' : 'Simple'), () => '<div class="su-panel">' + LVL.crumbHtml(flow.titleOf ? flow.titleOf(st) : flow.title) + '<div class="su-flow">' + flow.html(st, { pro, overview: null }) + '</div></div>', pro);
   }
 }
 
@@ -262,6 +336,63 @@ section('§2b v4.17.1 the Setup panel\'s two levels (A31) — level 1 and every 
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+section('§2c Setup’s item pages, the instruction files’ routes, the Agent harnesses page (v4.19.0)');
+{
+  const IT = await import('../src/public/next/views/setup/items.js');
+  const RT = await import('../src/public/next/shared/route.js');
+  const RTM = await import('../src/public/next/shared/route-mark.js');
+  const AH = await import('../src/public/next/views/projects/agents-here.js');
+  const LF = await import('../src/public/next/views/setup/left.js');
+  const dir = path.join(ROOT, 'scripts/fixtures/setup-api/v2');
+  const OV = JSON.parse(readFileSync(path.join(dir, 'overview-pro.json'), 'utf8'));
+  const AGE = /\b(?:just now|\d+ [a-z]+ ago)\b/g;
+  for (const f of readdirSync(dir).filter((x) => /^item-.*\.json$/.test(x)).sort()) {
+    const ans = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+    for (const pro of [false, true]) {
+      const drill = IT.drillModel(clone(ans), { pro });
+      const name = 'Setup · ' + f + ' · ' + (pro ? 'Pro' : 'Simple');
+      screen(name, () => '<div class="su-panel">' + SP.sectionBodyHtml(clone(OV), { pro, view: { section: drill.section, kind: 'item', item: ans.id, drill } }, drill.section) + '</div>', pro);
+      // One time per row (a row about OTHER computers says each one's own "as of").
+      const from = new Set(ans.rows.filter((r) => r.route && r.route.from).map((r) => r.id));
+      const twice = drill.rows.filter((r) => r.id !== 'computers' && !from.has(r.id)).map((r) => [r.title, r.sub, r.route ? (pro ? r.route.words.pro : r.route.words.simple) : ''].join(' · ')).filter((t) => (t.match(AGE) || []).length > 1);
+      ok(twice.length === 0, name + ' — one time per row', twice);
+    }
+  }
+  const at = new Date(Date.now() - 7200e3).toISOString();
+  for (const pro of [false, true]) {
+    const marks = RT.GIT_STATES.map((state) => RTM.routeMarkHtml(RT.routeOf({}, { route: 'git', state, at, detail: { branch: 'main', commit: 'a1b2c3d', fetchedAt: at } }), { pro }))
+      .concat(['backup', 'local', 'lane'].map((via) => RTM.routeMarkHtml(RT.routeOf({}, { route: 'curator', via, at }), { pro, compact: true })));
+    ok(marks.every((m) => (m.match(AGE) || []).length <= 2 && m.length > 40), 'control: every route mark drew (' + marks.length + ')');
+    screen('Route marks, every state · ' + (pro ? 'Pro' : 'Simple'), marks.join(''), pro);
+    screen('Agent harnesses on this computer · ' + (pro ? 'Pro' : 'Simple'), () => AH.agentsHerePage(AH.agentsHereModel(LF.leftModel(clone(OV), {})), { pro }), pro);
+  }
+  // F15: the Claude app with no copy of its skills here reads "Not checked here", as on every other screen.
+  const ov = clone(OV);
+  ov.sections.find((s) => s.id === 'connect').items.find((i) => i.id === 'harness:claude-desktop').skills = 'not-checked';
+  const tbl = AH.agentsHerePage(AH.agentsHereModel(LF.leftModel(ov, {})), { pro: true });
+  ok(/Not checked here/.test(tbl) && !/can’t check here/i.test(tbl), 'F15: the Claude app’s skills, no copy here: “Not checked here”');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§2d the Projects sidebar: each status that asks for something is one press (v4.19.0, F18)');
+{
+  const SB = await import('../src/public/next/shared/sidebar.js');
+  const DR = await import('../src/public/next/views/projects/doors.js');
+  const LF = await import('../src/public/next/views/setup/left.js');
+  const { marker } = await import('../src/public/next/shared/status.js');
+  const MB = await import('./fixtures/setup-left/macbook.mjs');
+  const m = LF.leftModel(MB.macOverview(), { plan: MB.macPlan() });
+  const rowsHtml = m.projects.map((l) => {
+    const mark = marker(l.markKind, { word: l.word });
+    const door = DR.statusDoor(l.domain, l.project, DR.projectRowState(l, null), mark);
+    return SB.renderSidebarRow({ alias: 'mem', name: l.project, asideHtml: door, badgesHtml: door ? '' : mark, data: { 'mem-domain': l.domain, 'mem-project': l.project } });
+  }).join('');
+  for (const pro of [false, true]) screen('Agents’ brain · sidebar · ' + (pro ? 'Pro' : 'Simple'), SB.renderSidebarGroup({ eyebrow: 'Idle', alias: 'mem', rowsHtml }), pro);
+  const asks = m.projects.filter((l) => l.counted || l.word === 'Folder not set').length;
+  ok(asks > 4 && (rowsHtml.match(/cur-sb-fix/g) || []).length === asks && !/<button[^>]*>(?:(?!<\/button>).)*<button/s.test(rowsHtml), 'one press per project that asks for something (' + asks + '), none inside another');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 section('§3 Home and Backup (Simple and Pro)');
 {
   const NOW = Date.now();
@@ -281,6 +412,15 @@ section('§3 Home and Backup (Simple and Pro)');
     'backup waiting': { domains: DOMAINS, projects: PROJECTS, now: NOW, presence: PRES, folder: '~/Curator',
       sync: { configured: true, lastSync: ago(100), changesCount: 14, needsCount: 1, needs: [{ id: 'stale-changes' }] } },
   };
+  // v4.19.0: every need a Team project adds, at once, over a map with people and the one door (lane off).
+  {
+    const pg = (key, kind, title, label, target) => ({ key, kind, level: 'amber', title, detail: 'd ' + key, domain: 'projects', project: 'tidepool', fix: { kind: 'page', label, target: { view: 'projects', tab: 'now', domain: 'projects', project: 'tidepool', ...target } } });
+    const presence = { ...clone(PRES), teams: [{ domain: 'projects', project: 'tidepool', brain: { id: 'c1', label: 'Lab Notes' }, repo: 'a/team', checkedAt: PRES.now }], people: [{ person: 200, name: 'Ben Ito', asOf: PRES.now, confirmation: 'confirmed', saves: [{ harnessId: 'codex', label: 'Codex', computer: 'ThinkPad', at: PRES.now, domain: 'projects', project: 'tidepool', role: null, task: null }] }] };
+    worlds['a Team project'] = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, presence, folder: '~/Curator', sync: { configured: true, repoUrl: 'https://github.com/a/b', lastSync: ago(2), changesCount: 0, needsCount: 0 },
+      taskNeeds: [pg('offer:build:x', 'offer', 'Ana Kos asks you to do T-009 Highlight', 'Read the task…', { task: 'T-009' }), pg('offer:plan:x', 'offer', 'Ana Kos asks you to plan the tasks', 'Answer…', { plan: true }),
+        pg('held-back:x:1', 'held-back', 'Cara Lund changed something that belongs to Ben Ito', 'See what changed…', { held: '200-1a2b3c4d' }), pg('not-sent:x', 'not-sent', 'Project tidepool', 'Open Tasks…', { task: 'T-007' }),
+        { key: 'team-stopped:x', kind: 'team-stopped', level: 'amber', title: 'Project tidepool', detail: 'stopped', domain: 'projects', project: 'tidepool', fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain', item: 'project:projects/tidepool', flow: 'team' } } }] };
+  }
   for (const [w, DATA] of Object.entries(worlds)) {
     for (const pro of [false, true]) {
       // Composed as views/home.js modelOf composes it.
@@ -288,7 +428,7 @@ section('§3 Home and Backup (Simple and Pro)');
       screen('Home · ' + w + ' · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA),
         presence: DATA.presence ? HM.presenceModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.presenceModel(null),
         activity: DATA.presence ? HM.activityModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.activityModel(null),
-        backupLink: HM.backupLinkModel(s), backupLine: s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet',
+        backupLink: HM.backupLinkModel(s),
         chip: HM.backupChip(s), setupChip: HM.setupChip ? HM.setupChip({ sections: [] }) : null,
         cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
     }
@@ -302,7 +442,7 @@ section('§3 Home and Backup (Simple and Pro)');
     for (const pro of [false, true]) {
       const levels = HM.homeLevels(HM.homeNeeds(DATA), left);
       screen('Home · three levels · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA), levels,
-        presence: HM.presenceModel(null), activity: HM.activityModel(null), backupLink: HM.backupLinkModel(DATA.sync), backupLine: '', chip: HM.backupChip(DATA.sync),
+        presence: HM.presenceModel(null), activity: HM.activityModel(null), backupLink: HM.backupLinkModel(DATA.sync), chip: HM.backupChip(DATA.sync),
         cards: HM.homeCards(DATA), sentence: HM.homeSentence({ ...DATA, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(DATA), folder: '~/Curator' }), pro);
     }
   }
@@ -370,6 +510,8 @@ section('§3b Settings, the Domain page and Team\'s brain (v4.17.0, package P2; 
     'Lab Notes open': { connections: [TS.LAB, TS.STAR, TS.BOOK], people: TS.PEOPLE_LAB, open: 'c-lab' },
     'a read-only copy open': { connections: [TS.LAB, TS.STAR, TS.BOOK], people: TS.PEOPLE_LAB, open: 'c-book' },
     'no Shared Brain yet': { connections: [] },
+    // v4.19.0: two Team projects to join, one joined, and a project that reads it.
+    'Team projects to join': { connections: [TS.LAB], people: TS.PEOPLE_LAB, open: 'c-lab', projects: { 'c-lab': { readers: ['notes'], found: [{ key: 'u100-7f3c9a21', name: 'ticket-search', owner: 'Ana Kos', joined: false }, { key: 'u100-00000002', name: 'docs-site', owner: 'Ana Kos', joined: false }, { key: 'u100-00000001', name: 'atlas', owner: 'Ana Kos', joined: true }] } } },
   };
   for (const [w, o] of Object.entries(teamWorlds)) {
     for (const pro of [false, true]) screen('Team\'s brain · ' + w + ' · ' + (pro ? 'Pro' : 'Simple'), () => TS.view({ ...o, pro }).html, pro);
@@ -399,6 +541,10 @@ section('§4b G2 — one TYPE of control per label, app-wide (Simple and Pro ali
     ok(typeHits.has(a.label), '[' + a.owner + '] still two types: "' + a.label + '"', 'Fixed: DELETE this entry from ALLOW_TYPES in scripts/test-one-control-per-action.js.');
   }
 }
+
+section('§4c no raw time on any screen (v4.19.0, F8)');
+ok(rawTimes('<p>Last backup 2026-12-14T12:43:34.608Z</p>', true).length === 1 && rawTimes('<i title="x (2026-12-14T11:56Z)"></i>', false).length === 1 && rawTimes('<p data-detail="pro">2026-12-14T11:56Z</p>', false).length === 0, 'control: the reader finds one in text and in a tooltip');
+ok(withRawTime.length === 0, 'no screen shows a raw timestamp (' + primaries.length + ' screens)', withRawTime.join('\n      '));
 
 section('§5 the allow-list only shrinks');
 for (const [i, a] of ALLOW.entries()) {

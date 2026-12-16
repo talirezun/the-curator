@@ -26,7 +26,7 @@ const ipcMod = await imp('tray-popover-ipc.js');
 const { computePopoverPosition } = await imp('tray-popover-position.js');
 const {
   createTrayPopover, popoverWindowOptions, requestAllowed, actionIdsOf,
-  TOGGLE_GRACE_MS, SHOW_BLUR_IGNORE_MS, MAIN_FOCUS_GRACE_MS, FIRST_PAINT_BACKSTOP_MS, MAX_FAILURES,
+  TOGGLE_GRACE_MS, SHOW_BLUR_IGNORE_MS, MAIN_FOCUS_GRACE_MS, FIRST_PAINT_BACKSTOP_MS, MAX_FAILURES, HIDDEN_DESTROY_MS,
   POPOVER_WIDTH, MIN_HEIGHT, PARTITION, BACKGROUND,
 } = pop;
 const { CHANNELS, parseAct, parseSize, parsePainted, parseDismiss, isPageUrl, fileUrlToPlatformPath } = ipcMod;
@@ -810,24 +810,30 @@ console.log('\n§11 audit fixes: consecutive failures, no lost click, log-off, p
   }
 }
 {
-  // Minor 4: preload at tray start → the first click only paints and reveals.
+  // v4.19.0: a hidden window is destroyed after a minute, and the next press builds it again.
   const r = makeRig();
-  ok(r.popover.preload() === true, 'preload() answers true');
-  const w = r.win();
-  eq([w.loads, w.visible, r.fallbacks], [[PAGE], false, []], 'preload: the window is created and the page loaded, hidden, no fallback');
-  w.finishLoad();
-  r.publish();
-  ok(r.popover.show(r.trayBounds) === true && !w.visible, 'the first click: waits only for the paint of its payload');
-  r.paint(w);
-  ok(w.visible, '…which reveals it');
-  r.clock.advance(FIRST_PAINT_BACKSTOP_MS * 2);
-  eq([r.fallbacks, w.loads.length, r.popover.stats().failuresTotal], [[], 1, 0], 'no fallback to the native menu, one load, no failure');
+  const w = r.open(); r.clock.advance(1000);
+  r.popover.hide('toggle');
+  r.clock.advance(HIDDEN_DESTROY_MS - 1);
+  ok(!w.destroyed, 'hidden for less than 60 s: the window is kept (a quick reopen is instant)');
+  r.popover.show(r.trayBounds);
+  r.clock.advance(HIDDEN_DESTROY_MS * 2);
+  ok(w.visible && !w.destroyed, 'opened again in time: the timer is off while it is on screen');
+  r.popover.hide('toggle');
+  r.clock.advance(HIDDEN_DESTROY_MS);
+  ok(w.destroyed && r.popover.isEnabled(), '★ 60 s after hiding the window is destroyed; the popover stays on');
+  r.popover.show(r.trayBounds);
+  const w2 = r.win();
+  w2.finishLoad(); r.paint(w2);
+  ok(w2 !== w && w2.visible && r.fallbacks.length === 0, '★ the next press builds it, sends the last payload and shows it');
   const cold = makeRig();
   cold.publish(); cold.popover.show(cold.trayBounds); cold.clock.advance(FIRST_PAINT_BACKSTOP_MS);
-  eq(cold.fallbacks, ['slow-load'], 'CONTROL — WITHOUT preload the cold first click falls back at the backstop');
-  const broken = makeRig(); broken.loadReject = true;
-  broken.popover.preload(); await flush();
-  eq(broken.fallbacks, [], 'a preload whose load fails is no click\'s failure: no menu pops by itself');
+  eq(cold.fallbacks, ['slow-load'], 'a window slower than the backstop: the native menu for that click');
+  cold.clock.advance(HIDDEN_DESTROY_MS);
+  ok(cold.win().destroyed, '…and a window that was never shown goes too');
+  const blur = makeRig(); const wb = blur.open(); blur.clock.advance(1000);
+  wb.blur ? wb.blur() : wb.emit('blur'); blur.clock.advance(HIDDEN_DESTROY_MS);
+  ok(wb.destroyed, 'hidden by a click elsewhere: the same');
 }
 {
   // Minor 2: the SAME payload object (the gate found nothing changed) is not re-sent.

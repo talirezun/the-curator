@@ -177,7 +177,7 @@ try {
   step('h1: an agent harness that saved here just now is never "Set up later" (Antigravity, C-3)', !/Set up later here:[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
   // v4.13.0 (N-5, words.js AS_OF_BACKUP): RETIRED BY NAME "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   step('m1: the other computer is "as of its backup ‹age›", shows only its save and the honesty ⓘ',
-    /MacBook Pro/.test(h1.other) && /as of its backup 20 min ago/.test(h1.other) && /last save exhibit-site 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
+    /MacBook Pro/.test(h1.other) && /as of its backup 20 min ago/.test(h1.other) && /exhibit-site · last save 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
     && !/\b(used|in use|Resumes|connected)\b/.test(h1.other), h1.other);
   step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(h1.subline), h1.subline);
   // Audit M1 (2026-12-10): Rename on Home was a dead button (no mount token). A REAL pointer press opens the drawer.
@@ -341,7 +341,7 @@ try {
           if (hs[0]) Object.assign(hs[0], { agent: hs[0].id + '/here-m', role: 'orchestrator', task: { project: 'exhibit-site', id: 'T-006', title: 'Filter chips', state: 'in-review', as: 'review' } });
           if (hs[1]) Object.assign(hs[1], { agent: hs[1].id + '/here-m', role: null, task: { project: 'exhibit-site', id: 'T-004', title: 'Results page', state: 'in-progress' } });
           const oc = (j.others || [])[0];
-          if (oc) { oc.route = 'lane'; oc.laneAt = new Date(Date.now() - 60000).toISOString(); const s = (oc.saves || [])[0]; if (s) Object.assign(s, { agent: s.harnessId + '/there-m', role: null, task: { project: 'exhibit-site', id: 'T-009', title: 'Highlight matches', state: 'in-progress' } }); }
+          if (oc) { oc.sentAt = new Date(Date.now() - 60000).toISOString(); j.lane = { on: true, trouble: null, sentAt: oc.sentAt, checkedAt: oc.sentAt, arrivedAt: oc.sentAt, openSince: null, backupConnected: true }; oc.route = 'lane'; oc.laneAt = new Date(Date.now() - 60000).toISOString(); const s = (oc.saves || [])[0]; if (s) Object.assign(s, { agent: s.harnessId + '/there-m', role: null, task: { project: 'exhibit-site', id: 'T-009', title: 'Highlight matches', state: 'in-progress' } }); }
           const s0 = oc && (oc.saves || [])[0];
           j.events = s0 && hs[0] ? [{ kind: 'task-moved', at, from: s0.harnessId + '/there-m', to: hs[0].id + '/here-m', id: 'T-006' }] : [];
           return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -374,10 +374,10 @@ try {
     }));
     step('v4.18: each agent shows its task (T-006 reviewing Filter chips · T-004 Results page · T-009 on the other computer)', a.tasks.some((t) => /T-006\s*reviewing Filter chips\s*In review/.test(t)) && a.tasks.some((t) => /T-004\s*Results page\s*In progress/.test(t)) && a.tasks.some((t) => /T-009\s*Highlight matches/.test(t)), JSON.stringify(a.tasks));
     step('v4.18: ONE Orchestrator tag, on the orchestrator\'s row', a.tags === 1 && /\/here-m$/.test(a.orchRow), JSON.stringify(a));
-    step('v4.18: the other computer reads "kept in step · 1 min ago"; the wires are laid', a.instep.some((t) => /kept in step · 1 min ago|kept in step · just now/.test(t)) && a.wires >= 2, JSON.stringify(a));
+    step('v4.18: the other computer reads "last change 1 min ago" (v4.19.0); the wires are laid', a.instep.some((t) => /last change (1 min ago|just now)/.test(t)) && a.wires >= 2, JSON.stringify(a));
     step('v4.18: the real event sent ONE token T-006 along an offset-path, and it has landed (gone, the line washed)', a.tokens.length === 1 && a.tokens[0].id === 'T-006' && /^path\(["']M/.test(a.tokens[0].path) && a.left === 0, JSON.stringify(a.tokens));
     step('v4.18: Needs you has ONE row for the project: "T-007 waits for your merge · T-005 asks you a question", Review…', a.need.length === 1 && /T-007 waits for your merge · T-005 asks you a question/.test(a.need[0]) && /Review…/.test(a.need[0]), JSON.stringify(a.need));
-    step('v4.18: the sentence above the map says who works on what ("… agents are working on exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
+    step('v4.18: the sentence above the map says who works on what ("… agents are working on project exhibit-site", picture 01)', /(Two|Three|Four|Five) agents are working on project exhibit-site\./.test(a.sentence), a.sentence.replace(/\s+/g, ' ').slice(0, 200));
     step('v4.18: in use now breathes (the one loop)', a.ring === 'hm-pc-breathe', a.ring);
     step('v4.18: the motion moves no box (CLS ' + Number(a.cls).toFixed(3) + ' ≤ 0.1)', a.cls <= 0.1, JSON.stringify(await page.evaluate(() => window.__clsSrc)));
     await delay(31500);
@@ -391,6 +391,63 @@ try {
       ring: (() => { const m = document.querySelector('.hm-pc-chip.is-live .hm-pc-mono'); return m ? getComputedStyle(m, '::after').animationName : ''; })() }));
     step('v4.18 reduced motion: no token, no offset-path animation; the lines say the end state; the ring is still', r.tokens === 0 && r.tasks >= 3 && r.ring === 'none', JSON.stringify(r));
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  }
+  // ── v4.19.0 (U3; pictures 01, 09): the one door, then people. Layered onto the real readings as above.
+  {
+    const layer = (lane, people) => `(() => { const of = window.fetch; const ago = (m) => new Date(Date.now() - m * 60000 - 5000).toISOString(); window.__teamAsked = 0;
+      const json = (v) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      window.fetch = async (u, o) => { const url = String(u && u.url ? u.url : u);
+        if (/\\/api\\/team\\//.test(url)) { window.__teamAsked++; return json({ ok: true, on: ${people}, repo: 'acme-demo/platform-brain', team: ${people} ? { brain: { id: 'c1', label: 'Platform team' }, connection: { checkedAt: ago(1) } } : null }); }
+        const r = await of(u, o);
+        if (/\\/api\\/presence(\\?|$)/.test(url) && r.ok) { const j = await r.clone().json();
+          j.lane = { on: ${lane}, trouble: null, sentAt: ago(3), checkedAt: ago(1), arrivedAt: ago(9), openSince: null, backupConnected: true }; j.events = [];
+          for (const c of j.others) { c.sentAt = ago(9); c.backupAt = c.backupAt || ago(1200); }
+          // What the real answer carries with a Team project (routes/computers.js): its people AND where their work travels.
+          if (${people}) j.teams = [{ domain: '${DOMAIN}', project: 'exhibit-site', brain: { id: 'c1', label: 'Platform team' }, repo: 'acme-demo/platform-brain', checkedAt: ago(1) }];
+          if (${people}) j.people = [{ person: 200, name: 'Ben Ito', asOf: ago(14), confirmation: 'confirmed', saves: [{ harnessId: 'codex', label: 'Codex', computer: 'ThinkPad', at: ago(20), domain: '${DOMAIN}', project: 'exhibit-site', role: null, task: null }] }];
+          return json(j); }
+        if (/\\/api\\/needs(\\?|$)/.test(url) && r.ok && ${people}) return json({ ok: true, rows: [{ key: 'offer:build:x', kind: 'offer', level: 'amber', domain: '${DOMAIN}', project: 'exhibit-site', title: 'Ana Kos asks you to do T-009 Highlight matches', detail: '14 min ago. Your agents do nothing until you accept.', ids: ['T-009'],
+          fix: { kind: 'page', label: 'Read the task…', target: { view: 'projects', tab: 'now', domain: '${DOMAIN}', project: 'exhibit-site', task: 'T-009' } } }] });
+        return r; }; })();`;
+    // One script at a time: each world replaces the one before it.
+    let last = null;
+    const world = async (lane, people) => { if (last) await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: last }); last = (await page.send('Page.addScriptToEvaluateOnNewDocument', { source: layer(lane, people) })).identifier; await home(); };
+    for (const w of [1440, 900, 600]) {
+      await page.setViewport(w, 1000, 1);
+      await world(false, false);
+      step('v4.19 ' + w + ': the backup node says why and holds the one door; no sideways scroll', await page.evaluate(() => { const d = [...document.querySelectorAll('#hm-keep-in-step')].filter((x) => x.getClientRects().length); return d.length === 1 && /handoffs travel only when you back up/.test(d[0].closest('.hm-pc-link').textContent); }) && await noSideways());
+    }
+    step('v4.19: no Team project: /api/team is never asked', await page.evaluate(() => window.__teamAsked) === 0);
+    await page.setViewport(1440, 1000, 1);
+    await world(false, false);
+    // pressAt scrolls the door to the middle of the screen first: the places are measured after that. Beside the open
+    // panel the page is narrower and folds (v4.17.1 A33: the chip wraps, the map stacks), so boxes may move; what must
+    // hold is the reader's place: the page does not scroll away, and closing puts every box back where it was.
+    const place = () => page.evaluate(() => ({ scroll: document.getElementById('main').scrollTop, presence: document.querySelector('.hm-presence').getBoundingClientRect().top, door: document.querySelector('#hm-keep-in-step').getBoundingClientRect().top }));
+    await page.evaluate(() => document.querySelector('#hm-keep-in-step').scrollIntoView({ block: 'center' }));
+    const was = await place();
+    await pressAt('#hm-keep-in-step');
+    await until('Setup at the lane’s card', () => { const d = document.querySelector('.su-dock'); return d && /Keep your computers in step/.test(d.textContent); }, null, 15000);
+    const opened = { ...(await place()), inPanel: await page.evaluate(() => document.querySelector('.su-dock').contains(document.activeElement)) };
+    step('v4.19: a real press on the door opens the existing card; the page does not scroll away; focus is in the panel', Math.abs(opened.scroll - was.scroll) <= 60 && opened.inPanel, JSON.stringify({ was, opened }));
+    await page.evaluate(() => { const b = document.querySelector('.su-dock [aria-label="Close Setup"]'); if (b) b.setAttribute('data-e2e-close', '1'); });
+    await pressAt('[data-e2e-close="1"]'); await delay(700);
+    const back = await place();
+    step('v4.19: closing Setup gives focus back to the door, and every box is where it was', await page.evaluate(() => document.activeElement && document.activeElement.id === 'hm-keep-in-step') && Math.abs(back.presence - was.presence) < 2 && Math.abs(back.door - was.door) < 2, JSON.stringify({ was, back }));
+    for (const w of [1440, 900]) {
+      await page.setViewport(w, 1200, 1);
+      await world(true, true);
+      const p = await page.evaluate(() => ({ routes: [...document.querySelectorAll('.hm-pc-route')].map((r) => r.textContent.replace(/\s+/g, ' ')), wires: document.querySelectorAll('.hm-pc-wires path').length, cls: window.__cls }));
+      step('v4.19 ' + w + ': two ways to travel, each beside what travels on it, wired; no layout shift', p.routes.length === 2 && /Your backup.*kept in step · checked/.test(p.routes[0]) && /Shared Brain “Platform team”.*Ben Ito.*as of their last update, 14 min ago/.test(p.routes[1]) && p.wires >= 4 && p.cls <= 0.1, JSON.stringify(p));
+      step('v4.19 ' + w + ': no sideways scroll', await noSideways());
+      await shot('v419-home-people-' + w);
+    }
+    await pressAt('[data-need="offer:build:x"] [data-hm-act="tasks"]');
+    // The page's own loader is a .prj-page too: the project is open when its first tab is drawn.
+    // Home itself stands a moment longer, fading in its own inert layer over the new page (app.js, the leaving layers).
+    await until('the project', () => !!document.querySelector('#view-root [data-prj-panel="now"]') && !document.querySelector('.cur-leaving'), null, 15000).catch(() => null);
+    const landed = await page.evaluate(() => ({ title: (document.querySelector('.prj-page h1') || {}).textContent || '', tab: !!document.querySelector('[data-prj-panel="now"]'), home: !!document.querySelector('.hm-page') }));
+    step('v4.19: Read the task… opens the project, on the tab with its tasks', /exhibit-site/.test(landed.title) && landed.tab && !landed.home, JSON.stringify(landed));
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));

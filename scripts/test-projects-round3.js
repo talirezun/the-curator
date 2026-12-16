@@ -43,6 +43,8 @@ import { wordDiff } from '../src/public/next/shared/diff.js';
 import { stepsTable } from '../src/public/next/shared/steps-table.js';
 import { handoff } from '../src/public/next/shared/handoff.js';
 import { button } from '../src/public/next/shared/button.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // v4.13.0: the kit tab is P4's What they read (read-page.js imports listbox/markdown, which import app.js: stubbed as test-what-they-read does).
@@ -150,8 +152,8 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   // "can’t be seen from here", with the static glyph'.
   const g = M.harnessGrid(d, { ...MW, pro: false });
   const sGrid = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, grid: g, files: [], notices: [] });
-  ok(g.computers.length === 2 && text(sGrid).includes(g.computers[1].name) && /setup not known here/.test(text(sGrid)) && !/Other computers/.test(text(sGrid)),
-    'Simple (a1): the other computer is a column of the grid, its saved cell says "setup not known here"');
+  ok(g.computers.length === 2 && text(sGrid).includes(g.computers[1].name) && /no save from there yet|Can continue/.test(text(sGrid)) && !/Other computers/.test(text(sGrid)),
+    'Simple (a1): the other computer is a column of the grid, each cell what a save there proves (v4.19.0)');
   // v4.17.0 (SIMPLIFY #4): Pro draws the table INSTEAD of the grid, and the grid's other-computer column joins the table.
   const pGrid = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, grid: M.harnessGrid(d, { ...MW, pro: true }), files: [], notices: [] });
   ok(!/Other computers/.test(text(pGrid)) && !/data-harness="/.test(pGrid) && new RegExp('<th scope="col"[^>]*>' + g.computers[1].name).test(pGrid), 'Pro names it as a column of the table (no grid, not a second row)');
@@ -162,7 +164,7 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   ok(/<th scope="col"[^>]*>Connected<small>its settings file<\/small>/.test(h) && /<th scope="row"/.test(h), 'a real table: the columns head the checks, the harness heads its row');
   ok(!/<b>x<\/b>/.test(h) && /&lt;b&gt;x&lt;\/b&gt;/.test(h), 'the name is escaped');
   throws(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: {}, end: { kind: 'fine' } }] }), 'an unknown state THROWS');
-  ok(/data-label="Saved from here"/.test(stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'off', text: 'not yet' } }, end: { kind: 'off' } }] })), 'at phone width each cell carries its column’s name (the legend survives the stack)');
+  ok(/data-label="Last read or save"/.test(stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'off', text: 'not yet' } }, end: { kind: 'off' } }] })), 'at phone width each cell carries its column’s name (the legend survives the stack)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -339,7 +341,7 @@ section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§8 S3 — the last-known reading: content-free, 0600, its own pair, never stale');
 {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'curator-setup-readings-'));
+  const dir = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-setup-readings-')));
   const paths = await import('../src/brain/paths.js');
   paths.__setUserDataDirOverride(dir);
   const R = await import('../src/brain/setup-readings.js');

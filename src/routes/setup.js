@@ -45,11 +45,12 @@ import {
   getSetupCustomTools, setSetupCustomTools, SETUP_CUSTOM_TOOL_RE, SETUP_CUSTOM_TOOLS_MAX,
 } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
+import { relPathOf } from '../brain/page-path.js';
 import { repoPlaceRefusal, reasonWords as setupReasonWords, defaultIO as setupDefaultIO } from '../brain/setup-install/index.js';
 import { installHome } from '../brain/mcp-install.js';
 import * as workingState from '../brain/working-state.js';
 import {
-  analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
+  analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, incomingMachine, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
@@ -63,7 +64,7 @@ import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
   inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
-  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS, lastCallMsOf, stillCallsHere, lostConnectionHere, proofHereOf,
 } from '../brain/in-use.js';
 
 const router = express.Router();
@@ -387,7 +388,10 @@ async function useFactsHere(machineRows = null) {
   // A32: the harnesses with their OWN settings file here (Setup's presence rule).
   const ownFile = (Array.isArray(machineRows) ? machineRows : [])
     .filter((r) => r && (r.files || []).some((x) => x && x.present === true && x.via === 'own')).map((r) => r.id);
-  return { sessions, open, connected, stamps, ownFile };
+  // v4.19.0 (F14): when each harness last read each project here (the log joined with what the app kept of it).
+  let reads = null;
+  try { reads = await (await import('../brain/project-reads.js')).projectReadsHere({ sessions, connected }); } catch { reads = null; }
+  return { sessions, open, connected, stamps, ownFile, reads };
 }
 
 /**
@@ -410,7 +414,9 @@ export function harnessesUsedHere(facts, project, nowMs) {
  * toFix[i].inUse = its tool's (an item with no tool — a project-wide need —
  * stays true: it is never demoted to Set up later). Never throws.
  */
-export async function attachInUse({ project, pairs, machineIds, result, facts = null, now: nowArg = null }) {
+export async function attachInUse({ domain = null, project: name, pairs, machineIds, result, facts = null, now: nowArg = null }) {
+  // v4.19.0: the project in ITS domain (validated by the route): one name in two domains is two projects.
+  const project = domain ? { domain, project: name } : name;
   const f = facts || await useFactsHere();
   const sessions = f.sessions;
   const norm = (h) => { try { const n = normaliseHarness(h); return n && n.id ? n.id : null; } catch { return null; } };
@@ -441,16 +447,20 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     if (f.stamps) {
       const last = lastCallMsOf(f.stamps, t.id);
       t.use.lastCallAt = last ? new Date(last).toISOString() : null;
-      t.use.callsHere = stillCallsHere(last, now);
+      // v4.19.0 (F17, owner T1): Antigravity's calls carry no name of their own (`other`), so the label alone said
+      // "Not connected here" beside "in use now". The ONE proof (in-use.js proofHereOf) also counts its save from here.
+      // …and an OPEN connection proves itself, however long ago its last call was: "open now" never stands beside "Not connected here".
+      t.use.callsHere = stillCallsHere(proofHereOf({ stamps: f.stamps, sessions, saves: savesHere, connected: f.connected || [] }, t.id).lastAt, now, u.openNow);
       // …and has it LOST its connection (Setup's need, the same predicate as
       // setup-overview connectFacts)? The page says so only where no entry is found.
-      t.use.lost = lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
+      t.use.lost = !t.use.callsHere && lostConnectionHere({ lastCallMs: last, nowMs: now, automatic: isAutomaticHere(t.id), ownFileHere: (f.ownFile || []).includes(t.id) });
     }
     // v4.18.0 (P8b): removed from THIS computer (Setup › Remove) and still no entry: not in use
     // here — the existing not-connected state, so no need, no ◆ and no skills notice for it.
     if (removedHere.has(t.id) && !(t.bridge && (t.bridge.state === 'ok' || t.bridge.state === 'fix'))) {
       t.use = { ...t.use, inUse: false, removedHere: true, lost: false, callsHere: false };
     }
+    if (f.reads && domain) t.readHereAt = f.reads.at(domain, name, t.id);
     byTool.set(t.id, t.use.inUse);
   }
   // v4.14.2: is the PROJECT in use here — by its own evidence only (a call that
@@ -462,6 +472,7 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     if (u.inUse) { projectWhy = u.why; break; }
   }
   result.projectUse = { inUse: projectWhy !== null, why: projectWhy };
+  if (f.reads && domain) result.readHereAt = f.reads.newest(domain, name);
   for (const f of result.toFix || []) {
     f.inUse = typeof f.tool === 'string' && byTool.has(f.tool) ? byTool.get(f.tool) : true;
   }
@@ -474,12 +485,16 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
  * else the default — never the raw OS name, which stays on /api/computers).
  * Never throws: with nothing readable the check names computers by host part.
  */
-export async function computerNamingFacts() {
+export async function computerNamingFacts(machines = []) {
   let computerFiles = [];
   let thisComputerName = null;
   try {
     const C = await import('../brain/computers.js');
-    try { computerFiles = await C.readComputerFiles(getDomainsDir()); } catch { computerFiles = []; }
+    // v4.19.0 (F7): a computer whose name file is still on GitHub is named from the copy this computer
+    // already fetched (knownComputerFiles: one local read, only when a save's computer has no file here).
+    const { installIdOfMachine } = await import('../public/next/shared/machine-name.js');
+    const ids = [...new Set((machines || []).map((m) => installIdOfMachine(String(m || ''))).filter(Boolean))];
+    try { computerFiles = await C.knownComputerFiles(getDomainsDir(), ids); } catch { computerFiles = []; }
     let setting = null;
     try { const { getComputerName } = await import('../brain/config.js'); setting = getComputerName(); } catch { setting = null; }
     let osName = '';
@@ -591,7 +606,10 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     // v4.12.0 (C-1 · C-2): the computer files and this computer's own name,
     // so the check groups sibling installs into one computer and its
     // sentences name computers as people named them. Reads only.
-    const { computerFiles, thisComputerName } = await computerNamingFacts();
+    // v4.19.0 (F7): the computers of this project's saves, and of the handoffs that wait on GitHub.
+    const own = new Set(mf.ids || []);
+    const { computerFiles, thisComputerName } = await computerNamingFacts(pairs.map((p) => p && p.machine)
+      .concat((Array.isArray(sync.incoming) ? sync.incoming : []).map((f) => incomingMachine(f, domain, project))).filter((m) => m && !own.has(m)));
     // v4.13.0 (N-6, §1.5, §6-2): which Claude row each Claude Code save is
     // credited to, and which harnesses were used or are open here.
     const facts = await useFactsHere(machineRows);
@@ -600,7 +618,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), harnessId: CLAUDE_CODE_ROW },
       { sessions: p && hereIds.has(p.machine) ? facts.sessions : [], connected: facts.connected },
     );
-    const usedHere = harnessesUsedHere(facts, project, Date.now());
+    const usedHere = harnessesUsedHere(facts, { domain, project }, Date.now());
     const usedElsewhere = [...harnessesUsedHere(facts, null, Date.now())].filter((h) => !usedHere.has(h));
     const result = collectProjectSetup({
       domain, project, pairs, machine: mf, machineRows, home: home(),
@@ -612,7 +630,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
     // (in-use.js), served on each tool and each fix. Display only; additive.
-    await attachInUse({ project, pairs, machineIds: mf.ids, result, facts });
+    await attachInUse({ domain, project, pairs, machineIds: mf.ids, result, facts });
     // Copyable entries and skill links on each row (v3.78.0).
     const launch = launchLine();
     const zips = skillsDir() ? SKILL_NAMES.map((n) => ({ name: n, href: `/api/setup/skills/${n}.zip` })) : [];
@@ -765,7 +783,8 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
     if (!rel || rel.startsWith(`..${path.sep}`) || rel === '..' || path.isAbsolute(rel)) {
       return refuse(403, 'outside_folder', 'That file is outside the project’s folder.');
     }
-    if (!allowed.has(rel) && !allowed.has(path.basename(realFile))) {
+    const relName = relPathOf(realRepo, realFile);   // `.github/…`, as the allow-list and git write it
+    if (!allowed.has(relName) && !allowed.has(path.basename(realFile))) {
       return refuse(403, 'not_allowed', 'That name points at a file that is not an instruction file.');
     }
     let fd = null;
@@ -836,7 +855,7 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
       }
       out.cap = { ...cap, at };
     }
-    out.git = await inspectGitFile(realRepo, rel).then((g) => ({ committed: g.committed ?? null, pushed: g.pushed ?? null, gitRepo: !!g.repo }));
+    out.git = await inspectGitFile(realRepo, relName).then((g) => ({ committed: g.committed ?? null, pushed: g.pushed ?? null, gitRepo: !!g.repo }));
     res.json(out);
   } catch (err) {
     console.error('Setup file read error:', err);

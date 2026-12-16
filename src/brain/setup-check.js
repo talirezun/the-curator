@@ -30,10 +30,13 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp } from './skill-versions.js';
+import { classifySkillFiles, classifySkillMdText, knownSkillVersions, readSkillStamp, shippedSkillsVersion, versionWords } from './skill-versions.js';
 import { resolveLocation, LOCATIONS as HARNESS_LOCATIONS } from './harness-locations.js';
 import path from 'node:path';
-import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
+import { CLAUDE_APP_NO_COPY_WORD, SKILLS_WORDS } from '../public/next/shared/words.js';
+import { shortMachineNames, groupComputers2 } from '../public/next/shared/machine-name.js';
+import { namedComputers } from './computers.js';
+import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
@@ -602,55 +605,145 @@ function readSkillFolder(dir) {
 const OS_SKILL_FILES = Object.freeze(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
 
 /**
- * v4.18.0 (P15) — THE CLAUDE APP'S OWN SKILLS, from its local copy.
- * MEASURED on the owner's Macs (2026-12-14): the Claude app keeps a copy of
- * the skills uploaded to your Claude account at
- * ~/.claude/skills/synced/<account>/<skill>/SKILL.md (SKILL.md only, beside a
- * `manifest.json` and a hidden `.bucket-<account>` file); community guides
- * say Claude Code downloads account skills there at sign-in. `~/.claude/skills`
- * itself is Claude Code (terminal)'s folder; `synced/` is the account's.
+ * v4.18.0 (P15), corrected v4.19.0 — THE CLAUDE APP'S OWN SKILLS, from its
+ * local copy. TWO places on macOS, judged by the NEWEST real copy per skill.
  *
- * READ-ONLY: this never writes, creates or deletes anything there. The
- * account folder's name holds the account and organisation ids — it never
- * leaves this function (no path, no name in the result).
+ * MEASURED on the owner's MacBook (2026-12-15, SKILL.md hashes against every
+ * release tag): the OLD place, ~/.claude/skills/synced/<account>/<skill>/SKILL.md,
+ * STOPPED CHANGING in October 2026 (its my-curator is v3.82.1, its
+ * curator-continuity v4.14.2). The account's uploaded skills are now delivered
+ * as PLUGINS, and the live copy is
+ *   ~/Library/Application Support/Claude/local-agent-mode-sessions/<id>/<id>/rpm/<plugin_id>/skills/<skill>/SKILL.md
+ * beside rpm/manifest.json ({lastUpdated, plugins: [{id, name, updatedAt,
+ * marketplaceKind: "account_uploads", ...}]}; one plugin per skill, its name
+ * the skill's name). Both skills there matched v4.17.1, uploaded 14 December.
+ * (Until 2026-12-15 this comment called the synced folder the live copy,
+ * "measured on the owner's Macs" on 2026-12-14; that was true only of the
+ * time before October, and is not true of the Claude app today.)
  *
- * macOS only. The Windows location is UNVERIFIED (by the same rule it would be
- * %USERPROFILE%\.claude\skills\synced, but nothing documents it and it was
- * never measured), so off macOS this returns `{unverified: true}` and the row
- * keeps "can't check here".
+ * THE RULE. Every real copy is a candidate with a TIME: a plugin copy's is the
+ * manifest's `updatedAt` (its file's time when that is missing, unparsable or
+ * more than a day in the future); a synced copy's is its file's time. Per
+ * skill the candidate with the LATEST time wins, whatever it says — an old
+ * leftover never outvotes a newer copy, and one that is older in time is never
+ * reported as current for being "better looking". Equal times: the copy that
+ * says the most is out of date wins (the cautious reading). Several accounts or
+ * organisations are just more candidates. Only a plugin the manifest LISTS,
+ * with marketplaceKind "account_uploads" and the skill's own name, counts; a
+ * listed plugin whose folder or SKILL.md is missing is skipped (the manifest
+ * alone proves nothing about its text). A manifest over 1 MB, not JSON or
+ * with no `plugins` list yields no plugin candidates; links are never followed
+ * at any step; every SKILL.md is capped at 4 MB.
  *
- * → null (no synced folder, or no Curator skill in it: "can't check here"),
- *   or `{skills: [{skill, status: 'current'|'older'|'changed', from?, to?}], missing: [names]}`.
+ * READ-ONLY and BOUNDED: it never writes, creates or deletes anything. The
+ * sessions folder holds the person's private Claude work, so this reads ONLY
+ * rpm/manifest.json and the SKILL.md of our two skills, and lists nothing but
+ * the id folders (UUID-shaped names, at most 20 per level) to find rpm/. The
+ * ids in those names (account, organisation) and the plugin ids never leave
+ * this function: no path, no name in the result.
+ *
+ * WINDOWS, MEASURED 2026-12-15 on the owner's computer (Claude app 19.9903.1.0,
+ * an MSIX package with a Developer signature; no classic installer):
+ *   %APPDATA%\\Claude\\rpm\\<id>\\<id>\\manifest.json
+ *   %APPDATA%\\Claude\\rpm\\<id>\\<id>\\<plugin_id>\\skills\\<skill>\\SKILL.md
+ * The same files, one level less (no sessions folder, so nothing private lies
+ * beside them), read under the same rules. There is no synced folder there. A
+ * Windows computer without that rpm folder (the Store's or the classic
+ * installer's app) and Linux are UNVERIFIED: `{unverified: true}`, and the row
+ * says "Not checked here".
+ *
+ * → null (neither place holds a copy of a Curator skill: "Not checked here"),
+ *   or `{skills: [{skill, status: 'current'|'older'|'changed', from?, to?}], missing: [names], here?: 'vX.Y.Z'}`
+ *   (`here`: the version of the skills THIS app ships, when it is a release).
  */
-export function claudeAccountSkillsCopy({ home, platform = setupPlatform(), repoSkills = null, known = knownSkillVersions() } = {}) {
-  if (platform !== 'darwin') return { unverified: true };
-  if (!home || !repoSkills) return null;
-  const root = path.join(home, '.claude', 'skills', 'synced');
-  let accounts;
+const ACCOUNT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PLUGIN_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+const SKILL_MD_MAX = 4 * 1024 * 1024;
+const MANIFEST_MAX = 1024 * 1024;
+const MAX_ID_FOLDERS = 20;
+const MAX_PLUGINS = 200;
+const dirIsPlain = (p) => { try { const st = lstatSync(p); return st.isDirectory() && !st.isSymbolicLink(); } catch { return false; } };
+/** A regular file (never a link) within `max` bytes → {buf, mtimeMs}, else null. */
+function readPlainFile(p, max) {
   try {
-    if (!lstatSync(root).isDirectory()) return null;
-    accounts = readdirSync(root).filter((n) => !n.startsWith('.')).sort();
+    const st = lstatSync(p);
+    if (!st.isFile() || st.size > max) return null;
+    return { buf: readFileSync(p), mtimeMs: st.mtimeMs };
   } catch { return null; }
-  const rank = { current: 3, changed: 2, older: 1 };
+}
+/** %APPDATA% of this home. One that is set and lies outside it is another person's or a runner's: never read. */
+function roamingOf(home, env) {
+  const own = path.join(home, 'AppData', 'Roaming');
+  const v = env && typeof env.APPDATA === 'string' ? env.APPDATA : '';
+  const low = (p) => path.resolve(p).toLowerCase() + path.sep;
+  return v && path.isAbsolute(v) && low(v).startsWith(low(home)) ? path.resolve(v) : own;
+}
+export function claudeAccountSkillsCopy({ home, platform = setupPlatform(), repoSkills = null, known = knownSkillVersions(), now = Date.now(), env = process.env } = {}) {
+  if (platform !== 'darwin' && platform !== 'win32') return { unverified: true };
+  if (!home || !repoSkills) return null;
+  const cands = new Map(SKILL_NAMES.map((n) => [n, []]));
+  const judge = (name, buf) => {
+    const c = classifySkillMdText(buf, repoSkills[name] || null, (known && known[name]) || []);
+    return { status: c.status, ...(c.from ? { from: c.from, to: c.to } : {}) };
+  };
+  // 1 · THE PLUGINS (the live place): sessions/<id>/<id>/rpm/manifest.json; on Windows rpm/<id>/<id>/manifest.json
+  const win = platform === 'win32';
+  const sessions = win ? path.join(roamingOf(home, env), 'Claude', 'rpm') : path.join(home, 'Library', 'Application Support', 'Claude', 'local-agent-mode-sessions');
+  if (win && (!dirIsPlain(path.dirname(sessions)) || !dirIsPlain(sessions))) return { unverified: true };
+  const idFolders = (dir) => { try { return readdirSync(dir).filter((n) => ACCOUNT_ID_RE.test(n)).sort().slice(0, MAX_ID_FOLDERS); } catch { return []; } };
+  if (dirIsPlain(sessions)) {
+    for (const a of idFolders(sessions)) {
+      if (!dirIsPlain(path.join(sessions, a))) continue;
+      for (const b of idFolders(path.join(sessions, a))) {
+        const rpm = win ? path.join(sessions, a, b) : path.join(sessions, a, b, 'rpm');
+        if (!dirIsPlain(path.join(sessions, a, b)) || !dirIsPlain(rpm)) continue;
+        const mf = readPlainFile(path.join(rpm, 'manifest.json'), MANIFEST_MAX);
+        let plugins = null;
+        try { plugins = JSON.parse(mf.buf.toString('utf8')).plugins; } catch { plugins = null; }
+        if (!Array.isArray(plugins)) continue;
+        for (const pl of plugins.slice(0, MAX_PLUGINS)) {
+          if (!pl || typeof pl !== 'object' || pl.marketplaceKind !== 'account_uploads') continue;
+          if (!SKILL_NAMES.includes(pl.name) || typeof pl.id !== 'string' || !PLUGIN_ID_RE.test(pl.id)) continue;
+          const pdir = path.join(rpm, pl.id);
+          if (!dirIsPlain(pdir) || !dirIsPlain(path.join(pdir, 'skills')) || !dirIsPlain(path.join(pdir, 'skills', pl.name))) continue;
+          const f = readPlainFile(path.join(pdir, 'skills', pl.name, 'SKILL.md'), SKILL_MD_MAX);
+          if (!f) continue;
+          const up = typeof pl.updatedAt === 'string' ? Date.parse(pl.updatedAt) : NaN;
+          const t = Number.isFinite(up) && up > 0 && up <= now + 86400000 ? up : f.mtimeMs;
+          cands.get(pl.name).push({ ...judge(pl.name, f.buf), t });
+        }
+      }
+    }
+  }
+  // 2 · THE OLD PLACE: ~/.claude/skills/synced/<account>/<skill>/SKILL.md
+  const synced = path.join(home, '.claude', 'skills', 'synced');
+  if (!win && dirIsPlain(synced)) {
+    let accounts = [];
+    try { accounts = readdirSync(synced).filter((n) => !n.startsWith('.')).sort().slice(0, MAX_ID_FOLDERS); } catch { accounts = []; }
+    for (const acc of accounts) {
+      if (!dirIsPlain(path.join(synced, acc))) continue;
+      for (const name of SKILL_NAMES) {
+        if (!dirIsPlain(path.join(synced, acc, name))) continue;
+        const f = readPlainFile(path.join(synced, acc, name, 'SKILL.md'), SKILL_MD_MAX);
+        if (f) cands.get(name).push({ ...judge(name, f.buf), t: f.mtimeMs });
+      }
+    }
+  }
+  const rank = { older: 1, changed: 2, current: 3 };
   const best = new Map();
-  for (const acc of accounts) {
-    const dir = path.join(root, acc);
-    try { if (!lstatSync(dir).isDirectory()) continue; } catch { continue; }
-    for (const name of SKILL_NAMES) {
-      const md = path.join(dir, name, 'SKILL.md');
-      let st;
-      try { st = lstatSync(md); } catch { continue; }
-      if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
-      let text;
-      try { text = readFileSync(md); } catch { continue; }
-      const c = classifySkillMdText(text, repoSkills[name] || null, (known && known[name]) || []);
-      const rec = { skill: name, status: c.status, ...(c.from ? { from: c.from, to: c.to } : {}) };
-      const prev = best.get(name);
-      if (!prev || rank[rec.status] > rank[prev.status]) best.set(name, rec);
+  for (const [name, list] of cands) {
+    for (const c of list) {
+      const p = best.get(name);
+      if (!p || c.t > p.t || (c.t === p.t && rank[c.status] < rank[p.status])) best.set(name, c);
     }
   }
   if (!best.size) return null;
-  return { skills: SKILL_NAMES.filter((n) => best.has(n)).map((n) => best.get(n)), missing: SKILL_NAMES.filter((n) => !best.has(n)) };
+  const here = shippedSkillsVersion(repoSkills, known);
+  return {
+    skills: SKILL_NAMES.filter((n) => best.has(n)).map((n) => { const { t, ...rec } = best.get(n); return { skill: n, ...rec }; }),
+    missing: SKILL_NAMES.filter((n) => !best.has(n)),
+    ...(here ? { here } : {}),
+  };
 }
 
 /** v4.18.0 (P15): the Claude app's skills update — the one-line re-upload hint (the app reads the account, never a folder we write). */
@@ -669,7 +762,8 @@ export function claudeAppSkillsState(copy) {
   const of = (st) => copy.skills.filter((x) => x.status === st).map((x) => x.skill);
   const older = of('older');
   const changed = of('changed');
-  const base = { source: 'claude-account', canUpdate: false, ...(copy.missing && copy.missing.length ? { missing: copy.missing.slice() } : {}) };
+  const have = versionWords(copy.skills.filter((x) => x.status === 'older'));
+  const base = { source: 'claude-account', canUpdate: false, ...(copy.missing && copy.missing.length ? { missing: copy.missing.slice() } : {}), ...(have ? { have } : {}), ...(copy.here ? { here: copy.here } : {}) };
   if (older.length) return { state: STATES.OPTIONAL, word: CLAUDE_APP_SKILLS_WORDS.older, older, ...(changed.length ? { newer: changed } : {}), hint: CLAUDE_APP_REUPLOAD_HINT, ...base };
   if (changed.length) return { state: STATES.OK, word: CLAUDE_APP_SKILLS_WORDS.changed, newer: changed, ...base };
   return { state: STATES.OK, word: CLAUDE_APP_SKILLS_WORDS.current, ...base };
@@ -776,11 +870,11 @@ export function skillsWritable(harnessId, home, platform = setupPlatform(), env 
  * v4.17.0 (contract §3.5.2): the skills STATUS one harness's copies add up to,
  * in the contract's shape — the one answer /checklist, /item and the Setup
  * readings give. `installed` = inspectSkills records; `need` = the skill
- * names this role needs (default both); `appVersion` = this app's version.
+ * names asked about (default both, as every screen does); `appVersion` = this app's version.
  *   current           every needed skill equals this app's copy        → ready
  *   older             one is an earlier shipped copy (still works)     → ready + quiet "Update available"
  *   newer-or-changed  one matches nothing known (newer, or edited)     → ready, never replaced unasked
- *   missing           a needed skill is absent or cannot load          → needs you ("No skills")
+ *   missing           a needed skill is absent or cannot load          → needs you ("No skills", "1 of 2 skills")
  * `version`: this app's for current; the newest release that shipped the
  * older copy; a newer copy's stamp when it has one; else null. Pure.
  */
@@ -793,7 +887,7 @@ export function skillsStatus(installed, { need = SKILL_NAMES, appVersion = null 
   const strip = (x) => (typeof x === 'string' ? x.replace(/^v/, '') : null);
   if (missing.length) {
     return { status: 'missing', version: null, appVersion, missing, state: 'needs-you',
-      words: { simple: 'No skills', pro: `Missing: ${missing.join(', ')}` } };
+      words: { simple: skillsAnswer({ installed }).word, pro: `Missing: ${missing.join(', ')}` } };
   }
   if (newer.length) {
     const stamp = (installed || []).map((s) => s && s.stamp).filter(Boolean).sort().pop() || null;
@@ -808,6 +902,49 @@ export function skillsStatus(installed, { need = SKILL_NAMES, appVersion = null 
   }
   return { status: 'current', version: appVersion, appVersion, state: 'ready', words: { simple: 'Ready', pro: `Current${appVersion ? ` (${appVersion})` : ''}` } };
 }
+
+/**
+ * v4.19.0 (F24) — THE ONE ANSWER to "what Curator skills does this agent have
+ * here", for the Agent harnesses page, the project page, Setup, Home and
+ * doctor. Every one of them shows `word`; none works it out again. Both skills
+ * are always meant: Setup installs both.
+ *
+ *   `sk`  a machine row's `skills` (collectMachineSetup): the copies found, and
+ *         for the Claude app what its local copy of the account says.
+ *   → { status, word, have: [names], missing: [names], older: [names] }
+ *     current      both here, this app's own                  "Up to date"
+ *     older        both here, one from an earlier release     "Update available"
+ *     newer        both here, one newer or changed by you     "Works" (the Claude app's account: "Changed")
+ *     part         one of the two                             "1 of 2 skills"
+ *     missing      none                                       "No skills"
+ *     not-checked  this computer cannot tell                  "Not checked here"
+ * `part` and `missing` are a need only for an agent in use on a project
+ * (`skillsNeedNow`); else they carry the quiet update mark. Pure.
+ */
+export function skillsAnswer(sk) {
+  const s = sk && typeof sk === 'object' ? sk : {};
+  const say = (status, x = {}) => ({ status, word: SKILLS_WORDS[status], have: [], missing: [], older: [], ...x });
+  const rest = (missing) => SKILL_NAMES.filter((n) => !missing.includes(n));
+  if (s.source === 'claude-account') {
+    const missing = Array.isArray(s.missing) ? s.missing.filter((n) => SKILL_NAMES.includes(n)) : [];
+    const older = Array.isArray(s.older) ? s.older.slice() : [];
+    const x = { have: rest(missing), missing, older };
+    if (missing.length) return say('part', x);
+    if (older.length) return say('older', x);
+    return Array.isArray(s.newer) && s.newer.length ? say('newer', { ...x, word: CLAUDE_APP_SKILLS_WORDS.changed }) : say('current', x);
+  }
+  const installed = (Array.isArray(s.installed) ? s.installed : []).map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name }));
+  // Nothing found where nobody could look (no known folder), or where the account may hold them: not "none".
+  if (!installed.length && s.state === STATES.CANT) return say('not-checked');
+  const v = skillsVerdict(installed);
+  const x = { have: rest(v.missing), missing: v.missing, older: v.older };
+  if (v.missing.length === SKILL_NAMES.length) return say('missing', x);
+  if (v.missing.length) return say('part', x);
+  if (v.notCompared.length) return say('not-checked', x);
+  return v.newer.length && !v.older.length ? say('newer', x) : v.older.length ? say('older', x) : say('current', x);
+}
+/** Is it amber? Only a skill that is not here, for an agent in use on a project. Pure. */
+export const skillsNeedNow = (answer, inUseOnProject) => !!answer && (answer.status === 'part' || answer.status === 'missing') && inUseOnProject === true;
 
 /** The quiet words of an older copy, and of a copy that matches nothing known (A9). */
 export const SKILLS_UPDATE_WORD = 'Update available · still works';
@@ -1269,6 +1406,20 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
   return rec;
 }
 
+/**
+ * v4.19.0 (F19): can this EARLIER section really stop an agent? ONE answer for
+ * the project page's need, the sidebar, Setup's file row and Home. Pure.
+ *   'domain'       the name is in two domains and the section names none: every call is refused
+ *   'antigravity'  a sentence Antigravity's service refuses, in a file it puts in its prompt
+ *   null           it still works: an optional update, never amber
+ * `a` = analyseInstructionText's answer (inspectInstructionFile).
+ */
+export function oldSectionStops(a, name) {
+  if (!a || a.updateReady !== true || a.current === true) return null;
+  if (a.domainMissing === true) return 'domain';
+  return a.antigravity === true && name !== 'CLAUDE.md' ? 'antigravity' : null;
+}
+
 /** At most this many words of a block are compared (the region runs to the next heading). */
 const COMPARE_MAX_WORDS = 3000;
 /**
@@ -1663,9 +1814,11 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
   const later = [];
   if (!home) return out;
   const usable = (p) => {
-    if (typeof p !== 'string' || !p.startsWith('/') || p.length > 1024 || p.includes('\0')) return null;
+    if (typeof p !== 'string' || !path.isAbsolute(p) || p.length > 1024 || p.includes('\0')) return null;
     const r = path.resolve(p);
-    if (!r.startsWith(`${home}/`)) return null;
+    // Under home, on Windows too (a `/` was asked of every path: none was offered there).
+    const rel = path.relative(home, r);
+    if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
     try { if (!statSync(r).isDirectory()) return null; } catch { return null; }
     return r;
   };
@@ -1676,7 +1829,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
     seen.add(p);
     if (typeof exclude === 'function' && exclude(p)) continue;
     const mk = readMarkerLine(p, { domain, project });
-    if (mk.namesThis) out.push({ path: p, display: tildeUnder(home, p), why: s.why, whyText: REPO_WHY_TEXT[s.why] || '' });
+    if (mk.namesThis) out.push({ path: p, display: setupDisplay(home, p), why: s.why, whyText: REPO_WHY_TEXT[s.why] || '' });
     else if (!mk.present && remotes.size) later.push(p);
   }
   // A folder with NO marker whose origin is the mirrored repository. One with
@@ -1684,7 +1837,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
   for (const p of later) {
     if (out.length >= REPO_CANDIDATE_MAX) break;
     const o = originRepoOf(p);
-    if (o && remotes.has(o)) out.push({ path: p, display: tildeUnder(home, p), why: 'git-remote', whyText: REPO_WHY_TEXT['git-remote'] });
+    if (o && remotes.has(o)) out.push({ path: p, display: setupDisplay(home, p), why: 'git-remote', whyText: REPO_WHY_TEXT['git-remote'] });
   }
   return out;
 }
@@ -1877,7 +2030,7 @@ export function collectMachineSetup(o = {}) {
       if (verdict.newer.length) skills.newer = verdict.newer.slice();
     }
     else if (accountHeld && t.id === 'claude-desktop' && claudeAppSkillsState(accountCopy)) skills = claudeAppSkillsState(accountCopy);
-    else if (accountHeld) skills = { state: STATES.CANT, word: 'can’t check here', note: 'held by your Claude account', ...(accountCopy && accountCopy.unverified ? { unverified: true } : {}) };
+    else if (accountHeld) skills = { state: STATES.CANT, word: t.id === 'claude-desktop' ? CLAUDE_APP_NO_COPY_WORD : 'can’t check here', note: 'held by your Claude account', ...(accountCopy && accountCopy.unverified ? { unverified: true } : {}) };
     else if (!roots.length) skills = { state: STATES.CANT, word: 'can’t check here', note: 'no known skill folder for this agent harness' };
     else skills = { state: STATES.NONE, word: 'not installed' };
     skills.roots = roots;
@@ -1891,7 +2044,15 @@ export function collectMachineSetup(o = {}) {
     // project's folder is set, so the evidence says which folder it skipped.
     skills.notLookedIn = repo ? [] : (a?.skillsTree?.roots || []).filter((r) => r && r.base === 'project').map(displayTemplate);
     skills.installed = installed;
+    // v4.19.0: which releases the older copies are and which this app ships, said the same on every surface ("v4.17.1 in this folder · v4.18.0 here").
+    if (skills.state === STATES.OPTIONAL && skills.source !== 'claude-account' && Array.isArray(skills.older)) {
+      const have = versionWords(installed.filter((i) => i.status === 'older' && skills.older.includes(i.skill)).map((i) => ({ from: i.knownFrom, to: i.knownTo })));
+      const here = shippedSkillsVersion(repoSkills, o.knownSkills || knownSkillVersions());
+      if (have) skills.have = have;
+      if (have && here) skills.here = here;
+    }
     if (accountCopy && !accountCopy.unverified) skills.accountCopy = accountCopy;
+    skills.answer = skillsAnswer(skills);
 
     // Hooks
     const hookFiles = t.hooks.filter((h) => h.kind === 'json').map((h) => {
@@ -2020,7 +2181,7 @@ export function collectProjectSetup(o) {
   const hereInstalls = new Set(o.machine?.installIds || []);
   for (const id of hereIds) { const i = installIdOf(id); if (i) hereInstalls.add(i); }
   // THIS COMPUTER, by installation id as well as by exact name (v3.78.0):
-  // `mac-17d23c` and `talis-macbook-pro-17d23c` are one install (D10), and an
+  // `mac-c04d6b` and `pat-macbook-pro-c04d6b` are one install (D10), and an
   // exact-name comparison called one of them another computer. The id-less
   // guard is tray-summary's: a bare hostname has no install id and matches
   // only exactly.
@@ -2041,7 +2202,7 @@ export function collectProjectSetup(o) {
   // v4.17.0 (SIMPLIFY #13, one computer, one name): the machines whose saves
   // only WAIT in the backup are resolved too, so a computer known here only by
   // its incoming handoffs is named by the same rule (its recorded name, else
-  // "Another computer") — never its raw machine id.
+  // "Unnamed computer") — never its raw machine id.
   const incomingMachines = (Array.isArray(o.sync && o.sync.incoming) ? o.sync.incoming : []).map((f) => incomingMachine(f, o.domain, o.project)).filter(Boolean);
   const resolved = resolveComputers({ machines: [...pairs.map((p) => p && p.machine), ...incomingMachines], files: computerFiles, hereInstalls, isHere, hereName });
   const machineRows = Array.isArray(o.machineRows) ? o.machineRows : [];
@@ -2216,14 +2377,17 @@ export function collectProjectSetup(o) {
       // v4.17.0 (A9): which skills are older (an optional update) or newer than this
       // app, and whether the installer can write the folder (the door: Update the skills).
       ...(m.skills.older ? { older: m.skills.older.slice() } : {}), ...(m.skills.newer ? { newer: m.skills.newer.slice() } : {}),
-      canUpdate: m.skills.canUpdate === true } : { state: STATES.CANT, word: 'can’t check here' };
+      ...(m.skills.have ? { have: m.skills.have } : {}), ...(m.skills.here ? { here: m.skills.here } : {}),
+      canUpdate: m.skills.canUpdate === true, answer: m.skills.answer } : { state: STATES.CANT, word: 'can’t check here' };
     // v4.13.0 (§1.5): the Claude app's skills live in your Claude account. A
     // marker and an ⓘ, never prose, never a fix — v4.18.0 (P15): unless its
     // local copy of the account's skills is here (macOS), judged by CONTENT
     // (claudeAccountSkillsCopy): "Up to date", "Update available · still
     // works" (+ the re-upload hint) or "Changed"; never a need.
     const appSkills = isClaudeApp ? claudeAppSkillsState(m && m.skills && m.skills.accountCopy) : null;
-    if (isClaudeApp) row.skills = appSkills || { state: STATES.CANT, word: 'can’t check here', info: 'claude-app-skills', ...(m && m.skills && m.skills.unverified ? { unverified: true } : {}) };
+    if (isClaudeApp) row.skills = appSkills || { state: STATES.CANT, word: CLAUDE_APP_NO_COPY_WORD, info: 'claude-app-skills', ...(m && m.skills && m.skills.unverified ? { unverified: true } : {}) };
+    // v4.19.0 (F24): the one answer, also for the Claude app and a row nobody could read.
+    if (isClaudeApp || !row.skills.answer) row.skills.answer = skillsAnswer(row.skills);
     if (m && m.skills.state === STATES.FIX && !isClaudeApp) {
       const it = skillsItem(id, label, m.skills, o.home || '');
       if (it) toFix.push(it);
@@ -2238,6 +2402,7 @@ export function collectProjectSetup(o) {
       // v4.18.0 (P15): the account copy, by skill — never its folder (the name holds account ids), never a reveal.
       if (appSkills) {
         const copy = m.skills.accountCopy;
+        if (appSkills.have) lines.push(`${appSkills.have} in your account${appSkills.here ? ` · ${appSkills.here} here` : ''}.`);
         for (const sk of copy.skills) lines.push(`${sk.skill} in the Claude app’s local copy of your Claude account’s skills: ${sk.status === 'current' ? 'the same as this app’s' : sk.status === 'older' ? `an earlier release’s${sk.to ? ` (${sk.from === sk.to ? sk.to : `${sk.from}–${sk.to}`})` : ''}, still works` : 'changed, or newer than this app — left as it is'}.`);
         for (const n of copy.missing || []) lines.push(`${n} is not in the Claude app’s local copy of your Claude account’s skills.`);
         if (appSkills.hint) lines.push(appSkills.hint);
@@ -2317,7 +2482,7 @@ export function collectProjectSetup(o) {
         // A section that still names this project in The Curator's lead sentence
         // is an earlier one the person changed: said as theirs, never as "old".
         Object.assign(row.block, { state: STATES.OK, word: best.section === 'twice' ? 'two working-state sections' : best.namesProject ? 'changed by you' : 'your own instructions', note: best.name, custom: true });
-      } else if (best.updateReady && !best.current && !(cap && best.blockPastCap) && best.domainMissing) {
+      } else if (oldSectionStops(best, best.name) === 'domain' && !(cap && best.blockPastCap)) {
         // An earlier text without the domain, for a name found in two domains: every call is refused.
         Object.assign(row.block, { state: STATES.FIX, word: 'doesn’t name the domain', note: best.name, updateReady: true, knownBlock: best.knownBlock });
         const domainsWord = Array.isArray(o.nameInDomains) && o.nameInDomains.length > 1 ? o.nameInDomains.join(' and ') : 'more than one domain';
@@ -2326,8 +2491,7 @@ export function collectProjectSetup(o) {
           simpleText: `The instruction file ${best.name} in ${repoDisplay} doesn’t say which domain ${project} is in, and that name is in ${domainsWord}, so ${label} can’t open it. Update it with one press.`,
           detail: 'Replace The Curator’s section with the current text (it names the domain), then commit and push.',
         }, blockFixes(best.name, 'Update The Curator instructions'));
-      } else if (best.updateReady && !best.current && !(cap && best.blockPastCap) && best.name !== 'CLAUDE.md'
-        && best.antigravity) {
+      } else if (oldSectionStops(best, best.name) === 'antigravity' && !(cap && best.blockPastCap)) {
         // v4.16.0 rev 2 — an earlier shipped text that holds the sentence Google
         // Antigravity's backend refuses ("if you are Claude Code"). In CLAUDE.md
         // that is only an update; in AGENTS.md / GEMINI.md Antigravity puts the
@@ -2618,14 +2782,15 @@ export function collectProjectSetup(o) {
     if (!waiting) continue;
     const c = g.installs.find((x) => x.waiting) || g.installs[0];
     const newest = g.installs.map((x) => x.newestSaveAt).filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
-    // SIMPLIFY #13: the computer's recorded name, else "Another computer" — never a raw machine id.
-    const name = g.name || 'Another computer';
+    // SIMPLIFY #13: the computer's recorded name, else "Unnamed computer" (v4.19.0, F7) — never a raw machine id.
+    const name = g.name || UNNAMED_COMPUTER;
+    const says = g.named === false && name.startsWith(UNNAMED_COMPUTER) ? `An ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name;
     toFix.push(item({
       kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting,
       ...(newest ? { at: newest } : {}),
-      computer: g.key, computerName: name,
-      text: `${name} saved a newer handoff; it’s waiting in your backup on GitHub.`,
-      simpleText: `${name} saved newer handoffs; they’re waiting in your backup on GitHub.`,
+      computer: g.key, computerName: name, ...(g.named === false && name.startsWith(UNNAMED_COMPUTER) ? { unnamed: true } : {}),
+      text: `${says} saved a newer handoff; it’s waiting in your backup on GitHub.`,
+      simpleText: `${says} saved newer handoffs; they’re waiting in your backup on GitHub.`,
       detail: 'Back up now before you start the agent.',
     }, [FIX.sync()]));
   }
@@ -2734,7 +2899,7 @@ export const FIX = Object.freeze({
   copyBlock: (file) => ({ kind: 'copy-block', label: 'Copy instructions', ...(file ? { file } : {}) }),
   command: (command, label, cwd, home) => ({
     kind: 'copy-command', command, label,
-    ...(cwd ? { cwd, cwdDisplay: tildeUnder(home, cwd) } : {}),
+    ...(cwd ? { cwd, cwdDisplay: setupDisplay(home, cwd) } : {}),
   }),
   copyMarker: () => ({ kind: 'copy-marker', label: 'Copy marker line', simpleLabel: 'Copy the project line' }),
   copySnippet: (tool) => ({ kind: 'copy-snippet', tool, label: 'Copy MCP entry', simpleLabel: 'Copy the setup text' }),
@@ -2920,8 +3085,8 @@ function skillsItem(id, label, skills, home) {
   if (!missing.length || !installed.length) return null;
   const folder = path.dirname(installed[0].dir);
   const hasLine = have.length ? `${label} has the ${have.join(' and ')} skill but not ${missing.join(' or ')}` : `${label}’s ${missing.join(' and ')} skill folder${missing.length === 1 ? ' is' : 's are'} there but cannot be loaded (no SKILL.md)`;
-  return item({ tool: id, kind: 'skills', reason: 'missing', skills: missing, folder, folderDisplay: tildeUnder(home, folder),
-    text: `${hasLine} (in ${tildeUnder(home, folder)}).`,
+  return item({ tool: id, kind: 'skills', reason: 'missing', word: skillsAnswer(skills).word, skills: missing, folder, folderDisplay: setupDisplay(home, folder),
+    text: `${hasLine} (in ${setupDisplay(home, folder)}).`,
     detail: `Download it and unzip it beside the other one, then start a new ${label} session.`,
     simpleText: `${hasLine}.`,
     simpleDetail: `Get it and unzip it beside the other one, then start a new ${label} session.`,
@@ -3050,7 +3215,7 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
   const where = s.thisMachine ? thisMachineText() : (s.machine || 'another computer');
   // Simple names the computer as the app does everywhere (travel-air, not
   // travel-air-9a8b7c) and never the agent's internal id (audit minor 4).
-  const whereSimple = s.thisMachine ? thisMachineText() : (machineShort || 'another computer');
+  const whereSimple = s.thisMachine ? thisMachineText() : machineShort && machineShort.startsWith(UNNAMED_COMPUTER) ? `an ${machineShort.charAt(0).toLowerCase()}${machineShort.slice(1)}` : (machineShort || 'another computer');
   const simpleText = `${label}’s last save (${when ? `${when}, ` : ''}on ${whereSimple}) went under “${s.scope}”, not under its own name.`;
   const fields = { tool: id, at: s.at, machine: s.machine || null, thisMachine: !!s.thisMachine, scope: s.scope };
   if (blockItem) {
@@ -3116,7 +3281,7 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
  *
  * A row is keyed by the installation id — the trailing id of
  * `<hostname-slug>-<install-id>` (`installIdOf`, tray-summary's rule, never a
- * copy). `mac-17d23c` and `talis-macbook-pro-17d23c` are the same install
+ * copy). `mac-c04d6b` and `pat-macbook-pro-c04d6b` are the same install
  * under two hostname spellings (working-state.js D10), so they are one row
  * with two names. A name with no install id (a pre-D9 bare hostname) is its
  * own row.
@@ -3220,9 +3385,9 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     // EXACT tie (two saves stamped in the same millisecond — the agent clock
     // is ISO with ms resolution), the name that is an install's CURRENT
     // machine id on this Mac wins (it carries today's hostname slug; an
-    // alias like `mac-17d23c` is a pre-D10 spelling), then plain lexical
+    // alias like `mac-c04d6b` is a pre-D10 spelling), then plain lexical
     // order. Before v3.79.0 a tie fell straight to lexical order, which puts
-    // `mac-…` ahead of `talis-macbook-pro-…` — the one way `test-setup-routes`
+    // `mac-…` ahead of `pat-macbook-pro-…` — the one way `test-setup-routes`
     // §9 could read the alias as primary.
     const cur = (n) => (currentIds.has(n) ? 1 : 0);
     const names = [...r.names.entries()]
@@ -3298,7 +3463,7 @@ export function resolveComputers({ machines = [], files = [], hereInstalls = [],
     };
     groups = [merged, ...groups.filter((g) => !g.here)];
   }
-  const names = computerNames(groups, { hereName });
+  const names = namedComputers(groups, { hereName });
   const groupOf = (machine) => {
     if (typeof machine !== 'string' || !machine) return null;
     const i = installIdOf(machine);

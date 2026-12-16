@@ -39,7 +39,7 @@ import {
 import { STALE_REMEDY } from '../brain/mcp-bridge-status.js';
 import { EXIT_OK, out, note, flagStr, flagBool, findMarker, resolveProjectForCli } from './resolve.js';
 import {
-  harnessTargets as setupHarnessTargets, inspectMcpFile, inspectHookFile, inspectSkills,
+  harnessTargets as setupHarnessTargets, inspectMcpFile, inspectHookFile, inspectSkills, skillsAnswer, claudeAccountSkillsCopy, claudeAppSkillsState, STATES,
   repoSkillHashes as setupRepoSkillHashes, skillCopyWords,
 } from '../brain/setup-check.js';
 import { markerDir } from './hook.js';
@@ -241,7 +241,7 @@ export async function collectDoctor(opts = {}) {
   const mine = whichAll('my-curator');
   const short = whichAll('curator');
   let selfPath = null;
-  try { selfPath = path.resolve(new URL('../../bin/curator.js', import.meta.url).pathname); } catch { selfPath = null; }
+  try { selfPath = fileURLToPath(new URL('../../bin/curator.js', import.meta.url)); } catch { selfPath = null; }
   report.binaries = {
     myCurator: mine,
     curator: short,
@@ -399,6 +399,9 @@ export async function collectDoctor(opts = {}) {
     if (roots.length) {
       try {
         row.skills = { roots, repoComparable: repoSkills !== null, installed: inspectSkills(roots, repoSkills) };
+        // v4.19.0 (F24): the one answer every screen gives; the Claude app's from its own copy of the account.
+        const copy = h.id === 'claude-desktop' ? claudeAppSkillsState(claudeAccountSkillsCopy({ home: HOME, repoSkills })) : null;
+        row.skills.answer = skillsAnswer(copy || (!row.skills.installed.length && adapter?.skillsTree?.accountHeld === true ? { state: STATES.CANT } : row.skills));
       } catch (err) { row.skills = { roots, error: err.message }; }
     }
     for (const t of h.mcp) {
@@ -584,6 +587,7 @@ function renderDoctor(r) {
     // Single live sessions, VERBATIM from the table — never a count.
     for (const o of h.observations || []) L.push(`    observed · ${o}`);
     if (h.skills) {
+      if (h.skills.answer) L.push(`    Curator skills: ${h.skills.answer.word}${h.skills.answer.missing.length ? ` (missing: ${h.skills.answer.missing.join(', ')})` : ''}`);
       if (h.skills.error) L.push(`    skills: could not be read (${h.skills.error})`);
       else if (!h.skills.installed.length && h.skillsAccountHeld) {
         L.push(`    skills: none under ${h.skills.roots.join(' or ')} — can't check from here: skills added to your `

@@ -147,6 +147,24 @@ try {
   L.noteWrite();
   const afterEdit = await sync.getStatus();
   ok(afterEdit.uncommittedCount === 1, 'an edit after the commit is seen through the kept copy', afterEdit);
+
+  // v4.18.2: a killed process leaves its kept-index folder; the next one sweeps the stale ones.
+  section('stale kept-index folders are swept');
+  const base = tmp('idlew-sweep-');
+  const mk = (name, ageH, file = true) => {
+    const d = path.join(base, name); fs.mkdirSync(d);
+    if (file) fs.writeFileSync(path.join(d, 'abc'), 'x');
+    const t = new Date(Date.now() - ageH * 3600 * 1000); fs.utimesSync(d, t, t); return d;
+  };
+  const oldDir = mk('curator-read-index-OLD123', 30);
+  const freshDir = mk('curator-read-index-NEW123', 1);
+  const otherOld = mk('curator-other-OLD123', 30);
+  const nearPrefix = mk('xcurator-read-index-OLD', 30);
+  const removed = sync.__sweepStaleReadIndexDirs(base);
+  ok(!fs.existsSync(oldDir) && removed.length === 1, 'a curator-read-index-* folder older than 24 hours is removed', removed);
+  ok(fs.existsSync(freshDir), 'a folder from the last 24 hours is kept (a live process may own it)');
+  ok(fs.existsSync(otherOld) && fs.existsSync(nearPrefix), 'a folder without exactly that prefix is never touched');
+  ok(Array.isArray(sync.__sweepStaleReadIndexDirs(path.join(base, 'does-not-exist'))), 'a missing base folder does not throw');
 } finally {
   for (const d of cleanup) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* */ } }
 }

@@ -183,7 +183,8 @@ try {
   step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   // v4.13.0 (N-5, §2 AS_OF_BACKUP): "as of its backup ‹age›".
   step('h1 G6: MacBook Pro "as of its backup 20 min ago"', /MacBook Pro/.test(h.other) && /as of its backup 20 min ago/.test(h.other), h.other);
-  step('h1 H1: MacBook Pro’s node says "1 newer handoff waiting on GitHub · Back up now brings it in"', /1 newer handoff waiting on GitHub · Back up now brings it in/.test(h.other), h.other);
+  // v4.19.0 (F3, picture 01): RETIRED BY NAME 'MacBook Pro’s node says "1 newer handoff waiting on GitHub"': the Needs-you row says it.
+  step('h1 F3: MacBook Pro’s node does not repeat what waits on GitHub', !/newer handoff/.test(h.other), h.other);
   step('h1 H8/E1: the newer handoffs are folded into ONE Backup row with Back up now — no "saved newer handoffs" row of its own', !h.needs.some((n) => /saved newer (notes|handoffs)/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer handoffs/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
   // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
   // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
@@ -195,7 +196,7 @@ try {
   // v4.12.1 Q1 (N-2 / F2): the checkout the knowledge folder sits in is THIS Mac.
   const titles = await page.evaluate(() => [...document.querySelectorAll('.hm-presence .hm-pc-title')].map((t) => t.textContent.trim()));
   step('h1 Q1: ONE "Mac mini" on Home — the source checkout is never "Mac mini · 2"', titles.filter((t) => /^Mac mini/.test(t)).length === 1 && !titles.some((t) => / · \d$/.test(t)) && titles.includes('MacBook Pro'), JSON.stringify(titles));
-  // v4.12.1 Q0 (F1): ONE count — the rail, Home's chip, its "Your backup" line.
+  // v4.12.1 Q0 (F1): ONE count — the rail and Home's chip.
   const one = await page.evaluate(() => {
     const chip = document.querySelector('.hm-page [data-hm-backup-count]');
     const btn = chip && chip.querySelector('[data-hm-act="back-up-now"]');
@@ -209,7 +210,8 @@ try {
   const rb = await railBadge();
   step('h1 Q0: Home’s chip says "◆ 15 changes since your last backup, 4 days ago" (a need: stale changes), and Home has ONE Back up now, secondary (v4.17.0 SIMPLIFY #5: the Needs-you row\'s when it has one)', one.chip === 15 && one.chipState === 'needs-you' && /15 changes since your last backup, 4 days ago/.test(one.chipWords) && one.backUpNowAll === 1 && one.backUpNow === 1, JSON.stringify(one));
   step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
-  step('h1 Q0: "Your backup" says the same 15', /15 changes (from this computer )?waiting/.test(one.line), one.line);
+  // v4.19.0 (pictures 01, 09): RETIRED BY NAME '"Your backup" says the same 15': the chip says the count, once; the node says how the connection stands.
+  step('h1: "Your backup" says how the connection stands, and repeats no count', /handoffs travel only when you back up/.test(one.line) && !/\d+ changes/.test(one.line), one.line);
   // Q4: the ⓘ of the other computer travels with its "as of" words.
   const tipGeo = await page.evaluate(() => {
     const w = document.querySelector('.hm-presence .hm-pc-node:not(.is-here) .hm-pc-asof-wrap');
@@ -255,7 +257,7 @@ try {
   }));
   step('a1 G3/G8: the columns are friendly names — "Mac mini", "MacBook Pro"', a1.cols[0] === 'Mac mini' && a1.cols.includes('MacBook Pro') && !a1.cols.some((c) => /-|^[a-f0-9]{6}$/i.test(c)), JSON.stringify(a1.cols));
   step('a1 G7: Antigravity saved here just now — in use, never "Set up later"', !a1.later.some((r) => /Antigravity/.test(r)) && a1.rows.some((r) => /Antigravity/.test(r)), JSON.stringify(a1.later));
-  step('a1 G6: MacBook Pro\'s last backup is the same as Home and Backup (20 min ago), never "isn\'t known here yet"', /20 min ago/.test(a1.body) && !/isn’t known here yet/i.test(a1.body), a1.body.slice(0, 400));
+  step('a1 G6: MacBook Pro\'s last backup is the same as Home and Backup (20 min ago), never "isn\'t known here yet"', /MacBook Pro\s*as of its backup 2[01] min ago/.test(a1.body) && !/isn’t known here yet/i.test(a1.body), a1.body.slice(0, 400));
   step('a1: no git words or slugs in Simple', !NOT_SIMPLE.test(a1.body), (a1.body.match(NOT_SIMPLE) || [])[0]);
   step('a1 H1: Claude Code’s MacBook Pro cell says its newer save waits on GitHub', a1.rows.some((r) => /^CC\s*Claude Code/.test(r) && /1 newer handoff waiting on GitHub · Back up now brings it in/.test(r)), JSON.stringify(a1.rows));
   await shot('a1-harnesses-simple');
@@ -515,7 +517,7 @@ try {
   step('R2: after Back up now no "newer handoff waiting on GitHub" is left on the other computer’s node', !after.waiting, JSON.stringify(after));
   step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no row tagged Backup in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
   step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
-  step('Q0 (a): "Your backup" says the same number', new RegExp('\\b' + a.chip + ' changes? (from this computer )?waiting').test(a.line), a.line);
+  step('Q0 (a): "Your backup" repeats no count (v4.19.0)', !/\d+ changes?/.test(a.line), a.line);
   await shot('h3-home-pending');
   await shotRail('rail-a-pending');
   await go('sync', backupReady);

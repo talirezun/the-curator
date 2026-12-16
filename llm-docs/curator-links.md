@@ -1,14 +1,14 @@
-# The Curator — where to find things
+# The Curator: where to find things
 
 This file is navigation only. It says which page in the GitHub repository answers a question, and gives the link. The repository is https://github.com/talirezun/the-curator.
 
 ## Where is the official website?
 
-The official website is https://mycurator.xyz — a one-page overview with downloads and this assistant.
+The official website is https://mycurator.xyz , a one-page overview with downloads and this assistant.
 
 ## Is there a video that shows The Curator?
 
-Yes — a 2-minute product video on YouTube: https://youtu.be/1QUIppY80x8
+Yes, a 2-minute product video on YouTube: https://youtu.be/1QUIppY80x8
 
 ## Where do I download the app?
 
@@ -46,11 +46,11 @@ Each row links straight to that section.
 | 3. Installation | Every install route, including manual | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#3-installation |
 | 3b. The Mac app and the browser install | Choosing between the two shapes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#3b-the-mac-app-and-the-browser-install |
 | 4. Get your API key (Gemini, Claude or OpenRouter) | Obtaining and pasting a key | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter |
-| 5. First run — the Setup panel | What the first launch shows | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5-first-run--the-setup-panel |
+| 5. First run: the Setup panel | What the first launch shows | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5-first-run--the-setup-panel |
 | 6. Starting and quitting | Launching, closing, restarting the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6-starting-and-quitting |
 | 6b. The menu bar icon (Mac app) | The optional macOS menu bar readout | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6b-the-menu-bar-icon-mac-app |
 | 7. Finding your way around | The left rail and screens | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7-finding-your-way-around |
-| 7. Projects — what the screen shows | A project's header, its tabs (Handoffs, Agent harnesses, What they read), Setup for this project | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows |
+| 7. Projects: what the screen shows | A project's header, its tabs (Handoffs, Agent harnesses, What they read), Setup for this project | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows |
 | 7c. Simple and Pro | The Pro switch: two layouts of one data model, and what is never Pro-only | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro |
 | 8. Add a source | Adding a PDF or article | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#8-add-a-source |
 | 8. What add keeps from a document full of numbers or technical detail | Key Facts, the one-time re-reading, model choice, limits, domain or Foundations | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail |
@@ -60,15 +60,16 @@ Each row links straight to that section.
 | 11. Read a wiki page | Browsing pages inside the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#11-read-a-wiki-page |
 | 12. See your knowledge graph in Obsidian | Opening the vault in Obsidian | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#12-see-your-knowledge-graph-in-obsidian |
 | 13. Three ways to talk to your knowledge | Ask, Obsidian and MCP compared | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp |
-| 13b. Working state — carrying context between sessions | Agent handoffs between sessions and computers | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13b-working-state--carrying-context-between-sessions |
-| 13b. Foundations — the files that travel with a project | A project's architecture and decisions, held word for word | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#foundations--the-files-that-travel-with-a-project |
+| 13b. Working state: carrying context between sessions | Agent handoffs between sessions and computers | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13b-working-state--carrying-context-between-sessions |
+| 13b. Foundations: the files that travel with a project | A project's architecture and decisions, held word for word | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#foundations--the-files-that-travel-with-a-project |
 | 13b. Start a project | Choosing where a new project's foundations live, and editing them | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#start-a-project |
 | 13c. Making capture real | The my-curator command, per-harness hooks, and the capture meter | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13c-making-capture-real--the-command-the-hooks-and-the-meter |
-| 5b. Connect an agent harness: what it needs, and what you do | The four pieces per computer and per project, the three routes, Connect it for me and Let my agent do it, the four automatic harnesses and Custom, instruction files, a second computer | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do |
+| 5b. Connect an agent harness: what it needs, and what you do | The four pieces per computer and per project, the three routes, Connect it for me and Let my agent do it, the five automatic harnesses and Custom, instruction files, a second computer | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do |
 | 13d. Several agent harnesses and several computers | Routes, a day with two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist |
 | 13d. What travels between your computers | Backup versus the project's git versus per-computer setup, a day on two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how |
 | 13e. Connecting an agent harness in the app | What a project's Agent harnesses tab shows (state only; Fix in Setup does the rest) | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-connecting-an-agent-harness-in-the-app |
 | 13f. Orchestrate a project | One agent plans Tasks, the others build; the six task states; the Tasks tab | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan |
+| 13g. Team projects | One list of tasks with people you trust: start, join, accept, leave, what the team sees | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13g-team-projects-working-with-other-people-v4190 |
 | 5b. Remove from this computer | Connect in reverse, with a preview and Undo for 30 days | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#remove-from-this-computer-v4180 |
 | 15. The fast lane | Handoffs and Tasks to your other computer in about 2 minutes, beside Backup | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180 |
 | 14. Daily workflow | A suggested routine for regulars | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#14-daily-workflow |

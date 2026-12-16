@@ -402,15 +402,12 @@ section('§5  Render helpers — the Sync view and the Shared Brain labels');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§6  tray F1 / F5 / F7');
+section('§6  Across projects: the busiest project may be one only the log knows');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   __setDomainsDirOverride(null);
   const pathsMod = await import('../src/brain/paths.js');
   const usage = await import('../src/brain/mcp-usage.js');
-  const tray = await import('../src/brain/tray-summary.js');
-  const model = await import('../desktop/lib/tray-model.js');
-  const menu = await import('../desktop/lib/tray-menu.js');
   const routes = await import('../src/routes/mcp.js');
 
   // One store project ("quiet", one saving session) and a LOG-ONLY project
@@ -430,29 +427,11 @@ section('§6  tray F1 / F5 / F7');
   fs.writeFileSync(LOG, lines.map((o) => JSON.stringify(o)).join('\n') + '\n');
   usage.__clearUsageCache();
 
-  const summary = await tray.getTraySummary({ limit: 20 });
   let app = null;
   await routes.usageHandler({ query: { include: 'projects' } }, { json: (o) => { app = o; } });
   ok(app && app.byProject.some((r) => r.project === 'retired' && r.inStore === false),
-    '6a: CONTROL — the app lists the log-only project, the busiest one');
-  eq(app.byProjectWindow.busiestSaved, 3, '6b: CONTROL — the app\'s denominator is 3');
-  eq(summary.capture.busiestSaved, app.byProjectWindow.busiestSaved,
-    '6c: F1 THE FIX — the tray names the SAME busiest figure (was 1: the store\'s projects only)');
-  eq(tray.busiestSavedOf([], false), null, '6d: …and with no log it is null, not 0');
-
-  eq(model.captureNoneInWindow(14), 'no logged connections · 14 d', '6e: F5 — the label is built from the payload\'s window');
-  eq(model.captureNoneInWindow(30), model.CAPTURE_NONE_IN_WINDOW, '6f: …and at 30 it is exactly the pinned wording');
-  eq(model.captureNoneInWindow(undefined), 'no logged connections', '6g: …and with no window it states none rather than guessing 30');
-
-  ok(typeof summary.readAt === 'string' && Number.isFinite(Date.parse(summary.readAt)), '6h: F7 — the summary carries its read time');
-  const snap = { ...summary, readAt: '2026-09-25T10:05:00' };
-  const m = model.buildTrayModel(snap, { now: new Date('2026-09-25T10:40:00') });
-  eq(m.readAtText, '10:05', '6i: the model carries the READ time');
-  eq(m.renderedAtText, '10:40', '6j: CONTROL — the render (hover) time is later');
-  const NOOPS = { onOpenScope() {}, onOpenMemory() {}, onOpenApp() {}, onOpenSettings() {}, onRowAction() {} };
-  const items = menu.flattenTrayMenu(menu.buildTrayMenuTemplate(m, NOOPS));
-  const stamp = items.find((i) => i && i.id === menu.ID_UPDATED_STAMP);
-  eq(stamp && stamp.label, 'Updated 10:05', '6k: F7 THE FIX — the menu stamp is when the figures were read, not the hover');
+    '6a: the app lists the log-only project, the busiest one');
+  eq(app.byProjectWindow.busiestSaved, 3, '6b: …and its denominator is 3');
   fs.rmSync(LOG, { force: true });
   usage.__clearUsageCache();
 }

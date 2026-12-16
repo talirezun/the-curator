@@ -23,8 +23,10 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'cst-cache-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'cst-cache-')));
 const UD = path.join(TMP, 'ud');
 process.env.CURATOR_TEST_USER_DATA_DIR = UD;
 process.env.HOME = path.join(TMP, 'home');

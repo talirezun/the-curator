@@ -114,6 +114,7 @@ const KNOWN = { 'my-curator': [{ from: 'v1.0.0', to: 'v1.2.0', files: hashes(OLD
 function setMyCurator(state) {
   rmSync(AG_ROOT, { recursive: true, force: true });
   mkdirSync(AG_ROOT, { recursive: true });
+  if (state === 'none') return;     // neither skill is there
   cpSync(path.join(SRC, 'curator-continuity'), path.join(AG_ROOT, 'curator-continuity'), { recursive: true });
   const at = path.join(AG_ROOT, 'my-curator');
   if (state === 'missing') return;
@@ -175,7 +176,7 @@ const counts = (d) => {
   const home = HM.homeNeeds({ now: NOW, projects: [{ domain: 'projects', project: 'ott', needs: kept.reasons, needRows: kept.rows, keptAt: new Date(NOW - 60000).toISOString(), lastWriteAt: null }] });
   return { needs: needs.length, kept: kept.count, home: HM.needsCount ? HM.needsCount(home) : home.length, needItems: needs, keptReasons: kept.reasons };
 };
-const P = { current: payload('current'), older: payload('older'), partial: payload('partial'), unknown: payload('unknown'), missing: payload('missing') };
+const P = { current: payload('current'), older: payload('older'), partial: payload('partial'), unknown: payload('unknown'), missing: payload('missing'), none: payload('none') };
 const N = Object.fromEntries(Object.entries(P).map(([k, d]) => [k, counts(d)]));
 for (const k of ['older', 'partial', 'unknown']) {
   eq(`${k}: the project page's needs = current's (${N.current.needs})`, N[k].needs, N.current.needs);
@@ -184,7 +185,7 @@ for (const k of ['older', 'partial', 'unknown']) {
   const ag = P[k].tools.find((t) => t.id === 'antigravity');
   ok(`${k}: no to-fix line about skills`, !P[k].toFix.some((f) => f.kind === 'skills'), P[k].toFix.map((f) => f.kind));
   ok(`${k}: no need names skills ("Skills old" / "No skills")`, !JSON.stringify(N[k].needItems).match(/Skills old|No skills|skills are old|older than the copy|skill but not/) && !JSON.stringify(N[k].keptReasons).match(/Skills old|No skills|skills are old|older than the copy|skill but not/), N[k].keptReasons);
-  eq(`${k}: the harness's own marker is not "needs-you" for its skills`, M.stepsRow(ag, P[k], { machineWord: 'computer' }).cells.curator.kind, 'ready');
+  eq(`${k}: the harness's own marker is not "needs-you" for its skills`, M.stepsRow(ag, P[k], { machineWord: 'computer' }).cells.curator.kind, ['older', 'partial'].includes(k) ? 'update' : 'ready');
   eq(`${k}: the harness state equals current's`, M.harnessState(ag, P[k], { machineWord: 'computer' }).kind, M.harnessState(P.current.tools.find((t) => t.id === 'antigravity'), P.current, { machineWord: 'computer' }).kind);
 }
 // The control: a MISSING skill is one more need everywhere (dumb cross-check).
@@ -192,7 +193,10 @@ eq('CONTROL missing: the project page has one more need', N.missing.needs, N.cur
 eq('CONTROL missing: the sidebar has one more', N.missing.kept, N.current.kept + 1);
 eq('CONTROL missing: Home has one more ◆', N.missing.home, N.current.home + 1);
 ok('CONTROL missing: the need says which skill is missing', JSON.stringify(N.missing.keptReasons).includes('but not my-curator'), JSON.stringify(N.missing.keptReasons));
-ok('CONTROL missing: its reason word is "No skills"', M.harnessState(P.missing.tools.find((t) => t.id === 'antigravity'), P.missing, { machineWord: 'computer' }).word === 'No skills', JSON.stringify(M.harnessState(P.missing.tools.find((t) => t.id === 'antigravity'), P.missing, { machineWord: 'computer' })));
+const wordOf = (k) => M.harnessState(P[k].tools.find((t) => t.id === 'antigravity'), P[k], { machineWord: 'computer' }).word;
+// F24: one of the two skills is "1 of 2 skills"; "No skills" only when neither is there.
+eq('CONTROL missing: my-curator gone, curator-continuity there → "1 of 2 skills"', wordOf('missing'), '1 of 2 skills');
+eq('CONTROL none: neither skill there → "No skills"', wordOf('none'), 'No skills');
 // Setup's Connect section reads `skills.installed` names (setup-connect.js): an older copy is found.
 {
   setMyCurator('older');
@@ -205,7 +209,7 @@ eq('the reason word of any skills item is "No skills"', [M.reasonWordOfItem({ ki
 {
   const sf = M.skillsFolders(P.older);
   const r = sf.find((x) => /\.gemini/.test(x.folder));
-  eq('Pro "Skills on this computer": an older copy is ✓ Works, with the quiet line', r && [r.kind, r.word, /update available · still works/.test(r.meta)], ['ready', 'Works', true]);
+  eq('Pro "Skills on this computer": an older copy is the quiet ↑ Update available (v4.19.0: one marker, one wording, never "Works")', r && [r.kind, r.word, /still works/.test(r.meta)], ['update', 'Update available', false]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -258,7 +262,7 @@ const shipped = Object.fromEntries(readdirSync(path.join(SRC, 'my-curator')).map
   const res = await applySetup(input(), {}, { expectBasis: preview.basis });
   eq('…applying writes nothing there', sig(f), before);
   ok('…its words say it is newer or yours, and that replacing would put back THIS app\'s older copy', /newer than this app, or has your own changes/.test(preview.items[0].words.simple) && /put back this app’s older copy/.test(preview.items[0].words.simple), preview.items[0].words);
-  ok('…and the result is not a write', !(res.results || []).some((r) => r.outcome === 'written' || r.outcome === 'created'), res.results);
+  ok('…and nothing is written over it; the OTHER skill, absent here, is added (v4.19.0, F24: Setup installs both)', !(res.results || []).some((r) => /my-curator$/.test(String(r.display)) && (r.outcome === 'written' || r.outcome === 'created')) && (res.results || []).some((r) => /curator-continuity$/.test(String(r.display)) && r.outcome === 'created'), res.results.map((r) => [r.display, r.outcome, r.reason]));
 }
 {
   // (b) a copy equal to a known version listed AFTER this app's copy (a newer release).
@@ -288,6 +292,9 @@ section('§6 known-skills.json carries this app\'s skills');
     const listed = (K[name] || []).some((v) => JSON.stringify(Object.keys(v.files).sort().map((k) => [k, v.files[k]])) === JSON.stringify(Object.keys(cur).sort().map((k) => [k, cur[k]])));
     ok(`${name}: this app's copy is a listed version (a copy from the release that shipped it reads current, never unknown)`, listed);
   }
+  const stamps = ['my-curator', 'curator-continuity'].map((n) => (/<!-- curator-skill (\d+\.\d+\.\d+) -->\n$/.exec(readFileSync(path.join(SRC, n, 'SKILL.md'), 'utf8')) || [])[1]);
+  const last = ['my-curator', 'curator-continuity'].map((n) => K[n][K[n].length - 1].to);
+  ok('both SKILL.md carry one stamp, the version of the newest listed copy', stamps[0] && stamps[0] === stamps[1] && last.every((v) => v === `v${stamps[0]}`), { stamps, last });
   const cc = (K['curator-continuity'] || []).map((v) => v.from);
   ok('curator-continuity lists the v4.16.0 version (d56c07b changed SKILL.md and examples.md)', cc.includes('v4.16.0'), cc);
 }

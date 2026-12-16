@@ -66,7 +66,7 @@ function pickRow(h, chosen) {
     inner: '<span class="su-radio" aria-hidden="true"></span>' + icon('harness', { size: 16 }) + '<b>' + esc(h.label) + '</b>' + (h.word ? '<span>' + esc(h.word) + '</span>' : '') });
 }
 
-function skillNames(role) { return role === 'knowledge' ? ['my-curator'] : ['my-curator', 'curator-continuity']; }
+const SKILLS = ['my-curator', 'curator-continuity'];   // both, always (v4.19.0, F24)
 function downloadAction(names) {
   const list = (Array.isArray(names) ? names : []).filter((n) => /^[a-z-]+$/.test(n));
   return { kind: 'secondary', label: list.length === 1 ? 'Download the skill' : 'Download the skills', attrs: { 'data-su-act': 'download-skills', 'data-su-skills': list.join(',') } };
@@ -107,7 +107,7 @@ function step1(st, ctx) {
     drawerSection({ label: 'Which agent harness?', body: list }) +
     (cards ? drawerSection({ label: 'What for?', body: cards }) : '<p class="su-line" data-never-pro>A custom agent harness is connected by a prompt you copy into it. Continue to get it.</p>') +
     (st.fault ? refusalHtml(st.fault, false) : '') +
-    mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy }, st.canBack ? { act: 'flow-back' } : null);
+    mainActs({ label: st.busy ? 'Checking…' : 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' }, disabled: !!st.busy });
 }
 
 function step2(st, ctx) {
@@ -115,13 +115,13 @@ function step2(st, ctx) {
   const label = st.label || 'it';
   if (st.planError) {
     return railHtml('Connect your AI agent', CONNECT_STEPS, 2) + refusalHtml(st.planError, pro) +
-      mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } }, { act: 'back' });
+      mainActs({ label: 'Preview again', id: 'su-replan', attrs: { 'data-su-act': 'continue' } });
   }
   const pm = planModel(st.plan, label, pro);
   const rows = pm.rows.map((r, i) => {
     const sub = pro && r.display && !r.refused ? (r.sub ? r.sub : r.display) : r.sub;
     const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen, word: r.word };
-    if (r.refused) row.action = r.upload ? downloadAction(skillNames(st.role)) : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
+    if (r.refused) row.action = r.upload ? downloadAction(SKILLS) : { kind: 'secondary', label: 'Copy the setup prompt', id: 'su-copy-plan-' + i, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
     return row;
   });
   // macOS, the Claude app's settings entry (I): refused while the app runs. Setup never quits it
@@ -152,7 +152,7 @@ function step2(st, ctx) {
     grp + pm.glosses.map((g) => '<p class="su-gloss" data-su-gloss>' + esc(g) + '</p>').join('') + lines + dirs + ext +
     (st.applyError ? refusalHtml(st.applyError, pro) : '') +
     saidLine(st.copied) +
-    mainActs(primary, { act: 'back' }) +
+    mainActs(primary) +
     (pro && pm.command ? '<pre class="su-pre">' + esc(pm.command) + '</pre>' : '') + (pro && dir === 'agent' && pm.prompt ? '<pre class="su-pre su-pre-prompt">' + esc(pm.prompt) + '</pre>' : '') + adds;
 }
 
@@ -198,7 +198,7 @@ export function cardBody(st, ctx) {
     nothing: pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : '',
     verb: running ? { label: 'Connect after quitting Claude', id: 'su-card-do', act: 'continue' }
       : pm.canConnect ? { label: 'Connect', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Connecting…' } : null,
-    download: pm.uploads ? { label: 'Download the skills', act: 'download-skills', attrs: { 'data-su-skills': skillNames(st.role).join(',') } } : null,
+    download: pm.uploads ? { label: 'Download the skills', act: 'download-skills', attrs: { 'data-su-skills': SKILLS.join(',') } } : null,
     agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
     applyError: st.applyError, said: st.copied,
   });
@@ -328,6 +328,8 @@ export const flow = {
     if (st.role === 'build' && !st.projects) await loadProjects(st, api);
     if (st.auto && st.step === 1 && !st.plan) { st.auto = false; await plan(st, api); }
   },
+  /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
+  back(st) { return st.card || st.step !== 2 ? null : 'back'; },
   html(st, ctx) {
     if (st.card) return cardBody(st, ctx);
     if (st.step === 2) return step2(st, ctx);

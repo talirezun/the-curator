@@ -277,7 +277,7 @@ try {
     await W.tick(B10);
     ok(/A10 #2/.test(headOf(await W.read(B10, 'curator', 'claude-code', { machine: A10.machine })) || ''), 'B receives it on its next tick');
     W.activate(B10);
-    ok(ctx && ctx.current && ctx.current.via === 'lane' && ctx.current.lane && ctx.current.lane.checkedAt, 'get_project_context says via lane and when the lane last checked', ctx && ctx.current && { via: ctx.current.via, lane: ctx.current.lane });
+    ok(ctx && ctx.current && ctx.current.via === 'lane' && ctx.current.lane && ctx.current.lane.lastArrivalAt, 'get_project_context says via lane and when something last arrived', ctx && ctx.current && { via: ctx.current.via, lane: ctx.current.lane });
   }
 
 } catch (err) {

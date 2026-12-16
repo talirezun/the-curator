@@ -42,12 +42,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { retire } from './test-helpers/domain-gone.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 
-const USER_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-truenum-user-'));
-const DOMAINS_DIR = mkdtempSync(path.join(os.tmpdir(), 'curator-truenum-domains-'));
+const USER_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-truenum-user-')));
+const DOMAINS_DIR = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-truenum-domains-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = USER_DIR;
 process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS_DIR;
 
@@ -268,6 +270,7 @@ section('3. F1 — the Delete confirm quotes the count read when it opened');
     // v3.73.0: the confirm's OTHER figures (projects, conversations, raw) —
     // unreadable here, so only the page count is in play, as before.
     loadDeletePreview: () => Promise.resolve(null),
+    teamsOfPreview: () => [],   // v4.19.0: pinned in test-next-domain-lifecycle §7g
     icon: () => '', escapeHtml, pluralize,
   });
   fns.openLifecycle('delete', state.domains[0]);

@@ -158,127 +158,33 @@ export function attachDialogToWindow({ platform, hasWindow = false, visible = fa
 }
 
 /**
- * How the tray icon is driven on this platform.
+ * How the tray icon is driven on this platform (v4.19.0).
  *
- * ── macOS (unchanged) ──────────────────────────────────────────────────────
- * A template image; the context menu is SET on the tray, so a left or right
- * click opens it; `mouse-enter` re-renders from memory so the ages are exact
- * when the menu appears; both clicks re-read the index and may ask GitHub.
+ * macOS: either click opens the native menu, POPPED after the reading
+ * (tray-reader.js), because a menu cannot change its rows while it is open. It is
+ * never `setContextMenu`: with a menu set, macOS opens it before our handler runs
+ * and Electron stops sending the click's mouse-up.
  *
- * ── Windows (v4.1.0, owner decision D1 2026-11-21) ─────────────────────────
- * A LEFT click opens the POPOVER (lib/tray-popover.js): a small window under
- * the icon that paints the Mac menu's own template as pages
- * (lib/tray-popover-model.js), so it carries every fact the Mac widget does.
- * A RIGHT click opens the NATIVE Windows menu (the v4.0.1 adapted menu,
- * lib/tray-menu-win.js), which is the Windows convention, the accessibility
- * path, and the popover's FALLBACK: a popover that cannot be built, loaded or
- * painted in time makes that left click pop the native menu instead.
- * (v4.0.0 had left click = window; v4.0.1 had both clicks = the native menu.)
+ * Windows (owner decision D1, 2026-11-21): a LEFT click opens the popover
+ * (tray-popover.js), which changes in place; a RIGHT click pops the native menu,
+ * the Windows convention, the accessibility path and the popover's fallback.
  *
- * The native menu is NOT set with `setContextMenu`; it is POPPED from the
- * right-click handler (and from the popover's fallback) with
- * `popUpContextMenu(menu)`, for two reasons:
- *
- *   1. Freshness. There is no "menu will open" event on a Tray. Popping it
- *      ourselves, the handler runs BEFORE the menu is shown, so the menu is
- *      rebuilt from the in-memory snapshot first and every age in it is exact
- *      at the moment it appears. This does not rely on `mouse-enter`, which
- *      Electron 43's typings list for win32 but which nobody on this project
- *      has seen fire on a Windows tray.
- *   2. A menu set with `setContextMenu` is opened by Electron's notify icon on
- *      a right click by itself, before our handler could rebuild it; and the
- *      popover's fallback needs the same kept menu to pop.
- *
- * Both clicks open the widget (popover or menu), so both are triggers for the
- * remote check (lib/tray-remote.js allows 'click' and 'right-click'), exactly
- * as on the Mac.
- *
- * A double-click is NOT wired: the first click has already opened the
- * popover, which takes the second. "Open The Curator" is the widget's own item.
- *
- * The icon is not a template (Windows does not tint tray icons): it is the
- * Mac glyph drawn in the taskbar's ink, chosen from the SYSTEM theme
- * (`iconTheme: 'system-integrated-ui'`, see lib/tray-icon-win.js).
+ * The icon is a template on the Mac; Windows does not tint, so there it is drawn
+ * in the taskbar's ink (tray-icon-win.js).
  */
 export function trayInteraction(platform) {
-  if (platform === 'win32') {
-    return Object.freeze({
-      templateImage: false,
-      setContextMenu: false,
-      popUpOnRightClick: true,
-      popUpOnLeftClick: false,
-      leftClick: 'popover',
-      remoteCheckOnLeftClick: true,
-      menuTheme: 'native-theme',
-      iconTheme: 'system-integrated-ui',
-    });
-  }
+  const win = platform === 'win32';
   return Object.freeze({
-    templateImage: true,
-    setContextMenu: true,
-    popUpOnRightClick: false,
-    leftClick: 'menu',
-    remoteCheckOnLeftClick: true,
-    menuTheme: 'apple-interface-style',
+    templateImage: !win,
+    leftClick: win ? 'popover' : 'menu',
+    menuTheme: win ? 'native-theme' : 'apple-interface-style',
+    iconTheme: win ? 'system-integrated-ui' : null,
   });
 }
 
-/**
- * The tray's click handlers, built from `trayInteraction(platform)` so the
- * suite EXECUTES the wiring main.js registers (Electron cannot run in
- * `npm test`; only this map's entries are handed to `tray.on`).
- *
- * Each handler, in order: open the widget where this platform opens it
- * (win32: the popover on a LEFT click, the native menu popped on a RIGHT
- * click), re-read the index (a deliberate act), then ask about the other
- * machines with the click's own trigger. darwin: exactly the v3.x handlers —
- * refresh, then the remote check — and nothing popped (the menu is set).
- *
- * @param {string} platform
- * @param {{popMenu: Function, refresh: Function, checkRemote: Function,
- *   showPopover?: Function}} fx  `showPopover` is required where the plan's
- *   leftClick is 'popover' (win32) and never called anywhere else
- * @returns {{click: Function, 'right-click': Function}}
- */
-export function trayClickHandlers(platform, fx) {
-  const ui = trayInteraction(platform);
-  const popover = ui.leftClick === 'popover';
-  for (const name of ['popMenu', 'refresh', 'checkRemote', ...(popover ? ['showPopover'] : [])]) {
-    if (!fx || typeof fx[name] !== 'function') {
-      throw new Error(`trayClickHandlers: ${name} must be a function`);
-    }
-  }
-  const handler = (trigger, opens, asks) => () => {
-    if (opens === 'popover') fx.showPopover();
-    else if (opens === true) fx.popMenu();
-    fx.refresh();
-    if (asks) fx.checkRemote(trigger);
-  };
-  return {
-    click: handler('click', popover ? 'popover' : ui.popUpOnLeftClick, ui.remoteCheckOnLeftClick === true),
-    'right-click': handler('right-click', ui.popUpOnRightClick, true),
-  };
-}
-
-/**
- * Windows truncates a tray tooltip at 127 UTF-16 units (NOTIFYICONDATA's
- * szTip is 128 including the terminator). Electron truncates silently, which
- * cuts mid-word with no sign anything is missing. Clamped here, at a word
- * boundary where one is near, with an ellipsis. The full text is always in the
- * menu one click away, so nothing is lost that the menu does not carry
- * (the v3.66.0 parity rule: no widget-only fact).
- *
- * darwin: returned unchanged.
- */
-export const WIN_TOOLTIP_MAX = 127;
-export function clampTrayToolTip(text, platform) {
-  const s = typeof text === 'string' ? text : '';
-  if (platform !== 'win32' || s.length <= WIN_TOOLTIP_MAX) return s;
-  const room = WIN_TOOLTIP_MAX - 1; // one unit for the ellipsis
-  let cut = s.slice(0, room);
-  const lastSpace = cut.lastIndexOf(' ');
-  if (lastSpace > room - 24) cut = cut.slice(0, lastSpace);
-  return cut.replace(/[\s·—,;:]+$/u, '') + '…';
+/** The handlers main.js gives to `tray.on`, built here so the suite executes them. */
+export function trayClickHandlers(platform, { openMenu, showPopover }) {
+  return { click: trayInteraction(platform).leftClick === 'popover' ? showPopover : openMenu, 'right-click': openMenu };
 }
 
 /**

@@ -53,8 +53,8 @@ try {
   const file0 = P.getTeamChoicesPath();
   ok(file0.startsWith(UD + path.sep) && !file0.includes(path.sep + 'domains' + path.sep), 'the file is in the user-data folder, outside domains/ (never synced)', file0);
   ok(TC.readTeamLeft().length === 0 && !fs.existsSync(file0), 'nothing settled yet: [] and no file written by a read');
-  const r1 = await TC.addTeamLeft(['projects/agentlink', '../etc/passwd', 'a/b/c', 42, 'projects/emerald-shield']);
-  ok(JSON.stringify(r1.left) === JSON.stringify(['projects/agentlink', 'projects/emerald-shield']) && r1.refused.length === 3, 'only "domain/project" keys are kept; the rest are refused and named', r1);
+  const r1 = await TC.addTeamLeft(['projects/agentlink', '../etc/passwd', 'a/b/c', 42, 'projects/silver-harbor']);
+  ok(JSON.stringify(r1.left) === JSON.stringify(['projects/agentlink', 'projects/silver-harbor']) && r1.refused.length === 3, 'only "domain/project" keys are kept; the rest are refused and named', r1);
   const disk = JSON.parse(fs.readFileSync(file0, 'utf8'));
   ok(disk.v === 1 && Array.isArray(disk.left) && Object.keys(disk).join() === 'v,left', 'a closed shape on disk: {v: 1, left: […]}', disk);
   ok((fs.statSync(file0).mode & 0o777) === 0o600, 'written 0600');

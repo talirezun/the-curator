@@ -176,7 +176,7 @@ export function statusChip(kind, o) {
  */
 // v4.17.0 (owner rule A9): 'Skills old' RETIRED — an older shipped skill still
 // works, so it is never a need (Setup says "Update available · still works").
-export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'No instructions',
+export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', '1 of 2 skills', 'No instructions',
   'Instructions old', 'Saves under another name', 'No save yet', 'Folder not set', 'Not connected here',
   // Audit m5: two kinds whose truth no word above said.
   'Wrong project', 'Instructions cut off',
@@ -225,6 +225,9 @@ export const MARKER_WORDS = Object.freeze({
     // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
     // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
     'To do', 'Canceled',
+    // v4.19.0 (contract §1.2, §10): connected here, nothing to fix, has not read or saved
+    // this project here yet. The ring, never amber: it is not a need. Retires 'Not here yet'.
+    'Ready to start',
     // v4.16.2: a harness connected here whose project is idle on this computer and
     // has no folder set (v4.15.0 idleFolder): quiet, not ◆ — nothing to fix now.
     'Folder not set']),
@@ -248,10 +251,14 @@ export const MARKER_WORDS = Object.freeze({
     // v4.17.0 (§3.7): a harness connected here that has not saved yet.
     'Waiting for its first handoff',
     // v4.18.0 (contract §1.1): a task whose work is there, nothing wrong.
-    'In review']),
+    'In review',
+    // v4.19.0 (Amendment O1): another person's change that GitHub has not confirmed
+    // yet is not followed. Quiet grey, never a warning.
+    'Waiting for GitHub to confirm']),
   // v4.17.0 (§3.7, owner A9): an OPTIONAL update — quiet, never ◆, never red:
   // the older version still works.
-  'update': Object.freeze(['Update available']),
+  // v4.19.0 (F24): skills that are not all here, for an agent that is on no project yet.
+  'update': Object.freeze(['Update available', '1 of 2 skills', 'No skills']),
   // v4.17.0 (§3.7): a fact about where a thing is, not a need — the project's
   // repository has it and this computer is behind or has not committed it.
   'info': Object.freeze(['Not committed yet', 'Older here']),

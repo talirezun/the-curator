@@ -9,7 +9,7 @@
  * exists and hash it, and nothing more. Generated from a description, the glyph
  * becomes ordinary code — the offline suite EXECUTES this module, decodes the
  * bytes back with the same zlib the encoder used, and asserts the actual pixel
- * coverage. That is the difference between "a file is present" and "the live
+ * coverage. That is the difference between "a file is present" and "the dotted
  * state really does differ from the idle state, in the middle of the mark, and
  * every pixel of it is black with only alpha varying".
  *
@@ -31,24 +31,13 @@
  * correct is necessary and not sufficient. The suite asserts that call by
  * source scan and says so in its NOT ENFORCED block.
  *
- * ── THE ONE BIT THE GLYPH CARRIES ──────────────────────────────────────────
+ * ── THE ONE BIT THE GLYPH CARRIES (v4.19.0) ────────────────────────────────
  *
- * A ring, always. A filled centre when an agent has written on THIS machine
- * within the live window. That is the whole vocabulary:
+ *   idle    ○   The Curator is running
+ *   needs   ◉   something needs you
  *
- *   idle   ○   The Curator is running
- *   live   ●   an agent is writing right now
- *
- * Deliberately NOT a badge count (a count of what?) and deliberately NOT an
- * animation (an animated glyph in a menu bar is the thing people uninstall apps
- * over). The third candidate state — "unseen since you last looked" — is a real
- * idea and is left alone: it is an open question the maintainer owns, and
- * inventing an answer to it here would put a behaviour in the bar that nobody
- * asked for.
- *
- * The glyph is also a LOCAL instrument. It never reflects whether another
- * machine has pushed something, because that question needs the network and
- * putting it in the bar would mean a background network timer for one bit.
+ * No number and no animation. The dot has no work of its own: it is set from
+ * readings taken for another reason (lib/tray-reader.js).
  */
 
 import { deflateSync } from 'node:zlib';
@@ -162,14 +151,14 @@ function coverage(px, py, size, test) {
  * a retina icon subtly not match its own low-resolution twin.
  *
  * @param {number} size    pixels
- * @param {'idle'|'live'} state
+ * @param {'idle'|'needs'} state
  */
 export function glyphMatrix(size, state) {
   const c = size / 2;
   const outer = size * 0.42;          // ring outer radius
   const inner = size * 0.42 - size * 0.115;  // ring inner radius (thickness ~11.5%)
-  const dot = size * 0.19;            // filled centre, live only
-  const filled = state === 'live';
+  const dot = size * 0.19;            // filled centre, only when something needs you
+  const filled = state === 'needs';
 
   const test = (x, y) => {
     const dx = x - c, dy = y - c;
@@ -199,7 +188,7 @@ export function glyphMatrix(size, state) {
  * @returns {{points:number, scale1:Buffer, scale2:Buffer}}
  */
 export function trayIconPngs(state) {
-  const s = state === 'live' ? 'live' : 'idle';
+  const s = state === 'needs' ? 'needs' : 'idle';
   return {
     points: ICON_POINTS,
     state: s,

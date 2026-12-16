@@ -32,7 +32,7 @@
  * by hand, recorded in docs/dev/decisions-knowledge.md), and serialising a 4 MB
  * report into the HTTP reply (about 150 ms, one block).
  */
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { createHash } from 'crypto';
@@ -40,6 +40,11 @@ import { fileURLToPath, pathToFileURL } from 'url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'curator-large-wiki-'));
+// v4.18.2: this world is ~47,000 files and was never removed. Remove it when the process ends,
+// however it ends (the suite finishes with process.exit, which still fires 'exit').
+const rmTmp = () => { try { rmSync(TMP, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* best effort */ } };
+process.on('exit', rmTmp);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(1));
 const DOMAINS = path.join(TMP, 'domains');
 mkdirSync(DOMAINS, { recursive: true });
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'user-data');

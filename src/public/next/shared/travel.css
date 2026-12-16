@@ -20,7 +20,6 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.kit-travel-live { margin-left: auto; text-transform: none; letter-spacing: 0; font: var(--type-body-sm); color: var(--text-3); }
 .kit-travel-pcs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
 .kit-travel-pcs.is-alone { grid-template-columns: 1fr; }
 .kit-travel-pc {

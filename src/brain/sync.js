@@ -2,7 +2,7 @@ import { execFile, execFileSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename, copyFile } from 'fs/promises';
-import { existsSync, readFileSync, realpathSync, lstatSync, statSync, rmSync, watch as fsWatch, constants as fsConstants } from 'fs';
+import { existsSync, readFileSync, readdirSync as readdirSyncFs, realpathSync, lstatSync, statSync, rmSync, watch as fsWatch, constants as fsConstants } from 'fs';
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
@@ -271,13 +271,20 @@ async function git(args, opts = {}) {
   // bumps the write epoch, so no kept status reading outlives it.
   const sub = subcommandOf(args);
   const site = callSite();
+  // v4.19.0: a fetch that moved no ref changed nothing a kept reading says, so
+  // it is not a write. Every page load asks GitHub once (and an open window
+  // every 10 minutes, the fast lane every 90 s): each used to drop every kept
+  // reading, and the Sync status was read twice per load. A fetch that FAILED,
+  // or moved a ref, still counts as a write.
+  const refsBefore = sub === 'fetch' ? refsFingerprint(opts.gitDir || currentGitDir()) : null;
+  const changed = (ok) => isWriteSubcommand(args) && !(ok && refsBefore !== null && refsFingerprint(opts.gitDir || currentGitDir()) === refsBefore);
   try {
     const { stdout, stderr } = await runLimited(() => execFileAsync('git', argv, {
       timeout: opts.timeout || 30000,
       cwd: ROOT,              // Explicit cwd prevents "getcwd: Operation not permitted" on macOS
       env: opts.env ? { ...GIT_ENV, ...opts.env } : GIT_ENV,
       windowsHide: true,
-    }), { site, sub }).finally(() => { if (isWriteSubcommand(args)) noteWrite(); });
+    }), { site, sub }).then((v) => { if (changed(true)) noteWrite(); return v; }, (e) => { if (changed(false)) noteWrite(); throw e; });
     return { stdout: stdout.trim(), stderr: stderr.trim() };
   } catch (err) {
     // exec's err.message includes stderr but NOT stdout. Git writes benign
@@ -336,6 +343,30 @@ let _readIndexCopiesMade = 0;
 function indexKey(p) {
   try { const st = statSync(p, { bigint: true }); return `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`; } catch { return null; }
 }
+const READ_INDEX_PREFIX = 'curator-read-index-';
+const READ_INDEX_STALE_MS = 24 * 60 * 60 * 1000;
+/**
+ * v4.18.2: the kept folder is removed only on a clean 'exit', so a process that was
+ * killed left one (about 900 KB) behind; 32 were found. Once, when this process makes
+ * its own, remove the ones with exactly this prefix older than 24 hours. Best effort,
+ * never throws. A live process whose folder was swept notices (existsSync) and makes a new one.
+ */
+export function __sweepStaleReadIndexDirs(base = tmpdir(), maxAgeMs = READ_INDEX_STALE_MS, now = Date.now()) {
+  const removed = [];
+  try {
+    for (const name of readdirSyncFs(base)) {
+      if (!name.startsWith(READ_INDEX_PREFIX)) continue;
+      try {
+        const dir = path.join(base, name);
+        const st = statSync(dir);
+        if (!st.isDirectory() || now - st.mtimeMs <= maxAgeMs) continue;
+        rmSync(dir, { recursive: true, force: true });
+        removed.push(name);
+      } catch { /* best effort */ }
+    }
+  } catch { /* best effort */ }
+  return removed;
+}
 async function keptIndexCopy(real) {
   const key = indexKey(real);
   if (!key) return null;
@@ -343,7 +374,8 @@ async function keptIndexCopy(real) {
   const have = _readIndex.copies.get(real);
   if (have && have.key === key && existsSync(have.copy)) return have.copy;
   if (!_readIndex.dir) {
-    _readIndex.dir = await mkdtemp(path.join(tmpdir(), 'curator-read-index-'));
+    __sweepStaleReadIndexDirs();
+    _readIndex.dir = await mkdtemp(path.join(tmpdir(), READ_INDEX_PREFIX));
     process.once('exit', () => { try { rmSync(_readIndex.dir, { recursive: true, force: true }); } catch { /* best effort */ } });
   }
   const name = createHash('sha256').update(real).digest('hex').slice(0, 16);
@@ -386,9 +418,9 @@ async function gitReadWorktreeDiff(args) {
 // (single flight: concurrent callers share one reading) and is NEVER served
 // stale for anything that changed:
 //   · the fingerprint — stat-only (no child): the sync git dir's HEAD, index,
-//     refs, packed-refs, config (where lastSyncAt lives), FETCH_HEAD,
-//     MERGE_HEAD, the settings file and the folder — a commit, a fetch, a
-//     merge, a recorded sync, a connect or disconnect is a new key at once;
+//     refs, packed-refs, config (where lastSyncAt lives), MERGE_HEAD, the
+//     settings file and the folder — a commit, a fetch that brought something,
+//     a merge, a recorded sync, a connect or disconnect is a new key at once;
 //   · the write epoch — every mutating /api request (server.js), every git
 //     WRITE subcommand run here (isWriteSubcommand), and every change the
 //     knowledge-folder watcher sees (an agent's save over the MCP, an
@@ -422,18 +454,23 @@ export function isWriteSubcommand(args) {
 function statKey(p) {
   try { const st = statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; }
 }
-/** Stat-only fingerprint of a sync git dir (no child process). */
-export function syncGitFingerprint(gitDir = currentGitDir()) {
+/** Stat-only: everything in a git dir a Sync status reading is made from. FETCH_HEAD is NOT (v4.19.0):
+ *  every fetch rewrites it, also one that brought nothing; what a fetch brings is a moved ref. */
+function refsFingerprint(gitDir) {
   const g = gitDir || '';
   const parts = [g];
-  for (const f of ['HEAD', 'index', 'packed-refs', 'config', 'FETCH_HEAD', 'MERGE_HEAD', 'ORIG_HEAD',
+  for (const f of ['HEAD', 'index', 'packed-refs', 'config', 'MERGE_HEAD', 'ORIG_HEAD', 'shallow', 'info/grafts', 'refs/replace', 'reftable/tables.list',
     'refs/heads', 'refs/heads/main', 'refs/remotes/origin', 'refs/remotes/origin/main']) parts.push(statKey(path.join(g, f)));
   return parts.join('|');
+}
+/** Stat-only fingerprint of a sync git dir (no child process). */
+export function syncGitFingerprint(gitDir = currentGitDir()) {
+  return refsFingerprint(gitDir) + '|' + statKey(path.join(gitDir || '', 'FETCH_HEAD'));
 }
 function statusFingerprint() {
   let dir = '';
   try { dir = getDomainsDir(); } catch { dir = ''; }
-  return [syncGitFingerprint(), statKey(currentConfigFile()), dir, statKey(dir)].join('#');
+  return [refsFingerprint(currentGitDir()), statKey(currentConfigFile()), dir, statKey(dir)].join('#');
 }
 
 // The knowledge-folder watcher: any change in the folder bumps the epoch.
@@ -456,6 +493,8 @@ function ensureFolderWatch() {
   } catch { _watch.ok = false; }
   return _watch.ok;
 }
+/** Watch the knowledge folder (the one watcher; a no-op when it is on). True when it is watched. */
+export function watchKnowledgeFolder() { return ensureFolderWatch(); }
 /** Is the knowledge folder watched (so the long lifetime applies)? */
 export function folderWatched() { return _watch.ok === true; }
 
@@ -479,11 +518,32 @@ let _statusCacheOn = process.env.CURATOR_STATUS_CACHE === '1';
 /** Keep status readings (see above). `false` turns it off and forgets them. */
 export function enableStatusCache(on = true) {
   _statusCacheOn = on === true;
-  if (!_statusCacheOn) { statusMemo.clear(); statusMemoWatched.clear(); }
+  if (!_statusCacheOn) { statusMemo.clear(); statusMemoWatched.clear(); _byRefs.clear(); }
+}
+
+// v4.19.0: what a status reading asks of git falls in two. The work-tree diff and the untracked
+// files can change without any file of the git dir changing: asked every time. Everything else (is
+// there a HEAD, an origin/main, which commits GitHub lacks, the recorded folder and last backup) is
+// made ONLY of files refsFingerprint() covers, so with the same fingerprint it has the same answer.
+// A reading that expired, or that a save dropped, therefore asks 2 questions, not 7. Kept only when
+// git really answered (a failure throws, or `whole` says so: never kept as "none") and nothing moved meanwhile. Only
+// in the app's server (_statusCacheOn); the sync operations' own checks never come through here.
+const _byRefs = new Map();   // question → { fp, value }
+async function keptByRefs(question, read, whole = () => true) {
+  if (!_statusCacheOn) return read();
+  const gitDir = currentGitDir();
+  const fp = refsFingerprint(gitDir);
+  const kept = _byRefs.get(question);
+  if (kept && kept.fp === fp) return kept.value;
+  const value = await read();
+  if (whole(value) && refsFingerprint(gitDir) === fp) _byRefs.set(question, { fp, value });
+  else _byRefs.delete(question);
+  return value;
 }
 
 /** TEST-ONLY: forget every kept status reading and the watcher. */
 export function __resetStatusCache() {
+  _byRefs.clear();
   statusMemo.clear(); statusMemoWatched.clear();
   _trailerFp = { key: null, value: null }; _incomingFp = { key: null, value: null }; _originFp = { key: null, value: null };
   try { if (_watch.watcher) _watch.watcher.close(); } catch { /* */ }
@@ -995,7 +1055,7 @@ async function reconcileRecordFiles(preMergeHead, opts = {}) {
     let current = null;
     try { current = await readFile(abs); } catch { /* removed since */ }
     if (!current || !current.equals(committed)) continue;   // changed since the merge: not ours to touch
-    const merged = mergeRecordFile(kind, base ? await showBlob(base, p, opts) : null, o, t);
+    const merged = mergeRecordFile(kind, base ? await showBlob(base, p, opts) : null, o, t, committed);
     if (merged.equals(committed)) continue;
     await writeFileAtomic(abs, merged);
     await gitArgv(['--literal-pathspecs', 'add', '--', p], opts);
@@ -2855,11 +2915,13 @@ async function recordSyncSuccess(gitDir) {
 }
 
 async function readLastSyncStamp() {
-  try {
-    const { stdout } = await git(['config', '--get', LAST_SYNC_KEY]);
-    const v = stdout.trim();
-    return v && Number.isFinite(Date.parse(v)) ? v : null;
-  } catch { return null; /* exit 1 = never recorded */ }
+  try { return await askLastSyncStamp(); } catch { return null; }
+}
+/** The same, but a git that did not answer throws: null is only "never recorded" (exit 1). */
+async function askLastSyncStamp() {
+  const { stdout } = await gitArgv(['config', '--get', LAST_SYNC_KEY], { okCodes: [1] });
+  const v = stdout.trim();
+  return v && Number.isFinite(Date.parse(v)) ? v : null;
 }
 
 const zList = (out) => String(out || '').split('\0').map((s) => s.trim()).filter(Boolean);
@@ -2901,8 +2963,7 @@ async function readUp() {
   // v4.17.1 (E4): the five questions countNotOnGitHub() and getPendingChanges()
   // both asked, asked ONCE — one work-tree diff (one index copy) whose
   // --name-status answers both the count and the list.
-  let head = true;
-  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
+  const { head, haveOrigin, unpushedCommits, committed } = await keptByRefs('up', readUpCommitted, (v) => v.whole);
   const work = new Map();        // uncommitted: path → change
   if (head) {
     const { stdout } = await gitReadWorktreeDiff(['diff', '--name-status', '-z', 'HEAD']);
@@ -2913,16 +2974,23 @@ async function readUp() {
   }
   const { stdout: untracked } = await gitRead(['ls-files', '-z', '--others', '--exclude-standard']);
   for (const p of zList(untracked)) work.set(p, 'new');
+  return { head, haveOrigin, unpushedCommits, work, committed: new Map(committed) };
+}
+/** The half of readUp() that only the git dir's own files decide (keptByRefs). `whole`: every question was answered, none by its failure. */
+async function readUpCommitted() {
+  let head = true;
+  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
   const committed = new Map();   // in commits GitHub does not have: path → change
   let haveOrigin = false;
   let unpushedCommits = null;
+  let whole = head;
   if (head) {
-    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; }
+    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; whole = false; }
     if (haveOrigin) {
       const { stdout: ahead } = await gitRead(['rev-list', '--count', 'origin/main..HEAD']);
       unpushedCommits = parseInt(ahead.trim(), 10) || 0;
       if (unpushedCommits > 0) {
-        const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
+        const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => { whole = false; return { stdout: '' }; });
         const base = baseOut.trim();
         const { stdout: names } = await gitRead(['diff', '--name-status', '-z', base ? `${base}..HEAD` : 'origin/main..HEAD']);
         for (const [p, change] of parseNameStatusZ(names)) committed.set(p, change);
@@ -2933,7 +3001,7 @@ async function readUp() {
       for (const p of zList(tracked)) committed.set(p, 'new');
     }
   }
-  return { head, haveOrigin, unpushedCommits, work, committed };
+  return { head, haveOrigin, unpushedCommits, committed, whole };
 }
 
 async function countNotOnGitHub(up = null) {
@@ -2963,13 +3031,13 @@ async function computeStatus() {
   try {
     const up = await readUp();
     const pending = await countNotOnGitHub(up);
-    const lastSync = await readLastSyncStamp();
+    const lastSync = await keptByRefs('last-sync', askLastSyncStamp).catch(() => null);
     // The folder this backup is bound to (the Sync page's Connection tab,
     // phase 5): the recorded curator.workTree, as recorded, plus a `~/...`
     // spelling for the screen. Null when nothing is recorded yet (an install
     // before v4.1.2 until its first sync) or the record cannot be read.
     let workTree = null;
-    try { workTree = await readRecordedFolder(); } catch { workTree = null; }
+    try { workTree = await keptByRefs('folder', readRecordedFolder); } catch { workTree = null; }
 
     return {
       configured: true,
@@ -3380,7 +3448,8 @@ async function runRemoteCheck(now, repoKey) {
     // unattended on a timer, so a hanging network must degrade to "unknown"
     // quickly rather than pin an open request for two minutes.
     await gitFetch(['origin', 'main'], { timeout: 30000 });
-    const incoming = await countIncoming();
+    // Nothing waiting, and no ref moved since that was counted: still nothing waiting.
+    const incoming = await keptByRefs('incoming', countIncoming, (v) => v.commits === 0);
     payload = {
       configured: true,
       remoteChecked: true,
@@ -5935,7 +6004,7 @@ export async function oldestPendingAt({ lastSync = null, up = null } = {}) {
   // v4.17.1 (E4): with the status's own reading, no commit GitHub lacks → no log to read.
   if (!up || (up.haveOrigin && up.unpushedCommits > 0)) {
     try {
-      const { stdout } = await gitArgv(['log', '--format=%cI', 'origin/main..HEAD'], { okCodes: [128] });
+      const { stdout } = await keptByRefs('ahead-dates', () => gitArgv(['log', '--format=%cI', 'origin/main..HEAD'], { okCodes: [128] }), (r) => r.code === 0);
       for (const line of stdout.split('\n')) { const t = Date.parse(line.trim()); if (Number.isFinite(t) && t < oldest) oldest = t; }
     } catch { /* none */ }
   }

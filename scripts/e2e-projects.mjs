@@ -200,6 +200,17 @@ try {
     const o = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (t, f, x) { if (this && this.nodeType === 1) reg.set(this, (reg.get(this) || 0) + 1); return o.call(this, t, f, x); };
   })();` });
+  // Whatever stands above the project's tabs must be there before them: a notice, a line or a longer sentence that lands
+  // later moves them under a press ("timed out waiting for tab now": the press met empty page; "This computer: …" came
+  // 29 px late on every load). Every load is watched, frame by frame, for its first 4 s; what moved them is named, and
+  // judged at the end. One thing is let through: the one sentence about the project finding its words, and with them its
+  // second line, in the first second. A narrower page (the Setup panel beside it) is another layout, not a late line.
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let last = null; const t0 = performance.now();
+    const say = () => { const p = document.querySelector('#view-root .prj-page'); const t = p && p.querySelector('[role="tablist"]'); const m = document.getElementById('main'); if (!t || !m) return null;
+      const h = (e) => Math.round(e.getBoundingClientRect().height); const head = p.querySelector('.kit-op') || p;
+      return { y: Math.round(t.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop), seen: Math.round(t.getBoundingClientRect().top) + ' seen, scrolled ' + Math.round(m.scrollTop) + ' of ' + m.scrollHeight + ', main at ' + Math.round(m.getBoundingClientRect().top) + ', root at ' + Math.round(document.getElementById('view-root').getBoundingClientRect().top) + ', inner ' + getComputedStyle(p.parentElement).paddingTop, w: m.clientWidth - parseFloat(getComputedStyle(m).paddingRight || 0), title: (p.querySelector('h1') || {}).textContent, above: [...m.children].filter((e) => e.id !== 'view-root').map((e) => e.id + ' ' + h(e)).concat([...head.children].slice(0, 4).map((e) => e.className + ' ' + h(e) + ' ' + (e.className === 'kit-op-tabs' ? '' : e.textContent.replace(/\\s+/g, ' ').slice(0, 130)))) }; };
+    const f = () => { const n = say(); if (n && last && n.w === last.w && n.title === last.title && Math.abs(n.y - last.y) > 1) { const l = JSON.parse(sessionStorage.getItem('e2e-moved') || '[]'); l.push({ ms: Math.round(performance.now() - t0), from: last, to: n }); sessionStorage.setItem('e2e-moved', JSON.stringify(l)); }
+      last = n; if (performance.now() - t0 < 4000) requestAnimationFrame(f); }; requestAnimationFrame(f); })();` });
   // v4.12.0: the CONTRACT's shapes for the routes package A adds (only on a 404).
   {
     const computers = JSON.parse(readFileSync(path.join(REPO, 'scripts/fixtures/presence-v412/computers.json'), 'utf8'));
@@ -261,15 +272,29 @@ try {
   const exists = (sel) => page.evaluate((x) => !!document.querySelector(x), sel);
   const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id || '', body: a === document.body, tab: a.getAttribute && a.getAttribute('data-kit-tab'),
     act: a.getAttribute && (a.getAttribute('data-setup-act') || a.getAttribute('data-prj-act')), inReader: !!(document.getElementById('reader-root') && document.getElementById('reader-root').contains(a)) } : null; });
+  // A reload that has HAPPENED: location.reload() returns while the old page still stands, so a wait for "the tabs are
+  // there" was met by the old page and the next press was lost with it (2026-12-15: "timed out waiting for tab now").
+  const reload = async () => {
+    await page.evaluate(() => { window.__oldPage = true; location.reload(); });
+    await until('the new page', () => window.__oldPage !== true && !!window.__curatorBooted, null, 30000);
+  };
   const setPro = async (on) => {
     await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.querySelector('.prj-page [role="tablist"]'), on ? 'on' : 'off', 30000);
     await delay(600);
   };
   const tab = async (id) => {
+    // A person presses a tab that stands still. (That nothing but the sentence moves it is judged at the end.)
+    const yOf = () => page.evaluate((x) => { const e = document.querySelector(x); return e ? Math.round(e.getBoundingClientRect().top) : null; }, '#prj-tab-' + id);
+    for (let i = 0, was = null; i < 20; i++) { const y = await yOf(); if (y !== null && y === was) break; was = y; await delay(120); }
     await pressAt('#prj-tab-' + id);
-    await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id);
+    await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id).catch(async (e) => {
+      // What stands there instead: a lost press is an app fault until this says otherwise.
+      throw new Error(e.message + ' — ' + JSON.stringify(await page.evaluate(() => ({ view: localStorage.getItem('curator-next-view'), panels: [...document.querySelectorAll('[data-prj-panel]')].map((x) => x.getAttribute('data-prj-panel')),
+        tabs: [...document.querySelectorAll('.prj-page [role="tab"]')].map((x) => x.id + ':' + x.getAttribute('aria-selected') + ':' + getComputedStyle(x).pointerEvents), moved: JSON.parse(sessionStorage.getItem('e2e-moved') || '[]').slice(-3), reader: !!document.querySelector('#reader-root .reader-panel'), dock: (document.getElementById('setup-dock') || {}).hidden,
+        focus: (document.activeElement || {}).id, main: ((document.getElementById('main') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 300) }))));
+    });
     await delay(400);
   };
   const drawerOpen = () => page.evaluate(() => {
@@ -509,7 +534,7 @@ try {
   await tab('agents');
   step('Agent harnesses: the steps table — the columns are the legend (P7-7)', await page.evaluate(() =>
     !!document.querySelector('table[data-part="steps-table"]') && /Connected/.test(document.querySelector('table[data-part="steps-table"] thead').textContent)
-      && /Saved from here/.test(document.querySelector('table[data-part="steps-table"] thead').textContent)));
+      && /Last read or save/.test(document.querySelector('table[data-part="steps-table"] thead').textContent)));
   step('Check again is on this tab (P7-11)', await exists('#prj-check-again'));
   step('the needs-you rows are not repeated here; the count stays on the tab (P7-3)', await page.evaluate(() => !document.querySelector('.kit-home-needs')));
   // v4.17.0 (owner A8): RETIRED BY NAME 'file chips + Copy the instructions + ›' — copying is Setup's (A6).
@@ -536,9 +561,9 @@ try {
   step('a harness row opens its drawer: kicker, title, marker + one line (P7-13)', await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-head .kit-mk')
     && !!document.querySelector('#reader-root .kit-drawer-state .kit-drawer-line')));
   await footCheck('the harness drawer');
-  step('…the four checks as status (no line) or the to-do rail, then groups with route labels', await page.evaluate(() =>
-    (!!document.querySelector('#reader-root .kit-drawer-checks') || !!document.querySelector('#reader-root [data-viz="steps"]'))
-      && /this computer only/i.test((document.querySelector('#reader-root .kit-drawer-grp-h') || {}).textContent || '')));
+  step('…what is already done, or the to-do rail', await page.evaluate(() =>
+    // v4.19.0 (12b, 12c): nothing missing → "Already done"; a part missing → the to-do rail.
+    (/Already done/i.test((document.querySelector('#reader-root .kit-drawer-grp-h') || {}).textContent || '') || !!document.querySelector('#reader-root [data-viz="steps"]'))));
   step('…one action per line', await page.evaluate(() => [...document.querySelectorAll('#reader-root .kit-drawer-row')].every((r) => r.querySelectorAll(':scope > .kit-drawer-row-act button').length <= 1)));
   await shot('drawer-r3-harness');
   await esc(); await closedReader();
@@ -741,7 +766,7 @@ try {
 
   // ── R7j. over the window: said in Simple, as a needs-you row with its one fix ──
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 8000, harnessEstimateTokens: 6000 }) }); });
-  await page.evaluate(() => location.reload());
+  await reload();
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
   await tab('now');
   await until('the measurement on Next session', () => [...document.querySelectorAll('.kit-home-need')].some((li) => /Over the window by ≈/.test(li.textContent)), null, 20000).catch(() => null);
@@ -761,7 +786,7 @@ try {
     step('…Esc gives focus to What they read’s Change window or budget link (never body)', !a.body && a.id === 'rd-change-budget', JSON.stringify({ fixId, a }));
   }
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 200000, harnessEstimateTokens: null }) }); });
-  await page.evaluate(() => location.reload());
+  await reload();
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
   await delay(800);
   await tab('now');
@@ -789,7 +814,7 @@ try {
   // v4.17.0 (SIMPLIFY #4): Pro draws the TABLE instead of the grid; the other computer is the table's column.
   step('R-a (table, live): in the other computer’s column, Antigravity’s save under "main" is NEUTRAL and Claude Code’s own-name save is ✓; the column is a friendly name (H5)', await page.evaluate(() => {
     const t = document.querySelector('table[data-part="steps-table"]'); if (!t) return false;
-    const heads = [...t.querySelectorAll('thead th')]; const ix = heads.findIndex((h, i) => i > 0 && /Saved from here/.test((heads[i - 1] || {}).textContent || ''));
+    const heads = [...t.querySelectorAll('thead th')]; const ix = heads.findIndex((h, i) => i > 0 && /Last read or save/.test((heads[i - 1] || {}).textContent || ''));
     if (ix < 0 || /studio-mini|-[0-9a-f]{6}/i.test(heads[ix].textContent)) return false;
     const rowOf = (re) => [...t.querySelectorAll('tbody tr')].find((tr) => re.test(tr.querySelector('th').textContent));
     const cellOf = (tr) => tr && tr.children[ix];
@@ -813,7 +838,7 @@ try {
   step('Simple: the other computer is a column of the grid, saying only what its saves prove (never this computer’s checks)', await page.evaluate(() => {
     const g = document.querySelector('[data-prj-panel="agents"] .prj-grid'); if (!g) return false;
     const cells = [...g.querySelectorAll('.prj-grid-slot[data-col="c0"]')];
-    return cells.length > 0 && cells.every((c) => /^(Saved |No save there)/.test(c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').trim())) && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"]'); }));
+    return cells.length > 0 && cells.every((c) => /^(Can continue|Saved |no save from there yet)/.test(c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').trim())) && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"]'); }));
   await shot('d-running');
   await tab('now');
   // Merge leftover a (2026-12-03): at 375 px a harness's state word was cut
@@ -882,7 +907,7 @@ try {
     execFileSync('git', ['init', '-q', repo]);
     const put = await page.evaluate(async (p) => (await fetch('/api/setup/projects/early-computing/lecture-series/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) })).status, repo);
     await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'lecture-series' })));
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('lecture-series’ first visit', () => !!document.querySelector('.prj-page .prj-rail') && /lecture-series/.test((document.querySelector('.kit-op-title') || {}).textContent || ''), null, 30000);
     await until('its setup check', () => !!document.querySelector('.prj-page .kit-home-needs') || !document.querySelector('.kit-mk-working'), null, 30000);
     await delay(800);
@@ -911,7 +936,7 @@ try {
     step('…no primary among the fixes (they are secondary doors)', fv.primaries <= 1 && !fv.fixPrimary, JSON.stringify(fv));
     await shot('j-running');
     await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'exhibit-site' })));
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('back on exhibit-site', () => !!document.querySelector('.prj-page [role="tablist"]') && /exhibit-site/.test((document.querySelector('.kit-op-title') || {}).textContent || ''), null, 30000);
     await delay(600);
   }
@@ -922,7 +947,7 @@ try {
       const t0 = performance.now(); const root = document.getElementById('view-root');
       const look = () => { const p = document.querySelector('.prj-panel'); if (p) window.__sk.push({ t: performance.now() - t0, sk: !!p.querySelector('.kit-sk-block'), empty: !p.textContent.trim() && !p.querySelector('.kit-sk-block') }); };
       if (root) new MutationObserver(look).observe(root, { subtree: true, childList: true }); });` });
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('Projects after a reload', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1500);
     const sk = await page.evaluate(() => (window.__sk || []).slice(0, 80));
@@ -1051,7 +1076,7 @@ try {
     agentSave('antigravity', 'Gallery map checked against the floor plan', 'Antigravity');
     // …and its skills are installed where Antigravity reads them (this app's own skills).
     for (const sk of ['my-curator', 'curator-continuity']) cpSync(path.join(REPO, 'skills', sk), path.join(ws.home, '.gemini/config/plugins/the-curator/skills', sk), { recursive: true });
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('exhibit-site, all set', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await tab('now');
     await until('its check', () => !!document.querySelector('.kit-ho-pick .kit-mk') && !document.querySelector('.kit-ho-pick .kit-mk-working'), null, 30000);
@@ -1083,7 +1108,7 @@ try {
     await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(2500);
     const side = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => {
-      const c = r.querySelector('.kit-count-need'); return [r.getAttribute('data-mem-project'), c ? Number((c.textContent.match(/\d+/) || ['0'])[0]) : 0]; })));
+      const c = (r.closest('.cur-sb-pair') || r).querySelector('.kit-count-need'); return [r.getAttribute('data-mem-project'), c ? Number((c.textContent.match(/\d+/) || ['0'])[0]) : 0]; })));
     await pressAt('#rail [data-view="home"]');
     await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]'), null, 20000);
     await delay(800);
@@ -1113,7 +1138,7 @@ try {
   {
     if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) await setPro(false);
     await page.setViewport(1440, 1000, 1);
-    await page.evaluate(() => { localStorage.setItem('curator-next-view', 'memory'); location.reload(); });
+    await page.evaluate(() => localStorage.setItem('curator-next-view', 'memory')); await reload();
     await until('the project page', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1200);
     // a1 — Simple's Agent harnesses tab is ONE grid + its link.
@@ -1128,7 +1153,7 @@ try {
       fix: !!document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-setup-door]'),
     }));
     step('a1: Simple is ONE grid (no steps table), this computer first, the other computer a column named by its friendly name', !a1.steps && a1.cols[0] === 'Mac mini' && a1.cols.includes('MacBook Pro'), JSON.stringify(a1));
-    step('a1: another computer says only what its saves prove; the honesty line is under the grid', a1.honesty && a1.other.every((t) => /^(Saved .*setup not known here|No save there)/.test(t)), JSON.stringify(a1.other));
+    step('a1: another computer says only what its saves prove; the honesty line is under the grid', a1.honesty && a1.other.every((t) => /^(Can continue.*saved |Saved |no save from there yet)/.test(t)), JSON.stringify(a1.other));
     step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(a1.line), a1.line);
     step('C-3: an agent harness not in use here reads "Set up later" in its cell, never ◆', await page.evaluate(() => {
       const r = document.querySelector('.prj-grid-tr.is-later'); if (!r) return false;
@@ -1181,7 +1206,7 @@ try {
     const LONG = 'The studio Mac in the gallery backoffice';
     writeComputerFile(LONG);
     const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__v412fx && (window.__v412fx.computers.others[0].name = ' + JSON.stringify(LONG) + ');' });
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('the relay', () => !!document.querySelector('.kit-relay text.kit-viz-t-name'), null, 30000);
     await delay(1500);
     const lab = await page.evaluate((full) => {
@@ -1196,7 +1221,7 @@ try {
     await setPro(false);
     // p2 — 375 px: no sideways scroll on Next session or Agent harnesses.
     await page.setViewport(375, 812, 2);
-    await page.evaluate(() => location.reload());
+    await reload();
     await until('the project page at 375', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1200);
     await tab('now');
@@ -1304,6 +1329,92 @@ try {
     // Put a complete save back on top, for anything after this block.
     saveNow({ project: 'exhibit-site', scope: 'antigravity', harness: 'antigravity', headline: 'V4161 clean save', nowState: 'All saved.' });
   }
+  // ═══ v4.19.0 (package U2): TASKS WITH SEVERAL PEOPLE (pictures 05 to 08c) ═══
+  // The route's answers are played in the page (the real routes over the real store are test-team-pages.js's);
+  // what only a browser can show is pressed here: layout, the half second, held keys, focus.
+  {
+    const { teamTasks, heldAnswer } = await import('./fixtures/team-v419/tasks.mjs');
+    const play = async (o) => page.evaluate((ans, held) => {
+      window.__teamFetch = window.__teamFetch || window.fetch; window.__answers = []; window.__tasksNow = ans;
+      window.fetch = async (u, q) => {
+        const url = String(u); const json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json' } });
+        if (/\/api\/memory\/[^/]+\/[^/]+\/tasks$/.test(url)) return json(window.__tasksNow);
+        if (/\/api\/team\/.*\/held\//.test(url) && (!q || q.method !== 'POST')) return json(held);
+        if (/\/api\/team\//.test(url) && q && q.method === 'POST') { window.__answers.push({ url, body: JSON.parse(q.body) }); return json({ ok: true, changed: true, sent: true, queued: false }); }
+        return window.__teamFetch(u, q);
+      };
+      document.dispatchEvent(new CustomEvent('curator:setup-changed'));
+    }, o, heldAnswer());
+    const said = () => page.evaluate(() => ((document.querySelector('#reader-root') || {}).textContent || '').replace(/\s+/g, ' '));
+    const closed = () => page.evaluate(() => (document.getElementById('prj-team-accept') || { getAttribute: () => null }).getAttribute('aria-disabled') === 'true');
+    const sent = () => page.evaluate(() => window.__answers.length);
+    await tab('now');
+    await play(teamTasks({ viewer: 'ben' }));
+    await until('the request', () => !!document.getElementById('prj-task-fix-T-009'), null, 10000);
+    step('07a: Ben is asked once, above; no row for it below', await page.evaluate(() => !document.getElementById('prj-task-T-009') && /Ana Kos asks you to do T-009 Highlight matches/.test(document.querySelector('.kit-home-needs').textContent)));
+    // Enter held down from this button: the drawer opens, and the same key must not accept.
+    await page.evaluate(() => document.getElementById('prj-task-fix-T-009').focus());
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    await until('the request drawer', () => !!document.getElementById('prj-team-accept'), null, 8000);
+    step('07b: focus is in the drawer, Accept is closed', (await active()).inReader && await closed());
+    await page.evaluate(() => document.getElementById('prj-team-accept').focus());
+    for (let i = 0; i < 12; i++) { await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', autoRepeat: true }); await delay(80); }
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    step('07b ★ a key held down from the page never accepts, also after the half second', await sent() === 0 && !(await closed()), JSON.stringify(await page.evaluate(() => window.__answers)));
+    await footCheck('the request');
+    await shot('team-07b');
+    // A text longer than the drawer: closed until it was read to its end.
+    await esc(); await closedReader();
+    const long = teamTasks({ viewer: 'ben' }); const note = Array.from({ length: 70 }, (x, i) => 'Line ' + (i + 1) + ' of a long request.').join('\n');
+    long.team.asked[0].note = note; long.team.asked[0].text = '8'.repeat(64);
+    await play(long); await delay(800); await pressAt('#prj-task-fix-T-009'); await delay(900);
+    step('07b: a long text is not read by its first lines', await closed());
+    await pressAt('#prj-team-accept'); await delay(200);
+    step('07b: a press then answers, and sends nothing', await sent() === 0 && /Read the text to its end first\./.test(await said()));
+    await page.evaluate(async () => { const s = document.querySelector('#reader-root .kit-drawer-scroll'); for (let y = 0; y < s.scrollHeight; y += s.clientHeight / 3) { s.scrollTop = y; await new Promise((r) => setTimeout(r, 620)); } s.scrollTop = s.scrollHeight; await new Promise((r) => setTimeout(r, 620)); });
+    step('07b: scrolled through at reading pace, it opens', !(await closed()));
+    // The tick brings another text while the drawer is open.
+    const other = JSON.parse(JSON.stringify(long)); other.team.asked[0].note = 'Something else now.'; other.team.asked[0].text = '7'.repeat(64);
+    await page.evaluate((x) => { window.__tasksNow = x; document.dispatchEvent(new CustomEvent('curator:setup-changed')); }, other);
+    await until('the new text', () => /Something else now\./.test(document.querySelector('#reader-root').textContent), null, 8000);
+    step('07b ★ another text closes it again and says so', await closed() && /The task changed while you were reading it\./.test(await said()) && await sent() === 0);
+    await delay(900);
+    await page.evaluate((x) => { window.__tasksNow = x; }, teamTasks({ viewer: 'ben', t9: 'accepted' }));
+    await pressAt('#prj-team-accept');
+    await until('the task in the list', () => !!document.getElementById('prj-task-T-009') && !document.querySelector('#reader-root .reader-panel'), null, 8000);
+    const a7 = await page.evaluate(() => window.__answers[0]); const f7 = await active();
+    step('07c: one answer, with the hash of the text on screen; the task is in the list and has the focus', await sent() === 1 && a7.body.text === '7'.repeat(64) && a7.body.answer === 'accepted' && f7.id === 'prj-task-T-009', JSON.stringify({ a7, f7 }));
+    // 08c
+    await play(teamTasks({ viewer: 'ana', t9: 'accepted', held: true, waiting: true }));
+    await until('the held change', () => !!document.querySelector('[data-prj-act="team-held"]'), null, 8000);
+    step('05: one line of the others’ times, and GitHub’s confirmation quietly beside it', await page.evaluate(() => document.querySelectorAll('.prj-team-line').length === 2 && /Cara: waiting for GitHub to confirm/.test(document.querySelector('.prj-tasks-head').textContent)));
+    await shot('team-08c');
+    await pressAt('[data-prj-act="team-held"]');
+    await until('the comparison', () => !!document.querySelector('#reader-root .prj-held'), null, 8000); await delay(800);
+    step('08c: whose line is whose, two choices, no violet', /Cara’s change/.test(await said()) && /Ben’s own/.test(await said()) && await page.evaluate(() => !document.querySelector('#reader-root .btn-primary')));
+    await shot('team-08c-drawer');
+    // The message about the press before still stands: never over this drawer's own buttons.
+    { const clear = [];
+      for (const w of [375, 900, 1440]) { await page.setViewport(w, 900, 1); await delay(300);
+        clear.push(await page.evaluate((ww) => { const bs = [...document.querySelectorAll('#reader-root .kit-drawer-foot button')]; const t = document.querySelector('.cur-toast');
+          return { w: ww, toast: !!t, buttons: bs.length, hit: bs.filter((b) => { const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h === b || b.contains(h); }).length, whole: !!t && t.getBoundingClientRect().left >= 0 && t.getBoundingClientRect().top >= 0 }; }, w)); }
+      step('08c: a message still on screen covers none of the drawer’s buttons, at 375, 900 and 1440', clear.every((c) => c.toast && c.whole && c.buttons > 0 && c.hit === c.buttons), JSON.stringify(clear)); }
+    await pressAt('#prj-team-decline'); await closedReader();
+    step('08c: Keep ignoring it is sent; focus never falls on the page itself', (await page.evaluate(() => window.__answers.at(-1).body.use)) === false && !(await active()).body);
+    for (const w of [900, 375]) { await page.setViewport(w, 900, 1); await delay(300); step('05 at ' + w + ' px: nothing scrolls sideways', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); }
+    await page.setViewport(1440, 900, 1);
+    await page.evaluate(() => { window.fetch = window.__teamFetch; document.dispatchEvent(new CustomEvent('curator:setup-changed')); });
+  }
+  { const moved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('e2e-moved') || '[]'));
+    // Each part above the tabs as "name height words": only a part whose HEIGHT changed can have moved them.
+    const size = (t) => t.split(' ').slice(0, 2).join(' ');
+    const named = (x, a, c) => x[a].above.filter((t) => !x[c].above.some((u) => size(u) === size(t)) && !/^kit-op-(body|tabs)/.test(t));
+    const late = moved.filter((x) => { const what = [...named(x, 'to', 'from'), ...named(x, 'from', 'to')]; return !(x.ms < 1000 && what.length > 0 && what.every((t) => /^kit-op-status/.test(t))); });
+    const kinds = {};
+    for (const x of late) { const k = `${x.to.w} px, ${x.to.y - x.from.y} px down: ` + (x.to.above.filter((t) => !x.from.above.includes(t) && !/^kit-op-(body|tabs)/.test(t)).join(' | ') || '(nothing named)') + ' WAS ' + x.from.above.filter((t) => !x.to.above.includes(t) && !/^kit-op-(body|tabs)/.test(t)).join(' | '); (kinds[k] = kinds[k] || []).push(x.ms); }
+    step('every load: once the project’s tabs are drawn, nothing that lands above them moves them', late.length === 0, late.length + ' times, named below (' + (moved.length - late.length) + ' were the sentence finding its words)');
+    for (const [k, v] of Object.entries(kinds)) console.log('      ' + v.length + ' × ' + k.slice(0, 420) + ' at ' + v.slice(0, 5).join(', ') + ' ms');
+    for (const x of late.slice(0, 4)) console.log('      at ' + x.ms + ' ms: ' + x.from.seen + ' → ' + x.to.seen); }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));

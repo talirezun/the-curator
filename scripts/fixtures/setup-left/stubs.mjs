@@ -14,7 +14,7 @@ const SECTION = ['## Working state', 'This project’s working state lives in Th
   'If the my-curator tools are missing: The Curator › Setup › Connect your AI agent.'].join('\n');
 
 const FACTS = {
-  'claude-desktop': { settingsFile: '~/Library/Application Support/Claude/claude_desktop_config.json', reads: null, skills: null, use: W('40 min ago') },
+  'claude-desktop': { settingsFile: '~/Library/Application Support/Claude/claude_desktop_config.json', reads: null, skills: 'not-checked', use: W('40 min ago') },
   'claude-code': { settingsFile: '~/.claude.json', reads: 'CLAUDE.md', skills: 'current', use: W('in use now') },
   codex: { settingsFile: '~/.codex/config.toml', reads: 'AGENTS.md', skills: 'older', use: W('2 days ago') },
   antigravity: { settingsFile: '~/.gemini/antigravity/mcp_config.json', reads: 'AGENTS.md', skills: 'current', use: W('5 days ago') },

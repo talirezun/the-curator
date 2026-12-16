@@ -223,7 +223,7 @@ try {
     const mcp = p.body.items.find((i) => i.id === 'mcp:codex');
     ok('Codex\'s entry: toml-append, add, ~/.codex/config.toml, words in both layouts', mcp && mcp.method === 'toml-append' && mcp.action === 'add' && mcp.target.display === '~/.codex/config.toml' && mcp.words.simple && mcp.words.pro);
     ok('the skill is planned', p.body.items.some((i) => i.id.startsWith('skills:my-curator') && i.action === 'add'));
-    ok('knowledge plans no continuity skill and no instructions', !p.body.items.some((i) => /continuity|instructions|marker/.test(i.id)));
+    ok('knowledge plans BOTH skills (v4.19.0, F24) and no instructions', p.body.items.some((i) => i.id.startsWith('skills:curator-continuity') && i.action === 'add') && !p.body.items.some((i) => /instructions|marker/.test(i.id)));
     ok('restart words, backup words and the command come with it', !!(p.body.restart && p.body.restart[0].words) && /30 days/.test(p.body.backupWords) && /^my-curator setup --harness codex/.test(p.body.otherWays.command));
     ok('the agent prompt rides along and holds no secret', typeof p.body.otherWays.prompt === 'string' && /my-curator setup --harness codex/.test(p.body.otherWays.prompt));
     ok('no executor-only field and no hash leaves', !JSON.stringify(p.body).includes('"_') && !/"file":/.test(JSON.stringify(p.body.items)));
@@ -515,13 +515,13 @@ fs.writeFileSync(f, JSON.stringify(d));
     const bq = `harness=codex&role=build&domain=${D}&project=${PJ}`;
     const build = await get(`/checklist?${bq}&since=${encodeURIComponent(writtenAt)}`);
     eq('build shows all five rows', build.body.rows.map((r) => r.id).join(), 'mcp,skills,instructions,brief,handoff');
-    ok('skills row: continuity missing → waiting with a copyable step', build.body.rows[1].state === 'waiting' && !!build.body.rows[1].copyStep);
+    ok('skills row: both are there since the first connect, so a project adds none', build.body.rows[1].state === 'ready', JSON.stringify(build.body.rows[1]));
     ok('instructions row: missing in AGENTS.md', build.body.rows[2].state === 'off' && /Missing in AGENTS\.md/.test(build.body.rows[2].words.simple));
     ok('brief row: saved', build.body.rows[3].state === 'ready' && build.body.rows[3].words.simple === 'Saved', JSON.stringify(build.body.rows[3]));
     ok('handoff row: not yet, it appears after Codex\'s first save', build.body.rows[4].state === 'waiting' && /after Codex's first save/.test(build.body.rows[4].words.simple));
     // connect build, then the instructions row turns current
     const pb = await call('POST', '/plan', { harness: 'codex', role: 'build', domain: D, project: PJ });
-    ok('build plan: continuity skill, the marker and AGENTS.md', ['skills:curator-continuity', 'marker', 'instructions:AGENTS.md'].every((p) => pb.body.items.some((i) => i.id.startsWith(p) && i.action === 'add')));
+    ok('build plan: the marker and AGENTS.md; the skills are in place already', ['marker', 'instructions:AGENTS.md'].every((p) => pb.body.items.some((i) => i.id.startsWith(p) && i.action === 'add')) && pb.body.items.filter((i) => i.id.startsWith('skills:')).every((i) => i.action === 'none'));
     ok('build plan words say the repository is not committed', /does not commit/.test(pb.body.repoWords || ''));
     fixture('plan-codex-build', pb.body);
     const ab = await call('POST', '/apply', { token: pb.body.token });
@@ -658,9 +658,9 @@ fs.writeFileSync(f, JSON.stringify(d));
     {
       const ca = await get('/checklist?harness=claude-desktop&role=knowledge');
       const sk = (ca.body.rows || []).find((r) => r.id === 'skills') || {};
-      ok('UX1-4: the Claude app\'s skills row is "can\'t be seen" and says download, then upload under Customize › Skills', sk.state === 'unknown' && /download the skill/.test(sk.words.simple) && /Customize › Skills › Upload a skill/.test(sk.words.simple), JSON.stringify(sk));
+      ok('UX1-4: the Claude app\'s skills row is "can\'t be seen" and says download, then upload under Customize › Skills', sk.state === 'unknown' && /download the two skills/.test(sk.words.simple) && /Customize › Skills › Upload a skill/.test(sk.words.simple), JSON.stringify(sk));
       ok('UX1-4: no code word in either layout', !/upload_only/.test(sk.words.simple + sk.words.pro), sk.words.pro);
-      ok('UX1-4: Knowledge downloads my-curator only (this install ships the skills)', Array.isArray(sk.download) && sk.download.join() === 'my-curator', JSON.stringify(sk.download));
+      ok('UX1-4: Knowledge downloads both too (v4.19.0, F24; this install ships them)', Array.isArray(sk.download) && sk.download.join() === 'my-curator,curator-continuity', JSON.stringify(sk.download));
       const cb = await get(`/checklist?harness=claude-desktop&role=build&domain=${D}&project=${PJ}`);
       const skb = (cb.body.rows || []).find((r) => r.id === 'skills') || {};
       ok('UX1-4: Build downloads both skills and says "the two skills"', Array.isArray(skb.download) && skb.download.join() === 'my-curator,curator-continuity' && /the two skills/.test(skb.words.simple), JSON.stringify(skb));

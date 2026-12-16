@@ -49,6 +49,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { buildWorld, SERVER_PRELOAD } from './fixtures/world-v412/world.mjs';
+import { makeFakeGithub } from './fixtures/fake-github.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -316,7 +317,10 @@ try {
   // ════════════════════════════════════════════════════════════════════════
   console.log('\nB · an existing person, Connect Codex with a fake vendor binary');
   const envB = { ...cleanEnv(), ...W.env, PATH: fakeBin + path.delimiter + (process.env.PATH || '') };
-  srvB = await startServer({ ...envB, CURATOR_E2E_FAKE_CODEX: path.join(fakeBin, 'codex') }, ['--import', path.join(REPO, 'scripts', 'fixtures', 'setup-e2e-preload.mjs')]);
+  // v4.19.0: a Team project is started against a fake GitHub on this computer (loopback only).
+  const gh = makeFakeGithub(); const anaGh = gh.account(100, 'ana-demo'); const ghToken = gh.token(anaGh); const strangerToken = gh.token(gh.account(300, 'cara-demo'));
+  gh.repo('acme-demo/search-team', { people: { 100: 'admin' }, empty: true }); gh.repo('acme-demo/open-place', { people: { 100: 'admin' }, isPrivate: false, empty: false });
+  srvB = await startServer({ ...envB, CURATOR_TEST_GITHUB_API: await gh.listen(), CURATOR_E2E_FAKE_CODEX: path.join(fakeBin, 'codex') }, ['--import', path.join(REPO, 'scripts', 'fixtures', 'setup-e2e-preload.mjs')]);
   const O = srvB.origin;
   await page.navigate(O + '/api/version');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark'); localStorage.setItem('curator-next-view', 'home'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
@@ -643,21 +647,22 @@ try {
   await until('the Claude app checklist', () => [...document.querySelectorAll('#setup-dock .kit-drawer-grp .kit-drawer-row')].some((r) => /Skills/.test(r.textContent)), null, 15000).catch(() => null);
   // v4.17.1: the connect flow is a level-2 page ("Back · Connect your AI agent"); while a row is not done nothing says "Connected".
   const hd = await page.evaluate(() => { const d = document.getElementById('setup-dock'); return { crumb: (d.querySelector('.su-crumb-t') || {}).textContent || '', text: d.textContent.replace(/\s+/g, ' '), ready: [...d.querySelectorAll('.kit-mk-ready')].map((m) => m.textContent.trim()) }; });
-  step('UX1-2: level 2 "Back · Connect your AI agent" (never the raw id), the outcome says a part was not done, never a green "Connected"', hd.crumb === 'Connect your AI agent' && /1 part was not done/.test(hd.text) && !hd.ready.includes('Connected') && !/\bConnected\b/.test(hd.text), JSON.stringify({ crumb: hd.crumb, ready: hd.ready }));
+  step('UX1-2: level 2 "Back · Connect your AI agent" (never the raw id), the outcome says a part was not done, never a green "Connected"', hd.crumb === 'Connect your AI agent' && /1 part was not done/.test(hd.text) && !hd.ready.includes('Connected') && !/\bConnected\b/.test(hd.text), JSON.stringify({ crumb: hd.crumb, ready: hd.ready, text: hd.text.slice(0, 900) }));
   step('UX1-2: the outcome names the Claude app', await page.evaluate(() => /Claude app: changed 1 thing on this computer\./.test((document.querySelector('#setup-dock .su-outcome') || {}).textContent || '')), await page.evaluate(() => (document.querySelector('#setup-dock .su-outcome') || {}).textContent));
   // UX1-4: the skills row says where the zips go, with no code word, and its press saves them.
   const skRow = await page.evaluate(() => { const r = [...document.querySelectorAll('#setup-dock .kit-drawer-grp[aria-label="Claude app on this computer"] .kit-drawer-row')].find((x) => /Skills/.test(x.textContent)); return r ? { text: r.textContent.replace(/\s+/g, ' '), btn: !!r.querySelector('[data-su-act="download-skills"]') } : null; });
   step('UX1-4: ONE Download press on screen (the checklist row; the outcome\'s "Not done" line names the part, its sentence once)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-act="download-skills"]').length === 1));
-  step('UX1-4: the Claude app\'s skills row says where they go (Customize › Skills › Upload a skill), no "(upload_only)", with "Download the skill"', !!skRow && skRow.btn && /Customize › Skills › Upload a skill/.test(skRow.text) && /Download the skill/.test(skRow.text) && !/upload_only/.test(skRow.text), JSON.stringify(skRow));
+  step('UX1-4: the Claude app\'s skills row says where they go (Customize › Skills › Upload a skill), no "(upload_only)", with "Download the skills"', !!skRow && skRow.btn && /Customize › Skills › Upload a skill/.test(skRow.text) && /Download the skills/.test(skRow.text) && !/upload_only/.test(skRow.text), JSON.stringify(skRow));
   const dlDir = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-setup-dl-'));
   await page.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => page.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => null));
   await shot('ux1-claude-app-skills');
   if (await tryPress('"Download the skill" is pressable', '#setup-dock [data-su-act="download-skills"]')) {
     let got = [];
-    for (let i = 0; i < 50 && !got.includes('my-curator.zip'); i++) { await delay(200); try { got = (await import('node:fs')).readdirSync(dlDir); } catch { got = []; } }
-    const zip = path.join(dlDir, 'my-curator.zip');
-    const head = existsSync(zip) ? readFileSync(zip).subarray(0, 2).toString('latin1') : '';
-    step('UX1-4: the press saved my-curator.zip (a real ZIP, "PK") and the panel says where it goes', head === 'PK' && await page.evaluate(() => /Downloading my-curator\.zip\. Then upload it in the Claude app: Customize › Skills › Upload a skill\./.test(document.getElementById('setup-dock').textContent)), JSON.stringify(got));
+    // v4.19.0 (F24): an agent gets BOTH skills, whatever it is connected for, so one press saves both zips.
+    const ZIPS = ['my-curator.zip', 'curator-continuity.zip'];
+    for (let i = 0; i < 50 && !ZIPS.every((z) => got.includes(z)); i++) { await delay(200); try { got = (await import('node:fs')).readdirSync(dlDir); } catch { got = []; } }
+    const real = ZIPS.every((z) => existsSync(path.join(dlDir, z)) && readFileSync(path.join(dlDir, z)).subarray(0, 2).toString('latin1') === 'PK');
+    step('UX1-4: the press saved both skills (real ZIPs, "PK") and the panel says where they go', real && await page.evaluate(() => /Downloading my-curator\.zip and curator-continuity\.zip\. Then upload each one in the Claude app: Customize › Skills › Upload a skill\./.test(document.getElementById('setup-dock').textContent)), JSON.stringify(got));
   }
   rmSync(dlDir, { recursive: true, force: true });
   if (await tryPress('Undo is pressable after the file write', '#su-undo')) {
@@ -674,6 +679,45 @@ try {
     const uh = await until('the Claude app line', () => { const l = document.getElementById('su-li-harness-claude-desktop'); return l ? { word: (l.querySelector('.su-li-word') || {}).textContent || '', ready: !!l.querySelector('.kit-mk-ready, [data-state="ready"]') } : null; }, null, 10000).catch(() => null);
     step('UX1-2: after Undo, Back to level 1: the Claude app\'s line says "Not connected", never a green "Connected"', !!uh && uh.word === 'Not connected' && !uh.ready, JSON.stringify(uh));
     await shot('ux1-after-undo');
+  }
+  // ── v4.19.0 (package U1): Work with other people, Join a Team project, one Back, Backup's page ─
+  {
+    const D = () => page.evaluate(() => document.getElementById('setup-dock').innerText.replace(/\s+/g, ' ').trim());
+    const oneBack = async (where) => { const n = await page.evaluate(() => [...document.querySelectorAll('#setup-dock button')].filter((b) => b.getClientRects().length && /^(‹ ?)?back\b/i.test(b.innerText.trim())).length); step('F5: ONE Back · ' + where, n === 1, n); };
+    const typeIn = async (sel, v) => { await page.evaluate((s) => { const e = document.querySelector(s); e.focus(); e.select(); }, sel); await page.send('Input.insertText', { text: v }); await delay(250); };
+    const inSight = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 10)); return !!h && (h === e || e.contains(h)); }, sel);
+    // The first project on this computer that an agent has saved.
+    const at = await page.evaluate(async () => { const ov = await (await fetch('/api/setup/connect/overview')).json(); const s = ov.sections.find((x) => x.id === 'agents-brain'); for (const i of s.items.concat((s.fold && s.fold.items) || [])) { const [d, p] = i.id.slice(8).split('/'); const o = await (await fetch('/api/team/options?domain=' + d + '&project=' + p)).json(); if (o.ok && o.planner) return { d, p }; } return null; });
+    if (step('a project with an agent to start from', !!at)) {
+      await page.evaluate((x) => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'agents-brain', item: 'project:' + x.d + '/' + x.p } })), at);
+      const line = `#su-li-team-${at.d}-${at.p}`.replace(/[^#A-Za-z0-9_-]/g, '-');
+      await until('the line', (s) => !!document.querySelector(s), line);
+      await pressAt(line); await until('step 1', () => !!document.getElementById('su-team-repo')); await oneBack('place on GitHub'); await shot('u1-03a');
+      await pressAt('#su-team-next'); await until('the refusal', () => /not a GitHub repository/.test(document.getElementById('setup-dock').innerText));
+      step('the refusal stands in sight above the press, focus in the field', await inSight('#setup-dock .su-refusal') && (await active()) === 'su-team-repo', await active());
+      await typeIn('#su-team-repo', 'acme-demo/open-place'); await pressAt('#su-team-next'); await until('step 2', () => !!document.getElementById('su-team-token')); await oneBack('GitHub token');
+      await typeIn('#su-team-token', ghToken); await pressAt('#su-team-check'); await until('public refused', () => /Everyone on the internet/.test(document.getElementById('setup-dock').innerText));
+      step('what was typed stays, as dots only', await page.evaluate((t) => { const e = document.getElementById('su-team-token'); return e.type === 'password' && e.value === t && !document.documentElement.outerHTML.includes(t); }, ghToken));
+      await pressAt('#su-level-back'); await until('back to step 1', () => !!document.getElementById('su-team-repo'));
+      await typeIn('#su-team-repo', 'acme-demo/search-team'); await pressAt('#su-team-next'); await until('step 2 again', () => !!document.getElementById('su-team-token'));
+      await typeIn('#su-team-token', strangerToken); await pressAt('#su-team-check'); await until('no access', () => /GitHub did not open this repository/.test(document.getElementById('setup-dock').innerText));
+      await typeIn('#su-team-token', ghToken); await pressAt('#su-team-check'); await until('step 3', () => !!document.getElementById('su-team-go'));
+      step('accepted: the GitHub token is nowhere in the page', await page.evaluate((t) => !document.getElementById('su-team-token') && !document.documentElement.outerHTML.includes(t) && ![...document.querySelectorAll('input')].some((i) => i.value === t) && !JSON.stringify(localStorage).includes(t), ghToken));
+      await oneBack('what you share'); await typeIn('#su-team-name', 'Ana Kos'); await shot('u1-02');
+      await pressAt('#su-team-go'); await until('started', () => /This is now a Team project/.test(document.getElementById('setup-dock').innerText)); await oneBack('started'); await shot('u1-02c');
+      await pressAt('#su-team-copy'); await delay(300); step('“Copied ✓” is readable on the primary', await page.evaluate(() => { const b = document.getElementById('su-team-copy'); const c = getComputedStyle(b); return c.color !== c.backgroundColor && /Copied/.test(b.innerText); }));
+      await pressAt('#su-level-back'); await pressAt(line); await until('how it stands', () => !!document.getElementById('su-team-share'));
+      await pressAt('#su-team-share'); await until('the switch', () => /no longer go to the team/.test(document.getElementById('setup-dock').innerText)); step('the switch keeps the focus', (await active()) === 'su-team-share', await active());
+      await pressAt('#su-team-sent'); await until('the exact text', () => /plans the tasks/.test(document.getElementById('setup-dock').innerText)); await oneBack('what the team sees');
+      await pressAt('#su-level-back'); await pressAt('#su-team-end'); await until('stop', () => !!document.getElementById('su-team-stop')); await pressAt('#su-team-stop'); await until('stopped', () => /is stopped/.test(document.getElementById('setup-dock').innerText));
+      await pressAt('#su-level-back'); await pressAt('#su-level-back'); await pressAt('#su-level-back'); await pressAt('#su-li-recent'); await until('Recent changes', () => /Stopped the Team project/.test(document.getElementById('setup-dock').innerText));
+      await pressAt('#setup-dock [data-su-act="undo-run"]'); await until('put back', () => /Put back as it was/.test(document.getElementById('setup-dock').innerText)); step('Recent changes: a Team project’s press is put back', true);
+    }
+    await pressAt('#su-level-back'); await pressAt('#su-li-team-join'); await until('join', () => !!document.getElementById('su-team-code')); await typeIn('#su-team-code', 'sbi_' + 'A'.repeat(60));
+    await until('a broken code', () => /invite code is not complete/.test(document.getElementById('setup-dock').innerText)); await oneBack('join'); await shot('u1-04a');
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'backup' } })));
+    await until('Backup', () => /On this computer/i.test(document.getElementById('setup-dock').innerText)); await oneBack('Backup');
+    const bk2 = await D(); step('F4, F5: Backup in plain words: no raw time, no “state ok”, nothing twice', !/\d{4}-\d\d-\d\dT|state ok/.test(bk2) && (bk2.match(/last backup/gi) || []).length <= 1 + (bk2.match(/Your other computers/i) ? 5 : 0), bk2.slice(0, 400)); await shot('u1-01c');
   }
   // ── Pro: the rail tile (Settings has no switch of its own since v4.17.0) ─
   await pressAt('#rail-pro-switch');

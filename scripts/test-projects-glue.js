@@ -26,6 +26,8 @@ import os from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const M = await import('../src/public/next/views/projects/model.js');
@@ -140,17 +142,32 @@ section('§1 audit M1 — before a first save the needs-you items are drawn AND 
   ok(/◆|data-state="needs-you"/.test(page.slice(0, page.indexOf('data-prj-panel'))) && new RegExp(items.length + ' need').test(words(page)), 'the header says "N need a step" and the tab carries the ◆ count', words(page).slice(0, 200));
 }
 
+{
+  // The tabs stand under the sentence and "This computer: …": both keep their place from the first paint on, so a press on
+  // a tab never meets empty page (v4.19.0: the line came 29 px late on every load, and presses were lost).
+  const CN = await import('../src/public/next/shared/computer-name.js');
+  const above = (h) => (h.slice(0, h.indexOf('kit-op-tabs')).match(/class="(?:kit-op-status|kit-op-subline|cn-line)"/g) || []).join();
+  const at = (read, computers) => { const g = glue(read ? payload('marker-missing') : null, read, read ? {} : { setup: null });
+    g.env.thisComputerLineHtml = () => CN.thisComputerLine({ computers, idPrefix: 'prj', showCount: true }); g.env.THIS_COMPUTER_PLACE = CN.THIS_COMPUTER_PLACE; g.env.prjCheckingShown = () => false;
+    g.api.renderProjectsPage(); return P.renderProjectsPage(g.calls.page); };
+  const first = at(null, null); const full = at(READ, { ok: true, thisComputer: { name: 'Mac mini' }, others: [] });
+  ok(/Mac mini/.test(words(full)) && above(full).split(',').length === 3 && above(first) === above(full), '★ the first paint keeps the place of every line above the tabs', [above(first), above(full)]);
+  ok(!/data-cn-act/.test(first) && /aria-hidden="true"/.test(CN.THIS_COMPUTER_PLACE), 'the kept place holds no control and says nothing');
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 one count source — the open project’s sidebar mark is the header’s count (m3)');
 {
   for (const { name } of PAYLOADS) {
     const d = payload(name);
     const g = glue(d, READ);
-    const n = g.api.prjNeeds(READ).length;
+    // owner Q2: "Folder not set" is a quiet line, not one of the rows counted
+    const n = g.api.prjNeeds(READ).filter((x) => !(x && x.rawId === 'folder')).length;
     g.api.renderProjectsPage();
     const mark = g.api.prjSidebarMark({ domain: 'early-computing', project: 'exhibit-site', scopeCount: 1 });
     const got = (/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1];
-    ok(n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
+    // (with Setup absent, as here, the sidebar still counts the folder row; with Setup it says Setup's quiet word. The page's tab never counts it.)
+    ok(name === 'folder-not-set' ? g.calls.page.needs === 0 : n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
   }
 }
 
@@ -268,7 +285,7 @@ section('§6 M4 the History window; m8 one monogram; M5 one short needs line');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answers a good one');
 {
-  const base = mkdtempSync(join(os.tmpdir(), 'curator-last-'));
+  const base = removeOnExit(mkdtempSync(join(os.tmpdir(), 'curator-last-')));
   const domains = join(base, 'domains'); mkdirSync(join(domains, 'work', 'wiki'), { recursive: true });
   writeFileSync(join(domains, 'work', 'CLAUDE.md'), '# work\n');
   process.env.CURATOR_TEST_DOMAINS_DIR = domains;

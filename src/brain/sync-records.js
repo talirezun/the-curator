@@ -16,7 +16,9 @@
  * under it. Both are fixed by merging RECORDS rather than lines of text:
  *
  *   'lines'  each non-blank line is one record (JSONL). Manifest, Health
- *            dismissals, working-state journals.
+ *            dismissals, working-state journals, a person's answers to a team.
+ *   'project' project.json: only its `team` (a person's presses in a Team
+ *            project) is decided, by team-merge.js; the rest stays as git left it.
  *   'log'    each `## ` heading outside a code fence starts one entry block,
  *            kept whole. log.md.
  *
@@ -37,6 +39,8 @@
  * the other is one record.
  */
 
+import { mergeProjectFile } from './team-merge.js';
+
 /** Which merge a synced path gets, or null. Wiki pages and index.md are never listed. */
 export function recordKind(p) {
   if (typeof p !== 'string') return null;
@@ -48,6 +52,10 @@ export function recordKind(p) {
     return null;
   }
   if (s.length >= 4 && s[1] === 'state' && s[s.length - 1] === 'journal.jsonl') return 'lines';
+  // v4.19.0: a person's answers to a team, one file per computer of theirs,
+  // beside the project's project.json (the domain's own project: `state/`).
+  if ((s.length === 3 || s.length === 4) && s[1] === 'state' && /^team-answers\.[a-z0-9][a-z0-9._-]*\.jsonl$/i.test(s[s.length - 1])) return 'lines';
+  if ((s.length === 3 || s.length === 4) && s[1] === 'state' && s[s.length - 1] === 'project.json') return 'project';
   return null;
 }
 
@@ -153,7 +161,8 @@ export function mergeLogBlocks(base, ours, theirs) {
   return Buffer.from(join([pre.raw, ...blocks.map((x) => x.raw)], eolOf(o0)), 'latin1');
 }
 
-/** Buffers in, a Buffer out. `base` is null when the two sides share no base. */
-export function mergeRecordFile(kind, base, ours, theirs) {
+/** Buffers in, a Buffer out. `base` is null when the two sides share no base; `committed` is git's own result. */
+export function mergeRecordFile(kind, base, ours, theirs, committed) {
+  if (kind === 'project') return mergeProjectFile(base, ours, theirs, committed);
   return kind === 'log' ? mergeLogBlocks(base, ours, theirs) : mergeLineRecords(base, ours, theirs);
 }

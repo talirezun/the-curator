@@ -22,6 +22,8 @@ import rawNamesRouter from './routes/raw-names.js';
 import publishedDatesRouter from './routes/published-dates.js';
 import computersRouter, { presenceRouter } from './routes/computers.js';
 import needsRouter from './routes/needs.js';
+import teamRouter, { settleAfterCheck } from './routes/team.js';
+import glanceRouter from './routes/glance.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -135,6 +137,16 @@ recoverIngestQueueOnBoot()
 
 const app = express();
 const PORT = process.env.PORT || 3333;
+
+// No /api reply is ever kept by a browser: they carry the person's own text
+// (wiki pages, projects, chats), and a browser's disk cache is outside the
+// knowledge folder. Mounted before everything, so a refusal, an unreadable
+// request and a 404 carry it too; a route may only repeat it (the event
+// streams do). `no-cache` is NOT enough: it stores the reply and only asks
+// again before using it. The map's routes keep their ETag: the page sends
+// If-None-Match itself. Static files are not touched — `max-age=0` with an
+// ETag is what refreshes a browser tab after an update.
+app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 
 // Raised from the 100kb default so a large Health batch plan (the broken-link /
 // orphan apply endpoints POST the full plan as JSON — 1000+ entries on a mature
@@ -259,6 +271,16 @@ app.use('/api/published-dates', publishedDatesRouter);
 app.use('/api/computers', computersRouter);
 app.use('/api/presence', presenceRouter);
 app.use('/api/needs', needsRouter);
+// v4.19.0: Team projects (the presses of a person; the one door to team-record.js)
+// and the widget's one reading.
+app.use('/api/team', teamRouter);
+app.use('/api/glance', glanceRouter);
+// Get updates can bring what a Team project needs: when one ends, the app's one
+// travel tick looks at once instead of at its next turn.
+app.use('/api/sharedbrain', (req, res, next) => {
+  if (req.method === 'POST' && /^\/[^/]+\/pull$/.test(req.path)) res.on('finish', () => { import('./brain/lane.js').then((m) => m.wakeTravel()).catch(() => {}); });
+  next();
+});
 // v3.85.0 — "My Curator in your tools": writes OTHER tools' MCP configs, so its
 // POSTs carry their own stricter gate (Origin REQUIRED) — see the router.
 app.use('/api/mcp/install', mcpInstallRouter);
@@ -542,7 +564,23 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     import('./brain/auto-backup.js').then((m) => m.startAutoBackup()).catch(() => {});
     // v4.18.0: the fast lane's tick (~90 s; each tick checks the per-computer
     // setting, OFF by default; never in a test world unless CURATOR_LANE_TIMER=1).
-    import('./brain/lane.js').then((m) => m.startFastLane()).catch(() => {});
+    import('./brain/lane.js').then(async (m) => {
+      // v4.19.0: the same tick carries a Team project. What it brought is settled by
+      // the APP (an accepted role enters the owner's record), never by the transport,
+      // which an agent's process loads too. A backup can bring a Team project.
+      const { widgetSignal, widgetListens } = await import('./brain/widget-signal.js');
+      m.onTravel(async ({ lane, team, own } = {}) => {
+        await settleAfterCheck((team && team.changed) || []);
+        if (team && team.changed && team.changed.length) (await import('./brain/project-reads.js')).keepProjectReads();
+        // Last: what the tick brought is settled, so the widget's one reading sees it.
+        widgetSignal('travel', { lane, team, own });
+      }, { wantsOwn: widgetListens });
+      (await import('./brain/needs-summary.js')).onBackupSucceeded(() => m.wakeTravel());
+      return m.startFastLane();
+    }).catch(() => {});
+    // v4.19.0 (F14): keep the proof of every read already in the usage log, so it
+    // outlives the log. Once at start; later by each background needs run.
+    import('./brain/project-reads.js').then((m) => m.keepProjectReads()).catch(() => {});
     // Retired-model migration (2026-10-08): move a stored build pick that names
     // a model the catalogue retired FORWARD to its successor, once, and record
     // the one-time note — before the first provider resolution below logs it.

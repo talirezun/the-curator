@@ -5,7 +5,7 @@
 // views/home/model.js's, the markup views/home/page.js's. Every read is a
 // LOCAL one the app already answers elsewhere — nothing new over the network:
 //   GET /api/domains/stats      (Your brain: pages, last addition, last Health scan)
-//   GET /api/sharedbrain/list   (Team's brain: pages waiting, last pull; 404 = off)
+//   GET /api/sharedbrain/list   (Team's brain: pages waiting, last pull; `enabled: false` = off)
 //   GET /api/memory             (Agents' brain: the projects)
 //   GET /api/setup/projects/:d/:p/last  (each project's KEPT reading on this
 //                                computer — never the check itself)
@@ -42,6 +42,7 @@ import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
 import { onSetupOverview, setupOverview, setupLeftNow, SETUP_CHANGED } from './setup/wire.js';
 import { retirementChecked } from '../shared/model-retirement.js';
+import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
 // v4.18.0 (contract §8): the ONE authored motion — planned by the model, drawn here.
@@ -198,8 +199,8 @@ export async function readHome() {
   // each optional: a server without them draws Home as before.
   const [stats, team, memory, sync, config, presence, background, computers, needsSummary, taskNeeds] = await Promise.all([
     getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; }),
-    getJson('/api/sharedbrain/list').then((d) => ({ enabled: true, connections: Array.isArray(d.connections) ? d.connections : [] }))
-      .catch((e) => (e && e.status === 404 ? { enabled: false, connections: [] } : (missing.push('team'), null))),
+    getJson('/api/sharedbrain/list').then((d) => ({ enabled: d.enabled !== false, connections: Array.isArray(d.connections) ? d.connections : [] }))
+      .catch(() => { missing.push('team'); return null; }),
     getJson('/api/memory').catch(() => { missing.push('agents'); return null; }),
     // v4.12.1 (F1): the ONE status reading (it repaints the rail too).
     readSyncStatus({ origin: 'home' }).then((r) => (r && r.ok && r.data ? r.data : null)).catch(() => null),
@@ -250,7 +251,8 @@ export async function readHome() {
   }));
   return {
     // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
-    taskNeeds: taskRowsOf(taskNeeds),
+    // v4.19.0: and the rows a Team project adds, as the server words them (the model draws each kind).
+    taskNeeds: needRowsOf(taskNeeds),
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -262,10 +264,9 @@ export async function readHome() {
   };
 }
 
-/** GET /api/needs → its `rows` of kind "tasks" (A1: `{ok, rows}`); none when it cannot be read. */
-function taskRowsOf(j) {
-  if (!j || j.ok !== true || !Array.isArray(j.rows)) return [];
-  return j.rows.filter((r) => r && r.kind === 'tasks');
+/** GET /api/needs → its `rows` (`{ok, rows}`); none when it cannot be read. */
+function needRowsOf(j) {
+  return j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : [];
 }
 
 function modelOf(data) {
@@ -273,16 +274,17 @@ function modelOf(data) {
   const needs = split.active;
   const s = data.sync;
   const levels = levelsOf(data);
+  const presence = HM.presenceModel(data.presence);
   return {
     pro: isPro(), loading: false, needs, levels, snoozed: HM.snoozedLine(split),
-    presence: HM.presenceModel(data.presence),
+    presence,
     activity: HM.activityModel(data.presence),
-    // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
     backupLink: HM.backupLinkModel(s),
-    backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: (!levels.red.length && HM.aliveSentence(HM.presenceModel(data.presence))) || HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red }), flow: HM.homeFlow(data),
+    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: levels.red.length ? HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red, quiet: true })
+      // Presence unreadable: no map, so no Your backup box either; the backup time takes the sentence (said once).
+      : (HM.aliveSentence(presence) || (presence ? HM.whereSentence(presence) : (HM.backupSentence(data.sync) || HM.whereSentence(presence)))), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -316,6 +318,7 @@ async function rereadPresence(token) {
   const p = await getJson('/api/presence').catch(() => null);
   if (!p || p.ok !== true || !homeCache || !isCurrentMount(token)) return;
   homeCache = { ...homeCache, presence: p };
+  paintBadge(homeCache);
   paint(token);
   animate(token);
 }
@@ -342,7 +345,12 @@ function paint(token) {
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 
-let bgTimer = null;
+let cancelBg = null;   // the one waiting look-again (visibleTimeout: never asks while the window is hidden)
+function stopBg() { if (cancelBg) { cancelBg(); cancelBg = null; } }
+function lookAgain(token, ms, fn) {
+  stopBg();
+  cancelBg = visibleTimeout(() => { cancelBg = null; if (isCurrentMount(token)) fn(token).catch(() => {}); }, ms);
+}
 /** Fix round 1 (audit F3): NEWEST WINS on Home too — readHome took its status
  *  reading early and then waited on seven other reads; a reading that landed
  *  meanwhile (the rail's poll, a write or a run settling) is newer, and the
@@ -361,15 +369,15 @@ function refresh(token) {
     animate(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
-    if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
+    stopBg();
     const bg = data.background;
     // M5: the server is still checking the projects' setup; look again shortly.
     // v4.17.1 (E7): ask ONLY the needs answer while it computes (no git, no
     // other read); the whole of Home is read again once, when it is done.
     if (data.needsComputing === true && needsPolls < NEEDS_POLL_MAX && isCurrentMount(token)) {
-      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
+      lookAgain(token, NEEDS_POLL_MS, waitNeeds);
     } else if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
-      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 20000);
+      lookAgain(token, 20000, refresh);
     }
   });
 }
@@ -384,7 +392,7 @@ async function waitNeeds(token) {
   const j = await getJson('/api/memory/projects/needs-summary').catch(() => null);
   if (!isCurrentMount(token)) return;
   if (j && j.computing === true && needsPolls < NEEDS_POLL_MAX) {
-    bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) waitNeeds(token).catch(() => {}); }, NEEDS_POLL_MS);
+    lookAgain(token, NEEDS_POLL_MS, waitNeeds);
     return;
   }
   await refresh(token);
@@ -410,7 +418,9 @@ function onAct(token, el) {
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
     // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
-    case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '' }); navigate('memory'); return;
+    case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',
+      // v4.19.0: what a Team project's row names: the offered role of planning, or the change that is held back.
+      plan: el.hasAttribute('data-hm-plan'), held: el.getAttribute('data-hm-held') || '' }); navigate('memory'); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'backup': navigate('sync'); return;
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.
@@ -457,7 +467,7 @@ registerView('home', {
     else paint(token);
     refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     startPresenceTick(token);
-    return () => { painted = false; paintHeld = false; stopPresenceTick(); if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
+    return () => { painted = false; paintHeld = false; stopPresenceTick(); stopBg(); };
   },
 });
 

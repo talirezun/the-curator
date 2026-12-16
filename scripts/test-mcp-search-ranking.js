@@ -26,6 +26,8 @@
 import { mkdtemp, mkdir, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 let passed = 0, failed = 0;
 function ok(cond, label, detail) {
@@ -35,9 +37,9 @@ function ok(cond, label, detail) {
 const eq = (a, b, label) => ok(a === b, label, `got ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`);
 const section = (t) => console.log(`\n${t}`);
 
-const ROOT = await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-'));
+const ROOT = removeOnExit(await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-')));
 process.env.CURATOR_TEST_DOMAINS_DIR = ROOT;
-process.env.CURATOR_TEST_USER_DATA_DIR = await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-ud-'));
+process.env.CURATOR_TEST_USER_DATA_DIR = removeOnExit(await mkdtemp(path.join(os.tmpdir(), 'curator-search-rank-ud-')));
 process.env.CURATOR_NO_OPEN = '1';
 
 const { createStorageAdapter } = await import('../mcp/storage/local.js');
@@ -77,7 +79,7 @@ await domain('alpha', [
   ['concepts/ver-b.md', '# Ver B\n\nShipped 1.2.30.\n'],
   ['summaries/budget-notes.md', '# Budget notes\n\nThe pilot costs $5,000 and grew 22% this year.\n'],
   ['summaries/july-22-recap.md', '# July 22 recap\n\nMeeting on july-22 about 22 items and 5 000 things, 7 777 too.\n'],
-  ['summaries/zephyr-relay-field-notes-from-the-14-day-harbour-trial-and-what-it-taught-us.md', '# Field notes\n\nThe trial ran fourteen days.\n'],
+  ['summaries/zephyr-relay-cedar-notes-from-the-14-day-harbour-trial-and-what-it-taught-us.md', '# Field notes\n\nThe trial ran fourteen days.\n'],
   ['summaries/release-notes.md', '# Release notes\n\nVersion 0.4.11 fixed the deploy. v1.0 is next.\n'],
   ['entities/gpt-5.6-sol.md', '# Sol\n\nA model.\n'],
   ['summaries/model-notes.md', '# Model notes\n\nWe moved to gemini-3.5-flash and tried GPT-5.6: GPT-5.6, GPT-5.6, GPT-5.6 and GPT-5.6 again.\n'],
@@ -150,7 +152,7 @@ section('1v. version and decimal tokens stay whole');
   eq(slugs(await search('1.2.3')).join(','), 'ver-a', 'a version is never matched by prefix ("1.2.3" does not find "1.2.30")');
   const fb = await search('0.4.1'), plain = await search('0 4 1');
   ok(fb.total_matches > 0 && fb.total_matches === plain.total_matches, `a whole term that no page holds falls back to its words ("0.4.1": ${fb.total_matches} = "0 4 1": ${plain.total_matches})`);
-  const long = 'zephyr-relay-field-notes-from-the-14-day-harbour-trial-and-what-it-taught-us';
+  const long = 'zephyr-relay-cedar-notes-from-the-14-day-harbour-trial-and-what-it-taught-us';
   const lr = await search(long);
   ok(lr.results[0]?.slug === long && lr.total_matches === 1, 'a pasted slug of 16 joined pieces with a digit is one term: it finds its page, and only it', `${lr.total_matches} matches`);
   eq(slugs(await search('$5,000'))[0], 'budget-notes', '"$5,000" is one term and finds the page holding it first');

@@ -57,7 +57,7 @@ import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/ban
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
 import { marker, markerShape, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
 import { WORDS as CW, HANDOFF_RANGES } from './model.js';
-import { HANDOFFS_TAB, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, WHO_CAN_CONTINUE } from '../../shared/words.js';
+import { HANDOFFS_TAB, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, WHO_CAN_CONTINUE, ALREADY_DONE } from '../../shared/words.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
 import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, drawerNote } from '../../shared/drawer.js';
@@ -146,7 +146,7 @@ export function needsLine(n, tab) {
 
 /**
  * The whole main column for one project.
- *   m = { pro, tab, title, sentence, needs (count on Next session), menuHtml,
+ *   m = { pro, tab, title, sentence, needs (count on Next session), needsQuiet (only an optional update: no ◆), menuHtml,
  *         counts: {harnesses}, panelHtml, quietPath, checking }
  */
 export function renderProjectsPage(m) {
@@ -155,7 +155,9 @@ export function renderProjectsPage(m) {
   const needs = Number.isInteger(m.needs) ? m.needs : 0;
   const items = TAB_ITEMS.map((t) => {
     // v4.18.0 (Q3): the same tab reads "Tasks" while orchestration is on.
-    if (t.id === 'now') { const t2 = m.tasksOn === true ? { ...t, label: TASKS } : t; return needs > 0 ? { ...t2, countHtml: count(needs, { need: true }) } : t2; }
+    if (t.id === 'now') { const t2 = m.tasksOn === true ? { ...t, label: TASKS } : t; 
+      // v4.19.0 (A9): a lone optional update is a quiet count, never ◆ — the sidebar's own level.
+      return needs > 0 ? { ...t2, countHtml: m.needsQuiet === true ? count(needs, { label: 'update available' }) : count(needs, { need: true }) } : t2; }
     if (t.id === 'agents') return { ...t, count: Number.isInteger(c.harnesses) && c.harnesses > 0 ? c.harnesses : undefined };
     return t;
   });
@@ -192,7 +194,7 @@ export function renderProjectsPage(m) {
     place: 'Projects',
     title: String(m.title || 'Project'),
     info: infoTip({ id: 'prj-page-info', key: 'context.page' }),
-    sentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : ''),
+    sentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),   // an empty line (objectPage drops a blank one) keeps the sentence's place, so the tabs under it stay
     statusMark: mark,
     // v4.17.0 (owner A8, s01): the header's ONE action, always — the door to
     // this project in Setup. "Connect an agent harness" and the ··· menu
@@ -250,6 +252,23 @@ export function noteCardLine(line, title) {
   const t = norm(title);
   if (!l || (t && norm(l) === t)) return '';
   return l;
+}
+
+/**
+ * The project's folder not set on this computer: a QUIET line, never amber and never counted under Needs you (owner,
+ * second review Q2: it stops nothing). Its one door to Setup stays. `it` = the prjNeeds item. '' without one.
+ */
+/** "The Curator can’t check AGENTS.md on ThinkPad." — the mark already says "Folder not set", so the text does not say it again. */
+export function folderQuietText(it) {
+  const where = /not set on (.+?)\.?$/.exec(String((it && it.reason) || ''));
+  const d = String((it && it.detail) || '').replace(/ Found: .*$/, '').replace(/^So /, '').trim();
+  const t = d.replace(/ there\.?$/, where ? ' on ' + where[1] + '.' : '.');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+}
+export function folderQuietHtml(it) {
+  if (!it || !it.fix || !it.fix.label) return '';
+  return '<p class="prj-sub prj-folder-quiet" data-state="off" data-never-pro>' + marker('off', { word: 'Folder not set' }) + ' <span>' + esc(folderQuietText(it)) + '</span> '
+    + button({ kind: 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs || {}, id: 'prj-folder-quiet-fix' }) + '</p>';
 }
 
 /** A needs-you item's fix carries a STABLE id: a drawer it opens hands focus back to it. */
@@ -340,6 +359,7 @@ export function nowPanel(m) {
     let extra = [];
     try { extra = needSpecs(m.needs); } catch { extra = []; }
     return tasksPanel(m.tasks, { pro: !!m.pro, error: m.tasksError || null, doneOpen: m.tasksDoneOpen === true, extraNeeds: extra, handoffsHtml: tasksHandoffsHtml(m) })
+      + folderQuietHtml(m.folderQuiet)
       + (m.deleteHtml ? flow(m.deleteHtml, 'deleteHtml') : '');
   }
   const out = [];
@@ -385,6 +405,7 @@ export function nowPanel(m) {
   }
   // v4.13.0 fix round (audit F4): the needs snoozed on Home — grey, never hidden.
   out.push(flow(m.snoozedHtml, 'snoozedHtml'));
+  out.push(folderQuietHtml(m.folderQuiet));
   out.push(eyebrow(LATEST_HANDOFF, { id: 'prj-now-h', info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }) }));
   const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
   if (m.note) {
@@ -569,10 +590,11 @@ function gridCell(c, rowId, colId, colName, door) {
 export function harnessGridHtml(g) {
   if (!g || !Array.isArray(g.rows) || !g.rows.length) return '';
   const cols = g.computers || [];
+  // Another computer: The Curator's mark, and WHEN its facts came in (model.js otherAsOf), the words Home says too.
   const head = '<div class="prj-grid-tr prj-grid-head" role="row"><span role="columnheader" class="prj-grid-rh"><span class="visually-hidden">Agent harness</span></span>'
     + cols.map((c) => '<span role="columnheader" class="prj-grid-col" data-col="' + esc(c.id) + '">' + icon('computer', { size: 14 })
       + '<strong class="prj-grid-col-name" title="' + esc(c.name) + '">' + esc(c.name) + '</strong>'
-      + (c.routeHtml ? c.routeHtml : c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
+      + (c.asOf && c.sub ? routeMarkHtml({ route: 'curator', words: { simple: c.sub, pro: c.sub } }) : c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
   const rows = g.rows.map((r) => '<div class="prj-grid-tr' + (r.later ? ' is-later' : '') + '" role="row" data-harness="' + esc(r.id) + '">'
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
     + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'
@@ -582,11 +604,11 @@ export function harnessGridHtml(g) {
   // grid where nothing needs you (amber is needs-you only).
   const kinds = new Set(g.rows.flatMap((r) => cols.map((c) => (r.cells && r.cells[c.id] && r.cells[c.id].kind) || 'off')));
   const legend = '<div class="prj-grid-legend">'
-    + (kinds.has('ready') ? '<span class="prj-grid-key" data-state="ready">' + markerShape('ready', 12) + 'ready</span>' : '')
+    + (kinds.has('ready') ? '<span class="prj-grid-key" data-state="ready">' + markerShape('ready', 12) + 'can continue</span>' : '')
     + (kinds.has('needs-you') ? '<span class="prj-grid-key" data-state="needs-you">' + markerShape('needs-you', 12) + 'needs you — only for a harness in use</span>' : '')
     + (kinds.has('waiting') ? '<span class="prj-grid-key" data-state="waiting">' + markerShape('waiting', 12) + 'a newer handoff waits on GitHub</span>' : '')
     + (kinds.has('unknown') ? '<span class="prj-grid-key" data-state="unknown">' + markerShape('unknown', 12) + 'connected, its setup can’t be checked here</span>' : '')
-    + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'not in use, or no save</span>'
+    + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'ready to start, or not in use</span>'
     + (cols.length > 1 ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
     + '</div>';
   // N-6: the Claude app's Code tab is a row; Claude Code's own row is shown
@@ -719,19 +741,35 @@ export function updateReadyHtml(u) {
  */
 export function harnessDrawerBody(m) {
   const out = [];
+  if (m.inPlace) {
+    const part = (label, rows) => (rows.length ? drawerGroup({ label, rows: rows.map(readOnlyLine).map((r) => withDiff(r, m)) }) : '');
+    out.push(part(ALREADY_DONE, m.inPlace.rows), part('Not checked here', m.inPlace.unchecked));
+    if (m.inPlace.note) out.push('<p class="prj-drawer-say">' + esc(m.inPlace.note) + '</p>');
+    if (m.others && m.others.length) out.push(otherComputersSection(m.others));
+    if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
+    return out.join('');
+  }
   if (m.ready) out.push(drawerChecks(m.checks || []));
   else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
   for (const g of m.groups || []) {
-    out.push(drawerGroup({ ...g, rows: (g.rows || []).map(readOnlyLine).map((r) => (r.diff
-      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true, m.domain) } : r)) }));
+    out.push(drawerGroup({ ...g, rows: (g.rows || []).map(readOnlyLine).map((r) => withDiff(r, m)) }));
   }
   if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
-  out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
-    ? '<ul class="prj-drawer-list">' + m.others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
-    : '<p class="prj-sub">' + esc('No save from another computer yet. On each one it needs the same three things and one save.') + '</p>')
-    + drawerNote('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') }));
+  out.push(otherComputersSection(m.others));
   if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
   return out.join('');
+}
+
+/** A drawer line with its folded difference (its "not / never" line always said). */
+const withDiff = (r, m) => (r.diff
+  ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true, m.domain) } : r);
+
+/** What this harness saved on the person's other computers (a save is all that is known of them). */
+function otherComputersSection(others) {
+  return drawerSection({ label: 'On your other computers', body: (others && others.length
+    ? '<ul class="prj-drawer-list">' + others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
+    : '<p class="prj-sub">' + esc('No save from another computer yet.') + '</p>')
+    + drawerNote('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') });
 }
 
 /**

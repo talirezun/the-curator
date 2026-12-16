@@ -523,8 +523,8 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
   ok(text(html).includes('Done. It can reach your notes.') && text(html).includes('To do. Open the folder.') && text(html).includes('Can’t check here. In your account.'),
     'the state is said in WORDS first ("Done." / "To do." / "Can’t check here."), never colour alone');
   ok(JSON.stringify(Object.keys(CHECKLIST_LEADS)) === JSON.stringify([...CHECKLIST_STATES]) && Object.isFrozen(CHECKLIST_STATES), 'every state has its lead word; the list is closed and frozen');
-  ok(d.querySelector('[data-cl-item="save"]').getAttribute('data-cl-proof') !== null && /the proof/.test(d.querySelector('[data-cl-item="save"]').textContent)
-    && d.querySelector('[data-cl-item="save"] .kit-cl-mark').textContent === '○', 'the proof line is labelled "the proof" and never numbered with the setup steps (decision 3)');
+  ok(d.querySelector('[data-cl-item="save"]').getAttribute('data-cl-proof') !== null && !/the proof/.test(d.querySelector('[data-cl-item="save"]').textContent)
+    && d.querySelector('[data-cl-item="save"] .kit-cl-mark').textContent === '○', 'the result line is never labelled "the proof" (a read is enough) and never numbered with the setup steps (decision 3)');
   ok(lis.filter((li) => li.classList.contains('is-next')).length === 1 && d.querySelector('[data-cl-item="save"]').classList.contains('is-next'), 'the ONE to-do line is tinted');
   ok(d.querySelectorAll('.kit-cl-route').length === 3 && d.querySelector('[data-route="project-git"]') && /project’s git/.test(text(html)), 'a route pill says what carries the condition, in words');
   ok(!/<b>x<\/b>/.test(html) && /&lt;b&gt;x&lt;\/b&gt;/.test(html), 'a reason is text, escaped');

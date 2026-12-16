@@ -1097,18 +1097,19 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
     // 1 · MCP server connection
     {
       const bridgeOk = !!row && row.bridge && row.bridge.state === STATES.OK;
-      const started = stamps.started && stamps.started[harness] ? Date.parse(stamps.started[harness]) : null;
-      const used = stamps.used && stamps.used[harness] ? Date.parse(stamps.used[harness]) : null;
-      const seenAt = Math.max(started || 0, used || 0) || null;
+      // v4.19.0 (F17): the same proof Setup's lists and the project page use (a session by
+      // its parent app, a save from here), not the client label alone: Antigravity has none.
+      const { lastProofHere } = await import('./setup-overview.js');
+      const seenAt = bridgeOk ? await lastProofHere(harness, { domain, project, stamps }) : null;
       let r;
       if (!bridgeOk) {
         r = { id: 'mcp', state: 'off', words: { simple: `Not connected to ${label} yet`, pro: `No my-curator entry found for ${harness}${row && row.bridge && row.bridge.word ? ` (${row.bridge.word})` : ''}` }, copyStep: { kind: 'command', text: cmd('mcp') } };
       } else if (seenAt && (since === null || seenAt > since)) {
-        r = { id: 'mcp', state: 'ready', words: { simple: `Connected · used ${agoWords(nowMs - seenAt)}`, pro: `Entry present; last session ${new Date(seenAt).toISOString()}` } };
+        r = { id: 'mcp', state: 'ready', words: { simple: `Connected · used ${agoWords(nowMs - seenAt)}`, pro: `Settings entry found · last session ${agoWords(nowMs - seenAt)}` } };
       } else {
         const waited = since !== null ? nowMs - since : 0;
         r = waited > FIVE_MIN
-          ? { id: 'mcp', state: 'needs-you', words: { simple: `Not started yet · quit and reopen ${label}, then check again`, pro: `No session from ${harness} since ${new Date(since).toISOString()} (${Math.round(waited / 60000)} min)` }, copyStep: { kind: 'command', text: cmd('mcp') } }
+          ? { id: 'mcp', state: 'needs-you', words: { simple: `Not started yet · quit and reopen ${label}, then check again`, pro: `No session from ${label} in the last ${Math.round(waited / 60000)} min` }, copyStep: { kind: 'command', text: cmd('mcp') } }
           : { id: 'mcp', state: 'waiting', words: { simple: `Waiting for ${label} to start it · quit and reopen ${label}`, pro: `Entry written; waiting for the first session from ${harness}` } };
       }
       rows.push(r);
@@ -1116,7 +1117,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
 
     // 2 · Skills
     {
-      const need = role === 'knowledge' ? ['my-curator'] : ['my-curator', 'curator-continuity'];
+      const need = SKILL_NAMES.slice();   // both, whatever the role (F24)
       let r;
       if (harness === 'claude-desktop') {
         // v4.15.1 (cold gate, UX1 item 4): say where the skills come from (the
@@ -1138,7 +1139,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
         const st = skillsStatus(installed.map((x) => (typeof x === 'string' ? { skill: x, status: 'current' } : { ...x, skill: x.skill || x.name })), { need, appVersion: appVersionNow() });
         r = st.status !== 'missing'
           ? { id: 'skills', state: 'ready', words: st.words, skills: st, ...(st.chip ? { chip: st.chip } : {}) }
-          : { id: 'skills', state: 'waiting', words: { simple: 'Not found yet', pro: st.words.pro }, skills: st, copyStep: { kind: 'command', text: cmd('skills') } };
+          : { id: 'skills', state: 'waiting', words: { simple: st.missing.length < need.length ? st.words.simple : 'Not found yet', pro: st.words.pro }, skills: st, copyStep: { kind: 'command', text: cmd('skills') } };
       }
       rows.push(r);
     }
@@ -1184,7 +1185,7 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
           }
         } catch { last = null; }
         rows.push(last !== null
-          ? { id: 'handoff', state: 'ready', words: { simple: `Saved ${agoWords(nowMs - last)}`, pro: `Last save under scope ${harness}: ${new Date(last).toISOString()}` } }
+          ? { id: 'handoff', state: 'ready', words: { simple: `Saved ${agoWords(nowMs - last)}`, pro: `Saved under its own name ${agoWords(nowMs - last)}` } }
           : { id: 'handoff', state: 'waiting', words: { simple: `Not yet · it appears after ${label}'s first save`, pro: `No save under scope ${harness} yet` } });
       }
     }

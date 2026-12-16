@@ -61,6 +61,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..');
@@ -98,7 +100,7 @@ S.__setSetupPlatform('darwin');
 const { TEMPLATE, SECTION_TEMPLATE } = await import('../src/public/next/shared/agent-instructions.js');
 
 // ── Fixture ────────────────────────────────────────────────────────────────
-const ROOT = mkdtempSync(path.join(os.tmpdir(), 'curator-setup-'));
+const ROOT = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-setup-')));
 const HOME = path.join(ROOT, 'home');
 const HOME2 = path.join(ROOT, 'home2');
 const REPO = path.join(ROOT, 'ott');
@@ -543,26 +545,26 @@ section('§11 config file states (v3.78.0): empty, invalid, unopenable');
 
 section('§12 computers grouped by installation (v3.78.0)');
 {
-  // The maintainer's MacBook: a Mac app (acb035), a source checkout (17d23c),
-  // and that checkout's pre-D10 hostname alias (mac-17d23c). One computer,
+  // The maintainer's MacBook: a Mac app (3e8f1d), a source checkout (c04d6b),
+  // and that checkout's pre-D10 hostname alias (mac-c04d6b). One computer,
   // two installs, three names. And one other computer.
   const now = Date.now();
   const iso = (m) => new Date(now - m * 60e3).toISOString();
   const pairs = [
-    { scope: 'claude-code', machine: 'talis-macbook-pro-acb035', harness: 'Claude Code', writtenAt: iso(10), curator: '3.78.0' },
-    { scope: 'antigravity', machine: 'talis-macbook-pro-17d23c', harness: 'Antigravity', writtenAt: iso(20) },
-    { scope: 'antigravity', machine: 'mac-17d23c', harness: 'Antigravity', writtenAt: iso(600) },
-    { scope: 'antigravity', machine: 'talis-mac-mini-9e9e9e', harness: 'Antigravity', writtenAt: iso(30) },
+    { scope: 'claude-code', machine: 'pat-macbook-pro-3e8f1d', harness: 'Claude Code', writtenAt: iso(10), curator: '3.78.0' },
+    { scope: 'antigravity', machine: 'pat-macbook-pro-c04d6b', harness: 'Antigravity', writtenAt: iso(20) },
+    { scope: 'antigravity', machine: 'mac-c04d6b', harness: 'Antigravity', writtenAt: iso(600) },
+    { scope: 'antigravity', machine: 'pat-mac-mini-9e9e9e', harness: 'Antigravity', writtenAt: iso(30) },
   ];
-  const machine = { ids: ['talis-macbook-pro-acb035', 'talis-macbook-pro-17d23c'], installIds: ['acb035', '17d23c'], installs: [{ installId: 'acb035', kind: 'app' }, { installId: '17d23c', kind: 'source' }] };
+  const machine = { ids: ['pat-macbook-pro-3e8f1d', 'pat-macbook-pro-c04d6b'], installIds: ['3e8f1d', 'c04d6b'], installs: [{ installId: '3e8f1d', kind: 'app' }, { installId: 'c04d6b', kind: 'source' }] };
   const r = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs, machine, machineRows: [], repo: null, template: TEMPLATE, sync: { configured: true } });
   ok(r.counts.computers === 2 && r.counts.installs === 3 && r.counts.machineNames === 4, '3 local names + 1 remote: 2 computers, 3 installs, 4 names', r.counts);
   const here = r.physical.find((p) => p.thisComputer);
   ok(here && here.installs.length === 2, 'this Mac is ONE physical group holding both installs', r.physical);
-  const src = r.computers.find((c) => c.key === 'install:17d23c');
-  ok(src && src.names.length === 2 && src.primary === 'talis-macbook-pro-17d23c' && src.aliases[0] === 'mac-17d23c', 'the alias joins its install\'s row; the newest-saved name is primary', src);
+  const src = r.computers.find((c) => c.key === 'install:c04d6b');
+  ok(src && src.names.length === 2 && src.primary === 'pat-macbook-pro-c04d6b' && src.aliases[0] === 'mac-c04d6b', 'the alias joins its install\'s row; the newest-saved name is primary', src);
   ok(src.thisComputer === true && src.installKind === 'source', '…this computer, a source install', src);
-  const app = r.computers.find((c) => c.key === 'install:acb035');
+  const app = r.computers.find((c) => c.key === 'install:3e8f1d');
   ok(app && app.thisComputer && app.installKind === 'app' && app.curatorVersion === '3.78.0' && app.sync?.configured === true, 'the app install: this computer, kind app, its version, and the sync facts (this computer only)', app);
   const mini = r.computers.find((c) => c.key === 'install:9e9e9e');
   ok(mini && !mini.thisComputer && !mini.sync, 'the other computer carries no sync facts', mini);
@@ -570,26 +572,26 @@ section('§12 computers grouped by installation (v3.78.0)');
   const r3 = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: pairs.slice(2), machine, machineRows: [], repo: null, template: TEMPLATE });
   ok(r3.tools.find((t) => t.id === 'antigravity').saved.thisMachine === false, 'with only the alias and the mini, the newest is the mini\'s — not this computer (control)');
   // Only the exact ids (the v3.77.0 input): the alias still matches by install id.
-  const r2 = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: pairs.slice(0, 3), machine: { ids: ['talis-macbook-pro-17d23c'] }, machineRows: [], repo: null, template: TEMPLATE });
-  ok(r2.computers.find((c) => c.key === 'install:17d23c')?.thisComputer === true && r2.computers.find((c) => c.key === 'install:acb035')?.thisComputer === false,
+  const r2 = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: pairs.slice(0, 3), machine: { ids: ['pat-macbook-pro-c04d6b'] }, machineRows: [], repo: null, template: TEMPLATE });
+  ok(r2.computers.find((c) => c.key === 'install:c04d6b')?.thisComputer === true && r2.computers.find((c) => c.key === 'install:3e8f1d')?.thisComputer === false,
     'given only one machine id, its alias matches by install id and the other install does not');
   // v3.79.0 — an EXACT tie (two saves stamped in the same millisecond): the
   // name that is this Mac's current machine id is primary, in either input
   // order; with no current id, lexical order — never the input order.
   {
     const at = '2026-09-28T12:00:00.000Z';
-    const a = { scope: 'antigravity', machine: 'mac-17d23c', harness: 'Antigravity', writtenAt: at };
-    const b = { scope: 'antigravity', machine: 'talis-macbook-pro-17d23c', harness: 'Antigravity', writtenAt: at };
-    const opts = { domain: 'projects', project: 'ott', isHere: () => true, currentIds: ['talis-macbook-pro-17d23c'] };
+    const a = { scope: 'antigravity', machine: 'mac-c04d6b', harness: 'Antigravity', writtenAt: at };
+    const b = { scope: 'antigravity', machine: 'pat-macbook-pro-c04d6b', harness: 'Antigravity', writtenAt: at };
+    const opts = { domain: 'projects', project: 'ott', isHere: () => true, currentIds: ['pat-macbook-pro-c04d6b'] };
     const p1 = S.groupComputers([a, b], opts).rows[0];
     const p2 = S.groupComputers([b, a], opts).rows[0];
-    ok(p1.primary === 'talis-macbook-pro-17d23c' && p2.primary === 'talis-macbook-pro-17d23c' && p1.aliases.join() === 'mac-17d23c',
+    ok(p1.primary === 'pat-macbook-pro-c04d6b' && p2.primary === 'pat-macbook-pro-c04d6b' && p1.aliases.join() === 'mac-c04d6b',
       'an exact same-millisecond tie: the current machine id is primary, whatever the input order', { p1: p1.names, p2: p2.names });
     const n1 = S.groupComputers([b, a], { ...opts, currentIds: [] }).rows[0];
     const n2 = S.groupComputers([a, b], { ...opts, currentIds: [] }).rows[0];
-    ok(n1.primary === n2.primary && n1.primary === 'mac-17d23c', '…with no current id known, lexical order — the same in either input order (control)', { n1: n1.names, n2: n2.names });
-    const viaProject = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: [a, b], machine: { ids: ['talis-macbook-pro-17d23c'] }, machineRows: [], repo: null, template: TEMPLATE });
-    ok(viaProject.computers[0].primary === 'talis-macbook-pro-17d23c', '…and collectProjectSetup passes this Mac\'s machine ids through', viaProject.computers[0].names);
+    ok(n1.primary === n2.primary && n1.primary === 'mac-c04d6b', '…with no current id known, lexical order — the same in either input order (control)', { n1: n1.names, n2: n2.names });
+    const viaProject = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: [a, b], machine: { ids: ['pat-macbook-pro-c04d6b'] }, machineRows: [], repo: null, template: TEMPLATE });
+    ok(viaProject.computers[0].primary === 'pat-macbook-pro-c04d6b', '…and collectProjectSetup passes this Mac\'s machine ids through', viaProject.computers[0].names);
   }
   // A bare hostname (no install id) never matches by installation.
   const g = S.groupComputers([{ machine: 'mac', harness: 'x', writtenAt: iso(1) }, { machine: 'mac-pro', harness: 'x', writtenAt: iso(1) }], { domain: 'projects', project: 'ott', isHere: () => false });
@@ -735,8 +737,8 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     // Agents setup fix round (audit minor 4): Simple names the computer as the
     // app does (mac-b, not its folder id mac-b-222222) and never the agent's id.
     // Fix round 1 (G3): a raw hostname ("mac-b") is never a name either: a
-    // computer with no computer file reads "Another computer".
-    ok(ws && ws.simpleText === 'Antigravity’s last save (25 Sep, on Another computer) went under “main”, not under its own name.' && !/mac-b|“antigravity”/.test(`${ws.simpleText} ${ws.simpleDetail}`),
+    // computer with no computer file reads "Unnamed computer" (v4.19.0, F7).
+    ok(ws && ws.simpleText === 'Antigravity’s last save (25 Sep, on an unnamed computer) went under “main”, not under its own name.' && !/mac-b|“antigravity”/.test(`${ws.simpleText} ${ws.simpleDetail}`),
       '…its Simple twin says the computer\'s name, not its folder id, and not the agent\'s internal id', ws && ws.simpleText);
     const unpushed = run({ pairs: agSave('mac-b-222222', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, instructionGit: { 'AGENTS.md': { committed: false, pushed: null } } });
     const wu = unpushed.toFix.find((f) => f.kind === 'wrong-scope');
@@ -858,8 +860,8 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const r = run({ pairs, machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, marker: { present: true, namesThis: true, line: 'projects/ott', git: { repo: false } },
       sync: { configured: true, incoming: ['projects/state/ott/main/mac-b-222222/current.md'] } });
     const si = r.toFix.find((f) => f.kind === 'sync-incoming');
-    ok(si && si.text === 'Another computer saved a newer handoff; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
-      'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (G3: "Another computer" until its file names it), one line per computer', si);
+    ok(si && si.text === 'An unnamed computer saved a newer handoff; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
+      'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (F7: "Unnamed computer" until its file names it), one line per computer', si);
     const t = r.tools.find((x) => x.id === 'claude-code');
     ok(t.parts.mcp.travels === 'this-computer' && t.parts.skills.travels === 'this-computer' && t.parts.hooks.travels === 'this-computer' && t.parts.block.travels === 'project-git', 'tool parts: mcp/skills/hooks travel nowhere (this computer), the block by the project\'s git', t.parts);
     ok(t.block.files.length && t.block.files.every((f) => f.travels === 'project-git'), 'repository file rows (block.files) carry travels: project-git');
@@ -1092,14 +1094,14 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   const now = Date.now();
   const iso = (m) => new Date(now - m * 60e3).toISOString();
   const file = (id, name, siblings = [], nameSource = 'user', updatedAt = '2026-12-04T09:00:00.000Z') => ({ id, v: 1, name, nameSource, platform: 'darwin', siblings, updatedAt });
-  // This computer: acb035. Another computer: a Mac app (aa11bb) and its
+  // This computer: 3e8f1d. Another computer: a Mac app (aa11bb) and its
   // source checkout (cc22dd) — two installs, one computer, both waiting.
   const pairs = [
-    { scope: 'claude-code', machine: 'sams-mac-mini-acb035', harness: 'Claude Code', writtenAt: iso(5) },
+    { scope: 'claude-code', machine: 'sams-mac-mini-3e8f1d', harness: 'Claude Code', writtenAt: iso(5) },
     { scope: 'antigravity', machine: 'sams-macbook-pro-aa11bb', harness: 'Antigravity', writtenAt: iso(10) },
     { scope: 'opencode', machine: 'sams-macbook-pro-cc22dd', harness: 'OpenCode', writtenAt: iso(20) },
   ];
-  const machine = { ids: ['sams-mac-mini-acb035'], installIds: ['acb035'], installs: [{ installId: 'acb035', kind: 'app' }] };
+  const machine = { ids: ['sams-mac-mini-3e8f1d'], installIds: ['3e8f1d'], installs: [{ installId: '3e8f1d', kind: 'app' }] };
   const sync = { configured: true, incoming: [
     'projects/state/ott/antigravity/sams-macbook-pro-aa11bb/current.md',
     'projects/state/ott/opencode/sams-macbook-pro-cc22dd/current.md',
@@ -1148,13 +1150,13 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   ok(ws && /on Studio laptop\) went under “main”/.test(ws.simpleText) && ws.machine === 'sams-macbook-pro-aa11bb', 'C-1: the wrong-name save\'s Simple line names "Studio laptop"; machine keeps the raw id', ws && ws.simpleText);
 
   // (e) a sibling of THIS computer (declared by this computer's file) is this computer, not "another computer".
-  const sib = run([file('acb035', 'Desk Mac', ['aa11bb'])]);
+  const sib = run([file('3e8f1d', 'Desk Mac', ['aa11bb'])]);
   const sibHere = sib.physical.find((g) => g.thisComputer);
   ok(sibHere && sibHere.installs.some((i) => i.key === 'install:aa11bb') && !sib.toFix.some((f) => f.kind === 'sync-incoming' && f.machine === 'sams-macbook-pro-aa11bb'),
     'C-2: an install this computer\'s file names as its sibling joins this computer (no "another computer" line for it)', sib.physical.map((g) => [g.thisComputer, g.installs.map((i) => i.key)]));
 
   // (f) resolveComputers is the one rule: a bare hostname of this computer joins it.
-  const rc = S.resolveComputers({ machines: ['desk', 'sams-mac-mini-acb035', 'sams-macbook-pro-aa11bb'], hereInstalls: ['acb035'], isHere: (m) => m === 'desk' || m === 'sams-mac-mini-acb035', hereName: 'Desk Mac' });
+  const rc = S.resolveComputers({ machines: ['desk', 'sams-mac-mini-3e8f1d', 'sams-macbook-pro-aa11bb'], hereInstalls: ['3e8f1d'], isHere: (m) => m === 'desk' || m === 'sams-mac-mini-3e8f1d', hereName: 'Desk Mac' });
   ok(rc.groups.filter((g) => g.here).length === 1 && rc.nameOf('desk') === 'Desk Mac' && rc.nameOf('sams-macbook-pro-aa11bb') === 'MacBook Pro',
     'resolveComputers: this computer is ONE group (a bare hostname of it included), named by its setting; another by its tidied host part', rc.groups);
 
@@ -1163,7 +1165,7 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   // named by its RECORDED name when its computer file has one, else "Another
   // computer" — never its raw machine id (the owner saw "travel-macbook-7b2e20").
   const onlyIncoming = (computerFiles, machineId) => S.collectProjectSetup({ domain: 'projects', project: 'ott',
-    pairs: [{ scope: 'claude-code', machine: 'sams-mac-mini-acb035', harness: 'Claude Code', writtenAt: iso(5) }],
+    pairs: [{ scope: 'claude-code', machine: 'sams-mac-mini-3e8f1d', harness: 'Claude Code', writtenAt: iso(5) }],
     machine, machineRows: [], repo: null, template: TEMPLATE, computerFiles,
     sync: { configured: true, incoming: ['projects/state/ott/claude-code/' + machineId + '/current.md'] } })
     .toFix.filter((f) => f.kind === 'sync-incoming');
@@ -1171,8 +1173,8 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   ok(rec.length === 1 && rec[0].computerName === 'Travel MacBook' && /^Travel MacBook saved newer handoffs;/.test(rec[0].simpleText) && rec[0].machine === 'qz-7b2e20',
     '#13: an incoming-only computer is named by its recorded name ("Travel MacBook"); machine keeps the raw id', rec);
   const anon = onlyIncoming([], 'qz-7b2e20');
-  ok(anon.length === 1 && anon[0].computerName === 'Another computer' && /^Another computer saved newer handoffs;/.test(anon[0].simpleText),
-    '#13: with no recorded name it is "Another computer"', anon.map((f) => f.simpleText));
+  ok(anon.length === 1 && anon[0].computerName === 'Unnamed computer' && anon[0].unnamed === true && /^An unnamed computer saved newer handoffs;/.test(anon[0].simpleText),
+    '#13: with no recorded name it is "Unnamed computer" (F7), never "Another computer"', anon.map((f) => f.simpleText));
   ok(![...rec, ...anon].some((f) => /qz|7b2e20/.test(f.text + ' ' + f.simpleText + ' ' + f.computerName)), '#13: never the raw machine id in its words', [...rec, ...anon].map((f) => f.simpleText));
 }
 

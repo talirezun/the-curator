@@ -44,6 +44,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -64,7 +66,7 @@ function stripJsComments(src) {
   return src.replace(/^[ \t]*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'curator-update-win32-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'curator-update-win32-')));
 process.on('exit', () => {
   try { chmodRec(TMP); rmSync(TMP, { recursive: true, force: true }); } catch { /* best effort */ }
 });

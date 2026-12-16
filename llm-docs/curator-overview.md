@@ -1,4 +1,4 @@
-# The Curator — what it is, what it costs, and what it does not do
+# The Curator: what it is, what it costs, and what it does not do
 
 ## What is The Curator?
 
@@ -52,11 +52,11 @@ The trade-off: the writing pass costs money and time up front (adding sources is
 | Windows 10 or 11 (64-bit) | The Windows app, recommended: https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe, per user, no administrator rights, its own runtime and git, an optional tray icon. Or a one-line PowerShell installer that runs it in a browser tab |
 | Linux (and Mac) | Manual setup: git, Node.js (current LTS, 18 minimum), `npm install`, run the local server, open `http://localhost:3333`. A first-class path |
 
-The apps update themselves (each download verified against the size and sha256 GitHub publishes). Features are the same everywhere; only the packaging differs. Neither app is signed yet, so the first launch asks once: on Windows **More info → Run anyway**, on a Mac **System Settings → Privacy & Security → Open Anyway**. That is a signing status, not a verdict on the app.
+The apps update themselves (each download is checked against the size and sha256 GitHub publishes). Features are the same everywhere. Neither app is signed with a paid certificate yet, so the browser and the system ask before the first install; the screens, one by one, are in the user guide file.
 
 ## Which AI providers does it work with?
 
-Any one of three: **Google Gemini** (a rate-limited free tier: enough to try, not to work all day), **Anthropic** (paid only) and **OpenRouter** (one key onto many vendors, with free routes for Ask). Local models (Ollama, LM Studio, llama.cpp) are not available yet.
+Any one of three (a key is needed only for adding sources and Ask in the app, not for agents): **Google Gemini** (a rate-limited free tier: enough to try, not to work all day), **Anthropic** (paid only) and **OpenRouter** (one key onto many vendors, with free routes for Ask). Local models (Ollama, LM Studio, llama.cpp) are not available yet.
 
 ## How much does it cost to run?
 
@@ -81,11 +81,7 @@ The team's brain: a group building one wiki together without merging private not
 
 ## Can it remember what my AI agent was working on?
 
-Yes, that is the agents' brain (the **Agents' brain** place in the app; a project's working state). An agent saves where the work stands over the local MCP server and the next session reads it back, together with the brief and the project's foundations, in one call, so work survives a change of session, agent harness, model or computer. A `my-curator` command reads and writes the same files from a shell. Since version 4.18.0, **Orchestrate this project** lets one agent plan the work as Tasks that the others build and report on, and the optional **fast lane** brings handoffs and Tasks to your other computer in about 2 minutes. The details are in the agent memory file of this brain.
-
-## How do I connect my agents, and what is Setup?
-
-**Setup** is the one panel, on the right, that sets things up on this computer, headed "Setup · N left". It opens once on a new install and is always one press away at the bottom of the rail. Its **Connect your AI agent** section connects an agent harness in one press (a preview, a kept copy of every file, Undo for 30 days) or with one prompt your agent runs (**Let my agent do it**); **Remove from this computer** is the reverse. What a harness needs: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do · Orchestration: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
+Yes, that is the agents' brain. An agent saves where the work stands over the local MCP server and the next session reads it back, together with the brief and the project's foundations, in one call, so work survives a change of session, agent harness, model or computer. A `my-curator` command reads and writes the same files from a shell. **Orchestrate this project** lets one agent plan the work as Tasks for the others, the optional **fast lane** brings handoffs and Tasks to your other computer in about 2 minutes, and a **Team project** (new in 4.19.0) shares one list of tasks with people you trust.
 
 ## Do my agents actually save?
 
@@ -93,7 +89,7 @@ Nothing forces an agent to save. A skill, a short section in the project's `CLAU
 
 ## What licence is it under, and can I use it at work?
 
-**MIT** for the app, the MCP server, every test suite and all documentation. **Ten Shared Brain backend files** (listed in `LICENSES/ENTERPRISE-FILES.txt`) are source-available under the **Curator Enterprise License**: readable, forkable and free for personal use.
+**MIT** for the app, the MCP server, every test suite and all documentation. **Thirteen Shared Brain backend files** (listed in `LICENSES/ENTERPRISE-FILES.txt`) are source-available under the **Curator Enterprise License**: readable, forkable and free for personal use.
 
 | What | Terms |
 |---|---|
@@ -109,9 +105,19 @@ The shipped app reaches only `api.github.com`, so GitHub Enterprise Server and E
 
 No licence grants them; they are trademarks of Tali Rezun. Fork freely, but a distributed or hosted fork needs a different name and logo. "Based on The Curator", "compatible with The Curator" and "a fork of The Curator" need no permission.
 
-## Is it secure, and where does my data go?
+## Is my data private, and where does it go?
 
-It runs on your computer. Outbound calls go only to the AI provider you chose and to GitHub (your own repositories, and the releases for updates). The server listens on `127.0.0.1` only, with a cross-origin guard on every change; it has no per-request authentication, so never put it on a public network. Keys and tokens live in owner-only (`0600`) files that are never committed. "Local" does not mean private from your AI provider: what you add, what you ask and the pages chosen to answer go to that provider, on its terms.
+Your pages, keys and settings are files on your own computer. The Curator has no account, no server of its own and no advertising or tracking.
+
+| Who gets something | What | When |
+|---|---|---|
+| The AI provider whose key you added | The source you add, your question and the pages chosen to answer it | Only when you press a button that uses AI |
+| GitHub, your own private repository | Your wiki, conversations, briefs, handoffs, foundations; never keys, never original source files | Only if you connect Backup |
+| A group's repository | Shared Brain: AI-written summaries of the domain you opted in. Team project: tasks, a short handoff per task, your name, agents and computer names | Only if you join one |
+| Your agent harness and its AI company | What your agent reads from The Curator | Only if you connect one |
+| GitHub's public releases | A question for the newest version | When it checks for updates |
+
+Do not add what your provider may not see. The server listens on `127.0.0.1` only, with a cross-origin guard on every change; it has no per-request authentication, so never put it on a public network. Keys and tokens live in owner-only (`0600`) files that are never committed.
 
 ## What can The Curator not do?
 
@@ -121,11 +127,11 @@ It runs on your computer. Outbound calls go only to the AI provider you chose an
 - **Backup does not pull by itself.** **Back up now** runs both ways; automatic backup (opt-in, every 15 minutes) only sends. The fast lane carries only handoffs and Tasks.
 - **It is not real-time collaboration**: Shared Brain is send, admin combine, get updates.
 - **It cannot make an agent save**, and the app never writes a handoff: an agent does. A handoff informs the next session; it does not bind it.
-- **A browser-only assistant cannot use it**: the MCP server is a local program the client must be able to start.
+- **A browser-only assistant cannot use it** (ChatGPT or Claude on a website): the app must be able to start a program on your computer.
 - **Ask reads one domain at a time** (plus one pinned project's context, read-only), a bounded set of pages per question; cross-domain wikilinks are not supported.
-- **Orchestration is for one person**; Team projects (several people) are planned for 4.19.0. The fast lane has not been verified on Windows or Linux.
+- **Orchestration alone is for one person**; a Team project (4.19.0) lets several people who trust each other share one list of tasks. It has been tested against GitHub with two accounts, in an organization and in a personal account; what is not tested yet is listed in the user guide file. The fast lane has been run between two Macs, not on Windows or Linux.
 - **Small measurements are shapes, not rates**: where a result is quoted at four runs per arm, that is all it is.
 
 ## What version is it, and is the project active?
 
-Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases (the newest version is shown there). The official website, with this assistant, is https://mycurator.xyz.
+Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases . These files describe version 4.19.0; the newest one is shown there. The official website, with this assistant, is https://mycurator.xyz.

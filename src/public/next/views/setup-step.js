@@ -55,6 +55,7 @@ import { freshnessTier } from '../shared/age.js';
 // (import-free, DOM-free — the suite still imports this module in Node).
 import { listRowBodyHtml } from '../shared/model-row.js';
 import { machineWord as thisMachine, browserPlatform } from '../shared/platform.js';
+import { READY_WORDS, SKILLS_WORDS, SKILLS_PART, SKILLS_PART_WORDS } from '../shared/words.js';
 import { shortMachineNames } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
@@ -456,7 +457,7 @@ function toolsMeta(data) {
  */
 export function shortConfigPlace(p) {
   if (!isStr(p)) return null;
-  const segs = p.replace(/\/+$/, '').split('/');
+  const segs = p.replace(/[\\/]+$/, '').split(/[\\/]/);
   if (segs.length <= 2) return p;
   const dir = segs.slice(0, -1);
   const joined = dir.join('/');
@@ -594,7 +595,7 @@ const ZIPS = '<a class="btn btn-ghost btn-xs" href="/api/setup/skills/my-curator
 // The tools whose config file The Curator can write (v3.85.0, macOS) — the link
 // is a door to the installer, which says whether this computer can use it.
 const INSTALL_TOOLS = ['claude-desktop', 'cursor', 'antigravity'];
-const baseName = (p) => String(p || '').replace(/\/+$/, '').split('/').pop();
+const baseName = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
 // Only this app's own skill downloads are ever linked (a payload href is data).
 const SKILL_HREF_RE = /^\/api\/setup\/skills\/[a-z0-9-]+\.zip$/;
 const SKILL_NAME_RE = /^[a-z0-9-]{1,60}$/;
@@ -637,6 +638,8 @@ function fixButton(fx, f, repo, primary) {
       return isStr(tool) ? b('copy-snippet', label(simple ? 'Copy the setup text' : 'Copy MCP entry'), ' data-tool="' + escapeHtml(tool) + '"') : '';
     }
     case 'download-skill': {
+      // v4.19.0 (F24): one of the two is here: ONE press in Setup adds the other (no .zip to download).
+      if (isStr(f.tool) && f.word === SKILLS_WORDS.part) return skillsUpdateButton({ id: f.tool }, 'Add the missing skill');
       const href = isStr(fx.href) && SKILL_HREF_RE.test(fx.href) ? fx.href
         : (isStr(fx.skill) && SKILL_NAME_RE.test(fx.skill) ? '/api/setup/skills/' + fx.skill + '.zip' : null);
       if (!href) return '';
@@ -993,7 +996,7 @@ function repoMeta(data) {
 
 const KIND_WORD = { app: 'Mac app', source: 'source checkout' };
 
-/** "Mac app · source checkout talis-…-17d23c (also saved as mac-17d23c)". Pure. */
+/** "Mac app · source checkout demo-…-c04d6b (also saved as mac-c04d6b)". Pure. */
 export function installsLine(group) {
   const parts = group.installs.map((i, idx) => {
     // The first install's name IS the row's name, so only its kind is said.
@@ -1082,7 +1085,7 @@ function computersMeta(data) {
 const LEFT_STATES = ['todo', 'fix', 'wait'];
 
 /** What a "can't check here" step is called in a sentence ("skills can't be checked here"). */
-const CANT_NOUNS = { mcp: 'the connection', skills: 'skills', block: 'the agent instructions', save: 'the first save' };
+const CANT_NOUNS = { mcp: 'the connection', skills: 'skills', block: 'the agent instructions', save: 'its last read or save' };
 
 /**
  * THE ONE COUNT (v4.2.0 fix, audit M2 / e2e DEF-2). The simple row, the Pro
@@ -1126,7 +1129,11 @@ export function harnessRowModel(t, data) {
   // THIS computer's own save when it has one (fix round: a Ready row said
   // "saved 2 hr ago on travel-air" beside a card that said 5 days ago here).
   const hereAt = ownSaveHereAt(t, data);
-  const savedLine = hereAt
+  // v4.19.0 (§10): a read here proves it as a save does; the newer one is said.
+  const proof = proofTimes(t, data);
+  const savedLine = proof.by === 'read'
+    ? 'read the project ' + ageSpan(proof.at, null) + ' ' + escapeHtml('on this ' + thisMachine())
+    : hereAt
     ? 'saved ' + ageSpan(hereAt, null) + ' ' + escapeHtml('on this ' + thisMachine())
     : sv
       ? 'saved ' + ageSpan(sv.at, null) + ' ' + escapeHtml(sv.thisMachine ? 'on this ' + thisMachine() : 'on ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer'))
@@ -1164,6 +1171,12 @@ export function harnessRowModel(t, data) {
       lines: [escapeHtml('Next: ' + left[0].title.charAt(0).toLowerCase() + left[0].title.slice(1)) + ' · ' + savedLine
         + (cantLine ? ' · ' + cantLine : ''), untested].filter(Boolean) };
   }
+  // v4.19.0 (contract §10): nothing is missing, and it has neither read nor
+  // saved this project here yet — "Ready to start", never a step left.
+  if (steps.some((x) => x.key === 'save' && x.state === 'start')) {
+    return { status: 'start', word: READY_WORDS.state, state: 'none', action: '', cant: tally.cant.length,
+      lines: [escapeHtml(READY_WORDS.nothingToFix), untested].filter(Boolean) };
+  }
   // Ready with a step The Curator can't check (Claude Code's skills, held by
   // the Claude account): "Ready" only beside the design's sub-line (§3.2).
   return { status: 'ready', word: 'Ready', state: 'ok', action: '', cant: tally.cant.length,
@@ -1179,11 +1192,12 @@ export function harnessRowModel(t, data) {
  *   fix        → needs-you
  *   not-here   → off
  *   steps      → off when not connected here yet, else needs-you
+ *   start      → off ("Ready to start", v4.19.0: never a need)
  *   ready      → ready
  */
 export function agentKindOf(status, connected) {
   if (status === 'fix') return 'needs-you';
-  if (status === 'not-here') return 'off';
+  if (status === 'not-here' || status === 'start') return 'off';
   if (status === 'steps') return connected ? 'needs-you' : 'off';
   return 'ready';
 }
@@ -1205,7 +1219,7 @@ export function agentKind(t, data) {
  * sidebar, Setup's count (all from needsItems) and the project page
  * (harnessRow / agentKind / hereCell / toFixNotices) ask this ONE function.
  * (v4.17.1's B7 quieted only a harness whose steps left were its first save
- * and instructions; the owner's emerald-shield showed Codex still counted.)
+ * and instructions; the owner's silver-harbor showed Codex still counted.)
  */
 export const NOT_USED_HERE_WORD = 'Not on this project'; // shared/status.js MARKER_WORDS.off — one word per state
 export function notOnProject(t, data) {
@@ -1216,11 +1230,11 @@ export function notOnProject(t, data) {
 }
 /**
  * v4.18.0 (P12): a harness that saved this project on ANOTHER computer and has
- * no save of it from this one (under any name) is not a need HERE: a quiet
- * "Not here yet" ("used on ‹that computer› · not here yet"), no ◆, no count,
- * no Fix in Setup — Setup has nothing to do for it (R1). It becomes this
- * computer's on its first save here. A save here under another name stays
- * the need it is (it has a save here).
+ * no save of it from this one (under any name) is not a need HERE: no ◆, no
+ * count, no Fix in Setup — Setup has nothing to do for it (R1). A save here
+ * under another name stays the need it is (it has a save here). v4.19.0 (§10):
+ * with nothing missing it reads "Ready to start"; with a part missing, that
+ * part's word (projectProof / model.js harnessState). "Not here yet" is retired.
  */
 /**
  * v4.18.0 (P14) — THE ROW a computer's save belongs to: the server's
@@ -1233,13 +1247,35 @@ export function saveRowOf(s) {
   if (!s || typeof s !== 'object') return null;
   return isStr(s.rowId) ? s.rowId : isStr(s.tool) ? s.tool : null;
 }
-export const NOT_HERE_YET_WORD = 'Not here yet'; // shared/status.js MARKER_WORDS.off
 export function notHereYet(t, data) {
   if (!t || !isStr(t.id) || !(t.saved && isStr(t.saved.at)) || t.saved.thisMachine === true) return false;
   const here = physicalOf(data).find((g) => g && g.thisComputer) || null;
   for (const i of (here && here.installs) || []) for (const s of i.saves || []) if (saveRowOf(s) === t.id) return false;
   return true;
 }
+
+/** The newer of this harness's read and own save of the project here: { at, by: 'read'|'save'|null }. Pure. */
+export function proofTimes(t, data) {
+  const save = ownSaveHereAt(t, data);
+  const read = t && isStr(t.readHereAt) && Number.isFinite(Date.parse(t.readHereAt)) ? t.readHereAt : null;
+  if (read && (!save || Date.parse(read) > Date.parse(save))) return { at: read, by: 'read' };
+  return save ? { at: save, by: 'save' } : { at: null, by: null };
+}
+/**
+ * v4.19.0 (contract §10, owner decision 2026-12-15) — THE ONE ANSWER to "can
+ * this harness continue this project here?", for the page, the sidebar, the
+ * Agent harnesses table, the drawer and Setup:
+ *   can-continue  nothing missing, and it read OR saved the project here
+ *   ready         nothing missing, neither yet — "Ready to start", never a need
+ *   missing       a part is missing (its own word, as before)
+ * `by` and `at`: the newer of the two. Pure.
+ */
+export function projectProof(t, data) {
+  const p = proofTimes(t, data);
+  const status = t && isStr(t.id) ? harnessRowModel(t, data).status : null;
+  return { state: status === 'ready' ? 'can-continue' : status === 'start' ? 'ready' : 'missing', by: p.by, at: p.at };
+}
+
 /** Not a need on this computer: not on the project (P5), or only used elsewhere (P12). */
 export function quietHere(t, data) { return notOnProject(t, data) || notHereYet(t, data); }
 /** v4.17.1's name, kept for its callers: the same ONE rule (notOnProject). */
@@ -1543,6 +1579,7 @@ export const GUIDE_MARKS = Object.freeze({
   wait: ['not-checked', 'not checked yet'],
   optional: ['none', 'optional'],
   skip: ['none', 'skip'],
+  start: ['none', 'ready to start'],
 });
 
 const FORMAT_WORDS = { json: 'JSON', toml: 'TOML', yaml: 'YAML', jsonc: 'JSON' };
@@ -1634,11 +1671,12 @@ export function guideStepReason(step, t, o = {}) {
   if (step.key === 'mcp' && !fix && connectionProvenHere(t) && !appOnlyHere(t)) return entryNotFoundReason(o.word);
   if (step.key === 'mcp' && !fix && connectionLostHere(t)) return lostReason(o.word);
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
+  if (step.key === 'skills' && t && t.skills && t.skills.answer && t.skills.answer.status === 'part') return SKILLS_PART_WORDS.row;
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
   if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
   if (step.key === 'save') {
     if (fix) return 'It saved under another name';
-    return sv && !sv.thisMachine ? 'Has not saved from ' + here + ' yet' + elsewhere() : 'Has not saved this project yet';
+    return '';   // v4.19.0 (§10): a missing first save is never a reason
   }
   return '';
 }
@@ -1789,6 +1827,18 @@ export function claudeAppSkillsSentence(t) {
   if (Array.isArray(c.newer) && c.newer.length) return 'The skills in your Claude account are changed, or newer than this app; The Curator leaves them as they are.';
   return 'The skills in your Claude account are up to date.';
 }
+/**
+ * v4.19.0 — the versions in words, the SAME on every surface (the table's
+ * cell, the skills rows, the drawer, Setup): "v4.17.1 in your account · v4.18.0
+ * here" for the Claude app, "v4.17.1 in this folder · v4.18.0 here" for a
+ * folder. '' when the copy's release is not known (a changed copy, an
+ * unreleased app). Pure.
+ */
+export function skillsVersionWords(t) {
+  const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
+  if (!isStr(c.have)) return '';
+  return c.have + ' in ' + (c.source === 'claude-account' ? 'your account' : 'this folder') + (isStr(c.here) ? ' · ' + c.here + ' here' : '');
+}
 /** The skills cell's update facts: {older: [names], canUpdate}. Pure. */
 export function skillsUpdateOf(t) {
   const c = t && t.skills && typeof t.skills === 'object' ? t.skills : {};
@@ -1804,9 +1854,9 @@ export function skillsNewerOf(t) {
 export function skillsUpdateAttrs(t) {
   return { 'data-su-open': 'skills-update', 'data-su-harness': String((t && t.id) || '') };
 }
-function skillsUpdateButton(t) {
+function skillsUpdateButton(t, label) {
   const a = skillsUpdateAttrs(t);
-  return '<button type="button" class="btn btn-secondary btn-xs" data-su-open="' + escapeHtml(a['data-su-open']) + '" data-su-harness="' + escapeHtml(a['data-su-harness']) + '">Update the skills</button>';
+  return '<button type="button" class="btn btn-secondary btn-xs" data-su-open="' + escapeHtml(a['data-su-open']) + '" data-su-harness="' + escapeHtml(a['data-su-harness']) + '">' + (label || 'Update the skills') + '</button>';
 }
 
 /** This app's own skill downloads for a tool (a payload href is data). */
@@ -1925,6 +1975,12 @@ export function toolGuideSteps(t, data) {
       ({ html, doors } = fromItems(got));
       // v4.2 (audit bug 5): what a skill is, said where one is asked for.
       html = p(SKILL_GLOSS) + html;
+      // v4.19.0 (K): one skill of the two is here: the app's own sentence and the one-press door in Setup, never the server's line.
+      const ans = t.skills && t.skills.answer && typeof t.skills.answer === 'object' ? t.skills.answer : null;
+      if (ans && ans.status === 'part') {
+        html = p(SKILL_GLOSS) + p(SKILLS_PART(label, Array.isArray(ans.missing) ? ans.missing[0] : null));
+        doors = skillsUpdateButton(t, 'Add the missing skill');
+      }
     } else if (parts.skills.state === 'optional') {
       // v4.17.0 (owner rule A9): an EARLIER shipped copy still works — the
       // step is done, never a need; an update is offered quietly. Where the
@@ -2060,22 +2116,26 @@ export function toolGuideSteps(t, data) {
     let state;
     let html;
     let doors = '';
-    const how = 'Open a new conversation in ' + label + ' in your project’s folder' + (repoWhere ? ' (' + repoWhere + ')' : '')
-      + ' and give it a task. It turns ready once it saves this project from this computer under its own name' + (setupWordsSimple() ? '.' : ', “' + t.id + '”.');
+    const how = 'Open ' + label + ' in your project’s folder' + (repoWhere ? ' (' + repoWhere + ')' : '') + '. ' + READY_WORDS.sayContinueLong;
     if (got.length) {
       state = 'fix';
       ({ html, doors } = fromItems(got));
     } else if (hereAt) {
       state = 'done';
       html = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this computer ') + ageSpan(hereAt, null) + '.</p>';
+    } else if (proofTimes(t, data).by === 'read') {
+      // v4.19.0 (§10): it read the project here. The missing save is one quiet sentence.
+      state = 'done';
+      html = '<p class="mem-setup-ev-p">' + escapeHtml('It read the project from this computer ') + ageSpan(t.readHereAt, null) + escapeHtml('. ' + READY_WORDS.noSaveHere) + '</p>';
     } else if (sv && !sv.thisMachine) {
-      state = 'todo';
-      html = p('It has saved this project from ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer') + ', not from this one yet. ' + how);
+      state = 'start';
+      html = p('It has saved this project from ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer') + '. ' + how);
     } else {
-      state = 'todo';
+      state = 'start';
       html = p(how);
     }
-    steps.push({ key: 'save', title: 'Let it save once, from this computer', when: 'once per computer', state, html, doors });
+    // 'start' (v4.19.0): nothing to fix; it begins at the next "continue". Never counted as left.
+    steps.push({ key: 'save', title: state === 'fix' ? 'It saves under another name' : 'Start it once, on this computer', when: 'once per computer', state, html, doors });
   }
   return { steps, placed };
 }
@@ -2125,7 +2185,7 @@ export function itemTitle(key, simple, word = 'computer') {
     mcp: ['Connected to The Curator', 'Connection'],
     skills: ['Knows how to use The Curator', 'Skills'],
     block: ['Knows this project', 'Instructions'],
-    save: ['Has saved from this ' + word, 'Saved from this ' + word],
+    save: ['Has read or saved it on this ' + word, 'Last read or save'],
   }[key];
   return T ? (simple ? T[0] : T[1]) : key;
 }
@@ -2187,41 +2247,28 @@ function folderRow(repo, word) {
 }
 
 /**
- * THE TO-DO BOX — the one step left, first. For the first save: the exact
- * folder (Copy · Show in Finder), Copy the first message, and the door to
- * "Open this project in ‹agent›". For any other step: that step's own words
+ * THE TO-DO BOX — the one step left, first. For a save under another name
+ * (the only thing the fourth step can ask for, v4.19.0): the exact folder
+ * (Copy · Show in Finder), Copy the first message, and the door to "Open this
+ * project in ‹agent›". For any other step: that step's own words
  * and doors (toolGuideSteps). Pure.
  */
 export function todoBox(t, data, step, o = {}) {
   if (!step) return '';
-  const simple = o.simple !== false;
   const word = o.word || thisMachine();
-  const label = t.label || t.id;
   const [cls, w] = GUIDE_MARKS[step.state] || GUIDE_MARKS.todo;
-  let title = step.title;
+  const title = step.title;
   let body = step.html;
   let doors = step.doors;
   if (step.key === 'save') {
-    title = 'Let it save once, from this ' + word;
+    // A save under another name FROM THIS COMPUTER (audit M4): what went
+    // wrong, then the exact folder and a first message.
     const repo = repoHere(data);
-    const project = isStr(data && data.project) ? data.project : 'this project';
-    const fixed = step.state === 'fix';
-    if (fixed) {
-      // A save under another name FROM THIS COMPUTER (audit M4): what went
-      // wrong, then the same exact folder and first message as a first save.
-      body = step.html + (repo ? folderRow(repo, word) : '<p class="mem-setup-ev-p">' + escapeHtml('Set this project’s folder here and this box names the exact folder to open.') + '</p>');
-    } else if (repo) {
-      body = '<p class="mem-setup-ev-p">' + escapeHtml(simple
-        ? 'Open this folder in ' + label + ' on this ' + word + ', start a new conversation and give it a task. When it saves, it turns Ready.'
-        : 'Open ' + repo.display + ' (this ' + word + '’s folder for ' + project + ') in ' + label + ' and give it a task. It turns Ready when it saves under “' + t.id + '” from this ' + word + '.') + '</p>'
-        + folderRow(repo, word);
-    } else {
-      body = '<p class="mem-setup-ev-p">' + escapeHtml('Open ' + label + ' in this project’s folder on this ' + word + ' and give it a task. It turns Ready after its first save. Set the folder here and this box names it exactly.') + '</p>';
-    }
-    doors = (fixed ? (step.doors || '') : '')
-      + '<button type="button" class="btn ' + (fixed && step.doors ? 'btn-secondary' : 'btn-primary') + ' btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button>'
+    body = step.html + (repo ? folderRow(repo, word) : '<p class="mem-setup-ev-p">' + escapeHtml('Set this project’s folder here and this box names the exact folder to open.') + '</p>');
+    doors = (step.doors || '')
+      + '<button type="button" class="btn ' + (step.doors ? 'btn-secondary' : 'btn-primary') + ' btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button>'
       + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"')
-      + (repo || (fixed && /data-setup-act="(?:choose|change)-repo"/.test(step.doors || '')) ? '' : btnG('choose-repo', 'Set the folder'));
+      + (repo || (/data-setup-act="(?:choose|change)-repo"/.test(step.doors || '')) ? '' : btnG('choose-repo', 'Set the folder'));
   }
   return '<section class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-' + step.key + '" tabindex="-1" data-guide-step="' + step.key + '" data-guide-state="' + step.state + '" aria-label="' + escapeHtml(title) + '">'
     + '<div class="mem-setup-gbody">'
@@ -2272,8 +2319,8 @@ function doneItem(t, data, x, o) {
   } else if (x.state === 'done' && x.key === 'save') {
     // THIS computer's own save (v4.6.0 final round 2): `t.saved` may be
     // another computer's newer one.
-    const at = ownSaveHereAt(t, data) || t.saved.at;
-    line = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this ' + word + ' ') + ageSpan(at, null)
+    const own = ownSaveHereAt(t, data);
+    line = !own ? x.html : '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this ' + word + ' ') + ageSpan(own, null)
       + escapeHtml(!simple ? ', under “' + t.id + '”.' : '.') + '</p>';
     doors = '';
   }
@@ -2281,7 +2328,7 @@ function doneItem(t, data, x, o) {
   return '<li class="mem-setup-gstep mem-setup-done-item" id="mem-setup-gstep-' + x.key + '" tabindex="-1" data-guide-step="' + x.key + '" data-guide-state="' + x.state + '">'
     + '<span class="mem-setup-dmark" data-mark="' + x.state + '" aria-hidden="true">' + markCh + '</span>'
     + '<div class="mem-setup-gbody">'
-    + '<div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(itemTitle(x.key, simple, word)) + (x.key === 'save' ? '<span class="mem-setup-gwhen"> · the proof</span>' : '') + '</span>'
+    + '<div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(itemTitle(x.key, simple, word)) + '</span>'
       + (x.state === 'done' ? '<span class="visually-hidden"> — done</span>' : st(cls, w))
       + (route ? travelsPill(route, routeWords(route, simple, word)) : '') + '</div>'
     + line
@@ -2374,15 +2421,9 @@ export function toolReaderContent(data, toolId, opts = {}) {
         const [cls, w] = GUIDE_MARKS[x.state] || GUIDE_MARKS.todo;
         return '<li class="mem-setup-gstep" id="mem-setup-gstep-' + x.key + '" tabindex="-1" data-guide-step="' + x.key + '" data-guide-state="' + x.state + '">'
           + '<span class="mem-setup-dmark" data-mark="' + x.state + '" aria-hidden="true">' + (x.state === 'fix' ? '!' : '○') + '</span>'
-          + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(x.key === 'save' ? 'Let it save once, from this ' + word : x.title) + '</span>' + st(cls, w)
+          + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(x.title) + '</span>' + st(cls, w)
           + travelsPill(ITEM_ROUTE[x.key], routeWords(ITEM_ROUTE[x.key], simple, word)) + '</div>'
-          + (x.key === 'save' && x.state !== 'fix'
-            // The step's own words (what makes it Ready, under which name),
-            // after the steps above, with the first message to copy.
-            ? '<p class="mem-setup-ev-p">' + escapeHtml('After the steps above.') + '</p>' + x.html
-              + '<span class="mem-k-doors mem-setup-gdoors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button>'
-              + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"') + '</span>'
-            : x.html + ((x.doors || x.key === 'save') ? '<span class="mem-k-doors mem-setup-gdoors">' + (x.doors || '')
+          + (x.html + ((x.doors || x.key === 'save') ? '<span class="mem-k-doors mem-setup-gdoors">' + (x.doors || '')
               // A save under another name: which folder the agent was opened in matters too.
               + (x.key === 'save' ? btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"') : '') + '</span>' : ''))
           + '</div></li>';
@@ -2503,7 +2544,7 @@ export function openInAgentContent(data, toolId, opts = {}) {
       + '<pre class="mem-setup-snippet"><code>' + escapeHtml(CHECK_PROMPT) + '</code></pre>'
       + '<p class="mem-setup-ev-p">' + escapeHtml('It should answer:') + '</p>' + answer
       + '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-check-prompt', 'Copy', ' data-prompt="' + escapeHtml(CHECK_PROMPT) + '"') + '</span>')
-    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. It shows Can continue after its first save from this ' + word + '.') + '</p>')
+    + step(3, 'Start it', '<p class="mem-setup-ev-p">' + escapeHtml(READY_WORDS.sayContinueLong) + '</p>')
     + '</ol></div>';
   return {
     slug: 'Agents › ' + label + ' › Open this project',

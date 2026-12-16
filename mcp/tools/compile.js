@@ -55,10 +55,11 @@ export const compileToWikiDefinition = {
     "Use this when the user asks you to 'save what we discussed', 'add this to my wiki', 'update my second brain', 'compile our findings', " +
     "'store these notes', 'put this in my Curator', or any phrasing that means 'persist this knowledge'. " +
     "Writes a summary page plus any new entity/concept pages that emerged. " +
-    "MERGE SEMANTICS — this is NOT a fully non-destructive write. Bullet-accumulating sections (Key Facts, Key Ideas, Key Points, Key Takeaways, Related, Entities Mentioned, Concepts Introduced or Referenced, Applications, Examples) genuinely accumulate: existing bullets are preserved and yours are added. " +
-    "NOTHING ON AN EXISTING PAGE IS REPLACED: the title and opening stay; in a section you repeat (Definition, Summary, Why It Matters, Overview, …) the existing text stays first, and your wording goes directly below it ONLY if at least half its content words are new to the page or it holds a new number. The rest is left out and named in `warnings`. To correct existing prose, tell the user to edit the file: this tool can only add. " +
+    "MERGE SEMANTICS: this tool only adds. NOTHING ON AN EXISTING PAGE IS REPLACED: the title, the opening and every line stay. " +
+    "A list item, and any text in a section the page does not have, is added unless the page already has it word for word. In Related, Entities Mentioned and Concepts Introduced or Referenced a link is added once per target. " +
+    "Prose in a section you repeat (Definition, Summary, Why It Matters, Overview, …) goes directly below the existing text ONLY if at least half its content words are new to the page or it holds a new number. What is left out is named in `warnings`. To correct existing prose, tell the user to edit the file. " +
     "HARD DATA: when the content carries prices, budgets, dates, thresholds, results, measurements or technical specifics (endpoints, ports, config defaults, versions, decisions with reasons), put it in a `## Key Facts` section on the summary right after Key Takeaways: one bullet per fact (max 40, no nesting), each figure exactly as stated with unit or currency, what it is, its condition and its period or version, identifiers in backticks; keep page-specific figures on the entity/concept page; never invent or round a figure. " +
-    "So when updating an existing page, either omit the prose headings you are not deliberately rewriting, or call get_node first and carry the existing prose forward. Shipping a thin page with the same headings will silently discard the richer existing prose. " +
+    "So when updating an existing page, call get_node first and send only what is new: a reworded list item is added beside the old one. " +
     "Returns the list of created and updated pages with byte counts so you can show the user what changed. " +
     "Refuses with a clear message if the EXACT same title + content was already saved to the wiki today (the slug is a hash of title+content+date — same inputs map to the same file). Two compiles with the same title but different content on the same day produce different files; an unchanged re-compile is refused. " +
     "If the user did not specify a domain, call list_domains first OR check the configured default domain. " +
@@ -89,7 +90,7 @@ export const compileToWikiDefinition = {
       },
       additional_pages: {
         type: 'array',
-        description: "Optional. Entity or concept pages that emerged from the conversation and should be created or updated. Each must have path starting with 'entities/' or 'concepts/' and end in '.md'. On an existing page, nothing is replaced: bullets and prose that are mostly new are added below the existing text, and rewordings are left out (named in `warnings`). Read the page with get_node first and send only what is new.",
+        description: "Optional. Entity or concept pages that emerged from the conversation and should be created or updated. Each must have path starting with 'entities/' or 'concepts/' and end in '.md'. On an existing page, nothing is replaced: list items and new sections are added unless the page already has them word for word; prose in a section it has is added only if mostly new (what is left out is named in `warnings`). Read the page with get_node first and send only what is new.",
         items: {
           type: 'object',
           properties: {
@@ -571,7 +572,7 @@ export async function compileToWikiHandler(args, storage) {
   // A write that leaves wording out says so, here as in ingest's report.
   const writeWarnings = [];
   const onWarn = (w) => writeWarnings.push(w);
-  const summaryRecord = await writePage(domain, summaryPath, resolvedSummary, { onWarn });
+  const summaryRecord = await writePage(domain, summaryPath, resolvedSummary, { onWarn, authored: true });
   if (summaryRecord) {
     writeRecords.push({
       originalPath: summaryPath,
@@ -584,7 +585,7 @@ export async function compileToWikiHandler(args, storage) {
 
   // 4b. Additional pages
   for (const p of resolvedExtra) {
-    const rec = await writePage(domain, p.path, p.content, { onWarn });
+    const rec = await writePage(domain, p.path, p.content, { onWarn, authored: true });
     if (rec) {
       writeRecords.push({
         originalPath: p.path,

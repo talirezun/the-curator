@@ -7,8 +7,10 @@
 import path from 'node:path';
 import os from 'node:os';
 import { mkdtempSync, mkdirSync } from 'node:fs';
+import { createRequire as __cr } from 'node:module';
+const { removeOnExit } = __cr(import.meta.url)('./test-helpers/own-temp.cjs');
 
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'cur-onecount-'));
+const TMP = removeOnExit(mkdtempSync(path.join(os.tmpdir(), 'cur-onecount-')));
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'ud');
 process.env.CURATOR_NO_OPEN = '1';
 process.env.HOME = path.join(TMP, 'home');
@@ -120,9 +122,9 @@ console.log('\n§5 through the real route: added-here proves nothing about a pro
   const at = (ms) => new Date(Date.now() - ms).toISOString();
   const lines = [
     { ts: at(5000), ev: 'session', sid: 'cccccccccccc', client: 'codex' },
-    { ts: at(4000), tool: 'get_project_context', sid: 'cccccccccccc', project: 'busy-proj' },
+    { ts: at(4000), tool: 'get_project_context', ok: true, sid: 'cccccccccccc', project: 'busy-proj' },
     { ts: at(3000), ev: 'session', sid: 'dddddddddddd', client: 'cursor' },
-    { ts: at(2000), tool: 'get_project_context', sid: 'dddddddddddd', project: 'elsewhere-proj' },
+    { ts: at(2000), tool: 'get_project_context', ok: true, sid: 'dddddddddddd', project: 'elsewhere-proj' },
   ];
   mkdirSync(path.dirname(getMcpUsageLogPath()), { recursive: true });
   appendFileSync(getMcpUsageLogPath(), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');

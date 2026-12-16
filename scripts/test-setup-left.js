@@ -65,7 +65,7 @@ ok(!m.items.some((i) => i.key === 'project:projects/curator'), 'C4: a harness\'s
 const op = m.items.find((i) => i.key === 'harness:opencode');
 ok(op && op.level === 'red' && op.word === 'Failed' && op.verb === 'Connect', 'OpenCode failed → red, "Failed", verb Connect');
 ok(m.items.filter((i) => i.team).every((i) => i.level === 'amber' && i.word === 'Needs you') && m.items.filter((i) => i.team).length === 2, 'the two team repositories are amber "Needs you" until chosen');
-ok(['field-notes', 'lumina', 'conduit'].every((n) => { const i = m.items.find((x) => x.title === n); return i && i.level === 'grey' && i.word === 'Update available'; }), 'C3: an older but working section is grey "Update available", never ◆');
+ok(['cedar-notes', 'lumina', 'sluice'].every((n) => { const i = m.items.find((x) => x.title === n); return i && i.level === 'grey' && i.word === 'Update available'; }), 'C3: an older but working section is grey "Update available", never ◆');
 const cx = m.items.find((i) => i.key === 'harness:codex');
 ok(cx && cx.level === 'grey' && cx.detail === 'Update available · Curator skills', 'Codex\'s older skills: grey "Update available · Curator skills"');
 ok(m.red === 1 && m.amber === 2 && m.grey === 4, 'levels: 1 red, 2 amber, 4 grey', [m.red, m.amber, m.grey]);
@@ -79,12 +79,12 @@ const card = L.nextCard(m);
 ok(card && card.key === 'harness:opencode' && card.index === 1 && card.of === 7, 'the next card is OpenCode, "1 of 7"');
 const m2 = L.leftModel({ ...ov, sections: ov.sections.map((s) => (s.id === 'connect' ? { ...s, items: s.items.filter((i) => i.id !== 'harness:opencode') } : s)) }, { plan: macPlan() });
 const c2 = L.nextCard(m2);
-ok(c2.key === 'project:projects/field-notes' && c2.items.length === 1 && c2.title === 'field-notes · agent instructions' && c2.word === 'Update available',
-  'with OpenCode done, the FIRST instructions card is one project of yours alone (picture 03a: field-notes, never a team repository)', c2 && c2.title);
-const c3 = L.nextCard(m2, { seen: ['field-notes'] });
+ok(c2.key === 'project:projects/cedar-notes' && c2.items.length === 1 && c2.title === 'cedar-notes · agent instructions' && c2.word === 'Update available',
+  'with OpenCode done, the FIRST instructions card is one project of yours alone (picture 03a: cedar-notes, never a team repository)', c2 && c2.title);
+const c3 = L.nextCard(m2, { seen: ['cedar-notes'] });
 ok(c3.key === 'instructions:all' && c3.items.length === 5 && /agent instructions$/.test(c3.title), 'once one was updated, ONE card covers the rest together (03b/06a; the team repositories ask on it)', c3 && c3.title);
 const c3h = V.cardHtml(c3, { id: 'c' });
-ok(/The same update as field-notes/.test(c3h) && /agentlink and emerald-shield are shared with your team: the same card asks you about them/.test(c3h), '…and says so: "The same update as field-notes…", the team repositories asked on the same card');
+ok(/The same update as cedar-notes/.test(c3h) && /agentlink and silver-harbor are shared with your team: the same card asks you about them/.test(c3h), '…and says so: "The same update as cedar-notes…", the team repositories asked on the same card');
 ok(m.fixAll.length === 5 && m.fixAll.every((i) => !i.team), 'Fix everything covers 5 of the 7: OpenCode, 3 sections, Codex — never a team repository', m.fixAll.map((i) => i.key));
 ok(/5 of 7/.test(V.fixAllLineHtml(m)), '"5 of 7 · one Undo"');
 ok(V.fixAllLineHtml({ fixAll: [m.fixAll[0]], count: 1 }) === '' && V.fixAllLineHtml({ fixAll: [], count: 0 }) === '', 'Fix everything is hidden when it would cover 0 or 1 (round 3)');
@@ -99,12 +99,33 @@ const active = [
   { key: 'you:projects', brain: 'you', name: 'Projects', choices: 3, title: '3 choices wait in Projects', fix: { kind: 'review', label: 'Review…', target: 'projects' }, snoozable: true },
   { key: 'you:lectures', brain: 'you', name: 'Lectures', choices: 2, title: '2 choices wait in Lectures', fix: { kind: 'review', label: 'Review…', target: 'lectures' } },
 ];
+// Third review 2: Home's reason for a section is read from the item AS THE SERVER BUILDS IT (title and summary are {simple, pro}), never a hand-made string.
+{
+  const { mkItem, mkSection } = await import('../src/routes/setup-overview.js');
+  const real = mkSection('your-brain', 'Your brain', { state: 'needs-you', items: [
+    mkItem({ id: 'domain:early', kind: 'domain', state: 'needs-you', title: 'Early Computing', summary: { simple: 'No pages yet · add a source', pro: 'No pages yet · add a source' } }),
+  ] });
+  ok(typeof real.items[0].summary === 'object' && L.firstUnready(real) === 'No pages yet · add a source', '★ third review 2: the reason is read from the server\'s own {simple, pro} item: "No pages yet · add a source"', [real.items[0], L.firstUnready(real)]);
+  const titleOnly = mkSection('your-brain', 'Your brain', { state: 'needs-you', items: [mkItem({ id: 'api-key', kind: 'api-key', state: 'needs-you', title: 'API key', summary: '' })] });
+  ok(L.firstUnready(titleOnly) === 'API key', '…and an item with no summary says its own title (also {simple, pro})', L.firstUnready(titleOnly));
+  ok(L.firstUnready({ items: [] }) === '', '…none: empty, so Home says "Not set up yet"');
+}
+// Owner Q1: the head's sentence says "your agents work" only when it is true.
+{
+  const ag = (o) => ({ kind: 'agent', markKind: 'ready', word: 'Connected', facts: { lastAsked: '2 hr ago' }, ...o });
+  const S = (agents, count, red = 0) => L.leftSentence({ known: true, count, red, agents });
+  ok(S([ag({}), ag({})], 4) === 'Your agents work. 4 things are left.', '★ nothing red, agents connected and used: "Your agents work. 4 things are left."', S([ag({}), ag({})], 4));
+  ok(S([ag({})], 1) === 'Your agent works. 1 thing is left.', '…singular for one agent and one thing', S([ag({})], 1));
+  ok(/^No agent is connected on this computer yet\. 2 things are left\.$/.test(S([ag({ markKind: 'off', word: 'Not connected' })], 2)), '…no agent connected: it says that, never "work"', S([ag({ markKind: 'off' })], 2));
+  ok(/connected, but none has worked here yet\. 3 things are left\.$/.test(S([ag({ facts: { lastAsked: '' } })], 3)) && !/work\./.test(S([ag({ facts: { lastAsked: '' } })], 3).replace('has worked', '')), '…connected but never used here: it says so', S([ag({ facts: {} })], 3));
+  ok(S([ag({})], 2, 1) === '1 stops an agent from working.' && L.leftSentence({ known: true, count: 0 }) === 'Everything is set up on this computer.', '…red and nothing-left sentences as before');
+}
 const lv = HM.homeLevels(active, m);
 const opensSetup = [...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup);
 ok(opensSetup.length === m.count && lv.setupRows === m.count, 'Home\'s rows that open Setup == Setup\'s head (7)', opensSetup.length);
 ok(!lv.amber.concat(lv.grey).some((r) => /Instructions old|No save yet|have no folder/.test(r.title)), 'the per-harness rows, the no-folder group and "No save yet" (B7) are gone from Home');
 ok(lv.grey.filter((r) => /^Your brain · /.test(r.title)).length === 2 && lv.grey.find((r) => r.title === 'Your brain · Projects').detail === '3 choices wait in Health', 'Health reviews are grey rows titled "Your brain · ‹domain›", never counted by Setup');
-ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'agentlink,emerald-shield', 'red: OpenCode · amber: agentlink, emerald-shield (picture 01b)');
+ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project agentlink,Project silver-harbor', 'red: OpenCode · amber: Project agentlink, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
 ok(lv.badge === 3 && lv.tone === 'error', 'the rail\'s Home badge counts red + amber (3) in the red tone');
 ok([...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup).every((r) => r.fix.kind === 'door' && r.fix.label === 'Fix in Setup' && r.fix.door.item === r.key.slice(5)), 'one landing: every Setup row\'s Fix in Setup opens THAT item (level 2)');
 const hp = HP.levelsHtml(lv, null);
@@ -129,13 +150,13 @@ const cb = V.copyButton({ id: 'su-x', label: 'Copy the entry' });
 ok(/kit-copy/.test(cb) && /Copied ✓/.test(cb) && (cb.match(/is-off/g) || []).length === 1, 'a copy button carries both labels in one cell (D10)');
 
 section('§6 the team choice settles; the commit row (B6)');
-const settled = L.leftModel(ov, { plan: macPlan(), settled: new Set(['projects/agentlink', 'projects/emerald-shield']) });
+const settled = L.leftModel(ov, { plan: macPlan(), settled: new Set(['projects/agentlink', 'projects/silver-harbor']) });
 ok(settled.count === 5 && settled.amber === 0 && settled.projects.find((l) => l.title === 'agentlink').sub === 'Left as it is · shared with your team', '"Leave it as it is" settles a team repository for good (A31): 5 left, no amber');
-const commit = { count: 2, projects: [{ domain: 'projects', project: 'field-notes', folder: 'field-notes', files: ['CLAUDE.md'] }, { domain: 'projects', project: 'lumina', folder: 'lumina', files: ['CLAUDE.md'] }], prompt: 'commit them' };
+const commit = { count: 2, projects: [{ domain: 'projects', project: 'cedar-notes', folder: 'cedar-notes', files: ['CLAUDE.md'] }, { domain: 'projects', project: 'lumina', folder: 'lumina', files: ['CLAUDE.md'] }], prompt: 'commit them' };
 const afterRun = { ok: true, projects: macPlan().projects.map((p) => ({ ...p, files: p.files.map((f) => (f.writes ? { ...f, state: 'current', writes: false } : f)) })) };
 const withCommit = L.leftModel(ov, { plan: afterRun, settled: new Set(), commit });
 const ci = withCommit.items.find((i) => i.kind === 'commit');
-ok(ci && ci.level === 'grey' && ci.title === 'field-notes and lumina have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "field-notes and lumina have changes to commit", grey (never one per file)');
+ok(ci && ci.level === 'grey' && ci.title === 'cedar-notes and lumina have changes to commit' && withCommit.items.filter((i) => i.kind === 'commit').length === 1, 'B6: ONE row "cedar-notes and lumina have changes to commit", grey (never one per file)');
 ok(withCommit.projects.find((l) => l.title === 'lumina').word === 'Not committed yet', 'the project\'s line says "Not committed yet"');
 const ch = V.cardHtml({ key: 'commit', items: [ci], first: ci, title: ci.title, level: 'grey', word: ci.word, markKind: 'info', verb: 'Copy' }, { id: 'c' });
 ok(/Copy the request for my agent/.test(ch) && !/btn-primary/.test(ch), 'its card\'s press is "Copy the request for my agent" (secondary + copy, per the verb map)');
@@ -145,7 +166,7 @@ ok(JSON.stringify(countedNeedsOf({ needs: [{ needId: 'folder' }, { reason: 'Skil
 section('§7 one order inside a level (01b): projects, then agents, then the commit row');
 const withC = L.leftModel(ov, { plan: macPlan(), settled: new Set(), commit: { count: 1, projects: [{ domain: 'projects', project: 'curator', folder: 'curator', files: ['CLAUDE.md'] }], prompt: 'x' } });
 const greyKinds = withC.items.filter((i) => i.level === 'grey').map((i) => i.kind);
-ok(greyKinds.join(',') === 'project,project,project,agent,commit', 'grey: field-notes, lumina, conduit, Codex, then the commit row', greyKinds);
+ok(greyKinds.join(',') === 'project,project,project,agent,commit', 'grey: cedar-notes, lumina, sluice, Codex, then the commit row', greyKinds);
 const lvC = HM.homeLevels([], withC);
 ok(lvC.grey.map((r) => r.key.split(':')[1]).join(',') === 'project,project,project,harness,commit', 'Home\'s grey rows follow the same order', lvC.grey.map((r) => r.key));
 
@@ -239,6 +260,23 @@ ok(!AH.agentsHereModel({ known: false }).known && AH.agentsHerePage(AH.agentsHer
 {
   const sec = { kind: 'section', section: 'get-started', detail: '1 step needs you', title: 'Get started' };
   ok(V.cardText(sec) === '1 step needs you.' && !/agent|instructions/i.test(V.cardText(sec)), 'a section card says its own summary ("1 step needs you."), never another kind\'s sentence', V.cardText(sec));
+}
+
+// v4.19.0 (F19): an old section that can really stop an agent. The server says so (`stops`, `stopsWords`); the sidebar and the
+// project page are amber, so Setup's list, its card and Home are amber too. One that still works stays grey.
+{
+  const stop = (o) => Object.assign(proj('harbor-notes'), { needs: [{ cls: 'instructions-old' }] }, o);
+  const ov = (o) => ({ ok: true, v: 2, sections: [{ id: 'connect', items: [] }, { id: 'agents-brain', items: [stop(o)] }] });
+  const said = 'An old Curator section can stop an agent from working here';
+  const plan = { projects: [{ domain: 'projects', project: 'harbor-notes', files: [{ name: 'CLAUDE.md', state: 'older' }] }] };
+  const bad = L.leftModel(ov({ stops: true, stopsWords: W(said) }), { plan });
+  ok(bad.amber === 1 && bad.grey === 0 && bad.projects[0].word === 'Needs you' && bad.projects[0].markKind === 'needs-you' && bad.items[0].detail === said, '★ F19: it stops an agent → amber “Needs you” in Setup, with the sentence that says why', bad.items);
+  const lv = HM.homeLevels([], bad);
+  ok(lv.amber.some((r) => r.title === 'Project harbor-notes') && !lv.grey.some((r) => r.title === 'Project harbor-notes'), '…and amber on Home', lv);
+  const card = V.cardText(bad.items[0]);
+  ok(card === said + '.' && !/still work/.test(card), '…and its card never says “its agents still work”', card);
+  const fine = L.leftModel(ov({}), { plan });
+  ok(fine.amber === 0 && fine.grey === 1 && fine.projects[0].word === 'Update available', 'control: an old section that still works stays grey', fine.items);
 }
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-left: ' + passed + ' passed, ' + failed + ' failed');

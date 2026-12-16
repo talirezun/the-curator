@@ -93,6 +93,7 @@ names out of both files rather than from a hardcoded list.
 | `preload.js` | Deliberately exposes nothing. The reason is written in the file. |
 | `electron-builder.yml` | Build config. `asar: false`, unsigned, `publish: null`. |
 | `lib/port.js` | Picks a free loopback port; builds the app URL. Pure enough to test. |
+| `lib/browser-cache.js` | v4.19.0: no web cache on disk (`--disable-http-cache`, set before `ready`; no script cache for the window), and the removal of the one earlier versions filled, by name, in batches, 30 s after the start. |
 | `lib/write-status.js` | Asks `GET /api/write-status`. Never rejects. |
 | `lib/quit-decision.js` | Turns that answer into `quit` / `ask`. Pure; the suite executes it. |
 | `lib/window-state.js` | Remembers the window's size and position; refuses an off-screen restore. |
@@ -104,17 +105,16 @@ names out of both files rather than from a hardcoded list.
 | `lib/update-release.js` | "Which release, which .dmg?" — delegates every version question to `src/routes/config.js`. |
 | `lib/update-engine.js` | Download, verify, stage, swap, relaunch. Every effect injected. |
 | `lib/update-client.js` | The shell as a CLIENT of the app's own update route — the menu's download/install path, the SSE reader, and the menu label. Never touches the engine hooks. |
-| `lib/tray-model.js` | The menubar widget's ROW MODEL: order, ages, the harness-vs-machine slot, caps, notices, the glyph state. Pure. |
-| `lib/tray-menu.js` | Row model → `Menu.buildFromTemplate` template. Pure. |
-| `lib/tray-icon.js` | Generates the template-image glyph as PNG bytes. No binary is checked in. Pure. |
-| `lib/pulse-strip.js` | The save pulse DRAWN: cell vocabulary, the five-rung colour ramp, geometry, the label and tooltip, and a **55x14pt colour RGBA PNG** at 1x and 2x carrying 14 twelve-hour cells folded from the producer's 28. `template: false`. Uses `rgba-png.js`. Pure. |
-| `lib/menu-dots.js` | The per-row recency dot: `ageBucket()`'s five states as an 11pt colour RGBA PNG at 1x and 2x, on a green/amber/grey palette and a strictly decreasing ink ladder. `'unknown'` returns **null** — no mark. `template: false`. Pure. |
-| `lib/tray-remote.js` | WHEN the menubar may ask GitHub whether another machine has pushed: menu open only, never hover, never a timer. Pure decision. |
+| `lib/tray-glance.js` | The widget's rows from one `glance()` reading: three answers, cut to 3 and 5. Pure. |
+| `lib/tray-reader.js` | When it reads: on a press (300 ms at most, then the last reading), and once on news. No timer. |
+| `lib/tray-menu.js` / `lib/menu-marks.js` | Rows → a native menu template (Mac and Windows); the five small marks. Pure. |
+| `lib/tray-place.js` | A press → a vetted place in the app, through Home's own functions. |
+| `lib/tray-icon.js` | The template glyph as PNG bytes: a ring, with a dot when something needs you. Pure. |
 | `lib/background-mode.js` | Resolves `backgroundMode` and the 3x3 live transition between modes. Pure. |
-| `lib/state-watch.js` | The refresh strategy: `/state/` path filter, 150 ms debounce, 5-minute fallback, one-shot glyph expiry. Every timer injected. |
-| `lib/shell-platform.js` | Every decision `main.js` makes differently on Windows, as pure functions of a platform string: AUMID, close-to-tray, dialog parenting, tray clicks, tooltip clamp, the About dialog, the after-update notice. darwin answers pinned unchanged. |
-| `lib/tray-menu-win.js` / `lib/tray-icon-win.js` | The SAME tray menu re-expressed for a Windows menu (sublabel/toolTip/header moved into the label or a submenu, `&` escaped): the RIGHT-click menu and the popover's fallback; the 16/24/32 px tray icon. |
-| `lib/tray-popover*.js` | The Windows tray POPOVER (v4.1.0), a LEFT click: `tray-popover-model.js` (the Mac template → drill-in pages + the generation-checked action gate, pure), `tray-popover-position.js` (where it opens, pure), `tray-popover.js` (the controller, Electron injected), `tray-popover-ipc.js` + `tray-popover-preload.js` (the one narrow channel), `tray-popover-shell.js` (the left click = publish then toggle, the fallback, the curator.log line, the env-gated CI self-test). The page is `src/public/next/tray-popover.html`. |
+| `lib/state-watch.js` | Notices that the widget was switched on or off in Settings. The only file watch. |
+| `lib/shell-platform.js` | Every decision `main.js` makes differently on Windows, as pure functions of a platform string: AUMID, close-to-tray, dialog parenting, tray clicks, the About dialog, the after-update notice. darwin answers pinned unchanged. |
+| `lib/tray-icon-win.js` | The same glyph at 16/24/32 px in the taskbar's ink. |
+| `lib/tray-popover*.js` | The Windows tray POPOVER (v4.1.0), a LEFT click: `tray-popover-model.js` (rows → one page + the generation-checked action gate, pure), `tray-popover-position.js` (where it opens, pure), `tray-popover.js` (the controller, Electron injected), `tray-popover-ipc.js` + `tray-popover-preload.js` (the one narrow channel), `tray-popover-shell.js` (the left click = show the last reading, then read; the fallback, the curator.log line, the env-gated CI self-test). The page is `src/public/next/tray-popover.html`. |
 | `lib/folder-dialog.js` | The Electron folder dialog behind the `pickFolder` desktop hook (macOS = the old inline hook; Windows: one dialog at a time). |
 | `lib/run-command.js` | `runCommand` for the updater (`windowsHide`, a timeout). |
 | `lib/update-download.js` | The platform-neutral downloader + size/SHA-256 check both engines use. |
@@ -353,96 +353,29 @@ All four were verified against the source in this repo.
 
 ---
 
-## The menubar widget (Phase 1) — and NO TRAY ICON HAS EVER BEEN RENDERED
+## The menu-bar widget (v4.19.0)
 
-Stated first, because two features in this project have shipped in exactly this
-condition (the update UI and the sync UI) and it must not be implied away:
-**`new Tray()` has never been called, on this machine or any other.** Electron
-is not an offline-suite dependency, so `main.js` cannot be executed by
-`npm test`; and the maintainer was at his own computer while this was written,
-so nothing was launched. Every claim about how macOS behaves here comes from
-Electron's and Apple's documentation.
+Off by default. Three answers, the same as Home's, from one function call in the same process
+(`src/brain/glance.js`): **Needs you · Who is working where · Last heard from**, then Open and Quit. One
+level; every line opens The Curator at its own place; nothing is set up in it. There is no desktop app
+for Linux, so no widget there: Home in the browser gives the same three answers.
 
-What IS proven, by execution rather than by scan, in
-`scripts/test-tray-shell.js` (296 assertions, OFFLINE) — plus
-`scripts/test-tray-summary.js` (124), `scripts/test-tray-pulse.js` (169) and
-`scripts/test-tray-pulse-strip.js` (256), all OFFLINE:
+**It has no work of its own**: no poll, no file watch, no request. It reads when it is opened. The dot in
+the icon means "something needs you"; it follows the widget's readings and the app's signals
+(`src/brain/widget-signal.js`: Home was read, or the travel tick brought or sent something). News makes at
+most one reading in 30 seconds, and the last one always happens (one timer, once, only after news). A part that
+could not be read never hides an earlier need: its rows stay, with their time.
 
-- the row model, including that a `null` age renders as *time unknown* and
-  never as *just now*, and that an `ageSource: 'file'` row says **changed**
-  rather than **written** — git rewrites mtime on checkout, so an unqualified
-  age on a pulled handoff is the reading that stops someone looking;
-- the menu template: the headline answer is the first item, *Open The Curator*
-  exists in every state, *Quit* is always last and is `role: 'quit'` with **no
-  click handler**, so there is structurally no path that could call `app.exit()`
-  and walk past the `before-quit` write guard;
-- the glyph's actual pixels, decoded back out of the PNG the encoder produced —
-  greyscale with every grey value 0 (a template image carries everything in
-  alpha), hollow when idle, filled when live, and differing in **zero** pixels
-  outside the centre;
-- the mode resolution and all nine mode-to-mode transitions, including that a
-  same-mode "change" is a no-op — an atomic config write fires the watch more
-  than once, and re-creating a status item moves it in the menu bar;
-- the watch's filter, its debounce (three events per save collapse to one
-  refresh), and the fallback interval.
+**Opening.** An open native menu cannot change its rows (Electron's `Menu` has no adding or removing of
+items), so the menu is popped after the reading: 300 ms at most, then the last reading appears with its
+time. The first press after a start has nothing older to show and waits up to 2 s. It is never set with
+`setContextMenu`: macOS would open it before our handler runs. The Windows popover can change in place, so
+it shows the last reading at once; its window is destroyed 60 s after it is hidden.
 
-- the save pulse, end to end: `computePulse()` driven directly on its bucket
-  boundaries (it is exported for exactly that reason), and the strip's own
-  pixels decoded back out of the PNG — three cell states separated by HEIGHT
-  (12 / 3 / 1 points) rather than by tint, because on a 3.5-day-old store half
-  the strip is *unknown* and a tint difference does not survive 3pt of width.
-  The producer's 28 six-hour buckets are folded two-to-one at draw time, so the
-  image is **55 x 14 points carrying 14 twelve-hour cells** — it was 83 x 11
-  carrying 28, and narrowing it was the only lever available, because Electron
-  does not scale a menu icon and a character budget cannot shrink a fixed-width
-  image. `sips` opens the emitted file, so validity is confirmed by something
-  other than the encoder that wrote it;
-
-- the recency dots: `renderRecencyDot()` over every one of `ageBucket()`'s
-  states, the strictly-decreasing ink ladder asserted from the shipped geometry,
-  and `'unknown'` returning **null** — a row whose age is not known gets no mark
-  at all, because the coldest dot would assert *old* about a row whose own label
-  says the time is unknown. Both the dots and the strip are **colour** images
-  with `template: false`: the tray GLYPH must be a template because macOS tints
-  a menu-bar icon, but a menu ITEM's icon is drawn as authored, and every colour
-  is checked to clear 3:1 against each background in its theme's band.
-
-**What is NOT proven, beyond the fact that nothing has been rendered:** that
-Electron accepts these `role`, `sublabel` and `header` values; that macOS 14
-draws `type: 'header'` as a section header at all, or that macOS 13 degrades it
-to the dimmed inert caption the fallback is designed around; that a menu item's
-`icon` is accepted at the strip's and the dots' dimensions, is drawn without
-scaling, and does not push the menu past its width budget (the budget is
-arithmetic over an **assumed** glyph advance — no font has ever been measured,
-and neither Electron nor AppKit exposes a width API to ask); that macOS tints
-the generated glyph as a template and leaves the colour strip and dots alone;
-that the 2x representation is chosen on a retina display; that
-`systemPreferences.subscribeNotification('AppleInterfaceThemeChangedNotification')`
-delivers on a real appearance change; and that `tray.on('mouse-enter')` fires.
-
-**The menu's appearance is read from `AppleInterfaceStyle`, and that was
-measured rather than assumed.** `boot()` pins `nativeTheme.themeSource = 'dark'`
-for the window's title bar, and that setter is exactly what
-`nativeTheme.shouldUseDarkColors` reports — so it reads `true` on every Mac,
-whatever the system is set to. Running Electron 43.5.0 on a light-appearance Mac
-and reading all three values before and after the override gave
-`shouldUseDarkColors` `false → true`, `getEffectiveAppearance()` `light → dark`,
-and `getUserDefault('AppleInterfaceStyle', 'string')` `light → light`.
-`getEffectiveAppearance()` follows the override too and is no better;
-`AppleInterfaceStyle` is the only one immune to it. That is not two opinions
-about one fact — `themeSource` is a fact about **this app's window** and
-`AppleInterfaceStyle` is a fact about **the system menu bar**, which is where
-AppKit draws this menu, and they are allowed to disagree. For the same reason
-the rebuild hangs off `AppleInterfaceThemeChangedNotification` rather than
-`nativeTheme.on('updated')`, which does not fire for a system appearance change
-while `themeSource` is pinned; both are wired, the notification as the signal
-and `updated` as a belt, and both are torn down in `stopTray()`.
-
-The data layer is no longer in that list: `scripts/test-tray-pulse.js` imports
-the real `getTraySummary`, `computePulse` and `machineIdentity` from
-`src/brain/tray-summary.js` and executes them against real fixture stores, so
-the documented shape is asserted rather than assumed. The model is still built
-to survive a producer that does not supply it.
+**Not proven by the suites** (Electron cannot run in them). On a real Mac: `click` and `right-click` fire
+with no menu set, and `popUpContextMenu` opens under the icon; a second click closes it and does not open
+it again; marks, second lines and section headers are drawn in light and dark; the icon's dot; VoiceOver;
+⌘Q. On a real PC: see "Not proven on a real PC yet" below.
 
 **`tray-only` is recognised and deliberately half-applied.** It turns the tray
 on and leaves the Dock icon alone. Hiding it needs
@@ -1121,23 +1054,19 @@ every platform, the token is on git's argv for a moment during `remote set-url`.
 electron-updater is not used, for the reasons in *In-app updating* above plus one more: it would be
 a second release resolver beside `config.js`'s.
 
-### The tray popover (v4.1.0)
+### The tray popover (v4.1.0, one page since v4.19.0)
 
-A **left click** on the Windows tray icon opens the popover (owner D1, 2026-11-21): a frameless
-window above the clock that paints the Mac menu's own template as pages (`lib/tray-popover-model.js`),
-in the SYSTEM light/dark mode, loaded from disk (`src/public/next/tray-popover.html`, so it works
-while the server restarts), sandboxed in its own denied session with a strict CSP. A **right click**
-opens the v4.0.1 native menu. main.js publishes a payload from the snapshot in memory, then
-toggles the popover at `tray.getBounds()`; Quit is `app.quit()` (never `app.exit()`). The hidden
-window is created and its page loaded when the tray starts (`preload()`), so the first click only
-paints and reveals it. If the popover cannot be created, load, or paint within 1 s, or a waiting
-show is cancelled by anything but the person's own second click or Esc, that click pops the native
-menu and curator.log gets one line; after two CONSECUTIVE failures (a successful show resets the
-count) the left click is the native menu for the session. A refresh keeps an open drill page only
-when the new build has a page with the same identity (`sid`: the `domain / project · scope` and
-machine lines, not the per-build page id) and the same title; otherwise it returns to the top and
-says so. An idle refresh whose payload is unchanged is not re-sent (no repaint), and the pictures
-are encoded once per (picture, scale, theme) (`createPopoverImageCache`).
+A **left click** on the Windows tray icon opens the popover (owner D1, 2026-11-21): a frameless window above
+the clock that paints the widget's rows (`lib/tray-popover-model.js`) in the SYSTEM light/dark mode, loaded
+from disk (`src/public/next/tray-popover.html`), sandboxed in its own denied session with a strict CSP. The
+page gets words, marks and row ids; where a press leads stays in main. A **right click** opens the native
+menu with the same rows. Quit is `app.quit()` (never `app.exit()`).
+
+A press shows the last reading at once and reads again; the new one is painted in place. The window is
+destroyed 60 s after it is hidden, and the next press builds it again. If it cannot be created, load, or
+paint within 1 s, or a waiting show is cancelled by anything but the person's own second click or Esc, that
+click pops the native menu and curator.log gets one line; after two CONSECUTIVE failures the left click is
+the native menu for the session. An unchanged reading is not sent again.
 
 **CI self-test** (`desktop-dmg.yml` `windows` job, step *The tray popover self-test*):
 `scripts/ci-win-app.mjs popover-selftest` installs the build, launches it with isolated data, the
@@ -1158,10 +1087,10 @@ reopened, with no security prompt.
 The offline suites run every decision above with injected platform and effects, and the CI jobs on
 GitHub's `windows-latest` runner build, launch and exercise it. A person on a real PC has not yet
 seen: the SmartScreen wording on first install, the real shortcuts and install folder, the tray
-icon on HiDPI and whether `mouse-enter` fires on a Windows tray (nothing relies on it); the tray
+icon on HiDPI; the tray
 POPOVER on a real desktop (focus landing on it after a tray click, its place above the clock and
-in the `^` overflow, mixed-DPI displays, Win11 corners and shadow, Narrator reading its pages,
-clicking the icon while it is open); Claude Desktop (classic and Store)
+in the `^` overflow, mixed-DPI displays, Win11 corners and shadow, Narrator reading it,
+clicking the icon while it is open, a press after its window was destroyed); Claude Desktop (classic and Store)
 starting the exe over stdio, a full in-app update with a real download and relaunch, and the x64
 build on Windows on ARM.
 

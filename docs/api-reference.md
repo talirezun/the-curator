@@ -1504,14 +1504,14 @@ Saved views of Save to wiki (CN-26). The body is the WHOLE list, `{ views: [ …
 
 ## The map (`/api/constellation`)
 
-The map beside Ask (Map). Every route is **read-only** and answers from the layout cache that the idle background job writes; no route awaits a layout. Full contract in the header of `src/routes/constellation.js`.
+The map beside Ask (Map). Every route is **read-only** and answers from the layout cache that the idle background job writes; no route awaits a layout, except that a domain of up to 64 pages is arranged on the spot (milliseconds). Full contract in the header of `src/routes/constellation.js`.
 
 | Route | Answers |
 |---|---|
-| `GET /api/constellation/:domain/layout` | `200 { domain, ready: true, key, version, count, state, nodes, edges, bridges }` with the ETag = the key (`304` when unchanged). `202 { ready: false, state: 'arranging' \| 'queued' \| 'off' }` while no layout exists. A stale layout is served at once while a new one is requested. `404 unknown-domain`. |
+| `GET /api/constellation/:domain/layout` | `200 { domain, ready: true, key, version, count, state, nodes, edges, bridges }` with the ETag = the key (`304` when unchanged). `202 { ready: false, state: 'arranging' \| 'queued' \| 'failed' \| 'off', waitingFor? }` while there is no map to draw (none yet, or one of no pages for a domain that has some); `waitingFor` names what a queued one waits for (`ingest`, `backup`, `update`, `wiki-write`, `ai-comparison`, `health-scan`). `?again=1` is Try again after `failed`. A stale layout is served at once while a new one is requested. `404 unknown-domain`. |
 | `GET /api/constellation/landmarks` | Every domain, Shared Brain read-only copies included, on one ring. |
 | `GET /api/constellation/path?from=&to=` | Connect: the shortest link path between two pages (free, local). |
-| `GET /api/constellation/status` | Per domain: `ready`, `arranging`, `queued`, `stale` or `off`. |
+| `GET /api/constellation/status` | Per domain: `ready`, `arranging`, `queued`, `failed`, `stale` or `off`. |
 
 Settings for the map are on this computer only (`.curator-config.json`, never backed up):
 
@@ -1521,6 +1521,35 @@ Settings for the map are on this computer only (`.curator-config.json`, never ba
 | `POST /api/config/constellation` | Any of `mode` (`auto`, `full`, `light`, `off`), `mapOpen`, `tier` (`full`, `light`, `still` or `null`), `layers`. `mode: "off"` stops a running layout worker at once. `400 invalid-constellation-setting`; `409 config_unreadable` when the settings file is damaged. |
 
 ---
+
+## Team projects (`/api/team`, v4.19.0)
+
+Every press of a person in a Team project, and what its screens read ([user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190), format in the [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190)). Every POST needs the app's own page as its Origin (Setup's gate; a script without one is refused) and takes exactly the named fields; any other field is refused before anything is read. Every GET refuses a declared cross-site read. A reply is `{ ok: true, … }` or `{ ok: false, reason, words: { simple, act, pro }, error, … }`: show `words`, never build a sentence from `reason`. `expect` is the `version` last read; after `moved` read again. Only `src/routes/team.js` and `server.js` import `team-record.js`.
+
+| Route | Body, and what it answers |
+|---|---|
+| `GET /options?domain&project` | `{ state: "none"\|"owner"\|"member", brains, planner, agents, sees, version }`: before Start. Local only |
+| `POST /start` | `{ domain, project, connection, name, planner, expect, shareHandoffs? }` → `{ version, runId, invite, message }` |
+| `POST /repository/check` · `POST /connect` | `{ repo }` → `{ ownerKind: "organization"\|"person", tokenKind }` (public, no token). `/connect` takes `{ repo, name, token, invite?, domain?, project? }`: checks a GitHub token (asked twice, 1.5 s apart, before saying `no-access`) and keeps it as a Shared Brain connection with nothing in it. Refusals include `no-access`, `no-write`, `team-not-private`, `token-refused`, `invalid-token`, `already-connected`, `wrong-repository`. With `domain` and `project` (a person's other computer, where Backup brought the Team project) it takes no `name` or `invite`: the token must belong to the account that takes part, else `other-account`, and nothing is stored; no join is made and no `project.json` is written |
+| `POST …/apart` | "Not on this computer": this computer, which has no GitHub token for the project, stops asking for one. Kept in this computer's user data only; adding a token takes it back |
+| `POST /find` | `{ connection }` → the Team projects others work on in that Shared Brain (only confirmed ones). Asked on opening Team's brain and after Get updates, never on a timer |
+| `POST /join/preview` · `POST /join` | Read an invitation (`{ invite }` or `{ key, connection }`); take part (`{ invite \| key, connection, name, domain, shareHandoffs, useExisting? }`). A project of that name in that domain is refused `project-exists` until `useExisting: true` |
+| `GET /:domain/:project` | How it stands: `state`, `role`, `version`, `team` (people with `confirmation: "confirmed"\|"waiting"\|"never"`, the planner, `asked` tasks (a review's with `pr: { label, url: null }`), `held` changes, `connection`) |
+| `GET …/invitation` | The invitation again, only for who started it |
+| `POST …/answer` | `{ task, kind: "build"\|"review", answer: "accepted"\|"declined"\|"given-back", text, agent? }`; `text` is the hash of what was on screen. A changed text answers 409 `changed` with the new offer |
+| `POST …/share` · `/leave` · `/stop` · `/remove` · `/orchestrator` · `/orchestrator/answer` | The record's presses; each answers `{ version, runId }`. An offer to plan has one answer: a second one is refused `already-answered`; a no stays visible to the person who asked until they change who plans. `remove` also says what stays (the person can still read the repository on GitHub) |
+| `POST …/undo` | `{ runId }`: puts a press back as a new version. Refused `moved` after a later decision, `undo-expired` after its time |
+| `POST …/check` · `POST …/restart` | Try again / check now; the way out of `team-second-writer` (a new computer number; nothing deleted) |
+| `GET …/sent` | What the team sees, word for word (`preview: true` before the first send) |
+| `GET …/held/:id` · `POST …/held/:id` | A change GitHub reports as another person's: what changed; `{ use, commit }` decides it |
+
+**Refusal codes and their status** (`STATUS` in `routes/team.js`; the words come from `shared/words.js`): 409 `moved`, `changed`, `config_unreadable`, `locked`, `team-exists`, `key-in-use`, `own-project`, `project-exists`, `team-newer`, `stopped`, `removed`, `team-off`, `not-offered`, `already-answered`, `no-change`, `owner-cannot-leave`, `already-connected`, `wrong-repository`, `undone`, `undo-expired`, `invalid-backup`; 403 `readonly`, `not-owner`, `team-no-access`, `no-access`, `no-write`, `team-needs-write`; 404 `unknown-project`, `unknown-state-project`, `unknown-domain`, `run-not-found`, `unknown-person`; 500 `io`, `backup_failed`, `failed`; 502 `team-offline`, `team-github-trouble`, `team-not-yet`, `github-offline`, `github-trouble`; 429 `team-rate-limited`, `github-busy`. `team-not-yet` is GitHub's short "refused" (403 or 404) that has not lasted long enough to be believed: one quiet line, nothing stops, the app tries again by itself ([why](dev/decisions-knowledge.md#v4190-team-projects-the-transport-and-who-pushed)).
+
+Other routes gained fields: `GET /api/memory/:domain/:project/tasks` (a Team project only) carries `team`, per-task `person`, `offeredTo`, `answer` and `teamHandoff`; `GET /api/presence` carries `lane`, `people` and `others[].sentAt`; `GET /api/needs` has the kinds `offer`, `held-back`, `not-sent` and `team-stopped`; `DELETE /api/memory/:domain/:project` answers 409 `team-live` for a live Team project; every list of computers names an unnamed one `Unnamed computer` (`named: false`).
+
+## `GET /api/glance` (v4.19.0)
+
+The menu bar widget's one reading: Home's three answers, `{ readAt, needs, working, lastWorking, connection, heard, inStep, alone, setup: { known, computing }, missing }`. It takes no query (a query answers 400 `unexpected_fields`), writes nothing, starts no check of the projects and never asks GitHub; `setup.known: false` means Home has not been open since the app started. A part that could not be read is named in `missing`. The desktop shell calls the same function in process.
 
 ## Publication dates (`/api/published-dates`)
 
@@ -3355,7 +3384,7 @@ whatever page the user was on when it started.
 
 ## Shared Brain endpoints (`v3.0.0-beta+`)
 
-Mounted at `/api/sharedbrain/`. All routes except `/feature-flag` and `/enable-flag` require `sharedBrainEnabled: true` in `.curator-config.json`; otherwise they return **404** with `error: "Shared Brain is not enabled..."`. The flag is `false` by default for v2.x-installed users; flipping it requires an explicit POST to `/enable-flag` or clicking the "Enable Shared Brain (beta)" button in the **Shared Brain** view, reached since v3.64.0 from the SHARED BRAIN section of any domain's page rather than from a rail entry of its own (through v3.40.0 it lived in Settings in the pre-redesign `/old` frontend, where it had moved from the Backup tab in v3.0.2; that frontend was deleted in v3.41.0).
+Mounted at `/api/sharedbrain/`. All routes except `/feature-flag`, `/enable-flag` and `GET /list` require `sharedBrainEnabled: true` in `.curator-config.json`; otherwise they return **404** with `error: "Shared Brain is not enabled..."`. The flag is `false` by default for v2.x-installed users; flipping it requires an explicit POST to `/enable-flag` or clicking the "Enable Shared Brain (beta)" button in the **Shared Brain** view, reached since v3.64.0 from the SHARED BRAIN section of any domain's page rather than from a rail entry of its own (through v3.40.0 it lived in Settings in the pre-redesign `/old` frontend, where it had moved from the Backup tab in v3.0.2; that frontend was deleted in v3.41.0).
 
 Endpoints marked **SSE** stream `text/event-stream` progress events (`{type, message, ...meta}`) ending in `{type: "done", result: {...}}` or `{type: "error", message}`.
 
@@ -3370,7 +3399,7 @@ Endpoints marked **SSE** stream `text/event-stream` progress events (`{type, mes
 
 | Path | Description |
 |---|---|
-| `GET /api/sharedbrain/list` | `{connections: [...]}` with tokens masked. v3.43.0+: each connection also carries an explicit boolean `has_admin_token` — true exactly for the connections `/admin-token/rotate` will not refuse with `no_admin_token`. It exists because `admin_token` is MASKED in this listing, and a client deciding whether to offer the admin affordances must not have to reason about how a credential happens to be redacted. v3.0.4+: each connection carries an additive `pending_pages` count — pages changed since `last_push_at` (∪ `pending_retry`, minus `permanent_skip`) across its contributing domains; cheap mtime scan only. Read-only connections always report 0. `pending_pages` and `pending_retry_pages` are each `null` (not `0`) when they could not be counted (an unreadable watermark or a domain scan that threw) — a client should read that as "unknown", never as "nothing pending". `pending_retry_pages` (**new in v3.72.1**, additive) is how many of `pending_pages` are automatic retries of a page that failed a previous push and still exists locally. It is read by the Shared Brain panel; the shell's Backup badge deliberately does NOT fold it in (`src/public/next/app.js`), and the navbar that once carried it went with the old shell in v3.41.0. `last_contribution_at` (**new in v3.72.1**) is set only once a push has actually sent a contribution — a push that finds nothing to send never moves it; a connection whose only recorded time predates v3.72.1 shows that older watermark instead, labelled as such by the client. **2026-12-02 (Team's brain):** the connections are counted in parallel, and each carries an additive `estimate` — the same local object `GET /api/sharedbrain/estimate?pages=<its pending_pages>` returns (model, `push` range, `resolve` per-difference price; no network, no LLM), or `null` when it could not be made.  |
+| `GET /api/sharedbrain/list` | `{enabled, connections: [...]}` with tokens masked. v4.19.0: with the flag off it answers `200 {enabled: false, connections: []}`, because Home reads it on every load. v3.43.0+: each connection also carries an explicit boolean `has_admin_token` — true exactly for the connections `/admin-token/rotate` will not refuse with `no_admin_token`. It exists because `admin_token` is MASKED in this listing, and a client deciding whether to offer the admin affordances must not have to reason about how a credential happens to be redacted. v3.0.4+: each connection carries an additive `pending_pages` count — pages changed since `last_push_at` (∪ `pending_retry`, minus `permanent_skip`) across its contributing domains; cheap mtime scan only. Read-only connections always report 0. `pending_pages` and `pending_retry_pages` are each `null` (not `0`) when they could not be counted (an unreadable watermark or a domain scan that threw) — a client should read that as "unknown", never as "nothing pending". `pending_retry_pages` (**new in v3.72.1**, additive) is how many of `pending_pages` are automatic retries of a page that failed a previous push and still exists locally. It is read by the Shared Brain panel; the shell's Backup badge deliberately does NOT fold it in (`src/public/next/app.js`), and the navbar that once carried it went with the old shell in v3.41.0. `last_contribution_at` (**new in v3.72.1**) is set only once a push has actually sent a contribution — a push that finds nothing to send never moves it; a connection whose only recorded time predates v3.72.1 shows that older watermark instead, labelled as such by the client. **2026-12-02 (Team's brain):** the connections are counted in parallel, and each carries an additive `estimate` — the same local object `GET /api/sharedbrain/estimate?pages=<its pending_pages>` returns (model, `push` range, `resolve` per-difference price; no network, no LLM), or `null` when it could not be made.  |
 | `GET /api/sharedbrain/estimate?pages=N` | **New in v4.7.0** (P5-D9), read-only and local: no network, no LLM call. `pages` is one whole number from 0 to 100,000 (the pending count the client already shows; absent means 0). Returns `{needsKey, model, modelLabel, free, costNote, push: {pages, perPageLow, perPageHigh, usdLow, usdHigh} \| null, resolve: {usd} \| null, assumption: {pushPage, resolveCall}}`. Each pushed page is one delta call priced through `priceUsageUsd` with `calls: 1` (tier-aware) at the stated low and high usage (`src/brain/sharedbrain-estimate.js`); `resolve` is ONE combine conflict call (the number of such calls is unknown before a run, so no run total is offered). `push`/`resolve` are `null`, never `$0`, when the model's price is not published. 400 for any other `pages` — a sign, a fraction, an exponent, a repeated `pages`, `pages[]`, or a count above 100,000 (v4.7.0 fix round: never priced as something else); behind the feature-flag gate like every Shared Brain route. |
 | `POST /api/sharedbrain/save` | Body: `{connection: {...}}`. Validated server-side. UUIDs assigned if missing. Rejects with 400 if `github_pat` looks like a masked display value (defense against round-trip overwrites). v3.0.4+: optional boolean `read_only` field (defaults `false`) — set by the wizard when the PAT verdict is valid-but-no-write-access; read-only connections may have zero `local_domains`. v3.0.5+: optional `admin_token` (single-line string 16-200 chars or null; masked-ellipsis values refused) and `data_handling_terms` (`contributor_retains` \| `organisational`, persisted for invite re-display). **v4.1.2 (audit B3), on an EXISTING id:** `fellow_id` is kept (a different one → 400 `sharedbrain-fellow-id-fixed`); an update that omits `admin_token` keeps the stored one; adding one to a connection that has none → 403 `no_admin_token` (an admin code is set only when a connection is created); a different one → 403 `admin_token_mismatch` (rotate changes it). The admin code is a check on this computer only; what a person can change on GitHub is decided by their own GitHub token's permissions. **v4.1.2 (B4):** a `label`/brain name must be a single line of at most 200 characters. |
 | `DELETE /api/sharedbrain/:id` | Removes the connection from this computer. The remote shared repo is unaffected. **v4.1.2 (B8):** `409` (the write-conflict body) while THIS connection's push, pull, combine, revoke or token replace runs; an unrelated add does not block it. |
@@ -3474,7 +3503,7 @@ been measured against GitHub.
 
 These back **Settings › Agents**. The routes in this table inspect the MCP server and the Claude
 Desktop config; **none of them writes another application's file**, with one exception that lives in
-its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850),
+its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850-windows-claude-desktop-v3860),
 which add, update or remove only the `my-curator` entry. `CLAUDE_CONFIG_PATH` is a module constant in
 `src/routes/mcp.js` with no override seam.
 
@@ -3948,8 +3977,8 @@ was read only from its tail, meaning `events` (and every `byTool[].events`) is a
 count. `coversWholeWindow` is `true` only when something was saved at or before the window opened —
 i.e. the store demonstrably existed for the whole 7 days. `oldestEventAt` (v3.72.1) is where the
 record begins, so a store younger than the window can say so instead of reading as a whole observed
-week. **`byTool[]`** (v3.74.0) is the same per-tool pulse the menubar widget's "Saves by tool" strip
-draws and the per-project capture route's `savesByTool.tools[]` uses — newest-seen first, each entry
+week. **`byTool[]`** (v3.74.0) is the per-tool pulse (the menu bar widget drew it until v4.18.1)
+that the per-project capture route's `savesByTool.tools[]` uses: newest-seen first, each entry
 `{id, label, events, lastSeenAt}` exactly as documented under
 [`GET …/capture`](#get-apimemorydomainprojectcapture) above. `byToolFloor` is `lowerBound` restated
 for the per-tool breakdown specifically, and `byToolNote` is the data layer's own sentence for why,
@@ -4056,7 +4085,7 @@ harness config, a skill folder, a repository file or a git ref; the two PUTs wri
 |---|---|
 | `GET /api/setup/machine` | Per tool with something on this computer (or added): `files[]` (`file`, `display`, `via: own\|readAlso`, `present`, `named`, `at`, `jsonc`, `parseError`, `commandMissing`, `otherFolder`), `bridge`, `skills` (`installed[]` compared by sha256 with the copy this app carries), `hooks` (`files[]`, `format`, `evidence` from the hook activity log). Plus `version`, `install`, `skillsShipped`, `machine.{ids,split}`, `bridgeProcesses`, `copyEntries` (each tool's entry in its own format), `addable`, and (v3.90.0, Settings › MCP server › Skills) `skills[]`: per skill `{skill, apps[{id, label, kind: folder\|account, state: current\|outdated\|not-installed\|unknown, dir, dirDisplay}], checkable, upToDate}` — Claude Desktop and Claude Code with no local copy are one `account` line, `claude` |
 | `GET /api/setup/projects/:domain/:project` | `tools[]` × `saved` (from the project's handoffs, every computer) · `bridge` · `skills` · `block` · `hooks`; `repo` (`path`, `exists`, `marker` with `git.{repo,tracked,uncommitted,unpushed,upstream}`); `computers[]` (`machine`, `thisMachine`, `tools`, `newestAt`, `curator`, `waiting`); `sync`; `toFix[]` (`kind`, `text`, `detail`, `fix`); `repoSuggestions`; `otherCopies` (Agents setup: with a folder set, other folders on this computer whose `.curator-project` names this project or whose origin is its repository — `path`, `display`, `why` (`same-origin` when found by the set folder's own origin), `whyText`, `behind` = commits behind its own upstream counted over local refs, as of its last fetch, never a fetch; `null` when unknown; the set folder and a linked git worktree of the same repository are never listed); a `wrong-scope` item carries `thisMachine` (false: the save was made on another computer) and `simpleText` naming that computer by its short name; a `block-missing` item carries `absent: true` when the file is not in the folder; `markerLine`; `addedTools`. **v4.11 (harness setup, D1/D10):** each `tools[]` row carries `surfaces` (where it runs: `[{id, label, kind, verified, source}]`, static facts from the adapter table, never a check — no `detected` here), `oneSetup` and `outOfReach`; `addable[]` entries carry `surfaces` and `useCases`; a Claude Code bridge found only in the Claude app's file is `state: 'none'`, `word: 'connected in the Claude app only'`, `via: 'readAlso'`, `appOnly: true` (v4.11.1; was `ok` with `surfacesOnly: ['code-tab']`). **v4.10.1:** `domainNeeded` (boolean: this project's NAME is in more than one domain, so an MCP call without `domain` is refused as `project_ambiguous` — the store's own rule, `ambiguousProjectNames()`) and, when true, `nameInDomains` (the domains it is in, sorted, ≤ 20); each `tools[].block.files[]` entry with a block carries `blockState` (`current` · `edited` = current, with your edits: every word of the current paragraph there, in order, plus additions · `older` = a word of it missing, or the needed domain not named · `wrong-project`), `edited`, and `diff` when not byte-current — `{added: [{text, after, negation?}], missing: [{text, after}], changed: [{from, to}], addedRuns, addedWords, missingRuns, missingWords, changedWords, omittedRuns, omittedWords, truncated, domainMissing}` (paragraph 1 only; EVERY added run up to 8,000 characters in all, ≤ 600 a run, `omittedRuns`/`omittedWords` counting what that left out, a run saying not / never / skip… always listed with `negation: true`; `missing` and `changed` ≤ 12 runs with their true counts; bidi controls shown as `⟨U+202E⟩`; the block's own words only); a `block-outdated` item carries `missing` (the missing runs) and `reason: 'domain-missing'` when the domain is all that is missing. 400 bad name · 404 unknown domain. **Round 3 side effect:** after answering, the route keeps that reading (best effort; a failure never changes the answer) in `<user data>/.setup-readings/<first 32 hex of sha256(domain + "\n" + project)>.json`, written 0600 and atomically, outside `domains/`, never backed up, with every `diff` field stripped. No setup payload field was added |
-| `GET /api/setup/projects/:domain/:project/last` | **Projects round 3 (P7-12).** The last setup reading this computer kept for the project, drawn at once after a relaunch while the check runs. `{ ok: true, keptAt, reading }` — `reading` is the last payload the check above answered, **without any `diff` or `evidence` field, and without a to-fix item's `missing` words** (none of the owner's file text is kept; `setup-readings.js contentFree`) — or `{ ok: false, reason: 'no-reading' }` (HTTP **200**: no reading yet is not an error; also when the kept reading is older than 30 days). Kept 0600 in `<user data>/.setup-readings/` (outside `domains/`, never backed up); **deleted when its project is deleted** (`DELETE /api/memory/:domain/projects/:project` calls `forgetSetupReading`), and readings older than 30 days are pruned whenever a new one is kept. Read-only. 400 bad name · 404 unknown domain, as the check |
+| `GET /api/setup/projects/:domain/:project/last` | **Projects round 3 (P7-12).** The last setup reading this computer kept for the project, drawn at once after a relaunch while the check runs. `{ ok: true, keptAt, reading }` — `reading` is the last payload the check above answered, **without any `diff` or `evidence` field, and without a to-fix item's `missing` words** (none of the owner's file text is kept; `setup-readings.js contentFree`) — or `{ ok: false, reason: 'no-reading' }` (HTTP **200**: no reading yet is not an error; also when the kept reading is older than 30 days). Kept 0600 in `<user data>/.setup-readings/` (outside `domains/`, never backed up); **deleted when its project is deleted** (`DELETE /api/memory/:domain/projects/:project` calls `forgetSetupReading`), and readings older than 30 days are pruned at most once an hour while projects are checked. Since v4.19.0 the file is written only when the result changed; `keptAt` is still the newest check (after a relaunch at most 15 minutes older than it). Read-only. 400 bad name · 404 unknown domain, as the check |
 | `GET /api/setup/projects/:domain/:project/file?name=` | One repository file's text for the reader (`.curator-project` or an instruction file a listed harness reads). `block` = `{start, end, state, pill, namesProject, …}`, `state` ∈ `current` · `edited` (v4.10.1, pill `ok`) · `outdated` · `wrong-project` · `past-cap`; v4.10.1 adds `block.diff` (the same bounded shape as above) when the block is edited or outdated. 409 folder not set · 403 not allowed |
 | `PUT /api/setup/projects/:domain/:project/repo` | `{path}` (absolute, an existing folder; `~/` expanded) or `{path: null}` to clear. 400 relative/junk · 409 no such folder |
 | `PUT /api/setup/tools` | `{ids: [...]}` — the "Connect an agent harness" choice (called "+ Add a tool" before v4.2.0); ids must be known harnesses |
@@ -4084,7 +4113,9 @@ One person, one or several computers. The owner turns orchestration on for a pro
 
 **`GET /api/setup/connect/travel`** gains `lane: {on, state}` and, per other computer, `via` (`'lane'`|`'backup'`) and `laneAt` (`lane` is GET /api/sync/lane's `on`/`state`, `'off'` included; `laneAt` is that computer's newest lane arrival here, matched by its name).
 
-**`GET /api/setup/connect/overview`**: the `orchestrate` section lists one item per project with 2 or more agents, `orchestrate:<domain>/<project>`, state `off`|`ready`, summary "4 agents use this project" or "Claude Code plans · 3 agents build". Optional: never counted, never a Home row.
+**`GET /api/setup/connect/overview`**: the `orchestrate` section lists one item per project with 2 or more agents, `orchestrate:<domain>/<project>`, state `off`|`ready`, summary "4 agents use this project" ("4 agents use this project, on 2 computers" when they are on more than one: an agent is a harness on a computer, so every computer's count here, where the project page's Agent harnesses are this computer's) or "Claude Code plans · 3 agents build". Optional: never counted, never a Home row.
+
+**v4.19.0: words and proof.** In `GET /api/setup/connect/overview`, `/item` and `/checklist`, no `words.simple` or `words.pro` carries a raw timestamp (ages come from `shared/format.js`; machine fields such as `route.at` and `checkedAt` stay ISO), and Pro words never repeat a row's name or a harness id. A harness counts as having reached The Curator here when its client label, its parent app or **a save from this computer** says so (`in-use.js proofHereOf`), in the list, its own item and the checklist alike. A harness item's `skills` may be `"not-checked"`: the Claude app, when this computer holds no copy of its account's skills ("Not checked here").
 
 ### Remove from this computer (v4.18.0)
 
@@ -6074,8 +6105,7 @@ when nothing could be read.
 
 **`savesByTool`** *(v3.74.0, `projectSavesByTool()` in `src/routes/memory.js`)* — this project's
 saves, per tool, over the pulse strip's fixed 7-day window (independent of `since`/`limit` above),
-computed by the same `computePulse()` the menu-bar widget's "Saves by tool" strip uses, so the app
-and the widget count a project's saves identically. `null` when nothing could be read (not
+computed by `computePulse()` (which the menu bar widget also used until v4.18.1). `null` when nothing could be read (not
 measured, never zero — a store with no work-streams, or a `listWorkingScopes` failure).
 
 | Field | Type | Meaning |
@@ -6105,7 +6135,7 @@ learns the list was cut without comparing lengths itself.
 | `sessionsSaved` | sessions where `save_working_state` answered `ok: true`. A **refused** save is not a save |
 | `sessionsReadNotSaved` | the reading that matters: the agent had the context and did not write one back |
 | `legacyLines` | lines with no `sid` — every line written before v3.63.0. Counted **before** the project filter, deliberately, because such a line carries no project and never could: the number is about the **log**, not about this project, and it is what lets a caller tell *"no sessions"* from *"this log predates the meter"* |
-| `selfTestLines` | lines from the app's own *Test all 24 tools* run, excluded from every session figure |
+| `selfTestLines` | lines from the app's own *Test all N tools* run, excluded from every session figure |
 | `newestSaveAt` *(v3.64.1)* | The newest save's **file** clock, independent of `sessions` and of the session-based totals above it — kept as its own reading precisely so it can disagree with them, which is the signal `noSessionsButSaves` below is built from |
 | `noSessionsButSaves` *(v3.64.1; third term v3.65.1)* | `true` when a usage log exists, the window holds at least one save (by file clock), and zero sessions were logged in it — an absent log takes the plain "no usage log yet" note instead, never this one. The shape a bridge left running across an app update leaves: it keeps writing saves but, predating the session line added in v3.63.0/moved in v3.64.0, logs no session for them |
 
@@ -6351,162 +6381,21 @@ succeeds, in any project, including one that also read-only copies — see
 
 ---
 
-### `getTraySummary()` — not an endpoint, and deliberately so
+### `src/brain/tray-summary.js` — readings the pages share, not an endpoint
 
-The macOS menu bar widget reads working state through **one in-process function**,
-`getTraySummary()` in `src/brain/tray-summary.js`. It is documented here because it is a public
-contract with a consumer outside the module — but it is **not reachable over HTTP**, and nothing
-should add a route for it. The desktop shell imports `src/server.js` into its own process, so the
-shell and the server share one Node realm and the call is a plain function call with no HTTP hop
-and no IPC. A route would be a second surface over the same store, gaining nothing and costing a
-second thing to keep in step.
+> **History.** Until v4.18.1 this module held `getTraySummary()`, the one in-process function the menu bar widget read, with its row projection, a 28-cell "pulse" strip and the desktop shell's own copies (`tray-model.js`, `pulse-strip.js`, `tray-remote.js`). **v4.19.0 removed the function and those modules**: the widget reads `src/brain/glance.js` (see `GET /api/glance`). The name of the file is history. Nothing here is reachable over HTTP on its own, and nothing should add a route for it: the routes below already carry what they need.
 
-It is a **projection**, not a second inventory: it calls the same `listWorkingScopes()` that
-`GET /api/memory` calls, so the widget and the Project-context view cannot disagree about what is on
-disk. It costs what `GET /api/memory` costs. It makes **no** network call — it does not import
-`src/brain/sync.js` at all, so no edit to it can reach a `git fetch` without adding an import a
-reviewer will see.
+What is left, and who reads it:
 
-```js
-getTraySummary({ limit = 8, now = Date.now() })   // limit is clamped to [1, 40]
-```
+| Export | What it is | Read by |
+|---|---|---|
+| `getStoreActivity({ now, store? })` → `{ ok, projects, total, truncated, pulse }` | `listAllProjects`, then `listWorkingScopes({ withSaveTimes })` per project (at most `TRAY_MAX_PROJECTS` = 200), and `computePulse` over them: each project's save times across its work-streams (`saveTimes`, `saveTimesCapped`, `savedAtMax`, `cappedFrom`) and one heartbeat. Never throws: an unreadable domains folder answers `ok: false` with `projects: null` and `pulse: null` ("not measured", not "empty") | `routes/mcp.js` (Settings › Across projects) |
+| `captureFor`, `captureWindowFacts`, `TRAY_CAPTURE_WINDOW_DAYS` (30) | The capture reading over the same 30-day window as `GET /api/memory/:domain/:project/capture`; a project with no usage log is `null` ("not measured"), a project with a log and no row in the window is a measured zero | `routes/mcp.js`, `routes/memory.js` |
+| `computePulse(pairs, now)` | The save heartbeat: `windowSeconds` 604,800 (7 days), `bucketSeconds` 21,600 (6 hours), 28 `buckets[]`, `events`, `eventsOutsideWindow`, `pairsCounted`, `pairsTruncated`, `clock`, `oldestEventAt`, `coversWholeWindow`, `firstKnownBucket`. Cells before `firstKnownBucket` are unknown, not empty | `routes/memory.js` |
+| `noteRemoteStatus(payload)` / `readRemoteIncoming(now)` | The last completed remote check's answer, kept in memory: the incoming file paths (at most 20), `ok`, `checkedAt`, `behindFiles`. **An observation, not a live check: it never fetches.** An install with no Backup repository, or a `null` payload, records nothing (that is never "0 waiting"); a failed check carries `ok: false` and `behindFiles: null` (we could not ask is not nothing waiting). An answer stands for `REMOTE_OBSERVATION_MAX_AGE_MS` = 12 minutes (an open window asks GitHub every 10, plus two for the answer to arrive; it was 5 until v4.19.0, which made every project's kept setup result flip between "nothing waiting" and "not checked" and be written again every 5 minutes). A failed check replaces it at once; a pull forgets it | `sync.js`, `routes/sync.js`, `routes/setup.js`, `routes/computers.js` |
+| `installIdOf(machine)` | The trailing installation id of a `<hostname-slug>-<install-id>` machine segment | `lane.js`, `setup-check.js`, `routes/memory.js` |
 
-```json
-{
-  "ok": true,
-  "lastSave": {
-    "project": "curator", "scope": "main", "machine": "laptop-a1b2c3",
-    "harness": "claude-code", "writtenAt": "2026-08-31T18:04:11.000Z",
-    "writtenAgeSeconds": 240, "ageSource": "agent",
-    "kind": null, "isThisMachine": true
-  },
-  "scopes": [
-    {
-      "project": "curator", "scope": "main", "machine": "laptop-a1b2c3",
-      "harness": "claude-code", "headline": "wired the remote observation",
-      "kind": null, "bytes": 14208,
-      "harnessShared": false, "harnesses": ["claude-code"],
-      "agentWrittenAt": "2026-08-31T18:04:11.000Z", "agentWrittenAgeSeconds": 240,
-      "fileChangedAt": "2026-08-31T18:04:11.000Z", "fileChangedAgeSeconds": 240,
-      "writtenAt": "2026-08-31T18:04:11.000Z", "writtenAgeSeconds": 240,
-      "ageSource": "agent",
-      "isThisMachine": true, "machineMatch": "exact", "isThisHost": true
-    }
-  ],
-  "total": 12,
-  "pairsOnDisk": 12,
-  "truncated": true,
-  "pulse": {
-    "windowSeconds": 604800, "bucketSeconds": 21600,
-    "buckets": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 1, 0, 3, 4, 0, 0, 6, 2, 0, 1, 4, 7, 3],
-    "events": 41, "eventsOutsideWindow": 0,
-    "pairsCounted": 11, "pairsTruncated": 0,
-    "clock": "agent", "oldestEventAt": "2026-08-28T23:41:02.000Z",
-    "coversWholeWindow": false, "firstKnownBucket": 13
-  },
-  "brief": { "project": "curator", "updatedAt": "2026-08-19T09:22:00.000Z", "ageSeconds": 1067531 },
-  "remote": { "ok": true, "behindFiles": 14, "behindCommits": 2, "checkedAt": "2026-08-31T18:00:02.000Z" },
-  "warnings": [
-    { "code": "scopes-truncated", "message": "Showing the 8 most recent of 12 saved work-streams.",
-      "shown": 8, "total": 12, "pairsOnDisk": 12 }
-  ]
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `ok` | Always `true`. **The function never throws** — a store that cannot be read yields empty arrays and a warning, because a menu bar panel that renders an exception is one a user reads as "the app is broken" |
-| `lastSave` | `scopes[0]` re-projected **from the same object**, so the headline and the first row can never name different saves. `null` when there are no rows |
-| `scopes[]` | **Arrives ordered, newest first, on the chosen clock. A consumer must not re-sort it.** A row with no usable clock sorts **last**, never first — putting an unknown at the top asserts it is the newest |
-| `total` | How many rows `scopes` was sliced **from** — counted before the slice |
-| `pairsOnDisk` | Every `(scope, machine)` pair the store saw, including pairs past a project's own `MAX_INDEX_ENTRIES`. `>= total`, and the gap is truncation inside the store rather than here. Two different facts, two names; neither derived from the other |
-| `truncated` | `total > scopes.length` |
-| `pulse` | The save heartbeat — see below. `null` only when **no journal was read at all**; a store that has journals but no usable timestamps in them is a real, drawable state and arrives as `clock: 'none'` |
-| `brief` | The brief's age for the project of the **newest** save — one `stat`, never a read. `null` when there is no brief, which is the normal case rather than an error. No `ageSource`: a brief has no journal, so mtime is the only clock and there is nothing to be honest between. Rendered as a `· Brief · 6 weeks ago` clause on the **tray icon's hover tooltip** (`trayToolTip()` in `desktop/lib/tray-menu.js`) — the Tier-C ranking keeps it out of a *menu row*, and the tooltip is the one surface in the widget with no scarcity |
-| `remote` | See below. `null` means **nobody has checked** |
-| `warnings[]` | `{code, message, …}`. Codes: `domains-unreadable` · `projects-truncated` · `scopes-truncated` · `harness-collision` · `harness-collisions-truncated` · `unlisted-entries` |
-
-**Per-row fields worth reading carefully**
-
-| Field | Meaning |
-|---|---|
-| `ageSource` | `'agent'` or `'file'`. `writtenAt`/`writtenAgeSeconds` carry whichever clock was chosen, and this says which. **`'file'` is `st.mtime`, which git rewrites on checkout** — so a handoff that arrived over Backup carries the moment of the *pull*, not the moment of the save. A renderer must qualify a `'file'` age in words (*"changed 4 min ago"*) rather than present it as a written time |
-| `agentWrittenAt` / `fileChangedAt` (+ their `…AgeSeconds`) | Both raw clocks, always emitted under names that can only mean one thing, so a consumer wanting *"written 3 hr ago · arrived just now"* re-derives nothing |
-| `isThisMachine` | Whether this row was written by **this installation**. True on an exact match of the whole `<hostname-slug>-<install-id>` segment, **and** on a match of the trailing installation id alone — macOS re-derives the hostname from DHCP, so one laptop can own two `<machine>` folders, and comparing the whole string classified half of a real store as a remote computer. The hostname half is **never** compared, so `buildbox-a1b2c3` cannot claim to be this computer unless it carries this installation's id, and two absent ids never compare equal. **Read it strictly**: anything but `true` should be treated as remote |
-| `machineMatch` | `'exact'` · `'install-id'` · `'none'` — **how** `isThisMachine` was decided. A diagnostic, so a derived answer is not one nobody can debug; it is deliberately never displayed, and a renderer that branched on it would put a second identity opinion beside `isThisMachine` |
-| *(consumer-side)* `machineIdentityKey` | Not a field. The tray menu needs a **different** question — *are these two rows one computer* — and answers it in `desktop/lib/tray-model.js` by comparing the **trailing installation id** and never the raw `<machine>` folder string, so `alices-macbook-pro-9f3c1a` and `mac-9f3c1a` both key to `id:9f3c1a`. It falls back to `isThisMachine === true`, then to the folder name, only when no id parses. Noted here because it is the rule that keeps a DHCP hostname flap from rendering as a phantom second computer, and because it is **not** `machineMatch` |
-| `isThisHost` | The weaker fact: the folder shares this host's *name*. A folder can share a hostname and belong to a different installation, which is the entire reason the installation id exists |
-| `harness` / `harnessShared` / `harnesses[]` | Which agent tool wrote last, whether **two** tools are alternating in this one folder, and which ones. A collision silently overwrites handoffs; the remedy — a separate scope per tool — is the user's |
-| `kind` | The store's own verdict on the last save (`lastSaveKind`), e.g. `trimmed`. **`null` means there is no journal line, so we do not know — not "complete"** |
-| `bytes` | Size of the handoff, against the store's 48 KB cap |
-
-**`pulse` costs no file I/O, and that is why it exists at all.** `listWorkingScopes()` already read
-and parsed every journal in full on every call, and the index then discarded every timestamp except
-the newest — 54 of 65 entries on the maintainer's own store, parsed and thrown away. The pulse is
-those numbers kept. `saveTimes` is a **strict opt-in** (`opts.withSaveTimes === true`), and
-`getTraySummary()` is its only caller, so the MCP's `get_working_state` payload — which lives under
-a 400 KB budget — is byte-identical.
-
-| Field | Meaning |
-|---|---|
-| `windowSeconds` · `bucketSeconds` | `604800` (7 days) and `21600` (6 hours). 28 buckets, derived rather than typed twice |
-| `buckets[]` | Saves per bucket, **oldest first**. Anchored on `now`, not on midnight, so the last cell always contains this instant. Cell `i` covers `(now − (28−i)·bucket, now − (27−i)·bucket]` — open at the older edge, closed at the newer — so an event on an internal boundary belongs to the **older** cell and every event lands in exactly one |
-| `events` | Saves counted **inside** the window. Counted during the walk, **before** the display slice, so `limit: 1` does not move it |
-| `eventsOutsideWindow` | Saves older than the window. Ordinary history, not a reason to distrust the drawing |
-| `pairsCounted` / `pairsTruncated` | How many `(scope, machine)` pairs fed the strip, and how many of those hit the 16 KB journal-tail cap. **`pairsTruncated > 0` makes `events` a floor**, which a renderer must say in words (*"at least 65 saves"*) rather than quietly present as a count |
-| `clock` | `'agent'` or `'none'`. **There is no `'file'` and no `'mixed'`, deliberately.** Only a journal line's own `at` is ever counted; an mtime fallback would draw a second computer's pulled history as a spike at the moment of the pull, because git rewrites mtime on checkout |
-| `oldestEventAt` | ISO time of the oldest save **inside** the window, or `null` |
-| `coversWholeWindow` | `true` only when something was saved at or before the window opened — i.e. the store demonstrably existed for the whole span |
-| `firstKnownBucket` | Cells **before** this index are *unknown*, not *empty*. `0` when the window is covered; `28` (one past the last cell) when nothing was counted, which is the honest answer and still an integer |
-
-`coversWholeWindow` and `firstKnownBucket` are the fact-versus-absence rule applied to a chart: a
-brand-new store and a dormant one draw the same 28 empty cells and mean opposite things. On a
-3.5-day-old store against the 7-day window, **13 of 28 cells are unknown** — the common case, not an
-edge one.
-
-> **28 is the PRODUCER's resolution and not the drawn one.** `desktop/lib/pulse-strip.js` folds these
-> buckets two-to-one at draw time (`mergeCells(cells, mergeFactor(28))`), so the menu bar strip draws
-> **14 cells of 12 hours** in 55 × 15 points. Nothing here changes: `windowSeconds`, `bucketSeconds`
-> and `buckets[]` are the contract, and a consumer is free to draw them at full resolution. A
-> renderer's legend must quote `drawnBucketSeconds()` rather than `bucketSeconds`, because a legend
-> has to describe the picture in front of the reader. The 13-of-28 store above folds to **6 of 14**
-> unknown cells — still half the strip.
-
-> **`TRAY_DEFAULT_LIMIT` is 8; the tray shell asks for 40.** The default is what a caller gets when
-> it expresses no opinion. `desktop/main.js` sets `TRAY_ROW_LIMIT = TRAY_FETCH_ROWS` (**40**,
-> imported from `tray-model.js`), and `buildTrayModel()` caps the DISPLAY at `MAX_ROWS` (5)
-> independently. It asks for more than it can show on purpose: since v3.48.0 the menu GROUPS rows
-> by project, and a fetch capped at what fits cannot group — it would hand the model five rows
-> already chosen by another rule. Because `total` and `pairsOnDisk` are both counted **before** the slice,
-> neither cap can be reported as a measurement at any limit.
-
-A save stamped in the **future** — a computer with a skewed clock, which back up makes reachable — is
-clamped into the newest cell and counted, the same direction the store already clamps a negative age
-to 0. A real save is not made unreal by a bad clock.
-
-**`remote` is an OBSERVATION, not a live check.** `getTraySummary()` never fetches. `brain/sync.js`
-exposes no non-fetching accessor — `getRemoteStatus()` is *cache hit ? return : `git fetch`*, and
-`maxAgeMs: 0` does not help because the TTL returns 0 for a successful payload — and a second fetch
-site is the recorded v3.9.1 incident where the user's own pull aborted in 11 runs out of 12 over a
-ref lock. So `noteRemoteStatus(payload)` records whatever a completed check last reported;
-[`GET /api/sync/remote-status`](#backup-endpoints-apisync) calls it with no fetch of its own.
-
-- An **unconfigured** install records nothing. That is not an observation of "0 waiting".
-- A **failed** check carries `ok: false` and keeps `behindFiles: null` — *"we could not ask"* and
-  *"there is nothing waiting"* are different facts. **`ok` is the third state, and without it the
-  first two collapse**: the renderer branches on `remote.ok === false`, and while the store emitted
-  no `ok` at all a failed check reached the menu as `{behindFiles: null}`, took the no-number exit,
-  and rendered byte-identically to never having checked. The distinction survived the store and died
-  at the model.
-- An observation older than **5 minutes** is dropped, not shown with an age: a line reading
-  *"2 waiting"* is read as current and there is no room beside it to say it is not.
-- **`null` still means nobody has checked, and it is never rendered as "up to date".** There are two
-  feeders: `GET /api/sync/remote-status`, which the Backup badge polls and which keeps the observation
-  warm for free while the window is open; and the desktop shell's `maybeCheckRemote()`
-  (`desktop/lib/tray-remote.js`), on a tray **menu open** — never on hover, never on a timer. The
-  second exists because the first declines to fetch while `document.hidden`, and a hidden window is
-  the tray's normal state, so the multi-machine signal was previously inert exactly where it was
-  needed.
+The module makes no network call and does not import `sync.js`: reading `sync.js`'s cache can start a `git fetch`, which in v3.9.1 aborted the user's own pull in 11 runs out of 12 over a ref lock, so whoever ran the check hands its answer to `noteRemoteStatus()`. A value that is not known is `null`, never `0`, and a cap that was hit is said.
 
 ---
 

@@ -16,6 +16,8 @@ import { flow as fixAll } from './fix-all.js';
 import { flow as orchestrate } from './orchestrate.js';
 import { flow as remove } from './remove.js';
 import { flow as lane } from './lane.js';
+import { flow as team, leaveFlow as teamLeave } from './team.js';
+import { flow as teamJoin } from './team-join.js';
 export { LANE_CARD } from './add-computer.js';
 import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
 
@@ -31,5 +33,7 @@ export const FLOWS = Object.freeze({
   remove,
   // v4.18.0: "Keep your computers in step" turned on again from Backup (the consent card).
   lane,
+  // v4.19.0 (contract v4190): Work with other people, and Join a Team project.
+  team, 'team-join': teamJoin, 'team-leave': teamLeave,
 });
 export { pageDoorOf, PAGE_DOOR_FLOWS };

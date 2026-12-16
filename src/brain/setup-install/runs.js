@@ -116,7 +116,9 @@ export function listRuns({ now = Date.now(), file = getSetupRunsPath() } = {}) {
       complete: r.kind === 'undo' ? r.complete === true : undefined,
       undoes: r.undoes || null,
       harnesses: r.harnesses || [],
-      undone: APPLY_KINDS.includes(r.kind) && undone.has(r.runId),
+      // v4.19.0: a press in a Team project names its project; its own Undo (POST /api/team/…/undo) is a run of kind 'undo' too.
+      ...(r.kind === 'team' ? { domain: r.domain || null, project: r.project || null } : {}),
+      undone: (APPLY_KINDS.includes(r.kind) || r.kind === 'team') && undone.has(r.runId),
       partlyUndone: APPLY_KINDS.includes(r.kind) && !undone.has(r.runId) && partly.has(r.runId),
       items: (r.items || []).map((it) => ({
         id: it.id, part: it.part, method: it.method, action: it.action, outcome: it.outcome,

@@ -48,7 +48,7 @@ export const REASON_ID_OF_WORD = Object.freeze({
   'Wrong project': 'wrong-project',
   'Instructions cut off': 'instructions-cut-off',
   'Folder not set': 'folder-not-set',
-  'No skills': 'no-skills',
+  'No skills': 'no-skills', '1 of 2 skills': 'no-skills',
   'No instructions': 'no-instructions',
 });
 

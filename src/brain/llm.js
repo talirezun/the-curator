@@ -10,8 +10,13 @@
  *   LLM_MODEL=<model-id>   override the default model for whichever provider is active
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+// The two provider SDKs are loaded by the first call that needs one, never at
+// start (v4.19.0): this module is on the import graph of the app AND of every
+// connected agent's MCP process, which calls no model in most sessions, and
+// they cost about 17 MB of memory in each. Node keeps a loaded module, so a
+// second call pays nothing.
+const loadAnthropic = async () => (await import('@anthropic-ai/sdk')).default;
+const loadGemini = async () => (await import('@google/generative-ai')).GoogleGenerativeAI;
 import { getEffectiveKey, getActiveProvider, getApiKeys, getSelectedModel, setSelectedModel, addModelMigrationNotes, getDefaultChangeAcks, setDefaultChangeAck, getPlanningModelPick } from './config.js';
 // RETRY_CLASSIFIER_TOKENS / MODEL_NOT_FOUND_CLAUSES are the census of message
 // substrings the recovery classifiers below key on. They are DECLARED in the
@@ -6065,6 +6070,7 @@ async function callProvider(provider, model, systemPrompt, userPrompt, maxTokens
 
   // ── Google Gemini ────────────────────────────────────────────────────────
   if (provider === 'gemini') {
+    const GoogleGenerativeAI = await loadGemini();
     const genAI = new GoogleGenerativeAI(getEffectiveKey('gemini'));
     const geminiModel = genAI.getGenerativeModel({
       model,
@@ -6334,7 +6340,7 @@ async function callAnthropic(model, systemPrompt, userPrompt, maxTokens, respons
   const anthropicOptions = { apiKey: getEffectiveKey('anthropic') };
   const client = _anthropicClientFactoryOverride
     ? _anthropicClientFactoryOverride(anthropicOptions)
-    : new Anthropic(anthropicOptions);
+    : new (await loadAnthropic())(anthropicOptions);
 
   // Clamp to THIS model's hard output cap. Call sites pass 65536 (right for
   // Gemini), which the Anthropic API rejects outright as "max_tokens: 65536 >

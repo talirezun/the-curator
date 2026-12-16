@@ -125,6 +125,8 @@ export const flow = {
     }
     api.render();
   },
+  /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
+  back(st) { return st.card || st.step !== 2 ? null : 'back'; },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     const rail = railHtml('Agent instructions', STEPS, st.step, !!st.outcome);
@@ -150,7 +152,7 @@ export const flow = {
     }
     if (st.card && st.step === 1 && st.busy) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
     if (st.step === 2) {
-      if (st.planError) return rail + refusalHtml(st.planError, pro) + mainActs(null, { act: 'back' });
+      if (st.planError) return rail + refusalHtml(st.planError, pro) + mainActs(null);
       const pm = planModel(st.plan, st.project, pro);
       const rows = pm.rows.map((r) => (r.icon ? { icon: r.icon, title: r.title, sub: pro && r.display ? r.display : r.sub } : { kind: r.kind, title: r.title, sub: r.sub, word: r.word, unseen: r.unseen }));
       const canMe = pm.canConnect;
@@ -164,7 +166,7 @@ export const flow = {
         (pm.prompt && !pm.nothing ? directionsHtml(dir, { agent: { line: 'Copy one prompt into your agent harness. It runs The Curator’s own setup, then may commit and push the file so your other computers get it.' } }) : '') +
         (st.applyError ? refusalHtml(st.applyError, pro) : '') +
         saidLine(st.copied) +
-        mainActs(pm.nothing ? null : primary, { act: 'back' });
+        mainActs(pm.nothing ? null : primary);
     }
     // Step 1
     if (st.planError) return rail + refusalHtml(st.planError, pro);

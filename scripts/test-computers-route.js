@@ -49,9 +49,9 @@ const files = [
   { id: 'eeee01', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-01T00:00:00.000Z' },
   { id: 'eeee02', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-02T00:00:00.000Z' },
 ];
-const g = mn.groupComputers2({ files, installIdsHere: ['f8d40a', '9a9a9a'], machinesSeen: ['sams-mac-mini-f8d40a', 'sams-macbook-pro-a1b2c3', 'mac-d4e5f6', 'old-box', 'anas-macbook-air-bbbb01'] });
+const g = mn.groupComputers2({ files, installIdsHere: ['7b2c90', '9a9a9a'], machinesSeen: ['sams-mac-mini-7b2c90', 'sams-macbook-pro-a1b2c3', 'mac-d4e5f6', 'old-box', 'anas-macbook-air-bbbb01'] });
 const byKey = new Map(g.map((x) => [x.key, x]));
-ok(g[0].here && g[0].installIds.includes('f8d40a') && g[0].installIds.includes('9a9a9a'), 'this computer first, its installs one group', JSON.stringify(g[0]));
+ok(g[0].here && g[0].installIds.includes('7b2c90') && g[0].installIds.includes('9a9a9a'), 'this computer first, its installs one group', JSON.stringify(g[0]));
 const mbp = g.find((x) => x.installIds.includes('a1b2c3'));
 // Audit L2: when BOTH installs have a file, the edge needs both to declare it.
 ok(mbp && !mbp.installIds.includes('d4e5f6'), 'BOTH have a file, ONE side declares: no edge (a file cannot pull another computer in)', JSON.stringify(mbp));
@@ -60,17 +60,17 @@ ok(mbp && !mbp.installIds.includes('d4e5f6'), 'BOTH have a file, ONE side declar
   ok(both.some((x) => x.installIds.includes('a1b2c3') && x.installIds.includes('d4e5f6')), 'both declare it: one computer', JSON.stringify(both));
   const noFile = mn.groupComputers2({ files: [files[1]], installIdsHere: [], installIdsSeen: ['a1b2c3'] });
   ok(noFile.some((x) => x.installIds.includes('a1b2c3') && x.installIds.includes('d4e5f6')), 'the other install has NO file: one side’s word counts', JSON.stringify(noFile));
-  const hijack = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
-    { id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
+  const hijack = mn.groupComputers2({ files: [{ id: '7b2c90', name: 'Mac mini', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
+    { id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['7b2c90'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['7b2c90'] });
   ok(hijack[0].here && !hijack[0].installIds.includes('bad001') && mn.computerName(hijack[0]) === 'Mac mini', 'another file naming THIS computer as its sibling cannot rename it', JSON.stringify(hijack));
 }
 // R3 (fix round 2): the same hijack BEFORE this computer has its own file —
 // one-sided, so it never joins this computer's group.
 {
-  const early = mn.groupComputers2({ files: [{ id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
+  const early = mn.groupComputers2({ files: [{ id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['7b2c90'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['7b2c90'] });
   const h = early.find((x) => x.here);
   ok(h && !h.installIds.includes('bad001') && early.some((x) => !x.here && x.installIds.includes('bad001')), 'R3: another computer’s one-sided claim never joins THIS computer, also before this computer has its own file', JSON.stringify(early));
-  const own = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: ['cc22dd'], updatedAt: '2026-12-04T09:00:00.000Z' }], installIdsHere: ['f8d40a'], installIdsSeen: ['cc22dd'] });
+  const own = mn.groupComputers2({ files: [{ id: '7b2c90', name: 'Mac mini', nameSource: 'user', siblings: ['cc22dd'], updatedAt: '2026-12-04T09:00:00.000Z' }], installIdsHere: ['7b2c90'], installIdsSeen: ['cc22dd'] });
   ok(own.find((x) => x.here).installIds.includes('cc22dd'), 'R3 control (C-2): THIS computer’s own file naming a sibling with no file still joins it (the checkout that never backs up)', JSON.stringify(own));
 }
 const mbp17 = g.find((x) => x.installIds.includes('d4e5f6'));
@@ -78,7 +78,7 @@ ok(mbp && mbp.machineIds.includes('sams-macbook-pro-a1b2c3') && mbp17 && mbp17.m
 ok(byKey.has('host:old-box'), 'a bare hostname is its own computer');
 const names = mn.computerNames(g);
 ok(names.get(mbp.key).name === 'MacBook Pro', 'a user name beats a newer default');
-ok(names.get('host:old-box').name === 'Another computer' && names.get('host:old-box').named === false, 'G3: a raw hostname is never a name — "Another computer" (retired: "an unknown host part stays")');
+ok(names.get('host:old-box').name === 'Unnamed computer' && names.get('host:old-box').named === false, 'G3: a raw hostname is never a name — "Unnamed computer" (v4.19.0, F7; retired: "Another computer")');
 const air = g.find((x) => x.installIds.includes('bbbb01'));
 ok(names.get(air.key).name === 'MacBook Air', 'a host part is tidied ("anas-macbook-air" → "MacBook Air")');
 const studios = g.filter((x) => x.installIds.includes('eeee01') || x.installIds.includes('eeee02')).map((x) => names.get(x.key).name).sort();
@@ -181,6 +181,29 @@ ok(!r.body.here.some((h) => h.kind === 'harness' && h.id === 'claude-desktop'), 
 ok(r.body.others.every((o) => Array.isArray(o.saves) && !('setup' in o) && !('inUse' in o)), 'other computers carry saves only');
 ok(r.body.activity && r.body.activity.bucketMs === 3600000 && (r.body.activity.here.find((x) => x.id === 'codex') || {}).buckets?.reduce((a, b) => a + b, 0) === 1, 'the 24-h strip counts this computer’s calls');
 ok(r.body.logCovers && r.body.logCovers.full14d === false, 'a short log says it does not cover 14 days');
+
+section('§4b the lane switch drops the kept presence answer (second review 5)');
+{
+  // The presence answer is kept for 60 s. Prove the press drops it: a new use of an agent, written after the read, is
+  // invisible to a second read until something drops the answer; the lane press must be that something.
+  const syncRouter = (await import('../src/routes/sync.js')).default;
+  const app2 = express(); app2.use(express.json()); app2.use('/api/presence', mod.presenceRouter); app2.use('/api/sync', syncRouter);
+  const srv2 = await new Promise((rs) => { const s2 = app2.listen(0, '127.0.0.1', () => rs(s2)); });
+  const c2 = (method, p, body) => fetch(`http://127.0.0.1:${srv2.address().port}${p}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async (x) => ({ status: x.status, body: await x.json() }));
+  const used = (b) => (b.here || []).some((h) => h.id === 'opencode' && h.inUseNow === true);
+  const before = await c2('GET', '/api/presence');
+  const t = Date.now();
+  const more = [{ ts: new Date(t - 5000).toISOString(), ev: 'session', sid: 'cccccccccccc', client: 'opencode' }, { ts: new Date(t - 4000).toISOString(), tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 5, sid: 'cccccccccccc', project: 'curator' }];
+  const { appendFileSync } = await import('node:fs');
+  appendFileSync(logPath, more.map((x) => JSON.stringify(x)).join('\n') + '\n');
+  if (typeof __clearUsageCache === 'function') __clearUsageCache();
+  const stale = await c2('GET', '/api/presence');
+  ok(!used(before.body) && !used(stale.body), 'control: a second read inside the minute is the kept answer', JSON.stringify(stale.body.here.map((h) => h.id)));
+  const press = await c2('POST', '/api/sync/lane', { on: false });
+  const fresh = await c2('GET', '/api/presence');
+  ok(press.status === 200 && used(fresh.body), '★ the lane press drops the kept answer: Home shows the new state at once', JSON.stringify([press.status, fresh.body.here.map((h) => h.id)]));
+  await new Promise((rs) => srv2.close(rs));
+}
 
 section('§5 v4.13.0 presence: open now, the Claude app row, another computer as of its backup');
 {

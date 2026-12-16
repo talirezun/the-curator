@@ -12,7 +12,7 @@
  *      project's folder); content-free in Simple (a path only in Pro words).
  *   §3 travel: lane null, the project's git state, a bad project → 400.
  */
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, cpSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -68,7 +68,7 @@ cfg.setProjectRepo('exhibit', 'exhibit-site', REPO);
 const NOW = Date.now();
 const iso = (ms) => new Date(NOW - ms).toISOString();
 const CONN = '5b1f8c1e-1111-4222-8333-944455556666';
-R.__setSetupDeps({
+const DEPS = {
   usage: { used: { 'claude-code': iso(7200e3) }, started: {} }, sessions: [], now: NOW,
   machineRows: [{ id: 'claude-code', label: 'Claude Code', bridge: { state: STATES.OK }, skills: { installed: [{ name: 'my-curator' }] }, files: [] },
     { id: 'antigravity', label: 'Antigravity', bridge: { state: 'fix' }, skills: { installed: [] }, files: [] }],
@@ -81,7 +81,8 @@ R.__setSetupDeps({
   syncJob: null,
   // v4.18.0: the fast lane pinned OFF, so Backup's lane row is deterministic (never this computer's real lane).
   laneStatus: { on: false, state: 'off' },
-});
+};
+R.__setSetupDeps(DEPS);
 
 const app = express();
 app.use(express.json());
@@ -132,7 +133,7 @@ try {
     ok(h.ok && h.rows.map((r) => r.id).join() === 'mcp,skills,last-call,last-save,runs' && h.rows.every(rowShape), '★ harness rows: mcp · skills · last-call · last-save · runs', h.rows.map((r) => r.id));
     ok(h.rows[0].facts.where === 'settings' && h.rows[0].state === 'ready' && Array.isArray(h.rows[4].facts.runs), 'mcp says where (settings); runs are listed', h.rows[0].facts);
     const ag = (await item('harness:antigravity')).body;
-    ok(ag.rows[0].state === 'needs-you' && ag.rows[0].act.target.flow === 'harness' && ag.rows[1].state === 'needs-you', 'a harness found but not connected: To do, Connect Antigravity', ag.rows.slice(0, 2));
+    ok(ag.rows[0].state === 'needs-you' && ag.rows[0].act.target.flow === 'harness' && ag.rows[1].state === 'update' && ag.rows[1].words.simple === 'No skills' && ag.rows[1].act.target.flow === 'skills', 'a harness found but not connected: To do, Connect Antigravity', ag.rows.slice(0, 2));
 
     const d = (await item('domain:exhibit')).body;
     ok(d.ok && d.rows.map((r) => r.id).join() === 'pages,folder,backup,sources,projects' && d.rows.every(rowShape), '★ domain rows: pages · folder · backup · sources · projects', d.rows.map((r) => r.id));
@@ -146,14 +147,74 @@ try {
     const b = (await item('backup')).body;
     // v4.18.0: the fast lane's row ("Keep your computers in step") sits right after automatic backup —
     // both say how things move without a press — and before the computers it moves things between.
-    ok(b.ok && b.rows.map((r) => r.id).join() === 'repository,last-backup,automatic,lane,computers,add-computer' && b.rows.every(rowShape), '★ backup rows: repository · last-backup · automatic · lane · computers · add-computer', b.rows.map((r) => r.id));
+    ok(b.ok && b.rows.map((r) => r.id).join() === 'repository,last-backup,automatic,lane,computers' && b.rows.every(rowShape), '★ backup rows: repository · last-backup · automatic · lane · computers (no “add a computer” once Backup knows two: v4.19.0 F6)', b.rows.map((r) => r.id));
     const laneRow = b.rows.find((r) => r.id === 'lane');
     ok(laneRow && laneRow.state === 'off' && laneRow.act && laneRow.act.target && laneRow.act.target.flow === 'lane', 'the lane row is present while Backup is connected; off → Turn on… opens the lane flow', laneRow);
     const comps = b.rows.find((r) => r.id === 'computers');
     ok(comps.facts.computers.length === 2 && /as of its backup/.test(comps.words.pro), 'computers: each with "as of its backup …"', comps);
     ok(!/github\.com/.test(JSON.stringify(b.rows.map((r) => r.words.simple))) && /github\.com/.test(JSON.stringify(b.rows.map((r) => r.words.pro))), 'the repository URL only in Pro words');
+    const IT = await import('../src/public/next/views/setup/items.js');
+    const last = IT.drillModel(b, { pro: true }).rows.find((r) => r.id === 'last-backup');
+    ok(last.sub === '3 min ago' && last.route.words.pro === 'via Backup', '★ F8: “Last backup” says its time once, as an age, in Pro too', [last.sub, last.route]);
+    const RAW = /\d{4}-\d{2}-\d{2}T\d{2}:/;
+    for (const id of ['project:exhibit/exhibit-site', 'harness:claude-code', 'harness:antigravity', 'domain:exhibit', 'sharedbrain:' + CONN, 'backup', 'api-key']) {
+      const said = IT.drillModel((await item(id)).body, { pro: true }).rows.map((r) => [r.title, r.sub, r.route ? r.route.words.pro : ''].join(' · '));
+      ok(said.length > 0 && !said.some((t) => RAW.test(t)), '★ F8: no raw time in Pro · ' + id.split(':')[0], said.filter((t) => RAW.test(t)));
+    }
+    const ovSaid = JSON.stringify((await get('/overview')).body.sections.flatMap((s) => [s.summary].concat((s.items || []).flatMap((i) => [i.title, i.summary, i.use]))));
+    ok(!RAW.test(ovSaid), '★ F8: nor in the overview’s own words', (RAW.exec(ovSaid) || [])[0]);
     const key = (await item('api-key')).body;
     ok(key.ok && key.rows.length === 1 && key.rows[0].id === 'api-key', 'a fixed item (api-key) answers its own row');
+  }
+
+  section('§2b — F17: a save from this computer is proof of a session (v4.19.0)');
+  {
+    const IT = await import('../src/public/next/views/setup/items.js');
+    const setupJs = await import('../src/routes/setup.js');
+    // Antigravity as it is in the field: connected, its skills here, and NO client label of
+    // its own in the usage log (its connection says "other"), so no stamp ever names it.
+    const row = { id: 'antigravity', label: 'Antigravity', bridge: { state: STATES.OK }, skills: { installed: [{ name: 'my-curator' }] }, files: [] };
+    const base = { usage: { used: {}, started: {} }, sessions: [], now: Date.now(), machineRows: [row], projectUse: { 'exhibit/exhibit-site': true },
+      computer: { name: 'Reading room', named: true, platform: 'darwin' }, backup: { configured: false }, needs: { ok: true, computing: false, projects: [] }, snoozes: [], sharedBrains: [], syncJob: null, laneStatus: { on: false, state: 'off' } };
+    const agOf = async () => { const ov = (await get('/overview')).body; return ov.sections.find((s) => s.id === 'connect').items.find((i) => i.id === 'harness:antigravity'); };
+    const factOf = async (pro) => IT.drillModel((await item('project:exhibit/exhibit-site')).body, { pro }).rows.find((r) => r.id === 'harness:antigravity');
+    R.__setSetupDeps(base);
+    const before = await factOf(true);
+    ok(before.kind === 'waiting' && before.sub === 'Settings entry found · no session here yet', 'control: no save, no session → still waiting', before);
+    must(await WS.saveWorkingState('exhibit', { project: 'exhibit-site', scope: 'antigravity', headline: 'h2', nowState: 'n'.repeat(120), harness: 'antigravity' }), 'antigravity save');
+    R.__setSetupDeps({ ...base, now: Date.now() });
+    const after = await factOf(true);
+    ok(after.kind === 'ready' && after.sub === 'Settings entry found · it saved here · 1 of 2 skills', '★ after its save from here: ready, on Setup’s project page', after);
+    ok((await agOf()).state === 'ready' && /just now/.test((await agOf()).use.simple), '★ …and in Setup’s list (“last asked just now”)', await agOf());
+    const tool = { id: 'antigravity' };
+    const pairs = (await WS.listWorkingScopes('exhibit', { project: 'exhibit-site', withSaveTimes: true })).scopes;
+    await setupJs.attachInUse({ project: 'exhibit-site', pairs, machineIds: [WS.machineId()], result: { tools: [tool], toFix: [] }, facts: { sessions: [], open: [], connected: [] }, now: Date.now() });
+    ok(tool.use.inUse === true && tool.use.why === 'saved', 'the project page reads the SAME save (why: saved), so the two screens agree', tool.use);
+    const h = IT.drillModel((await item('harness:antigravity')).body, { pro: true }).rows.find((r) => r.id === 'last-call');
+    ok(h.sub === 'Just now', 'its own item: last call just now, never “No call from it yet”', h);
+    const cl = (await get('/checklist?harness=antigravity&role=build&domain=exhibit&project=exhibit-site')).body;
+    ok(cl.rows[0].id === 'mcp' && cl.rows[0].state === 'ready', 'the Connect checklist takes the same proof', cl.rows[0]);
+    const late = (await get('/checklist?harness=antigravity&role=build&domain=exhibit&project=exhibit-site&since=' + encodeURIComponent(new Date(Date.now() + 1000).toISOString()))).body;
+    ok(late.rows[0].state === 'waiting', '…but after a new Connect it still waits for what comes after it', late.rows[0]);
+    // A session seen by its parent app proves it too, with no save.
+    R.__setSetupDeps({ ...base, now: Date.now(), machineRows: [{ ...row, id: 'opencode', label: 'OpenCode' }], sessions: [{ sid: 'x', client: 'other', app: 'opencode', projects: [], saveAts: [], firstAt: Date.now() - 5000, lastAt: Date.now() - 4000, calls: 1 }] });
+    const oc = IT.drillModel((await item('project:exhibit/exhibit-site')).body, { pro: true }).rows.find((r) => r.id === 'harness:opencode');
+    ok(oc.kind === 'ready' && /a session was seen here/.test(oc.sub), 'a session named by its parent app is seen', oc);
+    // Nothing said twice, no id, no code.
+    R.__setSetupDeps({ ...base, now: Date.now(), machineRows: [row, { id: 'claude-desktop', label: 'Claude app (chat)', bridge: { state: STATES.OK }, skills: {}, files: [] }, { id: 'codex', label: 'Codex', bridge: { state: 'none' }, skills: { installed: [] }, files: [{ present: true, via: 'own' }] }] });
+    const rows = IT.drillModel((await item('project:exhibit/exhibit-site')).body, { pro: true }).rows;
+    const bad = rows.filter((r) => /claude-desktop|my-curator entry|\bblock\b/.test(r.sub) || r.sub.toLowerCase().includes(r.title.toLowerCase() + ' ·') || (/^(harness|file):/.test(r.id) && r.sub.toLowerCase().includes(r.title.toLowerCase())));
+    ok(rows.length >= 7 && bad.length === 0, '★ Pro says each fact once: no id, no code, no name again', bad.map((r) => r.title + ' · ' + r.sub));
+    ok(rows.find((r) => r.id === 'harness:codex').sub === 'Its settings file has no entry for The Curator', 'Codex, not connected: plain words');
+    // "3 agents" beside "Agent harnesses 2": the agents of every computer against the harnesses here — said.
+    const orch = async () => (await OV.orchestrateItems()).find((i) => i.id === 'orchestrate:exhibit/exhibit-site').summary.simple;
+    ok(await orch() === '2 agents use this project', 'orchestrate: two agents, both here', await orch());
+    const mine = path.join(DOM, 'exhibit', 'state');
+    const dirs = readdirSync(mine, { recursive: true }).map(String).filter((p) => p.split(path.sep).pop() === WS.machineId());
+    const codexAway = dirs.find((p) => /claude-code|main/.test(p)) || dirs[0];
+    cpSync(path.join(mine, codexAway), path.join(mine, path.dirname(codexAway), 'other-mac-9f8e7d'), { recursive: true });
+    ok(await orch() === '3 agents use this project, on 2 computers', '★ a third agent on another computer: the words say it', [await orch(), dirs]);
+    R.__setSetupDeps(DEPS);
   }
 
   section('§3 — travel');

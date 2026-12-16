@@ -140,6 +140,7 @@ section('the handler: refuseIfReadonly yes, invalidateGraph no');
   const def = tools.find((t) => t.definition.name === 'save_spec').definition;
   ok(Buffer.byteLength(JSON.stringify(def)) < 3200, `the definition is under the 3,200 B ceiling (${Buffer.byteLength(JSON.stringify(def))} B)`);
   ok(JSON.stringify(def.inputSchema.required) === '["scope","text","base_version"]', 'scope, text and base_version are required');
+  ok(/`@login` from `orchestration\.people`: that only asks them, and they accept it themselves/.test(def.description), 'v4.19.0: a person is asked by login, and accepts');
 }
 
 void v1; void mkdirSync;

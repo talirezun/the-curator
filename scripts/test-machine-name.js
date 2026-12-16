@@ -21,34 +21,7 @@ function ok(cond, label, detail) {
 const section = (t) => console.log('\n' + t);
 
 const M = await import('../src/public/next/shared/machine-name.js');
-const T = await import('../desktop/lib/tray-model.js');
 const S = await import('../src/public/next/views/setup-step.js');
-
-section('§1 the same display as the menu-bar widget (cross-check)');
-{
-  let seed = 7;
-  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  const pick = (a) => a[Math.floor(rnd() * a.length)];
-  const hosts = ['studio-mac', 'mac', 'talis-macbook-pro', 'build-box', 'a', 'x-y-z', 'DESKTOP-7QK2', 'ci', 'mac-mini', 'b'];
-  const tails = ['aa11bb', '9f3c1a', 'acb035', '17d23c', 'box', 'ABCD', 'abc', '12', '', 'deadbeef', 'zz11'];
-  const gen = () => { const h = pick(hosts); const t = pick(tails); return t ? h + '-' + t : h; };
-  let same = 0, n = 0;
-  for (let i = 0; i < 4000; i++) {
-    const m = gen();
-    n++;
-    if (M.hostPart(m) === T.hostPart(m)) same++;
-  }
-  ok(same === n, `hostPart agrees with the tray's on ${same} of ${n} generated names`);
-  let setsSame = 0, sets = 0;
-  for (let i = 0; i < 400; i++) {
-    const list = Array.from({ length: 1 + Math.floor(rnd() * 6) }, gen);
-    sets++;
-    const a = M.shortMachineNames(list), b = T.shortMachineNames(list);
-    if (list.every((m) => a.get(m) === b.get(m))) setsSame++;
-  }
-  ok(setsSame === sets, `shortMachineNames agrees with the tray's on ${setsSame} of ${sets} sets`);
-  ok(M.hostPart('') === T.hostPart('') && M.hostPart(null) === T.hostPart(null), '…and on empty input');
-}
 
 section('§2 the rules');
 ok(M.hostPart('studio-mac-aa11bb') === 'studio-mac', 'studio-mac-aa11bb → studio-mac');
@@ -76,7 +49,7 @@ section('§3 Context › Setup shows the computer\'s NAME');
   const row = S.harnessRowModel(d.tools[0], d).lines.join(' ');
   ok(/on studio-mac\b/.test(text(row)) && !/aa11bb/.test(text(row)), 'the harness row: "saved … on studio-mac"', text(row));
   const reader = S.toolReaderContent(d, 'opencode', { pro: false }).bodyHtml;
-  ok(!/studio-mac-aa11bb/.test(text(reader)) && /from studio-mac,/.test(text(reader)), 'its reader and the guide\'s step 4 name studio-mac', text(reader).slice(0, 400));
+  ok(!/studio-mac-aa11bb/.test(text(reader)) && /on studio-mac\./.test(text(reader)), "its reader names studio-mac (v4.19.0: a first save here is no step, so no step 4 repeats it)", text(reader).slice(0, 400));
   const pro = S.renderSetupBody({ data: d }, { pro: true, openFolds: { 'setup-tools': true, 'setup-computers': true } });
   ok(!/studio-mac-aa11bb/.test(text(pro)) && /studio-mac/.test(text(pro)), 'the Pro table and the Computers fold name studio-mac');
   const comp = S.computerReaderContent(d, 0);

@@ -890,6 +890,8 @@
   background: var(--surface-raised);
 }
 .dm-lc-card.dm-lc-danger { border-color: var(--danger-text); }
+/* Third review 5: the Team project's one door sits apart from the warning above it (projects.css's .prj-acts has margin 0). */
+.dm-lc-card[data-dm-team] .prj-acts { margin-top: var(--space-5); }
 
 .dm-lc-title {
   font-size: var(--text-md);
@@ -906,6 +908,12 @@
 /* v3.73.0: the Delete confirm says what goes, then (a second paragraph)
    where it goes and what Sync does — two facts, two paragraphs. */
 .dm-lc-body + .dm-lc-body { margin-top: var(--space-4); }
+/* v4.19.0: a live Team project in the domain, one row each, with the one press that clears the way. */
+.dm-lc-teams { list-style: none; margin: var(--space-5) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-5); }
+.dm-lc-teams > li { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
+.dm-lc-teams > li > span { display: flex; flex-direction: column; gap: 2px; flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); }
+.dm-lc-teams strong { color: var(--text); }
+.dm-lc-ack { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); font-size: var(--text-sm); color: var(--text); }
 .dm-lc-label {
   display: block;
   margin: 14px 0 5px;

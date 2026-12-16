@@ -1,0 +1,51 @@
+// scripts/fixtures/resource-probe.mjs — preloaded into the server by
+// scripts/test-helpers/idle-server.mjs, AFTER write-counter.mjs. Answers
+// `{ sample: n }` over the child's IPC channel with what this process has used
+// since it started: CPU seconds, resident memory, the bytes it wrote (by call
+// site), and the child processes it started. Content-free: sizes, program
+// names, git subcommands, the app's own file:line. Never keeps the process alive.
+import cp from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+import path from 'node:path';
+
+const children = new Map();   // 'git status' → n
+const where = new Map();      // 'git status ← src/brain/x.js:1 < …' → n
+const note = (file, args) => {
+  const base = path.basename(String(file || '')).replace(/\.exe$/i, '');
+  const list = Array.isArray(args) ? args.map(String) : [];
+  let sub = '';
+  for (let i = 0; base === 'git' && i < list.length; i++) {
+    if (/^(-C|-c|--git-dir|--work-tree)$/.test(list[i])) { i++; continue; }
+    if (list[i].startsWith('-')) continue;
+    sub = list[i];
+    break;
+  }
+  const key = (base + ' ' + sub).trim();
+  children.set(key, (children.get(key) || 0) + 1);
+  const frames = String(new Error().stack || '').split('\n').map((l) => (/[\\/](src[\\/][^:)]+:\d+)/.exec(l) || [])[1]).filter(Boolean)
+    .filter((f) => !/git-limit\.js/.test(f)).slice(0, 4).join(' < ');
+  const w = key + ' <- ' + frames;
+  where.set(w, (where.get(w) || 0) + 1);
+};
+const proto = cp.ChildProcess.prototype;
+const origSpawn = proto.spawn;
+proto.spawn = function (o) { if (o) note(o.file, (o.args || []).slice(1)); return origSpawn.apply(this, arguments); };
+for (const name of ['spawnSync', 'execFileSync']) {
+  const orig = cp[name];
+  cp[name] = function (file, args) { note(file, args); return orig.apply(this, arguments); };
+}
+syncBuiltinESMExports();
+
+if (process.send) {
+  process.on('message', (m) => {
+    if (!m || m.sample === undefined) return;
+    const cpu = process.cpuUsage();
+    const mem = process.memoryUsage();
+    const W = globalThis.__curatorWriteCounter;
+    process.send({
+      sample: m.sample, at: Date.now(), cpuMs: (cpu.user + cpu.system) / 1000, rss: mem.rss, heapUsed: mem.heapUsed,
+      writes: W ? W.rows() : null, children: [...children], where: [...where],
+    });
+  });
+  if (process.channel && process.channel.unref) process.channel.unref();
+}
