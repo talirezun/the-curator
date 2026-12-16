@@ -1532,12 +1532,13 @@ function composeWide(m, pro, flowHtml) {
 /**
  * Narrow becomes wide, or wide narrow: the open step is the SAME piece of the
  * page in both, so it is moved, not drawn again. What was typed in it (a token
- * too: only ever in its field), an edited field and a tick stay as they are.
+ * too: only ever in its field), an edited field and a tick stay as they are
+ * (the fields through render's keepTyped / restoreTyped, the ticks here).
  */
 function turnForm(d, live, next) {
   const from = S.flow ? live.querySelector('.su-flow') : null;
   const to = next.querySelector('.su-flow');
-  const kept = from ? Array.from(from.querySelectorAll('input, textarea, select')).map((el) => ({ el, id: el.id, value: el.value, checked: el.checked })) : [];
+  const kept = from ? Array.from(from.querySelectorAll('input')).map((el) => ({ el, id: el.id, checked: el.checked })) : [];
   d.replaceChildren(next);
   if (!from || !to) return;
   to.parentNode.insertBefore(from, to);
@@ -1545,9 +1546,7 @@ function turnForm(d, live, next) {
   patchInPlace(from, to);
   for (const k of kept) {
     const el = from.contains(k.el) ? k.el : k.id ? Array.from(from.querySelectorAll('[id]')).find((x) => x.id === k.id) : null;
-    if (!el) continue;
-    if (el.value !== k.value) el.value = k.value;
-    if (el.checked !== k.checked) el.checked = k.checked;
+    if (el && el.checked !== k.checked) el.checked = k.checked;
   }
 }
 

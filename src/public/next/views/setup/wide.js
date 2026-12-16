@@ -119,6 +119,8 @@ export function agentParts(dm, item) {
   // The next step below does what these two offer; a second button for it would be two controls for one action.
   const taken = item ? ['mcp', 'skills'] : [];
   return rows.filter((r) => r.id !== 'last-save' && !(r.id === 'runs' && r.kind !== 'ready'))
+    // An agent nobody connected yet is no need (left.js): its one quiet word, as in the tree.
+    .map((r) => (r.id === 'mcp' && item && item.group === 'connect' && item.level === 'grey' ? Object.assign({}, r, { kind: item.markKind, sub: item.word }) : r))
     .map((r) => ({ kind: r.kind || 'info', title: r.id === 'skills' ? STEP_TITLE.skills : r.title, sub: r.sub || '', act: r.act && r.act.target && taken.indexOf(r.id) === -1 ? actOf('su-row-' + idOf(r.id), r.act.words, r.act.target, 'secondary') : null }));
 }
 
