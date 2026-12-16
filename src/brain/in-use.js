@@ -296,6 +296,30 @@ export function rowOfSave(save, { sessions = [], connected = [] } = {}) {
   return CLAUDE_CODE_ROW;
 }
 
+/**
+ * v4.19.1 (F38): WHERE A CLAUDE SAVE CAME FROM, for its NAME (shared/agent-name.js), or null when
+ * nothing says so. Stricter than rowOfSave, which must put every save on some row: here only what
+ * the save says itself ("Claude Code (desktop app)"), or a session of this computer's log with a
+ * save call within ±2 s of it whose app is known. Two sessions that disagree say nothing. A save of
+ * another computer has no session here. Pure.
+ */
+export function claudePlaceOf(save, { here = new Set(), sessions = [], connected = [] } = {}) {
+  if (!save) return null;
+  const v = typeof save.variant === 'string' ? save.variant.toLowerCase() : '';
+  if (/\b(desktop|code[ -]tab|claude app)\b/.test(v)) return CLAUDE_APP_ROW;
+  if (/\b(terminal|cli|vs ?code|jetbrains)\b/.test(v)) return CLAUDE_CODE_ROW;
+  const at = typeof save.at === 'number' ? save.at : Date.parse(save.at);
+  if (!Number.isFinite(at) || !here.has(save.machine)) return null;
+  const places = new Set();
+  for (const s of sessions || []) {
+    if (!(s.saveAts || []).some((t) => Math.abs(t - at) <= SAME_SESSION_SLACK_MS)) continue;
+    const r = readRowOf(s, { connected });
+    if (r === CLAUDE_APP_ROW || r === CLAUDE_CODE_ROW) places.add(r);
+    else if (s.client === CLAUDE_CODE_ROW) return null;
+  }
+  return places.size === 1 ? [...places][0] : null;
+}
+
 /** `rowOfSave` over a list: each save gains `rowId` (its harnessId re-credited). */
 export function attributeSaves(saves, opts = {}) {
   return (saves || []).map((sv) => ({ ...sv, rowId: rowOfSave(sv, opts) }));

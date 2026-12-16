@@ -45,6 +45,7 @@ import { existsSync } from 'node:fs';
 import { getDomainsDir } from '../brain/config.js';
 import { getMcpLauncherPath, getMcpServerPath } from '../brain/mcp-launcher.js';
 import { adapterFor, appNameFor, mcpEntryFor, harnessCatalogue } from '../brain/harness-adapters.js';
+import { harnessRowLabel } from '../brain/harness-names.js';
 import { tildeUnder, machineWord, collectMachineSetup, machineRowVerdicts, STATES } from '../brain/setup-check.js';
 import { detectBridgeProcesses, bridgesByApp } from '../brain/mcp-bridge-status.js';
 import { appPath, getSetupLockPath } from '../brain/paths.js';
@@ -335,7 +336,7 @@ export async function buildStatus() {
   const manualSnippets = {};
   for (const id of mcpHarnessIds()) {
     const a = adapterFor(id);
-    const label = a.label;
+    const label = harnessRowLabel(id, a.label);
     // withLaunchEnv: the Windows app's ELECTRON_RUN_AS_NODE rides in every
     // JSON snippet; with no env in the line this IS mcpEntryFor's result.
     const entry = withLaunchEnv(mcpEntryFor(id, launch), launch, id);
@@ -743,7 +744,7 @@ export async function applyHandler(req, res) {
     for (const k of rec.basis.keys()) {
       if (seen.has(k)) continue;
       const [id, file] = k.split('\u0000');
-      results.push({ id, label: adapterFor(id)?.label || id, file: file ? displayFor(plan.home, file, plan.platform, plan.roots) : null, action: 'none', outcome: 'refused', reason: 'config_changed', message: 'A file in the plan is no longer there. Nothing was written to it — plan again.', restart: null });
+      results.push({ id, label: harnessRowLabel(id, adapterFor(id)?.label), file: file ? displayFor(plan.home, file, plan.platform, plan.roots) : null, action: 'none', outcome: 'refused', reason: 'config_changed', message: 'A file in the plan is no longer there. Nothing was written to it — plan again.', restart: null });
     }
     res.json({ ok: true, action: rec.action, results });
   } catch (e) {
@@ -813,7 +814,7 @@ export async function checkEntryHandler(req, res) {
   checkInFlight = true;
   try {
     const id = req.body.id;
-    const label = adapterFor(id)?.label || id;
+    const label = harnessRowLabel(id, adapterFor(id)?.label);
     const r = await entriesFor(id);
     // Shape (c) is offered ONLY when this process's own launch line is
     // app-binary (the Windows app): then `appExecPath` is THIS exe and

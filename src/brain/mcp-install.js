@@ -68,6 +68,7 @@ import path from 'node:path';
 import {
   MCP_SERVER_NAME, adapterFor, listHarnesses, mcpEntryFor, resolveTemplate,
 } from './harness-adapters.js';
+import { harnessRowLabel } from './harness-names.js';
 import { missingLaunchFiles, stripJsonComments, tildeUnder } from './setup-check.js';
 import { writeFileAtomicSync } from './atomic-write.js';
 import { getMcpInstallManifestPath } from './paths.js';
@@ -888,7 +889,7 @@ export function planTool(id, action, ctx) {
   const { home, launch, launcherState, io = defaultIO() } = ctx;
   const platform = ctx.platform || installPlatform();
   const a = adapterFor(id);
-  const label = a ? a.label : id;
+  const label = harnessRowLabel(id, a ? a.label : id);
   if (!isInstallCapable(id)) {
     return [{ id, label, file: null, display: null, action: 'none', refused: { reason: 'not_installable', message: `${label} cannot be installed by The Curator in this version — copy the entry in by hand.` } }];
   }

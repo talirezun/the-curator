@@ -248,7 +248,7 @@ section('§5 v4.13.0 presence: open now, the Claude app row, another computer as
   const mini = p.body.others.find((o) => o.key === 'install:eeee05') || p.body.others.find((o) => /Mac mini/.test(o.name));
   if (!mini) console.log(JSON.stringify(p.body.others.map((o) => [o.key, o.name])));
   ok(mini && mini.asOf === new Date(seenAt).toISOString() && mini.asOfKind === 'backup', '★ another computer is "as of its backup" — its file’s seenAt', JSON.stringify(mini));
-  ok(mini && JSON.stringify(mini.open) === JSON.stringify([{ harnessId: 'antigravity', label: 'Antigravity' }, { harnessId: 'claude-code', label: 'Claude Code' }]) && mini.autoBackup === true, '…with what was open there then and its automatic-backup setting', JSON.stringify(mini));
+  ok(mini && JSON.stringify(mini.open) === JSON.stringify([{ harnessId: 'antigravity', label: 'Antigravity' }, { harnessId: 'claude-code', label: 'Claude Code (terminal)' }]) && mini.autoBackup === true, '…with what was open there then and its automatic-backup setting', JSON.stringify(mini));
   ok(!('live' in mini) && !('openNow' in mini) && !('state' in mini), '★ never live, never "open now" for another computer');
   delete process.env.CURATOR_TEST_BRIDGE_PS;
   bs.__clearOpenBridgesCache();

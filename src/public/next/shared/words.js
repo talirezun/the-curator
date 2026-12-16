@@ -31,7 +31,7 @@ export const CLAUDE_APP_NO_COPY_ROW = 'No copy here · an upload counts on every
 export const CLAUDE_APP_NO_COPY_SHORT = 'This computer holds no copy of your Claude account’s skills.';
 /** v4.19.0: unfinished work holds the Setup panel (owner: a name never stands alone; it says whose setup it is). */
 export const setupHeldWords = (name) => 'Setup' + (name ? ' for “' + name + '”' : '') + ' is still open with something you typed or chose. Finish it, or press Back.';
-export const CLAUDE_CODE_TERMINAL = 'Claude Code (terminal)';
+export { CLAUDE_TERMINAL as CLAUDE_CODE_TERMINAL } from './agent-name.js';
 export const HANDOFF = 'handoff';
 export const LATEST_HANDOFF = 'Latest handoff';
 /** Agents' brain tab (was "Next session"). */

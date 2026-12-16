@@ -31,7 +31,7 @@
  *    `Claude Code`, `Antigravity IDE` is not `Antigravity`. Case and repeated
  *    whitespace are folded (so `Foo Bar` and `foo  bar` compare equal), and
  *    nothing else — hyphens and spaces stay distinct for an unknown name.
- * 3. PURE. No import, no I/O, no stdout: `working-state.js` imports this, and
+ * 3. PURE. One import (the names, as pure as this), no I/O, no stdout: `working-state.js` imports this, and
  *    that module is on the MCP child's import graph, where a module that
  *    prints poisons the JSON-RPC stream.
  *
@@ -41,6 +41,8 @@
  * `antigravity` included (its adapter row landed in v3.76.0; its aliases are
  * the save-side spellings, since its MCP client name is not yet observed).
  */
+
+import { rowName } from '../public/next/shared/agent-name.js';
 
 /**
  * One row per PRODUCT. `aliases` are lookup keys (see `lookupKey`): lowercase,
@@ -156,15 +158,8 @@ export function harnessId(raw) {
 }
 
 /**
- * v4.13.0 (N-6, CONTRACT §1.5): the name of an agent harness's ROW on Home and
- * in Agents' brain's grid. Only the Claude app differs from its label: its row
- * is the app you open ("Claude app", its Code tab), while "Claude app (chat)"
- * stays the name of its chat in Your brain's "Connect a chat app".
+ * The name of an agent harness's ROW (Home, the project page, Setup): the one function every screen
+ * takes a name from (shared/agent-name.js, v4.19.1). `normaliseHarness().label` above stays the
+ * store's own word, the one agents read over the MCP.
  */
-export const CLAUDE_APP_ROW_LABEL = 'Claude app';
-export const CLAUDE_CODE_ROW_LABEL = 'Claude Code (terminal)';   // = shared/words.js CLAUDE_CODE_TERMINAL
-export function harnessRowLabel(id) {
-  if (id === 'claude-desktop') return CLAUDE_APP_ROW_LABEL;
-  const p = PRODUCTS.find((x) => x.id === id);
-  return p ? p.label : (typeof id === 'string' ? id : '');
-}
+export function harnessRowLabel(id, fallback = '') { return rowName(id, fallback); }

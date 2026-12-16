@@ -24,8 +24,9 @@ import { groupComputers2, installIdOfMachine } from '../public/next/shared/machi
 import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import {
   inUseOf, projectUseByDomain, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
-  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
+  CLAUDE_APP_ROW, USED_WINDOW_MS, readRowOf,
 } from '../brain/in-use.js';
+import { connectedClaudeRows, saveNamesFrom } from '../brain/save-names.js';
 
 export const presenceRouter = Router();
 const router = Router();
@@ -318,22 +319,6 @@ router.put('/this', async (req, res) => {
 
 const HOUR = 3600 * 1000;
 
-/**
- * v4.13.0 (§6-2): which of the two Claude rows is CONNECTED on this computer
- * (its own settings file names my-curator) — the last rule that credits a
- * Claude Code save with no matching session. Read-only file reads (the setup
- * check's own reader). Never throws.
- */
-async function connectedClaudeRows() {
-  try {
-    const os = (await import('node:os')).default;
-    const { collectMachineSetup } = await import('../brain/setup-check.js');
-    const home = process.env.CURATOR_TEST_SETUP_HOME || os.homedir();
-    const rows = collectMachineSetup({ home, repo: '', skillsDir: null, domainsDir: getDomainsDir(), repoSkills: null });
-    return rows.filter((r) => (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
-  } catch { return []; }
-}
-
 /** v4.13.0 (§1.2): the open bridges on this computer, or none when not read. */
 async function openHere() {
   try {
@@ -361,12 +346,18 @@ export async function presencePayload(now = Date.now()) {
   const savesHere = saves.filter((s) => hereMachines.has(s.machine));
   const addedTools = getSetupTools();
   const { harnessRowLabel } = await import('../brain/harness-names.js');
-  const labelOf = (id) => { try { return harnessRowLabel(id) || id; } catch { return id; } };
+  const labelOf = (id) => harnessRowLabel(id) || id;
   // v4.13.0: open connections (§1.2), and each save from here credited to ONE
   // row (§6-2: a Claude Code save → the Claude app or Claude Code).
   const openList = await openHere();
   const connectedRows = await connectedClaudeRows();
   const credited = attributeSaves(savesHere, { sessions, connected: connectedRows });
+  // v4.19.1 (F38): a save has ONE name on every screen. A Claude row that stands here only for saves
+  // (no session of the log says the app or the terminal) is named by its newest save, never by a guess.
+  const { nameOf } = saveNamesFrom({ here: [...hereMachines], sessions, connected: connectedRows });
+  const saveLabel = (s) => nameOf({ harness: s.label, at: s.at, machine: s.machine }, labelOf(s.harnessId));
+  const seenHere = new Set([...sessions.map((s) => readRowOf(s, { connected: connectedRows })), ...openList.map((b) => b.harnessId)]);
+  const rowLabel = (id, saves) => (seenHere.has(id) || !saves.length ? labelOf(id) : saveLabel(saves[0]));
   let reads = null;
   try { reads = await (await import('../brain/project-reads.js')).projectReadsHere({ sessions, connected: connectedRows }); } catch { reads = null; }
   const ids = new Set(addedTools);
@@ -410,7 +401,7 @@ export async function presencePayload(now = Date.now()) {
       ...(savedHere ? { lastSavedAt: new Date(savedHere.at).toISOString() } : {}),
     };
     if (u.inUse) {
-      hereRows.push({ id, label: labelOf(id), kind: 'harness', inUseNow: u.inUseNow, lastUsedAt: u.lastUsedAt,
+      hereRows.push({ id, label: rowLabel(id, mine), kind: 'harness', inUseNow: u.inUseNow, lastUsedAt: u.lastUsedAt,
         project: proj ? { domain: proj.domain, project: proj.project } : null, inUse: true, why: u.why, ...extra });
     } else {
       idle.push({ id, label: labelOf(id), lastUsedAt: u.lastUsedAt, ...extra });
@@ -500,7 +491,7 @@ export async function presencePayload(now = Date.now()) {
         const own = agentId && orchFacts.agents.get(agentId);
         const f = own ? { agent: agentId, ...own } : presenceOrchHook ? presenceOrchHook(s.harnessId, [s.machine], s.project) : null;
         // harnessId is the credited ROW (the chip Home draws); wroteAs the journal's harness.
-        return { harnessId: s.rowId || s.harnessId, wroteAs: s.harnessId, label: labelOf(s.rowId || s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project,
+        return { harnessId: s.rowId || s.harnessId, wroteAs: s.harnessId, label: saveLabel(s), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project,
           agent: agentId,
           role: f && f.role ? f.role : null, task: f && f.task ? f.task : null };
       }),

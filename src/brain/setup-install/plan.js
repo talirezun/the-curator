@@ -51,6 +51,7 @@
  * Nothing here writes, spawns or prints to stdout.
  */
 import { adapterFor } from '../harness-adapters.js';
+import { harnessRowLabel } from '../harness-names.js';
 import { getDomainsDir } from '../config.js';
 import { resolveWinClaude } from '../mcp-install.js';
 import { ABSENT, P, defaultIO, displayFor, isUnderHome, symlinkOnPath } from './common.js';
@@ -116,7 +117,7 @@ const locReason = (r) => (r && r.refusal === 'outside_home' ? 'outside_home'
 
 export function labelOf(harness) {
   if (harness === 'claude-desktop') return 'the Claude app';
-  return adapterFor(harness)?.label || (harness === 'custom' ? 'your agent harness' : harness);
+  return harness === 'custom' ? 'your agent harness' : harnessRowLabel(harness, adapterFor(harness)?.label);
 }
 
 /**

@@ -41,7 +41,8 @@ import { renderTemplate, KNOWN_BLOCKS, stopsAntigravity, SECTION_TEMPLATE } from
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
-import { normaliseHarness, harnessRowLabel, CLAUDE_CODE_ROW_LABEL } from './harness-names.js';
+import { normaliseHarness, harnessRowLabel } from './harness-names.js';
+import { saveNamesFrom } from './save-names.js';
 import { gitRead as gitFactsRead, repoFileFacts } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 import { lastCallMsOf, stillCallsHere } from './in-use.js';
@@ -2284,7 +2285,7 @@ export function collectProjectSetup(o) {
     // keeps "Claude app (chat)" in Your brain).
     const isClaudeApp = id === 'claude-desktop';
     // v4.18.0 (P7): the terminal Claude Code row is named apart from the Claude app's Code tab.
-    const label = isClaudeApp ? harnessRowLabel(id) : id === 'claude-code' ? CLAUDE_CODE_ROW_LABEL : (a?.label || s?.tool.label || custom.get(id) || id);
+    const label = isClaudeApp || id === 'claude-code' ? harnessRowLabel(id) : (a?.label || s?.tool.label || custom.get(id) || id);
     const row = { id, label, known: !!a };
     if (isClaudeApp) row.place = 'Code tab';
     if (id === 'claude-desktop' || id === 'claude-code') {
@@ -2687,7 +2688,7 @@ export function collectProjectSetup(o) {
   // ── Computers, grouped by INSTALLATION (v3.78.0) ──────────────────────
   // Before the repository (v3.79.0): whether ANOTHER computer has saved this
   // project decides what the marker-missing line tells the owner to do.
-  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved, rowOfPair: o.rowOfPair });
+  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved, rowOfPair: o.rowOfPair, nameOf: o.nameOf });
   // A sibling install of THIS computer (a computer file says so) is not
   // "another computer", even when this check did not find it on disk.
   const otherComputerSaved = computers.physical.some((g) => !g.thisComputer && g.installs.some((c) => c.newestSaveAt));
@@ -3321,7 +3322,7 @@ export function creditedRowOf(p, rowOfPair) {
   return t;
 }
 
-export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [], resolved = null, rowOfPair = null }) {
+export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [], resolved = null, rowOfPair = null, nameOf = saveNamesFrom().nameOf }) {
   currentIds = new Set(Array.isArray(currentIds) || currentIds instanceof Set ? currentIds : []);
   const rows = new Map();
   const collision = toolScopeIds();
@@ -3342,20 +3343,22 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     if (!p || !p.machine) continue;
     const r = rowFor(p.machine);
     const t = toolOf(p.harness);
-    if (t) r.tools.add(t.label);
     const at = p.writtenAt || p.lastWriteAt || null;
+    // v4.19.1 (F38): a save has ONE name on every screen (save-names.js).
+    const label = t ? nameOf({ harness: p.harness, at, machine: p.machine }, t.label) : null;
+    if (t) r.tools.add(label);
     const t0 = Date.parse(at);
     // v3.79.0 — each tool's NEWEST save from this install, and the name it
     // went under: the reader flags a save that is not under the tool's own.
     // v4.18.0 (P14): kept per CREDITED ROW (`rowId`, creditedRowOf — the row's
-    // own rule); `tool`/`label` stay the journal's (one name per save, v4.14.2).
+    // own rule); `tool` stays the journal's.
     if (t) {
       const rowId = creditedRowOf(p, rowOfPair).id;
       const prev = r.saves.get(rowId);
       if (!prev || (Number.isFinite(t0) && !(Date.parse(prev.at) >= t0))) {
         const own = p.scope === t.id;
         r.saves.set(rowId, {
-          tool: t.id, label: t.label, rowId, scope: p.scope || null, at, curator: p.curator || null, machine: p.machine,
+          tool: t.id, label, rowId, scope: p.scope || null, at, curator: p.curator || null, machine: p.machine,
           ownScope: own, wrongScope: !own && collision.has(p.scope), travels: TRAVELS.PERSONAL_SYNC,
         });
       }

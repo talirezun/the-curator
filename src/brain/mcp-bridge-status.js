@@ -95,6 +95,7 @@ import path from 'node:path';
 import { appPath } from './paths.js';
 import { APP_BUNDLES, cliBinFor, isClaudeDesktopExe, powershellPath, probesDisabled } from './harness-detect.js';
 import { adapterFor, listHarnesses } from './harness-adapters.js';
+import { harnessRowLabel } from './harness-names.js';
 import { readUsageLinesUnion, VIA_ENV_VAR, VIA_SELF_TEST, normaliseBridgeApp, BRIDGE_APP_OTHER } from './mcp-usage.js';
 
 /** `ps` is given this long before it is abandoned. It answers in ~15 ms. */
@@ -167,7 +168,7 @@ export function staleRemedyFor(app, platform = process.platform) {
   const isDesktop = a.id === 'claude-desktop';
   const codeTab = isDesktop ? ' This also ends Claude Code sessions in its Code tab.' : '';
   if (!label) return 'Quit the app that started it and reopen it.';
-  if (a.via === 'cli') return `End that ${label} session (type /exit, or close its terminal) and start a new one.`;
+  if (a.via === 'cli') return `End that ${label.replace(/ \(terminal\)$/, '')} session (type /exit, or close its terminal) and start a new one.`;
   if (platform === 'darwin') {
     const menu = isDesktop ? 'Claude › Quit, or ⌘Q' : '⌘Q';
     return `Quit ${isDesktop ? 'the Claude app' : label} (${menu} — closing the window is not enough) and reopen it.${codeTab}`;
@@ -299,7 +300,7 @@ const CURATOR_BUNDLE = 'The Curator.app';
 const EXE_TO_ID = Object.freeze({ cursor: 'cursor', antigravity: 'antigravity' });
 
 function labelOf(id) {
-  try { return adapterFor(id)?.label || id; } catch { return id; }
+  try { return harnessRowLabel(id, adapterFor(id)?.label); } catch { return id; }
 }
 
 /** The first `<Name>.app/Contents/` in a command line, or null. */

@@ -55,7 +55,8 @@ import {
 } from '../brain/setup-check.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
 import { adapterFor, displayTemplate, listHarnesses, mcpEntryFor, MCP_SERVER_NAME, harnessSurfaces, surfaceJson } from '../brain/harness-adapters.js';
-import { normaliseHarness } from '../brain/harness-names.js';
+import { normaliseHarness, harnessRowLabel } from '../brain/harness-names.js';
+import { saveNamesFrom } from '../brain/save-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
@@ -188,7 +189,7 @@ function addableFor(shownIds) {
       // v3.79.0 view.
       // v4.11 (D1): where it runs, and which door lists it.
       const sf = harnessSurfaces(id);
-      return { id, label: a.label, group: 'known', detail, measured, reads: [...names], configPaths: measured ? paths : [],
+      return { id, label: harnessRowLabel(id, a.label), group: 'known', detail, measured, reads: [...names], configPaths: measured ? paths : [],
         surfaces: sf ? sf.surfaces.map(surfaceJson) : [], useCases: sf ? sf.useCases.slice() : [] };
     });
   return [...known, { id: '__custom', label: 'Another harness…', group: 'other', detail: 'Any other MCP client: a generic entry, AGENTS.md and the skill .zip files.', measured: false, reads: ['AGENTS.md'], configPaths: [] }];
@@ -624,7 +625,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
       domain, project, pairs, machine: mf, machineRows, home: home(),
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
-      computerFiles, thisComputerName, rowOfPair, usedHere: [...usedHere], usedElsewhere,
+      computerFiles, thisComputerName, rowOfPair, nameOf: saveNamesFrom({ here: mf.ids, sessions: facts.sessions, connected: facts.connected }).nameOf, usedHere: [...usedHere], usedElsewhere,
       callStamps: facts.stamps, now: Date.now(),
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));

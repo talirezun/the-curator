@@ -105,7 +105,7 @@ ok(b.totals.saves === 5 && b.totals.kept === 4 && b.totals.replaced === 1 && b.t
   ok(legacy && legacy.harnessId === 'claude-code' && legacy.role === 'latest', '★ a legacy session-* stream groups by its journal harness (display only); the only Claude Code stream on its computer is that computer’s latest (never listed as earlier work)', JSON.stringify(legacy));
   const cc = b.streams.find((s) => s.stream === 'claude-code');
   // Integration (k4): a stream says its harness's display name — an older stream's harness may have no save in the window.
-  ok(legacy && legacy.label === 'Claude Code' && b.streams.every((s) => typeof s.label === 'string' && s.label && s.label !== s.harnessId), 'every stream carries its harness’s display name (never the bare id)', JSON.stringify(b.streams.map((s) => [s.harnessId, s.label])));
+  ok(legacy && legacy.label === 'Claude' && b.streams.every((s) => typeof s.label === 'string' && s.label && s.label !== s.harnessId), 'every stream carries its harness’s display name (never the bare id)', JSON.stringify(b.streams.map((s) => [s.harnessId, s.label])));
   ok(cc && cc.role === 'latest' && cc.saves === 4 && cc.headline === 'cc an hour ago' && cc.computerKey === 'install:a1b2c3', 'the claude-code stream is that harness’s latest', JSON.stringify(cc));
   ok(b.saves.every((s) => s.rowId === null), 'rowId only for a save made on THIS computer (none here)');
   ok(b.saves.every((s) => !('text' in s)), 'the list carries no handoff text');
@@ -170,7 +170,7 @@ section('§3 traversal');
   ok(!JSON.stringify(list.body).includes('outside') && !JSON.stringify(list.body).includes('evil-machine'), '★ …and the list never reads it either');
 }
 
-section('§4 v4.15.0 (audit 1): a Claude Code save credited to the Claude app\'s Code tab is still NAMED "Claude Code"');
+section('§4 v4.15.0 (audit 1): a Claude Code save made in the Claude app\'s Code tab is NAMED "Claude app" (v4.19.1, F38)');
 {
   // A save made on THIS computer by claude-code, with the Claude app connected here → rowId 'claude-desktop' (the place).
   const HERE = (await import('../src/brain/working-state.js')).machineId();
@@ -185,11 +185,11 @@ section('§4 v4.15.0 (audit 1): a Claude Code save credited to the Claude app\'s
   const w = await get('/saves?days=7');
   const mine = w.body.saves.find((x) => x.headline === 'here code-tab save');
   ok(mine && mine.rowId === 'claude-desktop', 'the save made here is credited to the Claude app row (the place)', JSON.stringify(mine));
-  ok(mine && mine.label === 'Claude Code' && mine.harnessId === 'claude-code', '★ …but its label is the harness that wrote it: "Claude Code", never "Claude app"', JSON.stringify(mine));
+  ok(mine && mine.label === 'Claude app' && mine.harnessId === 'claude-code', '★ …and its label says so: "Claude app", while harnessId stays the store’s', JSON.stringify(mine));
   const one = await get('/handoff' + q({ stream: 'claude-code', computer: HERE, at: hereAt }));
-  ok(one.status === 200 && one.body.label === 'Claude Code', '★ the one-save read says "Claude Code" too', JSON.stringify(one.body).slice(0, 200));
+  ok(one.status === 200 && one.body.label === 'Claude app', '★ the one-save read says "Claude app" too', JSON.stringify(one.body).slice(0, 200));
   const st = w.body.streams.find((x) => x.computerKey === (mine && mine.computerKey) && x.stream === 'claude-code');
-  ok(st && st.label === 'Claude Code', 'and so does its stream', JSON.stringify(st));
+  ok(st && st.label === 'Claude app', 'and so does its stream', JSON.stringify(st));
 }
 
 server.close();

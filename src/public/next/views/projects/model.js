@@ -26,6 +26,7 @@ import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAhea
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
 import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD, CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER, SKILLS_WORDS, SKILLS_PART_WORDS } from '../../shared/words.js';
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
+import { CLAUDE_APP } from '../../shared/agent-name.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
 import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
@@ -1518,6 +1519,7 @@ export const HARNESS_MONOGRAMS = Object.freeze({
 });
 /** A harness's monogram (1–3 letters, what the relay prints in a node). */
 export function monogram(id, label) {
+  if (String(label || '').startsWith(CLAUDE_APP)) return HARNESS_MONOGRAMS['claude-desktop'];   // its Code tab saves as claude-code
   if (isStr(id) && HARNESS_MONOGRAMS[id]) return HARNESS_MONOGRAMS[id];
   const words = String(label || id || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
@@ -3038,7 +3040,7 @@ export function isCodeTabRow(t) {
 
 /** A row's name: "Claude app" for the Code-tab row, else the harness's label. */
 export function rowLabelOf(t) {
-  return isCodeTabRow(t) ? 'Claude app' : labelOf(t);
+  return isCodeTabRow(t) ? CLAUDE_APP : labelOf(t);
 }
 
 /**
@@ -3091,17 +3093,12 @@ export function rangeLabel(days) {
 }
 
 /**
- * v4.14.2 — ONE NAME PER SAVE. A save is named by the agent harness that WROTE
- * it ("Claude Code": the journal's own word, the same in the latest handoff,
- * Earlier work, the sidebar, every lane and dot). Where the save was credited
- * to the Claude app's Code tab (§6-2), that is the PLACE, said after the name
- * by savePlace(), never instead of it. "Claude app · Code tab" is the name of
- * the app's ROW (the grid, Who can continue) — a different thing from a save.
+ * ONE NAME PER SAVE (v4.19.1, F38): the server's `label`, the same on every
+ * screen (shared/agent-name.js). A save the Claude app made is from its Code
+ * tab (its chat saves no handoff), said after the name.
  */
-export const CLAUDE_APP_PLACE = 'Claude app · Code tab';
-/** The place as a lane's sub-line says it (the lane is ~24 characters wide; the drawer says the full place). */
-export const CLAUDE_APP_PLACE_SHORT = 'Code tab';
-export function savePlace(s) { return s && s.rowId === 'claude-desktop' ? CLAUDE_APP_PLACE : ''; }
+export const CLAUDE_APP_PLACE = 'Code tab';
+export function savePlace(s) { return s && s.rowId === 'claude-desktop' && s.label === CLAUDE_APP ? CLAUDE_APP_PLACE : ''; }
 export function saveWho(s) {
   if (!s) return 'An agent harness';
   return isStr(s.label) ? s.label : isStr(s.harnessId) ? s.harnessId : 'An agent harness';
@@ -3139,7 +3136,7 @@ export function handoffsTimeline(resp, o = {}) {
   const compId = (s) => (here(s.machine) ? 'here' : 'm:' + String(nameOf(s.machine) || s.machine));
   const compName = (s) => (here(s.machine) ? (isStr(o.hereName) ? o.hereName : 'This ' + word) : String(nameOf(s.machine) || s.machine));
   const compSub = (s) => (here(s.machine) ? 'this computer' : typeof o.computerSub === 'function' ? (o.computerSub(s.machine) || '') : '');
-  const laneOf = (s) => (o.pro ? compId(s) + '|' + (s.rowId || s.harnessId || saveWho(s)) : compId(s));
+  const laneOf = (s) => (o.pro ? compId(s) + '|' + saveWho(s) : compId(s));   // one name, one lane
   const lanes = [];
   const seen = new Map();
   // This computer first, then each lane by its newest save.
@@ -3150,12 +3147,12 @@ export function handoffsTimeline(resp, o = {}) {
     seen.set(id, lanes.length);
     // Pro names the harness under the computer; a newer save waiting on GitHub is still said (H1).
     const cs = compSub(s);
-    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (savePlace(s) ? ' · ' + CLAUDE_APP_PLACE_SHORT : '') + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
+    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (savePlace(s) ? ' · ' + CLAUDE_APP_PLACE : '') + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
   }
   // Bundles: one per lane × day × harness, newest first inside.
   const bundles = new Map();
   for (const s of list) {
-    const k = laneOf(s) + '|' + dayStart(s.ms) + '|' + (s.rowId || s.harnessId || saveWho(s));
+    const k = laneOf(s) + '|' + dayStart(s.ms) + '|' + saveWho(s);
     if (!bundles.has(k)) bundles.set(k, []);
     bundles.get(k).push(s);
   }
@@ -3183,7 +3180,7 @@ export function handoffsTimeline(resp, o = {}) {
   }
   ticks.push({ at: now, label: 'now' });
   const computers = new Set(list.map((s) => compId(s))).size;
-  const harnesses = new Set(list.map((s) => s.rowId || s.harnessId || saveWho(s))).size;
+  const harnesses = new Set(list.map(saveWho)).size;
   const total = Number.isInteger(r.totals && r.totals.windowSaves) ? r.totals.windowSaves : list.length;
   const lb = r.partial === true ? 'at least ' : '';
   const aside = o.pro
