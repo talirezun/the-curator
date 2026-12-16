@@ -33,11 +33,14 @@ import { navigate, afterViewMount, requestDomain, requestDomainFold, ADD_SOURCES
 import { requestProject, viewedProject, VIEWED_PROJECT } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
-import { panelHtml, liveLine, sectionBodyHtml } from './page.js';
+import { panelHtml, liveLine, sectionBodyHtml, unreadHtml } from './page.js';
+import { placeOf, treeRows, treeHtml, treeKey, projectRows, placeAfter, groupOfRow, rowId, TREE_WORDS } from './tree.js';
+import { widePanelHtml, leftHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorWords, joinHtml } from './wide.js';
+import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
-import { leftModel, railLeft } from './left.js';
-import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, LEVEL_TEXT, esc as escL } from './level.js';
+import { leftModel, nextCard, railLeft } from './left.js';
+import { levelHead, levelOneHtml, itemPageHtml, recentPageHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, setupNeed, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, factsOf, findItem } from './items.js';
@@ -50,14 +53,18 @@ const BASE = '/api/setup/connect';
 const LEGACY_DISMISS_KEY = 'curator-next-onboarding-dismissed-v1';
 const DOCK_ID = 'setup-dock';
 const DOCK_CLASS = 'setup-docked';
-// A33 (v4.17.1): the panel's ONE width toggle. The choice lives on the server,
-// this computer only (GET/POST /api/config/setup-dock → .curator-config.json
-// `setupDock`, the ui-detail pattern), so the Electron window and a browser tab
-// agree. A localStorage MIRROR paints the first frame (pro.js's pattern); its
-// fail-safe is NORMAL. shell.css draws body.setup-wide (and draws no toggle
-// below 1132 px).
+// A33 (v4.17.1; the wide form is v4.20.0's, F47–F50): the panel's ONE width
+// toggle. The choice lives on the server, this computer only (GET/POST
+// /api/config/setup-dock → .curator-config.json `setupDock`, the ui-detail
+// pattern), so the Electron window and a browser tab agree. A localStorage
+// MIRROR paints the first frame (pro.js's pattern); its fail-safe is NORMAL.
+//
+// NARROW AND WIDE ARE TWO FORMS OF ONE STATE (S.page, S.view, S.flow): wide is
+// the whole work area beside the rail, the tree on the left and the branch on
+// the right (tree.js, wide.js). `paintForm` is the one place that changes the form.
 const WIDE_CLASS = 'setup-wide';
-const MOVING_CLASS = 'setup-moving';
+/** Below this the form is narrow in the markup too, and shell.css draws no toggle. */
+const WIDE_MEDIA = '(min-width: 800px)';
 const DOCK_PREF_ROUTE = '/api/config/setup-dock';
 export const DOCK_PREF_MIRROR_KEY = 'curator-next-setup-dock';
 export const SETUP_CHANGED = 'curator:setup-changed';
@@ -83,6 +90,18 @@ const S = {
   seen: '', entry: null,
   held: null,                 // v4.19.0 (F16/F18): the project whose unfinished work kept the panel where it is when a sidebar press asked for another
   wide: false, wideSeq: 0,    // A33: the panel is wide on this computer (server value, mirrored)
+  // v4.20.0 — the wide form.
+  form: false,                // the form on screen now: true = wide
+  aside: false,               // this visit only: a page was opened, so Setup stands narrow beside it (the choice `wide` stays)
+  chosen: null,               // the project chosen in the tree ('project:…'): × and Escape land on its page
+  need: null,                 // F63: the need a door was pressed for: {key, flow, cls, title, line, doneId}; first on its branch until the person goes elsewhere
+  arrival: false,             // Agents' brain is opening because of a rail press: the project it opens on is not a choice
+  dm: null, dmAsking: null,   // {key, ans} — the chosen project's or agent's GET /item answer
+  shut: {}, treeFocus: null, row: null, moved: false,
+  settling: false,            // a step was just finished and the overview is being read again: no next step is offered yet
+  eager: false,               // a door opened this branch: its main button gets the focus once its change is read
+  still: false,               // a press in the tree: the focus stays there
+  mainTop: null, grab: false, backing: false, runsAsking: false,
 };
 const SETTLED_KEY = 'curator-setup-team-settled-v1';
 const COMMIT_KEY = 'curator-setup-commit-v1';
@@ -90,7 +109,75 @@ const COMMIT_KEY = 'curator-setup-commit-v1';
 const SEEN_KEY = 'curator-setup-instructions-seen-v1';
 function readWideMirror() { try { const ls = store(); return !!ls && ls.getItem(DOCK_PREF_MIRROR_KEY) === 'wide'; } catch { return false; } }
 function writeWideMirror(on) { try { const ls = store(); if (ls) ls.setItem(DOCK_PREF_MIRROR_KEY, on ? 'wide' : 'normal'); } catch { /* cosmetic only */ } }
-function paintWide() { if (typeof document !== 'undefined' && document.body) document.body.classList.toggle(WIDE_CLASS, S.open && S.wide); }
+
+// ── The form (v4.20.0) ──────────────────────────────────────────────────
+const el0 = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+function roomForWide() { try { return typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia(WIDE_MEDIA).matches; } catch { return true; } }
+/**
+ * Make the form what the state asks for. Wide covers the page, so the page
+ * behind it takes no focus and no press (`inert`) and stays as it is, its
+ * scroll place included. The reader's own place (#reader-root) stays live: a
+ * drawer opens above Setup. Called before anything gives focus back to the page.
+ */
+function paintForm() {
+  const on = S.open && S.wide && !S.aside && roomForWide();
+  if (on === S.form || typeof document === 'undefined' || !document.body) return;
+  S.form = on;
+  document.body.classList.toggle(WIDE_CLASS, on);
+  const main = el0('main');
+  if (on && main) S.mainTop = main.scrollTop;
+  for (const id of ['sidebar', 'view-root']) {
+    const el = el0(id);
+    if (!el) continue;
+    if (on) { if (el.contains(document.activeElement)) S.grab = true; el.setAttribute('inert', ''); } else el.removeAttribute('inert');
+  }
+  if (on) {
+    S.row = null;
+    // The same project or agent reached through its section is its own branch here.
+    if (!S.flow && S.view && S.view.kind === 'item' && isOne(S.view.item)) { S.page = { kind: 'item', key: S.view.item }; S.view = null; }
+    enterHistory();
+  } else {
+    if (main && S.mainTop !== null) main.scrollTop = S.mainTop;
+    S.mainTop = null; S.eager = false;
+    leaveHistory();
+  }
+}
+const isOne = (id) => /^(project|harness):/.test(String(id || ''));
+
+// BACK. The app has no history of its own, so Back would leave it (a browser tab). While Setup is wide it holds
+// ONE entry, and Back makes it narrow. Any other way out of the wide form takes the entry away again.
+const WIDE_ENTRY = 'curatorSetupWide';
+const hist = () => (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function' ? window.history : null);
+const ourEntry = (h) => !!(h.state && typeof h.state === 'object' && h.state[WIDE_ENTRY]);
+function enterHistory() {
+  const h = hist();
+  // `backing`: the last entry is still on its way out; onBack puts this one in when it has gone.
+  if (!h || S.backing || ourEntry(h)) return;
+  try { h.pushState(Object.assign({}, h.state, { [WIDE_ENTRY]: true }), ''); } catch { /* Back then leaves as it always did */ }
+}
+function leaveHistory() {
+  const h = hist();
+  if (!h || S.backing || !ourEntry(h)) return;
+  S.backing = true;
+  try { h.back(); } catch { S.backing = false; }
+}
+function onBack() {
+  if (S.backing) { S.backing = false; if (S.form) enterHistory(); return; }
+  if (!S.form) return;
+  S.aside = true; paintForm(); render();
+}
+
+/**
+ * A page is being opened (app.js navigate(): the rail, "Open the project", any door): Setup makes room. It
+ * stands narrow beside the page with its place kept; the stored choice stays, and the toggle brings the wide form back.
+ */
+export function setupStepAside(view) {
+  S.arrival = S.form && view === 'memory';
+  if (!S.form) return;
+  S.aside = true; S.chosen = null;
+  S.mainTop = null;   // another page: there is no scroll place to give back
+  paintForm(); render();
+}
 /** The server's answer wins over the mirror, unless a press came after this read began. */
 async function readWide() {
   const my = ++S.wideSeq;
@@ -99,28 +186,20 @@ async function readWide() {
     if (my !== S.wideSeq || !j || (j.setupDock !== 'wide' && j.setupDock !== 'normal')) return;
     const on = j.setupDock === 'wide';
     writeWideMirror(on);
-    if (on !== S.wide) { S.wide = on; paintWide(); render(); }
+    if (on !== S.wide) { S.wide = on; paintForm(); render(); }
   } catch { /* the mirror stands */ }
 }
 /** The toggle's press: the screen answers at once; the server records it. A refusal keeps
  *  this visit's width (nothing but the screen is at stake) and the next open re-reads it. */
-let movingTimer = null;
-/** The move's window: shell.css animates the width only under body.setup-moving (one --dur-dock, then gone). */
-function markMoving() {
-  if (typeof document === 'undefined' || !document.body) return;
-  document.body.classList.add(MOVING_CLASS);
-  if (movingTimer) clearTimeout(movingTimer);
-  let ms = 200;
-  try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-dock')); if (Number.isFinite(v)) ms = v; } catch { /* the default */ }
-  movingTimer = setTimeout(() => { movingTimer = null; document.body.classList.remove(MOVING_CLASS); }, ms + 60);
-}
 function setWide(on) {
+  const was = S.wide;
   S.wideSeq++;
   S.wide = on === true;
-  writeWideMirror(S.wide);
-  markMoving();
-  paintWide();
+  S.aside = false;
+  paintForm();
   render();
+  if (S.wide === was) return;   // the choice stands; only this visit had stepped aside
+  writeWideMirror(S.wide);
   sendJson('POST', DOCK_PREF_ROUTE, { setupDock: S.wide ? 'wide' : 'normal' }).catch(() => null);
 }
 function store() { try { return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null; } catch { return null; } }
@@ -234,6 +313,8 @@ async function readOverviewOnce(o) {
   S.loading = !S.overview;
   // D3: the kept state stays on screen; only "Checking…" appears at the end of the head's sentence.
   if (S.overview && S.open && !S.checking) { S.checking = true; render(); }
+  const before = S.form ? overviewSig(S.overview) : null;
+  const projectsBefore = S.open && S.overview ? projectKeys() : [];
   try {
     const j = await getJson(BASE + '/overview' + (S.ui.agentsOnly ? '?agentsOnly=1' : ''));
     if (my !== readSeq) return S.overview;
@@ -242,8 +323,12 @@ async function readOverviewOnce(o) {
   S.loading = false;
   await refreshPlan(!!(o && o.plan)).catch(() => {});
   if (my === readSeq) S.checking = false;
+  if (o && o.settled === true) S.settling = false;
   notify();
+  if (S.open) keepPlace(projectsBefore);
   if (S.open) render();
+  // Wide: the branch's parts come from its own reading, so they are read again when this one brought something new.
+  if (S.form && S.page && S.page.kind === 'item' && before !== null && overviewSig(S.overview) !== before) loadLine(S.page.key).catch(() => {});
   askAgainWhileChecking();
   return S.overview;
 }
@@ -262,8 +347,7 @@ let planFlight = null;
 async function refreshPlan(force) {
   if (!force && S.plan && Date.now() - S.planAt < 60000) return S.plan;
   if (planFlight) return planFlight;
-  const hasFolder = (S.overview && Array.isArray(S.overview.sections) ? S.overview.sections : []).some((sec) => sec && sec.id === 'agents-brain'
-    && (sec.items || []).concat(sec.fold && sec.fold.items ? sec.fold.items : []).some((i) => i && i.folderSet === true));
+  const hasFolder = (S.overview && Array.isArray(S.overview.sections) ? S.overview.sections : []).some((sec) => sec && sec.id === 'agents-brain' && allItems(sec).some((i) => i && i.folderSet === true));
   if (!hasFolder) { S.plan = null; S.planAt = Date.now(); return null; }
   planFlight = (async () => {
     try {
@@ -316,9 +400,9 @@ export function openSetup(o) {
     S.scrollY = typeof window !== 'undefined' ? window.scrollY : null;
     S.open = true;
     d.hidden = false;
-    S.wide = readWideMirror();
+    S.wide = readWideMirror(); S.aside = false; S.chosen = null;
     document.body.classList.add(DOCK_CLASS);
-    paintWide();
+    paintForm();
     readWide().catch(() => {});
     paintToggles();
     refreshSetup().catch(() => {});
@@ -331,33 +415,69 @@ export function openSetup(o) {
   }
 }
 
-/** Close the panel; focus goes back to the control that opened it; the page keeps its scroll. */
+/**
+ * Close the panel; focus goes back to the control that opened it; the page keeps its scroll.
+ * `land` (× and Escape, v4.20.0): a project chosen in the wide form's tree is where the person is now, so its
+ * page opens; with none chosen, or that page open already, the page is there as it was.
+ */
 export function closeSetup(o) {
   const opts = o || {};
   const d = dock();
   if (!d || !S.open) return;
   const hadFocus = d.contains(document.activeElement);
+  const at = S.form && opts.land === true && S.chosen === placeNow().row ? S.chosen : null;
+  const v = at ? viewedProject() : null;
+  const land = at && !(v && at === 'project:' + v.domain + '/' + v.project) ? at.slice(8).split('/') : null;
   stopFlow();
   S.open = false; S.door = false; S.view = null;
   // The outcome lines live while Setup is open; after that, Undo is in Recent changes.
-  S.page = null; S.card = null; S.done = []; S.facts = null;
+  S.page = null; S.card = null; S.done = []; S.facts = null; S.need = null;
+  S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; S.grab = false; S.arrival = false;
+  paintForm();   // before the focus goes back: nothing in an inert page can take it
   d.hidden = true;
   d.innerHTML = '';
   document.body.classList.remove(DOCK_CLASS);
-  document.body.classList.remove(WIDE_CLASS);
   stopOverviewPoll();
   paintToggles();
   if (!S.ui.dismissed) saveSetupState({ dismissed: true });
   if (hadFocus || opts.focus === true) {
-    const back = (S.returnFocusTo && document.getElementById(S.returnFocusTo)) || document.getElementById('rail-setup');
+    // The page that opens takes the focus when it is there; until then the rail's Setup holds it.
+    const back = (!land && S.returnFocusTo && document.getElementById(S.returnFocusTo)) || document.getElementById('rail-setup');
     if (back && typeof back.focus === 'function') back.focus({ preventScroll: true });
   }
   if (S.scrollY !== null && typeof window !== 'undefined' && typeof window.scrollTo === 'function') { try { window.scrollTo(window.scrollX, S.scrollY); } catch { /* */ } }
+  if (land) { requestProject(land[0], land[1]); openPageNow('memory'); }
 }
+/** Open a page and put the focus in it: the control that was pressed is gone with the wide form. */
+function openPageNow(view) { navigate(view); afterViewMount(() => { const m = el0('main'); if (m) m.focus({ preventScroll: true }); }); }
+
+/** The first text field in the open step that holds something the person typed and nothing has saved, or null. */
+function typedField() {
+  const f = S.flow;
+  const d = dock();
+  if (!f || !d || (typeof f.mod.idle === 'function' && f.mod.idle(f.st) === true)) return null;
+  return Array.from(d.querySelectorAll('.su-flow input[id], .su-flow textarea[id]')).find((el) => {
+    const type = String(el.type || el.getAttribute('type') || '').toLowerCase();
+    if (type === 'checkbox' || type === 'radio' || type === 'hidden') return false;
+    // `first`: what it held before the person wrote in it (a step may draw their words back after a refusal).
+    const first = f.first && Object.prototype.hasOwnProperty.call(f.first, el.id) ? f.first[el.id] : String(el.getAttribute('value') || '');
+    return String(el.value || '') !== first;
+  }) || null;
+}
+/** Typed text is never lost without a word (v4.20.0, both forms): ask first, as the reader does. Keep editing puts the focus back in the field. */
+function askThen(go, message) {
+  const el = typedField();
+  if (!el) { go(); return; }
+  const id = el.id;
+  confirmThen({ title: 'Discard what you typed?', message, confirmLabel: 'Discard', cancelLabel: 'Keep editing', tone: 'danger',
+    onCancel: () => { focusId(id); }, onConfirm: go }).catch((err) => { try { console.error('[setup] the question failed', err); } catch { /* */ } });
+}
+/** ×, Escape and the rail's second press: one way out. */
+function leaveSetup() { askThen(() => closeSetup({ focus: true, land: true }), 'Setup holds text you typed that is not saved. Closing Setup loses it.'); }
 
 /** The rail's press: one press opens, a second closes. */
 export function toggleSetup(fromId) {
-  if (S.open) closeSetup({ focus: true });
+  if (S.open) leaveSetup();
   else openSetup({ focus: true, from: fromId || 'rail-setup' });
 }
 
@@ -408,7 +528,8 @@ function startOverviewPoll() {
     ovTimer = null;
     const doc = typeof document !== 'undefined' ? document : null;
     const allowed = overviewTickAllowed({
-      open: S.open, flow: S.flow, hidden: !!(doc && doc.hidden),
+      // A preview Setup opened by itself is no work of the person's: the reading goes on.
+      open: S.open, flow: untouched(S.flow) ? null : S.flow, hidden: !!(doc && doc.hidden),
       focused: doc && typeof doc.hasFocus === 'function' ? doc.hasFocus() : true, busy: !!inFlight,
     });
     if (allowed) {
@@ -416,6 +537,7 @@ function startOverviewPoll() {
       const sig = overviewSig(S.overview);
       ovUnchanged = sig !== null && sig === ovLastSig ? ovUnchanged + 1 : 0;
       ovLastSig = sig;
+      if (oldPreview(S.flow)) readPreviewAgain(S.flow).catch(() => {});
     }
     if (S.open && gen === ovGen) ovTimer = setTimeout(tick, overviewPollDelay(ovUnchanged));
   };
@@ -442,6 +564,7 @@ export async function openSetupAt(raw) {
     return;
   }
   const mine = ++openSeq;
+  S.chosen = null; S.arrival = false;
   // v4.17.1: Home's "changes to commit" row opens its own card (level 2).
   if (raw && typeof raw === 'object' && raw.left === 'commit') {
     openSetup({ focus: true, from: typeof raw.from === 'string' ? raw.from : undefined });
@@ -453,6 +576,8 @@ export async function openSetupAt(raw) {
   openSetup({ focus: true, from: t.from || undefined, door: fromPage ? true : undefined, section: t.section || undefined });
   if (!S.overview) await refreshSetup().catch(() => null);
   if (mine !== openSeq) return;   // a later door, or a project chosen meanwhile, has the panel
+  S.eager = S.form;
+  S.need = t.valid && isOne(t.item) && NEED_FLOWS.indexOf(t.flow) !== -1 ? Object.assign({ key: t.item, flow: t.flow, target: t, doneId: null, cls: '', title: '', line: '' }, t.need) : null;
   await go(t);
 }
 
@@ -495,14 +620,9 @@ function workInProgress() {
   if (!f) return false;
   // A flow that has said its outcome holds nothing (`idle`): what was pressed there is done.
   if (typeof f.mod.idle === 'function' && f.mod.idle(f.st) === true) return false;
+  if (untouched(f)) return false;
   for (let x = f; x; x = x.parent) if (x.touched === true || (x.st && x.st.busy === true)) return true;
-  const d = dock();
-  const fields = d ? Array.from(d.querySelectorAll('.su-flow input[id], .su-flow textarea[id]')) : [];
-  return fields.some((el) => {
-    const type = String(el.type || el.getAttribute('type') || '').toLowerCase();
-    if (type === 'checkbox' || type === 'radio' || type === 'hidden') return false;
-    return String(el.value || '') !== String(el.getAttribute('value') || '');
-  });
+  return !!typedField();
 }
 
 /**
@@ -513,8 +633,10 @@ function workInProgress() {
  */
 function followProject() {
   const from = shownProject();
-  if (!from) return;
   const v = viewedProject();
+  // A rail press opened Agents' brain beside Setup: the project it opens on is the page's own, not a choice, so Setup keeps its place.
+  if (v && S.arrival) { S.arrival = false; return; }
+  if (!from) return;
   if (!v) return;                                  // Agents' brain was left: the panel stays as it is
   const to = 'project:' + v.domain + '/' + v.project;
   if (to === from) { if (S.held) { S.held = null; render(); } return; }
@@ -527,6 +649,10 @@ function followProject() {
   if (!setupLeftNow().projects.some((l) => l.key === to)) refreshSetup().catch(() => {});
 }
 
+/** The flows a branch's own next step already is, by its group (left.js). */
+/** The steps that fix a need of a project or an agent: a door that names one was pressed for that need. */
+const NEED_FLOWS = Object.freeze(['folder', 'instructions', 'skills', 'connect', 'harness']);
+const STEP_OF = Object.freeze({ instructions: ['instructions', 'instructions-all'], connect: ['harness', 'connect'], skills: ['skills'], 'team-token': ['team'], report: ['harness', 'connect'] });
 /** Inside the panel: a control's own target (the panel stays as it was opened). */
 async function go(t) {
   if (!t || !t.section) { render(); return; }
@@ -536,9 +662,11 @@ async function go(t) {
   if (t.valid && t.item && /^(project|harness):/.test(t.item) && !(t.flow && PAGE_DOOR_FLOWS.indexOf(t.flow) !== -1)) {
     await openLine(t.item);
     const m = setupLeftNow();
-    const isLeft = m.items.some((i) => i.key === t.item);
-    // A door that names a step the card does not offer by itself (a folder) opens it at once (D5).
-    if (t.flow && (!isLeft || t.flow === 'folder') && FLOWS[t.flow]) startCardFlow(Object.assign({}, t, { args: Object.assign({}, t.args || {}) }), t.item);
+    const left = m.items.find((i) => i.key === t.item);
+    const isLeft = !!left;
+    // A door that names a step the card does not offer by itself (a folder, another agent harness's skills) opens it at once
+    // (D5; v4.20.0: a notice lands on ITS fix, also when the branch needs something else too).
+    if (t.flow && FLOWS[t.flow] && (!isLeft || (STEP_OF[left.group] || []).indexOf(t.flow) === -1)) startCardFlow(Object.assign({}, t, { args: Object.assign({}, t.args || {}) }), t.item, { own: true });
     return;
   }
   if (t.valid && t.section === 'agents-brain' && !t.item && !t.flow) { toLevelOne(); return; }
@@ -581,7 +709,7 @@ async function go(t) {
 
 // ── Flows ──────────────────────────────────────────────────────────────
 
-function ctxNow() { return { pro: isPro(), overview: S.overview }; }
+function ctxNow() { return { pro: isPro(), overview: S.overview, wide: S.form }; }
 
 function startFlow(t, opts) {
   const mod = FLOWS[t.flow];
@@ -655,7 +783,7 @@ function changed(detail) {
 function focusInDock() {
   const d = dock();
   const a = typeof document !== 'undefined' ? document.activeElement : null;
-  return !!(d && a && a !== document.body && d.contains(a) && a.id !== 'su-title');
+  return !!(d && a && a !== document.body && d.contains(a) && a.id !== 'su-title' && a.id !== 'su-dh');
 }
 
 function focusFirstField(keepScroll) {
@@ -731,6 +859,13 @@ function apiFor(f) {
 
 async function openItem(id, o) {
   const opts = o || {};
+  // Wide: a project or an agent has one place, its branch; what was said of it stands there as an outcome line.
+  if (S.form && isOne(id)) {
+    const said = opts.outcome && opts.outcome.text ? opts.outcome : opts.notice ? { text: opts.notice } : null;
+    if (said) S.done.unshift({ id: 'd' + (++doneSeq), text: String(said.text), kind: said.kind === 'needs-you' || said.kind === 'error' ? 'error' : 'ready', runIds: [], at: id });
+    await openLine(id);
+    return;
+  }
   const hit = findItem(S.overview, id);
   const section = hit ? hit.section.id : (setupTarget({ item: id }).section || S.sectionOpen);
   stopFlow();
@@ -835,7 +970,7 @@ function keepTyped(d) {
   d.querySelectorAll('input[id], textarea[id]').forEach((el) => {
     const t = String(el.type || '').toLowerCase();
     if (t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'file') return;
-    if (el.value) out.fields.set(el.id, el.value);
+    if (el.value) out.fields.set(el.id, { value: el.value, drawn: String(el.getAttribute('value') || '') });
   });
   d.querySelectorAll('details').forEach((el) => {
     const s = el.querySelector('summary');
@@ -848,7 +983,8 @@ function restoreTyped(d, typed) {
   if (!typed) return;
   for (const [id, v] of typed.fields) {
     const el = document.getElementById(id);
-    if (el && d.contains(el) && !el.value) el.value = v;
+    // Filled by the paint itself: the paint's value wins only when it is a new one; the same one again never takes back what was typed.
+    if (el && d.contains(el) && el.value !== v.value && (!el.value || String(el.getAttribute('value') || '') === v.drawn)) el.value = v.value;
   }
   d.querySelectorAll('details').forEach((el) => {
     const s = el.querySelector('summary');
@@ -869,7 +1005,7 @@ function osWordOf(ov) {
 /** Back to level 1 (the next card and the lines). */
 function toLevelOne(o) {
   stopFlow();
-  S.page = null; S.card = null; S.view = null; S.facts = null;
+  S.page = null; S.card = null; S.view = null; S.facts = null; S.need = null;
   render();
   const back = o && o.focus === false ? null : (S.backTo && document.getElementById(S.backTo)) || null;
   if (back) back.focus({ preventScroll: false }); else if (!(o && o.focus === false)) focusId('su-title');
@@ -893,7 +1029,8 @@ async function openLine(key, o) {
     return;
   }
   stopFlow();
-  S.card = null; S.view = null; S.facts = null;
+  S.card = null; S.view = null; S.facts = null; S.dm = null; S.settling = false;
+  if (S.need && S.need.key !== k) S.need = null;
   if (k === 'recent') {
     S.page = { kind: 'recent' }; render(); focusId('su-level-back');
     const j = await getJson(BASE + '/runs').catch(() => null);
@@ -902,6 +1039,7 @@ async function openLine(key, o) {
     return;
   }
   S.page = { kind: 'item', key: k };
+  S.dmAsking = k;
   // Picture 09: an agent Setup cannot connect by itself — its entry is read now, so the copy press writes at once.
   if (/^harness:/.test(k) && !S.entry) {
     getJson('/api/mcp/claude-config').then((j) => { if (j && j.mcpServers && typeof j.mcpServers === 'object') S.entry = JSON.stringify({ mcpServers: j.mcpServers }, null, 2); }).catch(() => {});
@@ -910,27 +1048,154 @@ async function openLine(key, o) {
   // Another project's page starts at its top, so the panel names it at once.
   if (o && o.top === true) { const sc = dock() && dock().querySelector('.su-scroll'); if (sc) sc.scrollTop = 0; }
   if (!(o && o.focus === false)) focusId('su-card-2-go') || focusId('su-level-back');
+  await loadLine(k);
+}
+
+/** What the page of one project or agent needs beyond the overview. Read only. */
+async function loadLine(k) {
+  const here = () => S.page && S.page.key === k;
+  S.dmAsking = k;
   // v4.18.0: is this project eligible for orchestration (2 or more agents), and is it on? (its Optional line)
   if (/^project:/.test(k)) {
     const [d0, p0] = k.slice(8).split('/');
     getJson('/api/memory/' + encodeURIComponent(d0) + '/' + encodeURIComponent(p0) + '/tasks').then((j) => {
-      if (!S.page || S.page.key !== k) return;
+      if (!here()) return;
       S.orch = { key: k, data: j && typeof j === 'object' && j.ok !== false ? j : null };
       render();
     }).catch(() => {});
     getJson('/api/team/' + encodeURIComponent(d0) + '/' + encodeURIComponent(p0)).then((j) => {
-      if (!S.page || S.page.key !== k) return;
+      if (!here()) return;
       S.team = { key: k, data: j && j.ok === true ? j : null };
       render();
     }).catch(() => {});
   }
-  // A project's own facts on this computer (folder, agents, latest handoff), from the drill-in.
-  if (/^project:/.test(k)) {
-    const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
-    if (!S.page || S.page.key !== k || !j || j.ok === false) return;
-    S.facts = factsOf(drillModel(j, { pro: isPro() }));
-    render();
-  }
+  // A project's own facts on this computer (folder, agents, latest handoff), from the drill-in; an agent's only in the wide form, which shows them.
+  if (!/^project:/.test(k) && !S.form) return;
+  const j = await getJson(BASE + '/item?id=' + encodeURIComponent(k)).catch(() => null);
+  if (!here()) return;
+  if (!j || j.ok === false) { if (S.form && !(S.dm && S.dm.key === k)) { S.dm = { key: k, ans: j || { ok: false, words: { simple: 'This could not be read just now.' } } }; render(); } return; }
+  S.dm = { key: k, ans: j };
+  if (/^project:/.test(k)) S.facts = factsOf(drillModel(j, { pro: isPro() }));
+  render();
+}
+
+// ── v4.20.0: the wide form's branch ─────────────────────────────────────
+
+/** The panel's place as a row of the tree. */
+function placeNow() {
+  return placeOf({ page: S.page, view: S.view, flow: S.flow, itemTitle: (id) => { const h = findItem(S.overview, id); return h && h.item.title ? String(h.item.title.simple || h.item.title) : ''; } });
+}
+/**
+ * THE PLACE OF A PROJECT'S ··· MENU (Rename…, Delete…), at the end of its row in the tree and beside its name.
+ * The menu is one shared part built in v4191-doors (build/reports/NAV.md); it is put in here when the branches join.
+ */
+const projectMenu = () => '';
+const orderNow = () => { const sec = S.overview && Array.isArray(S.overview.sections) ? S.overview.sections.find((x) => x && x.id === 'agents-brain') : null; return sec && Array.isArray(sec.order) ? sec.order : []; };
+const projectKeys = () => projectRows(setupLeftNow(), orderNow()).map((l) => l.key);
+/** The project on screen was renamed or deleted: go to its new name, or (wide) to the nearest one, the focus with it. */
+function keepPlace(before) {
+  const k = S.page && S.page.kind === 'item' && /^project:/.test(S.page.key) ? S.page.key : '';
+  if (!k || before.indexOf(k) === -1 || !setupLeftNow().known) return;
+  const after = projectKeys();
+  if (after.indexOf(k) !== -1) return;
+  const to = placeAfter(k, before, after);
+  if (!to.renamed && !S.form) return;   // narrow: the panel's own words say that it is no longer listed
+  const a = document.activeElement;
+  const row = el0(rowId(k));
+  const had = !a || a === document.body || !!(row && row.closest('li') && row.closest('li').contains(a));
+  const inDock = !!(dock() && dock().contains(a));
+  S.chosen = to.renamed && S.chosen === k ? to.key : null;
+  if (to.key) openLine(to.key, { focus: false }).catch(() => {}); else toLevelOne({ focus: false });
+  if (S.form && had) focusId(rowId(to.key || 'left')); else if (inDock && document.activeElement === document.body) focusId('su-title');
+}
+const treeOpts = () => {
+  return { menuOf: projectMenu, order: orderNow(), find: S.filter.tree || '', shut: S.shut, focus: S.treeFocus };
+};
+
+/** A press on a row of the tree: the branch shows on the right at once, the focus stays in the tree. */
+function chooseBranch(key) {
+  const p = placeNow();
+  S.treeFocus = key; S.eager = false;
+  if (p.row === key && !p.kid) return;
+  askThen(() => {
+    S.chosen = /^project:/.test(key) ? key : null;
+    S.held = null;
+    // Everything up to the first answer of the server runs in this call, so the focus stays put for all of it.
+    S.still = true;
+    try {
+      if (key === 'left') toLevelOne({ focus: false });
+      else Promise.resolve(openLine(key, { focus: false })).catch((err) => { try { console.error('[setup] branch failed', err); } catch { /* */ } });
+    } finally { S.still = false; }
+  }, 'This step holds text you typed that is not saved. Going to another place in Setup loses it.');
+}
+
+/** The one door beside a branch's name: its page opens, and Setup stands narrow beside it (app.js navigate → setupStepAside). */
+function openBranchPage(row) {
+  const href = itemHref();
+  if (href) { goHref(href); afterViewMount(() => { const x = el0('main'); if (x) x.focus({ preventScroll: true }); }); return; }
+  if (/^project:/.test(row)) { const [d, p] = row.slice(8).split('/'); requestProject(d, p); openPageNow('memory'); return; }
+  openPageNow(/^section:/.test(row) ? { backup: 'sync', team: 'shared', 'your-brain': 'domains', 'get-started': 'settings' }[row.slice(8)] || 'home' : 'memory');
+}
+/** The page of the thing open inside a section (a domain, a Shared Brain), or ''. */
+function itemHref() {
+  if (S.flow || !S.view || S.view.kind !== 'item' || !S.view.ans || S.view.item === 'backup') return '';
+  const a = drillModel(S.view.ans, { pro: isPro() }).actions.find((x) => x.href);
+  return a ? a.href : '';
+}
+
+// THE CHANGE IS ALREADY READ (wide only): the branch on screen that needs something has its card's flow started by
+// Setup itself (`auto`), so the press on the card is the one that writes. It reads, never writes; it is read once
+// for the branch on screen, not while the keyboard moves; it takes no focus; and until the person presses something
+// in it, it is nobody's unfinished work.
+const PREVIEW_OLD_MS = 8 * 60 * 1000;   // the server keeps a preview's token for 10 minutes
+const untouched = (f) => !!(f && f.auto && !f.touched);
+const oldPreview = (f) => untouched(f) && Date.now() - f.at > PREVIEW_OLD_MS;
+const NO_PREVIEW = Object.freeze(['team-token', 'report', 'commit', 'section']);
+
+/** The card whose change belongs on screen now, or null. */
+function previewKey() {
+  if (S.settling || S.view) return null;
+  const m = setupLeftNow();
+  if (!m.known) return null;
+  const pg = S.page;
+  const card = !pg || pg.kind === 'recent' ? nextCard(m, { seen: S.seen ? [S.seen] : [] }) : null;
+  const it = card ? card.first : pg && pg.kind === 'item' ? m.items.find((i) => i.key === pg.key) : null;
+  return it && NO_PREVIEW.indexOf(it.group) === -1 ? (card ? card.key : it.key) : null;
+}
+function syncPreview() {
+  if (!S.form) return;
+  const f = S.flow;
+  if (f && (!untouched(f) || (f.st && f.st.busy))) return;
+  const key = previewKey();
+  if (f && f.card === key) return;
+  if (f) { stopFlow(); S.card = null; }
+  const t = key ? cardTarget(key) : null;
+  if (t) startCardFlow(t, key, { auto: true });
+}
+/** Read an open preview again in place. → true when it says the same as before. */
+async function readPreviewAgain(f) {
+  const before = f.mod.html(f.st, ctxNow());
+  const st = f.mod.init(f.target, ctxNow());
+  await f.mod.load(st, Object.assign({}, api, { render: () => {}, focus: () => true, isCurrent: () => S.flow === f }));
+  if (S.flow !== f) return false;
+  f.st = st; f.at = Date.now();
+  render();
+  return f.mod.html(st, ctxNow()) === before;
+}
+/** What the branch on screen still lacks is asked for once (after the panel stands, so a door's own branch is not read twice). */
+function ensureBranch() {
+  if (!S.form || !S.overview) return;
+  const pg = S.page;
+  if (!pg || pg.kind === 'recent') {
+    if (S.runs !== null || S.runsAsking) return;
+    S.runsAsking = true;
+    Promise.resolve().then(() => (S.form && !S.page ? loadRuns() : null)).finally(() => { S.runsAsking = false; });
+  } else if (pg.kind === 'item' && isOne(pg.key) && S.dmAsking !== pg.key) loadLine(pg.key).catch(() => {});
+}
+async function loadRuns() {
+  const j = await getJson(BASE + '/runs').catch(() => null);
+  S.runs = j && Array.isArray(j.runs) ? j.runs : [];
+  render();
 }
 
 /**
@@ -942,7 +1207,7 @@ async function openLine(key, o) {
 function goBack() {
   S.held = null;
   const f = S.flow;
-  const step = f && typeof f.mod.back === 'function' ? f.mod.back(f.st) : null;
+  const step = f && typeof f.mod.back === 'function' ? f.mod.back(f.st, ctxNow()) : null;
   if (step) { Promise.resolve(f.mod.press(step, null, f.st, apiFor(f))).then(() => focusInDock() || focusId('su-level-back')).catch((err) => { try { console.error('[setup] back failed', err); } catch { /* */ } }); return; }
   if (f && !f.card) {
     if (f.parent) { finish({}); return; }
@@ -988,15 +1253,33 @@ function cardTarget(key) {
   return null;
 }
 
-/** Open a card's flow INSIDE the card (level 1's next card, or level 2's own card). */
-function startCardFlow(t, key) {
+/**
+ * Open a card's flow INSIDE the card (level 1's next card, or level 2's own card).
+ * `auto`: the wide form reads the change by itself (syncPreview). `own`: the step is another thing than the
+ * branch's one need (its folder, Remove, Fix everything), so the wide form gives it a row and the whole right side.
+ */
+function startCardFlow(t, key, o) {
   const mod = FLOWS[t.flow];
   if (!mod) return;
   stopFlow();
   const st = mod.init(t, ctxNow());
-  S.flow = { id: t.flow, mod, st, target: t, parent: null, card: key };
+  const auto = !!(o && o.auto === true);
+  const f = { id: t.flow, mod, st, target: t, parent: null, card: key, auto, own: !!(o && o.own === true), at: Date.now() };
+  S.flow = f;
   S.card = key;
   S.justClosed = false;
+  if (auto) {
+    if (typeof mod.load !== 'function') return;
+    const still = Object.assign({}, api, { focus: (id) => (untouched(f) ? false : focusId(id)) });
+    Promise.resolve().then(() => (S.flow === f ? mod.load(st, still) : null)).then(() => {
+      // A door opened this branch to fix it: the keyboard goes to its main button, unless the person moved on meanwhile.
+      const a = document.activeElement;
+      if (S.flow !== f) return;
+      if (S.eager && a && (a.id === 'su-dh' || a.id === 'su-title')) focusFirstField(true);
+      S.eager = false;
+    }).catch((e) => { try { console.error('[setup] preview failed', e); } catch { /* */ } });
+    return;
+  }
   render();
   focusFirstField() || focusId('su-title');
   if (typeof mod.load === 'function') Promise.resolve(mod.load(st, api)).then(() => { if (S.flow && S.flow.st === st) focusFirstField(true) || focusInDock() || focusId('su-title'); }).catch((e) => { try { console.error('[setup] card flow failed', e); } catch { /* */ } });
@@ -1008,8 +1291,10 @@ function openCard(key) {
   if (it && it.kind === 'section') { openLine(key); return; }
   // A Team project without its GitHub token here: the step is on that project's own team page.
   if (it && it.group === 'team-token') { openLine('team:' + it.domain + '/' + it.project); return; }
+  // Wide: another thing that is left is its own branch, where its change opens by itself.
+  if (S.form && it && it.kind !== 'commit' && !(S.page && S.page.key === key)) { openLine(key); return; }
   const t = cardTarget(key);
-  if (t) startCardFlow(t, key);
+  if (t) startCardFlow(t, key, { own: !it });
 }
 
 /** The outcome line a card's own flow earned (the older flows say it through their state). */
@@ -1038,16 +1323,59 @@ let doneSeq = 0;
 /** A card's flow is done: ONE outcome line (with Undo), the card closes, back to level 1 and its next card. */
 function finishCard(o) {
   const x = o || {};
+  // The step that just ended was the fix of the need the person came for (F63): one stays there, and the need's own card says it is done.
+  const fixed = needFlowOpen() && x.kind !== 'error' && x.kind !== 'needs-you';
   stopFlow();
   S.justClosed = true;
-  S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [] });
+  S.done.unshift({ id: 'd' + (++doneSeq), text: String(x.text || 'Done'), kind: x.kind === 'error' ? 'error' : 'ready', runIds: Array.isArray(x.runIds) ? x.runIds.filter(Boolean) : [], at: S.page && S.page.kind === 'item' ? S.page.key : null });
+  // v4.20.0: in the wide form every outcome stays where it happened; the branch is read again before a next step is offered.
+  const stay = x.stay || S.form || fixed;
+  S.settling = S.form || fixed;
+  if (fixed) S.need.doneId = S.done[0].id;
   // v4.18.0 (P8b): a Remove's outcome stays on the agent's page (picture 03); every other card goes back to level 1.
-  if (x.stay && S.page && S.page.kind === 'item') { S.card = null; S.view = null; }
+  if (stay && S.page && S.page.kind === 'item') { S.card = null; S.view = null; }
   else { S.page = null; S.card = null; S.view = null; S.facts = null; }
   render();
-  if (x.stay) focusId('su-undo-d' + doneSeq) || focusId('su-level-back'); else focusId('su-card-go') || focusId('su-title');
+  if (stay) focusId('su-undo-d' + doneSeq) || (fixed && focusId('su-need')) || focusId('su-level-back'); else focusId('su-card-go') || focusId('su-title');
   try { document.dispatchEvent(new CustomEvent(SETUP_CHANGED, { detail: { section: null, item: null, flow: null } })); } catch { /* */ }
-  refreshSetup({ plan: true }).catch(() => {});
+  refreshSetup({ plan: true, settled: true }).catch(() => {});
+  if (S.form || fixed) { if (S.page && isOne(S.page.key)) loadLine(S.page.key).catch(() => {}); else loadRuns().catch(() => {}); }
+}
+
+// ── v4.20.0 (F63): the need a door was pressed for ──────────────────────
+
+/** Is the open step that need's fix? */
+function needFlowOpen() {
+  const n = S.need; const f = S.flow;
+  return !!(n && f && S.page && S.page.key === n.key && S.card === n.key && (f.id === n.flow || needItem(n)));
+}
+/** What is left at that branch, when it IS this need (then the card Setup already has for it fixes it), or null. */
+function needItem(n) {
+  const it = setupLeftNow().items.find((i) => i.key === n.key);
+  return it && (STEP_OF[it.group] || []).indexOf(n.flow) !== -1 ? it : null;
+}
+/** The need as its card draws it (level.js needCardHtml): the words it had where it was pressed, else the same need in Setup's own. */
+function needView(line) {
+  const n = S.need;
+  if (!n || !S.page || S.page.key !== n.key) return null;
+  const it = needItem(n);
+  const name = line ? line.title : n.key.split(/[:/]/).pop();
+  const own = { folder: n.cls === 'copy' ? 'Another copy of ' + name + ' is on this computer.' : name + ' has no folder on this computer yet.', instructions: name + ': its agent instructions', skills: name + ': its Curator skills' };
+  const d = n.doneId ? S.done.find((x) => x.id === n.doneId) : null;
+  const done = d && d.kind === 'ready' ? { id: d.id, text: d.text, undo: d.runIds.length > 0 } : null;
+  const settled = !done && needFlowOpen() && typeof S.flow.mod.settled === 'function' && S.flow.mod.settled(S.flow.st) === true;
+  const unset = n.flow === 'folder' && n.cls !== 'copy' && !n.title;
+  return { key: n.key, title: n.title || (it ? it.detail : '') || own[n.flow] || name + ': its connection', line: n.line, text: it && !n.title ? '' : it ? cardText(it) : '',
+    word: it ? it.word : unset ? 'Folder not set' : 'Needs you', markKind: it ? it.markKind : unset ? 'off' : 'needs-you', done, settled,
+    act: { verb: it ? it.verb : n.flow === 'folder' ? 'Choose the folder' : n.flow === 'instructions' ? 'Update' : n.flow === 'skills' ? 'Add' : 'Connect' } };
+}
+/** The need's one fix, opened again after the person closed it. */
+function openNeed() {
+  const n = S.need;
+  if (!n) return;
+  const it = needItem(n);
+  const t = it ? cardTarget(n.key) : null;
+  startCardFlow(t || n.target, n.key, { own: !t });
 }
 
 /**
@@ -1092,6 +1420,7 @@ function composePanel() {
   };
   let body;
   const pg = S.page;
+  if (S.form) return composeWide(m, pro, flowHtml);
   if (!m.known) {
     return panelHtml(S.overview, { pro, loading: S.loading && !S.failed, open: S.sectionOpen, door: false, view: null, wide: S.wide });
   }
@@ -1108,7 +1437,10 @@ function composePanel() {
     // v4.18.0 (picture 02a): a project's page carries its Optional line, "Orchestrate this project".
     const orch = line && line.kind === 'project' ? orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null }) : null;
     const people = line && line.kind === 'project' && !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
-    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: S.done, open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, optional: [orch, people].filter(Boolean) })
+    const needHere = line ? null : needView(null);
+    body = line ? itemPageHtml(line, item, { os: osWordOf(S.overview), done: doneLines(), open: S.card, flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '', facts: S.facts, optional: [orch, people].filter(Boolean), need: needView(line), settling: S.settling })
+      // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
+      : needHere && isOne(pg.key) && !/^project:/.test(pg.key) ? crumbHtml(needHere.title) + needCardHtml(needHere, { flowHtml: S.card ? flowHtml() : undefined, flow: S.flow ? S.flow.id : '' })
       // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
       : S.checking || again ? crumbHtml('Setup') + '<p class="su-card-s" aria-busy="true">Reading…</p>'
         : crumbHtml('Setup') + liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
@@ -1133,12 +1465,90 @@ function composePanel() {
     '<footer class="su-foot"><span class="su-foot-note">' + escL('Reopen it any time from Setup on the left.') + '</span></footer></div>';
 }
 
+/** This visit's outcome lines, less the one the need's own card says. */
+const doneLines = () => (S.need && S.need.doneId && S.page && S.page.key === S.need.key ? S.done.filter((d) => d.id !== S.need.doneId || d.kind !== 'ready') : S.done);
+/** The same moment in the wide form: the tree, and the branch whole. */
+function composeWide(m, pro, flowHtml) {
+  const checking = S.checking;
+  if (!m.known) return widePanelHtml(m, { pro, checking, title: 'Setup', hideTitle: true, bodyHtml: unreadHtml(S.loading && !S.failed) });
+  const place = placeNow();
+  if (place.row !== S.row) { const g = groupOfRow(place.row); if (g) S.shut[g] = false; S.row = place.row; S.treeFocus = null; S.moved = true; }
+  const pg = S.page;
+  const f = S.flow;
+  const step = f && !f.auto && (!f.card || f.own) ? f : null;
+  const line = m.projects.concat(m.agents).find((l) => l.key === place.row) || null;
+  const item = line ? m.items.find((i) => i.key === line.key) || null : null;
+  const sec = /^section:/.test(place.row) ? place.row.slice(8) : pg && pg.kind === 'section' ? pg.section : '';
+  const flow = { open: S.card, flowHtml: S.card && f && !step ? flowHtml() : undefined, flow: f ? f.id : '' };
+  const ans = line && S.dm && S.dm.key === line.key ? S.dm.ans : null;
+  const x = Object.assign(flow, { pro, os: osWordOf(S.overview), settling: S.settling, done: S.done, seen: S.seen ? [S.seen] : [], runs: S.runs, need: needView(line), dm: ans ? drillModel(ans, { pro }) : null });
+  let title = place.kid || (line ? line.title : '');
+  let body;
+  if (step) {
+    if (step.id === 'remove' && line) title = REMOVE_TEXT.title(line.title);
+    const back = typeof step.mod.back === 'function' ? step.mod.back(step.st, ctxNow()) : null;
+    const nv = needFlowOpen() ? needView(line) : null;
+    body = nv ? needCardHtml(nv, { flowHtml: flowHtml(), flow: step.id }) : wideFlowHtml(step.id, flowHtml(), !!(back || step.parent));
+  } else if (place.row === 'left' && !place.kid) {
+    title = TREE_WORDS.left;
+    body = leftHtml(m, x);
+  } else if (pg && pg.kind === 'item' && pg.key === 'commit') {
+    const it = m.items.find((i) => i.key === 'commit');
+    body = it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: 'grey', word: it.word, markKind: 'info', verb: 'Copy' }, { id: 'su-card-2' })
+      : liveLine('su-card-s', 'Nothing is waiting to be committed.', 'status', ' data-never-pro');
+  } else if (pg && pg.kind === 'item') {
+    if (line && line.kind === 'project') {
+      const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
+      const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
+      body = projectHtml(line, item, Object.assign(x, { optional: [orch, people].filter(Boolean) }));
+    } else if (line) body = agentHtml(line, item, x);
+    else {
+      title = 'Setup';
+      body = S.checking || again ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro');
+    }
+  } else {
+    const s = S.overview.sections.find((q) => q && q.id === sec);
+    title = title || (s && s.title) || 'Setup';
+    body = sectionBodyHtml(S.overview, { pro, view: viewForRender(), filter: S.filter, foldOpen: S.foldOpen, keyWhere: S.keyWhere, agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging,
+      firstQuestion: !S.firstNo && !backupOn(), wide: true }, sec) + (sec === 'team' && !place.kid ? joinHtml(FLOWS['team-join'].title, TEAM_SETUP.joinSub) : '');
+  }
+  // An outcome stands at its own branch, and all of this visit's under What is left.
+  const done = place.row === 'left' ? S.done : doneLines().filter((d) => !d.at || d.at === place.row);
+  const href = itemHref();
+  return widePanelHtml(m, { pro, checking, tree: treeHtml(m, place, treeOpts()), title, hideTitle: place.row === 'left' && !place.kid, row: place.row, menu: line && line.kind === 'project' && !place.kid ? projectMenu(line.key) : '',
+    door: href ? 'Open the page' : line || !isOne(place.row) ? doorWords(place.row) : '', held: S.held, done, bodyHtml: body });
+}
+
+/**
+ * Narrow becomes wide, or wide narrow: the open step is the SAME piece of the
+ * page in both, so it is moved, not drawn again. What was typed in it (a token
+ * too: only ever in its field), an edited field and a tick stay as they are.
+ */
+function turnForm(d, live, next) {
+  const from = S.flow ? live.querySelector('.su-flow') : null;
+  const to = next.querySelector('.su-flow');
+  const kept = from ? Array.from(from.querySelectorAll('input, textarea, select')).map((el) => ({ el, id: el.id, value: el.value, checked: el.checked })) : [];
+  d.replaceChildren(next);
+  if (!from || !to) return;
+  to.parentNode.insertBefore(from, to);
+  to.parentNode.removeChild(to);
+  patchInPlace(from, to);
+  for (const k of kept) {
+    const el = from.contains(k.el) ? k.el : k.id ? Array.from(from.querySelectorAll('[id]')).find((x) => x.id === k.id) : null;
+    if (!el) continue;
+    if (el.value !== k.value) el.value = k.value;
+    if (el.checked !== k.checked) el.checked = k.checked;
+  }
+}
+
 /** A control that had focus but was disabled at the last paint (review m1). */
 let pendingFocus = null;
 
 function render() {
   const d = dock();
   if (!d || !S.open) return;
+  syncPreview();
+  ensureBranch();
   const active = document.activeElement;
   // Focus inside the panel survives a paint (the press rule: focus never
   // lands on <body>). An element with an id is found again; one without
@@ -1162,17 +1572,22 @@ function render() {
   const html = composePanel();
   const live = d.firstElementChild;
   let patched = false;
+  let turned = false;
   if (live && live.classList && live.classList.contains('su-panel') && typeof document.createElement === 'function') {
     const tpl = document.createElement('template');
     tpl.innerHTML = html;
     const next = tpl.content.firstElementChild;
-    try { patched = !!next && patchInPlace(live, next); } catch { patched = false; }
-    if (!patched && next) d.replaceChildren(next);
+    turned = !!next && live.classList.contains('su-w') !== next.classList.contains('su-w');
+    if (turned) turnForm(d, live, next);
+    else {
+      try { patched = !!next && patchInPlace(live, next); } catch { patched = false; }
+      if (!patched && next) d.replaceChildren(next);
+    }
   } else d.innerHTML = html;
   restoreTyped(d, typed);
   repaintCopied(d);
   const sc = d.querySelector('.su-scroll');
-  if (sc) sc.scrollTop = top;
+  if (sc) sc.scrollTop = turned || S.moved ? 0 : top;
   pendingFocus = null;
   if (hadFocus || pending) {
     const el = keep ? document.getElementById(keep) : null;
@@ -1180,12 +1595,19 @@ function render() {
     else if (el) { el.focus({ preventScroll: true }); if (caret && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(caret[0], caret[1]); } catch { /* */ } } }
     // A control with no id that the patch kept keeps its focus (the press rule).
     else if (!keep && active && active.isConnected && d.contains(active)) { if (document.activeElement !== active) active.focus({ preventScroll: true }); }
-    else if (!(S.flow && focusFirstField(true))) { const t = document.getElementById('su-title'); if (t) t.focus({ preventScroll: true }); }
-  }
+    else if (!(S.flow && !untouched(S.flow) && focusFirstField(true))) { const t = (S.form && el0('su-dh')) || el0('su-title'); if (t) t.focus({ preventScroll: true }); }
+  } else if (S.grab && S.form) focusId('su-title');   // the page that held the focus went behind
+  S.grab = false;
+  // The row of the place, and after a turn the open step, are in sight.
+  const show = S.moved ? el0(rowId(S.row)) : turned && S.flow && !S.form ? d.querySelector('.su-flow') : null;
+  if (show && typeof show.scrollIntoView === 'function') show.scrollIntoView({ block: 'nearest' });
+  S.moved = false;
 }
 
 function focusId(id) {
-  const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+  if (S.still) return true;
+  // Wide: the branch's name stands for the narrow form's title and its Back.
+  const el = (S.form && id === 'su-title' && el0('su-dh')) || el0(id) || (S.form && id === 'su-level-back' ? el0('su-dh') : null);
   if (el && typeof el.focus === 'function') { el.focus({ preventScroll: false }); return true; }
   return false;
 }
@@ -1213,16 +1635,21 @@ function onPress(e) {
   S.lastPressed = el;
   const val = String(el.getAttribute('data-su-value') || '');
   switch (act) {
-    case 'dismiss': closeSetup({ focus: true }); return;
-    case 'wide': setWide(!S.wide); return;
+    case 'dismiss': leaveSetup(); return;
+    case 'wide': setWide(!S.form); return;
+    case 'branch': chooseBranch(val); return;
+    case 'tree-fold': S.shut[val] = S.shut[val] !== true; S.treeFocus = 'group:' + val; render(); return;
+    case 'tree-kid': focusFirstField() || focusId('su-dh'); return;
+    case 'open-page': openBranchPage(val); return;
     case 'open-line': S.backTo = el.id || null; openLine(val); return;
     case 'card-open': openCard(val); return;
+    case 'need-open': openNeed(); return;
     case 'level-back': goBack(); return;
     case 'fixall': {
       S.backTo = 'su-fixall';
       const m = setupLeftNow();
       stopFlow(); S.page = { kind: 'fixall' };
-      startCardFlow({ section: 'agents-brain', item: null, flow: 'fix-all', step: 1, args: { items: m.fixAll, team: m.items.filter((i) => i.team).map((i) => i.title) } }, 'fixall');
+      startCardFlow({ section: 'agents-brain', item: null, flow: 'fix-all', step: 1, args: { items: m.fixAll, team: m.items.filter((i) => i.team).map((i) => i.title) } }, 'fixall', { own: true });
       focusId('su-level-back');
       return;
     }
@@ -1235,6 +1662,7 @@ function onPress(e) {
         if (r.ok) { line.kind = 'undone'; line.text += ' · put back'; } else { line.kind = 'error'; line.text += ' · ' + ((r.words && r.words.simple) || 'Undo did not finish.'); }
         render(); focusId('su-title');
         changed({});
+        if (S.form) { if (S.page && isOne(S.page.key)) loadLine(S.page.key).catch(() => {}); else loadRuns().catch(() => {}); }
       });
       return;
     }
@@ -1298,10 +1726,19 @@ function onPress(e) {
   }
   // Everything else belongs to the flow on screen.
   if (S.flow && el.closest('.su-flow')) {
-    // F16: from here the flow holds the person's work (copying a card's prompt changes nothing).
-    if (!(act === 'agent-go' && S.flow.card)) S.flow.touched = true;
-    Promise.resolve(S.flow.mod.press(act, el, S.flow.st, apiFor(S.flow))).catch((err) => { try { console.error('[setup] press failed', err); } catch { /* */ } });
+    const f = S.flow;
+    if (oldPreview(f)) {
+      // The change was read a while ago and its permission to write has run out: read it again. The same → this press counts; not the same → the person sees it first.
+      readPreviewAgain(f).then((same) => { if (S.flow !== f) return; const b = el0(el.id) || el; if (same) pressFlow(f, act, b); else focusFirstField(true) || focusId('su-dh'); }).catch((err) => { try { console.error('[setup] preview failed', err); } catch { /* */ } });
+      return;
+    }
+    pressFlow(f, act, el);
   }
+}
+/** One press in the open step. F16: from here it holds the person's work (copying a card's prompt changes nothing). */
+function pressFlow(f, act, el) {
+  if (!(act === 'agent-go' && f.card)) f.touched = true;
+  Promise.resolve(f.mod.press(act, el, f.st, apiFor(f))).catch((err) => { try { console.error('[setup] press failed', err); } catch { /* */ } });
 }
 
 function currentOpen() {
@@ -1312,6 +1749,8 @@ function currentOpen() {
 function onInput(e) {
   const el = e.target;
   if (!el || !el.getAttribute) return;
+  // What a field held before the person wrote in it (typedField); never what they wrote.
+  if (S.flow && el.id && el.closest && el.closest('.su-flow')) { S.flow.first = S.flow.first || {}; if (!Object.prototype.hasOwnProperty.call(S.flow.first, el.id)) S.flow.first[el.id] = String(el.getAttribute('value') || ''); }
   const sec = el.getAttribute('data-su-filter');
   if (sec) { S.filter[sec] = el.value; render(); return; }
   // v4.19.0: a flow may follow what is typed (an invite code is read as it is pasted); the fields stay the person's.
@@ -1334,10 +1773,35 @@ function onKey(e) {
     if (p) { e.preventDefault(); p.click(); }
     return;
   }
+  if (S.form && e.key !== 'Escape' && treePress(e)) return;
   if (e.key !== 'Escape') return;
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.lb-menu')) return;
   e.preventDefault();
-  closeSetup({ focus: true });
+  if (document.activeElement.id === 'su-tree-find' && document.activeElement.value) { S.filter.tree = ''; document.activeElement.value = ''; render(); return; }
+  leaveSetup();
+}
+
+/** A key in the tree (tree.js treeKey). Moving only moves; Enter is the row's own press. */
+function treePress(e) {
+  const a = document.activeElement;
+  if (e.metaKey || e.ctrlKey || e.altKey || !a || !a.closest) return false;
+  const rows = treeRows(setupLeftNow(), placeNow(), treeOpts());
+  const to = (key) => {
+    const next = el0(rowId(key));
+    if (!next) return;
+    S.treeFocus = key;
+    dock().querySelectorAll('.su-tn').forEach((b) => b.setAttribute('tabindex', b === next ? '0' : '-1'));
+    next.focus({ preventScroll: false });
+  };
+  if (a.id === 'su-tree-find') { const r = rows.find((x) => x.level === 2); if (e.key !== 'ArrowDown' || !r) return false; e.preventDefault(); to(r.key); return true; }
+  if (!a.closest('.su-tree')) return false;
+  const at = rows.find((r) => rowId(r.key) === a.id);
+  const act = at ? treeKey(rows, at.key, e.key) : null;
+  if (!act) return false;
+  e.preventDefault();
+  if (act.focus) to(act.focus);
+  else { S.shut[act.fold] = S.shut[act.fold] !== true; S.treeFocus = 'group:' + act.fold; render(); }
+  return true;
 }
 
 /**
@@ -1371,9 +1835,16 @@ function bindDoc() {
   document.addEventListener('click', onDocPress);
   // The tray's deep link and any page: `curator:open-setup` (detail = a SetupTarget).
   document.addEventListener(VIEWED_PROJECT, followProject);
+  // Wide, with the focus on nothing (a press on an empty place): Escape still closes Setup.
+  document.addEventListener('keydown', (e) => { const a = document.activeElement; if (e.key === 'Escape' && !e.defaultPrevented && S.form && (!a || a === document.body)) { e.preventDefault(); leaveSetup(); } });
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('popstate', onBack);
+    try { const q = window.matchMedia(WIDE_MEDIA); q.addEventListener('change', () => { if (S.open) { paintForm(); render(); } }); } catch { /* no matchMedia: the form stays as chosen */ }
+  }
   document.addEventListener(OPEN_SETUP, (e) => { openSetupAt(e && e.detail ? e.detail : {}); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && S.open && S.flow && S.flow.mod.resume) S.flow.mod.resume(S.flow.st, api);
+    if (!document.hidden && S.open && oldPreview(S.flow)) readPreviewAgain(S.flow).catch(() => {});
   });
 }
 
@@ -1393,6 +1864,7 @@ function bindOnce() {
 /** Tests: forget every state, as a fresh page would. */
 export function __resetSetup() {
   stopFlow(); stopOverviewPoll();
+  S.wide = false; S.aside = false; S.open = false; paintForm(); S.seen = ''; S.dm = null; S.dmAsking = null; S.shut = {}; S.treeFocus = null; S.row = null; S.chosen = null; S.arrival = false; S.settling = false; S.backing = false; S.need = null;
   S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false, messaging: null };
   S.page = null; S.card = null; S.done = []; S.facts = null; S.orch = null; S.team = null; S.runs = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
   S.sectionOpen = null; S.door = false; S.view = null; S.filter = {}; S.foldOpen = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;

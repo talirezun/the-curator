@@ -23,7 +23,7 @@ import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP } from '../../shared/words.js';
-import { LEVEL_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
+import { LEVEL_WORDS, LEFT_WORDS, leftTitle, leftSentence, nextCard, namesOf, filesSentence, labelOfHarness } from './left.js';
 import { liveLine, optionButton, headTools } from './page.js';
 
 export function esc(s) {
@@ -78,10 +78,10 @@ export function copyButton(o) {
 /** The head (no ring): title, the sentence + "Checking…" at its end, [Wide panel] [×] pinned right (A33). */
 export function levelHead(m, o) {
   const opts = o || {};
-  const sentence = opts.sentence || leftSentence(m);
+  const sentence = opts.sentence || leftSentence(m, { count: !opts.wide });
   return '<header class="su-head su-head-left">' +
     // B12: "Checking…" sits beside the title, reserved when quiet: an invisible mark at the end of the sentence wrapped onto a line of its own.
-    '<div class="su-head-text"><div class="su-title-line"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(leftTitle(m)) + '</h2>' +
+    '<div class="su-head-text"><div class="su-title-line"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(opts.wide ? 'Setup' : leftTitle(m)) + '</h2>' +
       '<span class="su-checking' + (opts.checking ? '' : ' is-off') + '" aria-hidden="' + (opts.checking ? 'false' : 'true') + '">' + marker('working', { word: LEVEL_TEXT.checking }) + '</span></div>' +
     '<p class="su-next su-next-line" data-never-pro><span>' + esc(sentence) + '</span></p></div>' +
     headTools({ wide: opts.wide, closeLabel: LEVEL_TEXT.close }) +
@@ -166,13 +166,15 @@ export function manualCardHtml(line, o) {
  *   o.open      the flow on screen belongs to this card: `o.flowHtml` is drawn inside it
  *   o.counter   "1 of N" (level 1 only)
  *   o.id        the card's DOM id
+ *   o.bare      the wide form's card under a branch's parts (wide.js): the parts say the state, so no state
+ *               line here, and the sentence only with o.says (a reason or a choice the parts cannot say)
  */
 export function cardHtml(card, o) {
   const opts = o || {};
   if (!card) return '';
   const it = card.first || card.items[0];
   const tone = card.level === 'red' ? ' is-broken' : card.level === 'done' ? ' is-done' : '';
-  const k = '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) +
+  const k = opts.bare ? '' : '<p class="su-card-k">' + marker(card.markKind || 'update', { word: card.word }) +
     (opts.counter ? '<span class="su-card-k-end">' + esc(opts.counter) + '</span>' : '') + '</p>';
   const own = card.items.filter((i) => !i.team).map((i) => i.title);
   const team = card.items.filter((i) => i.team).map((i) => i.title);
@@ -199,7 +201,7 @@ export function cardHtml(card, o) {
   return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
     '<p class="su-card-t">' + esc(card.title) + '</p>' +
     // Open, a card keeps its sentence only for one project's instructions (03a); an agent's card shows what changes instead.
-    (opts.open && it.kind !== 'commit' && !(it.kind === 'project' && card.items.length === 1) ? '' : '<p class="su-card-s">' + esc(text) + '</p>') +
+    ((opts.bare ? !opts.says : opts.open && it.kind !== 'commit' && !(it.kind === 'project' && card.items.length === 1)) ? '' : '<p class="su-card-s">' + esc(text) + '</p>') +
     acts + '</section>';
 }
 
@@ -242,12 +244,41 @@ export function crumbHtml(title) {
     '<p class="su-crumb-t">' + esc(title) + '</p></div>';
 }
 
+/**
+ * THE NEED A DOOR WAS PRESSED FOR (v4.20.0, F63): first on its branch, in the
+ * words it had where it was pressed, with its one fix inside; once that is
+ * done, the same card says so plainly. Both forms.
+ *   n = { key, title, line, word, markKind, text?, act: {value, verb}, done: {text, runId?, id}|null, settled }
+ *   x = { flowHtml?, flow } — the fix's own step while it is open
+ */
+export function needCardHtml(n, x) {
+  const over = !!n.done || n.settled === true;
+  const open = !n.done && x && x.flowHtml !== undefined;
+  const line = n.line || n.text || '';
+  return '<section class="su-nextcard' + (over ? ' is-done' : '') + '" id="su-card-2" data-su-card="' + esc(n.key) + '" data-su-need="' + (over ? 'done' : 'open') + '" aria-labelledby="su-need" data-never-pro>' +
+    '<p class="su-card-k">' + (over ? marker('ready', { word: 'Done' }) : marker(n.markKind, { word: n.word })) + '</p>' +
+    '<p class="su-card-t" id="su-need" tabindex="-1">' + esc(n.title) + '</p>' +
+    (n.done ? liveLine('su-card-ok', markerShape('ready', 14) + '<span>' + esc(n.done.text) + '</span>', 'status') +
+        (n.done.undo ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(n.done.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': n.done.id } }) + '</div>' : '')
+      : (over || !line ? '' : '<p class="su-card-s">' + esc(line) + '</p>') +
+        (open ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
+          : '<div class="su-card-acts">' + button({ kind: 'primary', label: n.act.verb, asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'need-open', 'data-su-value': n.key } }) + '</div>')) +
+    '</section>';
+}
+
+/** Changes of this project wait to be committed: a quiet fact beside its state, never the headline (F63). */
+export const COMMIT_FACT = Object.freeze({ title: 'Agent instructions updated', sub: 'Not committed yet · your agent commits them', open: 'Changes to commit' });
+
+/** One item as a card (cardHtml). */
+export function cardOf(item, title) {
+  return { key: item.key, items: [item], first: item, title: title || (item.group === 'team-token' ? item.title + ' · Team project' : item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.unconfirmed ? item.title + ' didn’t confirm the connection' : item.title),
+    level: item.level, word: item.word, markKind: item.markKind, verb: item.verb };
+}
+
 /** Level 2 for one line: its own card (an item when something is left, else a calm card), then plain facts. */
 export function itemPageHtml(line, item, e) {
   const x = e || {};
-  const card = item ? { key: item.key, items: [item], first: item, title: item.group === 'team-token' ? item.title + ' · Team project' : item.kind === 'project' ? item.title + ' · agent instructions' : item.group === 'skills' ? item.title + ' · Curator skills' : item.unconfirmed ? item.title + ' didn’t confirm the connection' : item.title,
-    level: item.level, word: item.word, markKind: item.markKind, verb: item.verb }
-    : { key: line.key, items: [{ kind: line.kind, title: line.title }], title: line.title, level: 'done', word: line.word, markKind: line.markKind, verb: line.kind === 'agent' ? 'Connect' : 'Update' };
+  const card = item ? cardOf(item) : { key: line.key, items: [{ kind: line.kind, title: line.title }], title: line.title, level: 'done', word: line.word, markKind: line.markKind, verb: line.kind === 'agent' ? 'Connect' : 'Update' };
   const open = x.open === card.key;
   // v4.18.0 (P8b): Remove from this computer — once, on the agent's own item; its preview opens in the same card.
   const rmBtn = removeButtonHtml(line);
@@ -258,24 +289,31 @@ export function itemPageHtml(line, item, e) {
       '<p class="su-card-k">' + marker(line.markKind || 'ready', { word: line.word }) + '</p><p class="su-card-t">' + esc(REMOVE_TEXT.title(line.title)) + '</p>' +
       '<div class="su-flow su-card-flow" data-su-flow="remove">' + x.flowHtml + '</div></section>';
   }
+  // A need the person came for stands first. Until it is done, nothing else here asks for a press or says that nothing is left.
+  const need = x.need ? needCardHtml(x.need, { flowHtml: open || x.open === x.need.key ? x.flowHtml : undefined, flow: x.flow }) : '';
+  const committing = line.word === LEFT_WORDS.commit;
   let calm = '';
   if (!item) {
     if (line.word === 'Folder not set') calm = '<p class="su-card-s">' + esc('This project has no folder on this computer, so nothing here needs it. Set its folder if you work on it here.') + '</p>';
     else if (line.removed) calm = '<p class="su-card-s">' + esc(REMOVE_TEXT.after(line.title)) + '</p>';
-    else calm = '<p class="su-card-s">' + esc('Nothing is left for ' + line.title + ' on this computer.') + '</p>' +
+    // An open step is something to do, whatever the overview says: "Nothing is left" never stands beside it.
+    else if (open && x.flowHtml !== undefined) calm = '';
+    else calm = '<p class="su-card-s">' + esc(committing ? COMMIT_FACT.title + '. ' + COMMIT_FACT.sub + '.' : 'Nothing is left for ' + line.title + ' on this computer.') + '</p>' +
       (line.kind === 'agent' && !rmBtn && line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? '<p class="su-card-s">' + esc(REMOVE_TEXT.custom(line.title)) + '</p>' : '');
   }
   const calmCard = !item && line.manual && !(open && x.flowHtml !== undefined) ? manualCardHtml(line, { os: x.os }) : !item ? '<section class="su-nextcard is-done" id="su-card-2" data-su-card="' + esc(line.key) + '" aria-label="' + esc(line.title) + '">' +
-    '<p class="su-card-k">' + marker(line.markKind || 'ready', { word: line.word }) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
+    '<p class="su-card-k">' + (committing ? marker('ready', { word: 'Ready' }) : marker(line.markKind || 'ready', { word: line.word })) + '</p><p class="su-card-t">' + esc(line.title) + '</p>' + calm +
     (open && x.flowHtml !== undefined ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
       : line.word === 'Folder not set' ? '<div class="su-card-acts">' + button({ kind: 'secondary', label: 'Set the folder', asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'card-open', 'data-su-value': line.key } }) + '</div>'
+        : committing ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: COMMIT_FACT.open, asks: true, id: 'su-card-2-commit', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'commit' } }) + '</div>'
         : rmBtn ? '<div class="su-card-acts">' + rmBtn + '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span></div>' : '') +
     '</section>' : cardHtml(card, { id: 'su-card-2', open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow, remove: open ? '' : rmBtn });
   const facts = Array.isArray(x.facts) && x.facts.length ? '<h3 class="su-eyebrow">' + esc(line.title + ' on this computer') + '</h3><ul class="su-list su-list-flat">' + x.facts.map((f) =>
     '<li class="su-fact">' + markerShape(f.kind || 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(f.title) + '</span>' + (f.sub ? '<span class="su-li-s">' + esc(f.sub) + '</span>' : '') + '</span><span class="su-li-word">' + esc(f.word || '') + '</span></li>').join('') + '</ul>' : '';
   // v4.18.0 (picture 02a): the project's optional lines ("Orchestrate this project · Off ›"), each only OPENS its flow.
   const optional = Array.isArray(x.optional) && x.optional.length ? linesHtml(LEVEL_TEXT.optional, x.optional) : '';
-  return crumbHtml(line.title) + doneLinesHtml(x.done) + calmCard + facts + optional;
+  const card2 = need ? need + (x.need.done && item && !x.settling ? cardHtml(card, { id: 'su-card', open: false }) : '') : calmCard;
+  return crumbHtml(line.title) + doneLinesHtml(x.done) + card2 + facts + optional;
 }
 
 /** The project of a Team project press ("ticket-search · project.json" until the server names it). Pure. */
@@ -287,11 +325,15 @@ export function teamProjectOf(r) {
 
 /** Level 2: Recent changes (this computer's Setup runs, 30 days), each with Undo. */
 export function recentPageHtml(runs, done) {
+  return crumbHtml(LEVEL_TEXT.recent) + doneLinesHtml(done) + recentRowsHtml(runs);
+}
+/** The runs as rows. `skip`: runs this visit's outcome lines already say, with their own Undo (the wide form shows both together). */
+export function recentRowsHtml(runs, skip) {
   const all = Array.isArray(runs) ? runs : [];
   // v4.19.0: a press in a Team project is undone by its own route; its Undo is a run of its own that names it.
   const putBack = (r) => r.undone === true || (r.kind === 'team' && all.some((u) => u && u.kind === 'undo' && u.undoes === r.runId && u.complete === true));
-  const list = all.filter((r) => r && r.kind !== 'undo');
-  const rows = list.length ? '<ul class="su-list su-list-flat">' + list.map((r) => {
+  const list = all.filter((r) => r && r.kind !== 'undo' && !(skip && skip.has(r.runId)));
+  return list.length ? '<ul class="su-list su-list-flat">' + list.map((r) => {
     const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
     // v4.18.0 (P8b): a Remove is ONE change to the person ("Removed The Curator from Claude Code’s settings").
     const rm = r.kind === 'remove' && Array.isArray(r.harnesses) && r.harnesses[0] ? 'Removed The Curator from ' + labelOfHarness(r.harnesses[0]).replace(/\s*\([^)]*\)\s*$/, '') + '’s settings' : '';
@@ -302,7 +344,6 @@ export function recentPageHtml(runs, done) {
     return '<li class="su-fact">' + markerShape(undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
       (undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
   }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
-  return crumbHtml(LEVEL_TEXT.recent) + doneLinesHtml(done) + rows;
 }
 
 export { LEVEL_WORDS };

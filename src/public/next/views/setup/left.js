@@ -106,11 +106,11 @@ export function firstUnready(sec) {
   return it ? (W(it.summary) || W(it.title)) : '';
 }
 
-/** Every project item of the overview (in use first, then the idle fold). */
+/** Every project item of the overview (in use first, then the idle fold, then what the server's two caps left out of those: `rest`). */
 export function projectItems(ov) {
   const sec = ov && Array.isArray(ov.sections) ? ov.sections.find((s) => s && s.id === 'agents-brain') : null;
   if (!sec) return [];
-  const all = (Array.isArray(sec.items) ? sec.items : []).concat(sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : []);
+  const all = (Array.isArray(sec.items) ? sec.items : []).concat(sec.fold && Array.isArray(sec.fold.items) ? sec.fold.items : [], Array.isArray(sec.rest) ? sec.rest : []);
   return all.filter((i) => i && /^project:[^/]+\/[^/]+$/.test(String(i.id || '')));
 }
 /** Every harness item of the overview's Connect section. */
@@ -333,7 +333,9 @@ export function leftTitle(m) {
   return 'Setup · ' + (m.count ? m.count + ' left' : 'nothing left');
 }
 /** The head's sentence: "1 stops an agent from working." / "Nothing stops an agent." */
-export function leftSentence(m) {
+export function leftSentence(m, o) {
+  // The wide form says the count in the tree's first row, so its head does not (`count: false`).
+  const said = (t, n) => (o && o.count === false ? t : t + ' ' + n);
   if (!m || !m.known) return 'Setup could not be read just now.';
   if (!m.count) return 'Everything is set up on this computer.';
   if (m.red) return m.red + (m.red === 1 ? ' stops an agent from working.' : ' stop agents from working.');
@@ -341,9 +343,9 @@ export function leftSentence(m) {
   const left = m.count === 1 ? '1 thing is left.' : m.count + ' things are left.';
   const connected = (Array.isArray(m.agents) ? m.agents : []).filter((a) => a && a.kind === 'agent' && a.markKind === 'ready' && a.removed !== true);
   const worked = connected.filter((a) => a.facts && str(a.facts.lastAsked));
-  if (!connected.length) return 'No agent is connected on this computer yet. ' + left;
-  if (!worked.length) return (connected.length === 1 ? 'Your agent is connected' : 'Your agents are connected') + ', but none has worked here yet. ' + left;
-  return (worked.length === 1 ? 'Your agent works.' : 'Your agents work.') + ' ' + left;
+  if (!connected.length) return said('No agent is connected on this computer yet.', left);
+  if (!worked.length) return (connected.length === 1 ? 'Your agent is connected' : 'Your agents are connected') + said(', but none has worked here yet.', left);
+  return said(worked.length === 1 ? 'Your agent works.' : 'Your agents work.', left);
 }
 
 /**

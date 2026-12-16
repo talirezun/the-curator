@@ -129,6 +129,12 @@ function cleanArg(kind, v) {
   if (kind === 'name') return t.length <= 60 && !/[\u0000-\u001f<>]/.test(t) ? t : null;
   return null;
 }
+/** The need a door stood beside (views/projects/doors.js needSaid): its kind, its title and its line as plain, bounded text. Setup escapes them. */
+function needOf(n) {
+  if (!n || typeof n !== 'object') return {};
+  const say = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max) : '');
+  return { need: { cls: n.cls === 'copy' ? 'copy' : '', title: say(n.title, 200), line: say(n.line, 600) } };
+}
 const ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,80}$/;
 
 /**
@@ -145,7 +151,7 @@ export function setupTarget(raw) {
   if (rawFlow === 'team' && r.args && typeof r.args === 'object' && r.args.key !== undefined && r.args.connection !== undefined && r.args.domain === undefined && r.args.project === undefined) { rawFlow = 'team-join'; section = 'team'; }
   const known = rawFlow && Object.prototype.hasOwnProperty.call(FLOW_ARGS, rawFlow);
   if (!section) section = item ? sectionOfItem(item) : known ? FLOW_SECTION[rawFlow] : null;
-  const base = { section: section || null, item, flow: null, step: 1, args: {}, valid: false, from };
+  const base = { section: section || null, item, flow: null, step: 1, args: {}, valid: false, from, ...needOf(r.need) };
   if (!section) return base;                         // nothing to open at all
   if (!rawFlow) return Object.assign(base, { valid: true });
   if (!known) return Object.assign(base, { valid: false, fallback: 'section' });
@@ -173,7 +179,7 @@ export function setupTarget(raw) {
 export function itemGone(target, overview) {
   if (!target || !target.item || !overview || !Array.isArray(overview.sections)) return false;
   for (const s of overview.sections) {
-    const all = (Array.isArray(s.items) ? s.items : []).concat(s.fold && Array.isArray(s.fold.items) ? s.fold.items : []);
+    const all = (Array.isArray(s.items) ? s.items : []).concat(s.fold && Array.isArray(s.fold.items) ? s.fold.items : [], Array.isArray(s.rest) ? s.rest : []);
     if (all.some((i) => i && i.id === target.item)) return false;
   }
   // A fixed id (backup, api-key, …) and a harness (connecting one that is not

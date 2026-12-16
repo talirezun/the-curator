@@ -58,7 +58,7 @@ export function optionButton(o) {
 
 const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 /** A SetupTarget carried by a control (the wire parses it and opens it through setupTarget). */
-const targetAttr = (t) => (t && typeof t === 'object' ? JSON.stringify({ section: t.section, item: t.item || null, flow: t.flow || null, step: t.step || 1, args: t.args || {} }) : '');
+export const targetAttr = (t) => (t && typeof t === 'object' ? JSON.stringify({ section: t.section, item: t.item || null, flow: t.flow || null, step: t.step || 1, args: t.args || {} }) : '');
 
 // A33 (v4.17.1, owner decision 2026-12-14): ONE width toggle beside the ×, the
 // kit's iconButton twice, pinned top right as one group. The name never changes
@@ -224,7 +224,8 @@ function drillHtml(sec, v, ctx) {
   const idle = v.idle ? '<p class="su-gloss" data-never-pro>' + esc(d.title + ' is not in use here, so nothing here needs you.') + '</p>' : '';
   const folderWhy = d.kind === 'project' && d.rows.some((r) => r.id === 'folder' && r.state === 'needs-you') ? '<p class="su-gloss su-folder-why" data-never-pro>' + esc(FOLDER_WHY) + '</p>' : '';
   const acts = d.actions.filter((a) => a.target).map((a) => button({ kind: 'secondary', size: 'sm', label: a.words, id: 'su-dact-' + idOf(a.id || 'a'), attrs: actAttrs(a) })).join('');
-  const page = d.actions.filter((a) => a.href && !a.target).map((a) => '<button type="button" class="kit-link" data-kit-link data-su-act="href" data-su-href="' + esc(a.href) + '" id="su-open-page">' + esc(a.words) + '<span aria-hidden="true">›</span></button>').join('');
+  // In the wide form the one door to this thing's page stands beside its name (wide.js), never twice.
+  const page = ctx.wide ? '' : d.actions.filter((a) => a.href && !a.target).map((a) => '<button type="button" class="kit-link" data-kit-link data-su-act="href" data-su-href="' + esc(a.href) + '" id="su-open-page">' + esc(a.words) + '<span aria-hidden="true">›</span></button>').join('');
   // v4.19.0 (F5, picture 01c): Backup's page has two lists, this computer and the others.
   const body = Array.isArray(d.groups) ? '<div class="su-stack">' + d.groups.map((g) => drawerGroup({ label: g.label, rows: lines(g.rows) })).join('') + '</div>'
     : drawerGroup({ label: d.title, route: pro && d.proTitle && d.proTitle !== d.title ? d.proTitle : '', rows: lines(d.rows) });
@@ -258,6 +259,13 @@ function sectionHtml(sec, open, ctx, quiet) {
     '<div class="su-sec-b" id="su-sec-' + idOf(sec.id) + '-b"' + (open ? '' : ' hidden') + '>' + (open ? sectionBody(sec, ctx) : '') + '</div></section>';
 }
 
+/** Before the first reading, or when it failed: one line (and Check again). Both forms. */
+export function unreadHtml(loading) {
+  return loading ? '<p class="su-lead" aria-busy="true">Reading what is set up…</p>'
+    : '<p class="su-refusal" role="alert" data-never-pro>' + esc(SETUP_WORDS.unread) + '</p>' +
+      '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: SETUP_WORDS.checkAgain, id: 'su-retry', attrs: { 'data-su-act': 'retry' } }) + '</p>';
+}
+
 /**
  * The whole panel. `ov` the overview answer (or null while reading / on a
  * failure), `ui` = { open, pro, loading, door, view, filter, foldOpen,
@@ -272,10 +280,7 @@ export function panelHtml(ov, ui) {
     view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null };
   let body;
   if (!m.known) {
-    body = u.loading
-      ? '<p class="su-lead" aria-busy="true">Reading what is set up…</p>'
-      : '<p class="su-refusal" role="alert" data-never-pro>' + esc(SETUP_WORDS.unread) + '</p>' +
-        '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: SETUP_WORDS.checkAgain, id: 'su-retry', attrs: { 'data-su-act': 'retry' } }) + '</p>';
+    body = unreadHtml(u.loading);
   } else {
     const main = m.main.map((s) => sectionHtml(s, m.open === s.id, ctx, false)).join('');
     const more = m.more.length ? drawerSection({ label: SETUP_WORDS.more, body: m.more.map((s) => sectionHtml(s, m.open === s.id, ctx, true)).join('') }) : '';
@@ -330,6 +335,6 @@ export function sectionBodyHtml(ov, ui, id) {
   const sec = m.main.concat(m.more).find((s) => s.id === id);
   if (!sec) return '';
   const ctx = { pro, agentsOnly: u.agentsOnly === true || m.agentsOnly, messaging: u.messaging || null, keyWhere: u.keyWhere === true,
-    view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null };
+    view: u.view || null, filter: u.filter || {}, firstQuestion: u.firstQuestion === true && m.fig.known && m.fig.ready === 0, foldOpen: u.foldOpen || {}, connectHead: u.connectHead || null, wide: u.wide === true };
   return '<section class="su-sec is-open is-page" data-su-sec="' + esc(sec.id) + '" data-su-view="' + esc((ctx.view && ctx.view.section === sec.id && ctx.view.kind) || 'list') + '" data-state="' + sec.marker.kind + '"><div class="su-sec-b" id="su-sec-' + idOf(sec.id) + '-b">' + sectionBody(sec, ctx) + '</div></section>';
 }

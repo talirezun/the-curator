@@ -19,7 +19,7 @@ import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
-import { setupDoor } from '../projects/doors.js';
+import { setupDoor, needSaid } from '../projects/doors.js';
 import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
 import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW, LEVEL_TITLES, ORCHESTRATOR_TAG } from './model.js';
 import { KEPT_IN_STEP, HOME_WORDS, HOME_U3, LAST_CHECK_HOW } from '../../shared/words.js';
@@ -40,7 +40,7 @@ function mark(kind, text) {
 function fixButton(it) {
   const f = it.fix;
   // v4.17.0 (A8, s05b): a door into Setup — secondary sm, one per need.
-  if (f.kind === 'door') return setupDoor(f.door, { label: f.label, id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-') });
+  if (f.kind === 'door') return setupDoor(f.door, { label: f.label, id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: needSaid(it.title) });
   // v4.19.0: a Team project's row (`page`) opens the project's Tasks tab like a tasks row: at the task, the role offer or the change it names.
   const attrs = { 'data-hm-act': f.kind === 'page' ? 'tasks' : f.kind, 'data-hm-key': it.key };
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);

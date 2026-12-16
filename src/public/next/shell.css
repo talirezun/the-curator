@@ -1090,41 +1090,17 @@ body.setup-docked .main { padding-right: var(--setup-dock-w); }
   body.setup-docked .main { padding-right: 0; }
 }
 
-/* A33 (v4.17.1, owner decision 2026-12-14, the PUSH-ASIDE rule): ONE toggle in
-   the panel's head ("Wide panel", views/setup/page.js headTools) makes the dock
-   WIDE = min(50vw, 100vw − rail − 640): about half the window, still docked.
-   The room comes from the contextual sidebar, which steps aside (its track goes
-   to 0 and it fades); the rail stays; the page keeps --setup-main-min (640), so
-   its primary action stays in view. Simple and Pro alike (Pro adds words, not
-   width — the toggle is the person's choice, not the layout's).
-   Docked-wide only from 1132 px (= rail 72 + dock 420 + page 640, the
-   no-sidebar threshold above); below it the toggle is not drawn and the panel
-   is the normal 420 px one (an overlay there). At 1132–1403 a wide panel is
-   still 420 px but DOCKED beside the page instead of over it.
-   The move: width, padding-right and the grid track share var(--t-dock)
-   (200 ms ease-out, 0 under reduced motion, tokens/motion.css). The grid keeps
-   THREE tracks in both states so it interpolates; the sidebar leaves the focus
-   order (visibility) only after the fade. test-setup-wide.js recomputes the
-   arithmetic; e2e-setup-wide.mjs checks nothing overflows, mid-move included. */
-:root { --setup-dock-w-wide: min(50vw, calc(100vw - var(--app-rail-w) - var(--setup-main-min))); }
-/* The move runs only while the toggle's press is moving it (body.setup-moving,
-   set by views/setup/wire.js for one --dur-dock): opening or closing Setup, a
-   window resize and a view change stay instant, as they always were. */
-body.setup-moving.setup-docked .main { transition: padding-right var(--t-dock); }
-@media (min-width: 1132px) {
-  body.setup-moving #app-shell { transition: grid-template-columns var(--t-dock); }
-  body.setup-moving .sidebar { transition: opacity var(--t-dock), visibility 0s linear 0s; }
-  .sidebar { min-width: 0; }
-  body.setup-docked.setup-wide { --setup-dock-w: var(--setup-dock-w-wide); }
-  /* The sidebar's track goes to 0 (three tracks kept, so the grid interpolates).
-     A view with no sidebar (Settings) keeps its own two tracks. */
-  :root:not([data-no-sidebar]) body.setup-docked.setup-wide { --app-sidebar-col: 0px; }
-  :root:not([data-no-sidebar]) body.setup-docked.setup-wide #app-shell { grid-template-columns: var(--app-rail-w) 0px minmax(0, 1fr); }
-  body.setup-docked.setup-wide .main { padding-right: var(--setup-dock-w); }
-  body.setup-docked.setup-wide .sidebar { opacity: 0; visibility: hidden; pointer-events: none; }
-  body.setup-moving.setup-docked.setup-wide .sidebar { transition: opacity var(--t-dock), visibility 0s linear var(--dur-dock); }
-}
-@media (max-width: 1131px) {
+/* THE WIDE SETUP (v4.20.0, owner 2026-12-16, F47-F50; replaces A33's
+   push-aside rule of v4.17.1). The panel head's one toggle ("Wide panel",
+   views/setup/page.js headTools) gives Setup the whole work area beside the
+   rail: the page waits behind it at its full width, inert and unchanged, so
+   its scroll place is there when Setup makes room again. No layout moves and
+   nothing is animated. views/setup/wire.js sets body.setup-wide, and only at
+   800 px and wider (its WIDE_MEDIA is this number); below that no toggle is
+   drawn and the panel is the normal one. */
+body.setup-docked.setup-wide { --setup-dock-w: calc(100vw - var(--app-rail-w)); }
+:root body.setup-docked.setup-wide .main { padding-right: 0; }
+@media (max-width: 799px) {
   #setup-dock [data-su-wide-toggle] { display: none; }
 }
 

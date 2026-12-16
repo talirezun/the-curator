@@ -33,6 +33,8 @@ export const flow = {
     return { harness: t.args.harness, domain: t.args.domain || null, project: t.args.project || null, label: t.args.harness, plan: null, planError: null,
       busy: false, loading: true, dir: 'me', outcome: null, copied: null, copyTexts: {}, runId: null, undo: null, card: t.args.card === true };
   },
+  /** Nothing would change: the need this was opened from is over. */
+  settled: (st) => !!st.plan && !st.outcome && planModel(st.plan, st.label, false).nothing,
   async load(st, api) {
     const h = await api.get('/api/setup/connect/harnesses').catch(() => null);
     st.label = labelOf(h && h.harnesses, st.harness);

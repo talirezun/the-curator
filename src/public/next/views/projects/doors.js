@@ -49,7 +49,8 @@ export function projectTarget(domain, project, cls, o = {}) {
   // A harness's own need names it, so two harnesses' needs are two places in
   // Setup (never two doors to one place on one screen).
   const h = isStr(o.harness) ? { harness: o.harness } : {};
-  if (flow === 'folder') return { ...t, flow, args: { domain, project } };
+  // Another copy is a need of its own at the same step: Setup asks which of the two is the project's (F63).
+  if (flow === 'folder') return { ...t, flow, args: { domain, project }, ...(cls === 'copy' ? { need: { cls } } : {}) };
   if (flow === 'instructions') return { ...t, flow, args: { domain, project, ...h } };
   // review m4: the project rides along, so the skills flow comes back to it (s04 → s04b).
   if (flow === 'skills' && isStr(o.harness)) return { ...t, flow, args: { harness: o.harness, domain, project } };
@@ -141,9 +142,15 @@ export function setupDoor(target, o = {}) {
     attrs: { 'data-setup-door': JSON.stringify(target || { section: 'agents-brain' }), ...(o.attrs || {}) } });
 }
 
-/** A fix spec ({label, attrs}) that IS a door — for the needs-you rows. */
-export function doorFix(target) {
-  return { label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(target) }, door: true };
+/**
+ * v4.20.0 (F63): the words of the need a door stands beside, carried with the press, so Setup shows the person
+ * the need they came for in the same words (door-wire.js reads them; Setup cleans and escapes them). Never part of WHERE the door leads.
+ */
+export const needSaid = (title, line) => (isStr(title) ? { 'data-setup-need': JSON.stringify({ title, line: isStr(line) ? line : '' }) } : {});
+
+/** A fix spec ({label, attrs}) that IS a door — for the needs-you rows. `said` = needSaid(…). */
+export function doorFix(target, said) {
+  return { label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(target), ...(said || {}) }, door: true };
 }
 
 /**
@@ -161,7 +168,7 @@ export function needFix(it, domain, project, cls) {
   // name, the project mark not committed or not marked, …) keeps its own
   // message to copy — a door would open Setup where nothing fixes it.
   if (!hasSetupFlow(cls) && COPY_ACTS.has(a['data-setup-act'])) return it.fix;
-  return doorFix(projectTarget(domain, project, cls, { harness: it && it.tool }));
+  return doorFix(projectTarget(domain, project, cls, { harness: it && it.tool }), needSaid(it && it.reason, it && it.detail));
 }
 
 /** Does Setup have a flow for this need class? (The ONE test a door is offered by.) */

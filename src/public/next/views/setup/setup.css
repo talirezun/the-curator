@@ -20,8 +20,6 @@
   flex-direction: column;
 }
 .su-dock[hidden] { display: none; }
-/* A33: the width moves only while the Wide panel press moves it (shell.css). */
-body.setup-moving .su-dock { transition: width var(--t-dock); }
 /* v4.17.0 (storyboard §6 rule 5, review M3): ONE dock width in Simple and
    Pro (shell.css --setup-dock-w) — Pro adds words, not width. */
 
@@ -364,3 +362,86 @@ body.setup-moving .su-dock { transition: width var(--t-dock); }
 
 /* Second review 19: the step box after a choice keeps room above it. */
 .su-cards + .su-rail, .su-question + .su-rail { margin-top: var(--space-8); }
+
+/* ── v4.20.0: THE WIDE FORM (F47–F50; pictures 15-setup-wide-*) ───────────────
+   One head line, the tree on the left, the chosen branch whole on the right.
+   Its width is shell.css's (body.setup-wide). Existing tokens only. */
+body.setup-wide .su-dock { box-shadow: none; }
+.su-w { display: grid; grid-template: auto minmax(0, 1fr) / calc(312px * var(--font-scale)) minmax(0, 1fr); }
+.su-w > .su-head { grid-column: 1 / -1; display: flex; align-items: center; box-sizing: border-box; min-height: 56px; margin: 0; padding: var(--space-4) calc(2 * var(--control-md) + var(--space-12)) var(--space-4) var(--space-8); border-bottom: 1px solid var(--border-subtle); }
+.su-w > .su-head > .su-head-tools { top: 12px; right: var(--space-8); }
+.su-w .su-head-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-6); }
+.su-w .su-next { margin: 0; }
+.su-w .su-checking.is-off { display: none; }
+
+.su-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border-subtle); }
+.su-find { flex: none; margin: 0; padding: var(--space-5) var(--space-4) 0; }
+.su-find-none { flex: none; padding: 0 var(--space-7); }
+.su-tree { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--space-5) var(--space-4) var(--space-8); list-style: none; }
+.su-tree ul { margin: 0; padding: 0; list-style: none; }
+.su-tn { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 30px; /* Right: the room of a row's ··· menu, kept free in every row, so a menu moves nothing and covers no state. */ padding: var(--space-2) calc(var(--space-5) + var(--control-sm)) var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text); font: var(--type-body); font-size: var(--text-md); text-align: left; cursor: pointer; }
+.su-tn:hover { background: var(--mat-row-hover); }
+.su-tn:active { background: var(--mat-row-active); }
+.su-tn:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
+.su-tn[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 2px 0 0 var(--accent); font-weight: var(--weight-semibold); }
+.su-tn[aria-selected="true"]:focus-visible { box-shadow: inset var(--ring-focus); }
+/* A long name wraps; it is never cut. */
+.su-tn > b { flex: 1; min-width: 0; font-weight: inherit; overflow-wrap: anywhere; }
+.su-tn > small { flex: none; color: var(--text-2); font: var(--type-body-sm); }
+.su-tn.is-dim > b { color: var(--text-2); }
+.su-tn > svg { flex: none; }
+.su-tn.su-tg { min-height: 28px; margin-top: var(--space-4); color: var(--text-3); font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.su-tg > b { flex: none; }
+.su-tg > small { font: inherit; letter-spacing: 0; color: inherit; }
+.su-tg > svg:first-child { width: 14px; }
+.su-tg[aria-expanded="true"] > svg:first-child { transform: rotate(90deg); }
+.su-tn.su-tk { position: relative; padding-left: 42px; }
+.su-tk::before { content: ""; position: absolute; left: 17px; top: 0; height: 50%; width: 12px; border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 4px; }
+.su-tree li.su-tn-has { position: relative; }
+.su-tn-menu { position: absolute; top: 1px; right: var(--space-1); }
+.su-dh-menu { flex: none; align-self: center; margin-left: calc(-1 * var(--space-4)); }
+.su-tree > li.su-gap { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); }
+
+.su-scroll.su-d { container: sud / inline-size; padding: var(--space-12) var(--space-16); }
+.su-dw { max-width: 920px; }
+.su-dhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 0 0 var(--space-8); }
+.su-dhead:has(> .visually-hidden:only-child) { margin: 0; }
+.su-dh { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.25 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.su-dh:focus { outline: none; }
+.su-dh:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+/* The parts of a branch: marks in two columns, one frame. */
+.su-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.su-parts > * { margin: 0 -1px -1px 0; border: solid var(--border-subtle); border-width: 0 1px 1px 0; }
+.su-part { display: flex; align-items: center; gap: var(--space-5); min-height: 56px; box-sizing: border-box; padding: var(--space-4) var(--space-7); background: transparent; color: var(--text); font: inherit; text-align: left; }
+.su-part.is-all { grid-column: 1 / -1; flex-wrap: wrap; }
+.su-part > svg { flex: none; }
+.su-part > .su-li-text { flex: 1; }
+.su-part .su-li-s { color: var(--text-2); overflow-wrap: anywhere; }
+button.su-part { cursor: pointer; }
+button.su-part:hover { background: var(--mat-row-hover); }
+button.su-part:active { background: var(--mat-row-active); }
+button.su-part:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
+button.su-part > svg:last-child { color: var(--text-faint); }
+.su-d .su-nextcard { margin: 0 0 var(--space-8); }
+.su-d .su-nextcard .su-total { border: 0; }
+.su-d .su-fixall { margin-bottom: 0; }
+.su-d .su-eyebrow { margin-top: var(--space-12); }
+.su-dw > .visually-hidden + .su-eyebrow, .su-dhead + .su-eyebrow { margin-top: 0; }
+.su-d .su-done-line { margin-bottom: var(--space-8); }
+.su-d .su-sec.is-open.is-page .su-acts-main { position: static; }
+/* Who plans and who builds, in one look. */
+.su-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10); align-items: start; }
+.su-two .su-pick { margin: 0; }
+@media (max-width: 1100px) {
+  .su-w { grid-template-columns: calc(272px * var(--font-scale)) minmax(0, 1fr); }
+  .su-scroll.su-d { padding: var(--space-10); }
+}
+@container sud (max-width: 760px) {
+  .su-two { gap: var(--space-8); }
+  .su-two .su-opt { flex-wrap: wrap; row-gap: 0; }
+  .su-two .su-opt > span:last-child:not(.su-radio) { flex-basis: 100%; padding-left: 22px; }
+  .su-part { gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+}
+@container sud (max-width: 520px) {
+  .su-parts, .su-two { grid-template-columns: minmax(0, 1fr); }
+}

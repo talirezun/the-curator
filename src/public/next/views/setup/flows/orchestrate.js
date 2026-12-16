@@ -122,7 +122,7 @@ export const flow = {
     api.render();
   },
   /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
-  back(st) { return st.done ? null : st.step === 2 ? 'prev' : st.changing ? 'cancel-change' : null; },
+  back(st, ctx) { return st.done ? null : st.step === 2 && !(ctx && ctx.wide) ? 'prev' : st.changing ? 'cancel-change' : null; },
   html(st, ctx) {
     const pro = !!(ctx && ctx.pro);
     const p = st.project || 'this project';
@@ -137,7 +137,7 @@ export const flow = {
     if (st.done) {
       const away = builders.filter((b) => b.here === false && !st.out.has(b.agent)).map(computerOf).filter((x, i, a) => x && a.indexOf(x) === i);
       const where = planner && planner.here === false ? ' on ' + computerOf(planner) : ' on this computer';
-      return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, true) +
+      return (ctx && ctx.wide ? '' : railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, true)) +
         (st.done === 'off'
           ? outcomeHtml('ready', p + ' is no longer orchestrated. The Spec and every handoff stay.') +
             (planner && planner.here === false ? saidLine('It reaches ' + computerOf(planner) + ' at the next Back up now on both computers.') : '')
@@ -163,26 +163,27 @@ export const flow = {
         '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Change who plans', id: 'su-orch-change', attrs: { 'data-su-act': 'change' } }) +
         button({ kind: 'secondary', size: 'sm', label: st.busy ? 'Turning it off…' : 'Turn it off', id: 'su-orch-off', disabled: st.busy, attrs: { 'data-su-act': 'off' } }) + '</p>';
     }
-    // ── Step 1: who plans (picture 02b) ──
-    if (st.step === 1) {
-      return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 1, false) +
-        '<p class="su-lead">One agent plans the tasks and reviews the work. The others build. You stay the one who decides.</p>' +
-        '<div class="su-pick" role="radiogroup" aria-label="Who plans"><p class="su-ph">Who plans · pick one</p>' +
+    // ── Who plans (picture 02b) · who builds (picture 02c): the same two choices in both forms ──
+    const whoPlans = '<div class="su-pick" role="radiogroup" aria-label="Who plans"><p class="su-ph">Who plans · pick one</p>' +
         list.map((a) => optionButton({ cls: 'su-opt', radio: true, on: a.agent === st.planner, id: 'su-orch-p-' + idOf(a.agent), act: 'plan', value: a.agent,
           inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(a.name || a.agent) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
-        '<p class="su-line" data-never-pro>' + icon('info', { size: 14 }) + ' ' + esc(MERGE_RULE) + '</p>' + err +
-        mainActs({ label: 'Continue', id: 'su-orch-next', disabled: !planner, attrs: { 'data-su-act': 'next' } });
-    }
-    // ── Step 2: who builds (picture 02c) ──
+        '<p class="su-line" data-never-pro>' + icon('info', { size: 14 }) + ' ' + esc(MERGE_RULE) + '</p>';
     const note = computersNote(builders.filter((b) => !st.out.has(b.agent)), laneOn);
-    return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, false) +
-      '<p class="su-lead">' + esc('These agents take tasks from ' + (harnessOf(planner && planner.name) || 'the orchestrator') + '. Untick one to leave it out.') + '</p>' +
-      '<div class="su-pick" role="group" aria-label="Who builds"><p class="su-ph">Who builds</p>' +
+    const whoBuilds = '<div class="su-pick" role="group" aria-label="Who builds"><p class="su-ph">Who builds</p>' +
       builders.map((a) => '<label class="su-opt"><input type="checkbox" class="cur-check" id="su-orch-b-' + idOf(a.agent) + '" data-su-act="build" data-su-value="' + esc(a.agent) + '"' + (st.out.has(a.agent) ? '' : ' checked') + '>' +
         '<b>' + esc(a.name || a.agent) + '</b><span>' + esc(str(a.lab)) + '</span></label>').join('') + '</div>' +
       (note ? '<p class="su-line" data-never-pro>' + icon('curator', { size: 14 }) + ' ' + esc(note) + '</p>' : '') +
-      '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>' + err +
-      mainActs({ label: st.busy ? 'Saving…' : 'Orchestrate ' + p, id: 'su-orch-go', disabled: st.busy || !planner, attrs: { 'data-su-act': 'go' } });
+      '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>';
+    const go = mainActs({ label: st.busy ? 'Saving…' : 'Orchestrate ' + p, id: 'su-orch-go', disabled: st.busy || !planner, attrs: { 'data-su-act': 'go' } });
+    // v4.20.0: the wide Setup has room for both, so there is no step between them.
+    if (ctx && ctx.wide) return '<div class="su-two"><div>' + whoPlans + '</div><div>' + whoBuilds + '</div></div>' + err + go;
+    if (st.step === 1) {
+      return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 1, false) +
+        '<p class="su-lead">One agent plans the tasks and reviews the work. The others build. You stay the one who decides.</p>' + whoPlans + err +
+        mainActs({ label: 'Continue', id: 'su-orch-next', disabled: !planner, attrs: { 'data-su-act': 'next' } });
+    }
+    return railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, false) +
+      '<p class="su-lead">' + esc('These agents take tasks from ' + (harnessOf(planner && planner.name) || 'the orchestrator') + '. Untick one to leave it out.') + '</p>' + whoBuilds + err + go;
   },
   async press(act, el, st, api) {
     const v = el && el.getAttribute ? el.getAttribute('data-su-value') : '';
@@ -191,7 +192,7 @@ export const flow = {
       return;
     }
     if (act === 'plan') { st.planner = v; st.out.delete(v); st.error = null; api.render(); return; }
-    if (act === 'build') { if (el.checked) st.out.delete(v); else st.out.add(v); return; }
+    if (act === 'build') { if (el.checked) st.out.delete(v); else st.out.add(v); api.render(); return; }
     if (act === 'next') { if (st.planner) { st.step = 2; st.error = null; api.render(); api.focus('su-title'); } return; }
     if (act === 'prev') { st.step = 1; api.render(); return; }
     if (act === 'change') { st.changing = true; st.step = 1; api.render(); api.focus('su-orch-p-' + idOf(st.planner)); return; }

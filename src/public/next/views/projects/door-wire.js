@@ -32,6 +32,10 @@ export function wireSetupDoors() {
     let t = null;
     try { t = JSON.parse(el.getAttribute('data-setup-door') || 'null'); } catch { t = null; }
     if (!t || typeof t !== 'object') return;
+    // The need's own words (doors.js needSaid), for Setup's first line.
+    let said = null;
+    try { said = JSON.parse(el.getAttribute('data-setup-need') || 'null'); } catch { said = null; }
+    if (said && typeof said === 'object') t = { ...t, need: { ...(t.need || {}), title: said.title, line: said.line } };
     e.preventDefault();
     if (!el.id) el.id = 'setup-door-' + Math.random().toString(36).slice(2, 8);
     // v4.17.1 final gates (e2e-projects): a door inside the right-side reader (a drawer) would

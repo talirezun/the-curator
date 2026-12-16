@@ -4908,7 +4908,7 @@ function prjNeeds(read) {
     // v4.17.0 (A8, s01): the fix is ONE "Fix in Setup" at the flow that fixes it
     // (Back up now and What they read's own choices stay, they are not setup).
     const cls = classOfNeed(it, f ? reasonWordOfItem(f) : prjReasonWord(it, data));
-    return { ...it, rawId: it.id, id, cls, reason: title || it.reason, detail, fix: needFix({ ...it, fix }, state.activeDomain, state.activeProject, cls), opens };
+    return { ...it, rawId: it.id, id, cls, reason: title || it.reason, detail, fix: needFix({ ...it, fix, reason: title || it.reason, detail }, state.activeDomain, state.activeProject, cls), opens };
   }).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
     // Audit F4: a need snoozed on Home leaves this list's ◆ too; it is said below it, grey.
     .filter((it) => {

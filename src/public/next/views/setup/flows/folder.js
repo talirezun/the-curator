@@ -15,7 +15,7 @@ import { button } from '../../../shared/button.js';
 import { drawerGroup } from '../../../shared/drawer.js';
 import { renderFoldRow } from '../../../shared/section.js';
 import { browserPlatform } from '../../../shared/platform.js';
-import { esc, refusalHtml, fieldHtml } from './common.js';
+import { esc, refusalHtml, fieldHtml, outcomeHtml } from './common.js';
 
 export const PATH_ID = 'su-folder-path';
 
@@ -45,12 +45,17 @@ export const flow = {
   steps: null,
   init(t) {
     return { domain: t.args.domain, project: t.args.project, loading: true, candidates: [], current: '', error: null, busy: false,
-      pickable: true, pickNote: null, pasteOpen: false, draft: '' };
+      pickable: true, pickNote: null, pasteOpen: false, draft: '', currentPath: '',
+      // v4.20.0 (F63): opened from "Another copy of ‹project› is on this computer": the question is which of them is its folder.
+      copy: !!(t.need && t.need.cls === 'copy'), copies: [] };
   },
   async load(st, api) {
     const j = await api.get('/api/setup/projects/' + encodeURIComponent(st.domain) + '/' + encodeURIComponent(st.project)).catch(() => null);
     st.loading = false;
     st.candidates = candidatesOf(j, st.project);
+    st.currentPath = j && j.repo && typeof j.repo.path === 'string' ? j.repo.path : '';
+    st.copies = (j && Array.isArray(j.otherCopies) ? j.otherCopies : []).filter((c) => c && typeof c.path === 'string' && c.path)
+      .map((c) => ({ path: c.path, display: typeof c.display === 'string' && c.display ? c.display : c.path, why: typeof c.whyText === 'string' ? c.whyText : '' }));
     st.current = j && j.repo && typeof j.repo.path === 'string' ? (j.repo.display || j.repo.path) : '';
     api.render();
   },
@@ -59,14 +64,21 @@ export const flow = {
     const name = st.project;
     const lead = '<p class="su-lead">Set ' + esc(name) + '’s folder: the folder on this computer that holds its files. The Curator only records where it is.</p>';
     if (st.loading) return lead + '<p class="su-lead" aria-busy="true">Looking for it on this computer…</p>';
-    const found = st.candidates.length ? drawerGroup({
+    if (this.settled(st)) return outcomeHtml('ready', 'There is no other copy of ' + name + ' on this computer any more.');
+    const use = (p, i, label) => ({ kind: i === 0 ? 'primary' : 'secondary', label, id: 'su-folder-use-' + i, attrs: { 'data-su-act': 'use-found', 'data-su-value': p } });
+    // Both copies, each with its answer. Keeping the one that is set is an answer too.
+    const both = st.copy ? (st.currentPath ? [{ icon: 'source', title: st.current, sub: 'the folder that is set now', path: st.currentPath, label: 'Keep this folder' }] : [])
+      .concat(st.copies.map((c) => ({ icon: 'source', title: c.display, sub: c.why, path: c.path, label: 'Use this folder' }))) : [];
+    const found = both.length ? drawerGroup({ label: 'Which one is ' + name + '’s folder?', rows: both.map((c, i) => ({ icon: c.icon, title: c.title, sub: c.sub, action: use(c.path, i, c.label) })) })
+      : st.candidates.length ? drawerGroup({
       label: 'Found on this computer',
       rows: st.candidates.map((c, i) => ({ icon: 'source', title: c.display, sub: c.why + (pro && c.display !== c.path ? ' · ' + c.path : ''),
         action: { kind: i === 0 ? 'primary' : 'secondary', label: 'Use this folder', id: 'su-folder-use-' + i, attrs: { 'data-su-act': 'use-found', 'data-su-value': c.path } } })),
     }) : '';
-    const current = st.current ? '<p class="su-line" data-never-pro>Now: ' + esc(st.current) + '</p>' : '';
-    const pick = st.pickable ? '<p class="su-acts">' + button({ kind: st.candidates.length ? 'secondary' : 'primary', size: 'sm',
-      label: st.candidates.length ? 'Choose another folder…' : 'Choose the folder…', id: 'su-folder-pick', attrs: { 'data-su-act': 'pick' }, disabled: st.busy }) + '</p>' : '';
+    const some = both.length > 0 || st.candidates.length > 0;
+    const current = st.current && !both.length ? '<p class="su-line" data-never-pro>Now: ' + esc(st.current) + '</p>' : '';
+    const pick = st.pickable ? '<p class="su-acts">' + button({ kind: some ? 'secondary' : 'primary', size: 'sm',
+      label: some ? 'Choose another folder…' : 'Choose the folder…', id: 'su-folder-pick', attrs: { 'data-su-act': 'pick' }, disabled: st.busy }) + '</p>' : '';
     const field = fieldHtml({ id: PATH_ID, label: 'Folder on this computer', mono: true, placeholder: examplePath(name), value: st.draft, busy: st.busy,
       hint: 'Kept on this computer only. Paste the folder’s full path.' });
     const paste = renderFoldRow({ key: 'su-folder-paste', open: st.pasteOpen || !st.pickable, label: 'Paste a path instead', hostClass: 'su-fold',
@@ -74,6 +86,8 @@ export const flow = {
     return lead + current + found + pick + (st.pickNote ? '<p class="su-line" data-never-pro>' + esc(st.pickNote) + '</p>' : '') + paste +
       (st.error ? refusalHtml(st.error, pro) : '');
   },
+  /** The need this step was opened from is already over: nothing to choose. */
+  settled: (st) => st.copy && !st.loading && !st.copies.length,
   async press(act, el, st, api) {
     if (act === 'use-found') return save(el.getAttribute('data-su-value') || '', st, api);
     if (act === 'use-typed') return save(String(api.value(PATH_ID) || '').trim(), st, api);
@@ -113,7 +127,10 @@ async function save(p, st, api) {
     return null;
   }
   const shown = j.display || j.path || p;
+  // Choosing the folder that is set already is an answer, and it is said as one.
+  const same = !!st.currentPath && j.path === st.currentPath;
+  const said = !same ? 'Folder set: ' + shown + '.' : st.copy ? 'Confirmed: ' + st.project + '’s folder is ' + shown + '. Open your agents there.' : 'Confirmed: ' + shown + ' already was ' + st.project + '’s folder.';
   api.changed({ section: 'agents-brain', item: 'project:' + st.domain + '/' + st.project, flow: 'folder' });
-  api.finish({ item: 'project:' + st.domain + '/' + st.project, outcome: { kind: 'ready', text: 'Folder set: ' + shown + '.' } });
+  api.finish({ item: 'project:' + st.domain + '/' + st.project, outcome: { kind: 'ready', text: said } });
   return null;
 }

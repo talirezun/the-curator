@@ -998,6 +998,11 @@ export function navigate(name, opts) {
   // here can do it for you.
   closeReader();
 
+  // v4.20.0: the wide Setup covers the pages, so a page that opens makes it
+  // step aside (narrow, beside the page, its place kept). HERE, at the one
+  // gate every page opens through: the rail, "Open the project", any door.
+  setupStepAside(name);
+
   // Acknowledge the click in this frame, before anything else.
   state.view = name;
   renderRailActive();
@@ -4102,7 +4107,7 @@ import './views/settings.js';
 // (views/onboarding.js, deleted). Shell-level, opened from boot() and from the
 // rail's Setup entry; the same cyclic-evaluation rule holds (no shell call at
 // its top level).
-import { initSetup, toggleSetup, paintSetupToggles, onSetupOverview, setupFigureNow, setupLeftFigure } from './views/setup/wire.js';
+import { initSetup, toggleSetup, setupStepAside, paintSetupToggles, onSetupOverview, setupFigureNow, setupLeftFigure } from './views/setup/wire.js';
 // v4.17.0 (contract §3.8): THE DOOR. Every page opens Setup through
 // openSetupAt({section, item?, flow?, step?, args?, from?}); the
 // `curator:open-setup` event (the tray's deep link, any page) is heard by
