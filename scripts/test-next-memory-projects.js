@@ -587,6 +587,7 @@ const EXPECTED = [
   // either two-segment read below; its position here is readability.
   ['get', '/:domain/:project/capture'],
   ['get', '/:domain/:project/sessions'],   // v4.12.0 (C-5, package A): read-only, paged
+  ['get', '/:domain/:project/plan-at'],   // v4.20.0: the plan's tasks at an earlier time, read-only
   ['get', '/:domain/:project/saves'],     // v4.13.0 (§1.9): the saves window, read-only
   ['get', '/:domain/:project/handoff'],   // v4.13.0 (§1.10): one save, text only while kept
   ['get', '/:domain/:project'],
