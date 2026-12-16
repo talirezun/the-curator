@@ -41,8 +41,9 @@ async function ask(client, repo, n) {
   const [owner, name] = repo.split('/');
   try {
     const p = await client.getPull(owner, name, n);
-    if (p.merged) return { state: 'merged', mergedAt: p.mergedAt };
-    return p.state === 'closed' ? { state: 'closed', closedAt: p.closedAt } : { state: 'open' };
+    const head = p.head ? { head: p.head } : {};
+    if (p.merged) return { state: 'merged', mergedAt: p.mergedAt, ...head };
+    return p.state === 'closed' ? { state: 'closed', closedAt: p.closedAt, ...head } : { state: 'open', ...head };
   } catch (err) {
     const code = err && err.code;
     if (code === READ_ERROR_CODES.RATE_LIMIT || (err && (err.status === 429 || err.waitMs))) {

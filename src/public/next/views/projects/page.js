@@ -69,10 +69,11 @@ import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT, FIX_IN_SETUP } from './doors.js';
 import { routeMarkHtml, routeLegendHtml } from '../../shared/route-mark.js';
-import { travelHtml } from '../../shared/travel.js';
+import { travelHtml, travelLine } from '../../shared/travel.js';
 // v4.18.0 (contract §7): while orchestration is on, the first tab is TASKS
 // (same id `now`, Q3) and nowPanel draws views/projects/tasks.js instead.
 import { tasksPanel } from './tasks.js';
+import { panelTimeline, PANEL_RANGES } from './timeline.js';
 import { handoffBody } from './handoff-view.js';
 import { TASKS } from '../../shared/words.js';
 
@@ -359,7 +360,7 @@ export function nowPanel(m) {
   if (m.tasks && m.tasks.on === true) {
     let extra = [];
     try { extra = needSpecs(m.needs); } catch { extra = []; }
-    return tasksPanel(m.tasks, { pro: !!m.pro, error: m.tasksError || null, doneOpen: m.tasksDoneOpen === true, extraNeeds: extra, handoffsHtml: tasksHandoffsHtml(m) })
+    return tasksPanel(m.tasks, { ...(m.panel || {}), pro: !!m.pro, error: m.tasksError || null, extraNeeds: extra, timelineHtml: (p) => panelTimelineHtml(p, m) })
       + folderQuietHtml(m.folderQuiet)
       + (m.deleteHtml ? flow(m.deleteHtml, 'deleteHtml') : '');
   }
@@ -461,17 +462,27 @@ export function handoffRowsHtml(m) {
   return rows.length ? card('<div class="prj-list prj-history">' + rows.join('') + '</div>', EARLIER_WORK + ' and ' + EVERY_SAVE) : '';
 }
 
-/** v4.18.0 (picture 03): under the Tasks, where the handoffs went — each task
- *  opens with its latest handoff; Every save and Earlier work stay rows. */
-export const TASK_HANDOFFS_TITLE = 'Each task opens with its latest handoff';
-export function tasksHandoffsHtml(m) {
-  const rows = [];
-  const line = m.every && m.every.line ? m.every.line : '';
-  rows.push(row({ id: 'history', icon: 'handoff', title: TASK_HANDOFFS_TITLE, meta: line || 'Open ' + EVERY_SAVE + ', newest first', opens: true, targetId: 'prj-history-open' }));
-  const o = m.older || {};
-  if (Number.isInteger(o.total) && o.total > 0) rows.push(row({ id: 'older', icon: 'clock', title: EARLIER_WORK + ' (' + fmtCount(o.total) + ')', meta: o.line || '', opens: true, targetId: 'prj-older-open' }));
-  return card('<div class="prj-list prj-history">' + rows.join('') + '</div>', EARLIER_WORK + ' and ' + EVERY_SAVE);
+/**
+ * v4.20.0: THE SAVES OF AN ORCHESTRATED PROJECT, under the panel `p`: how it travels in one quiet line (the whole
+ * picture when a way is broken), the time line at the width of its place, and the doors to every save.
+ */
+export function panelTimelineHtml(p, m) {
+  const given = m.panelSaves || {};
+  const t = given.model !== undefined ? given.model : panelTimeline(p, given);
+  const past = !!p.past;
+  const tl = m.travel ? travelLine(m.travel, { pro: !!m.pro }) : null;
+  const broken = !past && !!tl && tl.broken;
+  const way = past ? (t && t.keptWords ? '<span class="lv-way">' + HATCH + esc(t.keptWords) + '</span>' : '')
+    : tl && !broken ? button({ kind: 'quiet', size: 'sm', label: tl.words, icon: 'curator', id: 'prj-travel-open', attrs: { 'data-kit-row-open': 'travel' } }) : '';
+  const chips = m.pro && !past && t ? '<span class="prj-range" role="group" aria-label="Range">' + PANEL_RANGES.map((r) => filterChip({ id: 'range-' + r.days, label: r.label, on: r.days === t.days })).join('') + '</span>' : '';
+  const head = '<div class="lv-h"><h2 class="prj-eyebrow">' + esc(t ? t.label : 'Handoffs') + '</h2>' + infoTip({ id: 'prj-relay-info', key: 'context.overview' }) + '<span class="lv-way-end">' + way + chips + '</span></div>';
+  const err = (m.panelSaves || {}).error;
+  const fig = t ? '<div class="prj-card lv-relay">' + relay({ label: t.label, width: m.panelSaves.width, lanes: t.lanes, saves: t.saves, now: t.now, from: t.from, ticks: t.ticks, partial: t.partial, chainLine: false, press: true, pressIdPrefix: 'prj-save-', latestWord: false, nowLine: true,
+    ...(t.moment ? { moment: t.moment, keptFrom: t.keptFrom } : {}) }) + '</div>' : '<div class="prj-card prj-relay"><p class="prj-sub">' + esc(err ? 'The saves could not be read.' : (m.panelSaves || {}).saves ? 'No save yet.' : 'Reading the saves…') + '</p></div>';
+  const older = m.older && m.older.total > 0 ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(m.older.total) + ')', attrs: { 'data-kit-row-open': 'older', id: 'prj-older-open' } }) : '';
+  return (broken ? travelHtml(m.travel, { pro: !!m.pro }) : '') + '<section class="lv-sec" aria-label="Handoffs">' + head + fig + '<p class="lv-links">' + linkButton({ label: EVERY_SAVE, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open' } }) + older + '</p></section>';
 }
+const HATCH = '<svg class="lv-hatch" width="22" height="12" viewBox="0 0 22 12" aria-hidden="true" focusable="false"><path d="M-2 12 10 0M4 12 16 0M10 12 22 0M16 12 28 0"/></svg>';
 
 /** The week's saves per day, for Pro's History row (gate #11: labelled). */
 export function historyBars(days) {

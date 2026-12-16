@@ -131,6 +131,27 @@ section('§2 every answer is its own state');
   ok((await fact(bare, 'T-001')).state === 'no-repo' && !asked.length, 'no repository known here: said, not guessed, no request');
 }
 
+section('§2b an approval names its commit; a later push is not covered');
+{
+  const P0 = await import(W.mod('src/brain/pull-seen.js'));
+  const head = 'a1b2c3d' + '4'.repeat(33); const key = 'head/head';
+  const board = (reviewed) => ({ board: { tasks: [{ id: 'T-001', state: 'in-review', pr: '#1', needsYou: 'merge', reviewed }], counts: { 'in-review': 1, merged: 0 }, needsYou: ['T-001'] } });
+  const seen = (h) => new Map([[key, { repo: 'ana-org/site', pulls: new Map([[1, { state: 'open', seenAt: '2026-12-16T11:00:00Z', ...(h ? { head: h } : {}) }]]) }]]);
+  const of = (reviewed, h) => P0.withPulls(board(reviewed), 'head', 'head', seen(h)).board.tasks[0];
+  const ap = { result: 'approved', agent: 'x/y', at: 1, outdated: false, commit: 'a1b2c3d' };
+  ok(of(ap, head).reviewed.outdated === false, 'the approved commit is the newest one: it stands');
+  ok(of(ap, 'b'.repeat(40)).reviewed.outdated === true && ap.outdated === false, '★ another commit was pushed after it: the approval is outdated, though nobody reported');
+  ok(of({ ...ap, commit: undefined }, 'b'.repeat(40)).reviewed.outdated === false && of(ap, null).reviewed.outdated === false, 'without a commit, or without GitHub\'s answer, nothing is claimed');
+  ok(!('head' in of(ap, head).github), 'the commit is for this comparison alone: no screen gets it');
+  const hp = await project('headkept', [line('T-001', '#1')]); later();
+  answers = { 1: () => pull(1, { head: { sha: head } }) }; const a = await C.checkPulls(D, hp); later();
+  answers = { 1: () => pull(1, { head: { sha: 'c'.repeat(40) } }) }; const b = await C.checkPulls(D, hp); later();
+  const c = await C.checkPulls(D, hp); later();
+  ok(a.changed && b.changed && !c.changed && P0.readPulls().get(D + '/' + hp).pulls.get(1).head === 'c'.repeat(40), 'the newest commit is asked with the same one request and kept; the same answer changes nothing', [a, b, c]);
+  answers = { 1: () => pull(1, { head: { sha: 'not a commit' } }) }; await C.checkPulls(D, hp);
+  ok(!('head' in P0.readPulls().get(D + '/' + hp).pulls.get(1)), 'a value that is no commit is dropped'); later();
+}
+
 section('§3 one at a time, a pause, silence when GitHub asks for it');
 {
   const P = await project('pace', [line('T-001', '#1')]);

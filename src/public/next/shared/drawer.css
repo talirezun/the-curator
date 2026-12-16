@@ -121,3 +121,17 @@
 .kit-drawer-trail .kit-row { border-top: 0; min-height: 40px; padding: var(--space-3) 0; }
 .kit-drawer-trail .kit-row-title { font-weight: var(--weight-regular); font-size: var(--text-md); white-space: normal; }
 .kit-drawer-end { margin: 0; }
+
+/* v4.20.0: ‹ 3 of 14 merged › at the head's right, left of Close; and the way of one thing. */
+.kit-drawer-head { position: relative; }
+.kit-drawer-pager { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-3); margin: 0 var(--space-12) var(--space-2) 0; color: var(--text-2); font: var(--type-body-sm); }
+.kit-drawer-way { list-style: none; margin: 0; padding: 0; }
+.kit-drawer-way > li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-5); margin: 0; padding: 0 0 var(--space-6); }
+.kit-drawer-way > li:last-child { padding-bottom: 0; }
+.kit-drawer-way > li:not(:last-child)::before { content: ""; position: absolute; left: 6px; top: 19px; bottom: -1px; border-left: 2px solid var(--border-strong); }
+.kit-drawer-way-m { display: inline-flex; padding-top: 3px; color: var(--text-2); }
+.kit-drawer-way > li[data-state="ready"] .kit-drawer-way-m { color: var(--st-done); } .kit-drawer-way > li[data-state="needs-you"] .kit-drawer-way-m { color: var(--st-need); }
+.kit-drawer-way b { display: block; color: var(--text); font: var(--weight-semibold) var(--text-md)/1.45 var(--font-sans); }
+.kit-drawer-way small { display: block; color: var(--text-2); font: var(--type-body-sm); overflow-wrap: anywhere; }
+.kit-drawer-way time { color: var(--text-3); font-size: var(--text-xs); line-height: 1.8; white-space: nowrap; }
+.reader-body .kit-drawer-way-note { margin: var(--space-5) 0 0; padding-top: var(--space-5); border-top: 1px solid var(--border-subtle); color: var(--text-3); font: var(--type-body-sm); }

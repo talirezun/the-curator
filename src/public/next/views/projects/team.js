@@ -50,7 +50,7 @@ export function ownAgents(resp) {
 
 /**
  * Everything the tab says about the team, or null without one.
- *   { label(name), sentence, asOf, waiting, offers, asked: Map, needs, notices }
+ *   { label(name), sentence, waiting, offers, asked: Map, needs, notices }
  */
 export function teamModel(resp, o = {}) {
   const T = resp && resp.team && typeof resp.team === 'object' ? resp.team : null;
@@ -68,15 +68,12 @@ export function teamModel(resp, o = {}) {
   let sentence = TEAM_PAGE.nobodyPlans;
   if (pl && pl.here) {
     const agent = half(orch && orch.name) || str(pl.agent) || 'agent';
-    sentence = known.length ? TEAM_TASKS.plansMine(agent, known.map((p) => label(p.name))) : TEAM_PAGE.nobodyYet(agent);
+    sentence = known.length ? TEAM_TASKS.plansMine(agent, known.length) : TEAM_PAGE.nobodyYet(agent);
   } else if (pl) {
-    sentence = TEAM_TASKS.plansTheirs(label(pl.name), str(pl.agent) || 'agent', known.filter((p) => p.person !== pl.person).map((p) => label(p.name)));
+    sentence = TEAM_TASKS.plansTheirs(label(pl.name), str(pl.agent) || 'agent', known.length + 1);
   }
 
-  // "As of their last update: Ben 14 min ago · Cara 3 days ago", once, from the one answer every screen asks.
   const a = arrivals({ people: others.concat(arr(T.unconfirmed)), now }).others;
-  const timed = a.filter((x) => x.changeAt !== null);
-  const asOf = timed.length ? TEAM_TASKS.asOfLine(timed.map((x) => ({ label: label(x.name), age: x.age }))) : '';
   const slow = a.filter((x) => x.waiting);
   const waiting = slow.length ? TEAM_PAGE.waitingLine(slow.map((x) => (x.changeAt === null ? x.name : label(x.name)))) : '';
 
@@ -119,7 +116,7 @@ export function teamModel(resp, o = {}) {
   if (c.waitingLong === true) notices.push({ tone: 'info', title: TEAM_PAGE.longWaitTitle, line: TEAM_PAGE.longWaitLine, actions: [{ label: TEAM_NO_ACCESS.tryAgain, attrs: { 'data-prj-act': 'team-check' } }] });
   for (const n of arr(T.noticeItems)) if (n && str(n.text)) notices.push({ tone: 'info', title: n.text });
 
-  return { label, sentence, asOf, waiting, asked, offers, needs, notices, owner: str(T.owner), you: str(T.you), agents: ownAgents(resp),
+  return { label, sentence, waiting, asked, offers, needs, notices, owner: str(T.owner), you: str(T.you), agents: ownAgents(resp),
     planner: pl, plannerOffer: po || null, moved: new Map(arr(T.moved).map((m) => [m.task, m])), people: all, now };
 }
 
@@ -160,12 +157,9 @@ export function teamExtras(tm, t) {
   return out;
 }
 
-/** The one line of other people's times, under the state bar (picture 05). */
+/** Whose newest copy GitHub has not confirmed yet: one quiet line under the panel. Everybody's time stands in their own row. */
 export function teamLineHtml(tm) {
-  const parts = [];
-  if (tm.asOf) parts.push('<span class="prj-team-line">' + icon('team', { size: 13 }) + '<span>' + esc(tm.asOf) + '</span></span>');
-  if (tm.waiting) parts.push('<span class="prj-team-line" data-team-waiting="1">' + markerShape('waiting', 12) + '<span>' + esc(tm.waiting) + '</span></span>');
-  return parts.length ? '<p class="prj-tasks-meta">' + parts.join('') + '</p>' : '';
+  return tm.waiting ? '<p class="prj-tasks-meta"><span class="prj-team-line" data-team-waiting="1">' + markerShape('waiting', 12) + '<span>' + esc(tm.waiting) + '</span></span></p>' : '';
 }
 
 /** The quiet notices of a Team project. */

@@ -51,6 +51,7 @@ function factOf(f) {
     state: f.state, seenAt: f.seenAt,
     ...(f.state === 'merged' && isoOr(f.mergedAt) ? { mergedAt: f.mergedAt } : {}),
     ...(f.state === 'closed' && isoOr(f.closedAt) ? { closedAt: f.closedAt } : {}),
+    ...(typeof f.head === 'string' && /^[0-9a-f]{40,64}$/.test(f.head) ? { head: f.head } : {}),   // its newest commit; for reviewAgainst() alone, never on a screen
   };
 }
 
@@ -86,7 +87,7 @@ export function keepPulls(key, repo, facts, known, now = Date.now()) {
     for (const [n, f] of facts) {
       const b = before.get(n);
       const x = factOf({ ...f, seenAt: new Date(now).toISOString() });
-      if (x) pulls.set(n, b && b.state === x.state && b.mergedAt === x.mergedAt && b.closedAt === x.closedAt ? b : x);
+      if (x) pulls.set(n, b && b.state === x.state && b.mergedAt === x.mergedAt && b.closedAt === x.closedAt && b.head === x.head ? b : x);
     }
     const plain = (p) => Object.fromEntries([...p].sort((a, b) => a[0] - b[0]));
     if (was && was.repo === repo && JSON.stringify(plain(was.pulls)) === JSON.stringify(plain(pulls))) return false;
@@ -108,6 +109,18 @@ export function keepPulls(key, repo, facts, known, now = Date.now()) {
 const factFor = (entry, t) => (entry ? entry.pulls.get(pullNumberOf(t.pr, entry.repo)) || null : null);
 
 /**
+ * An approval names the commit it was given for. When the pull request's newest
+ * commit is another one, somebody pushed after it without a report, and the
+ * approval does not cover what is there now. No commit, or no answer from
+ * GitHub: nothing is known, and nothing changes. Pure.
+ */
+function reviewAgainst(t, head) {
+  const r = t.reviewed;
+  if (!head || !r || r.outdated || r.result !== 'approved' || !r.commit || head.startsWith(r.commit.toLowerCase())) return t;
+  return { ...t, reviewed: { ...r, outdated: true } };
+}
+
+/**
  * THE ONE PLACE the kept answer meets the board (working-state.js
  * readTaskBoard()'s answer), so the page, Home and the widget count the same:
  *   · In review and merged on GitHub → Merged, `source: 'github'`, waits for nobody;
@@ -119,8 +132,11 @@ export function withPulls(tb, domain, project, kept = readPulls()) {
   if (!tb || !tb.board || !entry) return tb;
   const merged = new Set();
   let tasks = tb.board.tasks.map((t) => {
-    const f = t.state === 'in-review' || t.state === 'merged' ? factFor(entry, t) : null;
+    const kept1 = t.state === 'in-review' || t.state === 'merged' ? factFor(entry, t) : null;
+    const { head, ...f0 } = kept1 || {};
+    const f = kept1 ? f0 : null;
     if (!f || (t.state === 'merged' && f.state !== 'merged')) return t;
+    t = reviewAgainst(t, head);
     if (t.state === 'merged') return { ...t, github: f };
     if (f.state !== 'merged') return { ...t, github: f };
     merged.add(t.id);

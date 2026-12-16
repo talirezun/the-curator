@@ -112,6 +112,14 @@
 .kit-relay-hit:hover { box-shadow: 0 0 0 2px var(--brain-line, var(--accent-border)); }
 .kit-relay-hit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
 .kit-relay-hit[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
+/* v4.20.0: a merge GitHub reports; an earlier moment (its line, what came after it steps back, the part before history began). */
+.kit-relay-save.is-done { stroke: var(--st-done); }
+.kit-relay-check { fill: none; stroke: var(--st-done); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.kit-relay-moment { stroke: var(--brain, var(--accent)); stroke-width: 2.4; }
+.kit-relay-moment-t { fill: var(--brain, var(--accent)); font: var(--weight-semibold) var(--text-sm)/1 var(--font-sans); }
+.kit-relay-hatch { stroke: var(--border-strong); stroke-width: 2; }
+.kit-relay .is-after { opacity: 0.28; }
+.lv-relay .kit-relay-cap { paint-order: stroke; stroke: var(--surface-raised); stroke-width: 4px; fill: var(--text-2); font-family: var(--font-mono); font-weight: var(--weight-semibold); }
 .kit-relay-now { stroke: var(--brain, var(--accent)); opacity: 0.7; }
 
 /* 5 · steps rail — ONE part (v4.11.1, V-1 a). It draws its OWN box, so a

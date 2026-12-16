@@ -3509,7 +3509,7 @@ async function readTail(absPath, maxBytes) {
 function saveTasks(e) {
   const list = e.kind === 'spec'
     ? (Array.isArray(e.changed) ? e.changed : []).filter((id) => typeof id === 'string' && /^T-\d{3,9}$/.test(id)).slice(0, 200).map((id) => ({ id }))
-    : readTaskReports(e.tasks).map((t) => ({ id: t.id, state: t.state }));
+    : readTaskReports(e.tasks).map((t) => ({ id: t.id, state: t.state })).concat(readTaskReviews(e.tasks).map((t) => ({ id: t.id, review: t.result })));
   return list.length ? { tasks: list } : {};
 }
 

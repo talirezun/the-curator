@@ -100,7 +100,11 @@ export function drawerContent(o) {
     // the line beside it already says it ("✓ 2 resume", never "Resumes 2 resume").
     ? markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word, solo: opts.marker.solo === true } : (opts.marker.solo === true ? { solo: true } : undefined)) : '';
   const line = str(opts.line);
-  const head = '<header class="kit-drawer-head">' +
+  // v4.20.0: `pager` { at, of, word, attr }: ‹ 3 of 14 merged ›, through the list the page shows. `attr` carries the step.
+  const pg = opts.pager && Number.isInteger(opts.pager.at) && opts.pager.of > 1 ? opts.pager : null;
+  const turn = (d, face, name, id) => button({ kind: 'secondary', size: 'sm', label: face, id, disabled: pg.at + d < 1 || pg.at + d > pg.of, attrs: { [pg.attr]: String(d), 'aria-label': name } });
+  const pager = pg ? '<nav class="kit-drawer-pager" aria-label="Tasks of this list">' + turn(-1, '‹', 'The one before', 'kit-drawer-prev') + '<span>' + escapeHtml(pg.at + ' of ' + pg.of + ' ' + str(pg.word)) + '</span>' + turn(1, '›', 'The next one', 'kit-drawer-next') + '</nav>' : '';
+  const head = '<header class="kit-drawer-head' + (pager ? ' has-pager' : '') + '">' + pager +
       (kicker || tile ? '<p class="kit-drawer-kicker">' + tile + (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') + '</p>' : '') +
       '<div class="kit-drawer-title-row"><h2 class="kit-drawer-title" id="kit-drawer-title" tabindex="-1">' + escapeHtml(title) + '</h2>' + info + '</div>' +
       (mk || line ? '<p class="kit-drawer-state">' + mk + (line ? '<span class="kit-drawer-line">' + escapeHtml(line) + '</span>' : '') + '</p>' : '') +
@@ -233,6 +237,18 @@ export function drawerCard(o) {
         '<span class="kit-drawer-card-text">' + escapeHtml(r.title) + subs.map((s) => '<small>' + escapeHtml(s) + '</small>').join('') + '</span>' + end +
         (Array.isArray(r.texts) ? r.texts : []).map((t) => '<div class="kit-drawer-card-long">' + (str(t.label) ? '<small>' + escapeHtml(t.label) + '</small>' : '') + '<p>' + escapeHtml(t.text) + '</p></div>').join('') + '</li>';
     }).join('') + '</ul>' : '') + '</section>';
+}
+/**
+ * THE WAY OF ONE THING (v4.20.0): its steps, newest first, joined by a line, each
+ * with its state's own mark. steps = [{ kind: a marker kind or 'state', title, sub?, when? }]
+ */
+export function drawerWay(steps, note) {
+  const list = (Array.isArray(steps) ? steps : []).filter((x) => x && str(x.title));
+  if (!list.length) return '';
+  return '<ol class="kit-drawer-way">' + list.map((x) => {
+    const k = x.kind === 'state' ? 'working' : safeKind('drawer way', x.kind, MARKER_KINDS);
+    return '<li data-state="' + k + '"><span class="kit-drawer-way-m">' + markerShape(k, 13, x.kind === 'state' ? 'state' : undefined) + '</span><span><b>' + escapeHtml(x.title) + '</b>' + (str(x.sub) ? '<small>' + escapeHtml(x.sub) + '</small>' : '') + '</span><time>' + escapeHtml(str(x.when)) + '</time></li>';
+  }).join('') + '</ol>' + (str(note) ? '<p class="kit-drawer-way-note">' + escapeHtml(note) + '</p>' : '');
 }
 /** The cards of one screen: under each other, side by side where the panel is wide enough (by its own width, no rule for the wide panel). */
 export const drawerCards = (html) => '<div class="kit-drawer-cards">' + html + '</div>';

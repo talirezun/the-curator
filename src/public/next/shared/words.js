@@ -453,12 +453,10 @@ export const TEAM_NO_ACCESS = Object.freeze({
 
 // ── 05, 06, 07a to 07c · Tasks ────────────────────────────────────────────
 export const TEAM_TASKS = Object.freeze({
-  /** "Your Claude Code plans the tasks · Ben and Cara work with you." (`others`: labels from personLabel) */
-  plansMine: (agent, others) => 'Your ' + cleanName(agent) + ' plans the tasks · ' + joinList(others) + ' work with you.',
-  /** "Ana’s Claude Code plans the tasks · you and Cara work with Ana." (`ownerLabel` from personLabel) */
-  plansTheirs: (ownerLabel, agent, others) => possessive(ownerLabel) + ' ' + cleanName(agent) + ' plans the tasks · ' + joinList(['you'].concat(others || [])) + ' work with ' + cleanName(ownerLabel) + '.',
-  /** "As of their last update: Ben 14 min ago · Cara 3 days ago" (`list`: [{label, age}]) */
-  asOfLine: (list) => 'As of their last update: ' + (Array.isArray(list) ? list.map((p) => cleanName(p.label) + ' ' + (p.age || 'a time not known')).join(' · ') : ''),
+  /** "Orchestrated: your Claude Code plans, 5 people work with you." */
+  plansMine: (agent, n) => 'Orchestrated: your ' + cleanName(agent) + ' plans, ' + (n === 1 ? 'one person works' : n + ' people work') + ' with you.',
+  /** "Orchestrated: Ana’s Claude Code plans, 3 people work on it." (`ownerLabel` from personLabel; `n` counts everybody) */
+  plansTheirs: (ownerLabel, agent, n) => 'Orchestrated: ' + possessive(ownerLabel) + ' ' + cleanName(agent) + ' plans, ' + n + ' people work on it.',
   line: (person, harness, computer) => [person, harness, computer].filter((x) => typeof x === 'string' && x).map(cleanName).join(' · '),
   reviewPerson: (name) => 'review: ' + cleanName(name),
   reviewYours: (agent) => 'review: your ' + cleanName(agent),
@@ -873,7 +871,7 @@ export const SKILLS_BOTH_NOW = (agent) => agent + ' has both skills now';
 export const ALREADY_DONE = 'Already done';
 
 export const TEAM_PAGE = Object.freeze({
-  nobodyYet: (agent) => 'Your ' + cleanName(agent) + ' plans the tasks · nobody has joined yet.',
+  nobodyYet: (agent) => 'Orchestrated: your ' + cleanName(agent) + ' plans, nobody has joined yet.',
   nobodyPlans: 'Nobody plans the tasks now.',
   // on a task's line
   declinedBy: (person) => cleanName(person) + ' declined it',

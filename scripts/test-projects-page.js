@@ -2662,17 +2662,17 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
   // ONE model: the same words in both, the layouts differ only in density.
   const mS = model(ON, false); const mP = model(ON, true);
   ok(JSON.stringify(mS) === JSON.stringify(mP), 'ONE model: tasksModel is the same for Simple and Pro');
-  ok(/data-prj-tasks="list"/.test(simple) && /data-prj-tasks="board"/.test(pro) && !/data-prj-board/.test(simple), 'Simple draws the list, Pro draws the Board (four lanes)');
+  ok(/data-prj-tasks="one"/.test(simple) && /data-prj-tasks="one"/.test(pro) && /data-prj-board/.test(simple), 'one person: Simple and Pro draw the same picture (test-panel.js holds its rules)');
   ok(/>Tasks</.test(simple) && /id="prj-tab-now"[^>]*>[\s\S]*?Tasks/.test(simple), 'the first tab (id now) reads "Tasks" while on (Q3)');
   ok(!/>Tasks</.test(P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 0, panelHtml: '' }).split('kit-op-body')[0]), 'CONTROL: off, the tab still reads Handoffs');
-  ok(T.tasksSentence(ON) === 'Claude Code plans on MacBook Pro · Codex, Antigravity and OpenCode build.', 'the header sentence names who plans and who builds', T.tasksSentence(ON));
+  ok(T.tasksSentence(ON) === 'Orchestrated: one agent plans, 3 build.', 'the header sentence says that it is on, and how many build (F40)', T.tasksSentence(ON));
   for (const [mode, html] of [['Simple', simple], ['Pro', pro]]) {
     const w = words(html);
-    ok(/T-007 Signed search links · pull request #418/.test(w) && /You merge this one: it touches security\. Codex · MacBook Pro is asked to review it: look there first\./.test(w), mode + ': the merge that waits on you is said with its why');
-    ok(/T-005 Rate limit for search · Blocked/.test(w) && /asks: 30 or 60 searches a minute per person\?/.test(w), mode + ': Blocked is ◆ at once with its question (Q5)');
+    ok(/T-007 Signed search links/.test(w) && /You merge this one: it touches security\. Codex is asked to review it: look there first\./.test(w), mode + ': the merge that waits on you is said with its why');
+    ok(/T-005 Rate limit for search/.test(w) && /asks: 30 or 60 searches a minute per person\?/.test(w), mode + ': Blocked is ◆ at once with its question (Q5)');
     ok(/Search 40,000 tickets/.test(w), mode + ': the Goal');
     const prim = (html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) || []);
-    ok(prim.length === 1 && /Open #418/.test(html.slice(html.indexOf('btn-primary'), html.indexOf('btn-primary') + 600)), mode + ': ONE primary on the screen — Open #418 (G7)', prim.length);
+    ok(prim.length === 1 && /Copy a reply for/.test(html.slice(html.indexOf('btn-primary'), html.indexOf('btn-primary') + 900)), mode + ': ONE primary on the screen — the answer that stops an agent (G7)', prim.length);
     const faults = SC.screenFaults(html, { pro: mode === 'Pro' });
     ok(faults.length === 0, mode + ': one control per action (G1, ' + SC.controlsOf(html, { pro: mode === 'Pro' }).length + ' controls)', faults.map((f) => f.key + ' :: ' + f.detail).join('\n      '));
   }
@@ -2695,23 +2695,15 @@ section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7,
     ok(faults.length === 0 && /Line 23, T-013: status "maybe" is not one of todo, in-progress\. The agent that plans the tasks can correct it\./.test(words(page(false, W))) && !/- \[ \]/.test(words(page(false, W))) && /- \[ \] T-013 Export \| status: maybe/.test(words(page(true, W))), '★ second review 3: an unreadable Spec line is said in words in Simple (task, reason, who corrects it, never the raw line) and Pro adds the line (rule 4, never-hide)', faults.join(' | '));
     ok(/Codex · instructions old/.test(words(page(false, ON, { needs: PROJECT_NEED }))), 'the project\'s own needs stay on the Tasks tab (never hidden while on)');
   }
-  // The bar: STATUS colours only — no domain/brain tone on a task.
-  {
-    const bar = T.stateBarHtml(mS);
-    const tones = [...bar.matchAll(/kit-stack-([a-z-]+)/g)].map((x) => x[1]).filter((x) => x !== 'track' && x !== 'fluid');
-    ok(tones.length && tones.every((t) => ['done', 'need', 'neutral', 'off'].includes(t)), 'the state bar uses status tones only (green, amber, greys)', tones.join());
-    ok(!/kit-stack-(brain|entity|concept|summary)/.test(bar), 'no domain or brain colour paints a task');
-    ok(/kit-stack-done/.test(bar) && /kit-stack-need/.test(bar), 'Merged is green (done), Blocked is amber (need)');
-  }
   // Each state's marker is the closed vocabulary's (§1.1).
   ok(T.taskMark({ state: 'in-review', needsYou: 'merge' }).kind === 'needs-you' && T.taskMark({ state: 'blocked' }).word === 'Blocked'
     && T.taskMark({ state: 'canceled' }).kind === 'off' && T.taskMark({ state: 'merged' }).kind === 'ready', 'the six states → the closed marker words (In review you merge → ◆ Needs you)');
-  ok(/4 merged · 1 canceled/.test(words(simple)) && /cur-fold/.test(simple), 'Simple: merged and canceled are folded ("4 merged · 1 canceled")');
-  ok(/Each task opens with its latest handoff/.test(words(simple)), 'the handoffs moved under the list (one row to Every save)');
+  ok(/4 of 11 merged/.test(words(simple)) && /T-0\d\d canceled/.test(words(simple)), 'the strip: how many are merged; a canceled one says so and is not counted', words(simple).match(/\d+ of \d+ merged/));
+  ok(/id="prj-history-open"/.test(simple) && /Every save/.test(words(simple)), 'Every save stays one press away under the time line');
   // The task drawer (03b).
   {
     const d = T.taskDrawerParts(mS, 'T-006', { resp: ON, handoff: { headline: 'Filter chips done; PR #415 ready for review', who: 'OpenCode · Mac mini', when: '2026-12-14T09:39:00Z' }, now: NOW });
-    ok(d && d.title === 'T-006 Filter chips' && /Pull request #415/.test(words(d.body)) && /Claude Code · MacBook Pro is asked to review it/.test(words(d.body)) && /Filter chips done; PR #415 ready for review/.test(words(d.body))
+    ok(d && d.title === 'T-006 Filter chips' && /Pull request #415/.test(words(d.body)) && /Claude Code is asked to review it/.test(words(d.body)) && /Filter chips done; PR #415 ready for review/.test(words(d.body))
       && (words(d.body).match(/OpenCode/g) || []).length === 1, 'the task drawer: its title, who reviews, its latest handoff (task-based continuity)');
   }
   // Off and absent: nothing changes.
