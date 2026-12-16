@@ -675,7 +675,7 @@ async function go(t) {
     const isLeft = !!left;
     // A door that names a step the card does not offer by itself (a folder, another agent harness's skills) opens it at once
     // (D5; v4.20.0: a notice lands on ITS fix, also when the branch needs something else too).
-    if (t.flow && FLOWS[t.flow] && (!isLeft || (STEP_OF[left.group] || []).indexOf(t.flow) === -1)) startCardFlow(Object.assign({}, t, { args: Object.assign({}, t.args || {}) }), t.item, { own: true });
+    if (t.flow && FLOWS[t.flow] && (!isLeft || (STEP_OF[left.group] || []).indexOf(t.flow) === -1 || (t.need && t.need.cls === 'copy'))) startCardFlow(Object.assign({}, t, { args: Object.assign({}, t.args || {}) }), t.item, { own: true });
     return;
   }
   if (t.valid && t.section === 'agents-brain' && !t.item && !t.flow) { toLevelOne(); return; }
