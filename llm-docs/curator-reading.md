@@ -1,4 +1,4 @@
-# The Curator — what to read
+# The Curator: what to read
 
 Essays by Dr. Tali Režun (the "From Lab to Life" series, newest first), each also on Substack (talirezun.substack.com). Each describes the app as it was when written; the GitHub copies carry dated update notes. Brain: Y = your brain, T = team's brain, A = agents' brain.
 
