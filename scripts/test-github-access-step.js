@@ -234,6 +234,21 @@ section('§8 the doors');
   ok(t({ section: 'agents-brain', flow: 'read-token', args: { domain: 'a', project: 'b' } }) === 'github/null/', 'the read token: the page');
   ok(TG.setupTarget({ section: 'github', flow: 'github-token', args: { row: '../x' } }).fallback === 'section', 'a malformed row opens the page, never a guess');
 }
+
+section('§9 the pasted token is in its field and in two request bodies, never in the step\'s memory');
+{
+  const row = { id: 'backup', kind: 'backup', name: 'Backup', owner: 'ana-demo', can: 'rw', state: 'ok', repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge', opens: true }], saved: true, own: true };
+  const st = F.flow.init(TG.setupTarget({ section: 'github', flow: 'github-token', args: { row: 'backup' } }), { githubRows: [row] });
+  const id = F.fieldId('backup'); const fields = { [id]: TOK }; const bodies = []; const kept = [];
+  const look = () => kept.push(JSON.stringify(st, (k, v) => (k === 'timer' ? undefined : v)) + F.flow.html(st, { pro: true }));
+  const see = { ok: true, known: true, reached: true, limited: false, account: 'ana-demo', endsAt: null, writes: true, enough: true, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge', opens: true, push: true }] };
+  const api = { render: look, isCurrent: () => true, value: (i) => fields[i] || '', clear: (i) => { fields[i] = ''; }, set() {}, focus() {}, github() {}, changed() {}, finish() {}, external() {},
+    post: async (u, b) => { bodies.push(b); return see; }, put: async (u, b) => { bodies.push(b); return { ok: true, rows: [row] }; } };
+  F.flow.input({ id, value: TOK }, st, api); await new Promise((r) => setTimeout(r, 5)); look();
+  await F.flow.press('gh-save', null, st, api); look();
+  ok(bodies.length === 2 && bodies.every((b) => b.token === TOK) && kept.length >= 5 && fields[id] === '', 'CONTROL: checked, saved, and the field emptied', [bodies.length, kept.length]);
+  ok(!kept.some((k) => k.includes(TOK.slice(0, 20)) || k.includes(TOK.slice(-6))), 'at no paint was it, or its end, in the step\'s memory or its page');
+}
 console.log('\nPassed: ' + passed + '   Failed: ' + failed);
 if (failed) { console.log('❌ FAILURES'); process.exit(1); }
 console.log('✅ test-github-access-step green');
