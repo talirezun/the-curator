@@ -173,7 +173,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     needs: t.needs, after: t.after, note: t.note, merge: t.merge,
     since: iso(t.since), source: t.source,
     // v4.20.0 (F59): what the named reviewer REPORTED; absent while it was only asked. `outdated`: it does not cover what is there now.
-    ...(t.reviewed ? { reviewed: { ...t.reviewed, at: iso(t.reviewed.at), by: nameOf(t.reviewed.agent) } } : {}),
+    ...(t.reviewed ? { reviewed: { ...t.reviewed, at: iso(t.reviewed.at), by: nameOf(t.reviewed.agent), ...(t.reviewed.from ? { from: fromWire(t.reviewed.from) } : {}) } } : {}),
     ...(t.givenBackBy ? { givenBackBy: nameOf(t.givenBackBy) } : {}),
     ...(t.reportNote ? { reportNote: t.reportNote } : {}),
     // v4.20.0 (F58): what GitHub said about its pull request: { state, seenAt, mergedAt?, closedAt? }.

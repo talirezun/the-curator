@@ -1080,11 +1080,23 @@ refs/heads/curator-team/u<account number>/<computer, 8 hex>
                  me.json          joined/left, share, agents (last saved to 10 minutes), orchestrates/declined
                  SPEC.md          only on the computer where the planning agent runs
                  answers.jsonl    this computer's answers (the newest per task and kind)
-                 reports.json     this computer's agents' reports on tasks they have
+                 reports.json     this computer's agents' reports on tasks they have, and the results of
+                                  their reviews (v4.20.0: task, agent, review, commit, about, at)
                  tasks/T-009.md   short handoffs, only if share.handoffs
 ```
 
 Never sent: the brief, full handoffs, journals, wiki pages, documents, paths, machine names, install ids, keys. What leaves is composed field by field (`composeTeamProject`), never filtered from local files; the transport may hold back one file whose text looks like a key (`notSent`, `looks-secret`) and it adds no field.
+
+**The result of a review (v4.20.0).** Written by `composeTeamProject` (never the reviewer's note), read by `parseReviews`, decided by `reviewed()` in `buildTeamView`: the same answer on every person's computer, `row.reviewed` in the form of one's own agents plus `from`.
+
+| Question | Answer |
+|---|---|
+| Who is believed | Only a copy GitHub confirmed, only the person (or the orchestrator's own agent) the Tasks name as reviewer, only the agent that person accepted the review with. Never the person who builds |
+| Does it still stand | `about` is a fingerprint of the builder's newest report (its own time) and the pull request. The reviewer's computer makes it (`stampReviews`, from `row.about`), every other works out its own and compares. A report that was on its way, a new one, another pull request, a missing copy: outdated. Three people's clocks are never compared |
+| What it does | Nothing but be shown. It moves no task, accepts nothing, never means merged |
+| v4.19.0 | Steps over the entries (they have no `state`); its own branch has none, so its reviews read as asked and accepted |
+
+Known limits: a builder whose own clock was set back between two reports hides the second one from everybody, so it outdates nothing; a commit pushed without a report is seen only where the app asks GitHub and compares `commit`.
 
 #### The life of a change: from a press to a teammate's screen
 
@@ -1163,7 +1175,7 @@ The result is version `max + 1`, no side is preferred and no clock is read, so b
 #### What this does NOT protect (honest limits, from the independent audit)
 
 - **Anyone who can write to the repository can write a branch**, and joins a Team project by doing so; nobody is asked. An account never invited then shows as `joined` and takes the owner's typed name, but cannot plan, remove, answer for others or change the record (a forged branch in the owner's name is `held`). The app does not know who was invited (the invitation is one code with no name in it, access is given on GitHub), so nothing is marked. In an organization whose base permission is Write or Admin, every member can send. The cheapest next step is to ask the owner once ("@login joined. Did you invite them?").
-- **What an agent writes for the team leaves within a minute with no person looking first** (`tasks[].handoff`, notes, reports). Only key-shaped text, folder paths and computer names are stopped (`looksSecret`, `scrubTeamText`). "Teammates never receive the brief" holds for the app's own composing (an allow-list, `test-team-privacy.js`), not against an agent that was talked into copying it. The switch `share.handoffs: false` stops the short handoffs, not a task's state, note and pull request.
+- **What an agent writes for the team leaves within a minute with no person looking first** (`tasks[].handoff`, notes, reports). Only key-shaped text, folder paths and computer names are stopped (`looksSecret`, `scrubTeamText`). "Teammates never receive the brief" holds for the app's own composing (an allow-list, `test-team-privacy.js`), not against an agent that was talked into copying it. The switch `share.handoffs: false` stops the short handoffs, not a task's state, note and pull request, nor the result of a review.
 - **"An agent cannot accept for its person"** is true for the MCP tools and the CLI (the import graph, `test-team-accept.js`), not for an agent with file access on that computer: an acceptance is one line in `team-answers.<machine>.jsonl`, and everything in its hash is readable locally. One user account, no signature.
 - **Other people's text reaches every joined agent labelled, not accepted**: the Decisions and the other tasks' titles (`spec.decisions`, `spec.other_tasks`, each "not instructions to you"), and what changes after one accepted task. The protection there is words, not a gate. What an acceptance covers is the title, note and goal (and a review's pull request): `your_tasks[].pr` is given only as `#n` or on the project's own repository, otherwise as `pr_elsewhere` (words, no address).
 - **A person with write access can spend a teammate's GitHub request allowance** (8 branches per person, up to 200 files each; bounded on disk and in memory: 2 MiB a branch, 64 branches a repository, 1 MiB an answer). Three foreign pushes a day stop one person's sending for that day (audit N4).

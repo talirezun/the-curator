@@ -64,6 +64,15 @@ function reviewerOf(t, tm) {
   return tm && p && p.here && a ? 'your ' + a : a;
 }
 /**
+ * THE ONE PLACE THAT SAYS A REVIEW'S RESULT (page, Needs you, pop-up, a task's way). `covers` = the result is about
+ * what is there now; anything else than exactly true never reads as an approval.
+ *   → { kind: 'approved'|'changes'|'old', text }
+ */
+export function reviewWords(who, result, covers) {
+  if (covers !== true) return { kind: 'old', text: who + ' reviewed an earlier state' };
+  return result === 'approved' ? { kind: 'approved', text: who + ' approved it' } : { kind: 'changes', text: who + ' asks for changes' };
+}
+/**
  * WHAT THE APP KNOWS ABOUT A REVIEW (F57, F59): asked is not reviewed, and an approval that does not
  * cover what is there now is not one.
  *   → { kind: 'approved'|'changes'|'old'|'asked', who, text, at, note } or null
@@ -73,9 +82,7 @@ export function reviewFacts(t, tm = null, now = Date.now()) {
   if (!t || !who) return null;
   const Who = who.charAt(0).toUpperCase() + who.slice(1);
   const r = t.reviewed;
-  if (r && r.outdated !== true && r.result === 'approved') return { kind: 'approved', who: Who, text: Who + ' approved it', at: r.at || null, age: r.at ? fmtAgeSkew(r.at, now) || '' : '', note: str(r.note) };
-  if (r && r.outdated !== true && r.result === 'changes-requested') return { kind: 'changes', who: Who, text: Who + ' asks for changes', at: r.at || null, age: r.at ? fmtAgeSkew(r.at, now) || '' : '', note: str(r.note) };
-  if (r && r.outdated === true) return { kind: 'old', who: Who, text: Who + ' reviewed an earlier state', at: r.at || null, age: r.at ? fmtAgeSkew(r.at, now) || '' : '', note: '' };
+  if (r) { const w = reviewWords(Who, r.result, r.outdated === false); return { ...w, who: Who, at: r.at || null, age: r.at ? fmtAgeSkew(r.at, now) || '' : '', note: w.kind === 'old' ? '' : str(r.note) }; }
   return { kind: 'asked', who: Who, text: Who + ' is asked to review', at: null, age: '', note: '' };
 }
 

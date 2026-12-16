@@ -402,6 +402,7 @@ const OFFLINE = [
   'test-lane-arrived.js', // v4.20.0 GUARD (F44): "Back up now" is asked only for a handoff that has not arrived; real git, three computers: the lane off, stopped, half arrived, damaged, two projects
   'test-plan-history.js', // v4.20.0 the plan at an earlier time: the journal line's `plan`, readPlanAt, and what it says it does not know
   'test-save-place.js', // v4.20.0 which Claude made a save: `place` on its line, from the bridge's parent process and never from clientInfo
+  'test-team-review.js', // v4.20.0 the result of a review between three people with three clocks: who is believed, when it is outdated, six fields sent, read by v4.19.0
   'test-task-review.js', // v4.20.0 (F59) the result of a review: only from the reviewer the plan names, and never for a later state
   'test-other-copies.js', // v4.20.0 GUARD (F63) "Another copy of ‹project›" ends when the person chose the folder; only a copy that was not there asks again; page, Home, widget and Setup agree
   'test-agent-name.js', // v4.19.1 GUARD (F38, F46): one agent, one name on every screen; 'Claude' where a save does not say which

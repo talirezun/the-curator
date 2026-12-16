@@ -216,6 +216,15 @@ section('§8 the time line and the way');
   const w = TL.taskWay({ id: 'T-012', state: 'merged', pr: { label: '#66' } }, { saves, now: NOW, mergedAt: { at: at(1400), from: 'github' } });
   ok(w.steps.map((s) => s.title).join('|') === 'Merged on GitHub|Claude Code approved it|In review|Antigravity saved|Antigravity started|Changed in the plan|Codex gave it back|Planned', '★ the way of a finished task, newest first, from the plan to the merge', w.steps.map((s) => s.title));
   ok(!w.steps.some((s) => /T-099/.test(s.sub)) && TL.tookWords({ id: 'T-012' }, { saves, mergedAt: { at: at(1400) } }) === '1 day after it was planned', 'only its own saves; how long it took', TL.tookWords({ id: 'T-012' }, { saves, mergedAt: { at: at(1400) } }));
+  // ★ One function says it; an approval that does not cover what is there now reads as one nowhere.
+  ok(PN.reviewWords('Ben', 'approved', true).kind === 'approved' && [false, undefined, null].every((c) => !/approved/.test(PN.reviewWords('Ben', 'approved', c).text)), '★ only a review that covers what is there now is an approval');
+  const gone = saves.concat([sv(1410, 'Antigravity', { headline: 'One more change', tasks: [{ id: 'T-012', state: 'in-review' }] })]);
+  ok(!/approved it/.test(JSON.stringify(TL.taskWay({ id: 'T-012', state: 'merged' }, { saves: gone, now: NOW, mergedAt: { at: at(1400), from: 'github' } }))), '★ the way: a report after the review, so it was about an earlier state');
+  const stale = soloAnswer('approved'); stale.tasks[1].reviewed.outdated = true; const sm = model(stale); const sd = T.taskDrawerParts(sm, 'T-002', { resp: stale, now: NOW, way: TL.taskWay(sm.all[1], { saves, now: NOW }) });
+  const every = [draw(stale), draw(stale, { pro: true }), sd.body, sd.line, JSON.stringify(sm.needs), JSON.stringify(TL.taskWay(sm.all[1], { saves: [], now: NOW })), JSON.stringify(TL.taskWay({ ...sm.all[1], id: 'T-012' }, { saves, now: NOW }))];
+  ok(every.every((h) => !/approved/i.test(h)) && every.slice(0, 3).every((h) => /reviewed an earlier state/.test(words(h))), '★ outdated: not on the page, in Needs you, the pop-up, the way or the time line', every.map((h) => /approved/i.test(h)));
+  const bits = JSON.parse(JSON.stringify(six)); const own = bits.tasks.find((x) => x.id === 'T-021'); own.reviewed = { result: 'approved', agent: 'u300', by: 'Cara Lund', at: at(5), outdated: false, note: 'Reads well' };
+  ok(/Cara Lund approved it/.test(words(dom(draw(bits)).querySelector('#prj-tcard-T-021'))), 'another person’s result, from the team’s data, names the person');
   const no = TL.taskWay({ id: 'T-001', state: 'merged' }, { saves: [], now: NOW, mergedAt: { at: null } });
   ok(no.steps.length === 1 && no.steps[0].when === '' && /time was not kept/.test(no.steps[0].sub), '★ no known time: said, never guessed', no);
   const cara = TL.taskWay(six.tasks.find((t2) => t2.id === 'T-009'), { saves: [], now: NOW, mergedAt: { at: at(1600), from: 'github' } });
