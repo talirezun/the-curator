@@ -349,14 +349,14 @@ unrequested decision that caused the data loss in the first place.
 
 Once back up is working on your first computer, adding a second one takes about 2 minutes.
 
-1. Install the The Curator app on the second computer (follow the [User Guide](user-guide.md) steps 1–6)
-2. Open `http://localhost:3333` and go to **Backup**
+1. Install The Curator on the second computer ([install](install.md))
+2. Open it and go to **Backup**
 3. Fill in the setup card — same repo URL, same PAT (or create a new one if you lost the original)
 4. At Step 5, choose **Start from GitHub’s copy** to download the knowledge from GitHub — or **Merge — keep both** if this computer's knowledge folder already has anything in it
 
 Once it connects, all your wiki pages and conversations will appear on the new computer.
 
-**Then connect your agent harnesses here, too.** Backup brings the knowledge folder, projects, briefs, foundations and handoffs. It never brings a harness's connection, its skills or your API key: those are per computer. Setup's **Add this computer** walks the rest in three steps (Backup, each agent harness, each project's folder); what travels by which route is one table in [Connect an agent harness](user-guide.md#5b-connect-an-agent-harness-what-it-needs-and-what-you-do). A project's `CLAUDE.md` or `AGENTS.md` comes with the project's own git, not with Backup: `git pull` in the project's folder.
+**Then connect your agent harnesses here, too.** Backup brings the knowledge folder, projects, briefs, foundations and handoffs. It never brings a harness's connection, its skills or your API key: those are per computer. Setup's **Add this computer** walks the rest in three steps (Backup, each agent harness, each project's folder); what travels by which route is one table in [One project, several AI agents](multi-harness-guide.md#what-travels-between-your-computers). A project's `CLAUDE.md` or `AGENTS.md` comes with the project's own git, not with Backup: `git pull` in the project's folder.
 
 **If you left Step 5 on Send this computer’s folder** (the default), the push is refused because GitHub already holds
 a wiki, and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both
@@ -502,7 +502,7 @@ For everyday use, prefer **Back up now**.
 
 With two computers in use, **Back up now** has to run on both before a handoff reaches the other one, because receiving is a decision (it merges). The **fast lane** is a second, small carrier beside Backup that removes that wait for the working files agents leave for each other. It is off until you turn it on.
 
-**What it carries.** Only each agent's own files in `state/<project>/<scope>/<computer>/`: `current.md`, `journal.jsonl` and, when [orchestration](user-guide.md#13f-orchestrate-a-project-several-agents-one-plan) is on, the orchestrator's `SPEC.md`. Task reports ride inside the agents' saves, so no new file travels. A pair over 16 MB per file, a file that looks like a secret, a symlink, a subfolder and anything Backup's own ignore rules leave out are never sent.
+**What it carries.** Only each agent's own files in `state/<project>/<scope>/<computer>/`: `current.md`, `journal.jsonl` and, when [one agent plans for the others](multi-harness-guide.md#let-one-agent-plan-orchestrate) is on, the orchestrator's `SPEC.md`. Task reports ride inside the agents' saves, so no new file travels. A pair over 16 MB per file, a file that looks like a secret, a symlink, a subfolder and anything Backup's own ignore rules leave out are never sent.
 
 **When it runs.** Only while The Curator is open on that computer, on a tick of about 90 seconds, plus one send right after an agent's save through the MCP. A save therefore reaches another computer that is also open within about 2 minutes. It skips a tick while a Backup is running and is never started by a Backup. No other computer is told anything; each one fetches on its own tick.
 

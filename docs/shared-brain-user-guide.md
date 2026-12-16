@@ -5,7 +5,7 @@
 
 > 📚 **New to The Curator?** Read the [main user guide](user-guide.md) first — install, add, Ask, personal back up. Shared Brain is an opt-in feature on top of the basic app, still in beta as of v3.65.0. You won't need it if you're a solo user.
 
-> **Team projects (v4.19.0) use the same repository.** A Team project is one list of tasks for people who trust each other; it travels on separate branches (`curator-team/…`) and never touches the wiki. Everyone in the repository can read everything in it. In an organization whose **Base permissions** (GitHub: the organization's Settings › Member privileges) are **Write** or **Admin**, every member can send to the repository, not only the people you meant. See [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190).
+> **Team projects (v4.19.0) use the same repository.** A Team project is one list of tasks for people who trust each other; it travels on separate branches (`curator-team/…`) and never touches the wiki. Everyone in the repository can read everything in it. In an organization whose **Base permissions** (GitHub: the organization's Settings › Member privileges) are **Write** or **Admin**, every member can send to the repository, not only the people you meant. How to start and join one: [the guide](multi-harness-guide.md#situation-3-several-people-a-team-project).
 
 ---
 

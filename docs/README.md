@@ -77,7 +77,7 @@ From researcher Andrej Karpathy and educator Nick Spisak: **one general-purpose 
 - **Add** any PDF, Markdown or text file — an article, a note, a transcript — the AI reads it and automatically writes interlinked wiki pages: summaries, entity pages (people, tools, companies), and concept pages (ideas, frameworks, techniques)
 - **Ask** with your brain in a full multi-turn conversation — ask follow-up questions, connect ideas across sources, and get cited answers from your own wiki. Answers stream in as the model writes them rather than landing all at once, and on OpenRouter you can watch a reasoning model think first. Conversations are saved and survive server restarts
 - **Explore** your knowledge visually as an interactive graph in Obsidian — see how ideas, people, and tools connect across everything you've read
-- **Carry your work forward** — an agent saves the handoff at the end of a session and reads it at the start of the next one, across sessions, agents, models, harnesses and computers, along with the project's foundations. On a Mac you can also put an optional **menu bar icon** there (off by default) that answers *"is my state actually saved, and how long ago?"* without opening the app
+- **Carry your work forward** — an agent saves the handoff at the end of a session and reads it at the start of the next one, across sessions, agents, models, harnesses and computers, along with the project's foundations. An optional icon in the menu bar or tray (off by default) shows what needs you, who is working where and when your other computers and people were last heard from
 - **Backup** your entire wiki, conversation history and working state across computers using a free private GitHub repository — one 3-minute setup, then a single **Back up now** button (with Send only / Get only alongside it) for daily use
 - **Build** a personal library that gets smarter over time — the more you add, the richer the connections
 
@@ -100,7 +100,10 @@ paste into an assistant that needs to understand The Curator before it helps you
 
 **Want to back up across computers?** Read the [Backup Guide](sync.md) — a 3-minute setup connects your knowledge to a private GitHub repository. Prefer to let an AI agent do it? See [Set up back up with a coding agent](sync-via-coding-agent.md).
 
-**Working with agents and losing context between sessions?** Read [Working state](working-state.md) — layer 3. Point your agent at a domain over MCP and the handoff survives a change of session, agent, model, harness or computer. Since v3.59.0 the same one call also hands it the project's foundations: [the foundations tier](working-state.md#the-foundations-tier--foundations-that-travel), or [the plain-language version](user-guide.md#foundations--the-files-that-travel-with-a-project) in the user guide. Start with the [MCP guide](mcp-user-guide.md) to install the MCP server.
+**Several AI agents, several computers, or several people on one project?** Read [One project, several AI agents](multi-harness-guide.md): a
+quick start, the three situations step by step, words to copy, and what to do when something is wrong.
+
+**Want to know how the context of a project is stored?** Read [Working state](working-state.md) — layer 3. Point your agent at a domain over MCP and the handoff survives a change of session, agent, model, harness or computer. Since v3.59.0 the same one call also hands it the project's foundations: [the foundations tier](working-state.md#the-foundations-tier--foundations-that-travel), or [the plain-language version](user-guide.md#foundations--the-files-that-travel-with-a-project) in the user guide. Start with the [MCP guide](mcp-user-guide.md) to install the MCP server.
 
 **Not sure your agent is actually saving anything?** Read
 [Making capture real](user-guide.md#13c-making-capture-real--the-command-the-hooks-and-the-meter) —
@@ -124,7 +127,7 @@ every test run, so it cannot quietly drift from the code.
 
 **On Windows?** Use [the Windows app](windows-app.md) (recommended: one `.exe`, its own window, it updates itself and carries its own git) or [the one-line browser installer](install-windows.md).
 
-**On a Mac?** There are two shapes and [Mac App Setup](mac-app.md) covers both: a **downloadable `.dmg` application** (Apple Silicon or Intel — it carries its own runtime, needs no Terminal, and **installs its own updates**), and the **Dock launcher** the one-line installer builds around a checkout. Neither is deprecated. The app is not notarised yet, so a first launch needs a one-time *Open Anyway*; updates it installs for itself do not. Every packaging decision — and, for each, whether code exists yet — is in [the decision record](desktop-app-decisions.md), including [what moving an existing wiki costs you](desktop-app-decisions.md#4-migration-for-existing-users) (short answer: nothing is copied or converted; you re-paste your API key, and you point the app at the folder that *contains* your domains).
+**On a Mac?** There are two shapes and [Mac App Setup](mac-app.md) covers both: a **downloadable `.dmg` application** (Apple Silicon or Intel — it carries its own runtime, needs no Terminal, and **installs its own updates**), and the **Dock launcher** the one-line installer builds around a checkout. Neither is deprecated. The first start has a few extra screens ([screen by screen](mac-app.md#first-start-screen-by-screen)); updates it installs for itself do not. Every packaging decision — and, for each, whether code exists yet — is in [the decision record](desktop-app-decisions.md), including [what moving an existing wiki costs you](desktop-app-decisions.md#4-migration-for-existing-users) (short answer: nothing is copied or converted; you re-paste your API key, and you point the app at the folder that *contains* your domains).
 
 ---
 
@@ -138,7 +141,7 @@ first group applies to all three.
 | Document | What's inside |
 |----------|---------------|
 | [product-overview.md](product-overview.md) | **The whole product in one document** — the three layers, every capability and what it is for, the memory layer, the menu bar icon, named scenarios, where the project stands, and an explicit "what this is not". Capability-level, no implementation; written to be handed to a person *or* a model |
-| [user-guide.md](user-guide.md) | The master guide: setup, add, Ask, Obsidian, back up, daily workflow, troubleshooting; Team projects (§13g) |
+| [user-guide.md](user-guide.md) | The master guide: setup, add, Ask, Obsidian, back up, daily workflow, troubleshooting. Its first page has a table "I want to ... → go here" |
 | [use-cases.md](use-cases.md) | Detailed workflows for every user profile, including coding continuity across sessions and tools |
 | [domains.md](domains.md) | Domains end-to-end — managing them, the CLAUDE.md schema, siloing model, custom templates. A domain is the container all three layers live in |
 | [sync.md](sync.md) | Backup — GitHub backup of your wiki, conversation history and working state across your own computers (wizard, token permissions, Replace token, troubleshooting) |
@@ -146,7 +149,7 @@ first group applies to all three.
 | [errors.md](errors.md) | Every error message's code, its exact sentence, what it means and what to do; how to read the "Technical detail (for support)" line. Generated from the app's own sentences (v3.99.2) |
 | [system-check.md](system-check.md) | Settings → General → System check — confirm the app setup (API key, knowledge folder, credential permissions, back up) + an optional AI system check |
 | [mac-app.md](mac-app.md) | Both Mac shapes: the downloadable `.dmg` app (first install, Gatekeeper, how it downloads and installs its own updates, and the optional menu bar icon) and the AppleScript Dock launcher the one-line installer builds — plus what moving between them costs you |
-| [windows-app.md](windows-app.md) | The Windows app: installing it (the blue SmartScreen screen), where your notes, keys and settings live, how it updates itself, the tray icon, one-click Claude Desktop, Backup's bundled git, folders on Windows, uninstalling, coexisting with the browser install, and third-party notices |
+| [windows-app.md](windows-app.md) | The Windows app: installing it, screen by screen (the browser that holds the download back, the blue screen, no **Run anyway** button), where your notes, keys and settings live, how it updates itself, the tray icon, one-click Claude Desktop, Backup's bundled git, folders on Windows, uninstalling, coexisting with the browser install, and third-party notices |
 | [install-windows.md](install-windows.md) | A one-page handout: the choice between the Windows app and the one-line browser installer, then the browser installer's three steps |
 
 **Layer 1 — your brain** (the personal wiki; knowledge accumulates)
@@ -154,7 +157,7 @@ first group applies to all three.
 | Document | What's inside |
 |----------|---------------|
 | [ai-health.md](ai-health.md) | AI-assisted Health — broken-link rescue, orphan rescue, semantic-duplicate detection, persistent dismissals |
-| [mcp-user-guide.md](mcp-user-guide.md) | My Curator MCP — expose the wiki *and* the working state to any local MCP client (Claude Code, Claude Desktop, Cursor) for frontier-model research and write-back; on a Mac, **Install for me** adds the entry to Claude Desktop, Cursor and Antigravity in one click |
+| [mcp-user-guide.md](mcp-user-guide.md) | My Curator MCP — expose the wiki *and* the working state to any local MCP client (Claude Code, Claude Desktop, Cursor) for frontier-model research and write-back; on a Mac, **Setup** connects the Claude app, Claude Code, Codex, Antigravity and OpenCode |
 
 **Layer 2 — your team's brain** (Shared Brain; opt-in, `v3.0.0-beta+`)
 
@@ -170,7 +173,9 @@ first group applies to all three.
 
 | Document | What's inside |
 |----------|---------------|
-| [working-state.md](working-state.md) | Carry build context across sessions, agents, models, harnesses and computers through MCP. What the store holds, why state supersedes while knowledge accumulates, **the foundations tier — foundations that travel with a project, copied from a repository or written on your instruction**, how to treat what comes back, the two read surfaces (the in-app view and the Mac menu bar icon), and what is deliberately not built |
+| [multi-harness-guide.md](multi-harness-guide.md) | **Start here.** One project with several agent harnesses, on several computers, or with other people (Team projects, v4.19.0): quick start, an example day, plan limits, words to copy, troubleshooting, what has and has not been tested |
+| [multi-harness-architecture.md](multi-harness-architecture.md) | For developers: the same subject from the inside. What lives where, how it travels, who may write it, and the decisions |
+| [working-state.md](working-state.md) | Carry build context across sessions, agents, models, harnesses and computers through MCP. What the store holds, why state supersedes while knowledge accumulates, **the foundations tier — foundations that travel with a project, copied from a repository or written on your instruction**, how to treat what comes back, the two read surfaces (the in-app view and the menu bar or tray icon), and what is deliberately not built |
 | [project-brief-template.md](project-brief-template.md) | A copyable `state/project.md` — the brief you write by hand. Carries the `## Operating directives` convention, the capability-fallback pattern, and the limit on what a directive may ask for |
 
 **For developers**

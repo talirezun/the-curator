@@ -726,7 +726,7 @@ is why swapping shells costs nothing.
 
 | | |
 |---|---|
-| **No Terminal** | Download, drag to Applications, open. |
+| **No Terminal** | Download, drag to Applications, allow it once, open. |
 | **Self-update** | Five named steps, with real byte counts and an honest *size unknown* rather than a bar sitting at zero. It picks the newest release that actually carries an installer, chosen by version number; verifies the download's length against the published size and its checksum against the digest GitHub publishes on the asset; then stages, and only a further click swaps. Navigating away does not cancel it — but there is also no cancel. An add started mid-download parks the update at *ready* rather than being truncated. **Both doors now show the same thing.** Starting an update from the menu bar used to put its only progress in a menu item's own label — and the menu closes the moment the dialog opens, so from the user's side nothing at all happened until the app restarted. Since `v3.42.0` a **Software Update** window opens instead, reading the same job record the Settings panel reads, with a Dock progress bar and one notification at the restart. It has no buttons: it shows what is happening and starts, finishes and cancels nothing. |
 | **A native folder picker** | For pointing it at a knowledge folder you already have. |
 | **The menu bar icon** | See §6. |
@@ -734,8 +734,7 @@ is why swapping shells costs nothing.
 **Stated honestly:**
 
 - The app is **ad-hoc signed but not notarised with an Apple developer identity** (enrolment is
-  in progress), so a first manual install needs a one-time *Open Anyway* in System Settings.
-  Those steps are inferred from Apple's own policy-check output rather than observed.
+  in progress), so macOS asks at the first manual install: [screen by screen](mac-app.md#first-start-screen-by-screen).
 - **An update the app installs for itself carries no such prompt** — a measured difference,
   because macOS flags what a *browser* downloads, not what the app fetched.
 - What the verification proves is that the bytes arrived complete and unaltered. **It does not
@@ -993,10 +992,9 @@ of the project and one that starts from the project.
 
 *Work started on the laptop; the developer moves to the desktop.*
 
-On the laptop, **Back up now** pushes the wiki, the conversations and the working state to their
-own private GitHub repository. On the desktop, **Back up now** pulls. The agent there reads the
-same scope; a read that names a scope but no computer returns the **most recently written**
-computer's state, so the handoff written on the laptop is what comes back.
+On the laptop, **Back up now** sends the wiki, the conversations and the project's state to their own private GitHub repository. On the desktop,
+**Back up now** brings them. With **Keep your computers in step** on (v4.18.0, off by default), handoffs and Tasks arrive by themselves in about
+2 minutes while the app is open on both. The agent on the desktop opens the newest handoff, the one the laptop wrote.
 
 Two things are handled that would otherwise go wrong quietly. First, each computer writes its
 own path, so the two never write the same file and a merge never has a conflict to resolve away
@@ -1017,18 +1015,14 @@ operation that historically destroyed data.
 *A developer runs both a terminal coding agent and a desktop assistant against the same
 project, on one computer.*
 
-This is a real collision and the product says so rather than hiding it. State is filed per
-project, per work-stream, per **computer** — there is no slot for the *tool*. So two tools that
-both save into the same work-stream on the same computer overwrite each other, and both saves
-are substantial enough that no guard refuses either.
+Each agent harness saves into its own place, so two of them never overwrite each other's handoff: the instruction text that Setup writes tells
+each one its own name. Home shows who is working where. If one of them saves under another agent's name, its row says **Saves under another name**
+and gives the message that fixes it. They can take turns, or one of them can plan and review while the others build.
 
-The remedy is structural and it is one line: **give each tool its own scope.** The continuity
-skill says so; the menu bar icon detects the collision — by the *alternating* pattern of two
-tools interleaving, which is different from the single transition a person migrating between
-tools produces — and names the work-stream affected. The `who` column on each row shows which
-tool wrote it, which is exactly the fact that matters when two are running side by side.
+What The Curator does not do is keep two agents from editing the same file of the project at the same moment.
 
-**What the product gave them:** a detection and a remedy, rather than a silent overwrite.
+**What the product gave them:** one project, several AI plans, and a handoff each of them can continue from:
+[One project, several AI agents](multi-harness-guide.md).
 
 ### S5 — A group pooling knowledge without pooling private notes
 
@@ -1120,9 +1114,6 @@ models and a wrong sentence changes what an agent tells a user.
 | Thing | Status |
 |---|---|
 | **Ask modes *Dictate* and *Curate*** | Designed in full, **never built**. The Ask ships *Discover* (ask) and *Compile* (write) only. |
-| **Automatic back up** | Researched, **not built**. Every back up operation happens because a human clicked something. The research concluded that automatic *push* is structurally incapable of destroying a local file while automatic *pull* is not, so the recommendation is opt-in push with pull left as a decision. |
-| **The menu bar popover panel** | The menu bar icon's Phase 1 — the icon and its native menu — shipped. The richer rendered panel is designed and **not built**. |
-| **A save-pulse lane per agent tool** | Designed and **not built** — it would answer *are these two tools taking turns?*, and a menu has nowhere to draw five legible lanes. |
 | **Hiding the Dock icon** | The setting is recognised and remembered, but currently behaves the same as plain *on*. |
 | **Local models** | Settings names them (with Pro on) in one footnote as not built yet. |
 | **Cross-domain wikilinks** | Not supported. Domains are siloed on disk; cross-domain reasoning happens at read time. |
@@ -1333,7 +1324,7 @@ features.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-chat-dark.png">
+    <source media="(prefers-color-scheme: dark)" srcset="images/curator-chat-dark.png">
     <img src="images/curator-chat.png" alt="The Curator's Chat view, showing the synthetic Early Computing demo domain. Down the left, the icon rail — Chat (selected), Domains, Context, with the theme toggle, Sync and Settings at the foot. Beside it the Chat list: a filled New chat button, a Filter conversations box, an All domains filter reading 5 conversations and a Select button, then rows grouped TODAY, YESTERDAY, PREVIOUS 7 DAYS and EARLIER — each row a domain colour dot, the question, a message count, a live age (4 min ago, 3 hr ago, 1 day ago, 3 days ago, 1 week ago), the domain name (Early Computing, or Night Sky in a second colour) and a trash icon; the newest row is selected. The main column opens with the eyebrow ASK YOUR WIKI over the conversation's title, What linked the Analytical Engine to the stored-program computer?, an info mark, a Compile to Wiki button, and the facts line Early Computing · 23 pages · 1 question · 1 answer · started 6 min ago. The question sits in a bubble labelled YOU; the answer is labelled THE CURATOR · Flash Lite 2.5 · $0.0020 and renders headings, a blockquote attributed to Ada Lovelace, a numbered list and small numbered citation markers 1 to 5 in the text. Below it, SOURCES · 5 PAGES lists the cited pages as numbered chips coloured by page type — 1 Analytical Engine, 2 Punched Card, 3 ENIAC, 4 Turing Machine (entities and concepts), 5 First Draft of a Report on the EDVAC (a summary) — with an entity / concept / summary key and an Ask again with another model button. The composer at the foot reads Ask a follow-up in Early Computing… with pills for the domain (Early Computing), Project (No project), Length (Balanced) and the model (Gemini default), each value shown whole, and the note cost varies with response length." width="800">
   </picture><br>
   <em>Ask across one domain's wiki: every answer cites the pages it was built from, as numbered markers plus one Sources list, and the domain, project, length and model are composer pills. Every screenshot on this page is taken on a synthetic demo workspace — <code>page scripts/screenshots.mjs</code> regenerates them.</em>
@@ -1396,7 +1387,7 @@ use publication dates, recorded only when a source states them. [Plan, then read
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-domains-dark.png">
+    <source media="(prefers-color-scheme: dark)" srcset="images/curator-domains-dark.png">
     <img src="images/curator-domains.png" alt="The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow &#x27;not checked&#x27; health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Ingest — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace." width="800">
   </picture><br>
   <em>One domain is one compounding wiki: the counts, then Add, then the pages themselves — every page a file on disk you can open in any editor.</em>

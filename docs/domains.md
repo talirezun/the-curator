@@ -36,7 +36,7 @@ Since v3.17.0 a domain may also carry a `state/` folder. It's a genuine **siblin
 
 It deliberately sits **outside the wiki graph**: nothing in `state/` goes through `writePage`, so none of it carries frontmatter or `[[wikilinks]]`, none of it is scanned by Health, none of it is folded into `index.md`, and none of it counts toward a domain's page counts (those are all computed by walking `wiki/` only). Where the wiki's merge model *accumulates* — every add adds to a page's bullets and nothing is dropped — working state *supersedes*: each save overwrites the previous handoff, because yesterday's resolved blocker should not be resurrected by today's read.
 
-Nothing needs to create the folder by hand — the first save makes `state/` and every path segment under it on demand. See [`working-state.md`](working-state.md) for the full layout, the two MCP tools, and how it's kept safe to read back into a conversation.
+Nothing needs to create the folder by hand — the first save makes `state/` and every path segment under it on demand. See [`working-state.md`](working-state.md) for the full layout, the MCP tools, and how it's kept safe to read back into a conversation.
 
 ---
 
