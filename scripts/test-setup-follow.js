@@ -312,6 +312,8 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
   // What each place says for one project with these needs (the real tab strip, over memory.js's own figure).
   const at7 = async (name, needs, drawn = needs) => {
     await fresh(); side.needs = { [name]: needs };
+    // One reading for every screen: a need Setup owns (another copy) is in Setup's overview too, as the server lists it.
+    if (needs.some((n) => /^copy:/.test(n.needId || ''))) { const ov = overviewOf(); const it = ov.sections.flatMap((x) => x.items || []).find((i) => new RegExp('/' + name + '$').test(i.id || '')); it.needs = [{ cls: 'copy' }]; it.state = 'needs-you'; world.ov = ov; await SU.refreshSetup(); }
     globalThis.__viewed = { domain: 'early-computing', project: name };
     Object.assign(state, { projects: [{ domain: 'early-computing', project: name }], activeDomain: 'early-computing', activeProject: name });
     paint();
@@ -332,7 +334,7 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
   const broken = await at7('exhibit-site', [{ needId: 'instructions-old' }]);
   ok(broken.side === 'amber' && broken.tab === 'amber' && broken.n === 1 && JSON.parse(word('exhibit-site').getAttribute('data-setup-door')).flow === 'instructions', 'an old section the server lists as a NEED (it no longer works): amber in both, its press leads to the update', broken);
   const copy = await at7('exhibit-site', [{ needId: 'copy:1' }]);
-  ok(copy.side === 'amber' && JSON.parse(word('exhibit-site').getAttribute('data-setup-door')).flow === 'folder', 'another copy of the project: “Needs you” leads to its folder step', copy.side);
+  ok(copy.side === 'amber' && JSON.parse(word('exhibit-site').getAttribute('data-setup-door')).flow === 'folder', 'another copy of the project: “Needs you” leads to its folder step', [copy.side, word('exhibit-site').getAttribute('data-setup-door')]);
   // Owner rules, second review 2 + A9: the amber figure is exactly the rows drawn under Needs you; a lone update is the quiet mark; Folder not set alone is no figure.
   const three = await at7('exhibit-site', [other], [other, { reason: 'Instructions old', tool: 'claude-code' }, { reason: 'Not connected', tool: 'cursor' }]);
   ok(three.tab === 'amber' && three.n === 3, '★ rule 1: the figure on the tab is the number of rows drawn (3), nothing else', three);

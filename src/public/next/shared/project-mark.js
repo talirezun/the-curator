@@ -54,11 +54,15 @@ export const NEED_CLASSES = Object.freeze(['folder', 'instructions', 'instructio
 
 /** The Setup flow that fixes each class; a class not here has none (→ "Open the project"). */
 export const FLOW_OF_CLASS = Object.freeze({
-  folder: 'folder', instructions: 'instructions', 'instructions-old': 'instructions', skills: 'skills', connect: 'connect',
+  folder: 'folder', instructions: 'instructions', 'instructions-old': 'instructions', skills: 'skills', connect: 'connect', copy: 'folder',
 });
 
-/** The need classes Setup owns (one row per project or agent: views/setup/left.js). Every other need is the page's own. */
-export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save']);
+/**
+ * The need classes Setup owns (one row per project or agent: views/setup/left.js): the ones Setup can fix, so they count in "N left"
+ * on the rail, in Setup's head and on Home, and the sidebar, the tree and the project's page wear the same mark (v4.20.1: another
+ * copy is one of them; its fix is the folder step, "which one is the folder"). Every other need is the page's own.
+ */
+export const SETUP_OWNED_CLASSES = Object.freeze(['folder', 'instructions', 'instructions-old', 'skills', 'skills-old', 'connect', 'first-save', 'copy']);
 
 /**
  * Does a need of this class make its project "Needs you" whatever Setup's line

@@ -99,7 +99,7 @@ section('§4 — kinds and words');
   ok(order.first.flow === 'connect' && order.first.words.simple === 'connect Codex here', '★ the first need that HAS a Setup flow wins over an earlier one without', order.first);
   const noFlow = PM.projectMark({ ...base, needs: [{ needId: 'sync-incoming' }] }, { now: NOW });
   ok(noFlow.first.flow === null && noFlow.first.needId === 'sync-incoming', 'a need with no Setup flow → flow: null (Setup\'s act is "Open the project")', noFlow.first);
-  ok(Object.keys(PM.FLOW_OF_CLASS).sort().join() === 'connect,folder,instructions,instructions-old,skills', 'the flows: folder, instructions, skills, connect');
+  ok(Object.keys(PM.FLOW_OF_CLASS).sort().join() === 'connect,copy,folder,instructions,instructions-old,skills', 'the flows: folder, instructions, skills, connect, and the folder step for another copy');
   const total = PM.projectMark(undefined, { now: NOW });
   ok(total.kind === 'unknown', 'total: no input → unknown, never a throw');
 }

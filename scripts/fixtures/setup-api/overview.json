@@ -374,6 +374,9 @@
         }
       ],
       "nowYouCan": null,
+      "order": [
+        "project:early-computing/exhibit-site"
+      ],
       "shown": true
     },
     {

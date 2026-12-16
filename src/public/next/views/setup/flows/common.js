@@ -166,9 +166,14 @@ export async function undoPress(act, st, api, changedDetail) {
 export function sentenceOf(w) {
   const s = splitWords(w);
   const t = s.sub ? s.title + ': ' + s.sub : s.title;
-  const u = t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  // A name keeps its own spelling (my-curator, curator-continuity): a hyphenated lowercase word is never capitalised.
+  const u = t && !/^[a-z]+(?:-[a-z]+)+(?=[\s:.,)]|$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
   return u && !/[.!?…]$/.test(u) ? u + '.' : u;
 }
+
+/** The two Curator skills, said in plain words once beside their names (v4.20.1): which is which. */
+export const SKILL_GLOSS = Object.freeze({ 'my-curator': 'It lets your agent read and save in your wiki.', 'curator-continuity': 'It carries a project’s working state from one session to the next.' });
+const skillGloss = (text) => Object.keys(SKILL_GLOSS).filter((n) => new RegExp('(?:^|[^a-z-])' + n + '(?![a-z-])').test(String(text || ''))).map((n) => ' ' + SKILL_GLOSS[n]).join('');
 
 /**
  * The installer plan's items as the card's lines. Pure.
@@ -184,7 +189,7 @@ export function changeLines(plan, pro) {
     if (!it) continue;
     const w = it.words || {};
     const path = String(it.display || (it.target && it.target.display) || it.fileName || '');
-    if (it.action === 'add' || it.action === 'update') out.push({ kind: 'update', text: sentenceOf(w.simple), path });
+    if (it.action === 'add' || it.action === 'update') out.push({ kind: 'update', text: sentenceOf(w.simple) + (it.part === 'skills' ? skillGloss(w.simple) : ''), path });
     else if (it.action === 'refuse' && kept.indexOf(it.reason) === -1) out.push({ kind: unseen.indexOf(it.reason) !== -1 ? 'unknown' : 'needs-you', text: sentenceOf(w.simple) || 'Not done here.', path, refused: true, upload: it.reason === 'upload_only' });
     else if (pro) out.push({ kind: 'ready', text: sentenceOf(w.simple), path });
   }

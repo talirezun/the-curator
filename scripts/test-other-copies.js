@@ -20,6 +20,7 @@ const M = await import(W.mod('src/public/next/views/projects/model.js'));
 const HM = await import(W.mod('src/public/next/views/home/model.js'));
 const P = await import(W.mod('src/public/next/views/projects/page.js'));
 const { buildOverview } = await import(W.mod('src/routes/setup-overview.js'));
+const { leftModel } = await import(W.mod('src/public/next/views/setup/left.js'));
 const { sharedNeedsSummary } = await import(W.mod('src/brain/needs-summary.js'));
 const { needsOf } = await import(W.mod('src/brain/glance.js'));
 const express = (await import('express')).default;
@@ -48,7 +49,10 @@ async function asks() {
   const f = { now: Date.now(), presence: null, rows: [], snoozes: [], overview: null, plan: null, team: { enabled: false, connections: [] }, sync: null, settled: new Set(), summary: { projects: [{ ...e, inUse: true }] } };
   const widget = needsOf(f).some(is);
   const ov = JSON.stringify(await buildOverview({}));
-  return { said: [page && 'page', home && 'home', widget && 'widget', /"needClass":"copy"/.test(ov) && 'setup'].filter(Boolean).join(' '), body, ov };
+  // Setup counts it (v4.20.1): the overview lists the need and the left model counts the project, as for every need Setup can fix.
+  const o = JSON.parse(ov); const listed = o.sections.find((x) => x.id === 'agents-brain').items.some((i) => (i.needs || []).some((n) => n.cls === 'copy'));
+  const setup = listed && leftModel(o, {}).items.some((i) => i.key === `project:${D}/${N}`);
+  return { said: [page && 'page', home && 'home', widget && 'widget', setup && 'setup'].filter(Boolean).join(' '), body, ov };
 }
 
 try {
